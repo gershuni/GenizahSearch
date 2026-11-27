@@ -17,15 +17,22 @@ def source_credit_rows(rows):
     return [{key: row[key] for key in SOURCE_FIELDS if key in row} for row in rows]
 
 
-def load_section(sys_id, section, *, nli_cache=None):
-    """Return (records, availability). No remote fetches or corpus searches."""
+def load_section(sys_id, section, *, nli_cache=None, strict=False):
+    """Return (records, availability). No remote fetches or corpus searches.
+
+    *strict* is passed on to the sidecar readers: a failed query raises instead of answering
+    no rows (the plain record page must not read a failure as "none"). A source that is not
+    there still answers ([], 'unavailable'). Without *strict* the readers are called exactly as
+    before, so no other caller sees a change.
+    """
+    strict_kw = {'strict': True} if strict else {}
     if section.startswith('fjms_'):
         from shared.fjms_service import get_fjms_service
         service = get_fjms_service(thread_safe=True)
         if not service or not service.is_available():
             return [], 'unavailable'
         if section == 'fjms_catalog':
-            detail = service.get_catalog_detail(sys_id)
+            detail = service.get_catalog_detail(sys_id, **strict_kw)
             rows = []
             for category, values in detail.items():
                 if isinstance(values, dict):
@@ -35,7 +42,7 @@ def load_section(sys_id, section, *, nli_cache=None):
                     rows.extend({'category': category, 'data': item} for item in values)
             return rows, 'local_records'
         method = 'get_bibliography' if section == 'fjms_bibliography' else 'get_catalog_refs'
-        return getattr(service, method)(sys_id), 'local_records'
+        return getattr(service, method)(sys_id, **strict_kw), 'local_records'
     if section.startswith('nli_'):
         cached = (nli_cache or {}).get(sys_id, {})
         marc = cached.get('marc')
@@ -52,7 +59,7 @@ def load_section(sys_id, section, *, nli_cache=None):
         service = get_pgp_service(thread_safe=True)
         if not service or not service.is_available():
             return [], 'unavailable'
-        return source_credit_rows(service.get_all_sources_for_fragment(sys_id)), 'local_records'
+        return source_credit_rows(service.get_all_sources_for_fragment(sys_id, **strict_kw)), 'local_records'
     if section == 'fgp_sources':
         from shared.fgp_service import get_fgp_service, _fgp_enabled
         if not _fgp_enabled():
@@ -60,5 +67,5 @@ def load_section(sys_id, section, *, nli_cache=None):
         service = get_fgp_service(thread_safe=True)
         if not service or not service.is_available():
             return [], 'unavailable'
-        return source_credit_rows(service.get_fgp_sources_for_fragment(sys_id)), 'local_records'
+        return source_credit_rows(service.get_fgp_sources_for_fragment(sys_id, **strict_kw)), 'local_records'
     raise ValueError('Unknown manuscript details section')

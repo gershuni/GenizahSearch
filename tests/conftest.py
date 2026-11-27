@@ -735,3 +735,17 @@ def _reset_api_daily_budget():
     if mod is not None:
         mod._daily_budget.reset_for_tests()
 
+
+@pytest.fixture(autouse=True)
+def _reset_manuscript_limits():
+    """2026-11-27: the manuscript-details counters are module singletons shared by the
+    details route and the plain record page (web/manuscript_limits.py). Cleared around
+    every test, without importing the module for tests that never load it."""
+    mod = sys.modules.get('web.manuscript_limits')
+    if mod is not None:
+        mod.reset_for_tests()
+    yield
+    mod = sys.modules.get('web.manuscript_limits')
+    if mod is not None:
+        mod.reset_for_tests()
+

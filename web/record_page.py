@@ -1,0 +1,685 @@
+# -*- coding: utf-8 -*-
+"""The plain record page: ``/manuscript/<sys_id>`` and ``/manuscript?shelfmark=<text>``.
+
+AI traffic PR 3a. One agent made about 3,000 requests to find one manuscript and its
+description: Browse needs JavaScript, and nothing on the site said that the catalogue has no
+date for that fragment. These pages are ordinary HTML with no JavaScript: every fact is visible
+text, so a browser, a plain fetcher and a text extractor all get it.
+
+- **Nothing blocking on the event loop, nothing unbounded.** Both routes are ``async``; every
+  blocking call (the shelfmark resolver, each sidecar read) goes through ``RecordPool``, whose
+  place is given back only when the call really ends (the rule of shared/browse_service.py).
+  One deadline covers the whole record, the wait for a place included; a part that is late or
+  finds no place says "Could not be read just now".
+- **The catalogue must be read to the end** (``MetadataManager.catalogue_loaded``): until then
+  both routes answer 503 with Retry-After, never a false 404.
+- **A shelfmark lookup says how it matched** (``web/services.py::resolve_shelfmark``). One
+  manuscript redirects to its record; several are listed; a similar shelfmark is listed under
+  "No manuscript has exactly this shelfmark", never opened.
+- **Limits:** the manuscript-details counters, shared with the details route
+  (web/manuscript_limits.py), per caller address (``_resolve_rate_limit_key``), charged once.
+  ``SEARCH_API_MODE`` does not apply: it switches the API off, and these are pages.
+- **Not cached, not indexed, no session:** ``Cache-Control: no-store``, ``noindex``
+  (also web/crawler_visibility.py), and session-free in web/framework_patches.py. robots.txt
+  allows the paths only to the fetchers that act on a person's request.
+- **Every value is escaped** with ``html.escape``, catalogue text included.
+
+The record itself is assembled by shared/manuscript_record.py (pure data).
+"""
+from __future__ import annotations
+
+import asyncio
+import collections
+import html
+import logging
+import re
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from typing import Optional
+from urllib.parse import quote, urlencode
+
+from fastapi import Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+
+from shared import manuscript_record
+from shared.api_errors import APIError
+from shared.manuscript_details import SECTIONS
+from shared.sys_id_patterns import CORPUS_SYS_ID_RE
+from web.state import state
+
+logger = logging.getLogger(__name__)
+
+RECORD_PATH = '/manuscript'
+SITE_URL = 'https://genizahsearch.com'
+MCP_URL = SITE_URL + '/mcp'
+
+# One deadline for the whole record, the wait for a place in the pool included.
+RECORD_DEADLINE_SECONDS = 1.0
+# The shelfmark lookup is one call that passes over the whole index (115-190 ms warm).
+LOOKUP_DEADLINE_SECONDS = 2.0
+# Places in the pool: calls running at once across every request. A record has eight parts.
+POOL_PLACES = 8
+LOADING_RETRY_AFTER = '10'
+BUSY_RETRY_AFTER = '5'
+MAX_SHELFMARK_LENGTH = 300
+
+NOINDEX = 'noindex, noarchive'
+UNREAD = 'Could not be read just now.'
+
+
+def esc(value) -> str:
+    return html.escape('' if value is None else str(value), quote=True)
+
+
+def mcp_enabled() -> bool:
+    from web import feature_flags
+    return bool(feature_flags.MCP_ENABLED)
+
+
+# ---------------------------------------------------------------- the bounded pool
+
+class PartUnread(Exception):
+    """A call that gave no answer in time: ``reason`` is 'no_place' (no place came free
+    before the deadline; the call never ran) or 'late' (it ran, and still runs)."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _hand_over(future) -> None:
+    if not future.done():
+        future.set_result(True)
+
+
+class RecordPool:
+    """A small pool of threads with bounded admission, for the record page's blocking calls.
+
+    A call takes a place before it is submitted and gives it back only when the call really
+    ends (from the executor future's done-callback), never when its caller stops waiting:
+    a timed-out call still occupies its thread, so its place stays taken (the rule of
+    shared/browse_service.py::_wrap_with_timeout). The wait for a place counts against the
+    caller's deadline. Places are counted under a thread lock and handed to waiters on their
+    own event loop, so the pool serves any loop.
+    """
+
+    def __init__(self, places: int = POOL_PLACES):
+        self.places = max(1, int(places))
+        self._executor = ThreadPoolExecutor(max_workers=self.places, thread_name_prefix='record-page')
+        self._lock = threading.Lock()
+        self._in_use = 0
+        self._waiters = collections.deque()
+
+    @property
+    def running(self) -> int:
+        """Places taken: calls submitted and not yet ended."""
+        with self._lock:
+            return self._in_use
+
+    def _release(self) -> None:
+        with self._lock:
+            while self._waiters:
+                loop, future = self._waiters.popleft()
+                try:
+                    loop.call_soon_threadsafe(_hand_over, future)
+                    return  # the place passes to that waiter
+                except RuntimeError:
+                    continue  # its loop has closed: try the next one
+            self._in_use -= 1
+
+    async def _acquire(self, deadline: float) -> None:
+        loop = asyncio.get_running_loop()
+        with self._lock:
+            if self._in_use < self.places and not self._waiters:
+                self._in_use += 1
+                return
+            future = loop.create_future()
+            entry = (loop, future)
+            self._waiters.append(entry)
+        try:
+            await asyncio.wait_for(future, max(0.0, deadline - time.monotonic()))
+        except BaseException:
+            with self._lock:
+                try:
+                    self._waiters.remove(entry)
+                    handed = False
+                except ValueError:
+                    handed = True   # a place was handed over as the wait ended
+            if handed:
+                self._release()
+            raise
+
+    async def call(self, func, *args, deadline: float):
+        """``func(*args)`` on the pool, answered by ``deadline`` (time.monotonic) or not at all:
+        raises PartUnread('no_place') or PartUnread('late'); the call's own errors pass through."""
+        try:
+            await self._acquire(deadline)
+        except asyncio.TimeoutError:
+            raise PartUnread('no_place') from None
+        try:
+            future = self._executor.submit(func, *args)
+        except BaseException:
+            self._release()
+            raise
+        future.add_done_callback(lambda _done: self._release())
+        try:
+            return await asyncio.wait_for(asyncio.wrap_future(future), max(0.0, deadline - time.monotonic()))
+        except asyncio.TimeoutError:
+            raise PartUnread('late') from None
+
+    def shutdown(self) -> None:
+        self._executor.shutdown(wait=False, cancel_futures=True)
+
+
+_default_pool: Optional[RecordPool] = None
+_default_pool_lock = threading.Lock()
+
+
+def default_pool() -> RecordPool:
+    global _default_pool
+    with _default_pool_lock:
+        if _default_pool is None:
+            _default_pool = RecordPool()
+        return _default_pool
+
+
+async def read_parts(calls: dict, pool: RecordPool, deadline: float) -> dict:
+    """{name: Part} for {name: call}, every call on *pool* under one *deadline*."""
+    async def one(name, call):
+        try:
+            return manuscript_record.Part(name, True, await pool.call(call, deadline=deadline))
+        except PartUnread as exc:
+            logger.info('record part %s not read: %s', name, exc.reason)
+        except manuscript_record.SourceUnavailable as exc:
+            logger.debug('record part %s: source not open (%s)', name, exc)
+        except Exception as exc:
+            logger.warning('record part %s could not be read: %s: %s', name, type(exc).__name__, exc)
+        return manuscript_record.Part(name, False)
+
+    found = await asyncio.gather(*(one(name, call) for name, call in calls.items()))
+    return {part.name: part for part in found}
+
+
+# ---------------------------------------------------------------- the HTML
+
+_STYLE = ('body{font-family:system-ui,sans-serif;max-width:52rem;margin:0 auto;padding:1rem;'
+          'line-height:1.5;color:#1a1a1a;background:#fff}'
+          'dt{font-weight:600;margin-top:.4rem}dd{margin-left:1.5rem}'
+          'blockquote{white-space:pre-line;margin:.5rem 0 .5rem 1rem;padding-left:.8rem;'
+          'border-left:3px solid #ccc}'
+          '@media (prefers-color-scheme:dark){body{color:#e8e8e8;background:#161616}a{color:#8ab4f8}}')
+
+
+def _page(title: str, body: str, *, status: int = 200, canonical: Optional[str] = None,
+          headers: Optional[dict] = None) -> HTMLResponse:
+    head = ['<!doctype html>', '<html lang="en">', '<head>', '<meta charset="utf-8">',
+            '<meta name="viewport" content="width=device-width, initial-scale=1">',
+            '<meta name="robots" content="noindex">',
+            f'<title>{esc(title)} | Dicta Genizah Search</title>']
+    if canonical:
+        head.append(f'<link rel="canonical" href="{esc(canonical)}">')
+    head.append(f'<style>{_STYLE}</style>')
+    document = '\n'.join(head + ['</head>', '<body>', body, '</body>', '</html>', ''])
+    return HTMLResponse(document, status_code=status,
+                        headers={'Cache-Control': 'no-store', 'X-Robots-Tag': NOINDEX, **(headers or {})})
+
+
+def _link(href: str, text: str) -> str:
+    return f'<a href="{esc(href)}">{esc(text)}</a>'
+
+
+def _external(url) -> str:
+    """A link for an http(s) address from the data; any other address as plain text."""
+    text = str(url or '').strip()
+    if text.lower().startswith(('https://', 'http://')):
+        return _link(text, text)
+    return esc(text)
+
+
+def _dl(items) -> str:
+    rows = [f'<dt>{esc(label)}</dt><dd><bdi>{value}</bdi></dd>' for label, value in items if value]
+    return '<dl>' + ''.join(rows) + '</dl>' if rows else ''
+
+
+def _text(value) -> str:
+    """Catalogue text, escaped, its line breaks kept (the blocks show them)."""
+    return esc(str(value or '').replace('\r\n', '\n').replace('\r', '\n').strip())
+
+
+def _library(code: str) -> str:
+    if not code:
+        return ''
+    from shared.browse_map_utils import get_library_display
+    name = get_library_display(code, short=False, lang='en') or ''
+    return f'{name} ({code})' if name and name != code else code
+
+
+def _browse_href(sys_id: str) -> str:
+    return '/browse?' + urlencode({'sys_id': sys_id})
+
+
+def _record_href(sys_id: str) -> str:
+    return f'{RECORD_PATH}/{quote(sys_id, safe="")}'
+
+
+def _unread_block(label: str = '') -> str:
+    return f'<p>{esc(label + ": ") if label else ""}{UNREAD}</p>'
+
+
+def _domains_html(part) -> str:
+    out = ['<section id="domains"><h2>Domains</h2>']
+    if not part.read:
+        out.append(_unread_block())
+    elif not part.value:
+        out.append('<p>No domain is recorded.</p>')
+    else:
+        items = []
+        for row in part.value:
+            name = row.get('domain') or row.get('domain_heb') or ''
+            parent = row.get('parent_domain') or row.get('parent_domain_heb')
+            items.append(f'<li><bdi>{esc(name)}</bdi>'
+                         + (f' (under <bdi>{esc(parent)}</bdi>)' if parent else '') + '</li>')
+        out.append('<ul>' + ''.join(items) + '</ul>')
+    out.append('</section>')
+    return ''.join(out)
+
+
+_RECORD_FIELDS = (
+    ('Title', 'title'), ('Hebrew title', 'title_heb'), ('Genizah title', 'genizah_title_eng'),
+    ('Genizah title (Hebrew)', 'genizah_title_org'), ('Author', 'author_text'),
+    ('Date of copying', 'copy_date'), ('Place of copying', 'copy_place'),
+    ('Contents', 'textual_frame_eng'), ('Contents (Hebrew)', 'textual_frame_heb'),
+    ('Leaves', 'num_folio'), ('Bifolia', 'num_bifolio'), ('Columns', 'num_column'), ('Lines', 'num_row'),
+)
+
+
+def _catalogue_html(part) -> str:
+    out = ['<section id="catalogue"><h2>Catalogue records</h2>']
+    if not part.read:
+        out.append(_unread_block())
+        out.append('</section>')
+        return ''.join(out)
+    detail = part.value or {}
+    if not detail.get('records'):
+        # The date sentences speak of the catalogue records' own fields, so none is said here.
+        if not any(detail.get(name) for name in ('fields', 'sizes', 'free_descriptions', 'full_texts',
+                                                  'textual_frames', 'running_titles')):
+            out.append('<p>The local catalogue holds no record of this manuscript.</p>')
+    else:
+        no_date, no_place = manuscript_record.copying_gaps(detail)
+        if no_date:
+            out.append('<p>The catalogue records give no date of copying.</p>')
+        if no_place:
+            out.append('<p>The catalogue records give no place of copying.</p>')
+    for unit in manuscript_record.catalogue_units(detail):
+        record = unit['record'] or {}
+        source = record.get('source_name') or record.get('source_name_heb')
+        heading = f'Record from: {source}' if source else 'Record (its source is not named)'
+        items = [(label, esc(manuscript_record.number_text(record.get(key))))
+                 for label, key in _RECORD_FIELDS]
+        for label, values in unit['fields'].items():
+            items.append((label, esc('; '.join(str(v) for v in values))))
+        sizes = [manuscript_record.size_text(size) for size in unit['sizes']]
+        items.append(('Dimensions', esc('; '.join(s for s in sizes if s))))
+        frames = [frame.get('eng') or frame.get('heb') for frame in unit['frames']]
+        items.append(('Passages', esc('; '.join(f for f in frames if f))))
+        titles = [t.get('running_title') for t in unit['running_titles']]
+        items.append(('Running titles', esc('; '.join(t for t in titles if t))))
+        out.append(f'<h3>{esc(heading)}</h3>' + (_dl(items) or '<p>No details in this record.</p>'))
+    out.append('</section>')
+    descriptions = detail.get('free_descriptions') or []
+    if descriptions:
+        out.append('<section id="descriptions"><h2>Descriptions</h2>')
+        for item in descriptions:
+            source = item.get('source_name') or item.get('source_name_heb')
+            out.append(f'<blockquote><bdi>{_text(item.get("text"))}</bdi></blockquote>'
+                       + (f'<p>Source: <bdi>{esc(source)}</bdi></p>' if source else ''))
+        out.append('</section>')
+    full_texts = detail.get('full_texts') or []
+    if full_texts:
+        out.append('<section id="full-texts"><h2>Full catalogue texts</h2>')
+        for item in full_texts:
+            out.append(f'<blockquote><bdi>{_text(item.get("text"))}</bdi></blockquote>')
+        out.append('</section>')
+    return ''.join(out)
+
+
+def _bibliography_html(part) -> str:
+    out = ['<section id="bibliography"><h2>Bibliography</h2>']
+    if not part.read:
+        out.append(_unread_block())
+    elif not part.value:
+        out.append('<p>The local catalogue lists no bibliography for this manuscript.</p>')
+    else:
+        rows = [manuscript_record.citation_text(row) for row in part.value]
+        out.append('<ol>' + ''.join(f'<li><bdi>{esc(r)}</bdi></li>' for r in rows if r) + '</ol>')
+    out.append('</section>')
+    return ''.join(out)
+
+
+def _document_html(part) -> str:
+    out = ['<section id="document"><h2>Document (Princeton Geniza Project)</h2>']
+    if not part.read:
+        out.append(_unread_block())
+    elif not part.value:
+        out.append('<p>No Princeton Geniza Project document is linked to this manuscript.</p>')
+    else:
+        doc = part.value
+        out.append(_dl([
+            ('Document type', esc(doc.get('document_type'))),
+            ('Document date', esc(doc.get('doc_date_original'))),
+            ('Document date (standard form)', esc(doc.get('doc_date_standard'))),
+            ('Inferred date', esc(doc.get('inferred_date_display'))),
+            ('Description', _text(doc.get('description'))),
+            ('On the Princeton Geniza Project', _external(doc.get('pgp_url'))),
+        ]))
+    out.append('</section>')
+    return ''.join(out)
+
+
+_URL_RE = re.compile(r'https?://[^\s<>"]+')
+
+
+def _linked_text(text: str) -> str:
+    """Text escaped, with each http(s) address in it made a link."""
+    out, last = [], 0
+    for match in _URL_RE.finditer(text):
+        out.append(esc(text[last:match.start()]))
+        out.append(_link(match.group(0), match.group(0)))
+        last = match.end()
+    out.append(esc(text[last:]))
+    return ''.join(out)
+
+
+def _credit_html(credit) -> str:
+    """A credit as shared/transcription_credits.py gives it: its heading, then its citation
+    rows unchanged (they are cited as published, never reflowed or translated)."""
+    return (f'<p><strong>{esc(credit.heading)}</strong></p>'
+            + ''.join(f'<p>{_linked_text(line)}</p>' for line in credit.citation_lines))
+
+
+def _edition_line(row: dict, provider: str) -> str:
+    credit = manuscript_record.edition_credit(row, provider)
+    where = row.get('page_info') or row.get('folio_label')
+    line = f'<strong>{esc(credit.heading)}</strong>' + (f' [{esc(where)}]' if where else '')
+    if credit.citation_lines:
+        line += ': <bdi>' + '; '.join(_linked_text(c) for c in credit.citation_lines) + '</bdi>'
+    if row.get('source_url'):
+        line += '; source: ' + _external(row['source_url'])
+    return f'<li>{line}</li>'
+
+
+def _editions_html(pgp, fgp) -> str:
+    out = ['<section id="editions"><h2>Editions and translations</h2>']
+    items = []
+    for part, provider, label in ((pgp, 'pgp', 'Princeton Geniza Project editions'),
+                                  (fgp, 'fgp', 'Other editions on this site')):
+        if not part.read:
+            out.append(_unread_block(label))
+        else:
+            items.extend(_edition_line(row, provider) for row in part.value or [])
+    if items:
+        out.append('<p>Scholarly editions and translations of this manuscript&#39;s text, each with '
+                   'its credit. Browse shows their texts.</p><ul>' + ''.join(items) + '</ul>')
+    elif pgp.read and fgp.read:
+        out.append('<p>No edition or translation is recorded.</p>')
+    out.append('</section>')
+    return ''.join(out)
+
+
+def _pages_html(sys_id: str, part) -> str:
+    out = ['<section id="pages"><h2>Transcribed pages</h2>']
+    if not part.read:
+        out.append(_unread_block())
+    elif not part.value:
+        out.append('<p>No transcribed pages in the search index.</p>')
+    else:
+        pages = part.value
+        count = len(pages)
+        out.append(f'<p>{count} transcribed {"page" if count == 1 else "pages"} in the search index. '
+                   'Each locator names its page; Browse shows its text and image.</p><ol>')
+        for page in pages:
+            params = {'sys_id': sys_id}
+            if page['image_id']:
+                params['fl_id'] = page['image_id']
+            if page['volume']:
+                params['volume_ie'] = page['volume']
+            if page['p_num'] is not None:
+                params['page'] = page['p_num']
+            line = (f'Page {esc(page["p_num"])}'
+                    + (f', volume {esc(page["volume"])}' if page['volume'] else '')
+                    + f'; locator <code>{esc(page["uid"])}</code>; '
+                    + _link('/browse?' + urlencode(params), 'on Browse'))
+            if page['image_id']:
+                line += '; ' + _link(f'/api/nli_image/{page["image_id"]}', 'its image')
+            out.append(f'<li>{line}</li>')
+        out.append('</ol>')
+        # The index's texts are the automatic transcriptions: their credit is owed wherever
+        # they are offered (shared/transcription_credits.py).
+        out.append(_credit_html(manuscript_record.automatic_transcription_credit()))
+    out.append('</section>')
+    return ''.join(out)
+
+
+def _images_html(part) -> str:
+    out = ['<section id="images"><h2>Images recorded</h2>']
+    if not part.read:
+        out.append(_unread_block())
+    elif not part.value:
+        out.append('<p>No images are recorded for this manuscript in the library cross-reference.</p>')
+    else:
+        labels = [label for label in part.value if label]
+        count = len(part.value)
+        verb = 'image is' if count == 1 else 'images are'
+        out.append(f'<p>{count} {verb} recorded for this manuscript in the library cross-reference'
+                   + (f': {esc(", ".join(labels))}' if labels else '')
+                   + '. A recorded image may still fail to load.</p>')
+    out.append('</section>')
+    return ''.join(out)
+
+
+def _links_html(sys_id: str, pages_part) -> str:
+    first_uid = ''
+    if pages_part.read and pages_part.value:
+        first_uid = next((p['uid'] for p in pages_part.value if p['image_id']), '')
+    browse_api = '/api/browse?' + urlencode({'sys_id': sys_id, 'uid': first_uid} if first_uid
+                                            else {'sys_id': sys_id, 'p_num': 1})
+    items = [
+        f'<li>Browse, with the images and transcriptions: {_link(_browse_href(sys_id), _browse_href(sys_id))}</li>',
+        f'<li>JSON, one page with its text: GET {_link(browse_api, browse_api)}</li>',
+    ]
+    for section in SECTIONS:
+        address = '/api/chatgpt/manuscript-details?' + urlencode({'sys_id': sys_id, 'section': section})
+        items.append(f'<li>JSON, {esc(section)}: GET {_link(address, address)}</li>')
+    items.append('<li>The API&#39;s documentation: ' + _link('/api/docs', '/api/docs') + '</li>')
+    if mcp_enabled():
+        items.append(f'<li>MCP server (POST, Streamable HTTP): {_link(MCP_URL, MCP_URL)}</li>')
+    return '<section id="links"><h2>Other ways to read this manuscript</h2><ul>' + ''.join(items) + '</ul></section>'
+
+
+def render_record(record) -> str:
+    parts = record.parts
+    sys_id = record.sys_id
+    library = _library(record.library_code)
+    body = [
+        f'<h1><bdi>{esc(record.shelfmark or sys_id)}</bdi></h1>',
+        '<p>What Dicta Genizah Search holds about this manuscript, from its local copies of the '
+        'catalogues and other sources. Each part names its source where the source gives one.</p>',
+        '<section id="identification"><h2>Identification</h2>',
+        _dl([
+            ('System number', esc(sys_id)),
+            ('Shelfmark', esc(record.shelfmark)),
+            ('Other call numbers', esc('; '.join(record.other_call_numbers))),
+            ('Title', esc(record.title)),
+            ('Library', esc(library)),
+            ('On Browse', _link(_browse_href(sys_id), _browse_href(sys_id))),
+        ]),
+        '</section>',
+        _domains_html(parts['domains']),
+        _catalogue_html(parts['catalogue']),
+        _bibliography_html(parts['bibliography']),
+        _document_html(parts['document']),
+        _editions_html(parts['pgp_editions'], parts['fgp_editions']),
+        _pages_html(sys_id, parts['pages']),
+        _images_html(parts['images']),
+        _links_html(sys_id, parts['pages']),
+    ]
+    return '\n'.join(body)
+
+
+def _manuscript_list(manuscripts) -> str:
+    items = []
+    for m in manuscripts:
+        details = [esc(v) for v in (m.title, _library(m.library_code)) if v]
+        items.append(f'<li>{_link(_record_href(m.sys_id), m.shelfmark or m.sys_id)}'
+                     + (' &#8212; <bdi>' + '</bdi> &#8212; <bdi>'.join(details) + '</bdi>' if details else '')
+                     + f' (system number {esc(m.sys_id)})</li>')
+    return '<ul>' + ''.join(items) + '</ul>'
+
+
+_HOW_TO_SEARCH = (
+    '<p>How to search: check the shelfmark against the holding library&#39;s own form of it '
+    '(for example T-S 12.123, ENA 2554.1, Ms. Heb. c 57). To search the catalogue, use the '
+    '<a href="/search">search page</a>, or send POST /api/search with "search_mode": "shelfmark" '
+    '(<a href="/api/docs">the API&#39;s documentation</a>).</p>')
+
+
+# ---------------------------------------------------------------- the routes
+
+def _loading() -> HTMLResponse:
+    return _page('The catalogue is loading',
+                 '<h1>The catalogue is loading</h1><p>The catalogue is still loading.</p>'
+                 '<p>Try again in a few seconds.</p>',
+                 status=503, headers={'Retry-After': LOADING_RETRY_AFTER})
+
+
+def _refused(exc: APIError) -> HTMLResponse:
+    message = str(getattr(exc, 'message', '') or exc)
+    if exc.code == 'rate_limited':
+        message = 'Too many requests. Wait a minute before the next one.'
+    return _page('Too many requests', f'<h1>Too many requests</h1><p>{esc(message)}</p>',
+                 status=exc.http_status, headers=dict(exc.headers or {}))
+
+
+def _catalogue_ready() -> bool:
+    meta_mgr = state.meta_mgr
+    probe = getattr(meta_mgr, 'catalogue_loaded', None)
+    return bool(meta_mgr is not None and probe is not None and probe())
+
+
+def _charge(caller: str):
+    """None, or the page that refuses the request (and its outcome)."""
+    from web import manuscript_limits
+    try:
+        manuscript_limits.charge(caller)
+    except APIError as exc:
+        return _refused(exc), exc.code
+    return None
+
+
+def _capture(caller, started, mode, status, outcome, match, complete) -> None:
+    from web.api_hardening import capture_api_event
+    capture_api_event(endpoint='manuscript', mode=mode, latency_seconds=time.monotonic() - started,
+                      result_count=None, status_code=status,
+                      error_code=outcome if status >= 400 else None, client_ip=caller,
+                      channel='page', outcome=outcome, shelfmark_match=match, record_complete=complete)
+
+
+async def _record_answer(sys_id: str, caller: str, pool: RecordPool):
+    """(response, outcome, record complete)."""
+    if not _catalogue_ready():
+        return _loading(), 'loading', None
+    refused = _charge(caller)
+    if refused:
+        return refused[0], refused[1], None
+    meta_mgr = state.meta_mgr
+    row = meta_mgr.csv_bank.get(sys_id) if CORPUS_SYS_ID_RE.fullmatch(sys_id or '') else None
+    if row is None:
+        body = (f'<h1>No such manuscript</h1><p>The catalogue has no manuscript with the system '
+                f'number {esc(sys_id)}.</p><p>To look a manuscript up by its shelfmark: '
+                f'{RECORD_PATH}?shelfmark=&lt;shelfmark&gt;</p>')
+        return _page('No such manuscript', body, status=404), 'unknown_sys_id', None
+    searcher = state.searcher
+    load_browse_map = getattr(searcher, '_load_browse_map', None) if searcher is not None else None
+    deadline = time.monotonic() + RECORD_DEADLINE_SECONDS
+    parts = await read_parts(manuscript_record.readers(sys_id, load_browse_map), pool, deadline)
+    record = manuscript_record.record_from_row(sys_id, row, parts)
+    title = f'{record.shelfmark or sys_id}: manuscript record'
+    response = _page(title, render_record(record), canonical=SITE_URL + _browse_href(sys_id))
+    return response, 'record', record.complete
+
+
+async def _lookup_answer(query: str, caller: str, pool: RecordPool):
+    """(response, outcome, how the shelfmark matched)."""
+    if not _catalogue_ready():
+        return _loading(), 'loading', None
+    refused = _charge(caller)
+    if refused:
+        return refused[0], refused[1], None
+    text = (query or '').strip()
+    if not text or len(text) > MAX_SHELFMARK_LENGTH:
+        body = ('<h1>Which manuscript?</h1><p>Give a shelfmark, as '
+                f'{RECORD_PATH}?shelfmark=T-S 12.123, or a system number, as '
+                f'{RECORD_PATH}/&lt;system number&gt;.</p>'
+                + (f'<p>A shelfmark is at most {MAX_SHELFMARK_LENGTH} characters.</p>' if text else ''))
+        return _page('Which manuscript?', body, status=400), 'bad_request', None
+    from web.services import resolve_shelfmark
+    try:
+        match = await pool.call(resolve_shelfmark, text, deadline=time.monotonic() + LOOKUP_DEADLINE_SECONDS)
+    except PartUnread as exc:
+        logger.info('shelfmark lookup not finished: %s', exc.reason)
+        body = ('<h1>Try again</h1><p>The lookup could not be finished just now.</p>'
+                '<p>Try again in a few seconds.</p>')
+        return _page('Try again', body, status=503, headers={'Retry-After': BUSY_RETRY_AFTER}), 'lookup_unread', None
+    shown = f'<p>You asked for: <bdi>{esc(text)}</bdi></p>'
+    if match.kind in ('exact', 'catalogue_form', 'alias'):
+        if match.total == 1 and len(match.manuscripts) == 1:
+            response = RedirectResponse(_record_href(match.manuscripts[0].sys_id), status_code=302,
+                                        headers={'Cache-Control': 'no-store', 'X-Robots-Tag': NOINDEX})
+            return response, 'redirect', match.kind
+        verb = 'have' if match.kind == 'exact' else 'match'
+        body = (f'<h1>Manuscripts with the shelfmark <bdi>{esc(text)}</bdi></h1>'
+                f'<p>{match.total} manuscripts {verb} this shelfmark.</p>'
+                + (f'<p>The first {len(match.manuscripts)} are listed.</p>'
+                   if len(match.manuscripts) < match.total else '')
+                + _manuscript_list(match.manuscripts))
+        return _page(f'Shelfmark {text}', body), 'candidates', match.kind
+    body = f'<h1>Shelfmark not found</h1>{shown}<p>No manuscript has exactly this shelfmark.</p>'
+    if match.kind == 'suggestions':
+        body += '<p>Similar shelfmarks:</p>' + _manuscript_list(match.manuscripts) + _HOW_TO_SEARCH
+        return _page('Shelfmark not found', body, status=404), 'suggestions', 'none'
+    return _page('Shelfmark not found', body + _HOW_TO_SEARCH, status=404), 'not_found', 'none'
+
+
+def register_record_routes(app, *, pool: Optional[RecordPool] = None) -> None:
+    """Register both routes on *app* (``web/api.py::init_api_routes``). *pool*: tests only."""
+    from web.api_hardening import _resolve_rate_limit_key
+
+    def chosen_pool() -> RecordPool:
+        return pool or default_pool()
+
+    async def manuscript_record_page(request: Request, sys_id: str) -> Response:
+        started, caller = time.monotonic(), _resolve_rate_limit_key(request)
+        status, outcome, complete = 500, 'error', None
+        try:
+            response, outcome, complete = await _record_answer(sys_id, caller, chosen_pool())
+            status = response.status_code
+            return response
+        finally:
+            _capture(caller, started, 'record', status, outcome, None, complete)
+
+    async def manuscript_lookup_page(request: Request) -> Response:
+        started, caller = time.monotonic(), _resolve_rate_limit_key(request)
+        status, outcome, match = 500, 'error', None
+        try:
+            response, outcome, match = await _lookup_answer(
+                request.query_params.get('shelfmark', ''), caller, chosen_pool())
+            status = response.status_code
+            return response
+        finally:
+            _capture(caller, started, 'shelfmark', status, outcome, match, None)
+
+    app.add_api_route(RECORD_PATH, manuscript_lookup_page, methods=['GET'], include_in_schema=False)
+    app.add_api_route(RECORD_PATH + '/{sys_id}', manuscript_record_page, methods=['GET'],
+                      include_in_schema=False)

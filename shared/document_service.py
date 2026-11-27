@@ -170,7 +170,8 @@ class PgpService:
         """Returns True if the sidecar database connection is active."""
         return self._conn is not None
 
-    def get_document_for_fragment(self, sys_id: str, page_num: int = None) -> Optional[Dict[str, Any]]:
+    def get_document_for_fragment(self, sys_id: str, page_num: int = None, *,
+                                  strict: bool = False) -> Optional[Dict[str, Any]]:
         """
         Get the PGP document associated with a fragment.
 
@@ -190,6 +191,8 @@ class PgpService:
             transcriptions, 'Digital Translation' for translations). The transcription
             field always contains the imported content regardless of doc_relation.
             Future: translations could be offered as a separate version option.
+
+            *strict*: raise when a query fails instead of answering None (a caller that must tell "none" from "could not read": the plain record page); a sidecar that is not there still answers None.
         """
         if not sys_id or not self._conn:
             return None
@@ -230,6 +233,8 @@ class PgpService:
             return doc
 
         except Exception as e:
+            if strict:
+                raise
             logger.error(f"Error getting document for fragment {sys_id}: {e}")
             return None
 
@@ -708,7 +713,7 @@ class PgpService:
             logger.error(f"Error batch fetching PGP page urls: {e}")
             return {}
 
-    def get_pgp_urls_for_pgpids(self, pgpids: List[int]) -> Dict[int, str]:
+    def get_pgp_urls_for_pgpids(self, pgpids: List[int], *, strict: bool = False) -> Dict[int, str]:
         """Batch map ``pgpid -> pgp_url``.
 
         For rows that name one SPECIFIC PGP document rather than a
@@ -720,6 +725,10 @@ class PgpService:
         Returns:
             ``{pgpid: pgp_url}`` for the pgpids with a non-empty url; the
             others are absent, never mapped to ''.
+
+            *strict*: raise when a query fails instead of answering {} (the plain record page,
+            whose PGP credits must not go out without their addresses); a sidecar that is not
+            there still answers {}.
         """
         if not self._conn or not pgpids:
             return {}
@@ -739,6 +748,8 @@ class PgpService:
                         urls[row['pgpid']] = row['pgp_url']
             return urls
         except Exception as e:
+            if strict:
+                raise
             logger.error(f"Error batch fetching PGP urls by pgpid: {e}")
             return {}
 

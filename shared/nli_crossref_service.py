@@ -274,7 +274,7 @@ class NliCrossrefService:
 
     # ── Image Lookup (Phase 30: IMG-01) ─────────────────────────────
 
-    def get_images(self, sys_id: str) -> list[dict]:
+    def get_images(self, sys_id: str, *, strict: bool = False) -> list[dict]:
         """
         Get all image rows for a manuscript by NLI_AlmaId.
 
@@ -286,6 +286,8 @@ class NliCrossrefService:
             image_name, image_source_name, shelfmark.
             Ordered by ImageName (natural page sequence).
             Returns [] if conn is None or sys_id not found.
+
+            *strict*: raise when the query fails instead of answering empty (a caller that must tell "none" from "could not read": the plain record page); a sidecar that is not open still answers empty.
         """
         if self._conn is None:
             return []
@@ -308,6 +310,8 @@ class NliCrossrefService:
                 for row in cursor
             ]
         except Exception as e:
+            if strict:
+                raise
             logger.error(f"NliCrossrefService.get_images error for {sys_id}: {e}")
             return []
 
@@ -359,7 +363,7 @@ class NliCrossrefService:
 
     # ── Folio Image Lookup (Phase 31: IMG-04) ──────────────────────
 
-    def get_folio_images(self, sys_id: str) -> list[dict]:
+    def get_folio_images(self, sys_id: str, *, strict: bool = False) -> list[dict]:
         """
         Get all image rows for a manuscript, enriched with folio labels.
 
@@ -380,8 +384,10 @@ class NliCrossrefService:
             List of dicts with keys: fgp_image_number_id, fgp_number,
             image_name, image_source_name, shelfmark, folio_label.
             Ordered by leaf number then side (recto before verso).
+
+            *strict*: as get_images.
         """
-        images = self.get_images(sys_id)
+        images = self.get_images(sys_id, strict=strict)
         fallback_counter = 0
         for img in images:
             label = parse_folio_label(img.get('image_name', ''))

@@ -300,6 +300,105 @@ def get_oxford_direct_image_url(shelfmark: str = '', page_idx: int = 0, folio_of
     return f"https://hebrew.bodleian.ox.ac.uk/fragments/full/MS_HEB_{letter}_{volume}_{folio_num}{side}.jpg"
 
 # ============================================================================
+# Shelfmark lookup that says how it matched (AI traffic PR 3a)
+# ============================================================================
+
+#: How resolve_shelfmark found its manuscripts. 'exact', 'catalogue_form' and 'alias' name
+#: the manuscripts meant; 'suggestions' are only similar shelfmarks; 'none' found nothing.
+SHELFMARK_MATCH_KINDS = ('exact', 'catalogue_form', 'alias', 'suggestions', 'none')
+SHELFMARK_LOOKUP_LIMIT = 100
+
+
+@dataclass
+class ShelfmarkMatch:
+    kind: str
+    manuscripts: List[ManuscriptInfo] = field(default_factory=list)
+    total: int = 0          # the full count, before the limit cut `manuscripts`
+
+
+def _in_catalogue(meta_mgr, entries) -> list:
+    """The entries with a libraries.csv row. The resolver's index also holds the NLI cache's
+    shelfmarks, and a manuscript known only from there has no record page to open."""
+    return [entry for entry in entries if entry.get('sys_id') in meta_mgr.csv_bank]
+
+
+def _cached_only_count(meta_mgr) -> int:
+    """How many manuscripts the NLI cache holds that libraries.csv does not: at most this many
+    entries of an answer can be dropped by ``_in_catalogue``."""
+    return sum(1 for sys_id, _data in list(meta_mgr.nli_cache.items()) if sys_id not in meta_mgr.csv_bank)
+
+
+def _answer_entries(answer) -> list:
+    if answer.get('sys_id'):
+        return [{'sys_id': answer['sys_id'], 'shelfmark': answer.get('selected_shelfmark') or ''}]
+    return answer.get('options') or []
+
+
+def _match_manuscripts(meta_mgr, entries) -> List[ManuscriptInfo]:
+    found = []
+    for entry in entries:
+        sys_id = entry['sys_id']
+        row = meta_mgr.csv_bank.get(sys_id) or {}
+        found.append(ManuscriptInfo(
+            sys_id=sys_id,
+            shelfmark=entry.get('shelfmark') or row.get('shelfmark', ''),
+            title=entry.get('title') or row.get('title', ''),
+            library_code=row.get('library_code', ''),
+        ))
+    return found
+
+
+def resolve_shelfmark(query: str, limit: int = SHELFMARK_LOOKUP_LIMIT) -> ShelfmarkMatch:
+    """The manuscripts a shelfmark names, and how they matched, in one order:
+
+    1. ``MetadataManager.resolve_catalog_form``: an exact match, or a catalogue form, with the
+       full count (so one record is told from one of several);
+    2. the alias (PR 3b), only where step 1 found nothing;
+    3. only then the old resolver, whose answers are suggestions: a similar shelfmark is
+       never the manuscript meant, even when it is the only one.
+
+    ``search_by_shelfmark`` (Browse, Joins Lab) keeps its own behaviour, where a lone
+    suggestion counts as exact. Blocking (the resolver passes over the whole index): call it
+    off the event loop. Needs a loaded catalogue (``MetadataManager.catalogue_loaded``).
+
+    Only manuscripts with a libraries.csv row are returned, at every step (``_in_catalogue``):
+    the plain record page can serve no other, so an answer naming only the NLI cache's
+    manuscripts counts as no answer, and the count leaves them out.
+    """
+    meta_mgr = state.meta_mgr
+    text = (query or '').strip()
+    if not text or meta_mgr is None:
+        return ShelfmarkMatch('none')
+    answer = meta_mgr.resolve_catalog_form(text, limit=limit)
+    if answer.get('total'):
+        kind = 'exact' if answer.get('tier') == 'exact' else 'catalogue_form'
+        found = _answer_entries(answer)
+        if int(answer['total']) > len(found):
+            # Cut at the limit: the manuscripts left out are filtered and counted too, so the
+            # NLI cache's never fill the cut or the count (a second pass over the index, only
+            # for an answer longer than the limit).
+            found = _answer_entries(meta_mgr.resolve_catalog_form(text, limit=int(answer['total'])))
+        entries = _in_catalogue(meta_mgr, found)
+        if entries:
+            return ShelfmarkMatch(kind, _match_manuscripts(meta_mgr, entries[:limit]), len(entries))
+
+    # --- PR 3b: the alias step goes here -------------------------------------------------
+    # alias_candidates(text) from shared/shelfmark_alias.py, checked together with
+    # meta_mgr.resolve_catalog_forms; only an exact answer is taken, as kind 'alias'. It may
+    # replace only the suggestions below, never an answer of step 1.
+    # ----------------------------------------------------------------------------------------
+
+    # Asked for as many more as the NLI cache could put first, so that after they are dropped
+    # the cut still holds `limit` of the catalogue's own (the resolver builds the whole list
+    # before it cuts it, so a larger limit costs no second pass).
+    old = meta_mgr.resolve_system_by_shelfmark(text, limit=limit + _cached_only_count(meta_mgr))
+    entries = _in_catalogue(meta_mgr, _answer_entries(old))[:limit]
+    if not entries:
+        return ShelfmarkMatch('none')
+    return ShelfmarkMatch('suggestions', _match_manuscripts(meta_mgr, entries), len(entries))
+
+
+# ============================================================================
 # Service Proxy
 # ============================================================================
 

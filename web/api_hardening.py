@@ -773,6 +773,13 @@ def capture_api_event(
     # GPT facade, or either one's background job). None only for a caller that
     # predates the property.
     channel: Optional[str] = None,
+    # The plain record page (web/record_page.py, 2026-11-27): what the request came to
+    # (record, redirect, candidates, suggestions, not_found, loading, unknown_sys_id, ...),
+    # how its shelfmark matched (exact, catalogue_form, alias, none), and whether every part
+    # of the record was read. None on every other endpoint.
+    outcome: Optional[str] = None,
+    shelfmark_match: Optional[str] = None,
+    record_complete: Optional[bool] = None,
 ) -> None:
     """Enqueue a search_api_request PostHog event. Never blocks; never raises.
 
@@ -806,6 +813,9 @@ def capture_api_event(
         # Codex HIGH).
         props['is_synthetic'] = is_synthetic
         props['channel'] = channel
+        props['outcome'] = outcome
+        props['shelfmark_match'] = shelfmark_match
+        props['record_complete'] = record_complete
         event = {
             'event': 'search_api_request',
             'distinct_id': hash_ip(client_ip),

@@ -94,8 +94,20 @@ class TestRobotsTxtSeoGroup:
     def test_group_precedes_sitemap(self, robots_body):
         assert robots_body.index('User-agent: SemrushBot') < robots_body.index('Sitemap:')
 
-    def test_general_allow_group_survives(self, robots_body):
-        assert robots_body.startswith('User-agent: *\nAllow: /\n')
+    def test_general_group_allows_pages_and_refuses_private_paths(self, robots_body):
+        # Read as a crawler reads it (AI traffic PR 3a, second Codex F9). It used to pin the
+        # file's first two lines, `User-agent: *` and `Allow: /`; that layout hid the
+        # disallows from a parser that takes the first matching rule, as Python's does.
+        from urllib.robotparser import RobotFileParser
+        parser = RobotFileParser()
+        parser.parse(robots_body.splitlines())
+        for agent in ('Googlebot', 'SomeNewCrawler/1.0'):
+            assert parser.can_fetch(agent, '/')
+            assert parser.can_fetch(agent, '/browse?sys_id=990001520630205171')
+            for path in ('/api/search', '/admin', '/auth/login', '/lists', '/manuscript/990001520630205171'):
+                assert not parser.can_fetch(agent, path), (agent, path)
+        for agent in SEO_TOOL_ROBOTS_AGENTS:
+            assert not parser.can_fetch(agent, '/browse')
 
     def test_archive_group_survives(self, robots_body):
         # Adding the SEO group must not disturb the pre-existing archive group.

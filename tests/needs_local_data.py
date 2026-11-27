@@ -68,6 +68,7 @@ _PRIVATE = "a record in the private repository"
 _INDEX = "the Tantivy index, found where the apps look for it (tests/real_index.py)"
 _RESEARCH = "same_work_spike/probe/scripts (the research normalizer, gitignored)"
 _RESEARCH_CORPUS = "same_work_spike/probe/scripts and Transcriptions.txt (both gitignored)"
+_RECORD = "the Tantivy index and its browse map, and the FJMS, PGP, FGP and NLI cross-reference sidecars"
 
 # file -> what it needs that CI does not have
 WHOLE_FILES = {
@@ -96,6 +97,7 @@ TESTS = {
     "tests/test_parallels_api.py::test_parallels_locator_round_trip_real": _INDEX,
     "tests/test_responsa_performance.py::TestPerformanceBenchmarks": _INDEX,
     "tests/test_responsa_performance.py::test_exact_search_shows_first_results_within_3s": _INDEX,
+    "tests/test_record_page_real.py::test_the_sample_manuscripts_record_page": _RECORD,
     "tests/test_passage_normalize.py::test_corpus_parity_of_gram_codes": _RESEARCH_CORPUS,
     "tests/test_passage_normalize.py::test_corpus_parity_with_research_normalizer": _RESEARCH_CORPUS,
     "tests/test_passage_normalize.py::test_fixture_parity_with_research_normalizer": _RESEARCH,

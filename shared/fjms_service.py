@@ -890,6 +890,14 @@ def _choose_sidecar(user_path: Optional[str], bundled_path: Optional[str]) -> Op
     return bundled_path
 
 
+def _schema_gap(exc) -> bool:
+    """A missing table or column: the open sidecar's schema has no such part, which no
+    retry will change. get_catalog_detail(strict=True) leaves that part empty, as an older
+    sidecar always has; any other error is a failed read and raises."""
+    return isinstance(exc, sqlite3.OperationalError) and str(exc).startswith(
+        ('no such table', 'no such column'))
+
+
 class FjmsService:
     """Service for accessing FJMS enrichment data from the SQLite sidecar."""
 
@@ -1115,7 +1123,7 @@ class FjmsService:
             logger.error(f"FjmsService.get_version error: {e}")
             return None
 
-    def get_domains(self, sys_id: str) -> list[dict]:
+    def get_domains(self, sys_id: str, *, strict: bool = False) -> list[dict]:
         """
         Get domain classifications for a manuscript.
 
@@ -1125,6 +1133,10 @@ class FjmsService:
         Returns:
             List of dicts with keys: domain, domain_heb, parent_domain, parent_domain_heb.
             Returns [] if conn is None or sys_id not found.
+
+        *strict*: raise when the query fails instead of answering empty (a caller that must
+        tell "none" from "could not read": the plain record page). A sidecar that is not
+        open still answers empty; the caller asks is_available() for that.
         """
         if self._conn is None:
             return []
@@ -1144,6 +1156,8 @@ class FjmsService:
                 for row in cursor
             ]
         except Exception as e:
+            if strict:
+                raise
             logger.error(f"FjmsService.get_domains error for {sys_id}: {e}")
             return []
 
@@ -3611,12 +3625,16 @@ class FjmsService:
     # Sentinel CopyDate values that should be treated as None
     _SENTINEL_DATES = frozenset(('0', '-99', '-1', '0.0', '-99.0', '-1.0', ''))
 
-    def get_catalog_records(self, sys_id: str) -> list[dict]:
+    def get_catalog_records(self, sys_id: str, *, strict: bool = False) -> list[dict]:
         """Get all non-empty catalog records for a manuscript.
 
         Returns list of dicts. Filters out completely empty records and
         deduplicates by (textual_frame_eng, copy_date, title) tuple.
         Sentinel CopyDate values (0, -99, -1) are normalized to None.
+
+        *strict*: raise when the query fails instead of answering empty (a caller that must
+        tell "none" from "could not read": the plain record page). A sidecar that is not
+        open still answers empty; the caller asks is_available() for that.
         """
         if self._conn is None:
             return []
@@ -3699,6 +3717,8 @@ class FjmsService:
 
             return results
         except Exception as e:
+            if strict:
+                raise
             logger.error(f"FjmsService.get_catalog_records error for {sys_id}: {e}")
             return []
 
@@ -3707,7 +3727,7 @@ class FjmsService:
     # Reference module-level constant for backward compatibility
     _GENERIC_SOURCE_NAMES = GENERIC_SOURCE_NAMES
 
-    def get_bibliography(self, sys_id: str) -> list[dict]:
+    def get_bibliography(self, sys_id: str, *, strict: bool = False) -> list[dict]:
         """
         Get bibliography entries for a manuscript.
 
@@ -3725,6 +3745,10 @@ class FjmsService:
             catalog_acronym, comment, note_for_display, catalog_entry.
             Extended fields are None when sidecar lacks extended columns.
             Returns [] if conn is None, sys_id not found, or table missing.
+
+        *strict*: raise when the query fails instead of answering empty (a caller that must
+        tell "none" from "could not read": the plain record page). A sidecar that is not
+        open still answers empty; the caller asks is_available() for that.
         """
         if self._conn is None:
             return []
@@ -3775,10 +3799,12 @@ class FjmsService:
                 results.append(entry)
             return results
         except Exception as e:
+            if strict:
+                raise
             logger.error(f"FjmsService.get_bibliography error for {sys_id}: {e}")
             return []
 
-    def get_catalog_refs(self, sys_id: str) -> list[dict]:
+    def get_catalog_refs(self, sys_id: str, *, strict: bool = False) -> list[dict]:
         """
         Get catalog cross-references for a manuscript.
 
@@ -3792,6 +3818,10 @@ class FjmsService:
             List of dicts with keys: cat_acronym, catalog_author,
             catalog_title, catalog_entry, is_source.
             Returns [] if conn is None, sys_id not found, or table missing.
+
+        *strict*: raise when the query fails instead of answering empty (a caller that must
+        tell "none" from "could not read": the plain record page). A sidecar that is not
+        open still answers empty; the caller asks is_available() for that.
         """
         if self._conn is None:
             return []
@@ -3812,6 +3842,8 @@ class FjmsService:
                 for row in cursor
             ]
         except Exception as e:
+            if strict:
+                raise
             logger.error(f"FjmsService.get_catalog_refs error for {sys_id}: {e}")
             return []
 
@@ -3883,7 +3915,7 @@ class FjmsService:
             logger.error(f"FjmsService.get_catalog_source_counts error: {e}")
             return {}
 
-    def get_catalog_detail(self, sys_id: str) -> dict:
+    def get_catalog_detail(self, sys_id: str, *, strict: bool = False) -> dict:
         """
         Get structured catalog detail for the dialog display.
 
@@ -3908,6 +3940,14 @@ class FjmsService:
                     {"heb": str, "eng": str}
                 - mentions: dict mapping UnitCatalogRecId -> list of
                     {"mention_type": str, "mention": str, "mention_desc": str}
+
+        *strict*: raise when any of its queries fails instead of leaving that part empty
+        (the plain record page). The records' query always counts. For the parts after it,
+        a missing table or column is this sidecar's schema, not a failed read (``_schema_gap``):
+        the part stays empty, as it always has. The sidecar in production (5.1.0) keys
+        catalog_sizes by shelfmark, with no UnitCatalogRecId, so its sizes are never read
+        here. The free descriptions' fallback query for an older sidecar is not a failure
+        either; only its own failure raises.
         """
         empty = {
             "records": [],
@@ -3923,7 +3963,7 @@ class FjmsService:
             return empty
 
         # 1. Catalog records
-        records = self.get_catalog_records(sys_id)
+        records = self.get_catalog_records(sys_id, strict=strict)
 
         # 2. Running titles
         running_titles = {}
@@ -3942,6 +3982,8 @@ class FjmsService:
                     "comment": row["Comment"],
                 })
         except Exception as e:
+            if strict and not _schema_gap(e):
+                raise
             logger.debug(f"FjmsService.get_catalog_detail running_titles error for {sys_id}: {e}")
 
         # 3. Sizes (v1.0.0 schema: SizeX_cm/SizeY_cm; dict keys preserved for backward compat)
@@ -3963,6 +4005,8 @@ class FjmsService:
                     "inner_size_y": row["InnerSizeY_cm"],
                 })
         except Exception as e:
+            if strict and not _schema_gap(e):
+                raise
             logger.debug(f"FjmsService.get_catalog_detail sizes error for {sys_id}: {e}")
 
         # 4. Fields (grouped by UnitCatalogRecId then FieldCategory)
@@ -3985,6 +4029,8 @@ class FjmsService:
                     "value_heb": row["FieldValueHeb"],
                 })
         except Exception as e:
+            if strict and not _schema_gap(e):
+                raise
             logger.debug(f"FjmsService.get_catalog_detail fields error for {sys_id}: {e}")
 
         # 5. Free descriptions (deduplicated by source_name + text)
@@ -4008,8 +4054,11 @@ class FjmsService:
                     "source_name": row["SourceName"],
                     "source_name_heb": row["SourceNameHeb"],
                 })
-        except Exception:
-            # Fallback: old sidecar without SourceName columns
+        except Exception as first_error:
+            # Fallback: old sidecar without SourceName columns. Under strict only a schema gap
+            # gets it: any other failure would have the descriptions lose their sources unseen.
+            if strict and not _schema_gap(first_error):
+                raise
             free_descriptions = []
             seen_descs = set()
             try:
@@ -4030,6 +4079,8 @@ class FjmsService:
                         "source_name_heb": None,
                     })
             except Exception as e:
+                if strict and not _schema_gap(e):
+                    raise
                 logger.debug(f"FjmsService.get_catalog_detail free_desc error for {sys_id}: {e}")
 
         # 6. Full texts (v4.0.0+, may not exist in older sidecars)
@@ -4049,6 +4100,8 @@ class FjmsService:
                         "rowid": row["rowid"],
                     })
         except Exception as e:
+            if strict and not _schema_gap(e):
+                raise
             logger.debug(f"FjmsService.get_catalog_detail full_texts error for {sys_id}: {e}")
 
         # 7. Detailed textual frames (v4.0.0+, may not exist in older sidecars)
@@ -4068,6 +4121,8 @@ class FjmsService:
                     "eng": row["TextualFrameEng"],
                 })
         except Exception as e:
+            if strict and not _schema_gap(e):
+                raise
             logger.debug(f"FjmsService.get_catalog_detail textual_frames error for {sys_id}: {e}")
 
         # 8. Mentions (v4.0.0+, may not exist in older sidecars)
@@ -4088,6 +4143,8 @@ class FjmsService:
                     "mention_desc": row["MentionDesc"],
                 })
         except Exception as e:
+            if strict and not _schema_gap(e):
+                raise
             logger.debug(f"FjmsService.get_catalog_detail mentions error for {sys_id}: {e}")
 
         return {

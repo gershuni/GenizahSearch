@@ -119,9 +119,22 @@ def _is_public_image_route(path: str) -> bool:
     return bool(_PUBLIC_IMAGE_ROUTE_RE.fullmatch(path))
 
 
+# The plain record page (web/record_page.py) and everything under it. Its readers are mostly
+# agents without cookies: a session would give each request a fresh cookie (GS-22). Session-free,
+# but NOT a cacheable asset: every request must reach the server, to be counted against the
+# manuscript-details budget (the page sends Cache-Control: no-store). A literal, like the paths
+# above, so this module does not import the page; tests/test_record_page_policy.py pins it.
+_RECORD_PAGE_PATH = '/manuscript'
+
+
+def _is_record_page_path(path: str) -> bool:
+    """``/manuscript`` and every path under it; never ``/manuscripts``."""
+    return path == _RECORD_PAGE_PATH or path.startswith(_RECORD_PAGE_PATH + '/')
+
+
 def _skips_session(path: str) -> bool:
     return (_is_public_cacheable_asset_path(path) or _is_session_free_path(path)
-            or _is_public_image_route(path))
+            or _is_public_image_route(path) or _is_record_page_path(path))
 
 
 class _CacheSafeSessionMiddleware(_StarletteSessionMiddleware):

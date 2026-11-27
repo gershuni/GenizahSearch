@@ -843,6 +843,11 @@ class MetadataManager:
         # Load codicological parts after CSV is ready
         self.codico_mgr.load(csv_bank=self.csv_bank)
 
+    def catalogue_loaded(self) -> bool:
+        """True once libraries.csv has been read to the end. Until then a sys_id or a
+        shelfmark missing from csv_bank may simply not have been reached yet."""
+        return bool(self._csv_bank_loaded)
+
     def corpus_sys_ids(self, timeout: float = 30.0) -> frozenset:
         """Every corpus sys_id of libraries.csv: the universe of the catalogue
         criteria and of Catalog Browse (docs/plans/CATALOGUE_CRITERIA_PLAN.md,

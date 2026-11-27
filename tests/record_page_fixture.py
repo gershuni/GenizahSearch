@@ -1,0 +1,236 @@
+# -*- coding: utf-8 -*-
+"""Small sidecars and a small catalogue for the plain record page's tests.
+
+The databases are real SQLite files read through the real services
+(``FjmsService``, ``PgpService``, ``NliCrossrefService``), so a failure made in a
+database (a missing table) reaches the page the way a production failure would.
+FGP has no fixture database: its service is replaced by ``FgpStub``, since no test
+here is about FGP's own reading.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+from types import SimpleNamespace
+
+SYS = '990000000010205171'        # the full record
+SYS_DATED = '990000000020205171'  # a catalogue record with a real date and place
+SYS_BARE = '990000000030205171'   # in the catalogue, in no sidecar
+SYS_PLACEHOLDER = '990000000040205171'  # CopyDate -99 only
+
+# PR 3-0's markers (tests/render_smoke/test_browse_head_escaping.py): inert, never script.
+PROBE = '<i id=probe>'
+HOSTILE = '</script><i id=probe>"'
+
+CATALOGUE = {
+    SYS: ('L-G Bib.VII.37', 'CUL', 'Bible [Text]', ['L-G Bib.VII.37', 'Ms. Bib. VII 37']),
+    SYS_DATED: ('T-S 12.123', 'CUL', 'A dated letter', ['T-S 12.123']),
+    SYS_BARE: ('ENA 2554.1', 'JTS', '', ['ENA 2554.1']),
+    SYS_PLACEHOLDER: ('T-S 16.1', 'CUL', '', ['T-S 16.1']),
+    # Two records that share one shelfmark, and a lone one for the suggestion case.
+    '990000000050205171': ('T-S AS 99.1', 'CUL', 'First of two', ['T-S AS 99.1']),
+    '990000000060205171': ('T-S AS 99.1', 'CUL', 'Second of two', ['T-S AS 99.1']),
+    '990000000070205171': ('ZZ 12.34', 'CUL', 'The only ZZ', ['ZZ 12.34']),
+    # A catalogue form (zero-padded, library named) resolves to this one.
+    '990000000080205171': ('T-S K8.26', 'CUL', 'Catalogue form target',
+                           ['Cambridge University Library Ms. T-S K 8.26', 'Ms. T-S K 8.26', 'T-S K8.26']),
+    '990000000090205171': ('T-S 12.124', 'CUL', '', ['Cambridge University Library Ms. T-S 12.124', 'T-S 12.124']),
+    '990000000100205171': ('T-S 12.125', 'CUL', '', ['Cambridge University Library Ms. T-S 12.125', 'T-S 12.125']),
+}
+
+
+def bank(rows=CATALOGUE):
+    return {sid: {'shelfmark': shelf, 'title': title, 'library_code': code,
+                  'oxford_part_id': '', 'call_numbers_raw': list(calls)}
+            for sid, (shelf, code, title, calls) in rows.items()}
+
+
+def manager(rows=CATALOGUE, loaded=True):
+    """A MetadataManager over *rows*, as tests/test_catalog_shelfmark.py builds one."""
+    from shared.metadata_manager import MetadataManager
+    mm = MetadataManager.__new__(MetadataManager)
+    mm.csv_bank = bank(rows)
+    mm._csv_bank_loaded = loaded
+    mm._csv_bank_done = threading.Event()
+    mm.nli_cache = {}
+    mm._shelfmark_index = None
+    mm._shelfmark_search_index = None
+    mm._nli_shelfmark_forms = {}
+    return mm
+
+
+PAGES = {
+    SYS: [
+        {'p_num': 1, 'uid': 'IE168665369_P000001_FL168665371',
+         'full_header': f'{SYS}_IE168665369_P000001_FL168665371', 'ie_id': 'IE168665369'},
+        {'p_num': 2, 'uid': 'IE168665369_P000002_FL168665372',
+         'full_header': f'{SYS}_IE168665369_P000002_FL168665372', 'ie_id': 'IE168665369'},
+        # A page whose locator holds no library image id: it gets no image address.
+        {'p_num': 3, 'uid': 'X_PAGE_3', 'full_header': f'{SYS}_X_PAGE_3', 'ie_id': 'IE168665369'},
+    ],
+}
+
+
+def searcher(pages=PAGES):
+    return SimpleNamespace(_load_browse_map=lambda: pages)
+
+
+def make_fjms(path, *, drop=()):
+    """The FJMS sidecar; *drop* names tables to leave out, so their queries raise
+    sqlite3.OperationalError ("no such table") inside the database call."""
+    conn = sqlite3.connect(path)
+    tables = {
+        'domains': "CREATE TABLE domains (AlmaId TEXT, Domain TEXT, DomainHeb TEXT, "
+                   "ParentDomain TEXT, ParentDomainHeb TEXT)",
+        'catalog': "CREATE TABLE catalog (AlmaId TEXT, UnitCatalogRecId INTEGER, Title TEXT, "
+                   "TitleHeb TEXT, AuthorText TEXT, CopyDate TEXT, CopyPlace TEXT, "
+                   "TextualFrameHeb TEXT, TextualFrameEng TEXT, SourceName TEXT, SourceNameHeb TEXT, "
+                   "NumFolio REAL, NumBifolio REAL, NumColumn TEXT, NumRow TEXT, "
+                   "GenizahTitleOrgTitle TEXT, GenizahTitleEngTitle TEXT)",
+        'catalog_running_titles': "CREATE TABLE catalog_running_titles (AlmaId TEXT, "
+                                  "UnitCatalogRecId INTEGER, RunningTitle TEXT, Comment TEXT)",
+        'catalog_sizes': "CREATE TABLE catalog_sizes (AlmaId TEXT, UnitCatalogRecId INTEGER, "
+                         "SizeX_cm REAL, SizeY_cm REAL, InnerSizeX_cm REAL, InnerSizeY_cm REAL)",
+        'catalog_fields': "CREATE TABLE catalog_fields (AlmaId TEXT, UnitCatalogRecId INTEGER, "
+                          "FieldCategory TEXT, FieldValue TEXT, FieldValueHeb TEXT)",
+        'catalog_free_desc': "CREATE TABLE catalog_free_desc (AlmaId TEXT, SignatureId INTEGER, "
+                             "FreeDesc TEXT, SourceName TEXT, SourceNameHeb TEXT)",
+        'catalog_full_texts': "CREATE TABLE catalog_full_texts (AlmaId TEXT, SignatureId INTEGER, "
+                              "FullText TEXT)",
+        'catalog_textual_frames': "CREATE TABLE catalog_textual_frames (AlmaId TEXT, "
+                                  "UnitCatalogRecId INTEGER, TextualFrameHeb TEXT, TextualFrameEng TEXT)",
+        'catalog_mentions': "CREATE TABLE catalog_mentions (AlmaId TEXT, UnitCatalogRecId INTEGER, "
+                            "MentionType TEXT, Mention TEXT, MentionDesc TEXT)",
+        'bibliography': "CREATE TABLE bibliography (AlmaId TEXT, RunningTitle TEXT, TitleYear TEXT, "
+                        "TitleAcronym TEXT, MentionPage TEXT, FromPage TEXT, ToPage TEXT, Volume TEXT, "
+                        "MentionType TEXT, TranscriptionType TEXT, TranslationType TEXT, ArticleName TEXT, "
+                        "ArticleAuthorEng TEXT, ArticleAuthorHeb TEXT, CatalogAcronym TEXT)",
+        'catalog_refs': "CREATE TABLE catalog_refs (AlmaId TEXT, CatAcronym TEXT, CatalogAuthor TEXT, "
+                        "CatalogTitle TEXT, CatalogEntry TEXT, IsSource TEXT)",
+        'meta': "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    }
+    for name, ddl in tables.items():
+        if name not in drop:
+            conn.execute(ddl)
+    rows = {
+        'domains': [(SYS, 'Bible: Texts', 'מקרא', 'Bible: Texts and Translations', None)],
+        'catalog': [
+            (SYS, 900374, None, None, None, '-99', None, None, None,
+             'CUL Genizah Research Unit (10/2015) Catalog', None, 2.0, 1.0, None, '18', None, None),
+            (SYS, 5923202, None, None, None, None, None, None, ' [$Bible$]: I Chronicles 3:8 - 15',
+             'Davis II Catalog', None, 2.0, None, '2', '18', 'מקרא [טקסט]', 'Bible [Text]'),
+            (SYS_DATED, 700, 'A letter', None, None, '1150', 'Fustat', None, None,
+             'Dated Catalog', None, 1.0, None, None, None, None, None),
+            (SYS_PLACEHOLDER, 800, 'Placeholder date', None, None, '-99', None, None, None,
+             'Some Catalog', None, None, None, None, None, None, None),
+        ],
+        'catalog_running_titles': [(SYS, 5923202, '1 Chronicles 3:8-15', None)],
+        'catalog_sizes': [(SYS, 5923202, 22.7, 28.5, None, None)],
+        'catalog_fields': [
+            (SYS, 5923202, 'FragmentMaterial', 'Vellum', 'קלף'),
+            (SYS, 5923202, 'TypeOfVocalization', 'Babylonian', 'בבלי'),
+            (SYS, 5923202, 'TypeOfScript', 'Hebrew', 'עברי'),
+            (SYS, 5923202, 'GenizahLanguages', 'Hebrew', 'עברית'),
+            (SYS, 5923202, 'FragmentStatus', 'Rubbed', None),
+            (SYS, 5923202, 'FragmentMaterial', HOSTILE, None),
+        ],
+        'catalog_free_desc': [(SYS, 1, 'Simple Babylonian vocalisation.',
+                               'CUL Genizah Research Unit (10/2015) Catalog', None)],
+        'catalog_full_texts': [(SYS, 2, 'Vellum; 22.7cm. x 28.5cm.; 2 columns; 18 lines.')],
+        'catalog_textual_frames': [(SYS, 5923202, None, '[Bible]: I Chronicles 3:8 - 15')],
+        'bibliography': [(SYS, 'Zeitschrift fur die alttestamentliche Wissenschaft', None, 'ZAW',
+                          'plate 69', '113-137', None, '1928, 46', 'Discussion', None, None,
+                          'Die hebraischen Bibelhandschriften aus Babylonien', 'Kahle, Paul', None, None)],
+        'meta': [('version', '5.0.0')],
+    }
+    for name, values in rows.items():
+        if name in drop:
+            continue
+        marks = ','.join('?' * len(values[0]))
+        conn.executemany(f'INSERT INTO {name} VALUES ({marks})', values)
+    conn.commit()
+    conn.close()
+    return str(path)
+
+
+def make_pgp(path, *, drop=()):
+    conn = sqlite3.connect(path)
+    if 'documents' not in drop:
+        conn.execute("CREATE TABLE documents (pgpid INTEGER PRIMARY KEY, shelfmark_combined TEXT, "
+                     "document_type TEXT, tags TEXT, doc_date_original TEXT, doc_date_standard TEXT, "
+                     "inferred_date_display TEXT, description TEXT, transcription TEXT, "
+                     "transcription_source TEXT, pgp_url TEXT, doc_relation TEXT)")
+        conn.execute("INSERT INTO documents VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                     (4321, 'T-S 12.123', 'Letter', json.dumps(['trade']), '5 Elul 1150',
+                      '1150-08-01', None, 'A merchant writes about pepper.', 'THE TRANSCRIPTION TEXT',
+                      'PGP', 'https://geniza.princeton.edu/en/documents/4321/', 'Digital Edition'))
+    if 'document_fragments' not in drop:
+        conn.execute("CREATE TABLE document_fragments (id INTEGER PRIMARY KEY, document_id INTEGER, "
+                     "sys_id TEXT, shelfmark TEXT, sequence_order INTEGER, page_info TEXT)")
+        conn.execute("INSERT INTO document_fragments VALUES (1, 4321, ?, 'T-S 12.123', 1, NULL)",
+                     (SYS_DATED,))
+    if 'document_sources' not in drop:
+        conn.execute("CREATE TABLE document_sources (id INTEGER PRIMARY KEY, pgpid INTEGER, "
+                     "source_scholar TEXT, doc_relation TEXT, language TEXT, content TEXT, "
+                     "source_url TEXT, sequence_order INTEGER, sections TEXT)")
+        conn.execute("INSERT INTO document_sources VALUES (1, 4321, 'S. D. Goitein', 'Digital Edition', "
+                     "'Hebrew', 'EDITION TEXT', 'https://example.org/goitein', 1, NULL)")
+        conn.execute("INSERT INTO document_sources VALUES (2, 4321, 'A. Translator', 'Digital Translation', "
+                     "'English', 'TRANSLATION TEXT', NULL, 2, NULL)")
+    conn.commit()
+    conn.close()
+    return str(path)
+
+
+def make_nli(path, *, drop=()):
+    conn = sqlite3.connect(path)
+    if 'nli_images' not in drop:
+        conn.execute("CREATE TABLE nli_images (NLI_AlmaId TEXT, FGPImageNumberId TEXT, FGPNumber TEXT, "
+                     "ImageName TEXT, ImageSourceName TEXT, Shelfmark TEXT)")
+        conn.executemany("INSERT INTO nli_images VALUES (?,?,?,?,?,?)", [
+            (SYS, '490066', 'C90066', 'West_Coll_BIB_VII_37__L1F0B0S1', 'WJ_1', 'L-G Bib.VII.37'),
+            (SYS, '490067', 'C90067', 'West_Coll_BIB_VII_37__L1F0B0S2', 'WJ_2', 'L-G Bib.VII.37'),
+        ])
+    conn.commit()
+    conn.close()
+    return str(path)
+
+
+# FGP's chooser rows for the dated record: an edition and a translation, each with its
+# per-language credit (shared/fgp_service.py::pick_fgp_credit).
+FGP_ROWS = {
+    SYS_DATED: [
+        {'id': 7, 'doc_relation': 'Edition', 'language': 'Judeo-Arabic', 'folio_label': '1r',
+         'source_credit_en': 'Edited by FGP editor E.', 'source_credit_he': 'בעריכת העורך', 'content': 'FGP TEXT'},
+        {'id': 8, 'doc_relation': 'Translation', 'language': 'Hebrew',
+         'source_credit_en': 'Translated by FGP translator T.', 'content': 'FGP TRANSLATION TEXT'},
+    ],
+}
+
+
+class FgpStub:
+    """FGP's service, available, with the chooser rows of FGP_ROWS (no FGP database here)."""
+
+    def is_available(self):
+        return True
+
+    def get_fgp_sources_for_fragment(self, sys_id, *, strict=False):
+        return [dict(row) for row in FGP_ROWS.get(sys_id, [])]
+
+
+def install_sidecars(monkeypatch, tmp_path, *, fjms_drop=(), pgp_drop=(), nli_drop=()):
+    """Point the four sidecar singletons at fixture databases for one test."""
+    import shared.document_service as pgp_mod
+    import shared.fgp_service as fgp_mod
+    import shared.fjms_service as fjms_mod
+    import shared.nli_crossref_service as nli_mod
+    fjms = fjms_mod.FjmsService(db_path=make_fjms(tmp_path / 'fjms.db', drop=fjms_drop), thread_safe=True)
+    pgp = pgp_mod.PgpService(db_path=make_pgp(tmp_path / 'pgp.db', drop=pgp_drop), thread_safe=True)
+    nli = nli_mod.NliCrossrefService(db_path=make_nli(tmp_path / 'nli.db', drop=nli_drop), thread_safe=True)
+    monkeypatch.setattr(fjms_mod, '_default_service', fjms)
+    monkeypatch.setattr(pgp_mod, '_default_service', pgp)
+    monkeypatch.setattr(nli_mod, '_default_service', nli)
+    monkeypatch.setattr(fgp_mod, '_default_service', FgpStub())
+    monkeypatch.setenv('FGP_TRANSCRIPTIONS_ENABLED', '1')
+    return SimpleNamespace(fjms=fjms, pgp=pgp, nli=nli)

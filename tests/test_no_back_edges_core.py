@@ -136,6 +136,7 @@ EXTRACTED_MODULES = [
     "shared/local_indexer_rtl.py",
     "shared/local_sys_id.py",
     "shared/manuscript_details.py",
+    "shared/manuscript_record.py",     # 2026-11-27: the plain record page's record (AI traffic PR 3a)
     "shared/nli_circuit_breaker.py",
     "shared/nli_crossref_service.py",
     "shared/nli_fetch.py",

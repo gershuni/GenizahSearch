@@ -1409,6 +1409,23 @@ What a `/browse` address may put in the page's head: its `sys_id` and `shelfmark
 - **Function** `breadcrumb_data` — Home > Browse > the manuscript, as BreadcrumbList data
 - **Function** `manuscript_data` — the Manuscript data; `holdingArchive` only when the library is known
 
+## web/record_page.py
+
+The plain record page (AI traffic PR 3a, 2026-11-27): `/manuscript/<sys_id>` and `/manuscript?shelfmark=<text>`, ordinary HTML with no JavaScript, every fact visible text. Registered from `web/api.py::init_api_routes`. Tests: `tests/test_record_page.py`, `tests/test_record_page_limits.py`, `tests/test_record_page_policy.py`, `tests/test_record_readers_strict.py`, `tests/test_record_page_real.py` (local data).
+- **Function** `register_record_routes(app, pool=None)` — both routes, `async`; one `capture_api_event` per request (`outcome`, `shelfmark_match`, `record_complete`)
+- **Class** `RecordPool` — bounded admission over a small thread pool: a place is given back only when the call really ends (the rule of `shared/browse_service.py`); `call(func, *args, deadline=)` raises `PartUnread('no_place' | 'late')`; `running`
+- **Constant** `RECORD_DEADLINE_SECONDS` (1 s, the wait for a place included) / `LOOKUP_DEADLINE_SECONDS` (2 s) / `POOL_PLACES` (8)
+- **Function** `read_parts(calls, pool, deadline)` — every part under one deadline; a late, failed or unplaced part is unread ("Could not be read just now")
+- **Function** `render_record(record)` — the record's HTML, every value through `esc` (`html.escape`); "The catalogue records give no date of copying." only after a catalogue read that succeeded
+- Outcomes: one manuscript redirects (302); several 200; similar shelfmarks or none 404 ("No manuscript has exactly this shelfmark."); catalogue not read to the end 503 + Retry-After; unknown sys_id 404; a lookup that misses its deadline 503 + Retry-After. Every answer `Cache-Control: no-store` and `X-Robots-Tag: noindex, noarchive`
+
+## web/manuscript_limits.py
+
+The manuscript-details counters' one owner (2026-11-27), spent by the details route (`web/chatgpt_details.py`) and the plain record page: `MINUTE_LIMITER` (30 a minute, `SEARCH_API_RATE_LIMIT` over it) and `DAILY_BUDGET` (`MANUSCRIPT_DETAILS_DAILY_LIMIT`, 2,000).
+- **Function** `charge(caller)` — the minute limiter, then the day's budget; raises `APIError` 429 with Retry-After
+- **Function** `make_details_daily_budget` — the budget's construction (also exported from `web/chatgpt_details.py`)
+- **Function** `reset_for_tests` — called by an autouse fixture in `tests/conftest.py`
+
 ## web/ux_timing.py
 
 User-perceived latency, measured in the browser (PostHog `ux_timing`, 2026-10-20). Browser side: `web/static/js/ux_timing.js`; env: `UX_TIMING_ENABLED`, `UX_TIMING_SAMPLE_RATE`. Event v2 (2026-11-22): `img_final` / `img_full_ms` / `img_source`, the image the reader ends up seeing (`sharpState` follows the selector across redraws).
@@ -1582,6 +1599,20 @@ corruption, not a silent drop.
 a hand-rolled pattern lacking a `sys-id-pattern-exempt: <reason>` annotation, pins each
 migrated site to the shared object, and pins the never-match-LOCAL property.
 `scripts/check_sys_id_prefixes.py` re-measures which prefixes the corpus actually contains.
+
+## shared/manuscript_record.py
+
+One manuscript's record from the local sources, for the plain record page (`web/record_page.py`, AI traffic PR 3a, 2026-11-27). Pure data: no web framework, no event loop.
+- **Constant** `PART_NAMES` — the record's eight parts in page order: domains, catalogue, bibliography, document, pgp_editions, fgp_editions, pages, images
+- **Function** `readers(sys_id, load_browse_map)` — {part: a call with no arguments}; each uses the strict form of its source's reader (`strict=True`), so a failed query raises; a source not open raises `SourceUnavailable`
+- **Function** `read_pages` — the browse map's pages (locator, number, volume, image id); an empty or missing map is no answer, never "no pages"
+- **Function** `page_image_id(uid)` — the FL number of an `IE…_P…_FL…` locator, else None: the only source of an image address (pages and recorded images are never paired)
+- **Function** `read_document` — the one PGP document `get_document_for_fragment` selects, `DOCUMENT_FIELDS` only (never its transcription)
+- **Function** `copying_gaps(detail)` — (no date, no place) over the catalogue records; for a part that was read only
+- **Function** `catalogue_units(detail)` — the detail grouped by catalogue record, fields under `FIELD_LABELS`
+- **Function** `automatic_transcription_credit` / `edition_credit(row, provider)` — the credits, from `shared/transcription_credits.py::resolve_transcription_credit` with the version chooser's fields: MiDRASH for the index's pages; PGP (scholar, PGP address from `read_pgp_editions`) and FGP (`pick_fgp_credit`) for each edition or translation
+- **Function** `citation_text` / `size_text` / `number_text` — one line of text for a bibliography row / a size / a number
+- **Class** `Part`, `ManuscriptRecord` (`complete`: every part read) — `record_from_row(sys_id, row, parts)`
 
 ## shared/search_mode_examples.py
 

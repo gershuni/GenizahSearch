@@ -13,6 +13,14 @@ from fastapi.responses import JSONResponse, Response
 from shared.manuscript_details import SECTIONS, load_section
 from web.api_hardening import API_CHANNEL_SCOPE_KEY
 from web.chatgpt_pagination import MCP_PAGE_BYTES, mcp_escaped_size
+# The counters have one owner, shared with the plain record page; the names are kept here
+# for the callers that import them from this module.
+from web.manuscript_limits import (  # noqa: F401
+    DETAILS_DAILY_LIMIT_DEFAULT,
+    DETAILS_DAILY_LIMIT_ENV,
+    DETAILS_DAILY_LIMIT_MESSAGE,
+    make_details_daily_budget,
+)
 
 MAX_SECTION_BYTES = 1024 * 1024
 MAX_CACHE_BYTES = 8 * 1024 * 1024
@@ -54,31 +62,16 @@ def load_web_section(sys_id, section):
     return load_section(sys_id, section)
 
 
-DETAILS_DAILY_LIMIT_ENV = 'MANUSCRIPT_DETAILS_DAILY_LIMIT'
-DETAILS_DAILY_LIMIT_DEFAULT = 2000
-DETAILS_DAILY_LIMIT_MESSAGE = (
-    'Daily manuscript-details budget for this address reached. Bulk downloading is not '
-    'permitted (https://genizahsearch.com/terms); for full-corpus research access, use '
-    'https://genizahsearch.com/support.')
-
-
-def make_details_daily_budget():
-    """Per-address trailing-24 h budget for this route only, apart from the search budget.
-
-    Owner decision D3 (2026-11-27): one client fetched 54,044 details in 14 days under the
-    30-a-minute limiter. MCP calls reach this same handler with the visitor's address
-    (web/mcp_server.py), so they count here too; MCP initialize and tools/list never reach it.
-    """
-    from web.api_hardening import DailyBudget
-    return DailyBudget(default_limit=DETAILS_DAILY_LIMIT_DEFAULT, env_var=DETAILS_DAILY_LIMIT_ENV,
-                       message=DETAILS_DAILY_LIMIT_MESSAGE)
-
-
 def register_manuscript_details(app, owner, loader=load_web_section, limiter=None, daily_budget=None):
+    """*limiter* / *daily_budget*: tests only. By default the route spends the counters it
+    shares with the plain record page (web/manuscript_limits.py)."""
+    from web import manuscript_limits
     cache = OrderedDict()
     active = {}
+    if limiter is None:
+        limiter = manuscript_limits.MINUTE_LIMITER
     if daily_budget is None:
-        daily_budget = make_details_daily_budget()
+        daily_budget = manuscript_limits.DAILY_BUDGET
 
     def error(code, message, status, headers=None):
         return JSONResponse({'error': {'code': code, 'message': message}}, status_code=status,
@@ -96,18 +89,13 @@ def register_manuscript_details(app, owner, loader=load_web_section, limiter=Non
             active.pop(key, None)
 
     async def details(request: Request):
-        nonlocal limiter
         caller = owner(request)
         if isinstance(caller, Response):
             return caller
         from shared.api_errors import APIError
-        if limiter is None:
-            from web.api_hardening import RateLimiter
-            limiter = RateLimiter(default_limit=30)
         try:
-            limiter.check(caller)
-            # After the minute limiter: a request refused for its rate spends no daily budget.
-            daily_budget.check(caller)
+            # The minute limiter first: a request refused for its rate spends no daily budget.
+            manuscript_limits.charge(caller, limiter=limiter, daily_budget=daily_budget)
         except APIError as exc:
             return error(exc.code, str(exc), exc.http_status, getattr(exc, 'headers', {}))
         query = request.query_params

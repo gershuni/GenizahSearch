@@ -46,6 +46,33 @@ SEO_TOOL_ROBOTS_AGENTS = (
     'ShapBot',
 )
 
+# The plain record page (web/record_page.py, AI traffic PR 3a) and everything under it.
+# robots.txt lets only the fetchers that act on a person's request at it (owner,
+# 2026-11-27): the sources' terms for passing their texts on have not been checked. It is
+# never indexed, and the archive crawlers are refused it at run time too.
+RECORD_PAGE_PATH = '/manuscript'
+
+# The paths every group of robots.txt refuses (web/api.py::robots_txt).
+GENERAL_DISALLOWED_PATHS = (
+    '/admin',
+    '/auth/',
+    '/profile',
+    '/settings',
+    '/corrections',
+    '/lists',
+    '/reset-hints',
+    '/api/',
+)
+
+# The fetchers that act on a person's request, not crawlers that collect text. A crawler
+# obeys only the group that names it, so their group repeats every rule of the general
+# group except RECORD_PAGE_PATH.
+PERSON_FETCHER_ROBOTS_AGENTS = (
+    'ChatGPT-User',
+    'Claude-User',
+    'Perplexity-User',
+)
+
 # Internet Archive should preserve public pages, not implementation assets or
 # transient app states that are not useful as standalone archived documents.
 ARCHIVE_DISALLOWED_PATHS = (
@@ -62,6 +89,7 @@ ARCHIVE_DISALLOWED_PATHS = (
     '/lists',
     '/reset-hints',
     '/api/',
+    RECORD_PAGE_PATH,
 )
 
 ARCHIVE_RUNTIME_BLOCKED_PATHS = (
@@ -70,11 +98,13 @@ ARCHIVE_RUNTIME_BLOCKED_PATHS = (
     '/favicon.ico',
     '/search',
     '/parallels',
+    RECORD_PAGE_PATH,
 )
 
 NON_INDEXABLE_PATH_PREFIXES = (
     '/_nicegui/',
     '/static/',
+    RECORD_PAGE_PATH,
 )
 
 NON_INDEXABLE_EXACT_PATHS = (

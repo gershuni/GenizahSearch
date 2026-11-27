@@ -27,6 +27,9 @@ from urllib.parse import urlparse
 from web.crawler_visibility import (
     ARCHIVE_DISALLOWED_PATHS,
     ARCHIVE_USER_AGENT_TOKENS,
+    GENERAL_DISALLOWED_PATHS,
+    PERSON_FETCHER_ROBOTS_AGENTS,
+    RECORD_PAGE_PATH,
     SEO_TOOL_ROBOTS_AGENTS,
 )
 
@@ -407,45 +410,44 @@ def init_api_routes(app_override=None):
     target_app = app_override if app_override is not None else app
     logger.info("API routes initialized (Supabase mode)")
 
+    # The plain record page (/manuscript/<sys_id>, /manuscript?shelfmark=): the routes, outcomes
+    # and HTML are in web/record_page.py.
+    from web.record_page import register_record_routes
+    register_record_routes(target_app)
+
     # ── SEO: robots.txt and sitemap.xml ──────────────────────────────
     @target_app.get('/robots.txt')
     def robots_txt():
         # /search and /parallels are crawlable (not disallowed) so bots can
         # see their <meta name="robots" content="noindex"> tags.  Blocking
         # them here would prevent Google from ever reading the noindex directive.
-        archive_user_agents = ''.join(
-            f"User-agent: {agent}\n"
-            for agent in ARCHIVE_USER_AGENT_TOKENS
-        )
-        archive_disallows = ''.join(
-            f"Disallow: {path}\n"
-            for path in ARCHIVE_DISALLOWED_PATHS
-        )
-        seo_tool_agents = ''.join(
-            f"User-agent: {agent}\n"
-            for agent in SEO_TOOL_ROBOTS_AGENTS
-        )
+        #
+        # Each group is its agents, then its rules, with no empty line inside it and no
+        # leading "Allow: /" (2026-11-27): a parser that ends a group at an empty line never
+        # read the disallows, and one that takes the first matching rule (Python's) stopped
+        # at "Allow: /". Anything not disallowed is allowed.
+        def agents(names):
+            return ''.join(f"User-agent: {agent}\n" for agent in names)
+
+        def disallows(paths):
+            return ''.join(f"Disallow: {path}\n" for path in paths)
+
         content = (
             "User-agent: *\n"
-            "Allow: /\n"
+            f"{disallows(GENERAL_DISALLOWED_PATHS + (RECORD_PAGE_PATH,))}"
             "\n"
-            "Disallow: /admin\n"
-            "Disallow: /auth/\n"
-            "Disallow: /profile\n"
-            "Disallow: /settings\n"
-            "Disallow: /corrections\n"
-            "Disallow: /lists\n"
-            "Disallow: /reset-hints\n"
-            "Disallow: /api/\n"
+            "# Fetchers that act on a person's request may read the plain record page;\n"
+            "# their group repeats every other rule.\n"
+            f"{agents(PERSON_FETCHER_ROBOTS_AGENTS)}"
+            f"{disallows(GENERAL_DISALLOWED_PATHS)}"
             "\n"
             "# Keep Wayback captures focused on user-facing pages, not app internals.\n"
-            f"{archive_user_agents}"
-            "Allow: /\n"
-            f"{archive_disallows}"
+            f"{agents(ARCHIVE_USER_AGENT_TOKENS)}"
+            f"{disallows(ARCHIVE_DISALLOWED_PATHS)}"
             "\n"
             "# SEO-tool crawlers: no search-engine value, constant heavy load on\n"
             "# /browse (2026-07-08: SemrushBot crawled ~7K pages/day, 24/7).\n"
-            f"{seo_tool_agents}"
+            f"{agents(SEO_TOOL_ROBOTS_AGENTS)}"
             "Disallow: /\n"
             "\n"
             "Sitemap: https://genizahsearch.com/sitemap.xml\n"
