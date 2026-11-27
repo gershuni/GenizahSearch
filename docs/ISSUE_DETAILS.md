@@ -3062,7 +3062,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 ## GS-220
 
-**GUI test files crash when certain pairs share a process (0xC0000005)** · test-gap · Build, CI and tests · ❌ Open · opened 2026-09-30
+**GUI test files crash when certain pairs share a process (0xC0000005); one also aborted alone on Linux CI (exit -6)** · test-gap · Build, CI and tests · ❌ Open · opened 2026-09-30
 
 Where: test_my_library_tab+test_crash_hooks; test_local_ceiling_enforcement+test_comp_tree_batch_load
 
@@ -3074,6 +3074,14 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** Each file passes alone and in the reverse order; in this order every run crashes, with `QT_QPA_PLATFORM=offscreen` too. **2026-10-06 on Windows:** the first pair now crashes DURING `test_crash_hooks.py::test_qtimer_slot_raise_reaches_excepthook` (38 of 40 passed), as on Linux, not at exit; the second pair, found by `run_local_tests.py -m gui` (chunk 25), crashes in `test_comp_tree_batch_load.py::test_all_items_are_loaded_across_batches`. CI runs GUI files one per process (`scripts/run_gui_tests.py`), so only chunked local GUI runs hit this. Likely a Qt object or thread that outlives its test.
 
 *Triage 2026-10-25:* still open. Ran test_my_library_tab.py + test_crash_hooks.py in one process this session (offscreen): 38 tests passed, then a segmentation fault (exit 139), as the row describes. None of the four test files has a commit since 2026-10-06.
+
+*Seen 2026-11-27 on the public CI (run 45988903348, first attempt, commit `e978c20`):* a crash that needs no second file in the process, so "only chunked local GUI runs hit this" no longer holds.
+
+- **What happened:** `tests/test_local_ceiling_enforcement.py` aborted with exit -6 on `gui-tests (ubuntu-latest)`, alone in its own process. That lane runs each GUI file separately; the other 118 of 119 files passed.
+- **Where:** `Fatal Python error: Aborted` during garbage collection, at `mock.MagicMock()` in `_make_mock_indexer`, inside `test_aggregate_both_thresholds_checked`. A second thread had no Python frame. The log holds no Qt message.
+- **Not caused by that publish:** its two commits (`f6cd76b`, `e978c20`) touch no desktop code and not this file. The re-run of the job passed, and the Windows GUI lane passed both times.
+- **Cost:** a failed public run blocks the release and the website deploy until a re-run or a fix PR.
+- **Not established:** what was collected. A widget or worker left by an earlier test in the same file is the likely candidate: the lifetime class that the note above `_gui_app_keeper` in `tests/conftest.py` says to fix in the desktop code.
 
 ## GS-221
 
