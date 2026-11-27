@@ -130,9 +130,11 @@ def test_init_search_api_idempotent():
     bare = FastAPI()
     init_search_api(app_override=bare)
     init_search_api(app_override=bare)  # second call should be no-op
-    matches = [r for r in bare.routes if getattr(r, 'path', None) == '/api/search']
-    assert len(matches) == 1, (
-        f"init_search_api is not idempotent: /api/search registered {len(matches)} times"
+    # POST searches; GET only says to POST (AI traffic plan, PR 3d). Each once.
+    methods = sorted(m for r in bare.routes if getattr(r, 'path', None) == '/api/search'
+                     for m in r.methods)
+    assert methods == ['GET', 'POST'], (
+        f"init_search_api is not idempotent: /api/search registered for {methods}"
     )
 
 
@@ -858,10 +860,12 @@ def test_init_search_api_uses_app_state_not_module_global():
     )
     init_search_api(app_override=bare2)
     assert getattr(bare2.state, 'search_api_initialized', False) is True
-    # Both apps now have routes — verify each has /api/search exactly once.
+    # Both apps now have routes — verify each has /api/search exactly once per method
+    # (POST, and the GET that says to POST).
     for bare in (bare1, bare2):
-        matches = [r for r in bare.routes if getattr(r, 'path', None) == '/api/search']
-        assert len(matches) == 1, f'{bare}: /api/search registered {len(matches)} times'
+        methods = sorted(m for r in bare.routes if getattr(r, 'path', None) == '/api/search'
+                         for m in r.methods)
+        assert methods == ['GET', 'POST'], f'{bare}: /api/search registered for {methods}'
 
 
 # ====================================================================

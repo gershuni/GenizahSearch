@@ -1313,7 +1313,7 @@ on `/catalog-browse` (sidebar card, chips under the button), in "Search only in.
 - **Function** `dashboard_page` (Line 837) — homepage route
 - **Function** `search_page_route` (Line 901) — search page route
 - **Function** `parallels_page_route` (Line 935) — parallels page route
-- **Function** `browse_page_route` (Line 954) — manuscript browse route
+- **Function** `browse_page_route` (Line 954) — manuscript browse route; with no `sys_id` and no `shelfmark`, the first of `q`, `query`, `search` is the shelfmark (2026-11-27)
 - **Function** `catalog_browse_page_route` (Line 1026) — FJMS catalog browse route
 - **Function** `lists_page_route` (Line 1070) — user lists route
 - **Function** `puzzle_page_route` (Line 1084) — fragment puzzle route
@@ -1479,6 +1479,16 @@ Public MCP server at `POST /mcp` (docs/plans/MCP_SERVER_PLAN.md; contract in doc
 - **Class** `_ReplyCap` — every reply within 100,000 bytes; streams never held; ASGI order kept
 - **Function** `_run_tool` / `_start_and_wait` — one `mcp_tool_call` event per call; coded errors; in-tool wait of three polls
 - **Function** `how_to_cite` — page citation from `shared/transcription_credits.py`, by `text_source`
+
+## web/api_near_misses.py
+
+Answers for requests an agent guessed (AI traffic plan, PR 3d, 2026-11-27); the routes stay in `web/search_api.py` and `web/mcp_server.py`, the documentation redirects (`/openapi.json`, `/docs`, `/api/`) in `web/main.py`. `/browse?q=` / `query=` / `search=` is read in `web/main.py::browse_page_route`. Tests: `tests/test_api_near_misses.py`.
+- **Constant** `SEARCH_IS_POST` / `MCP_IS_POST` — the `detail` of `GET /api/search` and `GET /mcp`
+- **Function** `post_only` — 405 with `Allow: POST` and the given `detail`
+- **Function** `check_sys_id` — before `BrowseRequest` is built: 400 `invalid_request` for `shelfmark=` or a `sys_id` that is not all digits (with `/manuscript?shelfmark=` and the shelfmark search), and for an empty `sys_id`; spaces around a system number are dropped
+- **Function** `read_page_as_p_num` — `/api/browse`'s `page` renamed to `p_num` before the model; two different values are 400 `locator_conflict`
+- **Constant** `BROWSE_PAGE_PARAMETER` — `page` in the OpenAPI description of `/api/browse`
+- `web/chatgpt_api.py::register_chatgpt_api` maps only documented routes (`include_in_schema`), so the GPT/MCP facade's `/search` stays the POST search
 
 ## web/nli_image_store.py
 

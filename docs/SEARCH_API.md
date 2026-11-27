@@ -16,7 +16,7 @@ speculative) is why this note exists.
 
 This is a public research-automation API. We aim to keep this contract stable. Breaking changes (request shape, response envelope shape, error codes) will only ship on major website-version releases and will be announced in `CHANGELOG.md` and the `Changelog` section below. Additive changes (new optional fields, new optional request keys, new endpoints) may ship at any time. A change to which results a mode returns, within the same request and response shape, may also ship at any time when it makes a mode do what it is documented to do or match the website's search of the same name; it is dated in the `Changelog` section below (for example 2026-10-21, `exact` became whole-word).
 
-**Interactive docs:** [`/api/docs`](https://genizahsearch.com/api/docs) (Swagger UI) · [`/api/openapi.json`](https://genizahsearch.com/api/openapi.json) (OpenAPI spec)
+**Interactive docs:** [`/api/docs`](https://genizahsearch.com/api/docs) (Swagger UI) · [`/api/openapi.json`](https://genizahsearch.com/api/openapi.json) (OpenAPI spec). `/docs` and `/api/` redirect to `/api/docs`, and `/openapi.json` to `/api/openapi.json`.
 
 ---
 
@@ -489,8 +489,21 @@ reason.
 
 Drill-down into a single manuscript page. `BrowseRequest` is built from query parameters
 (FastAPI does not auto-bind GET params to a Pydantic model when the handler takes the raw
-request). `extra='forbid'` applies. `sys_id` is required (Phase 79 D-01). At least one of
-`uid`, `p_num`, `fl_id` must be supplied alongside it.
+request). `extra='forbid'` applies. `sys_id` is required (Phase 79 D-01): the manuscript's
+system number, digits only. When none of `uid`, `p_num`, `fl_id`, `version` names a page,
+the manuscript opens on page 1 (`?sys_id=...` alone; until 2026-11 this was 400
+`invalid_request`).
+
+- **`page` is read as `p_num`** (both count from 1). Given together with different values,
+  400 `locator_conflict`.
+- **An empty `sys_id` is 400 `invalid_request`**; spaces around a system number are ignored.
+- **A shelfmark is refused with the way to look it up:** `?shelfmark=...`, or a `sys_id` that
+  is not all digits, is 400 `invalid_request` whose message gives the address
+  `/manuscript?shelfmark=<shelfmark>` and the shelfmark search (`POST /api/search` with
+  `"search_mode": "shelfmark"`, whose results carry `locator.sys_id`). This is answered
+  before the general refusal of unknown names, and before any page is looked up (until 2026-11
+  such a `sys_id` with a page locator was looked up as given; with `p_num`, 404
+  `manuscript_page_not_found`).
 
 ### Three resolution paths
 
@@ -1287,9 +1300,11 @@ Properties:
   `{"error": {"code": "invalid_request", "message": "Extra inputs are not permitted",
   "fields": ["limit"]}}`. Treat `fields` as present-sometimes.
 - **Two failures never reach the envelope at all,** because they are decided before any
-  handler runs. Using the wrong HTTP method returns Starlette's own
-  `{"detail": "Method Not Allowed"}` with status 405 — `/api/search` and `/api/parallels`
-  are POST-only, `/api/browse` and `/api/capabilities` GET-only — and an edge proxy
+  handler runs. Using the wrong HTTP method returns `{"detail": ...}` with status 405 and an
+  `Allow` header — `/api/search` and `/api/parallels` are POST-only, `/api/browse` and
+  `/api/capabilities` GET-only. The detail is Starlette's own "Method Not Allowed", except for
+  `GET /api/search`, whose detail says to POST a JSON body and that the API is described at
+  `/api/docs` (since 2026-11). An edge proxy
   timing out in front of the deployment returns whatever that proxy serves (see
   "Edge-Timeout Ceiling"). Branch on the HTTP status BEFORE parsing the body.
 
@@ -1300,7 +1315,7 @@ public API surface — renaming any is a breaking change).
 
 | Code | HTTP status | Typical raise condition |
 | ---- | ----------- | ----------------------- |
-| `invalid_request` | 400 | malformed JSON; Pydantic structural validation failure (incl. unknown field — emits "unknown field 'mode' — use search_mode instead" hint per Phase 81A D-13); bad query-param int casts in browse; missing required browse locator; bad `text_cap` bounds; bad `p_num` |
+| `invalid_request` | 400 | malformed JSON; Pydantic structural validation failure (incl. unknown field — emits "unknown field 'mode' — use search_mode instead" hint per Phase 81A D-13); bad query-param int casts in browse; a shelfmark sent to browse (`shelfmark=`, or a `sys_id` that is not all digits; the message says how to look it up); bad `text_cap` bounds; bad `p_num` or `page`. A browse request with no page locator was one until 2026-11; it now opens page 1 |
 | `invalid_combination` | 400 | cross-field rejection: `responsa_options` with non-Responsa mode; `gap != 0` with title/shelfmark; `gap > 10` outside Responsa; `near_spellings` outside catalog/title, `include_translations` outside catalog; `filters.materials` or `filters.date_from`/`date_to` together with `filters.criteria.material` / `criteria.period` |
 | `invalid_mode` | 400 | reserved (mode validation) |
 | `query_required` | 400 | post-strip empty `query` |
@@ -1317,7 +1332,7 @@ public API surface — renaming any is a breaking change).
 | `disabled` | 503 | `SEARCH_API_MODE=disabled` |
 | `localhost_only` | 403 | `SEARCH_API_MODE=localhost-only` and request from non-loopback |
 | `internal_error` | 500 | unhandled exception in handler |
-| `locator_conflict` | 400 | uid malformed; uid disagrees with sys_id/p_num/fl_id/volume_ie |
+| `locator_conflict` | 400 | uid malformed; uid disagrees with sys_id/p_num/fl_id/volume_ie; `page` and `p_num` both given with different values |
 | `manuscript_page_not_found` | 404 | core fetch returned `bundle.page is None`; or post-resolution `bundle.page.uid != requested_uid` |
 | `core_timeout` | 504 | `/api/browse`: BrowsePage exceeded `SEARCH_API_BROWSE_CORE_TIMEOUT` (2.0s). `/api/search`: per-mode ceiling exceeded — exact/title/shelfmark/responsa→30s (`SEARCH_API_CORE_TIMEOUT`), variants→60s (`SEARCH_API_VARIANTS_TIMEOUT`), fuzzy→110s (`SEARCH_API_FUZZY_TIMEOUT`, lowered from 300s 2026-09-08 — see "Edge-Timeout Ceiling" below). `/api/parallels`→110s (`SEARCH_API_PARALLELS_TIMEOUT`, likewise lowered from 300s) for `method='chunk'`, 30s (`SEARCH_API_PASSAGE_TIMEOUT`, unchanged) for `method='passage'`. Message names the ceiling and mode. |
 | `composition_required` | 400 | `text.strip()` empty |
@@ -1560,6 +1575,25 @@ The following improvements are documented here as future work but are NOT implem
 ---
 
 ## Changelog
+
+### 2026-11 — Requests an agent guessed
+
+From a server log of one agent's requests. Every change is additive: a request that worked
+answers as before.
+
+- `GET /api/browse?sys_id=...` with nothing naming a page (no `uid`, `p_num`, `fl_id` or
+  `version`) opens page 1; it was 400 `invalid_request`. `page` is read as `p_num`; the two
+  given with different values are 400 `locator_conflict`. An empty `sys_id` stays a 400
+  `invalid_request`, also with a page locator (it was looked up as given); spaces around a
+  system number are ignored.
+- A shelfmark sent to `/api/browse`, as `shelfmark=` or as a `sys_id` that is not all digits,
+  is 400 `invalid_request`, and the message now gives the address that looks it up and the
+  shelfmark search. Without a page, and for `shelfmark=`, it was already a 400. A `sys_id` that
+  is not all digits together with a page locator used to be looked up as given (with `p_num`:
+  404 `manuscript_page_not_found`); it is now this 400 too.
+- `GET /api/search` and `GET /mcp` are still 405 with `Allow: POST`; the `detail` now says to
+  POST and where the documentation is.
+- `/openapi.json`, `/docs` and `/api/` redirect (307) to `/api/openapi.json` and `/api/docs`.
 
 ### 2026-11 — Searches build only the results they return
 
@@ -1928,7 +1962,9 @@ adapter over the `/api/chatgpt` facade above: the same handlers, limits and rese
 in-process as the visitor who made the call.
 
 - **Transport:** Streamable HTTP, stateless, JSON responses; both protocol generations (2025-11-25
-  with its initialize handshake, and 2026-07-28). `GET` and `DELETE /mcp` answer 405; `/mcp/`
+  with its initialize handshake, and 2026-07-28). `GET` and `DELETE /mcp` answer 405 with
+  `Allow: POST`; since 2026-11 the `GET` answer's `detail` says to POST from an MCP client and
+  links this section. `/mcp/`
   redirects to `/mcp` (307) only after the Host/Origin check. No sessions, no subscriptions, no
   cookies.
 - **Requests:** at most 64 KiB; a string `id` of at most 128 characters; method and tool names of at

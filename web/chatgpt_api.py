@@ -177,7 +177,10 @@ def _mark_chatgpt(request):
 
 def register_chatgpt_api(app):
     """Call after init_search_api on its /api sub-app; no extra corpus imports."""
-    handlers = {route.path: route.endpoint for route in app.routes if hasattr(route, 'endpoint')}
+    # The documented operations only: GET /search has a route that just says to POST
+    # (web/api_near_misses.py), and a later route at a path would replace the earlier here.
+    handlers = {route.path: route.endpoint for route in app.routes
+                if hasattr(route, 'endpoint') and getattr(route, 'include_in_schema', False)}
     from web.chatgpt_details import register_manuscript_details
     register_manuscript_details(app, _job_owner)
     from web.chatgpt_jobs import register_chatgpt_jobs

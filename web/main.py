@@ -263,7 +263,7 @@ app.add_middleware(SlowRequestTimingMiddleware)
 # Gated by MEMSTAT_SECRET header; returns 503 if the env var is unset.
 # ---------------------------------------------------------------------------
 from fastapi import Header, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 import time as _memstat_time
 from nicegui.client import Client as _NiceGUIClient
 from web.storage_diagnostics import summarize_nicegui_storage
@@ -870,6 +870,25 @@ register_chatgpt_api(_search_helper_app)
 app.on_shutdown(_search_helper_app.state.shutdown_chatgpt_jobs)
 app.on_shutdown(_search_helper_app.state.shutdown_research_api_jobs)
 app.mount("/api", _search_helper_app)
+
+
+# The addresses agents guess for the API's documentation (AI traffic plan, PR 3d). NiceGUI
+# leaves /docs and /openapi.json free at the root; /api/ is the mounted application's own /.
+@app.get('/openapi.json', include_in_schema=False)
+def _openapi_guess():
+    return RedirectResponse('/api/openapi.json', status_code=307)
+
+
+@app.get('/docs', include_in_schema=False)
+def _docs_guess():
+    return RedirectResponse('/api/docs', status_code=307)
+
+
+@_search_helper_app.get('/', include_in_schema=False)
+def _api_root_guess():
+    return RedirectResponse('/api/docs', status_code=307)
+
+
 # Public MCP server (docs/plans/MCP_SERVER_PLAN.md): exact POST /mcp, registered
 # before the page routes below; no route at all unless MCP_ENABLED and the facade.
 from web.mcp_server import register_mcp_server
@@ -2994,7 +3013,15 @@ def parallels_page_route(text: str = None):
 def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = None, page: int = None, shelfmark: str = None, volume_ie: str = None, embed: str = None, computed: str = None,
                       version: str = None, span: str = None, fp: str = None,
                       cq: str = None, cnear: str = None, ctr: str = None, place: str = None, desk: str = None,
-                      trail: str = None, r: str = None):
+                      trail: str = None, r: str = None, q: str = None, query: str = None, search: str = None):
+    # The names agents tried for a shelfmark (AI traffic plan, PR 3d): with no sys_id and no
+    # shelfmark, the first of q, query, search that holds a value is the shelfmark. text and
+    # term are not read; fl_id stays the page locator. A blank sys_id is dropped with it, or
+    # Browse would try to open it before the shelfmark.
+    if not (sys_id or '').strip() and not (shelfmark or '').strip():
+        alias = next((value.strip() for value in (q, query, search) if (value or '').strip()), None)
+        if alias:
+            sys_id, shelfmark = None, alias
     # R2-1 discovery-review iframe: ?embed=1 renders a bare viewer (no nav shell,
     # no snapshot write, no current_page write) so it can be framed inside the
     # standalone discovery-review deck without stomping normal browse state.

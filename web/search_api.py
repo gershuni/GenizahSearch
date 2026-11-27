@@ -58,6 +58,9 @@ from web.api_hardening import (
 )
 # Concern #3: APIError from neutral location.
 from shared.api_errors import APIError
+from web.api_near_misses import (
+    BROWSE_PAGE_PARAMETER, SEARCH_IS_POST, check_sys_id, post_only, read_page_as_p_num,
+)
 from shared.catalog_criteria import clean_criteria, criteria_with_legacy_keys, legacy_conflicts
 from shared.responsa import _MAX_GAP_TOKEN
 from shared.search_engine import MAX_WORD_GAP
@@ -1218,8 +1221,10 @@ PARALLELS_BOUNDARY_MODE_DEFAULT = 'full'
 class BrowseRequest(BaseModel):
     """Phase 79 D-21 -- query-param model for GET /api/browse.
 
-    `sys_id` is REQUIRED (D-01). At least one of (uid, p_num, fl_id) must
-    be supplied (D-03). FastAPI does not auto-bind GET query params to a
+    `sys_id` is REQUIRED (D-01). With none of (uid, p_num, fl_id, version) the
+    manuscript opens on page 1 (until 2026-11 a 400, D-03). `page` is read as
+    `p_num` before the model is built (web/api_near_misses.py), and a
+    shelfmark is refused there too. FastAPI does not auto-bind GET query params to a
     Pydantic model when the route handler takes a Request object directly,
     so the handler constructs `BrowseRequest(**dict(request.query_params))`
     inside the body -- the wrap_endpoint decorator catches PydanticValidationError.
@@ -1227,7 +1232,11 @@ class BrowseRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     sys_id: str = Field(
         ...,
-        description="Manuscript system_number (unique ID from /api/search result locator.sys_id).",
+        description=(
+            "Manuscript system_number (unique ID from /api/search result locator.sys_id): digits "
+            "only. Not a shelfmark: look a shelfmark up at /manuscript?shelfmark=<shelfmark>, or "
+            "with POST /api/search and search_mode 'shelfmark'."
+        ),
     )
     uid: Optional[str] = Field(
         default=None,
@@ -1236,7 +1245,10 @@ class BrowseRequest(BaseModel):
     p_num: Optional[int] = Field(
         default=None,
         ge=1,
-        description="1-based page number (alternative to uid). Combine with optional volume_ie.",
+        description=(
+            "1-based page number (alternative to uid). Combine with optional volume_ie. Also "
+            "accepted as `page`. When no uid, p_num, fl_id or version names a page, page 1."
+        ),
     )
     volume_ie: Optional[str] = Field(
         default=None,
@@ -1516,7 +1528,7 @@ def _validate_locator(req: 'BrowseRequest') -> 'NormalizedLocator':
 
     Rules:
     - sys_id always required (Pydantic enforces; this is documentation).
-    - At least one of (uid, p_num, fl_id) must be supplied. None -> 400.
+    - None of (uid, p_num, fl_id, version) -> page 1 (until 2026-11 a 400).
     - p_num must be int >= 1.
     - text_cap, when supplied, must be int in [MIN_BROWSE_TEXT_CAP, MAX_BROWSE_TEXT_CAP].
     - If uid AND any of (volume_ie, p_num, fl_id) supplied AND parsed
@@ -1525,12 +1537,6 @@ def _validate_locator(req: 'BrowseRequest') -> 'NormalizedLocator':
       effective_fl_id are derived from parsing the uid.
     - When uid is absent: effective_* fields mirror the request fields.
     """
-    if not (req.uid or req.p_num is not None or req.fl_id or req.version):
-        raise APIError(
-            'invalid_request',
-            'locator missing: provide uid, p_num, or fl_id alongside sys_id',
-            http_status=400,
-        )
     if req.p_num is not None and req.p_num < 1:
         raise APIError(
             'invalid_request',
@@ -1588,11 +1594,14 @@ def _validate_locator(req: 'BrowseRequest') -> 'NormalizedLocator':
             text_cap=req.text_cap,
         )
 
-    # No uid: effective fields mirror request fields.
+    # No uid: effective fields mirror request fields. When nothing names a page (no p_num,
+    # fl_id or version), the manuscript opens on page 1 (AI traffic plan, PR 3d; until
+    # 2026-11 this was a 400).
+    page_named = req.p_num is not None or req.fl_id or req.version
     return NormalizedLocator(
         sys_id=req.sys_id,
         requested_uid=None,
-        effective_p_num=req.p_num,
+        effective_p_num=req.p_num if page_named else 1,
         effective_volume_ie=req.volume_ie,
         effective_fl_id=req.fl_id,
         text_cap=req.text_cap,
@@ -2343,12 +2352,18 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     'thread-local downgrade-meta drain failed in finally',
                 )
 
+    # A GET still answers 405 with Allow: POST, and now says what to send (AI traffic plan,
+    # PR 3d: 81 of them in one agent's log). Not in the API description: it is no operation.
+    @target_app.get(f'{path_prefix}/search', include_in_schema=False)
+    async def search_by_get():
+        return post_only(SEARCH_IS_POST)
+
     @target_app.get(
         f'{path_prefix}/browse',
         summary="Drill down to a single manuscript page (text + metadata + image).",
         tags=["browse"],
         openapi_extra={
-            "parameters": _openapi_query_parameters(BrowseRequest),
+            "parameters": _openapi_query_parameters(BrowseRequest) + [BROWSE_PAGE_PARAMETER],
             "responses": _openapi_responses_for("Manuscript page envelope."),
         },
     )
@@ -2380,9 +2395,13 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         # 0. Parse query params + Pydantic validation. The decorator catches
         #    PydanticValidationError; we just construct the model.
         params = dict(request.query_params)
+        # A shelfmark is refused with the address that looks it up, before the model's
+        # general refusal of unknown names, and an empty sys_id is refused (AI traffic plan,
+        # PR 3d): page 1 is now the default, so it would otherwise be looked up.
+        check_sys_id(params)
         # Coerce known int fields explicitly -- bad casts surface as APIError
         # 'invalid_request' which the decorator converts to a 400 envelope.
-        for k in ('p_num', 'text_cap'):
+        for k in ('p_num', 'page', 'text_cap'):
             if k in params and params[k] != '':
                 try:
                     params[k] = int(params[k])
@@ -2392,6 +2411,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                         f'{k} must be an integer (got {params[k]!r})',
                         http_status=400,
                     )
+        read_page_as_p_num(params)
         req = BrowseRequest(**params)
 
         # 1. Mode gate (D-04 disabled / D-03 localhost-only -- same as search).

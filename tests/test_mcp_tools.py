@@ -707,7 +707,9 @@ def test_a_huge_validation_error_is_refused_not_sent(stack, protocol):
 
 def test_the_guard_knows_exactly_the_advertised_arguments(stack):
     host, _, _ = stack
-    [guard] = [route.app for route in host.router.routes if getattr(route, 'path', '') == '/mcp']
+    # The POST route; /mcp's GET has a route of its own that only says to POST.
+    [guard] = [route.app for route in host.router.routes
+               if getattr(route, 'path', '') == '/mcp' and 'POST' in route.methods]
 
     async def script(client):
         return (await client.list_tools()).tools

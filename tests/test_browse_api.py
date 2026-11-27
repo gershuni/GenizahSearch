@@ -355,11 +355,15 @@ def test_browse_happy_path_fl_id(client, monkeypatch, silent_sidecars, clean_env
 # Locator validation
 # ---------------------------------------------------------------------------
 
-def test_browse_missing_locator(client, mock_browse_page, clean_env):
-    """No uid/p_num/fl_id -> 400 invalid_request."""
+def test_browse_missing_locator(client, monkeypatch, silent_sidecars, clean_env):
+    """No uid/p_num/fl_id/version -> page 1 (AI traffic PR 3d; until 2026-11 a 400)."""
+    asked = []
+    page = _make_browse_page()
+    monkeypatch.setattr(get_service(), 'get_browse_page',
+                        lambda sys_id, **kwargs: asked.append(kwargs.get('p_num')) or page)
     r = client.get('/api/browse?sys_id=99001')
-    assert r.status_code == 400, r.text
-    assert r.json()['error']['code'] == 'invalid_request'
+    assert r.status_code == 200, r.text
+    assert asked == [1]
 
 
 def test_browse_missing_sys_id(client, clean_env):
@@ -830,7 +834,7 @@ def test_browse_localhost_only_mode_with_loopback_succeeds(
 
 def test_browse_error_envelope_shape(client, mock_browse_page, clean_env):
     """Every non-2xx response is {error:{code,message}}."""
-    r = client.get('/api/browse?sys_id=99001')  # missing locator
+    r = client.get('/api/browse?sys_id=99001&p_num=abc')  # not a page number
     assert r.status_code == 400, r.text
     body = r.json()
     assert 'error' in body

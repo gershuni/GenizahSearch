@@ -7,7 +7,8 @@ see the real visitor. No corpus logic lives here.
 
 Transport (D3): stateless Streamable HTTP with JSON responses, subscriptions off,
 served from an exact POST-only route -- GET (a legacy standalone SSE stream) and
-DELETE (no sessions to end) answer 405 from the route itself. The SDK's session
+DELETE (no sessions to end) answer 405 with Allow: POST; GET from a route of its own
+that says what to send (web/api_near_misses.py). The SDK's session
 manager runs inside the host app's lifespan; a mounted sub-app's lifespan would not.
 ``/mcp/`` has its own route that checks Host/Origin before redirecting, because
 Starlette's automatic slash redirect would otherwise answer first, to any host.
@@ -38,6 +39,7 @@ from shared.responsa import _MAX_GAP_TOKEN
 from shared.search_engine import MAX_WORD_GAP
 from version import APP_VERSION
 from web.api_hardening import API_CHANNEL_SCOPE_KEY, _resolve_rate_limit_key, capture_mcp_tool_event
+from web.api_near_misses import MCP_IS_POST, post_only
 from web.chatgpt_pagination import MCP_RESPONSE_BYTES
 from web.criteria_models import CriteriaModel
 from web.feature_flags import MCP_ENABLED
@@ -901,6 +903,10 @@ def _slash_redirect(security: TransportSecurityMiddleware):
     return endpoint
 
 
+async def _get_refusal(_request: Request):
+    return post_only(MCP_IS_POST)
+
+
 def register_mcp_server(app, facade_app) -> bool:
     """Add POST /mcp to ``app`` when the flag is on and the facade is registered.
 
@@ -922,6 +928,9 @@ def register_mcp_server(app, facade_app) -> bool:
                 for tool in server._tool_manager.list_tools()}
     app.router.add_route(MCP_PATH, _RequestGuard(StreamableHTTPASGIApp(manager), declared), methods=['POST'],
                          include_in_schema=False)
+    # GET is still 405 with Allow: POST, and now says what to do (AI traffic plan, PR 3d).
+    # DELETE keeps the router's own 405, from the POST route above.
+    app.router.add_route(MCP_PATH, _get_refusal, methods=['GET'], include_in_schema=False)
     # A function route defaults to GET only; list every method Starlette's own slash
     # redirect would have answered, so the redirect behaves the same apart from the check.
     app.router.add_route(MCP_PATH + '/', _slash_redirect(TransportSecurityMiddleware(SECURITY_SETTINGS)),
