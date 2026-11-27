@@ -173,6 +173,7 @@ EXTRACTED_MODULES = [
     "shared/search_serializer.py",
     "shared/search_tokenizer.py",
     "shared/session_persistence.py",
+    "shared/shelfmark_alias.py",         # a loose shelfmark's catalogue spellings, AI traffic PR 3b, 2026-11-27
     "shared/shelfmark_bridge.py",
     "shared/supabase_provider.py",
     "shared/synthetic_sys_id.py",

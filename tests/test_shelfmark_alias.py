@@ -1,0 +1,273 @@
+"""The shelfmark alias rules (`shared/shelfmark_alias.py`), checked against the tracked libraries.csv.
+
+The module only proposes spellings. These tests judge each proposal the way the resolver's exact
+stage keys a shelfmark: `normalize_shelfmark` of every stored call number. A proposal counts when
+it lands on the manuscript the loose spelling meant, and on no other.
+"""
+import ast
+import collections
+import csv
+import re
+from pathlib import Path
+
+import pytest
+
+from shared.browse_map_utils import normalize_shelfmark
+from shared.shelfmark_alias import ALIAS_RULES, LEWIS_GIBSON, alias_candidates
+from tests.shelfmark_corpus import MIN_ROWS
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+CSV_PATH = REPO_ROOT / "libraries.csv"
+MODULE_PATH = REPO_ROOT / "shared" / "shelfmark_alias.py"
+
+SAMPLE_SYS_ID = "990053928670205171"  # stored as `L-G Bib.VII.37`
+
+
+@pytest.fixture(scope="module")
+def catalogue():
+    """`calls`: sys_id -> its call numbers; `by_key`: normalized call number -> the sys_ids storing it."""
+    calls = {}
+    by_key = collections.defaultdict(set)
+    with CSV_PATH.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.reader(handle)
+        next(reader)
+        for row in reader:
+            if len(row) < 3:
+                continue
+            forms = [part.strip() for part in row[2].split("|") if part.strip()]
+            calls[row[0]] = forms
+            for form in forms:
+                by_key[normalize_shelfmark(form)].add(row[0])
+    if len(calls) < MIN_ROWS:
+        pytest.skip(f"libraries.csv has {len(calls)} rows: not the full catalogue (sparse checkout)")
+    return {"calls": calls, "by_key": by_key}
+
+
+def names(catalogue, shelfmark):
+    """The manuscripts whose stored call numbers normalize to this shelfmark."""
+    return catalogue["by_key"].get(normalize_shelfmark(shelfmark), set())
+
+
+# --- The spellings in the server log that the plan marks "yes" -------------------------------
+
+LOGGED_ALIAS_SPELLINGS = [
+    # an Arabic numeral for the volume (the most used wrong form)
+    "L-G Bib. 7.37",
+    "L-G Bib 7 37",
+    "L-G Bib. 7/37",
+    "L-G Bib. 7 37",
+    "L-G Bib.7.37",
+    "L-G Bib/7/37",
+    # the series word written out
+    "L-G Bible 7.37",
+    "L-G Bible VII 37",
+    # the collection written out
+    "Lewis-Gibson Bible 7.37",
+    # Cambridge's classmark id
+    "MS-LG-BIBLE-00007-00037",
+]
+
+
+@pytest.mark.parametrize("spelling", LOGGED_ALIAS_SPELLINGS)
+def test_logged_spelling_reaches_the_sample_manuscript(catalogue, spelling):
+    candidates = alias_candidates(spelling)
+    assert candidates, f"{spelling!r} gave no candidate"
+    stored = {normalize_shelfmark(form) for form in catalogue["calls"][SAMPLE_SYS_ID]}
+    assert {normalize_shelfmark(c) for c in candidates} & stored, (
+        f"{spelling!r} -> {candidates}: none is a stored call number of {SAMPLE_SYS_ID}"
+    )
+    for candidate in candidates:
+        assert names(catalogue, candidate) == {SAMPLE_SYS_ID}, (
+            f"{spelling!r} -> {candidate!r} names {names(catalogue, candidate)}"
+        )
+
+
+@pytest.mark.parametrize("spelling", [
+    "Lewis-Gibson Bib. VII 37",   # the plan's example of the collection class
+    "Lewis Gibson Bible 7.37",
+    "lewis-gibson bible 7.37",
+    "LG Bible 7.37",
+])
+def test_collection_written_out_or_short(catalogue, spelling):
+    assert alias_candidates(spelling) == ("L-G Bib. VII 37",)
+    assert names(catalogue, "L-G Bib. VII 37") == {SAMPLE_SYS_ID}
+
+
+def test_classmark_id_is_written_as_the_catalogue_does():
+    assert alias_candidates("MS-LG-BIBLE-00007-00037") == ("L-G Bib. VII 37",)
+    assert alias_candidates("ms-lg-bible-00007-00037") == ("L-G Bib. VII 37",)
+
+
+# --- Every series of the rule, each on a real record ------------------------------------------
+# Records chosen from libraries.csv on 2026-11-27. Some store only `Ms. L-G ...` forms, which the
+# normalizer reads as `L-G ...`; the last column says which.
+
+SERIES_CASES = [
+    # spelling, expected candidate, sys_id
+    ("L-G Bible 1.30", "L-G Bib. I 30", "990053961930205171"),           # Ms. L-G form only
+    ("L-G Arabic 2.107", "L-G Ar. II 107", "990053963280205171"),        # bare L-G form too
+    ("L-G Ar. 2.107", "L-G Ar. II 107", "990053963280205171"),
+    ("Lewis Gibson Talmud 1.17", "L-G Talm. I 17", "990001842270205171"),  # bare L-G form only
+    ("L-G Talmud 2.74", "L-G Talm. II 74", "990001843640205171"),        # Ms. L-G form only
+    ("L-G Liturgy 1.164", "L-G Lit. I 164", "990053931050205171"),       # Ms. L-G form only
+    ("L-G Liturgica 1.54", "L-G Lit. I 54", "990053929930205171"),       # bare L-G form only
+    ("L-G Lit. 1 54", "L-G Lit. I 54", "990053929930205171"),
+    # Cambridge's ids use BIBLE, ARABIC, TALM and LIT (the image names in nli_crossref.db)
+    ("MS-LG-ARABIC-00002-00107", "L-G Ar. II 107", "990053963280205171"),
+    ("MS-LG-TALM-00001-00017", "L-G Talm. I 17", "990001842270205171"),
+    ("MS-LG-LIT-00001-00054", "L-G Lit. I 54", "990053929930205171"),
+]
+
+
+@pytest.mark.parametrize("spelling, expected, sys_id", SERIES_CASES)
+def test_each_series_reaches_its_record(catalogue, spelling, expected, sys_id):
+    assert alias_candidates(spelling) == (expected,)
+    assert names(catalogue, expected) == {sys_id}
+
+
+# --- Nothing for a partial shelfmark, a guess, or another collection --------------------------
+
+@pytest.mark.parametrize("query", [
+    "L-G Bib.737",
+    "L-G Bib. 7.3.7",
+    "737",
+    "L-G Bib",
+    "T-S Ar.7.37",
+    "T-S AS 31.1",
+    "T-S AS 3.11",
+    "ARAB-YEVR 260",
+    "",
+    # more partials and guesses from the log
+    "L-G Bible 7",
+    "L-G Bib 37",
+    "L-G Bib. 737",
+    "L-G Bible 737",
+    "L-G Bib. VII 3.7",
+    "L-G Bib.VII.7.37",
+    "Lewis-Gibson",
+    "Bible 7.37",
+    "West. Coll. Bib.VII.37",
+    "Wm. Bibl. VII 37",
+    "MS-LG-BIBLE-00007",
+])
+def test_no_candidates(query):
+    assert alias_candidates(query) == ()
+
+
+def test_no_candidates_for_none_or_blank():
+    assert alias_candidates(None) == ()
+    assert alias_candidates("   ") == ()
+
+
+@pytest.mark.parametrize("query", [
+    pytest.param("L-G Bible " + "9" * 5000 + ".1", id="volume-5000-digits"),
+    pytest.param("L-G Bible 7." + "9" * 5000, id="number-5000-digits"),
+    pytest.param("MS-LG-BIBLE-" + "0" * 5000 + "7-00037", id="classmark-volume-5001-digits"),
+    pytest.param("MS-LG-BIBLE-00007-" + "9" * 5000, id="classmark-number-5000-digits"),
+    pytest.param("L-G Bible 7.1234567890", id="number-10-digits"),
+])
+def test_overlong_numbers_give_nothing(query):
+    """A number longer than any shelfmark's is no shelfmark: no candidate, and no error (an
+    unbounded int() raises ValueError past 4,300 digits)."""
+    assert alias_candidates(query) == ()
+
+
+@pytest.mark.parametrize("query", [
+    "L-G Bible 9.1",          # Bib. has volumes I-VII
+    "L-G Bible VIII 1",
+    "L-G Bib. 0.37",
+    "L-G Talmud 3.5",         # Talm. has I-II
+    "L-G Arabic 3.5",         # Ar. has I-II
+    "L-G Liturgy 4.5",        # Lit. has I-III
+    "L-G Bible IIII 37",      # not a Roman numeral the catalogue writes
+    "MS-LG-BIBLE-00009-00001",
+    "L-G Misc 1.5",           # Misc. and Glass have no volumes
+    "L-G Glass 1.2",
+])
+def test_volume_outside_the_series_gives_nothing(query):
+    assert alias_candidates(query) == ()
+
+
+# --- An alias never changes which manuscript is meant -----------------------------------------
+
+@pytest.mark.parametrize("stored", ["L-G Bib. V 37", "L-G Bib.VII.37"])
+def test_a_stored_spelling_names_no_other_manuscript(catalogue, stored):
+    meant = names(catalogue, stored)
+    assert meant, f"{stored!r} is no longer in the catalogue"
+    for candidate in alias_candidates(stored):
+        assert names(catalogue, candidate) <= meant, (
+            f"{stored!r} -> {candidate!r} names {names(catalogue, candidate)}, not {meant}"
+        )
+
+
+def test_no_stored_call_number_is_rewritten(catalogue):
+    """Every call number of every record, as stored: the alias leaves it to the exact match."""
+    rewritten = {
+        form: alias_candidates(form)
+        for forms in catalogue["calls"].values()
+        for form in forms
+        if alias_candidates(form)
+    }
+    assert not rewritten, f"{len(rewritten)} stored call numbers rewritten, e.g. {list(rewritten.items())[:5]}"
+
+
+@pytest.mark.parametrize("query", LOGGED_ALIAS_SPELLINGS + [c[0] for c in SERIES_CASES])
+def test_a_candidate_is_never_the_query_again(query):
+    own = normalize_shelfmark(query)
+    assert all(normalize_shelfmark(c) != own for c in alias_candidates(query))
+
+
+# --- The table agrees with the catalogue ------------------------------------------------------
+
+_ROMAN_VOLUME = re.compile(r"(?<![A-Za-z])L-G\s*([A-Za-z]+)\.?\s*([IVX]+)[\s.,]+\d")
+
+
+def roman_volumes_in(call_numbers):
+    """series abbreviation (no dot) -> the Roman volumes the `L-G` call numbers give it."""
+    found = collections.defaultdict(set)
+    for form in call_numbers:
+        for match in _ROMAN_VOLUME.finditer(form):
+            found[match.group(1)].add(match.group(2))
+    return dict(found)
+
+
+def roman_volumes_in_table():
+    return {series.stored.rstrip("."): set(series.volumes) for series in LEWIS_GIBSON.series}
+
+
+def test_lewis_gibson_is_in_the_rule_table():
+    assert LEWIS_GIBSON in ALIAS_RULES
+
+
+def test_table_matches_the_catalogue(catalogue):
+    """Every series and volume the rule knows is in the catalogue, and every Roman-volume series
+    of the catalogue is in the rule, with the same volumes."""
+    in_catalogue = roman_volumes_in(f for forms in catalogue["calls"].values() for f in forms)
+    assert in_catalogue == roman_volumes_in_table()
+
+
+def test_table_check_fails_when_the_catalogue_gains_a_series(catalogue):
+    """The comparison above is not vacuous: one new series or volume in the catalogue breaks it."""
+    forms = [f for fs in catalogue["calls"].values() for f in fs]
+    for extra in ("L-G Heb.II.5", "Ms. L-G Bib. VIII 1"):
+        assert roman_volumes_in(forms + [extra]) != roman_volumes_in_table(), extra
+
+
+def test_every_series_word_maps_to_one_series():
+    seen = collections.Counter(word for series in LEWIS_GIBSON.series for word in series.words)
+    assert [w for w, n in seen.items() if n > 1] == []
+    for series in LEWIS_GIBSON.series:
+        assert series.stored.rstrip(".").casefold() in series.words, series.stored
+
+
+# --- Pure: standard library only --------------------------------------------------------------
+
+def test_module_imports_only_the_standard_library():
+    tree = ast.parse(MODULE_PATH.read_text(encoding="utf-8"))
+    imported = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            imported.add((node.module or "").split(".")[0])
+    assert imported <= {"__future__", "dataclasses", "re", "typing"}, imported
