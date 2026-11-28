@@ -169,10 +169,15 @@ def _seed_fist_schema(conn: sqlite3.Connection) -> None:
         CREATE TABLE IF NOT EXISTS CODE_Title (
             TitleId INTEGER PRIMARY KEY, FullTitleEng TEXT, FullTitleHeb TEXT,
             RunningTitleEng TEXT, RunningTitleHeb TEXT, AcronymEng TEXT, AcronymHeb TEXT,
-            CityEng TEXT, TitleYearEng TEXT, PublisherEng TEXT
+            CityEng TEXT, TitleYearEng TEXT, TitleYearHeb TEXT, NumVolume INTEGER,
+            PublisherEng TEXT
         );
         CREATE TABLE IF NOT EXISTS CODE_Author (
-            AuthorId INTEGER PRIMARY KEY, EngDesc TEXT, HebDesc TEXT
+            AuthorId INTEGER PRIMARY KEY, EngDesc TEXT, HebDesc TEXT, IsCanceledCode INTEGER
+        );
+        -- The names of the books records are taken from (scripts/fjms_book_names.py)
+        CREATE TABLE IF NOT EXISTS CODE_TitleAuthor (
+            TitleId INTEGER, AuthorId INTEGER, BibVarientAuthor TEXT, IsCanceledCode INTEGER
         );
         CREATE TABLE IF NOT EXISTS CODE_GenizahPerson (
             GenizahPersonId INTEGER PRIMARY KEY, EngDesc TEXT, HebDesc TEXT, HebDescAc TEXT

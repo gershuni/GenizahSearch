@@ -45,6 +45,8 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 from tqdm import tqdm
 
+from scripts.fjms_book_names import read_book_names
+
 VERSION = "5.0.0"
 BATCH_SIZE = 10_000
 
@@ -123,6 +125,38 @@ def load_synthetic_manifest_into_temp_table(source, manifest_path) -> int:
         "SELECT COUNT(*) FROM synthetic_qualifying_inventories"
     ).fetchone()[0]
     return count
+
+
+def load_book_names_into_temp_table(source) -> int:
+    """Populate temp.book_source_names: the name of each book a record is taken from.
+
+    A record under source 600 ("Books") is named by its book (scripts/fjms_book_names.py)
+    instead of the category; the catalog and free-description exports join this table. Raises
+    when FIST lacks the title or author tables, so a build never falls back to "Books" silently.
+    """
+    names = read_book_names(source)
+    source.execute("DROP TABLE IF EXISTS book_source_names")
+    source.execute("""
+        CREATE TEMP TABLE book_source_names (
+            TitleId INTEGER PRIMARY KEY,
+            EngName TEXT NOT NULL,
+            HebName TEXT NOT NULL
+        )
+    """)
+    source.executemany(
+        "INSERT INTO book_source_names (TitleId, EngName, HebName) VALUES (?, ?, ?)",
+        [(title_id, eng, heb) for title_id, (eng, heb) in names.items()],
+    )
+    return len(names)
+
+
+def _ensure_book_names(source) -> None:
+    """Load temp.book_source_names once per connection, for an export run on its own."""
+    present = source.execute(
+        "SELECT 1 FROM sqlite_temp_master WHERE type = 'table' AND name = 'book_source_names'"
+    ).fetchone()
+    if not present:
+        load_book_names_into_temp_table(source)
 
 
 def export_domains(source, target):
@@ -294,9 +328,11 @@ def export_catalog(source, target):
 
     Catalog name resolution: for SourceId=500 (Catalogs), resolves SubId
     to CODE_Catalog.CatAcronym for specific catalog names (e.g. 'Danzig Catalog')
-    instead of the generic 'Catalogs' label.
+    instead of the generic 'Catalogs' label; for SourceId=600 (Books), to the
+    book's name (temp.book_source_names) instead of 'Books'.
     """
     print("Exporting catalog...")
+    _ensure_book_names(source)
 
     target.execute("DROP TABLE IF EXISTS catalog")
     target.execute("""
@@ -355,11 +391,15 @@ def export_catalog(source, target):
                 CASE
                     WHEN sig.SourceId = 500
                         THEN COALESCE(catname.CatAcronym || ' Catalog', cs.EngDesc)
+                    WHEN sig.SourceId = 600
+                        THEN COALESCE(book.EngName, cs.EngDesc)
                     ELSE cs.EngDesc
                 END as SourceName,
                 CASE
                     WHEN sig.SourceId = 500
                         THEN COALESCE(catname.CatAcronym || ' Catalog', cs.HebDesc)
+                    WHEN sig.SourceId = 600
+                        THEN COALESCE(book.HebName, cs.HebDesc)
                     ELSE cs.HebDesc
                 END as SourceNameHeb,
                 cat.NumFolio,
@@ -396,6 +436,8 @@ def export_catalog(source, target):
             LEFT JOIN dbo_CodeSource cs ON sig.SourceId = cs.TeamCode
             LEFT JOIN CODE_Catalog catname
                 ON sig.SourceId = 500 AND sig.SubId = catname.CatalogId
+            LEFT JOIN book_source_names book
+                ON sig.SourceId = 600 AND sig.SubId = book.TitleId
             LEFT JOIN CODE_GenizahTitle gt ON cat.GenizahTitleId = gt.GenizahTitleID
 
             UNION ALL
@@ -414,11 +456,15 @@ def export_catalog(source, target):
                 CASE
                     WHEN sig.SourceId = 500
                         THEN COALESCE(catname.CatAcronym || ' Catalog', cs.EngDesc)
+                    WHEN sig.SourceId = 600
+                        THEN COALESCE(book.EngName, cs.EngDesc)
                     ELSE cs.EngDesc
                 END as SourceName,
                 CASE
                     WHEN sig.SourceId = 500
                         THEN COALESCE(catname.CatAcronym || ' Catalog', cs.HebDesc)
+                    WHEN sig.SourceId = 600
+                        THEN COALESCE(book.HebName, cs.HebDesc)
                     ELSE cs.HebDesc
                 END as SourceNameHeb,
                 cat.NumFolio,
@@ -454,6 +500,8 @@ def export_catalog(source, target):
             LEFT JOIN dbo_CodeSource cs ON sig.SourceId = cs.TeamCode
             LEFT JOIN CODE_Catalog catname
                 ON sig.SourceId = 500 AND sig.SubId = catname.CatalogId
+            LEFT JOIN book_source_names book
+                ON sig.SourceId = 600 AND sig.SubId = book.TitleId
             LEFT JOIN CODE_GenizahTitle gt ON cat.GenizahTitleId = gt.GenizahTitleID
             LEFT JOIN dbo_InventoryAlma alma ON alma.InventoryId = inv.InventoryId
             WHERE alma.AlmaId IS NULL
@@ -769,6 +817,7 @@ def export_catalog_fields(source, target):
 def export_catalog_free_desc(source, target):
     """Export catalog free descriptions from FIST to sidecar."""
     print("Exporting catalog free descriptions...")
+    _ensure_book_names(source)
 
     target.execute("DROP TABLE IF EXISTS catalog_free_desc")
     target.execute("""
@@ -793,11 +842,15 @@ def export_catalog_free_desc(source, target):
                 CASE
                     WHEN sig.SourceId = 500
                         THEN COALESCE(catname.CatAcronym || ' Catalog', cs.EngDesc)
+                    WHEN sig.SourceId = 600
+                        THEN COALESCE(book.EngName, cs.EngDesc)
                     ELSE cs.EngDesc
                 END as SourceName,
                 CASE
                     WHEN sig.SourceId = 500
                         THEN COALESCE(catname.CatAcronym || ' Catalog', cs.HebDesc)
+                    WHEN sig.SourceId = 600
+                        THEN COALESCE(book.HebName, cs.HebDesc)
                     ELSE cs.HebDesc
                 END as SourceNameHeb
             FROM dbo_InventoryAlma alma
@@ -808,6 +861,8 @@ def export_catalog_free_desc(source, target):
             LEFT JOIN dbo_CodeSource cs ON sig.SourceId = cs.TeamCode
             LEFT JOIN CODE_Catalog catname
                 ON sig.SourceId = 500 AND sig.SubId = catname.CatalogId
+            LEFT JOIN book_source_names book
+                ON sig.SourceId = 600 AND sig.SubId = book.TitleId
 
             UNION ALL
 
@@ -819,11 +874,15 @@ def export_catalog_free_desc(source, target):
                 CASE
                     WHEN sig.SourceId = 500
                         THEN COALESCE(catname.CatAcronym || ' Catalog', cs.EngDesc)
+                    WHEN sig.SourceId = 600
+                        THEN COALESCE(book.EngName, cs.EngDesc)
                     ELSE cs.EngDesc
                 END as SourceName,
                 CASE
                     WHEN sig.SourceId = 500
                         THEN COALESCE(catname.CatAcronym || ' Catalog', cs.HebDesc)
+                    WHEN sig.SourceId = 600
+                        THEN COALESCE(book.HebName, cs.HebDesc)
                     ELSE cs.HebDesc
                 END as SourceNameHeb
             FROM dbo_Inventory inv
@@ -833,6 +892,8 @@ def export_catalog_free_desc(source, target):
             LEFT JOIN dbo_CodeSource cs ON sig.SourceId = cs.TeamCode
             LEFT JOIN CODE_Catalog catname
                 ON sig.SourceId = 500 AND sig.SubId = catname.CatalogId
+            LEFT JOIN book_source_names book
+                ON sig.SourceId = 600 AND sig.SubId = book.TitleId
             LEFT JOIN dbo_InventoryAlma alma ON alma.InventoryId = inv.InventoryId
             WHERE alma.AlmaId IS NULL
               AND inv.InventoryId IN (SELECT InventoryId FROM synthetic_qualifying_inventories)
@@ -1784,6 +1845,8 @@ def main():
         manifest_path = project_dir / "fist_data" / "synthetic_manifest.json"
         synth_count = load_synthetic_manifest_into_temp_table(source_conn, manifest_path)
         print(f"Phase 85: loaded {synth_count:,} synthetic InventoryIds from manifest")
+        book_count = load_book_names_into_temp_table(source_conn)
+        print(f"Book names: {book_count:,} titles (records from books name their book)")
         print()
 
         domain_count = export_domains(source, target)
