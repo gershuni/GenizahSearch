@@ -530,6 +530,16 @@ def _require_background_job(request, mode, endpoint):
         )
 
 
+def shelfmark_searched_as_warning(query: str, searched_as: str) -> dict:
+    """The warning of a Shelfmark search answered by another spelling (AI traffic PR 3b):
+    the response keeps the caller's ``query``; this names the spelling its results are for."""
+    return {
+        'code': 'shelfmark_searched_as',
+        'searched_as': searched_as,
+        'message': f'No shelfmark matched "{query}" as written; these results are for "{searched_as}".',
+    }
+
+
 def _effective_sources(req):
     """``(the source choice the search runs with, a warning code)`` (editions plan §3.5).
 
@@ -2033,6 +2043,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             cascade_meta = None
             search_cutoff = {}
             editions_skipped = False
+            shelfmark_searched_as = None   # the spelling a Shelfmark search's retry used
             # Which texts are read (editions plan §3.5): None = the automatic transcriptions,
             # today's search and today's response shape.
             sources_effective, sources_warning = _effective_sources(req)
@@ -2074,25 +2085,50 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     extra = {'sources': sources_effective} if sources_effective else {}
                     if catalog_effective is not None:
                         extra['catalog_options'] = catalog_effective
+                    # One set of arguments for the search and its retry below.
+                    search_args = dict(
+                        mode=internal_mode,
+                        gap=req.gap,
+                        progress_callback=None,
+                        exclude_words=None,
+                        responsa_options=responsa_options,
+                        restrict_sys_ids=restrict_sys_ids,
+                        text_position=None,
+                        # Only the rows returned are built; the rest are counted
+                        # (results[0]['result_total']). 2026-11-25: a common word's
+                        # 50,000 rows were all built, then cut to `limit`.
+                        max_rows=effective_limit,
+                        **extra,
+                    )
+                    searched_as = None
                     with search_budget(core_timeout if core_timeout is not None else 0):
-                        res = worker_searcher.execute_search(
-                            query_str=query,
-                            mode=internal_mode,
-                            gap=req.gap,
-                            progress_callback=None,
-                            exclude_words=None,
-                            responsa_options=responsa_options,
-                            restrict_sys_ids=restrict_sys_ids,
-                            text_position=None,
-                            # Only the rows returned are built; the rest are counted
-                            # (results[0]['result_total']). 2026-11-25: a common word's
-                            # 50,000 rows were all built, then cut to `limit`.
-                            max_rows=effective_limit,
-                            **extra,
-                        ) or []
+                        res = worker_searcher.execute_search(query_str=query, **search_args) or []
+                        if not res and req.search_mode == 'shelfmark':
+                            # AI traffic PR 3b: a shelfmark written loosely (an alias) or
+                            # with a library's name in front is searched once more as the
+                            # resolver answers it exactly -- here, in this worker, under this
+                            # deadline, with the same arguments, among the manuscripts the
+                            # resolver names for it (within the caller's filters); the route
+                            # is not entered again, so its budget is spent once.
+                            from web.services import shelfmark_search_retry
+                            retry = shelfmark_search_retry(query)
+                            named = set(retry[1]) if retry else set()
+                            if retry and restrict_sys_ids is not None:
+                                named &= set(restrict_sys_ids)
+                            if named:
+                                spelling = retry[0]
+                                # The first search's signals are not this answer's.
+                                consume_last_search_cutoff()
+                                _consume_last_responsa_downgrade()
+                                _consume_meta_inner()
+                                consume_editions_skipped()
+                                retried = worker_searcher.execute_search(
+                                    query_str=spelling, **dict(search_args, restrict_sys_ids=named)) or []
+                                if retried:
+                                    res, searched_as = retried, spelling
                     # D8: whether the search reached its candidate limit (same thread).
                     return (res, _consume_last_responsa_downgrade(), _consume_meta_inner(),
-                            consume_last_search_cutoff(), consume_editions_skipped())
+                            consume_last_search_cutoff(), consume_editions_skipped(), searched_as)
 
                 loop = asyncio.get_event_loop()
 
@@ -2149,7 +2185,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                         )
                     try:
                         (results, downgrade_msg, cascade_meta, search_cutoff,
-                         editions_skipped) = _search_fut.result()
+                         editions_skipped, shelfmark_searched_as) = _search_fut.result()
                     except ResearchJobError as exc:
                         raise APIError('research_worker_stopped', str(exc), http_status=503) from exc
                     except ResponsaQueryRefused as exc:
@@ -2207,6 +2243,8 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 # The editions leg failed or could not start: these are the automatic
                 # transcriptions' results alone (editions plan §4, PR 3).
                 warnings_list.append('editions_skipped')
+            if shelfmark_searched_as:
+                warnings_list.append(shelfmark_searched_as_warning(query, shelfmark_searched_as))
             if downgrade_msg:
                 warnings_list.append(f'query_downgraded: {downgrade_msg}')
             elif results:

@@ -73,6 +73,7 @@ _RECORD = "the Tantivy index and its browse map, and the FJMS, PGP, FGP and NLI 
 # file -> what it needs that CI does not have
 WHOLE_FILES = {
     "tests/test_attach_htr_realignment.py": _RESEARCH,
+    "tests/test_shelfmark_alias_surfaces_real.py": _INDEX,
 }
 
 # "file::test" -> what it needs that CI does not have

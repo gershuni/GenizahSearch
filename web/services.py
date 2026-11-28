@@ -314,6 +314,30 @@ class ShelfmarkMatch:
     kind: str
     manuscripts: List[ManuscriptInfo] = field(default_factory=list)
     total: int = 0          # the full count, before the limit cut `manuscripts`
+    spelling: str = ''      # kind 'alias': the catalogue's spelling the resolver answered
+
+
+def _alias_lookups(text: str) -> Tuple[Tuple[str, str], ...]:
+    """``(lookup, spelling)`` pairs for the alias step (AI traffic PR 3b): the candidates of
+    ``shared/shelfmark_alias.py::alias_candidates`` for the input, then for the input without a
+    library's name in front (``CUL L-G Bible 7.37``). A candidate of the second kind is looked up
+    with that name in front again (``CUL L-G Bib. VII 37``), so the resolver keeps the library it
+    names (``catalog_shelfmark.named_library_exact``); the spelling, without it, is what is shown
+    and searched. Pure: no catalogue read."""
+    from shared.browse_map_utils import _strip_library_prefix
+    from shared.shelfmark_alias import alias_candidates
+    pairs = [(c, c) for c in alias_candidates(text)]
+    bare = _strip_library_prefix(text)
+    if bare and bare != text:
+        named = text[:len(text) - len(bare)]
+        pairs += [(named + c, c) for c in alias_candidates(bare) if c not in {s for _l, s in pairs}]
+    return tuple(pairs)
+
+
+def alias_spellings(query: str) -> Tuple[str, ...]:
+    """The catalogue spellings the alias step tries for *query* (``_alias_lookups``). Pure: no
+    catalogue read, so a caller may ask it first and skip the lookup when it is empty."""
+    return tuple(spelling for _lookup, spelling in _alias_lookups((query or '').strip()))
 
 
 def _in_catalogue(meta_mgr, entries) -> list:
@@ -334,6 +358,34 @@ def _answer_entries(answer) -> list:
     return answer.get('options') or []
 
 
+def _named_entries(meta_mgr, text, answer) -> list:
+    """The catalogue's own entries an exact-or-catalogue-form *answer* for *text* names, all of
+    them: an answer cut at its limit is asked for again whole, so the NLI cache's manuscripts
+    never fill the cut or the count (a second pass over the index, only for an answer longer
+    than the limit)."""
+    found = _answer_entries(answer)
+    if int(answer['total']) > len(found):
+        found = _answer_entries(meta_mgr.resolve_catalog_form(text, limit=int(answer['total'])))
+    return _in_catalogue(meta_mgr, found)
+
+
+def _first_exact_spelling(meta_mgr, lookups, limit):
+    """``(spelling, entries)`` for the first ``(lookup, spelling)`` of *lookups* whose lookup the
+    resolver answers exactly with a catalogue record, else None. All are checked together, in
+    one pass over the index (``resolve_catalog_forms``); a catalogue-form answer (tier ``direct``
+    or ``parent``) does not count: a candidate only renames a shelfmark, and only its exact
+    answer is the manuscript."""
+    answers = meta_mgr.resolve_catalog_forms([lookup for lookup, _spelling in lookups], limit=limit)
+    for lookup, spelling in lookups:
+        answer = answers.get(lookup) or {}
+        if answer.get('tier') != 'exact' or not answer.get('total'):
+            continue
+        entries = _named_entries(meta_mgr, lookup, answer)
+        if entries:
+            return spelling, entries
+    return None
+
+
 def _match_manuscripts(meta_mgr, entries) -> List[ManuscriptInfo]:
     found = []
     for entry in entries:
@@ -348,18 +400,24 @@ def _match_manuscripts(meta_mgr, entries) -> List[ManuscriptInfo]:
     return found
 
 
-def resolve_shelfmark(query: str, limit: int = SHELFMARK_LOOKUP_LIMIT) -> ShelfmarkMatch:
+def resolve_shelfmark(query: str, limit: int = SHELFMARK_LOOKUP_LIMIT, *,
+                      suggestions: bool = True) -> ShelfmarkMatch:
     """The manuscripts a shelfmark names, and how they matched, in one order:
 
     1. ``MetadataManager.resolve_catalog_form``: an exact match, or a catalogue form, with the
        full count (so one record is told from one of several);
-    2. the alias (PR 3b), only where step 1 found nothing;
+    2. the alias (PR 3b), only where step 1 found nothing: the spellings of
+       ``alias_spellings``, checked together, and only one the resolver answers exactly
+       (kind ``alias``, ``spelling`` the one it answered). An alias changes how a shelfmark is
+       written, never which manuscript is meant: it replaces only the suggestions of step 3;
     3. only then the old resolver, whose answers are suggestions: a similar shelfmark is
-       never the manuscript meant, even when it is the only one.
+       never the manuscript meant, even when it is the only one. ``suggestions=False`` skips
+       this step (kind ``none`` instead), for a caller that asks only for steps 1 and 2.
 
     ``search_by_shelfmark`` (Browse, Joins Lab) keeps its own behaviour, where a lone
-    suggestion counts as exact. Blocking (the resolver passes over the whole index): call it
-    off the event loop. Needs a loaded catalogue (``MetadataManager.catalogue_loaded``).
+    suggestion counts as exact, and asks this for the alias. Blocking (the resolver passes over
+    the whole index): call it off the event loop. Needs a loaded catalogue
+    (``MetadataManager.catalogue_loaded``).
 
     Only manuscripts with a libraries.csv row are returned, at every step (``_in_catalogue``):
     the plain record page can serve no other, so an answer naming only the NLI cache's
@@ -372,21 +430,18 @@ def resolve_shelfmark(query: str, limit: int = SHELFMARK_LOOKUP_LIMIT) -> Shelfm
     answer = meta_mgr.resolve_catalog_form(text, limit=limit)
     if answer.get('total'):
         kind = 'exact' if answer.get('tier') == 'exact' else 'catalogue_form'
-        found = _answer_entries(answer)
-        if int(answer['total']) > len(found):
-            # Cut at the limit: the manuscripts left out are filtered and counted too, so the
-            # NLI cache's never fill the cut or the count (a second pass over the index, only
-            # for an answer longer than the limit).
-            found = _answer_entries(meta_mgr.resolve_catalog_form(text, limit=int(answer['total'])))
-        entries = _in_catalogue(meta_mgr, found)
+        entries = _named_entries(meta_mgr, text, answer)
         if entries:
             return ShelfmarkMatch(kind, _match_manuscripts(meta_mgr, entries[:limit]), len(entries))
 
-    # --- PR 3b: the alias step goes here -------------------------------------------------
-    # alias_candidates(text) from shared/shelfmark_alias.py, checked together with
-    # meta_mgr.resolve_catalog_forms; only an exact answer is taken, as kind 'alias'. It may
-    # replace only the suggestions below, never an answer of step 1.
-    # ----------------------------------------------------------------------------------------
+    lookups = _alias_lookups(text)
+    if lookups:
+        hit = _first_exact_spelling(meta_mgr, lookups, limit)
+        if hit:
+            spelling, entries = hit
+            return ShelfmarkMatch('alias', _match_manuscripts(meta_mgr, entries[:limit]), len(entries), spelling)
+    if not suggestions:
+        return ShelfmarkMatch('none')
 
     # Asked for as many more as the NLI cache could put first, so that after they are dropped
     # the cut still holds `limit` of the catalogue's own (the resolver builds the whole list
@@ -396,6 +451,46 @@ def resolve_shelfmark(query: str, limit: int = SHELFMARK_LOOKUP_LIMIT) -> Shelfm
     if not entries:
         return ShelfmarkMatch('none')
     return ShelfmarkMatch('suggestions', _match_manuscripts(meta_mgr, entries), len(entries))
+
+
+def shelfmark_search_retry(query: str) -> Optional[Tuple[str, frozenset]]:
+    """``(spelling, sys_ids)`` to search again with, for a Shelfmark search that found nothing
+    (the API's and MCP's, ``web/search_api.py``; AI traffic PR 3b), or None.
+
+    Tried: the alias spellings (``_alias_lookups``), then the input without a library's name in
+    front (``CUL L-G Bib. VII 37``: the resolver strips the name, the Shelfmark search does not).
+    Each is looked up with any library's name the input had, so the resolver keeps that library
+    (``JTS ZZ 5.5`` names JTS's record, not CUL's of the same shelfmark), and searched without it.
+    They are checked together, in one pass, and only one the resolver answers exactly with a
+    catalogue record is returned, with the records it names: the search again is bound to them,
+    because the Shelfmark search reads a spelling far more widely than the resolver (`A 1`, left
+    of `Manchester A 1`, finds tens of thousands of records there, one here). Nothing is read
+    when there is nothing to try, or while the catalogue is still loading (an index of a partial
+    catalogue would be kept). A failure here is logged and answers None: it must never take the
+    search's own answer away.
+    """
+    from shared.browse_map_utils import _strip_library_prefix
+    meta_mgr = state.meta_mgr
+    text = (query or '').strip()
+    if not text or meta_mgr is None:
+        return None
+    lookups = list(_alias_lookups(text))
+    bare = _strip_library_prefix(text)
+    if bare and bare != text and bare not in {s for _l, s in lookups}:
+        lookups.append((text, bare))
+    if not lookups:
+        return None
+    try:
+        if not meta_mgr.catalogue_loaded():
+            return None
+        hit = _first_exact_spelling(meta_mgr, lookups, SHELFMARK_LOOKUP_LIMIT)
+    except Exception:
+        logger.warning('Shelfmark spelling lookup failed for %r', text, exc_info=True)
+        return None
+    if not hit:
+        return None
+    spelling, entries = hit
+    return spelling, frozenset(entry['sys_id'] for entry in entries)
 
 
 # ============================================================================
@@ -430,6 +525,12 @@ class GenizahService:
         - Finds exact matches first, then partial matches
         - Sorts using natural_sort_key (100.1, 100.2, 100.10 not 100.1, 100.10, 100.2)
 
+        Where the resolver names no single manuscript and the alias rewrites the input
+        (``alias_spellings``), ``resolve_shelfmark`` is asked for an alias answer before the
+        suggestions are kept (AI traffic PR 3b): its answer is then what the catalogue's
+        spelling gives here, one manuscript opened and several listed. An exact match or a
+        catalogue form still comes first, there as here.
+
         Returns:
             Tuple of (list of ManuscriptInfo, exact_match_found boolean)
             If single exact match is found, returns that match with exact_match=True.
@@ -441,6 +542,10 @@ class GenizahService:
         try:
             # Use the same resolution logic as desktop app
             result = state.meta_mgr.resolve_system_by_shelfmark(shelfmark_query, limit=limit)
+            if not result.get('sys_id') and alias_spellings(shelfmark_query):
+                match = resolve_shelfmark(shelfmark_query, limit, suggestions=False)
+                if match.kind == 'alias':
+                    result = state.meta_mgr.resolve_system_by_shelfmark(match.spelling, limit=limit)
 
             # Single exact match found
             if result.get('sys_id'):
