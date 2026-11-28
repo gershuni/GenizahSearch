@@ -73,7 +73,8 @@ from web.components.text_size import current as text_size_now, head_style as tex
 from web.components.text_size import scaled as scaled_text, text_size_buttons
 
 # Phase 117 Plan 03: per-provider image-URL resolution extracted to web/components/image_resolution.py.
-from web.components.image_resolution import apply_cached_external_images, preview_url, resolve_image_url
+from web.components.image_resolution import apply_cached_external_images, katz_place, preview_url, resolve_image_url
+from web.puzzle_add_link import puzzle_add_param
 
 
 from web.safe_storage import safe_user_get, safe_user_set
@@ -2091,16 +2092,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     def add_to_puzzle():
         """Add to Puzzle (Phase 49): this page to the Fragment Puzzle. On the toolbar beside Print (owner,
         2026-11-23; it was on the green card, which most readers do not need it on)."""
-        sid = state.sys_id
-        fl = state.current_page.fl_id if state.current_page else None
-        if fl:
-            param = f'{sid},{fl}'
-        elif state.current_page and state.active_source != 'nli':
-            # External library — pass page index (0-based from p_num)
-            page_idx = max(0, state.current_page.p_num - 1) if state.current_page.p_num else 0
-            param = f'{sid},page:{page_idx}'
-        else:
-            param = str(sid)
+        # By its place, never by the locator's FL id, which NLI no longer knows (web/puzzle_add_link.py).
+        page = state.current_page
+        param = puzzle_add_param(state.sys_id, page.p_num if page else None, page.volume_suffix if page else 1)
         ui.navigate.to(f'/puzzle?add={param}')
 
     def add_to_reading_desk():
@@ -5029,8 +5023,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 _fallback_attrs = ('data-credit-fallback="nli"'
                                    if _is_katz_active or _img_result.get('active_source') in ('cambridge', 'jts', 'manchester')
                                    else '')
-                if (_is_katz_active or is_oxford) and fl_digits.isascii() and fl_digits.isdigit():
-                    _fallback_attrs += f' data-nli-fl="{fl_digits}"'
+                # The NLI fallback (handleImageError) asks by place -- a Katz scan's own -- never by an
+                # id: the locator's is dead, and a scan's comes from a cache that may predate NLI's renumbering.
+                _fallback_page_idx = katz_place(_img_result, page_idx)
                 _is_oxford_active = state.active_source == 'oxford' and _has_oxford_images
 
                 async def _switch_source(source):
@@ -5757,7 +5752,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         data-oxford-direct-label="{_ox_direct_label}"
                                         data-unavailable-label="{html_module.escape(tr('Image not available'), quote=True)}"
                                         onload="if(window.manuscriptViewer) window.manuscriptViewer.init()"
-                                        onerror="handleImageError(this, '{safe_sys_id}', {page_idx}, {is_oxford_js}, 'manuscriptViewer')"
+                                        onerror="handleImageError(this, '{safe_sys_id}', {_fallback_page_idx}, {is_oxford_js}, 'manuscriptViewer')"
                                     />
                                     '''
                                     ui.html(img_html, sanitize=False)
@@ -6333,7 +6328,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         # what handleImageError says if no source's image loads, in the reader's language (Codex on #116)
                                         _fs_said = (f'data-oxford-direct-label="{html_module.escape(tr("Open in Bodleian Libraries"), quote=True)}" '
                                                     f'data-unavailable-label="{html_module.escape(tr("Image not available"), quote=True)}"')
-                                        img_html = f'<img src="{_fs_thumb}" data-full-src="{_fs_full}" data-oxford-direct="{_fs_oxford}" data-volume-suffix="{int(page.volume_suffix or 1)}" {_fallback_attrs} {_fs_said} class="zoomable-image" id="fs-zoomable-image" style="transform: translate(0px, 0px) rotate({state.rotation}deg) scale({state.zoom_level}); cursor: grab;" data-zoom-seq="{int(state.zoom_seq)}" draggable="false" onerror="handleImageError(this, \'{safe_sys_id}\', {page_idx}, {is_oxford_js}, \'fsEditViewer\')" />'
+                                        img_html = f'<img src="{_fs_thumb}" data-full-src="{_fs_full}" data-oxford-direct="{_fs_oxford}" data-volume-suffix="{int(page.volume_suffix or 1)}" {_fallback_attrs} {_fs_said} class="zoomable-image" id="fs-zoomable-image" style="transform: translate(0px, 0px) rotate({state.rotation}deg) scale({state.zoom_level}); cursor: grab;" data-zoom-seq="{int(state.zoom_seq)}" draggable="false" onerror="handleImageError(this, \'{safe_sys_id}\', {_fallback_page_idx}, {is_oxford_js}, \'fsEditViewer\')" />'
                                         ui.html(img_html, sanitize=False)
                                         ui.run_javascript('initProgressiveImages();')
                                     else:

@@ -1077,21 +1077,27 @@ class ManuscriptViewerWidget(QWidget):
             from shared.nli_crossref_service import katz_catalogue_page_fl
             fl_id = katz_catalogue_page_fl(meta.get('images_ext') or [], meta.get('folio_images'), page_num)
         fl_id = str(fl_id or '').removeprefix('FL')
-        for idx, image in enumerate(meta.get('images_ext') or []):
-            if fl_id and image.get('fl_id') == fl_id:
-                if getattr(self, '_current_meta', None) is meta:
-                    self.set_page(idx)  # preserve the reader's selected source
-                else:
-                    self.load_images(meta, idx)
-                return
+        scans = meta.get('images_ext') or []
+        match = next((i for i, image in enumerate(scans) if fl_id and image.get('fl_id') == fl_id), None)
+        if match is None and not metadata_only and page_num and 0 < page_num <= len(scans):
+            # A transcribed page whose id is not in NLI's current list (the search index's ids are
+            # from before NLI renumbered them): the scan at its place, matched to the NLI image the
+            # page shows there (katz_canvases pairs one scan per canvas, in NLI's order). As the web
+            # (web/components/image_resolution.py); tests/test_katz_pairing_by_place.py.
+            match = page_num - 1
+        if match is not None:
+            if getattr(self, '_current_meta', None) is meta:
+                self.set_page(match)  # preserve the reader's selected source
+            else:
+                self.load_images(meta, match)
+            return
 
-        # A sparse transcription can refer to a scan outside the Penn set.
-        # Keep the item link, and show NLI's own scan when an ID is available.
+        # No Penn scan for this page: keep the item link and show NLI's own scan -- the one with
+        # this id in NLI's current list, else the page's place in it, as Browse asks for it. Never
+        # an address built from the id alone: NLI answers an id it no longer knows 500.
         nli = meta.get('images_nli') or []
-        idx = max(0, (page_num or 1) - 1)
-        if fl_id.isascii() and fl_id.isdigit():
-            nli = [{'fl_id': fl_id, 'url': f'{Config.NLI_IIIF_BASE}/FL{fl_id}', 'label': f'FL{fl_id}'}]
-            idx = 0
+        idx = next((i for i, image in enumerate(nli) if fl_id and image.get('fl_id') == fl_id),
+                   max(0, (page_num or 1) - 1))
         self.load_images({**meta, 'external_provider': '', 'images_ext': [], 'images_nli': nli}, idx)
 
     def load_images(self, meta, initial_idx=0, target_folio=None):

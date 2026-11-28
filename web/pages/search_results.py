@@ -24,6 +24,8 @@ from web.pages.search_editions import (browse_url as editions_browse_url, editio
 from web.translations import tr, is_rtl, get_language, in_visitor_language
 from web.ux_timing import ux_done
 from web.feature_flags import WEB_PUZZLE_ENABLED, web_fgp_enabled
+from web.puzzle_add_link import puzzle_add_param
+from web.components.image_resolution import katz_place
 from web.components.filter_panel import persist_value
 from web.components.bodleian_links import render_bodleian_links
 from web.components.results_trail import (MAX_ITEMS as TRAIL_MAX_ITEMS, SEARCH_PAGE_JS as TRAIL_SEARCH_PAGE_JS,
@@ -404,7 +406,8 @@ def quick_view_img_html(img_url: str, sys_id: str, page_idx: int, *, is_oxford: 
         direct = page.bodleian_links.get('current', '')
         is_oxford = bool(direct)
         fallback += f' data-oxford-direct="{html.escape(direct, quote=True)}" data-volume-suffix="{int(page.volume_suffix or 1)}"'
-        nli_fl = page.fl_id
+        # Not the locator's FL id (page.fl_id): NLI renumbered its ids, and /api/nli_image/<it>
+        # is dead. Without data-nli-fl, handleImageError asks NLI by place.
     if nli_fl:
         fallback += f' data-nli-fl="{html.escape(str(nli_fl).removeprefix("FL"), quote=True)}"'
     # what handleImageError says when no source's image loads, in the reader's language (owner, 2026-11-23)
@@ -1697,9 +1700,9 @@ def open_advanced_dialog(search_state, refs, index, result):
             credit_el.update()
         if not new_url or new_url == shown:
             return
-        image_el.content = quick_view_img_html(new_url, sys_id, page_idx, is_oxford=img_args['is_oxford'],
+        # The NLI fallback asks by place: a Katz scan's own, never a cached id (image_resolution.katz_place)
+        image_el.content = quick_view_img_html(new_url, sys_id, katz_place(chosen, page_idx), is_oxford=img_args['is_oxford'],
                                               credit_falls_back_to_nli=bool(credit), rotation=adv_state.rotation,
-                                              nli_fl=img_args.get('fl_id') if chosen['active_source'] == 'katz' else None,
                                               page=img_args.get('page'))
         adv_state.image_choice = (sys_id, page_idx, img_args, new_url)
         # A new image to try: its credit back in sight, if the last image's failure hid it (manuscript_viewer.js
@@ -2357,9 +2360,8 @@ def open_advanced_dialog(search_state, refs, index, result):
                             # Image
                             with ui.element('div').classes('adv-image-container img-loading-container w-full').style('height: calc(100% - 48px);'):
                                 adv_state.image_el = ui.html(quick_view_img_html(
-                                    img_url, sys_id, page_idx, is_oxford=is_oxford,
+                                    img_url, sys_id, katz_place(_img, page_idx), is_oxford=is_oxford,
                                     credit_falls_back_to_nli=bool(library_image_credit),
-                                    nli_fl=fl_id if image_source == 'katz' else None,
                                     rotation=adv_state.rotation, page=page), sanitize=False)
                                 ui.run_javascript('setTimeout(() => { if(window.advViewer) window.advViewer.init(); initProgressiveImages(); }, 200);')
 
@@ -2469,9 +2471,10 @@ def open_advanced_dialog(search_state, refs, index, result):
 
                             if WEB_PUZZLE_ENABLED:
                                 # Add to Puzzle button (Phase 49)
-                                def _make_puzzle_handler(sid=adv_result_sys_id, fid=fl_id):
+                                def _make_puzzle_handler(sid=adv_result_sys_id, p_num=current_p_num, suffix=_vol_suffix):
                                     def handler():
-                                        param = f'{sid},{fid}' if fid else str(sid)
+                                        # By its place, not the locator's FL id (web/puzzle_add_link.py).
+                                        param = puzzle_add_param(sid, p_num, suffix)
                                         ui.navigate.to(f'/puzzle?add={param}')
                                     return handler
                                 ui.button(icon='extension', on_click=_make_puzzle_handler()).props(
@@ -2919,9 +2922,8 @@ def open_advanced_dialog(search_state, refs, index, result):
                             # Image display
                             with ui.element('div').classes('adv-image-container img-loading-container w-full').style('height: 70vh;'):
                                 adv_state.image_el = ui.html(quick_view_img_html(
-                                    img_url, sys_id, page_idx, is_oxford=is_oxford,
+                                    img_url, sys_id, katz_place(_img, page_idx), is_oxford=is_oxford,
                                     credit_falls_back_to_nli=bool(library_image_credit),
-                                    nli_fl=fl_id if image_source == 'katz' else None,
                                     rotation=adv_state.rotation, page=page), sanitize=False)
                                 ui.run_javascript('setTimeout(() => { if(window.advViewer) window.advViewer.init(); initProgressiveImages(); }, 200);')
 

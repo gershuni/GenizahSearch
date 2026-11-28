@@ -49,7 +49,9 @@ def test_browse_enriches_and_renders_the_bodleian_links(shelfmark, part, volume,
         assert destinations() == expected
         assert page.external_url == (manager.get_part_metadata(part).get("direct_link") or "")
         image = _viewer_image_html(user)
-        assert 'data-nli-fl="12345"' in image
+        # The locator's FL id is not the fallback's NLI image: NLI renumbered its ids, so
+        # /api/nli_image/<it> is dead. The fallback asks NLI by place (handleImageError).
+        assert 'data-nli-fl' not in image
         if verso:
             assert expected["verso"] in image
         else:

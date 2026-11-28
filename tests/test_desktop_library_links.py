@@ -130,16 +130,24 @@ def test_sparse_katz_transcription_uses_scan_id_on_load_navigation_and_fallback(
         assert widget.active_list[widget.current_idx] == nli[0]
         widget.set_katz_page(meta, '40', 2)
         assert widget.active_list[widget.current_idx] == nli[3]
-        widget.set_katz_page(meta, '50', 3)
-        assert not widget.images_ext and widget.current_source == 'nli'
-        assert widget.active_list[widget.current_idx]['url'].endswith('/FL50')
-        widget.set_katz_page(meta, '20', 4)
+        # An id NLI's current list does not have (the index's locators carry ids from before
+        # NLI renumbered them; none of 33 sampled was in its manifests, 2026-11-28): the Penn
+        # scan at the page's place, the one matched to the NLI image Browse shows there
+        # (tests/test_katz_pairing_by_place.py) -- not an address built from the dead id.
+        widget.set_katz_page(meta, '50', 3)  # the reader's switch to NLI (the failure above) is kept
+        assert widget.images_ext and widget.current_idx == 2 and widget.active_list[2] == nli[2]
+        fresh = dict(meta)  # a manuscript opened anew: Penn's scans first
+        widget.set_katz_page(fresh, '50', 3)
+        assert widget.active_list[widget.current_idx] == penn[2]
+        widget.set_katz_page(fresh, '20', 4)  # an id in the current list still wins over the place
         assert widget.active_list[widget.current_idx] == penn[1]
-        meta['folio_images'] = [{'folio_label': label} for label in ('1r', '1v', '2r', '2v')]
-        widget.set_katz_page(meta, None, 2, metadata_only=True)
+        fresh['folio_images'] = [{'folio_label': label} for label in ('1r', '1v', '2r', '2v')]
+        widget.set_katz_page(fresh, None, 2, metadata_only=True)
         assert widget.active_list[widget.current_idx] == penn[0]  # 1v is first in the manifest.
-        widget.set_katz_page(meta, None, 2)
-        assert widget.current_source == 'nli'  # An unidentified transcription cannot borrow 1v.
+        widget.set_katz_page(fresh, None, 2)
+        assert widget.active_list[widget.current_idx] == penn[1]  # a transcribed page: its place
+        widget.set_katz_page(fresh, '50', 9)  # past the scans: NLI's own list
+        assert not widget.images_ext and widget.current_source == 'nli'
     finally:
         widget._nav_debounce_timer.stop()
         widget.close()

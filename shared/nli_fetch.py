@@ -97,11 +97,19 @@ def nli_headers_for(url: str, headers=None) -> dict:
     return out
 
 
+#: The parameters NLI's XML error names when it refuses one image while up:
+#: ``unauthorized`` (no permission, or a size it does not allow) and ``identifier``
+#: (an image id it does not know -- "Error, while get info for identifier FL...";
+#: NLI renumbered its ids, and the search index's locators carry the old ones).
+_REFUSAL_PARAMETERS = (b'<parameter>unauthorized</parameter>', b'<parameter>identifier</parameter>')
+
+
 def nli_refused(resp) -> bool:
     """NLI's image server answered a 5xx that is a refusal of this image, not an
-    outage: an XML error naming the parameter ``unauthorized`` (no permission, or
-    a size it does not allow). Such an answer says the host is up, so callers do
-    not count it toward the circuit breaker.
+    outage: an XML error naming the parameter ``unauthorized`` or ``identifier``
+    (``_REFUSAL_PARAMETERS``). Such an answer says the host is up, and comes at once,
+    so callers do not count it toward the circuit breaker: three requests for stale
+    ids used to close NLI off for a minute for every reader.
     """
     try:
         if not 500 <= int(resp.status_code) < 600:
@@ -109,7 +117,10 @@ def nli_refused(resp) -> bool:
         body = resp.content
     except Exception:
         return False
-    return isinstance(body, bytes) and b'<parameter>unauthorized</parameter>' in body[:1000]
+    if not isinstance(body, bytes):
+        return False
+    head = body[:1000]
+    return any(parameter in head for parameter in _REFUSAL_PARAMETERS)
 
 
 # Cap manual redirect following at the same default `requests` uses.

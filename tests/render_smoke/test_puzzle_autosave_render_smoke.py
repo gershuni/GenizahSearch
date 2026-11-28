@@ -355,7 +355,7 @@ def test_a_join_asks_before_it_replaces_an_unsaved_canvas(offline, canvas_script
     into it nor clears it without asking; nothing is added until the visitor answers."""
     import web.pages.puzzle as puzzle_page
     from web.joins_lab_storage import stage_fragments_for_puzzle
-    monkeypatch.setattr(puzzle_page, '_resolve_folios', lambda sys_id: [{'fl_id': 'FL-join', 'label': '1r'}])
+    monkeypatch.setattr(puzzle_page, '_resolve_folios', lambda sys_id, suffix=1: [{'fl_id': 'FL-join', 'label': '1r'}])
     join_key = '990000000000777,1r'
 
     async def driver(user):
@@ -427,7 +427,7 @@ def test_the_shelfs_handoff_joins_the_canvas_up_to_its_room(offline, canvas_scri
     many were left out is said."""
     import web.pages.puzzle as puzzle_page
     from web.joins_lab_storage import PUZZLE_STAGING_SOURCE_SHELF, stage_fragments_for_puzzle
-    monkeypatch.setattr(puzzle_page, '_resolve_folios', lambda sys_id: [{'fl_id': 'FL-' + sys_id[-4:], 'label': '1r'}])
+    monkeypatch.setattr(puzzle_page, '_resolve_folios', lambda sys_id, suffix=1: [{'fl_id': 'FL-' + sys_id[-4:], 'label': '1r'}])
     monkeypatch.setattr(puzzle_page, 'PUZZLE_CONFIRM_WAIT', 0.5)   # no image answers here: full is full
     ids = [f'99000000001{n:04d}' for n in range(30)]
 
@@ -458,7 +458,7 @@ def test_a_fragment_already_on_the_canvas_takes_no_room_from_the_handoff(offline
     on it. A is drawn again in its place, free; X takes the last place; Y is left out and said."""
     import web.pages.puzzle as puzzle_page
     from web.joins_lab_storage import PUZZLE_STAGING_SOURCE_SHELF, stage_fragments_for_puzzle
-    monkeypatch.setattr(puzzle_page, '_resolve_folios', lambda sys_id: [{'fl_id': 'FL-' + sys_id[-4:], 'label': '1r'}])
+    monkeypatch.setattr(puzzle_page, '_resolve_folios', lambda sys_id, suffix=1: [{'fl_id': 'FL-' + sys_id[-4:], 'label': '1r'}])
     monkeypatch.setattr(puzzle_page, 'PUZZLE_CONFIRM_WAIT', 0.5)   # no image answers here: full is full
     held = {K1: _meta(K1)}
     for n in range(28):
@@ -493,7 +493,7 @@ def test_a_fragment_without_an_image_leaves_its_place_to_the_next(offline, canva
     from web.joins_lab_storage import PUZZLE_STAGING_SOURCE_SHELF, stage_fragments_for_puzzle
     none, x = '990000000004001', '990000000004002'
     monkeypatch.setattr(puzzle_page, '_resolve_folios',
-                        lambda sys_id: [] if sys_id == none else [{'fl_id': 'FL-' + sys_id[-4:], 'label': '1r'}])
+                        lambda sys_id, suffix=1: [] if sys_id == none else [{'fl_id': 'FL-' + sys_id[-4:], 'label': '1r'}])
     held = {K1: _meta(K1)}
     for n in range(28):
         key = f'99000000002{n:04d},1r'
@@ -522,7 +522,7 @@ def test_an_image_that_fails_while_the_canvas_is_full_frees_its_place(offline, c
     waits for A's answer instead of being turned away, and takes the place A left."""
     import web.pages.puzzle as puzzle_page
     from web.joins_lab_storage import PUZZLE_STAGING_SOURCE_SHELF, stage_fragments_for_puzzle
-    monkeypatch.setattr(puzzle_page, '_resolve_folios', lambda sys_id: [{'fl_id': 'FL-' + sys_id[-4:], 'label': '1r'}])
+    monkeypatch.setattr(puzzle_page, '_resolve_folios', lambda sys_id, suffix=1: [{'fl_id': 'FL-' + sys_id[-4:], 'label': '1r'}])
     monkeypatch.setattr(puzzle_page, 'PUZZLE_CONFIRM_WAIT', 10.0)
     held = {K1: _meta(K1)}
     for n in range(28):

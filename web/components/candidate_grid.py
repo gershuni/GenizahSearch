@@ -505,6 +505,16 @@ def _make_table_rows(
     return rows
 
 
+#: A thumbnail's route while NLI's breaker is open: each library's own proxy (they resolve from
+#: the local cross-reference sidecar and the library's IIIF, not NLI); any other library, NLI's.
+_OUTAGE_PROXY_BY_LIBRARY = {
+    'CUL': '/api/cambridge_image',
+    'Manchester': '/api/manchester_image',
+    'JTS': '/api/jts_image',
+    'Oxford': '/api/oxford_image',
+}
+
+
 def build_thumbnail_url(
     sys_id: str,
     page: Optional[int],
@@ -563,9 +573,9 @@ def build_thumbnail_url(
     except Exception:
         _nli_down = False
     if _nli_down and library_code:
-        # Canonical library→proxy table (same one /api/browse uses, search_serializer).
-        from shared.search_serializer import _BROWSE_PROXY_BY_LIBRARY, _BROWSE_DEFAULT_PROXY
-        base, _provider = _BROWSE_PROXY_BY_LIBRARY.get(library_code, _BROWSE_DEFAULT_PROXY)
+        # The library's own proxy (it was /api/browse's table until that took
+        # shared/search_serializer.py::page_image_route, 2026-11-28).
+        base = _OUTAGE_PROXY_BY_LIBRARY.get(library_code, '/api/nli_image_by_sysid')
         return f"{base}/{sys_id}?page={page_idx}&width={width}"
     return f"/api/nli_image_by_sysid/{sys_id}?page={page_idx}&width={width}"
 

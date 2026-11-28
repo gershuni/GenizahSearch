@@ -731,10 +731,6 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
                         pg.fl_id = katz_catalogue_page_fl(pg.cambridge_images, pg.folio_images, pg.p_num)
                     else:
                         pg.fl_id = row.get('fl_id')
-                    if pg.fl_id:
-                        from web.services import get_thumbnail_url, get_full_image_url
-                        pg.thumb_url = get_thumbnail_url(pg.fl_id)
-                        pg.image_url = get_full_image_url(pg.fl_id)
 
         # Physical metadata from crossref_data (independent of browse_enrich success)
         if crossref_data and crossref_data.get('physical_metadata'):

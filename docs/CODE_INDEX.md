@@ -1547,6 +1547,11 @@ The page count of a manuscript the index holds no pages of (no automatic transcr
 - **Function** `is_canonical_session_id` — whether a value is a canonical lowercase uuid4 string
 - **Function** `require_session_id_validation` — refuse to start unless NiceGUI will install the validating middleware
 
+## web/puzzle_add_link.py
+
+- **Function** `puzzle_add_param` — the `/puzzle?add=` value for a page on Browse or Search: `<sys_id>,page:<index>[:<suffix>]`, never the locator's FL id (NLI renumbered its image ids; the Puzzle takes the image at that index of the volume's current list, `web/pages/puzzle.py::_resolve_folios(sys_id, suffix)`)
+- **Function** `parse_puzzle_add` — the Puzzle's reading of that value (and of older `<sys_id>,<FL id>` links): `(sys_id, fl_id, page_index, suffix)`
+
 ## web/clipboard.py
 
 - **Function** `clipboard_write_js` — the JavaScript expression that writes a text exactly and resolves to a bool
@@ -1793,7 +1798,7 @@ Phase 77 single-source-of-truth serializer for the "Claude-friendly JSON" payloa
 
 **Module-level constants:**
 - `SCHEMA_VERSION = 1` (Line 52) — bump on incompatible envelope/item shape changes
-- `NLI_RESOLVABLE_LIBRARY_CODES` (Line 61) — frozenset whitelist of providers with NLI IIIF coverage (CUL/JTS/BL/Manchester/RNL/AIU/Mosseri/Gaster/Halper); Oxford and other providers get `image_url=null` per HIGH-07
+- `PAGE_IMAGE_NO_NLI_LIBRARIES` — the libraries NLI's by-place route never answered on the live site (Oxford, Mosseri, Lehmann, Geneva; 2026-11-28); `page_image_route` gives them no address, and every other library NLI's route (best-effort for libraries not measured)
 - `_filename_counter` (Line 72) — module-level `itertools.count()` for filename uniqueness without `time.sleep` per HIGH-06
 
 **Public API (5 exports):**
@@ -1805,7 +1810,9 @@ Phase 77 single-source-of-truth serializer for the "Claude-friendly JSON" payloa
 **Private helpers (single source of truth):**
 - **Function** `_serialize_item` — THE per-item shape; emits `{uid, locator: {sys_id, volume_ie, p_num}, score, shelfmark, title, library: {code, name}, domains: [...], dating, snippet, excerpt, match_terms: [...], image_url}`. Both top-level functions reach into this — `serialize_parallels_payload` via `_to_parallels_envelope_item` which adds `matches: [...]` on top. `tests/test_search_serializer.py::test_serializers_share_serialize_item` enforces structurally via `dir()` introspection (no `_serialize_search_item` / `_serialize_parallels_item` shadows allowed)
 - **Function** `_extract_match_terms` — D-03 dedup-in-order from `*term*` markers
-- **Function** `_build_image_url` — server-relative `/api/nli_image_by_sysid/{sys_id}?page={p_num-1}` or null when library_code not in whitelist (HIGH-07)
+- **Function** `page_image_route` — `(url, provider)` of a page's image for the public API (/api/search `image_url`, /api/browse `image.url`), by the plain record pages' rules: NLI's route at the page's place with `suffix` for a later volume, Manchester's offset by the earlier volumes' pages (`canvas_offset`, as Browse; the Puzzle uses it too, and None when an earlier volume has no page count), `(None, None)` for `PAGE_IMAGE_NO_NLI_LIBRARIES`, an unknown Manchester offset or a volume the map does not list; never from the page's FL id
+- **Function** `_build_image_url` — a search hit's `image_url`: `page_image_route` in the volume its locator's IE names (`_volume_of`, the volume map)
+- **Function** `_build_browse_image` — /api/browse's `image` block; `image.url` is `page_image_route` in the page's volume (`_browse_volume`)
 - **Function** `_safe_library_name` — graceful-degrade lookup via `genizah_core.get_library_display`
 - **Function** `_safe_fjms_lookups` — graceful FJMS singleton consumer; **does NOT call .close()** (HIGH-05; close is reserved for `reset_fjms_service()`)
 - **Function** `_group_parallels_by_sys_id`, `_to_parallels_envelope_item` — D-13 Path A grouping; per Plan 05 smoke-check fixes (commits `c24fcc48`, `327aea31`): rep-field mapping uses `synth['snippet']` / `synth['full_text']` so parallels items get populated `snippet`/`excerpt`/`match_terms`, AND group-level dedup keyed on `(chunk_index, manuscript_snippet)` collapses cross-uid duplicates that NLI's multi-uid cataloging emits (e.g. Karaite prayer books with multiple Alma uids on one sys_id) — highest-scoring entry wins, matches[] then sorted by `chunk_index` ascending for stable output. The `for ch_idx, src_text, score, ms_snippet in item.get('chunk_hits', [])` loop is wrapped in `isinstance(chunk_hits, list)` guard (commit `baf481fb`) so future shape regressions fall back to Path B (single degenerate match) instead of crashing

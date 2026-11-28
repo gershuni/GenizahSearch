@@ -44,7 +44,8 @@ def test_halper_77_opens_penn_and_switches_the_same_verso(metadata_only, row_has
         await _wait_until(lambda: '/api/katz_image/' in _viewer_image_html(user))
         image = _viewer_image_html(user)
         assert f'/api/katz_image/{sid}?page=0&fl={verso}' in image
-        assert f'data-nli-fl="{verso}"' in image
+        # Its NLI fallback goes by the scan's place (page 0), not by a cached id (Codex on #169).
+        assert 'data-nli-fl' not in image and f"handleImageError(this, '{sid}', 0," in image
         if metadata_only:
             assert (page.p_num, page.current_idx, page.total_pages, page.folio_label) == (2, 2, 2, '1v')
             assert page.fl_id == verso
@@ -56,8 +57,9 @@ def test_halper_77_opens_penn_and_switches_the_same_verso(metadata_only, row_has
         assert penn.props['href'] == katz_viewer_url(sid)['url']
         [switch] = _button(user, 'NLI')
         _click(user, switch)
-        await _wait_until(lambda: f'/api/nli_image/{verso}' in _viewer_image_html(user))
-        assert f'/api/nli_image/{verso}' in _viewer_image_html(user)
+        nli_url = f'/api/nli_image_by_sysid/{sid}?page=0&_cb='   # the verso's place, NLI's list
+        await _wait_until(lambda: nli_url in _viewer_image_html(user))
+        assert nli_url in _viewer_image_html(user)
         assert any(e.props.get('data-role') == 'image-credit' and e.text == 'National Library of Israel'
                    for e in _all_elements(user) if isinstance(e, ui.label))
 

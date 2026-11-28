@@ -2437,11 +2437,17 @@ body.puzzle-fullscreen .puzzle-container {
 '''
 
 
-def _resolve_folios(sys_id: str) -> list:
+def _resolve_folios(sys_id: str, suffix: int = 1) -> list:
     """Resolve folio list from NLI IIIF manifest, or images_ext for non-NLI libraries.
 
     Tries NLI IIIF manifest first. Falls back to enrich_metadata images_ext for
     external libraries (Manchester, Oxford, JTS, Cambridge).
+
+    ``suffix``: the volume's manifest (``PNX_MANUSCRIPTS<sys_id>-<suffix>``), for a page of a
+    later volume (web/puzzle_add_link.py). Manchester's own list runs through all the volumes,
+    so for a later volume it starts at that volume's first canvas, past the earlier volumes'
+    pages, as Browse offsets it (web/components/image_resolution.py); another library's list
+    is indexed as Browse indexes it.
 
     Args:
         sys_id: NLI system number (e.g. '990001234560205171').
@@ -2514,6 +2520,12 @@ def _resolve_folios(sys_id: str) -> list:
                         'page_index': i,
                         'external_provider': external_provider,
                     })
+                if suffix > 1 and external_provider == 'manchester':
+                    from genizah_core import get_volumes_for_sys_id
+                    from shared.search_serializer import canvas_offset
+                    offset = canvas_offset(get_volumes_for_sys_id(sys_id), suffix)
+                    # An earlier volume without its page count: no image rather than another page's.
+                    return result[offset:] if offset is not None else []
                 return result
     except Exception as e:
         logger.warning(f"_resolve_folios enrich_metadata for {sys_id}: {e}")
@@ -2524,7 +2536,7 @@ def _resolve_folios(sys_id: str) -> list:
     # to the images_ext fallback below (still a useful downstream path).
     if not _nli_circuit_is_open():
         try:
-            url = f"https://iiif.nli.org.il/IIIFv21/DOCID/PNX_MANUSCRIPTS{sys_id}-1/manifest"
+            url = f"https://iiif.nli.org.il/IIIFv21/DOCID/PNX_MANUSCRIPTS{sys_id}-{int(suffix or 1)}/manifest"
             headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
             # Phase 98 D-21: env-driven (connect, read) tuple — 5s default for JSON manifest.
             # NLI_IIIF_READ_TIMEOUT (not NLI_IMAGE_READ_TIMEOUT) because the response is JSON.
@@ -5046,16 +5058,8 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
 
     # ── Handle initial_add query parameter ──
     if initial_add:
-        parts = initial_add.split(',', 1)
-        add_sys_id = parts[0].strip()
-        add_fl_id = parts[1].strip() if len(parts) > 1 else ''
-        add_page_index = -1
-        if add_fl_id.startswith('page:'):
-            try:
-                add_page_index = int(add_fl_id[5:])
-            except ValueError:
-                add_page_index = 0
-            add_fl_id = ''
+        from web.puzzle_add_link import parse_puzzle_add
+        add_sys_id, add_fl_id, add_page_index, add_suffix = parse_puzzle_add(initial_add)
         async def auto_add():
             """Auto-add a fragment from the initial_add query parameter after canvas init."""
             import asyncio
@@ -5075,7 +5079,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             same_canvas = startup_canvas
             if not same_canvas():
                 return  # the visitor opened something else while the page was starting
-            folios = await run.io_bound(_resolve_folios, add_sys_id)
+            folios = await run.io_bound(_resolve_folios, add_sys_id, add_suffix)
             if not same_canvas():
                 return  # another document was opened meanwhile: not added to it
             if folios:

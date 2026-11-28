@@ -16,8 +16,8 @@ Architecture decisions locked in 77-01-PLAN.md (deviations from 77-CONTEXT.md):
     - `domains: list[str]` (plural, forward-compatible) instead of D-01 singular `domain`
     - Image URL is server-relative `/api/nli_image_by_sysid/{sys_id}?page={p_num-1}` or null
       (CONTEXT.md D-08 was based on a misconception: display['img'] is a page number, NOT a URL)
-    - HIGH-07: image_url is also null for non-NLI providers (Oxford and any future provider
-      lacking NLI mirroring) -- see NLI_RESOLVABLE_LIBRARY_CODES below
+    - image_url is null where no image route answers (Oxford, Mosseri, unmeasured libraries)
+      and names the page's own volume -- see page_image_route below (2026-11-28)
     - chunk_index is 0-based (matches existing `for i, ...` loop in lab_composition_search)
     - D-13 Path A: consume `chunk_hits` field that Plan 02 added to results_map[uid]
     - HIGH-05: DO NOT call .close() on the FJMS service -- it is a module-level singleton at
@@ -62,27 +62,86 @@ SCHEMA_VERSION = 1
 
 
 # -----------------------------------------------------------------------------
-# Provider whitelist for image_url (HIGH-07)
+# A page's image address (/api/search image_url, /api/browse image.url)
 # -----------------------------------------------------------------------------
-# library_code values whose manuscripts have NLI IIIF coverage. Hits from any
-# other provider (Oxford, future providers) get image_url=null. Conservative
-# whitelist -- when in doubt, return null and let Phase 79 /api/browse resolve.
-NLI_RESOLVABLE_LIBRARY_CODES = frozenset({
-    'CUL', 'JTS', 'BL', 'Manchester', 'RNL', 'AIU', 'Mosseri', 'Gaster', 'Halper',
-})
+#: The libraries whose pages NLI's route (/api/nli_image_by_sysid, by the page's place in its
+#: volume's current manifest) never answered on the live site, 2026-11-28: Oxford (0 of 3),
+#: Mosseri (0 of 4), Lehmann (0 of 4), Geneva (0 of 3) -- NLI's manifests list no image of
+#: theirs it serves. Every other library measured answered: CUL, JTS, RNL, BL, AIU, NLI, Katz,
+#: HAS, Strasbourg, Lutzki, RSL, Vienna, Columbia and InstFrance 3 of 3 (or more) each;
+#: HUC 1 of 4. tests/test_api_page_image_route.py.
+#: The API keeps NLI's route for a library not measured (the best-effort address R-PR-01
+#: promises); the plain record pages link only measured libraries
+#: (web/transcription_page.py::NLI_IMAGE_LIBRARIES, PR #166), since a reader follows the link.
+PAGE_IMAGE_NO_NLI_LIBRARIES = frozenset({'Oxford', 'Mosseri', 'Lehmann', 'Geneva'})
 
 
-# Phase 79 D-12: library codes that have specialized proxy routes in web/api.py.
-# Anything else falls back to the NLI proxy via /api/nli_image_by_sysid.
-# CORRECTION (per pattern-mapper, web/api.py:896): Oxford route is sys_id-keyed
-# /api/oxford_image/{sys_id}?page=N (NOT shelfmark-keyed as CONTEXT.md D-12 originally phrased).
-_BROWSE_PROXY_BY_LIBRARY = {
-    'CUL':        ('/api/cambridge_image',   'cambridge'),
-    'Manchester': ('/api/manchester_image',  'manchester'),
-    'JTS':        ('/api/jts_image',         'jts'),
-    'Oxford':     ('/api/oxford_image',      'oxford'),
-}
-_BROWSE_DEFAULT_PROXY = ('/api/nli_image_by_sysid', 'nli')
+def page_image_route(sys_id, p_num, library_code, *, volume_suffix: int = 1,
+                     canvas_offset: Optional[int] = 0, volume_known: bool = True):
+    """``(url, provider)`` of a page's image for the public API, or ``(None, None)`` where no
+    route was seen to answer.
+
+    - Manchester: ``/api/manchester_image`` (3 of 3). Its canvases run through all the volumes,
+      so a page is at its index plus ``canvas_offset``, the earlier volumes' pages (as Browse
+      offsets it, web/components/image_resolution.py); 0 in volume 1. A later volume whose
+      offset is not known (``None``): none.
+    - A library in PAGE_IMAGE_NO_NLI_LIBRARIES, no library, an unusable page number, or a volume
+      the volume map does not tell apart (``volume_known=False``): none. Oxford's own route
+      answered an HTML page (the Bodleian's bot check), 3 of 3.
+    - Any other library: ``/api/nli_image_by_sysid/<sys_id>?page=<p-1>``, with ``&suffix=<n>``
+      for a page in a later volume (its own manifest; without it, volume 1's image at that
+      place). CUL and JTS too: /api/cambridge_image and /api/jts_image take no volume, and
+      /api/jts_image did not answer for a JTS manuscript without JTS's own images.
+
+    Never an address built from the page's FL id: NLI renumbered its image ids, and the
+    index's locators carry the old ones.
+    """
+    if not sys_id or not volume_known:
+        return (None, None)
+    try:
+        page_idx = int(p_num) - 1
+    except (ValueError, TypeError):
+        return (None, None)
+    if page_idx < 0 or not library_code or library_code in PAGE_IMAGE_NO_NLI_LIBRARIES:
+        return (None, None)
+    if library_code == 'Manchester':
+        if int(volume_suffix or 1) == 1:
+            canvas_offset = 0
+        if canvas_offset is None:
+            return (None, None)
+        return (f'/api/manchester_image/{sys_id}?page={page_idx + int(canvas_offset)}', 'manchester')
+    suffix = f'&suffix={int(volume_suffix)}' if int(volume_suffix or 1) > 1 else ''
+    return (f'/api/nli_image_by_sysid/{sys_id}?page={page_idx}{suffix}', 'nli')
+
+
+def canvas_offset(volumes, suffix: int) -> Optional[int]:
+    """The pages of the volumes before ``suffix`` (their ``transcription_pages``, as Browse adds
+    them for Manchester); 0 for volume 1; None when one of them does not say."""
+    if suffix <= 1:
+        return 0
+    earlier = [v for v in volumes if int(v.get('suffix') or 1) < suffix]
+    if any(not isinstance(v.get('transcription_pages'), int) for v in earlier):
+        return None
+    return sum(v['transcription_pages'] for v in earlier)
+
+
+def _volume_of(sys_id, ie_id) -> tuple[int, Optional[int], bool]:
+    """``(suffix, canvas_offset, volume_known)`` of the volume ``ie_id`` names, from the volume
+    map (shared/browse_map_utils.py, as genizah_core.resolve_volume_suffix reads it). A
+    manuscript the map has no volumes for is one volume; an IE not among the volumes it does
+    have is not known (its manifest cannot be told from volume 1's)."""
+    try:
+        from shared.browse_map_utils import _load_ie_volume_map
+        volumes = (_load_ie_volume_map().get(sys_id) or {}).get('volumes') or []
+    except Exception:
+        volumes = []
+    if not volumes:
+        return (1, 0, True)
+    for volume in volumes:
+        if volume.get('ie_id') == ie_id:
+            suffix = int(volume.get('suffix') or 1)
+            return (suffix, canvas_offset(volumes, suffix), True)
+    return (1, 0, not ie_id)
 
 
 # -----------------------------------------------------------------------------
@@ -219,64 +278,33 @@ def _build_image_url(
     sys_id: Optional[str],
     p_num: Optional[str],
     library_code: Optional[str] = None,
+    ie_id: Optional[str] = None,
 ) -> Optional[str]:
-    """Plan 01 lock + HIGH-07: server-relative image URL or None.
-
-    Returns `/api/nli_image_by_sysid/{sys_id}?page={p_num-1}` (0-based page index
-    matching existing UI in web/pages/search_results.py:629-657) ONLY when:
-      1. sys_id is non-empty
-      2. p_num is non-empty and parses to a non-negative int
-      3. library_code is in the NLI-resolvable whitelist
-
-    Returns None for:
-      - metadata-only hits (no p_num)
-      - non-NLI providers (Oxford, etc.) -- even when sys_id+p_num are populated
-      - unknown/empty library_code (conservative)
-
-    No Oxford fallback, no multi-IE branching. Phase 79 /api/browse owns image
-    canonicalization per CONTEXT.md D-08.
-    """
+    """A search hit's ``image_url``: :func:`page_image_route` for its page, in the volume its
+    locator's IE names. None for a metadata-only hit (no page) and where no route answers.
+    Until 2026-11-28 it ignored the volume and sent Manchester and Mosseri to NLI's route,
+    which answers neither."""
     if not sys_id or not p_num:
         return None
-    # HIGH-07: gate on provider. Conservative -- null when unknown.
-    if not library_code or library_code not in NLI_RESOLVABLE_LIBRARY_CODES:
-        return None
+    suffix, canvas_offset, volume_known = _volume_of(sys_id, ie_id)
+    url, _provider = page_image_route(sys_id, p_num, library_code, volume_suffix=suffix,
+                                      canvas_offset=canvas_offset, volume_known=volume_known)
+    return url
+
+
+def _browse_volume(page: Any) -> tuple[int, Optional[int], bool]:
+    """``(suffix, canvas_offset, volume_known)`` of a BrowsePage, as Browse reads its volume
+    (web/services.py: ``volume_suffix`` from the volume map, 1 when the map has no entry). A
+    page whose IE is not among the volumes the map lists for its manuscript is not known."""
+    volumes = getattr(page, 'volumes', None)
+    volumes = [v for v in volumes if isinstance(v, dict)] if isinstance(volumes, (list, tuple)) else []
+    volume_ie = getattr(page, 'volume_ie', None)
+    known = not (volumes and volume_ie and volume_ie not in {v.get('ie_id') for v in volumes})
     try:
-        page_idx = max(0, int(p_num) - 1)
-    except (ValueError, TypeError):
-        return None
-    return f"/api/nli_image_by_sysid/{sys_id}?page={page_idx}"
-
-
-def _build_browse_image_url(
-    sys_id: Optional[str],
-    p_num: Optional[Any],
-    library_code: Optional[str],
-) -> tuple[Optional[str], Optional[str]]:
-    """Phase 79 D-12: library-aware proxy URL picker for /api/browse.
-
-    Returns (url, provider). Returns (None, None) only when sys_id is falsy or
-    p_num is None/0/negative/non-int (input-shape failure). NEVER probes upstream
-    availability — per R-PR-01 (D-14 reopened) the URL is best-effort.
-
-    Library matching is case-sensitive; the keys are the exact library_code
-    values populated by genizah_core.LIBRARY_CODES. Unmatched codes fall through
-    to /api/nli_image_by_sysid (BL/RNL/AIU/Mosseri/Gaster/Halper/CentralArch/etc.).
-
-    Page indexing on the proxy URL stays 0-based per the existing internal
-    convention (the response field `page_indexing: '1-based'` documents the
-    response semantics; the proxy URL semantics are server-internal).
-    """
-    if not sys_id:
-        return (None, None)
-    try:
-        page_idx = int(p_num) - 1
-    except (ValueError, TypeError):
-        return (None, None)
-    if page_idx < 0:
-        return (None, None)
-    base, provider = _BROWSE_PROXY_BY_LIBRARY.get(library_code or '', _BROWSE_DEFAULT_PROXY)
-    return (f"{base}/{sys_id}?page={page_idx}", provider)
+        suffix = int(getattr(page, 'volume_suffix', 1) or 1)
+    except (TypeError, ValueError):
+        suffix = 1
+    return (suffix, canvas_offset(volumes, suffix), known)
 
 
 def _safe_library_name(code: Optional[str]) -> str:
@@ -492,8 +520,8 @@ def _serialize_item(
         'snippet': snippet_clean,
         'excerpt': excerpt,
         'match_terms': match_terms,
-        # HIGH-07: pass library_code so non-NLI providers get null
-        'image_url': _build_image_url(final_sys_id, parsed.get('p_num'), library_code),
+        # The page's place in its own volume; null where no image route answers (page_image_route)
+        'image_url': _build_image_url(final_sys_id, parsed.get('p_num'), library_code, parsed.get('ie_id')),
     }
     # MUST-FIX 94-02-B: emit has_pgp/is_printed ONLY when caller opted in.
     # When the caller passes either set kwarg (the export path), BOTH keys
@@ -790,15 +818,20 @@ def _build_nli_subset(nli: dict, page: Any) -> dict:
 def _build_browse_image(page: Any) -> dict:
     """Phase 79 D-13 image block. R-PR-01: NO upstream probe; NO probe-failure warning.
 
-    image.url is always emitted when sys_id+p_num are valid (best-effort URL).
+    image.url is :func:`page_image_route` for the page, in its own volume: null where no
+    route was seen to answer (Oxford, Mosseri, libraries not measured, a Manchester
+    manuscript of several volumes, a volume the map does not list). Until 2026-11-28 it was
+    emitted for every page and named volume 1's image for a page in a later volume.
     image.sources[] MAY be [] when no usable URL exists (R-06).
     Each source entry has keys: url, provider, role, kind, fl_id, folio_label.
     role ∈ {iiif_proxy, external_viewer, companion_folio}; kind ∈ {image, viewer}.
     """
-    url, provider = _build_browse_image_url(
+    suffix, canvas_offset, volume_known = _browse_volume(page)
+    url, provider = page_image_route(
         getattr(page, 'sys_id', None),
         getattr(page, 'p_num', None),
         getattr(page, 'library_code', None),
+        volume_suffix=suffix, canvas_offset=canvas_offset, volume_known=volume_known,
     )
     sources: list[dict] = []
     if url:

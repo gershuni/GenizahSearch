@@ -176,10 +176,12 @@ def resolve_image_url(
     _has_cambridge_images = _has_ext_images and not is_oxford and external_provider not in ('manchester', 'jts', 'katz')
     _has_manchester_images = _has_ext_images and external_provider == 'manchester'
     _has_jts_images = _has_ext_images and external_provider == 'jts'
-    # Penn scans are paired with NLI's individual image IDs. A transcription's
-    # page number can differ from its position in the library's image sequence.
-    # Only catalogue-only pages are numbered by scans. An indexed page
-    # without an image ID must never borrow the scan at that ordinal.
+    # Penn scans are paired with NLI's individual image IDs, one per canvas of NLI's current
+    # list, in its order (katz_canvases). A page whose ID is in that list takes its scan; a
+    # catalogue-only page is numbered by scans. A transcribed page whose ID is not in the list
+    # -- the index's IDs are from before NLI renumbered them -- takes the scan at its place,
+    # the one matched to the NLI image shown for the page (/api/nli_image_by_sysid at that
+    # place). Measured on 30 Katz manuscripts, 2026-11-28 (tests/test_katz_pairing_by_place.py).
     katz_idx = None
     if external_provider == 'katz' and not fl_id and catalogue_folios is not None:
         from shared.nli_crossref_service import katz_catalogue_page_fl
@@ -188,6 +190,11 @@ def resolve_image_url(
         current_fl = str(fl_id).removeprefix('FL')
         katz_idx = next((i for i, img in enumerate(cambridge_images)
                          if img.get('fl_id') == current_fl), None)
+    if (external_provider == 'katz' and katz_idx is None and catalogue_folios is None
+            and (volume_suffix or 1) == 1 and p_num and 0 <= page_idx < len(cambridge_images)
+            and cambridge_images[page_idx].get('fl_id')):
+        katz_idx = page_idx
+        current_fl = str(cambridge_images[page_idx]['fl_id'])
     if active_source == 'katz' and katz_idx is None:
         active_source = 'nli'
     # Browse supplies the exact side (empty when unavailable). Callers that
@@ -298,8 +305,11 @@ def resolve_image_url(
         has_image = True
         img_url = f"/api/katz_image/{sys_id}?page={katz_idx}&fl={current_fl}{_width_api}"
     elif active_source == 'nli' and katz_idx is not None:
+        # NLI's image of the same side, by its place: katz_canvases pairs one scan per canvas of
+        # NLI's list, in its order, so the scan's index is the image's position. Not by the scan's
+        # id: it comes from a cached manifest (up to 30 days), which may predate NLI's renumbering.
         has_image = True
-        img_url = f"/api/nli_image/{current_fl}"
+        img_url = f"/api/nli_image_by_sysid/{sys_id}?page={katz_idx}{cache_bust_api}{_width_api}"
     elif sys_id:
         # NLI default. ANC-02 / HIGH-2: ONLY /api/nli_image_by_sysid — never a
         # direct iiif.nli.org.il URL. Phase 85 D-06/D-08: synthetic sys_ids have
@@ -320,7 +330,16 @@ def resolve_image_url(
         'has_oxford_image': _has_oxford_images,
         'has_katz_image': katz_idx is not None,
         'katz_fl_id': current_fl if katz_idx is not None else None,
+        'katz_idx': katz_idx,
     }
+
+
+def katz_place(result: dict, page_idx: int) -> int:
+    """The index a viewer's NLI fallback asks for (manuscript_viewer.js handleImageError): a
+    Katz scan's own (its position in NLI's list, which a sparse transcription's page number
+    may differ from), else the page's."""
+    katz_idx = (result or {}).get('katz_idx')
+    return page_idx if katz_idx is None else katz_idx
 
 
 #: The library image proxies that take ``width=`` (web/api.py). Not /api/nli_image/<fl>,

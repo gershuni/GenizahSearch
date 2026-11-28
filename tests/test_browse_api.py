@@ -509,14 +509,17 @@ def test_browse_uid_post_resolution_mismatch_returns_404(
 def test_browse_image_url_picker_per_library(
     client, monkeypatch, silent_sidecars, clean_env,
 ):
-    """D-12 library-aware image.url picker."""
+    """image.url by shared/search_serializer.py::page_image_route (2026-11-28): NLI's route
+    for the libraries it answered on the live site, Manchester's own for one volume, null
+    where no route answered (Oxford's answered an HTML page; tests/test_api_page_image_route.py)."""
     svc = get_service()
     cases = [
-        ('CUL',        '/api/cambridge_image/'),
+        ('CUL',        '/api/nli_image_by_sysid/'),
         ('Manchester', '/api/manchester_image/'),
-        ('JTS',        '/api/jts_image/'),
-        ('Oxford',     '/api/oxford_image/'),
-        ('BL',         '/api/nli_image_by_sysid/'),  # default fallback
+        ('JTS',        '/api/nli_image_by_sysid/'),
+        ('Oxford',     None),
+        ('Mosseri',    None),
+        ('BL',         '/api/nli_image_by_sysid/'),
     ]
     for library_code, expected_prefix in cases:
         page = _make_browse_page(library_code=library_code)
@@ -526,6 +529,9 @@ def test_browse_image_url_picker_per_library(
         assert r.status_code == 200, f'{library_code}: {r.text}'
         body = r.json()
         url = body['image']['url']
+        if expected_prefix is None:
+            assert url is None, f'{library_code}: expected no image.url, got {url!r}'
+            continue
         assert url and url.startswith(expected_prefix), (
             f'{library_code}: expected prefix {expected_prefix!r}, got {url!r}'
         )
@@ -534,22 +540,19 @@ def test_browse_image_url_picker_per_library(
 def test_browse_image_emitted_unconditionally(
     client, mock_browse_page, silent_sidecars, clean_env,
 ):
-    """R-PR-01 / D-14 reopened: image.url is emitted unconditionally.
+    """R-PR-01 / D-14 reopened: no upstream probe and no image_unavailable warning.
 
-    Even when a real upstream proxy would have failed, the response MUST emit
-    image.url (non-null) and MUST NOT emit an image_unavailable warning.
-
-    This is the REPLACEMENT for the previous
-    test_browse_image_unavailable_returns_null_url_with_warning test (which
-    asserted the opposite -- the old contract is gone with D-14 reopened).
+    image.url is emitted for a library whose route answers (a CUL page here) without
+    probing it. Since 2026-11-28 it is null where no route was seen to answer
+    (shared/search_serializer.py::page_image_route), rather than an address that fails.
     """
     r = client.get('/api/browse?sys_id=99001&p_num=3')
     assert r.status_code == 200, r.text
     body = r.json()
     url = body['image']['url']
-    assert url, 'image.url must be emitted unconditionally per R-PR-01'
-    assert isinstance(url, str) and url.startswith('/api/cambridge_image/'), (
-        f'expected /api/cambridge_image/* URL for CUL library_code; got {url!r}'
+    assert url, 'image.url must be emitted for a CUL page'
+    assert isinstance(url, str) and url.startswith('/api/nli_image_by_sysid/'), (
+        f'expected /api/nli_image_by_sysid/* URL for CUL library_code; got {url!r}'
     )
     # Negative assertion: image_unavailable warning is NOT emitted.
     warnings = body.get('warnings') or []

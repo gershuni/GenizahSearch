@@ -22,7 +22,7 @@ puzzle_export.generate_thumbnail = lambda fragments, image_service, thumb_size=1
 import web.pages.puzzle as puzzle_page  # noqa: E402
 
 puzzle_page.STATE_SAVE_INTERVAL_S = float(os.environ.get('E2E_STATE_SAVE_INTERVAL_S', '2'))
-puzzle_page._resolve_folios = lambda sys_id: [
+puzzle_page._resolve_folios = lambda sys_id, suffix=1: [
     {'fl_id': f'FL{sys_id}', 'label': '1r'},
     {'fl_id': f'FL{sys_id}v', 'label': '1v'},
 ]

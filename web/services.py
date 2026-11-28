@@ -102,6 +102,9 @@ class BrowsePage:
     fl_id: Optional[str] = None
     shelfmark: str = ''
     title: str = ''
+    # Never built from the locator's FL id: NLI renumbered its image ids, and the index's
+    # locators carry the old ones (none of 33 sampled was in NLI's manifests, 2026-11-28).
+    # Browse asks for the image by its place (web/components/image_resolution.py).
     thumb_url: Optional[str] = None
     image_url: Optional[str] = None
     internal_index: int = 0
@@ -190,18 +193,10 @@ class ImageInfo:
 
 NLI_IIIF_BASE = "https://iiif.nli.org.il/IIIFv21"
 
-
-def get_thumbnail_url(fl_id: str, size: int = 400) -> str:
-    if not fl_id: return ''
-    digits = re.sub(r"\D", "", str(fl_id))
-    if not digits: return ''
-    return f"{NLI_IIIF_BASE}/FL{digits}/full/{size},/0/default.jpg"
-
-def get_full_image_url(fl_id: str) -> str:
-    if not fl_id: return ''
-    digits = re.sub(r"\D", "", str(fl_id))
-    if not digits: return ''
-    return f"{NLI_IIIF_BASE}/FL{digits}/full/2000,/0/default.jpg"
+# get_thumbnail_url(fl_id) / get_full_image_url(fl_id) built NLI image addresses from an FL
+# id; every caller passed a search-index locator's, which NLI no longer knows (it renumbered
+# its ids; 0 of 33 sampled locators in its manifests, 2026-11-28). Removed with their callers:
+# ask for a page's image by its place, /api/nli_image_by_sysid (image_resolution.py).
 
 def build_iiif_image_url(base_url: str, size: str = 'full') -> str:
     if not base_url: return ''
@@ -627,9 +622,6 @@ class GenizahService:
             except Exception:
                 pass  # PGP enrichment failed for this result; continue without
 
-            thumb_url = get_thumbnail_url(fl_id) if fl_id else None
-            image_url = get_full_image_url(fl_id) if fl_id else None
-
             # Pure string check -- no I/O
             is_oxford = is_oxford_manuscript(shelfmark, library_code)
 
@@ -659,8 +651,6 @@ class GenizahService:
                 fl_id=fl_id,
                 shelfmark=shelfmark or '',
                 title=title or '',
-                thumb_url=thumb_url,
-                image_url=image_url,
                 internal_index=result.get('internal_index', 0),
                 attribution=attribution,
                 is_oxford=is_oxford,
@@ -805,9 +795,6 @@ class GenizahService:
             except Exception:
                 pass  # IE volume enrichment failed; use default volume
 
-            thumb_url = get_thumbnail_url(fl_id_parsed) if fl_id_parsed else None
-            image_url = get_full_image_url(fl_id_parsed) if fl_id_parsed else None
-
             # Pure string check -- no I/O
             is_oxford = is_oxford_manuscript(shelfmark, library_code)
 
@@ -836,8 +823,6 @@ class GenizahService:
                 fl_id=fl_id_parsed,
                 shelfmark=shelfmark or '',
                 title=title or '',
-                thumb_url=thumb_url,
-                image_url=image_url,
                 internal_index=result.get('internal_index', 0),
                 attribution=attribution,
                 is_oxford=is_oxford,
