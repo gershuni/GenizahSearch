@@ -121,7 +121,9 @@ def test_the_green_card_is_the_shelfmark_and_the_whole_title_with_the_rest_in_it
     assert seen['ktiv_link_wide']
     assert seen['more'] == (True, 'More actions')                       # a phone's only (the puzzle is on the toolbar)
     entries = seen['entries']
-    assert [t for t, _phone, _h in entries] == ['Ktiv', 'Search for Parallels', 'Show Metadata', 'Add to List']
+    # the plain record: a wider screen has it in the card's corner (AI traffic PR 3a, 2026-11-27)
+    assert [t for t, _phone, _h in entries] == ['Ktiv', 'Plain record', 'Search for Parallels', 'Show Metadata',
+                                                'Add to List']
     assert [t for t, phone, _h in entries if not phone] == []
     assert entries[0][2].startswith('https://www.nli.org.il/')          # a link: it opens in the browser
 

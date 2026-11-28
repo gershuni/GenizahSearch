@@ -1313,7 +1313,7 @@ on `/catalog-browse` (sidebar card, chips under the button), in "Search only in.
 - **Function** `dashboard_page` (Line 837) — homepage route
 - **Function** `search_page_route` (Line 901) — search page route
 - **Function** `parallels_page_route` (Line 935) — parallels page route
-- **Function** `browse_page_route` (Line 954) — manuscript browse route; with no `sys_id` and no `shelfmark`, the first of `q`, `query`, `search` is the shelfmark (2026-11-27)
+- **Function** `browse_page_route` (Line 954) — manuscript browse route; with no `sys_id` and no `shelfmark`, the first of `q`, `query`, `search` is the shelfmark (2026-11-27); points to the plain record from memory only: the Manuscript JSON-LD's `subjectOf`, `headline`, `alternateName`, `<link rel="alternate">` and a `<noscript>` block (`web/browse_head.py`, AI traffic PR 3a); a `shelfmark` that is a system number is taken as one before the head is built
 - **Function** `catalog_browse_page_route` (Line 1026) — FJMS catalog browse route
 - **Function** `lists_page_route` (Line 1070) — user lists route
 - **Function** `puzzle_page_route` (Line 1084) — fragment puzzle route
@@ -1407,7 +1407,12 @@ What a `/browse` address may put in the page's head: its `sys_id` and `shelfmark
 - **Function** `tag_sys_id` — the `sys_id` when all of it is a corpus system number (`fullmatch`), else None; `browse_page_route` then writes the generic tags
 - **Function** `json_ld_script` — one `<script type="application/ld+json">` block that no value can close: `json.dumps`, then `<`, `>` and `&` as JSON escapes built from character codes
 - **Function** `breadcrumb_data` — Home > Browse > the manuscript, as BreadcrumbList data
-- **Function** `manuscript_data` — the Manuscript data; `holdingArchive` only when the library is known
+- **Function** `manuscript_data` — the Manuscript data; `holdingArchive` only when the library is known; `subjectOf` the plain record page when there is one (`plain_page=`); with the catalogue's record, `headline` (the title) and `alternateName` (the other call numbers)
+- **Function** `record_may_exist(meta_mgr, sys_id)` — False only when the catalogue has been read to the end without the manuscript (its record page answers 404); the head and the visible link both withhold the plain page then
+- **Constant** `RECORD_PATH` — the plain record page's address (`web/record_page.py::RECORD_PATH`, kept equal by a test, not imported)
+- **Function** `plain_page_path(sys_id, shelfmark)` — the plain page for a `/browse` address: a system number's record, else `/manuscript?shelfmark=` (never resolved while the page is built), else None
+- **Function** `row_record` — the core facts of a `libraries.csv` row as the record page reads them (`shared/manuscript_record.py::record_from_row`); None without a row (the catalogue may still be loading)
+- **Function** `alternate_link` / `noscript_block` — `<link rel="alternate">` to the plain page; the `<noscript>` block with the shelfmark, title and library (only from a row) and the link; every value escaped (AI traffic PR 3a, 2026-11-27)
 
 ## web/record_page.py
 
@@ -4477,6 +4482,12 @@ What Blau's and Friedman's tabs draw alike for a root's verb stems (2026-11-11).
 - **Function** `keep_trail` / `get_trail` — a search's result list kept in memory for one browser (session code), bounded in number, size and age; the search page keeps it (`search_results.py::keep_results_trail`)
 - **Function** `trail_params` — the `trail=` / `r=` part each card's Browse link carries
 - **Function** `browse_results_bar` / `place_results_bar` — the bar: close, previous / next result, the count opening a scrolling list (`list_html`) with "Back to the search results"
+
+## web/components/plain_record_link.py
+
+- Browse's one visible link to the manuscript's plain record (`/manuscript/<sys_id>`): small (11px) in the green card's top corner, out of the card's rows, so the title and the controls keep their room (AI traffic PR 3a, 2026-11-27). `WORDS` and `TIP` are English in both interfaces (`lang="en"`; 2026-11-28). Tests: `tests/render_smoke/test_browse_plain_record_link_render_smoke.py`
+- **Function** `plain_record_link(sys_id)` — the corner link, a wider screen's (`browse-wide-only`); rebuilt with the card on every navigation (`update_content`), so it names the manuscript shown
+- **Function** `record_href(sys_id)` — the address, or None when `browse_head.record_may_exist` says the record page would answer "No such manuscript"; also the phone's ⋮ entry (`browse.py::_header_more_menu`)
 
 ## web/components/new_mark.py
 

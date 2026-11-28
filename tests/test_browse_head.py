@@ -6,11 +6,26 @@ tests/render_smoke/test_browse_head_escaping.py.
 """
 from __future__ import annotations
 
+import html
 import json
+import re
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from web.browse_head import breadcrumb_data, json_ld_script, manuscript_data, tag_sys_id
+from web.browse_head import (
+    RECORD_PATH,
+    alternate_link,
+    breadcrumb_data,
+    json_ld_script,
+    manuscript_data,
+    noscript_block,
+    plain_page_path,
+    record_may_exist,
+    record_path,
+    row_record,
+    tag_sys_id,
+)
 
 SID = '990053928670205171'
 OPEN, CLOSE = '<script type="application/ld+json">\n', '\n</script>'
@@ -81,3 +96,177 @@ def test_the_manuscript_names_its_library_only_when_it_is_known():
     assert known['url'] == f'https://example.org/browse?sys_id={SID}'
     assert known['holdingArchive'] == {'@type': 'ArchiveOrganization', 'name': 'Cambridge University Library'}
     assert 'holdingArchive' not in unknown
+
+
+# ---------------------------------------------------------------- the plain page (AI traffic PR 3a, second part)
+
+SITE = 'https://example.org'
+PROBE = '<i id=probe>'
+ROW = {'shelfmark': 'L-G Bib.VII.37', 'title': 'Bible: I Chronicles 3', 'library_code': 'CUL',
+       'oxford_part_id': '', 'call_numbers_raw': ['L-G Bib.VII.37', 'Ms. Bib. VII 37', 'L-G Bib. VII 37']}
+
+
+def test_the_paths_are_the_record_pages_own():
+    from web import record_page
+    assert RECORD_PATH == record_page.RECORD_PATH
+    assert record_path(SID) == record_page._record_href(SID) == f'/manuscript/{SID}'
+
+
+@pytest.mark.parametrize('sys_id,shelfmark', [(SID, None), (SID, ''), (SID, 'L-G Bib.VII.37'),
+                                              (SID, 'X</script>' + PROBE)])
+def test_a_system_number_has_its_record(sys_id, shelfmark):
+    assert plain_page_path(sys_id, shelfmark) == f'/manuscript/{SID}'
+
+
+@pytest.mark.parametrize('shelfmark', ['L-G Bib.VII.37', '  T-S 12.123 ', 'X</script>' + PROBE + '"',
+                                       '"><i id=probe>', "a'b&c=d?e#f/g+h%20", 'כתב יד 7'])
+def test_a_shelfmark_alone_is_looked_up_by_the_record_page_not_here(shelfmark):
+    for sys_id in (None, '', '99"><i id=probe>'):   # none, or one that is not a system number
+        path = plain_page_path(sys_id, shelfmark)
+        parts = urlsplit(path)
+        assert parts.path == RECORD_PATH
+        assert parse_qs(parts.query) == {'shelfmark': [shelfmark.strip()]}
+        assert not set(path) & set('<>"\' &#+'), path
+
+
+def test_a_shelfmark_that_is_a_system_number_has_its_record():
+    # /browse opens such a shelfmark as the system number it is (browse_page_route)
+    assert plain_page_path(None, ' ' + SID + ' ') == f'/manuscript/{SID}'
+
+
+@pytest.mark.parametrize('sys_id,shelfmark', [(None, None), ('', ''), (None, '   '), ('99"><i id=probe>', None),
+                                              ('L-G Bib.VII.37', None), (None, 7)])
+def test_no_manuscript_named_no_plain_page(sys_id, shelfmark):
+    assert plain_page_path(sys_id, shelfmark) is None
+
+
+def test_a_row_gives_its_facts_and_no_row_none():
+    record = row_record(SID, ROW)
+    assert (record.shelfmark, record.title, record.library_code) == ('L-G Bib.VII.37', 'Bible: I Chronicles 3', 'CUL')
+    assert record.other_call_numbers == ['Ms. Bib. VII 37', 'L-G Bib. VII 37']
+    assert row_record(SID, None) is None
+    assert row_record(SID, 'not a row') is None
+
+
+def test_the_manuscript_names_its_plain_record_its_title_and_its_other_call_numbers():
+    data = manuscript_data('L-G Bib.VII.37', SID, SITE, 'Cambridge University Library', row_record(SID, ROW),
+                           plain_page=record_path(SID))
+    assert data['subjectOf'] == {'@type': 'WebPage', 'name': "This manuscript's record as a plain page",
+                                 'url': f'{SITE}/manuscript/{SID}'}
+    assert data['headline'] == 'Bible: I Chronicles 3'
+    assert data['alternateName'] == ['Ms. Bib. VII 37', 'L-G Bib. VII 37']
+    assert data['name'] == 'L-G Bib.VII.37' and data['url'] == f'{SITE}/browse?sys_id={SID}'
+
+
+def test_a_name_from_the_address_keeps_the_catalogues_shelfmark_among_the_others():
+    data = manuscript_data('Ms. Bib. VII 37', SID, SITE, '', row_record(SID, ROW))
+    assert data['alternateName'] == ['L-G Bib.VII.37', 'L-G Bib. VII 37']
+
+
+def test_without_a_row_the_manuscript_has_its_plain_record_and_no_facts():
+    data = manuscript_data(SID, SID, SITE, plain_page=record_path(SID))
+    assert data['subjectOf']['url'] == f'{SITE}/manuscript/{SID}'
+    assert 'headline' not in data and 'alternateName' not in data and 'holdingArchive' not in data
+    bare = manuscript_data('ENA 1', SID, SITE, '', row_record(SID, {'shelfmark': 'ENA 1'}))
+    assert 'headline' not in bare and 'alternateName' not in bare
+
+
+def test_without_a_plain_page_the_manuscript_names_none():
+    # the catalogue, read to the end, has no such manuscript: its record page would answer 404
+    assert 'subjectOf' not in manuscript_data(SID, SID, SITE)
+    assert 'subjectOf' not in manuscript_data(SID, SID, SITE, '', row_record(SID, ROW), plain_page=None)
+
+
+class _Catalogue:
+    def __init__(self, bank, loaded):
+        self.csv_bank, self._loaded = bank, loaded
+
+    def catalogue_loaded(self):
+        if isinstance(self._loaded, Exception):
+            raise self._loaded
+        return self._loaded
+
+
+@pytest.mark.parametrize('meta_mgr,expected', [
+    (None, True),                                          # no catalogue object yet
+    (object(), True),                                      # one that cannot say whether it is loaded
+    (_Catalogue({}, False), True),                         # still loading: a missing row proves nothing
+    (_Catalogue({SID: ROW}, True), True),
+    (_Catalogue({}, True), False),                         # read to the end without it
+    (_Catalogue({}, RuntimeError('locked')), True),        # a catalogue that cannot be asked
+], ids=['none', 'no-accessor', 'loading', 'has-row', 'loaded-without', 'raises'])
+def test_a_record_may_exist_unless_the_whole_catalogue_lacks_it(meta_mgr, expected):
+    assert record_may_exist(meta_mgr, SID) is expected
+
+
+def _noscript(block):
+    assert block.startswith('<noscript>') and block.endswith('</noscript>'), block
+    assert block.count('<noscript') == 1 and block.count('</noscript') == 1, block
+    return block[len('<noscript>'):-len('</noscript>')]
+
+
+def _facts(inner):
+    """The block's facts, label -> text."""
+    pairs = re.findall(r'<dt>(.*?)</dt><dd>(.*?)</dd>', inner, re.DOTALL)
+    return {html.unescape(dt): html.unescape(dd) for dt, dd in pairs}
+
+
+def _hrefs(inner):
+    return [html.unescape(h) for h in re.findall(r'<a href="([^"]*)"', inner)]
+
+
+def test_the_block_holds_the_core_facts_and_the_link():
+    inner = _noscript(noscript_block(record_path(SID), row_record(SID, ROW), 'Cambridge University Library'))
+    assert _facts(inner) == {'Shelfmark': 'L-G Bib.VII.37', 'Title': 'Bible: I Chronicles 3',
+                             'Library': 'Cambridge University Library'}
+    assert _hrefs(inner) == [f'/manuscript/{SID}']
+    assert "This manuscript's record as a plain page" in html.unescape(inner)
+
+
+def test_with_the_row_missing_the_block_holds_the_link_alone():
+    inner = _noscript(noscript_block(record_path(SID), None, 'Cambridge University Library'))
+    assert _facts(inner) == {} and '<dl' not in inner
+    for label in ('Shelfmark', 'Title', 'Library', 'Cambridge'):
+        assert label not in inner
+    assert _hrefs(inner) == [f'/manuscript/{SID}']
+
+
+def test_a_lookup_block_says_it_looks_the_shelfmark_up():
+    path = plain_page_path(None, 'L-G Bib.VII.37')
+    inner = _noscript(noscript_block(path))
+    assert _facts(inner) == {}
+    assert _hrefs(inner) == [path]
+    assert 'Look this shelfmark up on a plain page' in inner
+
+
+def test_an_empty_fact_is_left_out():
+    inner = _noscript(noscript_block(record_path(SID), row_record(SID, {'shelfmark': 'ENA 1'}), ''))
+    assert _facts(inner) == {'Shelfmark': 'ENA 1'}
+
+
+@pytest.mark.parametrize('value', HOSTILE + ['</noscript>' + PROBE, '"><i id=probe>'])
+def test_no_catalogue_value_can_leave_the_block(value):
+    row = {'shelfmark': value, 'title': value, 'library_code': 'CUL', 'call_numbers_raw': [value]}
+    block = noscript_block(record_path(SID), row_record(SID, row), value)
+    inner = _noscript(block)
+    assert PROBE not in block and '<script' not in block and '<!--' not in block
+    assert _facts(inner) == {'Shelfmark': value.strip(), 'Title': value.strip(), 'Library': value}
+
+
+def test_the_tags_escape_whatever_path_they_are_given():
+    # The paths /browse builds hold no markup (they are quoted); the tags do not rely on it.
+    path = '/manuscript/1"><i id=probe>&x'
+    tag = alternate_link(path, SITE)
+    assert PROBE not in tag
+    assert [html.unescape(h) for h in re.findall(r'href="([^"]*)"', tag)] == [SITE + path]
+    block = noscript_block(path)
+    assert PROBE not in block
+    assert _hrefs(_noscript(block)) == [path]
+
+
+def test_the_alternate_link_is_the_plain_page_and_escaped():
+    for path in (record_path(SID), plain_page_path(None, 'X"><i id=probe>&y')):
+        tag = alternate_link(path, SITE)
+        [href] = re.findall(r'^<link rel="alternate" type="text/html" href="([^"]*)">$', tag)
+        assert html.unescape(href) == SITE + path
+        assert PROBE not in tag

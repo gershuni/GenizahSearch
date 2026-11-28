@@ -734,7 +734,10 @@ from web.api import init_api_routes
 from web.search_api import init_search_api
 from web.translations import tr, set_language, get_language, visitor_language
 from web.citation_chip import render_citation_chip
-from web.browse_head import breadcrumb_data, json_ld_script, manuscript_data, tag_sys_id  # what a /browse address may put in the head
+from web.browse_head import (  # what a /browse address may put in the page
+    alternate_link, breadcrumb_data, json_ld_script, manuscript_data, noscript_block, plain_page_path,
+    record_may_exist, row_record, tag_sys_id,
+)
 from web.home_query import catalogue_has_shelfmark, home_query_target  # the header's go-to box routes as the homepage box does
 from web.catalog_assets import catalog_available  # and offers % where the catalogue search is served
 from web import hebrew_keyboard  # the on-screen keys in the header's box (and the script for every page's boxes)
@@ -3038,15 +3041,30 @@ def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = No
     # Dynamic metadata for manuscript pages when sys_id is provided. The address's own values
     # reach the head only through web/browse_head.py: a sys_id that is not a system number
     # gets the generic tags, and no value can close a JSON-LD block.
+    # If shelfmark param looks like a sys_id (starts with 99, all digits), use it directly: before the
+    # head, so the head names the manuscript Browse opens (Codex on #167)
+    if not sys_id and shelfmark and shelfmark.strip().isdigit() and shelfmark.strip().startswith('99'):
+        sys_id = shelfmark.strip()
     _tag_sys_id = tag_sys_id(sys_id)
+    _record, _library_name = None, ''  # the catalogue's row as the plain record reads it, and its library
+    # The manuscript's plain record (web/record_page.py), for a fetcher that runs no scripts and so gets
+    # nothing of this page (AI traffic plan, PR 3a). None for a manuscript the catalogue, read to the end,
+    # does not have: its record page answers 404. A shelfmark alone is not resolved here, on the event
+    # loop: it gets the record page's own lookup.
+    _plain_page = plain_page_path(_tag_sys_id, shelfmark)
+    if _tag_sys_id and not record_may_exist(state.meta_mgr, _tag_sys_id):
+        _plain_page = None
     if _tag_sys_id:
         _row = None
         try:
             _row = state.meta_mgr.csv_bank.get(_tag_sys_id) if state.meta_mgr else None
         except Exception:
             _row = None  # Catalogue lookup failed; the tags name the system number
-        # The address's shelfmark, else the catalogue's, else the system number
-        _shelfmark_display = shelfmark or (_row.get('shelfmark') if _row else '') or _tag_sys_id
+        _record = row_record(_tag_sys_id, _row)
+        # The address's shelfmark (unless it is the system number itself), else the catalogue's, else
+        # the system number
+        _address_name = shelfmark if (shelfmark or '').strip() != _tag_sys_id else ''
+        _shelfmark_display = _address_name or (_row.get('shelfmark') if _row else '') or _tag_sys_id
         _browse_title = f'{_shelfmark_display} | Dicta Genizah Search'
         ui.page_title(_browse_title)
         ui.add_head_html(page_meta(
@@ -3059,16 +3077,17 @@ def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = No
         ui.add_head_html(json_ld_script(breadcrumb_data(_shelfmark_display, _tag_sys_id, _SITE_URL)))
         # Structured data: Manuscript (CreativeWork subtype) — per-page rich data
         # so individual fragments can surface in Knowledge Graph / SERPs.
-        _library_name = ''
         try:
             _library_code = ((_row or {}).get('library_code') or '').strip()
             if _library_code:
                 from genizah_core import get_library_display as _glib
-                _library_name = _glib(_library_code, short=False) or _library_code
+                # In English, as the plain record names it: without lang= it followed the language the
+                # desktop app last saved on this machine (genizah_core.CURRENT_LANG), not the page
+                _library_name = _glib(_library_code, short=False, lang='en') or _library_code
         except Exception:
             _library_name = ''  # Library lookup failed; omit holdingArchive
         ui.add_head_html(json_ld_script(
-            manuscript_data(_shelfmark_display, _tag_sys_id, _SITE_URL, _library_name)))
+            manuscript_data(_shelfmark_display, _tag_sys_id, _SITE_URL, _library_name, _record, _plain_page)))
     else:
         ui.add_head_html(page_meta(
             '/browse',
@@ -3076,14 +3095,15 @@ def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = No
             description='Browse Cairo Genizah manuscripts — high-resolution images, transcriptions, scholarly metadata, and catalog data from FJMS and PGP. עיון בכתבי יד מגניזת קהיר.',
             needs_iiif=True,
         ))
+    # The plain record: the alternate link, and a <noscript> block with the core facts of the row
+    # above (the link alone without one)
+    if _plain_page:
+        ui.add_head_html(alternate_link(_plain_page, _SITE_URL))
+        ui.add_body_html(noscript_block(_plain_page, _record, _library_name if _record else ''))
     ui.add_head_html(ANALYTICS_SCRIPT)
     ui.add_head_html(POSTHOG_SCRIPT)
     ui.add_head_html(COMMON_STYLES)
     ui.add_head_html(apply_theme_immediately())
-
-    # If shelfmark param looks like a sys_id (starts with 99, all digits), use it directly
-    if not sys_id and shelfmark and shelfmark.strip().isdigit() and shelfmark.strip().startswith('99'):
-        sys_id = shelfmark.strip()
 
     content = ui.column().classes('w-full items-stretch').style('padding:0;margin:0') if _embed else create_layout()
     with content:

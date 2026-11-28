@@ -94,6 +94,7 @@ from web.components.shelfmark_picker import items_from_manuscripts, open_shelfma
 from web.components.shelfmark_tree_picker import open_shelf_picker
 from web.client_guard import client_gone
 from web.components.results_trail import browse_results_bar
+from web.components.plain_record_link import WORDS as PLAIN_RECORD_WORDS, plain_record_link, record_href  # the green card's link to the plain record
 from web.components.shelf_pick import corpus_selection, is_placement_id, shelf_pick_button
 from web.reading_desk_handoff import take_reading_desk_handoff  # several from the header's or home's picker
 from web.shelfmark_tree_assets import shelf_tree_service
@@ -986,6 +987,8 @@ def _header_more_menu(page, state, on_shelf, meta_label: str, star_icon: str, *,
             lib = page.library_viewer_url or {}
             if lib.get('url') and not (page.is_oxford and page.external_url) and not (page.is_cambridge and page.external_url):
                 _menu_entry(tr(lib.get('label') or 'Library'), 'open_in_new', href=lib['url'], classes=phone)
+            if record_href(page.sys_id):  # the plain record, which a wider screen has in the card's corner; English
+                _menu_entry(PLAIN_RECORD_WORDS, 'description', href=record_href(page.sys_id), classes=phone).props('lang=en')
             _menu_entry(tr('Search for Parallels'), 'search', on_click=on_parallels, classes=phone)
             _menu_entry(meta_label, 'info', on_click=on_metadata, classes=phone)
             _menu_entry(tr('In List') if star_icon == 'star' else tr('Add to List'), star_icon, on_click=on_list,
@@ -3181,6 +3184,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         icon='skip_previous' if is_rtl() else 'skip_next',
                         on_click=lambda: navigate_shelfmark(1)
                     ).props('flat round aria-label="Next manuscript" data-action="next-manuscript" data-ux="browse_page"').style('color: white !important;').tooltip(_next_tip)
+                plain_record_link(page.sys_id)  # the manuscript's plain record, small in the card's corner (AI traffic PR 3a)
 
                 # The place on the shelf (shelf tree picker plan §3.4): each level opens the picker there.
                 if _on_shelf is not None and _on_shelf['crumbs']:

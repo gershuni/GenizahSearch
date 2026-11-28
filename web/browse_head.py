@@ -14,13 +14,29 @@ reach the head only through this module:
 Until 2026-11-27 the page wrote these values as they came. The line meant to escape
 ``<`` in the Manuscript block replaced it with itself, so ``</script>`` in the
 address closed the block (tests/render_smoke/test_browse_head_escaping.py).
+
+The page also points to the manuscript's plain record (``web/record_page.py``), for a
+fetcher that runs no scripts and so gets nothing of Browse's own page (AI traffic plan,
+PR 3a, second part): ``plain_page_path``, ``alternate_link``, ``noscript_block``, and the
+Manuscript data's ``subjectOf``. Its facts come only from a catalogue row that is really
+there (``row_record``): while the catalogue loads, a missing row is not a missing
+manuscript, so the block then holds the link alone. Every value is escaped here.
 """
 from __future__ import annotations
 
+import html
 import json
 from typing import Optional
+from urllib.parse import quote
 
+from shared.manuscript_record import ManuscriptRecord, record_from_row
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
+
+# The plain record page's address (web/record_page.py::RECORD_PATH; a test keeps the two
+# equal). Not imported: that module brings the web state and FastAPI with it.
+RECORD_PATH = '/manuscript'
+_RECORD_WORDS = "This manuscript's record as a plain page"
+_LOOKUP_WORDS = 'Look this shelfmark up on a plain page'
 
 # The escapes are built from character codes and never typed out. A JSON escape
 # typed into a source file can be decoded on its way to disk, and "replace '<'
@@ -65,8 +81,16 @@ def breadcrumb_data(shelfmark: str, sys_id: str, site_url: str) -> dict:
     }
 
 
-def manuscript_data(shelfmark: str, sys_id: str, site_url: str, library_name: str = '') -> dict:
-    """The manuscript as schema.org Manuscript data; the library only when it is known."""
+def manuscript_data(shelfmark: str, sys_id: str, site_url: str, library_name: str = '',
+                    record: Optional[ManuscriptRecord] = None, plain_page: Optional[str] = None) -> dict:
+    """The manuscript as schema.org Manuscript data; the library only when it is known.
+
+    ``subjectOf`` is its plain record page at ``plain_page``, when there is one (see
+    ``record_may_exist``). With the catalogue's ``record``
+    (``row_record``), the title is the ``headline`` and the other call numbers (the
+    catalogue's own shelfmark among them when the address named it otherwise) are the
+    ``alternateName``; without one, neither is said.
+    """
     data = {
         "@context": "https://schema.org",
         "@type": "Manuscript",
@@ -85,4 +109,89 @@ def manuscript_data(shelfmark: str, sys_id: str, site_url: str, library_name: st
             "@type": "ArchiveOrganization",
             "name": library_name,
         }
+    if record is not None:
+        if record.title:
+            data["headline"] = record.title
+        others = [c for c in dict.fromkeys([record.shelfmark, *record.other_call_numbers]) if c and c != shelfmark]
+        if others:
+            data["alternateName"] = others
+    if plain_page:
+        data["subjectOf"] = {
+            "@type": "WebPage",
+            "name": _RECORD_WORDS,
+            "url": site_url + plain_page,
+        }
     return data
+
+
+# ---------------------------------------------------------------- the plain record page
+
+def record_path(sys_id: str) -> str:
+    """The plain record page of a checked system number."""
+    return f'{RECORD_PATH}/{quote(sys_id, safe="")}'
+
+
+def plain_page_path(sys_id: object, shelfmark: object) -> Optional[str]:
+    """The plain page for a ``/browse`` address, or None when the address names no manuscript.
+
+    A system number has its record. A shelfmark alone is not resolved here, on the server's
+    event loop (the resolver passes over every catalogue entry): the record page looks it up
+    (``/manuscript?shelfmark=``). A shelfmark that is a whole system number is one, as
+    Browse itself opens it.
+    """
+    checked = tag_sys_id(sys_id)
+    if checked:
+        return record_path(checked)
+    text = shelfmark.strip() if isinstance(shelfmark, str) else ''
+    if not text:
+        return None
+    if tag_sys_id(text):
+        return record_path(text)
+    return f'{RECORD_PATH}?shelfmark={quote(text, safe="")}'
+
+
+def record_may_exist(meta_mgr: object, sys_id: str) -> bool:
+    """False only when the catalogue has been read to the end without ``sys_id``.
+
+    The record page then answers "No such manuscript" (Browse can show a manuscript known
+    only from the NLI cache), so nothing links to it. While the catalogue loads, a missing
+    row proves nothing; nor does a catalogue that cannot be asked.
+    """
+    loaded = getattr(meta_mgr, 'catalogue_loaded', None)
+    try:
+        return not (callable(loaded) and loaded()) or sys_id in meta_mgr.csv_bank
+    except Exception:
+        return True
+
+
+def row_record(sys_id: str, row: object) -> Optional[ManuscriptRecord]:
+    """The core facts of the manuscript's ``libraries.csv`` row, as the record page reads
+    them; None when there is no row (the catalogue may still be loading)."""
+    return record_from_row(sys_id, row, {}) if isinstance(row, dict) else None
+
+
+def alternate_link(path: str, site_url: str) -> str:
+    """``<link rel="alternate">`` to the plain page at ``path``."""
+    return f'<link rel="alternate" type="text/html" href="{html.escape(site_url + path, quote=True)}">'
+
+
+def noscript_block(path: str, record: Optional[ManuscriptRecord] = None, library_name: str = '') -> str:
+    """A ``<noscript>`` block for a fetcher that runs no scripts: the link to the plain page,
+    and with the catalogue's ``record`` its shelfmark, title and library (each only when
+    there is one).
+
+    In the page's body: a browser that runs scripts shows none of it. Every value is
+    escaped, so no value can close the block.
+    """
+    facts = []
+    if record is not None:
+        facts = [(label, value) for label, value in (
+            ('Shelfmark', record.shelfmark), ('Title', record.title), ('Library', library_name)) if value]
+    words = _RECORD_WORDS if path.startswith(RECORD_PATH + '/') else _LOOKUP_WORDS
+    href = html.escape(path, quote=True)
+    parts = ['<noscript><div id="plain-record" lang="en">']
+    if facts:
+        parts.append('<dl>' + ''.join(f'<dt>{html.escape(label)}</dt><dd>{html.escape(value)}</dd>'
+                                      for label, value in facts) + '</dl>')
+    parts.append(f'<p>{html.escape(words)}: <a href="{href}">{href}</a></p></div></noscript>')
+    return ''.join(parts)

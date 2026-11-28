@@ -35,7 +35,7 @@ CEILINGS = {
     ("genizah_app.py", "GenizahGUI"): 37096,
     ("web/pages/search.py", "create_search_page"): 7248,
     ("web/pages/parallels.py", "create_parallels_page"): 6505,
-    ("web/pages/browse.py", "create_browse_page"): 5663,
+    ("web/pages/browse.py", "create_browse_page"): 5664,  # +1: the plain record link's wiring call (AI traffic PR 3a)
     ("web/pages/joins_lab.py", "create_joins_lab_page"): 4377,
     ("web/pages/puzzle.py", "create_puzzle_page"): 2681,
 }
