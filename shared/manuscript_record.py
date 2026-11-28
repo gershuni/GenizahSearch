@@ -9,6 +9,9 @@ answering "none"; a source that is not open raises ``SourceUnavailable``. The pa
 the part could not be read, and never reads a failure as an absence: "the catalogue records
 give no date of copying" is said only after a read of the catalogue that succeeded.
 
+The holding library's own links (its IIIF manifests, record files and, for Oxford, its
+pages and images; NLI's aside) are read by shared/library_manifests.py.
+
 The transcribed pages (the search index's browse map) and the recorded images (the NLI
 cross-reference) are two lists. Nothing here maps one to the other, so they are never paired;
 a page gets an image id only when its own locator holds one.
@@ -22,7 +25,7 @@ from typing import Any, Callable, Optional
 
 # The record's parts, in the order the page shows them.
 PART_NAMES = ('domains', 'catalogue', 'bibliography', 'document', 'pgp_editions', 'fgp_editions',
-              'pages', 'images')
+              'pages', 'images', 'library_links')
 
 # The PGP document's fields the page shows. Never its transcription: a page's text is on
 # its own page.
@@ -133,9 +136,16 @@ def read_pages(sys_id: str, load_browse_map: Optional[Callable[[], dict]]) -> li
     return pages
 
 
-def readers(sys_id: str, load_browse_map=None) -> dict:
-    """{part name: a call with no arguments that reads it}, in PART_NAMES order. The module's
-    functions are looked up when this runs, so a test may replace one."""
+def read_library_links(sys_id: str, meta_mgr) -> list:
+    """The holding library's own links (shared/library_manifests.py)."""
+    from shared.library_manifests import read_library_links as read
+    return read(sys_id, meta_mgr)
+
+
+def readers(sys_id: str, load_browse_map=None, meta_mgr=None) -> dict:
+    """{part name: a call with no arguments that reads it}, in PART_NAMES order. *meta_mgr*:
+    the MetadataManager. The module's functions are looked up when this runs, so a test may
+    replace one."""
     calls = {
         'domains': functools.partial(read_domains, sys_id),
         'catalogue': functools.partial(read_catalogue, sys_id),
@@ -145,6 +155,7 @@ def readers(sys_id: str, load_browse_map=None) -> dict:
         'fgp_editions': functools.partial(read_fgp_editions, sys_id),
         'pages': functools.partial(read_pages, sys_id, load_browse_map),
         'images': functools.partial(read_images, sys_id),
+        'library_links': functools.partial(read_library_links, sys_id, meta_mgr),
     }
     return {name: calls[name] for name in PART_NAMES}
 

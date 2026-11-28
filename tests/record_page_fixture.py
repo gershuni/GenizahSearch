@@ -192,6 +192,18 @@ def make_nli(path, *, drop=()):
             (SYS, '490066', 'C90066', 'West_Coll_BIB_VII_37__L1F0B0S1', 'WJ_1', 'L-G Bib.VII.37'),
             (SYS, '490067', 'C90067', 'West_Coll_BIB_VII_37__L1F0B0S2', 'WJ_2', 'L-G Bib.VII.37'),
         ])
+    # The other libraries' tables (shared/library_manifests.py): CUDL has the dated record.
+    if 'cambridge_manifests' not in drop:
+        conn.execute("CREATE TABLE cambridge_manifests (label TEXT NOT NULL, manifest_url TEXT NOT NULL, "
+                     "normalized_shelfmark TEXT)")
+        conn.execute("INSERT INTO cambridge_manifests VALUES ('MS-TS-00012-00123', "
+                     "'http://cudl.lib.cam.ac.uk/iiif/MS-TS-00012-00123', 'ts12.123')")
+    if 'jts_dpul' not in drop:
+        conn.execute("CREATE TABLE jts_dpul (shelfmark TEXT PRIMARY KEY, ark_suffix TEXT NOT NULL, "
+                     "manifest_url TEXT, dpul_url TEXT NOT NULL, thumbnail_url TEXT)")
+    if 'manchester_luna' not in drop:
+        conn.execute("CREATE TABLE manchester_luna (image_source_name TEXT PRIMARY KEY, "
+                     "luna_id TEXT NOT NULL, url_size0 TEXT)")
     conn.commit()
     conn.close()
     return str(path)

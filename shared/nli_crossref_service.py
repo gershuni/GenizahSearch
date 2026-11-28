@@ -120,6 +120,18 @@ def katz_component_links(sys_id: str) -> list[dict]:
     return [{'label': label, 'url': url} for label, url in components.get(sys_id, ())]
 
 
+def katz_items(sys_id: str) -> list[tuple[str, str]]:
+    """[(part, Penn item id)]: the record's own item (part ''), or its named items. Raises
+    OSError when the reference file could not be read, so "could not read" is never "none"
+    (the plain record page, shared/library_manifests.py)."""
+    records, components, revision = _katz_references()
+    if revision is None:
+        raise OSError('shared/katz_images.csv could not be read')
+    if sys_id in records:
+        return [('', records[sys_id][0])]
+    return [(label, url[len(_PENN_ITEMS):]) for label, url in components.get(sys_id, ())]
+
+
 def katz_reference_revision(sys_id: str) -> Optional[str]:
     """Version of Penn's reference data for a linked manuscript; absent for all others."""
     records, components, revision = _katz_references()
@@ -668,7 +680,7 @@ class NliCrossrefService:
 
     # ── Manchester LUNA (Phase 34: IMG-05) ──────────────────────────
 
-    def get_manchester_luna_id(self, image_source_name: str) -> Optional[str]:
+    def get_manchester_luna_id(self, image_source_name: str, *, strict: bool = False) -> Optional[str]:
         """
         Get Manchester LUNA internal ID for an image source name (JRL filename).
 
@@ -677,6 +689,8 @@ class NliCrossrefService:
 
         Returns:
             LUNA ID string or None if not found / table missing.
+
+            *strict*: raise when the query fails (a missing table included), as get_images.
         """
         if self._conn is None or not image_source_name:
             return None
@@ -688,6 +702,8 @@ class NliCrossrefService:
             row = cursor.fetchone()
             return row["luna_id"] if row else None
         except Exception as e:
+            if strict:
+                raise
             logger.debug(f"NliCrossrefService.get_manchester_luna_id error: {e}")
             return None
 
@@ -776,6 +792,21 @@ class NliCrossrefService:
             return None
         except Exception as e:
             logger.debug(f"NliCrossrefService.get_jts_manifest_url error: {e}")
+            return None
+
+    def get_jts_manifest_exact(self, shelfmark: str, *, strict: bool = False) -> Optional[str]:
+        """The Figgy manifest of exactly this shelfmark, or None: no variant, no leaf suffix
+        stripped (``ENA 2555`` is a box, never its leaf ``ENA 2555.1``). *strict*: as get_images."""
+        if self._conn is None or not shelfmark:
+            return None
+        try:
+            row = self._conn.execute(
+                "SELECT manifest_url FROM jts_dpul WHERE shelfmark = ?", (shelfmark,)).fetchone()
+            return (row["manifest_url"] or None) if row else None
+        except Exception as e:
+            if strict:
+                raise
+            logger.debug(f"NliCrossrefService.get_jts_manifest_exact error: {e}")
             return None
 
     def get_jts_urls_for_sys_id(self, sys_id: str) -> Optional[dict]:

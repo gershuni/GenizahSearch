@@ -1416,12 +1416,13 @@ What a `/browse` address may put in the page's head: its `sys_id` and `shelfmark
 
 ## web/record_page.py
 
-The plain record page (AI traffic PR 3a, 2026-11-27): `/manuscript/<sys_id>` and `/manuscript?shelfmark=<text>`, ordinary HTML with no JavaScript, every fact visible text. Registered from `web/api.py::init_api_routes`. Tests: `tests/test_record_page.py`, `tests/test_record_page_limits.py`, `tests/test_record_page_policy.py`, `tests/test_record_readers_strict.py`, `tests/test_record_page_real.py` (local data).
+The plain record page (AI traffic PR 3a, 2026-11-27): `/manuscript/<sys_id>` and `/manuscript?shelfmark=<text>`, ordinary HTML with no JavaScript, every fact visible text. Registered from `web/api.py::init_api_routes`. Tests: `tests/test_record_page.py`, `tests/test_record_page_limits.py`, `tests/test_record_page_policy.py`, `tests/test_record_readers_strict.py`, `tests/test_record_page_real.py` (local data), `tests/test_record_page_library_files.py`.
 - **Function** `register_record_routes(app, pool=None)` — both routes, `async`; one `capture_api_event` per request (`outcome`, `shelfmark_match`, `record_complete`)
 - **Class** `RecordPool` — bounded admission over a small thread pool: a place is given back only when the call really ends (the rule of `shared/browse_service.py`); `call(func, *args, deadline=)` raises `PartUnread('no_place' | 'late')`; `running`
-- **Constant** `RECORD_DEADLINE_SECONDS` (1 s, the wait for a place included) / `LOOKUP_DEADLINE_SECONDS` (2 s) / `POOL_PLACES` (8)
+- **Constant** `RECORD_DEADLINE_SECONDS` (1 s, the wait for a place included) / `LOOKUP_DEADLINE_SECONDS` (2 s) / `POOL_PLACES` (9)
 - **Function** `read_parts(calls, pool, deadline)` — every part under one deadline; a late, failed or unplaced part is unread ("Could not be read just now")
 - **Function** `render_record(record)` — the record's HTML, every value through `esc` (`html.escape`); "The catalogue records give no date of copying." only after a catalogue read that succeeded
+- **Function** `_library_link_items(part)` — the holding library's own links (`shared/library_manifests.py`) as items of "Other ways to read this manuscript": one unread line, one per link, or none; then, for a library in `BROWSER_CHECK`, one line saying its site checks for a browser first
 - Outcomes: one manuscript redirects (302); several 200; similar shelfmarks or none 404 ("No manuscript has exactly this shelfmark."); catalogue not read to the end 503 + Retry-After; unknown sys_id 404; a lookup that misses its deadline 503 + Retry-After. Every answer `Cache-Control: no-store` and `X-Robots-Tag: noindex, noarchive`
 - **Function** `page_label(p_num, volume)` / `page_browse_href(sys_id, page)` — one page of the record's page list as it is labelled ("Page 1, volume IE…") and its Browse address; also used by `web/transcription_page.py`
 - **Function** `catalogue_row(sys_id)` / `unknown_manuscript(sys_id)` — the libraries.csv row of a corpus system number, else the 404 page
@@ -1648,8 +1649,8 @@ migrated site to the shared object, and pins the never-match-LOCAL property.
 ## shared/manuscript_record.py
 
 One manuscript's record from the local sources, for the plain record page (`web/record_page.py`, AI traffic PR 3a, 2026-11-27). Pure data: no web framework, no event loop.
-- **Constant** `PART_NAMES` — the record's eight parts in page order: domains, catalogue, bibliography, document, pgp_editions, fgp_editions, pages, images
-- **Function** `readers(sys_id, load_browse_map)` — {part: a call with no arguments}; each uses the strict form of its source's reader (`strict=True`), so a failed query raises; a source not open raises `SourceUnavailable`
+- **Constant** `PART_NAMES` — the record's nine parts in page order: domains, catalogue, bibliography, document, pgp_editions, fgp_editions, pages, images, library_links
+- **Function** `readers(sys_id, load_browse_map, meta_mgr)` — {part: a call with no arguments}; each uses the strict form of its source's reader (`strict=True`), so a failed query raises; a source not open raises `SourceUnavailable`
 - **Function** `read_pages` — the browse map's pages (locator, number, volume, image id); an empty or missing map is no answer, never "no pages"
 - **Function** `page_image_id(uid)` — the FL number of an `IE…_P…_FL…` locator, else None (Browse's `fl_id=`); never an image address, which NLI may have renumbered: the image links are `web/transcription_page.py::page_image_href`, by the locator's place (pages and recorded images are never paired)
 - **Function** `read_document` — the one PGP document `get_document_for_fragment` selects, `DOCUMENT_FIELDS` only (never its transcription)
@@ -1658,6 +1659,15 @@ One manuscript's record from the local sources, for the plain record page (`web/
 - **Function** `automatic_transcription_credit` / `edition_credit(row, provider)` — the credits, from `shared/transcription_credits.py::resolve_transcription_credit` with the version chooser's fields: MiDRASH for the index's pages; PGP (scholar, PGP address from `read_pgp_editions`) and FGP (`pick_fgp_credit`) for each edition or translation
 - **Function** `citation_text` / `size_text` / `number_text` — one line of text for a bibliography row / a size / a number
 - **Class** `Part`, `ManuscriptRecord` (`complete`: every part read) — `record_from_row(sys_id, row, parts)`
+- **Function** `read_library_links(sys_id, meta_mgr)` — the holding library's own links, from `shared/library_manifests.py`
+
+## shared/library_manifests.py
+
+The holding library's own links for one manuscript, other than NLI's, for the plain record page (2026-11-28): IIIF manifests, per-item catalogue record files, and Oxford's leaf images and volume page. Local reads only, never fetched here; each address THIS manuscript's by the app's own rule. Cambridge (CUL, Mosseri): `MetadataManager.resolve_cambridge` (a record of several items gets each), its manifest and its TEI record. JTS: the Figgy manifest of exactly an image's shelfmark (`NliCrossrefService.get_jts_manifest_exact`, no suffix stripped). Manchester: LUNA's manifest of each image, by its file name (`get_manchester_luna_id(strict=True)`). Penn (Katz): the manifest of each item `nli_crossref_service.katz_items` gives. Oxford: Browse's `codicological.get_bodleian_links` at the record's level (the shelfmark's leaf, recto and verso, and the volume). BL and the rest: none. Strict: a source not open or not loaded raises `SourceUnavailable`, a failed read raises.
+- **Function** `read_library_links(sys_id, meta_mgr)` — [{library, kind, part, format, url}]; [] when the local data names none exactly
+- **Constant** `KINDS` — 'manifest', 'record', 'image', 'volume'
+- **Constant** `CAMBRIDGE` / `PRINCETON` / `MANCHESTER` / `PENN` / `BODLEIAN` — the libraries as the page names them; `BROWSER_CHECK` — those whose site answers a script with a browser check (the Bodleian, measured 2026-11-28)
+Tests: `tests/test_library_manifests.py`, `tests/test_record_page_library_files.py`.
 
 ## shared/search_mode_examples.py
 

@@ -72,8 +72,8 @@ NO_NLI_MARC_LIBRARIES = frozenset({'Oxford'})
 RECORD_DEADLINE_SECONDS = 1.0
 # The shelfmark lookup is one call that passes over the whole index (115-190 ms warm).
 LOOKUP_DEADLINE_SECONDS = 2.0
-# Places in the pool: calls running at once across every request. A record has eight parts.
-POOL_PLACES = 8
+# Places in the pool: calls running at once across every request. A record has nine parts.
+POOL_PLACES = 9
 LOADING_RETRY_AFTER = '10'
 BUSY_RETRY_AFTER = '5'
 MAX_SHELFMARK_LENGTH = 300
@@ -561,7 +561,30 @@ def _nli_links(sys_id: str, library_code: str) -> list:
     return items
 
 
-def _links_html(sys_id: str, pages_part, library_code: str = '') -> str:
+_LIBRARY_LINK_KINDS = {'manifest': 'IIIF manifest', 'record': 'Catalogue record', 'image': 'Image',
+                       'volume': 'Catalogue page of the volume'}
+
+
+def _library_link_items(part) -> list:
+    """The holding library's own links (shared/library_manifests.py), as list items: one
+    unread line, or one per link, or none."""
+    from shared.library_manifests import BROWSER_CHECK
+    if not part.read:
+        return [f'<li>The holding library&#39;s manifests, records and images: {UNREAD}</li>']
+    items, checked = [], []
+    for found in part.value or []:
+        what = (_LIBRARY_LINK_KINDS[found['kind']] + (f' of {found["part"]}' if found['part'] else '')
+                + (f', {found["format"]}' if found['format'] else '') + f' ({found["library"]})')
+        items.append(f'<li>{esc(what)}: {_external(found["url"])}</li>')
+        if found['library'] in BROWSER_CHECK and found['library'] not in checked:
+            checked.append(found['library'])
+    for library in checked:
+        items.append(f'<li>The site of the {esc(library)} first checks that a browser is asking: a script '
+                     'that fetches these addresses gets the check page.</li>')
+    return items
+
+
+def _links_html(sys_id: str, pages_part, library_part, library_code: str = '') -> str:
     first_uid = ''
     if pages_part.read and pages_part.value:
         first_uid = next((p['uid'] for p in pages_part.value if p['image_id']), '')
@@ -578,6 +601,7 @@ def _links_html(sys_id: str, pages_part, library_code: str = '') -> str:
     items.append('<li>The API&#39;s documentation: ' + _link('/api/docs', '/api/docs') + '</li>')
     if mcp_enabled():
         items.append(f'<li>MCP server (POST, Streamable HTTP): {_link(MCP_URL, MCP_URL)}</li>')
+    items.extend(_library_link_items(library_part))
     return '<section id="links"><h2>Other ways to read this manuscript</h2><ul>' + ''.join(items) + '</ul></section>'
 
 
@@ -608,7 +632,7 @@ def render_record(record) -> str:
         _editions_html(parts['pgp_editions'], parts['fgp_editions']),
         _pages_html(sys_id, parts['pages'], record.library_code),
         _images_html(parts['images']),
-        _links_html(sys_id, parts['pages'], record.library_code),
+        _links_html(sys_id, parts['pages'], parts['library_links'], record.library_code),
     ]
     return '\n'.join(body)
 
@@ -696,7 +720,7 @@ async def _record_answer(sys_id: str, caller: str, pool: RecordPool):
     searcher = state.searcher
     load_browse_map = getattr(searcher, '_load_browse_map', None) if searcher is not None else None
     deadline = time.monotonic() + RECORD_DEADLINE_SECONDS
-    parts = await read_parts(manuscript_record.readers(sys_id, load_browse_map), pool, deadline)
+    parts = await read_parts(manuscript_record.readers(sys_id, load_browse_map, state.meta_mgr), pool, deadline)
     record = manuscript_record.record_from_row(sys_id, row, parts)
     title = f'{record.shelfmark or sys_id}: manuscript record'
     response = _page(title, render_record(record), canonical=SITE_URL + _browse_href(sys_id))

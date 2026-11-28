@@ -130,6 +130,7 @@ EXTRACTED_MODULES = [
     "shared/fist_cudl_bridge.py",
     "shared/fjms_service.py",
     "shared/joins_lab.py",
+    "shared/library_manifests.py",      # 2026-11-28: the record page's library files
     "shared/local_index_leases.py",
     "shared/local_indexer.py",
     "shared/local_indexer_migrations.py",
