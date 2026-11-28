@@ -124,6 +124,15 @@ _criteria_rate_limiter = RateLimiter(default_limit=120)
 _daily_budget = DailyBudget(default_limit=2000)
 
 
+def charge_browse(client_ip: str) -> None:
+    """Spend one /api/browse request of *client_ip*'s counters: the browse limiter, then the
+    trailing-24 h budget shared with search and parallels; raises APIError 429. The browse
+    handler and the plain transcription page (web/transcription_page.py) both call it, so the
+    page is never a cheaper way to the same text."""
+    _browse_rate_limiter.check(client_ip)
+    _daily_budget.check(client_ip)
+
+
 # ---------------------------------------------------------------------------
 # Concern #6 — re-export downgrade reader for monkeypatchability.
 # ---------------------------------------------------------------------------
@@ -2422,8 +2431,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         #    parallels (2026-11-03: 7,459 browse calls from one address in six
         #    hours passed the per-minute bucket almost throughout).
         client_ip = _resolve_rate_limit_key(request)
-        _browse_rate_limiter.check(client_ip)
-        _daily_budget.check(client_ip)
+        charge_browse(client_ip)   # the plain transcription page spends the same pair
 
         # 3. Locator validation + normalization (D-01 / D-03 / R-02 / R-PR-04).
         loc = _validate_locator(req)

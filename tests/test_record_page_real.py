@@ -64,3 +64,46 @@ def test_the_sample_manuscripts_record_page(real_web_state):
         assert fact in text, fact
     assert UNREAD not in text
     assert lookup.status_code == 302 and lookup.headers['location'] == f'/manuscript/{SID}'
+
+
+def test_the_sample_manuscripts_pages_have_their_texts(real_web_state):
+    """Each transcribed page's own page (PR 3e) shows the text /api/browse gives for it, and its
+    previous and next links are the page list's neighbours.
+
+    The index's first page holds I Chronicles 4:2-8 ("בכור אפרתה", 4:4) and its second holds
+    3:8 and 3:18-24 ("אלידע ואליפלט", 3:8), as the automatic transcription reads them
+    (2026-11-27); the catalogue's "I Chronicles 3:8 - 15" names the leaf's other side first.
+    """
+    _sidecars_or_skip()
+    from tests.test_record_page_text import _neighbours, element_text
+    from web.record_page import RecordPool, register_record_routes
+    from web.search_api import _browse_rate_limiter, init_search_api
+    real_web_state.searcher._load_browse_map()
+    uids = [page['uid'] for page in real_web_state.searcher._load_browse_map()[SID]]
+    assert uids == ['IE168665369_P000001_FL168665371', 'IE168665369_P000002_FL168665372']
+    first, second = (f'/manuscript/{SID}/page/{uid}' for uid in uids)
+    pool = RecordPool(places=12)
+    app = FastAPI()
+    register_record_routes(app, pool=pool)
+    init_search_api(app_override=app)
+    _browse_rate_limiter.reset_for_tests()
+    try:
+        with TestClient(app) as client:
+            pages = [client.get(first), client.get(second)]
+            apis = [client.get('/api/browse', params={'sys_id': SID, 'uid': uid}).json() for uid in uids]
+            record = client.get(f'/manuscript/{SID}')
+    finally:
+        pool.shutdown()
+        _browse_rate_limiter.reset_for_tests()
+    assert [page.status_code for page in pages] == [200, 200]
+    for page, api in zip(pages, apis):
+        assert api['text_source'] == 'snippet' and api['text']
+        assert element_text(page.text)[0] == api['text']
+        assert 'Transcription: automatic (MiDRASH)' in visible(page.text)
+    assert 'בכור אפרתה' in apis[0]['text']           # I Chronicles 4:4
+    assert 'אלידע ואליפלט' in apis[1]['text']         # I Chronicles 3:8
+    assert _neighbours(pages[0].text) == {'next': second}
+    assert _neighbours(pages[1].text) == {'prev': first}
+    assert 'L-G Bib.VII.37' in visible(pages[0].text) and 'Page 1, volume IE168665369' in visible(pages[0].text)
+    for path in (first, second):
+        assert f'href="{path}"' in record.text

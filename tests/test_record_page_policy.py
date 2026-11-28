@@ -31,6 +31,7 @@ from web.framework_patches import (
 from web.state import state
 
 RECORD = f'/manuscript/{fx.SYS}'
+PAGE = f'/manuscript/{fx.SYS}/page/{fx.P1}'   # one page's text (PR 3e)
 TRAINING = ('GPTBot', 'ClaudeBot', 'CCBot')
 ARCHIVE = 'archive.org_bot'
 UNNAMED = 'SomeNewCrawler/1.0'
@@ -59,6 +60,7 @@ def test_the_record_page_is_refused_to_collecting_crawlers(robots, agent):
     parser, _ = robots
     assert not parser.can_fetch(agent, RECORD)
     assert not parser.can_fetch(agent, '/manuscript?shelfmark=T-S%2012.123')
+    assert not parser.can_fetch(agent, PAGE)
 
 
 @pytest.mark.parametrize('agent', PERSON)
@@ -66,6 +68,7 @@ def test_the_record_page_is_allowed_to_person_fetchers(robots, agent):
     parser, _ = robots
     assert parser.can_fetch(agent, RECORD)
     assert parser.can_fetch(agent, '/manuscript?shelfmark=T-S%2012.123')
+    assert parser.can_fetch(agent, PAGE)
 
 
 @pytest.mark.parametrize('agent', TRAINING + (ARCHIVE, UNNAMED) + PERSON)
@@ -94,7 +97,7 @@ def test_no_group_opens_with_allow_all_or_breaks_on_an_empty_line(robots):
 
 def test_the_archive_crawlers_are_refused_at_run_time_and_nothing_is_indexed():
     archive_ua = 'Mozilla/5.0 (compatible; archive.org_bot +http://www.archive.org/details/archive.org_bot)'
-    for path in ('/manuscript', RECORD, f'{RECORD}/page/IE1_P1_FL1'):
+    for path in ('/manuscript', RECORD, f'{RECORD}/page/IE1_P1_FL1', PAGE):
         assert should_block_archive_request(path, archive_ua)
         assert not should_block_archive_request(path, 'Mozilla/5.0 Chrome/149.0')
         assert should_mark_noindex(path)
@@ -154,11 +157,34 @@ def test_the_record_page_sets_no_cookie(stack, cookie):
     assert seen and not any(has for _, has in seen)
 
 
+@pytest.mark.parametrize('cookie', [{}, {'Cookie': 'session=an-existing-cookie-must-not-be-reissued'}])
+def test_a_pages_own_page_sets_no_cookie(stack, monkeypatch, cookie):
+    """/manuscript/<sys_id>/page/<uid> (PR 3e), in each of its answers, through the same
+    middlewares: PR 3a's session-free rule covers it."""
+    app, seen = stack
+    fx.install_pages(monkeypatch)
+    from web.search_api import _browse_rate_limiter   # the page spends /api/browse's counters
+    _browse_rate_limiter.reset_for_tests()
+    with TestClient(app, base_url='http://127.0.0.1:8081') as client:
+        responses = [
+            client.get(PAGE, headers=cookie),                                     # its text
+            client.get(f'/manuscript/{fx.SYS}/page/{fx.P2}', headers=cookie),     # no text
+            client.get(f'/manuscript/{fx.SYS}/page/IE1_P000001_FL1', headers=cookie),
+            client.get(f'/manuscript/990000009990205171/page/{fx.P1}', headers=cookie),
+        ]
+    assert [r.status_code for r in responses] == [200, 200, 404, 404]
+    for response in responses:
+        assert 'set-cookie' not in response.headers, response.request.url
+        assert response.headers['cache-control'] == 'no-store'
+        assert response.headers['x-robots-tag'] == 'noindex, noarchive'
+    assert seen and not any(has for _, has in seen)
+
+
 def test_ordinary_pages_keep_their_sessions_and_the_record_is_no_cacheable_asset(stack):
     app, seen = stack
     with TestClient(app, base_url='http://127.0.0.1:8081') as client:
         response = client.get('/search')
     assert response.headers['set-cookie'].startswith('session=')
     assert seen == [('/search', True)]
-    for path in ('/manuscript', RECORD):
+    for path in ('/manuscript', RECORD, PAGE):
         assert not _is_public_cacheable_asset_path(path)

@@ -98,6 +98,7 @@ TESTS = {
     "tests/test_responsa_performance.py::TestPerformanceBenchmarks": _INDEX,
     "tests/test_responsa_performance.py::test_exact_search_shows_first_results_within_3s": _INDEX,
     "tests/test_record_page_real.py::test_the_sample_manuscripts_record_page": _RECORD,
+    "tests/test_record_page_real.py::test_the_sample_manuscripts_pages_have_their_texts": _RECORD,
     "tests/test_passage_normalize.py::test_corpus_parity_of_gram_codes": _RESEARCH_CORPUS,
     "tests/test_passage_normalize.py::test_corpus_parity_with_research_normalizer": _RESEARCH_CORPUS,
     "tests/test_passage_normalize.py::test_fixture_parity_with_research_normalizer": _RESEARCH,

@@ -325,13 +325,17 @@ def test_pages_and_images_are_two_lists_and_only_a_page_locator_gives_an_image(c
     assert '3 transcribed pages' in text and '2 images are recorded' in text
     for uid in ('IE168665369_P000001_FL168665371', 'IE168665369_P000002_FL168665372', 'X_PAGE_3'):
         assert uid in text
-    assert 'href="/api/nli_image/168665371"' in html and 'href="/api/nli_image/168665372"' in html
-    # Two image links: one for each page whose own locator holds an FL id, none worked
-    # out from a position in a list (the third page and the recorded images get none).
-    assert html.count('href="/api/nli_image/') == 2
+    # The image at the place each locator names (its P number in its volume), as Browse asks for
+    # it -- never by the locator's FL id, which NLI may have renumbered (tests/test_record_page_text.py).
+    assert (f'href="/api/nli_image_by_sysid/{fx.SYS}?page=0"' in html
+            and f'href="/api/nli_image_by_sysid/{fx.SYS}?page=1"' in html)
+    assert '/api/nli_image/' not in html
+    # Two image links: one for each page whose own locator names its place, none worked out
+    # from a position in another list (the third page and the recorded images get none).
+    assert html.count('href="/api/nli_image_by_sysid/') == 2
     pages = html[html.index('id="pages"'):html.index('</section>', html.index('id="pages"'))]
     images = html[html.index('id="images"'):html.index('</section>', html.index('id="images"'))]
-    assert '/api/nli_image/' not in images
+    assert '/api/nli_image' not in images
     assert 'IE168665369_P' not in images and '1r' not in pages
 
 
@@ -468,6 +472,112 @@ def test_the_record_links_onward_with_exact_parameters(catalogue, sidecars, pool
     assert f'/api/browse?sys_id={fx.SYS}&amp;uid=IE168665369_P000001_FL168665371' in html
     assert f'/api/chatgpt/manuscript-details?sys_id={fx.SYS}&amp;section=fjms_catalog' in html
     assert 'https://genizahsearch.com/mcp' in html
+
+
+# ---------------------------------------------------------------- where each part comes from
+
+NLI_LINE = ("From the National Library of Israel's catalogue: the system number, shelfmark, "
+            "call numbers and title.")
+FGP_LINE = "From the Friedberg Genizah Project's catalogue database."
+COPIES = ('These are copies, each made at its own time, and a source may have changed since. '
+          'For the current record, check the source itself: the National Library of Israel, '
+          'the Friedberg Genizah Project or the Princeton Geniza Project.')
+KTIV = ('https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage'
+        '?vid=KTIV&amp;scope=KTIV&amp;docId=PNX_MANUSCRIPTS')
+NLI_IIIF = 'https://iiif.nli.org.il/IIIFv21'
+
+
+def _section_html(html, name):
+    start = html.index(f'id="{name}"')
+    return html[start:html.index('</section>', start)]
+
+
+def test_each_part_names_where_it_comes_from(catalogue, sidecars, pool):
+    """NLI's catalogue gives the identification (the title too); the Friedberg Genizah
+    Project's database the domains, catalogue records, descriptions, full texts and
+    bibliography; NLI's cross-reference the images. The page says so, part by part, and that
+    each is a copy that may have changed since."""
+    with _client(pool) as client:
+        html = client.get(f'/manuscript/{fx.SYS}').text
+    text = visible(html)
+    assert COPIES in text and text.index(COPIES) < text.index('Identification')
+    identification = _section_html(html, 'identification')
+    assert NLI_LINE in visible(identification)
+    assert f'href="{KTIV}{fx.SYS}"' in identification
+    for name in ('domains', 'catalogue', 'descriptions', 'full-texts', 'bibliography'):
+        assert FGP_LINE in _section(html, name), name
+    for name in ('identification', 'document', 'editions', 'pages', 'images', 'links'):
+        assert FGP_LINE not in _section(html, name), name
+    assert "recorded for this manuscript in the National Library of Israel's cross-reference" in _section(html, 'images')
+    assert 'the library cross-reference' not in text
+
+
+def test_an_unread_part_still_names_its_source(monkeypatch, tmp_path, catalogue, pool):
+    fx.install_sidecars(monkeypatch, tmp_path, fjms_drop=('catalog',))
+    with _client(pool) as client:
+        html = client.get(f'/manuscript/{fx.SYS}').text
+    catalogue_part = _section(html, 'catalogue')
+    assert UNREAD in catalogue_part and FGP_LINE in catalogue_part
+
+
+def test_the_record_links_nlis_marc_record_and_iiif_manifest(catalogue, sidecars, pool):
+    with _client(pool) as client:
+        links = _section_html(client.get(f'/manuscript/{fx.SYS}').text, 'links')
+    assert ("The National Library of Israel's catalogue record, as MARC XML: "
+            f'{NLI_IIIF}/marc/bib/{fx.SYS}') in visible(links)
+    assert f'href="{NLI_IIIF}/marc/bib/{fx.SYS}"' in links
+    assert ("The National Library of Israel's IIIF manifest of its images: "
+            f'{NLI_IIIF}/DOCID/PNX_MANUSCRIPTS{fx.SYS}-1/manifest') in visible(links)
+    assert links.count('/manifest"') == 1
+
+
+def test_each_volume_has_its_own_manifest(monkeypatch, catalogue, sidecars, pool):
+    import genizah_core
+    volumes = [{'ie_id': 'IE168665369', 'suffix': 1, 'page_count': 2},
+               {'ie_id': 'IE900000001', 'suffix': 2, 'page_count': 3}]
+    real = genizah_core.get_volumes_for_sys_id
+    monkeypatch.setattr(genizah_core, 'get_volumes_for_sys_id',
+                        lambda sys_id: volumes if sys_id == fx.SYS else real(sys_id))
+    with _client(pool) as client:
+        links = visible(_section_html(client.get(f'/manuscript/{fx.SYS}').text, 'links'))
+    for volume in volumes:
+        assert ("The National Library of Israel's IIIF manifest of its images, volume "
+                f"{volume['ie_id']}: {NLI_IIIF}/DOCID/PNX_MANUSCRIPTS{fx.SYS}-{volume['suffix']}/manifest") in links
+
+
+SYNTHETIC = '990000038099000000'   # a Phase-85 synthetic number: metadata only, no NLI record
+
+
+def test_a_synthetic_record_claims_nothing_from_nli(monkeypatch, catalogue, sidecars, pool):
+    """libraries.csv holds 108 synthetic numbers (2026-11-28): NLI has no record, manifest or
+    MARC for them, so the page neither credits NLI with their identification nor links NLI's
+    files, nor an NLI image (Codex on PR #166)."""
+    from shared.synthetic_sys_id import is_synthetic_sys_id
+    from web.transcription_page import page_image_href
+    assert is_synthetic_sys_id(SYNTHETIC)
+    monkeypatch.setitem(catalogue.csv_bank, SYNTHETIC, dict(catalogue.csv_bank[fx.SYS]))
+    with _client(pool) as client:
+        synthetic = client.get(f'/manuscript/{SYNTHETIC}')
+        corpus = client.get(f'/manuscript/{fx.SYS}')
+    assert synthetic.status_code == 200 and 'L-G Bib.VII.37' in visible(synthetic.text)
+    synthetic_all = synthetic.text + visible(synthetic.text)
+    corpus_all = corpus.text + visible(corpus.text)
+    for marker in (NLI_LINE, 'itempage?vid=KTIV', '/marc/bib/', '/manifest', 'nli_image_by_sysid'):
+        assert marker not in synthetic_all, marker
+        assert marker in corpus_all, marker     # the same row under a corpus number has each
+    assert COPIES in visible(synthetic.text)
+    assert page_image_href(SYNTHETIC, 'IE168665369_P000001_FL168665371', library='CUL',
+                           volumes={'IE168665369'}) is None
+
+
+def test_an_oxford_record_has_no_marc_link(monkeypatch, catalogue, sidecars, pool):
+    """NLI's MARC address answered "Identifier does not exist in repository" for 3 of 5
+    Oxford manuscripts checked (2026-11-28); its manifest answered for each."""
+    monkeypatch.setitem(catalogue.csv_bank[fx.SYS], 'library_code', 'Oxford')
+    with _client(pool) as client:
+        links = _section_html(client.get(f'/manuscript/{fx.SYS}').text, 'links')
+    assert '/marc/bib/' not in links
+    assert f'{NLI_IIIF}/DOCID/PNX_MANUSCRIPTS{fx.SYS}-1/manifest' in links
 
 
 # ---------------------------------------------------------------- the deadline and the pool

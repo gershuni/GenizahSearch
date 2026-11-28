@@ -24,7 +24,9 @@ text, so a browser, a plain fetcher and a text extractor all get it.
   allows the paths only to the fetchers that act on a person's request.
 - **Every value is escaped** with ``html.escape``, catalogue text included.
 
-The record itself is assembled by shared/manuscript_record.py (pure data).
+The record itself is assembled by shared/manuscript_record.py (pure data). Each transcribed
+page in its list links to that page's own page with its text, ``/manuscript/<sys_id>/page/<uid>``
+(web/transcription_page.py, PR 3e), whose route ``register_record_routes`` also registers.
 """
 from __future__ import annotations
 
@@ -53,6 +55,18 @@ logger = logging.getLogger(__name__)
 RECORD_PATH = '/manuscript'
 SITE_URL = 'https://genizahsearch.com'
 MCP_URL = SITE_URL + '/mcp'
+NLI_IIIF = 'https://iiif.nli.org.il/IIIFv21'
+
+# Where each part comes from, and that each is a copy (approved 2026-11-28).
+NLI_CATALOGUE_LINE = ("From the National Library of Israel's catalogue: the system number, "
+                      "shelfmark, call numbers and title.")
+FGP_CATALOGUE_LINE = "From the Friedberg Genizah Project's catalogue database."
+COPIES_NOTE = ('These are copies, each made at its own time, and a source may have changed since. '
+               'For the current record, check the source itself: the National Library of Israel, '
+               'the Friedberg Genizah Project or the Princeton Geniza Project.')
+# NLI's MARC address answered "Identifier does not exist in repository" for 3 of 5 Oxford
+# manuscripts checked, and for none of 18 others (2026-11-28): no MARC link for Oxford.
+NO_NLI_MARC_LIBRARIES = frozenset({'Oxford'})
 
 # One deadline for the whole record, the wait for a place in the pool included.
 RECORD_DEADLINE_SECONDS = 1.0
@@ -208,6 +222,13 @@ _STYLE = ('body{font-family:system-ui,sans-serif;max-width:52rem;margin:0 auto;p
           'dt{font-weight:600;margin-top:.4rem}dd{margin-left:1.5rem}'
           'blockquote{white-space:pre-line;margin:.5rem 0 .5rem 1rem;padding-left:.8rem;'
           'border-left:3px solid #ccc}'
+          '.text{white-space:pre-wrap;font-size:1.15rem;margin:.5rem 0}'
+          # The text's own block: it takes its direction from the text (Hebrew right-aligned)
+          # and is as wide as its longest line, so it stays under its heading.
+          '.text bdi{display:block;width:fit-content;max-width:100%}'
+          # Addresses and locators are long unbroken strings: they break rather than widen
+          # the page on a phone.
+          'a,code{overflow-wrap:anywhere}'
           '@media (prefers-color-scheme:dark){body{color:#e8e8e8;background:#161616}a{color:#8ab4f8}}')
 
 
@@ -263,12 +284,45 @@ def _record_href(sys_id: str) -> str:
     return f'{RECORD_PATH}/{quote(sys_id, safe="")}'
 
 
+def page_label(p_num, volume) -> str:
+    """'Page 1, volume IE168665369': one transcribed page, as the record lists it."""
+    return f'Page {p_num}' + (f', volume {volume}' if volume else '')
+
+
+def page_browse_href(sys_id: str, page: dict) -> str:
+    """Browse's address for one page of the page list (``manuscript_record.read_pages``)."""
+    params = {'sys_id': sys_id}
+    if page['image_id']:
+        params['fl_id'] = page['image_id']
+    if page['volume']:
+        params['volume_ie'] = page['volume']
+    if page['p_num'] is not None:
+        params['page'] = page['p_num']
+    return '/browse?' + urlencode(params)
+
+
+def _fgp_line() -> str:
+    return f'<p>{esc(FGP_CATALOGUE_LINE)}</p>'
+
+
+def _nli_catalogue_line(sys_id: str) -> str:
+    """The identification's source, with the manuscript's current record in NLI's catalogue.
+    Nothing for a synthetic number (metadata only): NLI has no record of it."""
+    from shared.fragment_details import ktiv_url
+    from shared.synthetic_sys_id import is_synthetic_sys_id
+    if is_synthetic_sys_id(sys_id):
+        return ''
+    url = ktiv_url(sys_id)
+    return (f'<p>{esc(NLI_CATALOGUE_LINE)}'
+            + (f' Its current record there: {_external(url)}' if url else '') + '</p>')
+
+
 def _unread_block(label: str = '') -> str:
     return f'<p>{esc(label + ": ") if label else ""}{UNREAD}</p>'
 
 
 def _domains_html(part) -> str:
-    out = ['<section id="domains"><h2>Domains</h2>']
+    out = ['<section id="domains"><h2>Domains</h2>', _fgp_line()]
     if not part.read:
         out.append(_unread_block())
     elif not part.value:
@@ -295,7 +349,7 @@ _RECORD_FIELDS = (
 
 
 def _catalogue_html(part) -> str:
-    out = ['<section id="catalogue"><h2>Catalogue records</h2>']
+    out = ['<section id="catalogue"><h2>Catalogue records</h2>', _fgp_line()]
     if not part.read:
         out.append(_unread_block())
         out.append('</section>')
@@ -330,7 +384,7 @@ def _catalogue_html(part) -> str:
     out.append('</section>')
     descriptions = detail.get('free_descriptions') or []
     if descriptions:
-        out.append('<section id="descriptions"><h2>Descriptions</h2>')
+        out.append('<section id="descriptions"><h2>Descriptions</h2>' + _fgp_line())
         for item in descriptions:
             source = item.get('source_name') or item.get('source_name_heb')
             out.append(f'<blockquote><bdi>{_text(item.get("text"))}</bdi></blockquote>'
@@ -338,7 +392,7 @@ def _catalogue_html(part) -> str:
         out.append('</section>')
     full_texts = detail.get('full_texts') or []
     if full_texts:
-        out.append('<section id="full-texts"><h2>Full catalogue texts</h2>')
+        out.append('<section id="full-texts"><h2>Full catalogue texts</h2>' + _fgp_line())
         for item in full_texts:
             out.append(f'<blockquote><bdi>{_text(item.get("text"))}</bdi></blockquote>')
         out.append('</section>')
@@ -346,7 +400,7 @@ def _catalogue_html(part) -> str:
 
 
 def _bibliography_html(part) -> str:
-    out = ['<section id="bibliography"><h2>Bibliography</h2>']
+    out = ['<section id="bibliography"><h2>Bibliography</h2>', _fgp_line()]
     if not part.read:
         out.append(_unread_block())
     elif not part.value:
@@ -428,7 +482,7 @@ def _editions_html(pgp, fgp) -> str:
     return ''.join(out)
 
 
-def _pages_html(sys_id: str, part) -> str:
+def _pages_html(sys_id: str, part, library_code: str = '') -> str:
     out = ['<section id="pages"><h2>Transcribed pages</h2>']
     if not part.read:
         out.append(_unread_block())
@@ -439,20 +493,19 @@ def _pages_html(sys_id: str, part) -> str:
         count = len(pages)
         out.append(f'<p>{count} transcribed {"page" if count == 1 else "pages"} in the search index. '
                    'Each locator names its page; Browse shows its text and image.</p><ol>')
+        from web.transcription_page import addressable, page_href, page_image_href
+        volumes = {page['volume'] for page in pages}
         for page in pages:
-            params = {'sys_id': sys_id}
-            if page['image_id']:
-                params['fl_id'] = page['image_id']
-            if page['volume']:
-                params['volume_ie'] = page['volume']
-            if page['p_num'] is not None:
-                params['page'] = page['p_num']
-            line = (f'Page {esc(page["p_num"])}'
-                    + (f', volume {esc(page["volume"])}' if page['volume'] else '')
-                    + f'; locator <code>{esc(page["uid"])}</code>; '
-                    + _link('/browse?' + urlencode(params), 'on Browse'))
-            if page['image_id']:
-                line += '; ' + _link(f'/api/nli_image/{page["image_id"]}', 'its image')
+            line = (esc(page_label(page['p_num'], page['volume']))
+                    + f'; locator <code>{esc(page["uid"])}</code>; ')
+            # Its own page with its text (PR 3e), for a locator that page takes.
+            if addressable(page['uid']):
+                line += _link(page_href(sys_id, page['uid']), 'its text') + '; '
+            line += _link(page_browse_href(sys_id, page), 'on Browse')
+            # The image at the place the locator names, never by its FL id (page_image_href).
+            image = page_image_href(sys_id, page['uid'], library=library_code, volumes=volumes)
+            if image:
+                line += '; ' + _link(image, 'its image')
             out.append(f'<li>{line}</li>')
         out.append('</ol>')
         # The index's texts are the automatic transcriptions: their credit is owed wherever
@@ -467,19 +520,48 @@ def _images_html(part) -> str:
     if not part.read:
         out.append(_unread_block())
     elif not part.value:
-        out.append('<p>No images are recorded for this manuscript in the library cross-reference.</p>')
+        out.append('<p>No images are recorded for this manuscript in the National Library of '
+                   'Israel&#39;s cross-reference.</p>')
     else:
         labels = [label for label in part.value if label]
         count = len(part.value)
         verb = 'image is' if count == 1 else 'images are'
-        out.append(f'<p>{count} {verb} recorded for this manuscript in the library cross-reference'
+        out.append(f'<p>{count} {verb} recorded for this manuscript in the National Library of '
+                   'Israel&#39;s cross-reference'
                    + (f': {esc(", ".join(labels))}' if labels else '')
                    + '. A recorded image may still fail to load.</p>')
     out.append('</section>')
     return ''.join(out)
 
 
-def _links_html(sys_id: str, pages_part) -> str:
+def _nli_links(sys_id: str, library_code: str) -> list:
+    """NLI's MARC record (not for NO_NLI_MARC_LIBRARIES) and its IIIF manifest of the images:
+    one per volume when ie_volume_map.json lists several (the manifest suffix, as
+    /api/nli_image_by_sysid reads them). None for a synthetic number: NLI has no record of it."""
+    from genizah_core import get_volumes_for_sys_id
+    from shared.synthetic_sys_id import is_synthetic_sys_id
+    if is_synthetic_sys_id(sys_id):
+        return []
+    sid = quote(sys_id, safe='')
+    items = []
+    if library_code not in NO_NLI_MARC_LIBRARIES:
+        marc = f'{NLI_IIIF}/marc/bib/{sid}'
+        items.append(f'<li>The National Library of Israel&#39;s catalogue record, as MARC XML: '
+                     f'{_link(marc, marc)}</li>')
+    volumes = sorted(get_volumes_for_sys_id(sys_id) or (), key=lambda v: v.get('suffix') or 0)
+    label = "The National Library of Israel's IIIF manifest of its images"
+    if len(volumes) > 1:
+        for volume in volumes:
+            manifest = f'{NLI_IIIF}/DOCID/PNX_MANUSCRIPTS{sid}-{int(volume["suffix"])}/manifest'
+            items.append(f'<li>{esc(label)}, volume {esc(volume.get("ie_id"))}: '
+                         f'{_link(manifest, manifest)}</li>')
+    else:
+        manifest = f'{NLI_IIIF}/DOCID/PNX_MANUSCRIPTS{sid}-1/manifest'
+        items.append(f'<li>{esc(label)}: {_link(manifest, manifest)}</li>')
+    return items
+
+
+def _links_html(sys_id: str, pages_part, library_code: str = '') -> str:
     first_uid = ''
     if pages_part.read and pages_part.value:
         first_uid = next((p['uid'] for p in pages_part.value if p['image_id']), '')
@@ -488,6 +570,7 @@ def _links_html(sys_id: str, pages_part) -> str:
     items = [
         f'<li>Browse, with the images and transcriptions: {_link(_browse_href(sys_id), _browse_href(sys_id))}</li>',
         f'<li>JSON, one page with its text: GET {_link(browse_api, browse_api)}</li>',
+        *_nli_links(sys_id, library_code),
     ]
     for section in SECTIONS:
         address = '/api/chatgpt/manuscript-details?' + urlencode({'sys_id': sys_id, 'section': section})
@@ -506,7 +589,9 @@ def render_record(record) -> str:
         f'<h1><bdi>{esc(record.shelfmark or sys_id)}</bdi></h1>',
         '<p>What Dicta Genizah Search holds about this manuscript, from its local copies of the '
         'catalogues and other sources. Each part names its source where the source gives one.</p>',
+        f'<p>{esc(COPIES_NOTE)}</p>',
         '<section id="identification"><h2>Identification</h2>',
+        _nli_catalogue_line(sys_id),
         _dl([
             ('System number', esc(sys_id)),
             ('Shelfmark', esc(record.shelfmark)),
@@ -521,9 +606,9 @@ def render_record(record) -> str:
         _bibliography_html(parts['bibliography']),
         _document_html(parts['document']),
         _editions_html(parts['pgp_editions'], parts['fgp_editions']),
-        _pages_html(sys_id, parts['pages']),
+        _pages_html(sys_id, parts['pages'], record.library_code),
         _images_html(parts['images']),
-        _links_html(sys_id, parts['pages']),
+        _links_html(sys_id, parts['pages'], record.library_code),
     ]
     return '\n'.join(body)
 
@@ -568,6 +653,18 @@ def _catalogue_ready() -> bool:
     return bool(meta_mgr is not None and probe is not None and probe())
 
 
+def catalogue_row(sys_id: str):
+    """The manuscript's libraries.csv row, or None (also for anything not a corpus number)."""
+    return state.meta_mgr.csv_bank.get(sys_id) if CORPUS_SYS_ID_RE.fullmatch(sys_id or '') else None
+
+
+def unknown_manuscript(sys_id: str) -> HTMLResponse:
+    body = (f'<h1>No such manuscript</h1><p>The catalogue has no manuscript with the system '
+            f'number {esc(sys_id)}.</p><p>To look a manuscript up by its shelfmark: '
+            f'{RECORD_PATH}?shelfmark=&lt;shelfmark&gt;</p>')
+    return _page('No such manuscript', body, status=404)
+
+
 def _charge(caller: str):
     """None, or the page that refuses the request (and its outcome)."""
     from web import manuscript_limits
@@ -593,13 +690,9 @@ async def _record_answer(sys_id: str, caller: str, pool: RecordPool):
     refused = _charge(caller)
     if refused:
         return refused[0], refused[1], None
-    meta_mgr = state.meta_mgr
-    row = meta_mgr.csv_bank.get(sys_id) if CORPUS_SYS_ID_RE.fullmatch(sys_id or '') else None
+    row = catalogue_row(sys_id)
     if row is None:
-        body = (f'<h1>No such manuscript</h1><p>The catalogue has no manuscript with the system '
-                f'number {esc(sys_id)}.</p><p>To look a manuscript up by its shelfmark: '
-                f'{RECORD_PATH}?shelfmark=&lt;shelfmark&gt;</p>')
-        return _page('No such manuscript', body, status=404), 'unknown_sys_id', None
+        return unknown_manuscript(sys_id), 'unknown_sys_id', None
     searcher = state.searcher
     load_browse_map = getattr(searcher, '_load_browse_map', None) if searcher is not None else None
     deadline = time.monotonic() + RECORD_DEADLINE_SECONDS
@@ -683,3 +776,6 @@ def register_record_routes(app, *, pool: Optional[RecordPool] = None) -> None:
     app.add_api_route(RECORD_PATH, manuscript_lookup_page, methods=['GET'], include_in_schema=False)
     app.add_api_route(RECORD_PATH + '/{sys_id}', manuscript_record_page, methods=['GET'],
                       include_in_schema=False)
+    # Each transcribed page's own page, with its text (PR 3e).
+    from web.transcription_page import register_page_route
+    register_page_route(app, chosen_pool)

@@ -219,6 +219,67 @@ class FgpStub:
         return [dict(row) for row in FGP_ROWS.get(sys_id, [])]
 
 
+# ---------------------------------------------------------------- the transcription pages (PR 3e)
+
+SYS_VOLUMES = '990000000120205171'   # two volumes, each with its own page 1
+
+
+def index_page(sys_id, volume, p_num, fl_number):
+    """One browse-map entry as the index writes it: its locator is IE{n}_P{m}_FL{k}, as every
+    one of the real map's 1,043,211 locators is (2026-11-27)."""
+    uid = f'{volume}_P{p_num:06d}_FL{fl_number}'
+    return {'p_num': p_num, 'uid': uid, 'full_header': f'{sys_id}_{uid}', 'ie_id': volume}
+
+
+P1, P2 = PAGES[SYS][0]['uid'], PAGES[SYS][1]['uid']
+D1 = 'IE700_P000001_FL701'
+A1, A2, B1 = 'IE801_P000001_FL811', 'IE801_P000002_FL812', 'IE802_P000001_FL821'
+
+PAGE_MAP = {
+    SYS: PAGES[SYS],
+    SYS_DATED: [index_page(SYS_DATED, 'IE700', 1, 701)],
+    SYS_VOLUMES: [index_page(SYS_VOLUMES, 'IE801', 1, 811), index_page(SYS_VOLUMES, 'IE801', 2, 812),
+                  index_page(SYS_VOLUMES, 'IE802', 1, 821)],
+}
+PAGE_CATALOGUE = {**CATALOGUE, SYS_VOLUMES: ('T-S NS 300.1', 'CUL', 'Two volumes', ['T-S NS 300.1'])}
+
+# Shin, dagesh, shin dot, qamats: an order NFC would change. The page keeps it as it is.
+UNNORMALIZED = 'שָּׁ'
+LONG_TEXT = ' '.join(['מלה'] * 1500)   # 5,999 characters, past the API's cap of 4,000
+TEXTS = {
+    P1: f'ויהיו בני\n{UNNORMALIZED} line two\n{HOSTILE} &amp; 1 < 2',
+    P2: '',                                   # in the index, with no text
+    D1: 'THE AUTOMATIC TEXT OF THE DATED LETTER',
+    A1: 'VOLUME A, PAGE 1',
+    A2: LONG_TEXT,
+    B1: 'VOLUME B, PAGE 1',
+}
+
+
+def engine(pages=PAGE_MAP, texts=TEXTS):
+    """The search engine's real page selection (``SearchEngine.get_browse_page_by_fl``) over
+    *pages*, with *texts* as the index's texts. Install it with ``install_pages``."""
+    from shared.search_engine import SearchEngine
+    searcher = SearchEngine.__new__(SearchEngine)
+    searcher._browse_map_cache = pages
+    searcher._fl_id_index = None
+    searcher.get_full_text_by_id = lambda uid: texts.get(uid, '')
+    return searcher
+
+
+def install_pages(monkeypatch, *, pages=PAGE_MAP, texts=TEXTS, loaded=True):
+    """web.state with PAGE_CATALOGUE and ``engine``: the real web/services.py and search engine
+    choose the page. The engine's class-wide map (another test may have loaded the real one)
+    is set aside, so this one's is read."""
+    from shared.search_engine import SearchEngine
+    from web.state import state
+    monkeypatch.setattr(SearchEngine, '_shared_browse_map', None)
+    searcher = engine(pages, texts)
+    monkeypatch.setattr(state, 'meta_mgr', manager(PAGE_CATALOGUE, loaded=loaded))
+    monkeypatch.setattr(state, 'searcher', searcher)
+    return searcher
+
+
 def install_sidecars(monkeypatch, tmp_path, *, fjms_drop=(), pgp_drop=(), nli_drop=()):
     """Point the four sidecar singletons at fixture databases for one test."""
     import shared.document_service as pgp_mod
