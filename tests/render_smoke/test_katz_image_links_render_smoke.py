@@ -41,9 +41,12 @@ def test_halper_77_opens_penn_and_switches_the_same_verso(metadata_only, row_has
 
     async def driver(user):
         await user.open(f'/browse?sys_id={sid}&page=2')
-        await _wait_until(lambda: '/api/katz_image/' in _viewer_image_html(user))
+        # Wait for the verso's scan itself, not any Katz scan: a metadata-only page first draws
+        # the scan at its own index (the recto here) and the verso's once its folio rows land.
+        verso_scan = f'/api/katz_image/{sid}?page=0&fl={verso}'
+        await _wait_until(lambda: verso_scan in _viewer_image_html(user))
         image = _viewer_image_html(user)
-        assert f'/api/katz_image/{sid}?page=0&fl={verso}' in image
+        assert verso_scan in image
         # Its NLI fallback goes by the scan's place (page 0), not by a cached id (Codex on #169).
         assert 'data-nli-fl' not in image and f"handleImageError(this, '{sid}', 0," in image
         if metadata_only:
