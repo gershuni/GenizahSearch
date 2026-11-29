@@ -1501,6 +1501,13 @@ Which AI listings are live, from production settings (docs/plans/AI_LISTINGS_LAU
 - **Function** `chatgpt_target` — where /chatgpt leads: the plugin, else the GPT while it lives, else /ai
 - **Function** `whats_new_suffix` — appended to the What's New key so each launch relights the unread dot
 
+## web/agent_addresses.py
+
+The exact addresses an AI agent or a script can use to read one manuscript (AI traffic PR 3c): one list, read by `/llms.txt` (`web/api.py::llms_txt`) and the /ai page's "Addresses for AI agents and scripts" (`web/pages/ai_tools.py::_addresses`), so the two never differ. No NiceGUI import.
+- **Constants** `PAGES` / `JSON` / `MCP` — each `Address`: method, path with its placeholders, English and Hebrew words, a POST's JSON body
+- **Function** `groups` / `addresses` — in order; the MCP server only while `MCP_ENABLED` is on (`web/record_page.py::mcp_enabled`, read per call)
+- **Function** `llms_sections` — the llms.txt sections that give them
+
 ## web/mcp_server.py
 
 Public MCP server at `POST /mcp` (docs/plans/MCP_SERVER_PLAN.md; contract in docs/SEARCH_API.md "MCP server").

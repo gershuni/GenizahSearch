@@ -455,8 +455,11 @@ def init_api_routes(app_override=None):
         return Response(content=content, media_type="text/plain")
 
     # ── /llms.txt ─ guidance for LLM crawlers (https://llmstxt.org) ──
+    # The addresses that read one manuscript come from web/agent_addresses.py, which the /ai page
+    # also lists (AI traffic PR 3c); built per request, so the MCP line follows MCP_ENABLED.
     @target_app.get('/llms.txt')
     def llms_txt():
+        from web.agent_addresses import llms_sections
         content = (
             "# Dicta Genizah Search\n"
             "\n"
@@ -479,6 +482,7 @@ def init_api_routes(app_override=None):
             "- [Discoveries](https://genizahsearch.com/discoveries): community-shared joins and findings\n"
             "- [Download desktop](https://genizahsearch.com/download): Windows desktop application\n"
             "\n"
+            f"{llms_sections()}"
             "## Machine-readable endpoints\n"
             "\n"
             "- [OpenAPI](https://genizahsearch.com/api/openapi.json): public search API contract\n"
@@ -500,10 +504,10 @@ def init_api_routes(app_override=None):
             "\n"
             "- /search and /parallels are dynamic result pages — prefer /browse?sys_id=...\n"
             "  for stable, citation-worthy manuscript URLs.\n"
-            "- Per-manuscript metadata (shelfmark, library, transcription, bibliography)\n"
-            "  is rendered client-side via WebSocket hydration; allow time for the\n"
-            "  full DOM before extraction.\n"
-            "- User-account, admin, and API paths are excluded — see /robots.txt.\n"
+            "- /browse is drawn by scripts. To read a manuscript without running scripts,\n"
+            "  fetch /manuscript/<sys_id> (above).\n"
+            "- robots.txt closes user-account and admin paths and /api/ to crawlers, and\n"
+            "  opens /manuscript only to fetchers that act on a person's request.\n"
         )
         return Response(content=content, media_type="text/plain")
 

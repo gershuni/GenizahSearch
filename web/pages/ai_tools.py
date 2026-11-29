@@ -150,6 +150,25 @@ def _skill_and_api_options():
     ), text('Read the API guide', 'למדריך ה־API'), API_URL)
 
 
+def _addresses():
+    """The exact addresses for agents and scripts, as /llms.txt gives them (web/agent_addresses.py):
+    each address as code, then what it gives in the page's language. The MCP server's line
+    follows MCP_ENABLED there, as on the record page."""
+    from web.agent_addresses import PLACEHOLDERS_EN, PLACEHOLDERS_HE, SITE, addresses
+    with ui.element('section').classes('gs-ai-option').props('id=gs-ai-addresses'):
+        ui.icon('link', size='26px').style('color:var(--text-secondary)')
+        h2(text('Addresses for AI agents and scripts', 'כתובות לסוכני AI ולסקריפטים'), classes='text-lg font-bold')
+        ui.label(text(PLACEHOLDERS_EN, PLACEHOLDERS_HE)).classes('gs-ai-muted')
+        for address in addresses():
+            ui.label(address.address).classes('gs-ai-code').props('dir=ltr')
+            if address.body:
+                ui.label(address.body).classes('gs-ai-code').props('dir=ltr')
+            ui.label(text(address.en, address.he)).classes('gs-ai-muted')
+        with ui.row().classes('items-center gap-2 flex-wrap'):
+            ui.label(text('The same list as plain text, for agents:', 'אותה רשימה כטקסט פשוט, לסוכנים:')).classes('gs-ai-muted')
+            ui.link(f'{SITE}/llms.txt', '/llms.txt').props('dir=ltr')
+
+
 def _caution():
     ui.label(text(
         'Let AI help you explore; check its interpretations against the sources and manuscript images. Keep source credits in any research files you create.',
@@ -174,6 +193,7 @@ def _gpt_page():
         h2(text('Bring GenizahSearch to your workflow', 'חברו את הגניזה לכלי ה־AI שלכם'), classes='text-xl font-bold mt-2')
         with ui.element('div').classes('gs-ai-grid'):
             _skill_and_api_options()
+        _addresses()
         with ui.row().classes('w-full gap-3 items-center flex-wrap text-sm gs-ai-muted'):
             ui.badge(text('MCP · Planned', 'MCP · בתכנון')).props('outline')
             ui.label(text('Another way to connect your AI assistant. Not available yet.', 'דרך נוספת לחיבור עוזרי AI. עדיין אינה זמינה.'))
@@ -215,6 +235,7 @@ def _mcp_page(listings):
                 'התקינו את התוסף של GenizahSearch משורת הפקודה:',
             ), code=GEMINI_INSTALL)
             _skill_and_api_options()
+        _addresses()
         if listings.gpt_available:
             with ui.element('section').classes('gs-ai-option').props('id=gs-ai-gpt'):
                 h2(text('The GenizahSearch GPT', 'ה־GPT של GenizahSearch'), classes='text-lg font-bold')
@@ -283,6 +304,7 @@ def _listings_page(listings):
                 'התקינו את התוסף של GenizahSearch משורת הפקודה:',
             ), code=GEMINI_INSTALL)
             _skill_and_api_options()
+        _addresses()
         ui.separator()
         _caution()
         with ui.row().classes('gap-4 flex-wrap text-sm'):
