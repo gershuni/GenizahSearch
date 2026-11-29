@@ -776,13 +776,18 @@ def _truncate_text_at_word_boundary(text: str, cap: int) -> tuple[str, bool]:
 
 
 def _build_pgp_subset(pgp: dict) -> dict:
-    """Stable PGP metadata, including the selected text's source attribution."""
+    """Stable PGP metadata, including the selected text's source attribution.
+
+    ``fragments``: the PGP document's fragments in PGP's order, ``{shelfmark, sys_id}`` each
+    (``sys_id`` null where the fragment has no record here); several make a join, and a
+    ``pgp_transcription`` is then the document's text. Languages are names, never letters."""
+    from shared.document_service import split_pgp_languages
     return {
         'description':           pgp.get('description'),
         'tags':                  list(pgp.get('tags') or []),
         'document_type':         pgp.get('document_type'),
-        'languages_primary':     list(pgp.get('languages_primary') or []),
-        'languages_secondary':   list(pgp.get('languages_secondary') or []),
+        'languages_primary':     split_pgp_languages(pgp.get('languages_primary')),
+        'languages_secondary':   split_pgp_languages(pgp.get('languages_secondary')),
         'doc_date_original':     pgp.get('doc_date_original'),
         'doc_date_standard':     pgp.get('doc_date_standard'),
         'inferred_date_display': pgp.get('inferred_date_display'),
@@ -790,6 +795,8 @@ def _build_pgp_subset(pgp: dict) -> dict:
         'pgp_url':               pgp.get('pgp_url'),
         'transcription_source':  pgp.get('transcription_source'),
         'doc_relation':          pgp.get('doc_relation'),
+        'fragments':             [{'shelfmark': f.get('shelfmark') or '', 'sys_id': f.get('sys_id') or None}
+                                  for f in pgp.get('fragments') or []],
     }
 
 
@@ -938,6 +945,11 @@ def serialize_browse_payload(
             'credit': entry.get('credit') or resolved.get('credit'),
             'page_identified': bool(entry.get('page_uid')),
         }
+        if resolved.get('kind') == 'pgp':
+            # Its own document's fragments (web/search_api.py::_edition_fragments); None: not read.
+            fragments = resolved.get('fragments')
+            edition_out['fragments'] = None if fragments is None else [
+                {'shelfmark': f.get('shelfmark') or '', 'sys_id': f.get('sys_id') or None} for f in fragments]
     elif pgp and pgp.get('page_section_text'):
         raw_text = pgp['page_section_text']
         text_source = 'pgp_transcription'

@@ -142,7 +142,7 @@ from shared.export_utils import (
 # MUST-FIX 94-01-A: hoist factory functions to module scope so test
 # monkeypatches at 'shared.export_dossier.<name>' targets actually
 # intercept. Lazy in-function imports break the patches.
-from shared.document_service import get_document_for_fragment
+from shared.document_service import get_document_for_fragment, split_pgp_languages
 from shared.fjms_service import get_fjms_service
 from shared.nli_crossref_service import get_nli_crossref_service
 
@@ -728,24 +728,10 @@ MetaResolver = Callable[[str], Optional[Dict[str, Any]]]
 # ---------------------------------------------------------------------------
 
 
-def _split_pgp_languages(value: Any) -> List[str]:
-    """Normalize a languages projection to a list of stripped non-empty strings.
-
-    The SUPERSEDED-v2 plan had a latent bug: ``list(doc.get('languages_primary'))``
-    iterates a comma-separated STRING as characters when the sidecar value is
-    ``'Hebrew, Aramaic'`` instead of ``['Hebrew', 'Aramaic']``. The pgp.db
-    sidecar's ``languages_primary`` / ``languages_secondary`` columns are
-    declared TEXT (see ``scripts/export_pgp_sidecar.py:95-96``) so the
-    comma-split branch is the production path; the list-input branch is
-    defensive coverage for synthetic or future callers (Codex Q5).
-    """
-    if value is None or value == '':
-        return []
-    if isinstance(value, list):
-        return [str(v).strip() for v in value if v and str(v).strip()]
-    if isinstance(value, str):
-        return [s.strip() for s in value.split(',') if s.strip()]
-    return []
+# A languages projection as a list of names. ``list(doc.get('languages_primary'))`` iterates
+# pgp.db's comma-separated TEXT as characters; the one splitter is shared/document_service.py's,
+# which /api/browse uses too.
+_split_pgp_languages = split_pgp_languages
 
 
 # ---------------------------------------------------------------------------

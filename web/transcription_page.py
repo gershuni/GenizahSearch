@@ -144,10 +144,8 @@ def scope_html(sys_id: str, version, *, on_page: bool, several_pages: bool = Fal
     than one transcribed page."""
     lines = []
     if version.fragments:
-        names = ' + '.join(rp.fragment_html(fragment, sys_id) for fragment in version.fragments)
-        lines.append(f'The Princeton Geniza Project gives this text for one document made of '
-                     f'{len(version.fragments)} fragments: {names}. It is the text of the '
-                     'document, and may include what is written on the other fragments.')
+        lines.append(page_texts.pgp_join_scope(
+            [rp.fragment_html(fragment, sys_id) for fragment in version.fragments]))
     if on_page and version.part:
         lines.append('This is the part of a longer text that is given for this page. '
                      + rp._link(manuscript_text_href(sys_id), "The whole manuscript's text")

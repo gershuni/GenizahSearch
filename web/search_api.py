@@ -324,7 +324,7 @@ class SearchRequest(BaseModel):
     search_mode: Literal['exact', 'variants', 'variants_extended',
                          'responsa', 'title', 'shelfmark', 'fuzzy', 'catalog'] = Field(
         ...,
-        description="Search mode: 'exact' (the words as typed, as whole words, with no spelling variation: the website's Exact; a word inside a longer one, such as a prefixed form, is not matched (until 2026-10-21 some were); for prefixed forms use 'responsa' with #word), 'variants' (letter-confusion spellings: the 30 most frequent pairs, one change per word; the website's Basic level), 'variants_extended' (the website's Extended level: 70 pairs, up to two changes per word; background jobs only, POST /api/search/jobs), 'responsa' (Responsa Project style), 'title' (FJMS title metadata), 'shelfmark' (call number lookup), 'fuzzy' (near spellings: whole words one letter away, two from 5 letters, prefixed forms included — slowest mode), 'catalog' (the catalogue records' text, not the manuscripts': FJMS catalogue titles, descriptions and full entries, PGP descriptions and library titles, in Hebrew and English, with their automatic translations; every word in one record; Hebrew words also after the common prefixes; one result per manuscript, each with catalogue_source, catalogue_field, automatic_translation and near_spelling; where the server does not serve it, 400 catalog_unavailable).",
+        description="Search mode: 'exact' (the words as typed, as whole words, with no spelling variation: the website's Exact; a word inside a longer one, such as a prefixed form, is not matched (until 2026-10-21 some were); for prefixed forms use 'responsa' with #word), 'variants' (letter-confusion spellings: the 30 most frequent pairs, one change per word; the website's Basic level), 'variants_extended' (the website's Extended level: 70 pairs, up to two changes per word; background jobs only, POST /api/search/jobs), 'responsa' (Responsa Project style), 'title' (FJMS title metadata), 'shelfmark' (a broad call-number lookup, not an exact one: every shelfmark that matches the query loosely, begins with it, or holds its parts in order, each possibly the start of a longer part (a plain number before the last must be whole), so 'T-S NS J22' also returns T-S NS J220 to J229 and 'T-S A 12.12' finds T-S AS 12.123; the rules also try the shelfmark the server's cached NLI record gives; when nothing matches, also a Cambridge Digital Library classmark or a catalogue's written form of a shelfmark; in shelfmark order, not ranked: compare each result's shelfmark; GET /manuscript?shelfmark= is the exact lookup),'fuzzy' (near spellings: whole words one letter away, two from 5 letters, prefixed forms included — slowest mode), 'catalog' (the catalogue records' text, not the manuscripts': FJMS catalogue titles, descriptions and full entries, PGP descriptions and library titles, in Hebrew and English, with their automatic translations; every word in one record; Hebrew words also after the common prefixes; one result per manuscript, each with catalogue_source, catalogue_field, automatic_translation and near_spelling; where the server does not serve it, 400 catalog_unavailable).",
     )
     responsa_options: Optional[ResponsaOptions] = Field(
         default=None,
@@ -1529,6 +1529,19 @@ def _parse_uid(uid: str) -> Optional[dict]:
     return {'volume_ie': ie_part, 'p_num': p_num_val, 'fl_id': fl_part}
 
 
+def _edition_fragments(pgpid, warnings: list):
+    """A PGP edition's document's fragments in PGP's order (several: a join), read strictly; on
+    a failed read None, said with ``enrichment_failed`` (source ``edition``), never a list of one."""
+    from shared.document_service import get_pgp_service
+    from shared.manuscript_record import document_fragments
+    try:
+        return document_fragments(get_pgp_service(thread_safe=True), pgpid)
+    except Exception:
+        logger.warning('fragments of PGP document %r not readable', pgpid, exc_info=True)
+        warnings.append({'code': 'enrichment_failed', 'source': 'edition'})
+        return None
+
+
 def _browse_edition(req: 'BrowseRequest', loc: 'NormalizedLocator'):
     """``(edition, warnings)`` for a browse request's edition locator (editions plan §3.5): None
     without ``version``; 400 editions_unavailable where the editions are not searched; 404
@@ -1553,6 +1566,10 @@ def _browse_edition(req: 'BrowseRequest', loc: 'NormalizedLocator'):
         )
     entry, resolved = found
     warnings = []
+    if resolved.get('kind') == 'pgp':
+        # A PGP edition is the text of its own document, which need not be the page's
+        # (metadata.pgp): edition.fragments names that document's fragments.
+        resolved = dict(resolved, fragments=_edition_fragments(resolved.get('pgpid'), warnings))
     page_given = loc.requested_uid or loc.effective_p_num is not None or loc.effective_fl_id
     if not page_given and not entry.get('page_uid'):
         warnings.append({

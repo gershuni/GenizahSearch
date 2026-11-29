@@ -109,7 +109,12 @@ SEARCH_MODES = (
     'catalogue cache), not manuscript text, found as one phrase; with near_spellings=true each word is '
     'found anywhere in the title, in any order, as typed or plene/defective (Latin: near spellings the '
     'titles hold); filtering by work is filters.works. '
-    'shelfmark = a call number such as T-S 12.123 or ENA 1628.38. '
+    'shelfmark = a call number such as T-S 12.123 or ENA 1628.38: every shelfmark that matches it '
+    'loosely, begins with it or holds its parts in order, each possibly the start of a longer part '
+    '(T-S NS J22 also returns T-S NS J220 to J229; T-S A 12.12 finds T-S AS 12.123), also by the '
+    "shelfmark the server's cached NLI record gives, and when nothing "
+    "matches a Cambridge Digital Library classmark or a catalogue's written form; in shelfmark order; "
+    "compare each result's shelfmark before taking it as the one asked for. "
     'catalog = the catalogue records, not the manuscript text: what catalogues SAY a manuscript is '
     '(FJMS titles, descriptions and full entries, PGP descriptions, library titles; Hebrew and English, '
     'with automatic translations), for topics, names and English words (cheese, Maimonides, marriage '
@@ -504,8 +509,16 @@ def how_to_cite(page: dict, retrieved_on: str) -> dict:
                                      shelfmark=shelfmark, page_url=_page_url(locator),
                                      retrieved_on=retrieved_on, transcription_shown=shown)
                  for lang in ('en', 'he')}
-    return {'en': citations['en'].text, 'he': citations['he'].text,
+    cite = {'en': citations['en'].text, 'he': citations['he'].text,
             'credits_midrash': citations['en'].credits_midrash, 'kind': citations['en'].kind}
+    # The document whose text was served: the page's (metadata.pgp) or the edition's own.
+    fragments = (pgp.get('fragments') if source == 'pgp_transcription'
+                 else (page.get('edition') or {}).get('fragments') if source == 'pgp_edition' else None) or []
+    if len(fragments) > 1:
+        # A join: PGP's text is the document's, not this fragment's alone (the plain pages' words).
+        from shared.page_texts import pgp_join_scope
+        cite['scope'] = pgp_join_scope([f.get('shelfmark') or f"ID: {f.get('sys_id')}" for f in fragments])
+    return cite
 
 
 def _with_how_to_cite(response: httpx.Response) -> str:
@@ -666,7 +679,10 @@ def build_server(facade_app) -> MCPServer:
             'optional. text_source says what the text is: pgp_transcription (a Princeton '
             'Geniza Project edition), fgp_edition or pgp_edition (that scholarly edition, whole), '
             'snippet (part of the automatic transcription only; say so '
-            'and infer nothing unseen), or none. An image link is not an inspection of the image. '
+            'and infer nothing unseen), or none. metadata.pgp.fragments lists the PGP document\'s '
+            'fragments (edition.fragments a pgp edition\'s own document\'s); several make a join, '
+            'whose text is the whole document\'s (how_to_cite.scope says so). An image link is not '
+            'an inspection of the image. '
             'Cite with how_to_cite (en/he), which credits whoever made the text shown. '
             'Website link: https://genizahsearch.com/browse?sys_id=SID&page=P_NUM&volume_ie=IE.'),
         annotations=READ_ONLY,

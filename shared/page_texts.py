@@ -60,6 +60,15 @@ class Version:
     part: bool = False
 
 
+def pgp_join_scope(names: List[str]) -> str:
+    """What a PGP text is when its document is made of several fragments (*names*, in PGP's
+    order, rendered by the caller): the plain pages say it (web/transcription_page.py), and the
+    MCP tool's ``how_to_cite.scope`` in the same words (web/mcp_server.py)."""
+    return (f'The Princeton Geniza Project gives this text for one document made of '
+            f'{len(names)} fragments: {" + ".join(names)}. It is the text of the document, '
+            'and may include what is written on the other fragments.')
+
+
 def cut_text(text: str, cap: int) -> tuple:
     """(text, whether it was cut): the API's own cut at *cap* characters
     (shared/search_serializer.py), so a page and /api/browse cut a text alike."""

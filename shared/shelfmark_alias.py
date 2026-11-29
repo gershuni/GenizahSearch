@@ -3,7 +3,9 @@
 The manuscript the catalogue stores as `L-G Bib.VI.26` is also written `L-G Bible 6.26` (the
 holding library's own way of writing it), `Lewis-Gibson Bible 6.26` and
 `MS-LG-BIBLE-00006-00026`, and the resolver found nothing for any of them. `alias_candidates(query)` rewrites such a spelling
-into the catalogue's: `L-G Bib. VI 26`.
+into the catalogue's: `L-G Bib. VI 26`. Likewise the Bodleian leaf the catalogue stores as
+`MS heb. e.25/5`, which the literature cites `Bodl. MS Heb. e. 25, fol. 5`: it becomes
+`MS heb. e.25/5`.
 
 What an alias may do, and what it may not:
 
@@ -17,20 +19,26 @@ What an alias may do, and what it may not:
   a candidate the catalogue does not hold is dropped there. Nothing here reads the catalogue.
 * **Only a complete shelfmark is rewritten:** collection, series, volume and number. A partial
   one (`L-G Bib`), one that fits no rule (`T-S Ar.6.26`, `L-G Bib.626`), or a volume the series
-  does not have (`L-G Bible 9.1`) gives no candidates.
+  does not have (`L-G Bible 9.1`) gives no candidates. A Bodleian shelfmark is its series
+  letter and volume, with or without a leaf; a leaf is read only as digits, so `fol. 5a` (a
+  side, or a lettered leaf of its own) and `fols. 5-6` give none.
 * **Pure:** standard library only, no I/O, no state. `normalize_shelfmark` and every stored key
   are unchanged.
 
-The rules are a table, `ALIAS_RULES`: one `CollectionRule` per collection, each with its own
-tests in `tests/test_shelfmark_alias.py`, including one that checks its series and volumes
-against `libraries.csv`. A new rule is added only for a class of spellings a log shows.
+The rules are a table, `ALIAS_RULES`, one rule per collection: a `CollectionRule` for one whose
+series have Roman volumes (Lewis-Gibson), a `LeafRule` for one cited by series letter, volume
+and leaf (the Bodleian). Each has its own tests in `tests/test_shelfmark_alias.py`, including
+one that checks it against `libraries.csv`. A new rule is added only for a class of spellings a
+log shows.
 """
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 
-__all__ = ["ALIAS_RULES", "CollectionRule", "LEWIS_GIBSON", "SeriesRule", "alias_candidates"]
+__all__ = [
+    "ALIAS_RULES", "BODLEIAN", "CollectionRule", "LEWIS_GIBSON", "LeafRule", "SeriesRule", "alias_candidates",
+]
 
 
 @dataclass(frozen=True)
@@ -83,7 +91,38 @@ LEWIS_GIBSON = CollectionRule(
     ),
 )
 
-ALIAS_RULES: tuple[CollectionRule, ...] = (LEWIS_GIBSON,)
+
+
+@dataclass(frozen=True)
+class LeafRule:
+    """One collection whose shelfmark is a fonds, a series letter, a volume and a leaf, cited in
+    the literature with the library in front and the leaf as a folio: the catalogue's
+    `MS heb. e.25/5` is `Bodl. MS Heb. e. 25, fol. 5`.
+
+    `stored` is the shelfmark's head as the catalogue writes it (`MS heb.`); `libraries` a regular
+    expression for the library's names that may stand in front, dropped; `fonds` one for the
+    fonds word as written; `letters` the series letters the catalogue has (lower case);
+    `folio` one for the words read as a leaf (`fol.`, `fols.`, `f.`).
+    """
+
+    name: str
+    stored: str
+    libraries: str
+    fonds: str
+    letters: str
+    folio: str
+
+
+BODLEIAN = LeafRule(
+    name="Bodleian",
+    stored="MS heb.",
+    libraries=r"oxford|bodleian(?:\s+librar(?:y|ies))?|bodl",
+    fonds="heb",
+    letters="abcdefg",
+    folio=r"fols?|f",
+)
+
+ALIAS_RULES: tuple[CollectionRule | LeafRule, ...] = (LEWIS_GIBSON, BODLEIAN)
 
 # Parts are separated by spaces, dots, commas or slashes; at least one between any two parts.
 _SEP = r"[\s.,/]+"
@@ -127,7 +166,16 @@ def _classmark_pattern(rule: CollectionRule) -> re.Pattern[str] | None:
     )
 
 
-_COMPILED = tuple((rule, _loose_pattern(rule), _classmark_pattern(rule)) for rule in ALIAS_RULES)
+def _leaf_pattern(rule: LeafRule) -> re.Pattern[str]:
+    # [library ...] [MS] fonds letter volume [leaf]: complete, nothing after it. The leaf follows
+    # a slash, dot, comma or space (the catalogue's way) or a folio word (the literature's); the
+    # letter comes before the volume, so the series letter `f` is never read as `f.` a leaf.
+    return re.compile(
+        rf"^\s*(?P<library>(?:(?:{rule.libraries})[\s.,]+)+)?(?:ms[\s.]*)?(?:{rule.fonds})[\s.]+"
+        rf"(?P<letter>[{rule.letters}])[\s.]+(?P<volume>{_DIGITS}\*?)"
+        rf"(?:(?:(?P<folio>[\s,]+(?:{rule.folio})[\s.]*)|[\s.,/]+)(?P<leaf>{_DIGITS}))?\s*$",
+        _FLAGS,
+    )
 
 
 def _written(rule: CollectionRule, series: SeriesRule, volume: str, number: str) -> str:
@@ -168,6 +216,43 @@ def _from_classmark(rule: CollectionRule, match: re.Match[str]) -> str | None:
     return _written(rule, series, volume, str(number))
 
 
+def _from_leaf(rule: LeafRule, match: re.Match[str]) -> str | None:
+    if not (match["library"] or match["folio"]):
+        # Already the catalogue's spelling, give or take its dots: the resolver reads it as is.
+        return None
+    written = f"{rule.stored} {match['letter'].lower()}.{match['volume']}"
+    return f"{written}/{match['leaf']}" if match["leaf"] else written
+
+
+def _collection_reader(rule: CollectionRule):
+    loose, classmark = _loose_pattern(rule), _classmark_pattern(rule)
+
+    def read(query: str) -> str | None:
+        match = loose.match(query)
+        if match:
+            return _from_loose(rule, match)
+        if classmark is not None:
+            match = classmark.match(query)
+            if match:
+                return _from_classmark(rule, match)
+        return None
+    return read
+
+
+def _leaf_reader(rule: LeafRule):
+    pattern = _leaf_pattern(rule)
+
+    def read(query: str) -> str | None:
+        match = pattern.match(query)
+        return _from_leaf(rule, match) if match else None
+    return read
+
+
+_READERS = tuple(
+    _collection_reader(rule) if isinstance(rule, CollectionRule) else _leaf_reader(rule) for rule in ALIAS_RULES
+)
+
+
 def alias_candidates(query: str | None) -> tuple[str, ...]:
     """The catalogue spellings worth trying for `query`, in the order of the rule table.
 
@@ -178,15 +263,8 @@ def alias_candidates(query: str | None) -> tuple[str, ...]:
     if not query or not isinstance(query, str):
         return ()
     out: list[str] = []
-    for rule, loose, classmark in _COMPILED:
-        candidate = None
-        match = loose.match(query)
-        if match:
-            candidate = _from_loose(rule, match)
-        elif classmark is not None:
-            match = classmark.match(query)
-            if match:
-                candidate = _from_classmark(rule, match)
+    for read in _READERS:
+        candidate = read(query)
         if candidate and candidate not in out:
             out.append(candidate)
     return tuple(out)

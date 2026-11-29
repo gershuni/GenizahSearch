@@ -1457,7 +1457,7 @@ The plain page of a whole manuscript's text (2026-11-29): `/manuscript/<sys_id>/
 
 ## web/services.py: the shelfmark lookup
 
-One order for a shelfmark, in one place (AI traffic PR 3a, 3b, 2026-11-27). Tests: `tests/test_shelfmark_alias_wiring.py`, `tests/test_shelfmark_alias_catalogue.py` (the real `libraries.csv`: 41 spellings with the alias step and without it), `tests/test_record_page.py`.
+One order for a shelfmark, in one place (AI traffic PR 3a, 3b, 2026-11-27). Tests: `tests/test_shelfmark_alias_wiring.py`, `tests/test_shelfmark_alias_catalogue.py` (the real `libraries.csv`: 41 Lewis-Gibson and 17 Bodleian spellings with the alias step and without it, and every Oxford leaf cited by folio), `tests/test_record_page.py`.
 - **Function** `resolve_shelfmark(query, limit=100, *, suggestions=True)` — a `ShelfmarkMatch(kind, manuscripts, total, spelling)`: `MetadataManager.resolve_catalog_form` (kind `exact` or `catalogue_form`), then the alias (`alias`, `spelling` the catalogue spelling answered), then the old resolver's similar shelfmarks (`suggestions`; skipped with `suggestions=False`), else `none`. An alias answer replaces only suggestions. Only records with a `libraries.csv` row, at every step. BLOCKING
 - **Function** `alias_spellings(query)` / `_alias_lookups(text)` — pure: `shared/shelfmark_alias.py::alias_candidates` of the input, then of the input without a library's name in front (`CUL L-G Bible 6.26`); `_alias_lookups` pairs each spelling with what is looked up, the library's name put back in front (`CUL L-G Bib. VI 26`) so the resolver keeps that library (`catalog_shelfmark.named_library_exact`)
 - **Function** `_first_exact_spelling(meta_mgr, lookups, limit)` — `(spelling, entries)` for the first `(lookup, spelling)` whose lookup `resolve_catalog_forms` answers with tier `exact` and a catalogue record; all checked in one pass over the index
@@ -1530,7 +1530,7 @@ Public MCP server at `POST /mcp` (docs/plans/MCP_SERVER_PLAN.md; contract in doc
 - **Class** `_RequestGuard` — before dispatch: 64 KiB body, id/name lengths, undeclared arguments refused
 - **Class** `_ReplyCap` — every reply within 100,000 bytes; streams never held; ASGI order kept
 - **Function** `_run_tool` / `_start_and_wait` — one `mcp_tool_call` event per call; coded errors; in-tool wait of three polls
-- **Function** `how_to_cite` — page citation from `shared/transcription_credits.py`, by `text_source`
+- **Function** `how_to_cite` — page citation from `shared/transcription_credits.py`, by `text_source`; with `scope` (`shared/page_texts.py::pgp_join_scope`) when a `pgp_transcription` is a join's, from `metadata.pgp.fragments` (2026-11-29; `tests/test_browse_pgp_group.py`)
 
 ## web/api_near_misses.py
 
@@ -1697,6 +1697,7 @@ The scholarly texts of a manuscript, every version, and what each one is the tex
 - **Function** `read_pgp_sources` / `read_fgp_sources(sys_id, enabled=)` — the chooser's sources with their texts; PGP's with the document's address and fragments; FGP switched off is no texts, FGP not open raises `SourceUnavailable`
 - **Class** `Version` — `key` ('pgp:1738'), `provider`, `translation`, `credit`, `text`, `where` (the source's word for its place), `fragments` (a join's, when PGP's document has several), `whole` (the text of the whole document or manuscript), `part` (narrowed to the page)
 - **Function** `in_reading_order(pgp, fgp)` — editions (PGP's, then FGP's), then translations; `cut_text(text, cap)` — the API's own cut
+- **Function** `pgp_join_scope(names)` — the sentence that a PGP text is the text of one document made of several fragments: the plain pages' (`web/transcription_page.py::scope_html`) and the MCP tool's `how_to_cite.scope`
 
 ## shared/library_manifests.py
 
@@ -1712,7 +1713,7 @@ What the search box says in each search mode (owner's design and wording, 2026-1
 
 ## shared/shelfmark_alias.py
 
-The exact spellings worth trying for a loosely written shelfmark, pure (standard library only, no I/O). `alias_candidates(query)` rewrites a complete shelfmark (collection, series, volume, number) into the catalogue's words: `L-G Bible 6.26`, `Lewis-Gibson Bible 6.26` and Cambridge's `MS-LG-BIBLE-00006-00026` give `L-G Bib. VI 26`. Empty for a partial shelfmark, another collection, a volume the series does not have, or a spelling that is already the catalogue's. It only proposes spellings: an alias changes how a shelfmark is written, never which manuscript is meant, and the caller checks each candidate against the resolver, exactly. The rules are the table `ALIAS_RULES`, one `CollectionRule` per collection with its `SeriesRule`s (today only `LEWIS_GIBSON`: `Ar.` I-II, `Bib.` I-VII, `Lit.` I-III, `Talm.` I-II). Called by `web/services.py::alias_spellings` (the record page, Browse, Joins Lab, the API and MCP Shelfmark search). Tests: `tests/test_shelfmark_alias.py` (against `libraries.csv`, including the table's series and volumes).
+The exact spellings worth trying for a loosely written shelfmark, pure (standard library only, no I/O). `alias_candidates(query)` rewrites a complete shelfmark (collection, series, volume, number) into the catalogue's words: `L-G Bible 6.26`, `Lewis-Gibson Bible 6.26` and Cambridge's `MS-LG-BIBLE-00006-00026` give `L-G Bib. VI 26`; the Bodleian's `Bodl. MS Heb. e. 25, fol. 5`, `MS Heb. e. 25 f. 5` and `Oxford, Bodleian Library, MS Heb. e. 25/5` give `MS heb. e.25/5` (the library's name dropped, `fol.` / `fols.` / `f.` read as the leaf). Empty for a partial shelfmark, another collection, a volume the series does not have, or a spelling that is already the catalogue's. It only proposes spellings: an alias changes how a shelfmark is written, never which manuscript is meant, and the caller checks each candidate against the resolver, exactly. The rules are the table `ALIAS_RULES`, one rule per collection: `LEWIS_GIBSON`, a `CollectionRule` with its `SeriesRule`s (`Ar.` I-II, `Bib.` I-VII, `Lit.` I-III, `Talm.` I-II), and `BODLEIAN`, a `LeafRule` (series letters a-g, a volume, a leaf of digits only: `fol. 5a` and `fols. 5-6` give nothing). Called by `web/services.py::alias_spellings` (the record page, Browse, Joins Lab, the API and MCP Shelfmark search). Tests: `tests/test_shelfmark_alias.py` (against `libraries.csv`, including the table's series and volumes, the Bodleian's letters, and every Oxford `MS heb.` shelfmark cited by folio).
 
 ## shared/shelfmark_tree_service.py
 
@@ -1859,6 +1860,7 @@ Phase 77 single-source-of-truth serializer for the "Claude-friendly JSON" payloa
 - **Function** `_extract_match_terms` — D-03 dedup-in-order from `*term*` markers
 - **Function** `page_image_route` — `(url, provider)` of a page's image for the public API (/api/search `image_url`, /api/browse `image.url`), by the plain record pages' rules: NLI's route at the page's place with `suffix` for a later volume, Manchester's offset by the earlier volumes' pages (`canvas_offset`, as Browse; the Puzzle uses it too, and None when an earlier volume has no page count), `(None, None)` for `PAGE_IMAGE_NO_NLI_LIBRARIES`, an unknown Manchester offset or a volume the map does not list; never from the page's FL id
 - **Function** `_build_image_url` — a search hit's `image_url`: `page_image_route` in the volume its locator's IE names (`_volume_of`, the volume map)
+- **Function** `_build_pgp_subset` — /api/browse's `metadata.pgp`: languages as names (`shared/document_service.py::split_pgp_languages`; until 2026-11-29 single letters), and `fragments`, the PGP document's fragments in PGP's order (several: a join); a `pgp` edition's `edition.fragments` are its own document's (`web/search_api.py::_edition_fragments`). Tests: `tests/test_browse_pgp_group.py`
 - **Function** `_build_browse_image` — /api/browse's `image` block; `image.url` is `page_image_route` in the page's volume (`_browse_volume`)
 - **Function** `_safe_library_name` — graceful-degrade lookup via `genizah_core.get_library_display`
 - **Function** `_safe_fjms_lookups` — graceful FJMS singleton consumer; **does NOT call .close()** (HIGH-05; close is reserved for `reset_fjms_service()`)

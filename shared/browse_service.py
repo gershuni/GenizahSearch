@@ -344,13 +344,20 @@ class BrowseEnrichmentBundle:
 # ---------------------------------------------------------------------------
 
 def _pgp_sync(sys_id: str, p_num: int) -> Optional[dict]:
-    """Fetch PGP doc + page-section transcription. Returns shaped dict or None."""
+    """Fetch PGP doc + page-section transcription. Returns shaped dict or None.
+
+    ``languages_*`` are lists of names (pgp.db stores each as one string); ``fragments`` are the
+    document's fragments in PGP's order, this manuscript among them: more than one is a join,
+    whose text is the document's. Read strictly, so a failed lookup fails the PGP group
+    (``enrichment_failed``) rather than passing a join off as one fragment."""
     from shared.document_service import (
-        get_document_for_fragment, get_section_for_page,
+        get_document_for_fragment, get_pgp_service, get_section_for_page, split_pgp_languages,
     )
+    from shared.manuscript_record import document_fragments
     doc = get_document_for_fragment(sys_id, p_num)
     if not doc:
         return None
+    fragments = document_fragments(get_pgp_service(thread_safe=True), doc.get('pgpid'))
     page_section_text: Optional[str] = None
     transcription = doc.get('transcription')
     if transcription:
@@ -362,8 +369,8 @@ def _pgp_sync(sys_id: str, p_num: int) -> Optional[dict]:
         'description':           doc.get('description'),
         'tags':                  list(doc.get('tags') or []),
         'document_type':         doc.get('document_type'),
-        'languages_primary':     list(doc.get('languages_primary') or []),
-        'languages_secondary':   list(doc.get('languages_secondary') or []),
+        'languages_primary':     split_pgp_languages(doc.get('languages_primary')),
+        'languages_secondary':   split_pgp_languages(doc.get('languages_secondary')),
         'doc_date_original':     doc.get('doc_date_original'),
         'doc_date_standard':     doc.get('doc_date_standard'),
         'inferred_date_display': doc.get('inferred_date_display'),
@@ -371,6 +378,7 @@ def _pgp_sync(sys_id: str, p_num: int) -> Optional[dict]:
         'pgp_url':               doc.get('pgp_url'),
         'transcription_source':  doc.get('transcription_source'),
         'doc_relation':          doc.get('doc_relation'),
+        'fragments':             fragments,
         'page_section_text':     page_section_text,
     }
 

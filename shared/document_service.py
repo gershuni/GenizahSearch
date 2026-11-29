@@ -15,6 +15,7 @@ PGP document data from the local pgp.db SQLite sidecar:
 - get_sys_ids_with_transcriptions(sys_ids) -> set[str]
 - get_fragments_by_tag(tag) -> list[dict]
 - pgp_join_label(row) -> str
+- split_pgp_languages(value) -> list[str]
 - get_all_distinct_tags() -> list[str]
 - parse_transcription_sections(transcription) -> dict
 - get_section_for_page(transcription, page_num, sections) -> str | None
@@ -1501,6 +1502,18 @@ def pgp_join_label(row: Dict[str, Any]) -> str:
     if count < 2 or not row.get('pgpid'):
         return ''
     return f"PGP {row['pgpid']} · {row.get('fragment_index', 0)}/{count}"
+
+
+def split_pgp_languages(value: Any) -> List[str]:
+    """A document's languages as a list of names: pgp.db stores ``languages_primary`` and
+    ``languages_secondary`` as one TEXT each (``"Hebrew, Judaeo-Arabic"``; PGP's own export
+    writes some without the space), so ``list()`` would split them into letters. A name may hold
+    a slash or brackets (``Greek/Coptic Numerals``); none holds a comma. A list stays a list."""
+    if isinstance(value, str):
+        return [name.strip() for name in value.split(',') if name.strip()]
+    if isinstance(value, list):
+        return [str(name).strip() for name in value if name and str(name).strip()]
+    return []
 
 
 def pgp_join_snippet(row: Dict[str, Any], snippet: str) -> str:

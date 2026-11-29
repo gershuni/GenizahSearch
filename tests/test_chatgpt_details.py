@@ -173,15 +173,20 @@ def test_catalog_records_keep_category_and_record_associations(monkeypatch):
 
 def test_selected_pgp_text_credit_reaches_browse_metadata(monkeypatch):
     from shared.browse_service import _pgp_sync
+    from shared.document_service import split_pgp_languages
     from shared.search_serializer import _build_pgp_subset
     doc = {'pgpid': 123, 'transcription_source': 'Scholar, edition, pages 5–8',
            'doc_relation': 'Digital Edition'}
+    fragments = SimpleNamespace(get_fragments_for_document=lambda pgpid, strict=False: [
+        {'shelfmark': 'T-S 1.1', 'sys_id': '99001'}])
     monkeypatch.setitem(sys.modules, 'shared.document_service', SimpleNamespace(
-        get_document_for_fragment=lambda *args: doc, get_section_for_page=lambda *args, **kwargs: None))
+        get_document_for_fragment=lambda *args: doc, get_section_for_page=lambda *args, **kwargs: None,
+        get_pgp_service=lambda **kwargs: fragments, split_pgp_languages=split_pgp_languages))
     metadata = _build_pgp_subset(_pgp_sync('99001', 1))
     assert metadata['transcription_source'] == doc['transcription_source']
     assert metadata['doc_relation'] == doc['doc_relation']
     assert metadata['pgpid'] == 123
+    assert metadata['fragments'] == [{'shelfmark': 'T-S 1.1', 'sys_id': '99001'}]
 
 
 def test_disabled_fgp_does_not_load_sources(monkeypatch):

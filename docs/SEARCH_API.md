@@ -284,7 +284,7 @@ when the offending key is the legacy `mode` field (renamed to `search_mode` in P
 | Name | Type | Constraint | Default | Notes |
 | ---- | ---- | ---------- | ------- | ----- |
 | `query` | string | 1..1000 chars (post-strip; empty → `query_required`; over cap → `query_too_long`) | required | `QUERY_LENGTH_CAP=1000` |
-| `search_mode` | enum | `exact \| variants \| variants_extended \| responsa \| title \| shelfmark \| fuzzy \| catalog` | required | `catalog` (2026-11; only where `/api/capabilities` lists it, else 400 `catalog_unavailable`) searches the catalogue records' text, not the manuscripts': the FJMS catalogue's titles, descriptions and full entries, PGP's descriptions and the library titles, Hebrew and English, with their automatic translations. Every word must be in one record; a Hebrew word also matches after the common prefixes (ה ו ב ל מ ש כ and their pairs), quoted words are a phrase. One result per manuscript, ranked titles first and original text before translation; each result adds the catalogue fields below. A catalogue hit says what a catalogue calls a manuscript, never what it reads. `exact` matches the words as typed, as whole words, with no spelling variation: the website's Exact (since 2026-10-21; before, some matches inside a longer word were returned too -- see Changelog). For prefixed forms use `responsa` with `#word`. `regex` was intentionally dropped per Phase 81A D-09. `variants` uses the website's default variant settings (Basic: the 30 most frequent letter-confusion pairs plus the website's custom letter pairs, one change per word), the same as a website search with default settings. `variants_extended` (added 2026-10-11) is the website's Extended level at its defaults: 70 pairs, up to two changes per word. **It runs only as a background job** (`POST /api/search/jobs`): measured on the real index, common phrases run to the three-minute worker limit and return what they found with `results_cut_off`, so a synchronous request is refused with 400 `background_job_required`. The website's Maximum level is not offered: it overran the worker time limit and its workers were stopped by force. `fuzzy` (added 2026-06) finds near spellings — whole words one letter away, two from 5 letters, prefixed forms included (since 2026-10; before, the exact word only) — bounded by `SEARCH_API_FUZZY_TIMEOUT` (default 110s as of 2026-09-08, down from 300s — see "Edge-Timeout Ceiling" below), not the interactive 30s baseline |
+| `search_mode` | enum | `exact \| variants \| variants_extended \| responsa \| title \| shelfmark \| fuzzy \| catalog` | required | `catalog` (2026-11; only where `/api/capabilities` lists it, else 400 `catalog_unavailable`) searches the catalogue records' text, not the manuscripts': the FJMS catalogue's titles, descriptions and full entries, PGP's descriptions and the library titles, Hebrew and English, with their automatic translations. Every word must be in one record; a Hebrew word also matches after the common prefixes (ה ו ב ל מ ש כ and their pairs), quoted words are a phrase. One result per manuscript, ranked titles first and original text before translation; each result adds the catalogue fields below. A catalogue hit says what a catalogue calls a manuscript, never what it reads. `exact` matches the words as typed, as whole words, with no spelling variation: the website's Exact (since 2026-10-21; before, some matches inside a longer word were returned too -- see Changelog). For prefixed forms use `responsa` with `#word`. `shelfmark` returns every shelfmark that matches the query loosely, begins with it, or holds its parts in order, each possibly the start of a longer part (`T-S NS J22` also returns T-S NS J220 to J229), in shelfmark order: see "Shelfmark search: what it matches"; `GET /manuscript?shelfmark=` is the exact lookup. `regex` was intentionally dropped per Phase 81A D-09. `variants` uses the website's default variant settings (Basic: the 30 most frequent letter-confusion pairs plus the website's custom letter pairs, one change per word), the same as a website search with default settings. `variants_extended` (added 2026-10-11) is the website's Extended level at its defaults: 70 pairs, up to two changes per word. **It runs only as a background job** (`POST /api/search/jobs`): measured on the real index, common phrases run to the three-minute worker limit and return what they found with `results_cut_off`, so a synchronous request is refused with 400 `background_job_required`. The website's Maximum level is not offered: it overran the worker time limit and its workers were stopped by force. `fuzzy` (added 2026-06) finds near spellings — whole words one letter away, two from 5 letters, prefixed forms included (since 2026-10; before, the exact word only) — bounded by `SEARCH_API_FUZZY_TIMEOUT` (default 110s as of 2026-09-08, down from 300s — see "Edge-Timeout Ceiling" below), not the interactive 30s baseline |
 | `responsa_options` | object \| null | valid only when `search_mode="responsa"` | `null` | see sub-table below |
 | `gap` | integer | `>= 0`; must be `0` when `search_mode in {title, shelfmark, catalog}`; at most `10` unless `search_mode == 'responsa'` (2026-10-12) | `0` | proximity slop for keyword search |
 | `limit` | integer | `1..100` for non-fuzzy modes (`MAX_LIMIT=100`); `1..SEARCH_API_FUZZY_MAX_LIMIT` (default 500, max 2000) for `fuzzy` | `50` (fuzzy with no explicit limit widens to a recall-oriented default of 250) | P9X: fuzzy recall-over-precision — non-fuzzy boundary unchanged |
@@ -366,6 +366,40 @@ Notes:
 - The `query` length cap (`QUERY_LENGTH_CAP=1000`) applies to the raw string, not the
   post-expansion form.
 
+### Shelfmark search: what it matches
+
+`search_mode="shelfmark"` is a broad lookup, not an exact one. It returns every manuscript
+whose shelfmark:
+
+- is the query, read loosely: case, spaces, dashes and dots aside (`ts12.123` and `T-S 12 123`
+  find `T-S 12.123`);
+- begins with it (`T-S 12.12` finds `T-S 12.120` to `T-S 12.129`); or
+- holds the query's parts in the same order with other parts between them, where each part
+  may be the start of a longer one. Only a plain number before the last part must be a whole
+  number of the shelfmark, though it may still begin a part with letters. `T-S 12.12` also
+  finds `T-S Ar.12.12` and `T-S AS 12.12`; `T-S A 12.12` finds `T-S AS 12.123`; `T-S 1.12`
+  finds `T-S 10H3.12`, but not `T-S 12.12`.
+
+The rules are applied to the catalogue's shelfmark and also to the one the server's cache of NLI
+catalogue records holds for a manuscript, where the two differ; a result matched through NLI's
+shows the catalogue's shelfmark, which need not fit the rules. The cache holds the records the
+server has fetched, so such matches can differ between servers and over time.
+
+When none of these finds anything, two more readings are tried, and what they find need not fit
+the rules above: a Cambridge Digital Library classmark (`MS-MOSSERI-III-00027-O` finds
+Mosseri's `Ms. III 27O`), and a shelfmark written as a library's catalogue writes it
+(`Cambridge University Library, Ms. T-S K 08.026` finds `T-S K8.26`). A search that still finds
+nothing is tried once more with another spelling (the next section).
+
+So `{"query": "T-S NS J22", "search_mode": "shelfmark"}` returns 11 manuscripts: T-S NS J22
+and T-S NS J220 to T-S NS J229 (measured on the catalogue, 2026-11-29). The results come in
+shelfmark order, which is not a ranking: the shelfmark asked for comes before its longer
+neighbours, but compare each result's `shelfmark` with the one you want before you take it
+as that manuscript. For one manuscript by its shelfmark, use
+`GET /manuscript?shelfmark=<shelfmark>`: the exact lookup. It opens the record when one
+manuscript has that shelfmark and lists them when several do; a similar shelfmark is only
+listed, under "No manuscript has exactly this shelfmark", never opened.
+
 ### Shelfmark search: another spelling
 
 A `search_mode="shelfmark"` search that finds nothing is searched once more, inside the same
@@ -375,6 +409,11 @@ request, when the shelfmark resolver answers another spelling of it exactly:
   6.26`, `L-G Bib. 6.26`, `Lewis-Gibson Bible 6.26` and Cambridge's `MS-LG-BIBLE-00006-00026`
   are searched as `L-G Bib. VI 26`. Only a complete shelfmark (collection, series, volume,
   number) is rewritten, and only to a volume the series has;
+- a Bodleian shelfmark cited as the literature cites it: `Bodl. MS Heb. e. 25, fol. 5`,
+  `MS Heb. e. 25 f. 5` and `Oxford, Bodleian Library, MS Heb. e. 25/5` are searched as
+  `MS heb. e.25/5`. The library's name in front (`Bodl.`, `Bodleian`, `Bodleian Library`,
+  `Oxford`) is dropped and `fol. N`, `fols. N` or `f. N` is read as the leaf `/N`; a leaf is
+  read only as digits, so `fol. 5a` and `fols. 5-6` are not rewritten;
 - a shelfmark with a library's name or short name in front: `CUL L-G Bib. VI 26` is searched
   as `L-G Bib. VI 26`. The name still chooses the library: where two libraries hold the same
   shelfmark, the named library's record is returned (as Browse opens it).
@@ -537,7 +576,11 @@ the manuscript opens on page 1 (`?sys_id=...` alone; until 2026-11 this was 400
 4. **sys_id + version** (2026-11, where the server searches the scholarly editions) —
    `?sys_id=...&version=fgp:123`: a search result member's `edition.version`. The text is that
    edition's own, whole (`text_source` `fgp_edition` / `pgp_edition`), and the envelope adds
-   `edition: {kind, id, version, credit, page_identified}`. Without uid, p_num or fl_id the page
+   `edition: {kind, id, version, credit, page_identified}`. A `pgp` edition also has
+   `fragments` (2026-11-29): the fragments of the edition's own PGP document, as
+   `metadata.pgp.fragments` gives the page's; more than one is a join, whose edition is the whole
+   document's text. It is `null`, with `enrichment_failed` (source `edition`), when they could
+   not be read. Without uid, p_num or fl_id the page
    is the edition's own when it was identified, else the manuscript's first page with the warning
    `page_not_identified`. An edition that is not of this manuscript is 404 `edition_not_found`;
    where the editions are not searched, 400 `editions_unavailable`.
@@ -577,10 +620,11 @@ overrides env `SEARCH_API_BROWSE_TEXT_CAP`, default `4000`).
   "text_truncated": false,
   "metadata": {
     "pgp":  {"description": "...", "tags": [], "document_type": null,
-             "languages_primary": [], "languages_secondary": [],
+             "languages_primary": ["Hebrew", "Judaeo-Arabic"], "languages_secondary": [],
              "doc_date_original": null, "doc_date_standard": null,
              "inferred_date_display": null, "pgpid": 12345, "pgp_url": "...",
-             "transcription_source": "<citation when supplied>", "doc_relation": "Digital Edition"},
+             "transcription_source": "<citation when supplied>", "doc_relation": "Digital Edition",
+             "fragments": [{"shelfmark": "T-S 12.123", "sys_id": "990001234560205171"}]},
     "fjms": {"source_names": [], "has_measurements": false, "has_visual_suggestions": false},
     "nli":  {"physical_metadata": {"material": "...", "size": "...",
                                    "num_folio": "...", "num_bifolio": "..."},
@@ -614,6 +658,8 @@ overrides env `SEARCH_API_BROWSE_TEXT_CAP`, default `4000`).
 | `text_source` | enum | see below |
 | `text_truncated` | bool | `true` when `text` was clipped to `text_cap`. The same event also appends a `transcription_truncated` entry to `warnings[]` — two channels, one fact |
 | `metadata.pgp` | object \| null | PGP enrichment; `null` on per-source failure |
+| `metadata.pgp.languages_primary`, `languages_secondary` | array of strings | the PGP document's languages, one name each: `["Hebrew", "Judaeo-Arabic"]`. Until 2026-11-29 each was split into single letters (see Changelog) |
+| `metadata.pgp.fragments` | array | 2026-11-29: the PGP document's fragments in PGP's order, this manuscript among them, each `{shelfmark, sys_id}` (`sys_id` is `null` where the fragment has no record here). More than one means the document is a join: a `pgp_transcription` is then the text of the whole document, and may include what is written on the other fragments. A failed lookup makes `metadata.pgp` `null` with `enrichment_failed`, never a list of one |
 | `metadata.fjms` | object \| null | FJMS enrichment; `null` on per-source failure |
 | `metadata.nli` | object \| null | NLI enrichment; `null` on per-source failure |
 | `image` | object | `{url, provider, sources[]}`; `url` may be `null` |
@@ -1394,7 +1440,7 @@ outcome, or a per-source enrichment soft failure — none of which are item-scop
 | `page_not_identified` | browse | `version=` without a page, for an edition whose page was not identified: the locator and image are the manuscript's first page (2026-11) |
 | `volume_ie_defaulted` | browse | `sys_id`-only request resolved against a multi-IE manuscript; server auto-picked the default IE (Phase 79 D-04). Includes `volume_ie` field naming the picked IE. |
 | `enrichment_timeout` | browse | per-source PGP/FJMS/NLI fetch hit `SEARCH_API_BROWSE_TIMEOUT` (default 1.0s); soft failure; partial bundle returned with the corresponding `metadata.<source>` set to `null`. |
-| `enrichment_failed` | browse | per-source PGP/FJMS/NLI fetch raised an exception; soft failure; partial bundle returned (same null-out behavior). |
+| `enrichment_failed` | browse | per-source PGP/FJMS/NLI fetch raised an exception; soft failure; partial bundle returned (same null-out behavior). Source `edition` (2026-11-29): a `pgp` edition's document's fragments could not be read, and `edition.fragments` is `null`. |
 | `truncated_to_200` | parallels | group count exceeded 200; top 200 returned (Phase 80 D-07). |
 | `text_shorter_than_chunk_size` | parallels (`method='chunk'`) | the text has fewer words than `chunk_size`, so it was searched as ONE chunk of all its words (earlier versions searched nothing and returned an empty result with no warning). Object-shaped: `{"code": "text_shorter_than_chunk_size", "words": 3, "chunk_size": 5, "effective_chunk_size": 3}`. |
 | `text_too_short` | parallels (`method='chunk'`) | fewer than 2 words; nothing was searched. `results[]` is empty because of the input, not because no parallels exist. Object-shaped: `{"code": "text_too_short", "words": 1, "minimum": 2}`. |
@@ -1599,6 +1645,33 @@ The following improvements are documented here as future work but are NOT implem
 ---
 
 ## Changelog
+
+### 2026-11-29 — PGP languages as names, a join's fragments, and what a Shelfmark search matches
+
+- `/api/browse`: `metadata.pgp.languages_primary` and `languages_secondary` are lists of
+  language names (`["Hebrew", "Judaeo-Arabic"]`). They were lists of single letters
+  (`["H","e","b","r","e","w",",", ...]`): pgp.db stores each as one string, and the
+  serializer split it into its characters. A client that joined the letters back gets the
+  names now; one that read the list as names was reading letters.
+- `/api/browse`: additive `metadata.pgp.fragments`, the PGP document's fragments in PGP's
+  order. More than one is a join, whose `pgp_transcription` is the whole document's text. A
+  `pgp` edition read by `version` has `edition.fragments`, its own document's (which need not
+  be the page's). The MCP tool `browse_manuscript_page` says so in `how_to_cite.scope`, in the
+  plain pages' words, for the document whose text was served.
+- Documentation only: `search_mode="shelfmark"` is a broad lookup, in shelfmark order
+  (`T-S NS J22` also returns T-S NS J220 to J229, `T-S A 12.12` finds T-S AS 12.123);
+  `GET /manuscript?shelfmark=` is the exact
+  one. See "Shelfmark search: what it matches". The OpenAPI text and the MCP tool's modes say
+  the same.
+
+### 2026-11-29 — A Bodleian shelfmark cited as the literature cites it
+
+- A `search_mode="shelfmark"` search that finds nothing is now also searched once more with
+  the catalogue's spelling of a Bodleian shelfmark cited with the library's name in front or
+  the leaf as a folio (`Bodl. MS Heb. e. 25, fol. 5` as `MS heb. e.25/5`), as described under
+  "Shelfmark search: another spelling"; the results carry the `shelfmark_searched_as`
+  warning. `GET /manuscript?shelfmark=` opens the same record. Additive: a search that found
+  something answers as before.
 
 ### 2026-11 — A loosely written shelfmark is searched as the catalogue writes it
 

@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from shared.browse_map_utils import normalize_shelfmark
-from shared.shelfmark_alias import ALIAS_RULES, LEWIS_GIBSON, alias_candidates
+from shared.shelfmark_alias import ALIAS_RULES, BODLEIAN, LEWIS_GIBSON, alias_candidates
 from tests.shelfmark_corpus import MIN_ROWS
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -25,8 +25,10 @@ SAMPLE_SYS_ID = "990053927650205171"  # stored as `L-G Bib.VI.26`
 
 @pytest.fixture(scope="module")
 def catalogue():
-    """`calls`: sys_id -> its call numbers; `by_key`: normalized call number -> the sys_ids storing it."""
+    """`calls`: sys_id -> its call numbers; `by_key`: normalized call number -> the sys_ids storing
+    it; `library`: sys_id -> its library code."""
     calls = {}
+    library = {}
     by_key = collections.defaultdict(set)
     with CSV_PATH.open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.reader(handle)
@@ -36,11 +38,12 @@ def catalogue():
                 continue
             forms = [part.strip() for part in row[2].split("|") if part.strip()]
             calls[row[0]] = forms
+            library[row[0]] = row[3] if len(row) > 3 else ""
             for form in forms:
                 by_key[normalize_shelfmark(form)].add(row[0])
     if len(calls) < MIN_ROWS:
         pytest.skip(f"libraries.csv has {len(calls)} rows: not the full catalogue (sparse checkout)")
-    return {"calls": calls, "by_key": by_key}
+    return {"calls": calls, "by_key": by_key, "library": library}
 
 
 def names(catalogue, shelfmark):
@@ -258,6 +261,145 @@ def test_every_series_word_maps_to_one_series():
     assert [w for w, n in seen.items() if n > 1] == []
     for series in LEWIS_GIBSON.series:
         assert series.stored.rstrip(".").casefold() in series.words, series.stored
+
+
+# --- The Bodleian: the library in front, the leaf as a folio ----------------------------------
+# The agent trial of 2026-11-29 cited `MS heb. e.25/5` as the literature does and found nothing.
+
+OXFORD_SYS_ID = "990053631110205171"  # stored as `MS heb. e.25/5`
+OXFORD_SPELLING = "MS heb. e.25/5"
+
+OXFORD_SPELLINGS = [
+    # the four the trial tried
+    "Bodl. MS Heb. e. 25, fol. 5",
+    "MS Heb. e. 25, fol. 5",
+    "Bodl. MS Heb. e. 25/5",
+    "Bodleian MS Heb. e. 25 fol. 5",
+    # the other ways the leaf is cited
+    "MS Heb. e. 25 f. 5",
+    "MS Heb. e. 25, f. 5",
+    "MS Heb. e. 25, fols. 5",
+    "bodl. ms heb. e. 25, fol. 5",
+    # the library written out, or twice, and no `MS`
+    "Oxford MS Heb. e. 25, fol. 5",
+    "Bodleian Library MS Heb. e. 25/5",
+    "Oxford, Bodleian Library, MS Heb. e. 25, fol. 5",
+    "Bodl. Heb. e. 25/5",
+]
+
+
+@pytest.mark.parametrize("spelling", OXFORD_SPELLINGS)
+def test_a_bodleian_citation_reaches_its_record(catalogue, spelling):
+    assert alias_candidates(spelling) == (OXFORD_SPELLING,)
+    assert names(catalogue, OXFORD_SPELLING) == {OXFORD_SYS_ID}
+
+
+# Records chosen from libraries.csv on 2026-11-29.
+OXFORD_CASES = [
+    # spelling, expected candidate, sys_id
+    ("Bodl. MS Heb. f. 111", "MS heb. f.111", "997008739772105171"),            # a volume, no leaf
+    ("Bodl. MS Heb. f. 21, f. 21", "MS heb. f.21/21", "990053464220205171"),    # series f, leaf f.
+    ("MS Heb. f. 21 fol. 21", "MS heb. f.21/21", "990053464220205171"),
+    ("Bodl. MS Heb. f. 7*, fol. 30", "MS heb. f.7*/30", "990053462150205171"),  # a starred volume
+]
+
+
+@pytest.mark.parametrize("spelling, expected, sys_id", OXFORD_CASES)
+def test_each_bodleian_case_reaches_its_record(catalogue, spelling, expected, sys_id):
+    assert alias_candidates(spelling) == (expected,)
+    assert names(catalogue, expected) == {sys_id}
+
+
+@pytest.mark.parametrize("query", OXFORD_SPELLINGS + [c[0] for c in OXFORD_CASES])
+def test_a_bodleian_candidate_is_never_the_query_again(query):
+    own = normalize_shelfmark(query)
+    assert all(normalize_shelfmark(c) != own for c in alias_candidates(query))
+
+
+@pytest.mark.parametrize("query", [
+    # the catalogue's own spellings, and spellings the resolver reads as they are
+    "MS heb. e.25/5",
+    "MS. Heb. e. 25/5",
+    "Ms. heb. e. 25.5",
+    "heb e 25 5",
+    "The Bodleian Libraries, University of Oxford Ms. heb. e. 25.5",
+    "MS Heb. e. 25",
+    # a side or a lettered leaf (`5a` is a leaf of its own in some volumes), a range, no leaf
+    "MS Heb. e. 25, fol. 5a",
+    "MS Heb. e. 25, fol. 5r",
+    "MS Heb. e. 25, fols. 5-6",
+    "MS Heb. e. 25, fol.",
+    "Bodl. MS Heb. e. 25, fol. 5, fol. 6",
+    # partial, a series the catalogue does not have, another fonds
+    "Bodl.",
+    "Bodl. MS Heb.",
+    "Bodl. MS Heb. e.",
+    "Bodl. MS Heb. h. 25/5",
+    "Bodl. MS Opp. 25",
+    # other libraries' folios: Harvard's `Ms. Heb. 29, fol. 1` (stored), a JTS shelfmark's
+    "Ms. Heb. 29, fol. 1",
+    "MS 1234, fol. 5",
+    "Oxford MS 1234, fol. 5",
+])
+def test_no_bodleian_candidates(query):
+    assert alias_candidates(query) == ()
+
+
+@pytest.mark.parametrize("query", [
+    pytest.param("Bodl. MS Heb. e. " + "9" * 5000 + ", fol. 5", id="volume-5000-digits"),
+    pytest.param("Bodl. MS Heb. e. 25, fol. " + "9" * 5000, id="leaf-5000-digits"),
+])
+def test_overlong_bodleian_numbers_give_nothing(query):
+    assert alias_candidates(query) == ()
+
+
+_BODLEIAN_STORED = re.compile(r"^MS heb\. ([a-g])\.([0-9]+\*?)(?:/([0-9]+))?$", re.IGNORECASE)
+
+
+def test_every_bodleian_shelfmark_cited_by_folio_names_the_manuscript_it_names(catalogue):
+    """Every `MS heb. <letter>.<volume>/<leaf>` (and leafless volume) the catalogue stores, cited
+    `Bodl. MS Heb. <letter>. <volume>, fol. <leaf>`: one candidate, which names the records the
+    stored spelling names, all of them Oxford's."""
+    checked, wrong = 0, []
+    for sys_id, forms in catalogue["calls"].items():
+        for form in forms:
+            match = _BODLEIAN_STORED.match(form)
+            if not match:
+                continue
+            letter, volume, leaf = match.groups()
+            cited = f"Bodl. MS Heb. {letter}. {volume}" + (f", fol. {leaf}" if leaf else "")
+            meant = names(catalogue, form)
+            candidates = alias_candidates(cited)
+            checked += 1
+            if (
+                len(candidates) != 1
+                or names(catalogue, candidates[0]) != meant
+                or sys_id not in meant
+                or {catalogue["library"][s] for s in meant} != {"Oxford"}
+            ):
+                wrong.append((cited, candidates, sorted(meant)))
+    assert checked > 11_000, checked
+    assert not wrong, f"{len(wrong)} of {checked}, e.g. {wrong[:5]}"
+
+
+def test_the_bodleian_is_in_the_rule_table():
+    assert BODLEIAN in ALIAS_RULES
+
+
+def _bodleian_letters(call_numbers):
+    return {
+        match.group(1).casefold()
+        for form in call_numbers
+        for match in [re.match(r"^MS\.? heb\.\s*([A-Za-z])\.", form, re.IGNORECASE)]
+        if match
+    }
+
+
+def test_bodleian_letters_match_the_catalogue(catalogue):
+    """The series letters the rule reads are the ones the catalogue's `MS heb.` shelfmarks have."""
+    oxford = [f for s, fs in catalogue["calls"].items() if catalogue["library"][s] == "Oxford" for f in fs]
+    assert _bodleian_letters(oxford) == set(BODLEIAN.letters)
+    assert _bodleian_letters(oxford + ["MS heb. h.1/1"]) != set(BODLEIAN.letters)
 
 
 # --- Pure: standard library only --------------------------------------------------------------

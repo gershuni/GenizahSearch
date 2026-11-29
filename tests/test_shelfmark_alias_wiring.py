@@ -305,3 +305,74 @@ def test_the_record_page_still_lists_a_lone_suggestion(catalogue, pool, events):
         response = client.get('/manuscript', params={'shelfmark': 'L-G Bible 6.2'}, follow_redirects=False)
     assert response.status_code == 404
     assert NO_EXACT in visible(response.text) and f'href="/manuscript/{NEAR}"' in response.text
+
+
+
+# ---------------------------------------------------------------- the Bodleian (agent trial, 2026-11-29)
+
+OX_LEAF, OX_VOLUME, OX_F = '990000000310205171', '990000000320205171', '990000000330205171'
+OX_SPELLING = 'MS heb. e.25/5'
+OX_ROWS = dict(ROWS)
+OX_ROWS.update({
+    OX_LEAF: ('MS heb. e.25/5', 'Oxford', 'A leaf', [
+        'MS heb. e.25/5', 'Ms. heb. e. 25.5', 'The Bodleian Libraries, University of Oxford Ms. heb. e. 25.5']),
+    OX_VOLUME: ('MS heb. f.111', 'Oxford', 'A volume', ['MS heb. f.111']),
+    OX_F: ('MS heb. f.21/21', 'Oxford', 'Series f', ['MS heb. f.21/21']),
+})
+OXFORD_TRIAL = ['Bodl. MS Heb. e. 25, fol. 5', 'MS Heb. e. 25, fol. 5', 'Bodl. MS Heb. e. 25/5',
+                'Bodleian MS Heb. e. 25 fol. 5']
+
+
+@pytest.fixture
+def oxford(monkeypatch):
+    mm = fx.manager(OX_ROWS)
+    monkeypatch.setattr(state, 'meta_mgr', mm)
+    monkeypatch.setattr(state, 'searcher', fx.searcher())
+    return mm
+
+
+@pytest.mark.parametrize('spelling', OXFORD_TRIAL + [
+    'MS Heb. e. 25 f. 5', 'MS Heb. e. 25, fols. 5', 'Oxford MS Heb. e. 25, fol. 5',
+    'Oxford, Bodleian Library, MS Heb. e. 25, fol. 5', 'Bodleian Library MS Heb. e. 25/5'])
+def test_a_bodleian_citation_resolves_by_the_alias(oxford, spelling):
+    from web.services import resolve_shelfmark
+    match = resolve_shelfmark(spelling)
+    assert (match.kind, ids(match), match.total, match.spelling) == ('alias', [OX_LEAF], 1, OX_SPELLING)
+
+
+@pytest.mark.parametrize('spelling, sys_id, spelled', [
+    ('Bodl. MS Heb. f. 111', OX_VOLUME, 'MS heb. f.111'),
+    ('Bodl. MS Heb. f. 21, f. 21', OX_F, 'MS heb. f.21/21'),
+])
+def test_a_bodleian_volume_and_series_f(oxford, spelling, sys_id, spelled):
+    from web.services import resolve_shelfmark
+    match = resolve_shelfmark(spelling)
+    assert (match.kind, ids(match), match.spelling) == ('alias', [sys_id], spelled)
+
+
+@pytest.mark.parametrize('spelling', [
+    'MS heb. e.25/5', 'MS. Heb. e. 25/5', 'Ms. heb. e. 25.5', 'Oxford MS Heb. e. 25/5',
+    'The Bodleian Libraries, University of Oxford Ms. heb. e. 25.5'])
+def test_a_bodleian_spelling_that_resolves_today_is_answered_as_today(oxford, monkeypatch, spelling):
+    import web.services as services
+    match = services.resolve_shelfmark(spelling)
+    assert (match.kind, ids(match), match.spelling) in [
+        ('exact', [OX_LEAF], ''), ('catalogue_form', [OX_LEAF], '')]
+    monkeypatch.setattr(services, '_alias_lookups', lambda text: ())
+    assert services.resolve_shelfmark(spelling) == match
+
+
+def test_browse_opens_a_bodleian_citation(oxford):
+    from web.services import GenizahService
+    found, exact = GenizahService().search_by_shelfmark('Bodl. MS Heb. e. 25, fol. 5')
+    assert ([m.sys_id for m in found], exact) == ([OX_LEAF], True)
+
+
+@pytest.mark.parametrize('spelling', OXFORD_TRIAL)
+def test_the_record_page_opens_a_bodleian_citation(oxford, pool, events, spelling):
+    with _client(pool) as client:
+        response = client.get('/manuscript', params={'shelfmark': spelling}, follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers['location'] == f'/manuscript/{OX_LEAF}'
+    props = events.drain()[0]['properties']
+    assert (props['outcome'], props['shelfmark_match']) == ('redirect', 'alias')
