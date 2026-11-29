@@ -86,6 +86,9 @@ def _restore(monkeypatch, state, known=(A, B, C), busy=None, before_timers=None,
     host._restore_notices = None
     host.tabs.count.return_value = 8
     host.comp_corpus_scope_combo.findData.return_value = -1
+    # The Transcriptions and "Matched in" combos the restore puts back at All: not built here.
+    host.sources_combo.findData.return_value = -1
+    host.matched_in_combo.findData.return_value = -1
     host.browse_reading_desk_active = False
     host.current_browse_sid = None
     host.current_browse_volume_ie = None

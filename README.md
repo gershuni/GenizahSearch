@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 11.4.0
+# Dicta Genizah Search Pro 11.5.0
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -8,22 +8,25 @@ A comprehensive research environment for the Cairo Genizah, featuring a **Web Pl
 
 ---
 
-## What's New in Version 11.4.0?
+## What's New in Version 11.5.0?
 
-**PGP data refresh and smoother desktop searching**
+**Search the translations**
 
-The Princeton Geniza Project data is updated: 37,029 documents, 387 of them new, and catalogue
-search covers them. In the desktop app, the Search tab's filters, counts and Export now cover the
-whole result list, not only the rows loaded so far, and a large export runs in the background
-with progress and Cancel. Stop, New and Close no longer freeze the window, and the Search and
-Composition tabs each keep their own Focus Search. On the website, Browse's list of search
-results shows the beginning of each title and reads well in the dark theme.
+The text search now reads the translations. The Friedberg Genizah Project's and the Princeton
+Geniza Project's English and Hebrew translations are searched beside the scholarly
+transcriptions, in both apps, the API and the MCP server.
 
-On the website, each manuscript now has a plain page in English, made for AI assistants and
-easy for people to read: its catalogue details with their sources, and a page for each
-transcribed page with its text; Browse links to it as "Plain record". In both apps, a catalogue
-record taken from a book names the book, and the Katz Center's scans show again on transcribed
-pages.
+- **Search the translations:** two more choices in the Transcriptions selector, "Scholarly and
+  translations" and "Translations only"; "All" searches the translations too. A result found
+  in a translation names its translator and opens on the translation.
+- **Matched in:** a new result filter for the kind of text a result was found in, and counts
+  beside every choice of the result filters.
+- **Plain pages:** a page's plain page shows every text of the page, a new page gives the
+  whole manuscript's text, and an Oxford manuscript's page names its part in the Bodleian
+  catalogue with its Neubauer-Cowley number.
+- **Bodleian shelfmarks** written as the literature cites them find their manuscript.
+- **For AI tools:** the API says when a Princeton Geniza Project text belongs to a join, and
+  the research skill follows the current API.
 
 Earlier releases: [CHANGELOG.md](CHANGELOG.md).
 
@@ -103,7 +106,7 @@ Add **GenizahSearch to ChatGPT** from [genizahsearch.com/ai](https://genizahsear
 
 ### Desktop Installation
 
-1. **Download:** the installer (`GenizahSearchPro_V11.4.0_Setup.exe`, about 667 MB) from the [latest GitHub release](https://github.com/gershuni/GenizahSearch/releases/latest).
+1. **Download:** the installer (`GenizahSearchPro_V11.5.0_Setup.exe`, about 667 MB) from the [latest GitHub release](https://github.com/gershuni/GenizahSearch/releases/latest).
 2. **Install:** Run the installer and follow instructions
 3. **Data Setup:** The software requires the **MiDRASH** dataset (`Transcriptions.txt`)
 

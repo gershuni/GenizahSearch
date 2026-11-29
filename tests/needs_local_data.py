@@ -69,6 +69,7 @@ _INDEX = "the Tantivy index, found where the apps look for it (tests/real_index.
 _RESEARCH = "same_work_spike/probe/scripts (the research normalizer, gitignored)"
 _RESEARCH_CORPUS = "same_work_spike/probe/scripts and Transcriptions.txt (both gitignored)"
 _RECORD = "the Tantivy index and its browse map, and the FJMS, PGP, FGP and NLI cross-reference sidecars"
+_CORPUS = "Transcriptions.txt (the corpus text, gitignored)"
 
 # file -> what it needs that CI does not have
 WHOLE_FILES = {
@@ -104,6 +105,8 @@ TESTS = {
     "tests/test_record_page_real.py::test_a_joins_text_names_the_other_fragment": _RECORD,
     "tests/test_record_page_real.py::test_the_whole_text_of_a_manuscript_is_on_one_page": _RECORD,
     "tests/test_record_page_real.py::test_an_oxford_leaf_names_its_part_and_its_catalogue_number": _RECORD,
+    "tests/test_passage_builder.py::test_real_corpus_record_ids_and_streams_round_trip": _CORPUS,
+    "tests/test_passage_builder.py::test_real_corpus_slice_both_constructions_agree": _CORPUS,
     "tests/test_passage_normalize.py::test_corpus_parity_of_gram_codes": _RESEARCH_CORPUS,
     "tests/test_passage_normalize.py::test_corpus_parity_with_research_normalizer": _RESEARCH_CORPUS,
     "tests/test_passage_normalize.py::test_fixture_parity_with_research_normalizer": _RESEARCH,
@@ -115,6 +118,9 @@ TESTS = {
     "tests/test_seed023_catalog_filters.py::test_get_sys_ids_with_editions_is_editions_only": _PGP,
     "tests/test_seed023_catalog_filters.py::test_get_sys_ids_with_editions_none_and_empty_safe": _PGP,
     "tests/test_seed023_stats_service.py::test_live_db_metrics_match_constants": _PGP_FGP,
+    "tests/test_shelfmark_bridge.py::TestImageSourceInfoBridgeFallback::test_availability_flag_reports_the_decision": _NLI,
+    "tests/test_shelfmark_bridge.py::TestImageSourceInfoBridgeFallback::test_cudl_form_classmarks_are_found_by_the_record_decision": _NLI,
+    "tests/test_shelfmark_bridge.py::TestScanDiffBaselineStillResolves::test_baseline_shelfmarks_still_resolve_to_same_url": _NLI,
     "tests/test_shipping_sidecar_guard.py::test_the_web_deploy_is_guarded_too": _PRIVATE,
 }
 
@@ -127,8 +133,12 @@ TESTS = {
 # and the research tree's two modules were copied into the main checkout from the retired
 # one; those moved to TESTS. 2026-11-25: the Responsa benchmarks, skipped while Responsa
 # searches over a common word were too slow, run again (the issue is fixed) and moved to
-# TESTS. None is left.
-RUNS_NOWHERE: dict = {}
+# TESTS. None is left. 2026-11-29 (v11.5.0): the FIST export check of the `meta` table, whose
+# export_meta table the development machine's FIST.db does not have either.
+RUNS_NOWHERE: dict = {
+    "tests/test_export_fist_synthetic.py::TestNonAlmaTablesUnchanged::test_table_has_no_synthetic_alma[meta]":
+        "export_meta (a table of the FIST export, absent on both)",
+}
 
 
 def _ci_uncollected(path):

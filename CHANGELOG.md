@@ -8,6 +8,225 @@ which is not public.
 
 ---
 
+## [11.5.0] - 2026-11-29 — Search the translations
+
+**Website and desktop release.** Deploy: the code first, then the editions index on the server
+(`scripts/deploy_editions_index.ps1`, builder 4, which holds the translations). Until that index
+is in place the website searches as before. The desktop builds its own index again after the
+update, in the background.
+
+### The translations in the text search (web + desktop)
+
+The FGP and PGP translations (about 6,100 texts, mostly English and modern Hebrew) can be
+searched beside the scholarly transcriptions.
+
+- **The Transcriptions selector** has two more choices: "Scholarly and translations" and
+  "Translations only" ("Automatic" is now "Automatic only"). "All", the default, reads the
+  translations too; "Scholarly" and "Automatic only" give the results they gave. The
+  translations are searched once the editions index holds them, and the two choices appear then.
+- **An English query** in a text mode asks whether to search the catalogue records or the
+  translations, where both can answer it (with "All" too); "Scholarly and translations" and
+  "Translations only" search it as typed. Without the translations, the website sends it to the catalogue as before and the
+  desktop searches it as typed. English words are found in any case.
+- **A hit in a translation** is named "English Translation" or "Hebrew Translation" with its
+  translator; it never supplies the text of a result whose own transcription matched, and opens
+  on the translation with the match marked. The count line adds "N in translations". The "has a
+  scholarly transcription" filter does not count translations.
+- **The Transcriptions choice** starts at "All" on each new visit and each start of the
+  desktop, and is highlighted while it is another (the desktop too, now); a search with another
+  choice that finds nothing offers the other choices beside the catalogue offer.
+- **Counts in the result filters:** Prints, PGP, Scholarly transcriptions and Matched in show
+  beside each choice how many results it leaves, as Domains and the library filter do.
+- **Matched in**, a new result filter in both apps: after a search that read the scholarly
+  transcriptions or the translations, it shows only the results that matched in one kind of
+  text (the automatic transcription, a scholarly transcription, a translation). The
+  "Scholarly transcriptions" filter still asks whether the page has an edition.
+- **The editions index** (`shared/editions_indexer.py`, builder 4) holds the translations as
+  documents of their own, marked by a `relation` field that each search keeps or leaves out where
+  it reads its hits; its folded field and its start, end and line fields are lower-cased. `scripts/verify_editions_index.py`
+  recomputes them on its own and fails a translation left out or marked as an edition.
+- **API and MCP:** `sources` takes `editions_translations` and `translations`, and `all` (the
+  default) reads the translations too; edition records
+  add `relation` and `language`; `GET /api/browse?version=` reads a translation
+  (`text_source` `fgp_translation` / `pgp_translation`); new code `translations_unavailable`.
+- **The research skill and the AI tools guidance:** the skill takes the two choices, reads a
+  translation with `browse.py --version`, and never counts a phrase found only in a translation
+  as a phrase of the manuscript (tier T, after C); a translation is never quoted as the
+  manuscript's words, and its translator is credited.
+- **Deploy:** code first, then `scripts/deploy_editions_index.ps1`; the desktop rebuilds its
+  index by itself.
+
+### The research skill names the whole manuscript's text page (web)
+
+The plain pages now show every version of a text and the whole manuscript's text, and the
+skill (`skills/cairo-genizah-research/`) says so:
+
+- `SKILL.md` and `README.md` name `/manuscript/<sys_id>/text`: the scholarly texts each once
+  and whole, then the automatic transcription page by page, 50 entries (a scholarly text or
+  one page) at a time, continued with `?from=`; a 503 with `Retry-After` when a source could
+  not be read.
+- A page's page shows the texts the version chooser offers, each with its credit, and names
+  a project whose texts could not be read. Each text on these two pages costs one
+  `/api/browse` request and is cut at 10,000 characters. An agent is told to report the
+  count or range of texts a page did not show as not read (the pages do not say which they
+  were), and to carry the page's statement of what a text is into its report (a join's
+  text, a whole document's, a part of a longer text), never presenting a join's text as one
+  fragment's.
+- The record page's printed-catalogue numbers and an Oxford leaf's part in the Bodleian
+  catalogue are named, as shown only where recorded.
+- Shelfmark search matches the parts typed, in order, the last one as a beginning
+  (`T-S NS J22` also returns `T-S NS J220` to `T-S NS J229`; `T-S 12` also returns
+  `T-S AS 100.12`): the skill and the MCP server's instructions (with the Claude plugin's
+  and Gemini extension's copies) say so and say to pick the exact shelfmark.
+
+The drift guard checks the two numbers against `TEXTS_PER_REQUEST` and `page_text_cap()`,
+and the shelfmark examples against Shelfmark search on the tracked `libraries.csv`.
+
+### The Cairo Genizah research skill follows the current public API (web)
+
+The published agent skill (`skills/cairo-genizah-research/`) had fallen behind the API it
+drives. It now matches `docs/SEARCH_API.md`:
+
+#### Fixes
+- **Every candidate showed "(unknown library)".** `format_output.py` read the library from a
+  `metadata` object that search and parallels results never had; it now reads
+  `library: {code, name}` (the name, else the code). The test fixtures had the same wrong shape
+  and now have the real one.
+- **A scholarly edition was labelled a snippet.** `text_source` has five values; `fgp_edition`
+  and `pgp_edition` (an edition read with `version=`) now count as full text, as
+  `pgp_transcription` does.
+- **`browse.py --uid` sent no `sys_id`,** which the API requires, so it was always refused.
+  `--sys-id` is now required and sent with the page locator (`--uid`, `--p-num`, `--fl-id`).
+- **`stage.py` returned no candidates for a title, shelfmark or catalogue search,** and no
+  error: those results name a manuscript and have an empty `uid`, and it merged by `uid`
+  alone. It now merges them by `locator.sys_id`. A text match the server could not place
+  on a page (`uid` null), which it also dropped, is now kept as its own candidate, never
+  merged by `sys_id`: two in one manuscript may be different places.
+- **`stage.py --responsa-options-json` did not exist,** though `SKILL.md` told a Responsa
+  query to pass it, so that command stopped with a usage error. `stage.py` now takes it
+  and sends it with every phrase; the drift guard checks that `stage.py` can send every
+  search field.
+
+#### Added
+- `search.py` / `stage.py`: `search_mode` `catalog` (stage also `fuzzy`), `--sources
+  all|editions|automatic`, `--near-spellings`, `--no-translations` and `--criteria-json`.
+  Combinations the server refuses are refused before sending, because a refused request
+  still spends the daily budget; so are a `gap` below 0, over 10 (except Responsa) or over
+  the absolute ceiling (Responsa too), and a `limit` over 100 (fuzzy: over 2000) or below 1.
+  `browse.py` likewise refuses a `uid` that is not a page's, `p_num` below 1 and a
+  `text_cap` outside 100..10000.
+- `SKILL.md` says how to read a result whose page is not known: an edition hit with
+  `page_identified: false` is browsed with `--version` alone (its `uid` is the edition's),
+  and a page standing in for a match the server could not place is cited only if its
+  text holds the match; otherwise the justification rests on the snippet. `stage.py` keeps each phrase's warnings.
+- `browse.py --version fgp:<id>|pgp:<id>`: a scholarly edition's own text.
+- `scripts/criteria.py`: `GET /api/criteria`, the manuscript features `filters.criteria`
+  takes, on its own throttle bucket (`--keys-only`, `--criterion KEY`).
+- `SKILL.md`, `references/api_contract.md`, `README.md`: the editions (`sources`,
+  `edition.version`, `editions_unavailable`, `edition_not_found`), the catalogue search (its
+  result fields, `catalog_unavailable`, and that a hit says what a catalogue calls a
+  manuscript, never what it reads), what `title` and `shelfmark` search, manuscript features,
+  both daily budgets (`daily_limit_reached`: stop and report), the error codes a script can
+  meet (`invalid_filter_value` was never a code: `unresolvable_filter_value`), credits, and
+  the ways in without scripts: the plain `/manuscript` pages, `/llms.txt` and the MCP server.
+
+#### The skill can no longer fall behind silently
+`tests/test_skill_api_drift.py` reads the API's own definitions and fails when the skill does
+not know them: the search modes, `sources`, parallels and library-filter values against the
+request models; every request, filter and Responsa field against the scripts' parameters and
+the skill's documents; every error code against SKILL.md's error table and every warning code
+against its documents; the `text_source` values the serializer assigns against
+`docs/SEARCH_API.md` and `format_output.py`; browse's `version` pattern, the details
+sections, and the plain pages `/llms.txt` lists. A change that adds any of these now updates
+the skill in the same PR. It found six gaps on its first run (`text_cap`, `works`,
+`library_filter_mode`, the Responsa options, `internal_error`, two warnings, the Browse page),
+now documented.
+
+Tests: `tests/test_skill_requests.py`, `tests/test_skill_criteria.py` and
+`tests/test_skill_api_drift.py` (new), and the library and edition cases in
+`tests/test_skill_consumer.py`. Each fails when its fix is reverted, and the drift guard
+fails on each of 19 simulated API and skill changes. Rebuild the skill ZIP
+(`scripts/package_skill.py`) to distribute it.
+
+### The plain pages show every version of a text, the whole manuscript's text, and an Oxford leaf's part (web)
+
+Follow-up to the plain record pages of v11.4.0 (`/manuscript/...`), which a browser, a plain fetcher and an AI tool read without scripts.
+
+#### Added
+
+- **Every version of a page's text.** `/manuscript/<sys_id>/page/<uid>` showed one text: the Princeton Geniza Project's when the page had one, else the automatic transcription. It now shows every text the version chooser offers on Browse for that page, each with its credit: the Princeton Geniza Project's and the Friedberg Genizah Project's editions and translations, then the automatic transcription (`shared/page_texts.py`, the chooser's own rule).
+- **A text that is not the page's alone says so.** The Princeton Geniza Project edits documents, and a document can be made of several fragments or cover both sides. A text of a join now names the fragments and links their records; the text of a whole document or manuscript, and a part of a longer text, are called that. The record's Document section names a join's fragments too.
+- **The whole manuscript's text on one page:** `/manuscript/<sys_id>/text` (`web/manuscript_text_page.py`). The scholarly editions and translations, each once and whole, then the automatic transcription page by page; fifty texts at a time, with the address of the next ones. The record, each page's page, `/llms.txt` and the AI tools page link it.
+- **An Oxford leaf's part in the Bodleian catalogue.** At the Bodleian each leaf has its own shelfmark, and a text that runs over several leaves is described once, as a part of its volume. An Oxford record now says which leaf of which volume it is, names its part with the catalogue's description and address, gives its number in the Neubauer - Cowley catalogue, and links the part's other leaves.
+- **Catalogue references** on every record: the manuscript's numbers in the printed catalogues.
+
+#### Changed
+
+- **A plain page costs one `/api/browse` request for each text it shows,** on the API's own counters, as the API gives one text a request: the first before anything is read, the others once the page knows its texts (`web/search_api.py::charge_browse_texts`). A caller with fewer requests left than the page has texts gets the texts it has requests for, and the page says how many are not shown; the whole-text page stops there and gives the address of the rest. A page is still never a cheaper way to the same texts than the API.
+- **A text on a plain page is cut at 10,000 characters,** the most the API gives for one request, instead of the API's default of 4,000, which cut about one scholarly text in seventeen.
+- The page reads its page as `/api/browse` does (`shared/browse_service.py::fetch_browse_page`) and no longer its enrichment; each text's block has its own id (`text-pgp-<id>`, `text-fgp-<id>`, `text-automatic`).
+
+Code only, no sidecar. Tests: `tests/test_record_page_text.py`, `tests/test_record_page_whole_text.py`, `tests/test_record_page_oxford_part.py`, `tests/test_record_page_real.py` (local data: T-S NS J22, T-S AS 151.33 and MS heb. e.25/5).
+
+### The API gives PGP's languages as names, says when a PGP text is a join's, and says what a Shelfmark search matches (web)
+
+Three findings of an AI agent's trial of the public API (2026-11-29), with the Bodleian
+citations fixed beside them:
+
+- **PGP's languages were single letters.** `/api/browse` (and the MCP tool
+  `browse_manuscript_page`) gave `metadata.pgp.languages_primary` as
+  `["H","e","b","r","e","w",",", ...]`: pgp.db stores each list as one string
+  (`"Hebrew, Judaeo-Arabic"`), and `shared/browse_service.py::_pgp_sync` and
+  `shared/search_serializer.py::_build_pgp_subset` called `list()` on it. Both now split it
+  on its commas with `shared/document_service.py::split_pgp_languages`, the splitter the
+  dossier export already had (`shared/export_dossier.py` now uses the shared one).
+- **Nothing said that a PGP text is a join's.** For a manuscript whose PGP document is made
+  of several fragments, the `pgp_transcription` is the document's text and can hold what is
+  written on the others (PGP 8779: T-S AS 151.33 and T-S NS J384). `metadata.pgp.fragments`
+  (additive) lists the document's fragments in PGP's order, from
+  `shared/manuscript_record.py::document_fragments`, read strictly: a failed lookup makes the
+  PGP group `null` with `enrichment_failed`, never a list of one. A PGP edition read by
+  `version` has `edition.fragments`, its own document's, which need not be the page's
+  (`web/search_api.py::_edition_fragments`). The MCP tool's `how_to_cite.scope` says it in the
+  plain pages' words (`shared/page_texts.py::pgp_join_scope`, which
+  `web/transcription_page.py` now uses too), for the document whose text was served.
+- **What a Shelfmark search matches was not documented.** `search_mode="shelfmark"` returns
+  every shelfmark that matches the query loosely, begins with it, or holds its parts in order,
+  each possibly the start of a longer part (`T-S NS J22` returns 11 manuscripts, T-S NS J220 to
+  J229 with it; `T-S A 12.12` finds T-S AS 12.123), in shelfmark order.
+  `docs/SEARCH_API.md` ("Shelfmark search: what it matches"), the OpenAPI text of
+  `search_mode` and the MCP tool's modes now say so, and that `GET /manuscript?shelfmark=` is
+  the exact lookup.
+
+Tests: `tests/test_browse_pgp_group.py` runs the real `_pgp_sync` over pgp.db's own shapes
+through the endpoint and the MCP citation; `tests/test_shelfmark_mode_documented.py` checks
+the documentation and its examples on the real `libraries.csv`. The four findings are closed,
+so their fragment in `docs/open_issues.d/` is removed (they never received IDs).
+
+### A Bodleian shelfmark cited as the literature cites it is found (web)
+
+The shelfmark resolver found nothing, and suggested nothing, for a Bodleian leaf written the way
+the literature cites it: `Bodl. MS Heb. e. 25, fol. 5`, `MS Heb. e. 25, fol. 5`,
+`Bodl. MS Heb. e. 25/5` and `Bodleian MS Heb. e. 25 fol. 5` all answered nothing, while the
+catalogue holds the leaf as `MS heb. e.25/5` (an AI agent's trial of the public pages,
+2026-11-29). `shared/shelfmark_alias.py` has a second rule, `BODLEIAN`, beside the
+Lewis-Gibson one: it drops the library's name in front (`Bodl.`, `Bodleian`,
+`Bodleian Library`, `Oxford`) and reads `fol. N`, `fols. N` or `f. N` as the leaf `/N`, so
+these spellings now open the record (`/manuscript?shelfmark=`), Browse and Joins Lab, and the
+API's and MCP's Shelfmark search (searched as `MS heb. e.25/5`, with the
+`shelfmark_searched_as` warning). A whole volume cited with the library in front
+(`Bodl. MS Heb. f. 111`) is found too.
+
+As with the Lewis-Gibson rule, an alias only proposes spellings: the resolver takes one only when
+it names a record exactly, and only where the shelfmark as typed found nothing, so a spelling
+that resolved before keeps its answer. The series letter comes before the volume, so the series
+`f` is never read as a folio. A leaf is read only as digits: `fol. 5a` (a side, or a lettered
+leaf of its own in some volumes) and `fols. 5-6` are not rewritten. Tests check every Oxford
+`MS heb.` shelfmark in `libraries.csv` cited by folio (its candidate names the same records as
+its stored spelling, all of them Oxford's), that no stored call number of any library is
+rewritten, and 17 spellings of the sample through the real resolver with the alias step and
+without it.
+
 ## [11.4.0] - 2026-11-29 — PGP data refresh and smoother desktop searching
 
 **Website and desktop release.** The desktop installer also brings the v11.3.0 changes to the

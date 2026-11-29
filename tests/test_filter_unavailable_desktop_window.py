@@ -494,6 +494,7 @@ def test_new_clears_its_own_tabs_filters_and_waiting_run_only(reset, tab):
     w._refuse_stop_during_passage_scan.return_value = False   # no scan to protect
     w._passage_batch_in_flight.return_value = False
     w.search_thread = w.comp_thread = w.group_thread = None   # nothing running
+    w.matched_in_combo.findData.return_value = 0               # New puts "Matched in" back at All
     getattr(GenizahGUI, reset)(w)
     cleared, kept = scope_of(w, tab), scope_of(w, other)
     assert (cleared.filters, cleared.restrict_sys_ids, cleared.lookup_gen) == ({}, None, 4)

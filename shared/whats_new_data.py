@@ -8,6 +8,96 @@ rules). Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "11.5.0",
+        "date": "2026-11-29",
+        "apps": [
+            "web",
+            "desktop"
+        ],
+        "title": {
+            "en": "Search the translations",
+            "he": "חיפוש בתרגומים"
+        },
+        "items": [
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "You can now also search the English and Hebrew translations of the Friedberg Genizah Project and the Princeton Geniza Project. In the Transcriptions selector you can choose what to search; \"All\" searches the translations too.",
+                "he": "ניתן לחפש כעת גם בתרגומים לאנגלית ולעברית של פרויקט הגניזה של פרידברג ושל פרויקט הגניזה של פרינסטון. בבורר התעתיקים ניתן לבחור באיזה מידע לחפש. \"הכל\" מחפש גם בתרגומים."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "A search typed in English offers to search the catalogue records or the translations.",
+                "he": "משתמש שהקליד מחרוזת חיפוש באנגלית מקבל הצעה לחפש ברשומות הקטלוג או בתרגומים."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "A new result filter, \"Matched in\", shows the results by where they matched: the automatic transcription, a scholarly transcription or a translation.",
+                "he": "מסנן תוצאות חדש, \"מקורות ההתאמה\", מאפשר למשתמש להציג את התוצאות לפי מקורן: התעתיק האוטומטי, תעתיק מדעי או תרגום."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "The result filters Prints, PGP, Scholarly transcriptions and Matched in show beside each choice how many results it includes.",
+                "he": "מסנני התוצאות \"דפוסים\", PGP, \"תעתיקים מדעיים\" ו\"מקורות ההתאמה\" מציגים ליד כל אפשרות כמה תוצאות היא כוללת."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "A page's plain page now shows every text of that page: the scholarly transcriptions and translations, each with its credit, then the automatic transcription. A new plain page gives the whole manuscript's text, and a text that belongs to a join or to a whole document says so.",
+                "he": "רשומת הטקסט הפשוט של עמוד מציגה עכשיו את כל הטקסטים של העמוד: התעתיקים המדעיים והתרגומים, כל אחד עם הקרדיט שלו, ואחריהם התעתיק האוטומטי. רשומה חדשה נותנת את הטקסט של כתב היד כולו, וטקסט של צירוף או של מסמך שלם מצוין ככזה."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "An Oxford manuscript's plain page names its part in the Bodleian catalogue, with its number in the Neubauer-Cowley catalogue and the part's other leaves. Every plain page lists the manuscript's numbers in the printed catalogues.",
+                "he": "רשומת הטקסט הפשוט של כתב יד מאוקספורד מציינת את החלק שלו בקטלוג הבודליאנה, עם מספרו בקטלוג נויבאואר-קאולי ועם שאר הדפים של אותו חלק. בכל רשומה מופיעים מספרי כתב היד בקטלוגים המודפסים."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "A Bodleian shelfmark written as the literature cites it (Bodl. MS Heb. e. 25, fol. 5) finds its manuscript on Browse, in the Joins Lab and in the API's shelfmark search.",
+                "he": "מספר מדף של הבודליאנה בכתיב המקובל בספרות המחקר (Bodl. MS Heb. e. 25, fol. 5) מוצא את כתב היד בדף העיון, במעבדת הצירופים ובחיפוש מספר המדף של ה-API."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The API lists the languages of a Princeton Geniza Project document by name, and says when a text belongs to a join, with the join's fragments.",
+                "he": "ה-API מפרט את השפות של מסמך בפרויקט הגניזה של פרינסטון בשמותיהן, ומציין מתי טקסט שייך לצירוף, עם קטעי הצירוף."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The Cairo Genizah research skill for AI assistants is brought up to date with the API and the plain pages: the scholarly transcriptions and translations, the catalogue search and the search by a manuscript's features.",
+                "he": "מיומנות המחקר בגניזה לעוזרי AI עודכנה לפי ה-API ורשומות הטקסט הפשוט: התעתיקים המדעיים והתרגומים, חיפוש הקטלוג והחיפוש לפי מאפייני כתב היד."
+            }
+        ]
+    },
+    {
         "version": "11.4.0",
         "date": "2026-11-29",
         "apps": [

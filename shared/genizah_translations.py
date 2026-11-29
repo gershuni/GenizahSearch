@@ -6575,6 +6575,23 @@ TRANSLATIONS.update({
     "Comfortable rows": "שורות מרווחות",
 })
 
+# v11.5.0 desktop What's New bar and dialog (2026-11-29), approved with the release texts
+# (the bar and the first two bullets are the owner's own Hebrew).
+TRANSLATIONS.update({
+    "New: search the translations of Genizah fragments by the Friedberg Genizah Project and the Princeton Geniza Project too":
+        "חדש: חיפוש גם בתרגומי קטעי הגניזה של פרויקט הגניזה של פרידברג ושל פרויקט הגניזה של פרינסטון",
+    'You can now also search the English and Hebrew translations of Genizah fragments by the Friedberg Genizah Project (FGP) and the Princeton Geniza Project (PGP). In the Transcriptions selector: "Scholarly and translations", "Translations only", and "All" searches the translations too.':
+        'ניתן כעת לחפש גם בתרגומים לאנגלית ולעברית של קטעי הגניזה של פרויקט הגניזה של פרידברג (FGP) ושל פרויקט הגניזה של פרינסטון (PGP). בבורר "תעתיקים": "מדעיים ותרגומים", "תרגומים בלבד", וגם "הכל" מחפש בתרגומים.',
+    'A result found in a translation is marked "English Translation" or "Hebrew Translation" with its translator, and opens with the translation.':
+        'תוצאה שנמצאה בתרגום מסומנת "תרגום אנגלי" או "תרגום עברי" בציון שם המתרגם, ונפתחת עם התרגום.',
+    'A new filter, "Matched in": only the results found in the automatic transcription, a scholarly transcription or a translation.':
+        'מסנן חדש, "מקורות ההתאמה": רק התוצאות שנמצאו בתעתיק האוטומטי, בתעתיק מדעי או בתרגום.',
+    "The result filters show beside each choice how many results it includes.":
+        "מסנני התוצאות מציגים ליד כל אפשרות כמה תוצאות היא כוללת.",
+    "The program rebuilds its index of the scholarly transcriptions by itself after the update; the translations are searched once it finishes.":
+        "התוכנה בונה מחדש את אינדקס התעתיקים המדעיים בעצמה אחרי העדכון; התרגומים נמצאים בחיפוש כשהבנייה מסתיימת.",
+})
+
 # v11.4.0 desktop What's New bar and dialog (2026-11-26), approved with the release texts.
 TRANSLATIONS.update({
     "Version 11.4.0: PGP data updated, export in the background, and filters over all the results":

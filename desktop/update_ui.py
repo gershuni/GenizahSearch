@@ -113,7 +113,7 @@ class UpdateNotificationBar(QFrame):
 # keeps the value and shows nothing to whoever already read it (9.6.0, owner
 # 2026-10-07: no desktop What's New). Change it together with the bar and dialog
 # texts.
-WHATS_NEW_CONTENT_VERSION = "11.4.0"
+WHATS_NEW_CONTENT_VERSION = "11.5.0"
 
 
 class WhatsNewBar(QFrame):
@@ -212,7 +212,9 @@ class WhatsNewBar(QFrame):
         # 2026-11-25).
         # v11.4.0: the PGP refresh, the background export and the filters over every result
         # (approved with the release texts, 2026-11-26).
-        self.lbl_msg.setText(tr("Version 11.4.0: PGP data updated, export in the background, and filters over all the results"))
+        # v11.5.0: the translations in the search, in the owner's own Hebrew (approved with
+        # the release texts, 2026-11-29).
+        self.lbl_msg.setText(tr("New: search the translations of Genizah fragments by the Friedberg Genizah Project and the Princeton Geniza Project too"))
         self.show()
 
     def on_learn_more(self):
@@ -374,12 +376,16 @@ class WhatsNewDialog(QDialog):
         # filters and Export over every result, Stop / New / Close, Focus Search per tab, and
         # the PGP join labels (released on the web in 11.3.0); the rest is in the version
         # history. 11.2.0's stay in "All versions".
+        # v11.5.0 (2026-11-29, approved with the release texts; the first two bullets are the
+        # owner's own Hebrew): five bullets, the translations in the search, a result found in a
+        # translation, "Matched in", the counts in the filters, and the index the program rebuilds
+        # after the update. 11.4.0's stay in "All versions".
         items = [
-            tr("Princeton Geniza Project data updated: 37,029 documents, 387 of them new, and 45 new joins."),
-            tr("The Search tab's filters, counts and Export cover all the results; a large export runs in the background."),
-            tr("Stop, New and Close no longer freeze the window."),
-            tr("The Search tab and the Composition Search tab each keep their own Focus Search."),
-            tr("In PGP tag results, a joined document's fragments appear together, each labelled with its document and place."),
+            tr('You can now also search the English and Hebrew translations of Genizah fragments by the Friedberg Genizah Project (FGP) and the Princeton Geniza Project (PGP). In the Transcriptions selector: "Scholarly and translations", "Translations only", and "All" searches the translations too.'),
+            tr('A result found in a translation is marked "English Translation" or "Hebrew Translation" with its translator, and opens with the translation.'),
+            tr('A new filter, "Matched in": only the results found in the automatic transcription, a scholarly transcription or a translation.'),
+            tr("The result filters show beside each choice how many results it includes."),
+            tr("The program rebuilds its index of the scholarly transcriptions by itself after the update; the translations are searched once it finishes."),
         ]
         bullet = "\u200f\u2022 " if is_heb else "\u2022 "
         features_text = "\n\n".join(f"{bullet}{item}" for item in items)
