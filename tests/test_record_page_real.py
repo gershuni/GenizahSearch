@@ -106,3 +106,108 @@ def test_the_sample_manuscripts_pages_have_their_texts(real_web_state):
     assert 'L-G Bib.VI.26' in visible(pages[0].text) and 'Page 1, volume IE168653005' in visible(pages[0].text)
     for path in (first, second):
         assert f'href="{path}"' in record.text
+
+
+# ---------------------------------------------------------------- every version, joins, Oxford parts
+# The three manuscripts the owner named on 2026-11-29, each for what its page did not say.
+
+NS_J22 = '990051749070205171'       # T-S NS J22: a PGP edition, an FGP edition and a Hebrew translation
+AS_151_33 = '990052164620205171'    # T-S AS 151.33: PGP's document joins it with T-S NS J384
+NS_J384 = '990051753060205171'
+HEB_E_25_5 = '990053631110205171'   # MS heb. e.25/5: leaf 5 of a volume, in part 1 of the catalogue
+
+
+def _pages_of(real_web_state, sys_id):
+    return [page['uid'] for page in real_web_state.searcher._load_browse_map()[sys_id]]
+
+
+def _get(real_web_state, *paths):
+    from web.record_page import RecordPool, register_record_routes
+    from web.search_api import _browse_rate_limiter
+    real_web_state.searcher._load_browse_map()
+    pool = RecordPool(places=12)
+    app = FastAPI()
+    register_record_routes(app, pool=pool)
+    _browse_rate_limiter.reset_for_tests()
+    try:
+        with TestClient(app) as client:
+            return [client.get(path) for path in paths]
+    finally:
+        pool.shutdown()
+        _browse_rate_limiter.reset_for_tests()
+
+
+def test_a_page_shows_every_version_of_its_text(real_web_state):
+    """T-S NS J22's first page showed only PGP's edition. It has four texts: PGP's edition,
+    FGP's edition, FGP's Hebrew translation and the automatic transcription."""
+    _sidecars_or_skip()
+    from tests.test_record_page_text import element_text
+    first = _pages_of(real_web_state, NS_J22)[0]
+    [page] = _get(real_web_state, f'/manuscript/{NS_J22}/page/{first}')
+    assert page.status_code == 200
+    text = visible(page.text)
+    for heading in ('Transcription: Princeton Geniza Project', 'Transcription: Friedberg Genizah Project',
+                    'Translation into Hebrew', 'Transcription: automatic (MiDRASH)'):
+        assert heading in text, heading
+    assert 'This page has 4 texts, each with its credit:' in text
+    assert 'India Book 4' in text and 'ספר הודו ד' in text
+    _, tags = element_text(page.text)
+    ids = [attrs['id'] for tag, attrs in tags if tag == 'div' and attrs.get('class') == 'text']
+    assert len(ids) == 4 and ids[0].startswith('text-pgp-') and ids[-1] == 'text-automatic'
+    assert 'ואין [ת]נאי עליהם' in page.text          # the translation's own words
+    assert UNREAD not in text
+
+
+def test_a_joins_text_names_the_other_fragment(real_web_state):
+    """PGP's text on T-S AS 151.33 is of its document, which joins it with T-S NS J384: the page
+    and the record say so, and link the other fragment's record."""
+    _sidecars_or_skip()
+    first = _pages_of(real_web_state, AS_151_33)[0]
+    page, record, whole = _get(real_web_state, f'/manuscript/{AS_151_33}/page/{first}',
+                               f'/manuscript/{AS_151_33}', f'/manuscript/{AS_151_33}/text')
+    said = ('The Princeton Geniza Project gives this text for one document made of 2 fragments: '
+            'T-S AS 151.33 (this manuscript) + T-S NS J384')
+    for response in (page, whole):
+        assert response.status_code == 200
+        assert said in visible(response.text)
+        assert f'<a href="/manuscript/{NS_J384}"><bdi>T-S NS J384</bdi></a>' in response.text
+    assert ('The document is made of 2 fragments: T-S AS 151.33 (this manuscript) + T-S NS J384'
+            in visible(record.text))
+
+
+def test_the_whole_text_of_a_manuscript_is_on_one_page(real_web_state):
+    """T-S NS J22: its three scholarly texts, each once, then both pages' automatic text."""
+    _sidecars_or_skip()
+    from tests.test_record_page_text import element_text
+    uids = _pages_of(real_web_state, NS_J22)
+    whole, record = _get(real_web_state, f'/manuscript/{NS_J22}/text', f'/manuscript/{NS_J22}')
+    assert whole.status_code == 200
+    text = visible(whole.text)
+    assert 'Texts shown 1 to 5 of 5' in text
+    _, tags = element_text(whole.text)
+    ids = [attrs['id'] for tag, attrs in tags if tag == 'div' and attrs.get('class') == 'text']
+    assert len(ids) == 5 and ids[3:] == ['text-' + uid for uid in uids]
+    for uid in uids:
+        assert f'href="/manuscript/{NS_J22}/page/{uid}"' in whole.text
+    assert f'href="/manuscript/{NS_J22}/text"' in record.text
+    assert UNREAD not in text
+
+
+def test_an_oxford_leaf_names_its_part_and_its_catalogue_number(real_web_state):
+    """MS heb. e.25/5 is leaf 5 of its volume; the catalogue describes leaves 1 to 40 as one
+    part (Saadia Gaon's Siddur), number 2701.1 in Neubauer - Cowley. The record said none of it."""
+    _sidecars_or_skip()
+    if getattr(real_web_state.meta_mgr.codico_mgr, '_loaded', False) is not True:
+        real_web_state.meta_mgr.codico_mgr.load(real_web_state.meta_mgr.csv_bank)
+    [record] = _get(real_web_state, f'/manuscript/{HEB_E_25_5}')
+    assert record.status_code == 200
+    text = visible(record.text)
+    for fact in ('Its part in the Bodleian catalogue',
+                 'MS heb. e.25/5 is leaf 5 of the volume MS. Heb. e. 25 . It belongs to this part:',
+                 'MS. Heb. e. 25, part 1', "Fragment of Seadiah Gaon's Siddur",
+                 'Number in the Neubauer - Cowley catalogue 2701.1',
+                 'https://hebrew.bodleian.ox.ac.uk/catalog/volume_114#MS_Heb_e_25-part1',
+                 'MS heb. e.25/5 (this manuscript)', 'Catalogue references', 'Neubauer - Cowley 2701.1'):
+        assert fact in text, fact
+    assert 'leaves with a record here, in leaf order:' in text
+    assert UNREAD not in text

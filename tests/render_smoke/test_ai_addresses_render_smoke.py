@@ -83,7 +83,7 @@ def test_the_ai_page_lists_every_address_of_llms_txt_with_its_words(mcp_flag):
     mcp_flag(True)
     labels, hrefs, llms = _ai_and_llms()
     lines = _lines(llms)
-    assert len(lines) == 8 and lines[-1][0] == MCP_LINE
+    assert len(lines) == 9 and lines[-1][0] == MCP_LINE
     heading = _heading(labels, HEADING)
     assert labels[heading + 1] == INTRO
     for address, words in lines:
@@ -124,9 +124,10 @@ def test_without_mcp_neither_surface_names_the_mcp_server(mcp_flag):
     labels, _, llms = _ai_and_llms()
     assert _heading(labels, HEADING) > 0
     assert MCP_LINE not in labels and '/mcp' not in llms
-    assert [address for address, _ in _lines(llms)][:4] == [
+    assert [address for address, _ in _lines(llms)][:5] == [
         f'GET {SITE}/manuscript/<sys_id>', f'GET {SITE}/manuscript?shelfmark=<shelfmark>',
-        f'GET {SITE}/manuscript/<sys_id>/page/<uid>', f'GET {SITE}/browse?sys_id=<sys_id>&page=<n>']
+        f'GET {SITE}/manuscript/<sys_id>/page/<uid>', f'GET {SITE}/manuscript/<sys_id>/text',
+        f'GET {SITE}/browse?sys_id=<sys_id>&page=<n>']
 
 
 @pytest.fixture
@@ -183,9 +184,10 @@ def test_every_get_address_of_llms_txt_answers_on_the_real_application(monkeypat
     finally:
         for limiter in (search_api._rate_limiter, search_api._daily_budget, search_api._browse_rate_limiter):
             limiter.reset_for_tests()
-    assert len(answers) == 6, sorted(answers)
+    assert len(answers) == 7, sorted(answers)
     for url, (status, body) in answers.items():
         assert status == 200, (url, status, body[:300])
+    assert 'id="text-' + fx.P1 + '"' in answers[f'{SITE}/manuscript/<sys_id>/text'][1]   # the whole text
     browse = answers[f'{SITE}/browse?sys_id=<sys_id>&page=<n>'][1]
     assert f'/manuscript/{fx.SYS}' in browse   # Browse's served HTML names the plain record
     assert 'L-G Bib.VI.26' in answers[f'{SITE}/manuscript?shelfmark=<shelfmark>'][1]

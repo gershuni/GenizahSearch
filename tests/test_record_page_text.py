@@ -1,18 +1,22 @@
 # -*- coding: utf-8 -*-
 """The plain page of one manuscript page: /manuscript/<sys_id>/page/<uid> (AI traffic PR 3e).
 
-It shows what GET /api/browse answers for that page, by the same code
-(shared/browse_service.py::fetch_browse_bundle, shared/search_serializer.py::serialize_browse_payload).
-The page is chosen by the real web/services.py and search engine over a small browse map
+It shows every text of the page: the scholarly editions and translations the version chooser
+offers for it (shared/page_texts.py), then the automatic transcription, which is the text
+GET /api/browse answers for a page with no PGP transcription. The page is chosen by the real
+web/services.py and search engine over a small browse map
 (tests/record_page_fixture.py::install_pages); the sidecars are the record page's small real
 SQLite files. The checks:
 
-- the visible text equals the API's text for the same page, and the credit is the expected one;
-- a long text is cut at the API's cap, and the page says so;
+- the automatic text equals the API's text for the same page, and each text has its credit;
+- every version is shown, in order; a text of a join, of a whole document, or a part of a
+  longer text says so;
+- a long text is cut at the most the API gives for one request (10,000 characters), and the
+  page says so;
 - an unknown locator is 404 with the number of transcribed pages, never another page; with two
   volumes that each have a page 1, each locator shows its own;
 - the previous and next pages are the page list's neighbours;
-- a page request and an /api/browse call spend the same counters, once each;
+- a page spends one /api/browse request for each text it shows, on the API's own counters;
 - hostile text comes back as text; Hebrew is kept as it is (never normalized);
 - the record page links each transcribed page to its page.
 """
@@ -33,11 +37,18 @@ from tests.mcp_events import CapturedEvents
 from tests.test_record_page import visible
 
 NO_TEXT = 'No transcription for this page.'
-CUT = 'The text is cut at 4,000 characters, as the API cuts it. Browse shows all of it.'
+CUT = ('The text is cut at 10,000 characters, the most the API gives in one request. '
+       'Browse shows all of it.')
 NO_PAGE = 'No such page'
 UNREAD_PAGE = "This page's text could not be read just now."
 MIDRASH_HEADING = 'Transcription: automatic (MiDRASH)'
 PGP_HEADING = 'Transcription: Princeton Geniza Project'
+FGP_HEADING = 'Transcription: Friedberg Genizah Project'
+AUTOMATIC = 'text-automatic'
+PGP_UNREAD = 'The Princeton Geniza Project editions and translations: Could not be read just now.'
+FGP_UNREAD = 'The Friedberg Genizah Project editions and translations: Could not be read just now.'
+WHOLE_DOCUMENT = 'This is the text of the whole document, not of this page alone.'
+PART = 'This is the part of a longer text that is given for this page.'
 
 
 def page_path(sys_id, uid):
@@ -68,7 +79,7 @@ class _Element(HTMLParser):
             self.parts.append(data)
 
 
-def element_text(html, element_id='transcription'):
+def element_text(html, element_id=AUTOMATIC):
     parser = _Element(element_id)
     parser.feed(html)
     parser.close()
@@ -153,22 +164,50 @@ def test_the_visible_text_is_the_apis_text_with_the_automatic_transcriptions_cre
             for e in page_events] == [('page', 'page', 200, 'page', True)]
 
 
-def test_an_unread_pgp_transcription_is_said(monkeypatch, pool, events):
-    """When PGP's read fails the API falls back to the automatic text with a warning; the page
-    shows that text and says PGP's could not be read."""
-    def broken(*args):
-        raise RuntimeError('pgp.db is locked')
+def test_unread_scholarly_texts_are_said(monkeypatch, pool, events):
+    """When a provider's texts cannot be read, the page shows the others and says which could
+    not be read; it never reads the failure as "no edition"."""
+    def broken(*args, **kwargs):
+        raise sqlite3.OperationalError('pgp.db is locked')
 
-    monkeypatch.setattr('shared.browse_service._pgp_sync', broken)
+    monkeypatch.setattr('shared.page_texts.read_pgp_sources', broken)
     with _client(pool) as client:
-        envelope, page = _api_and_page(client, fx.SYS_DATED, fx.D1)
-    assert {'code': 'enrichment_failed', 'source': 'pgp'} in envelope['warnings']
-    assert element_text(page.text)[0] == envelope['text'] == fx.TEXTS[fx.D1]
+        page = client.get(page_path(fx.SYS_DATED, fx.D1))
     text = visible(page.text)
-    assert 'The Princeton Geniza Project transcription: Could not be read just now.' in text
-    assert MIDRASH_HEADING in text
+    assert PGP_UNREAD in text and FGP_UNREAD not in text
+    assert PGP_HEADING not in text and 'EDITION TEXT' not in text
+    assert element_text(page.text, 'text-fgp-7')[0] == 'FGP TEXT'
+    assert element_text(page.text)[0] == fx.TEXTS[fx.D1] and MIDRASH_HEADING in text
     [event] = [e['properties'] for e in events.drain() if e['properties']['endpoint'] == 'manuscript']
     assert (event['outcome'], event['record_complete']) == ('page', False)
+
+
+def test_fgp_not_open_is_unread_and_fgp_switched_off_or_not_installed_is_no_texts(monkeypatch, tmp_path, pool):
+    """Three states that all show no FGP text, and only one of them is a failure: a sidecar
+    that is there and did not open. Where FGP is switched off, or its sidecar is not installed
+    (the switch serves it only where the file is), it has no texts, and nothing is "unread"."""
+    import shared.fgp_service as fgp_mod
+    service = fgp_mod.get_fgp_service()
+    monkeypatch.setattr(service, 'is_available', lambda: False, raising=False)
+    with _client(pool) as client:
+        monkeypatch.setattr(service, '_db_path', str(tmp_path / 'fjms.db'), raising=False)   # a file that is there
+        closed = client.get(page_path(fx.SYS_DATED, fx.D1))
+        monkeypatch.setattr(service, '_db_path', str(tmp_path / 'no-such.db'), raising=False)
+        absent = client.get(page_path(fx.SYS_DATED, fx.D1))
+        monkeypatch.undo()
+    assert FGP_UNREAD in visible(closed.text) and PGP_HEADING in visible(closed.text)
+    text = visible(absent.text)
+    assert FGP_UNREAD not in text and FGP_HEADING not in text and 'FGP TEXT' not in absent.text
+    assert PGP_HEADING in text
+
+
+def test_fgp_switched_off_is_no_texts(monkeypatch, pool):
+    monkeypatch.setenv('WEB_FGP_ENABLED', '0')
+    with _client(pool) as client:
+        off = client.get(page_path(fx.SYS_DATED, fx.D1))
+    text = visible(off.text)
+    assert FGP_UNREAD not in text and FGP_HEADING not in text and 'FGP TEXT' not in off.text
+    assert PGP_HEADING in text
 
 
 def test_a_page_of_another_manuscript_is_never_shown(monkeypatch, pool):
@@ -181,53 +220,165 @@ def test_a_page_of_another_manuscript_is_never_shown(monkeypatch, pool):
     monkeypatch.setattr(service, 'get_browse_page_by_fl', lambda *a, **k: other)
     with _client(pool) as client:
         page = client.get(page_path(fx.SYS_VOLUMES, fx.P1))
-    assert page.status_code == 404 and 'id="transcription"' not in page.text
+    assert page.status_code == 404 and 'class="text"' not in page.text
 
 
-def test_a_pgp_transcription_is_the_apis_text_with_its_credit(tmp_path, pool):
-    """The dated letter has a PGP document: the API's text is PGP's transcription, credited
-    to its scholar and its PGP address, and MiDRASH is not credited for it."""
+def _texts(html):
+    """(element id, its text) for every text block on the page, in order."""
+    _, tags = element_text(html)
+    ids = [attrs['id'] for tag, attrs in tags if tag == 'div' and attrs.get('class') == 'text']
+    return [(element_id, element_text(html, element_id)[0]) for element_id in ids]
+
+
+def test_every_version_is_shown_each_with_its_credit(pool, events):
+    """The dated letter has a PGP edition and translation, an FGP edition and translation, and
+    the automatic transcription: all five, the editions first, then the translations, then
+    the automatic one, each under its own credit."""
+    with _client(pool) as client:
+        page = client.get(page_path(fx.SYS_DATED, fx.D1))
+    assert page.status_code == 200
+    assert _texts(page.text) == [
+        ('text-pgp-1', 'EDITION TEXT'), ('text-fgp-7', 'FGP TEXT'),
+        ('text-pgp-2', 'TRANSLATION TEXT'), ('text-fgp-8', 'FGP TRANSLATION TEXT'),
+        (AUTOMATIC, fx.TEXTS[fx.D1])]
+    text = visible(page.text)
+    order = [PGP_HEADING, 'S. D. Goitein', 'Available at https://geniza.princeton.edu/en/documents/4321/',
+             'EDITION TEXT', FGP_HEADING + ' [1r]', 'Edited by FGP editor E.', 'FGP TEXT',
+             'Translation into English', 'A. Translator', 'TRANSLATION TEXT',
+             'Translation into Hebrew', 'Translated by FGP translator T.', 'FGP TRANSLATION TEXT',
+             MIDRASH_HEADING, fx.TEXTS[fx.D1]]
+    # The list of the page's texts names each heading once, the automatic one last: the texts
+    # themselves follow it.
+    after_the_list = text.index(MIDRASH_HEADING) + 1
+    places = [text.index(line, after_the_list) for line in order]
+    assert places == sorted(places), list(zip(order, places))
+    assert 'This page has 5 texts, each with its credit:' in text
+    for element_id in ('text-pgp-1', 'text-fgp-7', 'text-pgp-2', 'text-fgp-8', AUTOMATIC):
+        assert f'<a href="#{element_id}">' in page.text
+    # One page, one fragment: nothing here is called a text of something larger.
+    assert WHOLE_DOCUMENT not in text and PART not in text and 'fragments' not in text
+    [event] = [e['properties'] for e in events.drain() if e['properties']['endpoint'] == 'manuscript']
+    assert (event['outcome'], event['record_complete']) == ('page', True)
+
+
+def test_the_versions_are_the_choosers_for_the_page(pool):
+    """The page shows what Browse's version chooser offers for that page: the same rule
+    (shared/fgp_service.py::filter_sources_for_page), asked the same way."""
+    from shared.document_service import get_all_sources_for_fragment
+    from shared.fgp_service import (
+        filter_sources_for_page, get_fgp_sources_for_fragment, group_transcription_sources,
+    )
+    raw = get_all_sources_for_fragment(fx.SYS_DATED) + get_fgp_sources_for_fragment(fx.SYS_DATED)
+    groups = group_transcription_sources(
+        filter_sources_for_page([dict(s) for s in raw], 1, '', '', page_text=fx.TEXTS[fx.D1]))
+    offered = sorted(s['content'] for name in groups for s in groups[name])
+    with _client(pool) as client:
+        page = client.get(page_path(fx.SYS_DATED, fx.D1))
+    assert sorted(text for element_id, text in _texts(page.text) if element_id != AUTOMATIC) == offered
+
+
+def _pgp(tmp_path, *statements):
     conn = sqlite3.connect(tmp_path / 'pgp.db')
-    conn.execute("UPDATE documents SET transcription_source=? WHERE pgpid=4321",
-                 ('S. D. Goitein, unpublished editions.',))
+    for statement, values in statements:
+        conn.execute(statement, values)
     conn.commit()
     conn.close()
+
+
+def test_the_text_of_a_join_names_its_fragments(tmp_path, pool):
+    """PGP edits a document, and a document can be made of several fragments: its text is then
+    not this fragment's alone. The page names them, in PGP's order: this manuscript, one with a
+    record here (linked), and one the catalogue here does not have (named)."""
+    _pgp(tmp_path,
+         ("INSERT INTO document_fragments VALUES (2, 4321, ?, 'L-G Bib.VI.26', 2, NULL)", (fx.SYS,)),
+         ("INSERT INTO document_fragments VALUES (3, 4321, NULL, ?, 3, NULL)", ('ZZ 9 ' + fx.PROBE,)))
     with _client(pool) as client:
-        envelope, page = _api_and_page(client, fx.SYS_DATED, fx.D1)
-    assert envelope['text_source'] == 'pgp_transcription'
-    assert envelope['text'] == 'THE TRANSCRIPTION TEXT'
-    assert element_text(page.text)[0] == envelope['text']
+        page = client.get(page_path(fx.SYS_DATED, fx.D1))
+        record = client.get(f'/manuscript/{fx.SYS_DATED}')
     text = visible(page.text)
-    for line in (PGP_HEADING, 'S. D. Goitein, unpublished editions.',
-                 'Available at https://geniza.princeton.edu/en/documents/4321/'):
-        assert line in text, line
-    assert MIDRASH_HEADING not in text and 'MiDRASH' not in text
+    said = ('The Princeton Geniza Project gives this text for one document made of 3 fragments: '
+            f'T-S 12.123 (this manuscript) + L-G Bib.VI.26 + ZZ 9 {fx.PROBE}')
+    assert text.count(said) == 2      # under PGP's edition and under its translation
+    assert text.count('It is the text of the document, and may include what is written on the other '
+                      'fragments.') == 2
+    assert f'<a href="/manuscript/{fx.SYS}"><bdi>L-G Bib.VI.26</bdi></a>' in page.text
+    assert fx.PROBE not in page.text
+    # FGP's texts and the automatic one are this manuscript's own: no such line under them.
+    for element_id in ('text-fgp-7', 'text-fgp-8', AUTOMATIC):
+        at = page.text.index(f'id="{element_id}"')
+        assert 'fragments' not in page.text[page.text.rindex('<article>', 0, at):at], element_id
+    # The record says it of the document.
+    assert ('The document is made of 3 fragments: T-S 12.123 (this manuscript) + L-G Bib.VI.26 + '
+            f'ZZ 9 {fx.PROBE}') in visible(record.text)
+    assert fx.PROBE not in record.text
 
 
-def test_a_pgp_translation_is_credited_as_a_translation(tmp_path, pool):
-    """The API's text for a page is PGP's whatever its document is; when that document is a
-    translation, the credit says so (shared/transcription_credits.py), never "Transcription"."""
-    conn = sqlite3.connect(tmp_path / 'pgp.db')
-    conn.execute("UPDATE documents SET doc_relation='Digital Translation', transcription_source=? "
-                 "WHERE pgpid=4321", ('A. Translator',))
-    conn.commit()
-    conn.close()
+def _link_document_to_the_volumes(tmp_path, content, sections=None, page_info=None):
+    """A PGP document of SYS_VOLUMES (three pages) with one edition."""
+    _pgp(tmp_path,
+         ("INSERT INTO documents (pgpid, shelfmark_combined, pgp_url, doc_relation) VALUES (77, ?, ?, ?)",
+          ('T-S NS 300.1', 'https://geniza.princeton.edu/en/documents/77/', 'Digital Edition')),
+         ("INSERT INTO document_fragments VALUES (9, 77, ?, 'T-S NS 300.1', 1, ?)", (fx.SYS_VOLUMES, page_info)),
+         ("INSERT INTO document_sources VALUES (9, 77, 'An Editor', 'Digital Edition', 'Hebrew', ?, NULL, 1, ?)",
+          (content, sections)))
+
+
+def test_a_text_of_the_whole_document_says_so(tmp_path, pool):
+    """A text with no division by side is the whole document's: on a manuscript of several
+    pages the page says it is not that page's alone."""
+    _link_document_to_the_volumes(tmp_path, 'THE WHOLE DOCUMENT', page_info='recto and verso')
     with _client(pool) as client:
-        envelope, page = _api_and_page(client, fx.SYS_DATED, fx.D1)
-    assert envelope['text_source'] == 'pgp_transcription'
-    assert element_text(page.text)[0] == envelope['text']
-    text = visible(page.text)
-    assert 'Translation' in text and 'A. Translator' in text
-    assert PGP_HEADING not in text and MIDRASH_HEADING not in text
+        pages = [client.get(page_path(fx.SYS_VOLUMES, uid)) for uid in (fx.A1, fx.A2)]
+    for page in pages:
+        assert element_text(page.text, 'text-pgp-9')[0] == 'THE WHOLE DOCUMENT'
+        text = visible(page.text)
+        assert PGP_HEADING + ' [recto and verso]' in text
+        assert WHOLE_DOCUMENT in text and PART not in text
 
 
-def test_a_long_text_is_cut_at_the_cap_and_the_page_says_so(pool):
+def test_a_text_of_one_side_is_not_called_the_whole_document(tmp_path, pool):
+    _link_document_to_the_volumes(tmp_path, 'THE RECTO DOCUMENT', page_info='recto')
     with _client(pool) as client:
-        envelope, page = _api_and_page(client, fx.SYS_VOLUMES, fx.A2)
+        first = client.get(page_path(fx.SYS_VOLUMES, fx.A1))
+        second = client.get(page_path(fx.SYS_VOLUMES, fx.A2))
+    assert element_text(first.text, 'text-pgp-9')[0] == 'THE RECTO DOCUMENT'
+    assert PGP_HEADING + ' [recto]' in visible(first.text)
+    assert WHOLE_DOCUMENT not in visible(first.text) and PART not in visible(first.text)
+    assert 'THE RECTO DOCUMENT' not in second.text and PGP_HEADING not in visible(second.text)
+
+
+def test_a_part_of_a_longer_text_says_so_and_links_the_whole(tmp_path, pool):
+    """Where PGP divides a text by page, the page shows its own part and says there is more."""
+    import json
+    sections = json.dumps([{'canvas_num': 1, 'label': 'recto', 'text': 'PAGE ONE PART'},
+                           {'canvas_num': 2, 'label': 'verso', 'text': 'PAGE TWO PART'}])
+    _link_document_to_the_volumes(tmp_path, 'recto\nPAGE ONE PART\nverso\nPAGE TWO PART', sections)
+    with _client(pool) as client:
+        first = client.get(page_path(fx.SYS_VOLUMES, fx.A1))
+        second = client.get(page_path(fx.SYS_VOLUMES, fx.A2))
+    assert element_text(first.text, 'text-pgp-9')[0] == 'PAGE ONE PART'
+    assert element_text(second.text, 'text-pgp-9')[0] == 'PAGE TWO PART'
+    for page in (first, second):
+        text = visible(page.text)
+        assert PART in text and WHOLE_DOCUMENT not in text
+        assert f'<a href="/manuscript/{fx.SYS_VOLUMES}/text">The whole manuscript&#x27;s text</a>' in page.text
+
+
+def test_a_long_text_is_cut_at_the_most_the_api_gives_and_the_page_says_so(monkeypatch, pool):
+    """The page cuts a text where /api/browse cuts it at its highest ``text_cap`` (10,000), by
+    the same code: more of a text than the API's default of 4,000, never more than one API
+    request can give. The API's own default, and the variable that moves it, do not move it."""
+    from web.search_api import MAX_BROWSE_TEXT_CAP
+    assert MAX_BROWSE_TEXT_CAP == 10000
+    monkeypatch.setenv('SEARCH_API_BROWSE_TEXT_CAP', '500')
+    with _client(pool) as client:
+        most = client.get('/api/browse', params={'sys_id': fx.SYS_VOLUMES, 'uid': fx.A2, 'text_cap': 10000}).json()
+        default, page = _api_and_page(client, fx.SYS_VOLUMES, fx.A2)
         _, short = _api_and_page(client, fx.SYS_VOLUMES, fx.A1)
-    assert envelope['text_truncated'] is True
-    assert len(fx.LONG_TEXT) > 4000 >= len(envelope['text']) - 1 and envelope['text'].endswith('…')
-    assert element_text(page.text)[0] == envelope['text']
+    assert most['text_truncated'] is True
+    assert len(fx.LONG_TEXT) > 10000 >= len(most['text']) - 1 and most['text'].endswith('…')
+    assert len(default['text']) <= 501
+    assert element_text(page.text)[0] == most['text']
     assert CUT in visible(page.text)
     assert CUT not in visible(short.text)
 
@@ -239,7 +390,7 @@ def test_a_page_with_no_text_says_so(pool, events):
     assert page.status_code == 200
     text = visible(page.text)
     assert NO_TEXT in text
-    assert MIDRASH_HEADING not in text and 'id="transcription"' not in page.text
+    assert MIDRASH_HEADING not in text and 'class="text"' not in page.text
     outcomes = [e['properties']['outcome'] for e in events.drain()
                 if e['properties']['endpoint'] == 'manuscript']
     assert outcomes == ['no_text']
@@ -275,7 +426,7 @@ def test_an_unknown_locator_is_404_and_never_another_page(pool, events, uid, why
     assert f'href="/manuscript/{fx.SYS_VOLUMES}"' in page.text
     for shown in ('VOLUME A, PAGE 1', 'VOLUME B, PAGE 1', fx.LONG_TEXT[:20]):
         assert shown not in page.text, why
-    assert 'id="transcription"' not in page.text
+    assert 'class="text"' not in page.text
     outcomes = [e['properties']['outcome'] for e in events.drain()
                 if e['properties']['endpoint'] == 'manuscript']
     assert outcomes == ['no_such_page']
@@ -347,7 +498,7 @@ def test_the_text_block_sits_under_its_heading_and_reads_in_its_own_direction(po
     # A long address or locator breaks where it must: on a 375 px phone the links section's
     # Browse address made the page 646 px wide (2026-11-28).
     assert 'a,code{overflow-wrap:anywhere}' in style
-    block = html[html.index('<div id="transcription"'):html.index('</div>', html.index('<div id="transcription"'))]
+    block = html[html.index('<div id="text-automatic"'):html.index('</div>', html.index('<div id="text-automatic"'))]
     assert block.count('<bdi>') == 1 and 'class="text"' in block
 
 
@@ -359,7 +510,7 @@ def test_the_links_onward(pool):
     assert f'/browse?sys_id={fx.SYS}&amp;fl_id=168653008&amp;volume_ie=IE168653005&amp;page=1' in html
     assert f'/api/nli_image_by_sysid/{fx.SYS}?page=0' in html
     assert '/api/nli_image/' not in html     # never the locator's FL id: NLI may no longer know it
-    assert 'other scholarly editions' in visible(html)
+    assert f'<a href="/manuscript/{fx.SYS}/text">/manuscript/{fx.SYS}/text</a>' in html
 
 
 # ---------------------------------------------------------------- a page's image
@@ -541,6 +692,65 @@ def _spy(monkeypatch, owner, name, spent, key):
     real = getattr(owner, name).check
     monkeypatch.setattr(getattr(owner, name), 'check',
                         lambda caller: (spent[key].append(caller), real(caller)))
+
+
+def test_a_page_spends_one_browse_request_for_each_text_it_shows(monkeypatch, pool):
+    """The API gives one text a request, so a page that shows five spends five, on the API's own
+    counters: the first before anything is read, the others once the page knows its texts."""
+    from web import search_api
+    spent = {'minute': [], 'day': []}
+    _spy(monkeypatch, search_api, '_browse_rate_limiter', spent, 'minute')
+    _spy(monkeypatch, search_api, '_daily_budget', spent, 'day')
+    with _client(pool) as client:
+        page = client.get(page_path(fx.SYS_DATED, fx.D1))
+        assert len(_texts(page.text)) == 5
+        assert (len(spent['minute']), len(spent['day'])) == (5, 5)
+        assert client.get(page_path(fx.SYS, fx.P2)).status_code == 200     # no text: the request's own
+        assert (len(spent['minute']), len(spent['day'])) == (6, 6)
+
+
+NO_DAILY = ('each text shown counts as one request, and this address has reached its daily request '
+            'budget.')
+NO_MINUTE = ('each text shown counts as one request, and this address has used its requests for this '
+             'minute; ask again in a minute.')
+
+
+@pytest.mark.parametrize('variable,reason', [('SEARCH_API_DAILY_LIMIT', NO_DAILY),
+                                             ('SEARCH_API_RATE_LIMIT', NO_MINUTE)])
+def test_a_page_shows_only_the_texts_its_caller_has_requests_for(monkeypatch, pool, variable, reason):
+    """Sequential /api/browse calls give one text each and then 429. A caller with three requests
+    left gets the first three of the page's five texts, in order, and is told that two are not
+    shown and why; its next request is refused. Never five texts for three requests."""
+    monkeypatch.setenv(variable, '3')
+    with _client(pool) as client:
+        page = client.get(page_path(fx.SYS_DATED, fx.D1))
+        refused = client.get(page_path(fx.SYS, fx.P1))
+    assert page.status_code == 200
+    assert _texts(page.text) == [('text-pgp-1', 'EDITION TEXT'), ('text-fgp-7', 'FGP TEXT'),
+                                 ('text-pgp-2', 'TRANSLATION TEXT')]
+    text = visible(page.text)
+    assert 'This page has 5 texts, each with its credit; 3 are shown here:' in text
+    assert '2 more texts are not shown: ' + reason in text
+    for hidden in ('FGP TRANSLATION TEXT', fx.TEXTS[fx.D1], 'href="#text-fgp-8"', 'href="#text-automatic"'):
+        assert hidden not in page.text, hidden
+    assert refused.status_code == 429
+
+
+def test_a_caller_with_one_request_gets_one_text(monkeypatch, pool):
+    monkeypatch.setenv('SEARCH_API_DAILY_LIMIT', '1')
+    with _client(pool) as client:
+        page = client.get(page_path(fx.SYS_DATED, fx.D1))
+    assert [element_id for element_id, _ in _texts(page.text)] == ['text-pgp-1']
+    text = visible(page.text)
+    assert 'This page has 5 texts, each with its credit; 1 is shown here:' in text
+    assert '4 more texts are not shown: ' + NO_DAILY in text
+
+
+def test_a_page_whose_texts_are_all_paid_for_says_nothing_of_requests(pool):
+    with _client(pool) as client:
+        page = client.get(page_path(fx.SYS_DATED, fx.D1))
+    assert len(_texts(page.text)) == 5 and 'id="withheld"' not in page.text
+    assert 'counts as one request' not in visible(page.text) and 'shown here' not in visible(page.text)
 
 
 def test_a_page_request_and_an_api_browse_call_spend_the_same_counters_once_each(monkeypatch, pool):

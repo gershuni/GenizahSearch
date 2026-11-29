@@ -210,12 +210,15 @@ def make_nli(path, *, drop=()):
 
 
 # FGP's chooser rows for the dated record: an edition and a translation, each with its
-# per-language credit (shared/fgp_service.py::pick_fgp_credit).
+# per-language credit (shared/fgp_service.py::pick_fgp_credit). They carry the provider's
+# marks as the real rows do (shared/fgp_service.py::_row_to_fgp_source).
 FGP_ROWS = {
     SYS_DATED: [
-        {'id': 7, 'doc_relation': 'Edition', 'language': 'Judeo-Arabic', 'folio_label': '1r',
+        {'id': 7, 'uid': 'fgp:7', 'source': 'fgp', 'is_fgp': True,
+         'doc_relation': 'Edition', 'language': 'Judeo-Arabic', 'folio_label': '1r',
          'source_credit_en': 'Edited by FGP editor E.', 'source_credit_he': 'בעריכת העורך', 'content': 'FGP TEXT'},
-        {'id': 8, 'doc_relation': 'Translation', 'language': 'Hebrew',
+        {'id': 8, 'uid': 'fgp:8', 'source': 'fgp', 'is_fgp': True,
+         'doc_relation': 'Translation', 'language': 'Hebrew',
          'source_credit_en': 'Translated by FGP translator T.', 'content': 'FGP TRANSLATION TEXT'},
     ],
 }
@@ -257,7 +260,7 @@ PAGE_CATALOGUE = {**CATALOGUE, SYS_VOLUMES: ('T-S NS 300.1', 'CUL', 'Two volumes
 
 # Shin, dagesh, shin dot, qamats: an order NFC would change. The page keeps it as it is.
 UNNORMALIZED = 'שָּׁ'
-LONG_TEXT = ' '.join(['מלה'] * 1500)   # 5,999 characters, past the API's cap of 4,000
+LONG_TEXT = ' '.join(['מלה'] * 3000)   # 11,999 characters, past the plain pages' cut of 10,000
 TEXTS = {
     P1: f'ויהיו בני\n{UNNORMALIZED} line two\n{HOSTILE} &amp; 1 < 2',
     P2: '',                                   # in the index, with no text

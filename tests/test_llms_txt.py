@@ -50,6 +50,7 @@ PAGE_ADDRESSES = (
     ('GET', '/manuscript/<sys_id>'),
     ('GET', '/manuscript?shelfmark=<shelfmark>'),
     ('GET', '/manuscript/<sys_id>/page/<uid>'),
+    ('GET', '/manuscript/<sys_id>/text'),
     ('GET', '/browse?sys_id=<sys_id>&page=<n>'),
 )
 JSON_ADDRESSES = (
@@ -201,8 +202,12 @@ def test_each_line_says_what_its_address_gives():
     assert 'loosely written shelfmark is resolved' in by_shelfmark
     assert 'One manuscript opens its record; several are listed' in by_shelfmark
     page = _line(text, 'GET', '/manuscript/<sys_id>/page/<uid>')
-    assert "One page's transcription as plain HTML" in page
+    assert "One page's texts as plain HTML" in page
+    assert 'every scholarly edition and translation of the page' in page and 'automatic transcription' in page
     assert 'The record lists each page with its uid' in page
+    whole = _line(text, 'GET', '/manuscript/<sys_id>/text')
+    assert "The whole manuscript's text as plain HTML" in whole
+    assert 'each once, then the automatic transcription page by page' in whole
     browse = _line(text, 'GET', '/browse?sys_id=<sys_id>&page=<n>')
     assert 'with its images' in browse and 'drawn by scripts' in browse
     api_browse = _line(text, 'GET', '/api/browse?sys_id=<sys_id>&page=<n>')
@@ -294,7 +299,7 @@ def test_each_address_in_the_file_answers(outbound):
                     assert response.headers['content-type'].startswith('application/json')
                     assert response.json()['sys_id' if 'details' in path else 'locator']
             asked.add((method, path))
-    assert asked == set(PAGE_ADDRESSES[:3] + JSON_ADDRESSES)
+    assert asked == set(PAGE_ADDRESSES[:4] + JSON_ADDRESSES)
     assert outbound == []
 
 

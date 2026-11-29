@@ -72,8 +72,9 @@ NO_NLI_MARC_LIBRARIES = frozenset({'Oxford'})
 RECORD_DEADLINE_SECONDS = 1.0
 # The shelfmark lookup is one call that passes over the whole index (115-190 ms warm).
 LOOKUP_DEADLINE_SECONDS = 2.0
-# Places in the pool: calls running at once across every request. A record has nine parts.
-POOL_PLACES = 9
+# Places in the pool: calls running at once across every request. A record has ten parts,
+# an Oxford one eleven.
+POOL_PLACES = 11
 LOADING_RETRY_AFTER = '10'
 BUSY_RETRY_AFTER = '5'
 MAX_SHELFMARK_LENGTH = 300
@@ -399,6 +400,88 @@ def _catalogue_html(part) -> str:
     return ''.join(out)
 
 
+def _catalogue_refs_html(part) -> str:
+    """The manuscript's numbers in the printed catalogues, each with its catalogue."""
+    out = ['<section id="catalogue-references"><h2>Catalogue references</h2>', _fgp_line()]
+    if not part.read:
+        out.append(_unread_block())
+    elif not part.value:
+        out.append('<p>No number in a printed catalogue is recorded.</p>')
+    else:
+        items = []
+        for ref in part.value:
+            name = ref.get('cat_acronym') or ref.get('catalog_title') or ''
+            line = f'<bdi>{esc(name)}</bdi>' + (f' {esc(ref["catalog_entry"])}' if ref.get('catalog_entry') else '')
+            work = ', '.join(str(v).strip() for v in (ref.get('catalog_author'), ref.get('catalog_title'))
+                             if v and str(v).strip() and v != name)
+            item = f'<li>{line}' + (f': <bdi>{esc(work)}</bdi>' if work else '') + '</li>'
+            if item not in items:
+                items.append(item)
+        out.append('<ul>' + ''.join(items) + '</ul>')
+    out.append('</section>')
+    return ''.join(out)
+
+
+NEUBAUER_COWLEY = 'Neubauer - Cowley'
+
+
+def _oxford_part_html(sys_id: str, shelfmark: str, part, refs_part) -> str:
+    """An Oxford leaf's part in the Bodleian's catalogue (``manuscript_record.read_oxford_part``):
+    which leaf of which volume the record is, the part that leaf belongs to with the
+    catalogue's description of it, its Neubauer - Cowley number, and the part's leaves."""
+    out = ['<section id="oxford-part"><h2>Its part in the Bodleian catalogue</h2>',
+           '<p>From the Bodleian Libraries&#39; catalogue of its Genizah fragments. There each '
+           'leaf of a volume has its own shelfmark, and a text that runs over several leaves is '
+           'described once, as a part of the volume.</p>']
+    if not part.read:
+        out.append(_unread_block())
+    elif not part.value:
+        out.append('<p>The catalogue data here assigns this leaf to no part.</p>')
+    else:
+        found = part.value
+        name = (f'{found["volume"]}, part {found["number"]}' if found['number'] else found['part_id'])
+        if found['leaf']:
+            out.append(f'<p><bdi>{esc(shelfmark)}</bdi> is leaf {esc(found["leaf"])} of the volume '
+                       f'<bdi>{esc(found["volume"])}</bdi>. It belongs to this part:</p>')
+        numbers = []
+        if refs_part.read:
+            numbers = [str(ref['catalog_entry']).strip() for ref in refs_part.value or []
+                       if ref.get('cat_acronym') == NEUBAUER_COWLEY and ref.get('catalog_entry')]
+        out.append(_dl([
+            ('Part', esc(name)),
+            ('Title of the part', esc(found['title'])),
+            ('Contents of the part', _text(found['contents'])),
+            ('Languages', esc(found['languages'])),
+            ('Provenance', _text(found['provenance'])),
+            ('Number in the Neubauer - Cowley catalogue', esc('; '.join(dict.fromkeys(numbers)))),
+            ('The part in the Bodleian catalogue', _external(found['link'])),
+        ]))
+        leaves = found['leaves']
+        if len(leaves) > 1:
+            links = [f'<bdi>{esc(leaf["shelfmark"] or leaf["sys_id"])}</bdi> (this manuscript)'
+                     if leaf['sys_id'] == sys_id
+                     else _link(_record_href(leaf['sys_id']), leaf['shelfmark'] or leaf['sys_id'])
+                     for leaf in leaves]
+            out.append(f'<p>The part has {len(leaves)} leaves with a record here, in leaf order: '
+                       + ', '.join(links) + '.</p>')
+        elif leaves:
+            out.append('<p>This is the only leaf of the part with a record here.</p>')
+    out.append('</section>')
+    return ''.join(out)
+
+
+def fragment_html(fragment: dict, sys_id: str) -> str:
+    """One fragment of a PGP document: its shelfmark, linked to its record when the catalogue
+    here has one; the manuscript the page is about is marked, not linked."""
+    name = f'<bdi>{esc(fragment.get("shelfmark") or fragment.get("sys_id"))}</bdi>'
+    other = fragment.get('sys_id')
+    if other == sys_id:
+        return name + ' (this manuscript)'
+    if other and catalogue_row(other) is not None:
+        return f'<a href="{esc(_record_href(other))}">{name}</a>'
+    return name
+
+
 def _bibliography_html(part) -> str:
     out = ['<section id="bibliography"><h2>Bibliography</h2>', _fgp_line()]
     if not part.read:
@@ -412,7 +495,7 @@ def _bibliography_html(part) -> str:
     return ''.join(out)
 
 
-def _document_html(part) -> str:
+def _document_html(sys_id: str, part) -> str:
     out = ['<section id="document"><h2>Document (Princeton Geniza Project)</h2>']
     if not part.read:
         out.append(_unread_block())
@@ -420,6 +503,13 @@ def _document_html(part) -> str:
         out.append('<p>No Princeton Geniza Project document is linked to this manuscript.</p>')
     else:
         doc = part.value
+        fragments = doc.get('fragments') or []
+        if len(fragments) > 1:
+            # A join: the document, and the edition of its text, is of all of them together.
+            out.append(f'<p>The document is made of {len(fragments)} fragments: '
+                       + ' + '.join(fragment_html(fragment, sys_id) for fragment in fragments)
+                       + '. Its description and the edition of its text are of the whole '
+                         'document, not of this fragment alone.</p>')
         out.append(_dl([
             ('Document type', esc(doc.get('document_type'))),
             ('Document date', esc(doc.get('doc_date_original'))),
@@ -464,7 +554,12 @@ def _edition_line(row: dict, provider: str) -> str:
     return f'<li>{line}</li>'
 
 
-def _editions_html(pgp, fgp) -> str:
+def _whole_text_href(sys_id: str) -> str:
+    from web.transcription_page import manuscript_text_href
+    return manuscript_text_href(sys_id)
+
+
+def _editions_html(sys_id: str, pgp, fgp) -> str:
     out = ['<section id="editions"><h2>Editions and translations</h2>']
     items = []
     for part, provider, label in ((pgp, 'pgp', 'Princeton Geniza Project editions'),
@@ -474,8 +569,9 @@ def _editions_html(pgp, fgp) -> str:
         else:
             items.extend(_edition_line(row, provider) for row in part.value or [])
     if items:
+        whole = _whole_text_href(sys_id)
         out.append('<p>Scholarly editions and translations of this manuscript&#39;s text, each with '
-                   'its credit. Browse shows their texts.</p><ul>' + ''.join(items) + '</ul>')
+                   f'its credit. Their texts: {_link(whole, whole)}</p><ul>' + ''.join(items) + '</ul>')
     elif pgp.read and fgp.read:
         out.append('<p>No edition or translation is recorded.</p>')
     out.append('</section>')
@@ -491,8 +587,10 @@ def _pages_html(sys_id: str, part, library_code: str = '') -> str:
     else:
         pages = part.value
         count = len(pages)
+        whole = _whole_text_href(sys_id)
         out.append(f'<p>{count} transcribed {"page" if count == 1 else "pages"} in the search index. '
-                   'Each locator names its page; Browse shows its text and image.</p><ol>')
+                   'Each locator names its page; Browse shows its text and image. '
+                   f'The whole text on one page: {_link(whole, whole)}</p><ol>')
         from web.transcription_page import addressable, page_href, page_image_href
         volumes = {page['volume'] for page in pages}
         for page in pages:
@@ -590,7 +688,9 @@ def _links_html(sys_id: str, pages_part, library_part, library_code: str = '') -
         first_uid = next((p['uid'] for p in pages_part.value if p['image_id']), '')
     browse_api = '/api/browse?' + urlencode({'sys_id': sys_id, 'uid': first_uid} if first_uid
                                             else {'sys_id': sys_id, 'p_num': 1})
+    whole = _whole_text_href(sys_id)
     items = [
+        f'<li>The whole text, plain HTML: {_link(whole, whole)}</li>',
         f'<li>Browse, with the images and transcriptions: {_link(_browse_href(sys_id), _browse_href(sys_id))}</li>',
         f'<li>JSON, one page with its text: GET {_link(browse_api, browse_api)}</li>',
         *_nli_links(sys_id, library_code),
@@ -625,11 +725,16 @@ def render_record(record) -> str:
             ('On Browse', _link(_browse_href(sys_id), _browse_href(sys_id))),
         ]),
         '</section>',
+        # An Oxford leaf's part: what the leaf belongs to, before the leaf's own records.
+        (_oxford_part_html(sys_id, record.shelfmark, parts[manuscript_record.OXFORD_PART],
+                           parts['catalogue_refs'])
+         if manuscript_record.OXFORD_PART in parts else ''),
         _domains_html(parts['domains']),
         _catalogue_html(parts['catalogue']),
+        _catalogue_refs_html(parts['catalogue_refs']),
         _bibliography_html(parts['bibliography']),
-        _document_html(parts['document']),
-        _editions_html(parts['pgp_editions'], parts['fgp_editions']),
+        _document_html(sys_id, parts['document']),
+        _editions_html(sys_id, parts['pgp_editions'], parts['fgp_editions']),
         _pages_html(sys_id, parts['pages'], record.library_code),
         _images_html(parts['images']),
         _links_html(sys_id, parts['pages'], parts['library_links'], record.library_code),
@@ -800,6 +905,8 @@ def register_record_routes(app, *, pool: Optional[RecordPool] = None) -> None:
     app.add_api_route(RECORD_PATH, manuscript_lookup_page, methods=['GET'], include_in_schema=False)
     app.add_api_route(RECORD_PATH + '/{sys_id}', manuscript_record_page, methods=['GET'],
                       include_in_schema=False)
-    # Each transcribed page's own page, with its text (PR 3e).
+    # Each transcribed page's own page, with its texts (PR 3e), and the whole manuscript's text.
+    from web.manuscript_text_page import register_text_route
     from web.transcription_page import register_page_route
     register_page_route(app, chosen_pool)
+    register_text_route(app, chosen_pool)

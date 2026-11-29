@@ -133,6 +133,28 @@ def charge_browse(client_ip: str) -> None:
     _daily_budget.check(client_ip)
 
 
+def charge_browse_texts(client_ip: str, texts: int) -> tuple:
+    """Spend the rest of a plain page's cost, and say how much of it was paid: a page with
+    *texts* texts costs that many /api/browse requests, one for each, as the API gives one
+    text a request. The request itself already spent the first (``charge_browse``, which
+    refuses a caller with nothing left). The others are spent here, one by one, until a
+    counter is used up.
+
+    Returns ``(paid, refusal)``: how many of the texts the caller has paid for, the first
+    included, and the APIError that refused the next one (None when all are paid). The page
+    shows *paid* texts and no more, so it never gives a text that sequential API requests
+    would have refused."""
+    wanted = max(0, int(texts))
+    paid = min(1, wanted)
+    while paid < wanted:
+        try:
+            charge_browse(client_ip)
+        except APIError as exc:
+            return paid, exc
+        paid += 1
+    return paid, None
+
+
 # ---------------------------------------------------------------------------
 # Concern #6 — re-export downgrade reader for monkeypatchability.
 # ---------------------------------------------------------------------------

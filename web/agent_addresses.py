@@ -6,7 +6,8 @@ two never name different addresses or describe one differently. Each address is 
 method and its parameters; its words are English (llms.txt, and /ai in English) and Hebrew (/ai
 in Hebrew). The addresses themselves are never translated.
 
-- **The plain pages** (web/record_page.py, web/transcription_page.py) and Browse.
+- **The plain pages** (web/record_page.py, web/transcription_page.py,
+  web/manuscript_text_page.py) and Browse.
 - **The JSON routes:** ``GET /api/browse``, ``GET /api/chatgpt/manuscript-details`` with its
   sections (shared/manuscript_details.py::SECTIONS), and ``POST /api/search`` with the body that
   looks a shelfmark up (docs/SEARCH_API.md).
@@ -56,8 +57,17 @@ PAGES = (
             'אותה רשומה, לפי מספר מדף; גם מספר מדף שנכתב שלא במדויק מזוהה. כתב יד אחד נפתח ברשומה '
             'שלו; כמה כתבי יד מוצגים ברשימה.'),
     Address('GET', '/manuscript/<sys_id>/page/<uid>',
-            "One page's transcription as plain HTML. The record lists each page with its uid.",
-            'התעתיק של דף אחד כ־HTML פשוט. הרשומה מפרטת כל דף עם ה־uid שלו.'),
+            "One page's texts as plain HTML: every scholarly edition and translation of the page, "
+            'and its automatic transcription, each with its credit. The record lists each page with '
+            'its uid.',
+            'הטקסטים של דף אחד כ־HTML פשוט: כל המהדורות המדעיות והתרגומים של הדף, והתעתיק האוטומטי '
+            'שלו, כל אחד עם הקרדיט שלו. הרשומה מפרטת כל דף עם ה־uid שלו.'),
+    Address('GET', '/manuscript/<sys_id>/text',
+            "The whole manuscript's text as plain HTML: its scholarly editions and translations, each "
+            'once, then the automatic transcription page by page. A long manuscript continues on the '
+            'next address the page gives.',
+            'הטקסט של כתב היד כולו כ־HTML פשוט: המהדורות המדעיות והתרגומים שלו, כל אחד פעם אחת, '
+            'ואחריהם התעתיק האוטומטי דף אחר דף. כתב יד ארוך נמשך בכתובת הבאה שהדף נותן.'),
     Address('GET', '/browse?sys_id=<sys_id>&page=<n>',
             'The same manuscript with its images, for a person in a browser. It is drawn by scripts: '
             'a fetcher that runs none gets only a short summary and a link to the record.',

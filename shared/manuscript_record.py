@@ -23,9 +23,12 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
-# The record's parts, in the order the page shows them.
-PART_NAMES = ('domains', 'catalogue', 'bibliography', 'document', 'pgp_editions', 'fgp_editions',
-              'pages', 'images', 'library_links')
+# The parts every record has.
+PART_NAMES = ('domains', 'catalogue', 'catalogue_refs', 'bibliography', 'document', 'pgp_editions',
+              'fgp_editions', 'pages', 'images', 'library_links')
+# A part only an Oxford manuscript has: its part in the Bodleian's catalogue (read_oxford_part).
+OXFORD_PART = 'oxford_part'
+OXFORD_LIBRARY = 'Oxford'
 
 # The PGP document's fields the page shows. Never its transcription: a page's text is on
 # its own page.
@@ -67,6 +70,12 @@ def read_catalogue(sys_id: str) -> dict:
     return _fjms().get_catalog_detail(sys_id, strict=True)
 
 
+def read_catalogue_refs(sys_id: str) -> list:
+    """The manuscript's numbers in the printed catalogues (Neubauer - Cowley, Davis and the
+    others): [{cat_acronym, catalog_author, catalog_title, catalog_entry, is_source}]."""
+    return _fjms().get_catalog_refs(sys_id, strict=True)
+
+
 def read_bibliography(sys_id: str) -> list:
     return _section(sys_id, 'fjms_bibliography')
 
@@ -81,7 +90,24 @@ def read_document(sys_id: str) -> Optional[dict]:
     doc = service.get_document_for_fragment(sys_id, strict=True)
     if not doc:
         return None
-    return {key: doc.get(key) for key in DOCUMENT_FIELDS}
+    found = {key: doc.get(key) for key in DOCUMENT_FIELDS}
+    # A document can be made of several fragments (a join): the record names them.
+    found['fragments'] = document_fragments(service, doc.get('pgpid'))
+    return found
+
+
+def document_fragments(service, pgpid) -> list:
+    """A PGP document's fragments in PGP's order, each once: [{'shelfmark', 'sys_id' (None when
+    PGP's fragment has no record in the catalogue here)}]. Strict."""
+    found, seen = [], set()
+    for row in service.get_fragments_for_document(pgpid, strict=True) if pgpid else ():
+        shelfmark = (row.get('shelfmark') or '').strip()
+        key = row.get('sys_id') or shelfmark
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        found.append({'shelfmark': shelfmark, 'sys_id': row.get('sys_id') or None})
+    return found
 
 
 def read_pgp_editions(sys_id: str) -> list:
@@ -142,13 +168,50 @@ def read_library_links(sys_id: str, meta_mgr) -> list:
     return read(sys_id, meta_mgr)
 
 
+def read_oxford_part(sys_id: str, meta_mgr) -> Optional[dict]:
+    """An Oxford leaf's part in the Bodleian's catalogue (``shared/codicological.py``), or None
+    when the catalogue data assigns the leaf to no part.
+
+    At the Bodleian each leaf of a volume has its own shelfmark (``MS heb. e.25/5`` is leaf 5
+    of the volume), and the catalogue describes a text that runs over several leaves once, as
+    a part of the volume (part 1 of ``MS. Heb. e. 25`` is leaves 1 to 40). So a leaf's own
+    record says little about what it belongs to; this does: the part's name and description,
+    and the part's leaves that have a record here, in leaf order."""
+    from shared.codicological import _oxford_volume_and_folio
+    bank = getattr(meta_mgr, 'csv_bank', None) or {}
+    row = bank.get(sys_id)
+    if row is None:
+        raise SourceUnavailable('catalogue row')
+    codico = getattr(meta_mgr, 'codico_mgr', None)
+    if codico is None or getattr(codico, '_loaded', False) is not True:
+        raise SourceUnavailable('oxford_parts')
+    part_id = codico.get_part_for_folio(sys_id)
+    if not part_id:
+        return None
+    meta = codico.get_part_metadata(part_id) or {}
+    volume, leaf = _oxford_volume_and_folio(row.get('shelfmark') or '')
+    number = part_id.rpartition('/')[2] if '/' in part_id else ''
+    leaves = [{'sys_id': other, 'shelfmark': ((bank.get(other) or {}).get('shelfmark') or '').strip()}
+              for other in codico.get_folios_for_part(part_id)]
+    return {'part_id': part_id, 'volume': volume or part_id.partition('/')[0], 'number': number,
+            'leaf': leaf, 'title': meta.get('title') or '', 'contents': meta.get('contents') or '',
+            'languages': meta.get('languages') or '', 'provenance': meta.get('provenance') or '',
+            'link': meta.get('direct_link') or '', 'leaves': leaves}
+
+
+def is_oxford(sys_id: str, meta_mgr) -> bool:
+    row = (getattr(meta_mgr, 'csv_bank', None) or {}).get(sys_id) or {}
+    return (row.get('library_code') or '').strip() == OXFORD_LIBRARY
+
+
 def readers(sys_id: str, load_browse_map=None, meta_mgr=None) -> dict:
-    """{part name: a call with no arguments that reads it}, in PART_NAMES order. *meta_mgr*:
-    the MetadataManager. The module's functions are looked up when this runs, so a test may
-    replace one."""
+    """{part name: a call with no arguments that reads it}, in PART_NAMES order, and for an
+    Oxford manuscript OXFORD_PART after them. *meta_mgr*: the MetadataManager. The module's
+    functions are looked up when this runs, so a test may replace one."""
     calls = {
         'domains': functools.partial(read_domains, sys_id),
         'catalogue': functools.partial(read_catalogue, sys_id),
+        'catalogue_refs': functools.partial(read_catalogue_refs, sys_id),
         'bibliography': functools.partial(read_bibliography, sys_id),
         'document': functools.partial(read_document, sys_id),
         'pgp_editions': functools.partial(read_pgp_editions, sys_id),
@@ -157,7 +220,10 @@ def readers(sys_id: str, load_browse_map=None, meta_mgr=None) -> dict:
         'images': functools.partial(read_images, sys_id),
         'library_links': functools.partial(read_library_links, sys_id, meta_mgr),
     }
-    return {name: calls[name] for name in PART_NAMES}
+    found = {name: calls[name] for name in PART_NAMES}
+    if is_oxford(sys_id, meta_mgr):
+        found[OXFORD_PART] = functools.partial(read_oxford_part, sys_id, meta_mgr)
+    return found
 
 
 # ---------------------------------------------------------------- the record
@@ -183,7 +249,8 @@ class ManuscriptRecord:
     @property
     def complete(self) -> bool:
         """Every part was read (its value may still be empty)."""
-        return all(self.parts.get(name) is not None and self.parts[name].read for name in PART_NAMES)
+        return (all(self.parts.get(name) is not None for name in PART_NAMES)
+                and all(part.read for part in self.parts.values()))
 
 
 def record_from_row(sys_id: str, row: dict, parts: dict) -> ManuscriptRecord:

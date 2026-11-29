@@ -140,6 +140,7 @@ EXTRACTED_MODULES = [
     "shared/manuscript_record.py",     # 2026-11-27: the plain record page's record (AI traffic PR 3a)
     "shared/nli_circuit_breaker.py",
     "shared/nli_crossref_service.py",
+    "shared/page_texts.py",            # 2026-11-29: every text of a page, for the plain pages
     "shared/nli_fetch.py",
     "shared/parallels_service.py",
     "shared/passage_builder.py",

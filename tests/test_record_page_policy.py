@@ -32,6 +32,7 @@ from web.state import state
 
 RECORD = f'/manuscript/{fx.SYS}'
 PAGE = f'/manuscript/{fx.SYS}/page/{fx.P1}'   # one page's text (PR 3e)
+WHOLE = f'/manuscript/{fx.SYS}/text'         # the whole manuscript's text
 TRAINING = ('GPTBot', 'ClaudeBot', 'CCBot')
 ARCHIVE = 'archive.org_bot'
 UNNAMED = 'SomeNewCrawler/1.0'
@@ -61,6 +62,7 @@ def test_the_record_page_is_refused_to_collecting_crawlers(robots, agent):
     assert not parser.can_fetch(agent, RECORD)
     assert not parser.can_fetch(agent, '/manuscript?shelfmark=T-S%2012.123')
     assert not parser.can_fetch(agent, PAGE)
+    assert not parser.can_fetch(agent, WHOLE)
 
 
 @pytest.mark.parametrize('agent', PERSON)
@@ -69,6 +71,7 @@ def test_the_record_page_is_allowed_to_person_fetchers(robots, agent):
     assert parser.can_fetch(agent, RECORD)
     assert parser.can_fetch(agent, '/manuscript?shelfmark=T-S%2012.123')
     assert parser.can_fetch(agent, PAGE)
+    assert parser.can_fetch(agent, WHOLE)
 
 
 @pytest.mark.parametrize('agent', TRAINING + (ARCHIVE, UNNAMED) + PERSON)
@@ -97,7 +100,7 @@ def test_no_group_opens_with_allow_all_or_breaks_on_an_empty_line(robots):
 
 def test_the_archive_crawlers_are_refused_at_run_time_and_nothing_is_indexed():
     archive_ua = 'Mozilla/5.0 (compatible; archive.org_bot +http://www.archive.org/details/archive.org_bot)'
-    for path in ('/manuscript', RECORD, f'{RECORD}/page/IE1_P1_FL1', PAGE):
+    for path in ('/manuscript', RECORD, f'{RECORD}/page/IE1_P1_FL1', PAGE, WHOLE):
         assert should_block_archive_request(path, archive_ua)
         assert not should_block_archive_request(path, 'Mozilla/5.0 Chrome/149.0')
         assert should_mark_noindex(path)
@@ -171,8 +174,12 @@ def test_a_pages_own_page_sets_no_cookie(stack, monkeypatch, cookie):
             client.get(f'/manuscript/{fx.SYS}/page/{fx.P2}', headers=cookie),     # no text
             client.get(f'/manuscript/{fx.SYS}/page/IE1_P000001_FL1', headers=cookie),
             client.get(f'/manuscript/990000009990205171/page/{fx.P1}', headers=cookie),
+            client.get(WHOLE, headers=cookie),                                    # the whole text
+            client.get(WHOLE + '?from=99', headers=cookie),
+            client.get(WHOLE + '?from=x', headers=cookie),
+            client.get('/manuscript/990000009990205171/text', headers=cookie),
         ]
-    assert [r.status_code for r in responses] == [200, 200, 404, 404]
+    assert [r.status_code for r in responses] == [200, 200, 404, 404, 200, 404, 400, 404]
     for response in responses:
         assert 'set-cookie' not in response.headers, response.request.url
         assert response.headers['cache-control'] == 'no-store'
@@ -186,5 +193,5 @@ def test_ordinary_pages_keep_their_sessions_and_the_record_is_no_cacheable_asset
         response = client.get('/search')
     assert response.headers['set-cookie'].startswith('session=')
     assert seen == [('/search', True)]
-    for path in ('/manuscript', RECORD, PAGE):
+    for path in ('/manuscript', RECORD, PAGE, WHOLE):
         assert not _is_public_cacheable_asset_path(path)

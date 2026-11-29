@@ -532,8 +532,24 @@ async def _wrap_with_timeout(
 
 
 # ---------------------------------------------------------------------------
-# Public entrypoint
+# Public entrypoints
 # ---------------------------------------------------------------------------
+
+async def fetch_browse_page(
+    *,
+    service: BrowsePageProvider,
+    sys_id: str,
+    p_num: Optional[int] = None,
+    volume_ie: Optional[str] = None,
+    fl_id: Optional[str] = None,
+) -> Optional['BrowsePage']:
+    """The page alone, chosen and timed exactly as ``fetch_browse_bundle`` chooses it, with
+    none of the enrichment: for the plain transcription page, which reads the page's
+    scholarly texts itself (shared/page_texts.py). None when no page is found; a read past
+    the core budget raises APIError('core_timeout', 504)."""
+    core_timeout = _read_timeout('SEARCH_API_BROWSE_CORE_TIMEOUT', DEFAULT_BROWSE_CORE_TIMEOUT)
+    return await _fetch_core(service, sys_id, p_num, volume_ie, fl_id, core_timeout)
+
 
 async def fetch_browse_bundle(
     *,

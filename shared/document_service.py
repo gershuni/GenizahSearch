@@ -255,7 +255,7 @@ class PgpService:
             logger.error(f"Error getting documents for fragment {sys_id}: {e}")
             return []
 
-    def get_fragments_for_document(self, pgpid: int) -> List[Dict[str, Any]]:
+    def get_fragments_for_document(self, pgpid: int, *, strict: bool = False) -> List[Dict[str, Any]]:
         """
         Get all fragments for a PGP document, ordered by sequence.
 
@@ -266,6 +266,9 @@ class PgpService:
             List of fragment dicts (id, document_id, sys_id, shelfmark,
             sequence_order, page_info), ordered by sequence_order ASC.
             Returns empty list if not found or on error.
+
+            *strict*: raise when the query fails instead of answering empty (the plain pages, which
+            must tell "one fragment" from "could not read"); a sidecar that is not there still answers empty.
         """
         if not pgpid or not self._conn:
             return []
@@ -278,6 +281,8 @@ class PgpService:
             return [dict(row) for row in cursor]
 
         except Exception as e:
+            if strict:
+                raise
             logger.error(f"Error getting fragments for document {pgpid}: {e}")
             return []
 
