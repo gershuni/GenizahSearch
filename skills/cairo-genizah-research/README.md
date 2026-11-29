@@ -4,6 +4,27 @@ Research Cairo Genizah manuscripts with an AI assistant: search phrases, read
 pages, and find letter-level parallels through the public GenizahSearch API.
 No desktop search application or local corpus is required.
 
+## Other ways in
+
+Not every assistant can run scripts. Two ways need none:
+
+- **Plain pages** (HTML, no scripts, readable by any fetcher):
+  - `https://genizahsearch.com/manuscript?shelfmark=<shelfmark>` looks a shelfmark
+    up exactly (a loosely written one is resolved too); one manuscript opens its
+    record, several are listed.
+  - `https://genizahsearch.com/manuscript/<sys_id>`: the manuscript's record,
+    catalogue and bibliography with their sources, its pages and images.
+  - `https://genizahsearch.com/manuscript/<sys_id>/page/<uid>`: one page's
+    transcription (the record lists each page with its uid).
+  - `https://genizahsearch.com/browse?sys_id=<sys_id>&page=<n>`: the same manuscript
+    with its images, for a person in a browser (drawn by scripts; a fetcher that
+    runs none gets a short summary and a link to the record).
+  - `https://genizahsearch.com/llms.txt` lists these and the JSON addresses.
+- **MCP server** at `https://genizahsearch.com/mcp` (Streamable HTTP, no sign-in):
+  an MCP client (Claude as a connector, ChatGPT, Gemini) gets the same research
+  as tools — search, parallels, page reading with citations, catalogue and
+  bibliography — without this skill's scripts.
+
 ## Requirements
 
 Python 3.10+, the `requests` package (`python -m pip install requests`), and an
@@ -82,6 +103,10 @@ Distribute the ZIP with these instructions. Creating it does not publish it onli
 `CAIRO_GENIZAH_STATE_DIR` can place throttle state in a writable directory if the
 installed folder is read-only. Other options are documented in SKILL.md.
 
+The site allows each address a daily number of requests (search, browse and
+parallels together; manuscript details apart). When one runs out the scripts
+return `daily_limit_reached`: stop and try again after the time it gives.
+
 Automatic text can contain errors. Check significant readings against photographs.
 Catalog descriptions do not prove authorship or publication. Truncation warnings
 mean results are not exhaustive. See [API contract](references/api_contract.md)
@@ -102,3 +127,13 @@ the newer `/api/chatgpt/manuscript-details` endpoint must be deployed. NLI cover
 is limited to the site's existing cache. See SKILL.md and references/api_contract.md
 for source interpretation and missing-data handling. Rebuild the installation ZIP
 to include this new script when distributing an updated skill.
+
+## Editions, catalogue search and manuscript features
+
+`scripts/search.py --sources editions` searches the scholarly editions (FGP, PGP)
+where the site serves them, and `scripts/browse.py --version <edition.version>`
+reads one. `--search-mode catalog` searches what the catalogues say about the
+manuscripts (a hit is a catalogue description, not the manuscript's text).
+`scripts/criteria.py` lists the manuscript features (script, region, lines,
+material, period of copy, ...) that `--criteria-json` filters by. SKILL.md
+explains each.

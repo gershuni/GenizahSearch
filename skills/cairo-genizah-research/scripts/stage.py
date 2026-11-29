@@ -4,7 +4,10 @@ The model in SKILL.md authors 2-4 distinctive phrases from the user's query,
 then invokes `python scripts/stage.py --phrase A --phrase B --phrase C ...`.
 This script:
   1. Calls /api/search once per phrase (sequentially, throttle-respecting).
-  2. Merges results by uid; counts how many phrases each uid matched.
+  2. Merges results by uid (by locator.sys_id for the title, shelfmark and
+     catalog results, which name a manuscript and have an empty uid); counts
+     how many phrases each matched. A text result whose page cannot be told
+     (uid null) is kept as its own candidate, never merged.
   3. Assigns tier A (>=3 phrases), B (2), C (1).
   4. Sorts: phrase count desc, then score desc.
   5. Emits merged candidate list as JSON to stdout.
@@ -18,24 +21,49 @@ import sys
 from typing import Any
 
 try:
-    from .search import call_search
+    from .search import (
+        _METADATA_MODES, SEARCH_MODES, add_text_options, call_search, merge_criteria)
 except ImportError:
     import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + "/..")
-    from scripts.search import call_search  # type: ignore
+    from scripts.search import (  # type: ignore
+        _METADATA_MODES, SEARCH_MODES, add_text_options, call_search, merge_criteria)
 
 
-def merge_results(per_phrase_results: list[list[dict]]) -> list[dict]:
-    """Merge multiple /api/search result lists by uid.
+def _merge_key(item: dict, search_mode: str) -> str | None:
+    """The key results are merged by: the page uid; for a title, shelfmark or
+    catalog result (one per manuscript, `uid` empty), its `locator.sys_id`.
 
-    Each item must carry `uid` (Phase 77 D-13 guarantees populated). Returns
-    merged candidates with `_phrase_count`, `_matched_phrases`, `_tier` set,
-    sorted by phrase count desc then score desc.
+    None for a text result with no uid: a match the server could not place on
+    a page (docs/SEARCH_API.md, `uid`), whose locator is only the manuscript's
+    first page. Two of those in one manuscript may be different places, so
+    they are never merged by sys_id.
+    """
+    uid = item.get("uid")
+    if uid:
+        return uid
+    if search_mode not in _METADATA_MODES:
+        return None
+    sys_id = (item.get("locator") or {}).get("sys_id")
+    return f"sys_id:{sys_id}" if sys_id else None
+
+
+def merge_results(per_phrase_results: list[list[dict]],
+                  search_mode: str = "exact") -> list[dict]:
+    """Merge multiple /api/search result lists by uid (by sys_id for the title,
+    shelfmark and catalog modes, whose results have no uid).
+
+    A text result with no uid that names a manuscript is kept as its own
+    candidate (one phrase), never merged; an item that names nothing is skipped.
+    Returns merged candidates with `_phrase_count`, `_matched_phrases`, `_tier`
+    set, sorted by phrase count desc then score desc.
     """
     by_uid: dict[str, dict] = {}
-    for phrase_results in per_phrase_results:
-        for item in phrase_results:
-            uid = item.get("uid")
+    for p, phrase_results in enumerate(per_phrase_results):
+        for i, item in enumerate(phrase_results):
+            uid = _merge_key(item, search_mode)
+            if not uid and (item.get("locator") or {}).get("sys_id"):
+                uid = f"unplaced:{p}:{i}"
             if not uid:
                 continue
             if uid not in by_uid:
@@ -69,16 +97,22 @@ def stage_search(
     limit: int = 50,
     gap: int = 0,
     filters: dict | None = None,
+    responsa_options: dict | None = None,
+    sources: str | None = None,
+    near_spellings: bool | None = None,
+    include_translations: bool | None = None,
     base_url: str | None = None,
 ) -> dict[str, Any]:
-    """Run /api/search once per phrase; merge by uid.
+    """Run /api/search once per phrase; merge by uid (or sys_id).
 
-    Returns a dict {candidates: [...], errors: [...], phrase_count: N}.
+    Returns a dict {candidates: [...], errors: [...], warnings: [...], phrase_count: N}.
     Errors per-phrase are collected; merging proceeds with whatever succeeded
-    (D-07 per-candidate inline note + continue spirit).
+    (D-07 per-candidate inline note + continue spirit). Each phrase's warnings
+    (results_cut_off, editions_unavailable, ...) are kept with the phrase.
     """
     per_phrase: list[list[dict]] = []
     errors: list[dict] = []
+    warnings: list[dict] = []
     for phrase in phrases:
         response = call_search(
             query=phrase,
@@ -86,15 +120,22 @@ def stage_search(
             limit=limit,
             gap=gap,
             filters=filters,
+            responsa_options=responsa_options,
+            sources=sources,
+            near_spellings=near_spellings,
+            include_translations=include_translations,
             base_url=base_url,
         )
         if "error" in response:
             errors.append({"phrase": phrase, "error": response["error"]})
             per_phrase.append([])
             continue
+        if response.get("warnings"):
+            warnings.append({"phrase": phrase, "warnings": response["warnings"]})
         per_phrase.append(response.get("results", []) or [])
-    merged = merge_results(per_phrase)
-    return {"candidates": merged, "errors": errors, "phrase_count": len(phrases)}
+    merged = merge_results(per_phrase, search_mode)
+    return {"candidates": merged, "errors": errors, "warnings": warnings,
+            "phrase_count": len(phrases)}
 
 
 def _main(argv: list[str] | None = None) -> int:
@@ -107,20 +148,33 @@ def _main(argv: list[str] | None = None) -> int:
     )
     p.add_argument(
         "--search-mode", default="exact",
-        choices=["exact", "variants", "responsa", "title", "shelfmark"],
+        choices=sorted(SEARCH_MODES),
     )
     p.add_argument("--limit", type=int, default=50)
     p.add_argument("--gap", type=int, default=0)
     p.add_argument("--filters-json", default=None)
+    p.add_argument(
+        "--responsa-options-json", default=None, dest="responsa_options_json",
+        help=('JSON responsa_options dict, e.g. \'{"variants":true,"ja":true}\' '
+              '(only with --search-mode responsa)'),
+    )
+    add_text_options(p)
     p.add_argument("--base-url", default=None)
     args = p.parse_args(argv)
     filters = json.loads(args.filters_json) if args.filters_json else None
+    filters = merge_criteria(filters, args.criteria_json)
+    responsa_options = (json.loads(args.responsa_options_json)
+                        if args.responsa_options_json else None)
     result = stage_search(
         phrases=args.phrase,
         search_mode=args.search_mode,
         limit=args.limit,
         gap=args.gap,
         filters=filters,
+        responsa_options=responsa_options,
+        sources=args.sources,
+        near_spellings=args.near_spellings,
+        include_translations=args.include_translations,
         base_url=args.base_url,
     )
     json.dump(result, sys.stdout, ensure_ascii=False)

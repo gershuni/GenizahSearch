@@ -29,13 +29,22 @@ import requests
 # Support both package import and direct script invocation.
 try:
     from . import _config, throttle
+    from .search import filter_conflict
 except ImportError:
     import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import _config, throttle  # type: ignore
+    from search import filter_conflict  # type: ignore
 
 # Parallels endpoint uses `mode` (not `search_mode` — Phase 81A D-07)
 PARALLELS_MODES = {"exact", "variants", "fuzzy"}
+METHODS = ("chunk", "passage")
+SORTS = ("fused", "best_match", "witness_count")
+BOUNDARY_MODES = ("full", "boundary", "combined")
+LIBRARY_FILTER_MODES = ("include", "exclude")
+# The longest composition text the server takes, counted after stripping (400
+# composition_too_long; empty, 400 composition_required). Kept equal by the drift guard.
+COMPOSITION_LENGTH_CAP = 20000
 
 
 def call_parallels(
@@ -85,6 +94,21 @@ def call_parallels(
                 "message": f"unknown mode '{mode}'; valid: {sorted(PARALLELS_MODES)}",
             }
         }
+    conflict = filter_conflict(filters)
+    if conflict:
+        return {"error": conflict}
+    if witnesses is None:
+        # Counted after stripping, as the server counts it; a refused request
+        # still spends the daily budget.
+        stripped = (text or "").strip()
+        if not stripped:
+            return {"error": {"code": "composition_required",
+                              "message": ("text is required and cannot be empty after "
+                                          "stripping whitespace")}}
+        if len(stripped) > COMPOSITION_LENGTH_CAP:
+            return {"error": {"code": "composition_too_long",
+                              "message": (f"text exceeds cap (max {COMPOSITION_LENGTH_CAP} "
+                                          f"chars; submitted {len(stripped)})")}}
 
     url = _config.resolve_base_url(base_url) + "/api/parallels"
     # NOTE: parallels uses `mode` (not `search_mode`) per 81A D-07
@@ -148,9 +172,9 @@ def _main(argv: list[str] | None = None) -> int:
     text_src.add_argument(
         "--witnesses-file", help="UTF-8 JSON array of witnesses (passage only; replaces text)",
     )
-    p.add_argument("--method", choices=["chunk", "passage"], default="chunk",
+    p.add_argument("--method", choices=METHODS, default="chunk",
                    help="passage = letter-level search; chunk = legacy word chunks")
-    p.add_argument("--sort", choices=["fused", "best_match", "witness_count"])
+    p.add_argument("--sort", choices=SORTS)
     text_src.add_argument(
         "--text-file",
         default=None,
@@ -181,7 +205,7 @@ def _main(argv: list[str] | None = None) -> int:
         "--boundary-mode",
         default=None,
         dest="boundary_mode",
-        choices=["full", "boundary", "combined"],
+        choices=BOUNDARY_MODES,
         help="Boundary mode for combined search",
     )
     p.add_argument(
@@ -202,7 +226,7 @@ def _main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--library-mode",
         default=None,
-        choices=["include", "exclude"],
+        choices=LIBRARY_FILTER_MODES,
         dest="library_mode",
         help=(
             "How --library / filters.library is applied: 'include' (the effective "

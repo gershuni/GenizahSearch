@@ -60,7 +60,7 @@ def run_smoke(base_url: str | None = None, query: str = "ויאמר") -> int:
             base_url=base_url,
         )
         if "error" in b and first.get("uid"):
-            b = call_browse(uid=first["uid"], base_url=base_url)
+            b = call_browse(sys_id=loc.get("sys_id"), uid=first["uid"], base_url=base_url)
         ok2, msg2 = _check("browse", b, ["schema_version", "source", "locator", "text_source"])
         report.append(msg2)
         all_pass = all_pass and ok2

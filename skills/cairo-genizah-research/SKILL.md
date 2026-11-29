@@ -39,6 +39,14 @@ connectivity in the actual account. API-hosted runtime capabilities vary.
 Read [README.md](README.md) for installation. Resolve scripts relative to this
 installed SKILL.md, without assuming a checkout or Claude-specific variables.
 
+**Other ways in, no scripts needed.** One manuscript can be read as plain HTML:
+`https://genizahsearch.com/manuscript?shelfmark=<shelfmark>` (exact lookup),
+`/manuscript/<sys_id>` (record, catalogue, bibliography, pages) and
+`/manuscript/<sys_id>/page/<uid>` (one page's transcription);
+`https://genizahsearch.com/llms.txt` lists them. A client with MCP can use the
+server at `https://genizahsearch.com/mcp` for the same research without scripts.
+Use these when the runtime cannot run Python.
+
 ## Configuration (D-09 — env wins over CLI)
 
 | Variable | Default | Purpose |
@@ -62,7 +70,18 @@ overrides quietly redirect to production. Document loudly when both are set.
      search → use `scripts/parallels.py --method passage` (letter-level).
    - Otherwise → text query → use `scripts/stage.py` (staged phrase discovery).
    - User explicitly asks for a shelfmark resolution → use `scripts/search.py`
-     with `--search-mode shelfmark`.
+     with `--search-mode shelfmark`. It matches the **beginning** of a shelfmark
+     (`T-S 12` finds `T-S 12.1`, `T-S 12.123`, ...), in shelfmark order, the one
+     asked for first when it exists: compare each result's `shelfmark` with the
+     shelfmark asked for before treating it as the answer.
+   - `--search-mode title` searches **catalogue titles**, not the text: a poem's
+     or a letter's opening words are searched with `exact` or `variants`.
+   - What a catalogue says about manuscripts (a scribe, a place, a subject, an
+     English description) → `--search-mode catalog` (see "Catalogue search").
+   - Search levels: `exact` (whole words as typed), `variants` (the website's
+     Basic level), `fuzzy` (near spellings; slowest). The Extended level
+     (`variants_extended`) runs only as a background job, which these scripts do
+     not use; the Maximum level is not offered. Say so if the user asks for them.
 
 2. **Staged phrase discovery (text queries):**
    - Extract 2–4 distinctive phrases from the user's query. Choose phrases that
@@ -71,40 +90,63 @@ overrides quietly redirect to production. Document loudly when both are set.
      where applicable.
    - Run `python scripts/stage.py --phrase "P1" --phrase "P2"
      --phrase "P3" --search-mode exact --limit 50`. The script fans out one
-     /api/search call per phrase, merges by uid, assigns Tier A/B/C, and emits
-     JSON to stdout.
+     /api/search call per phrase, merges by uid (by `locator.sys_id` for title,
+     shelfmark and catalog results, whose uid is empty), assigns Tier A/B/C, and
+     emits JSON to stdout. A text match the server could not place on a page
+     (`uid` null) stays its own candidate, never merged with another.
    - If the user has a Responsa-corpus query, use `--search-mode responsa` and
      optionally pass `--responsa-options-json '{"variants":true,"ja":true}'`.
+   - The output keeps each phrase's `warnings`. `results_cut_off` means the search
+     stopped early (its candidate or time limit) and more may exist: `total` is
+     then a lower bound. Say so when reporting a count or a list of witnesses.
 
 3. **Top-N drill-down (default top 10):**
    - Take the first `GENIZAH_TOP_N` (default 10) merged candidates.
-   - For each, call `python scripts/browse.py --sys-id <SID> --p-num <N> --volume-ie <IE>`.
-     Prefer the returned locator: `--sys-id <SID> --p-num <N> --volume-ie <IE>`.
-     Page numbers are 1-based. UID-only lookup can fail on some deployments;
-     never invent a UID from a shelfmark.
-   - The browse response carries `text`, `text_source`, `metadata` (PGP/FJMS/NLI),
-     and `image` (url, sources). The skill MUST handle errors per "Error
-     handling" below — do not crash on a single failed candidate.
+   - `--sys-id` is always required (`locator.sys_id`, digits only); copy every value
+     from the result. Page numbers are 1-based. Never invent a UID from a shelfmark.
+     `--uid` takes only a page's uid, `IE<N>_P<M>_FL<K>`; browse.py refuses any
+     other, as the server does. By the kind of result:
+     - A page (`uid` `IE…_P…_FL…`): `python scripts/browse.py --sys-id <SID> --uid <UID>`.
+       A result whose `uid` is some other id: `--p-num <N> --volume-ie <IE>` from its
+       `locator`.
+     - A title, shelfmark or catalog result (`uid` empty) names only the manuscript:
+       `--sys-id <SID>` alone opens its first page.
+     - A text result with `uid` null: `--sys-id <SID> --p-num <N> --volume-ie <IE>`.
+       That page may only stand in for a match the server could not place on a page
+       (`locator` is then the manuscript's first page). If the browsed text does not
+       contain the matched phrase, do not cite it as evidence: ground the
+       justification in the search `snippet` alone and say the page was not identified.
+     - An edition result (see "Scholarly editions"): `--sys-id <SID> --version
+       <edition.version>`, adding `--uid <UID>` only when `page_identified` is true and
+       the uid is a page's. Without it the page is the edition's own, or page 1 with
+       `page_not_identified` (when `page_identified` is false the uid is the edition's).
+   - The browse response carries `text`, `text_source`, `library`, `metadata`
+     (PGP/FJMS/NLI), and `image` (url, sources). The skill MUST handle errors per
+     "Error handling" below — do not crash on a single failed candidate.
 
 4. **Compose justifications GROUNDED IN BROWSE TEXT:**
    - For each successful candidate, write a 1–2 sentence justification that
      cites specific words/phrases from the browse `text` field.
-   - **CRITICAL (R9 mitigation):** if `text_source != "pgp_transcription"`, the
+   - **CRITICAL (R9 mitigation):** if `text_source` is `snippet` or `none`, the
      justification MUST be solely about how the matched phrase appears in the
      snippet — never invent surrounding context. The honesty annotation is your
      safety net but is NOT a license to extrapolate.
    - The skill's `format_output.honesty_annotation(browse_response)` returns the
      exact text to append; ALWAYS append its return value.
 
-5. **R2 mapping — text_source values (locked):**
-   - The Phase 79 API enum is `pgp_transcription | snippet | none`. There is NO
-     `'full'` value, despite REQUIREMENTS.md SKILL-04's prose mentioning `'full'`.
-   - Treat `text_source == "pgp_transcription"` as the equivalent-of-full case
-     (no annotation).
-   - Treat `snippet` and `none` as triggering the annotation `"(full text
-     unavailable; based on snippet of N chars)"`.
-   - The `_FULL_TEXT_SOURCE` constant in `scripts/format_output.py` enforces this
-     mapping; do not duplicate the check in your prose.
+5. **text_source values:**
+   - The API has five values: `pgp_transcription | snippet | none | fgp_edition |
+     pgp_edition`. There is no `'full'` value.
+   - Full text, no annotation: `pgp_transcription` (a Princeton Geniza Project
+     edition; keep `metadata.pgp.transcription_source`), and `fgp_edition` /
+     `pgp_edition` (the scholarly edition named by `--version`, whole; credit it
+     with `edition.credit` verbatim).
+   - `snippet` (part of the automatic transcription) and `none` (no text) trigger
+     the annotation `"(full text unavailable; based on snippet of N chars)"`.
+     Infer nothing unseen; for `none`, report that no text is available.
+   - The `_FULL_TEXT_SOURCES` set in `scripts/format_output.py` enforces this
+     mapping (an unknown value is treated as a snippet); do not duplicate the check
+     in your prose. Disclose `text_truncated`.
 
 6. **Apply known-witness policy if user provided `known_witnesses[]`:**
    - Default policy: `flag` (mark with `known_witness: true`, keep in list).
@@ -112,8 +154,9 @@ overrides quietly redirect to production. Document loudly when both are set.
    - `scripts/format_output.apply_known_witness_policy(candidates, known_uids,
      policy)` does this. Use Tier-1 `normalize_shelfmark.normalize` to canonicalize
      user-supplied shelfmarks; for shelfmarks that don't match any candidate's
-     normalized form, optionally call `/api/search?search_mode=shelfmark&query=<S>`
-     (Tier 2 — costs one extra search-bucket token per unresolved witness).
+     normalized form, optionally run `scripts/search.py --query "<S>" --search-mode
+     shelfmark` (Tier 2 — `POST /api/search`; one extra search request per
+     unresolved witness, counted in the daily budget).
 
 7. **Render output (Markdown by default):**
    - Pass the enriched candidate list to `scripts/format_output.render_markdown`.
@@ -128,33 +171,54 @@ When ANY script invocation returns `{"error": {"code": ..., "message": ...}}`:
   `"browse failed: manuscript page not found"`.
 - **Do NOT retry** (D-08 — no retry logic in v7.10).
 - **Do NOT crash** the conversation. Continue processing remaining candidates.
-- Surface 429 `Retry-After` value in the inline note when present.
+- Surface the `Retry-After` value (429 and 503) in the inline note when present.
 - Tally success/failure counts for the summary line.
+- A failure is never "no matches": report it as a failure.
 
-Error code → plain-text mapping:
+Error code → plain-text mapping (codes from the server's error list; the
+details script's own codes are under "Catalog, bibliography and source credits"):
 
 | Server error code | Inline note |
 |-------------------|-------------|
 | `rate_limited` | `rate-limited (retry-after Ns)` — N from Retry-After |
-| `core_timeout` | `core timeout — search backend hung` |
+| `daily_limit_reached` | `daily request budget for this address reached (retry-after Ns)` — **stop all requests to that endpoint group and report it** (see "Throttle") |
+| `search_busy` | `search queue full (retry-after Ns)` — exact/title/shelfmark/responsa/catalog |
+| `heavy_search_busy` | `heavy-search queue full (retry-after Ns)` — variants/fuzzy/chunk parallels |
+| `passage_search_busy` | `passage-matching queue full (retry-after Ns)` |
+| `core_timeout` | `core timeout — search did not finish within the server's limit; narrow the query` |
+| `research_worker_stopped` | `the search worker stopped — failed, not zero results` |
 | `manuscript_page_not_found` | `manuscript page not found for this locator` |
 | `locator_conflict` | `locator validation failed (uid + sys_id mismatch)` |
-| `invalid_request` | `invalid request body — server rejected` |
-| `invalid_combination` | `invalid field combination` (e.g. responsa_options with non-responsa mode) |
-| `invalid_filter_value` | `unknown filter value` |
+| `edition_not_found` | `no such edition of this manuscript — take version and sys_id from the same result` |
+| `editions_unavailable` | `scholarly editions are not searched on this server` |
+| `catalog_unavailable` | `catalogue search is not served on this server` |
+| `background_job_required` | `this level runs only as a background job` (variants_extended) |
+| `invalid_request` | `invalid request — server rejected` (also a shelfmark sent as sys_id) |
+| `invalid_combination` | `invalid field combination` (e.g. responsa_options with non-responsa mode, near_spellings outside catalog/title, sources with title/shelfmark/catalog) |
+| `limit_too_high` | `limit above the mode's maximum` |
+| `unresolvable_filter_value` | `unknown filter value — copy values from criteria.py or the API docs` |
 | `filter_vocabulary_unavailable` | `filter vocabulary not loaded — try without filters` |
 | `filter_unavailable` | `filters could not be applied right now — retry later, or try without filters` |
 | `query_required` | `query field empty` |
 | `query_too_long` | `query exceeds 1000 chars` |
+| `responsa_unsupported_star` | `this * pattern is not searched (a word of * only, or * with punctuation)` |
+| `responsa_query_too_large` | `Responsa query expands too far — fewer alternatives or words` |
 | `composition_required` | `composition text empty` |
 | `composition_too_long` | `composition exceeds 20000 chars` |
+| `passage_unavailable` | `letter-level passage matching unavailable — never substitute chunk silently` |
+| `passage_multi_witness_unavailable` | `multi-witness passage search unavailable` |
+| `passage_option_unsupported` | `chunk option sent with passage method` |
+| `passage_scope_unsupported` | `passage index has no Local-library records` |
+| `witnesses_require_passage_method` / `witnesses_and_text_conflict` / `witnesses_required` / `too_many_witnesses` / `witness_too_long` / `sort_requires_multi_witness` | `witness input rejected: <message>` |
+| `disabled` / `localhost_only` | `the API is switched off or local-only on this server` |
+| `internal_error` | `server error — failed, not zero results` |
 | other / unknown | `request failed: <code> — <message>` |
 
 ## Throttle (SKILL-06)
 
 All scripts share `scripts/throttle.py` with independent token buckets:
-`search`, `browse`, `parallels` (default 96 rpm, burst 5), and `details`
-(at most 24 rpm, burst 1). State
+`search`, `browse`, `parallels` (default 96 rpm, burst 5), `details` and
+`criteria` (at most 24 rpm, burst 1). State
 persists in `state/throttle.json` under a file lock. You do not call the
 throttle directly — every endpoint script acquires its bucket internally.
 
@@ -163,6 +227,16 @@ is ~3 search calls + ~10 browse calls = ~13 requests. Comfortably under the
 server's 120 rpm per bucket. A heavier query (5 phrases + top-25 + tier-2
 shelfmark resolution for 3 known witnesses) is ~5 + 25 + 3 = ~33 requests
 spread across two buckets — still safe with throttle pacing.
+
+**Daily budgets.** The server also counts requests per address over a trailing
+24 hours: one budget shared by search, browse and parallels (2,000 by default;
+`limits.daily_requests_per_address` in `GET /api/capabilities`), and a separate
+one for manuscript details (2,000; the plain `/manuscript` record page spends it
+too). Every request that reaches the check counts, including one refused as
+invalid or busy. Over it, 429 `daily_limit_reached` with a `Retry-After` of up to
+a day. The throttle cannot pace around a daily budget: on `daily_limit_reached`,
+stop calling that endpoint group, report what was done and what was not, and give
+the Retry-After. Never loop. Bulk access is a conversation with the maintainers.
 
 ## Letter-level composition matching
 
@@ -193,6 +267,72 @@ options, multi-witness inputs, and response warnings.
   against photographs. For image-checked work retain API provenance in research
   notes and explain the additional checking.
 
+## Scholarly editions
+
+Where the server searches the scholarly editions (FGP and PGP transcriptions), a
+text search (every mode but `title`, `shelfmark` and `catalog`) reads them as well
+as the automatic transcriptions. `--sources all` (the server's default there),
+`--sources editions` (editions only) or `--sources automatic` (as before) choose.
+`all`/`editions` are refused with `title`, `shelfmark` and `catalog`.
+
+- With editions, results are **one per page**. Each adds `sources` (what matched:
+  `automatic`, `fgp_edition`, `pgp_edition`), `edition` (the best member's
+  edition record, null when the automatic transcription leads), `members` (every
+  matching text of the page, each with its own snippet and locator) and
+  `page_identified` (false: an edition hit whose page could not be named;
+  `locator.p_num` is then null).
+- Read an edition with `browse.py --sys-id <locator.sys_id> --version
+  <edition.version>` (`fgp:<id>` / `pgp:<id>`), both from the same result, adding
+  `--uid` only when `page_identified` is true and the uid is a page's
+  (`IE<N>_P<M>_FL<K>`; when false the uid is the edition's). The
+  text is that edition's own, whole (`text_source` `fgp_edition` / `pgp_edition`);
+  credit it with `edition.credit` verbatim. Without a page locator the page is the
+  edition's own, or page 1 with the warning `page_not_identified`.
+- Where the editions are not searched, `--sources all` is answered from the
+  automatic transcriptions with the warning `editions_unavailable`, and
+  `--sources editions` / `--version` fail with `editions_unavailable`. The
+  warning `editions_skipped` means the editions could not be searched this time.
+
+## Catalogue search
+
+`--search-mode catalog` searches the **catalogue records' text**, not the
+manuscripts': FJMS titles, descriptions and full entries, PGP descriptions and
+library titles, in Hebrew and English with their automatic translations. Every
+word must be in one record; quoted words are a phrase; a Hebrew word also matches
+after the common prefixes. One result per manuscript, adding `catalogue_source`
+(`fjms`, `pgp`, `libraries`), `catalogue_field`, `automatic_translation` and
+`near_spelling`.
+
+- **A catalogue hit says what a catalogue calls a manuscript, never what it reads.**
+  Report it as a catalogue description, with its source; browse the page before
+  saying the text contains anything.
+- `--near-spellings` (catalog and title) adds plene/defective Hebrew spellings and
+  Latin-letter words one or two letters different; `--no-translations` (catalog
+  only) leaves the automatic translations out.
+- Served only where `GET /api/capabilities` lists `catalog` in `search_modes`;
+  elsewhere `catalog_unavailable`.
+
+## Manuscript features (filters)
+
+Script style and region, language, vocalization, columns, lines, physical status,
+material, attributes, period of copy and measured sizes go in `filters.criteria`.
+List the keys and values first, then copy them exactly:
+
+```bash
+python scripts/criteria.py --keys-only
+python scripts/criteria.py --criterion style --criterion region
+python scripts/search.py --query "ברוך" --criteria-json '{"style":{"values":["Square"]},"period":{"min":1000,"max":1200}}'
+```
+
+Lists take `{"values": [...], "mode": "only"|"except", "source": ...}`, ranges
+`{"min", "max", "not_recorded", "source"}`; `source` (`either`, `catalogue`,
+`measured`) only where the criterion lists `sources`. Entries combine with AND. A
+value the list does not give is `unresolvable_filter_value`; a criterion this
+server cannot answer is `filter_unavailable` (the request is never run without
+it). `materials` / `date_from` / `date_to` beside `criteria.material` /
+`criteria.period` is `invalid_combination`. If a feature cannot be filtered, say
+so, then judge it from returned metadata and text.
+
 ## Examples
 
 Run from the installed skill directory or use absolute script paths:
@@ -203,11 +343,15 @@ python scripts/parallels.py --method passage --text-file passage.txt
 python scripts/parallels.py --method passage --witnesses-file witnesses.json --sort fused
 python scripts/parallels.py --method chunk --text-file passage.txt --mode variants
 python scripts/search.py --query "ENA 1628.38" --search-mode shelfmark --limit 5
+python scripts/search.py --query "סעדיה גאון" --search-mode catalog --near-spellings
+python scripts/search.py --query "זכרינו לחיים" --search-mode exact --sources editions
 python scripts/browse.py --sys-id 990053090560205171 --p-num 2 --volume-ie IE149740278 --text-cap 10000
+python scripts/browse.py --sys-id RETURNED_SYS_ID --version RETURNED_EDITION_VERSION
 ```
 
 Search and parallels support library inclusion/exclusion via `--library CUL,JTS`
-and `--library-mode include|exclude`.
+and `--library-mode include|exclude`, and manuscript features via `--filters-json`
+(`criteria` key); search and stage also take `--criteria-json`.
 
 ## Catalog, bibliography and source credits
 
@@ -226,9 +370,19 @@ The script requests one page only. Follow `next_offset` with the same snapshot;
 null ends that section. Read [references/api_contract.md](references/api_contract.md)
 for sections, availability states and error handling. The `details` throttle bucket
 is separate, capped at 24 requests/minute with burst 1; respect server Retry-After.
+Details have their own daily budget (see "Throttle"): fetch only the sections you need.
 
 Preserve publication authors, titles, page references, catalog sources and
 mention/edition/translation roles. Match credits to the document/page actually
 used; browse's PGP transcription_source credits the selected text. Local empty or
 uncached results do not establish absence, and references alone do not prove the
 exact passage was published. Preserve these credits inside generated research files.
+
+Credit whoever made the text quoted: a PGP transcription with
+`metadata.pgp.transcription_source`; an edition read with `--version` with
+`edition.credit` verbatim; the automatic transcription (`text_source` `snippet`,
+and search snippets) with this citation, unchanged:
+Stoekl Ben Ezra, D., Bambaci, L., Kiessling, B., Lapin, H., Ezer, N., Lolli, E., Rustow, M., Dershowitz, N., Kurar Barakat, B., Gogawale, S., Shmidman, A., Lavee, M., Siew, T., Raziel Kretzmer, V., Vasyutinsky Shapira, D., Olszowy-Schlanger, J., & Gila, Y. (2025). MiDRASH Automatic Transcriptions. Zenodo. https://doi.org/10.5281/zenodo.17734473
+Credit Dicta Genizah Search (https://genizahsearch.com) with the retrieval date.
+Never credit an AI translation or analysis to a scholar; if provenance is absent,
+say so.

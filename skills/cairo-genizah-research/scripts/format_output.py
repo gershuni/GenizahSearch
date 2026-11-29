@@ -10,34 +10,52 @@ Three public functions:
   known-witness flag, matching phrases, justification, browse URL,
   image URL or '(no image available)').
 
-R2 mapping (locked): REQUIREMENTS.md SKILL-04 says `text_source != 'full'`
-triggers honesty annotation. The locked Phase 79 D-10 API enum is
-`pgp_transcription | snippet | none` — there is NO 'full' value. This module
-treats `text_source == 'pgp_transcription'` as the equivalent-of-full value;
-every other value triggers the annotation. See Plan 01's
-test_honesty_annotation_maps_pgp_transcription_as_full_per_R2.
+text_source mapping: the API has no 'full' value. Its values are
+`pgp_transcription | snippet | none | fgp_edition | pgp_edition`
+(docs/SEARCH_API.md, "`text_source` enum"). A PGP transcription and a named
+scholarly edition (`GET /api/browse?version=`, the last two) are full text;
+`snippet`, `none` and any value this module does not know trigger the
+annotation.
 """
 from __future__ import annotations
 import json
 from typing import Iterable
 
-# Phase 79 D-10 enum value treated as "full text available".
-# REQUIREMENTS.md SKILL-04 prose says 'full'; this is the canonical R2 mapping.
-_FULL_TEXT_SOURCE = "pgp_transcription"
+# The text_source values that mean the text shown is a whole transcription or
+# edition rather than a snippet of the automatic transcription.
+_FULL_TEXT_SOURCES = frozenset({"pgp_transcription", "fgp_edition", "pgp_edition"})
+# The values that are not: part of the automatic transcription, or no text. Every
+# value the API documents is in exactly one of the two sets
+# (tests/test_skill_api_drift.py); an unknown one is treated as a snippet.
+_SNIPPET_TEXT_SOURCES = frozenset({"snippet", "none"})
+
+
+def _library_name(candidate: dict) -> str | None:
+    """The library of a search, parallels or browse item: `library: {code, name}`.
+
+    No search or parallels item has a `metadata` key, so the library is never
+    read from there (docs/SEARCH_API.md, "Response item fields").
+    """
+    library = candidate.get("library")
+    if isinstance(library, dict):
+        return library.get("name") or library.get("code") or None
+    if isinstance(library, str) and library:
+        return library
+    return None
 
 
 def honesty_annotation(browse_response: dict) -> str:
     """Return one or both honesty disclaimers, joined by space, or empty string.
 
     Triggers:
-    - text_source != 'pgp_transcription' → '(full text unavailable; based on snippet of N chars)'
+    - text_source not in _FULL_TEXT_SOURCES → '(full text unavailable; based on snippet of N chars)'
     - image.url is None AND image.sources is empty → '(no image available)'
 
     Both can fire on the same response.
     """
     parts: list[str] = []
     text_source = (browse_response or {}).get("text_source", "none")
-    if text_source != _FULL_TEXT_SOURCE:
+    if text_source not in _FULL_TEXT_SOURCES:
         text = (browse_response or {}).get("text", "") or ""
         n = len(text)
         parts.append(f"(full text unavailable; based on snippet of {n} chars)")
@@ -86,7 +104,7 @@ def render_markdown(candidates: list[dict], base_url: str = "https://genizahsear
     """Render ranked candidates as Markdown per SC-2 schema.
 
     Each candidate must have: uid, locator, score (or aggregate_score),
-    shelfmark, title, metadata (library, library_name), _tier, _matched_phrases,
+    shelfmark, title, library ({code, name}), _tier, _matched_phrases,
     _justification (added by the model from SKILL.md instructions),
     _browse_response (so we can compute honesty + image URL).
     """
@@ -94,8 +112,8 @@ def render_markdown(candidates: list[dict], base_url: str = "https://genizahsear
     lines.append(f"# Cairo Genizah candidates — {len(candidates)} result(s)\n")
     for i, c in enumerate(candidates, 1):
         shelfmark = c.get("shelfmark", "(unknown shelfmark)")
-        md = c.get("metadata") or {}
-        library = md.get("library_name") or md.get("library", "(unknown library)")
+        library = (_library_name(c) or _library_name(c.get("_browse_response") or {})
+                   or "(unknown library)")
         title = c.get("title", "")
         tier = c.get("_tier", "?")
         known_flag = " known witness" if c.get("known_witness") else ""
@@ -132,7 +150,7 @@ def render_json(candidates: list[dict], base_url: str = "https://genizahsearch.c
         out.append({
             "uid": c.get("uid"),
             "shelfmark": c.get("shelfmark"),
-            "library": (c.get("metadata") or {}).get("library_name"),
+            "library": _library_name(c) or _library_name(browse_resp),
             "title": c.get("title"),
             "tier": c.get("_tier"),
             "known_witness": c.get("known_witness", False),

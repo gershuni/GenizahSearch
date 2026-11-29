@@ -7,13 +7,36 @@ Interactive schemas: https://genizahsearch.com/api/docs
 ## Requests
 
 - POST /api/search: `query`, `search_mode` (exact, variants, fuzzy, responsa,
-  title, shelfmark), `limit`, optional `gap`, `filters`, `responsa_options`.
+  title, shelfmark, catalog), `limit`, optional `gap`, `filters`, `responsa_options`,
+  `sources`, `near_spellings`, `include_translations`.
   Use search.py or stage.py; parallels uses `mode`, not `search_mode`.
-- GET /api/browse: use the returned `locator.sys_id`, `p_num` (1-based), and
-  `volume_ie`. Use browse.py, with `--text-cap 10000` for detailed reading.
-  Do not construct UIDs from shelfmarks. UID-only lookup can fail on deployments.
-- GET /api/capabilities: check `features.passage`, `features.passage_multi_witness`,
-  `parallels.methods`, `parallels.max_witnesses`, and live limits/timeouts.
+  `variants_extended` (the website's Extended level) runs only as a background job
+  (`POST /api/search/jobs`; synchronous: 400 `background_job_required`), which these
+  scripts do not use. `title` searches catalogue titles, not text; `shelfmark`
+  matches the beginning of a shelfmark, in shelfmark order: compare each result's
+  shelfmark with the one asked for. `gap` must be 0 for title, shelfmark, catalog,
+  and at most 10 for exact, variants, fuzzy; responsa takes any gap.
+  `responsa_options` (responsa only): `variants`, `ja` (Judeo-Arabic),
+  `flex_spacing`, `bidirectional`, all false by default.
+- `filters` (search and parallels; unknown keys 400 `invalid_request`, unknown
+  values 400 `unresolvable_filter_value`): `library` (codes such as CUL, JTS) with
+  `library_filter_mode` (`include` default, `exclude`); `domains`, `authors`,
+  `works` (FJMS labels); `criteria` (manuscript features, below); `materials`
+  (catalogue values such as Paper, Vellum) and `date_from` / `date_to` (years CE of
+  the period of copy), which are read as `criteria.material` / `criteria.period`.
+- GET /api/browse: `sys_id` is required (`locator.sys_id`, digits only; a
+  shelfmark is a 400 whose message gives `/manuscript?shelfmark=`). Name the page
+  with `uid` (a page's, `IE<N>_P<M>_FL<K>` with M >= 1, surrounding spaces ignored;
+  any other is 400 `locator_conflict`: use the result's `p_num` and `volume_ie`),
+  or `p_num` (1-based) with `volume_ie`, or `fl_id`; none opens page 1.
+  `version` reads a scholarly edition. `text_cap` (100..10000, default 4000) caps
+  the text. Use browse.py, with `--text-cap 10000` for detailed reading. Do not
+  construct UIDs from shelfmarks: copy them.
+- GET /api/capabilities: check `search_modes` (catalog is listed only where served),
+  `features.passage`, `features.passage_multi_witness`, `parallels.methods`,
+  `parallels.max_witnesses`, and live `limits` (including
+  `daily_requests_per_address`) and `timeouts`.
+- GET /api/criteria: the manuscript features `filters.criteria` accepts (criteria.py).
 
 ## Letter-level parallels
 
@@ -58,8 +81,13 @@ values >=50 cannot filter the engine's top-50 per-chunk retrieval.
 Search and parallels return source, generated_at, results, count, total,
 warnings, and request (effective options, not a literal input echo). Browse
 instead has locator, text, text_source, text_truncated, metadata, and image;
-it has no results/count/request. Library attribution is `library: {code, name}`.
-Image URLs can be relative to the API base.
+it has no results/count/request. Library attribution is `library: {code, name}`
+on search, parallels and browse alike; a search or parallels result has no
+`metadata` key (domains and dating are top-level). Image URLs can be relative to
+the API base. A result locator has three keys (`sys_id`, `volume_ie`, `p_num` as a
+string); `uid` may be null, then browse with `p_num` and `volume_ie`. A null `uid`
+can mean a match the server could not place on a page, `locator` then being the
+manuscript's first page: cite that page only if its text holds the match.
 
 Parallels results include shelfmark, locator, score, snippet, and matches.
 Each match includes chunk_index, source_chunk_text, manuscript_snippet, score.
@@ -79,7 +107,14 @@ Warnings can be strings OR objects. Important warnings:
   reached; `total` is a lower bound, not the number of matches. Parallels: a
   background job reached the time limit and returned what it had found. Say so when
   reporting a count or a list of witnesses.
+- query_downgraded: <message> (responsa): the server narrowed the query, e.g.
+  turned off an option (`request.responsa_options_effective` shows which) or cut a
+  `*` word's list. Report the message.
+- shelfmark_searched_as (shelfmark): the shelfmark as sent found nothing; these are
+  the results for the spelling named in `searched_as`.
 - duplicate_photography_demoted: apparent copies of the same photographed page.
+- passage_text_lookup_failed: `count` matched rows were dropped because their text
+  could not be read; the list is incomplete by that many.
 - witness_ref_unresolved / witness_duplicate_skipped: some input witnesses skipped.
 - sort_not_applied: too few witnesses resolved to apply fusion ordering.
 - text_shorter_than_chunk_size (chunk method): fewer words than chunk_size; the
@@ -87,21 +122,113 @@ Warnings can be strings OR objects. Important warnings:
 - text_too_short (chunk method): under two words, nothing was searched. An empty
   result here says nothing about whether parallels exist.
 
-`text_source` is pgp_transcription, snippet, or none. Use
+`text_source` is one of five values: `pgp_transcription` (a PGP edition; credit
+`metadata.pgp.transcription_source`), `snippet` (part of the automatic
+transcription), `none` (no text), and `fgp_edition` / `pgp_edition` (a scholarly
+edition named by browse `version=`, whole; the envelope adds `edition: {kind, id,
+version, credit, page_identified}`, and `credit` is `{en, he}`). The first and the
+last two are full text; snippet and none get the honesty annotation. Use
 `format_output.honesty_annotation(response)` in research notes for API-derived
 quotations. A nontruncated snippet is not automatically a scholarly transcription.
 Describe any additional image checking separately; do not claim independent
 palaeographic decipherment when merely editing automatic output.
 
+## Scholarly editions (`sources`, `version`)
+
+Only where the server searches the FGP and PGP editions; elsewhere every response
+is as before.
+
+- Search `sources`: `all` (automatic transcriptions and editions; the default
+  there), `editions`, `automatic`. `all`/`editions` with title, shelfmark or
+  catalog is 400 `invalid_combination`. `request` echoes `sources` and
+  `sources_effective`.
+- With editions each result is one page and adds `sources` (`automatic`,
+  `fgp_edition`, `pgp_edition`, in rank order), `page_identified`, `edition`
+  (`{kind, id, version, sys_id, located, cross_page, credit}`, null when the
+  automatic transcription leads) and `members` (every matching text of the page,
+  best first, each `{source, uid, locator, snippet, match_terms, edition}`). An
+  edition hit whose page could not be named has `page_identified: false`, its own
+  uid (not a page's: browse it with `sys_id` and `version` alone) and
+  `locator.p_num` null.
+- Browse `version=fgp:<id>` / `pgp:<id>` (a result's `edition.version`, with that
+  result's `sys_id`): the edition's own text. Without uid/p_num/fl_id, the
+  edition's page, or page 1 with warning `page_not_identified`.
+- Errors: 400 `editions_unavailable` (`sources="editions"` or `version=` where the
+  editions are not searched), 404 `edition_not_found` (no such edition of that
+  manuscript). Warnings: `editions_unavailable` (`sources="all"` answered from the
+  automatic transcriptions), `editions_skipped` (the editions could not be
+  searched this time).
+
+## Catalogue search (`search_mode="catalog"`)
+
+Searches the catalogue records' text, not the manuscripts': FJMS titles,
+descriptions and full entries, PGP descriptions, library titles, Hebrew and
+English, with automatic translations. Every word must be in one record; quoted
+words are a phrase; Hebrew words also match after the common prefixes. One result
+per manuscript, titles first, original text before translation. Each adds
+`catalogue_source` (`fjms`, `pgp`, `libraries`), `catalogue_field` (e.g.
+`FreeDesc`, `RunningTitle`, `description`, `title_en`), `automatic_translation`
+and `near_spelling`. **A catalogue hit says what a catalogue calls a manuscript,
+never what it reads.**
+
+- `near_spellings` (catalog and title; default false): Hebrew plene/defective,
+  Latin-letter words one letter different from five letters, two from nine.
+  Catalog: only spellings the catalogue holds; manuscripts found only through one
+  come last with `near_spelling: true`. Title: each word found on its own.
+- `include_translations` (catalog only; default true): false leaves the automatic
+  translations out.
+- Either outside its modes: 400 `invalid_combination`. Where not served (absent
+  from capabilities `search_modes`): 400 `catalog_unavailable`.
+
+## Manuscript features (`filters.criteria`, `GET /api/criteria`)
+
+`GET /api/criteria` (no parameters; criteria.py) lists sections (`period`,
+`language`, `script`, `vocalization`, `columns`, `lines`, `status`, `material`,
+`attributes`, `measured`), each criterion's `key`, `kind` (`list` / `range`),
+`sources` where it has two, `available`, and every list value with corpus counts.
+Send `value`, not a label. First call after a server restart can take ~20 s; 503
+`filter_vocabulary_unavailable` until the list is built. Own rate-limit bucket.
+
+`filters.criteria` (search and parallels): one entry per key, ANDed together and
+with other filters. Lists `{"values": [...], "mode": "only"|"except", "source"}`
+(`_none` = not recorded; `except` includes unrecorded unless `_none` is listed);
+ranges `{"min", "max", "not_recorded", "source"}`. `source` (`either` default,
+`catalogue`, `measured`) only where the criterion lists `sources`. Measured
+conditions must hold on one photographed page. Errors: malformed entry 400
+`invalid_request`; unlisted value 400 `unresolvable_filter_value`; `materials` or
+`date_from`/`date_to` beside `criteria.material`/`criteria.period` 400
+`invalid_combination`; a criterion the server cannot answer (or any, just after a
+restart) 503 `filter_unavailable`. A request is never run without a filter it
+asked for.
+
+## Limits
+
+Per-minute buckets per address, one per endpoint (search, browse, parallels,
+capabilities, criteria; default 120/min each; scripts pace at 96). On top, a
+trailing-24-hour budget per address shared by search, browse and parallels
+(default 2,000; `limits.daily_requests_per_address`), and a separate one for
+manuscript details (2,000; the plain `/manuscript` record page spends it too).
+Every request that reaches the check counts, including one later refused as
+invalid (400) or busy (503). Over it: 429 `daily_limit_reached` with `Retry-After`
+up to 86,400 s. Pacing cannot get around it: stop and report. Concurrency: 503
+`search_busy` (exact, title, shelfmark, responsa, catalog), `heavy_search_busy`
+(variants, fuzzy, chunk parallels), `passage_search_busy`, each with `Retry-After`.
+
 ## Errors and network access
 
 Errors usually return `error: {code, message}`; edge proxies may return non-JSON
 bodies. Scripts handle JSON decoding failure and retain HTTP status in the message.
-Common errors: rate_limited, heavy_search_busy, core_timeout, invalid_request,
-manuscript_page_not_found, locator_conflict, passage_unavailable,
-passage_multi_witness_unavailable, passage_option_unsupported,
+Common errors: rate_limited, daily_limit_reached, search_busy, heavy_search_busy,
+passage_search_busy, core_timeout, research_worker_stopped, invalid_request,
+invalid_combination, limit_too_high, unresolvable_filter_value,
+manuscript_page_not_found, locator_conflict, edition_not_found,
+editions_unavailable, catalog_unavailable, background_job_required,
+passage_unavailable, passage_multi_witness_unavailable, passage_option_unsupported,
 filter_unavailable (503: valid filters could not be applied; the request was not
 run without them -- no Retry-After; retry later or send it without filters).
+search.py refuses the server's cross-field combinations locally (code
+invalid_combination) before sending, since a refused request still spends daily
+budget. The full list is SKILL.md's error table and docs/SEARCH_API.md.
 Report failures and continue independent work without automatic retry loops.
 Retry-After can accompany 429 or 503. Scripts self-throttle each endpoint.
 Chunk requests allow 130 seconds for the documented 110-second server ceiling;

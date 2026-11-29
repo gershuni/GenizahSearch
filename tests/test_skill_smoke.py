@@ -30,7 +30,8 @@ def test_smoke_browse_endpoint_round_trips_locator():
     if not s["results"]:
         pytest.skip("Live search returned 0 results — try a different query")
     first = s["results"][0]
-    b = call_browse(uid=first["uid"])
+    b = call_browse(sys_id=first["locator"]["sys_id"], uid=first["uid"])
     assert b["locator"]["sys_id"] == first["locator"]["sys_id"]
     assert "text_source" in b
-    assert b["text_source"] in {"pgp_transcription", "snippet", "none"}
+    assert b["text_source"] in {"pgp_transcription", "snippet", "none",
+                                "fgp_edition", "pgp_edition"}
