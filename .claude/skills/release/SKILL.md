@@ -84,6 +84,11 @@ Send an agent (subagent_type=Explore) to verify the code is ready:
   keeps separate (`requirements-atlas-bake.txt` deps): `pip install -r requirements-atlas-bake.txt`
   then `pytest tests/atlas_bake -m atlas_bake`; the default runner deselects it.
 - **`python -m ruff check .` — explicit ruff pass** (v7.12.0 CI failed on F401 unused imports; pre-flight must run ruff as its own line item, not implied by pytest)
+- **`python -m pytest tests/test_size_ratchet.py -q` — the size ratchet, on the release branch.**
+  It fails when `genizah_app.py`, `GenizahGUI` or `create_search_page` grows past its ceiling. The
+  development repository's light CI does not run it, so a feature PR can merge over the ceiling and
+  the failure first shows in the public CI after publishing (v11.3.0 and v11.5.0 both needed a fix
+  PR that way). A failure is a BLOCKER: move the new logic into a module, never raise a ceiling.
 - `python scripts/check_docs.py` — documentation health OK? (NOTE: on Windows console may fail with UnicodeEncodeError on emoji — that's environment-only, not a blocker)
 - **`requirements.txt` vs `requirements-lock.txt` consistency** — every runtime dep in `requirements.txt` must have a matching pin in `requirements-lock.txt`. CI installs from the lock file, so a `requirements.txt` addition that's not lock-pinned breaks CI on the release commit. Diff check:
   ```bash
@@ -216,6 +221,7 @@ RELEASE CHECKLIST — vX.Y.Z
 [ ] Tests passing: the local-data lane (main checkout), render_smoke for web, gui for desktop
 [ ] tests/lane_durations.json folded from the last public CI run (or: no artifacts left)
 [ ] ruff explicit pass (python -m ruff check .)
+[ ] size ratchet passes (python -m pytest tests/test_size_ratchet.py -q)
 [ ] requirements.txt ↔ requirements-lock.txt diff is empty (CI uses the lock file; missing deps break CI)
 [ ] scripts/check_security_alerts.py exits 0 (or the owner accepted what is left)
 [ ] No uncommitted changes (besides release changes)
