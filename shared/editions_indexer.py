@@ -20,6 +20,13 @@ on its own:
   ``also_ids``.
 * PGP: every ``Edition`` source that is not a translation, once per manuscript it is linked
   to (``document_fragments``), so a joined document is found on each fragment.
+* From builder 3 (translations plan, private repository), the **translations** too, by the
+  same rules: FGP's ``Digital Translation`` sources the chooser keeps, PGP's translation
+  sources once per linked manuscript. Each document says which it is (``relation``:
+  ``edition`` / ``translation``, an indexed field a search keeps or leaves out, and the
+  browse map's entry, with the translation's ``language``); an FGP translation whose text is
+  an edition's is still its own document. ``content_search`` is lower-cased from builder 3,
+  so an English word is found in any case.
 
 **Locating.** Every document carries ``boundaries`` in the format of the main index's
 aggregate documents, covering its whole search text: each part names the main index's page
@@ -57,7 +64,12 @@ from shared.edition_search_text import CLEANER_VERSION, SOURCE_FGP, SOURCE_PGP, 
 
 LOGGER = logging.getLogger("genizah." + __name__)
 
-BUILDER_VERSION = 2   # 2: each edition's credit in the browse map
+BUILDER_VERSION = 4   # 2: each edition's credit in the browse map; 3: the translations, case folded;
+                      # 4: the head, tail and line fields lower-cased too
+#: A document's relation to its manuscript (the ``relation`` field, from builder 3).
+RELATION_EDITION = "edition"
+RELATION_TRANSLATION = "translation"
+RELATIONS = (RELATION_EDITION, RELATION_TRANSLATION)
 EDITIONS_DIRNAME = "Editions"
 DB_DIRNAME = "tantivy_db"
 BROWSE_MAP_FILENAME = "editions_browse_map.pkl"
@@ -118,6 +130,10 @@ class EditionDoc:
     boundaries: List[Dict[str, Any]] = field(default_factory=list)
     #: Who made the edition, as the version chooser credits it: ``{'en': ..., 'he': ...}``.
     credit: Dict[str, Optional[str]] = field(default_factory=dict)
+    #: ``edition`` or ``translation`` (RELATIONS).
+    relation: str = RELATION_EDITION
+    #: A translation's language as its source row names it (``Hebrew``, ``English``), or None.
+    language: Optional[str] = None
 
     @property
     def uid(self) -> str:
@@ -274,22 +290,26 @@ def fgp_documents(fgp_db: str, locator: PageLocator, rules: Optional[Counter] = 
         for sys_id in sys_ids:
             _check_stop(should_stop)
             editions = [s for s in service.chooser_sources(sys_id)
-                        if source_relation_kind(s) == "edition" and (s.get("content") or "").strip()]
-            by_text: Dict[str, EditionDoc] = {}
+                        if source_relation_kind(s) in RELATIONS and (s.get("content") or "").strip()]
+            # An edition and a translation of one text are two documents (a search keeps or
+            # leaves out each kind); two of one kind are one, the other id in also_ids.
+            by_text: Dict[Tuple[str, str], EditionDoc] = {}
             for src in sorted(editions, key=lambda s: int(s.get("id") or 0)):
+                relation = source_relation_kind(src)
                 st = search_text(src.get("content"), SOURCE_FGP, genuzot_marks=uses_genuzot_marks(src))
                 if not st.text.strip():
                     continue
                 if rules is not None:
                     for name in st.rules:
                         rules[name] += 1
-                twin = by_text.get(st.text)
+                twin = by_text.get((relation, st.text))
                 if twin is not None:
                     twin.also_ids.append(src.get("id"))
                     continue
                 doc = EditionDoc(kind=SOURCE_FGP, edition_id=src.get("id"), sys_id=sys_id, search=st,
                                  shelfmark=str(src.get("full_shelfmark") or ""),
-                                 credit={"en": pick_fgp_credit(src, "en"), "he": pick_fgp_credit(src, "he")})
+                                 credit={"en": pick_fgp_credit(src, "en"), "he": pick_fgp_credit(src, "he")},
+                                 relation=relation, language=_language(src, relation))
                 image_number = _fgp_match_image_number(src)
                 folio = _fgp_match_folio(src)
                 if image_number or folio:
@@ -303,22 +323,31 @@ def fgp_documents(fgp_db: str, locator: PageLocator, rules: Optional[Counter] = 
                     if not parts and only is not None:
                         parts = [(0, len(st.text), only)]
                 doc.boundaries = _cover(parts, len(st.text), SOURCE_FGP, sys_id)
-                by_text[st.text] = doc
+                by_text[(relation, st.text)] = doc
             yield from by_text.values()
     finally:
         service.close()
 
 
+def _language(src: Dict[str, Any], relation: str) -> Optional[str]:
+    """A translation's language as its row names it (what the version chooser shows), else None."""
+    if relation != RELATION_TRANSLATION:
+        return None
+    return str(src.get("language") or "").strip() or None
+
+
 # --- PGP ---------------------------------------------------------------------------------
 
-def pgp_canonical_pairs(con: sqlite3.Connection) -> List[sqlite3.Row]:
+def pgp_canonical_pairs(con: sqlite3.Connection,
+                        relations: Sequence[str] = RELATIONS) -> List[sqlite3.Row]:
     """The PGP (source, fragment) pairs to index: the sources the chooser counts as editions
-    (``"Edition"`` in the relation, so "Edition ; Translation" too: ``source_relation_kind``),
-    with content, once per linked sys_id."""
+    (``"Edition"`` in the relation, so "Edition ; Translation" too: ``source_relation_kind``)
+    and, from builder 3, as translations -- of *relations* -- with content, once per linked
+    sys_id."""
     from shared.fgp_service import source_relation_kind
     rows = con.execute(
         "SELECT s.id AS id, s.pgpid AS pgpid, s.doc_relation AS doc_relation, s.content AS content, "
-        "s.source_scholar AS source_scholar, "
+        "s.source_scholar AS source_scholar, s.language AS language, "
         "s.sections AS sections, f.sys_id AS sys_id, f.page_info AS page_info, f.shelfmark AS shelfmark "
         "FROM document_sources s JOIN document_fragments f ON f.document_id = s.pgpid "
         "WHERE f.sys_id IS NOT NULL AND f.sys_id <> '' AND s.content IS NOT NULL AND s.content <> '' "
@@ -326,7 +355,7 @@ def pgp_canonical_pairs(con: sqlite3.Connection) -> List[sqlite3.Row]:
     out = []
     seen = set()
     for r in rows:
-        if source_relation_kind({"doc_relation": r["doc_relation"]}) != "edition":
+        if source_relation_kind({"doc_relation": r["doc_relation"]}) not in relations:
             continue
         key = (r["id"], str(r["sys_id"]))
         if key in seen:
@@ -341,6 +370,7 @@ def pgp_documents(pgp_db: str, locator: PageLocator, rules: Optional[Counter] = 
     """Every PGP edition document, by the canonical rule (module docstring). *should_stop*:
     asked before each text; True raises BuildCancelled."""
     from shared.document_service import parse_transcription_sections
+    from shared.fgp_service import source_relation_kind
 
     con = _connect_ro(pgp_db)
     try:
@@ -365,8 +395,10 @@ def pgp_documents(pgp_db: str, locator: PageLocator, rules: Optional[Counter] = 
         if not st.text.strip():
             continue
         scholar = str(r["source_scholar"] or "").strip() or None
+        relation = source_relation_kind({"doc_relation": r["doc_relation"]})
         doc = EditionDoc(kind=SOURCE_PGP, edition_id=r["id"], sys_id=sys_id, search=st,
-                         shelfmark=str(r["shelfmark"] or ""), credit={"en": scholar, "he": scholar})
+                         shelfmark=str(r["shelfmark"] or ""), credit={"en": scholar, "he": scholar},
+                         relation=relation, language=_language(dict(r), relation))
         try:
             sections = json.loads(r["sections"]) if r["sections"] else None
         except (TypeError, ValueError):
@@ -569,13 +601,15 @@ def build_generation(out_dir: str, *, fgp_db: str, pgp_db: str, browse_map_path:
     else:
         docs = list(documents)
 
-    schema = build_main_schema(reversed_words=True)
+    # Builder 3: content_search lower-cased (hebword_lower) and each document's relation.
+    schema = build_main_schema(reversed_words=True, fold_case=True, relation=True)
     index = tantivy.Index(schema, path=db_path)
     register_search_tokenizers(index)
     analyzer = hebword_analyzer()
     writer = index.writer(heap_size=512 * 1024 * 1024)
     edition_map: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     counts = Counter()
+    relations = {SOURCE_FGP: Counter(), SOURCE_PGP: Counter()}
     located = {SOURCE_FGP: Counter(), SOURCE_PGP: Counter()}
     say(f"indexing {len(docs):,} documents")
     for n, doc in enumerate(docs):
@@ -587,23 +621,32 @@ def build_generation(out_dir: str, *, fgp_db: str, pgp_db: str, browse_map_path:
             "unique_id": doc.uid,
             "content": text,
             "content_search": folded,
-            REVERSED_WORDS_FIELD: reversed_words(folded, analyzer),
+            # Built from content_search, lower-cased as it is.
+            REVERSED_WORDS_FIELD: reversed_words(folded.lower(), analyzer),
             "source": INDEX_SOURCES[doc.kind],
             "full_header": doc.header,
             "shelfmark": doc.shelfmark,
             "scope": "page",
             "boundaries": json.dumps(doc.boundaries, ensure_ascii=False),
+            "relation": doc.relation,
         }
-        fields.update(position_fields(text, analyzer, search_fold))
+        # Lower-cased as content_search is (from builder 4): a start, end or line search finds
+        # an English translation's first or last word in any case (the engine lower-cases
+        # what it looks up there on such a generation: SearchEngine._position_folds_case).
+        fields.update(position_fields(text, analyzer, lambda s: search_fold(s).lower()))
         writer.add_document(tantivy.Document(**fields))
         counts[doc.kind] += 1
+        relations[doc.kind][doc.relation] += 1
         state = {u is not None for u in (b["uid"] for b in doc.boundaries)}
         located[doc.kind]["all" if state == {True} else "part" if True in state else "none"] += 1
-        edition_map[doc.sys_id].append({
+        entry = {
             "uid": doc.uid, "full_header": doc.header, "source": INDEX_SOURCES[doc.kind],
             "edition_id": doc.edition_id, "also_ids": list(doc.also_ids), "page_uid": doc.page_uid,
-            "credit": dict(doc.credit),
-        })
+            "credit": dict(doc.credit), "relation": doc.relation,
+        }
+        if doc.language:
+            entry["language"] = doc.language
+        edition_map[doc.sys_id].append(entry)
     writer.commit()
     writer.wait_merging_threads()
     _check_stop(should_stop)
@@ -619,6 +662,8 @@ def build_generation(out_dir: str, *, fgp_db: str, pgp_db: str, browse_map_path:
         "counts": {
             "documents": sum(counts.values()),
             "documents_by_source": {k: counts[k] for k in (SOURCE_FGP, SOURCE_PGP)},
+            # Per source, how many are editions and how many translations (builder 3).
+            "relations": {k: {r: relations[k][r] for r in RELATIONS} for k in (SOURCE_FGP, SOURCE_PGP)},
             "manuscripts": len(edition_map),
             "also_ids": sum(len(d.also_ids) for d in docs),
             "located": {k: dict(v) for k, v in located.items()},
@@ -631,6 +676,19 @@ def build_generation(out_dir: str, *, fgp_db: str, pgp_db: str, browse_map_path:
     os.replace(tmp, os.path.join(out_dir, META_FILENAME))
     say(f"built {meta['counts']['documents']:,} documents for {meta['counts']['manuscripts']:,} manuscripts")
     return meta
+
+
+def translation_count(meta: Optional[Dict[str, Any]]) -> int:
+    """How many translations a generation's meta counts: 0 for one built before builder 3,
+    which has none (and no ``relation`` field to tell them apart)."""
+    by_source = ((meta or {}).get("counts") or {}).get("relations") or {}
+    total = 0
+    for counts in by_source.values():
+        try:
+            total += int((counts or {}).get(RELATION_TRANSLATION) or 0)
+        except (TypeError, ValueError, AttributeError):
+            continue
+    return total
 
 
 def read_generation(gen_dir: str) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:

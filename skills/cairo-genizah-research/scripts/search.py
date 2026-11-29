@@ -5,7 +5,7 @@ Usage: python search.py --query "ויאמר" --search-mode exact [--limit N]
                         [--filters-json '{"library":["CUL"],"library_filter_mode":"exclude"}']
                         [--criteria-json '{"style":{"values":["Square"]}}']
                         [--responsa-options-json '{"variants":true}']
-                        [--sources all|editions|automatic]
+                        [--sources all|editions|editions_translations|translations|automatic]
                         [--near-spellings] [--no-translations]
                         [--base-url URL]
 
@@ -21,9 +21,11 @@ POST /api/search/jobs -- which this synchronous script does not use.)
   never what it reads. Only where /api/capabilities lists it in search_modes;
   elsewhere 400 catalog_unavailable. Takes near_spellings and include_translations.
 - title takes near_spellings too; include_translations is catalog only.
-- sources (all | editions | automatic) chooses the texts searched where the server
-  searches the scholarly editions; all/editions are refused with title, shelfmark
-  and catalog. Results are then one per page, with edition / members.
+- sources (all | editions | editions_translations | translations | automatic)
+  chooses the texts searched where the server searches the scholarly editions: all
+  reads the automatic transcriptions, the editions and, where the server holds them,
+  the FGP and PGP translations. Every choice but automatic is refused with title,
+  shelfmark and catalog. Results are then one per page, with edition / members.
 
 Combinations the server refuses with 400 are refused here before any request:
 on the public API a refused request still spends one from the daily budget.
@@ -60,7 +62,7 @@ except ImportError:
 
 SEARCH_MODES = {"exact", "variants", "responsa", "title", "shelfmark", "fuzzy", "catalog"}
 # Which texts a text search reads where the server searches the scholarly editions.
-SOURCES = ("all", "editions", "automatic")
+SOURCES = ("all", "editions", "editions_translations", "translations", "automatic")
 LIBRARY_FILTER_MODES = ("include", "exclude")
 # Modes that search catalogue records, not texts: `sources` other than
 # 'automatic' is refused there (400 invalid_combination).
@@ -316,10 +318,12 @@ def add_text_options(p: argparse.ArgumentParser) -> None:
         "--sources", default=None, choices=SOURCES,
         help=(
             "Which texts are searched where the server searches the scholarly "
-            "editions (FGP, PGP): all (automatic transcriptions and editions; the "
-            "server's default there), editions, or automatic. Results are then one "
-            "per page, each with `edition` (its `version` reads that edition with "
-            "browse.py --version) and `members`. Not with title/shelfmark/catalog."
+            "editions (FGP, PGP): all (automatic transcriptions, editions and, where "
+            "the server holds them, the translations; the server's default there), "
+            "editions, editions_translations, translations (the FGP and PGP "
+            "translations only), or automatic. Results are then one per page, each "
+            "with `edition` (its `version` reads that text with browse.py --version) "
+            "and `members`. Not with title/shelfmark/catalog."
         ),
     )
     p.add_argument(

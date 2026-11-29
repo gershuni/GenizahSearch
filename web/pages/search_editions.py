@@ -8,24 +8,77 @@ automatic transcription), ``sources``, ``edition_match`` and ``page_identified``
 ``members`` (no choice shown, or the automatic transcriptions only) are today's and get nothing
 from here.
 """
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from web.translations import get_language, tr
 
-#: The Transcriptions selector beside the mode, in English (translated where it is shown).
+#: The Transcriptions selector beside the mode, in English (translated where it is shown): the
+#: three choices a reader gets while the open editions generation holds no translations.
 SOURCE_CHOICES = {
     'all': 'All',
     'editions': 'Scholarly',
-    'automatic': 'Automatic',
+    'automatic': 'Automatic only',
 }
+
+#: The five choices, in the order the owner picked (2026-11-29), once the editions index holds
+#: the translations too (translations plan, decision 1).
+SOURCE_CHOICES_WITH_TRANSLATIONS = {
+    'all': 'All',
+    'editions': 'Scholarly',
+    'editions_translations': 'Scholarly and translations',
+    'translations': 'Translations only',
+    'automatic': 'Automatic only',
+}
+
+
+def source_choices(translations_ready: bool) -> Dict[str, str]:
+    """The Transcriptions selector's options for this reader: the five above where the open
+    editions generation holds the translations (``web/editions_assets.py::translations_served_to``),
+    else the three (decision 1). A saved or restored choice that is a translation choice while
+    this is False is not among these keys, so callers that validate against it fall back as an
+    unknown choice does today."""
+    return dict(SOURCE_CHOICES_WITH_TRANSLATIONS if translations_ready else SOURCE_CHOICES)
+
+
+def english_query_route(query: str, mode: str, *, as_text: bool, catalog_served: bool,
+                        current_sources: Optional[str], translations_ready: bool,
+                        english_choice: Optional[str] = None) -> str:
+    """Where a query typed into a text mode goes (the owner, 2026-11-29). ``'none'``: search it
+    as typed -- not a Latin-script query, not a text mode, *as_text* (a notice's own "instead"
+    link), the catalogue not served here, or the Transcriptions choice already reading the
+    translations (``shared.editions_search.TRANSLATION_SOURCES``). ``'prompt'``: ask the reader
+    -- the catalogue records or the translations -- never while *english_choice* already
+    answers it. ``'catalog'``: routed to the catalogue, as before the translations existed
+    (catalogue plan D6). ``'translations'``: searched as typed, with ``sources`` forced to
+    ``translations`` for this run alone. *english_choice*: ``'catalog'`` / ``'translations'``,
+    the prompt's own answer -- never asked twice for the same click."""
+    from shared.search_box_input import TEXT_MODES, asks_where_to_search_english, is_latin_script_query
+    if as_text or mode not in TEXT_MODES or not catalog_served or not is_latin_script_query(query):
+        return 'none'
+    from shared.editions_search import TRANSLATION_SOURCES
+    reads_translations = current_sources in TRANSLATION_SOURCES
+    if english_choice == 'translations':
+        return 'translations'
+    if english_choice == 'catalog':
+        return 'catalog'
+    if reads_translations:
+        return 'none'
+    if asks_where_to_search_english(query, text_mode=True, sources=current_sources,
+                                    translations_ready=translations_ready, catalog_ready=catalog_served):
+        return 'prompt'
+    return 'catalog'
+
 
 #: Modes that read no transcription text: no choice is shown or sent.
 NO_SOURCES_MODES = frozenset({'Shelfmark', 'Title', 'Catalog', 'pgp_tags'})
 
 #: What the results say above them when the search read one kind of transcription only (owner,
-#: 2026-11-18: a search limited to one kind was easy to mistake for a search of all).
+#: 2026-11-18: a search limited to one kind was easy to mistake for a search of all; 2026-11-29:
+#: the two translation choices).
 SOURCES_NOTICES = {
     'editions': 'Search restricted to the scholarly transcriptions (FGP and PGP)',
+    'editions_translations': 'Search restricted to the scholarly transcriptions and their translations',
+    'translations': 'Search restricted to the translations (FGP and PGP)',
     'automatic': 'Search restricted to the automatic transcriptions',
 }
 #: The notice's button: the same search again, in every transcription.
@@ -51,6 +104,11 @@ _SOURCE_NAMES = {
     'local': 'My Library',
 }
 
+#: A translation's name by its ``edition`` record's ``language`` (editions_search.edition_record):
+#: "English Translation" / "Hebrew Translation"; "Translation" for another language or none --
+#: never "transcription" (translations plan, decision 3).
+_TRANSLATION_LANGUAGE_NAMES = {'English': 'English Translation', 'Hebrew': 'Hebrew Translation'}
+
 #: A credit longer than this is cut on the card (the full credit is in the reading view).
 _CREDIT_CHARS = 40
 
@@ -65,10 +123,15 @@ def _credit(edition: Optional[Dict[str, Any]]) -> Optional[str]:
 
 
 def member_label(member: Dict[str, Any]) -> str:
-    """A member's source as the card names it: "PGP edition (Ben-Sasson)"."""
-    from shared.editions_search import source_label
-    name = tr(_SOURCE_NAMES.get(source_label(member), 'Edition'))
-    credit = _credit(member.get('edition'))
+    """A member's source as the card names it: "PGP edition (Ben-Sasson)", or a translation's,
+    by its language: "English Translation (Cohen)" -- never "transcription" (decision 3)."""
+    from shared.editions_search import is_translation, source_label
+    edition = member.get('edition')
+    if is_translation(edition):
+        name = tr(_TRANSLATION_LANGUAGE_NAMES.get((edition or {}).get('language'), 'Translation'))
+    else:
+        name = tr(_SOURCE_NAMES.get(source_label(member), 'Edition'))
+    credit = _credit(edition)
     return f'{name} ({credit})' if credit else name
 
 
@@ -88,6 +151,15 @@ def page_not_identified(result: Dict[str, Any]) -> bool:
     """A scholarly transcription's hit whose page could not be named: its own result, opened
     as the manuscript (never page zero)."""
     return result.get('page_identified') is False
+
+
+def snippet_is_ltr(result: Dict[str, Any]) -> bool:
+    """Does *result*'s card show its snippet left-to-right? A result led by a translation that
+    is not Hebrew (English, or a language the record does not name): the page's own text, in
+    whatever language, stays right-to-left (translations plan, decision 3)."""
+    from shared.editions_search import is_translation
+    edition = result.get('edition')
+    return bool(is_translation(edition)) and (edition or {}).get('language') != 'Hebrew'
 
 
 def edition_text(row: Dict[str, Any]) -> Optional[str]:
@@ -150,6 +222,22 @@ def browse_url(row: Dict[str, Any], meta_mgr) -> Optional[str]:
     return '/browse?' + urlencode(params)
 
 
+def other_source_choices(mode: str, run_sources: Optional[str],
+                         translations_ready: bool) -> List[Tuple[str, str]]:
+    """The reader's other Transcriptions choices, to offer under a narrowed text search
+    (*run_sources* not 'all'/None) that found nothing (the owner, 2026-11-29): every choice of
+    ``source_choices(translations_ready)`` besides *run_sources* itself, in that dict's order
+    ('all' first). None for a *mode* that reads no transcriptions (NO_SOURCES_MODES), a run
+    that already read 'all', or a *run_sources* not among today's choices (Lab Mode, or an
+    editor's preview no longer served to this reader)."""
+    if mode in NO_SOURCES_MODES or not run_sources or run_sources == 'all':
+        return []
+    choices = source_choices(translations_ready)
+    if run_sources not in choices:
+        return []
+    return [(value, label) for value, label in choices.items() if value != run_sources]
+
+
 def drop_source_choice(search_state) -> None:
     """Forget the source choice of a restored search -- its last run and every search-within
     step -- for a reader the editions are not served to: what they replay or complete then
@@ -162,17 +250,65 @@ def drop_source_choice(search_state) -> None:
             step.sources = None
 
 
+#: The "Matched in" result filter (the owner, 2026-11-29): which kind of text a result's page
+#: matched in (shared.editions_search.MATCH_KINDS), a chip beside the other result filters.
+#: Shown only over grouped results (shared.editions_search.offers_matched_in) -- no enrichment
+#: check needed, unlike the scholarly-transcription filter: the data it reads (sources/members)
+#: is on the row already.
+MATCHED_IN_FILTER_LABELS = {
+    'automatic': 'Automatic transcription',
+    'scholarly': 'Scholarly transcription',
+    'translation': 'Translation',
+}
+
+
+def matched_in_filter_options() -> List[Tuple[str, str]]:
+    """The "Matched in" menu's (value, translated label) pairs: All first, then
+    shared.editions_search.MATCH_KINDS' order."""
+    from shared.editions_search import MATCH_KINDS
+    return [('all', tr('All'))] + [(k, tr(MATCHED_IN_FILTER_LABELS[k])) for k in MATCH_KINDS]
+
+
+def matched_in_filter_chip_text(mode: Optional[str]) -> str:
+    """The chip's text: "Matched in" while off ('all', None, or an unrecognized value),
+    "Matched in: <kind>" once a kind is chosen."""
+    label = MATCHED_IN_FILTER_LABELS.get(mode)
+    return f"{tr('Matched in')}: {tr(label)}" if label else tr('Matched in')
+
+
+def matched_in_filter_count_note(mode: Optional[str]) -> str:
+    """' (Automatic transcription)' / ' (Scholarly transcription)' / ' (Translation)' for the
+    count line, where the "Matched in" filter picked a kind; '' for 'all' or an unrecognized
+    value (as _scholarly_count_note shows "(Has/No scholarly transcription)")."""
+    label = MATCHED_IN_FILTER_LABELS.get(mode)
+    return f" ({tr(label)})" if label else ''
+
+
+def apply_matched_in_filter(results_list, mode: Optional[str]):
+    """*results_list* kept to the rows that matched in *mode* (shared.editions_search.matched_in):
+    unchanged for 'all', None, or anything not in MATCHED_IN_FILTER_LABELS, and for a list the
+    filter is not offered over (a search without editions: its chip is hidden, and a choice kept
+    from an earlier search must not hide its rows)."""
+    from shared.editions_search import matched_in, offers_matched_in
+    if mode not in MATCHED_IN_FILTER_LABELS or not offers_matched_in(results_list):
+        return results_list
+    return [r for r in results_list if matched_in(r, mode)]
+
+
 def editions_count_suffix(search_state) -> str:
     """What the count line adds when the scholarly transcriptions were searched: how many
-    results matched in one (never "only in one": a capped automatic search cannot know), and
-    a note when they could not be searched this time."""
+    results matched in one (never "only in one": a capped automatic search cannot know), how
+    many matched in a translation (decision 4), and a note when they could not be searched
+    this time."""
     from shared.editions_search import results_summary
     rows = search_state.results or []
     parts = []
     if any(isinstance(r, dict) and 'members' in r for r in rows):
-        n = results_summary(rows)['with_edition']
-        if n:
-            parts.append(f"{n} {tr('in scholarly transcriptions')}")
+        summary = results_summary(rows)
+        if summary['with_edition']:
+            parts.append(f"{summary['with_edition']} {tr('in scholarly transcriptions')}")
+        if summary['with_translation']:
+            parts.append(f"{summary['with_translation']} {tr('in translations')}")
     if getattr(search_state, 'editions_skipped', False):
         parts.append(tr('The scholarly transcriptions could not be searched this time'))
     return ''.join(' · ' + p for p in parts)

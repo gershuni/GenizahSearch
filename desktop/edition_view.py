@@ -27,6 +27,17 @@ from shared.edition_target import occurrence_at, resolve_mark, source_version, t
 
 LOGGER = logging.getLogger("genizah." + __name__)
 
+
+def display_is_rtl(source: Optional[str], language: Optional[str]) -> bool:
+    """Whether a chosen PGP/FGP combo item renders right-to-left: an edition always (Hebrew or
+    Judeo-Arabic); a translation only when it is not English (translations plan, the owner,
+    2026-11-29: "A result found only in a translation shows the translation's text,
+    left-to-right when it is English")."""
+    if source in ('pgp_translation', 'fgp_translation'):
+        return language != 'English'
+    return True
+
+
 STALE_NOTICE = "The scholarly transcription has changed since the search; the manuscript is shown"
 UNPLACED_NOTICE = ("The page of this match could not be identified; the edition is shown with the "
                    "page the manuscript opens on")

@@ -375,17 +375,26 @@ class SearchRequest(BaseModel):
             "records (default true); a hit in one has automatic_translation true."
         ),
     )
-    sources: Optional[Literal['all', 'editions', 'automatic']] = Field(
+    sources: Optional[Literal['all', 'editions', 'editions_translations', 'translations', 'automatic']] = Field(
         default=None,
         description=(
             "Which texts are searched where the server searches the scholarly editions (FGP and PGP): "
-            "'all' (the automatic transcriptions and the editions; the default there), 'editions' "
-            "(editions only) or 'automatic' (the automatic transcriptions only, as without editions). "
-            "With editions there is one result per page: each item adds `sources` (what matched), "
+            "'all' (the automatic transcriptions, the editions and, where the server holds them, "
+            "the translations; the default there), 'editions' "
+            "(editions only), 'editions_translations' (the editions and their translations, FGP and "
+            "PGP, in English and Hebrew), 'translations' (the translations only) or 'automatic' (the "
+            "automatic transcriptions only, as without editions). "
+            "With editions there is one result per page: each item adds `sources` (what matched: "
+            "automatic, fgp_edition, pgp_edition, fgp_translation, pgp_translation), "
             "`edition` and `members` (every matching text of that page, each with its own snippet, "
-            "locator and edition record). Where the editions are not searched, 'all' is answered from "
-            "the automatic transcriptions with the warning editions_unavailable, and 'editions' is "
-            "refused with 400 editions_unavailable. Not valid with 'title' or 'shelfmark'."
+            "locator and edition record, whose `relation` is 'edition' or 'translation' and `language` "
+            "a translation's). A translation never supplies the snippet of a result that also matched "
+            "in a transcription. Where the editions are not searched, 'all' is answered from "
+            "the automatic transcriptions with the warning editions_unavailable, and the other "
+            "choices are refused with 400 editions_unavailable; where the translations are not, "
+            "'editions_translations' is answered from the editions with the warning "
+            "translations_unavailable and 'translations' refused with 400 translations_unavailable. "
+            "Not valid with 'title' or 'shelfmark'."
         ),
     )
 
@@ -572,10 +581,21 @@ def _effective_sources(req):
     the warning ``editions_unavailable``, and 'editions' refused."""
     if req.search_mode in ('title', 'shelfmark', 'catalog') or req.sources == 'automatic':
         return None, None
-    from web.editions_assets import served_to_api
+    from web.editions_assets import served_to_api, translations_ready
     if served_to_api():
-        return req.sources or 'all', None
-    if req.sources == 'editions':
+        sources = req.sources or 'all'
+        if sources in ('editions_translations', 'translations') and not translations_ready():
+            # The translations (translations plan): where the editions index holds none.
+            if sources == 'translations':
+                raise APIError(
+                    'translations_unavailable',
+                    "The translations are not searched on this server; send sources='editions' "
+                    "or omit sources.",
+                    http_status=400,
+                )
+            return 'editions', 'translations_unavailable'
+        return sources, None
+    if req.sources in ('editions', 'editions_translations', 'translations'):
         raise APIError(
             'editions_unavailable',
             "The scholarly editions are not searched on this server; omit sources or send "

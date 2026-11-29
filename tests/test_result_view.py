@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """GS-9: the filters and exclusions decide over the whole result list (desktop/result_view.py)."""
 from desktop.result_view import (DOMAIN, SHELF, SNIPPET, TITLE, ResultRules, ResultView, TextCache,
-                                 passes, text_matches)
+                                 passes, rules_from_window, text_matches)
 
 
 def _res(i, sid=None, snippet='', uid=None):
@@ -55,6 +55,52 @@ def test_each_rule():
     assert not ok(post_ids=set()) and ok(post_ids={'991'})
     assert not ok(local_ids={'992'}) and ok(local_ids={'991'})
     assert not ok(all_terms_uids={'other'}) and ok(all_terms_uids={'u1'})
+    # r has no 'sources' and no LOCAL display.source, so matched_kinds(r) == {'automatic'}.
+    assert ok(matched_in='all') and ok(matched_in=None) and ok(matched_in='automatic')
+    assert not ok(matched_in='scholarly') and not ok(matched_in='translation')
+
+
+def test_matched_in_rule_by_the_row_s_sources():
+    """"Matched in" (owner, 2026-11-29): a kind not among a row's matched_kinds is filtered out;
+    a My Library row (kind 'local') never passes a specific kind filter."""
+    def _row(sources=None, local=False):
+        row = _res(1, sid='991')
+        if local:
+            row['display']['source'] = 'LOCAL'
+        elif sources is not None:
+            row['sources'] = sources
+        return row
+    ok = lambda res, **kw: passes(res, '991', ResultRules(**kw), lambda r, c: '')  # noqa: E731
+    automatic, scholarly = _row(sources=['automatic']), _row(sources=['fgp_edition'])
+    translation, local = _row(sources=['fgp_translation']), _row(local=True)
+    assert ok(automatic, matched_in='automatic') and not ok(automatic, matched_in='scholarly')
+    assert ok(scholarly, matched_in='scholarly') and not ok(scholarly, matched_in='automatic')
+    assert ok(translation, matched_in='translation') and not ok(translation, matched_in='automatic')
+    assert not ok(local, matched_in='automatic') and not ok(local, matched_in='scholarly')
+    assert ok(local, matched_in='all') and ok(local, matched_in=None)
+
+
+def test_rules_from_window_reads_the_matched_in_state():
+    from types import SimpleNamespace
+
+    def _window(**extra):
+        base = dict(word_excluded_sys_ids=set(), excluded_sys_ids=set(), results_filters={},
+                   list_filter_state={'active': False}, _domain_exclusions=set(), _has_result_domains=False,
+                   _result_domain_map={}, _printed_filter_state='all', _printed_sys_ids=set(),
+                   _post_criteria=None, _post_criteria_ids=None, _measurement_fetch_complete=True,
+                   last_results=[], _all_terms_applied=None)
+        base.update(extra)
+        return SimpleNamespace(**base)
+
+    grouped = [{'uid': 'p1', 'members': [], 'sources': ['automatic'], 'display': {'id': '1'}}]
+    assert rules_from_window(_window(_matched_in_state_search='scholarly', last_results=grouped),
+                             {}, None).matched_in == 'scholarly'
+    assert rules_from_window(_window(last_results=grouped), {}, None).matched_in == 'all'   # defaults to 'all'
+    # A choice kept from an earlier search never hides a list it was not made for: a search
+    # without editions (no grouped rows), where the control is hidden.
+    plain = [{'uid': 'p1', 'display': {'id': '1', 'source': 'V0.8'}}]
+    rules = rules_from_window(_window(_matched_in_state_search='translation', last_results=plain), {}, None)
+    assert rules.matched_in is None and rules.filters_nothing()
 
 
 def test_title_and_domain_texts_come_from_text_of():
@@ -99,3 +145,5 @@ def test_a_result_kept_only_for_want_of_its_text_is_drawn_but_not_counted():
 def test_filters_nothing():
     assert ResultRules(excluded={'1'}).filters_nothing()
     assert not ResultRules(printed_state='hide_printed').filters_nothing()
+    assert ResultRules(matched_in='all').filters_nothing() and ResultRules(matched_in=None).filters_nothing()
+    assert not ResultRules(matched_in='scholarly').filters_nothing()

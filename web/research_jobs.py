@@ -559,6 +559,11 @@ def _leg_arguments(arguments, leg):
     out = {k: v for k, v in arguments.items()
            if k not in ('sources', 'metadata_sys_ids', 'preview_callback', 'max_rows')}
     out['leg'] = leg
+    if leg == 'editions':
+        # The editions index's texts the choice reads ("All": the editions and, where the
+        # index holds them, the translations -- the owner, 2026-11-29; translations plan).
+        from shared.editions_search import normalize_sources, relations_for
+        out['relations'] = list(relations_for(normalize_sources(arguments.get('sources'))))
     return out
 
 

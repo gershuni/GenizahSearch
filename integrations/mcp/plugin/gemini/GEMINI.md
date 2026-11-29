@@ -15,9 +15,9 @@ Research workflow
 
 Evidence
 - Distinguish witnesses of the same composition, partial verbal parallels, analogous discussions and conventional quotations. Common prayer language and high scores do not identify a work. Passage scores count matching letters; they are not probabilities.
-- Deduplicate by page locator. Optional tiers: A = three or more distinct phrases on a page, B = two, C = one. These are evidence labels, not proof of identity.
+- Deduplicate by page locator. Optional tiers: A = three or more distinct phrases on a page, B = two, C = one. These are evidence labels, not proof of identity. A phrase a page matched only in a translation (its sources all fgp_translation / pgp_translation) is not shown to be in the manuscript: never count it.
 - Look at collection=filtered for demoted duplicate photographs. Photographs or pages need not be independent witnesses.
-- Quote retrieved text only. text_source pgp_transcription is a Princeton Geniza Project edition: keep its attribution. text_source snippet is part of the automatic transcription: say "Full text unavailable; based on the snippet" and infer nothing unseen. text_source none: report that no text is available. Disclose text_truncated.
+- Quote retrieved text only. text_source pgp_transcription is a Princeton Geniza Project edition: keep its attribution. text_source snippet is part of the automatic transcription: say "Full text unavailable; based on the snippet" and infer nothing unseen. text_source none: report that no text is available. text_source fgp_translation / pgp_translation is a modern translation, not the manuscript's words: never quote it as the manuscript's text, and credit its translator. Disclose text_truncated.
 - An image link is not an inspection of the image. Label restorations and hypotheses.
 - Catalogue attributions and bibliographies are leads, not proof that this passage was published.
 

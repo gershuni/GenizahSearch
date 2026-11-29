@@ -267,7 +267,9 @@ def _documented_text_sources() -> set:
 
 def _serializer_text_sources() -> set:
     """Every value shared/search_serializer.py assigns to `text_source`: the constants, and
-    f"{kind}_edition" for each edition kind browse's `version` names."""
+    f"{kind}_edition" -- or f"{kind}_{relation}", an edition or a translation
+    (shared.editions_indexer.RELATIONS) -- for each kind browse's `version` names."""
+    from shared.editions_indexer import RELATIONS
     tree = ast.parse((REPO / 'shared' / 'search_serializer.py').read_text(encoding='utf-8'))
     values = set()
     for node in ast.walk(tree):
@@ -281,6 +283,13 @@ def _serializer_text_sources() -> set:
               and value.values[-1].value == '_edition'):
             kinds = re.match(r'\^\(([a-z|]+)\):', browse._VERSION_RE.pattern).group(1)
             values |= {f'{kind}_edition' for kind in kinds.split('|')}
+        elif (isinstance(value, ast.JoinedStr) and len(value.values) == 3
+              and isinstance(value.values[1], ast.Constant) and value.values[1].value == '_'
+              and isinstance(value.values[2], ast.FormattedValue)
+              and isinstance(value.values[2].value, ast.Name)
+              and value.values[2].value.id == 'relation'):
+            kinds = re.match(r'\^\(([a-z|]+)\):', browse._VERSION_RE.pattern).group(1)
+            values |= {f'{kind}_{relation}' for kind in kinds.split('|') for relation in RELATIONS}
         else:
             pytest.fail(f'text_source assigned from {ast.dump(value)[:80]}: teach this test')
     assert values, 'no text_source assignment found in shared/search_serializer.py'
@@ -294,14 +303,16 @@ def test_text_sources_the_server_assigns_are_documented():
 
 
 def test_every_documented_text_source_is_classified():
-    """Each value is full text or not, never both: an unclassified one would silently be
-    annotated as a snippet."""
+    """Each value is full text, a translation or a snippet, exactly one: an unclassified one
+    would silently be annotated as a snippet, and a translation counted as full text would be
+    quoted as the manuscript's words."""
     full, snippet = format_output._FULL_TEXT_SOURCES, format_output._SNIPPET_TEXT_SOURCES
-    assert not full & snippet
-    unclassified = sorted(_documented_text_sources() - full - snippet)
+    translation = format_output._TRANSLATION_TEXT_SOURCES
+    assert not full & snippet and not full & translation and not snippet & translation
+    unclassified = sorted(_documented_text_sources() - full - snippet - translation)
     assert not unclassified, (f'text_source values format_output.py does not classify: '
                               f'{unclassified}. {FIX}')
-    stale = sorted((full | snippet) - _documented_text_sources())
+    stale = sorted((full | snippet | translation) - _documented_text_sources())
     assert not stale, f'format_output.py classifies values the API no longer has: {stale}'
 
 

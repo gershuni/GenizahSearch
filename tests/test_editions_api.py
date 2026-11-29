@@ -74,7 +74,9 @@ def test_editions_are_searched_by_default_one_item_per_page(client):
     assert fgp1['edition']['version'] == 'fgp:1'
     assert fgp1['edition']['credit'] == {'en': 'Team 1', 'he': 'Team 1'}
     assert fgp1['locator']['sys_id'] == MS1 and fgp1['locator']['p_num'] == '1'
-    assert set(fgp1['edition']) == {'kind', 'id', 'version', 'sys_id', 'located', 'cross_page', 'credit'}
+    assert set(fgp1['edition']) == {'kind', 'id', 'version', 'sys_id', 'located', 'cross_page', 'credit',
+                                    'relation', 'language'}
+    assert (fgp1['edition']['relation'], fgp1['edition']['language']) == ('edition', None)
     automatic = next(m for m in p11['members'] if m['source'] == 'automatic')
     assert automatic['edition'] is None
     # The same PGP text on the verso: a second result.

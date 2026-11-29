@@ -11,6 +11,9 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
+from shared.editions_search import matched_in as row_matched_in
+from shared.editions_search import offers_matched_in
+
 # The columns a column filter can read (the window maps its table columns onto these).
 SHELF = 'shelf'
 LIBRARY = 'library'
@@ -35,12 +38,13 @@ class ResultRules:
     post_ids: set | None = None                          # the post-search criteria's ids, once known
     local_ids: set | None = None                         # the LOCAL filters' kept ids, when active
     all_terms_uids: set | None = None                    # "Only results with all terms", when applied
+    matched_in: str | None = None                        # "Matched in": None/'all', or a MATCH_KINDS value
 
     def filters_nothing(self):
         """No rule but the exclusions applies."""
         return (not self.column_filters and self.list_mode is None and not self.domain_exclusions
                 and self.printed_state == 'all' and self.post_ids is None and self.local_ids is None
-                and self.all_terms_uids is None)
+                and self.all_terms_uids is None and self.matched_in in (None, 'all'))
 
 
 def rules_from_window(w, column_kinds, local_ids):
@@ -64,7 +68,12 @@ def rules_from_window(w, column_kinds, local_ids):
         printed_ids=w._printed_sys_ids or set(),
         post_ids=post_ids if post_active else None,
         local_ids=local_ids,
-        all_terms_uids=applied[1] if applied and applied[0] is w.last_results else None)
+        all_terms_uids=applied[1] if applied and applied[0] is w.last_results else None,
+        # Only where the filter is offered (a search that read more than the automatic
+        # transcriptions): a choice kept from an earlier search never hides a list it was
+        # not made for, whose control is hidden.
+        matched_in=(getattr(w, '_matched_in_state_search', 'all')
+                    if offers_matched_in(getattr(w, 'last_results', None) or ()) else None))
 
 
 def text_matches(text, rule):
@@ -165,6 +174,8 @@ def passes(res, sid, rules, text_of):
     if rules.local_ids is not None and sid not in rules.local_ids:
         return False
     if rules.all_terms_uids is not None and result_key(res) not in rules.all_terms_uids:
+        return False
+    if rules.matched_in not in (None, 'all') and not row_matched_in(res, rules.matched_in):
         return False
     return True
 

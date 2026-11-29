@@ -149,7 +149,7 @@ from shared_export_utils import clean_text_single_line, coerce_img_page_cell
 from shared.reading_desk_model import (
     DESK_SESSION_CHOICES, ReadingDeskEntry, ReadingDeskState, desk_from_session, desk_session_state,
 )
-from shared.editions_search import result_sys_ids, row_sys_ids
+from shared.editions_search import MATCH_KINDS, matched_in, offers_matched_in, result_sys_ids, row_sys_ids
 from shared.refinement import RefinementStep, compute_effective_restrict, needs_mode_labels, truncate_chain, replay_chain, scope_signature, enrich_snippet_with_chain_terms, compute_all_terms_filter, chain_needs_completion, only_partial, step_partial, saved_cutoff
 from shared.document_service import pgp_join_snippet, select_pgp_page_entry
 from shared.exclusion_service import (
@@ -1813,8 +1813,88 @@ def _editions_not_searched_note(skipped):
     return f" · {tr('The scholarly transcriptions could not be searched this time')}" if skipped else ''
 
 
-#: The Transcriptions choice's values and labels (the website's: web/pages/search_editions.py).
-_SOURCE_CHOICES = (('all', "All"), ('editions', "Scholarly"), ('automatic', "Automatic"))
+#: The Transcriptions choice's values and labels (the website's: web/pages/search_editions.py),
+#: in the order the combo lists them (the owner, 2026-11-29): the two that read the
+#: translations (shared.editions_search.TRANSLATION_SOURCES) are shown only while
+#: ``translations_ready()`` (_visible_source_choices, _refresh_sources_combo).
+_SOURCE_CHOICES = (('all', "All"), ('editions', "Scholarly"),
+                   ('editions_translations', "Scholarly and translations"),
+                   ('translations', "Translations only"), ('automatic', "Automatic only"))
+#: The two choices offered only once the scholarly transcriptions' index holds the
+#: translations -- shared.editions_search.TRANSLATION_SOURCES, spelled out here so this module
+#: need not import it just to filter _SOURCE_CHOICES.
+_TRANSLATION_SOURCE_CHOICE_KEYS = frozenset({'editions_translations', 'translations'})
+
+
+def _visible_source_choices(translations_ready):
+    """The Transcriptions combo's rows for this moment: all five while the scholarly
+    transcriptions' index holds the translations, else the three that read none of them."""
+    if translations_ready:
+        return _SOURCE_CHOICES
+    return tuple((key, label) for key, label in _SOURCE_CHOICES
+                if key not in _TRANSLATION_SOURCE_CHOICE_KEYS)
+
+
+def _sources_combo_tooltip(translations_ready):
+    """The Transcriptions combo's (and its label's) tooltip, matching what it offers now."""
+    if translations_ready:
+        return tr("Search the automatic transcriptions, the scholarly transcriptions (FGP and PGP), "
+                  "their translations, or some of them")
+    return tr("Search the automatic transcriptions, the scholarly transcriptions (FGP and PGP), "
+              "or both")
+
+
+#: ' · Search restricted to ...' for a run whose Transcriptions choice reads only some of the
+#: texts (the combo's own choice, or the owner's English-query question run with 'translations'
+#: for that search alone: _should_ask_english_query_destination). Never for 'editions' or
+#: 'automatic' alone: the desktop named no such restriction before the translations, and the
+#: owner asked for these two only.
+_SOURCES_RESTRICTION_NOTES = {
+    'editions_translations': "Search restricted to the scholarly transcriptions and their translations",
+    'translations': "Search restricted to the translations (FGP and PGP)",
+}
+
+
+def _sources_restriction_note(sources):
+    key = _SOURCES_RESTRICTION_NOTES.get(sources)
+    return f" · {tr(key)}" if key else ''
+
+
+def _narrowed_sources_try_links(choice, translations_ready):
+    """'No matches with this choice of transcriptions. Try: <link> <link> ...' (the owner,
+    2026-11-29): a text search run with a Transcriptions choice other than All that found
+    nothing offers every other choice the combo offers now (_visible_source_choices; All first,
+    as that tuple orders them), each a link that re-runs the search with it
+    (GenizahGUI._take_layout_suggestion). '' for 'all' (nothing was narrowed) or an unrecognized
+    value -- never for a choice the combo would not offer anyway, with nothing left to try."""
+    if choice in (None, '', 'all'):
+        return ''
+    import html as _html
+    others = [(key, label) for key, label in _visible_source_choices(translations_ready) if key != choice]
+    if not others:
+        return ''
+    links = ' '.join(f'<a href="sources:{key}">{_html.escape(tr(label))}</a>' for key, label in others)
+    return (_html.escape(tr("No matches with this choice of transcriptions.")) + ' '
+            + _html.escape(tr("Try:")) + ' ' + links)
+
+
+def _narrowed_combo_style(widget):
+    """The Transcriptions combo's stylesheet while its choice is not All (the owner,
+    2026-11-29): framed and tinted in the app's own primary colour, bold text -- the same effect
+    as the website's '.sources-narrowed' (web/static/common.css), with Qt's own palette instead
+    of a hardcoded colour. QPalette.ColorRole.Highlight is this app's primary colour already
+    (desktop/ui_widgets.py::CheckBoxHeader._draw_filter_icon draws an active filter with it the
+    same way); mixed into the field's own Base so the tint reads in light and dark alike."""
+    palette = widget.palette()
+    primary = palette.color(QPalette.ColorRole.Highlight)
+    base = palette.color(QPalette.ColorRole.Base)
+    tint = QColor(
+        round(primary.red() * 0.22 + base.red() * 0.78),
+        round(primary.green() * 0.22 + base.green() * 0.78),
+        round(primary.blue() * 0.22 + base.blue() * 0.78),
+    )
+    return (f"QComboBox {{ border: 2px solid {primary.name()}; "
+            f"background-color: {tint.name()}; font-weight: bold; }}")
 
 
 def _restore_sources_choice(window, choice):
@@ -1832,6 +1912,33 @@ def _restore_sources_choice(window, choice):
                 combo.setCurrentIndex(idx)
                 combo.blockSignals(False)
     update = getattr(window, '_update_sources_visibility', None)
+    if callable(update):
+        update()
+
+
+#: The "Matched in" result filter's values and labels (the owner, 2026-11-29): which kind of
+#: text a result matched in -- shared.editions_search.MATCH_KINDS -- plus 'all' for no filter.
+#: Shown only over results that offer it (shared.editions_search.offers_matched_in): a search
+#: that read the scholarly editions, grouped by page.
+_MATCHED_IN_CHOICES = (('all', "All"), ('automatic', "Automatic transcription"),
+                       ('scholarly', "Scholarly transcription"), ('translation', "Translation"))
+_MATCHED_IN_LABELS = dict(_MATCHED_IN_CHOICES)
+_MATCHED_IN_KEYS = frozenset(_MATCHED_IN_LABELS)
+
+
+def _restore_matched_in_choice(window, choice):
+    """Put a saved "Matched in" choice in place (session JSON) on *window*, without saving it
+    again, and show/hide the control to match its current results. Anything but a known value
+    (an older file, a damaged one, or New's reset) falls back to 'all' -- never left on a row
+    the combo does not offer. A function, not a method: _restore_sources_choice's pattern."""
+    window._matched_in_state_search = choice if choice in _MATCHED_IN_KEYS else 'all'
+    combo = getattr(window, 'matched_in_combo', None)
+    if combo is not None:
+        idx = combo.findData(window._matched_in_state_search)
+        combo.blockSignals(True)
+        combo.setCurrentIndex(idx if idx >= 0 else 0)
+        combo.blockSignals(False)
+    update = getattr(window, '_update_matched_in_visibility_search', None)
     if callable(update):
         update()
 
@@ -1900,6 +2007,9 @@ def _held_restore_desk(window):
 #: A result's sources as the website names them (web/pages/search_editions.py::_SOURCE_NAMES).
 _MATCH_SOURCE_NAMES = {'automatic': "Automatic transcription", 'fgp_edition': "FGP edition",
                        'pgp_edition': "PGP edition", 'local': "My Library"}
+#: A translation member's label, by its language (translations plan; never "FGP/PGP
+#: translation": a translation is never called a transcription).
+_TRANSLATION_LABEL_BY_LANGUAGE = {'English': "English Translation", 'Hebrew': "Hebrew Translation"}
 _CREDIT_CHARS = 40
 
 
@@ -1917,10 +2027,17 @@ def _edition_credit(edition, cut=True):
 
 
 def _match_member_label(member, cut=True):
-    """One matching text of a result: "Automatic transcription", "FGP edition (credit)", ..."""
-    from shared.editions_search import source_label
-    label = tr(_MATCH_SOURCE_NAMES.get(source_label(member), "Automatic transcription"))
-    credit = _edition_credit(member.get('edition'), cut=cut)
+    """One matching text of a result: "Automatic transcription", "FGP edition (credit)",
+    "English Translation (credit)" -- a translation member is named by its language (never
+    "FGP/PGP translation": it is never called a transcription), "Translation" when none is
+    known."""
+    from shared.editions_search import is_translation, source_label
+    edition = member.get('edition')
+    if edition and is_translation(edition):
+        label = tr(_TRANSLATION_LABEL_BY_LANGUAGE.get(edition.get('language'), "Translation"))
+    else:
+        label = tr(_MATCH_SOURCE_NAMES.get(source_label(member), "Automatic transcription"))
+    credit = _edition_credit(edition, cut=cut)
     return f"{label} ({credit})" if credit else label
 
 
@@ -1992,15 +2109,20 @@ def _also_in_text(res, meta_mgr=None):
 
 
 def _editions_match_note(rows):
-    """' · N in scholarly transcriptions' when results grouped by page have an edition among
-    their matches, or '' (the website's count line: never "only in", which a capped automatic
-    search cannot establish)."""
+    """' · N in scholarly transcriptions · N in translations' for whichever of the two a
+    result grouped by page has among its matches (the website's count line: never "only in",
+    which a capped automatic search cannot establish), or '' when it has neither."""
     rows = rows or []
     if not any(isinstance(r, dict) and 'members' in r for r in rows):
         return ''
     from shared.editions_search import results_summary
-    n = results_summary(rows)['with_edition']
-    return f" · {n} {tr('in scholarly transcriptions')}" if n else ''
+    summary = results_summary(rows)
+    parts = []
+    if summary['with_edition']:
+        parts.append(f"{summary['with_edition']} {tr('in scholarly transcriptions')}")
+    if summary['with_translation']:
+        parts.append(f"{summary['with_translation']} {tr('in translations')}")
+    return f" · {' · '.join(parts)}" if parts else ''
 
 
 #: What session.json keeps of each matching text of a result grouped by page: enough to name
@@ -2268,7 +2390,14 @@ class GenizahGUI(QMainWindow):
         # one are dropped (GS-11). Not _search_new_generation: a tag search must not drop a running text search.
         self._results_table_generation = 0
         self._printed_sys_ids = set()
+        # Whether _printed_sys_ids answers for the results on show NOW (PrintedBadgeWorker
+        # still runs off the UI thread): a toast's counts are left off, never shown as 0, until
+        # it is (_printed_filter_counts; owner, 2026-11-29).
+        self._printed_badges_ready = False
         self._printed_filter_state = 'all'  # 'all', 'hide_printed', 'only_printed'
+        # The "Matched in" result filter (the owner, 2026-11-29): which kind of text a result
+        # matched in -- _MATCHED_IN_CHOICES; shown only over results that offer it.
+        self._matched_in_state_search = 'all'
         # Phase 95 REQ-6 D-10 D-39 — three-state LOCAL filter state (per-surface)
         self._local_filter_state_search = 'all'       # 'all' | 'only_local' | 'no_local'
         self._local_filter_state_composition = 'all'
@@ -2531,7 +2660,7 @@ class GenizahGUI(QMainWindow):
             # here leaves the scholarly transcriptions out, never the rest of the startup.
             try:
                 self._editions_index = EditionsIndex(lambda: self.searcher, readers_busy=self._index_readers_busy,
-                                                     parent=self)
+                                                     on_ready=self._refresh_sources_combo, parent=self)
             except Exception:
                 logger.exception("The scholarly transcriptions' index could not be set up; "
                                  "searches read the automatic transcriptions")
@@ -6791,20 +6920,15 @@ class GenizahGUI(QMainWindow):
         row1.addWidget(self.corpus_scope_combo)
 
         # Which transcriptions a search reads: the automatic ones, the scholarly ones (the FGP
-        # and PGP editions: editions plan D1, the website's words), or both. Shown only where
-        # they are read (_sources_apply): not for My Library alone, Title / Shelfmark or Lab Mode.
+        # and PGP editions: editions plan D1, the website's words), their translations, or some
+        # of them. Shown only where they are read (_sources_apply): not for My Library alone,
+        # Title / Shelfmark or Lab Mode. The two translation choices (and this tooltip) are
+        # added once the scholarly transcriptions' index holds them (_refresh_sources_combo);
+        # nothing has opened it yet at this point, so it starts with the other three.
         self.sources_label = QLabel(tr("Transcriptions") + ":")
         self.sources_combo = QComboBox()
-        for _key, _label in self._SOURCE_CHOICES:
-            self.sources_combo.addItem(tr(_label), _key)
-        _sources_tip = tr("Search the automatic transcriptions, the scholarly transcriptions (FGP and PGP), "
-                          "or both")
-        self.sources_combo.setToolTip(_sources_tip)
-        self.sources_label.setToolTip(_sources_tip)
-        _sources_idx = self.sources_combo.findData(getattr(self, '_search_sources_choice', 'all'))
-        if _sources_idx >= 0:
-            self.sources_combo.setCurrentIndex(_sources_idx)
         self.sources_combo.currentIndexChanged.connect(self._on_sources_changed)
+        self._refresh_sources_combo()
         row1.addWidget(self.sources_label)
         row1.addWidget(self.sources_combo)
 
@@ -7136,6 +7260,22 @@ class GenizahGUI(QMainWindow):
         self.local_filter_inactive_lbl_search.setVisible(False)
         row2.addWidget(self.local_filter_inactive_lbl_search)
         self._update_local_filter_btn_search()
+
+        # The "Matched in" result filter (owner, 2026-11-29): which kind of text a result
+        # matched in. Shown only over results that offer it (a search with the scholarly
+        # editions: _update_matched_in_visibility_search / shared.editions_search.offers_matched_in).
+        self.lbl_matched_in = QLabel(tr("Matched in") + ":")
+        self.matched_in_combo = QComboBox()
+        for key, label in _MATCHED_IN_CHOICES:
+            self.matched_in_combo.addItem(tr(label), key)
+        matched_in_tip = tr("Show only the results that matched in this kind of text")
+        self.matched_in_combo.setToolTip(matched_in_tip)
+        self.lbl_matched_in.setToolTip(matched_in_tip)
+        self.matched_in_combo.currentIndexChanged.connect(self._on_matched_in_changed)
+        self.lbl_matched_in.setVisible(False)
+        self.matched_in_combo.setVisible(False)  # hidden until the results offer it
+        row2.addWidget(self.lbl_matched_in)
+        row2.addWidget(self.matched_in_combo)
 
         row2.addWidget(btn_help)
 
@@ -10074,7 +10214,11 @@ class GenizahGUI(QMainWindow):
             if edition_data:
                 content = edition_data.get('content', '')
                 if content:
-                    self._browse_display_pgp_text(content, is_rtl=True)
+                    from desktop.edition_view import display_is_rtl
+                    # An edition is always RTL; a translation a hit opened on (target.choose,
+                    # above) is LTR when it is English (translations plan).
+                    self._browse_display_pgp_text(
+                        content, is_rtl=display_is_rtl(edition_data.get('source'), edition_data.get('language')))
 
             self.browse_version_combo.setEnabled(True)
 
@@ -24641,6 +24785,48 @@ class GenizahGUI(QMainWindow):
         if choice in {key for key, _label in self._SOURCE_CHOICES}:
             self._search_sources_choice = choice
             self._save_session()
+        self._update_sources_narrowed_style()
+
+    def _translations_ready(self):
+        """The scholarly transcriptions' index open beside the main one (or this engine's own
+        leaf) holds the translations (shared.search_engine.SearchEngine.translations_ready)."""
+        ready = getattr(getattr(self, 'searcher', None), 'translations_ready', None)
+        return bool(ready()) if callable(ready) else False
+
+    def _refresh_sources_combo(self):
+        """The Transcriptions combo's rows, kept to what the scholarly transcriptions' index can
+        answer right now (_visible_source_choices): the two translation choices only while
+        ``_translations_ready()``. A no-op when the rows already match (most calls: this runs on
+        every mode/corpus change, not only when a generation with the translations installs).
+        The current choice is kept when it is still offered, else 'all' -- never left selected on
+        a choice the combo no longer lists; ``_search_sources`` refuses to search with one anyway
+        (a saved choice from a session where they were ready). Wired as desktop/editions_index.py's
+        ``EditionsIndex(on_ready=...)``, so installing a generation with the translations shows the
+        two new rows while the window is open, not only at the next restart."""
+        combo = getattr(self, 'sources_combo', None)
+        if combo is None:
+            return
+        ready = self._translations_ready()
+        wanted = _visible_source_choices(ready)
+        if tuple(combo.itemData(i) for i in range(combo.count())) == tuple(key for key, _label in wanted):
+            return
+        # The saved choice wins over the combo's own current row: a session restored before
+        # the translations were ready keeps asking for them, and is shown them once they are
+        # (_search_sources_choice is the authoritative choice; _search_sources reads it, not
+        # the combo).
+        current = (getattr(self, '_search_sources_choice', None)
+                  or (combo.currentData() if combo.count() else None) or 'all')
+        combo.blockSignals(True)
+        combo.clear()
+        for key, label in wanted:
+            combo.addItem(tr(label), key)
+        idx = combo.findData(current)
+        combo.setCurrentIndex(idx if idx >= 0 else 0)
+        combo.blockSignals(False)
+        tip = _sources_combo_tooltip(ready)
+        combo.setToolTip(tip)
+        if hasattr(self, 'sources_label'):
+            self.sources_label.setToolTip(tip)
 
     def _sources_apply(self):
         """Whether the choice decides anything for the next search: the Genizah corpus is read
@@ -24655,12 +24841,78 @@ class GenizahGUI(QMainWindow):
         return not (mode is not None and mode.currentIndex() in self._NO_SOURCES_MODE_INDEXES)
 
     def _update_sources_visibility(self):
-        """The choice is shown only where it applies (_sources_apply)."""
+        """The choice is shown only where it applies (_sources_apply), its rows kept current
+        (_refresh_sources_combo)."""
+        self._refresh_sources_combo()
         shown = self._sources_apply()
         for name in ('sources_label', 'sources_combo'):
             widget = getattr(self, name, None)
             if widget is not None:
                 widget.setVisible(shown)
+        self._update_sources_narrowed_style()
+
+    def _update_sources_narrowed_style(self):
+        """Frame and tint the combo while its choice is not All (_narrowed_combo_style; the
+        owner, 2026-11-29), plain again on All. Called on every change -- the user's own, a
+        restore (_restore_sources_choice), New (always 'all') -- never left stale."""
+        combo = getattr(self, 'sources_combo', None)
+        if combo is None:
+            return
+        narrowed = getattr(self, '_search_sources_choice', 'all') != 'all'
+        combo.setStyleSheet(_narrowed_combo_style(combo) if narrowed else '')
+
+    # -- "Matched in" result filter (owner, 2026-11-29) ------------------------
+
+    #: The choice's values and labels (module level: _MATCHED_IN_CHOICES).
+    _MATCHED_IN_CHOICES = _MATCHED_IN_CHOICES
+
+    def _set_matched_in_choice(self, choice):
+        """Put a saved choice in place (_restore_matched_in_choice)."""
+        _restore_matched_in_choice(self, choice)
+
+    def _on_matched_in_changed(self, _index=None):
+        """Apply the chosen "Matched in" filter to the shown results, and remember it."""
+        combo = getattr(self, 'matched_in_combo', None)
+        choice = combo.currentData() if combo is not None else None
+        self._matched_in_state_search = choice if choice in _MATCHED_IN_KEYS else 'all'
+        self._apply_results_table_filters()
+        self._schedule_session_save()
+
+    def _update_matched_in_visibility_search(self):
+        """Show/hide the "Matched in" filter based on whether the results offer it (a search
+        that read the scholarly editions, grouped by page: shared.editions_search.offers_matched_in)."""
+        shown = offers_matched_in(getattr(self, 'last_results', None) or [])
+        self._refresh_matched_in_counts()
+        for name in ('lbl_matched_in', 'matched_in_combo'):
+            widget = getattr(self, name, None)
+            if widget is not None:
+                widget.setVisible(shown)
+
+    def _matched_in_counts(self):
+        """``{'automatic': n, 'scholarly': n, 'translation': n}`` over the whole result list
+        (shared.editions_search.matched_in) -- the same base as the Domains filter's own counts
+        (``_result_domain_counts``): the whole list, not narrowed by the other active result
+        filters. Each row's own 'sources'/'members' decide its kinds; nothing here is fetched
+        asynchronously, so a count is never partial once there are results to count."""
+        results = getattr(self, 'last_results', None) or []
+        return {kind: sum(1 for r in results if matched_in(r, kind)) for kind in MATCH_KINDS}
+
+    def _refresh_matched_in_counts(self):
+        """Write each "Matched in" choice's count into the combo (the owner, 2026-11-29): how
+        many of the whole result list it would leave. 'All' carries none, as the website leaves
+        its own 'All' bare. Called whenever the results or another result filter change
+        (_apply_results_table_filters), so a stale count never survives a new search."""
+        combo = getattr(self, 'matched_in_combo', None)
+        if combo is None:
+            return
+        counts = self._matched_in_counts()
+        for i in range(combo.count()):
+            key = combo.itemData(i)
+            label = _MATCHED_IN_LABELS.get(key, key)
+            if key in (None, 'all'):
+                combo.setItemText(i, tr(label))
+            else:
+                combo.setItemText(i, f"{tr(label)} ({counts.get(key, 0)})")
 
     # -- Zero-result LOCAL search: "did you mean the Genizah corpus?" -------
 
@@ -24825,6 +25077,43 @@ class GenizahGUI(QMainWindow):
         if self.is_searching: self.stop_search()
         else: self.start_search()
 
+    def _should_ask_english_query_destination(self, query):
+        """Whether start_search should ask "the catalogue records or the translations?" for
+        *query* (shared/search_box_input.py::asks_where_to_search_english), given this window's
+        live state: a mode that reads the transcriptions, outside My Library alone and Lab Mode
+        (_sources_apply -- the same gate the Transcriptions choice itself applies under), the
+        desktop's Catalog mode offered (desktop/catalog_search.py::catalog_offered, read once at
+        startup into ``_catalog_offered``), and the scholarly transcriptions' index holding the
+        translations. False whenever the combo already reads a translation choice: that search
+        is left to run as asked."""
+        if not self._sources_apply():
+            return False
+        from shared.search_box_input import asks_where_to_search_english
+        return asks_where_to_search_english(
+            query, text_mode=True, sources=getattr(self, '_search_sources_choice', 'all'),
+            translations_ready=self._translations_ready(),
+            catalog_ready=bool(getattr(self, '_catalog_offered', False)))
+
+    def _ask_english_query_destination(self):
+        """The owner's question for an English query the catalogue and the translations could
+        both answer (_should_ask_english_query_destination): 'catalog', 'translations', or None
+        when the reader cancelled."""
+        box = QMessageBox(self)
+        box.setWindowTitle(tr("Search"))
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setText(tr("This search is in English. Search the catalogue records or the translations?"))
+        btn_catalog = box.addButton(tr("Search the catalogue records"), QMessageBox.ButtonRole.AcceptRole)
+        btn_translations = box.addButton(tr("Search the translations"), QMessageBox.ButtonRole.ActionRole)
+        box.addButton(tr("Cancel"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(btn_catalog)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is btn_catalog:
+            return 'catalog'
+        if clicked is btn_translations:
+            return 'translations'
+        return None
+
     def start_search(self):
         query = self.query_input.text().strip()
         if not query: return
@@ -24874,6 +25163,25 @@ class GenizahGUI(QMainWindow):
             and mode != 'Catalog'
         )
         _search_mode_enum = f'lab_{_mode_key}' if _is_lab else _mode_key
+
+        # An English (Latin-letter) query the catalogue and the translations could both answer
+        # (shared/search_box_input.py::asks_where_to_search_english; the owner, 2026-11-29): ask
+        # which, rather than search it as the words of the transcriptions -- the desktop never
+        # routed an English query before the translations (asks_where_to_search_english is False
+        # when either cannot answer it, or the Transcriptions choice is one of the two made for
+        # the translations; "All" reads them too and still asks).
+        self._pending_sources_override = None
+        if self._should_ask_english_query_destination(query):
+            destination = self._ask_english_query_destination()
+            if destination is None:
+                return
+            if destination == 'catalog':
+                self.mode_combo.setCurrentIndex(MODE_INDEX_CATALOG)
+                self.query_input.setText(query)
+                self.start_search()
+                return
+            # 'translations': this run only -- the saved Transcriptions choice is untouched.
+            self._pending_sources_override = 'translations'
 
         gap = int(self.gap_input.text()) if self.gap_input.text().isdigit() else 0
         # The word gap is at most MAX_WORD_GAP in Exact, Variants and Fuzzy (owner,
@@ -25021,8 +25329,9 @@ class GenizahGUI(QMainWindow):
             if hasattr(self, 'corpus_scope_combo'):
                 _corpus_scope = self.corpus_scope_combo.currentData() or "genizah"
             # Which transcriptions this run reads (editions plan D1): the thread searches them
-            # and the step built from the run replays them.
-            _run_sources = self._search_sources()
+            # and the step built from the run replays them. A one-off 'translations' override
+            # (the English-query question, above) wins for this run alone.
+            _run_sources = getattr(self, '_pending_sources_override', None) or self._search_sources()
             # The catalogue search's switches (catalogue plan §4.7, D2): the thread searches with
             # them and the step built from the run replays them.
             _run_catalog = (_catalog_options(self.chk_catalog_near.isChecked(),
@@ -25473,11 +25782,15 @@ class GenizahGUI(QMainWindow):
 
         # 7. Clear printed filter state
         self._printed_sys_ids = set()
+        self._printed_badges_ready = False
         self._manual_transcription_sys_ids = set()  # SEED-022
         self._pgp_pages_by_sys_id = {}
         self._printed_filter_state = 'all'
         if hasattr(self, 'chk_search_header'):
             self.chk_search_header.set_filter_active(self.COL_PRINTED, False)
+
+        # 7a. Clear the "Matched in" filter (owner, 2026-11-29)
+        _restore_matched_in_choice(self, 'all')
 
         # 8. Clear per-result word exclusions
         self.word_excluded_sys_ids = set()
@@ -26047,6 +26360,14 @@ class GenizahGUI(QMainWindow):
         run_id, query = offer
         # The catalogue's count follows when there is no "Did you mean" to show.
         self._catalog_offer_pending = (run_id, query)
+        # A narrowed Transcriptions choice offers the other choices too (owner, 2026-11-29):
+        # known right away (no worker needed), and kept once a "Did you mean" / catalogue-count
+        # offer, if any, follows (_with_narrowed_sources_prefix) -- both show together.
+        run_sources = (getattr(self, '_last_search_params', None) or {}).get('sources', 'all')
+        self._narrowed_sources_prefix = _narrowed_sources_try_links(run_sources, self._translations_ready())
+        if self._narrowed_sources_prefix:
+            self.layout_suggestion_label.setText(self._narrowed_sources_prefix)
+            self.layout_suggestion_label.setVisible(True)
         hebrew = layout_suggestion(query)
         occurs = getattr(self.searcher, 'words_occur', None) if self.searcher else None
         if not hebrew or occurs is None:
@@ -26109,9 +26430,9 @@ class GenizahGUI(QMainWindow):
         import html as _html
         offer = tr("{count} manuscripts whose catalogue records mention {query}").format(
             count=f"{total:,}", query=query)
-        self.layout_suggestion_label.setText(
-            _html.escape(tr("No matches in the transcriptions.")) + ' <a href="catalog">'
-            + _html.escape(offer) + '</a>')
+        text = (_html.escape(tr("No matches in the transcriptions.")) + ' <a href="catalog">'
+               + _html.escape(offer) + '</a>')
+        self.layout_suggestion_label.setText(self._with_narrowed_sources_prefix(text))
         self._layout_suggestion = None
         self._catalog_offer_query = query
         self.layout_suggestion_label.setVisible(True)
@@ -26120,9 +26441,17 @@ class GenizahGUI(QMainWindow):
         import html as _html
         link = f'<a href="layout">{_html.escape(hebrew)}</a>'
         # One run of text: in Hebrew the preposition is glued to the word.
-        self.layout_suggestion_label.setText(_html.escape(tr("Did you mean {query}?")).replace('{query}', link))
+        text = _html.escape(tr("Did you mean {query}?")).replace('{query}', link)
+        self.layout_suggestion_label.setText(self._with_narrowed_sources_prefix(text))
         self._layout_suggestion = hebrew
         self.layout_suggestion_label.setVisible(True)
+
+    def _with_narrowed_sources_prefix(self, html_text):
+        """*html_text* (a "Did you mean" / catalogue-count offer) after the narrowed-Transcriptions
+        offer, when this run had one (_offer_layout_suggestion sets it): both show together
+        (2026-11-29), the catalogue offer kept beside the other choices."""
+        prefix = getattr(self, '_narrowed_sources_prefix', '')
+        return f"{prefix}<br>{html_text}" if prefix else html_text
 
     def _hide_layout_suggestion(self):
         label = getattr(self, 'layout_suggestion_label', None)
@@ -26130,10 +26459,24 @@ class GenizahGUI(QMainWindow):
             label.setVisible(False)
             label.clear()
         self._layout_suggestion = None
+        self._narrowed_sources_prefix = ''
 
     def _take_layout_suggestion(self, _href=None):
         """The Hebrew, clicked: run it in the same mode, as if typed. The catalogue's count,
-        clicked: the same words in Catalog mode."""
+        clicked: the same words in Catalog mode. One of the narrowed-choice offer's links,
+        clicked: that choice, and the search runs again with it (owner, 2026-11-29)."""
+        if _href and _href.startswith('sources:'):
+            key = _href[len('sources:'):]
+            combo = getattr(self, 'sources_combo', None)
+            if self.is_searching or combo is None:
+                return
+            idx = combo.findData(key)
+            if idx < 0:
+                return
+            self._hide_layout_suggestion()
+            combo.setCurrentIndex(idx)         # fires _on_sources_changed: saved, styled
+            self.toggle_search()
+            return
         if _href == 'catalog':
             query = getattr(self, '_catalog_offer_query', None)
             if not query or self.is_searching or not getattr(self, '_catalog_offered', False):
@@ -26200,6 +26543,7 @@ class GenizahGUI(QMainWindow):
             self._result_domain_counts = {}
             self._result_domain_map = {}
             self._printed_sys_ids = set()
+            self._printed_badges_ready = False
             self._manual_transcription_sys_ids = set()  # SEED-022
             self._pgp_pages_by_sys_id = {}
             # Phase 55: Zero-result refinement -- don't commit step (D-14a)
@@ -26315,6 +26659,8 @@ class GenizahGUI(QMainWindow):
         # Phase 95 REQ-6 — update LOCAL filter button visibility after search results land.
         self._update_local_filter_visibility_search()
         _pt.append(('local_filter_vis', time.perf_counter()))
+        # The "Matched in" filter, shown only once these results offer it (owner, 2026-11-29).
+        self._update_matched_in_visibility_search()
 
         # Initialize domain data (will be populated asynchronously by DomainEnrichmentWorker)
         self._result_domain_map = {}
@@ -26322,6 +26668,8 @@ class GenizahGUI(QMainWindow):
         self._result_domain_counts = {}
         self._has_result_domains = False
         self.btn_domain_filter.setEnabled(False)
+        # Printed data too (PrintedBadgeWorker, below): not known for these results yet.
+        self._printed_badges_ready = False
 
         # Use smaller initial batch during session restore for faster first paint.
         # A normal search also paints FIRST_PAINT_ROWS first; the rest of the
@@ -27053,6 +27401,18 @@ class GenizahGUI(QMainWindow):
         else:
             _start()
 
+    def _printed_filter_counts(self):
+        """``{'all': total, 'hide_printed': n, 'only_printed': m}``: how many of the whole
+        result list each Printed state would leave (the same base as the Domains filter's own
+        counts), or None while PrintedBadgeWorker has not answered for these results yet
+        (_printed_badges_ready) -- never shown as 0 for "not known yet" (owner, 2026-11-29)."""
+        if not getattr(self, '_printed_badges_ready', False):
+            return None
+        results = getattr(self, 'last_results', None) or []
+        printed_ids = getattr(self, '_printed_sys_ids', None) or set()
+        printed = sum(1 for r in results if self._result_sid(r) in printed_ids)
+        return {'all': len(results), 'hide_printed': len(results) - printed, 'only_printed': printed}
+
     def _open_results_filter_dialog(self, column):
         startup_tips.mark_used('column_filter')  # its startup tip is no longer needed
         if column == 1:
@@ -27069,13 +27429,19 @@ class GenizahGUI(QMainWindow):
                 self.COL_PRINTED,
                 self._printed_filter_state != 'all'
             )
-            # Show statusbar message
+            # Show statusbar message, with how many results the new state leaves (owner,
+            # 2026-11-29) -- left off while PrintedBadgeWorker has not answered yet
+            # (_printed_filter_counts), as on 'all' itself (nothing narrowed to count).
             state_labels = {
                 'all': tr('Showing all'),
                 'hide_printed': tr('Hiding printed'),
                 'only_printed': tr('Only printed'),
             }
-            self.statusBar().showMessage(state_labels.get(self._printed_filter_state, ''), 3000)
+            message = state_labels.get(self._printed_filter_state, '')
+            counts = self._printed_filter_counts()
+            if counts is not None and self._printed_filter_state != 'all':
+                message = f"{message} ({counts[self._printed_filter_state]})"
+            self.statusBar().showMessage(message, 3000)
             self._apply_results_table_filters()
             self._schedule_session_save()
             return
@@ -27354,15 +27720,22 @@ class GenizahGUI(QMainWindow):
         return f" · {note}" if note else ''
 
     def _search_sources(self):
-        """The source choice a search runs with (editions plan D1: 'all' / 'editions' /
-        'automatic'), or None where it does not apply (_sources_apply): My Library alone,
-        Title / Shelfmark, Lab Mode -- today's search. Until the scholarly transcriptions'
-        index is open (desktop/editions_index.py builds it in the background) a search with
-        them reads the automatic ones and its result line says so."""
+        """The source choice a search runs with (editions plan D1, translations plan: 'all' /
+        'editions' / 'editions_translations' / 'translations' / 'automatic'), or None where it
+        does not apply (_sources_apply): My Library alone, Title / Shelfmark, Lab Mode --
+        today's search. Until the scholarly transcriptions' index is open (desktop/editions_index.py
+        builds it in the background) a search with them reads the automatic ones and its result
+        line says so; a choice that reads the translations falls back to 'all' until the index
+        holds them (a session saved while it did, reopened before it does again)."""
         if not self._sources_apply():
             return None
         choice = getattr(self, '_search_sources_choice', 'all')
-        return choice if choice in {key for key, _label in self._SOURCE_CHOICES} else 'all'
+        if choice not in {key for key, _label in self._SOURCE_CHOICES}:
+            return 'all'
+        from shared.editions_search import TRANSLATION_SOURCES
+        if choice in TRANSLATION_SOURCES and not self._translations_ready():
+            return 'all'
+        return choice
 
     def _on_editions_unavailable(self, unavailable):
         self._run_editions_unavailable = bool(unavailable)
@@ -27441,10 +27814,14 @@ class GenizahGUI(QMainWindow):
         # How many results matched in a scholarly transcription, and whether they could not
         # be searched for these results (their index not open yet).
         text = (text + _editions_match_note(getattr(self, 'last_results', None))
-                + _editions_not_searched_note(getattr(self, '_results_editions_unavailable', False)))
+                + _editions_not_searched_note(getattr(self, '_results_editions_unavailable', False))
+                + _sources_restriction_note((getattr(self, '_last_search_params', None) or {}).get('sources')))
         uids = self._current_result_view().rules.all_terms_uids
         if uids is not None and any(rv.result_key(r) not in uids for r in self.last_results):
             text += f" ({tr('Only results with all terms')})"     # on every line, a batch load's too
+        matched_in = self._current_result_view().rules.matched_in
+        if matched_in not in (None, 'all') and matched_in in _MATCHED_IN_LABELS:
+            text += f" ({tr(_MATCHED_IN_LABELS[matched_in])})"
         return text
 
     def _with_search_summary(self, message):
@@ -27499,6 +27876,7 @@ class GenizahGUI(QMainWindow):
             self.status_label.setText(self._search_status_summary())
         self._update_load_more_button()
         self._number_shown_rows()
+        self._refresh_matched_in_counts()
         return view.excluded
 
     def _number_shown_rows(self):
@@ -27650,6 +28028,7 @@ class GenizahGUI(QMainWindow):
     def _on_printed_badges_loaded(self, printed_sys_ids):
         """Handle Printed badge worker results - update Printed column for all rows."""
         self._printed_sys_ids = printed_sys_ids
+        self._printed_badges_ready = True   # the counts (owner, 2026-11-29) may show now
         printed_label = '\u05d3\u05e4\u05d5\u05e1' if CURRENT_LANG == 'he' else 'Printed'
         for row in range(self.results_table.rowCount()):
             item = self.results_table.item(row, self.COL_SYS_ID)
@@ -37146,6 +37525,7 @@ class GenizahGUI(QMainWindow):
 
         self._domain_exclusions = set(state.get('domain_exclusions', []))
         self._printed_filter_state = state.get('printed_filter', 'all')
+        _restore_matched_in_choice(self, state.get('matched_in', 'all'))
         # The Exclude Manuscripts list is NOT taken from the history entry: it
         # stands until New, like the right-click exclusions, and replacing
         # only its ids here left the label and the dialog showing another list.
@@ -37342,6 +37722,7 @@ class GenizahGUI(QMainWindow):
             'state': {
                 'domain_exclusions': sorted(getattr(self, '_domain_exclusions', set())),
                 'printed_filter': getattr(self, '_printed_filter_state', 'all'),
+                'matched_in': getattr(self, '_matched_in_state_search', 'all'),
                 'excluded_sys_ids': sorted(getattr(self, 'excluded_sys_ids', set())),
                 'excluded_shelfmarks': sorted(getattr(self, 'excluded_shelfmarks', set())),
             },
@@ -37496,8 +37877,13 @@ class GenizahGUI(QMainWindow):
                 self.corpus_scope_combo.blockSignals(True)
                 self.corpus_scope_combo.setCurrentIndex(scope_idx)
                 self.corpus_scope_combo.blockSignals(False)
-        # The transcriptions choice (editions plan D1), kept as the corpus scope is.
-        _restore_sources_choice(self, reg.get('search_sources', 'all'))
+        # The Transcriptions choice always starts at All (the owner, 2026-11-29): unlike the
+        # corpus scope just above, a saved narrowed choice is never carried into a new session --
+        # 'search_sources' is still saved (history entries, a step's own replay still read it:
+        # _restore_sources_choice(self, params.get('sources')) in _restore_regular_search_from_state),
+        # only the live combo always reverts to 'all' here. A restored last search still shows its
+        # own restriction note (_last_search_params, _sources_restriction_note): that is unaffected.
+        _restore_sources_choice(self, 'all')
 
         # Phase 110 (COMP-LOC-01 / Round-2 #2): the composition corpus scope is ALSO
         # restored on the persistent-prefs path, so it survives even when full session
@@ -37657,6 +38043,7 @@ class GenizahGUI(QMainWindow):
                                                   len(getattr(self, 'last_results', []) or []), 5000),
                     'domain_exclusions': sorted(getattr(self, '_domain_exclusions', set())),
                     'printed_filter': getattr(self, '_printed_filter_state', 'all'),
+                    'matched_in': getattr(self, '_matched_in_state_search', 'all'),
                     'local_filter': getattr(self, '_local_filter_state_search', 'all'),
                     'search_corpus_scope': getattr(self, '_search_corpus_scope', 'genizah'),
                     'search_sources': getattr(self, '_search_sources_choice', 'all'),
@@ -37981,6 +38368,7 @@ class GenizahGUI(QMainWindow):
             # Restore exclusion state BEFORE displaying results
             self._domain_exclusions = set(reg.get('domain_exclusions', []))
             self._printed_filter_state = reg.get('printed_filter', 'all')
+            _restore_matched_in_choice(self, reg.get('matched_in', 'all'))
             # Phase 95 D-39 — restore LOCAL filter state per surface.
             self._local_filter_state_search = reg.get('local_filter', 'all')
             self._update_local_filter_btn_search()
@@ -37988,6 +38376,7 @@ class GenizahGUI(QMainWindow):
             # has_data gate (Phase 96 fix-8) so it applies even when no results.
             # (No-op here; left as comment to preserve history.)
             self._printed_sys_ids = set(reg.get('printed_ids', []))
+            self._printed_badges_ready = True   # a restored snapshot's own answer, already complete
             # The manuscript exclusions (both sets) and their label were
             # restored by _apply_persistent_session_preferences above, so the
             # replay below already hides what they exclude.

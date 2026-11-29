@@ -556,15 +556,20 @@ def _serialize_item(
 
 # The fields of an edition record a reader or a client can use (shared/editions_search.py::
 # edition_record): its version (`fgp:<id>` / `pgp:<id>`, the browse endpoint's `version`), the
-# manuscript, whether its page was identified, and whom to credit.
-_PUBLIC_EDITION_KEYS = ('kind', 'id', 'version', 'sys_id', 'located', 'cross_page', 'credit')
+# manuscript, whether its page was identified, and whom to credit; and whether it is an
+# edition or a translation, with a translation's language (translations plan).
+_PUBLIC_EDITION_KEYS = ('kind', 'id', 'version', 'sys_id', 'located', 'cross_page', 'credit',
+                        'relation', 'language')
 
 
 def public_edition(edition: Optional[dict]) -> Optional[dict]:
-    """An edition record's public fields, or None for automatic text."""
+    """An edition record's public fields, or None for automatic text. ``relation`` is
+    ``edition`` for a record kept from before the translations (it names no relation)."""
     if not edition:
         return None
-    return {k: edition.get(k) for k in _PUBLIC_EDITION_KEYS}
+    out = {k: edition.get(k) for k in _PUBLIC_EDITION_KEYS}
+    out['relation'] = out['relation'] or 'edition'
+    return out
 
 
 def _serialize_member(member: dict, meta_mgr: Any) -> dict:
@@ -938,12 +943,16 @@ def serialize_browse_payload(
     if edition is not None:
         entry, resolved = edition['entry'], edition['resolved']
         raw_text = resolved.get('original') or ''
-        text_source = f"{resolved.get('kind')}_edition"
+        # An edition's or a translation's own text (translations plan): 'pgp_translation' ...
+        relation = resolved.get('relation') or entry.get('relation') or 'edition'
+        text_source = f"{resolved.get('kind')}_{relation}"
         edition_out = {
             'kind': resolved.get('kind'), 'id': str(resolved.get('id')),
             'version': resolved.get('version'),
             'credit': entry.get('credit') or resolved.get('credit'),
             'page_identified': bool(entry.get('page_uid')),
+            'relation': relation,
+            'language': resolved.get('language') or entry.get('language'),
         }
         if resolved.get('kind') == 'pgp':
             # Its own document's fragments (web/search_api.py::_edition_fragments); None: not read.

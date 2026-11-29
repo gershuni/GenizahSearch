@@ -96,10 +96,12 @@ def _row_page_number(row: Dict[str, Any]) -> int:
 
 def _found_in_shown_edition(row: Dict[str, Any], include_fgp: bool) -> bool:
     """The row was found in a scholarly transcription its reader is shown: a PGP edition, or an
-    FGP one where the caller's FGP switch is on (the row's own edition or any member's)."""
+    FGP one where the caller's FGP switch is on (the row's own edition or any member's). A
+    translation is not one (translations plan)."""
     editions = [row.get("edition")] + [m.get("edition") for m in row.get("members") or []
                                        if isinstance(m, dict)]
-    kinds = {e.get("kind") for e in editions if isinstance(e, dict)}
+    kinds = {e.get("kind") for e in editions
+             if isinstance(e, dict) and e.get("relation", "edition") != "translation"}
     return "pgp" in kinds or (include_fgp and "fgp" in kinds)
 
 

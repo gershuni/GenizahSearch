@@ -290,7 +290,7 @@ def test_one_result_per_page(world):
     assert by_uid[P11]["page_identified"] is True and by_uid[P12]["page_identified"] is True
     assert set(by_uid[P11]["sources"]) == {"automatic", "fgp_edition", "pgp_edition"}
     assert by_uid[P11]["edition"] is None and by_uid[P12]["edition"]["kind"] == "pgp"
-    assert results_summary(rows) == {"results": 3, "with_edition": 3}
+    assert results_summary(rows) == {"results": 3, "with_edition": 3, "with_translation": 0}
     assert not _private_keys(rows)
 
 

@@ -123,7 +123,7 @@ overrides quietly redirect to production. Document loudly when both are set.
    - Run `python scripts/stage.py --phrase "P1" --phrase "P2"
      --phrase "P3" --search-mode exact --limit 50`. The script fans out one
      /api/search call per phrase, merges by uid (by `locator.sys_id` for title,
-     shelfmark and catalog results, whose uid is empty), assigns Tier A/B/C, and
+     shelfmark and catalog results, whose uid is empty), assigns Tier A/B/C (T: matched only in a translation), and
      emits JSON to stdout. A text match the server could not place on a page
      (`uid` null) stays its own candidate, never merged with another.
    - If the user has a Responsa-corpus query, use `--search-mode responsa` and
@@ -148,7 +148,7 @@ overrides quietly redirect to production. Document loudly when both are set.
        (`locator` is then the manuscript's first page). If the browsed text does not
        contain the matched phrase, do not cite it as evidence: ground the
        justification in the search `snippet` alone and say the page was not identified.
-     - An edition result (see "Scholarly editions"): `--sys-id <SID> --version
+     - An edition or translation result (see "Scholarly editions"): `--sys-id <SID> --version
        <edition.version>`, adding `--uid <UID>` only when `page_identified` is true and
        the uid is a page's. Without it the page is the edition's own, or page 1 with
        `page_not_identified` (when `page_identified` is false the uid is the edition's).
@@ -167,12 +167,18 @@ overrides quietly redirect to production. Document loudly when both are set.
      exact text to append; ALWAYS append its return value.
 
 5. **text_source values:**
-   - The API has five values: `pgp_transcription | snippet | none | fgp_edition |
-     pgp_edition`. There is no `'full'` value.
+   - The API has seven values: `pgp_transcription | snippet | none | fgp_edition |
+     pgp_edition | fgp_translation | pgp_translation`. There is no `'full'` value.
    - Full text, no annotation: `pgp_transcription` (a Princeton Geniza Project
      edition; keep `metadata.pgp.transcription_source`), and `fgp_edition` /
      `pgp_edition` (the scholarly edition named by `--version`, whole; credit it
      with `edition.credit` verbatim).
+   - `fgp_translation` / `pgp_translation`: a translation named by `--version`,
+     whole, but a modern translation, not the manuscript's words. Never quote it as
+     the witness's text or as evidence that a phrase is in the manuscript; use it to
+     understand the content, say it is a translation, and credit its translator with
+     `edition.credit` verbatim. It gets the annotation
+     `"(a modern translation, not the manuscript's words)"`.
    - `snippet` (part of the automatic transcription) and `none` (no text) trigger
      the annotation `"(full text unavailable; based on snippet of N chars)"`.
      Infer nothing unseen; for `none`, report that no text is available.
@@ -223,6 +229,7 @@ details script's own codes are under "Catalog, bibliography and source credits")
 | `locator_conflict` | `locator validation failed (uid + sys_id mismatch)` |
 | `edition_not_found` | `no such edition of this manuscript — take version and sys_id from the same result` |
 | `editions_unavailable` | `scholarly editions are not searched on this server` |
+| `translations_unavailable` | `the translations are not searched on this server` (`--sources translations`) |
 | `catalog_unavailable` | `catalogue search is not served on this server` |
 | `background_job_required` | `this level runs only as a background job` (variants_extended) |
 | `invalid_request` | `invalid request — server rejected` (also a shelfmark sent as sys_id) |
@@ -305,12 +312,17 @@ options, multi-witness inputs, and response warnings.
 Where the server searches the scholarly editions (FGP and PGP transcriptions), a
 text search (every mode but `title`, `shelfmark` and `catalog`) reads them as well
 as the automatic transcriptions. `--sources all` (the server's default there),
-`--sources editions` (editions only) or `--sources automatic` (as before) choose.
-`all`/`editions` are refused with `title`, `shelfmark` and `catalog`.
+`--sources editions` (editions only), `--sources editions_translations` (the
+editions and the FGP and PGP translations), `--sources translations` (the
+translations only) or `--sources automatic` (as before) choose. `all` reads the
+translations too, where the server holds them. Every choice but `automatic` is
+refused with `title`, `shelfmark` and `catalog`.
 
 - With editions, results are **one per page**. Each adds `sources` (what matched:
-  `automatic`, `fgp_edition`, `pgp_edition`), `edition` (the best member's
-  edition record, null when the automatic transcription leads), `members` (every
+  `automatic`, `fgp_edition`, `pgp_edition`, `fgp_translation`,
+  `pgp_translation`), `edition` (the best member's edition record, null when the
+  automatic transcription leads; its `relation` is `edition` or `translation`, and
+  `language` a translation's language), `members` (every
   matching text of the page, each with its own snippet and locator) and
   `page_identified` (false: an edition hit whose page could not be named;
   `locator.p_num` is then null).
@@ -321,6 +333,16 @@ as the automatic transcriptions. `--sources all` (the server's default there),
   text is that edition's own, whole (`text_source` `fgp_edition` / `pgp_edition`);
   credit it with `edition.credit` verbatim. Without a page locator the page is the
   edition's own, or page 1 with the warning `page_not_identified`.
+- **A translation is not the manuscript's text.** A result whose `sources` are
+  all translations matched only in a modern translation: the phrase is not shown
+  to be in the manuscript. `stage.py` lists such matches apart
+  (`_translation_matches`), never counts them as phrases, and gives a page found
+  only that way tier T. Read a translation with `--version` like an edition
+  (`text_source` `fgp_translation` / `pgp_translation`), never quote it as the
+  witness's words, and credit its translator with `edition.credit` verbatim.
+- Where the translations are not searched, `--sources editions_translations` is
+  answered from the editions with the warning `translations_unavailable`, and
+  `--sources translations` fails with `translations_unavailable`.
 - Where the editions are not searched, `--sources all` is answered from the
   automatic transcriptions with the warning `editions_unavailable`, and
   `--sources editions` / `--version` fail with `editions_unavailable`. The

@@ -82,11 +82,24 @@ class SearchUIState:
         self.domain_hierarchy: dict = {}  # cached hierarchy from get_domain_hierarchy()
         self.search_start_time: float = 0.0  # For elapsed timer display
         self.printed_ids: set = set()  # sys_ids with FragmentMaterial=Printed
+        # Whether the printed/PGP enrichment above has finished for every one of today's
+        # results (set at the same points as scholarly_checked, which it is gathered
+        # alongside): the "Prints"/"PGP" menus' counts (printed_filter_counts/
+        # pgp_filter_counts, owner 2026-11-29) stay off a count until this is True, so a
+        # row not yet enriched is never read as "not printed"/"no PGP".
+        self.printed_checked: bool = False
+        self.pgp_checked: bool = False
         self.printed_filter: str = 'all'  # 'all', 'hide_printed', 'only_printed'
         self.pgp_filter: str = 'all'  # Phase 999.2: 'all', 'only_pgp', 'hide_pgp' — post-search PGP-presence filter
         # 'all', 'only_scholarly', 'hide_scholarly': post-search filter on whether the
         # result's page has a scholarly transcription (scholarly_page_uids).
         self.scholarly_filter: str = 'all'
+        # 'all', 'automatic', 'scholarly', 'translation': the "Matched in" post-search filter
+        # (owner, 2026-11-29) -- which kind of text the result's page matched in
+        # (shared.editions_search.matched_in). Shown only over grouped results
+        # (shared.editions_search.offers_matched_in): no enrichment check needed, unlike
+        # scholarly_filter, since the data it reads (members/sources) is on the row already.
+        self.matched_in_filter: str = 'all'
         self.library_filter: list = []  # SEED-026 (LIBFILTER-01): active code set for the current mode (hide-set in Hide mode, allowlist in Show-only mode); empty = all
         self.library_mode: str = 'hide'  # 'show_only' | 'hide' (D-05 default: Hide mode with empty set = show all)
         self.domain_excluded_results: list = []  # Results hidden by domain exclusion (with reasons)
@@ -488,7 +501,8 @@ def preview_shows_final_rows(state: 'SearchUIState') -> bool:
     """
     if (state.exclusion_sources or state.word_search_excluded_ids or state.domain_exclusions
             or state.printed_filter != 'all' or state.pgp_filter != 'all'
-            or state.scholarly_filter != 'all' or state.library_filter
+            or state.scholarly_filter != 'all' or state.matched_in_filter != 'all'
+            or state.library_filter
             or (state._all_terms_filter and state.refinement_chain)):
         return False
     return not getattr(state, 'post_filter_criteria', None)
@@ -604,6 +618,7 @@ def restore_search_active_snapshot(state: 'SearchUIState', stamp: Optional[str] 
 # under its own filters, not those another tab set since (Codex, PR #436).
 _PGP_FILTER_STATES = ('all', 'only_pgp', 'hide_pgp')
 SCHOLARLY_FILTER_STATES = ('all', 'only_scholarly', 'hide_scholarly')
+MATCHED_IN_FILTER_STATES = ('all', 'automatic', 'scholarly', 'translation')
 
 
 def _post_filters(state: 'SearchUIState') -> dict:
@@ -613,6 +628,7 @@ def _post_filters(state: 'SearchUIState') -> dict:
         'search_exclusion_sources': list(state.exclusion_sources or []),
         'pgp_filter': state.pgp_filter,
         'scholarly_filter': state.scholarly_filter,
+        'matched_in_filter': state.matched_in_filter,
         'library_filter': {'mode': state.library_mode, 'codes': list(state.library_filter or [])},
         'word_search_excluded_ids': list(state.word_search_excluded_ids or []),
     }
@@ -625,6 +641,8 @@ def restore_post_filters(state: 'SearchUIState', raw: dict) -> None:
         state.pgp_filter = raw['pgp_filter']
     if raw.get('scholarly_filter') in SCHOLARLY_FILTER_STATES:
         state.scholarly_filter = raw['scholarly_filter']
+    if raw.get('matched_in_filter') in MATCHED_IN_FILTER_STATES:
+        state.matched_in_filter = raw['matched_in_filter']
     library = raw.get('library_filter')
     if isinstance(library, dict):
         from shared.browse_map_utils import sanitize_library_codes
@@ -837,6 +855,7 @@ def clear_search_snapshot() -> None:
         'search_printed_filter': 'all',
         'search_pgp_filter': 'all',  # Phase 999.2 (PGP-FILTER-05, D-10) — central New-Search reset path
         'search_scholarly_filter': 'all',
+        'search_matched_in_filter': 'all',  # owner, 2026-11-29 — central New-Search reset path
         'search_library_filter': {'mode': 'hide', 'codes': []},  # DMF (LIBFILTER-01/DMF-06) — central New-Search reset path; D-09 dict shape; D-05 fresh default
         'word_search_excluded_ids': [],
         'search_exclusion_sources': [],
@@ -949,3 +968,57 @@ def domain_display_name(search_state: SearchUIState, en_name: str) -> str:
         if translated != en_name:
             return translated
     return en_name
+
+
+# ---------------------------------------------------------------------------
+# Result-filter menu counts (owner, 2026-11-29)
+#
+# Every option but "All" shows how many results it would leave, e.g. "Only printed (2)".
+# The base is the same one the Domains and library filters already use (web/pages/search.py
+# ::_open_domain_filter_dialog / _compute_library_facets): the whole result list
+# (``state.results``), never the list already narrowed by another active result filter --
+# so each menu's counts answer "if this were the only filter chosen", matching what the count
+# line goes on to say once it is (with no other filter active). A count whose data has not
+# arrived yet is left off entirely (an empty dict), never shown as a false zero.
+# ---------------------------------------------------------------------------
+
+def printed_filter_counts(state: SearchUIState) -> dict:
+    """{'only_printed': n, 'hide_printed': n} over state.results; {} before state.printed_checked
+    (the printed enrichment has not finished for every one of today's results)."""
+    if not state.results or not state.printed_checked:
+        return {}
+    total = len(state.results)
+    printed = sum(1 for r in state.results if (r.get('display') or {}).get('id') in state.printed_ids)
+    return {'only_printed': printed, 'hide_printed': total - printed}
+
+
+def pgp_filter_counts(state: SearchUIState) -> dict:
+    """{'only_pgp': n, 'hide_pgp': n} over state.results; {} before state.pgp_checked."""
+    if not state.results or not state.pgp_checked:
+        return {}
+    total = len(state.results)
+    has_pgp = sum(1 for r in state.results
+                 if (r.get('display') or {}).get('id') in state.transcription_sys_ids)
+    return {'only_pgp': has_pgp, 'hide_pgp': total - has_pgp}
+
+
+def scholarly_filter_counts(state: SearchUIState) -> dict:
+    """{'only_scholarly': n, 'hide_scholarly': n} over state.results; {} before
+    state.scholarly_checked (its own page check, already read by _apply_scholarly_filter /
+    _scholarly_count_note in web/pages/search.py)."""
+    if not state.results or not state.scholarly_checked:
+        return {}
+    total = len(state.results)
+    has = sum(1 for r in state.results if r.get('uid') in state.scholarly_page_uids)
+    return {'only_scholarly': has, 'hide_scholarly': total - has}
+
+
+def matched_in_filter_counts(state: SearchUIState) -> dict:
+    """{'automatic': n, 'scholarly': n, 'translation': n} over state.results; no enrichment
+    gating -- shared.editions_search.matched_in reads data already on every row. {} for a
+    result list the filter is not offered over (shared.editions_search.offers_matched_in)."""
+    from shared.editions_search import MATCH_KINDS, matched_in, offers_matched_in
+    rows = state.results or []
+    if not offers_matched_in(rows):
+        return {}
+    return {kind: sum(1 for r in rows if matched_in(r, kind)) for kind in MATCH_KINDS}

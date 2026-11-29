@@ -140,7 +140,9 @@ to include this new script when distributing an updated skill.
 
 `scripts/search.py --sources editions` searches the scholarly editions (FGP, PGP)
 where the site serves them, and `scripts/browse.py --version <edition.version>`
-reads one. `--search-mode catalog` searches what the catalogues say about the
+reads one. `--sources translations` (or `editions_translations`) searches the FGP
+and PGP translations, and `all` reads them too: a translation is a modern
+rendering, never the manuscript's own words. `--search-mode catalog` searches what the catalogues say about the
 manuscripts (a hit is a catalogue description, not the manuscript's text).
 `scripts/criteria.py` lists the manuscript features (script, region, lines,
 material, period of copy, ...) that `--criteria-json` filters by. SKILL.md

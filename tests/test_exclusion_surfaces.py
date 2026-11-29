@@ -628,6 +628,7 @@ def window(slot_errors, monkeypatch):
     w._manual_transcription_sys_ids = set()
     w._pgp_pages_by_sys_id = {}
     w._measurement_fetch_complete = True
+    w._matched_in_state_search = "all"
     # exclusions: the right-click set and the Search tab's list
     w.word_excluded_sys_ids = set()
     w.excluded_sys_ids = set()
@@ -642,6 +643,7 @@ def window(slot_errors, monkeypatch):
     w._lookup_local_filepath = lambda sid: None
     w._prime_local_filepath_cache = lambda results: None
     w._update_local_filter_visibility_search = lambda: None
+    w._update_matched_in_visibility_search = lambda: None
     w._set_local_scope_strip_visible = lambda v: None
     w._add_regular_search_to_history = lambda: None
     w._notify_search_complete = lambda n, q: None
@@ -758,6 +760,23 @@ def test_the_printed_cycle_does_not_bring_an_excluded_row_back(window):
         w._open_results_filter_dialog(w.COL_PRINTED)   # the header click
         assert w._printed_filter_state == state
         assert _visible(w, A) == 0, f"excluded row came back at Printed={state}"
+
+
+def test_the_printed_cycle_shows_how_many_each_state_would_leave(window):
+    """_printed_filter_counts / _open_results_filter_dialog (the owner, 2026-11-29): the toast
+    says how many of the whole result list the new state leaves -- left off (never 0) until
+    PrintedBadgeWorker has answered for these results, as 'all' itself never gets one (the
+    same convention as the "Matched in" combo's own counts)."""
+    w = window
+    _search(w, [_res(A, 1), _res(B, 1), _res(C, 1)])
+    w._open_results_filter_dialog(w.COL_PRINTED)        # all -> hide_printed: not known yet
+    assert w.statusBar().currentMessage() == tr("Hiding printed")
+    w._printed_sys_ids = {C}
+    w._printed_badges_ready = True
+    w._open_results_filter_dialog(w.COL_PRINTED)        # hide_printed -> only_printed
+    assert w.statusBar().currentMessage() == f"{tr('Only printed')} (1)"
+    w._open_results_filter_dialog(w.COL_PRINTED)        # only_printed -> all: no count
+    assert w.statusBar().currentMessage() == tr("Showing all")
 
 
 def test_the_next_batch_load_does_not_bring_an_excluded_row_back(window):
@@ -1150,6 +1169,17 @@ def test_a_restored_search_hides_what_the_restored_exclusions_exclude(restore):
     assert _visible(w, A) == 0, "the replay ran before the right-click set was restored"
     assert _visible(w, B) == 0, "the replay ignored the Exclude Manuscripts list"
     assert _visible(w, C) == 1
+
+
+def test_a_saved_narrowed_transcriptions_choice_is_not_restored(restore):
+    """_apply_persistent_session_preferences (the owner, 2026-11-29): the Transcriptions choice
+    always starts at All on a new session -- a saved narrowed 'search_sources' is never carried
+    over, unlike the corpus scope beside it (still restored as saved), and this applies even
+    with restore_mode='never' (persistent prefs apply whether or not the rest restores)."""
+    state = _session_state(results=[_res(A, 1)])
+    state["regular_search"]["search_sources"] = "translations"
+    w = restore(state, "never")
+    assert w._search_sources_choice == "all"
 
 
 # --------------------------------------------------------------------------

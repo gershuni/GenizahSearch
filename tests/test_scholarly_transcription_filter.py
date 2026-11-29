@@ -294,13 +294,20 @@ _MODE_LABELS = {'only': 'Has scholarly transcription', 'hide': 'No scholarly tra
                 'all': 'All'}
 
 
+def _label_matches(text, base):
+    """*text* is *base* itself, or *base* with a count appended (owner, 2026-11-29: "Has
+    scholarly transcription (2)"): a menu item is found by its bare label either way."""
+    text = str(text)
+    return text == base or text.startswith(base + ' (')
+
+
 def _choose(user, mode):
     """Pick *mode* from the scholarly transcription chip's menu, as a reader does."""
     from nicegui import ui
     btn = _filter_button(user)
     with user._client:
         item = next(e for e in btn.descendants() if isinstance(e, ui.menu_item) and any(
-            getattr(c, 'text', None) == _MODE_LABELS[mode] for c in e.descendants()))
+            _label_matches(getattr(c, 'text', None), _MODE_LABELS[mode]) for c in e.descendants()))
     _fire(user, item, 'click')
 
 
@@ -359,6 +366,55 @@ def test_the_button_filters_the_results_by_their_pages(server, monkeypatch):  # 
                             'No scholarly transcription', 'hide_scholarly'), seen
     assert seen['all'][1:] == ('Scholarly transcriptions', 'all'), seen
     assert seen['all'][0].startswith('3 Results'), seen
+
+
+def _menu_item_texts(button):
+    """{bare_label: shown_text} for every item in *button*'s menu: a count, when shown, is
+    appended to the bare label (owner, 2026-11-29: counts in the result filters' menus)."""
+    from nicegui import ui
+    texts = {}
+    for item in button.descendants():
+        if isinstance(item, ui.menu_item):
+            for c in item.descendants():
+                text = getattr(c, 'text', None)
+                if text is not None:
+                    texts[str(text).split(' (')[0]] = str(text)
+    return texts
+
+
+def test_the_scholarly_and_pgp_menus_show_their_counts(server, monkeypatch):  # noqa: F811
+    """Every option but All shows how many results it would leave (owner, 2026-11-29), over
+    the full result list -- the same base the Domains and library filters already use -- once
+    the enrichment that answers it has finished for every one of today's rows."""
+    import web.pages.search as search_page
+    from nicegui import ui
+    _answer_with_rows(server, monkeypatch, {'r1'})
+    monkeypatch.setattr(search_page, 'get_sys_ids_with_transcriptions',
+                        lambda ids: {i for i in ids if i == ED})
+    seen = {}
+
+    async def driver(a):
+        await a.open('/search')
+        submit(a, WORD)
+        await wait_for_payloads(server.queue, 1)
+        await _until_button_shows(a)
+        await asyncio.sleep(0.2)
+        with a._client:
+            seen['scholarly'] = _menu_item_texts(_filter_button(a))
+            pgp_btn = _element(a, ui.button, lambda e: str(e.text) in ('PGP', 'Has PGP', 'No PGP'))
+            seen['pgp'] = _menu_item_texts(pgp_btn)
+
+    run(driver, count=1)
+    assert seen['scholarly'] == {
+        'All': 'All',
+        'Has scholarly transcription': 'Has scholarly transcription (1)',
+        'No scholarly transcription': 'No scholarly transcription (2)',
+    }, seen['scholarly']
+    assert seen['pgp'] == {
+        'All': 'All',
+        'Has PGP': 'Has PGP (1)',
+        'No PGP': 'No PGP (2)',
+    }, seen['pgp']
 
 
 def test_a_kept_mode_applies_when_no_page_has_one_and_can_be_turned_off(server, monkeypatch):  # noqa: F811
@@ -700,7 +756,7 @@ def test_the_pgp_chip_menu_filters_and_the_chip_fills(server, monkeypatch):  # n
     def pick(label):
         with a_user['a']._client:
             item = next(e for e in chip().descendants() if isinstance(e, ui.menu_item) and any(
-                getattr(c, 'text', None) == label for c in e.descendants()))
+                _label_matches(getattr(c, 'text', None), label) for c in e.descendants()))
         _fire(a_user['a'], item, 'click')
 
     a_user = {}
@@ -749,7 +805,7 @@ def test_a_chip_choice_applies_under_the_filters_panel_fields(server, monkeypatc
         chip = _element(a, ui.button, lambda e: str(e.text) in ('PGP', 'Has PGP', 'No PGP'))
         with a._client:
             item = next(e for e in chip.descendants() if isinstance(e, ui.menu_item) and any(
-                getattr(c, 'text', None) == label for c in e.descendants()))
+                _label_matches(getattr(c, 'text', None), label) for c in e.descendants()))
         _fire(a, item, 'click')
 
     async def driver(a):

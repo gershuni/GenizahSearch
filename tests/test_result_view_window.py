@@ -34,6 +34,15 @@ def _many(n):
     return [_r(i) for i in range(n)]
 
 
+def _r_grouped(i, sources, page=1):
+    """A result grouped by page (editions plan 3.4): offers_matched_in and the "Matched in"
+    filter (desktop/result_view.py::passes) read its 'members' / 'sources'."""
+    row = _r(i, page=page)
+    row['members'] = [{'edition': None}]
+    row['sources'] = sources
+    return row
+
+
 def _drawn(w):
     t = w.results_table
     return [t.item(r, w.COL_SYS_ID).text() for r in range(t.rowCount()) if not t.isRowHidden(r)]
@@ -238,6 +247,35 @@ def test_all_terms_and_a_column_filter_together(window, monkeypatch):  # noqa: F
     w.results_filters = {w.COL_SNIPPET: {"text": "8/1"}}
     w._apply_results_table_filters()
     assert w.status_label.text().startswith(_showing(60, 600))   # 8, 18, ..., 598
+
+
+def test_matched_in_filters_over_the_whole_list_and_names_itself_in_the_summary(window):  # noqa: F811 (the imported fixture)
+    """GS-9: the "Matched in" filter (desktop/result_view.py::passes) decides over the whole
+    list -- including a match beyond the loaded rows -- and the result line names the active
+    choice (owner, 2026-11-29), the way "Only results with all terms" does."""
+    w = window
+    results = _many(1200)
+    results[900] = _r_grouped(900, sources=['fgp_edition'])      # the only scholarly match
+    _search(w, results)
+    w._matched_in_state_search = 'scholarly'
+    w._apply_results_table_filters()
+    assert _drawn(w) == [_sid(900)], "the scholarly match beyond the loaded rows is not in the table"
+    assert w.status_label.text().startswith(_showing(1, 1200))
+    assert w.status_label.text().endswith(f" ({tr('Scholarly transcription')})")
+    w._matched_in_state_search = 'all'
+    w._apply_results_table_filters()
+    assert w.status_label.text().startswith(_showing(1200, 1200))
+    assert tr('Scholarly transcription') not in w.status_label.text()
+
+
+def test_reset_clears_the_matched_in_filter(window):  # noqa: F811 (the imported fixture)
+    w = window
+    _search(w, [_r_grouped(0, sources=['fgp_edition'])])
+    w._matched_in_state_search = 'scholarly'
+    w._apply_results_table_filters()
+    assert _drawn(w) == [_sid(0)]
+    w._reset_search()
+    assert w._matched_in_state_search == 'all'
 
 
 def test_the_side_numbers_follow_rows_a_sorted_column_moves(window):  # noqa: F811 (the imported fixture)

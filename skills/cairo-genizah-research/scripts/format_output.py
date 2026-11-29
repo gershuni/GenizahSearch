@@ -11,11 +11,12 @@ Three public functions:
   image URL or '(no image available)').
 
 text_source mapping: the API has no 'full' value. Its values are
-`pgp_transcription | snippet | none | fgp_edition | pgp_edition`
-(docs/SEARCH_API.md, "`text_source` enum"). A PGP transcription and a named
-scholarly edition (`GET /api/browse?version=`, the last two) are full text;
-`snippet`, `none` and any value this module does not know trigger the
-annotation.
+`pgp_transcription | snippet | none | fgp_edition | pgp_edition |
+fgp_translation | pgp_translation` (docs/SEARCH_API.md, "`text_source` enum").
+A PGP transcription and a named scholarly edition (`GET /api/browse?version=`)
+are full text; a named translation is whole too, but a modern translation, not
+the manuscript's words, and gets its own annotation; `snippet`, `none` and any
+value this module does not know get the snippet annotation.
 """
 from __future__ import annotations
 import json
@@ -28,6 +29,11 @@ _FULL_TEXT_SOURCES = frozenset({"pgp_transcription", "fgp_edition", "pgp_edition
 # value the API documents is in exactly one of the two sets
 # (tests/test_skill_api_drift.py); an unknown one is treated as a snippet.
 _SNIPPET_TEXT_SOURCES = frozenset({"snippet", "none"})
+# A translation (`GET /api/browse?version=` naming one): the whole of a modern
+# translation, never the manuscript's own words. Never quoted as a witness's
+# text; credit its translator (edition.credit).
+_TRANSLATION_TEXT_SOURCES = frozenset({"fgp_translation", "pgp_translation"})
+_TRANSLATION_NOTE = "(a modern translation, not the manuscript's words)"
 
 
 def _library_name(candidate: dict) -> str | None:
@@ -48,14 +54,17 @@ def honesty_annotation(browse_response: dict) -> str:
     """Return one or both honesty disclaimers, joined by space, or empty string.
 
     Triggers:
-    - text_source not in _FULL_TEXT_SOURCES → '(full text unavailable; based on snippet of N chars)'
+    - text_source a translation → _TRANSLATION_NOTE
+    - else text_source not in _FULL_TEXT_SOURCES → '(full text unavailable; based on snippet of N chars)'
     - image.url is None AND image.sources is empty → '(no image available)'
 
     Both can fire on the same response.
     """
     parts: list[str] = []
     text_source = (browse_response or {}).get("text_source", "none")
-    if text_source not in _FULL_TEXT_SOURCES:
+    if text_source in _TRANSLATION_TEXT_SOURCES:
+        parts.append(_TRANSLATION_NOTE)
+    elif text_source not in _FULL_TEXT_SOURCES:
         text = (browse_response or {}).get("text", "") or ""
         n = len(text)
         parts.append(f"(full text unavailable; based on snippet of {n} chars)")

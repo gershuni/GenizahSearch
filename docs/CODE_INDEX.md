@@ -2541,6 +2541,7 @@ What a search or go-to box holds (moved from `web/` on 2026-11-04, so the deskto
 - **Function** `typed_as_shelfmark` — True when the search box holds a shelfmark (not a system number, not words).
 - **Function** `go_to_kind` — where a go-to box sends the text: ``'sys_id'`` / ``'shelfmark'`` / ``'text'`` (None if blank); `search_box_input_kind`, plus the optional catalogue check `has_shelfmark` for text with a digit and no Hebrew/Arabic letter (`Mingana 9`). One rule for `web/home_query.py::home_query_target` and `shared/quick_open.py::quick_open_target`.
 - **Function** `split_placeholder` — ``(before, after)`` the placeholder in a translated sentence, so the query can be rendered as a link between the two halves.
+- **Function** `asks_where_to_search_english` — should an English (Latin-letter) query in a text mode be asked "the catalogue records or the translations?" (owner, 2026-11-29, both apps): only where both can answer and the Transcriptions choice reads no translation (`shared/editions_search.py::TRANSLATION_SOURCES`); otherwise each app keeps its own rule (website: to the catalogue; desktop: as typed). Tests: `tests/test_translations_search.py` and the apps' own.
 
 ## shared/search_mode_signs.py
 

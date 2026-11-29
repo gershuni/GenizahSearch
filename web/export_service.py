@@ -123,6 +123,12 @@ _SOURCE_NAMES = {
     'pgp_edition': ('PGP edition', 'מהדורת PGP'),
     'local': ('My Library', None),
 }
+#: A translation (translations plan) by its language, as the version chooser names it.
+_TRANSLATION_NAMES = {
+    'English': ('English Translation', 'תרגום אנגלי'),
+    'Hebrew': ('Hebrew Translation', 'תרגום עברי'),
+}
+_TRANSLATION_NAME = ('Translation', 'תרגום')
 
 
 def _sources_cell(result: Dict[str, Any], lang: str = 'en') -> Optional[str]:
@@ -135,7 +141,11 @@ def _sources_cell(result: Dict[str, Any], lang: str = 'en') -> Optional[str]:
     from shared.editions_search import source_label
     labels = []
     for m in members:
-        en, he = _SOURCE_NAMES.get(source_label(m), ('Edition', None))
+        source = source_label(m)
+        if source in ('fgp_translation', 'pgp_translation'):
+            en, he = _TRANSLATION_NAMES.get((m.get('edition') or {}).get('language'), _TRANSLATION_NAME)
+        else:
+            en, he = _SOURCE_NAMES.get(source, ('Edition', None))
         name = (he or en) if lang == 'he' else en
         credit = ((m.get('edition') or {}).get('credit') or {})
         who = credit.get(lang) or credit.get('en')

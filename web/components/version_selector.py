@@ -282,6 +282,27 @@ def create_version_selector(
                 if decision['eligible'] and decision.get('source') is not None:
                     src = decision['source']
                     if decision.get('provider') == 'pgp':
+                        if source_relation_kind(src) == 'translation':
+                            # decision_for_version (prefer_version: a search hit, translations
+                            # plan section 3.4) can resolve to a PGP translation -- named and
+                            # coloured as the menu's translation entries, never "PGP": a
+                            # translation is not a transcription (decision 3).
+                            _lang = src.get('language') or ''
+                            version_label.text = f"{_lang} {tr('Translation')}".replace('  ', ' ').strip()
+                            version_label.style('color: var(--q-primary);')
+                            if _note:
+                                _note_search()
+                            if on_version_change:
+                                on_version_change(src.get('content', ''), {
+                                    'source': 'translation',
+                                    'attribution': src.get('source_scholar', 'PGP'),
+                                    'language': src.get('language'),
+                                    'pgpid': src.get('pgpid'),
+                                    'is_translation': True,
+                                    'is_default': True,
+                                    'source_id': src.get('id'),
+                                })
+                            return
                         attribution = src.get('source_scholar', 'PGP')
                         version_label.text = 'PGP'
                         version_label.style('color: var(--q-positive);')  # Green for verified
@@ -299,7 +320,12 @@ def create_version_selector(
                             })
                         return
                     # provider == 'fgp'
-                    version_label.text = 'FGP'
+                    _fgp_is_translation = source_relation_kind(src) == 'translation'
+                    if _fgp_is_translation:
+                        _fgp_lang = src.get('language') or ''
+                        version_label.text = f"FGP {_fgp_lang} {tr('Translation')}".replace('  ', ' ').strip()
+                    else:
+                        version_label.text = 'FGP'
                     version_label.style(f'color: {_FGP_COLOR};')
                     if _note:
                         _note_search()
@@ -314,7 +340,7 @@ def create_version_selector(
                             'attribution': _attr,
                             'source_credit': _credit,
                             'is_fgp': True,
-                            'is_translation': source_relation_kind(src) == 'translation',
+                            'is_translation': _fgp_is_translation,
                             'is_default': True,
                             'source_id': src.get('id'),
                             'uid': src.get('uid'),

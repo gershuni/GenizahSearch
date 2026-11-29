@@ -801,16 +801,19 @@ class CompiledResponsa:
         return min(s for s, _e in spans), max(e for _s, e in spans)
 
     def retrieval(self, index, field='content', has_content_search=False, flex_spacing=False,
-                  bidirectional=False, within_document=False, reversed_field=None):
+                  bidirectional=False, within_document=False, reversed_field=None, fold_case=False,
+                  position_fold_case=False):
         """The lookup on *index* (its own schema; plan §5.1, Codex 2.4): per word its
         scored terms ORed with a bracket- and mark-tolerant pattern of its forms, the
         words ANDed; a position *field* also requires its edge word there
         (retrieval_query). *reversed_field*: the index's reversed-words field, when it
-        has one (a leading star is looked up there)."""
+        has one (a leading star is looked up there). *fold_case*: the index's content_search
+        is lower-cased (tolerant_queries); *position_fold_case*: its position fields are too."""
         return retrieval_query(self.plans, index, field=field,
                                has_content_search=has_content_search, flex_spacing=flex_spacing,
                                bidirectional=bidirectional, within_document=within_document,
-                               reversed_field=reversed_field)
+                               reversed_field=reversed_field, fold_case=fold_case,
+                               position_fold_case=position_fold_case)
 
 
 class _CheckPattern(Pattern):
@@ -1291,11 +1294,22 @@ def tolerant_patterns(forms, tolerance, edges=None):
     return lead + '(?:' + '|'.join(tolerance.join(_rust_escape(c) for c in f) for f in forms) + ')' + trail
 
 
-def tolerant_queries(forms, schema, field, tolerance, edges=None):
-    """``regex_query``s over *forms*, split until each fits tantivy-fst's size limit."""
+#: The fields the editions index lower-cases: content_search (from builder 3) and the position
+#: fields (from builder 4; shared/editions_indexer.py). *fold_case* looks forms up lower-cased
+#: there; the caller says which of them its index has lower-cased.
+_CASE_FOLDED_FIELDS = ('content_search', 'content_head', 'content_tail', 'line_starts', 'line_ends')
+
+
+def tolerant_queries(forms, schema, field, tolerance, edges=None, fold_case=False):
+    """``regex_query``s over *forms*, split until each fits tantivy-fst's size limit.
+    *fold_case*: *field* is lower-cased in this index (the editions index's ``content_search``
+    from builder 3, its position fields from builder 4: translations plan), so forms are
+    looked up lower-cased there."""
     import tantivy
     from shared.text_normalize import strip_search_diacritics
     folded = [strip_search_diacritics(f) if field == 'content_search' else f for f in forms]
+    if fold_case and field in _CASE_FOLDED_FIELDS:
+        folded = [f.lower() for f in folded]
     folded = list(dict.fromkeys(f for f in folded if f and _TOKEN_RE.fullmatch(f)))
     out = []
 
@@ -1425,7 +1439,8 @@ _LAST_WORD_EDGES = ('[\\[\\]()<>{}"\'״׳‘’.,:;!?\\-־׃׀/|*+=_#%$@·…]*'
 
 
 def retrieval_query(plans, index, field='content', has_content_search=False, flex_spacing=False,
-                    bidirectional=False, within_document=False, reversed_field=None):
+                    bidirectional=False, within_document=False, reversed_field=None, fold_case=False,
+                    position_fold_case=False):
     """The candidates for *plans* on *index*: per word, its scored clause on the
     content field, ORed with the tolerant pattern of its forms on content_search (or
     on content when the index has no content_search field), and its star forms'
@@ -1447,12 +1462,19 @@ def retrieval_query(plans, index, field='content', has_content_search=False, fle
     should, must = tantivy.Occur.Should, tantivy.Occur.Must
 
     def lookup(plan, on_field):
-        clause = component_query_string(plan.tantivy_dict(), flex_spacing)
+        comp = plan.tantivy_dict()
+        if position_fold_case and on_field != 'content':
+            # A lower-cased position field (the editions index, builder 4): the scored words too.
+            comp = {**comp,
+                    'tantivy_terms': [t.lower() for t in comp.get('tantivy_terms', [])],
+                    'original_words': [w.lower() for w in comp.get('original_words', [])]}
+        clause = component_query_string(comp, flex_spacing)
         alternatives = [(should, index.parse_query(clause, [on_field]))] if clause else []
         if on_field == 'content':
             pfield = 'content_search' if has_content_search else 'content'
             tolerance = _T_CONTENT_SEARCH if has_content_search else _T_CONTENT
-            patterns = tolerant_queries(plan.finite, index.schema, pfield, tolerance)
+            patterns = tolerant_queries(plan.finite, index.schema, pfield, tolerance,
+                                        fold_case=fold_case and has_content_search)
             patterns += star_queries(plan.starred, index.schema, pfield, tolerance,
                                      reversed_field if has_content_search else None)
         elif not clause:
@@ -1460,7 +1482,8 @@ def retrieval_query(plans, index, field='content', has_content_search=False, fle
         else:
             patterns = tolerant_queries(
                 plan.finite, index.schema, on_field, _T_CONTENT,
-                _FIRST_WORD_EDGES if on_field in _FIRST_WORD_FIELDS else _LAST_WORD_EDGES)
+                _FIRST_WORD_EDGES if on_field in _FIRST_WORD_FIELDS else _LAST_WORD_EDGES,
+                fold_case=position_fold_case)
         for q in patterns:
             alternatives.append((should, tantivy.Query.const_score_query(q, PATTERN_SCORE)))
         return tantivy.Query.boolean_query(alternatives) if alternatives else None

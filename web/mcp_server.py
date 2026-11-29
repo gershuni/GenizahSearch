@@ -487,9 +487,9 @@ def how_to_cite(page: dict, retrieved_on: str) -> dict:
     if source == 'pgp_transcription':
         version_info, shown = {'source': 'pgp', 'attribution': pgp.get('transcription_source'),
                                'pgp_url': pgp.get('pgp_url')}, True
-    elif source in ('fgp_edition', 'pgp_edition'):
-        # A scholarly edition read by its version (editions plan section 3.5): its own
-        # credit, per language (shared/editions_indexer.py stores both).
+    elif source in ('fgp_edition', 'pgp_edition', 'fgp_translation', 'pgp_translation'):
+        # A scholarly edition or a translation read by its version (editions plan section
+        # 3.5): its own credit, per language (shared/editions_indexer.py stores both).
         shown = True
     elif source == 'none':
         version_info, shown = None, False
@@ -497,12 +497,21 @@ def how_to_cite(page: dict, retrieved_on: str) -> dict:
         version_info, shown = None, True
     locator = page.get('locator') or {}
     shelfmark = page.get('shelfmark') or (f"ID: {locator['sys_id']}" if locator.get('sys_id') else None)
+    language = (page.get('edition') or {}).get('language')
+
     def info(lang):
-        if source == 'fgp_edition':
+        if source in ('fgp_edition', 'fgp_translation'):
             name = credit.get(lang) or credit.get('en')
-            return {'source': 'fgp', 'is_fgp': True, 'source_credit': name, 'attribution': name}
+            out = {'source': 'fgp', 'is_fgp': True, 'source_credit': name, 'attribution': name}
+            if source == 'fgp_translation':
+                out.update(is_translation=True, language=language)
+            return out
         if source == 'pgp_edition':
             return {'source': 'pgp', 'attribution': credit.get(lang) or credit.get('en')}
+        if source == 'pgp_translation':
+            # Credited to its translator, never as a transcription (transcription_credits).
+            return {'source': 'translation', 'is_translation': True, 'language': language,
+                    'attribution': credit.get(lang) or credit.get('en')}
         return version_info
     citations = {lang: page_citation(info(lang), lang=lang,
                                      library=(page.get('library') or {}).get('name') or None,
@@ -678,6 +687,8 @@ def build_server(facade_app) -> MCPServer:
             'edition), pass its edition.version as version with the same sys_id; p_num is then '
             'optional. text_source says what the text is: pgp_transcription (a Princeton '
             'Geniza Project edition), fgp_edition or pgp_edition (that scholarly edition, whole), '
+            'fgp_translation or pgp_translation (that translation, whole: a modern translation, not '
+            'the words of the manuscript), '
             'snippet (part of the automatic transcription only; say so '
             'and infer nothing unseen), or none. metadata.pgp.fragments lists the PGP document\'s '
             'fragments (edition.fragments a pgp edition\'s own document\'s); several make a join, '
@@ -723,8 +734,10 @@ def build_server(facade_app) -> MCPServer:
             ' limit is how many candidates to save (default 100, fuzzy 500), not the page size. '
             'Where the server searches the scholarly editions (FGP and PGP), each result is one page: '
             'sources names what matched and members lists each matching text with its own snippet '
-            'and edition (version, credit); sources=automatic searches the automatic transcriptions '
-            'only, editions the editions only.'),
+            'and edition (version, credit, relation); sources=automatic searches the automatic '
+            'transcriptions only, editions the editions only; editions_translations and translations '
+            'add or keep only the modern English and Hebrew translations (relation translation), '
+            'where an English query finds them.'),
         annotations=STARTS_A_JOB,
         structured_output=False,
     )
@@ -740,9 +753,10 @@ def build_server(facade_app) -> MCPServer:
                                          description=GAP_DESCRIPTION)] = None,
         responsa_options: ResponsaOptions | None = None,
         filters: SearchFilters | None = None,
-        sources: Annotated[Literal['all', 'editions', 'automatic'] | None,
+        sources: Annotated[Literal['all', 'editions', 'editions_translations', 'translations', 'automatic'] | None,
                            Field(description='Which texts to search where the editions are searched: all (the '
-                                             'default there), editions, or automatic.')] = None,
+                                             'default there, with the translations), editions, '
+                                             'editions_translations, translations, or automatic.')] = None,
         near_spellings: Annotated[bool | None,
                                   Field(description="search_mode='catalog' or 'title' only: also near "
                                                     'spellings (default false).')] = None,

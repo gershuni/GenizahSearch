@@ -59,10 +59,13 @@ def _sources_value(user):
 
 
 @pytest.mark.usefixtures('server')
-def test_a_fresh_address_keeps_the_current_choice_restored_rows_keep_theirs(monkeypatch):
-    """A new search from the address (no run of its own) takes the visitor's current choice,
-    not the last run's; the rows of that run, restored, show the choice they were searched
-    with (Codex reviews of PR #18)."""
+def test_a_fresh_address_always_opens_on_all_restored_rows_keep_their_own_choice(monkeypatch):
+    """A fresh page -- here, a new search from the address, with no run of its own -- always
+    opens the Transcriptions selector on All (the owner, 2026-11-29), even with a narrowed
+    choice remembered from an earlier visit (the remembered search_sources is never read at
+    page load any more). A page that restores a RUN
+    (here, Back to one with its own rows) still shows that run's own choice, as before (Codex
+    reviews of PR #18)."""
     import web.editions_assets as editions_assets
     monkeypatch.setattr(editions_assets, 'served_to', lambda is_editor: True)
     last_run = {'query': 'ישן', 'mode': 'literal', 'page_mode': 'exact', 'gap': 0,
@@ -73,7 +76,8 @@ def test_a_fresh_address_keeps_the_current_choice_restored_rows_keep_theirs(monk
     seen = {}
 
     def stored_run(user):
-        store(user, search_sources='all', search_query='ישן', search_mode='exact',
+        # The remembered choice ('editions', not 'all'): a fresh address must not pick it up.
+        store(user, search_sources='editions', search_query='ישן', search_mode='exact',
               search_last_run=dict(last_run), search_results=[dict(row)])
 
     async def driver(a):

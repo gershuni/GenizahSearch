@@ -2290,7 +2290,11 @@ class ResultDialog(QDialog):
             if edition_data:
                 content = edition_data.get('content', '')
                 if content:
-                    self._rd_display_pgp_text(content, is_rtl=True)
+                    from desktop.edition_view import display_is_rtl
+                    # An edition is always RTL; a translation a hit opened on (target.choose,
+                    # above) is LTR when it is English (translations plan).
+                    self._rd_display_pgp_text(
+                        content, is_rtl=display_is_rtl(edition_data.get('source'), edition_data.get('language')))
 
             self.rd_version_combo.setEnabled(True)
 

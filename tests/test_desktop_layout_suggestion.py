@@ -17,10 +17,11 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QApplication, QLabel, QLineEdit, QWidget
+from PyQt6.QtWidgets import QApplication, QComboBox, QLabel, QLineEdit, QWidget
 
 import genizah_core
-from genizah_app import GenizahGUI
+import genizah_app
+from genizah_app import GenizahGUI, _SOURCE_CHOICES
 
 pytestmark = pytest.mark.gui
 
@@ -44,6 +45,8 @@ class _Window(QWidget):
     _hide_layout_suggestion = GenizahGUI._hide_layout_suggestion
     _take_layout_suggestion = GenizahGUI._take_layout_suggestion
     _layout_suggestion_worker_done = GenizahGUI._layout_suggestion_worker_done
+    _translations_ready = GenizahGUI._translations_ready
+    _with_narrowed_sources_prefix = GenizahGUI._with_narrowed_sources_prefix
 
     def __init__(self, known=("גבול",)):
         super().__init__()
@@ -57,6 +60,13 @@ class _Window(QWidget):
         self.is_searching = False
         self.searches = []
         self.catalog_offers = []
+        # The narrowed-Transcriptions offer (owner, 2026-11-29): a real combo, the run's own
+        # recorded choice (_last_search_params), as the window carries it.
+        self.sources_combo = QComboBox(self)
+        for key, label in _SOURCE_CHOICES:
+            self.sources_combo.addItem(label, key)
+        self._search_sources_choice = "all"
+        self._last_search_params = None
 
     def _offer_catalog_count(self, run_id, query):
         """The catalogue's count, which follows when no "Did you mean" is shown (PR #48): recorded."""
@@ -276,3 +286,72 @@ def test_the_window_builds_the_label_and_resets_it():
     assert "_hide_layout_suggestion(self)" in src and "_layout_cleared_run" in src
     finished = inspect.getsource(GenizahGUI.on_search_finished)
     assert "self._offer_layout_suggestion()" in finished
+
+
+# --- A narrowed Transcriptions choice offers the other choices (owner, 2026-11-29) ----------
+
+@pytest.fixture(autouse=True)
+def _english_for_the_narrowed_offer(monkeypatch):
+    """Only the narrowed-offer tests below read the shown text in English; every other test in
+    this file asserts on structure or on both languages explicitly (``lang``)."""
+    monkeypatch.setattr(genizah_core, "CURRENT_LANG", "en")
+    monkeypatch.setattr(genizah_app, "CURRENT_LANG", "en", raising=False)
+
+
+def test_a_narrowed_choice_offers_the_other_choices_when_nothing_matches():
+    """_narrowed_sources_try_links / _offer_layout_suggestion: a run with a choice other than
+    All that found nothing offers every other choice (_visible_source_choices), All first, the
+    one that ran left out -- shown right away, no worker needed (unlike "Did you mean")."""
+    w = _Window()
+    w._last_search_params = {"sources": "editions"}
+    w.finished_zero("hello123")                     # spells no Hebrew: no "Did you mean" worker
+    text = w.layout_suggestion_label.text()
+    assert "No matches with this choice of transcriptions." in text and "Try:" in text
+    assert text.index('<a href="sources:all">All</a>') < text.index('<a href="sources:automatic">')
+    assert '<a href="sources:automatic">Automatic only</a>' in text
+    assert '<a href="sources:editions">' not in text, "the choice that ran was offered back"
+    assert not w.layout_suggestion_label.isHidden()
+    assert w.catalog_offers == [(1, "hello123")]     # the catalogue offer still follows
+
+
+def test_nothing_narrowed_when_the_run_used_all():
+    w = _Window()
+    w._last_search_params = {"sources": "all"}
+    w.finished_zero("hello123")
+    assert w.layout_suggestion_label.text() == ""
+    assert w.layout_suggestion_label.isHidden()       # nothing to show until the catalogue answers
+
+
+def test_the_narrowed_offer_and_did_you_mean_show_together():
+    """The catalogue offer is kept beside the other choices -- and the same for "Did you mean":
+    _with_narrowed_sources_prefix keeps the narrowed offer above it, not replaced by it."""
+    w = _Window()
+    w._last_search_params = {"sources": "editions"}
+    w.finished_zero("dcuk")
+    text = w.layout_suggestion_label.text()
+    assert "No matches with this choice of transcriptions." in text
+    assert '<a href="layout">גבול</a>' in text
+    assert text.index("No matches with this choice") < text.index('<a href="layout">')
+
+
+def test_clicking_another_choice_sets_the_combo_and_reruns():
+    w = _Window()
+    w._last_search_params = {"sources": "editions"}
+    w.query_input.setText("hello123")
+    w.finished_zero("hello123")
+    w.layout_suggestion_label.linkActivated.connect(w._take_layout_suggestion)
+    w.layout_suggestion_label.linkActivated.emit("sources:automatic")
+    assert w.sources_combo.currentData() == "automatic"
+    assert w.searches == ["hello123"]                 # toggle_search ran again
+    assert w.layout_suggestion_label.isHidden()
+
+
+def test_an_unknown_or_already_running_click_does_nothing():
+    w = _Window()
+    w._last_search_params = {"sources": "editions"}
+    w.finished_zero("hello123")
+    w._take_layout_suggestion("sources:bogus")
+    assert w.sources_combo.currentData() == "all" and w.searches == []
+    w.is_searching = True
+    w._take_layout_suggestion("sources:automatic")
+    assert w.sources_combo.currentData() == "all" and w.searches == []

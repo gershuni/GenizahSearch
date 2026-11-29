@@ -43,14 +43,20 @@ FGP_ROWS = [
     (3, MS_A, "C12", "Digital Edition", "קדשך שבעו", GENUZOT, "1v", "verso"),        # shorter scan of 2
     (4, MS_A, None, "Digital Edition", "כל הטקסט של כתב היד כולו", GENUZOT, None, None),  # whole-doc: dropped
     (5, MS_A, "C13", "Digital Edition", "01 שָׁלוֹם לכל אחינו\n02 הזקנים הישרים הכשרים\n03 אשר בסורא", GENUZOT, "2r", None),
-    (6, MS_A, "C11", "Digital Translation", "a translation", GENUZOT, "1r", "recto"),
+    (6, MS_A, "C11", "Digital Translation", "The Dowry of the bride\nand the widow's share", GENUZOT, "1r", "recto"),
     (7, MS_B, None, "Digital Edition", "Cambridge, University Library\nT-S 1\nכותר\n\nאדם אחזמר^ע^ת נבאו כל", "Other team", None, None),
+    # A translation whose text is an edition's (2's, its marks cleaned): still a document of its own.
+    (8, MS_A, "C12", "Digital Translation", "קדשך שבעו עמים יראו\nחיל אחז ישבי בלשת", GENUZOT, "1v", "verso"),
+    # A translation by the team whose transcriptions carry marks: its parentheses are text.
+    (9, MS_A, "C13", "Digital Translation", "תרגום(ום) עברי של הכתובה", GENUZOT, "2r", None),
 ]
+#: The translations' languages, as the sidecar's own field names them.
+FGP_LANGUAGES = {6: "English", 8: "Hebrew", 9: "Hebrew"}
 PGP_SOURCES = [
     # id, pgpid, doc_relation, content, sections
     (101, 1, "Digital Edition", "בתאריך תאמן ועשרין אב\nשידך ואירס מר משה", None),
     (102, 2, "Digital Edition", "ואלשרוט בינהם אן יכון\nאלמקדם כמסה עשר דינאר", None),
-    (103, 2, "Digital Translation", "a translation", None),
+    (103, 2, "Digital Translation", "a widow claims her ketubba", None),
     (104, 2, "Edition ; Translation", "אלמאוחר סתין דינאר\nכתובה וקנין", None),
     (105, 3, "Digital Edition", "פי דלך ואן לזם אל\nבית דין ואמא", None),
 ]
@@ -73,6 +79,8 @@ def make_fgp(path):
                     "source_credit_en, image_side, page_info, text_source, folio_num) VALUES (?,?,?,?,?,?,?,?,?,?)",
                     (rid, sid, cnum, rel, content, credit, side, page_info, "gate3:docx",
                      int(side[0]) if side else None))
+    for rid, language in FGP_LANGUAGES.items():
+        con.execute("UPDATE fgp_transcriptions SET language = ? WHERE id = ?", (language, rid))
     con.execute("CREATE TABLE fgp_meta (key TEXT, value TEXT)")
     con.executemany("INSERT INTO fgp_meta VALUES (?,?)",
                     [("version", "9.9.9"), ("built_at", "2026-11-15"), ("rows", "7")])
@@ -88,8 +96,9 @@ def make_pgp(path):
     con.execute("CREATE TABLE document_fragments (id INTEGER PRIMARY KEY, document_id INTEGER, sys_id TEXT, "
                 "shelfmark TEXT, sequence_order INTEGER, page_info TEXT)")
     for sid, pgpid, rel, content, sections in PGP_SOURCES:
-        con.execute("INSERT INTO document_sources (id, pgpid, doc_relation, content, sections) VALUES (?,?,?,?,?)",
-                    (sid, pgpid, rel, content, sections))
+        con.execute("INSERT INTO document_sources (id, pgpid, doc_relation, content, sections, language) "
+                    "VALUES (?,?,?,?,?,?)",
+                    (sid, pgpid, rel, content, sections, "English" if "Translation" in rel else None))
     for doc, sid, page_info in PGP_FRAGMENTS:
         con.execute("INSERT INTO document_fragments (document_id, sys_id, page_info) VALUES (?,?,?)",
                     (doc, sid, page_info))
@@ -137,14 +146,60 @@ def generation(inputs, tmp_path_factory):
 def test_canonical_set(generation):
     assert set(generation["docs"]) == {
         "ED:fgp:1", "ED:fgp:2", "ED:fgp:7",               # 3: shorter scan; 4: whole-doc; 5: twin of 1
+        "ED:fgp:6", "ED:fgp:8", "ED:fgp:9",                # translations (8: the text of 2)
         "ED:pgp:101:" + MS_C, "ED:pgp:101:" + MS_D,        # a join: once per fragment
         "ED:pgp:102:" + MS_E, "ED:pgp:104:" + MS_E,        # "Edition ; Translation" is an edition
+        "ED:pgp:103:" + MS_E,                              # a translation
         "ED:pgp:105:" + MS_F,
     }
     _meta, payload = read_generation(generation["dir"])
     entry = next(e for e in payload["map"][MS_A] if e["uid"] == "ED:fgp:1")
     assert entry["also_ids"] == [5]
-    assert generation["meta"]["counts"]["documents_by_source"] == {"fgp": 3, "pgp": 5}
+    assert generation["meta"]["counts"]["documents_by_source"] == {"fgp": 6, "pgp": 6}
+
+
+def test_translations_are_marked(generation):
+    """Each document says whether it is an edition or a translation -- in the index, where a
+    search keeps or leaves them out, and in the browse map with a translation's language."""
+    from shared.editions_indexer import translation_count
+    docs = generation["docs"]
+    translations = {"ED:fgp:6", "ED:fgp:8", "ED:fgp:9", "ED:pgp:103:" + MS_E}
+    for uid, d in docs.items():
+        assert d["relation"] == ["translation" if uid in translations else "edition"], uid
+    index = generation["index"]
+    q = index.parse_query("relation:translation", ["relation"])
+    found = {index.searcher().doc(a)["unique_id"][0] for _s, a in index.searcher().search(q, 20).hits}
+    assert found == translations
+    _meta, payload = read_generation(generation["dir"])
+    entries = {e["uid"]: e for es in payload["map"].values() for e in es}
+    assert (entries["ED:fgp:6"]["relation"], entries["ED:fgp:6"]["language"]) == ("translation", "English")
+    assert (entries["ED:fgp:8"]["relation"], entries["ED:fgp:8"]["language"]) == ("translation", "Hebrew")
+    assert entries["ED:pgp:103:" + MS_E]["language"] == "English"
+    assert entries["ED:pgp:104:" + MS_E]["relation"] == "edition"
+    assert "language" not in entries["ED:pgp:104:" + MS_E]
+    assert entries["ED:fgp:2"]["also_ids"] == [] and entries["ED:fgp:8"]["also_ids"] == []
+    assert generation["meta"]["counts"]["relations"] == {
+        "fgp": {"edition": 3, "translation": 3}, "pgp": {"edition": 5, "translation": 1}}
+    assert translation_count(generation["meta"]) == 4
+    # A translation is cleaned without the marks rule: the marks are the transcription team's.
+    from shared.edition_search_text import SOURCE_FGP, search_text
+    raw = next(r[4] for r in FGP_ROWS if r[0] == 9)
+    assert docs["ED:fgp:9"]["content"][0] == search_text(raw, SOURCE_FGP, genuzot_marks=False).text
+    assert docs["ED:fgp:9"]["content"][0] != search_text(raw, SOURCE_FGP, genuzot_marks=True).text
+    assert translation_count({"counts": {"documents": 8}}) == 0     # a builder-2 meta
+
+
+def test_content_search_is_case_folded(generation):
+    """An English word is found in any case on the folded field; the stored text keeps its own."""
+    index = generation["index"]
+    searcher = index.searcher()
+    for typed in ("dowry", "Dowry", "DOWRY"):
+        hits = searcher.search(index.parse_query(f'content_search:"{typed}"', ["content_search"]), 5).hits
+        assert [searcher.doc(a)["unique_id"][0] for _s, a in hits] == ["ED:fgp:6"], typed
+    assert generation["docs"]["ED:fgp:6"]["content"][0].startswith("The Dowry")
+    # The content field keeps its case: only the folded field is lower-cased.
+    hits = searcher.search(index.parse_query('content:"dowry"', ["content"]), 5).hits
+    assert hits == []
 
 
 def test_located_headers_copy_the_page_uid(generation):
@@ -186,7 +241,8 @@ def test_search_text_is_indexed(generation):
     assert docs["ED:fgp:7"]["content"][0] == "אדם אחזמרעת נבאו כל"   # catalogue block and ^ gone
     index = generation["index"]
     hits = index.searcher().search(index.parse_query('content:"שבעו עמים יראו"', ["content"]), 5).hits
-    assert [index.searcher().doc(a)["unique_id"][0] for _s, a in hits] == ["ED:fgp:2"]
+    # 8: a translation holding the edition's text.
+    assert sorted(index.searcher().doc(a)["unique_id"][0] for _s, a in hits) == ["ED:fgp:2", "ED:fgp:8"]
 
 
 def test_position_fields_are_folded(generation):
@@ -309,3 +365,11 @@ def test_gate_passes_and_can_fail(inputs, generation, tmp_path):
                      browse_map_path=inputs["browse_map"], documents=docs, folio_images_for=lambda s: [])
     membership = gate.run_checks(broken, expected, None, checks=("membership",))[0]
     assert not membership.ok and any("ED:fgp:7" in f for f in membership.failures)
+
+    # A translation indexed as an edition is not the canonical set either.
+    mislabelled = str(tmp_path / "mislabelled")
+    docs = gate._docs_from_expected(expected, inputs["fgp_db"], inputs["pgp_db"], relation_of=lambda r: "edition")
+    build_generation(mislabelled, fgp_db=inputs["fgp_db"], pgp_db=inputs["pgp_db"],
+                     browse_map_path=inputs["browse_map"], documents=docs, folio_images_for=lambda s: [])
+    membership = gate.run_checks(mislabelled, expected, None, checks=("membership",))[0]
+    assert not membership.ok and any("ED:fgp:6" in f for f in membership.failures)

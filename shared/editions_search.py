@@ -9,7 +9,8 @@ This module holds what is not the engine itself:
 
 * the switch (``EDITIONS_SEARCH_ENABLED``: on / off / ``editors``) and the generation's
   readiness (one build id, the schema's fields, the document count);
-* the source choice (``all`` / ``editions`` / ``automatic``);
+* the source choice (``all`` / ``editions`` / ``editions_translations`` / ``translations`` /
+  ``automatic``; the translations, from builder 3, only when asked for: translations plan);
 * edition identities (``ED:fgp:<id>``, ``ED:pgp:<id>:<sys_id>``, ``<sys_id>_ED_<kind>_<id>``) and
   the ``edition`` record every edition row carries;
 * the grouping of main, edition and My Library rows into one result per page (§3.4);
@@ -43,15 +44,28 @@ LOGGER = logging.getLogger("genizah." + __name__)
 #: caller decides who is one and passes the source choice to the search worker).
 SWITCH_ENV = "EDITIONS_SEARCH_ENABLED"
 
-SOURCES_ALL = "all"            # automatic transcriptions and editions (the default once served)
+#: Everything: the automatic transcriptions, the editions and, where the editions index holds
+#: them (builder 3), the translations (the owner, 2026-11-29). The default once served.
+SOURCES_ALL = "all"
 SOURCES_EDITIONS = "editions"  # editions only
+#: The translations (translations plan, private repository; the owner's five choices,
+#: 2026-11-29): the editions and the translations, or the translations alone.
+SOURCES_EDITIONS_TRANSLATIONS = "editions_translations"
+SOURCES_TRANSLATIONS = "translations"
 SOURCES_AUTOMATIC = "automatic"  # automatic transcriptions only: today's search exactly
-SOURCES = (SOURCES_ALL, SOURCES_EDITIONS, SOURCES_AUTOMATIC)
+#: In the order the Transcriptions selector lists them.
+SOURCES = (SOURCES_ALL, SOURCES_EDITIONS, SOURCES_EDITIONS_TRANSLATIONS, SOURCES_TRANSLATIONS,
+           SOURCES_AUTOMATIC)
+#: The two choices made for the translations: offered only where the editions index holds them,
+#: and said to be unavailable when it does not. ("All" reads them too, where they are, and is
+#: offered either way.)
+TRANSLATION_SOURCES = frozenset({SOURCES_EDITIONS_TRANSLATIONS, SOURCES_TRANSLATIONS})
 
 #: The labels a result names the texts that matched by (plan §3.5).
 SOURCE_AUTOMATIC_LABEL = "automatic"
 SOURCE_LOCAL_LABEL = "local"
 EDITION_SOURCE_LABELS = {SOURCE_FGP: "fgp_edition", SOURCE_PGP: "pgp_edition"}
+TRANSLATION_SOURCE_LABELS = {SOURCE_FGP: "fgp_translation", SOURCE_PGP: "pgp_translation"}
 INDEX_SOURCE_KINDS = {"FGP": SOURCE_FGP, "PGP": SOURCE_PGP}
 
 #: RRF constant, as for My Library (``shared.search_engine.RRF_K``).
@@ -145,6 +159,30 @@ def normalize_sources(value: Optional[str]) -> str:
     return value
 
 
+def reads_main(sources: str) -> bool:
+    """Does the choice read the automatic transcriptions (the main index)?"""
+    return sources in (SOURCES_ALL, SOURCES_AUTOMATIC)
+
+
+def relations_for(sources: str) -> Tuple[str, ...]:
+    """The documents of the editions index the choice reads (``relation``): ``()`` for the
+    automatic transcriptions only. The translations only where the index holds them: the
+    search leaves them out of an index that has none (SearchEngine.execute_search)."""
+    from shared.editions_indexer import RELATION_EDITION, RELATION_TRANSLATION
+    return {
+        SOURCES_ALL: (RELATION_EDITION, RELATION_TRANSLATION),
+        SOURCES_EDITIONS: (RELATION_EDITION,),
+        SOURCES_EDITIONS_TRANSLATIONS: (RELATION_EDITION, RELATION_TRANSLATION),
+        SOURCES_TRANSLATIONS: (RELATION_TRANSLATION,),
+    }.get(sources, ())
+
+
+def is_translation(record: Optional[Dict[str, Any]]) -> bool:
+    """Is this ``edition`` record (or browse-map entry) a translation's?"""
+    from shared.editions_indexer import RELATION_TRANSLATION
+    return (record or {}).get("relation") == RELATION_TRANSLATION
+
+
 # --- identities ----------------------------------------------------------------------------
 
 def is_edition_uid(uid: Any) -> bool:
@@ -204,8 +242,12 @@ def edition_record(uid: str, sys_id: str, *, page_uid: Optional[str], span: Tupl
     """The ``edition`` record of an edition row (plan §3.4): consumers branch on it, never on uid
     syntax. *page_uid*: the main index's page the match starts on, None when unlocated. *span*:
     the match in the indexed search text (the viewer maps it to the original through the
-    versioned cleaner). *entry*: the edition's browse-map entry (credit, also_ids).
-    *span_fp*: span_fingerprint of that stretch."""
+    versioned cleaner). *entry*: the edition's browse-map entry (credit, also_ids, and from
+    builder 3 its relation and a translation's language). *span_fp*: span_fingerprint of that
+    stretch. ``relation``: ``edition`` or ``translation`` (``edition`` for an entry of a builder-2
+    generation, which holds editions only); ``language``: a translation's, as its source row
+    names it, else None."""
+    from shared.editions_indexer import RELATION_EDITION
     kind, eid, _sys = parse_edition_uid(uid) or ("", "", None)
     entry = entry or {}
     generation = generation or {}
@@ -221,6 +263,8 @@ def edition_record(uid: str, sys_id: str, *, page_uid: Optional[str], span: Tupl
         "cross_page": bool(cross_page),
         "credit": dict(entry.get("credit") or {}) or None,
         "also_ids": list(entry.get("also_ids") or []),
+        "relation": entry.get("relation") or RELATION_EDITION,
+        "language": entry.get("language") or None,
         "cleaner_version": generation.get("cleaner_version"),
         "build_id": generation.get("build_id"),
         "span_fp": span_fp,
@@ -356,8 +400,8 @@ def edition_position_ok(content: str, match, text_position: Optional[str],
     """``Indexer._validate_position_match`` for an edition's search text, which the position
     fields hold folded and tokenizer-split: a match is at the start (end) of the text or line
     when nothing but signs, points and spaces stands before (after) it, and ``L<n>:word``
-    compares the line's first (last) folded word -- so a pointed or punctuated boundary word that
-    the index retrieves is accepted, never only the raw word."""
+    compares the line's first (last) folded word, in any case -- so a pointed or punctuated
+    boundary word that the index retrieves is accepted, never only the raw word."""
     if not text_position:
         return True
 
@@ -371,8 +415,9 @@ def edition_position_ok(content: str, match, text_position: Optional[str],
         for line_num, word in line_constraints.items():
             if line_num < 1 or line_num > len(lines):
                 return False
-            words = _edition_words(lines[line_num - 1])
-            wanted = _edition_words(word)
+            # In any case, as the search's regex matches and the line fields hold them (builder 4).
+            words = [w.lower() for w in _edition_words(lines[line_num - 1])]
+            wanted = [w.lower() for w in _edition_words(word)]
             if not words or not wanted:
                 return False
             if text_position == "line_start" and words[0] != wanted[0]:
@@ -398,9 +443,12 @@ def edition_position_ok(content: str, match, text_position: Optional[str],
 # --- one result per page (plan §3.4) -------------------------------------------------------
 
 def source_label(row: Dict[str, Any]) -> str:
-    """A row's source as results name it: ``automatic``, ``local``, ``fgp_edition``, ``pgp_edition``."""
+    """A row's source as results name it: ``automatic``, ``local``, ``fgp_edition``, ``pgp_edition``,
+    ``fgp_translation``, ``pgp_translation``."""
     edition = row.get("edition")
     if edition:
+        if is_translation(edition):
+            return TRANSLATION_SOURCE_LABELS.get(edition.get("kind"), "translation")
         return EDITION_SOURCE_LABELS.get(edition.get("kind"), "edition")
     if (row.get("display") or {}).get("source") == "LOCAL":
         return SOURCE_LOCAL_LABEL
@@ -441,9 +489,11 @@ def group_results(main_rows: Sequence[Dict[str, Any]], edition_rows: Sequence[Di
     *main_rows* (the main index's, after ``_deduplicate``: one per page) and *edition_rows* (the
     editions index's members, one per edition and page) are each in rank order; a row's group is
     ``group_key``. A group's members are ordered by their leg rank (``1/(k + rank)``, the automatic
-    text first on a tie), and its first member is its best: the group row is that member's row
-    with ``uid`` = the group key, ``members``, ``sources`` and ``edition``. Groups and *local_rows*
-    (never grouped) are ordered by reciprocal rank fusion of each group's best rank in each leg.
+    text first on a tie), a translation after every transcription (a page's own text, automatic
+    or scholarly, is what its result shows; translations plan), and its first member is its
+    best: the group row is that member's row with ``uid`` = the group key, ``members``,
+    ``sources`` and ``edition``. Groups and *local_rows* (never grouped) are ordered by
+    reciprocal rank fusion of each group's best rank in each leg.
 
     *match_count*: an all-star search orders by matches instead (decision 2): a group counts its
     best-counting member (``_matches``), and the rows go most matches first, then by shelfmark, by
@@ -489,7 +539,8 @@ def _group_ranked(main: Iterable[Tuple[int, Dict[str, Any]]], editions: Iterable
         if g["local"]:
             out.append(g["members"][0][3])
             continue
-        members = [m[3] for m in sorted(g["members"], key=lambda m: (-m[0], m[1], m[2]))]
+        members = [m[3] for m in sorted(g["members"], key=lambda m: (
+            is_translation(m[3].get("edition")), -m[0], m[1], m[2]))]
         best = members[0]
         if ids_only:
             out.append({"uid": g["key"], "display": dict(best.get("display") or {}),
@@ -769,9 +820,13 @@ def _folded_row(cluster: List[Dict[str, Any]]) -> Dict[str, Any]:
     if len(cluster) == 1:
         return cluster[0]
     # A row whose own page matched leads (it is never folded into another), then the first
-    # whose page was identified.
+    # led by a transcription rather than a translation, then the first whose page was
+    # identified.
+    def by_transcription(rows):
+        return [r for r in rows if not is_translation(r.get("edition"))] or rows
     lead = next((r for r in cluster if not _editions_only(r)), None) \
-        or next((r for r in cluster if r.get("page_identified") is not False), cluster[0])
+        or next((r for r in by_transcription(cluster) if r.get("page_identified") is not False),
+                by_transcription(cluster)[0])
     row = dict(lead)
     members = list(lead.get("members") or [])
     seen = _edition_versions(lead)
@@ -819,14 +874,62 @@ def row_sys_ids(row: Dict[str, Any]) -> List[str]:
     return list(dict.fromkeys(s for s in out if s))
 
 
+#: The "Matched in" filter (the owner, 2026-11-29): which kind of text a result matched in. A
+#: result's page can match in several; it passes when the chosen kind is among them.
+MATCH_AUTOMATIC = "automatic"
+MATCH_SCHOLARLY = "scholarly"
+MATCH_TRANSLATION = "translation"
+MATCH_KINDS = (MATCH_AUTOMATIC, MATCH_SCHOLARLY, MATCH_TRANSLATION)
+
+
+def matched_kinds(row: Dict[str, Any]) -> set:
+    """The kinds of text *row* matched in: ``automatic``, ``scholarly`` (an FGP or PGP edition),
+    ``translation``; ``local`` for My Library's own text. Read from its ``sources`` (a grouped
+    result's: every member, the folded ones too); a row of a search without editions has none
+    and is its own text (``local``) or the automatic transcription's."""
+    sources = row.get("sources")
+    if sources is None:
+        return {"local" if source_label(row) == SOURCE_LOCAL_LABEL else MATCH_AUTOMATIC}
+    out = set()
+    for label in sources:
+        if label == SOURCE_AUTOMATIC_LABEL:
+            out.add(MATCH_AUTOMATIC)
+        elif label == SOURCE_LOCAL_LABEL:
+            out.add("local")
+        elif label in TRANSLATION_SOURCE_LABELS.values() or label == "translation":
+            out.add(MATCH_TRANSLATION)
+        else:                                   # fgp_edition / pgp_edition / "edition"
+            out.add(MATCH_SCHOLARLY)
+    return out
+
+
+def matched_in(row: Dict[str, Any], kind: Optional[str]) -> bool:
+    """Does *row* pass the "Matched in" filter set to *kind* (None or ``all``: every row)?"""
+    if not kind or kind == "all":
+        return True
+    return kind in matched_kinds(row)
+
+
+def offers_matched_in(rows: Iterable[Dict[str, Any]]) -> bool:
+    """Is the "Matched in" filter worth showing over *rows*: a search that read more than the
+    automatic transcriptions (grouped rows, with ``sources``)?"""
+    return any(isinstance(r, dict) and "members" in r for r in rows or ())
+
+
 def results_summary(rows: Iterable[Dict[str, Any]]) -> Dict[str, int]:
-    """``{'results': N, 'with_edition': M}`` for the count line (plan §3.4): it never says
-    "edition-only", which a capped automatic search cannot establish."""
-    n = m = 0
+    """``{'results': N, 'with_edition': M, 'with_translation': T}`` for the count line (plan
+    §3.4): it never says "edition-only", which a capped automatic search cannot establish.
+    ``with_edition``: results with a scholarly transcription among their matches;
+    ``with_translation``: results with a translation among them (translations plan)."""
+    n = m = t = 0
     for r in rows:
         n += 1
-        m += bool(r.get("edition_match"))
-    return {"results": n, "with_edition": m}
+        if not r.get("edition_match"):
+            continue
+        editions = [x.get("edition") for x in r.get("members") or [r] if x.get("edition")]
+        m += any(not is_translation(e) for e in editions)
+        t += any(is_translation(e) for e in editions)
+    return {"results": n, "with_edition": m, "with_translation": t}
 
 
 # --- the edition resolver ------------------------------------------------------------------
@@ -891,7 +994,7 @@ class EditionResolver:
         src["is_fgp"] = True
         return {"original": src.get("content") or "", "sys_id": str(src.get("sys_id") or ""),
                 "credit": {"en": pick_fgp_credit(src, "en"), "he": pick_fgp_credit(src, "he")},
-                "genuzot": uses_genuzot_marks(src)}
+                "genuzot": uses_genuzot_marks(src), **_relation_of(src)}
 
     def _pgp(self, eid: str) -> Optional[Dict[str, Any]]:
         if not self._pgp_db or not os.path.exists(self._pgp_db):
@@ -899,15 +1002,25 @@ class EditionResolver:
         con = sqlite3.connect(f"file:{self._pgp_db}?mode=ro", uri=True)
         con.row_factory = sqlite3.Row
         try:
-            r = con.execute("SELECT content, source_scholar, pgpid FROM document_sources WHERE id = ?",
-                            (int(eid),)).fetchone()
+            r = con.execute("SELECT * FROM document_sources WHERE id = ?", (int(eid),)).fetchone()
         finally:
             con.close()
         if r is None:
             return None
         scholar = str(r["source_scholar"] or "").strip() or None
         return {"original": r["content"] or "", "pgpid": r["pgpid"],
-                "credit": {"en": scholar, "he": scholar}}
+                "credit": {"en": scholar, "he": scholar}, **_relation_of(dict(r))}
+
+
+def _relation_of(src: Dict[str, Any]) -> Dict[str, Any]:
+    """A sidecar row's ``relation`` (``edition`` / ``translation``, as the index marks it) and a
+    translation's ``language`` as the row names it."""
+    from shared.editions_indexer import RELATION_EDITION, RELATION_TRANSLATION
+    from shared.fgp_service import source_relation_kind
+    relation = source_relation_kind(src) if src.get("doc_relation") is not None else RELATION_EDITION
+    if relation != RELATION_TRANSLATION:
+        return {"relation": RELATION_EDITION, "language": None}
+    return {"relation": RELATION_TRANSLATION, "language": str(src.get("language") or "").strip() or None}
 
 
 # --- promotion -----------------------------------------------------------------------------

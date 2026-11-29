@@ -2126,7 +2126,28 @@ TRANSLATIONS = {
     "Search restricted to the scholarly transcriptions (FGP and PGP)": "החיפוש מוגבל לתעתיקים המדעיים (FGP ו-PGP)",
     "Search restricted to the automatic transcriptions": "החיפוש מוגבל לתעתיקים האוטומטיים",
     "Search all transcriptions": "חפש בכל התעתיקים",
-    "The scholarly transcription has changed since the search; the manuscript is shown": "התעתיק המדעי השתנה מאז החיפוש; מוצג כתב היד",
+    # The translations (FGP and PGP) in the text search: the selector's two more options (the
+    # owner's wording, 2026-11-29), its tip, the notices, the count line and the prompt an
+    # English query gets.
+    "Scholarly and translations": "מדעיים ותרגומים",
+    "Translations only": "תרגומים בלבד",
+    "Automatic only": "אוטומטיים בלבד",
+    "Search the automatic transcriptions, the scholarly transcriptions (FGP and PGP), their translations, or some of them": "חיפוש בתעתיקים האוטומטיים, בתעתיקים המדעיים (FGP ו-PGP), בתרגומיהם, או בחלק מהם",
+    "Search restricted to the scholarly transcriptions and their translations": "החיפוש מוגבל לתעתיקים המדעיים ולתרגומיהם",
+    "Search restricted to the translations (FGP and PGP)": "החיפוש מוגבל לתרגומים (FGP ו-PGP)",
+    "in translations": "בתרגומים",
+    "This search is in English. Search the catalogue records or the translations?": "החיפוש באנגלית. לחפש ברשומות הקטלוג או בתרגומים?",
+    "Search the catalogue records": "חפשו ברשומות הקטלוג",
+    "Search the translations": "חפשו בתרגומים",
+    "Search the translations instead": "חפשו בתרגומים במקום זאת",
+    # The "Matched in" result filter (owner, 2026-11-29): its tag reuses "Matched in" and the
+    # names of the kinds of text ("Automatic transcription", "Scholarly transcription", "Translation").
+    "Show only the results that matched in this kind of text": "הצגת התוצאות שנמצאה בהן התאמה בסוג טקסט זה בלבד",
+    # A search with a Transcriptions choice other than All that found nothing (owner,
+    # 2026-11-29): the other choices offered, by their own names, beside the catalogue offer.
+    "No matches with this choice of transcriptions.": "אין התאמות בבחירת התעתיקים הזו.",
+    "Try:": "נסו:",
+    "The scholarly transcription has changed since the search; the manuscript is shown":"התעתיק המדעי השתנה מאז החיפוש; מוצג כתב היד",
     "The page of this match could not be identified; the edition is shown with the page the manuscript opens on": "לא ניתן היה לזהות את העמוד של התאמה זו; המהדורה מוצגת לצד העמוד שבו נפתח כתב היד",
     "PGP Transcription": "תעתיק PGP",
     "PGP Transcriptions": "תעתיקי PGP",

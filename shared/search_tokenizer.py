@@ -43,6 +43,12 @@ HEBWORD_TOKENIZER_NAME = "hebword"
 # kept. tantivy's regex engine accepts Python-style \\uXXXX escapes.
 HEBWORD_TOKENIZER_PATTERN = "[\\w\\u0590-\\u05FF\\u0300-\\u036F'\"\\[\\]]+"
 
+#: hebword with every token lower-cased: the editions index's ``content_search`` from builder 3
+#: (translations plan, private repository), so an English word is found in any case. Hebrew has
+#: no case: a Hebrew token is the same under both. A query parsed on that field is lower-cased
+#: by the same analyzer.
+HEBWORD_LOWER_TOKENIZER_NAME = "hebword_lower"
+
 
 def register_search_tokenizers(index) -> None:
     """Register the raw / whitespace / hebword analyzers on *index*.
@@ -80,3 +86,19 @@ def register_search_tokenizers(index) -> None:
         )
     except Exception:
         pass  # Non-fatal: search degrades rather than crashing on reopen.
+    try:
+        index.register_tokenizer(
+            HEBWORD_LOWER_TOKENIZER_NAME,
+            tantivy.TextAnalyzerBuilder(
+                tantivy.Tokenizer.regex(HEBWORD_TOKENIZER_PATTERN)
+            ).filter(tantivy.Filter.lowercase()).build(),
+        )
+    except Exception:
+        pass  # Non-fatal: an index that needs it then reads as not ready.
+
+
+def hebword_lower_analyzer():
+    """The ``hebword_lower`` analyzer on its own (the editions build's reversed words)."""
+    return tantivy.TextAnalyzerBuilder(
+        tantivy.Tokenizer.regex(HEBWORD_TOKENIZER_PATTERN)
+    ).filter(tantivy.Filter.lowercase()).build()

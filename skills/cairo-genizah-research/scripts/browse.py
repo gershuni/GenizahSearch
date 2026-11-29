@@ -108,7 +108,8 @@ def call_browse(
     it). The page is named by uid (preferred), p_num (+ optional volume_ie) or
     fl_id, sent WITH the sys_id; none of them opens page 1. version
     (`fgp:<id>` / `pgp:<id>`, a search result's edition.version) reads that
-    scholarly edition; text_source is then fgp_edition / pgp_edition.
+    scholarly edition, or that translation; text_source is then fgp_edition /
+    pgp_edition, or fgp_translation / pgp_translation.
 
     Always returns a dict — never raises.
     GENIZAH_API_BASE env var overrides base_url per D-09.
@@ -222,9 +223,9 @@ def _main(argv: list[str] | None = None) -> int:
         "--version",
         default=None,
         help=(
-            "A scholarly edition: a search result's edition.version (fgp:<id> or "
-            "pgp:<id>), with that result's sys_id. Without a page locator, the "
-            "edition's own page."
+            "A scholarly edition or translation: a search result's edition.version "
+            "(fgp:<id> or pgp:<id>), with that result's sys_id. Without a page "
+            "locator, the edition's own page."
         ),
     )
     p.add_argument(

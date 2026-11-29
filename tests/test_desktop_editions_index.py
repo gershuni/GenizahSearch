@@ -186,6 +186,22 @@ def test_once_installed_the_engine_and_every_per_request_copy_search_the_edition
     assert rows and all("members" not in r for r in rows)
 
 
+def test_installing_a_generation_calls_on_ready(world):
+    """desktop/editions_index.py's EditionsIndex(on_ready=...): told every time this becomes
+    the ready generation (current, or freshly installed) -- the desktop's Transcriptions combo
+    refresh (genizah_app.py::_refresh_sources_combo), so a generation that newly holds the
+    translations offers them while the window stays open (translations plan)."""
+    calls = []
+    life = _lifecycle(world, on_ready=lambda: calls.append("called"))
+    life.check()
+    assert _settle(life) == "ready"
+    assert calls == ["called"], "on_ready was not called when the generation first opened"
+    calls.clear()
+    life.check()                      # the same generation, already open: CURRENT
+    assert _settle(life) == "ready"
+    assert calls == ["called"], "on_ready was not called for the current generation too"
+
+
 # --- later starts: current, stale, built earlier -------------------------------------------
 
 def test_a_current_generation_is_opened_not_rebuilt(world):
@@ -739,7 +755,7 @@ def test_the_search_sends_its_source_choice_and_its_results_keep_the_note():
     with open(genizah_app.__file__, encoding="utf-8") as f:
         src = f.read()
     # The thread call ends with the catalogue's switches since the catalogue search (PR #48).
-    assert "_run_sources = self._search_sources()" in src
+    assert "_run_sources = getattr(self, '_pending_sources_override', None) or self._search_sources()" in src
     assert "sources=_run_sources, catalog_options=_run_catalog)" in src
     assert "self.search_thread.editions_signal.connect(_live(self._on_editions_unavailable))" in src
     assert "self._run_editions_unavailable = False" in src

@@ -291,7 +291,7 @@ when the offending key is the legacy `mode` field (renamed to `search_mode` in P
 | `filters` | object \| null | all sub-fields nullable; unknown filter keys → 400 `invalid_request` (Pydantic `extra='forbid'`); unknown values → 400 `unresolvable_filter_value` | `null` | `library` (library codes, e.g. `["CUL","JTS","Oxford"]` — inclusion or exclusion filter depending on `library_filter_mode`; intersected with the other filters BEFORE the result cap; SEED-026); `library_filter_mode` (`"include"` default, omitted≡include — restrict to the given set; `"exclude"` — restrict to the complement, i.e. manuscripts whose `library_code` is NOT in the set; invalid value → 400 `invalid_request`; applies to both `POST /api/search` and `POST /api/parallels`; Phase 132 DMF-11); `domains`, `authors`, `works` (string lists); `criteria` — the manuscript features (script style and region, language, vocalization, columns, lines, physical status, material, attributes, period of copy, measured sizes): see [Manuscript features](#manuscript-features-filterscriteria) below, and `GET /api/criteria` for the keys and values; `materials` (catalogue values such as `["Paper","Vellum"]`, read as `criteria.material` with source `catalogue`); `date_from`, `date_to` (int years CE, read as `criteria.period`: a catalogue record whose copy-date span overlaps the range matches — since 2026-11, see Changelog). An older key and the criterion it is read as in one request → 400 `invalid_combination` |
 | `near_spellings` | bool \| null | `search_mode="catalog"` or `"title"` only (else 400 `invalid_combination`) | `false` | also near spellings: a Hebrew word in its plene or defective spelling (one vav or yod added or dropped, as Responsa's `%word`), a Latin-letter word with one letter different from five letters, two from nine (Saadia finds Saadya). `catalog`: only spellings the catalogue holds; manuscripts found only through one come after the rest, with `near_spelling: true` (2026-11). `title`: each word of the query is found on its own, anywhere in the title and in any order, as typed or as a near spelling (a Latin one only where some title holds it as a word); without it the query is found as one phrase. A word with a quote mark (an abbreviation such as `רמב"ם`) is found with its mark, as without the option. Title results stay in shelfmark order and are echoed with `near_spellings` (2026-11) |
 | `include_translations` | bool \| null | `search_mode="catalog"` only (else 400 `invalid_combination`) | `true` | `false` leaves the catalogue's automatic translations out (2026-11) |
-| `sources` | string \| null | `"all"`, `"editions"` or `"automatic"`; not valid with `title` / `shelfmark` / `catalog` (400 `invalid_combination`) | `null` (`"all"` where the server searches the editions) | Which texts are searched where the server searches the **scholarly editions** (the FGP and PGP transcriptions): `all` -- the automatic transcriptions and the editions, `editions` -- the editions only, `automatic` -- the automatic transcriptions only (the response is then exactly as without editions). With editions, results are **one per page**: see the edition fields below. Where the editions are not searched, `all` is answered from the automatic transcriptions with the warning `editions_unavailable`, and `editions` is refused with 400 `editions_unavailable` (2026-11) |
+| `sources` | string \| null | `"all"`, `"editions"`, `"editions_translations"`, `"translations"` or `"automatic"`; not valid with `title` / `shelfmark` / `catalog` (400 `invalid_combination`) | `null` (`"all"` where the server searches the editions) | Which texts are searched where the server searches the **scholarly editions** (the FGP and PGP transcriptions): `all` -- the automatic transcriptions, the editions and, where the server's editions index holds them, the translations, `editions` -- the editions only, `editions_translations` -- the editions and the **translations** (the FGP and PGP translations, mostly English and modern Hebrew), `translations` -- the translations only, `automatic` -- the automatic transcriptions only (the response is then exactly as without editions). With editions, results are **one per page**: see the edition fields below. Where the editions are not searched, `all` is answered from the automatic transcriptions with the warning `editions_unavailable`, and the other choices are refused with 400 `editions_unavailable`; where the translations are not, `editions_translations` is answered from the editions with the warning `translations_unavailable` and `translations` is refused with 400 `translations_unavailable` (2026-11; translations 2026-12) |
 
 ### `responsa_options` sub-fields
 
@@ -502,9 +502,9 @@ searched as written (2026-11).
 | `catalogue_field` | string | `catalog` only: the record's field, e.g. `FreeDesc`, `RunningTitle`, `FullText`, `GenizahTitle` (FJMS), `description` (PGP), `title` / `title_en` (library) |
 | `automatic_translation` | bool | `catalog` only: `true` when the matched record is an automatic translation |
 | `near_spelling` | bool | `catalog` only: `true` when the manuscript was found only through a near spelling (`near_spellings`) |
-| `sources` | list of string | **only when the editions were searched** (`request.sources_effective` is `all` or `editions`): what matched on this page -- `automatic`, `fgp_edition`, `pgp_edition` -- in rank order (2026-11) |
+| `sources` | list of string | **only when the editions were searched** (`request.sources_effective` is not `automatic`): what matched on this page -- `automatic`, `fgp_edition`, `pgp_edition`, `fgp_translation`, `pgp_translation` -- in rank order, a translation after every transcription (2026-11; translations 2026-12) |
 | `page_identified` | bool | with editions only: `false` for an edition hit whose page could not be named (its own result: `uid` is the edition's, `locator.p_num` is `null`, never `0`) |
-| `edition` | object \| null | with editions only: the best member's edition record, `null` when the automatic transcription leads. `{kind, id, version, sys_id, located, cross_page, credit}`: `version` (`fgp:<id>` / `pgp:<id>`) reads that edition with `GET /api/browse?version=`; `credit` is `{en, he}`, whom to credit for the text |
+| `edition` | object \| null | with editions only: the best member's edition record, `null` when the automatic transcription leads. `{kind, id, version, sys_id, located, cross_page, credit, relation, language}`: `version` (`fgp:<id>` / `pgp:<id>`) reads that edition with `GET /api/browse?version=`; `credit` is `{en, he}`, whom to credit for the text; `relation` is `edition` or `translation` (a modern translation of the manuscript's text, never its own words), and `language` a translation's language as its source names it (`English`, `Hebrew`; `null` when unnamed or for an edition). A translation leads a result only when nothing else on its page matched (translations 2026-12) |
 | `members` | list of object | with editions only: every matching text of this page, best first -- the automatic transcription and each edition -- each `{source, uid, locator, snippet, match_terms, edition}` (`edition` is `null` for the automatic transcription). The item's own `snippet`, `excerpt` and score are its first member's. A page found only in the automatic transcription still has one member |
 
 ### 7-key request echo
@@ -575,9 +575,10 @@ the manuscript opens on page 1 (`?sys_id=...` alone; until 2026-11 this was 400
 3. **sys_id + fl_id** — `?sys_id=...&fl_id=FL999`.
 4. **sys_id + version** (2026-11, where the server searches the scholarly editions) —
    `?sys_id=...&version=fgp:123`: a search result member's `edition.version`. The text is that
-   edition's own, whole (`text_source` `fgp_edition` / `pgp_edition`), and the envelope adds
-   `edition: {kind, id, version, credit, page_identified}`. A `pgp` edition also has
-   `fragments` (2026-11-29): the fragments of the edition's own PGP document, as
+   edition's own, whole (`text_source` `fgp_edition` / `pgp_edition`, or `fgp_translation` /
+   `pgp_translation` for a translation), and the envelope adds
+   `edition: {kind, id, version, credit, page_identified, relation, language}`. A `pgp` edition
+   also has `fragments` (2026-11-29): the fragments of the edition's own PGP document, as
    `metadata.pgp.fragments` gives the page's; more than one is a join, whose edition is the whole
    document's text. It is `null`, with `enrichment_failed` (source `edition`), when they could
    not be read. Without uid, p_num or fl_id the page
@@ -672,6 +673,8 @@ overrides env `SEARCH_API_BROWSE_TEXT_CAP`, default `4000`).
 - `none` — no transcription resolvable; `text` is empty.
 - `fgp_edition` / `pgp_edition` (2026-11) — the request named a scholarly edition (`version`);
   `text` is that edition, whole, and `edition.credit` names whom to credit.
+- `fgp_translation` / `pgp_translation` (2026-12) — the request named a translation (`version`);
+  `text` is that translation, whole: a modern translation, not the manuscript's words.
 
 ### Best-effort image URL contract
 
@@ -1420,6 +1423,7 @@ public API surface — renaming any is a breaking change).
 | `editions_unavailable` | 400 | `sources="editions"`, or `GET /api/browse?version=`, where the server does not search the scholarly editions (2026-11) |
 | `catalog_unavailable` | 400 | `search_mode="catalog"` where the server does not serve the catalogue text search (`/api/capabilities` does not list it) (2026-11) |
 | `edition_not_found` | 404 | `GET /api/browse?version=` names no edition of that manuscript; take `version` and `sys_id` from the same result (2026-11) |
+| `translations_unavailable` | 400 | `sources="translations"` where the server's editions index holds no translations (2026-12) |
 | `passage_search_busy` | 503 + `Retry-After` | Phase 145: passage-matching concurrency budget (`SEARCH_API_PASSAGE_CONCURRENCY`, default 4) exhausted; fail-fast; retry shortly |
 
 See [shared/api_errors.py](../shared/api_errors.py) for the authoritative frozenset.
@@ -1436,6 +1440,7 @@ outcome, or a per-source enrichment soft failure — none of which are item-scop
 | `results_cut_off` | search, parallels | the result may be incomplete; more may exist. On search: the engine read its 50,000-candidate limit, so `total` counts the matches among those candidates (a very common word), or a background job reached the 3-minute time limit. On parallels (both `method`s): a background job reached the 3-minute time limit and returned the parallels it had found -- the ones of the chunks, or of the witnesses and candidates, it had searched. A bare string. Narrow the query or add filters for a complete result. Added 2026-10-06; parallels 2026-10-07. |
 | `editions_unavailable` | search | `sources="all"` where the server does not search the scholarly editions: the results are the automatic transcriptions' (2026-11) |
 | `editions_skipped` | search | the editions could not be searched this time (their worker failed or was busy): the results are the automatic transcriptions' alone (2026-11) |
+| `translations_unavailable` | search | `sources="editions_translations"` where the server's editions index holds no translations: the results are the editions' alone (2026-12) |
 | `shelfmark_searched_as` | search (`shelfmark`) | the shelfmark as sent found nothing, and these are the results for another spelling of it that the resolver answers exactly: the catalogue's spelling of a loosely written one, or the shelfmark without a library's name in front (see "Shelfmark search: another spelling"); only the manuscripts the resolver names for that spelling, within the filters. `query` stays as sent. Object-shaped: `{"code": "shelfmark_searched_as", "searched_as": "L-G Bib. VI 26", "message": "..."}` (2026-11) |
 | `page_not_identified` | browse | `version=` without a page, for an edition whose page was not identified: the locator and image are the manuscript's first page (2026-11) |
 | `volume_ie_defaulted` | browse | `sys_id`-only request resolved against a multi-IE manuscript; server auto-picked the default IE (Phase 79 D-04). Includes `volume_ie` field naming the picked IE. |
@@ -1700,6 +1705,25 @@ answers as before.
 - `GET /api/search` and `GET /mcp` are still 405 with `Allow: POST`; the `detail` now says to
   POST and where the documentation is.
 - `/openapi.json`, `/docs` and `/api/` redirect (307) to `/api/openapi.json` and `/api/docs`.
+
+### 2026-12 — The translations: two more `sources`
+
+Served only where the server searches the scholarly editions and its editions index holds the
+translations; elsewhere every response is as before.
+
+- `POST /api/search` takes two more `sources`: `editions_translations` (the scholarly editions
+  and the FGP and PGP translations) and `translations` (the translations only). `all`, the
+  default, reads the translations too: its results add those found only in a translation, and
+  a page's result names a translation that matched there among its members. `editions` reads
+  none and answers as before. English words are found in any case.
+- Every `edition` record (an item's and its members') adds `relation` (`edition` /
+  `translation`) and `language`; `sources` names `fgp_translation` and `pgp_translation`. A
+  translation never supplies the snippet of a result that also matched in a transcription.
+- `GET /api/browse?version=` reads a translation too: `text_source` `fgp_translation` /
+  `pgp_translation`.
+- New codes: error and warning `translations_unavailable`.
+- MCP: `search_manuscripts` takes the two choices; `browse_manuscript_page` reads a translation
+  by its `version`, and `how_to_cite` credits its translator.
 
 ### 2026-11 — Searches build only the results they return
 

@@ -107,8 +107,10 @@ def main(argv=None) -> int:
                             browse_map_path=args.browse_map, nli_db=args.nli_db,
                             force=args.force, progress=print)
     counts = meta["counts"]
+    from shared.editions_indexer import translation_count
     print(f"build {meta['build_id']}: {counts['documents']:,} documents "
-          f"(FGP {counts['documents_by_source']['fgp']:,}, PGP {counts['documents_by_source']['pgp']:,}), "
+          f"(FGP {counts['documents_by_source']['fgp']:,}, PGP {counts['documents_by_source']['pgp']:,}; "
+          f"{translation_count(meta):,} of them translations), "
           f"{counts['manuscripts']:,} manuscripts, {counts['also_ids']:,} identical texts folded; "
           f"located {counts['located']}; {time.perf_counter() - started:.0f} s")
     if args.promote:

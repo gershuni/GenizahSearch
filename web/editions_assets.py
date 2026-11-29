@@ -128,6 +128,27 @@ def served_to(editor: bool) -> bool:
     return editions_served_to(editor) and editions_ready()
 
 
+def translations_ready() -> bool:
+    """The web process's engine has a coherent editions generation open that holds the
+    translations too (translations plan, decision 1: ``SearchEngine.translations_ready``, from
+    builder 3's meta and the index's own relation field)."""
+    from web.state import state
+    ready = getattr(state.searcher, 'translations_ready', None)
+    if ready is None:
+        return False
+    try:
+        return bool(ready())
+    except Exception:
+        return False
+
+
+def translations_served_to(editor: bool) -> bool:
+    """A website reader gets the two translation choices on the Transcriptions selector: the
+    scholarly transcriptions are served to them (``served_to``) and the open generation holds
+    the translations (decision 1)."""
+    return served_to(editor) and translations_ready()
+
+
 def served_to_api() -> bool:
     """The public API, MCP and the ChatGPT facade, which know no reader: only when the switch is
     on for everyone (``editors`` is a preview on the website)."""

@@ -122,11 +122,14 @@ def target_version_for(state, page) -> Optional[str]:
 
 
 def info_version(info: Optional[Dict[str, Any]]) -> Optional[str]:
-    """The version of what the chooser shows (its ``version_info``), or None."""
+    """The version of what the chooser shows (its ``version_info``), or None. A PGP translation
+    is reported as ``source='translation'`` (``web/components/version_selector.py``), never
+    ``'pgp'``, so ``pgp:<id>`` matches that source too (translations plan, decision 6; an FGP
+    translation keeps ``source='fgp'`` with its own ``uid``, handled by the first check)."""
     info = info or {}
     if info.get('source') == 'fgp' and info.get('uid'):
         return str(info['uid'])
-    if info.get('source') == 'pgp' and info.get('source_id') is not None:
+    if info.get('source') in ('pgp', 'translation') and info.get('source_id') is not None:
         return f'pgp:{info["source_id"]}'
     return None
 

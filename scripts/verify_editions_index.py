@@ -6,9 +6,10 @@
 
 PR 1's checks read the data and the index directly (Tantivy queries, no search engine):
 
-* **membership** -- the index's (uid, source, sys_id) set equals the set recomputed HERE
-  from the sidecars by the plan's written rule (its own SQL, not the builder's code), with
-  no uid twice; the meta's inputs equal the files.
+* **membership** -- the index's (uid, source, sys_id, relation) set equals the set recomputed
+  HERE from the sidecars by the plan's written rule (its own SQL, not the builder's code), with
+  no uid twice; the meta's inputs equal the files. From builder 3 the rule takes the
+  translations too (translations plan, private repository), each marked ``translation``.
 * **cleaner** -- per rule, the texts it touched against the census of plan §2.4: none
   where the census found some fails, and so does more than ten times the census.
 * **placement** -- documents placed on a page, per source, against the 2026-11-15 count:
@@ -90,6 +91,16 @@ def _genuzot(row: sqlite3.Row) -> bool:
     return any(m in (c or "") for c in credits for m in ("Genuzos", "גנוזות"))
 
 
+def _relation(doc_relation: str) -> Optional[str]:
+    """``edition`` for a relation naming an edition (a compound "Edition ; Translation" too),
+    ``translation`` for one naming a translation only, else None (not indexed)."""
+    if "Edition" in doc_relation:
+        return "edition"
+    if "Translation" in doc_relation:
+        return "translation"
+    return None
+
+
 def expected_fgp(fgp_db: str, sys_ids: Optional[set] = None) -> Dict[str, Dict[str, Any]]:
     """uid -> record, by the plan's rule, from the FGP sidecar's own rows."""
     con = sqlite3.connect(f"file:{fgp_db}?mode=ro", uri=True)
@@ -119,19 +130,23 @@ def expected_fgp(fgp_db: str, sys_ids: Optional[set] = None) -> Dict[str, Dict[s
                 continue
             by_key[key] = len(kept)
             kept.append(r)
-        texts: Dict[str, str] = {}
+        texts: Dict[Tuple[str, str], str] = {}
         for r in sorted(kept, key=lambda r: int(r["id"])):
-            if "Edition" not in (r["doc_relation"] or "Digital Edition"):
+            relation = _relation(r["doc_relation"] or "Digital Edition")
+            if relation is None:
                 continue
             if not _decode(r["content"] or "").strip():
                 continue
-            st = search_text(_decode(r["content"]), SOURCE_FGP, genuzot_marks=_genuzot(r))
-            if not st.text.strip() or st.text in texts:
+            # The Genuzot marks are the transcription's: a translation never has them.
+            st = search_text(_decode(r["content"]), SOURCE_FGP,
+                             genuzot_marks=relation == "edition" and _genuzot(r))
+            if not st.text.strip() or (relation, st.text) in texts:
                 continue
             uid = f"ED:fgp:{r['id']}"
-            texts[st.text] = uid
+            texts[(relation, st.text)] = uid
             out[uid] = {"uid": uid, "source": "FGP", "sys_id": sys_id, "text": st.text,
-                        "group": f"fgp {r['text_source']}", "id": int(r["id"])}
+                        "group": f"fgp {relation} {r['text_source']}", "id": int(r["id"]),
+                        "relation": relation}
     return out
 
 
@@ -146,7 +161,8 @@ def expected_pgp(pgp_db: str, sys_ids: Optional[set] = None) -> Dict[str, Dict[s
     out: Dict[str, Dict[str, Any]] = {}
     texts: Dict[int, str] = {}
     for r in rows:
-        if "Edition" not in (r["doc_relation"] or ""):
+        relation = _relation(r["doc_relation"] or "")
+        if relation is None:
             continue
         sys_id = str(r["sys_id"])
         if sys_ids is not None and sys_id not in sys_ids:
@@ -157,7 +173,7 @@ def expected_pgp(pgp_db: str, sys_ids: Optional[set] = None) -> Dict[str, Dict[s
             continue
         uid = f"ED:pgp:{r['id']}:{sys_id}"
         out[uid] = {"uid": uid, "source": "PGP", "sys_id": sys_id, "text": texts[r["id"]],
-                    "group": "pgp", "id": int(r["id"])}
+                    "group": f"pgp {relation}", "id": int(r["id"]), "relation": relation}
     return out
 
 
@@ -174,7 +190,9 @@ def _open(gen_dir: str):
     return index
 
 
-def indexed_docs(index) -> List[Tuple[str, str, str]]:
+def indexed_docs(index) -> List[Tuple[str, str, str, str]]:
+    """(uid, source, sys_id, relation) of every document; ``edition`` where a document has no
+    relation (builder 2 indexed editions only)."""
     import tantivy
     searcher = index.searcher()
     n = searcher.num_docs
@@ -183,7 +201,8 @@ def indexed_docs(index) -> List[Tuple[str, str, str]]:
     for _score, addr in hits:
         d = searcher.doc(addr)
         header = (d["full_header"] or [""])[0]
-        out.append(((d["unique_id"] or [""])[0], (d["source"] or [""])[0], header.split("_ED_")[0]))
+        relation = (d.to_dict().get("relation") or ["edition"])[0]
+        out.append(((d["unique_id"] or [""])[0], (d["source"] or [""])[0], header.split("_ED_")[0], relation))
     return out
 
 
@@ -193,12 +212,12 @@ def check_membership(index, meta, expected: Dict[str, Dict[str, Any]], inputs: D
     res = Result("membership")
     docs = indexed_docs(index)
     res.cases = len(expected)
-    seen = Counter(uid for uid, _s, _m in docs)
+    seen = Counter(uid for uid, _s, _m, _r in docs)
     for uid, n in seen.items():
         if n > 1:
             res.fail(f"{uid} indexed {n} times")
-    got = {(uid, s, m) for uid, s, m in docs}
-    want = {(r["uid"], r["source"], r["sys_id"]) for r in expected.values()}
+    got = set(docs)
+    want = {(r["uid"], r["source"], r["sys_id"], r.get("relation", "edition")) for r in expected.values()}
     for item in sorted(want - got)[:6]:
         res.fail(f"missing {item}")
     for item in sorted(got - want)[:6]:
@@ -329,8 +348,10 @@ def run_checks(gen_dir: str, expected: Dict[str, Dict[str, Any]], inputs: Option
 # --- self-test: every check can fail -----------------------------------------------------
 
 def _docs_from_expected(expected, fgp_db, pgp_db, mutate: Optional[Callable[[str], str]] = None,
-                        drop: Callable[[Dict[str, Any]], bool] = lambda r: False):
-    """EditionDoc objects carrying the expected texts (optionally broken)."""
+                        drop: Callable[[Dict[str, Any]], bool] = lambda r: False,
+                        relation_of: Optional[Callable[[Dict[str, Any]], str]] = None):
+    """EditionDoc objects carrying the expected texts (optionally broken; *relation_of*: a
+    relation other than the expected one)."""
     from shared.edition_search_text import SearchText
     from shared.editions_indexer import EditionDoc, _cover
     docs = []
@@ -340,7 +361,8 @@ def _docs_from_expected(expected, fgp_db, pgp_db, mutate: Optional[Callable[[str
         text = mutate(rec["text"]) if mutate else rec["text"]
         kind = SOURCE_FGP if rec["source"] == "FGP" else SOURCE_PGP
         st = SearchText(text=text, original=text)
-        doc = EditionDoc(kind=kind, edition_id=rec["id"], sys_id=rec["sys_id"], search=st)
+        doc = EditionDoc(kind=kind, edition_id=rec["id"], sys_id=rec["sys_id"], search=st,
+                         relation=relation_of(rec) if relation_of else rec.get("relation", "edition"))
         doc.boundaries = _cover([], len(text), kind, rec["sys_id"])
         docs.append(doc)
     return docs
@@ -356,11 +378,20 @@ def self_test(args) -> int:
     pgp_ids = [str(r[0]) for r in con.execute(
         "SELECT DISTINCT f.sys_id FROM document_fragments f JOIN document_sources s ON s.pgpid = f.document_id "
         "WHERE f.sys_id <> '' AND s.doc_relation LIKE '%Edition%' ORDER BY f.sys_id LIMIT 60")]
+    # Manuscripts with a translation too, so the faults below can leave them out or mislabel them.
+    pgp_ids += [str(r[0]) for r in con.execute(
+        "SELECT DISTINCT f.sys_id FROM document_fragments f JOIN document_sources s ON s.pgpid = f.document_id "
+        "WHERE f.sys_id <> '' AND s.doc_relation NOT LIKE '%Edition%' AND s.doc_relation LIKE '%Translation%' "
+        "ORDER BY f.sys_id LIMIT 30")]
     con.close()
     subset = set(fgp_ids) | set(pgp_ids)
     expected = dict(expected_fgp(args.fgp_db, subset))
     expected.update(expected_pgp(args.pgp_db, subset))
-    print(f"self-test on {len(subset)} manuscripts, {len(expected)} expected documents")
+    n_tr = sum(1 for r in expected.values() if r.get("relation") == "translation")
+    print(f"self-test on {len(subset)} manuscripts, {len(expected)} expected documents ({n_tr} translations)")
+    if not n_tr:
+        print("[FAIL] the subset holds no translation: the translation faults would prove nothing")
+        return 1
     real_rules = {SOURCE_FGP: dict(CENSUS[SOURCE_FGP]), SOURCE_PGP: dict(CENSUS[SOURCE_PGP])}
     # The subset's documents carry no page; the census stands in for the full build's counts.
     real_placed = {s: {"all": n, "part": 0, "none": 0} for s, n in PLACED_CENSUS.items()}
@@ -389,6 +420,11 @@ def self_test(args) -> int:
          + _docs_from_expected({first_dup: expected[first_dup]}, args.fgp_db, args.pgp_db), {}),
         ("PGP left out", "membership",
          lambda: _docs_from_expected(expected, args.fgp_db, args.pgp_db, drop=lambda r: r["source"] == "PGP"), {}),
+        ("translations left out", "membership",
+         lambda: _docs_from_expected(expected, args.fgp_db, args.pgp_db,
+                                     drop=lambda r: r.get("relation") == "translation"), {}),
+        ("translations marked as editions", "membership",
+         lambda: _docs_from_expected(expected, args.fgp_db, args.pgp_db, relation_of=lambda r: "edition"), {}),
         ("cleaner removes nothing", "cleaner",
          lambda: _docs_from_expected(expected, args.fgp_db, args.pgp_db), {"rules": {}}),
         ("cleaner run wild", "cleaner",

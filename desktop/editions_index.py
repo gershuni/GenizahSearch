@@ -351,12 +351,18 @@ class EditionsIndex(QObject):
     PROMOTE_LATER_TRIES = 3
 
     def __init__(self, engine, *, readers_busy: Optional[Callable[[], list]] = None,
-                 live_dir: Optional[str] = None, inputs: Optional[EditionsInputs] = None, parent=None):
+                 live_dir: Optional[str] = None, inputs: Optional[EditionsInputs] = None, parent=None,
+                 on_ready: Optional[Callable[[], None]] = None):
         super().__init__(parent)
         self._engine = engine if callable(engine) else (lambda: engine)
         self._readers_busy = readers_busy or (lambda: [])
         self._live_dir = live_dir
         self._inputs = inputs
+        #: Told every time this becomes the ready generation (current, or freshly installed):
+        #: the desktop's Transcriptions combo (genizah_app.py::_refresh_sources_combo), so a
+        #: generation that newly holds the translations offers them while the window stays
+        #: open, not only at the next restart.
+        self._on_ready = on_ready
         self._worker: Optional[EditionsIndexWorker] = None
         self._pending: Optional[str] = None      # a built generation waiting to be promoted
         self._again = False                       # check again when the running pass ends
@@ -456,6 +462,16 @@ class EditionsIndex(QObject):
         if self._worker is not None:
             self._worker.request_stop()
 
+    def _notify_ready(self) -> None:
+        """Call *on_ready* now that this is the ready generation (current, or freshly
+        installed). Never raises: an observer's own failure must not break the lifecycle."""
+        if self._on_ready is None:
+            return
+        try:
+            self._on_ready()
+        except Exception:
+            LOGGER.warning("the scholarly transcriptions' index: on_ready callback failed", exc_info=True)
+
     # --- passes --------------------------------------------------------------------------
 
     def _start(self, task: str, engine) -> None:
@@ -490,6 +506,7 @@ class EditionsIndex(QObject):
             return
         if kind == CURRENT:
             self.status = "ready"
+            self._notify_ready()
         elif kind == OPENED:
             engine = self._engine()
             if engine is None or not hasattr(engine, "install_editions"):
@@ -506,6 +523,7 @@ class EditionsIndex(QObject):
                 self.status = "ready"
                 self._promotion_tries = 0
                 LOGGER.info("Scholarly transcriptions' index open (%s)", result.get("path"))
+                self._notify_ready()
         elif kind == BUILT:
             self._pending = result.get("path")
             self._promotion_tries = 0

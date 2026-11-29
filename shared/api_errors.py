@@ -67,6 +67,7 @@ ERROR_CODES = frozenset({
     'background_job_required',            # 400 — search_mode=variants_extended sent to synchronous /api/search; use /api/search/jobs
     'editions_unavailable',               # 400 -- sources='editions' where the scholarly editions are not searched (EDITIONS_SEARCH_ENABLED, readiness)
     'edition_not_found',                  # 404 -- GET /api/browse version= names no edition of that manuscript
+    'translations_unavailable',           # 400 -- sources='translations' where the editions index holds no translations
     'catalog_unavailable',                # 400 -- search_mode='catalog' where the catalogue text search is not served (CATALOG_TEXT_SEARCH_ENABLED, readiness)
     # 2026-10-21 (Responsa Phase 1, shared/responsa_match.py): a star shape the engine does
     # not search yet -- inside a word, a word of stars only, several stars -- is refused
@@ -90,6 +91,9 @@ WARNING_CODES = frozenset({
     # could not start (the results are the automatic transcriptions' alone).
     'editions_unavailable',
     'editions_skipped',
+    # sources='editions_translations' where the editions index holds no translations: the
+    # results are the editions' alone (translations plan).
+    'translations_unavailable',
     # /api/browse version= on an edition whose page was not identified: the locator and
     # image are the manuscript's first page.
     'page_not_identified',

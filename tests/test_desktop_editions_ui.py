@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import QApplication, QComboBox, QLabel, QPushButton, QTextB
 
 import genizah_app  # noqa: E402
 import genizah_core  # noqa: E402
-from desktop.edition_view import STALE_NOTICE, UNPLACED_NOTICE, EditionTarget  # noqa: E402
+from desktop.edition_view import STALE_NOTICE, UNPLACED_NOTICE, EditionTarget, display_is_rtl  # noqa: E402
 from desktop.result_dialog import ResultDialog  # noqa: E402
 from genizah_app import GenizahGUI  # noqa: E402
 from shared.edition_search_text import SOURCE_FGP, search_text  # noqa: E402
@@ -154,6 +154,10 @@ def _chooser(*items):
 
 FGP_ITEM = ("FGP edition", {"source": "fgp_edition", "source_id": 5, "uid": "fgp:5", "content": ORIGINAL})
 PGP_ITEM = ("PGP edition", {"source": "pgp_edition", "source_id": 3, "content": "פירוש"})
+# A translation of the same hit the row names (fgp:5): decision 4 (opening a translation hit),
+# translations plan.
+FGP_TRANSLATION_ITEM = ("FGP Translation", {"source": "fgp_translation", "source_id": 5, "uid": "fgp:5",
+                                            "content": "In peace", "language": "English"})
 KEY = (SID, None, 1)
 
 
@@ -195,6 +199,45 @@ def test_an_unplaced_hit_says_its_page_is_not_known(resolver):
     t = EditionTarget.from_row(_edition_row(located=False))
     assert t.choose(_chooser(FGP_ITEM), KEY, _Engine()) is not None
     assert t.notice() == UNPLACED_NOTICE and t.notice() is None
+
+
+# --- opening a translation hit (decision 4, translations plan) ------------------------------
+
+def test_choosing_a_translation_hit_selects_it_like_an_edition(resolver):
+    """target.choose does not care whether the version it is looking for is an edition's or a
+    translation's combo item -- only that source_version(item) matches the hit's version."""
+    t = EditionTarget.from_row(_edition_row())          # the row's hit is fgp:5
+    combo = _chooser(PGP_ITEM, FGP_TRANSLATION_ITEM)
+    data = t.choose(combo, KEY, _Engine())
+    assert data is not None and data["source"] == "fgp_translation" and combo.currentIndex() == 2
+
+
+def test_display_is_rtl_only_an_english_translation_is_left_to_right():
+    """An edition is always right-to-left (Hebrew / Judeo-Arabic); a translation is
+    left-to-right only when its language is English (translations plan, the owner 2026-11-29)."""
+    assert display_is_rtl("pgp_edition", None) is True
+    assert display_is_rtl("fgp_edition", None) is True
+    assert display_is_rtl("pgp_translation", "English") is False
+    assert display_is_rtl("pgp_translation", "Hebrew") is True
+    assert display_is_rtl("fgp_translation", None) is True         # unknown language: not English
+
+
+def test_opening_a_translation_hit_is_never_forced_right_to_left():
+    """_on_rd_pgp_loaded (desktop/result_dialog.py) and _on_browse_pgp_loaded (genizah_app.py):
+    once target.choose (or the default choice) picks what to show, its direction is
+    display_is_rtl's -- never a hardcoded RTL, which rendered an English translation hit
+    right-to-left."""
+    import desktop.result_dialog as rd_module
+
+    def source(mod, name):
+        tree = ast.parse(open(mod.__file__, encoding="utf-8").read())
+        return ast.unparse(next(f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) and f.name == name))
+
+    rd = source(rd_module, "_on_rd_pgp_loaded")
+    browse = source(genizah_app, "_on_browse_pgp_loaded")
+    assert "self._rd_display_pgp_text(content, is_rtl=display_is_rtl(" in rd
+    assert "self._browse_display_pgp_text(content, is_rtl=display_is_rtl(" in browse
+    assert "is_rtl=True)" not in rd and "is_rtl=True)" not in browse
 
 
 def test_marked_marks_that_occurrence_on_each_line(resolver):
@@ -528,9 +571,10 @@ def test_the_page_sources_keep_the_linked_edition(monkeypatch):
 class _Search:
     """The window's choice methods on stand-in widgets."""
 
-    def __init__(self):
+    def __init__(self, translations_ready=False):
         self._search_corpus_scope = "genizah"
         self._search_sources_choice = "all"
+        self.searcher = SimpleNamespace(translations_ready=lambda: translations_ready)
         self.mode_combo = QComboBox()
         self.mode_combo.addItems([str(i) for i in range(8)])
         self.btn_lab_mode_toggle = QPushButton()
@@ -538,15 +582,15 @@ class _Search:
         self._host = QWidget()                      # never shown: its children only change state
         self.sources_label = QLabel(self._host)
         self.sources_combo = QComboBox(self._host)
-        for key, label in GenizahGUI._SOURCE_CHOICES:
-            self.sources_combo.addItem(label, key)
         self.saves = 0
         self._SOURCE_CHOICES = GenizahGUI._SOURCE_CHOICES
         self._NO_SOURCES_MODE_INDEXES = GenizahGUI._NO_SOURCES_MODE_INDEXES
         for name in ("_sources_apply", "_search_sources", "_update_sources_visibility", "_on_sources_changed",
-                     "_set_sources_choice", "_apply_run_params"):
+                     "_set_sources_choice", "_apply_run_params", "_translations_ready", "_refresh_sources_combo",
+                     "_update_sources_narrowed_style"):
             setattr(self, name, MethodType(getattr(GenizahGUI, name), self))
         self.sources_combo.currentIndexChanged.connect(self._on_sources_changed)
+        self._refresh_sources_combo()                # as create_search_tab does, once the combo exists
 
     def _save_session(self):
         self.saves += 1
@@ -561,6 +605,21 @@ def test_the_choice_defaults_to_all_and_is_remembered():
     assert s.sources_combo.currentData() == "automatic" and s.saves == 1
     s._set_sources_choice("bogus")                          # an older or damaged file
     assert s._search_sources() == "automatic"
+
+
+def test_the_combo_is_framed_and_tinted_while_not_on_all():
+    """_update_sources_narrowed_style (the owner, 2026-11-29): like the website's own
+    '.sources-narrowed' (web/static/common.css) -- framed and tinted while not on All, bold
+    text -- but with Qt's own palette (QPalette.ColorRole.Highlight is this app's primary colour
+    already: desktop/ui_widgets.py's active filter icon draws with it the same way) instead of a
+    hardcoded colour, so it reads in light and dark alike; plain again on All."""
+    s = _Search()
+    assert s.sources_combo.styleSheet() == ""
+    s.sources_combo.setCurrentIndex(s.sources_combo.findData("editions"))
+    style = s.sources_combo.styleSheet()
+    assert "border: 2px solid" in style and "font-weight: bold" in style
+    s.sources_combo.setCurrentIndex(s.sources_combo.findData("all"))
+    assert s.sources_combo.styleSheet() == ""
 
 
 @pytest.mark.parametrize("change", ["local", "lab", "title", "shelfmark", "pgp tags"])
@@ -590,6 +649,65 @@ def test_a_step_records_the_transcriptions_it_read():
     assert restored.sources == "editions"
 
 
+def test_the_combo_offers_the_translation_choices_only_once_the_index_holds_them():
+    """_refresh_sources_combo (the owner, 2026-11-29): five rows once translations_ready(), the
+    other three otherwise, the current choice kept when still offered -- and the choice falls
+    back to 'all' (never left selected on a row the combo no longer lists) when it is not."""
+    s = _Search(translations_ready=False)
+    assert [s.sources_combo.itemData(i) for i in range(s.sources_combo.count())] == [
+        "all", "editions", "automatic"]
+    s.searcher = SimpleNamespace(translations_ready=lambda: True)
+    s._refresh_sources_combo()
+    assert [s.sources_combo.itemData(i) for i in range(s.sources_combo.count())] == [
+        "all", "editions", "editions_translations", "translations", "automatic"]
+    s.sources_combo.setCurrentIndex(s.sources_combo.findData("translations"))
+    s.searcher = SimpleNamespace(translations_ready=lambda: False)
+    s._refresh_sources_combo()
+    assert [s.sources_combo.itemData(i) for i in range(s.sources_combo.count())] == [
+        "all", "editions", "automatic"]
+    assert s.sources_combo.currentData() == "all"     # 'translations' is no longer offered
+    # A session restored while the index held the translations, reopened before it does again:
+    # the saved choice is kept (not the combo's own, now 'all') and is shown once it is ready.
+    s._search_sources_choice = "translations"
+    s.searcher = SimpleNamespace(translations_ready=lambda: True)
+    s._refresh_sources_combo()
+    assert s.sources_combo.currentData() == "translations"
+
+
+def test_a_translation_choice_falls_back_to_all_until_the_index_holds_them():
+    """_search_sources: a saved 'translations' / 'editions_translations' choice is searched with
+    only once translations_ready() -- else the run falls back to 'all' (a session saved while
+    they were ready, reopened before they are again)."""
+    s = _Search(translations_ready=False)
+    s._search_sources_choice = "translations"
+    assert s._search_sources() == "all"
+    s.searcher = SimpleNamespace(translations_ready=lambda: True)
+    assert s._search_sources() == "translations"
+
+
+def test_the_english_query_question_needs_catalogue_and_translations_both_ready():
+    """_should_ask_english_query_destination (shared/search_box_input.py::
+    asks_where_to_search_english): only a text mode, outside My Library / Lab Mode, with both
+    the catalogue and the translations ready, and the combo not already reading a translation."""
+    s = _Search(translations_ready=True)
+    s._catalog_offered = True
+    s._should_ask_english_query_destination = MethodType(
+        GenizahGUI._should_ask_english_query_destination, s)
+    assert s._should_ask_english_query_destination("Fustat")
+    assert not s._should_ask_english_query_destination("שלום")        # Hebrew: never asked
+    s._catalog_offered = False
+    assert not s._should_ask_english_query_destination("Fustat")      # no catalogue
+    s._catalog_offered = True
+    s.searcher = SimpleNamespace(translations_ready=lambda: False)
+    assert not s._should_ask_english_query_destination("Fustat")      # translations not ready
+    s.searcher = SimpleNamespace(translations_ready=lambda: True)
+    s._search_sources_choice = "translations"
+    assert not s._should_ask_english_query_destination("Fustat")      # combo already reads translations
+    s._search_sources_choice = "all"
+    s.mode_combo.setCurrentIndex(5)                                    # Title: not a text mode
+    assert not s._should_ask_english_query_destination("Fustat")
+
+
 def _function_source(name):
     tree = ast.parse(open(genizah_app.__file__, encoding="utf-8").read())
     return ast.unparse(next(f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) and f.name == name))
@@ -600,12 +718,17 @@ def test_the_choice_is_laid_out_saved_and_restored():
     assert tab.index("row1.addWidget(self.corpus_scope_combo)") < tab.index("row1.addWidget(self.sources_combo)")
     assert "self.sources_label = QLabel(tr('Transcriptions') + ':')" in tab
     start = _function_source("start_search")
-    assert "_run_sources = self._search_sources()" in start
+    assert "_run_sources = getattr(self, '_pending_sources_override', None) or self._search_sources()" in start
     # The thread, and the step's params (each also carries the catalogue switches since PR 3).
     assert start.count("sources=_run_sources, catalog_options=_run_catalog") == 2
     assert "'search_sources': getattr(self, '_search_sources_choice', 'all')" in _function_source("_save_session")
-    assert "_restore_sources_choice(self, reg.get('search_sources', 'all'))" in \
-        _function_source("_apply_persistent_session_preferences")
+    # The choice always starts at All (the owner, 2026-11-29): 'search_sources' is still saved,
+    # but the persistent-prefs restore no longer reads it back -- unlike the corpus scope just
+    # above it, which still does (test_the_choice_always_starts_at_all below is the behavioural
+    # proof; this is only that the old restore call is gone for good).
+    persistent = _function_source("_apply_persistent_session_preferences")
+    assert "_restore_sources_choice(self, 'all')" in persistent
+    assert "reg.get('search_sources'" not in persistent
     history = _function_source("_add_regular_search_to_history")
     assert "'sources': getattr(self, '_search_sources_choice', 'all')" in history
     assert "_restore_sources_choice(self, params.get('sources'))" in _function_source("_restore_regular_search_from_state")
@@ -618,7 +741,16 @@ def test_the_choice_strings_are_translated():
     for key in ("Transcriptions", "All", "Scholarly", "Automatic", "Matched in", "Automatic transcription",
                 "FGP edition", "PGP edition", "Page not identified", "in scholarly transcriptions",
                 "Search the automatic transcriptions, the scholarly transcriptions (FGP and PGP), or both",
-                STALE_NOTICE, UNPLACED_NOTICE):
+                STALE_NOTICE, UNPLACED_NOTICE,
+                # translations plan (the owner, 2026-11-29)
+                "Scholarly and translations", "Translations only", "Automatic only",
+                "Search the automatic transcriptions, the scholarly transcriptions (FGP and PGP), "
+                "their translations, or some of them",
+                "Search restricted to the scholarly transcriptions and their translations",
+                "Search restricted to the translations (FGP and PGP)", "in translations",
+                "This search is in English. Search the catalogue records or the translations?",
+                "Search the catalogue records", "Search the translations",
+                "English Translation", "Hebrew Translation", "Translation"):
         assert TRANSLATIONS.get(key), key
         assert "תעתוק" not in TRANSLATIONS[key]
 
@@ -630,6 +762,22 @@ def test_the_src_cell_names_every_text_that_matched():
     assert text == "FGP, V0.8"
     assert tip == "Matched in: FGP edition (Team Five), Automatic transcription"
     assert genizah_app._result_sources_cell({"display": {"source": "V0.8"}}) is None
+
+
+def test_translation_members_are_named_by_language_never_a_transcription():
+    """_match_member_label (translations plan, the owner 2026-11-29): "English Translation" /
+    "Hebrew Translation" by the record's language, "Translation" when none is known -- never
+    "FGP/PGP translation", which would call it a transcription."""
+    english = {"edition": {"relation": "translation", "language": "English", "credit": {"en": "J. Doe"}}}
+    hebrew = {"edition": {"relation": "translation", "language": "Hebrew", "credit": {}}}
+    unknown = {"edition": {"relation": "translation", "language": None, "credit": {}}}
+    assert genizah_app._match_member_label(english) == "English Translation (J. Doe)"
+    assert genizah_app._match_member_label(hebrew) == "Hebrew Translation"
+    assert genizah_app._match_member_label(unknown) == "Translation"
+    for member in (english, hebrew, unknown):
+        assert "transcription" not in genizah_app._match_member_label(member).lower()
+    # An edition (not a translation) keeps its own label, unaffected.
+    assert genizah_app._match_member_label(_edition_row()["members"][0]) == "FGP edition (Team Five)"
 
 
 def test_a_folded_result_names_the_other_parts_of_its_document():
@@ -690,6 +838,34 @@ def test_the_count_line_says_how_many_matched_in_a_scholarly_transcription():
     assert genizah_app._editions_match_note([_edition_row(), plain]) == " · 1 in scholarly transcriptions"
     assert genizah_app._editions_match_note([plain]) == ""
     assert genizah_app._editions_match_note([{"uid": "x"}]) == ""       # today's search
+
+
+def test_the_count_line_also_says_how_many_matched_in_translations():
+    """_editions_match_note (translations plan): "N in translations" beside "N in scholarly
+    transcriptions" when results grouped by page have a translation among their matches."""
+    edition_only = {"uid": "p1", "members": [{"edition": {"relation": "edition"}}], "edition_match": True}
+    translation_only = {"uid": "p2", "members": [{"edition": {"relation": "translation", "language": "English"}}],
+                        "edition_match": True}
+    both = {"uid": "p3", "members": [{"edition": {"relation": "edition"}},
+                                     {"edition": {"relation": "translation", "language": "Hebrew"}}],
+            "edition_match": True}
+    assert genizah_app._editions_match_note([translation_only]) == " · 1 in translations"
+    assert genizah_app._editions_match_note([edition_only, translation_only, both]) == \
+        " · 2 in scholarly transcriptions · 2 in translations"
+
+
+def test_the_status_line_says_when_a_run_was_restricted_to_translations():
+    """_sources_restriction_note, and its wiring into _search_status_summary -- the notice a
+    run with the Transcriptions choice 'editions_translations' / 'translations' shows (decision
+    2: reused for the owner's English-query question run with 'translations' for one search)."""
+    assert genizah_app._sources_restriction_note("translations") == \
+        " · Search restricted to the translations (FGP and PGP)"
+    assert genizah_app._sources_restriction_note("editions_translations") == \
+        " · Search restricted to the scholarly transcriptions and their translations"
+    for sources in ("editions", "automatic", "all", None):
+        assert genizah_app._sources_restriction_note(sources) == ""
+    summary = _function_source("_search_status_summary")
+    assert "_sources_restriction_note((getattr(self, '_last_search_params', None) or {}).get('sources'))" in summary
 
 
 class _Lists:
@@ -781,8 +957,11 @@ def test_help_describes_the_scholarly_transcriptions_in_both_languages():
     he = html[html.index("<!-- START_LANG_HE -->"):html.index("<!-- END_LANG_HE -->")]
     assert '<h3 id="scholarly-transcriptions">Scholarly transcriptions in the search</h3>' in en
     assert '<h3 id="scholarly-transcriptions">תעתיקים מדעיים בחיפוש</h3>' in he
-    for block, words in ((en, ("<b>Transcriptions</b>", "<b>All</b>", "<b>Scholarly</b>", "<b>Automatic</b>")),
-                         (he, ("<b>תעתיקים</b>", "<b>הכל</b>", "<b>מדעיים</b>", "<b>אוטומטיים</b>"))):
+    for block, words in ((en, ("<b>Transcriptions</b>", "<b>All</b>", "<b>Scholarly</b>",
+                               "<b>Scholarly and translations</b>", "<b>Translations only</b>",
+                               "<b>Automatic only</b>", "<b>Search the translations</b>")),
+                         (he, ("<b>תעתיקים</b>", "<b>הכל</b>", "<b>מדעיים</b>", "<b>מדעיים ותרגומים</b>",
+                               "<b>תרגומים בלבד</b>", "<b>אוטומטיים בלבד</b>", "<b>חפשו בתרגומים</b>"))):
         for word in words:
             assert word in block, word
     assert "תעתוק" not in html

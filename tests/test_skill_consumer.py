@@ -278,3 +278,38 @@ def test_merge_skips_an_item_that_names_nothing():
     nothing = {"uid": "", "score": 1.0, "locator": {"sys_id": None}}
     assert merge_results([[nothing]], "catalog") == []
     assert merge_results([[nothing]], "exact") == []
+
+
+@pytest.mark.parametrize("text_source", ["fgp_translation", "pgp_translation"])
+def test_honesty_annotation_a_translation_is_not_the_manuscripts_words(text_source):
+    """A translation is whole text, but never the manuscript's own words: its own note,
+    never the snippet's, never none."""
+    browse = {"text": "To my lord and master", "text_source": text_source,
+              "image": {"url": "https://x/y.jpg", "sources": []}}
+    assert honesty_annotation(browse) == "(a modern translation, not the manuscript's words)"
+
+
+def test_a_phrase_found_only_in_a_translation_is_never_counted():
+    """A result whose `sources` are all translations is listed apart (_translation_matches)
+    and never counted as a phrase of the manuscript; a page found only that way is tier T,
+    after C."""
+    page = {"uid": "IE1_P1_FL1", "locator": {"sys_id": "990001"}, "score": 9.0}
+    other = {"uid": "IE2_P1_FL2", "locator": {"sys_id": "990002"}, "score": 1.0}
+    merged = merge_results([
+        [{**page, "sources": ["automatic"], "snippet": "a"}, {**other, "sources": ["pgp_translation"],
+                                                               "snippet": "t"}],
+        [{**page, "sources": ["fgp_translation", "pgp_translation"], "snippet": "b"}],
+    ])
+    first, second = merged
+    assert first["uid"] == "IE1_P1_FL1" and first["_phrase_count"] == 1 and first["_tier"] == "C"
+    assert first["_matched_phrases"] == ["a"] and first["_translation_matches"] == ["b"]
+    assert second["uid"] == "IE2_P1_FL2" and second["_phrase_count"] == 0 and second["_tier"] == "T"
+    assert second["_translation_matches"] == ["t"]
+
+
+def test_a_page_that_also_matched_in_its_own_text_counts():
+    """A translation among other sources does not make the match a translation's alone."""
+    item = {"uid": "IE1_P1_FL1", "locator": {"sys_id": "990001"},
+            "sources": ["pgp_edition", "pgp_translation"], "snippet": "a"}
+    (merged,) = merge_results([[item]])
+    assert merged["_phrase_count"] == 1 and merged["_tier"] == "C"

@@ -69,8 +69,12 @@ def render_line_numbered_html(
     line_height: str = "2.2",
     font_size: str = "1.4rem",
     show_line_numbers: bool = True,
+    rtl: bool = True,
 ) -> str:
     """Render transcription text with an RTL-aware line-number gutter (Phase 999.4).
+
+    *rtl* False: a left-to-right text (an English translation a search hit opened on:
+    translations plan), laid out left to right with its gutter on the left.
 
     Per D-10, a "line" is one element of `text.split('\\n')`. Blank lines
     DO get a number — preserving 1-to-1 alignment with the Responsa
@@ -107,6 +111,7 @@ def render_line_numbered_html(
 
     if not text and not highlight_html:
         return ""
+    direction = 'direction: rtl; text-align: right; ' if rtl else 'direction: ltr; text-align: left; '
 
     if not show_line_numbers:
         if highlight_html is not None:
@@ -117,7 +122,7 @@ def render_line_numbered_html(
         return (
             f'<div class="transcription-text" style="'
             f'font-size: {font_size}; line-height: {line_height}; '
-            f'direction: rtl; text-align: right; '
+            f'{direction}'
             f'font-family: \'David\', \'Frank Ruehl\', \'Noto Sans Hebrew\', serif; '
             f'white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word;'
             f'">{body}</div>'
@@ -156,8 +161,8 @@ def render_line_numbered_html(
         "font-family: 'Inter', system-ui, sans-serif; "
         "user-select: none; -webkit-user-select: none; "
         "direction: ltr; "
-        "padding-left: 0.4em; "
-        "border-left: 1px solid var(--border-light, #e5e7eb); "
+        + ("padding-left: 0.4em; border-left: 1px solid var(--border-light, #e5e7eb); " if rtl
+           else "padding-right: 0.4em; border-right: 1px solid var(--border-light, #e5e7eb); ") +
         "align-self: start; "
         f"line-height: {row_line_height};"
     )
@@ -177,7 +182,7 @@ def render_line_numbered_html(
 
     return (
         f'<div class="line-numbered-text" style="'
-        f'direction: rtl; text-align: right; '
+        f'{direction}'
         f'line-height: {line_height}; font-size: {font_size}; '
         f'font-family: \'David\', \'Frank Ruehl\', \'Noto Sans Hebrew\', serif; '
         f'display: grid; grid-template-columns: max-content 1fr; '

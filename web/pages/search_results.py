@@ -20,7 +20,7 @@ from web.pages.browse_editions import keep_target
 from shared.edition_target import parallels_text, parallels_url
 from web.components.version_selector import decision_for_version
 from web.pages.search_editions import (browse_url as editions_browse_url, edition_text, matched_in,
-                                       member_label, page_not_identified)
+                                       member_label, page_not_identified, snippet_is_ltr)
 from web.translations import tr, is_rtl, get_language, in_visitor_language
 from web.ux_timing import ux_done
 from web.feature_flags import WEB_PUZZLE_ENABLED, web_fgp_enabled
@@ -263,6 +263,17 @@ def _quick_view_result_label(idx: int, total: int, result) -> str:
     manuscript as usual)."""
     label = f"{tr('Result')} {idx + 1} / {total}"
     return f"{label} · {tr('Page not identified')}" if page_not_identified(result) else label
+
+
+def _quick_view_text_is_rtl(version_info, text) -> bool:
+    """Is the text Quick View shows right-to-left? Every transcription is; a translation
+    (``is_translation`` in the chooser's ``version_info``) only when it holds Hebrew or Arabic
+    letters -- an English one, which a search hit now opens on (translations plan), reads left
+    to right, as Browse shows it."""
+    from shared.search_box_input import has_hebrew_or_arabic_letter
+    if not (version_info or {}).get('is_translation'):
+        return True
+    return has_hebrew_or_arabic_letter(text or '')
 
 
 def _quick_view_has_reading_view(sys_id, page, current_text) -> bool:
@@ -1306,13 +1317,15 @@ def create_result_card(search_state, refs, index, result):
                 snippet = enrich_snippet_with_chain_terms(snippet, search_state.refinement_chain, refs.query_input.value)
             snippet_html = SearchEngine.format_snippet(snippet)
             # A catalogue record may be English: its own direction (dir=auto), not the
-            # transcriptions' right-to-left.
-            _snippet_dir = ('text-align: start;' if result.get('catalogue')
-                            else 'direction: rtl; text-align: right;')
+            # transcriptions' right-to-left. A result led by a non-Hebrew translation (its
+            # snippet is the translation's own text, decision 3) reads the same way; a Hebrew
+            # translation stays right-to-left, as the page's own text does.
+            _snippet_ltr = bool(result.get('catalogue')) or snippet_is_ltr(result)
+            _snippet_dir = 'text-align: start;' if _snippet_ltr else 'direction: rtl; text-align: right;'
             _snippet_box = ui.element('div').classes('mt-3 p-3 rounded-lg text-sm result-snippet').style(
                 f'background: var(--bg-tertiary); {_snippet_dir} line-height: 1.8;'
             )
-            if result.get('catalogue'):
+            if _snippet_ltr:
                 _snippet_box.props('dir="auto"')
             with _snippet_box:
                 ui.html(snippet_html, sanitize=False)
@@ -2656,6 +2669,8 @@ def open_advanced_dialog(search_state, refs, index, result):
                                         line_height="2.4",
                                         font_size="1.2rem",
                                         show_line_numbers=show_ln,
+                                        rtl=_quick_view_text_is_rtl(current_display_text.get('version'),
+                                                                    source_text),
                                     )
                                     with ui.element('div').classes('p-6'):
                                         ui.html(html_str, sanitize=False)

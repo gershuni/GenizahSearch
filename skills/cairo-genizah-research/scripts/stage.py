@@ -8,7 +8,10 @@ This script:
      catalog results, which name a manuscript and have an empty uid); counts
      how many phrases each matched. A text result whose page cannot be told
      (uid null) is kept as its own candidate, never merged.
-  3. Assigns tier A (>=3 phrases), B (2), C (1).
+  3. Assigns tier A (>=3 phrases), B (2), C (1). A phrase found on a page
+     only in a translation (its `sources` all `*_translation`) is not a phrase
+     of the manuscript: it is listed apart and never counted; a page found
+     only that way gets tier T, after C.
   4. Sorts: phrase count desc, then score desc.
   5. Emits merged candidate list as JSON to stdout.
 
@@ -48,6 +51,14 @@ def _merge_key(item: dict, search_mode: str) -> str | None:
     return f"sys_id:{sys_id}" if sys_id else None
 
 
+def translation_only(item: dict) -> bool:
+    """Did this result match only in a translation? Its `sources` (what matched on
+    the page, docs/SEARCH_API.md) are all FGP or PGP translations: a modern
+    translation, not the manuscript's words."""
+    sources = item.get("sources") or []
+    return bool(sources) and all(str(s).endswith("_translation") for s in sources)
+
+
 def merge_results(per_phrase_results: list[list[dict]],
                   search_mode: str = "exact") -> list[dict]:
     """Merge multiple /api/search result lists by uid (by sys_id for the title,
@@ -56,7 +67,10 @@ def merge_results(per_phrase_results: list[list[dict]],
     A text result with no uid that names a manuscript is kept as its own
     candidate (one phrase), never merged; an item that names nothing is skipped.
     Returns merged candidates with `_phrase_count`, `_matched_phrases`, `_tier`
-    set, sorted by phrase count desc then score desc.
+    set, sorted by phrase count desc then score desc. A result that matched only
+    in a translation (translation_only) adds its snippet to
+    `_translation_matches`, never to `_matched_phrases` or `_phrase_count`; a
+    page with no other match gets tier T.
     """
     by_uid: dict[str, dict] = {}
     for p, phrase_results in enumerate(per_phrase_results):
@@ -67,9 +81,13 @@ def merge_results(per_phrase_results: list[list[dict]],
             if not uid:
                 continue
             if uid not in by_uid:
-                by_uid[uid] = {**item, "_matched_phrases": [], "_phrase_count": 0}
-            by_uid[uid]["_matched_phrases"].append(item.get("snippet", "") or "")
-            by_uid[uid]["_phrase_count"] += 1
+                by_uid[uid] = {**item, "_matched_phrases": [], "_phrase_count": 0,
+                               "_translation_matches": []}
+            if translation_only(item):
+                by_uid[uid]["_translation_matches"].append(item.get("snippet", "") or "")
+            else:
+                by_uid[uid]["_matched_phrases"].append(item.get("snippet", "") or "")
+                by_uid[uid]["_phrase_count"] += 1
             # Keep the highest score across phrase passes.
             existing = by_uid[uid].get("score") or 0.0
             new_score = item.get("score") or 0.0
@@ -83,8 +101,10 @@ def merge_results(per_phrase_results: list[list[dict]],
             c["_tier"] = "A"
         elif n == 2:
             c["_tier"] = "B"
-        else:
+        elif n == 1:
             c["_tier"] = "C"
+        else:
+            c["_tier"] = "T"
 
     candidates.sort(key=lambda c: (-c["_phrase_count"], -(c.get("score") or 0.0)))
     return candidates

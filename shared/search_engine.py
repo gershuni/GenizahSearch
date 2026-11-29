@@ -233,6 +233,9 @@ def consume_editions_unavailable() -> bool:
     return value
 
 
+_LATIN_LETTER_RE = re.compile('[A-Za-z]')
+
+
 def _top_hits(searcher, query, limit):
     """(the first `limit` hits of `query` in score order, whether more matched).
 
@@ -1556,6 +1559,23 @@ class SearchEngine:
         inputs = (meta or {}).get('inputs') or {}
         self._edition_generation = {'build_id': (meta or {}).get('build_id'),
                                     'cleaner_version': inputs.get('cleaner_version')}
+        # Translations (from builder 3): counted by the meta and told apart by the index's
+        # relation field. Either missing: the generation holds editions only, and a search
+        # that asks for the translations finds none of them here (translations plan).
+        from shared.editions_indexer import translation_count
+        self._edition_has_relation = _index_has_field(getattr(self, 'index', None), 'relation')
+        self._edition_translations = (translation_count(meta) if self._edition_has_relation else 0)
+        # Builder 3 lower-cases content_search: the lookups the field's analyzer does not
+        # lower-case (Responsa's patterns, bracketed forms) are lower-cased for it.
+        try:
+            builder = int(inputs.get('builder_version') or 0)
+        except (TypeError, ValueError):
+            builder = 0
+        self._edition_fold_case = builder >= 3 and self._edition_has_relation
+        # Builder 4 lower-cases the head, tail and line fields too: a position search looks its
+        # words up lower-cased there (_position_folds_case), never on a builder-3 generation,
+        # whose position fields keep the text's case.
+        self._edition_position_fold_case = builder >= 4 and self._edition_has_relation
 
     def attach_editions(self, gen_dir=None):
         """Open the editions generation at *gen_dir* (default <INDEX_DIR>/Editions) as this
@@ -1611,6 +1631,35 @@ class SearchEngine:
         """An editions index is open beside this one."""
         child = getattr(self, '_editions', None)
         return child is not None and child.searcher is not None
+
+    def translations_ready(self) -> bool:
+        """The editions index open beside this one (or this leaf) holds the translations
+        (builder 3: its meta counts them and its documents say which they are)."""
+        leaf = self if self._edition_leaf else getattr(self, '_editions', None)
+        return (leaf is not None and getattr(leaf, 'searcher', None) is not None
+                and getattr(leaf, '_edition_translations', 0) > 0)
+
+    def _relation_filter(self, relations):
+        """``(occur, query)`` that keeps a leaf's search to *relations* (``edition`` /
+        ``translation``), or None when nothing is left out. None of them asked for: editions
+        only (every caller before the translations). An index without the field holds
+        editions only: nothing to leave out (its callers never ask it for the translations:
+        execute_search and execute_search_leg check ``translations_ready`` first)."""
+        from shared.editions_indexer import RELATION_EDITION, RELATION_TRANSLATION
+        wanted = set(relations or (RELATION_EDITION,))
+        if not self._edition_leaf or not getattr(self, '_edition_has_relation', False):
+            return None
+        if wanted >= {RELATION_EDITION, RELATION_TRANSLATION}:
+            return None
+        term = self.index.parse_query(f'relation:{RELATION_TRANSLATION}', ['relation'])
+        return (tantivy.Occur.Must if wanted == {RELATION_TRANSLATION} else tantivy.Occur.MustNot), term
+
+    def _with_relations(self, query, relations):
+        """*query* kept to *relations* (``_relation_filter``)."""
+        flt = self._relation_filter(relations)
+        if flt is None or query is None:
+            return query
+        return tantivy.Query.boolean_query([(tantivy.Occur.Must, query), flt])
 
     def edition_entry(self, sys_id, version):
         """The editions index's entry for *version* (``fgp:<id>`` / ``pgp:<id>``, an edition
@@ -2758,6 +2807,14 @@ class SearchEngine:
                     cs_term = strip_search_diacritics(term).replace('"', '')
                     if cs_term:
                         clean_vars.append(f'{content_search_field}:"{cs_term}"^0.5')
+                    if getattr(self, '_edition_fold_case', False) and _LATIN_LETTER_RE.search(cs_term):
+                        # A lower-cased content_search (the editions index, builder 3): an
+                        # English word's bracketed forms there too, so "fustat" finds
+                        # "[Fustat]" (the content field keeps the case). A Hebrew word's
+                        # retrieval is left as it was.
+                        for bv in _add_bracket_variants(cs_term):
+                            if bv != cs_term:
+                                clean_vars.append(f'{content_search_field}:"{bv}"^0.5')
 
                 parts.append(f'({" OR ".join(clean_vars)})')
 
@@ -2925,6 +2982,13 @@ class SearchEngine:
                     tantivy.Query.term_set_query(index.schema, field, tokens),
                     self._FUZZY_TIER_SCORES[distance])))
         return tantivy.Query.boolean_query(clauses)
+
+    def _position_folds_case(self, text_position):
+        """Does a *text_position* search here look its words up lower-cased? On the editions
+        index from builder 4, whose head, tail and line fields are lower-cased as its
+        content_search is (shared/editions_indexer.py), so an English translation's first or
+        last word is found in any case. Hebrew has no case: unchanged."""
+        return bool(text_position) and getattr(self, '_edition_position_fold_case', False)
 
     def _fuzzy_position_query(self, terms, text_position):
         """Fuzzy candidates for a position search: _fuzzy_term_query on the position
@@ -3887,7 +3951,7 @@ class SearchEngine:
     def _execute_line_break_search(self, line_groups, line_gaps, query_str,
                                     responsa_options=None, progress_callback=None,
                                     exclude_words=None, restrict_sys_ids=None,
-                                    text_position=None, _leg=None):
+                                    text_position=None, _leg=None, _relations=None):
         """Execute a line-break search using | syntax.
 
         Compiled by the word compiler (shared/responsa_match.py::compile_line_groups):
@@ -3947,12 +4011,15 @@ class SearchEngine:
             # With flex spacing, a split word's halves too (של ום for שלום).
             query = compiled.retrieval(self.index, has_content_search=getattr(self, '_has_content_search', False),
                                        flex_spacing=compiled.flex_spacing,
-                                       reversed_field=self._reversed_words_field(self.index))
+                                       reversed_field=self._reversed_words_field(self.index),
+                                       fold_case=getattr(self, '_edition_fold_case', False),
+                                       position_fold_case=getattr(self, '_edition_position_fold_case', False))
             if query is None:
                 return []
             if restrict_sys_ids is not None:   # in the query at any size: see execute_search
                 query = tantivy.Query.boolean_query([(tantivy.Occur.Must, query), (
                     tantivy.Occur.Must, self._restriction_query(restrict_sys_ids))])
+            query = self._with_relations(query, _relations)   # an editions leaf: its texts' kinds
             # Pages first (plan §5.4), up to the Responsa page limit (decision 3); then the
             # whole-manuscript documents for lines across a page break, with a limit of
             # their own (a star query: only when few enough to read in time).
@@ -4381,8 +4448,12 @@ class SearchEngine:
         spellings (plan §4.7; ``metadata_search_ids``); its other switch does not apply.
 
         *sources* (editions plan §3.4, D1): which texts are read -- ``'automatic'`` (or
-        None: today's search, row for row), ``'all'`` (the automatic transcriptions and the
-        scholarly editions) or ``'editions'`` (editions only). With editions, this is the
+        None: today's search, row for row), ``'all'`` (the automatic transcriptions, the
+        scholarly editions and, where the editions index holds them, their translations),
+        ``'editions'`` (editions only), ``'editions_translations'`` (the
+        editions and their translations) or ``'translations'`` (the translations only; the
+        editions index's own documents, kept or left out where the hits are read:
+        ``_relation_filter``; translations plan). With editions, this is the
         one coordinator (§3.3 item 4): it clears the request's state once, runs the legs
         the choice asks for -- the main index, then the editions index (attach_editions) --
         and returns ONE RESULT PER PAGE (shared/editions_search.py::group_results): the
@@ -4400,7 +4471,9 @@ class SearchEngine:
                 return []   # My Library has no catalogue records
             return self._execute_catalog_search(query_str, catalog_options, restrict_sys_ids,
                                                 progress_callback, ids_only=ids_only)
-        from shared.editions_search import SOURCES_ALL, SOURCES_AUTOMATIC, normalize_sources
+        from shared.editions_indexer import RELATION_TRANSLATION
+        from shared.editions_search import (SOURCES_ALL, SOURCES_AUTOMATIC, TRANSLATION_SOURCES,
+                                            normalize_sources, reads_main, relations_for)
         sources = normalize_sources(sources)
         _EDITIONS_UNAVAILABLE.value = False
         args = dict(progress_callback=progress_callback, exclude_words=exclude_words,
@@ -4410,12 +4483,24 @@ class SearchEngine:
         editions = None
         if sources != SOURCES_AUTOMATIC and mode not in ('Title', 'Shelfmark') and corpus_scope != 'local':
             editions = self._editions_for_request()
+        # The editions index's texts the choice reads (translations plan): the translations
+        # only where that index holds them; asked for where it does not, said as the editions
+        # are, never passed off as their having no match.
+        # "All" reads them where they are, and says nothing where they are not (an index from
+        # before the translations): only the choices made for them say so.
+        relations = relations_for(sources)
+        translations_missing = False
+        if editions is not None and RELATION_TRANSLATION in relations and not editions.translations_ready():
+            relations = tuple(r for r in relations if r != RELATION_TRANSLATION)
+            translations_missing = sources in TRANSLATION_SOURCES
+            if not relations:
+                editions = None
         if editions is None:
             # Asked for the editions where they are read (a text mode, the Genizah corpus) and
             # none is open: said, not passed off as their having no match.
             unavailable = (sources != SOURCES_AUTOMATIC and mode not in ('Title', 'Shelfmark')
                            and corpus_scope != 'local')
-            if sources in (SOURCES_AUTOMATIC, SOURCES_ALL) or mode in ('Title', 'Shelfmark') or corpus_scope == 'local':
+            if reads_main(sources) or mode in ('Title', 'Shelfmark') or corpus_scope == 'local':
                 near = mode == 'Title' and bool((catalog_options or {}).get('near_spellings'))
                 rows = self._execute_search_leg(query_str, mode, gap, preview_callback=preview_callback,
                                                 metadata_sys_ids=metadata_sys_ids, near_spellings=near,
@@ -4430,10 +4515,12 @@ class SearchEngine:
             return []
         self._clear_search_state()
         _validate_word_gap(mode, gap, responsa_options)
+        _EDITIONS_UNAVAILABLE.value = translations_missing
         main_leg, editions_leg = {}, {}
         main_rows, edition_rows = [], []
-        # Its own corpus: the editions index only (My Library is fused once, here).
-        edition_args = dict(args, corpus_scope='genizah', phase_callback=None)
+        # Its own corpus: the editions index only (My Library is fused once, here), and in it
+        # the texts the choice reads.
+        edition_args = dict(args, corpus_scope='genizah', phase_callback=None, _relations=relations)
         if max_rows is not None and max_rows >= 1 and not ids_only:
             return self._first_grouped_rows(query_str, mode, gap, editions, sources == SOURCES_ALL,
                                             max_rows, args, edition_args)
@@ -4534,7 +4621,7 @@ class SearchEngine:
     def execute_search_leg(self, query_str, mode, gap, leg, progress_callback=None, exclude_words=None,
                            responsa_options=None, restrict_sys_ids: set = None, text_position: str = None,
                            corpus_scope: str = "all", phase_callback=None, ids_only=False,
-                           preview_callback=None, edition_rows=None):
+                           preview_callback=None, edition_rows=None, relations=None):
         """One leg of a search with editions, for a research worker of its own beside the other
         leg's (the website: editions plan §3.10, the owner's parallel worker). *leg*: ``'main'``
         (the main index and My Library, as ``execute_search(sources='all')`` runs it first) or
@@ -4549,7 +4636,12 @@ class SearchEngine:
 
         *preview_callback* / *edition_rows* (the main leg): the first grouped rows are handed over
         while it runs (shared/editions_preview.py), once *edition_rows* -- a callable, the other
-        worker's -- gives the editions leg's rows."""
+        worker's -- gives the editions leg's rows.
+
+        *relations* (the editions leg): the editions index's texts it reads
+        (``editions_search.relations_for``: the website's parallel route sends "All"'s, the
+        editions and the translations); None: the editions only. The translations are left
+        out where the index holds none, and a leg left with nothing is refused."""
         if leg not in ('main', 'editions'):
             raise ValueError(f"Unknown search leg: {leg!r}")
         if mode in ('Title', 'Shelfmark') or corpus_scope == 'local':
@@ -4564,7 +4656,12 @@ class SearchEngine:
             engine = self if self._edition_leaf else self._editions_for_request()
             if engine is None:
                 raise ValueError("The editions index is unavailable.")
-            args.update(corpus_scope='genizah')
+            if 'translation' in (relations or ()) and not engine.translations_ready():
+                # "All" on an index without them: the editions alone. Nothing left: refused.
+                relations = tuple(r for r in relations if r != 'translation')
+                if not relations:
+                    raise ValueError("The editions index holds no translations.")
+            args.update(corpus_scope='genizah', _relations=relations)
         elif self._edition_leaf:
             raise ValueError("The main leg reads the main index.")
         self._clear_search_state()
@@ -4593,7 +4690,7 @@ class SearchEngine:
         editions = editions or {'rows': [], 'leg': {}}
         return _group_legs(main['rows'], editions['rows'], main['leg'], editions['leg'], ids_only)
 
-    def _execute_search_leg(self, query_str, mode, gap, progress_callback=None, exclude_words=None, responsa_options=None, restrict_sys_ids: set = None, text_position: str = None, corpus_scope: str = "all", phase_callback=None, preview_callback=None, ids_only=False, metadata_sys_ids=None, near_spellings=False, _leg=None, max_rows=None, _full_rows=None, _full_pages=None, _full_sys_ids=None, _feed=None):
+    def _execute_search_leg(self, query_str, mode, gap, progress_callback=None, exclude_words=None, responsa_options=None, restrict_sys_ids: set = None, text_position: str = None, corpus_scope: str = "all", phase_callback=None, preview_callback=None, ids_only=False, metadata_sys_ids=None, near_spellings=False, _leg=None, max_rows=None, _full_rows=None, _full_pages=None, _full_sys_ids=None, _feed=None, _relations=None):
         """One index's search (execute_search's docstring, below); today's whole search
         when *_leg* is None. *_leg* (a dict): one leg of a search with editions -- the state
         is not cleared (the coordinator did), no previews, My Library's rows go to
@@ -4789,6 +4886,7 @@ class SearchEngine:
                     exclude_words=exclude_words,
                     restrict_sys_ids=restrict_sys_ids,
                     text_position=text_position,
+                    _relations=_relations,
                     _leg=_leg,
                 )
 
@@ -4829,15 +4927,17 @@ class SearchEngine:
                 if has_line_prefixes:
                     tantivy_parts = []
                     regex_terms = []
+                    _lower = self._position_folds_case(text_position)
                     for t in terms:
                         m = _lc_pattern.match(t)
                         if m:
                             line_num, word = int(m.group(1)), m.group(2)
                             _line_constraints[line_num] = word
-                            tantivy_parts.append(f'"{t}"')  # L{n}:word token
+                            # L{n}:word token; its word lower-cased where the field is
+                            tantivy_parts.append(f'"L{line_num}:{word.lower()}"' if _lower else f'"{t}"')
                             regex_terms.append(word)         # plain word for regex
                         else:
-                            tantivy_parts.append(f'"{t}"')
+                            tantivy_parts.append(f'"{t.lower()}"' if _lower else f'"{t}"')
                             regex_terms.append(t)
                     t_query_str = " AND ".join(tantivy_parts)
                     regex = (_fuzzy_matcher(regex_terms, gap) if mode == 'fuzzy'
@@ -4882,7 +4982,10 @@ class SearchEngine:
                         query_str, self.index, stripped=not _query_has_brackets(query_str))
                     t_query_str = '(Regex candidates)'
                 elif t_query_str is None:
-                    t_query_str = self.build_tantivy_query(terms, mode, content_search_field=_cs_field,
+                    # A lower-cased position field (the editions index): its words lower-cased.
+                    _query_terms = ([t.lower() for t in terms] if self._position_folds_case(text_position)
+                                    else terms)
+                    t_query_str = self.build_tantivy_query(_query_terms, mode, content_search_field=_cs_field,
                                                            note_cutoff=not _by_forms)
                 # Whole-word Variants: page docs for one word, aggregates only for
                 # page-break crossings. Measured: שמעון הצדיק 19.8 s, אהרן הכהן
@@ -4896,7 +4999,9 @@ class SearchEngine:
                 elif mode == 'fuzzy' and text_position:
                     # The position fields hold whitespace tokens: the near spellings
                     # (and their bracket forms) as whole tokens there.
-                    t_query_obj = self._fuzzy_position_query(terms, text_position)
+                    t_query_obj = self._fuzzy_position_query(
+                        [t.lower() for t in terms] if self._position_folds_case(text_position) else terms,
+                        text_position)
                 # A single word cannot span a page break, so a whole-manuscript or
                 # part doc only repeats a page hit -- or adds a match inside a
                 # longer word, which is not a match (owner decision 2026-09-30).
@@ -4959,8 +5064,10 @@ class SearchEngine:
                          if restrict_sys_ids is not None else None)
 
         def _restricted(q):
-            return q if restriction_q is None else tantivy.Query.boolean_query(
+            q = q if restriction_q is None else tantivy.Query.boolean_query(
                 [(tantivy.Occur.Must, q), (tantivy.Occur.Must, restriction_q)])
+            # An editions leaf: the kinds of text asked for (translations plan; _relation_filter).
+            return self._with_relations(q, _relations)
 
         # Choose search field based on text_position filter
         search_field = _POSITION_FIELDS.get(text_position, 'content')
@@ -4999,7 +5106,9 @@ class SearchEngine:
                     flex_spacing=responsa_options.get('flex_spacing', False),
                     bidirectional=bool(responsa_options.get('bidirectional')),
                     within_document=bool(responsa_options.get('within_document')),
-                    reversed_field=self._reversed_words_field(self.index))
+                    reversed_field=self._reversed_words_field(self.index),
+                    fold_case=getattr(self, '_edition_fold_case', False),
+                    position_fold_case=getattr(self, '_edition_position_fold_case', False))
                 if t_query_obj is None:
                     return []
                 if self._every_doc_has_scope() and not self._edition_leaf:

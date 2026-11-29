@@ -122,12 +122,16 @@ Warnings can be strings OR objects. Important warnings:
 - text_too_short (chunk method): under two words, nothing was searched. An empty
   result here says nothing about whether parallels exist.
 
-`text_source` is one of five values: `pgp_transcription` (a PGP edition; credit
+`text_source` is one of seven values: `pgp_transcription` (a PGP edition; credit
 `metadata.pgp.transcription_source`), `snippet` (part of the automatic
-transcription), `none` (no text), and `fgp_edition` / `pgp_edition` (a scholarly
+transcription), `none` (no text), `fgp_edition` / `pgp_edition` (a scholarly
 edition named by browse `version=`, whole; the envelope adds `edition: {kind, id,
-version, credit, page_identified}`, and `credit` is `{en, he}`). The first and the
-last two are full text; snippet and none get the honesty annotation. Use
+version, credit, page_identified, relation, language}`, and `credit` is
+`{en, he}`), and `fgp_translation` / `pgp_translation` (a translation named by
+`version=`, whole: a modern translation, not the manuscript's words; same
+envelope, `relation` `translation`). The first and the edition values are full
+text; a translation gets its own annotation; snippet and none get the honesty
+annotation. Use
 `format_output.honesty_annotation(response)` in research notes for API-derived
 quotations. A nontruncated snippet is not automatically a scholarly transcription.
 Describe any additional image checking separately; do not claim independent
@@ -138,14 +142,17 @@ palaeographic decipherment when merely editing automatic output.
 Only where the server searches the FGP and PGP editions; elsewhere every response
 is as before.
 
-- Search `sources`: `all` (automatic transcriptions and editions; the default
-  there), `editions`, `automatic`. `all`/`editions` with title, shelfmark or
-  catalog is 400 `invalid_combination`. `request` echoes `sources` and
-  `sources_effective`.
+- Search `sources`: `all` (automatic transcriptions, editions and, where the
+  server holds them, the FGP and PGP translations; the default there),
+  `editions`, `editions_translations`, `translations` (the translations only),
+  `automatic`. Any but `automatic` with title, shelfmark or catalog is 400
+  `invalid_combination`. `request` echoes `sources` and `sources_effective`.
 - With editions each result is one page and adds `sources` (`automatic`,
-  `fgp_edition`, `pgp_edition`, in rank order), `page_identified`, `edition`
-  (`{kind, id, version, sys_id, located, cross_page, credit}`, null when the
-  automatic transcription leads) and `members` (every matching text of the page,
+  `fgp_edition`, `pgp_edition`, `fgp_translation`, `pgp_translation`, in rank
+  order, a translation after every transcription), `page_identified`, `edition`
+  (`{kind, id, version, sys_id, located, cross_page, credit, relation,
+  language}`, null when the automatic transcription leads; `relation` is
+  `edition` or `translation`, `language` a translation's language) and `members` (every matching text of the page,
   best first, each `{source, uid, locator, snippet, match_terms, edition}`). An
   edition hit whose page could not be named has `page_identified: false`, its own
   uid (not a page's: browse it with `sys_id` and `version` alone) and
@@ -153,11 +160,18 @@ is as before.
 - Browse `version=fgp:<id>` / `pgp:<id>` (a result's `edition.version`, with that
   result's `sys_id`): the edition's own text. Without uid/p_num/fl_id, the
   edition's page, or page 1 with warning `page_not_identified`.
+- A translation is a modern rendering of the manuscript, not its text: a result
+  whose `sources` are all translations is not evidence that a phrase is in the
+  manuscript. Browse `version=` reads a translation too (`text_source`
+  `fgp_translation` / `pgp_translation`); credit its translator (`edition.credit`).
 - Errors: 400 `editions_unavailable` (`sources="editions"` or `version=` where the
-  editions are not searched), 404 `edition_not_found` (no such edition of that
-  manuscript). Warnings: `editions_unavailable` (`sources="all"` answered from the
-  automatic transcriptions), `editions_skipped` (the editions could not be
-  searched this time).
+  editions are not searched), 400 `translations_unavailable`
+  (`sources="translations"` where the translations are not searched), 404
+  `edition_not_found` (no such edition of that manuscript). Warnings:
+  `editions_unavailable` (`sources="all"` answered from the automatic
+  transcriptions), `translations_unavailable` (`sources="editions_translations"`
+  answered from the editions alone), `editions_skipped` (the editions could not
+  be searched this time).
 
 ## Catalogue search (`search_mode="catalog"`)
 
@@ -222,7 +236,8 @@ Common errors: rate_limited, daily_limit_reached, search_busy, heavy_search_busy
 passage_search_busy, core_timeout, research_worker_stopped, invalid_request,
 invalid_combination, limit_too_high, unresolvable_filter_value,
 manuscript_page_not_found, locator_conflict, edition_not_found,
-editions_unavailable, catalog_unavailable, background_job_required,
+editions_unavailable, translations_unavailable, catalog_unavailable,
+background_job_required,
 passage_unavailable, passage_multi_witness_unavailable, passage_option_unsupported,
 filter_unavailable (503: valid filters could not be applied; the request was not
 run without them -- no Retry-After; retry later or send it without filters).

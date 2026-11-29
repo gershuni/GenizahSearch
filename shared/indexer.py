@@ -61,10 +61,14 @@ def _strip_brackets(text: str) -> str:
     return text.replace('[', '').replace(']', '')
 
 
-def build_main_schema(reversed_words: bool = True) -> tantivy.Schema:
+def build_main_schema(reversed_words: bool = True, *, fold_case: bool = False,
+                      relation: bool = False) -> tantivy.Schema:
     """The main (Genizah) index schema. Register the search tokenizers
     (shared.search_tokenizer.register_search_tokenizers) on any index built from it.
-    *reversed_words*: the reversed-words field (Responsa plan §5.6 B, §6.1)."""
+    *reversed_words*: the reversed-words field (Responsa plan §5.6 B, §6.1).
+    *fold_case* and *relation*: the editions index from builder 3 only (translations plan,
+    private repository) -- ``content_search`` lower-cased (``hebword_lower``), and a
+    ``relation`` field (``edition`` / ``translation``) a search keeps or leaves out."""
     builder = tantivy.SchemaBuilder()
     builder.add_text_field("unique_id", stored=True)
     # SEED-006 Stage 1: hebword tokenizer makes punctuation-attached words
@@ -79,7 +83,8 @@ def build_main_schema(reversed_words: bool = True) -> tantivy.Schema:
     # SEED-006 Stage 2: additive, non-stored, diacritic-folded retrieval field
     # (= strip_search_diacritics(content)) so צמאן / צ'מאן find the corpus
     # form צ̇מאן (U+0307). Lower-weighted OR fallback only; display reads `content`.
-    builder.add_text_field("content_search", stored=False, tokenizer_name="hebword")
+    builder.add_text_field("content_search", stored=False,
+                           tokenizer_name="hebword_lower" if fold_case else "hebword")
     builder.add_text_field("source", stored=True)
     builder.add_text_field("full_header", stored=True)
     builder.add_text_field("shelfmark", stored=True)
@@ -87,6 +92,8 @@ def build_main_schema(reversed_words: bool = True) -> tantivy.Schema:
     builder.add_text_field("boundaries", stored=True)
     if reversed_words:
         _add_reversed_words_field(builder)
+    if relation:
+        builder.add_text_field("relation", stored=True)
     return builder.build()
 
 
