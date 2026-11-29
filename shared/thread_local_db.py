@@ -19,11 +19,50 @@ Usage:
     rows = cursor.fetchall()
 """
 
+import functools
 import logging
 import sqlite3
 import threading
+import time
 
 logger = logging.getLogger(__name__)
+
+
+def _close_quietly(conn: sqlite3.Connection) -> None:
+    try:
+        conn.close()
+    except Exception:
+        pass  # conn.close() can raise ProgrammingError; safe to ignore during cleanup
+
+
+class _PoolCursor(sqlite3.Cursor):
+    """A cursor whose connection stays in use until it is read with ``fetchall()``,
+    closed, or dropped. Rows are read by sqlite3 itself: no cost per row."""
+
+    _release = None
+
+    def _finish(self) -> None:
+        release, self._release = self._release, None
+        if release is not None:
+            release()
+
+    def fetchall(self):
+        try:
+            return super().fetchall()
+        finally:
+            self._finish()
+
+    def close(self):
+        try:
+            super().close()
+        finally:
+            self._finish()
+
+    def __del__(self):
+        try:
+            self._finish()
+        except Exception:
+            pass  # interpreter shutdown: nothing left to release
 
 
 class ThreadLocalConnection:
@@ -38,9 +77,20 @@ class ThreadLocalConnection:
     All per-thread connections share the same URI, row_factory, and timeout.
     Designed for read-only sidecar databases (?mode=ro in the URI).
 
-    Connections from dead threads are automatically pruned when new threads
-    create connections, preventing unbounded growth in long-lived processes.
+    A connection is never closed while it is in use: from ``execute`` /
+    ``executemany`` until the cursor they return is read with ``fetchall()``,
+    closed, or dropped. Closing a connection from another thread while a query
+    runs on it frees the statement cache and database handle the query is still
+    using, and the process dies with a segmentation fault (an access violation
+    on Windows). ``close()`` closes the idle connections at once and each one
+    in use when its cursor is done, waiting a little for other threads' cursors.
+
+    Connections from dead threads are pruned (closed) whenever a thread makes a
+    call, preventing unbounded growth in long-lived processes.
     """
+
+    #: How long ``close()`` waits for other threads' cursors to be done.
+    CLOSE_WAIT_SECONDS = 5.0
 
     def __init__(
         self,
@@ -62,54 +112,108 @@ class ThreadLocalConnection:
         self._timeout = timeout
         self._is_uri = is_uri
         self._local = threading.local()
-        # Map thread ident -> connection; pruned on new-thread creation
+        # Map thread ident -> that thread's current connection.
         self._conns: dict[int, sqlite3.Connection] = {}
-        self._lock = threading.Lock()
+        # Reentrant: a cursor dropped by the garbage collector releases its connection
+        # from whatever the thread was doing, which may be holding this lock.
+        self._lock = threading.RLock()
+        # Notified whenever a connection close() left open has been closed.
+        self._idle = threading.Condition(self._lock)
+        # Connection -> calls and cursors using it now.
+        self._in_use: dict[sqlite3.Connection, int] = {}
+        # Connection -> the thread it belonged to, for those close() could not close
+        # because they were in use: the last cursor done with each one closes it.
+        self._retired: dict[sqlite3.Connection, int] = {}
+
+    # ── Under self._lock ──────────────────────────────────────────
+
+    def _discard(self, ident: int, conn: sqlite3.Connection) -> None:
+        """Close *conn* now, or when it is no longer in use."""
+        if self._in_use.get(conn):
+            self._retired[conn] = ident
+        else:
+            _close_quietly(conn)
 
     def _prune_dead(self):
-        """Close and remove connections belonging to threads that no longer exist.
-
-        Called under self._lock whenever a new thread registers a connection.
-        """
+        """Close and remove connections belonging to threads that no longer exist."""
         alive = {t.ident for t in threading.enumerate()}
-        dead_idents = [tid for tid in self._conns if tid not in alive]
-        for tid in dead_idents:
-            try:
-                self._conns[tid].close()
-            except Exception:
-                pass  # conn.close() can raise ProgrammingError; safe to ignore during cleanup
-            del self._conns[tid]
+        for tid in [tid for tid in self._conns if tid not in alive]:
+            self._discard(tid, self._conns.pop(tid))
+
+    # ── Per-thread connections ────────────────────────────────────
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(
+            self._uri,
+            uri=self._is_uri,
+            check_same_thread=False,
+            timeout=self._timeout,
+        )
+        if self._row_factory is not None:
+            conn.row_factory = self._row_factory
+        return conn
+
+    def _checkout(self) -> sqlite3.Connection:
+        """The calling thread's connection, marked in use until ``_checkin``."""
+        # current_thread(), not get_ident(): it lists a thread threading did not start in
+        # threading.enumerate(), so _prune_dead does not take it for an ended one.
+        ident = threading.current_thread().ident
+        conn = getattr(self._local, "conn", None)
+        with self._lock:
+            self._prune_dead()
+            # Not ours any more when close() has run since it was opened.
+            if conn is not None and self._conns.get(ident) is conn:
+                self._in_use[conn] = self._in_use.get(conn, 0) + 1
+                return conn
+        conn = self._connect()
+        self._local.conn = conn
+        with self._lock:
+            # An entry under this ident belongs to a thread that has ended (idents are
+            # reused); it must not be overwritten unclosed.
+            stale = self._conns.get(ident)
+            if stale is not None:
+                self._discard(ident, stale)
+            self._conns[ident] = conn
+            self._in_use[conn] = self._in_use.get(conn, 0) + 1
+        return conn
+
+    def _checkin(self, conn: sqlite3.Connection) -> None:
+        with self._lock:
+            left = self._in_use.get(conn, 0) - 1
+            if left > 0:
+                self._in_use[conn] = left
+                return
+            self._in_use.pop(conn, None)
+            if self._retired.pop(conn, None) is not None:
+                _close_quietly(conn)
+                self._idle.notify_all()
 
     def _get_conn(self) -> sqlite3.Connection:
         """Get or create the connection for the current thread."""
-        conn = getattr(self._local, "conn", None)
-        if conn is None:
-            conn = sqlite3.connect(
-                self._uri,
-                uri=self._is_uri,
-                check_same_thread=False,
-                timeout=self._timeout,
-            )
-            if self._row_factory is not None:
-                conn.row_factory = self._row_factory
-            self._local.conn = conn
-            with self._lock:
-                # Prune first so a reused thread ident doesn't silently
-                # overwrite (and leak) a stale connection from a dead thread.
-                self._prune_dead()
-                self._conns[threading.current_thread().ident] = conn
-        else:
-            # Existing thread — still prune so dead-thread connections
-            # don't linger when no new threads arrive.
-            with self._lock:
-                self._prune_dead()
+        conn = self._checkout()
+        self._checkin(conn)
         return conn
+
+    def _call(self, method: str, *args) -> sqlite3.Cursor:
+        conn = self._checkout()
+        try:
+            cursor = conn.cursor(_PoolCursor)
+        except BaseException:
+            self._checkin(conn)
+            raise
+        cursor._release = functools.partial(self._checkin, conn)
+        try:
+            getattr(cursor, method)(*args)
+        except BaseException:
+            cursor._finish()
+            raise
+        return cursor
 
     # ── sqlite3.Connection interface (read-only subset) ──────────
 
     def execute(self, sql: str, parameters=()) -> sqlite3.Cursor:
         """Execute SQL on the current thread's connection."""
-        return self._get_conn().execute(sql, parameters)
+        return self._call("execute", sql, parameters)
 
     def executemany(self, sql: str, seq_of_parameters) -> sqlite3.Cursor:
         """Bulk-execute SQL on the current thread's connection.
@@ -119,7 +223,7 @@ class ThreadLocalConnection:
         main database is opened ``?mode=ro`` — temp tables live in a separate
         connection-private schema.
         """
-        return self._get_conn().executemany(sql, seq_of_parameters)
+        return self._call("executemany", sql, seq_of_parameters)
 
     @property
     def row_factory(self):
@@ -134,16 +238,31 @@ class ThreadLocalConnection:
             conn.row_factory = value
 
     def close(self):
-        """Close all per-thread connections and reset state."""
+        """Close all per-thread connections and reset state.
+
+        Idle connections close at once; one still in use closes when its last
+        cursor is done. Waits (at most ``CLOSE_WAIT_SECONDS``) for other threads'
+        cursors, never for the calling thread's own. New calls open new connections.
+        """
+        me = threading.current_thread().ident
         with self._lock:
-            for conn in self._conns.values():
-                try:
-                    conn.close()
-                except Exception:
-                    pass  # conn.close() can raise ProgrammingError; safe to ignore during shutdown
+            # Never iterate self._retired here: a dropped cursor's release may pop from it.
+            others = []
+            for ident, conn in self._conns.items():
+                self._discard(ident, conn)
+                if ident != me and conn in self._retired:
+                    others.append(conn)
             self._conns.clear()
-        # Reset thread-local storage so new connections can be created
-        self._local = threading.local()
+            # Reset thread-local storage so new connections can be created
+            self._local = threading.local()
+            deadline = time.monotonic() + self.CLOSE_WAIT_SECONDS
+            while any(conn in self._retired for conn in others):
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    logger.warning("ThreadLocalConnection.close: a query is still being read; "
+                                   "its connection closes when the reader is done")
+                    break
+                self._idle.wait(left)
 
     def __bool__(self):
         """Truthy — allows `if self._conn:` availability checks to pass."""

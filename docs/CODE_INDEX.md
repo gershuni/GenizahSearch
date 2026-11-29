@@ -1607,14 +1607,19 @@ desktop text-to-HTML site uses it, pinned by `tests/test_desktop_angle_marks.py`
 
 ## shared/thread_local_db.py
 
-- **Class** `ThreadLocalConnection` (Line 29) — thread-safe SQLite connection pool (one connection per thread)
-    - Method `__init__` (Line 45)
-    - Method `_prune_dead` (Line 69) — close connections from dead threads
-    - Method `_get_conn` (Line 83) — get or create per-thread connection
-    - Method `execute` (Line 110) — execute SQL on current thread's connection
-    - Property `row_factory` (Line 114)
-    - Method `close` (Line 126) — close all connections and reset state
-    - Method `__bool__` (Line 138) — truthy for availability checks
+- **Class** `_PoolCursor` (Line 38) — the cursor `execute` returns; keeps its connection in use until `fetchall()`, `close()` or dropped
+- **Class** `ThreadLocalConnection` (Line 68) — thread-safe SQLite connection pool (one connection per thread); never closes a connection a query or cursor is using
+    - Method `__init__` (Line 95)
+    - Method `_discard` (Line 130) — close a connection now, or when it is no longer in use
+    - Method `_prune_dead` (Line 137) — close connections from dead threads
+    - Method `_checkout` (Line 156) — the calling thread's connection, marked in use
+    - Method `_checkin` (Line 180) — no longer in use; closes it if `close()` left it open
+    - Method `_get_conn` (Line 191) — get or create per-thread connection
+    - Method `execute` (Line 214) — execute SQL on current thread's connection
+    - Method `executemany` (Line 218) — bulk-execute SQL on current thread's connection
+    - Property `row_factory` (Line 229)
+    - Method `close` (Line 240) — close all connections and reset state; waits (at most `CLOSE_WAIT_SECONDS`) for other threads' cursors
+    - Method `__bool__` (Line 267) — truthy for availability checks
 
 ## shared/sys_id_patterns.py
 
