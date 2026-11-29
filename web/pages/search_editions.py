@@ -40,6 +40,15 @@ def source_choices(translations_ready: bool) -> Dict[str, str]:
     return dict(SOURCE_CHOICES_WITH_TRANSLATIONS if translations_ready else SOURCE_CHOICES)
 
 
+def sources_tooltip(translations_ready: bool) -> str:
+    """The Transcriptions selector's tooltip, matching what it offers (source_choices)."""
+    if translations_ready:
+        return tr('Search the automatic transcriptions, the scholarly transcriptions '
+                  '(FGP and PGP), their translations, or some of them')
+    return tr('Search the automatic transcriptions, the scholarly transcriptions '
+              '(FGP and PGP), or both')
+
+
 def english_query_route(query: str, mode: str, *, as_text: bool, catalog_served: bool,
                         current_sources: Optional[str], translations_ready: bool,
                         english_choice: Optional[str] = None) -> str:

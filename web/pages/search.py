@@ -12,7 +12,7 @@ A comprehensive search interface with:
 
 from nicegui import ui, run, app
 from web import io_bound_result
-from shared.editions_search import offers_matched_in, result_sys_ids, row_sys_ids
+from shared.editions_search import result_sys_ids, row_sys_ids
 from web.state import state
 from web.pages.search_helpers import compute_selected_uids, selected_rows, selection_key
 from web.translations import tr, tr_engine_message, is_rtl, get_language, using_language
@@ -43,16 +43,14 @@ from web.pages.search_state import (
     run_filter_state, apply_run_filter_state, save_post_filters_with_run,
     live_search_run, start_search_run, url_stamp_of, apply_run_start_snapshot, save_search_run,
     discard_search_run, post_criteria_matches, result_sys_id, PostMatchRefill,
-    printed_filter_counts, pgp_filter_counts, scholarly_filter_counts, matched_in_filter_counts,
+    printed_filter_counts, pgp_filter_counts, scholarly_filter_counts,
 )
 from web import search_runs
-from shared.search_box_input import TEXT_MODES, search_box_input_kind, split_placeholder
+from shared.search_box_input import TEXT_MODES, search_box_input_kind
 from shared.search_mode_examples import mode_lead, mode_placeholder
-from web.catalog_assets import (CATALOG_NEAR_FORMS_SHOWN, CATALOG_TRANSLATIONS_TOOLTIP,
-                                 NEAR_SPELLINGS_MODES, catalog_available)
+from web.catalog_assets import CATALOG_TRANSLATIONS_TOOLTIP, NEAR_SPELLINGS_MODES, catalog_available
 from shared.near_spellings import near_spellings_tooltip
 from web.home_query import home_query_target
-from shared.keyboard_layout import layout_suggestion
 from web.pages.search_results import (
     toggle_expansion as _toggle_expansion,
     render_results as _render_results,
@@ -88,9 +86,10 @@ from web.research_jobs import (ResearchJobError, consume_editions_skipped, consu
 from web.pages.search_editions import (MATCHED_IN_FILTER_LABELS, NARROWED_CLASS, NO_SOURCES_MODES,
                                        SEARCH_ALL_SOURCES, apply_matched_in_filter,
                                        drop_source_choice, edition_text, editions_count_suffix,
-                                       english_query_route, matched_in_filter_chip_text,
-                                       matched_in_filter_count_note, matched_in_filter_options,
-                                       other_source_choices, source_choices, sources_notice)
+                                       english_query_route, matched_in_filter_count_note,
+                                       source_choices, sources_notice, sources_tooltip)
+from web.pages.search_input_notice import InputNotice
+from web.pages.search_result_filters import FilterMenus, MatchedInChip
 from shared.config import Config
 from web import variant_preferences
 from shared.fgp_service import get_sys_ids_with_fgp_sources
@@ -261,10 +260,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     # 1): offered only where the open editions generation holds them.
     _translations_served = _translations_served_to(_Auth.is_editor())
     _sources_options = source_choices(_translations_served)
-    # A fresh page always opens the Transcriptions selector on All (the owner, 2026-11-29),
-    # never the remembered search_sources choice.
-    # A page that rejoins or restores a RUN still shows that run's own choice: the override
-    # below, from _restored_sources, is unchanged.
+    # A fresh page opens the Transcriptions selector on All (the owner, 2026-11-29), never the
+    # remembered choice; a page that rejoins or restores a RUN shows its own (below).
     saved_sources = 'all'
     # Set when a search finds them no longer served to this reader (_editions_still_served).
     _editions_access = {'lost': False}
@@ -974,13 +971,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             sources_select = ui.select(
                                 {k: tr(v) for k, v in _sources_options.items()}, value=saved_sources,
                             ).classes('w-40').props(f'outlined dense label="{tr("Transcriptions")}"')
-                            ui.tooltip(tr(
-                                'Search the automatic transcriptions, the scholarly transcriptions '
-                                '(FGP and PGP), their translations, or some of them'
-                            ) if _translations_served else tr(
-                                'Search the automatic transcriptions, the scholarly transcriptions '
-                                '(FGP and PGP), or both'
-                            ))
+                            ui.tooltip(sources_tooltip(_translations_served))
                         sources_col.set_visibility(saved_mode not in NO_SOURCES_MODES)
                         sources_select.on('update:model-value',
                                           lambda: _safe_set('search_sources', sources_select.value))
@@ -2057,19 +2048,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         # colour, whose fixed grey read as unavailable on the dark theme.
                         btn.classes(**{'remove' if active else 'add': 'filter-chip-off'})
 
-                    def _filter_menu(btn, options, choose):
-                        """A menu under *btn*: one item per (value, label); *choose* gets the value.
-                        Returns {value: label_section}, the item's own ui.item_section (its text,
-                        settable like a label's) -- so a count can be appended to it later
-                        (_update_result_filter_menu_counts, owner 2026-11-29) without rebuilding
-                        the menu."""
-                        sections = {}
-                        with btn:
-                            with ui.menu().props('auto-close'):
-                                for value, label in options:
-                                    with ui.menu_item(on_click=lambda v=value: choose(v)):
-                                        sections[value] = ui.item_section(label)
-                        return sections
+                    # The three-way filters' menus, with their counts (search_result_filters.py).
+                    _filter_menus = FilterMenus(search_state)
+                    _update_result_filter_menu_counts = _filter_menus.refresh_counts
 
                     # On a phone the count has the first line; Reset filters and the chips start
                     # the next (owner, 2026-11-16); common.css shows this break there only.
@@ -2122,10 +2103,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     printed_filter_btn = ui.button(tr('Prints')).classes('text-sm')
                     printed_filter_btn.tooltip(tr('Filter Printed'))
                     _style_filter_chip(printed_filter_btn, False)
-                    _printed_filter_options = [('all', tr('All')), ('only_printed', tr('Only printed')),
-                                              ('hide_printed', tr('Without prints'))]
-                    _printed_filter_menu = _filter_menu(printed_filter_btn, _printed_filter_options,
-                                                       _set_printed_filter)
+                    _filter_menus.add(printed_filter_btn, [('all', tr('All')), ('only_printed', tr('Only printed')),
+                                                           ('hide_printed', tr('Without prints'))],
+                                      _set_printed_filter, printed_filter_counts)
                     _set_btn_visible(printed_filter_btn, False)
 
                     # Phase 999.2 (PGP-FILTER-01): PGP filter toggle (hidden until search has PGP data).
@@ -2152,9 +2132,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     pgp_filter_btn = ui.button('PGP').classes('text-sm')
                     pgp_filter_btn.tooltip(tr('Filter by PGP coverage'))
                     _style_filter_chip(pgp_filter_btn, False)
-                    _pgp_filter_options = [('all', tr('All')), ('only_pgp', tr('Has PGP')),
-                                          ('hide_pgp', tr('No PGP'))]
-                    _pgp_filter_menu = _filter_menu(pgp_filter_btn, _pgp_filter_options, _set_pgp_filter)
+                    _filter_menus.add(pgp_filter_btn, [('all', tr('All')), ('only_pgp', tr('Has PGP')),
+                                                       ('hide_pgp', tr('No PGP'))], _set_pgp_filter, pgp_filter_counts)
                     _set_btn_visible(pgp_filter_btn, False)
                     # If session restored a non-'all' state, sync the button now (still hidden until enrichment).
                     if search_state.pgp_filter != 'all':
@@ -2205,69 +2184,19 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     scholarly_filter_btn = ui.button(tr('Scholarly transcriptions')).classes('text-sm')
                     scholarly_filter_btn.tooltip(tr("Filter by whether the result's page has a scholarly transcription"))
                     _style_filter_chip(scholarly_filter_btn, False)
-                    _scholarly_filter_options = [
-                        ('all', tr('All')), ('only_scholarly', tr('Has scholarly transcription')),
-                        ('hide_scholarly', tr('No scholarly transcription'))]
-                    _scholarly_filter_menu = _filter_menu(scholarly_filter_btn, _scholarly_filter_options,
-                                                         _set_scholarly_filter)
+                    _filter_menus.add(scholarly_filter_btn,
+                                      [('all', tr('All')), ('only_scholarly', tr('Has scholarly transcription')),
+                                       ('hide_scholarly', tr('No scholarly transcription'))],
+                                      _set_scholarly_filter, scholarly_filter_counts)
                     _set_btn_visible(scholarly_filter_btn, False)
                     if search_state.scholarly_filter != 'all':
                         _update_scholarly_filter_btn()
 
-                    # "Matched in" filter (the owner, 2026-11-29): which kind of text the
-                    # result's page matched in (shared.editions_search.matched_in), beside the
-                    # scholarly-transcription filter above. Unlike it, no enrichment check is
-                    # needed: the data it reads (sources/members) is on the row already, so the
-                    # chip can show/hide the moment results render (search_editions.offers_matched_in).
-                    async def _set_matched_in_filter(value):
-                        search_state.matched_in_filter = value if value in MATCHED_IN_FILTER_STATES else 'all'
-                        persist_value('search_matched_in_filter', search_state.matched_in_filter)
-                        save_post_filters_with_run(search_state)
-                        _update_matched_in_filter_btn()
-                        _update_result_filter_menu_counts()
-                        await _rerender_for_scholarly_filter()
-
-                    def _update_matched_in_filter_btn():
-                        matched_in_filter_btn.text = matched_in_filter_chip_text(search_state.matched_in_filter)
-                        _style_filter_chip(matched_in_filter_btn, search_state.matched_in_filter != 'all')
-
-                    matched_in_filter_btn = ui.button(tr('Matched in')).classes('text-sm')
-                    matched_in_filter_btn.tooltip(tr('Show only the results that matched in this kind of text'))
-                    _style_filter_chip(matched_in_filter_btn, False)
-                    _matched_in_filter_menu = _filter_menu(matched_in_filter_btn, matched_in_filter_options(),
-                                                          _set_matched_in_filter)
-                    _set_btn_visible(matched_in_filter_btn, False)
-                    if search_state.matched_in_filter != 'all':
-                        _update_matched_in_filter_btn()
-
-                    def _apply_menu_counts(menu_items, base_labels, counts):
-                        """Append " (n)" to each item in *menu_items* (a _filter_menu result)
-                        whose value is in *counts*; every other item (including 'all') keeps its
-                        bare *base_labels* text (owner, 2026-11-29: counts in the result filters'
-                        menus)."""
-                        for value, section in menu_items.items():
-                            label = base_labels[value]
-                            if value in counts:
-                                section.text = f"{label} ({counts[value]:,})"
-                            else:
-                                section.text = label
-
-                    def _update_result_filter_menu_counts():
-                        """Refresh every option's count in the Prints/PGP/Scholarly/"Matched in"
-                        menus: the same base the Domains and library filters already use
-                        (search_state.results, never the list other active filters have already
-                        narrowed -- _compute_library_facets/_open_domain_filter_dialog), each
-                        filter's own counts independent of the others. Called wherever the
-                        results, the enrichment, or another result filter changes (the same
-                        places that already call _update_*_filter_btn)."""
-                        _apply_menu_counts(_printed_filter_menu, dict(_printed_filter_options),
-                                          printed_filter_counts(search_state))
-                        _apply_menu_counts(_pgp_filter_menu, dict(_pgp_filter_options),
-                                          pgp_filter_counts(search_state))
-                        _apply_menu_counts(_scholarly_filter_menu, dict(_scholarly_filter_options),
-                                          scholarly_filter_counts(search_state))
-                        _apply_menu_counts(_matched_in_filter_menu, dict(matched_in_filter_options()),
-                                          matched_in_filter_counts(search_state))
+                    # "Matched in" (the owner, 2026-11-29): which kind of text the result's page
+                    # matched in, its data on the rows already (search_result_filters.py).
+                    _matched_in = MatchedInChip(search_state, _filter_menus, style_chip=_style_filter_chip,
+                                                set_visible=_set_btn_visible, persist=persist_value,
+                                                rerender=_rerender_for_scholarly_filter)
 
                     # SEED-026 GAP-A/B/C/D: Library multi-select filter — redesigned as a checkbox
                     # dialog (mirroring _open_domain_filter_dialog) with inclusion semantics.
@@ -3558,7 +3487,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _update_printed_filter_btn()
         _update_pgp_filter_btn()
         _update_scholarly_filter_btn()
-        _update_matched_in_filter_btn()
+        _matched_in.update()
         _update_result_filter_menu_counts()
         _update_library_btn()
         _update_domain_filter_btn()
@@ -3641,7 +3570,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 ui.label(tr('Enter a search query')).classes('mt-4').style('color: var(--text-muted);')
         # Reset results count label
         results_count.text = tr('Results')
-        _clear_input_notice()  # the shelfmark note or layout suggestion of the last search
+        _notice.clear()  # the shelfmark note or layout suggestion of the last search
         # A layout-suggestion check still running for the last search finds another
         # generation and shows nothing (Codex round 3 on #469).
         search_state.search_generation += 1
@@ -3660,9 +3589,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _set_btn_visible(scholarly_filter_btn, False)
         search_state.scholarly_filter = 'all'
         _update_scholarly_filter_btn()
-        _set_btn_visible(matched_in_filter_btn, False)
+        _matched_in.hide()
         search_state.matched_in_filter = 'all'
-        _update_matched_in_filter_btn()
+        _matched_in.update()
         _update_result_filter_menu_counts()
         # SEED-026 / DMF (LIBFILTER-01): hide library button + reset in-memory state on New Search.
         # The persisted 'search_library_filter' key is reset by clear_search_snapshot() (added to defaults).
@@ -4878,10 +4807,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         return [r for r in results_list if (r.get('uid') in uids) == keep]
 
     def _apply_matched_in_filter(results_list):
-        """Keep only the rows that matched in search_state.matched_in_filter's kind
-        (search_editions.apply_matched_in_filter / shared.editions_search.matched_in);
-        unchanged for 'all'. No "checked" gating needed, unlike the scholarly filter: the
-        data it reads is on every row already."""
+        """The rows that matched in search_state.matched_in_filter's kind (no "checked" gate)."""
         return apply_matched_in_filter(results_list, search_state.matched_in_filter)
 
     async def _recheck_scholarly_pages():
@@ -5676,17 +5602,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             search_state.scholarly_checked = False
             search_state.scholarly_incomplete = False
             _set_btn_visible(scholarly_filter_btn, False)
-            # Printed/PGP are not rechecked for these rows either (no equivalent of the
-            # scholarly recheck below runs for them here): their menus' counts stay off
-            # until a fresh search re-enriches, rather than read the shown search's sets
-            # against rows they were never computed for.
+            # Printed/PGP are not rechecked for these rows either: their menus' counts stay off
+            # until a fresh search re-enriches. "Matched in" needs none (its data is on the rows).
             search_state.printed_checked = False
             search_state.pgp_checked = False
-            # No recheck needed for "Matched in": its data (sources/members) is on these
-            # restored rows already, so the chip's visibility follows them right away.
-            _set_btn_visible(matched_in_filter_btn, offers_matched_in(search_state.results))
-            _update_matched_in_filter_btn()
-            _update_result_filter_menu_counts()
+            _matched_in.reveal()
             await _prefetch_post_matches(search_state.results)
             search_state.responsa_warning = responsa_note_of(state_snapshot['results'])
             # An entry from a build that kept the rows: their variant settings are
@@ -5879,211 +5799,18 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         except Exception:
             pass  # JavaScript execution failed; non-fatal UI glitch
 
-    # --- The line under the count: what the page did with what was typed ---
-
-    def _clear_input_notice():
-        input_notice_row.clear()
-        input_notice_row.set_visibility(False)
-
-    def _link_like(text):
-        """A label that reads and works as a link (click, Enter), for an action
-        that stays on this page and so has no address of its own."""
-        return ui.label(text).classes('cursor-pointer underline').style(
-            'color: var(--primary-600);').props('role="link" tabindex="0"')
-
-    def _show_shelfmark_notice():
-        """"Searched as a shelfmark", with the same query as text one click away."""
-        _clear_input_notice()
-        input_notice_row.set_visibility(True)
-        with input_notice_row:
-            ui.label(tr('Searched as a shelfmark.'))
-            as_text = _link_like(tr('Search as text instead'))
-
-        async def _run_as_text():
-            await execute_search(as_text=True)
-        as_text.on('click', _run_as_text)
-        as_text.on('keydown.enter', _run_as_text)
-
-    def _show_catalog_routed_notice():
-        """A Latin-script query searched in the catalogue (catalogue plan D6): said, with the
-        same query as a transcription search one click away -- the translations instead, when
-        they are ready (the owner, 2026-11-29): this query could have gone there too."""
-        _clear_input_notice()
-        input_notice_row.set_visibility(True)
-        with input_notice_row:
-            ui.label(tr('Searched the catalogue records.'))
-            as_text = _link_like(tr('Search the translations instead') if _translations_served
-                                 else tr('Search the transcriptions instead'))
-
-        async def _run_as_text():
-            if _translations_served:
-                await execute_search(english_choice='translations')
-            else:
-                await execute_search(as_text=True)
-        as_text.on('click', _run_as_text)
-        as_text.on('keydown.enter', _run_as_text)
-
-    def _show_english_query_prompt():
-        """An English (Latin-script) query the catalogue and the translations could both
-        answer (the owner, 2026-11-29): the reader picks, before either runs."""
-        _clear_input_notice()
-        input_notice_row.set_visibility(True)
-        with input_notice_row:
-            ui.label(tr('This search is in English. Search the catalogue records or the translations?'))
-            catalog_link = _link_like(tr('Search the catalogue records'))
-            ui.label('·')
-            translations_link = _link_like(tr('Search the translations'))
-
-        async def _run_catalog():
-            await execute_search(english_choice='catalog')
-
-        async def _run_translations():
-            await execute_search(english_choice='translations')
-        catalog_link.on('click', _run_catalog)
-        catalog_link.on('keydown.enter', _run_catalog)
-        translations_link.on('click', _run_translations)
-        translations_link.on('keydown.enter', _run_translations)
-
-    def _show_near_forms(forms):
-        """The near spellings a catalogue search added (catalogue plan §4.7), the commonest
-        first: the reader sees what was searched besides the words as typed."""
-        if not forms:
-            return
-        shown = forms[:CATALOG_NEAR_FORMS_SHOWN]
-        text = ', '.join(shown) + (' …' if len(forms) > len(shown) else '')
-        input_notice_row.set_visibility(True)
-        with input_notice_row:
-            ui.label(tr('Also searched: {forms}').format(forms=text)).props('dir="auto"')
-
-    def _show_catalog_offer(clean_query, count, *, intro=True):
-        """Under a text search that found nothing: how many manuscripts' catalogue records
-        hold the words, as a link to that search here (catalogue plan §4.4; PostHog
-        search_suggestion, kind=catalogue, shown and taken). *intro*=False (owner, 2026-11-29):
-        the choices offer below already said there were no matches and cleared the row --
-        this adds only the count link, to the same notice."""
-        from web.analytics import posthog_capture
-        if intro:
-            _clear_input_notice()
-            input_notice_row.set_visibility(True)
-        with input_notice_row:
-            if intro:
-                ui.label(tr('No matches in the transcriptions.'))
-            link = _link_like(tr('{count} manuscripts whose catalogue records mention {query}').format(
-                count=f'{count:,}', query=clean_query))
-
-        async def _take():
-            posthog_capture('search_suggestion', {'kind': 'catalogue', 'taken': True}, client=_page_client)
-            query_input.value = clean_query
-            mode_select.value = 'Catalog'
-            on_mode_change()
-            await execute_search()
-        link.on('click', _take)
-        link.on('keydown.enter', _take)
-        posthog_capture('search_suggestion', {'kind': 'catalogue', 'taken': False}, client=_page_client)
-
-    async def _offer_catalog_search(clean_query, generation, *, intro=True):
-        """The catalogue offer under an empty text search: one count, off the loop, with
-        the visitor's switches; nothing when the catalogue finds nothing either, or the
-        reader started another search meanwhile."""
-        if not catalog_available():
-            return
-        from shared.catalog_text_service import get_catalog_text_service
-        opts = {'include_translations': bool(catalog_translations_cb.value), 'limit': 0,
-                'near_spellings': bool(catalog_near_cb.value)}
-        try:
-            result = await run.io_bound(lambda: get_catalog_text_service().search(clean_query, **opts))
-        except Exception:
-            logger.debug('Catalogue offer failed for %r', clean_query, exc_info=True)
-            return
-        if (result is None or not result.total or search_state.search_generation != generation
-                or search_state.is_running):
-            return
-        _show_catalog_offer(clean_query, result.total, intro=intro)
-
-    def _show_sources_choice_offer(mode):
-        """Under a narrowed text search (search_state.last_run['sources'] not 'all', in a mode
-        that reads transcriptions) that found nothing (the owner, 2026-11-29): "No matches with
-        this choice of transcriptions." then "Try:" and one link per other choice the reader is
-        offered (search_editions.other_source_choices; All first), each re-running this search
-        with it (_search_with_sources, as the sources notice's own button does). Returns
-        whether it showed, so the catalogue offer below knows to add to the same notice instead
-        of starting its own."""
-        if sources_select is None:
-            return False
-        shown_run = search_state.last_run if isinstance(search_state.last_run, dict) else {}
-        choices = other_source_choices(mode, shown_run.get('sources'), _translations_served)
-        if not choices:
-            return False
-        _clear_input_notice()
-        input_notice_row.set_visibility(True)
-        with input_notice_row:
-            ui.label(tr('No matches with this choice of transcriptions.'))
-            ui.label(tr('Try:'))
-            for value, label in choices:
-                link = _link_like(tr(label))
-
-                async def _take(value=value):
-                    await _search_with_sources(value)
-                link.on('click', _take)
-                link.on('keydown.enter', _take)
-        return True
-
-    async def _offer_after_empty_text_search(clean_query, mode, generation):
-        """What follows a text search that found nothing: "Did you mean <Hebrew>?" first; only
-        when that is not shown, the other-transcriptions choices (a narrowed run); then, always
-        after it (same notice, its own line), the catalogue offer."""
-        await _offer_layout_suggestion(clean_query, mode, generation)
-        if input_notice_row.visible:
-            return
-        showed_choices = _show_sources_choice_offer(mode)
-        if not _catalog_served:
-            return
-        await _offer_catalog_search(clean_query, generation, intro=not showed_choices)
-
-    def _show_layout_suggestion(hebrew, mode):
-        """"Did you mean <Hebrew>?": the Hebrew as a link to the same search in the
-        page's mode. The click runs it here (the address is for a new tab); shown
-        and taken are both counted (PostHog search_suggestion, kind=layout)."""
-        from web.analytics import posthog_capture
-        _clear_input_notice()
-        input_notice_row.set_visibility(True)
-        before, after = split_placeholder(tr('Did you mean {query}?'))
-        with input_notice_row:
-            # One run of text: the Hebrew sits inside the sentence (its article
-            # letter is glued to it in Hebrew), so no gap between the pieces.
-            with ui.row().classes('items-center gap-0'):
-                if before:
-                    ui.label(before).style('white-space: pre;')
-                link = ui.link(hebrew, _search_url(hebrew, mode)).style('color: var(--primary-600);')
-                if after:
-                    ui.label(after).style('white-space: pre;')
-
-        async def _take():
-            posthog_capture('search_suggestion', {'kind': 'layout', 'taken': True}, client=_page_client)
-            query_input.value = hebrew
-            await execute_search()
-        link.on('click.prevent', _take)
-        posthog_capture('search_suggestion', {'kind': 'layout', 'taken': False}, client=_page_client)
-
-    async def _offer_layout_suggestion(clean_query, mode, generation):
-        """Under a text search that found nothing: the Hebrew a Latin-script query
-        spells on the Hebrew keyboard layout, when the corpus holds those words
-        (``SearchEngine.words_occur``: one count query in this process, off the
-        loop). Nothing when the reader has started another search meanwhile."""
-        hebrew = layout_suggestion(clean_query)
-        if not hebrew:
-            return
-        occurs = getattr(state.searcher, 'words_occur', None)
-        if occurs is None:
-            return  # an engine without the check (a test stub): no suggestion
-        try:
-            found = await run.io_bound(occurs, hebrew)
-        except Exception:
-            logger.debug('Layout suggestion check failed for %r', clean_query, exc_info=True)
-            return
-        if not found or search_state.search_generation != generation or search_state.is_running:
-            return
-        _show_layout_suggestion(hebrew, mode)
+    # --- The line under the count: what the page did with what was typed, and what an empty
+    # text search offers instead (web/pages/search_input_notice.py) ---
+    _notice = InputNotice(
+        input_notice_row, page_client=_page_client, search_state=search_state,
+        run_search=lambda **kw: execute_search(**kw), search_url=lambda q, m: _search_url(q, m),
+        query_input=query_input, mode_select=mode_select, on_mode_change=lambda: on_mode_change(),
+        translations_served=_translations_served, catalog_served=_catalog_served,
+        catalog_ready=lambda: catalog_available(),
+        catalog_switches=lambda: {'include_translations': bool(catalog_translations_cb.value),
+                                  'near_spellings': bool(catalog_near_cb.value)},
+        sources_offered=lambda: sources_select is not None,
+        search_with_sources=lambda value: _search_with_sources(value))
 
     # Run the search the controls describe; with *attach* (a run still running, found
     # by Back), follow that run's search instead of starting it again. *english_choice*:
@@ -6156,30 +5883,23 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 mode = 'Shelfmark'
                 _typed_shelfmark = True
             elif kind == 'text':
-                # Latin script finds nothing in the transcriptions (catalogue plan D6): the
-                # catalogue is searched, said under the count, with the text search one click
-                # away. Once the translations are ready too (the owner, 2026-11-29), the reader
-                # is asked first, unless the Transcriptions choice already reads them --
-                # english_query_route decides; the mode selector stays as it was either way.
+                # Latin script finds nothing in the transcriptions (catalogue plan D6): the catalogue
+                # is searched, said under the count, with the text search one click away -- once the
+                # translations are ready too (the owner, 2026-11-29), the reader is asked first unless
+                # the Transcriptions choice reads them (english_query_route). The mode selector stays.
                 _route_sources = ((sources_select.value or 'all') if (sources_select is not None
                                   and mode not in NO_SOURCES_MODES and not lab_mode.value
                                   and _editions_still_served()) else None)
                 _route = english_query_route(
-                    query, mode, as_text=as_text, catalog_served=_catalog_served,
-                    current_sources=_route_sources,
-                    # Where the Transcriptions choice does not apply (Lab Mode, editions no
-                    # longer served) the translations cannot be read: the catalogue, as before.
+                    query, mode, as_text=as_text, catalog_served=_catalog_served, current_sources=_route_sources,
+                    # Where the choice does not apply (Lab Mode, editions no longer served): the catalogue.
                     translations_ready=_translations_served and _route_sources is not None,
-                    english_choice=english_choice,
-                )
+                    english_choice=english_choice)
                 if _route == 'prompt':
-                    _show_english_query_prompt()
+                    _notice.show_english_query_prompt()
                     return
-                if _route == 'catalog':
-                    mode = 'Catalog'
-                    _typed_latin = True
-                elif _route == 'translations':
-                    _typed_translations_choice = True
+                _typed_latin, _typed_translations_choice = _route == 'catalog', _route == 'translations'
+                mode = 'Catalog' if _typed_latin else mode
 
         # This visitor's variant level and Num Changes, read now: they travel with
         # this search only. The engine's settings object is shared by every visitor
@@ -6353,11 +6073,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _set_btn_visible(printed_filter_btn, False)
         _set_btn_visible(pgp_filter_btn, False)
         _set_btn_visible(scholarly_filter_btn, False)
-        _set_btn_visible(matched_in_filter_btn, False)
+        _matched_in.hide()
         # SEED-026 (smoke round 3): hide the library button during the search too; it is
         # re-revealed at RENDER time (not enrichment time) once results exist.
         _set_btn_visible(library_filter_btn, False)
-        _clear_input_notice()  # the last search's shelfmark note or suggestion
+        _notice.clear()  # the last search's shelfmark note or suggestion
         progress_bar.value = 0
         # Collapse filter panel — chips summarize active filters
         adv_filters_panel.value = False
@@ -6802,7 +6522,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             render_results(results, page=0)
             _ux_first_rows('partial')
             if _typed_shelfmark:
-                _show_shelfmark_notice()
+                _notice.show_shelfmark_notice()
             # Back to this address shows these rows, cut off ("+"), as the page did.
             if search_run.owner is search_state:
                 try:
@@ -7049,22 +6769,22 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         render_results(results, page=0)
         _ux_first_rows('ok' if results else 'zero')
         if _typed_shelfmark:
-            _show_shelfmark_notice()
+            _notice.show_shelfmark_notice()
         elif _typed_latin:
-            _show_catalog_routed_notice()
+            _notice.show_catalog_routed_notice()
             if not results:
                 # Wrong-layout Hebrew (akuo = שלום) is Latin script too: the Hebrew is
                 # offered as before, in the page's own (text) mode.
-                asyncio.ensure_future(_after_delay(0, _offer_layout_suggestion, clean_query,
+                asyncio.ensure_future(_after_delay(0, _notice.offer_layout_suggestion, clean_query,
                                                    mode_select.value, this_generation))
         elif not results and mode in TEXT_MODES:
             # "Did you mean <Hebrew>?" for a query typed on the English layout, else the
             # catalogue's count: beside the rest of the page's work, not before it (each
             # check is one query, off the loop).
-            asyncio.ensure_future(_after_delay(0, _offer_after_empty_text_search, clean_query, mode,
+            asyncio.ensure_future(_after_delay(0, _notice.offer_after_empty_text_search, clean_query, mode,
                                                this_generation))
         if mode == 'Catalog' and results:
-            _show_near_forms((results[0].get('catalogue_search') or {}).get('near_forms') or [])
+            _notice.show_near_forms((results[0].get('catalogue_search') or {}).get('near_forms') or [])
         # SEED-026 (smoke round 3 — BUG A real root cause): reveal the library filter button
         # HERE, at render time, NOT only in _apply_enrichment_to_ui(). The library filter
         # needs no enrichment data (only bool(search_state.results)); enrichment runs later
@@ -7076,12 +6796,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             _update_library_btn()
         except Exception:
             logger.exception("SEED-026: library filter reveal at render time failed (non-fatal)")
-        # The "Matched in" filter needs no enrichment either (its data -- sources/members --
-        # is on every row already): reveal it here too, not only in _apply_enrichment_to_ui().
+        # "Matched in" needs no enrichment either (its data is on every row): revealed here too.
         try:
-            _set_btn_visible(matched_in_filter_btn, offers_matched_in(search_state.results))
-            _update_matched_in_filter_btn()
-            _update_result_filter_menu_counts()
+            _matched_in.reveal()
         except Exception:
             logger.exception("Matched-in filter reveal at render time failed (non-fatal)")
         _t_render = time.perf_counter()
@@ -7127,8 +6844,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             _set_btn_visible(pgp_filter_btn, bool(search_state.transcription_sys_ids))
             _set_btn_visible(scholarly_filter_btn, _scholarly_btn_shown())
             _update_scholarly_filter_btn()
-            _set_btn_visible(matched_in_filter_btn, offers_matched_in(search_state.results))
-            _update_matched_in_filter_btn()
+            _matched_in.reveal(counts=False)
             # BUG-A fix: reveal library button FIRST (before any _update_* calls that might
             # raise). If an exception in _update_pgp_filter_btn/_update_domain_filter_btn/
             # _update_exclude_btn aborts the chain, the button still appears.
@@ -7593,15 +7309,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         filter cascade — otherwise a persisted pgp_filter='only_pgp' restores the
         state but renders unfiltered results (silent inconsistency).
 
-        A fresh search already started (its own generation bump, read at scheduling
-        time below) before this 0.2s timer even fired: there is nothing of a reloaded
-        session left to restore, and running anyway would redundantly re-enrich that
-        search's own rows and re-render over whatever the reader has done with them
-        since (a chip's choice, Toggle Filters' Apply) -- the in-flight _superseded()
-        check below only catches a search that starts WHILE this is already running,
-        not one that beat it to the start line (2026-11-29, found by a test that failed
-        now and then: a result filter's chip followed by Apply Filters raced this and lost
-        the chip's choice).
+        Nothing when a fresh search started before this 0.2s timer fired (2026-11-29): it would
+        re-render over the reader's own choices since (a chip, Toggle Filters' Apply), which the
+        in-flight _superseded() check below does not catch.
         """
         if search_state.search_generation != _restore_scheduled_generation:
             return
@@ -7686,8 +7396,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 _set_btn_visible(pgp_filter_btn, bool(search_state.transcription_sys_ids))
                 _set_btn_visible(scholarly_filter_btn, _scholarly_btn_shown())
                 _update_scholarly_filter_btn()
-                _set_btn_visible(matched_in_filter_btn, offers_matched_in(search_state.results))
-                _update_matched_in_filter_btn()
+                _matched_in.reveal(counts=False)
                 _update_pgp_filter_btn()
                 _update_pgp_filter_chip()
                 _update_result_filter_menu_counts()
@@ -7705,10 +7414,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     # Original behavior: no filters active, raw render preserves pagination.
                     render_results(search_state.results, page=search_state.current_page)
 
-    # Cat-2: deferred enrichment on restore - results container must be mounted. The
-    # generation at scheduling time (before any search has run): read again at the top
-    # of _deferred_transcription_restore so a search that already started before its
-    # 0.2s timer fires is never raced by it (2026-11-29).
+    # Cat-2: deferred enrichment on restore - results container must be mounted. The generation
+    # now, read again when it runs: a search that started meanwhile is never raced (2026-11-29).
     _restore_scheduled_generation = search_state.search_generation
     asyncio.ensure_future(_after_delay(0.2, _deferred_transcription_restore))
 

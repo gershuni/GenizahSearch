@@ -4559,3 +4559,25 @@ What Blau's and Friedman's tabs draw alike for a root's verb stems (2026-11-11).
 
 - **Function** `is_new` / `mark_used` — whether this reader has not used a feature yet, kept per reader (`ui.catalog_search_used`, `ui.title_fuzzy_used`; `/reset-hints` forgets them) (2026-11-18)
 - **Function** `option_slot` — the mode list's option slot that highlights the Catalog item while it reads "New! Catalog (%)". The one-time "New" on /search: the mode list and its Catalog item until the first Catalog search, the Fuzzy search switch ("New! Fuzzy search") in Title mode until it is first used (search.py `_retire_catalog_new`, `_show_near_switch_new`); the desktop's is `GenizahGUI._update_new_feature_marks`
+## desktop/search_sources.py
+
+- The Search tab's Transcriptions choice (editions plan D1, translations plan), moved out of `genizah_app.py` (2026-11-29, `tests/test_size_ratchet.py`). `GenizahGUI`'s methods of these names are these functions (`_refresh_sources_combo = search_sources.refresh_sources_combo`), the window first. Tests: `tests/test_desktop_editions_ui.py`, `tests/test_desktop_layout_suggestion.py`
+- **Constant** `SOURCE_CHOICES` / **Function** `visible_source_choices`, `sources_combo_tooltip` — the combo's rows and tooltip; the two translation rows only while the scholarly transcriptions' index holds them
+- **Function** `refresh_sources_combo`, `update_sources_visibility`, `update_sources_narrowed_style`, `search_sources`, `restore_sources_choice` — the combo kept current, framed while not on All, and the choice a run reads
+- **Function** `route_english_query`, `should_ask_english_query_destination`, `ask_english_query_destination` — an English query: the catalogue records or the translations?
+- **Function** `offer_narrowed_sources`, `with_narrowed_sources_prefix`, `take_sources_link` — a narrowed choice that found nothing offers the other choices as links
+
+## desktop/result_filters.py
+
+- The "Matched in" result filter and the Printed filter's counts (2026-11-29), moved out of `genizah_app.py` the same way. Tests: `tests/test_desktop_matched_in_filter.py`, `tests/test_exclusion_surfaces.py`
+- **Function** `add_matched_in_filter`, `restore_matched_in_choice`, `on_matched_in_changed`, `update_matched_in_visibility`, `matched_in_counts`, `refresh_matched_in_counts`, `matched_in_status_note` — the combo, shown only over results that offer it, with each kind's count
+- **Function** `printed_filter_counts`, `printed_filter_message` — the Printed filter's toast and its count, left off until PrintedBadgeWorker has answered
+
+## web/pages/search_input_notice.py
+
+- **Class** `InputNotice` — the line under the search page's count, moved out of `create_search_page` (2026-11-29): "Searched as a shelfmark", "Searched the catalogue records", the English query's question, the near spellings, and what an empty text search offers ("Did you mean <Hebrew>?", the other Transcriptions choices, the catalogue's count). Tests: `tests/test_web_translations_search.py`, `tests/render_smoke/test_search_box_input_render_smoke.py`
+
+## web/pages/search_result_filters.py
+
+- **Class** `FilterMenus` — the three-way result filters' menus (Prints, PGP, Scholarly transcriptions, "Matched in") with each option's count (2026-11-29). Tests: `tests/test_result_filter_menu_counts.py`
+- **Class** `MatchedInChip` — the "Matched in" chip: chosen, persisted, revealed over results that offer it. Tests: `tests/test_web_matched_in_filter.py`

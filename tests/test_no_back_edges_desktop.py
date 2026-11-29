@@ -117,6 +117,10 @@ DESKTOP_MODULES = [
     "desktop/edition_view.py",
     # 2026-11-18: the search mode combo's rows and the catalogue text search.
     "desktop/catalog_search.py",
+    # 2026-11-29: the Search tab's Transcriptions choice, and its "Matched in" filter and the
+    # Printed filter's counts, kept out of genizah_app.py (tests/test_size_ratchet.py).
+    "desktop/search_sources.py",
+    "desktop/result_filters.py",
 ]
 
 # Compound statement types whose bodies run at import time
