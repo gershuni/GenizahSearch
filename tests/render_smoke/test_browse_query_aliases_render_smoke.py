@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Render-smoke: /browse reads ``q``, ``query`` and ``search`` as the shelfmark (PR 3d).
 
-A server log showed about 45 requests like ``/browse?q=L-G Bib.VII.37``. The page ignored
+A server log showed about 45 requests that put a shelfmark in ``q`` (``/browse?q=L-G Bib.VI.26``). The page ignored
 the name and answered 200 with an empty Browse. Now, when neither ``sys_id`` nor
 ``shelfmark`` is given, the first of ``q``, ``query``, ``search`` that holds a value is the
 shelfmark. ``text`` and ``term`` are not read. ``fl_id`` keeps its place as the page locator.
@@ -20,8 +20,8 @@ import pytest
 from tests.render_smoke.test_ai_listings_render import _run
 from web.state import state
 
-SID = '990053928670205171'
-SHELFMARK = 'L-G Bib.VII.37'
+SID = '990053927650205171'
+SHELFMARK = 'L-G Bib.VI.26'
 CATALOGUE = SimpleNamespace(csv_bank={SID: {'shelfmark': SHELFMARK, 'library_code': 'CUL', 'title': ''}})
 
 

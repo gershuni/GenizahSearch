@@ -24,7 +24,7 @@ PROBE = '<i id=probe>'
 HOSTILE = '</script><i id=probe>"'
 
 CATALOGUE = {
-    SYS: ('L-G Bib.VII.37', 'CUL', 'Bible [Text]', ['L-G Bib.VII.37', 'Ms. Bib. VII 37']),
+    SYS: ('L-G Bib.VI.26', 'CUL', 'Bible [Text]', ['L-G Bib.VI.26', 'Ms. Bib. VI 26']),
     SYS_DATED: ('T-S 12.123', 'CUL', 'A dated letter', ['T-S 12.123']),
     SYS_BARE: ('ENA 2554.1', 'JTS', '', ['ENA 2554.1']),
     SYS_PLACEHOLDER: ('T-S 16.1', 'CUL', '', ['T-S 16.1']),
@@ -62,12 +62,12 @@ def manager(rows=CATALOGUE, loaded=True):
 
 PAGES = {
     SYS: [
-        {'p_num': 1, 'uid': 'IE168665369_P000001_FL168665371',
-         'full_header': f'{SYS}_IE168665369_P000001_FL168665371', 'ie_id': 'IE168665369'},
-        {'p_num': 2, 'uid': 'IE168665369_P000002_FL168665372',
-         'full_header': f'{SYS}_IE168665369_P000002_FL168665372', 'ie_id': 'IE168665369'},
+        {'p_num': 1, 'uid': 'IE168653005_P000001_FL168653008',
+         'full_header': f'{SYS}_IE168653005_P000001_FL168653008', 'ie_id': 'IE168653005'},
+        {'p_num': 2, 'uid': 'IE168653005_P000002_FL168653009',
+         'full_header': f'{SYS}_IE168653005_P000002_FL168653009', 'ie_id': 'IE168653005'},
         # A page whose locator holds no library image id: it gets no image address.
-        {'p_num': 3, 'uid': 'X_PAGE_3', 'full_header': f'{SYS}_X_PAGE_3', 'ie_id': 'IE168665369'},
+        {'p_num': 3, 'uid': 'X_PAGE_3', 'full_header': f'{SYS}_X_PAGE_3', 'ie_id': 'IE168653005'},
     ],
 }
 
@@ -116,29 +116,29 @@ def make_fjms(path, *, drop=()):
     rows = {
         'domains': [(SYS, 'Bible: Texts', 'מקרא', 'Bible: Texts and Translations', None)],
         'catalog': [
-            (SYS, 900374, None, None, None, '-99', None, None, None,
-             'CUL Genizah Research Unit (10/2015) Catalog', None, 2.0, 1.0, None, '18', None, None),
-            (SYS, 5923202, None, None, None, None, None, None, ' [$Bible$]: I Chronicles 3:8 - 15',
-             'Davis II Catalog', None, 2.0, None, '2', '18', 'מקרא [טקסט]', 'Bible [Text]'),
+            (SYS, 682374, None, None, None, '-99', None, None, None,
+             'CUL Genizah Research Unit (10/2015) Catalog', None, 1.0, None, None, '31', None, None),
+            (SYS, 5818202, None, None, None, None, None, None, ' [$Bible$]: Psalms 44:5 - 47:7',
+             'Davis II Catalog', None, 1.0, None, '1', '31', 'מקרא [טקסט]', 'Bible [Text]'),
             (SYS_DATED, 700, 'A letter', None, None, '1150', 'Fustat', None, None,
              'Dated Catalog', None, 1.0, None, None, None, None, None),
             (SYS_PLACEHOLDER, 800, 'Placeholder date', None, None, '-99', None, None, None,
              'Some Catalog', None, None, None, None, None, None, None),
         ],
-        'catalog_running_titles': [(SYS, 5923202, '1 Chronicles 3:8-15', None)],
-        'catalog_sizes': [(SYS, 5923202, 22.7, 28.5, None, None)],
+        'catalog_running_titles': [(SYS, 5818202, 'Psalms 44:5-47:7', None)],
+        'catalog_sizes': [(SYS, 5818202, 23.3, 17.3, None, None)],
         'catalog_fields': [
-            (SYS, 5923202, 'FragmentMaterial', 'Vellum', 'קלף'),
-            (SYS, 5923202, 'TypeOfVocalization', 'Babylonian', 'בבלי'),
-            (SYS, 5923202, 'TypeOfScript', 'Hebrew', 'עברי'),
-            (SYS, 5923202, 'GenizahLanguages', 'Hebrew', 'עברית'),
-            (SYS, 5923202, 'FragmentStatus', 'Rubbed', None),
-            (SYS, 5923202, 'FragmentMaterial', HOSTILE, None),
+            (SYS, 5818202, 'FragmentMaterial', 'Vellum', 'קלף'),
+            (SYS, 5818202, 'TypeOfVocalization', 'Babylonian', 'בבלי'),
+            (SYS, 5818202, 'TypeOfScript', 'Hebrew', 'עברי'),
+            (SYS, 5818202, 'GenizahLanguages', 'Hebrew', 'עברית'),
+            (SYS, 5818202, 'FragmentStatus', 'Rubbed', None),
+            (SYS, 5818202, 'FragmentMaterial', HOSTILE, None),
         ],
         'catalog_free_desc': [(SYS, 1, 'Simple Babylonian vocalisation.',
                                'CUL Genizah Research Unit (10/2015) Catalog', None)],
-        'catalog_full_texts': [(SYS, 2, 'Vellum; 22.7cm. x 28.5cm.; 2 columns; 18 lines.')],
-        'catalog_textual_frames': [(SYS, 5923202, None, '[Bible]: I Chronicles 3:8 - 15')],
+        'catalog_full_texts': [(SYS, 2, 'Vellum; 23.3cm. x 17.3cm.; 1 column; 31 lines.')],
+        'catalog_textual_frames': [(SYS, 5818202, None, '[Bible]: Psalms 44:5 - 47:7')],
         'bibliography': [(SYS, 'Zeitschrift fur die alttestamentliche Wissenschaft', None, 'ZAW',
                           'plate 69', '113-137', None, '1928, 46', 'Discussion', None, None,
                           'Die hebraischen Bibelhandschriften aus Babylonien', 'Kahle, Paul', None, None)],
@@ -189,8 +189,8 @@ def make_nli(path, *, drop=()):
         conn.execute("CREATE TABLE nli_images (NLI_AlmaId TEXT, FGPImageNumberId TEXT, FGPNumber TEXT, "
                      "ImageName TEXT, ImageSourceName TEXT, Shelfmark TEXT)")
         conn.executemany("INSERT INTO nli_images VALUES (?,?,?,?,?,?)", [
-            (SYS, '490066', 'C90066', 'West_Coll_BIB_VII_37__L1F0B0S1', 'WJ_1', 'L-G Bib.VII.37'),
-            (SYS, '490067', 'C90067', 'West_Coll_BIB_VII_37__L1F0B0S2', 'WJ_2', 'L-G Bib.VII.37'),
+            (SYS, '490066', 'C90066', 'West_Coll_BIB_VI_26__L1F0B0S1', 'WJ_1', 'L-G Bib.VI.26'),
+            (SYS, '490067', 'C90067', 'West_Coll_BIB_VI_26__L1F0B0S2', 'WJ_2', 'L-G Bib.VI.26'),
         ])
     # The other libraries' tables (shared/library_manifests.py): CUDL has the dated record.
     if 'cambridge_manifests' not in drop:

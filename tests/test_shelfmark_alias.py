@@ -20,7 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 CSV_PATH = REPO_ROOT / "libraries.csv"
 MODULE_PATH = REPO_ROOT / "shared" / "shelfmark_alias.py"
 
-SAMPLE_SYS_ID = "990053928670205171"  # stored as `L-G Bib.VII.37`
+SAMPLE_SYS_ID = "990053927650205171"  # stored as `L-G Bib.VI.26`
 
 
 @pytest.fixture(scope="module")
@@ -48,28 +48,28 @@ def names(catalogue, shelfmark):
     return catalogue["by_key"].get(normalize_shelfmark(shelfmark), set())
 
 
-# --- The spellings in the server log that the plan marks "yes" -------------------------------
+# --- The loose spellings, in the classes the plan marks "yes" --------------------------------
 
-LOGGED_ALIAS_SPELLINGS = [
+LOOSE_SPELLINGS = [
     # an Arabic numeral for the volume (the most used wrong form)
-    "L-G Bib. 7.37",
-    "L-G Bib 7 37",
-    "L-G Bib. 7/37",
-    "L-G Bib. 7 37",
-    "L-G Bib.7.37",
-    "L-G Bib/7/37",
+    "L-G Bib. 6.26",
+    "L-G Bib 6 26",
+    "L-G Bib. 6/26",
+    "L-G Bib. 6 26",
+    "L-G Bib.6.26",
+    "L-G Bib/6/26",
     # the series word written out
-    "L-G Bible 7.37",
-    "L-G Bible VII 37",
+    "L-G Bible 6.26",
+    "L-G Bible VI 26",
     # the collection written out
-    "Lewis-Gibson Bible 7.37",
+    "Lewis-Gibson Bible 6.26",
     # Cambridge's classmark id
-    "MS-LG-BIBLE-00007-00037",
+    "MS-LG-BIBLE-00006-00026",
 ]
 
 
-@pytest.mark.parametrize("spelling", LOGGED_ALIAS_SPELLINGS)
-def test_logged_spelling_reaches_the_sample_manuscript(catalogue, spelling):
+@pytest.mark.parametrize("spelling", LOOSE_SPELLINGS)
+def test_loose_spelling_reaches_the_sample_manuscript(catalogue, spelling):
     candidates = alias_candidates(spelling)
     assert candidates, f"{spelling!r} gave no candidate"
     stored = {normalize_shelfmark(form) for form in catalogue["calls"][SAMPLE_SYS_ID]}
@@ -83,19 +83,19 @@ def test_logged_spelling_reaches_the_sample_manuscript(catalogue, spelling):
 
 
 @pytest.mark.parametrize("spelling", [
-    "Lewis-Gibson Bib. VII 37",   # the plan's example of the collection class
-    "Lewis Gibson Bible 7.37",
-    "lewis-gibson bible 7.37",
-    "LG Bible 7.37",
+    "Lewis-Gibson Bib. VI 26",   # the plan's example of the collection class
+    "Lewis Gibson Bible 6.26",
+    "lewis-gibson bible 6.26",
+    "LG Bible 6.26",
 ])
 def test_collection_written_out_or_short(catalogue, spelling):
-    assert alias_candidates(spelling) == ("L-G Bib. VII 37",)
-    assert names(catalogue, "L-G Bib. VII 37") == {SAMPLE_SYS_ID}
+    assert alias_candidates(spelling) == ("L-G Bib. VI 26",)
+    assert names(catalogue, "L-G Bib. VI 26") == {SAMPLE_SYS_ID}
 
 
 def test_classmark_id_is_written_as_the_catalogue_does():
-    assert alias_candidates("MS-LG-BIBLE-00007-00037") == ("L-G Bib. VII 37",)
-    assert alias_candidates("ms-lg-bible-00007-00037") == ("L-G Bib. VII 37",)
+    assert alias_candidates("MS-LG-BIBLE-00006-00026") == ("L-G Bib. VI 26",)
+    assert alias_candidates("ms-lg-bible-00006-00026") == ("L-G Bib. VI 26",)
 
 
 # --- Every series of the rule, each on a real record ------------------------------------------
@@ -128,27 +128,27 @@ def test_each_series_reaches_its_record(catalogue, spelling, expected, sys_id):
 # --- Nothing for a partial shelfmark, a guess, or another collection --------------------------
 
 @pytest.mark.parametrize("query", [
-    "L-G Bib.737",
-    "L-G Bib. 7.3.7",
-    "737",
+    "L-G Bib.626",
+    "L-G Bib. 6.2.6",
+    "626",
     "L-G Bib",
-    "T-S Ar.7.37",
+    "T-S Ar.6.26",
     "T-S AS 31.1",
     "T-S AS 3.11",
     "ARAB-YEVR 260",
     "",
-    # more partials and guesses from the log
-    "L-G Bible 7",
-    "L-G Bib 37",
-    "L-G Bib. 737",
-    "L-G Bible 737",
-    "L-G Bib. VII 3.7",
-    "L-G Bib.VII.7.37",
+    # more partials and near spellings
+    "L-G Bible 6",
+    "L-G Bib 26",
+    "L-G Bib. 626",
+    "L-G Bible 626",
+    "L-G Bib. VI 2.6",
+    "L-G Bib.VI.6.26",
     "Lewis-Gibson",
-    "Bible 7.37",
-    "West. Coll. Bib.VII.37",
-    "Wm. Bibl. VII 37",
-    "MS-LG-BIBLE-00007",
+    "Bible 6.26",
+    "West. Coll. Bib.VI.26",
+    "Wm. Bibl. VI 26",
+    "MS-LG-BIBLE-00006",
 ])
 def test_no_candidates(query):
     assert alias_candidates(query) == ()
@@ -161,10 +161,10 @@ def test_no_candidates_for_none_or_blank():
 
 @pytest.mark.parametrize("query", [
     pytest.param("L-G Bible " + "9" * 5000 + ".1", id="volume-5000-digits"),
-    pytest.param("L-G Bible 7." + "9" * 5000, id="number-5000-digits"),
+    pytest.param("L-G Bible 6." + "9" * 5000, id="number-5000-digits"),
     pytest.param("MS-LG-BIBLE-" + "0" * 5000 + "7-00037", id="classmark-volume-5001-digits"),
-    pytest.param("MS-LG-BIBLE-00007-" + "9" * 5000, id="classmark-number-5000-digits"),
-    pytest.param("L-G Bible 7.1234567890", id="number-10-digits"),
+    pytest.param("MS-LG-BIBLE-00006-" + "9" * 5000, id="classmark-number-5000-digits"),
+    pytest.param("L-G Bible 6.1234567890", id="number-10-digits"),
 ])
 def test_overlong_numbers_give_nothing(query):
     """A number longer than any shelfmark's is no shelfmark: no candidate, and no error (an
@@ -175,11 +175,11 @@ def test_overlong_numbers_give_nothing(query):
 @pytest.mark.parametrize("query", [
     "L-G Bible 9.1",          # Bib. has volumes I-VII
     "L-G Bible VIII 1",
-    "L-G Bib. 0.37",
+    "L-G Bib. 0.26",
     "L-G Talmud 3.5",         # Talm. has I-II
     "L-G Arabic 3.5",         # Ar. has I-II
     "L-G Liturgy 4.5",        # Lit. has I-III
-    "L-G Bible IIII 37",      # not a Roman numeral the catalogue writes
+    "L-G Bible IIII 26",      # not a Roman numeral the catalogue writes
     "MS-LG-BIBLE-00009-00001",
     "L-G Misc 1.5",           # Misc. and Glass have no volumes
     "L-G Glass 1.2",
@@ -190,7 +190,7 @@ def test_volume_outside_the_series_gives_nothing(query):
 
 # --- An alias never changes which manuscript is meant -----------------------------------------
 
-@pytest.mark.parametrize("stored", ["L-G Bib. V 37", "L-G Bib.VII.37"])
+@pytest.mark.parametrize("stored", ["L-G Bib. V 26", "L-G Bib.VI.26"])
 def test_a_stored_spelling_names_no_other_manuscript(catalogue, stored):
     meant = names(catalogue, stored)
     assert meant, f"{stored!r} is no longer in the catalogue"
@@ -211,7 +211,7 @@ def test_no_stored_call_number_is_rewritten(catalogue):
     assert not rewritten, f"{len(rewritten)} stored call numbers rewritten, e.g. {list(rewritten.items())[:5]}"
 
 
-@pytest.mark.parametrize("query", LOGGED_ALIAS_SPELLINGS + [c[0] for c in SERIES_CASES])
+@pytest.mark.parametrize("query", LOOSE_SPELLINGS + [c[0] for c in SERIES_CASES])
 def test_a_candidate_is_never_the_query_again(query):
     own = normalize_shelfmark(query)
     assert all(normalize_shelfmark(c) != own for c in alias_candidates(query))

@@ -77,7 +77,7 @@ def test_every_group_keeps_the_other_rules(robots, agent):
     for path in ('/api/search', '/admin', '/auth/login', '/profile', '/settings',
                  '/corrections', '/lists', '/reset-hints'):
         assert not parser.can_fetch(agent, path), (agent, path)
-    assert parser.can_fetch(agent, '/browse?sys_id=990053928670205171')
+    assert parser.can_fetch(agent, '/browse?sys_id=990053927650205171')
     assert parser.can_fetch(agent, '/')
 
 

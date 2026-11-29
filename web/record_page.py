@@ -285,7 +285,7 @@ def _record_href(sys_id: str) -> str:
 
 
 def page_label(p_num, volume) -> str:
-    """'Page 1, volume IE168665369': one transcribed page, as the record lists it."""
+    """'Page 1, volume IE168653005': one transcribed page, as the record lists it."""
     return f'Page {p_num}' + (f', volume {volume}' if volume else '')
 
 

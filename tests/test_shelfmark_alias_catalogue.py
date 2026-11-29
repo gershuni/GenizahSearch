@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
 """A loose shelfmark resolves, on the real catalogue (AI traffic PR 3b).
 
-The sample is `L-G Bib.VII.37` (sys_id 990053928670205171), which an agent asked for as
-`L-G Bible 7.37`, `L-G Bib. 7.37`, `Lewis-Gibson Bible 7.37` and `MS-LG-BIBLE-00007-00037`,
-and found nothing. Here 41 spellings of it, in the classes the plan measured, are looked up
+The sample is `L-G Bib.VI.26` (sys_id 990053927650205171), which `L-G Bible 6.26`,
+`L-G Bib. 6.26`, `Lewis-Gibson Bible 6.26` and `MS-LG-BIBLE-00006-00026` did not find. Here 41 spellings of it, in the classes the plan measured, are looked up
 with the alias step and without it, through ``web/services.py::resolve_shelfmark`` (the plain
 record page) and ``GenizahService.search_by_shelfmark`` (Browse, Joins Lab): an input that
 resolves today keeps its answer, and only the alias classes change.
@@ -21,44 +20,44 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from tests.shelfmark_corpus import MIN_ROWS, load_real_manager
-from tests.test_shelfmark_alias import LOGGED_ALIAS_SPELLINGS
+from tests.test_shelfmark_alias import LOOSE_SPELLINGS
 from web.state import state
 
-SID = '990053928670205171'
-SPELLING = 'L-G Bib. VII 37'
-V_37 = '990053927170205171'          # `L-G Bib. V 37`: a real manuscript, not the sample
-T_S_AR_7_37 = '990051257460205171'   # `T-S Ar.7.37`: its own manuscript
+SID = '990053927650205171'
+SPELLING = 'L-G Bib. VI 26'
+V_37 = '990053927060205171'          # `L-G Bib. V 26`: a real manuscript, not the sample
+T_S_AR_7_37 = '990051257000205171'   # `T-S Ar.6.26`: its own manuscript
 
 # Spelling -> what it gives with the alias on: 'today' (it resolves to the sample today and
 # must keep that answer), 'alias' (it resolves to the sample by the alias), or 'unchanged'
 # (it does not name the sample, today or now).
 SPELLINGS = {
     # stored forms
-    'L-G Bib.VII.37': 'today', 'Ms. Bib. VII 37': 'today',
+    'L-G Bib.VI.26': 'today', 'Ms. Bib. VI 26': 'today',
     # dots, spaces, commas, case, `LG`
-    'l-g bib vii 37': 'today', 'L-G Bib. VII/37': 'today', 'L-G Bib VII 37': 'today',
-    'L-G Bib. VII 37': 'today', 'L-G Bib.VII 37': 'today', 'L-G, Bib. VII, 37': 'today',
-    'LG Bib.VII.37': 'today', 'L-G BIB. VII. 37': 'today', 'l-g bib.vii.37': 'today',
+    'l-g bib vi 26': 'today', 'L-G Bib. VI/26': 'today', 'L-G Bib VI 26': 'today',
+    'L-G Bib. VI 26': 'today', 'L-G Bib.VI 26': 'today', 'L-G, Bib. VI, 26': 'today',
+    'LG Bib.VI.26': 'today', 'L-G BIB. VI. 26': 'today', 'l-g bib.vi.26': 'today',
     # a library's short name in front
-    'CUL L-G Bib. VII 37': 'today', 'Cambridge L-G Bib.VII.37': 'today',
-    'Cambridge University Library L-G Bib. VII 37': 'today',
+    'CUL L-G Bib. VI 26': 'today', 'Cambridge L-G Bib.VI.26': 'today',
+    'Cambridge University Library L-G Bib. VI 26': 'today',
     # the series word written out
-    'L-G Bible VII 37': 'alias', 'L-G Bible VII.37': 'alias', 'L-G Bible. VII 37': 'alias',
+    'L-G Bible VI 26': 'alias', 'L-G Bible VI.26': 'alias', 'L-G Bible. VI 26': 'alias',
     # an Arabic numeral for the volume
-    'L-G Bib. 7.37': 'alias', 'L-G Bib 7 37': 'alias', 'L-G Bib. 7/37': 'alias', 'L-G Bib. 7 37': 'alias',
-    'L-G Bib.7.37': 'alias', 'L-G Bib/7/37': 'alias',
+    'L-G Bib. 6.26': 'alias', 'L-G Bib 6 26': 'alias', 'L-G Bib. 6/26': 'alias', 'L-G Bib. 6 26': 'alias',
+    'L-G Bib.6.26': 'alias', 'L-G Bib/6/26': 'alias',
     # the collection written out
-    'Lewis-Gibson Bib. VII 37': 'alias', 'Lewis Gibson Bib. VII 37': 'alias', 'Lewis-Gibson Bib.VII.37': 'alias',
+    'Lewis-Gibson Bib. VI 26': 'alias', 'Lewis Gibson Bib. VI 26': 'alias', 'Lewis-Gibson Bib.VI.26': 'alias',
     # two or three of those together
-    'L-G Bible 7.37': 'alias', 'Lewis-Gibson Bible 7.37': 'alias', 'Lewis Gibson Bible 7.37': 'alias',
-    'lewis-gibson bible 7.37': 'alias', 'LG Bible 7.37': 'alias', 'Lewis-Gibson Bible VII 37': 'alias',
+    'L-G Bible 6.26': 'alias', 'Lewis-Gibson Bible 6.26': 'alias', 'Lewis Gibson Bible 6.26': 'alias',
+    'lewis-gibson bible 6.26': 'alias', 'LG Bible 6.26': 'alias', 'Lewis-Gibson Bible VI 26': 'alias',
     # Cambridge's classmark id
-    'MS-LG-BIBLE-00007-00037': 'alias', 'ms-lg-bible-00007-00037': 'alias',
+    'MS-LG-BIBLE-00006-00026': 'alias', 'ms-lg-bible-00006-00026': 'alias',
     # a library's name in front of a loose spelling
-    'CUL L-G Bible 7.37': 'alias',
-    # from the log, and not the sample: text-search spellings, guesses, a wrong volume
-    'West. Coll. Bib.VII.37': 'unchanged', 'Wm. Bibl. VII 37': 'unchanged', 'L-G Bib.737': 'unchanged',
-    'L-G Bib. 7.3.7': 'unchanged', '737': 'unchanged', 'L-G Bib. V 37': 'unchanged',
+    'CUL L-G Bible 6.26': 'alias',
+    # not the sample: text-search spellings, guesses, a wrong volume
+    'West. Coll. Bib.VI.26': 'unchanged', 'Wm. Bibl. VI 26': 'unchanged', 'L-G Bib.626': 'unchanged',
+    'L-G Bib. 6.2.6': 'unchanged', '626': 'unchanged', 'L-G Bib. V 26': 'unchanged',
 }
 
 
@@ -116,18 +115,18 @@ def test_each_spelling_with_the_alias_on(real, monkeypatch, text):
 def test_the_three_controls_answer_as_today(real, monkeypatch):
     """A wrong volume that names a real manuscript keeps it; a partial shelfmark stays
     unresolved; another collection's Arabic volume keeps its own manuscript."""
-    v37, v37_browse = _both('L-G Bib. V 37')
+    v37, v37_browse = _both('L-G Bib. V 26')
     assert _shape(v37) == ('exact', [V_37], 1) and [m.sys_id for m in v37_browse[0]] == [V_37]
-    partial, _ = _both('L-G Bib.737')
+    partial, _ = _both('L-G Bib.626')
     assert partial.kind == 'none'
-    ar, ar_browse = _both('T-S Ar.7.37')
+    ar, ar_browse = _both('T-S Ar.6.26')
     assert _shape(ar) == ('exact', [T_S_AR_7_37], 1) and [m.sys_id for m in ar_browse[0]] == [T_S_AR_7_37]
 
 
 def test_the_classmark_id_comes_from_the_alias_step(real):
     from web.services import resolve_shelfmark
-    assert real.resolve_catalog_form('MS-LG-BIBLE-00007-00037')['total'] == 0
-    match = resolve_shelfmark('MS-LG-BIBLE-00007-00037')
+    assert real.resolve_catalog_form('MS-LG-BIBLE-00006-00026')['total'] == 0
+    match = resolve_shelfmark('MS-LG-BIBLE-00006-00026')
     assert (match.kind, match.spelling) == ('alias', SPELLING)
 
 
@@ -162,7 +161,7 @@ def test_several_by_the_alias_are_the_stored_spellings_list(real, monkeypatch):
         GenizahService().search_by_shelfmark('L-G Talm. II 71', limit=50)
 
 
-@pytest.mark.parametrize('text', LOGGED_ALIAS_SPELLINGS)
+@pytest.mark.parametrize('text', LOOSE_SPELLINGS)
 def test_the_record_page_opens_the_sample(real, text):
     from web.record_page import RecordPool, register_record_routes
     pool = RecordPool(places=4)
@@ -177,10 +176,10 @@ def test_the_record_page_opens_the_sample(real, text):
     assert response.headers['location'] == f'/manuscript/{SID}'
 
 
-@pytest.mark.parametrize('text, searched_as', [(t, SPELLING) for t in LOGGED_ALIAS_SPELLINGS] + [
-    ('CUL L-G Bib. VII 37', 'L-G Bib. VII 37'),
-    ('Cambridge L-G Bib.VII.37', 'L-G Bib.VII.37'),
-    ('CUL L-G Bible 7.37', SPELLING),
+@pytest.mark.parametrize('text, searched_as', [(t, SPELLING) for t in LOOSE_SPELLINGS] + [
+    ('CUL L-G Bib. VI 26', 'L-G Bib. VI 26'),
+    ('Cambridge L-G Bib.VI.26', 'L-G Bib.VI.26'),
+    ('CUL L-G Bible 6.26', SPELLING),
 ])
 def test_the_api_retry_spelling_and_what_its_search_finds(real, text, searched_as):
     """The spelling the API's Shelfmark search tries again with, the manuscripts it is bound
@@ -211,8 +210,8 @@ def test_a_library_prefix_retry_is_bound_to_what_the_resolver_names(real, text, 
     assert len(named) <= 3
 
 
-@pytest.mark.parametrize('text', ['L-G Bib.VII.37', 'L-G Bib. V 37', 'T-S Ar.7.37', 'L-G Bib.737', '737',
-                                  'West. Coll. Bib.VII.37'])
+@pytest.mark.parametrize('text', ['L-G Bib.VI.26', 'L-G Bib. V 26', 'T-S Ar.6.26', 'L-G Bib.626', '626',
+                                  'West. Coll. Bib.VI.26'])
 def test_no_api_retry_spelling_where_no_rule_applies(real, text):
     from web.services import shelfmark_search_retry
     assert shelfmark_search_retry(text) is None

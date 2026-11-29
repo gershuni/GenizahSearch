@@ -141,8 +141,8 @@ def test_the_visible_text_is_the_apis_text_with_the_automatic_transcriptions_cre
     assert MIDRASH_CREDIT_LINES[0].split('http')[0].strip() in text
     assert PGP_HEADING not in text and CUT not in text and NO_TEXT not in text
     # The page's label and the manuscript's shelfmark, with a link back to its record.
-    assert 'L-G Bib.VII.37' in text and 'Page 1, volume IE168665369' in text
-    assert f'<a href="/manuscript/{fx.SYS}">L-G Bib.VII.37</a> (system number {fx.SYS})' in page.text
+    assert 'L-G Bib.VI.26' in text and 'Page 1, volume IE168653005' in text
+    assert f'<a href="/manuscript/{fx.SYS}">L-G Bib.VI.26</a> (system number {fx.SYS})' in page.text
     assert page.headers['cache-control'] == 'no-store'
     assert page.headers['x-robots-tag'] == 'noindex, noarchive'
     assert '<html lang="en">' in page.text and '<meta name="robots" content="noindex">' in page.text
@@ -176,7 +176,7 @@ def test_a_page_of_another_manuscript_is_never_shown(monkeypatch, pool):
     route refuses it."""
     from web.services import get_service
     service = get_service()
-    other = service.get_browse_page_by_fl('FL168665371', sys_id=fx.SYS)
+    other = service.get_browse_page_by_fl('FL168653008', sys_id=fx.SYS)
     assert (other.uid, other.sys_id) == (fx.P1, fx.SYS)
     monkeypatch.setattr(service, 'get_browse_page_by_fl', lambda *a, **k: other)
     with _client(pool) as client:
@@ -356,7 +356,7 @@ def test_the_links_onward(pool):
         page = client.get(page_path(fx.SYS, fx.P1))
     html = page.text
     assert f'/api/browse?sys_id={fx.SYS}&amp;uid={fx.P1}' in html
-    assert f'/browse?sys_id={fx.SYS}&amp;fl_id=168665371&amp;volume_ie=IE168665369&amp;page=1' in html
+    assert f'/browse?sys_id={fx.SYS}&amp;fl_id=168653008&amp;volume_ie=IE168653005&amp;page=1' in html
     assert f'/api/nli_image_by_sysid/{fx.SYS}?page=0' in html
     assert '/api/nli_image/' not in html     # never the locator's FL id: NLI may no longer know it
     assert 'other scholarly editions' in visible(html)
@@ -382,9 +382,9 @@ def _image_hrefs(html):
 
 
 def test_a_pages_image_is_its_place_in_its_volume_never_its_fl_id(monkeypatch, pool):
-    """NLI renumbers its images: a locator's FL id can name an image NLI no longer has (its
-    manifest for L-G Bib.VII.37 listed FL168665374-5 on 2026-11-28, the locators FL168665371-2),
-    and /api/nli_image/<FL> then answers "Image not found". The link asks for the image by the
+    """NLI renumbers its images: a locator's FL id can name an image NLI no longer has (none of
+    93 sampled locators' ids was in NLI's manifests on 2026-11-28), and /api/nli_image/<FL> then
+    answers "Image not found". The link asks for the image by the
     place the locator names -- its P number in its own volume's manifest -- as Browse does."""
     _two_volumes(monkeypatch)
     expected = {fx.A1: f'/api/nli_image_by_sysid/{fx.SYS_VOLUMES}?page=0',

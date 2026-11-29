@@ -24,8 +24,8 @@ import pytest
 from tests.render_smoke.test_ai_listings_render import _run
 from web.state import state
 
-SID = '990053928670205171'
-SHELFMARK = 'L-G Bib.VII.37'
+SID = '990053927650205171'
+SHELFMARK = 'L-G Bib.VI.26'
 CATALOGUE = SimpleNamespace(csv_bank={SID: {'shelfmark': SHELFMARK, 'library_code': 'CUL', 'title': ''}})
 JSON_LD = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.DOTALL)
 

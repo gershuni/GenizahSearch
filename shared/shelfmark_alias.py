@@ -1,9 +1,9 @@
 """Shelfmark aliases: the exact spellings worth trying for a loosely written shelfmark.
 
-An agent asked for the manuscript stored as `L-G Bib.VII.37` as `L-G Bible 7.37` (the holding
-library's own way of writing it), `Lewis-Gibson Bible 7.37` and `MS-LG-BIBLE-00007-00037`, and
-the resolver found nothing for any of them. `alias_candidates(query)` rewrites such a spelling
-into the catalogue's: `L-G Bib. VII 37`.
+The manuscript the catalogue stores as `L-G Bib.VI.26` is also written `L-G Bible 6.26` (the
+holding library's own way of writing it), `Lewis-Gibson Bible 6.26` and
+`MS-LG-BIBLE-00006-00026`, and the resolver found nothing for any of them. `alias_candidates(query)` rewrites such a spelling
+into the catalogue's: `L-G Bib. VI 26`.
 
 What an alias may do, and what it may not:
 
@@ -11,12 +11,12 @@ What an alias may do, and what it may not:
   only renames parts of a shelfmark (the collection, the series word, the volume's numeral) into
   the words the catalogue uses for the same thing. A spelling that already names a manuscript
   is never rewritten into another: a stored spelling gives no candidates at all, so
-  `L-G Bib. V 37` keeps its own answer.
+  `L-G Bib. V 26` keeps its own answer.
 * **This module only proposes spellings.** It does not know whether a candidate exists. The
   caller looks each candidate up with the resolver, exactly, and takes only an exact answer;
   a candidate the catalogue does not hold is dropped there. Nothing here reads the catalogue.
 * **Only a complete shelfmark is rewritten:** collection, series, volume and number. A partial
-  one (`L-G Bib`), one that fits no rule (`T-S Ar.7.37`, `L-G Bib.737`), or a volume the series
+  one (`L-G Bib`), one that fits no rule (`T-S Ar.6.26`, `L-G Bib.626`), or a volume the series
   does not have (`L-G Bible 9.1`) gives no candidates.
 * **Pure:** standard library only, no I/O, no state. `normalize_shelfmark` and every stored key
   are unchanged.
@@ -53,7 +53,7 @@ class CollectionRule:
 
     `stored` is the collection as the catalogue writes it (`L-G`); `names` is a regular
     expression for the ways it may be written (the stored one among them); `classmark` is the
-    collection's code in Cambridge's classmark ids (`MS-LG-BIBLE-00007-00037`), or None.
+    collection's code in Cambridge's classmark ids (`MS-LG-BIBLE-00006-00026`), or None.
     """
 
     name: str
@@ -120,7 +120,7 @@ def _loose_pattern(rule: CollectionRule) -> re.Pattern[str]:
 def _classmark_pattern(rule: CollectionRule) -> re.Pattern[str] | None:
     if rule.classmark is None:
         return None
-    # MS-LG-BIBLE-00007-00037: the volume and the number zero-padded.
+    # MS-LG-BIBLE-00006-00026: the volume and the number zero-padded.
     return re.compile(
         rf"^\s*ms-{rule.classmark}-(?P<series>[a-z]+)-(?P<volume>{_DIGITS})-(?P<number>{_DIGITS})\s*$",
         _FLAGS,

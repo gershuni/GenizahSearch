@@ -1,13 +1,13 @@
 ## [Unreleased] -- Lewis-Gibson shelfmarks as libraries write them: the alias rules (web, branch `claude/pr3b-alias-rules-fd7279`)
 
 The new `shared/shelfmark_alias.py` turns a loosely written shelfmark into the catalogue's
-spelling. Its first rule is for the Lewis-Gibson collection: `L-G Bible 7.37` (the holding
-library's own form), `L-G Bib. 7.37`, `Lewis-Gibson Bible 7.37` and Cambridge's classmark id
-`MS-LG-BIBLE-00007-00037` all become `L-G Bib. VII 37`. Today none of them finds the manuscript.
+spelling. Its first rule is for the Lewis-Gibson collection: `L-G Bible 6.26` (the holding
+library's own form), `L-G Bib. 6.26`, `Lewis-Gibson Bible 6.26` and Cambridge's classmark id
+`MS-LG-BIBLE-00006-00026` all become `L-G Bib. VI 26`. Today none of them finds the manuscript.
 
 - An alias changes how a shelfmark is written, never which manuscript is meant. A spelling the
-  catalogue already holds is not rewritten, so `L-G Bib. V 37` keeps its own record.
-- Only a complete shelfmark is rewritten, and only to a volume its series has: `L-G Bib.737`,
+  catalogue already holds is not rewritten, so `L-G Bib. V 26` keeps its own record.
+- Only a complete shelfmark is rewritten, and only to a volume its series has: `L-G Bib.626`,
   `L-G Bib` and `L-G Bible 9.1` give nothing.
 - The module only proposes spellings; each is to be checked against the resolver, exactly.
 

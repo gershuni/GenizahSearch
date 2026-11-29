@@ -27,7 +27,7 @@ from web.browse_head import (
     tag_sys_id,
 )
 
-SID = '990053928670205171'
+SID = '990053927650205171'
 OPEN, CLOSE = '<script type="application/ld+json">\n', '\n</script>'
 
 HOSTILE = [
@@ -35,7 +35,7 @@ HOSTILE = [
     '<!-- <script>',
     'a & b < c > d',
     'quote " backslash ' + chr(92) + ' newline \n tab \t',
-    'L-G Bib.VII.37',
+    'L-G Bib.VI.26',
     'כתב יד "מקרא" <תפילה>',
     'line' + chr(0x2028) + 'separator',
 ]
@@ -52,13 +52,13 @@ def test_a_whole_corpus_system_number_is_accepted(value):
 
 
 @pytest.mark.parametrize('value', [
-    None, '', 0, 990053928670205171,
+    None, '', 0, 990053927650205171,
     '97' + '1' * 16,                      # "My Library": never on the website
     '99', '9912345',                      # too short
     ' ' + SID, SID + ' ', SID + '\n',     # the whole value, nothing around it
     SID + '"><i id=x>', SID + '</script>', 'x' + SID, SID + 'a',
     '99"><i id=x>', '99</script><i id=x>',
-    'L-G Bib.VII.37',
+    'L-G Bib.VI.26',
 ])
 def test_anything_else_is_refused(value):
     assert tag_sys_id(value) is None
@@ -81,17 +81,17 @@ def test_the_angle_bracket_becomes_its_json_escape():
 
 
 def test_the_breadcrumb_names_the_manuscript_and_its_address():
-    data = breadcrumb_data('L-G Bib.VII.37', SID, 'https://example.org')
+    data = breadcrumb_data('L-G Bib.VI.26', SID, 'https://example.org')
     last = data['itemListElement'][-1]
     assert data['@type'] == 'BreadcrumbList'
     assert [item['position'] for item in data['itemListElement']] == [1, 2, 3]
-    assert last['name'] == 'L-G Bib.VII.37'
+    assert last['name'] == 'L-G Bib.VI.26'
     assert last['item'] == f'https://example.org/browse?sys_id={SID}'
 
 
 def test_the_manuscript_names_its_library_only_when_it_is_known():
-    known = manuscript_data('L-G Bib.VII.37', SID, 'https://example.org', 'Cambridge University Library')
-    unknown = manuscript_data('L-G Bib.VII.37', SID, 'https://example.org')
+    known = manuscript_data('L-G Bib.VI.26', SID, 'https://example.org', 'Cambridge University Library')
+    unknown = manuscript_data('L-G Bib.VI.26', SID, 'https://example.org')
     assert known['@type'] == 'Manuscript' and known['identifier'] == SID
     assert known['url'] == f'https://example.org/browse?sys_id={SID}'
     assert known['holdingArchive'] == {'@type': 'ArchiveOrganization', 'name': 'Cambridge University Library'}
@@ -102,8 +102,8 @@ def test_the_manuscript_names_its_library_only_when_it_is_known():
 
 SITE = 'https://example.org'
 PROBE = '<i id=probe>'
-ROW = {'shelfmark': 'L-G Bib.VII.37', 'title': 'Bible: I Chronicles 3', 'library_code': 'CUL',
-       'oxford_part_id': '', 'call_numbers_raw': ['L-G Bib.VII.37', 'Ms. Bib. VII 37', 'L-G Bib. VII 37']}
+ROW = {'shelfmark': 'L-G Bib.VI.26', 'title': 'Bible: Psalms 44', 'library_code': 'CUL',
+       'oxford_part_id': '', 'call_numbers_raw': ['L-G Bib.VI.26', 'Ms. Bib. VI 26', 'L-G Bib. VI 26']}
 
 
 def test_the_paths_are_the_record_pages_own():
@@ -112,13 +112,13 @@ def test_the_paths_are_the_record_pages_own():
     assert record_path(SID) == record_page._record_href(SID) == f'/manuscript/{SID}'
 
 
-@pytest.mark.parametrize('sys_id,shelfmark', [(SID, None), (SID, ''), (SID, 'L-G Bib.VII.37'),
+@pytest.mark.parametrize('sys_id,shelfmark', [(SID, None), (SID, ''), (SID, 'L-G Bib.VI.26'),
                                               (SID, 'X</script>' + PROBE)])
 def test_a_system_number_has_its_record(sys_id, shelfmark):
     assert plain_page_path(sys_id, shelfmark) == f'/manuscript/{SID}'
 
 
-@pytest.mark.parametrize('shelfmark', ['L-G Bib.VII.37', '  T-S 12.123 ', 'X</script>' + PROBE + '"',
+@pytest.mark.parametrize('shelfmark', ['L-G Bib.VI.26', '  T-S 12.123 ', 'X</script>' + PROBE + '"',
                                        '"><i id=probe>', "a'b&c=d?e#f/g+h%20", 'כתב יד 7'])
 def test_a_shelfmark_alone_is_looked_up_by_the_record_page_not_here(shelfmark):
     for sys_id in (None, '', '99"><i id=probe>'):   # none, or one that is not a system number
@@ -135,32 +135,32 @@ def test_a_shelfmark_that_is_a_system_number_has_its_record():
 
 
 @pytest.mark.parametrize('sys_id,shelfmark', [(None, None), ('', ''), (None, '   '), ('99"><i id=probe>', None),
-                                              ('L-G Bib.VII.37', None), (None, 7)])
+                                              ('L-G Bib.VI.26', None), (None, 7)])
 def test_no_manuscript_named_no_plain_page(sys_id, shelfmark):
     assert plain_page_path(sys_id, shelfmark) is None
 
 
 def test_a_row_gives_its_facts_and_no_row_none():
     record = row_record(SID, ROW)
-    assert (record.shelfmark, record.title, record.library_code) == ('L-G Bib.VII.37', 'Bible: I Chronicles 3', 'CUL')
-    assert record.other_call_numbers == ['Ms. Bib. VII 37', 'L-G Bib. VII 37']
+    assert (record.shelfmark, record.title, record.library_code) == ('L-G Bib.VI.26', 'Bible: Psalms 44', 'CUL')
+    assert record.other_call_numbers == ['Ms. Bib. VI 26', 'L-G Bib. VI 26']
     assert row_record(SID, None) is None
     assert row_record(SID, 'not a row') is None
 
 
 def test_the_manuscript_names_its_plain_record_its_title_and_its_other_call_numbers():
-    data = manuscript_data('L-G Bib.VII.37', SID, SITE, 'Cambridge University Library', row_record(SID, ROW),
+    data = manuscript_data('L-G Bib.VI.26', SID, SITE, 'Cambridge University Library', row_record(SID, ROW),
                            plain_page=record_path(SID))
     assert data['subjectOf'] == {'@type': 'WebPage', 'name': "This manuscript's record as a plain page",
                                  'url': f'{SITE}/manuscript/{SID}'}
-    assert data['headline'] == 'Bible: I Chronicles 3'
-    assert data['alternateName'] == ['Ms. Bib. VII 37', 'L-G Bib. VII 37']
-    assert data['name'] == 'L-G Bib.VII.37' and data['url'] == f'{SITE}/browse?sys_id={SID}'
+    assert data['headline'] == 'Bible: Psalms 44'
+    assert data['alternateName'] == ['Ms. Bib. VI 26', 'L-G Bib. VI 26']
+    assert data['name'] == 'L-G Bib.VI.26' and data['url'] == f'{SITE}/browse?sys_id={SID}'
 
 
 def test_a_name_from_the_address_keeps_the_catalogues_shelfmark_among_the_others():
-    data = manuscript_data('Ms. Bib. VII 37', SID, SITE, '', row_record(SID, ROW))
-    assert data['alternateName'] == ['L-G Bib.VII.37', 'L-G Bib. VII 37']
+    data = manuscript_data('Ms. Bib. VI 26', SID, SITE, '', row_record(SID, ROW))
+    assert data['alternateName'] == ['L-G Bib.VI.26', 'L-G Bib. VI 26']
 
 
 def test_without_a_row_the_manuscript_has_its_plain_record_and_no_facts():
@@ -217,7 +217,7 @@ def _hrefs(inner):
 
 def test_the_block_holds_the_core_facts_and_the_link():
     inner = _noscript(noscript_block(record_path(SID), row_record(SID, ROW), 'Cambridge University Library'))
-    assert _facts(inner) == {'Shelfmark': 'L-G Bib.VII.37', 'Title': 'Bible: I Chronicles 3',
+    assert _facts(inner) == {'Shelfmark': 'L-G Bib.VI.26', 'Title': 'Bible: Psalms 44',
                              'Library': 'Cambridge University Library'}
     assert _hrefs(inner) == [f'/manuscript/{SID}']
     assert "This manuscript's record as a plain page" in html.unescape(inner)
@@ -232,7 +232,7 @@ def test_with_the_row_missing_the_block_holds_the_link_alone():
 
 
 def test_a_lookup_block_says_it_looks_the_shelfmark_up():
-    path = plain_page_path(None, 'L-G Bib.VII.37')
+    path = plain_page_path(None, 'L-G Bib.VI.26')
     inner = _noscript(noscript_block(path))
     assert _facts(inner) == {}
     assert _hrefs(inner) == [path]

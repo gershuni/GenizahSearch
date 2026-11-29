@@ -198,13 +198,13 @@ def _fist_with_one_book_record():
     _seed_titles(conn)
     conn.executescript("""
         INSERT INTO dbo_Inventory VALUES (1);
-        INSERT INTO dbo_InventoryAlma VALUES (1, '990053928670205171');
+        INSERT INTO dbo_InventoryAlma VALUES (1, '990053927650205171');
         INSERT INTO dbo_InventorySignature VALUES (1, 100), (1, 200), (1, 300);
         INSERT INTO dbo_Signature (SetSignatureId, SignatureId, Signature, SourceId, SubId) VALUES
-            (100, 1000, 'L-G Bib. VII 37', 600, 4631),
+            (100, 1000, 'L-G Bib. VI 26', 600, 4631),
             -- a catalogue whose id is also a book's: only the source tells them apart
-            (200, 2000, 'L-G Bib. VII 37', 500, 4631),
-            (300, 3000, 'L-G Bib. VII 37', 600, 999);
+            (200, 2000, 'L-G Bib. VI 26', 500, 4631),
+            (300, 3000, 'L-G Bib. VI 26', 600, 999);
         INSERT INTO dbo_UnitCatalogRec (UnitCatalogRecId, SignatureId, Title) VALUES
             (10, 1000, 'from a book'), (20, 2000, 'from a catalogue'), (30, 3000, 'unknown book');
         INSERT INTO dbo_UnitFreeDescription VALUES (1000, 'free text from a book');
@@ -251,12 +251,12 @@ def _sidecar(path, version="5.1.0"):
         CREATE TABLE catalog_free_desc (AlmaId TEXT, SignatureId INTEGER, FreeDesc TEXT,
                                         SourceName TEXT, SourceNameHeb TEXT);
         INSERT INTO catalog VALUES
-            ('990053928670205171', 10, 'Books', 'ספרים'),
-            ('990053928670205171', 20, 'Davis II Catalog', 'Davis II Catalog'),
-            ('990053928670205171', 30, 'Books', 'ספרים');
+            ('990053927650205171', 10, 'Books', 'ספרים'),
+            ('990053927650205171', 20, 'Davis II Catalog', 'Davis II Catalog'),
+            ('990053927650205171', 30, 'Books', 'ספרים');
         INSERT INTO catalog_free_desc VALUES
-            ('990053928670205171', 1000, 'x', 'Books', 'ספרים'),
-            ('990053928670205171', 2000, 'y', 'Davis II Catalog', 'Davis II Catalog');
+            ('990053927650205171', 1000, 'x', 'Books', 'ספרים'),
+            ('990053927650205171', 2000, 'y', 'Davis II Catalog', 'Davis II Catalog');
     """)
     conn.commit()
     conn.close()

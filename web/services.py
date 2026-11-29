@@ -315,8 +315,8 @@ class ShelfmarkMatch:
 def _alias_lookups(text: str) -> Tuple[Tuple[str, str], ...]:
     """``(lookup, spelling)`` pairs for the alias step (AI traffic PR 3b): the candidates of
     ``shared/shelfmark_alias.py::alias_candidates`` for the input, then for the input without a
-    library's name in front (``CUL L-G Bible 7.37``). A candidate of the second kind is looked up
-    with that name in front again (``CUL L-G Bib. VII 37``), so the resolver keeps the library it
+    library's name in front (``CUL L-G Bible 6.26``). A candidate of the second kind is looked up
+    with that name in front again (``CUL L-G Bib. VI 26``), so the resolver keeps the library it
     names (``catalog_shelfmark.named_library_exact``); the spelling, without it, is what is shown
     and searched. Pure: no catalogue read."""
     from shared.browse_map_utils import _strip_library_prefix
@@ -453,7 +453,7 @@ def shelfmark_search_retry(query: str) -> Optional[Tuple[str, frozenset]]:
     (the API's and MCP's, ``web/search_api.py``; AI traffic PR 3b), or None.
 
     Tried: the alias spellings (``_alias_lookups``), then the input without a library's name in
-    front (``CUL L-G Bib. VII 37``: the resolver strips the name, the Shelfmark search does not).
+    front (``CUL L-G Bib. VI 26``: the resolver strips the name, the Shelfmark search does not).
     Each is looked up with any library's name the input had, so the resolver keeps that library
     (``JTS ZZ 5.5`` names JTS's record, not CUL's of the same shelfmark), and searched without it.
     They are checked together, in one pass, and only one the resolver answers exactly with a

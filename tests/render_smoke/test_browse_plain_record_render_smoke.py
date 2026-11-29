@@ -31,11 +31,11 @@ from tests.render_smoke.test_ai_listings_render import _run
 from web.state import state
 
 SITE = 'https://genizahsearch.com'
-SID = '990053928670205171'
+SID = '990053927650205171'
 OTHER = '990000000070205171'
 PROBE = '<i id=probe>'
-ROW = {'shelfmark': 'L-G Bib.VII.37', 'title': 'Bible: I Chronicles 3', 'library_code': 'CUL', 'oxford_part_id': '',
-       'call_numbers_raw': ['L-G Bib.VII.37', 'Ms. Bib. VII 37', 'L-G Bib. VII 37']}
+ROW = {'shelfmark': 'L-G Bib.VI.26', 'title': 'Bible: Psalms 44', 'library_code': 'CUL', 'oxford_part_id': '',
+       'call_numbers_raw': ['L-G Bib.VI.26', 'Ms. Bib. VI 26', 'L-G Bib. VI 26']}
 JSON_LD = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.DOTALL)
 NOSCRIPT = re.compile(r'<noscript>(.*?)</noscript>', re.DOTALL)
 
@@ -92,18 +92,18 @@ def _block(page):
     return facts, hrefs
 
 
-@pytest.mark.parametrize('params', [{'sys_id': SID}, {'sys_id': SID, 'shelfmark': 'L-G Bib.VII.37'}])
+@pytest.mark.parametrize('params', [{'sys_id': SID}, {'sys_id': SID, 'shelfmark': 'L-G Bib.VI.26'}])
 def test_the_served_page_names_the_plain_record_with_the_core_facts(params):
     status, page = _get(Catalogue({SID: ROW}), **params)
     assert status == 200
     manuscript = _manuscript(page)
-    assert manuscript['name'] == 'L-G Bib.VII.37' and manuscript['identifier'] == SID
-    assert manuscript['headline'] == 'Bible: I Chronicles 3'
-    assert manuscript['alternateName'] == ['Ms. Bib. VII 37', 'L-G Bib. VII 37']
+    assert manuscript['name'] == 'L-G Bib.VI.26' and manuscript['identifier'] == SID
+    assert manuscript['headline'] == 'Bible: Psalms 44'
+    assert manuscript['alternateName'] == ['Ms. Bib. VI 26', 'L-G Bib. VI 26']
     assert manuscript['subjectOf']['url'] == f'{SITE}/manuscript/{SID}'
     assert _alternates(page) == [f'{SITE}/manuscript/{SID}']
     facts, hrefs = _block(page)
-    assert facts == {'Shelfmark': 'L-G Bib.VII.37', 'Title': 'Bible: I Chronicles 3',
+    assert facts == {'Shelfmark': 'L-G Bib.VI.26', 'Title': 'Bible: Psalms 44',
                      'Library': manuscript['holdingArchive']['name']}
     assert 'Cambridge' in facts['Library']
     assert hrefs == [f'/manuscript/{SID}']
@@ -125,9 +125,9 @@ def test_with_the_row_missing_the_block_holds_the_link_and_no_facts(catalogue):
 @pytest.mark.parametrize('param', ['shelfmark', 'q'])
 def test_a_shelfmark_alone_links_to_the_lookup_and_is_not_resolved(param):
     catalogue = Catalogue({SID: ROW})
-    status, page = _get(catalogue, **{param: 'L-G Bib.VII.37'})
+    status, page = _get(catalogue, **{param: 'L-G Bib.VI.26'})
     assert status == 200
-    lookup = '/manuscript?shelfmark=L-G%20Bib.VII.37'
+    lookup = '/manuscript?shelfmark=L-G%20Bib.VI.26'
     facts, hrefs = _block(page)
     assert facts == {} and hrefs == [lookup]
     assert _alternates(page) == [SITE + lookup]
@@ -157,10 +157,10 @@ def test_a_shelfmark_that_is_a_system_number_gets_the_manuscripts_own_head(param
     canonical = re.findall(r'<link rel="canonical" href="([^"]*)">', page)
     assert [html_lib.unescape(c) for c in canonical] == [f'{SITE}/browse?sys_id={SID}']
     manuscript = _manuscript(page)
-    assert manuscript['name'] == 'L-G Bib.VII.37' and manuscript['identifier'] == SID   # not the digits
-    assert manuscript['headline'] == 'Bible: I Chronicles 3'
+    assert manuscript['name'] == 'L-G Bib.VI.26' and manuscript['identifier'] == SID   # not the digits
+    assert manuscript['headline'] == 'Bible: Psalms 44'
     facts, hrefs = _block(page)
-    assert facts['Shelfmark'] == 'L-G Bib.VII.37' and hrefs == [f'/manuscript/{SID}']
+    assert facts['Shelfmark'] == 'L-G Bib.VI.26' and hrefs == [f'/manuscript/{SID}']
 
 
 def test_an_address_with_no_manuscript_names_no_plain_page():

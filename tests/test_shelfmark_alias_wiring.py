@@ -18,10 +18,10 @@ import shared.shelfmark_bridge as bridge
 from tests import record_page_fixture as fx
 from tests.mcp_events import CapturedEvents
 from tests.test_record_page import NO_EXACT, visible
-from tests.test_shelfmark_alias import LOGGED_ALIAS_SPELLINGS
+from tests.test_shelfmark_alias import LOOSE_SPELLINGS
 from web.state import state
 
-SPELLING = 'L-G Bib. VII 37'          # the catalogue's spelling every logged one becomes
+SPELLING = 'L-G Bib. VI 26'          # the catalogue's spelling every loose one becomes
 TALM_A, TALM_B = '990000000210205171', '990000000220205171'
 LITERAL = '990000000230205171'
 VI_5 = '990000000240205171'
@@ -35,8 +35,8 @@ ROWS.update({
     # A record that stores a loose-looking spelling as its own shelfmark: the exact match wins.
     LITERAL: ('Lewis-Gibson Bible 6.5', 'CUL', 'Stored as written', ['Lewis-Gibson Bible 6.5']),
     VI_5: ('L-G Bib.VI.5', 'CUL', 'The alias would name this one', ['L-G Bib.VI.5']),
-    # A similar shelfmark: today the resolver offers it, alone, for `L-G Bible 7.37`.
-    NEAR: ('L-G Bible 7.371', 'CUL', 'Only similar', ['L-G Bible 7.371']),
+    # A similar shelfmark: today the resolver offers it, alone, for `L-G Bible 6.26`.
+    NEAR: ('L-G Bible 6.261', 'CUL', 'Only similar', ['L-G Bible 6.261']),
 })
 
 
@@ -60,26 +60,26 @@ def ids(match):
 
 # ---------------------------------------------------------------- resolve_shelfmark
 
-@pytest.mark.parametrize('spelling', LOGGED_ALIAS_SPELLINGS + ['Lewis-Gibson Bib. VII 37', 'LG Bible 7.37'])
-def test_each_logged_spelling_resolves_by_the_alias(catalogue, spelling):
+@pytest.mark.parametrize('spelling', LOOSE_SPELLINGS + ['Lewis-Gibson Bib. VI 26', 'LG Bible 6.26'])
+def test_each_loose_spelling_resolves_by_the_alias(catalogue, spelling):
     from web.services import resolve_shelfmark
     match = resolve_shelfmark(spelling)
     assert (match.kind, ids(match), match.total, match.spelling) == ('alias', [fx.SYS], 1, SPELLING)
-    assert match.manuscripts[0].shelfmark == 'L-G Bib.VII.37'
+    assert match.manuscripts[0].shelfmark == 'L-G Bib.VI.26'
 
 
 def test_the_classmark_id_is_answered_by_the_alias_step(catalogue):
     """Its numbers are zero-padded, so the catalogue-form step tries it first: it must find
     nothing there, and the answer must come from the alias step."""
     from web.services import resolve_shelfmark
-    assert catalogue.resolve_catalog_form('MS-LG-BIBLE-00007-00037')['total'] == 0
-    match = resolve_shelfmark('MS-LG-BIBLE-00007-00037')
+    assert catalogue.resolve_catalog_form('MS-LG-BIBLE-00006-00026')['total'] == 0
+    match = resolve_shelfmark('MS-LG-BIBLE-00006-00026')
     assert (match.kind, ids(match), match.spelling) == ('alias', [fx.SYS], SPELLING)
 
 
 def test_a_library_name_in_front_of_a_loose_spelling(catalogue):
     from web.services import resolve_shelfmark
-    match = resolve_shelfmark('CUL L-G Bible 7.37')
+    match = resolve_shelfmark('CUL L-G Bible 6.26')
     assert (match.kind, ids(match), match.spelling) == ('alias', [fx.SYS], SPELLING)
 
 
@@ -106,11 +106,11 @@ def test_browse_lists_an_alias_answer_as_the_stored_spelling_does_nli_cache_incl
     that spelling typed: a manuscript the NLI cache adds is listed in both (Browse can show
     one; only the plain record page, which cannot, leaves it out)."""
     from web.services import GenizahService, resolve_shelfmark
-    catalogue.nli_cache = {'990000000290205171': {'shelfmark': 'L-G Bib.VII.37', 'title': 'Cached twin'}}
-    assert ids(resolve_shelfmark('L-G Bible 7.37')) == [fx.SYS]
-    stored = GenizahService().search_by_shelfmark('L-G Bib.VII.37')
+    catalogue.nli_cache = {'990000000290205171': {'shelfmark': 'L-G Bib.VI.26', 'title': 'Cached twin'}}
+    assert ids(resolve_shelfmark('L-G Bible 6.26')) == [fx.SYS]
+    stored = GenizahService().search_by_shelfmark('L-G Bib.VI.26')
     assert sorted(m.sys_id for m in stored[0]) == sorted([fx.SYS, '990000000290205171'])
-    assert GenizahService().search_by_shelfmark('L-G Bible 7.37') == stored
+    assert GenizahService().search_by_shelfmark('L-G Bible 6.26') == stored
 
 
 def test_an_exact_match_comes_before_the_alias(catalogue):
@@ -123,13 +123,13 @@ def test_an_exact_match_comes_before_the_alias(catalogue):
 
 
 def test_the_alias_replaces_the_suggestions(catalogue):
-    """Without the alias the resolver offers only the similar `L-G Bible 7.371`."""
+    """Without the alias the resolver offers only the similar `L-G Bible 6.261`."""
     from web.services import resolve_shelfmark
-    assert catalogue.resolve_system_by_shelfmark('L-G Bible 7.37')['options'][0]['sys_id'] == NEAR
-    match = resolve_shelfmark('L-G Bible 7.37')
+    assert catalogue.resolve_system_by_shelfmark('L-G Bible 6.26')['options'][0]['sys_id'] == NEAR
+    match = resolve_shelfmark('L-G Bible 6.26')
     assert (match.kind, ids(match)) == ('alias', [fx.SYS])
-    # A spelling whose alias (`L-G Bib. VII 3`) names no record keeps its suggestions.
-    similar = resolve_shelfmark('L-G Bible 7.3')
+    # A spelling whose alias (`L-G Bib. VI 2`) names no record keeps its suggestions.
+    similar = resolve_shelfmark('L-G Bible 6.2')
     assert (similar.kind, ids(similar), similar.spelling) == ('suggestions', [NEAR], '')
 
 
@@ -163,7 +163,7 @@ def test_only_an_exact_answer_counts(catalogue, monkeypatch):
             answers[SPELLING] = dict(answers[SPELLING], tier='direct')
         return answers
     monkeypatch.setattr(catalogue, 'resolve_catalog_forms', forms)
-    assert resolve_shelfmark('L-G Bible 7.37').kind == 'suggestions'
+    assert resolve_shelfmark('L-G Bible 6.26').kind == 'suggestions'
 
 
 def test_the_candidates_are_checked_together_in_one_pass(catalogue, monkeypatch):
@@ -174,9 +174,9 @@ def test_the_candidates_are_checked_together_in_one_pass(catalogue, monkeypatch)
                         lambda queries, limit=100: asked.append(list(queries)) or real_forms(queries, limit=limit))
     monkeypatch.setattr(catalogue, 'resolve_system_by_shelfmark',
                         lambda *a, **k: asked.append('old resolver') or real_old(*a, **k))
-    assert resolve_shelfmark('L-G Bible 7.37').kind == 'alias'
+    assert resolve_shelfmark('L-G Bible 6.26').kind == 'alias'
     # Step 1 for the input, then one pass for every candidate; no suggestions pass after.
-    assert asked == [['L-G Bible 7.37'], [SPELLING]]
+    assert asked == [['L-G Bible 6.26'], [SPELLING]]
 
 
 def test_a_manuscript_only_in_the_nli_cache_is_no_alias_answer(catalogue):
@@ -193,26 +193,26 @@ def test_inputs_that_resolve_today_answer_the_same(catalogue):
     from web.services import resolve_shelfmark
     answers = {text: resolve_shelfmark(text) for text in (
         'T-S 12.123', 'Cambridge University Library, Ms. T-S K 08.026', 'T-S AS 99.1', 'ZZ 12.3', 'QQ 999',
-        'L-G Bib.VII.37', 'Ms. Bib. VII 37')}
+        'L-G Bib.VI.26', 'Ms. Bib. VI 26')}
     assert {text: (m.kind, sorted(ids(m)), m.total, m.spelling) for text, m in answers.items()} == {
         'T-S 12.123': ('exact', [fx.SYS_DATED], 1, ''),
         'Cambridge University Library, Ms. T-S K 08.026': ('catalogue_form', ['990000000080205171'], 1, ''),
         'T-S AS 99.1': ('exact', ['990000000050205171', '990000000060205171'], 2, ''),
         'ZZ 12.3': ('suggestions', ['990000000070205171'], 1, ''),
         'QQ 999': ('none', [], 0, ''),
-        'L-G Bib.VII.37': ('exact', [fx.SYS], 1, ''),
-        'Ms. Bib. VII 37': ('exact', [fx.SYS], 1, ''),
+        'L-G Bib.VI.26': ('exact', [fx.SYS], 1, ''),
+        'Ms. Bib. VI 26': ('exact', [fx.SYS], 1, ''),
     }
 
 
 # ---------------------------------------------------------------- Browse and Joins Lab
 
 def test_browse_opens_the_alias_answer(catalogue):
-    """Browse used to open the lone similar shelfmark `L-G Bible 7.371` for `L-G Bible 7.37`."""
+    """Browse used to open the lone similar shelfmark `L-G Bible 6.261` for `L-G Bible 6.26`."""
     from web.services import GenizahService
-    found, exact = GenizahService().search_by_shelfmark('L-G Bible 7.37')
+    found, exact = GenizahService().search_by_shelfmark('L-G Bible 6.26')
     assert ([m.sys_id for m in found], exact) == ([fx.SYS], True)
-    assert found[0].shelfmark == 'L-G Bib.VII.37'
+    assert found[0].shelfmark == 'L-G Bib.VI.26'
 
 
 def test_browse_lists_several_as_the_stored_spelling_does(catalogue):
@@ -278,7 +278,7 @@ def _client(pool):
     return TestClient(app, base_url='http://127.0.0.1:8081')
 
 
-@pytest.mark.parametrize('spelling', LOGGED_ALIAS_SPELLINGS)
+@pytest.mark.parametrize('spelling', LOOSE_SPELLINGS)
 def test_the_record_page_opens_the_alias_answer(catalogue, pool, events, spelling):
     with _client(pool) as client:
         response = client.get('/manuscript', params={'shelfmark': spelling}, follow_redirects=False)
@@ -302,6 +302,6 @@ def test_the_record_page_lists_several_alias_answers(catalogue, pool, events):
 
 def test_the_record_page_still_lists_a_lone_suggestion(catalogue, pool, events):
     with _client(pool) as client:
-        response = client.get('/manuscript', params={'shelfmark': 'L-G Bible 7.3'}, follow_redirects=False)
+        response = client.get('/manuscript', params={'shelfmark': 'L-G Bible 6.2'}, follow_redirects=False)
     assert response.status_code == 404
     assert NO_EXACT in visible(response.text) and f'href="/manuscript/{NEAR}"' in response.text

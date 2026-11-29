@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Render-smoke: Browse opens a loosely written shelfmark (AI traffic PR 3b).
 
-``/browse?shelfmark=L-G Bible 7.37`` found nothing, as did the agent's other spellings of
-`L-G Bib.VII.37`. The page's lookup is ``GenizahService.search_by_shelfmark``, which now asks
+``/browse?shelfmark=L-G Bible 6.26`` found nothing, as did the other loose spellings of
+`L-G Bib.VI.26`. The page's lookup is ``GenizahService.search_by_shelfmark``, which now asks
 the alias step (``web/services.py::resolve_shelfmark``) before it keeps suggestions. Here the
 real ``/browse`` page runs over the real lookup and a small catalogue
 (tests/test_shelfmark_alias_wiring.py's ``ROWS``); only the page store is a stub, recording
@@ -18,7 +18,7 @@ import pytest
 import shared.shelfmark_bridge as bridge
 from tests import record_page_fixture as fx
 from tests.render_smoke.test_browse_button_icons_render_smoke import _run_home_smoke, _wait_until
-from tests.test_shelfmark_alias import LOGGED_ALIAS_SPELLINGS
+from tests.test_shelfmark_alias import LOOSE_SPELLINGS
 from tests.test_shelfmark_alias_wiring import NEAR, ROWS
 from web.pages import browse
 from web.services import BrowsePage, GenizahService
@@ -60,12 +60,12 @@ def _opened(shelfmark):
     return asked
 
 
-@pytest.mark.parametrize('spelling', LOGGED_ALIAS_SPELLINGS)
-def test_browse_opens_each_logged_spelling(spelling):
+@pytest.mark.parametrize('spelling', LOOSE_SPELLINGS)
+def test_browse_opens_each_loose_spelling(spelling):
     assert _opened(spelling)[:1] == [fx.SYS]
 
 
 def test_a_lone_suggestion_still_opens_as_before():
-    """`L-G Bible 7.3` names no record by the alias: Browse opens its lone similar shelfmark,
+    """`L-G Bible 6.2` names no record by the alias: Browse opens its lone similar shelfmark,
     as it always has."""
-    assert _opened('L-G Bible 7.3')[:1] == [NEAR]
+    assert _opened('L-G Bible 6.2')[:1] == [NEAR]

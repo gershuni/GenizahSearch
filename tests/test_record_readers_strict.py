@@ -73,7 +73,7 @@ def test_the_production_sizes_table_has_no_record_ids_and_is_not_a_failure(tmp_p
     conn.execute("CREATE TABLE catalog_sizes (AlmaId TEXT, Shelfmark TEXT, SizeX_cm REAL, SizeY_cm REAL, "
                  "InnerSizeX_cm REAL, InnerSizeY_cm REAL, SizeUnit TEXT, Measurement_Scope TEXT, "
                  "Flag_WH_Swap TEXT, Flag_Unit_Error TEXT)")
-    conn.execute("INSERT INTO catalog_sizes VALUES (?, 'L-G Bib.VII.37', 22.7, 28.5, NULL, NULL, 'cm', NULL, NULL, NULL)",
+    conn.execute("INSERT INTO catalog_sizes VALUES (?, 'L-G Bib.VI.26', 23.3, 17.3, NULL, NULL, 'cm', NULL, NULL, NULL)",
                  (fx.SYS,))
     conn.commit()
     conn.close()

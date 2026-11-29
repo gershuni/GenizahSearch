@@ -19,8 +19,8 @@ record page (new `web/transcription_page.py`). Until now a page's text was serve
   the record's page list; links to Browse (with the image and any other scholarly editions),
   to the same page as JSON, and to its image.
 - **Image links that open (fixed):** the record page's "its image" asked NLI for the image id in
-  the page's locator, and NLI renumbers its images: for T-S 13 J 2.5 and L-G Bib.VII.37 its
-  manifests now list other ids, so the link answered "Image not found", and each such answer
+  the page's locator, and NLI renumbers its images: for T-S 13 J 2.5, for one, its manifest
+  now lists other ids, so the link answered "Image not found", and each such answer
   counted toward the NLI circuit breaker (none of 93 sampled locators' ids was in NLI's
   manifests). Both pages now ask for the image as Browse does, by the place the locator names
   in its volume (`web/transcription_page.py::page_image_href`): through NLI's current manifest

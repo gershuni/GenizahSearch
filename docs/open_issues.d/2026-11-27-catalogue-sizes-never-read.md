@@ -7,7 +7,7 @@ and has no record id. The query fails with "no such column: UnitCatalogRecId", t
 logged at debug level, and the sizes come back empty wherever the detail is used: the
 catalogue details, the manuscript-details route's `fjms_catalog` section, and the plain record
 page. A manuscript's dimensions then show only where a description or a full catalogue text
-gives them (L-G Bib.VII.37: 22.7 x 28.5 cm, in its full text only).
+gives them (L-G Bib.VI.26: 23.3 x 17.3 cm, in its full text only).
 
 Found while building the plain record page, whose strict read treats a missing table or column
 in the detail's later parts as the sidecar's schema rather than a failed read

@@ -1,8 +1,8 @@
 ## [Unreleased] -- A loosely written Lewis-Gibson shelfmark finds its manuscript (web, branch `claude/quirky-brahmagupta-0fedf7`)
 
-`L-G Bible 7.37` is how the holding library writes the manuscript the catalogue stores as
-`L-G Bib.VII.37`; an agent also tried `L-G Bib. 7.37`, `Lewis-Gibson Bible 7.37` and
-Cambridge's `MS-LG-BIBLE-00007-00037`. None of them found anything. Now each finds it, through
+`L-G Bible 6.26` is how the holding library writes the manuscript the catalogue stores as
+`L-G Bib.VI.26`; it is also written `L-G Bib. 6.26`, `Lewis-Gibson Bible 6.26` and as
+Cambridge's `MS-LG-BIBLE-00006-00026`. None of them found anything. Now each finds it, through
 the alias rules of `shared/shelfmark_alias.py`:
 
 - **The plain record page** (`/manuscript?shelfmark=`), **Browse** (`/browse?shelfmark=` and its
@@ -13,7 +13,7 @@ the alias rules of `shared/shelfmark_alias.py`:
   happened to find.
 - **The API's and MCP's Shelfmark search** (`POST /api/search`, `search_manuscripts`): a search
   that finds nothing is searched once more as the catalogue writes the shelfmark, and also
-  without a library's name in front (`CUL L-G Bib. VII 37`, which found nothing either). The
+  without a library's name in front (`CUL L-G Bib. VI 26`, which found nothing either). The
   results keep the query as sent and carry a new warning, `shelfmark_searched_as`, naming the
   spelling searched. The second search runs in the same request, with the same filters and
   under the same deadline, and is counted once. It returns only the manuscripts the shelfmark
@@ -21,8 +21,8 @@ the alias rules of `shared/shelfmark_alias.py`:
   returned 59,931 records. A library's name keeps choosing the library: where two libraries
   hold the same shelfmark, the named one's record is returned, as Browse opens it.
 - An alias changes how a shelfmark is written, never which manuscript is meant: a spelling the
-  catalogue holds keeps its answer (`L-G Bib. V 37` opens its own record), and a partial one
-  (`L-G Bib.737`) still finds nothing.
+  catalogue holds keeps its answer (`L-G Bib. V 26` opens its own record), and a partial one
+  (`L-G Bib.626`) still finds nothing.
 
 The desktop is unchanged: nothing in the search engine or the resolver changed.
 

@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
 """The plain record page for the sample manuscript, on the real data (local-data lane).
 
-L-G Bib.VII.37 (sys_id 990053928670205171) is the fragment an agent searched for about 3,000
-times: its catalogue records give no date of copying, and nothing on the site said so. Its
-record page must hold, as visible text, the shelfmark, the library, the material, the
+L-G Bib.VI.26 (sys_id 990053927650205171) is the sample: its catalogue records give no date of
+copying, and nothing on the site said so. Its record page must hold, as visible text, the shelfmark, the library, the material, the
 vocalization, the dimensions (which are in its full text, not its size field), the no-date
 sentence, a bibliography row and its page list. Needs libraries.csv, the Tantivy index and its
 browse map, and the FJMS, PGP and NLI cross-reference sidecars (tests/needs_local_data.py).
@@ -16,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from tests.test_record_page import NO_DATE, UNREAD, visible
 
-SID = '990053928670205171'
+SID = '990053927650205171'
 
 
 def _sidecars_or_skip():
@@ -45,7 +44,7 @@ def test_the_sample_manuscripts_record_page(real_web_state):
     from shared.shelfmark_bridge import ensure_alias_index
     ensure_alias_index()
     from web.services import resolve_shelfmark
-    warm = resolve_shelfmark('L-G Bib.VII.37')
+    warm = resolve_shelfmark('L-G Bib.VI.26')
     assert (warm.kind, [m.sys_id for m in warm.manuscripts]) == ('exact', [SID])
     pool = RecordPool(places=12)
     app = FastAPI()
@@ -53,13 +52,13 @@ def test_the_sample_manuscripts_record_page(real_web_state):
     try:
         with TestClient(app) as client:
             response = client.get(f'/manuscript/{SID}')
-            lookup = client.get('/manuscript', params={'shelfmark': 'L-G Bib.VII.37'}, follow_redirects=False)
+            lookup = client.get('/manuscript', params={'shelfmark': 'L-G Bib.VI.26'}, follow_redirects=False)
     finally:
         pool.shutdown()
     assert response.status_code == 200
     text = visible(response.text)
-    for fact in ('L-G Bib.VII.37', 'Cambridge University Library', 'Vellum', 'Babylonian', '22.7',
-                 NO_DATE, 'Kahle, Paul', 'Transcribed pages', 'IE168665369_P000001_FL168665371',
+    for fact in ('L-G Bib.VI.26', 'Cambridge University Library', 'Vellum', 'Babylonian', '23.3',
+                 NO_DATE, 'Kahle, Paul', 'Transcribed pages', 'IE168653005_P000001_FL168653008',
                  'Images recorded', '1r'):
         assert fact in text, fact
     assert UNREAD not in text
@@ -70,9 +69,9 @@ def test_the_sample_manuscripts_pages_have_their_texts(real_web_state):
     """Each transcribed page's own page (PR 3e) shows the text /api/browse gives for it, and its
     previous and next links are the page list's neighbours.
 
-    The index's first page holds I Chronicles 4:2-8 ("בכור אפרתה", 4:4) and its second holds
-    3:8 and 3:18-24 ("אלידע ואליפלט", 3:8), as the automatic transcription reads them
-    (2026-11-27); the catalogue's "I Chronicles 3:8 - 15" names the leaf's other side first.
+    The index's first page holds Psalm 45 ("בת מלך פנימה", 45:14) and its second holds Psalm 44
+    ("שמנו חרפה לשכנינו", 44:14), as the automatic transcription reads them (2026-11-29); the
+    catalogue's "Psalms 44:5 - 47:7" names the leaf's other side first.
     """
     _sidecars_or_skip()
     from tests.test_record_page_text import _neighbours, element_text
@@ -80,7 +79,7 @@ def test_the_sample_manuscripts_pages_have_their_texts(real_web_state):
     from web.search_api import _browse_rate_limiter, init_search_api
     real_web_state.searcher._load_browse_map()
     uids = [page['uid'] for page in real_web_state.searcher._load_browse_map()[SID]]
-    assert uids == ['IE168665369_P000001_FL168665371', 'IE168665369_P000002_FL168665372']
+    assert uids == ['IE168653005_P000001_FL168653008', 'IE168653005_P000002_FL168653009']
     first, second = (f'/manuscript/{SID}/page/{uid}' for uid in uids)
     pool = RecordPool(places=12)
     app = FastAPI()
@@ -100,10 +99,10 @@ def test_the_sample_manuscripts_pages_have_their_texts(real_web_state):
         assert api['text_source'] == 'snippet' and api['text']
         assert element_text(page.text)[0] == api['text']
         assert 'Transcription: automatic (MiDRASH)' in visible(page.text)
-    assert 'בכור אפרתה' in apis[0]['text']           # I Chronicles 4:4
-    assert 'אלידע ואליפלט' in apis[1]['text']         # I Chronicles 3:8
+    assert 'בת מלך פנימה' in apis[0]['text']         # Psalm 45:14
+    assert 'שמנו חרפה לשכנינו' in apis[1]['text']    # Psalm 44:14
     assert _neighbours(pages[0].text) == {'next': second}
     assert _neighbours(pages[1].text) == {'prev': first}
-    assert 'L-G Bib.VII.37' in visible(pages[0].text) and 'Page 1, volume IE168665369' in visible(pages[0].text)
+    assert 'L-G Bib.VI.26' in visible(pages[0].text) and 'Page 1, volume IE168653005' in visible(pages[0].text)
     for path in (first, second):
         assert f'href="{path}"' in record.text

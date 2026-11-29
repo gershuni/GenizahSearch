@@ -3,8 +3,8 @@
 
 Each spelling the plan marks "yes" (and a library's short name in front) is sent to
 ``POST /api/search`` and to the MCP ``search_manuscripts`` tool, search_mode ``shelfmark``, over
-the real search engine and catalogue: the sample manuscript, `L-G Bib.VII.37` (sys_id
-990053928670205171), must come back, with the caller's query and the
+the real search engine and catalogue: the sample manuscript, `L-G Bib.VI.26` (sys_id
+990053927650205171), must come back, with the caller's query and the
 ``shelfmark_searched_as`` warning. The controls answer as today. Needs the Tantivy index
 (tests/real_index.py, tests/needs_local_data.py). The plain record page and Browse's lookup
 on the real catalogue are in tests/test_shelfmark_alias_catalogue.py, Browse's page itself in
@@ -28,13 +28,13 @@ import web.chatgpt_jobs as chatgpt_jobs
 import web.mcp_server as mcp_server
 import web.search_api as search_api
 from tests.mcp_events import CapturedEvents
-from tests.test_shelfmark_alias import LOGGED_ALIAS_SPELLINGS
+from tests.test_shelfmark_alias import LOOSE_SPELLINGS
 
-SID = '990053928670205171'
-SPELLING = 'L-G Bib. VII 37'
-CASES = [(text, SPELLING) for text in LOGGED_ALIAS_SPELLINGS] + [
-    ('CUL L-G Bib. VII 37', 'L-G Bib. VII 37'),
-    ('CUL L-G Bible 7.37', SPELLING),
+SID = '990053927650205171'
+SPELLING = 'L-G Bib. VI 26'
+CASES = [(text, SPELLING) for text in LOOSE_SPELLINGS] + [
+    ('CUL L-G Bib. VI 26', 'L-G Bib. VI 26'),
+    ('CUL L-G Bible 6.26', SPELLING),
 ]
 
 
@@ -44,8 +44,8 @@ def warm(real_web_state):
     # Shelfmark search's indexes (the first call builds each).
     from shared.shelfmark_bridge import ensure_alias_index
     ensure_alias_index()
-    real_web_state.meta_mgr.resolve_catalog_form('L-G Bib.VII.37')
-    real_web_state.meta_mgr.search_by_meta('L-G Bib.VII.37', 'shelfmark')
+    real_web_state.meta_mgr.resolve_catalog_form('L-G Bib.VI.26')
+    real_web_state.meta_mgr.search_by_meta('L-G Bib.VI.26', 'shelfmark')
     return real_web_state
 
 
@@ -77,9 +77,9 @@ def test_post_api_search_finds_the_sample(client, text, searched_as):
 
 
 @pytest.mark.parametrize('text, expected', [
-    ('L-G Bib.VII.37', SID),
-    ('L-G Bib. V 37', '990053927170205171'),
-    ('T-S Ar.7.37', '990051257460205171'),
+    ('L-G Bib.VI.26', SID),
+    ('L-G Bib. V 26', '990053927060205171'),
+    ('T-S Ar.6.26', '990051257000205171'),
 ])
 def test_the_controls_are_not_retried(client, text, expected):
     body = client.post('/api/search', json={'query': text, 'search_mode': 'shelfmark'}).json()
@@ -97,15 +97,15 @@ def test_a_library_prefix_retry_returns_only_what_the_resolver_names(client, war
 
 
 def test_a_partial_shelfmark_still_finds_nothing(client):
-    body = client.post('/api/search', json={'query': 'L-G Bib.737', 'search_mode': 'shelfmark'}).json()
+    body = client.post('/api/search', json={'query': 'L-G Bib.626', 'search_mode': 'shelfmark'}).json()
     assert body['results'] == [] and _searched_as(body) == []
 
 
 def test_the_retry_keeps_a_library_filter(client):
-    kept = client.post('/api/search', json={'query': 'L-G Bible 7.37', 'search_mode': 'shelfmark',
+    kept = client.post('/api/search', json={'query': 'L-G Bible 6.26', 'search_mode': 'shelfmark',
                                             'filters': {'library': ['CUL']}}).json()
     assert _ids(kept) == [SID] and _searched_as(kept) == [SPELLING]
-    other = client.post('/api/search', json={'query': 'L-G Bible 7.37', 'search_mode': 'shelfmark',
+    other = client.post('/api/search', json={'query': 'L-G Bible 6.26', 'search_mode': 'shelfmark',
                                              'filters': {'library': ['JTS']}}).json()
     assert other['results'] == [] and _searched_as(other) == []
 

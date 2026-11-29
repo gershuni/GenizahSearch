@@ -2,8 +2,8 @@
 """The API's and MCP's Shelfmark search tries the catalogue's spelling (AI traffic PR 3b).
 
 A Shelfmark search that found nothing is searched once more, in ``_run_search_sync``, with the
-spelling the resolver answers exactly: an alias (``L-G Bible 7.37`` -> ``L-G Bib. VII 37``) or
-the input without a library's name in front (``CUL L-G Bib. VII 37``). The second search runs
+spelling the resolver answers exactly: an alias (``L-G Bible 6.26`` -> ``L-G Bib. VI 26``) or
+the input without a library's name in front (``CUL L-G Bib. VI 26``). The second search runs
 in the same worker, under the same deadline, with the same filters and settings, among the
 manuscripts the resolver names for that spelling (the Shelfmark search reads a spelling more
 widely than the resolver: `A 1` finds tens of thousands); the route is entered, and its budget
@@ -36,10 +36,10 @@ import web.mcp_server as mcp_server
 import web.search_api as search_api
 from tests import record_page_fixture as fx
 from tests.mcp_events import CapturedEvents
-from tests.test_shelfmark_alias import LOGGED_ALIAS_SPELLINGS
+from tests.test_shelfmark_alias import LOOSE_SPELLINGS
 from web.state import state
 
-SPELLING = 'L-G Bib. VII 37'
+SPELLING = 'L-G Bib. VI 26'
 WARNING = 'shelfmark_searched_as'
 
 
@@ -106,7 +106,7 @@ def notes(body):
     return [w for w in body['warnings'] if isinstance(w, dict) and w.get('code') == WARNING]
 
 
-@pytest.mark.parametrize('spelling', LOGGED_ALIAS_SPELLINGS + ['Lewis-Gibson Bib. VII 37'])
+@pytest.mark.parametrize('spelling', LOOSE_SPELLINGS + ['Lewis-Gibson Bib. VI 26'])
 def test_a_loose_spelling_is_searched_as_the_catalogue_writes_it(client, engine, spelling):
     body = search(client, spelling)
     assert found(body) == [fx.SYS]
@@ -119,9 +119,9 @@ def test_a_loose_spelling_is_searched_as_the_catalogue_writes_it(client, engine,
 
 
 @pytest.mark.parametrize('spelling, searched_as', [
-    ('CUL L-G Bib. VII 37', 'L-G Bib. VII 37'),
-    ('Cambridge L-G Bib.VII.37', 'L-G Bib.VII.37'),
-    ('CUL L-G Bible 7.37', SPELLING),
+    ('CUL L-G Bib. VI 26', 'L-G Bib. VI 26'),
+    ('Cambridge L-G Bib.VI.26', 'L-G Bib.VI.26'),
+    ('CUL L-G Bible 6.26', SPELLING),
 ])
 def test_a_library_name_in_front_is_retried_the_same_way(client, engine, spelling, searched_as):
     body = search(client, spelling)
@@ -141,10 +141,10 @@ def test_the_retry_keeps_the_callers_filters_settings_worker_and_deadline(client
             time.sleep(0.1)   # past several ticks of the clock: a fresh deadline would differ
         return rows
     monkeypatch.setattr(engine, 'execute_search', slow_first)
-    body = search(client, 'L-G Bible 7.37', filters={'library': ['CUL']}, limit=7)
+    body = search(client, 'L-G Bible 6.26', filters={'library': ['CUL']}, limit=7)
     assert found(body) == [fx.SYS]
     first, second = engine.calls
-    assert first['query_str'] == 'L-G Bible 7.37' and second['query_str'] == SPELLING
+    assert first['query_str'] == 'L-G Bible 6.26' and second['query_str'] == SPELLING
     assert first['restrict_sys_ids'] and fx.SYS in first['restrict_sys_ids']
     assert first['max_rows'] == 7
     # The caller's filter, narrowed to the manuscripts the resolver names for the spelling.
@@ -158,7 +158,7 @@ def test_the_retry_keeps_the_callers_filters_settings_worker_and_deadline(client
 
 
 def test_without_filters_the_retry_is_bound_to_the_named_manuscripts(client, engine):
-    body = search(client, 'L-G Bible 7.37')
+    body = search(client, 'L-G Bible 6.26')
     assert found(body) == [fx.SYS]
     first, second = engine.calls
     assert first['restrict_sys_ids'] is None and second['restrict_sys_ids'] == {fx.SYS}
@@ -186,14 +186,14 @@ def test_the_retry_spends_the_budget_once(client, engine, monkeypatch):
         monkeypatch.setattr(limiter, 'check', lambda ip, _real=real, _name=name: charged.append(_name) or _real(ip))
     events = []
     monkeypatch.setattr(search_api, 'capture_api_event', lambda **kwargs: events.append(kwargs))
-    body = search(client, 'L-G Bible 7.37')
+    body = search(client, 'L-G Bible 6.26')
     assert found(body) == [fx.SYS] and len(engine.calls) == 2
     assert charged == ['_rate_limiter', '_daily_budget']
     assert [(e['endpoint'], e['result_count']) for e in events] == [('search', 1)]
 
 
 @pytest.mark.parametrize('text, sys_id', [
-    ('L-G Bib.VII.37', fx.SYS),
+    ('L-G Bib.VI.26', fx.SYS),
     # A library's name in front that the search finds as written (a stored call number):
     # its bare form is also answered exactly, and still nothing is searched again.
     ('Cambridge University Library Ms. T-S K 8.26', '990000000080205171'),
@@ -209,9 +209,9 @@ def test_a_search_that_found_something_is_not_retried(client, engine, text, sys_
 
 
 def test_only_the_shelfmark_search_is_retried(client, engine):
-    body = search(client, 'L-G Bible 7.37', mode='title')
+    body = search(client, 'L-G Bible 6.26', mode='title')
     assert body['results'] == [] and notes(body) == []
-    assert engine.queries() == ['L-G Bible 7.37']
+    assert engine.queries() == ['L-G Bible 6.26']
 
 
 @pytest.mark.parametrize('text, searched_as', [('JTS ZZ 5.5', 'ZZ 5.5'), ('JTS L-G Bible 6.5', 'L-G Bib. VI 5')])
@@ -237,9 +237,9 @@ def test_a_library_name_in_front_keeps_its_library(client, engine, monkeypatch, 
 def test_a_filter_that_excludes_the_named_manuscript_is_not_searched_again(client, engine):
     # The library filter leaves only a JTS record, and the spelling names a CUL one: nothing
     # is left to search, so the answer is the empty one, with no warning.
-    body = search(client, 'L-G Bible 7.37', filters={'library': ['JTS']})
+    body = search(client, 'L-G Bible 6.26', filters={'library': ['JTS']})
     assert body['results'] == [] and body['total'] == 0 and notes(body) == []
-    assert engine.queries() == ['L-G Bible 7.37']
+    assert engine.queries() == ['L-G Bible 6.26']
 
 
 def test_a_retry_that_finds_nothing_says_nothing(client, engine, monkeypatch):
@@ -247,9 +247,9 @@ def test_a_retry_that_finds_nothing_says_nothing(client, engine, monkeypatch):
     # search does for `L-G Talm. II 71`): the answer is the empty one, with no warning.
     real = engine.execute_search
     monkeypatch.setattr(engine, 'execute_search', lambda **kw: real(**kw) and [])
-    body = search(client, 'L-G Bible 7.37')
+    body = search(client, 'L-G Bible 6.26')
     assert body['results'] == [] and body['total'] == 0 and notes(body) == []
-    assert engine.queries() == ['L-G Bible 7.37', SPELLING]
+    assert engine.queries() == ['L-G Bible 6.26', SPELLING]
 
 
 def test_no_spelling_to_try_means_one_search_and_no_lookup(client, engine, monkeypatch):
@@ -269,9 +269,9 @@ def test_a_failed_lookup_keeps_the_empty_answer(client, engine, monkeypatch):
     def broken(*args, **kwargs):
         raise RuntimeError('resolver defect')
     monkeypatch.setattr(state.meta_mgr, 'resolve_catalog_forms', broken)
-    body = search(client, 'L-G Bible 7.37')
+    body = search(client, 'L-G Bible 6.26')
     assert body['results'] == [] and notes(body) == []
-    assert engine.queries() == ['L-G Bible 7.37']
+    assert engine.queries() == ['L-G Bible 6.26']
 
 
 def test_the_first_searchs_signals_are_not_the_answers(client, engine, monkeypatch):
@@ -286,16 +286,16 @@ def test_the_first_searchs_signals_are_not_the_answers(client, engine, monkeypat
             _note_search_cutoff(capped=True)
         return rows
     monkeypatch.setattr(engine, 'execute_search', first_cut)
-    body = search(client, 'L-G Bible 7.37')
+    body = search(client, 'L-G Bible 6.26')
     assert found(body) == [fx.SYS]
     assert 'results_cut_off' not in body['warnings']
 
 
 def test_no_retry_while_the_catalogue_is_still_loading(client, engine, monkeypatch):
     monkeypatch.setattr(state.meta_mgr, '_csv_bank_loaded', False)
-    body = search(client, 'L-G Bible 7.37')
+    body = search(client, 'L-G Bible 6.26')
     assert body['results'] == [] and notes(body) == []
-    assert engine.queries() == ['L-G Bible 7.37']
+    assert engine.queries() == ['L-G Bible 6.26']
 
 
 # ---------------------------------------------------------------- the MCP search tool
@@ -338,7 +338,7 @@ def _mcp_search(host, query):
     return asyncio.run(asyncio.wait_for(go(), timeout=60))
 
 
-@pytest.mark.parametrize('spelling', ['L-G Bible 7.37', 'MS-LG-BIBLE-00007-00037', 'CUL L-G Bib. VII 37'])
+@pytest.mark.parametrize('spelling', ['L-G Bible 6.26', 'MS-LG-BIBLE-00006-00026', 'CUL L-G Bib. VI 26'])
 def test_the_mcp_search_tool_gets_the_same_answer(mcp_host, engine, monkeypatch, spelling):
     charged = []
     real = search_api._daily_budget.check
@@ -346,5 +346,5 @@ def test_the_mcp_search_tool_gets_the_same_answer(mcp_host, engine, monkeypatch,
     body = _mcp_search(mcp_host, spelling)
     assert found(body) == [fx.SYS]
     assert body['query'] == spelling and body['request']['search_mode'] == 'shelfmark'
-    assert [n['searched_as'] for n in notes(body)] == ['L-G Bib. VII 37']
+    assert [n['searched_as'] for n in notes(body)] == ['L-G Bib. VI 26']
     assert len(engine.calls) == 2 and len(charged) == 1

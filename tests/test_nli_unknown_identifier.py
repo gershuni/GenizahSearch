@@ -91,7 +91,7 @@ def test_requests_for_stale_ids_leave_the_breaker_closed(client):
     http, _seam = client
     p1, p2 = _nli(UNKNOWN)
     with p1, p2:
-        for fl in ('166942792', '168665371', '167754066', '159127394'):
+        for fl in ('166942792', '168653008', '167754066', '159127394'):
             assert http.get(f'/api/nli_image/{fl}').status_code == 404
     assert breaker._state_snapshot()['consecutive_failures'] == 0
     assert not breaker.is_open()
@@ -111,6 +111,6 @@ def test_a_bare_5xx_still_opens_the_breaker(client):
     http, _seam = client
     p1, p2 = _nli(b'<error/>')
     with p1, p2:
-        for fl in ('166942792', '168665371', '167754066'):
+        for fl in ('166942792', '168653008', '167754066'):
             http.get(f'/api/nli_image/{fl}')
     assert breaker.is_open()

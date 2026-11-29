@@ -267,7 +267,7 @@ def test_both_routes_answer_503_while_the_catalogue_is_half_read(monkeypatch, tm
     from shared.config import Config
     lines = ['system_number,oxford_part_id,call_numbers,library_code,a,b,c,titles\n',
              f'{fx.SYS_DATED},,T-S 12.123,CUL,,,,A dated letter\n',
-             f'{fx.SYS},,L-G Bib.VII.37,CUL,,,,Bible\n',
+             f'{fx.SYS},,L-G Bib.VI.26,CUL,,,,Bible\n',
              '990000000990205171,,T-S 1.1,CUL,,,,Last\n']
     release = threading.Event()
     half = _HalfReadFile(lines, stop_after=3, release=release)
@@ -307,11 +307,11 @@ def test_the_record_shows_every_part_as_visible_text(catalogue, sidecars, pool, 
     assert response.status_code == 200
     assert '<script' not in response.text.lower()
     text = visible(response.text)
-    for fact in (fx.SYS, 'L-G Bib.VII.37', 'Ms. Bib. VII 37', 'Bible [Text]', 'Cambridge University Library',
-                 'Bible: Texts', 'Vellum', 'Babylonian', '22.7', 'Rubbed',
+    for fact in (fx.SYS, 'L-G Bib.VI.26', 'Ms. Bib. VI 26', 'Bible [Text]', 'Cambridge University Library',
+                 'Bible: Texts', 'Vellum', 'Babylonian', '23.3', 'Rubbed',
                  'CUL Genizah Research Unit (10/2015) Catalog', 'Davis II Catalog',
-                 'Simple Babylonian vocalisation.', '2 columns; 18 lines',
-                 'I Chronicles 3:8', 'Kahle, Paul', NO_DATE, '1r', '1v'):
+                 'Simple Babylonian vocalisation.', '1 column; 31 lines',
+                 'Psalms 44:5', 'Kahle, Paul', NO_DATE, '1r', '1v'):
         assert fact in text, fact
     assert f'href="/browse?sys_id={fx.SYS}"' in response.text
     assert UNREAD not in text
@@ -323,7 +323,7 @@ def test_pages_and_images_are_two_lists_and_only_a_page_locator_gives_an_image(c
         html = client.get(f'/manuscript/{fx.SYS}').text
     text = visible(html)
     assert '3 transcribed pages' in text and '2 images are recorded' in text
-    for uid in ('IE168665369_P000001_FL168665371', 'IE168665369_P000002_FL168665372', 'X_PAGE_3'):
+    for uid in ('IE168653005_P000001_FL168653008', 'IE168653005_P000002_FL168653009', 'X_PAGE_3'):
         assert uid in text
     # The image at the place each locator names (its P number in its volume), as Browse asks for
     # it -- never by the locator's FL id, which NLI may have renumbered (tests/test_record_page_text.py).
@@ -336,7 +336,7 @@ def test_pages_and_images_are_two_lists_and_only_a_page_locator_gives_an_image(c
     pages = html[html.index('id="pages"'):html.index('</section>', html.index('id="pages"'))]
     images = html[html.index('id="images"'):html.index('</section>', html.index('id="images"'))]
     assert '/api/nli_image' not in images
-    assert 'IE168665369_P' not in images and '1r' not in pages
+    assert 'IE168653005_P' not in images and '1r' not in pages
 
 
 def test_the_dated_record_shows_its_date_and_not_the_sentence(catalogue, sidecars, pool):
@@ -429,7 +429,7 @@ def test_a_failed_read_is_unread_not_absent(monkeypatch, tmp_path, catalogue, po
     text = visible(response.text)
     assert UNREAD in text
     assert NO_DATE not in text
-    for fact in ('L-G Bib.VII.37', 'Bible: Texts', 'Kahle, Paul', '1r', 'IE168665369_P000001_FL168665371'):
+    for fact in ('L-G Bib.VI.26', 'Bible: Texts', 'Kahle, Paul', '1r', 'IE168653005_P000001_FL168653008'):
         assert fact in text, fact
     assert events.drain()[0]['properties']['record_complete'] is False
 
@@ -469,7 +469,7 @@ def test_the_record_links_onward_with_exact_parameters(catalogue, sidecars, pool
     monkeypatch.setattr(record_page, 'mcp_enabled', lambda: True)
     with _client(pool) as client:
         html = client.get(f'/manuscript/{fx.SYS}').text
-    assert f'/api/browse?sys_id={fx.SYS}&amp;uid=IE168665369_P000001_FL168665371' in html
+    assert f'/api/browse?sys_id={fx.SYS}&amp;uid=IE168653005_P000001_FL168653008' in html
     assert f'/api/chatgpt/manuscript-details?sys_id={fx.SYS}&amp;section=fjms_catalog' in html
     assert 'https://genizahsearch.com/mcp' in html
 
@@ -533,7 +533,7 @@ def test_the_record_links_nlis_marc_record_and_iiif_manifest(catalogue, sidecars
 
 def test_each_volume_has_its_own_manifest(monkeypatch, catalogue, sidecars, pool):
     import genizah_core
-    volumes = [{'ie_id': 'IE168665369', 'suffix': 1, 'page_count': 2},
+    volumes = [{'ie_id': 'IE168653005', 'suffix': 1, 'page_count': 2},
                {'ie_id': 'IE900000001', 'suffix': 2, 'page_count': 3}]
     real = genizah_core.get_volumes_for_sys_id
     monkeypatch.setattr(genizah_core, 'get_volumes_for_sys_id',
@@ -559,15 +559,15 @@ def test_a_synthetic_record_claims_nothing_from_nli(monkeypatch, catalogue, side
     with _client(pool) as client:
         synthetic = client.get(f'/manuscript/{SYNTHETIC}')
         corpus = client.get(f'/manuscript/{fx.SYS}')
-    assert synthetic.status_code == 200 and 'L-G Bib.VII.37' in visible(synthetic.text)
+    assert synthetic.status_code == 200 and 'L-G Bib.VI.26' in visible(synthetic.text)
     synthetic_all = synthetic.text + visible(synthetic.text)
     corpus_all = corpus.text + visible(corpus.text)
     for marker in (NLI_LINE, 'itempage?vid=KTIV', '/marc/bib/', '/manifest', 'nli_image_by_sysid'):
         assert marker not in synthetic_all, marker
         assert marker in corpus_all, marker     # the same row under a corpus number has each
     assert COPIES in visible(synthetic.text)
-    assert page_image_href(SYNTHETIC, 'IE168665369_P000001_FL168665371', library='CUL',
-                           volumes={'IE168665369'}) is None
+    assert page_image_href(SYNTHETIC, 'IE168653005_P000001_FL168653008', library='CUL',
+                           volumes={'IE168653005'}) is None
 
 
 def test_an_oxford_record_has_no_marc_link(monkeypatch, catalogue, sidecars, pool):
@@ -632,7 +632,7 @@ def test_a_slow_read_misses_the_deadline_and_keeps_its_place(monkeypatch, catalo
             assert took < RECORD_DEADLINE_SECONDS + 0.5, took
             text = visible(second.text)
             assert text.count(UNREAD) == len(manuscript_record.PART_NAMES)
-            assert 'L-G Bib.VII.37' in text   # the catalogue's own facts come from memory
+            assert 'L-G Bib.VI.26' in text   # the catalogue's own facts come from memory
     finally:
         gate.set()
         pool.shutdown()

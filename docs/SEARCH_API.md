@@ -372,11 +372,11 @@ A `search_mode="shelfmark"` search that finds nothing is searched once more, ins
 request, when the shelfmark resolver answers another spelling of it exactly:
 
 - a loosely written Lewis-Gibson shelfmark, rewritten as the catalogue writes it: `L-G Bible
-  7.37`, `L-G Bib. 7.37`, `Lewis-Gibson Bible 7.37` and Cambridge's `MS-LG-BIBLE-00007-00037`
-  are searched as `L-G Bib. VII 37`. Only a complete shelfmark (collection, series, volume,
+  6.26`, `L-G Bib. 6.26`, `Lewis-Gibson Bible 6.26` and Cambridge's `MS-LG-BIBLE-00006-00026`
+  are searched as `L-G Bib. VI 26`. Only a complete shelfmark (collection, series, volume,
   number) is rewritten, and only to a volume the series has;
-- a shelfmark with a library's name or short name in front: `CUL L-G Bib. VII 37` is searched
-  as `L-G Bib. VII 37`. The name still chooses the library: where two libraries hold the same
+- a shelfmark with a library's name or short name in front: `CUL L-G Bib. VI 26` is searched
+  as `L-G Bib. VI 26`. The name still chooses the library: where two libraries hold the same
   shelfmark, the named library's record is returned (as Browse opens it).
 
 The second search keeps every filter and setting of the first and runs under the same
@@ -386,7 +386,7 @@ matches tens of thousands of shelfmarks). The request counts once against the ra
 daily budget. When it finds something, its results are returned with `query` and `request.search_mode` as sent, and
 `warnings[]` holds `{"code": "shelfmark_searched_as", "searched_as": "...", "message": "..."}`
 naming the spelling searched. When it finds nothing too, the answer is the empty one, with no
-warning. A spelling the catalogue already holds is never rewritten, so `L-G Bib. V 37` is
+warning. A spelling the catalogue already holds is never rewritten, so `L-G Bib. V 26` is
 searched as written (2026-11).
 
 ### Cross-field validation rejections
@@ -1390,7 +1390,7 @@ outcome, or a per-source enrichment soft failure — none of which are item-scop
 | `results_cut_off` | search, parallels | the result may be incomplete; more may exist. On search: the engine read its 50,000-candidate limit, so `total` counts the matches among those candidates (a very common word), or a background job reached the 3-minute time limit. On parallels (both `method`s): a background job reached the 3-minute time limit and returned the parallels it had found -- the ones of the chunks, or of the witnesses and candidates, it had searched. A bare string. Narrow the query or add filters for a complete result. Added 2026-10-06; parallels 2026-10-07. |
 | `editions_unavailable` | search | `sources="all"` where the server does not search the scholarly editions: the results are the automatic transcriptions' (2026-11) |
 | `editions_skipped` | search | the editions could not be searched this time (their worker failed or was busy): the results are the automatic transcriptions' alone (2026-11) |
-| `shelfmark_searched_as` | search (`shelfmark`) | the shelfmark as sent found nothing, and these are the results for another spelling of it that the resolver answers exactly: the catalogue's spelling of a loosely written one, or the shelfmark without a library's name in front (see "Shelfmark search: another spelling"); only the manuscripts the resolver names for that spelling, within the filters. `query` stays as sent. Object-shaped: `{"code": "shelfmark_searched_as", "searched_as": "L-G Bib. VII 37", "message": "..."}` (2026-11) |
+| `shelfmark_searched_as` | search (`shelfmark`) | the shelfmark as sent found nothing, and these are the results for another spelling of it that the resolver answers exactly: the catalogue's spelling of a loosely written one, or the shelfmark without a library's name in front (see "Shelfmark search: another spelling"); only the manuscripts the resolver names for that spelling, within the filters. `query` stays as sent. Object-shaped: `{"code": "shelfmark_searched_as", "searched_as": "L-G Bib. VI 26", "message": "..."}` (2026-11) |
 | `page_not_identified` | browse | `version=` without a page, for an edition whose page was not identified: the locator and image are the manuscript's first page (2026-11) |
 | `volume_ie_defaulted` | browse | `sys_id`-only request resolved against a multi-IE manuscript; server auto-picked the default IE (Phase 79 D-04). Includes `volume_ie` field naming the picked IE. |
 | `enrichment_timeout` | browse | per-source PGP/FJMS/NLI fetch hit `SEARCH_API_BROWSE_TIMEOUT` (default 1.0s); soft failure; partial bundle returned with the corresponding `metadata.<source>` set to `null`. |
@@ -1603,8 +1603,8 @@ The following improvements are documented here as future work but are NOT implem
 ### 2026-11 — A loosely written shelfmark is searched as the catalogue writes it
 
 - A `search_mode="shelfmark"` search that finds nothing is searched once more with the
-  catalogue's spelling of a loosely written Lewis-Gibson shelfmark (`L-G Bible 7.37` as
-  `L-G Bib. VII 37`), or without a library's name in front (`CUL L-G Bib. VII 37`), among the
+  catalogue's spelling of a loosely written Lewis-Gibson shelfmark (`L-G Bible 6.26` as
+  `L-G Bib. VI 26`), or without a library's name in front (`CUL L-G Bib. VI 26`), among the
   manuscripts the shelfmark resolver names for that spelling; the results carry the new
   `shelfmark_searched_as` warning. Additive: a search that found
   something answers as before, and so does one whose other spelling finds nothing too.

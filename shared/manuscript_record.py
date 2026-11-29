@@ -263,7 +263,7 @@ def number_text(value) -> str:
 
 
 def size_text(size: dict) -> str:
-    """'22.7 x 28.5 cm', with the written area when the catalogue gives it."""
+    """'23.3 x 17.3 cm', with the written area when the catalogue gives it."""
     outer = [number_text(size.get(k)) for k in ('size_x', 'size_y') if _filled(size.get(k))]
     inner = [number_text(size.get(k)) for k in ('inner_size_x', 'inner_size_y') if _filled(size.get(k))]
     text = ' x '.join(outer) + ' cm' if outer else ''

@@ -37,7 +37,7 @@ from web.search_api import (
 from web.services import BrowsePage, get_service
 from web.state import state
 
-SHELFMARK = 'L-G Bib.VII.37'
+SHELFMARK = 'L-G Bib.VI.26'
 LOOKUP = '/manuscript?shelfmark=' + quote(SHELFMARK, safe='')
 
 
