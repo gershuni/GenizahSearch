@@ -13,9 +13,17 @@ Not every assistant can run scripts. Two ways need none:
     up exactly (a loosely written one is resolved too); one manuscript opens its
     record, several are listed.
   - `https://genizahsearch.com/manuscript/<sys_id>`: the manuscript's record,
-    catalogue and bibliography with their sources, its pages and images.
-  - `https://genizahsearch.com/manuscript/<sys_id>/page/<uid>`: one page's
-    transcription (the record lists each page with its uid).
+    catalogue and bibliography with their sources, its numbers in the printed
+    catalogues and an Oxford leaf's part in the Bodleian catalogue (where
+    recorded), its pages and images.
+  - `https://genizahsearch.com/manuscript/<sys_id>/page/<uid>`: the texts of one
+    page (the scholarly editions and translations, then the automatic
+    transcription), each with its credit; the record lists each page with its uid.
+  - `https://genizahsearch.com/manuscript/<sys_id>/text`: the whole manuscript's
+    text, the scholarly texts each once and whole, then the automatic
+    transcription page by page; 50 entries at a time (a scholarly text or one
+    page, a page with no automatic text included), continued with `?from=`.
+    Each text shown on these two pages counts as one `/api/browse` request.
   - `https://genizahsearch.com/browse?sys_id=<sys_id>&page=<n>`: the same manuscript
     with its images, for a person in a browser (drawn by scripts; a fetcher that
     runs none gets a short summary and a link to the record).

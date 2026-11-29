@@ -39,13 +39,43 @@ connectivity in the actual account. API-hosted runtime capabilities vary.
 Read [README.md](README.md) for installation. Resolve scripts relative to this
 installed SKILL.md, without assuming a checkout or Claude-specific variables.
 
-**Other ways in, no scripts needed.** One manuscript can be read as plain HTML:
-`https://genizahsearch.com/manuscript?shelfmark=<shelfmark>` (exact lookup),
-`/manuscript/<sys_id>` (record, catalogue, bibliography, pages) and
-`/manuscript/<sys_id>/page/<uid>` (one page's transcription);
-`https://genizahsearch.com/llms.txt` lists them. A client with MCP can use the
-server at `https://genizahsearch.com/mcp` for the same research without scripts.
-Use these when the runtime cannot run Python.
+**Other ways in, no scripts needed.** One manuscript can be read as plain HTML;
+`https://genizahsearch.com/llms.txt` lists the addresses:
+- `https://genizahsearch.com/manuscript?shelfmark=<shelfmark>`: exact lookup.
+- `/manuscript/<sys_id>`: the record (identification, catalogue, bibliography,
+  pages, images), with the manuscript's numbers in the printed catalogues
+  ("Catalogue references") and, for an Oxford leaf, its part in the Bodleian
+  catalogue and its Neubauer - Cowley number, each only where recorded: the page
+  says when there is none, or "Could not be read just now." Report a missing one
+  as missing, never as present.
+- `/manuscript/<sys_id>/page/<uid>`: the texts of one page that the website's
+  version chooser offers (the Princeton Geniza Project's and the Friedberg Genizah
+  Project's editions and translations, then the automatic transcription), each
+  with its credit. When a project's texts could not be read, the page still
+  answers, names that project with "Could not be read just now." and shows none
+  of its texts: say the page's texts are incomplete, or ask again later.
+- `/manuscript/<sys_id>/text`: the whole manuscript's text. The scholarly texts
+  come each once and whole, then the automatic transcription page by page. It
+  shows 50 entries at a time, each a scholarly text or one page (a page with no
+  automatic text is an entry too, saying so), continued with `?from=<n>` (the
+  page links the next address). When a source could not be read it answers 503
+  with `Retry-After`, never a partial page: wait and ask again.
+
+On the last two, each text is cut at 10,000 characters (the page says so) and
+costs one `/api/browse` request on the API's counters (the browse limit and the
+daily budget shared with search and parallels). A caller short of requests gets
+the texts it has requests for. The page does not say which texts it left out:
+one page's page gives how many more were not shown, the whole text stops with
+the numbers of the entries not yet shown and their address, each with the
+reason. Report that count or range, and the reason, as not read; never guess
+which editions it covers. A text that is not the page's alone says so: a join's
+text (Princeton gives one text for a document of several fragments, and the page
+names them), a whole document's or manuscript's text, or the part of a longer
+text given for this page. Carry that statement into the report; never present a
+join's text as one fragment's, or a whole document's as one page's.
+
+A client with MCP can use the server at `https://genizahsearch.com/mcp` for the
+same research without scripts. Use these when the runtime cannot run Python.
 
 ## Configuration (D-09 — env wins over CLI)
 
@@ -70,10 +100,12 @@ overrides quietly redirect to production. Document loudly when both are set.
      search → use `scripts/parallels.py --method passage` (letter-level).
    - Otherwise → text query → use `scripts/stage.py` (staged phrase discovery).
    - User explicitly asks for a shelfmark resolution → use `scripts/search.py`
-     with `--search-mode shelfmark`. It matches the **beginning** of a shelfmark
-     (`T-S 12` finds `T-S 12.1`, `T-S 12.123`, ...), in shelfmark order, the one
-     asked for first when it exists: compare each result's `shelfmark` with the
-     shelfmark asked for before treating it as the answer.
+     with `--search-mode shelfmark`. It matches the **parts typed, in order**, with
+     other parts allowed between them and the last one matched as a beginning
+     (`T-S NS J22` finds `T-S NS J220` to `T-S NS J229`; `T-S 12` finds
+     `T-S 12.123` and also `T-S AS 100.12`), in shelfmark order, the one asked for
+     first when it exists: pick the exact shelfmark from the results by comparing
+     each result's `shelfmark` with the one asked for.
    - `--search-mode title` searches **catalogue titles**, not the text: a poem's
      or a letter's opening words are searched with `exact` or `variants`.
    - What a catalogue says about manuscripts (a scribe, a place, a subject, an
@@ -232,7 +264,8 @@ spread across two buckets — still safe with throttle pacing.
 24 hours: one budget shared by search, browse and parallels (2,000 by default;
 `limits.daily_requests_per_address` in `GET /api/capabilities`), and a separate
 one for manuscript details (2,000; the plain `/manuscript` record page spends it
-too). Every request that reaches the check counts, including one refused as
+too; the plain page and whole-text pages spend the shared budget, one request per
+text shown). Every request that reaches the check counts, including one refused as
 invalid or busy. Over it, 429 `daily_limit_reached` with a `Retry-After` of up to
 a day. The throttle cannot pace around a daily budget: on `daily_limit_reached`,
 stop calling that endpoint group, report what was done and what was not, and give

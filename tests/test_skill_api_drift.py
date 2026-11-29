@@ -321,3 +321,68 @@ def test_every_plain_page_is_named(address):
 def test_mcp_server_is_named():
     url = agent_addresses.SITE + agent_addresses.MCP_PATH
     assert url in README_MD and url in SKILL_MD, FIX
+
+
+def test_plain_text_pages_limits():
+    """How many entries the whole-text page shows at a time (a page with no automatic text
+    is one of them), and where the text pages cut a text, as SKILL.md and README.md state
+    them."""
+    from web.manuscript_text_page import TEXTS_PER_REQUEST, window
+    from web.transcription_page import page_text_cap
+    for name, text in (('SKILL.md', SKILL_MD), ('README.md', README_MD)):
+        assert re.search(rf'\b{TEXTS_PER_REQUEST}\s+entries\s', text), (
+            f'{name} does not say the whole-text page shows {TEXTS_PER_REQUEST} entries at a time. {FIX}')
+    empty_pages = [{'uid': f'IE1_P{n}_FL{n}'} for n in range(1, TEXTS_PER_REQUEST + 2)]
+    end, _, shown = window([], empty_pages, 1)
+    assert end == TEXTS_PER_REQUEST and len(shown) == TEXTS_PER_REQUEST, (
+        f'The whole-text window no longer counts a page without text as an entry. {FIX}')
+    assert re.search(rf'cut\s+at\s+{page_text_cap():,}\s+characters', SKILL_MD), (
+        f'SKILL.md does not say the text pages cut a text at {page_text_cap():,} characters. {FIX}')
+
+
+def test_unread_notice_is_quoted():
+    """SKILL.md quotes the plain pages' notice for a source that could not be read, so an
+    agent recognises an incomplete record or page."""
+    from web.record_page import UNREAD
+    assert UNREAD in re.sub(r'\s+', ' ', SKILL_MD), f'SKILL.md does not quote {UNREAD!r}. {FIX}'
+
+
+# Shelfmark search examples: the query, then shelfmarks other than the one typed that the
+# catalogue's search returns for it. SKILL.md gives them all, the MCP server's instructions
+# each query with one of its answers.
+SHELFMARK_EXAMPLES = (('T-S NS J22', ('T-S NS J220', 'T-S NS J229')),
+                      ('T-S 12', ('T-S 12.123', 'T-S AS 100.12')))
+MCP_INSTRUCTIONS = REPO / 'integrations' / 'mcp' / 'server_instructions.md'
+
+
+def test_shelfmark_examples_are_given():
+    """SKILL.md and the MCP server's instructions tell an agent to pick the exact shelfmark,
+    with the examples test_shelfmark_examples_are_the_catalogues_answers checks."""
+    skill = re.sub(r'\s+', ' ', SKILL_MD)
+    instructions = re.sub(r'\s+', ' ', MCP_INSTRUCTIONS.read_text(encoding='utf-8'))
+    for query, found in SHELFMARK_EXAMPLES:
+        for shelfmark in (query, *found):
+            assert f'`{shelfmark}`' in skill, f'SKILL.md does not give {shelfmark!r}. {FIX}'
+        assert query in instructions and any(shelfmark in instructions for shelfmark in found), (
+            f'The MCP instructions do not give {query!r} with one of {found}.')
+
+
+@pytest.fixture(scope='module')
+def real_catalogue(tmp_path_factory):
+    from tests.shelfmark_corpus import MIN_ROWS, load_real_manager
+    manager = load_real_manager(tmp_path_factory.mktemp('cudl_report'))
+    if len(manager.csv_bank) < MIN_ROWS:
+        pytest.skip(f'libraries.csv has only {len(manager.csv_bank)} rows (corpus not present)')
+    return manager
+
+
+def test_shelfmark_examples_are_the_catalogues_answers(real_catalogue):
+    """Each example is a shelfmark the catalogue holds and Shelfmark search returns for its
+    query (``search_by_meta``, the engine's Shelfmark mode), on the tracked libraries.csv:
+    an example the catalogue does not hold, or a search that no longer returns it, fails."""
+    for query, found in SHELFMARK_EXAMPLES:
+        ids = real_catalogue.search_by_meta(query, 'shelfmark')
+        stored = {real_catalogue.csv_bank[i].get('shelfmark', '') for i in ids if i in real_catalogue.csv_bank}
+        for shelfmark in found:
+            assert any(s == shelfmark or s.endswith(' ' + shelfmark) for s in stored), (
+                f'Shelfmark search for {query!r} does not return {shelfmark!r}. {FIX}')
