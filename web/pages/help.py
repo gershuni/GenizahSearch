@@ -1943,6 +1943,11 @@ tools that need programmatic access to the corpus.
 **OpenAPI schema:** [`/api/openapi.json`](/api/openapi.json) describes
 the full API.
 
+**Plain pages:** each manuscript's catalogue record is also a plain page in English,
+`/manuscript/<system number>` (or `/manuscript?shelfmark=<shelfmark>`), with a page for each
+transcribed page and its text. They need no JavaScript and are made for AI assistants;
+Browse links to them as "Plain record".
+
 **Cairo Genizah Research skill for Claude:** a ready-to-use
 [Claude skill](https://github.com/gershuni/GenizahSearch/tree/master-main/skills/cairo-genizah-research)
 drives this API to find candidate witnesses for a phrase, piyyut,
@@ -2702,6 +2707,8 @@ def _create_hebrew_content(precision=None, band_counts=None):
 - `POST /api/parallels` — מציאת כתבי יד מהגניזה הכוללים מקטעים תואמים לטקסט מקור ארוך
 
 **סכמת OpenAPI:** [`/api/openapi.json`](/api/openapi.json) מתעדת את המבנה המלא של ה-API.
+
+**רשומות טקסט פשוט:** רשומת הקטלוג של כל כתב יד היא גם רשומת טקסט פשוט באנגלית, `/manuscript/<system number>` (או `/manuscript?shelfmark=<shelfmark>`), ולכל עמוד מתועתק יש רשומה עם הטקסט שלו. הן אינן דורשות JavaScript ומיועדות לעוזרי AI; בדף העיון מוביל אליהן הקישור "Plain record".
 
 **סקיל Cairo Genizah Research ל-Claude:** [סקיל מוכן לשימוש](https://github.com/gershuni/GenizahSearch/tree/master-main/skills/cairo-genizah-research) המפעיל את ה-API למציאת עדי נוסח לביטוי, פיוט, תשובה, מכתב או חיבור, ומחזיר רשימה מדורגת עם טקסט מתוך עמוד העיון, ייחוס לספרייה וקישורי תמונה.
 

@@ -19,6 +19,12 @@ with progress and Cancel. Stop, New and Close no longer freeze the window, and t
 Composition tabs each keep their own Focus Search. On the website, Browse's list of search
 results shows the beginning of each title and reads well in the dark theme.
 
+On the website, each manuscript now has a plain page in English, made for AI assistants and
+easy for people to read: its catalogue details with their sources, and a page for each
+transcribed page with its text; Browse links to it as "Plain record". In both apps, a catalogue
+record taken from a book names the book, and the Katz Center's scans show again on transcribed
+pages.
+
 Earlier releases: [CHANGELOG.md](CHANGELOG.md).
 
 ---

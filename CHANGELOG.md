@@ -8,12 +8,17 @@ which is not public.
 
 ---
 
-## [11.4.0] - 2026-11-27 — PGP data refresh and smoother desktop searching
+## [11.4.0] - 2026-11-29 — PGP data refresh and smoother desktop searching
 
 **Website and desktop release.** The desktop installer also brings the v11.3.0 changes to the
 desktop (PGP join labels, library links, library security updates).
 
 ### New Features
+- **A plain record for each manuscript** (website): `/manuscript/<system number>` (or
+  `/manuscript?shelfmark=<shelfmark>`) gives the catalogue details in plain English with their
+  sources and the holding library's own links, and each transcribed page has a plain page with
+  its text. Made for AI assistants and easy for people to read; Browse links to it as "Plain
+  record".
 - **Export of a large Search result list runs in the background** (desktop): above 2,000 rows the
   file is built while the window stays usable, with progress and Cancel. The saved message says
   how many results were written.
@@ -21,6 +26,16 @@ desktop (PGP join labels, library links, library security updates).
 ### Improvements
 - **Princeton Geniza Project data updated** (both): 37,029 documents (387 new), with the changes
   upstream made to 2,787 others. Catalogue search covers them.
+- **Catalogue records taken from a book name the book** (both): its authors, title, volume and
+  year instead of "Books"; the Hebrew names of Cambridge's catalogues say they are Cambridge's
+  (FJMS sidecar 5.1.1).
+- **Lewis-Gibson shelfmarks as libraries write them** (website and API): an Arabic volume number,
+  the series or collection written out, or Cambridge's classmark id finds the manuscript on
+  Browse, on the plain record and in the API's shelfmark search.
+- **Addresses for AI agents** (website): `/llms.txt` and the AI tools page list the plain pages,
+  the JSON routes and the MCP server. Common mistaken requests are answered with what to send
+  instead, and Browse reads `q`, `query` and `search` as a shelfmark.
+- **Manuscript details** (website, API): a daily budget per address, beside the per-minute limit.
 - **Filters, counts and Export cover every result** (desktop): the Search tab loads results 500 at
   a time; column filters, "Showing X of N", the excluded count, "Load more" and Export now read
   the whole result list, not only the loaded rows. While the table is sorted, Export writes the
@@ -32,13 +47,433 @@ desktop (PGP join labels, library links, library security updates).
   search results" in view.
 
 ### Bug Fixes
-- **Stop, New and Close** (desktop) no longer freeze the window for seconds or kill a running
-  search: the search stops in the background, and what it found so far stays as partial results.
+- **Stop, New and Close** (desktop), in the Search tab and in the Composition Search tab, no longer
+  freeze the window for seconds or kill a running search: the search stops in the background, and
+  what it found so far stays as partial results.
+- **Images after NLI renumbered its image ids** (both): the Katz Center's scans show again on
+  transcribed pages, Add to Puzzle brings the page's own image (also in a later volume), and the
+  API names a page's image in its own volume.
 - **PGP tag search** (desktop): a late reply from the previous text search no longer blanks the
   PGP column and links.
 - **Row numbers** (desktop): with a filter on, the numbers down the side of the results count the
   shown rows only.
 - **PGP refresh**: the update step now reports a failed update instead of going on with it.
+
+### Security
+- **Browse** writes the values of its address into the page safely (website; live since
+  2026-11-27).
+
+### Internal
+- Analytics skip automated browsers; ShapBot is refused; a render-smoke crash (a database
+  connection closed under a running query) is fixed.
+
+### The record page links the holding library's own manifests, records and images (web)
+
+The plain record page (`/manuscript/<system number>`) now lists, under "Other ways to read
+this manuscript", the holding library's own links for the manuscript, other than NLI's
+(new `shared/library_manifests.py`):
+
+- **Cambridge** (CUL and Mosseri records): the Cambridge Digital Library's IIIF manifest and
+  its TEI catalogue record, for the item the app's record-level decision names
+  (`MetadataManager.resolve_cambridge`); a record made of several items gets each.
+- **JTS:** the Princeton Digital Library's IIIF manifest whose shelfmark is exactly that of
+  one of the record's images (never with a leaf number stripped).
+- **Manchester:** LUNA's IIIF manifest of each image, by the image's own file name.
+- **Penn (Katz):** the IIIF manifest of the record's Penn item, or of each named item.
+- **Oxford:** what Browse links: the images of the leaf the shelfmark names, recto and verso,
+  and the volume's page in the Bodleian's catalogue, with a line saying that the Bodleian's
+  site checks first that a browser is asking.
+
+Every address is built from the local data, so the page still reads everything under its one
+deadline; nothing is fetched. The links are a ninth part of the record: when they cannot be
+read the page says so once, and the record is not complete. Every address was checked on a
+seeded, spaced sample on 2026-11-28 (each answered with a manifest or record of that
+manuscript); the British Library has no address in the local data, and Penn's XML records
+were empty, so neither is linked. Strict readers added: `NliCrossrefService.get_jts_manifest_exact`,
+`get_manchester_luna_id(strict=True)`, `nli_crossref_service.katz_items`.
+
+### The sidecar pool never closes a connection under a running query (web + desktop)
+
+- `shared/thread_local_db.py::ThreadLocalConnection.close` closed every thread's SQLite connection
+  from the calling thread. A thread still inside `execute()` on one of them then used freed memory,
+  and the process died with a segmentation fault (an access violation on Windows); a thread still
+  reading a cursor had its read aborted ("Cannot operate on a closed database"). Render-smoke CI
+  met the crash three times on 2026-11-28: the Reading Desk tests closed their fixture PGP sidecar
+  while Browse's PGP enrichment, started by the page, was still reading it. The website could meet
+  it when the discovery artifact is swapped under a request.
+- A connection is now in use from `execute()` / `executemany()` until the cursor they return is
+  read with `fetchall()`, closed, or dropped (no cost per row). `close()` closes the idle
+  connections at once, as before, and each one in use when its last cursor is done; it waits (at
+  most `CLOSE_WAIT_SECONDS`, 5 s) for other threads' cursors, never for its own thread's.
+- `tests/test_thread_local_db.py`: deterministic tests hold a thread inside `execute()`, or
+  halfway through a cursor, while another closes the pool; a child-process stress run crashed the
+  old pool 20 times out of 20 and now neither crashes nor aborts a read.
+
+### Images after NLI renumbered its image ids (web + desktop)
+
+NLI renumbered its image ids. The search index's page locators (`IE…_P…_FL…`) carry the ids
+from when it was built, and NLI answers each one HTTP 500 `identifier`: on 2026-11-28, 0 of 33
+seeded locators (3 per library) was in NLI's current manifest for its volume, while the id at
+the locator's place answered. Browse asks for a page's image by its place and was not affected.
+
+- **Nothing asks NLI for an image by a locator's id any more** (both apps). Browse's and
+  Search's *Add to Puzzle* name the page by its place (`?add=<sys_id>,page:<index>`,
+  `web/puzzle_add_link.py`); an Oxford image that fails falls back to NLI's by place, not to
+  the dead id; the desktop viewer no longer builds an address from a Katz page's id (it showed
+  no image); `BrowsePage.thumb_url` / `image_url` are no longer built from it
+  (`web/services.py::get_thumbnail_url` and `get_full_image_url` are gone).
+- **An id NLI does not know is not an NLI outage** (`shared/nli_fetch.py::nli_refused`, both
+  apps). Its 500 `<parameter>identifier</parameter>` counted toward the NLI circuit breaker:
+  three such requests closed every NLI image off for a minute.
+- **The API names a page's image in its own volume, and only where a route answers**
+  (`shared/search_serializer.py::page_image_route`): /api/browse's `image.url` and
+  /api/search's `image_url` add `suffix` for a later volume (they named volume 1's image), use
+  NLI's route (CUL and JTS included) and Manchester's own (offset past the earlier volumes), and are null for
+  Oxford, Mosseri, Lehmann and Geneva, where the route answered "Image not found" or, for
+  Oxford's own route, an HTML page. A library not measured keeps NLI's route, as before.
+- **Katz Center scans show again on transcribed pages** (both apps). A page found its Penn scan
+  by its index id, which NLI no longer has, so Browse showed NLI's image instead. A page whose id
+  is not in NLI's current list now takes the scan at its place, the one matched to the NLI image
+  shown there (`web/components/image_resolution.py`, `desktop/viewers.py::set_katz_page`). On 10
+  real pages checked by eye the two showed the same side.
+- **Add to Puzzle carries the page's volume**, and the Puzzle reads that volume's images
+  (`web/pages/puzzle.py::_resolve_folios`; Manchester's list from that volume's first canvas).
+
+### /llms.txt and the AI tools page give the exact addresses that read a manuscript (web)
+
+`/llms.txt` and the /ai page now list, with their method and parameters, the addresses an AI
+agent or a script can use to read one manuscript (new `web/agent_addresses.py`, one list for
+both):
+
+- **Plain pages:** `/manuscript/<sys_id>` and `/manuscript?shelfmark=<shelfmark>` (a loosely
+  written shelfmark is resolved), `/manuscript/<sys_id>/page/<uid>`, and
+  `/browse?sys_id=<sys_id>&page=<n>` for a person in a browser.
+- **JSON:** `GET /api/browse`, `GET /api/chatgpt/manuscript-details` with its sections, and
+  `POST /api/search` with the body that looks a shelfmark up (a GET is refused).
+- **MCP:** the server's address and the tool that looks a shelfmark up, only while
+  `MCP_ENABLED` is on, as on the record page.
+
+On /ai the list is a section of its own, "Addresses for AI agents and scripts", with each
+address as code and its words in the page's language, and a link to `/llms.txt`. The old
+advice in `/llms.txt` to wait for Browse's scripts before reading the page is gone: it now
+points a fetcher that runs no scripts to the record page, and states what robots.txt allows.
+Tests take every address from the served file and request it: the routes alone
+(`tests/test_llms_txt.py`) and the real application, Browse included
+(`tests/render_smoke/test_ai_addresses_render_smoke.py`).
+
+### A catalogue record taken from a book names the book, FJMS sidecar 5.1.1 (web + desktop)
+
+A catalogue record that FIST took from a book used to say only "Books": on the plain record
+page ("Record from: Books"), as a column of the catalogue dialogs on Browse and in the desktop
+app, and in the "Catalog Records (N)" counts. FIST files such a record under its source 600
+with the book's title id, and the sidecar export kept only the category.
+
+- **The name** (`scripts/fjms_book_names.py`): the authors' surnames, the book's title, the
+  volume when it is one, and the year, e.g. "Yeivin, The Hebrew Language Tradition as reflected
+  in the Babylonian Vocalization, vol. 1 (1985)". Titles keep FIST's spelling; the Hebrew name
+  uses the Hebrew title and year when FIST has them. A book with no running title is named by
+  its English full title, else its short name. Cancelled author links are left out; an author
+  FIST names in one language only is named on both sides.
+- **A new export names the book** (`scripts/export_fist_enrichment.py`, in `catalog` and
+  `catalog_free_desc`), and stops if FIST lacks the title or author tables.
+- **An existing file is renamed** by `scripts/fix_fjms_source_names.py`, the last step of the
+  sidecar build: on the current file, 7,962 catalogue rows and 6,255 free-description rows; 1
+  row cites a book missing from FIST's title list and keeps "Books". It sets `meta.version` 5.1.1, so a
+  desktop copy downloaded earlier no longer masks the installer's file.
+- **Cambridge is named in the Hebrew names of Cambridge's sources**, by the same script:
+  "קטלוג יחידת המחקר לגניזה, קיימברידג' (10/2015)" and "(2018)" (they lacked Cambridge), and
+  "יחידת הגניזה – קיימברידג'" (it spelled it "קמברידג"), as the undated catalogue's name already
+  reads. Only those exact pairs are rewritten: 166,157 catalogue rows and 17,913
+  free-description rows on the current file.
+- **Not changed:** the personal handlists. The ones FJMS names were already named; the group
+  labelled "Personal handlist - preliminary" stays as it is, since FIST's ids behind it do not
+  reliably name a scholar.
+- **Deploy:** the 5.1.1 `fjms_enrichment.db` goes to the server and into the installer. The
+  catalogue search file does not use these names and needs no rebuild; until it is rebuilt, its
+  startup log says it was built from FJMS 5.1.0.
+
+### Lewis-Gibson shelfmarks as libraries write them: the alias rules (web)
+
+The new `shared/shelfmark_alias.py` turns a loosely written shelfmark into the catalogue's
+spelling. Its first rule is for the Lewis-Gibson collection: `L-G Bible 6.26` (the holding
+library's own form), `L-G Bib. 6.26`, `Lewis-Gibson Bible 6.26` and Cambridge's classmark id
+`MS-LG-BIBLE-00006-00026` all become `L-G Bib. VI 26`. Today none of them finds the manuscript.
+
+- An alias changes how a shelfmark is written, never which manuscript is meant. A spelling the
+  catalogue already holds is not rewritten, so `L-G Bib. V 26` keeps its own record.
+- Only a complete shelfmark is rewritten, and only to a volume its series has: `L-G Bib.626`,
+  `L-G Bib` and `L-G Bible 9.1` give nothing.
+- The module only proposes spellings; each is to be checked against the resolver, exactly.
+
+**Not wired yet:** no lookup calls the module, so nothing on the website changes with this
+entry. The plain record page's shelfmark lookup, Browse and the API's Shelfmark search take it up
+in a later change.
+
+Tests check every proposal against `libraries.csv` (`tests/test_shelfmark_alias.py`), including
+that the rule's series and volumes are the catalogue's; each part of the rule was removed in turn
+and a test failed for it.
+
+### ShapBot blocked; a daily budget for manuscript details (web)
+
+- **ShapBot is turned away like the SEO-tool crawlers.** It made 278,784 requests in the 14 days
+  to 2026-11-27, about 28,855 of them `/browse` page builds in one day. It now gets 403 before
+  any page is built, and a `robots.txt` Disallow; `robots.txt` itself stays reachable
+  (`web/crawler_visibility.py`).
+- **`/api/chatgpt/manuscript-details` has its own daily budget per address:** 2,000 requests in a
+  trailing 24 hours, set by `MANUSCRIPT_DETAILS_DAILY_LIMIT`, separate from the search budget.
+  - Calls made through the MCP server count too, since they reach the route as the visitor.
+  - Over the budget, the route answers 429 `daily_limit_reached` with Retry-After, pointing to
+    the terms and the support page.
+  - One client had fetched 54,044 details in 14 days under the 30-a-minute limiter.
+  - `DailyBudget` now takes its environment variable and message as arguments; the search
+    budget is unchanged.
+
+### A plain page for each manuscript page, with its text (web)
+
+Each transcribed page of a manuscript now has a page of its own, at
+`/manuscript/<system number>/page/<locator>`: ordinary HTML with no JavaScript, beside the
+record page (new `web/transcription_page.py`). Until now a page's text was served only under
+`/api/`, which robots.txt refuses to every crawler, and on Browse, which needs JavaScript.
+
+- **The address names the page by its locator** (`IE…_P…_FL…`, as `/api/browse` takes it),
+  never by its number: numbering can start again in each volume, and for a number a
+  manuscript does not have the search engine answers the nearest page.
+- **The same text as the API:** the page is built from what `GET /api/browse` answers for
+  that page, by the same code (`fetch_browse_bundle`, `serialize_browse_payload`): the
+  Princeton Geniza Project's transcription of the page where there is one, else the
+  automatic transcription, cut at the API's 4,000 characters, and the page says when it was
+  cut. Each text has its credit (`shared/transcription_credits.py`); a PGP text whose document
+  is a translation is credited as a translation.
+- **The page:** its label and the manuscript's shelfmark with a link to the record; the text
+  inside `<bdi>`, exactly as the API gives it; the previous and next transcribed pages from
+  the record's page list; links to Browse (with the image and any other scholarly editions),
+  to the same page as JSON, and to its image.
+- **Image links that open (fixed):** the record page's "its image" asked NLI for the image id in
+  the page's locator, and NLI renumbers its images: for T-S 13 J 2.5, for one, its manifest
+  now lists other ids, so the link answered "Image not found", and each such answer
+  counted toward the NLI circuit breaker (none of 93 sampled locators' ids was in NLI's
+  manifests). Both pages now ask for the image as Browse does, by the place the locator names
+  in its volume (`web/transcription_page.py::page_image_href`): through NLI's current manifest
+  (`/api/nli_image_by_sysid`) for Cambridge, JTS, the National Library of Russia, the British
+  Library, AIU and NLI, through Manchester's own images for a Manchester manuscript. Where
+  neither was seen to answer (Oxford, Mosseri, other libraries), or a volume's manifest cannot
+  be told from another's, there is no image link, and Browse, linked beside it, shows the image.
+- **Every outcome is said:** a locator the manuscript does not have is 404 with the number of
+  transcribed pages, and the page that comes back must carry the locator asked for, so another
+  page is never shown; "No transcription for this page."; a read past its deadline is 504, as
+  the API; the catalogue still loading is 503.
+- **Limits:** a page request spends `/api/browse`'s own counters, once: its 120-a-minute
+  limiter and the daily budget shared with search and parallels (`SEARCH_API_DAILY_LIMIT`),
+  through the new `web/search_api.py::charge_browse`, which the API's handler now calls too.
+- **The record page links to them:** each transcribed page in its list gains a link "its
+  text".
+- **The record page names its sources:** the identification (system number, shelfmark, call
+  numbers, title) as the National Library of Israel's catalogue, with a link to the
+  manuscript's current record there; the domains, catalogue records, descriptions, full
+  catalogue texts and bibliography as the Friedberg Genizah Project's catalogue database; the
+  recorded images as NLI's cross-reference. A note under the opening says these are copies
+  that may have changed since, and to check the current record at NLI, FGP or PGP.
+- **Links to NLI's own files:** the record page links NLI's catalogue record as MARC XML (not
+  for Oxford manuscripts, where NLI often has none) and NLI's IIIF manifest of the images, one
+  per volume.
+- **Who may fetch it:** as the record page (everything under `/manuscript`): disallowed in
+  robots.txt except to the fetchers that act on a person's request, never indexed, never
+  cached, no session cookie.
+
+### A plain page for each manuscript's record (web)
+
+A manuscript's catalogue record can now be read without JavaScript, at
+`/manuscript/<system number>` and `/manuscript?shelfmark=<shelfmark>`: ordinary HTML in which
+every fact is visible text (new `web/record_page.py`; the record itself from the new
+`shared/manuscript_record.py`).
+
+- **The record:** shelfmark, other call numbers, title and library; the domains; each
+  catalogue record with its source (material, vocalization, script, language, condition,
+  leaves, columns, lines, passages); the descriptions and full catalogue texts; the
+  bibliography; the PGP document; the edition credits; the transcribed pages, each with its
+  locator; and the images the library cross-reference records. The two lists are not paired:
+  an image address is given only for a page whose own locator holds the library's image id.
+- **Credits:** the page shows no transcription text, but what it lists is credited as every
+  other surface credits it (`shared/transcription_credits.py`): the transcribed pages with the
+  MiDRASH citation, and each PGP or FGP edition or translation with its provider, its scholar
+  or FGP credit, and PGP's address.
+- **What the catalogue does not say is said:** "The catalogue records give no date of
+  copying." (and of place), only after a read of the catalogue that succeeded. A part that
+  could not be read says so.
+- **A shelfmark lookup says how it matched** (`web/services.py::resolve_shelfmark`): one
+  manuscript redirects to its record, several are listed, and a similar shelfmark is listed
+  under "No manuscript has exactly this shelfmark", never opened. Browse is unchanged.
+- **Never a false answer while the catalogue loads:** 503 with Retry-After until
+  `libraries.csv` has been read to the end (`MetadataManager.catalogue_loaded`).
+- **Bounded:** every blocking read runs on a small pool under one one-second deadline; a
+  place is given back only when its read really ends.
+- **Limits:** the page spends the manuscript-details counters (30 a minute, 2,000 a day per
+  address), now owned by `web/manuscript_limits.py` and shared with the details route.
+- **Who may fetch it:** robots.txt disallows `/manuscript` to crawlers in general and to the
+  Internet Archive, and allows it to ChatGPT-User, Claude-User and Perplexity-User, whose group
+  repeats every other rule. The groups no longer open with `Allow: /` or hold an empty line,
+  which hid the disallows from some parsers. Archive crawlers are refused the page at run time.
+  It is never indexed, never cached (`no-store`) and sets no session cookie.
+- **Readers that say when they failed:** the FJMS domains, catalogue records, catalogue
+  detail, bibliography and catalogue references, the PGP document and its addresses, and the
+  NLI image list take
+  `strict=True`, which raises instead of answering empty; `load_section` passes it on. Their
+  default is unchanged.
+- **Counting:** `capture_api_event` has three new properties: the outcome, how the shelfmark
+  matched, and whether every part was read.
+
+### A loosely written Lewis-Gibson shelfmark finds its manuscript (web)
+
+`L-G Bible 6.26` is how the holding library writes the manuscript the catalogue stores as
+`L-G Bib.VI.26`; it is also written `L-G Bib. 6.26`, `Lewis-Gibson Bible 6.26` and as
+Cambridge's `MS-LG-BIBLE-00006-00026`. None of them found anything. Now each finds it, through
+the alias rules of `shared/shelfmark_alias.py`:
+
+- **The plain record page** (`/manuscript?shelfmark=`), **Browse** (`/browse?shelfmark=` and its
+  go-to box) and **Joins Lab** open the manuscript; a shelfmark several records share lists
+  them, as its stored spelling does. One order, in `web/services.py::resolve_shelfmark`: an
+  exact match, a catalogue form, the alias, then the similar shelfmarks. An alias answer
+  replaces only the similar shelfmarks: before, Browse opened a lone similar shelfmark it
+  happened to find.
+- **The API's and MCP's Shelfmark search** (`POST /api/search`, `search_manuscripts`): a search
+  that finds nothing is searched once more as the catalogue writes the shelfmark, and also
+  without a library's name in front (`CUL L-G Bib. VI 26`, which found nothing either). The
+  results keep the query as sent and carry a new warning, `shelfmark_searched_as`, naming the
+  spelling searched. The second search runs in the same request, with the same filters and
+  under the same deadline, and is counted once. It returns only the manuscripts the shelfmark
+  resolver names for that spelling: without that bound, `Manchester A 1` searched as `A 1`
+  returned 59,931 records. A library's name keeps choosing the library: where two libraries
+  hold the same shelfmark, the named one's record is returned, as Browse opens it.
+- An alias changes how a shelfmark is written, never which manuscript is meant: a spelling the
+  catalogue holds keeps its answer (`L-G Bib. V 26` opens its own record), and a partial one
+  (`L-G Bib.626`) still finds nothing.
+
+The desktop is unchanged: nothing in the search engine or the resolver changed.
+
+Tests: 41 spellings of the manuscript on the real `libraries.csv`, with the alias and without
+it (an input that resolved keeps its answer); the API and MCP search on the real index (local
+data); Browse's page; and a mutation pass, each part removed in turn.
+
+### Composition's Stop, New and Close no longer freeze the window (desktop)
+
+GS-14, second half. The Search tab stopped waiting earlier in this release; the Composition tab, its
+grouping, the Reading Desk and Browse still waited on the window, and then terminated a
+worker that had not finished.
+
+- Stop during grouping shows the ungrouped results at once; the grouping ends in the
+  background. Before, the window froze until it ended, with no time limit.
+- New clears the Composition tab at once, also during a letter-level search (which
+  cannot be stopped once it has started: it now finishes in the background, and what it
+  finds is dropped). Before, New refused, or waited up to three seconds and terminated
+  the scan.
+- Close, leaving the Reading Desk and the lists preview no longer wait for or terminate
+  the Composition, grouping, Browse image and Reading Desk workers: each is held until
+  its thread ends (`desktop/gui_threads.py::_keep_until_finished`). A close still waits
+  for a letter-level search, also one New has dropped.
+- At most one stopped worker may still be finishing when a Composition run or a grouping
+  starts (from Analyze, a header click or a display-mode change); otherwise "Still
+  stopping the previous search" asks to try again. The index install waits for them.
+- A late progress update from a dropped run no longer moves the next run's bar.
+- `desktop/search_run.py`: `SearchRun` takes the signals to cut and a tag, and
+  `comp_run_of` is the Composition tab's holder. The 400 ms reset retry
+  (`_reset_pending`, `_retry_pending_reset`, `_reset_is_pending`) is gone; `GenizahGUI`
+  is 143 lines shorter.
+- Tests: `tests/test_comp_run.py`; the reset tests in
+  `tests/test_new_keeps_session_file.py`, `tests/test_desktop_passage_gate.py` and
+  `tests/test_desktop_multi_witness.py` rewritten to the new behaviour.
+
+### Browse points to the manuscript's plain record (web)
+
+A manuscript's Browse page now names its plain record page (`/manuscript/<system number>`),
+so a reader or an agent that starts from Browse finds the record without guessing an address.
+
+- **One visible link, "Plain record"** (new `web/components/plain_record_link.py`): small, in
+  the green card's top corner, out of the card's rows, so the title and the controls keep all
+  their room. A phone's card has no free corner: there it is an entry of the card's ⋮ menu.
+  Its words and its tooltip are English in the Hebrew interface too, as the record itself is:
+  those it serves most are AI assistants. It is built with the card on every move to another manuscript, so it always names the one
+  shown, and it is left out for a manuscript the whole catalogue does not have (one known only
+  from the NLI cache), whose record page would answer "No such manuscript".
+- **In the served page, for a fetcher that runs no scripts** (`web/browse_head.py`, from the
+  catalogue in memory, nothing new read while the page is built): the Manuscript JSON-LD
+  gains the title, the other call numbers and the plain page's address; a
+  `<link rel="alternate">` names the plain page; and a `<noscript>` block gives the
+  shelfmark, the title, the library and the link. The facts come only from a catalogue row
+  that is there: while the catalogue loads, the block holds the link alone, and a manuscript
+  the whole catalogue does not have gets no link to a record page that would answer "No such
+  manuscript". An address that gives only a shelfmark links to the plain page's own lookup
+  (`/manuscript?shelfmark=...`); it is not resolved while the page is built. A shelfmark that
+  is a system number, which Browse opens as that manuscript, now gets that manuscript's tags
+  and facts too.
+- **The library's name in the JSON-LD is always English**, as the plain page gives it. It
+  followed the language the desktop app last saved on the machine that runs the site, not
+  the page.
+- Every value written into the page is escaped; a browser that runs scripts sees only the
+  new link.
+
+### Browse escapes the values of its address (web)
+
+`/browse` wrote the `sys_id` and `shelfmark` of its address into the page's head as they came:
+into `og:url`, `twitter:url` and the canonical link, and into both JSON-LD blocks. The line
+meant to escape `<` in the Manuscript block replaced it with itself. So a crafted link could
+close an attribute or a block and add its own markup to the page.
+
+Now these values reach the head only through the new `web/browse_head.py`:
+
+- a `sys_id` is used in the tags only when all of it is a corpus system number; any other
+  value gets the page's generic tags, as an address with no `sys_id` does;
+- both JSON-LD blocks are written with `json.dumps`, and `<`, `>` and `&` become their JSON
+  escapes, so no value can close a block;
+- `page_meta` escapes the address it writes into attributes, for every page.
+
+Also: the Manuscript block names the holding library when the address carries a shelfmark as
+well as a `sys_id`. It was left out in that case.
+
+Tests request the real page with inert markers in each value and read the served HTML
+(`tests/render_smoke/test_browse_head_escaping.py`); each part of the fix was removed in turn
+and a test failed for it.
+
+### Analytics no longer count automated browsers (web)
+
+In the 28 days to 2026-11-26, about three in four of Google Analytics' "active users"
+(1,441 of 1,919 "Direct" users; 1,529 PostHog persons) were one automated visitor: desktop
+Chrome on Linux from a data centre in The Dalles, Oregon, one page, zero seconds, never
+returning. The real audience is about 700 people a month.
+
+Both tags now check once per page whether the browser is automated (`navigator.webdriver`,
+or a crawler user agent such as Googlebot, Google-Agent, HeadlessChrome or Lighthouse) and, if
+so, Google Analytics is not loaded and `window.posthog` is cleared before PostHog starts, so every
+`if (window.posthog)` caller skips cleanly. Pages are served to crawlers unchanged. New module
+`web/analytics_bot_filter.py`; `ANALYTICS_SCRIPT` comes from it. A node test runs both tags' head
+scripts in a mock page, as a person and as an automated browser.
+
+The The Dalles visitor turned out to be an AI agent's cloud browser with an ordinary user agent:
+this filter does not catch it, and it is counted apart in reports instead.
+
+### Requests an agent guessed now work, or say what to send (web)
+
+Requests from AI agents included many near misses of addresses the site has. Now:
+
+- `/browse` reads `q`, `query` and `search` as the shelfmark when the address has neither
+  `sys_id` nor `shelfmark` (in that order: `sys_id`, `shelfmark`, `q`, `query`, `search`; a
+  blank value counts as not given).
+  `fl_id` still names the page. The page's head tags still go through `web/browse_head.py`.
+- `/openapi.json`, `/docs` and `/api/` redirect (307) to `/api/openapi.json` and `/api/docs`.
+- `GET /api/browse?sys_id=...` with nothing naming a page (no `uid`, `p_num`, `fl_id` or
+  `version`) opens page 1; it was a 400. `page` is read as `p_num`; both given with different
+  values is 400 `locator_conflict`. An empty `sys_id` is a 400; spaces around a system number
+  are ignored.
+- The refusals say what to send: `GET /api/search` and `GET /mcp` (still 405,
+  `Allow: POST`) say to POST and where the documentation is; a shelfmark sent to
+  `/api/browse`, as `shelfmark=` or as the `sys_id`, is 400 `invalid_request` with the address
+  that looks it up (`/manuscript?shelfmark=...`) and the shelfmark search. One status changes:
+  a `sys_id` that is not all digits together with a page locator used to be looked up as given
+  (with `p_num`, 404) and is now this 400.
+
+The texts are in the new `web/api_near_misses.py`. Tests: `tests/test_api_near_misses.py`
+(the real application with its `/api` mount for the redirects) and
+`tests/render_smoke/test_browse_query_aliases_render_smoke.py`; each part was removed in turn
+and a test failed for it.
 
 ### Stop, New and Close no longer freeze the window or kill a search (desktop)
 GS-14. Stop waited up to five seconds on the window's own thread for the

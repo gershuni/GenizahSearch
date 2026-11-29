@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-11-27 (archived GS-14). 188 open: P1 0, P2 37, P3 151.
+> **Last Updated:** 2026-11-29 (archived GS-321). 194 open: P1 0, P2 38, P3 156.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -23,17 +23,17 @@ the private repository; grep only).
 | Area | P1 | P2 | P3 | Total |
 |------|------|------|------|------|
 | Search | 0 | 4 | 22 | 26 |
-| Browse and viewer | 0 | 3 | 6 | 9 |
-| Desktop app | 0 | 5 | 34 | 39 |
-| Website | 0 | 5 | 29 | 34 |
+| Browse and viewer | 0 | 3 | 8 | 11 |
+| Desktop app | 0 | 5 | 36 | 41 |
+| Website | 0 | 6 | 29 | 35 |
 | API and AI | 0 | 2 | 2 | 4 |
 | Discovery | 0 | 2 | 11 | 13 |
 | Accounts and community | 0 | 8 | 29 | 37 |
-| Data and sidecars | 0 | 5 | 9 | 14 |
+| Data and sidecars | 0 | 5 | 10 | 15 |
 | Build, CI and tests | 0 | 0 | 5 | 5 |
 | Documentation | 0 | 0 | 3 | 3 |
 | Server and operations | 0 | 3 | 1 | 4 |
-| **Total** | **0** | **37** | **151** | **188** |
+| **Total** | **0** | **38** | **156** | **194** |
 
 ## P1 - Critical
 
@@ -72,6 +72,7 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-318](ISSUE_DETAILS.md#gs-318) | Saved and published puzzles hold NLI ids from before NLI renumbered them | `web/pages/puzzle.py` (`load_document`, `_restore_tab_canvas`, `_invalidate_and_refetch`), `desktop/puzzle.py::_load_document`, `shared/puzzle_export.py::compose_puzzle_export` | 2026-11-28 | ❌ Open |
 | [GS-18](ISSUE_DETAILS.md#gs-18) | Visual Similarity / Joins Lab thumbnails of manuscripts nobody opened come up blank, and different ones on each redraw | `web/api.py::fetch_fl_ids_from_nli`, `web/nli_image_store.py` | 2026-10-21 | ❌ Partly fixed |
 | [GS-19](ISSUE_DETAILS.md#gs-19) | /browse page change still rebuilds the whole content area in Phase B to fill its placeholders | `web/pages/browse_enrichment.py::load_enrichment`, `web/pages/browse.py::update_content` | 2026-10-21 | ❌ Partly fixed |
 | [GS-20](ISSUE_DETAILS.md#gs-20) | Website restart can set off reload loops from open pages; backoff shipped 2026-10-21, saturation case and live check remain | `web/static/js/reconnect_backoff.js`, `web/reconnect_backoff.py`, `web/framework_patches.py:540-625` | 2026-10-21 | ❌ Partly fixed |
@@ -156,6 +157,8 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-322](ISSUE_DETAILS.md#gs-322) | A metadata-only Katz page shows the other side's scan for a moment | `web/components/image_resolution.py` (the `katz_idx = page_idx` fallback) | 2026-11-29 | ❌ Open |
+| [GS-320](ISSUE_DETAILS.md#gs-320) | Browse and the API show the locator's FL id as the page's NLI image id | `web/pages/browse.py` (the details panel's "FL ID"), `shared/search_serializer.py::_build_browse_image` (`sources[].fl_id`) | 2026-11-28 | ❌ Open |
 | [GS-300](ISSUE_DETAILS.md#gs-300) | The image controls turn an image only in quarter turns | `web/pages/browse_desk_images.py::_toolbar` (`window.rdRotate`, +/-90), the single-page viewer's rotate buttons in `web/pages/browse.py` | 2026-11-18 | ❌ Open |
 | [GS-61](ISSUE_DETAILS.md#gs-61) | Browse: a paged deep-link URL still carries `highlight`, so a reload lets the NEW folio claim the search phrase | `web/pages/browse.py::_update_browser_url` (877-906), _search_scope_phrase (835-859) | 2026-09-03 | ❌ Open |
 | [GS-62](ISSUE_DETAILS.md#gs-62) | `switchImageCredit()` updates the FIRST `data-role="image-credit"` node in the document — a hidden earlier Advanced View, not the open one | `web/static/manuscript_viewer.js::switchImageCredit`; `search_results.py::open_advanced_dialog` | 2026-09-03 | ❌ Open |
@@ -167,9 +170,11 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-319](ISSUE_DETAILS.md#gs-319) | The Result dialog's "open in NLI's viewer" link names the page by its locator id | `desktop/result_dialog.py::open_viewer` | 2026-11-28 | ❌ Open |
 | [GS-313](ISSUE_DETAILS.md#gs-313) | The result viewer's previous / next stops at the loaded rows | `genizah_app.py::show_full_text_for_result`, `_collect_sorted_results` | 2026-11-27 | ❌ Open |
 | [GS-314](ISSUE_DETAILS.md#gs-314) | A column sort orders only the loaded rows | `genizah_app.py` results table (`setSortingEnabled(True)`), `load_next_batch` | 2026-11-27 | ❌ Open |
 | [GS-315](ISSUE_DETAILS.md#gs-315) | Export says "Nothing to export" without saying why when only loading rows are ticked | `genizah_app.py::export_results`, `_results_to_export` | 2026-11-27 | ❌ Open |
+| [GS-317](ISSUE_DETAILS.md#gs-317) | Other desktop windows still wait for a worker on the UI thread, then terminate it | `desktop/join_workbench.py` (`_stop_search`, `do_search`, `closeEvent`), `desktop/puzzle.py::closeEvent`, `desktop/result_dialog.py` (`on_metadata_loaded`, `_teardown_workers`), `desktop/viewers.py::_preload`, `desktop/catalog_search.py::stop` | 2026-11-27 | ❌ Open |
 | [GS-309](ISSUE_DETAILS.md#gs-309) | A search that reuses a terminated worker's thread id can lose its user-work mark | `shared/background_work.py::user_work_started` | 2026-11-23 | ❌ Open |
 | [GS-304](ISSUE_DETAILS.md#gs-304) | A shelfmark opened in the first seconds after start can fail with "dictionary changed size during iteration" | `shared/metadata_manager.py::_iter_shelfmark_sources` (iterates `self.csv_bank` while the catalogue is still being loaded), reached from `MetadataManager.resolve_system_by_shelfmark` -> `_get_shelfmark_index` | 2026-11-20 | ❌ Open |
 | [GS-295](ISSUE_DETAILS.md#gs-295) | A saved Catalog search shows the Exact marker in the history menu | `genizah_app.py::GenizahGUI._MODE_CHARS`, `GenizahGUI._add_history_menu_item` | 2026-11-18 | ❌ Open |
@@ -297,6 +302,7 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-316](ISSUE_DETAILS.md#gs-316) | The catalogue detail never reads the sizes: their table has no record ids | `shared/fjms_service.py::FjmsService.get_catalog_detail` | 2026-11-27 | ❌ Open |
 | [GS-302](ISSUE_DETAILS.md#gs-302) | Vernadsky and Budapest seminary records carry another library's code in libraries.csv | `libraries.csv` column 3 (`library_code`) | 2026-11-19 | ❌ Open |
 | [GS-303](ISSUE_DETAILS.md#gs-303) | 13 records in libraries.csv have no library code and no shelfmark | `libraries.csv` columns 2-3 | 2026-11-19 | ❌ Open |
 | [GS-288](ISSUE_DETAILS.md#gs-288) | The Blau gate does not check form-level cross-reference targets | `scripts/verify_blau_sidecar.py` (the cross-reference checks); `scripts/build_blau_sidecar.py` (`forms.target_ids`) | 2026-11-03 | ❌ Open |

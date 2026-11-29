@@ -9,7 +9,7 @@ rules). Each release adds its entry here with its release texts.
 HISTORY = [
     {
         "version": "11.4.0",
-        "date": "2026-11-27",
+        "date": "2026-11-29",
         "apps": [
             "web",
             "desktop"
@@ -27,6 +27,48 @@ HISTORY = [
                 ],
                 "en": "Princeton Geniza Project data updated: 37,029 documents, 387 of them new and 2,787 revised. 45 more documents are now joins (1,766 in all), 109 more have a transcription and 60 more a translation.",
                 "he": "נתוני פרויקט הגניזה של פרינסטון עודכנו: 37,029 מסמכים, מהם 387 חדשים ו-2,787 שעודכנו. 45 מסמכים נוספים הם עכשיו צירופים (1,766 בסך הכול), ל-109 מסמכים נוספים יש תעתיק ול-60 תרגום."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "Each manuscript now has a plain page in English with its catalogue details and their sources, and each transcribed page has a page of its own with its text. They are made for AI assistants and are easy for people to read; on Browse, the \"Plain record\" link leads to them.",
+                "he": "לכל כתב יד יש עכשיו רשומת טקסט פשוט באנגלית ובה פרטי הקטלוג שלו ומקורותיהם, ולכל עמוד מתועתק יש רשומה משלו עם הטקסט שלו. הרשומות מיועדות לעוזרי AI וקלות לקריאה גם לבני אדם; בדף העיון מוביל אליהן הקישור \"Plain record\"."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "Lewis-Gibson shelfmarks written as libraries write them find their manuscript on Browse and in the API's shelfmark search.",
+                "he": "מספרי מדף של אוסף לואיס-גיבסון בכתיב של הספריות מוצאים את כתב היד בדף העיון ובחיפוש מספר המדף של ה-API."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "The AI tools page and /llms.txt list the exact addresses for AI agents and scripts: the plain pages, the JSON routes and the MCP server.",
+                "he": "עמוד כלי ה־AI והקובץ ‎/llms.txt מפרטים את הכתובות המדויקות לסוכני AI ולסקריפטים: רשומות הטקסט הפשוט, נתיבי ה-JSON ושרת ה-MCP."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "A catalogue record taken from a book names the book (its authors, title, volume and year) instead of \"Books\", and the Hebrew names of Cambridge's catalogues say they are Cambridge's.",
+                "he": "רשומת קטלוג שנלקחה מספר מציינת את הספר (מחבריו, שמו, הכרך והשנה) במקום \"ספרים\", ושמות הקטלוגים של קיימברידג' בעברית מציינים שהם של קיימברידג'."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "The Katz Center's scans show again on transcribed pages, and Add to Puzzle brings the page's own image, also in a later volume.",
+                "he": "הסריקות של מרכז כ״ץ מוצגות שוב בעמודים מתועתקים, ו\"הוסף לפאזל\" מביא את התמונה של העמוד עצמו, גם בכרך מאוחר יותר."
             },
             {
                 "category": "improvement",
@@ -49,8 +91,8 @@ HISTORY = [
                 "apps": [
                     "desktop"
                 ],
-                "en": "Stop, New and Close no longer freeze the window; results found so far stay on screen.",
-                "he": "\"עצור\", \"חדש\" וסגירת החלון כבר אינם מקפיאים אותו; התוצאות שנמצאו עד כה נשארות."
+                "en": "Stop, New and Close no longer freeze the window, in the Search tab and in the Composition Search tab; results found so far stay on screen.",
+                "he": "\"עצור\", \"חדש\" וסגירת החלון כבר אינם מקפיאים אותו, בלשונית החיפוש ובלשונית חיפוש החיבורים; התוצאות שנמצאו עד כה נשארות."
             },
             {
                 "category": "improvement",

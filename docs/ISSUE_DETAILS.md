@@ -4548,3 +4548,100 @@ match yet), and a selection is honoured even when it holds only such rows. Expor
 not the reason: nothing is hidden, the ticked rows are still loading. Fix sketch: a message of its
 own for that case ("The ticked results are still loading; try again in a moment"), or wait for
 their details before exporting.
+
+## GS-316
+
+**The catalogue detail never reads the sizes: their table has no record ids** · P3 · Data and sidecars · ❌ Open · opened 2026-11-27
+
+Where: `shared/fjms_service.py::FjmsService.get_catalog_detail`
+
+`get_catalog_detail` reads `catalog_sizes` by `UnitCatalogRecId`, but the sidecar in use
+(`fjms_enrichment.db` 5.1.0, measured 2026-11-27) keys that table by `AlmaId` and `Shelfmark`
+and has no record id. The query fails with "no such column: UnitCatalogRecId", the error is
+logged at debug level, and the sizes come back empty wherever the detail is used: the
+catalogue details, the manuscript-details route's `fjms_catalog` section, and the plain record
+page. A manuscript's dimensions then show only where a description or a full catalogue text
+gives them (L-G Bib.VI.26: 23.3 x 17.3 cm, in its full text only).
+
+Found while building the plain record page, whose strict read treats a missing table or column
+in the detail's later parts as the sidecar's schema rather than a failed read
+(`shared/fjms_service.py::_schema_gap`), so the page is not affected beyond the missing sizes.
+
+Fix sketch: when the table has no `UnitCatalogRecId`, read it by `AlmaId` and show the sizes as
+the manuscript's own rather than a catalogue record's; check the desktop dialog and the
+details route against the new shape.
+
+## GS-317
+
+**Other desktop windows still wait for a worker on the UI thread, then terminate it** · P3 · Desktop app · ❌ Open · opened 2026-11-27
+
+Where: `desktop/join_workbench.py` (`_stop_search`, `do_search`, `closeEvent`), `desktop/puzzle.py::closeEvent`, `desktop/result_dialog.py` (`on_metadata_loaded`, `_teardown_workers`), `desktop/viewers.py::_preload`, `desktop/catalog_search.py::stop`
+
+GS-14 removed every UI-thread wait and `terminate()` from the main window (`genizah_app.py`:
+the Search tab in #147, Composition, grouping, Browse, the Reading Desk and the lists
+preview in PR 5, `tests/test_pause_stop_lifecycle.py` now bans `.terminate()` there). The
+same pattern is still in five other windows: `wait(2000-5000)` on the UI thread, then
+`terminate()` if the worker has not finished. The Join Workbench's candidate search
+(`_stop_search` waits 5 s, `do_search` 3 s) shares the main index searcher; a terminate
+there can kill a thread inside the Tantivy searcher or an SQLite handle, as GS-14
+described for the Search tab. Fix sketch, per window: ask the worker to stop and hold it
+until its thread ends (`desktop/gui_threads.py::_keep_until_finished` or `_retire_worker`,
+or a `desktop/search_run.py::SearchRun` where a run can be replaced), never wait, never
+terminate; the exit settles what still runs (`desktop/qthread_exit.py`).
+
+## GS-318
+
+**Saved and published puzzles hold NLI ids from before NLI renumbered them** · P2 · Website · ❌ Open · opened 2026-11-28
+
+Where: `web/pages/puzzle.py` (`load_document`, `_restore_tab_canvas`, `_invalidate_and_refetch`), `desktop/puzzle.py::_load_document`, `shared/puzzle_export.py::compose_puzzle_export`
+
+A puzzle fragment keeps the NLI image id it was added with (joins.db `fragments_json`, the
+published copies, tab storage). Ids saved before the renumbering are ids NLI no longer knows:
+`/api/puzzle_image?fl_id=` and the direct IIIF fallbacks fail for them, unless the processed
+image is already in the cache, which is keyed by the id. Ids added through Browse's or Search's
+*Add to Puzzle* were the locator's, so even recent puzzles may hold them. Exports, published
+images and the Reading Desk's puzzle pane drop such fragments without notice. Not measured how
+many saved fragments are affected.
+
+Fix sketch: when a fragment's id is not in its manuscript's current list
+(`_resolve_folios`), find it again by its folio label, else its page index, and save the new id.
+
+## GS-319
+
+**The Result dialog's "open in NLI's viewer" link names the page by its locator id** · P3 · Desktop app · ❌ Open · opened 2026-11-28
+
+Where: `desktop/result_dialog.py::open_viewer`
+
+The link is `…docid=PNX_MANUSCRIPTS<sys_id>-1,FL<id>` with the page's locator id, which NLI no
+longer knows (it renumbered its image ids). Not checked what NLI's viewer then opens (the
+manuscript's first image, or an error). Fix sketch: the id at the page's place in the current
+list (`images_nli`), or the manuscript alone.
+
+## GS-320
+
+**Browse and the API show the locator's FL id as the page's NLI image id** · P3 · Browse and viewer · ❌ Open · opened 2026-11-28
+
+Where: `web/pages/browse.py` (the details panel's "FL ID"), `shared/search_serializer.py::_build_browse_image` (`sources[].fl_id`)
+
+Browse's details panel shows "FL ID" and /api/browse's `image.sources[].fl_id` gives the
+page's locator id, which NLI no longer knows (renumbered; 0 of 33 sampled in its manifests,
+2026-11-28). A reader or an agent who asks NLI for it gets HTTP 500. /api/browse's `fl_id`
+parameter still finds the page by it, and only by it. Fix sketch: label it as the index's page
+id, or give the id at the page's place in NLI's current list.
+
+## GS-322
+
+**A metadata-only Katz page shows the other side's scan for a moment** · P3 · Browse and viewer · ❌ Open · opened 2026-11-29
+
+Where: `web/components/image_resolution.py` (the `katz_idx = page_idx` fallback)
+
+Browse draws a metadata-only Katz page (no transcription) before its catalogue folio rows
+arrive. Until then `catalogue_folios` is `None`, so the scan is taken by the page's own index;
+once the rows land, the scan is taken by the folio's side. Where NLI's list does not follow the
+folio order, the two differ: on Halper 77 (`990001664240205171`, NLI's list is 1v, 1r), page 2
+(folio 1v) first shows the recto's scan, then the verso's. The right scan always arrives: with
+the render-smoke test waiting for it, 0 failures in 20 runs (40 metadata-only cases),
+2026-11-28. The test used to accept the first Katz scan and failed in 4 of 22 runs.
+
+Fix sketch: on a metadata-only page whose folio rows are still loading, draw no Katz scan
+until they land, without changing the case where no folio rows exist at all.
