@@ -2104,21 +2104,6 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 *Triage 2026-10-25:* still open. The credit is still only the fixed string 'Image provided by the Bodleian Libraries, University of Oxford' (shared/metadata_manager.py:36, web/services.py:37-39); 'Schaaf' appears nowhere in web/, shared/ or desktop/, so no per-object number or photographer is carried. Needs upstream data.
 
-## GS-155
-
-**`docs/SEARCH_API.md` still calls async jobs future work** · P3 · Documentation · ❌ Open · opened 2026-10-05
-
-Where: `docs/SEARCH_API.md` (What This API Is NOT, Deferred Follow-Ups, Edge-Timeout Ceiling)
-
-Moved 2026-10-25 from `2. Documentation Issues / Stale/Outdated Content`, where it read:
-
-- **Issue:** **`docs/SEARCH_API.md` still calls async jobs future work**
-- **File:** `docs/SEARCH_API.md` (the "Not a long-running job runner" limitation, the "Async job pattern" future-work item, the Edge-Timeout Ceiling section)
-- **Status:** ❌ Open (2026-10-05)
-- **Notes:** The background-job API shipped in #339 (`fff6c780`, 2026-09-14) and is documented near the top of the same file, but the limitations list still says a future async-job API "may ship in v7.11+", the future-work list still proposes `POST /api/search` → `202 + job_id`, and the Edge-Timeout Ceiling section does not point fuzzy and long chunk runs at the jobs endpoints.
-
-*Triage 2026-10-25:* still open. docs/SEARCH_API.md:1334 still says 'a future async-job API may ship in v7.11+'; :1340 still lists 'Async job pattern ... 202 + job_id' as not implemented; the Edge-Timeout Ceiling section (:1280-1318) does not mention POST /api/search/jobs or /api/parallels/jobs, which the same file documents at :25.
-
 ## GS-156
 
 **`NICEGUI_RELOAD` defaults to `true` in code but is documented as `false`** · P3 · Documentation · ❌ Open · opened 2026-09-25

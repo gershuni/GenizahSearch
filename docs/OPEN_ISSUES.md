@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-11-29 (archived GS-321). 194 open: P1 0, P2 38, P3 156.
+> **Last Updated:** 2026-11-30 (archived GS-155). 193 open: P1 0, P2 38, P3 155.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -31,9 +31,9 @@ the private repository; grep only).
 | Accounts and community | 0 | 8 | 29 | 37 |
 | Data and sidecars | 0 | 5 | 10 | 15 |
 | Build, CI and tests | 0 | 0 | 5 | 5 |
-| Documentation | 0 | 0 | 3 | 3 |
+| Documentation | 0 | 0 | 2 | 2 |
 | Server and operations | 0 | 3 | 1 | 4 |
-| **Total** | **0** | **38** | **156** | **194** |
+| **Total** | **0** | **38** | **155** | **193** |
 
 ## P1 - Critical
 
@@ -327,7 +327,6 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
-| [GS-155](ISSUE_DETAILS.md#gs-155) | `docs/SEARCH_API.md` still calls async jobs future work | `docs/SEARCH_API.md` (What This API Is NOT, Deferred Follow-Ups, Edge-Timeout Ceiling) | 2026-10-05 | ❌ Open |
 | [GS-156](ISSUE_DETAILS.md#gs-156) | `NICEGUI_RELOAD` defaults to `true` in code but is documented as `false` | `web/main.py:3560-3561`; `docs/guides/DEPLOYMENT_TECHNICAL.md:1427`; `docs/guides/ENV_VARS.md` | 2026-09-25 | ❌ Open |
 | [GS-157](ISSUE_DETAILS.md#gs-157) | Stale operational facts in the guides and CI comments | `docs/guides/DEPLOYMENT_TECHNICAL.md`, `docs/guides/ENV_VARS.md`, `.github/workflows/ci.yml` | — | ❌ Open |
 
