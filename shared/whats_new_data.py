@@ -8,6 +8,35 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "11.5.1",
+        "date": "2026-11-30",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "Scholarly texts on the right page",
+            "he": "תעתיקים מדעיים בעמוד הנכון"
+        },
+        "items": [
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "A search in the scholarly transcriptions and translations names a page only when the text is on it; where the page is not known, the result says so.",
+                "he": "חיפוש בתעתיקים המדעיים ובתרגומים מציין עמוד רק כשהטקסט נמצא בו, וכשהעמוד אינו ידוע, התוצאה אומרת זאת."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "For AI tools: when a result's page is identified, its excerpt quotes that page's text; the research skill's scripts run on Windows and link to the text that matched.",
+                "he": "לכלי בינה מלאכותית: כשהעמוד של תוצאה מזוהה, הקטע המצוטט בה לקוח מהטקסט של אותו עמוד. הסקריפטים של מיומנות המחקר פועלים ב-Windows ומקשרים לטקסט שנמצא."
+            }
+        ]
+    },
+    {
         "version": "11.5.0",
         "date": "2026-11-29",
         "apps": [

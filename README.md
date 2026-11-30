@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 11.5.0
+# Dicta Genizah Search Pro 11.5.1
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -7,6 +7,13 @@ A comprehensive research environment for the Cairo Genizah, featuring a **Web Pl
 > **Web Access:** [genizahsearch.com](https://genizahsearch.com) (אתר הגניזה של דיקטה) - Search, browse, and collaborate from any browser
 
 ---
+
+## What's New in Version 11.5.1?
+
+**Scholarly texts on the right page.** A search in the scholarly transcriptions and translations
+names a page only when the text is on it, and a result whose page is not known says so. For AI
+tools, a result whose page is identified quotes that page in its excerpt, and the research skill
+runs on Windows.
 
 ## What's New in Version 11.5.0?
 

@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-11-30 (archived GS-155). 193 open: P1 0, P2 38, P3 155.
+> **Last Updated:** 2026-11-30 (folded 1 fragment(s) from `docs/open_issues.d/`: 2026-11-30-editions-placement-followups.md). 196 open: P1 0, P2 39, P3 157.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -22,18 +22,18 @@ the private repository; grep only).
 
 | Area | P1 | P2 | P3 | Total |
 |------|------|------|------|------|
-| Search | 0 | 4 | 22 | 26 |
+| Search | 0 | 5 | 23 | 28 |
 | Browse and viewer | 0 | 3 | 8 | 11 |
 | Desktop app | 0 | 5 | 36 | 41 |
 | Website | 0 | 6 | 29 | 35 |
 | API and AI | 0 | 2 | 2 | 4 |
 | Discovery | 0 | 2 | 11 | 13 |
 | Accounts and community | 0 | 8 | 29 | 37 |
-| Data and sidecars | 0 | 5 | 10 | 15 |
+| Data and sidecars | 0 | 5 | 11 | 16 |
 | Build, CI and tests | 0 | 0 | 5 | 5 |
 | Documentation | 0 | 0 | 2 | 2 |
 | Server and operations | 0 | 3 | 1 | 4 |
-| **Total** | **0** | **38** | **155** | **193** |
+| **Total** | **0** | **39** | **157** | **196** |
 
 ## P1 - Critical
 
@@ -45,6 +45,7 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-323](ISSUE_DETAILS.md#gs-323) | A joined document's text is a hit on a fragment that does not hold the match | `shared/editions_indexer.py::pgp_documents` (one copy per linked fragment), `shared/editions_search.py::_folded_row` (`also_in`) | 2026-11-30 | ❌ Open |
 | [GS-1](ISSUE_DETAILS.md#gs-1) | Responsa: on a format-1 index the page-break step still reads every whole-manuscript document (recall of `*word` is fixed) | `shared/responsa_match.py::star_route/star_queries`; `shared/search_engine.py::execute_search` | 2026-10-21 | ❌ Partly fixed |
 | [GS-2](ISSUE_DETAILS.md#gs-2) | My Library is not restricted by search-within | `shared/search_engine.py::_query_local_index` | 2026-10-04 | ❌ Open |
 | [GS-3](ISSUE_DETAILS.md#gs-3) | A cut-off line-break step stays cut off in combinations | `shared/search_engine.py::_execute_line_break_search` | 2026-10-04 | ❌ Open |
@@ -130,6 +131,7 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-324](ISSUE_DETAILS.md#gs-324) | In the editions leg, a match crossing into the next page can hide that page's own match | `shared/search_engine.py` (the editions leg's scan: `pos = max(m.end(), pos)` after a page is settled) | 2026-11-30 | ❌ Open |
 | [GS-311](ISSUE_DETAILS.md#gs-311) | A Fuzzy search of a common word with the scholarly editions shows its first rows only after the whole editions leg | `shared/editions_preview.py::GroupedPrefix` (needs the editions leg's rows, all of them), `shared/search_engine.py::_FuzzyMatcher` | 2026-11-25 | ❌ Open |
 | [GS-39](ISSUE_DETAILS.md#gs-39) | Responsa: a star word holding Hebrew punctuation is not refused | `shared/responsa_match.py::_TOKEN_RE`, `refuse_unsupported_stars` | 2026-10-23 | ❌ Open |
 | [GS-40](ISSUE_DETAILS.md#gs-40) | Responsa: a bracket group holding only a quote between two words blocks the sequence | `shared/responsa_match.py::_separator` | 2026-10-23 | ❌ Open |
@@ -302,6 +304,7 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-325](ISSUE_DETAILS.md#gs-325) | Many scholarly texts cannot be placed on a page because their canvases do not number the fragment's images | `shared/editions_indexer.py::_canvas_numbers`, `fgp_documents` (whole-document rows' `page_num`) | 2026-11-30 | ❌ Open |
 | [GS-316](ISSUE_DETAILS.md#gs-316) | The catalogue detail never reads the sizes: their table has no record ids | `shared/fjms_service.py::FjmsService.get_catalog_detail` | 2026-11-27 | ❌ Open |
 | [GS-302](ISSUE_DETAILS.md#gs-302) | Vernadsky and Budapest seminary records carry another library's code in libraries.csv | `libraries.csv` column 3 (`library_code`) | 2026-11-19 | ❌ Open |
 | [GS-303](ISSUE_DETAILS.md#gs-303) | 13 records in libraries.csv have no library code and no shelfmark | `libraries.csv` columns 2-3 | 2026-11-19 | ❌ Open |
