@@ -10,9 +10,19 @@ engine indexes the manuscript pages. Only the two analytics tags are skipped.
 
 ``AUTOMATED_JS`` sets ``window.__ghAutomated`` once per page. It is included in both
 tags' head HTML, so a route that adds only one of them still has it.
+
+The Google tag also loads only on the public site's own host names (``GA_HOSTS``). In the 30
+days to 2026-11-30, Google Analytics received 23 users and 1,881 page views from copies of the
+site running elsewhere (local development, the server's own address), counted with the public
+site's readers.
 """
 
+import json
+
 GA_MEASUREMENT_ID = 'G-LXT1PTKG3E'
+
+# The host names whose pages send data to Google Analytics; any other copy of the site does not.
+GA_HOSTS = ('genizahsearch.com', 'www.genizahsearch.com')
 
 # navigator.webdriver is true in a browser driven by WebDriver / Puppeteer / Playwright
 # (headless or not). The user-agent test catches crawlers that announce themselves
@@ -30,12 +40,13 @@ window.__ghAutomated = window.__ghAutomated || (function () {
 
 
 def ga_head_html() -> str:
-    """The Google tag, loaded only when the browser is not automated."""
-    return AUTOMATED_JS + f'''<!-- Google tag (gtag.js), skipped for automated browsers -->
+    """The Google tag, loaded only when the browser is not automated and the page is on one of
+    ``GA_HOSTS``."""
+    return AUTOMATED_JS + f'''<!-- Google tag (gtag.js), skipped for automated browsers and off the public host -->
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){{dataLayer.push(arguments);}}
-  if (!window.__ghAutomated) {{
+  if (!window.__ghAutomated && {json.dumps(list(GA_HOSTS))}.indexOf(location.hostname) !== -1) {{
     var _gs = document.createElement('script');
     _gs.async = true;
     _gs.src = 'https://www.googletagmanager.com/gtag/js?id={GA_MEASUREMENT_ID}';

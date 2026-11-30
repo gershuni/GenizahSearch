@@ -1399,7 +1399,8 @@ How the web Fragment Puzzle saves (2026-10-20). Checked in a real browser by `sc
 
 Keeps automated browsers (`navigator.webdriver`, crawler user agents) out of Google Analytics and PostHog; the page itself is served to them unchanged (2026-11-27).
 - **Constant** `AUTOMATED_JS` — sets `window.__ghAutomated` once per page; in both tags' head HTML; PostHog's `_phInit` in `web/main.py` returns early on it
-- **Function** `ga_head_html` — the Google tag (`GA_MEASUREMENT_ID`), loaded only when not automated; is `ANALYTICS_SCRIPT`
+- **Constant** `GA_HOSTS` — the host names whose pages load the Google tag (genizahsearch.com, www); a copy of the site on any other host sends Google Analytics nothing (2026-11-30)
+- **Function** `ga_head_html` — the Google tag (`GA_MEASUREMENT_ID`), loaded only when not automated and on one of `GA_HOSTS`; is `ANALYTICS_SCRIPT`
 
 ## web/browse_head.py
 

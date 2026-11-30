@@ -61,9 +61,18 @@ def test_google_tag_loads_only_when_not_automated():
     assert html.startswith(abf.AUTOMATED_JS)
     # No static <script src=gtag>: it would load before the check.
     assert '<script async src=' not in html
-    gate = html.index('if (!window.__ghAutomated)')
+    gate = html.index('if (!window.__ghAutomated &&')
     assert gate < html.index('googletagmanager.com/gtag/js')
     assert gate < html.index("gtag('config'")
+
+
+def test_google_tag_loads_only_on_the_public_host():
+    assert abf.GA_HOSTS == ('genizahsearch.com', 'www.genizahsearch.com')
+    html = abf.ga_head_html()
+    gate = html[html.index('if (!window.__ghAutomated &&'):html.index('googletagmanager.com/gtag/js')]
+    assert 'location.hostname' in gate
+    for host in abf.GA_HOSTS:
+        assert f'"{host}"' in gate
 
 
 def test_main_uses_the_module_for_the_google_tag():
@@ -89,12 +98,13 @@ def _head_scripts() -> list:
 
 
 # Runs the head scripts in a mock page, then the calls the server and the static scripts make
-# (web/analytics.py, web/auth_state.py, hebrew_keyboard.js): none may throw, and an automated
-# browser must load neither tag.
+# (web/analytics.py, web/auth_state.py, hebrew_keyboard.js): none may throw, an automated
+# browser must load neither tag, and a copy of the site on another host must not load the Google
+# tag (PostHog still loads there).
 _NODE_HARNESS = r'''
 const vm = require('vm');
 const scripts = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-function run(webdriver) {
+function run(webdriver, hostname) {
   const loaded = [];
   const el = () => ({ parentNode: { insertBefore: (s) => loaded.push(s.src) } });
   const document = {
@@ -103,7 +113,7 @@ function run(webdriver) {
     head: { appendChild: (s) => loaded.push(s.src) },
   };
   const window = { navigator: { webdriver, userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0' },
-                   location: { hostname: 'genizahsearch.com' },
+                   location: { hostname },
                    requestIdleCallback: (f) => f() };
   window.window = window; window.document = document;
   const ctx = vm.createContext(Object.assign(window, { console }));
@@ -114,7 +124,11 @@ function run(webdriver) {
   return { automated: !!ctx.__ghAutomated, posthog: typeof ctx.posthog,
            loaded: loaded.map(String), dataLayer: (ctx.dataLayer || []).length };
 }
-console.log(JSON.stringify({ person: run(false), bot: run(true) }));
+console.log(JSON.stringify({
+  person: run(false, 'genizahsearch.com'), www: run(false, 'www.genizahsearch.com'),
+  bot: run(true, 'genizahsearch.com'),
+  dev: run(false, 'localhost'), loopback: run(false, '127.0.0.1'), lookalike: run(false, 'genizahsearch.com.example'),
+}));
 '''
 
 
@@ -141,3 +155,11 @@ def test_head_scripts_run_in_a_page():
     assert person['dataLayer'] == 2
     assert bot['automated'] and bot['posthog'] == 'undefined'
     assert bot['loaded'] == [] and bot['dataLayer'] == 0, bot
+    www = res['www']
+    assert any('gtag/js' in s for s in www['loaded']) and www['dataLayer'] == 2, www
+    for name in ('dev', 'loopback', 'lookalike'):
+        other = res[name]
+        assert not other['automated'] and other['posthog'] == 'object', (name, other)
+        assert not any('gtag/js' in s for s in other['loaded']), (name, other)
+        assert any('array.js' in s for s in other['loaded']), (name, other)
+        assert other['dataLayer'] == 0, (name, other)
