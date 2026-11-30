@@ -8,6 +8,43 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "11.5.2",
+        "date": "2026-11-30",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "Steadier service for AI tools",
+            "he": "שירות יציב יותר לכלי בינה מלאכותית"
+        },
+        "items": [
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "AI assistants' searches are no longer turned away as busy while the server has room, and a busy answer says when to try again.",
+                "he": "השרת אינו דוחה עוד חיפושים של עוזרי בינה מלאכותית בטענת עומס כשיש בו מקום, וכשהוא אכן עמוס, הוא אומר מתי לנסות שוב."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "For AI tools: more of the addresses they guess lead to the right place, among them the API documentation and a record page addressed by its shelfmark.",
+                "he": "לכלי בינה מלאכותית: יותר מהכתובות שהם מנחשים מגיעות עכשיו ליעד, למשל תיעוד ה-API, או דף כתב יד שמבוקש לפי סימן המדף שלו."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "Library images now have a daily limit per visitor, far above what reading needs, which guards them against bulk downloading.",
+                "he": "לתצלומי הספריות נקבעה מכסה יומית לכל מבקר, גבוהה בהרבה ממה שנדרש לקריאה, כדי להגן עליהם מפני הורדה המונית."
+            }
+        ]
+    },
+    {
         "version": "11.5.1",
         "date": "2026-11-30",
         "apps": [

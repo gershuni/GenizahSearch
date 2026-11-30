@@ -8,6 +8,93 @@ which is not public.
 
 ---
 
+## [11.5.2] - 2026-11-30 — Steadier service for AI tools
+
+**Website release.** Searches by AI assistants are no longer refused as busy while the server
+has room, more of the addresses agents guess are answered, the library image proxies have a
+limit per address, and the usage events tell AI clients, scripts and the research skill apart.
+Deploy: the code only.
+
+### Fixed
+- **About one agent search in seven was refused as busy (`research_queue_full`), with no search
+  running.** Both background-job stores (`web/chatgpt_jobs.py`, used by the MCP server and the GPT,
+  and `web/research_api.py`, behind `POST /api/search/jobs`) counted finished jobs, kept ten
+  minutes for their results, against the 32-job limit. So the whole server could start only 32
+  searches every ten minutes, however idle it was. One long Claude-connector session on
+  2026-11-29/30 had 372 of its 2,003 searches refused. Almost every one of its searches finished in
+  under half a second, and 353 of the 374 refusals came when 31 to 33 searches had started in the
+  ten minutes before. The limit now counts only searches still running. Finished results are bounded
+  on their own (512 jobs, plus the existing storage limit), and the oldest are released early when
+  room is needed. The protections stay in place: two running jobs per address, 32 running jobs, one
+  chunk search at a time, the per-minute and daily limits, and the storage bound.
+- **A busy refusal now says when to try again.** `research_queue_full`, `research_jobs_busy` and the
+  storage refusal carry `Retry-After`. The MCP search tools send a refused search again after it,
+  within 15 seconds in all, because a refused search started nothing. The search tool's description,
+  the MCP server instructions and the research skill tell agents to wait `retry_after_seconds` and
+  send the same search again.
+
+### Changed
+- **The library image routes now have a limit per address.** From 2026-11-24 one client took about
+  25,000 images a day from Cambridge through `/api/cambridge_image` and `/api/puzzle_folios`, from
+  two or three addresses; nothing limited it, and it risked Cambridge throttling the site. Every
+  image proxy (`/api/nli_image`, `nli_image_by_sysid`, `cambridge_image`, `manchester_image`,
+  `jts_image`, `katz_image`, `oxford_image`, `oxford_image_url`, `oxford_images`, `proxy_image`,
+  `puzzle_image`, `puzzle_ext_image`, `puzzle_folios`) now spends a minute limit
+  (`IMAGE_PROXY_MINUTE_LIMIT`, 1,000) and then a trailing-24-hour budget
+  (`IMAGE_PROXY_DAILY_LIMIT`, 6,000), keyed on the visitor's address behind Cloudflare and nginx.
+  Over either, the answer is 429 with Retry-After and `Cache-Control: no-store`
+  (`web/image_proxy_limits.py`, registered in `web/main.py` inside the crawler check).
+- **Readers are not refused.** The defaults come from 14 days of the server's logs: the heaviest
+  day of an address with a browser's user agent made 2,866 image requests and its heaviest minute
+  408; the bulk client made 10,000 to 17,800 a day per address. A Browse visit reading two
+  30-page manuscripts page by page spends 120. Images kept by Cloudflare or the browser are not
+  counted.
+- **The bulk downloader is answered 403.** The budget holds it to 6,000 a day per address, which
+  only halves what it takes, so its user agent (`GenizahArchiveDownloader`) joins the SEO tools
+  and ShapBot that `web/main.py` refuses before any route runs (`web/crawler_visibility.py`);
+  robots.txt stays reachable and disallows it.
+
+### Addresses agents guess
+The server logs show agents asking for addresses the site does not have. Each of these now
+redirects (307, `Cache-Control: no-store`) to the address it was looking for, or says what to
+send:
+
+- The documentation: `/redoc` to `/api/redoc`; `/swagger` and `/api-docs` to `/api/docs`;
+  `/swagger.json`, `/api/swagger.json` and `/api/v1/openapi.json` to `/api/openapi.json`;
+  `/SEARCH_API.md`, `/api/SEARCH_API.md` and `/docs/SEARCH_API.md` to the API reference.
+- A shelfmark in the record page's path: `/manuscript/ARAB-YEVR%20260` redirects to
+  `/manuscript?shelfmark=ARAB-YEVR%20260`, which opens the record (it was 404 "No such
+  manuscript"). A shelfmark with a slash in it is kept whole. Only the corpus's own form of a
+  system number (`99...`) is read as one, so `/manuscript/3381/49` is the shelfmark `3381/49`.
+  The page event's outcome is `shelfmark_in_path`.
+- `/manuscripts`, `/manuscripts/<sys_id>` (with `/text` or `/page/<uid>`),
+  `/manuscripts/<shelfmark>` and `/manuscripts?q=` redirect to the record page's own address.
+  A system number followed by anything else is still 404.
+- Under `/api`: `/api/manuscript/<sys_id>`, `/api/manuscripts/<sys_id>`,
+  `/api/manuscripts?q=<sys_id>` and `/api/chatgpt/manuscript/<sys_id>` redirect to
+  `/api/browse?sys_id=<sys_id>` (with `page` or `p_num` if given); with a shelfmark or nothing,
+  they are 404 with a `detail` giving `/api/browse`, the record page and the shelfmark lookup.
+  `/api/chatgpt/manuscript-details/<sys_id>?section=...` redirects to the query form; without a
+  valid section it is 404 with the form and the sections.
+
+Every target is an address `/llms.txt` and `/ai` list, or one the API serves. The texts are in
+`web/api_near_misses.py`. Tests: `tests/test_api_near_misses.py` and `tests/test_record_page.py`;
+each new case failed with the change taken out.
+
+### Usage events
+- `search_api_request` and `mcp_tool_call` carry `ua_family`, a coarse class of the caller's
+  User-Agent from a fixed set (`genizah-skill`, `claude-code`, `claude-user`, `openai-mcp`, `codex`,
+  `chatgpt-user`, `google-agent`, `python-requests`, `curl`, `headless`, `browser`, `other`;
+  `web/api_hardening.py::ua_family`). The User-Agent itself is never recorded. A call through the
+  MCP server is classed by the MCP client's User-Agent, also in the events of the routes it reaches.
+- `GET /api/chatgpt/manuscript-details` records `search_api_request` (endpoint
+  `manuscript_details`) with its channel and status, the daily budget's 429 included. It recorded
+  no event before.
+- The research skill sends `genizah-research-skill/<version>` as its User-Agent on every request
+  (`skills/cairo-genizah-research/scripts/_config.py`).
+- Documented in `docs/SEARCH_API.md`, "Usage events". Tests: `tests/test_ua_family.py`,
+  `tests/test_skill_user_agent.py`, `tests/test_mcp_server.py`.
+
 ## [11.5.1] - 2026-11-30 — Scholarly texts on the right page
 
 **Website release.** Deploy: the code first, then the editions index on the server

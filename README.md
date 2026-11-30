@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 11.5.1
+# Dicta Genizah Search Pro 11.5.2
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -7,6 +7,13 @@ A comprehensive research environment for the Cairo Genizah, featuring a **Web Pl
 > **Web Access:** [genizahsearch.com](https://genizahsearch.com) (אתר הגניזה של דיקטה) - Search, browse, and collaborate from any browser
 
 ---
+
+## What's New in Version 11.5.2?
+
+**Steadier service for AI tools.** Searches by AI assistants are no longer turned away as busy
+while the server has room, and a busy answer says when to try again. More of the addresses AI
+tools guess lead to the right page, and library images have a daily limit per visitor that guards
+them against bulk downloading.
 
 ## What's New in Version 11.5.1?
 
