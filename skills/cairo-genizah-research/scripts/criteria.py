@@ -106,4 +106,5 @@ def _main(argv=None):
 
 
 if __name__ == '__main__':
+    _config.utf8_output()
     sys.exit(_main())

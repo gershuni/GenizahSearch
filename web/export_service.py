@@ -177,7 +177,8 @@ def with_excerpts(rows: List[Any]) -> List[Any]:
     unchanged."""
     out = []
     for row in rows:
-        if isinstance(row, dict) and not row.get('full_text') and not row.get('full_text_excerpt'):
+        if isinstance(row, dict) and not row.get('full_text') and not row.get('full_text_excerpt') \
+                and not row.get('page_excerpt'):
             text = _resolve_result_full_text(row)
             if text:
                 row = dict(row, full_text_excerpt=text[:_EXCERPT_CHARS])

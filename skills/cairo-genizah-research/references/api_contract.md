@@ -127,7 +127,10 @@ Warnings can be strings OR objects. Important warnings:
 transcription), `none` (no text), `fgp_edition` / `pgp_edition` (a scholarly
 edition named by browse `version=`, whole; the envelope adds `edition: {kind, id,
 version, credit, page_identified, relation, language}`, and `credit` is
-`{en, he}`), and `fgp_translation` / `pgp_translation` (a translation named by
+`{en, he}`; this `page_identified` is true only when the index places the whole
+text on one named page, false when it places the text over several pages, only in
+part, or not at all, even where the page asked for holds the match: the search
+item's own `page_identified` says where the match is), and `fgp_translation` / `pgp_translation` (a translation named by
 `version=`, whole: a modern translation, not the manuscript's words; same
 envelope, `relation` `translation`). The first and the edition values are full
 text; a translation gets its own annotation; snippet and none get the honesty

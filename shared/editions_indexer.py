@@ -31,17 +31,32 @@ on its own:
 **Locating.** Every document carries ``boundaries`` in the format of the main index's
 aggregate documents, covering its whole search text: each part names the main index's page
 (``uid`` copied verbatim from the main browse map) or ``None`` when no page can be named.
-Only the chooser's confident cases are located, and only in a manuscript with one image set
-(IE):
+A page is named only from evidence that it holds the text, and only in a manuscript with one
+image set (IE):
 
 * an FGP per-image row whose C-number is the FGP image number of exactly one NLI image, in a
-  manuscript with as many pages as images;
-* an FGP whole-document row's sections, each on the page its number names;
-* a PGP text whose fragment link says recto or verso, in a two-page manuscript, when the
-  text has no recto/verso markers of its own (the chooser's rule);
-* a PGP text on one fragment whose sections carry canvas numbers, each section on that page;
-  or, in a two-page manuscript, sections labelled recto and verso;
-* a text with no image, side or located section of its own, in a manuscript of one page.
+  manuscript with as many pages as images. Two such rows with one text, placed on different
+  pages, leave that text unplaced;
+* a PGP section whose canvas is ``<this fragment's IIIF manifest>/canvas/N``, on page N
+  (the page whose own number is N). Nothing else is read as an image number: the sidecar's
+  ``canvas_num`` counts sections across the whole edition when the canvas has no number, and
+  PGP's own and other libraries' canvases do not number this fragment's images; an FGP
+  whole-document row's sections are the pages of a PDF. A joined text (several fragments) is
+  placed by these sections alone, each fragment holding its own, and is never placed whole on
+  one fragment's page, whatever its fragment link says;
+* a PGP text on one fragment that no canvas placed: whole on the side its fragment link names,
+  in a two-page manuscript (the chooser's rule), or whole on the manuscript's only page; an FGP
+  text with no image, whole on the only page. The only page is one where the NLI image list has
+  no more images than the index has pages. A whole-text rule holds only when the text says
+  nothing against it: headings or labels for more than one page (``_names_both_sides``: Recto
+  and Verso, ע"א and ע"ב, צד א and צד ב, 1r and 1v, 1a and 1b, r and v, each a line of its own
+  as the search-text cleaner reads it, or a second side headed after text),
+  sections on two canvases, or a numbered canvas on another page. Section labels and headings
+  place nothing themselves: a heading naming one side is the document's own (its recto may be
+  on the fragment's verso).
+
+A section is found by its words, spacing folded, only where they occur once in the text and no
+other section's words overlap them; a section heading more than one page is never placed.
 
 Everything else is unlocated, and its hits stay results of their own.
 """
@@ -64,8 +79,9 @@ from shared.edition_search_text import CLEANER_VERSION, SOURCE_FGP, SOURCE_PGP, 
 
 LOGGER = logging.getLogger("genizah." + __name__)
 
-BUILDER_VERSION = 4   # 2: each edition's credit in the browse map; 3: the translations, case folded;
-                      # 4: the head, tail and line fields lower-cased too
+BUILDER_VERSION = 5   # 2: each edition's credit in the browse map; 3: the translations, case folded;
+                      # 4: the head, tail and line fields lower-cased too;
+                      # 5: a joined PGP text placed by its sections' canvases, never whole by its side
 #: A document's relation to its manuscript (the ``relation`` field, from builder 3).
 RELATION_EDITION = "edition"
 RELATION_TRANSLATION = "translation"
@@ -167,17 +183,36 @@ class PageLocator:
 
     def only_page(self, sys_id: str) -> Optional[Dict[str, Any]]:
         """The manuscript's page when it has exactly one: a text with no side or image of
-        its own can only be on it."""
+        its own can only be on it. Not when the NLI image list has more images than the index
+        has pages (FGP 4332: page 1 indexed, the verso's image listed): one indexed page is
+        then not the manuscript's only image."""
         pages = self.pages(sys_id)
-        return pages[0] if len(pages) == 1 else None
+        if len(pages) != 1:
+            return None
+        if self._folio_images_for is not None:
+            try:
+                images = self._folio_images_for(str(sys_id)) or []
+            except Exception:  # an unreadable crossref: unplaced, never an error
+                LOGGER.warning("NLI folio images unavailable for %s", sys_id, exc_info=True)
+                return None
+            if len(images) > 1:
+                return None
+        return pages[0]
 
     def page_at(self, sys_id: str, number: Any) -> Optional[Dict[str, Any]]:
-        pages = self.pages(sys_id)
-        try:
-            n = int(number)
-        except (TypeError, ValueError):
+        """The page whose own number is *number* (an int or a string of digits), else None. By
+        the page's number, never its place in the list: a manuscript whose page 18 has no image
+        lists page 21 twentieth."""
+        if isinstance(number, bool):
             return None
-        return pages[n - 1] if 1 <= n <= len(pages) else None
+        if isinstance(number, int):
+            n = number
+        elif isinstance(number, str) and number.strip().isdigit():
+            n = int(number.strip())
+        else:
+            return None
+        hits = [p for p in self.pages(sys_id) if _page_number(p) == n]
+        return hits[0] if len(hits) == 1 else None
 
     def page_of_fgp_image(self, sys_id: str, image_number: str, folio_label: str) -> Optional[Dict[str, Any]]:
         """The page shown for an FGP image: the NLI image whose FGP image number (else folio
@@ -205,6 +240,17 @@ class PageLocator:
 def _ie_of(uid: Optional[str]) -> Optional[str]:
     m = re.match(r"(IE\d+)_", uid or "")
     return m.group(1) if m else None
+
+
+def _page_number(page: Dict[str, Any]) -> Optional[int]:
+    """A browse-map page's own number: its ``p_num``, else the ``_P<n>_`` of its uid."""
+    value = page.get("p_num")
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    m = re.search(r"_P(\d+)_", page.get("uid") or "")
+    return int(m.group(1)) if m else None
 
 
 def _boundary(start: int, end: int, page: Optional[Dict[str, Any]], kind: str, sys_id: str) -> Dict[str, Any]:
@@ -236,25 +282,101 @@ def _cover(parts: List[Tuple[int, int, Optional[Dict[str, Any]]]], length: int, 
     return out
 
 
+def _fold_spaces(text: str) -> Tuple[str, List[int]]:
+    """*text* with every run of whitespace (a no-break space too) as one space, and the index in
+    *text* of each character kept. Only spacing is folded: letters and marks are untouched."""
+    out: List[str] = []
+    where: List[int] = []
+    in_space = False
+    for i, ch in enumerate(text):
+        if ch.isspace():
+            if in_space:
+                continue
+            out.append(" ")
+            in_space = True
+        else:
+            out.append(ch)
+            in_space = False
+        where.append(i)
+    return "".join(out), where
+
+
+def _heading_page(line: str) -> Optional[str]:
+    """The page a heading line names: ``recto``, ``verso``, or a folio's ``<n>r`` / ``<n>v``
+    (``a`` / ``b`` are recto and verso too)."""
+    low = line.lower()
+    m = re.search(r"(\d{1,4})\s*([rvab])\b", low)
+    if m:
+        return f"{int(m.group(1))}{'r' if m.group(2) in 'ra' else 'v'}"
+    if "recto" in low or re.search(r"(?:צד\s+|ע[\"״])א", line) or low.strip("():[] ") == "r":
+        return "recto"
+    if "verso" in low or re.search(r"(?:צד\s+|ע[\"״])ב", line) or low.strip("():[] ") == "v":
+        return "verso"
+    return None
+
+
+def _page_headings(text: str) -> List[Tuple[str, int]]:
+    """The pages *text*'s heading lines name, in order, with where each line starts. A heading
+    line is one the search-text cleaner drops as a folio or side label
+    (``edition_search_text.is_page_heading_line``), also in square brackets (``[ע"ב]``)."""
+    from shared.edition_search_text import is_page_heading_line
+    out = []
+    pos = 0
+    for line in (text or "").split("\n"):
+        core = line.strip()
+        if core.startswith("[") and core.endswith("]"):
+            core = core[1:-1].strip()
+        if core and is_page_heading_line(core):
+            name = _heading_page(core)
+            if name:
+                out.append((name, pos))
+        pos += len(line) + 1
+    return out
+
+
+def _names_both_sides(text: str) -> bool:
+    """Does *text* head more than one page? Two different page headings (Recto and Verso,
+    ע"א and ע"ב, 1r and 1v: FGP 15546, PGP 4863's one section), or a heading for a second side
+    (Verso, צד ב, ע"ב, <n>v) with text before it, which is then on the other side (FGP 4332: a
+    letter, then ``[ע"ב]`` and its address). Such a text is not on one page, whatever number
+    its section carries."""
+    heads = _page_headings(text)
+    if len({name for name, _at in heads}) > 1:
+        return True
+    return any((name == "verso" or name.endswith("v")) and (text or "")[:at].strip() for name, at in heads)
+
+
+def _section_spans(original: str, sections: Sequence[Any]) -> List[Optional[Tuple[int, int]]]:
+    """Each section's span in *original*, in the order of *sections*: where its words, spacing
+    folded (``_fold_spaces``: the sidecar's sections drop no-break spaces the text keeps at some
+    line ends), occur exactly once. None for a section found nowhere or more than once, and for
+    two sections whose spans overlap: which occurrence a section came from is then unknown,
+    and a wrong guess would put one section's words on another's page."""
+    folded, where = _fold_spaces(original)
+    spans: List[Optional[Tuple[int, int]]] = []
+    for sec in sections:
+        text = (sec.get("text") or sec.get("content")) if isinstance(sec, dict) else None
+        needle = _fold_spaces(text.strip())[0] if isinstance(text, str) else ""
+        at = folded.find(needle) if needle.strip() else -1
+        if at < 0 or folded.find(needle, at + 1) >= 0:
+            spans.append(None)
+            continue
+        spans.append((where[at], where[at + len(needle) - 1] + 1))
+    clash = {i for i, a in enumerate(spans) for j, b in enumerate(spans)
+             if a and b and i != j and a[0] < b[1] and b[0] < a[1]}
+    return [None if i in clash else span for i, span in enumerate(spans)]
+
+
 def _section_parts(st: SearchText, sections: Any, page_for: Callable[[Dict[str, Any]], Optional[Dict[str, Any]]]):
-    """Search-text parts for each section whose text is found in the edition."""
+    """Search-text parts for each section found in the edition (``_section_spans``) whose page
+    *page_for* names. A section that heads both sides (``_names_both_sides``) is never placed."""
+    sections = [s for s in sections or [] if isinstance(s, dict)]
     parts = []
-    original = st.original
-    cursor = 0
-    for sec in sections or []:
-        if not isinstance(sec, dict):
+    for sec, found in zip(sections, _section_spans(st.original, sections)):
+        if found is None or _names_both_sides(sec.get("text") or sec.get("content") or ""):
             continue
-        text = sec.get("text") or sec.get("content")
-        if not isinstance(text, str) or not text.strip():
-            continue
-        at = original.find(text, cursor)
-        if at < 0:
-            at = original.find(text)
-        if at < 0:
-            continue
-        cursor = at + len(text)
         page = page_for(sec)
-        span = st.span_from_original(at, at + len(text))
+        span = st.span_from_original(*found)
         if page is not None and span is not None:
             parts.append((span[0], span[1], page))
     return parts
@@ -302,27 +424,32 @@ def fgp_documents(fgp_db: str, locator: PageLocator, rules: Optional[Counter] = 
                 if rules is not None:
                     for name in st.rules:
                         rules[name] += 1
-                twin = by_text.get((relation, st.text))
-                if twin is not None:
-                    twin.also_ids.append(src.get("id"))
-                    continue
-                doc = EditionDoc(kind=SOURCE_FGP, edition_id=src.get("id"), sys_id=sys_id, search=st,
-                                 shelfmark=str(src.get("full_shelfmark") or ""),
-                                 credit={"en": pick_fgp_credit(src, "en"), "he": pick_fgp_credit(src, "he")},
-                                 relation=relation, language=_language(src, relation))
                 image_number = _fgp_match_image_number(src)
                 folio = _fgp_match_folio(src)
                 if image_number or folio:
                     page = locator.page_of_fgp_image(sys_id, image_number, folio)
                     parts = [(0, len(st.text), page)] if page else []
                 else:
-                    parts = _section_parts(
-                        st, src.get("sections"),
-                        lambda sec: locator.page_at(sys_id, sec.get("canvas_num", sec.get("page_num"))))
+                    # A whole-document row's sections are the pages of the document it came from
+                    # (a PDF), not the manuscript's images: they name no page (FGP 5057's first
+                    # section is on the fragment's second image).
                     only = locator.only_page(sys_id)
-                    if not parts and only is not None:
-                        parts = [(0, len(st.text), only)]
-                doc.boundaries = _cover(parts, len(st.text), SOURCE_FGP, sys_id)
+                    parts = ([(0, len(st.text), only)] if only is not None
+                             and not _names_both_sides(src.get("content") or "") else [])
+                boundaries = _cover(parts, len(st.text), SOURCE_FGP, sys_id)
+                twin = by_text.get((relation, st.text))
+                if twin is not None:
+                    twin.also_ids.append(src.get("id"))
+                    # The same text placed on two different pages: neither page is the text's.
+                    placed = {b["uid"] for b in boundaries} - {None}
+                    if placed and placed != {b["uid"] for b in twin.boundaries} - {None} != set():
+                        twin.boundaries = _cover([], len(st.text), SOURCE_FGP, sys_id)
+                    continue
+                doc = EditionDoc(kind=SOURCE_FGP, edition_id=src.get("id"), sys_id=sys_id, search=st,
+                                 shelfmark=str(src.get("full_shelfmark") or ""),
+                                 credit={"en": pick_fgp_credit(src, "en"), "he": pick_fgp_credit(src, "he")},
+                                 relation=relation, language=_language(src, relation))
+                doc.boundaries = boundaries
                 by_text[(relation, st.text)] = doc
             yield from by_text.values()
     finally:
@@ -369,16 +496,22 @@ def pgp_documents(pgp_db: str, locator: PageLocator, rules: Optional[Counter] = 
                   should_stop: Optional[Callable[[], bool]] = None) -> Iterator[EditionDoc]:
     """Every PGP edition document, by the canonical rule (module docstring). *should_stop*:
     asked before each text; True raises BuildCancelled."""
-    from shared.document_service import parse_transcription_sections
     from shared.fgp_service import source_relation_kind
 
     con = _connect_ro(pgp_db)
     try:
         pairs = pgp_canonical_pairs(con)
         fragments_of: Dict[Any, set] = defaultdict(set)
-        for r in con.execute("SELECT document_id, sys_id FROM document_fragments "
-                             "WHERE sys_id IS NOT NULL AND sys_id <> ''"):
+        # Each fragment's IIIF manifest (sys_id -> manifest), where the sidecar has the column.
+        manifests_of: Dict[Any, Dict[str, str]] = defaultdict(dict)
+        has_iiif = "iiif_url" in {r[1] for r in con.execute("PRAGMA table_info(document_fragments)")}
+        for r in con.execute("SELECT document_id, sys_id, "
+                             + ("iiif_url" if has_iiif else "NULL")
+                             + " FROM document_fragments WHERE sys_id IS NOT NULL AND sys_id <> ''"):
             fragments_of[r[0]].add(str(r[1]))
+            manifest = _manifest_key(r[2])
+            if manifest:
+                manifests_of[r[0]][str(r[1])] = manifest
     finally:
         con.close()
     cache: Dict[Any, SearchText] = {}
@@ -403,33 +536,86 @@ def pgp_documents(pgp_db: str, locator: PageLocator, rules: Optional[Counter] = 
             sections = json.loads(r["sections"]) if r["sections"] else None
         except (TypeError, ValueError):
             sections = None
-        single_fragment = len(fragments_of.get(r["pgpid"], ())) == 1
-        pages = locator.pages(sys_id)
-        side = (r["page_info"] or "").strip().lower()
-        parts: List[Tuple[int, int, Optional[Dict[str, Any]]]] = []
-        parsed = parse_transcription_sections(r["content"] or "")
-        has_both = bool(parsed.get("recto")) and bool(parsed.get("verso"))
-        if side in ("recto", "verso") and not has_both:
-            if len(pages) == 2:
-                parts = [(0, len(st.text), pages[0] if side == "recto" else pages[1])]
-        elif single_fragment and isinstance(sections, list) and sections:
-            if any(isinstance(s, dict) and s.get("canvas_num") for s in sections):
-                parts = _section_parts(st, sections, lambda sec: locator.page_at(sys_id, sec.get("canvas_num")))
-            elif len(pages) == 2:
-                parts = _section_parts(st, sections, lambda sec: _side_page(sec, pages))
-        if not parts and single_fragment and side in ("", "recto and verso") and len(pages) == 1:
-            parts = [(0, len(st.text), pages[0])]
+        secs = [s for s in sections if isinstance(s, dict)] if isinstance(sections, list) else []
+        canvas_number = _canvas_numbers(manifests_of.get(r["pgpid"]) or {}, sys_id)
+        parts = _section_parts(st, secs, lambda sec: locator.page_at(sys_id, canvas_number(sec)))
+        if not parts and len(fragments_of.get(r["pgpid"], ())) == 1:
+            numbers = {n for n in (canvas_number(s) for s in secs) if n is not None}
+            parts = _one_fragment_parts(st, r["content"] or "", secs, (r["page_info"] or "").strip().lower(),
+                                        locator.pages(sys_id), locator.only_page(sys_id), numbers)
         doc.boundaries = _cover(parts, len(st.text), SOURCE_PGP, sys_id)
         yield doc
 
 
-def _side_page(section: Dict[str, Any], pages: Sequence[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+def _one_fragment_parts(st: SearchText, content: str, sections: List[Dict[str, Any]], side: str,
+                        pages: Sequence[Dict[str, Any]], only: Optional[Dict[str, Any]], numbers: set):
+    """A one-fragment PGP text that no canvas placed: whole on the side its fragment link names,
+    in a two-page manuscript; else whole on the manuscript's only page (*only*,
+    ``PageLocator.only_page``). Either holds only where
+    nothing in the text says otherwise: markers or labels for both sides, sections on two
+    canvases, or a section's numbered canvas (*numbers*, ``_canvas_numbers``: sections whose
+    words are not in this text, as when one source's sections were imported for another) on
+    another page. Section labels and headings place nothing themselves: a heading naming one
+    side is the document's own (its recto may be written on the fragment's verso, as the link
+    and the library's canvas then agree)."""
+    def agrees(page: Dict[str, Any]) -> bool:
+        return not numbers or numbers == {_page_number(page)}
+
+    from shared.document_service import has_side_markers, parse_transcription_sections
+    # Without a heading the parser files the whole text under recto: that is no evidence.
+    parsed = parse_transcription_sections(content) if has_side_markers(content) else {}
+    labels = {_side_label(s) for s in sections} - {None}
+    images = {s.get("canvas_url") for s in sections if s.get("canvas_url")}
+    against = ((bool(parsed.get("recto")) and bool(parsed.get("verso"))) or _names_both_sides(content)
+               or len(labels) > 1 or len(images) > 1)
+    if side in ("recto", "verso"):
+        page = (pages[0] if side == "recto" else pages[1]) if len(pages) == 2 else None
+    elif side in ("", "recto and verso"):
+        page = only
+    else:
+        page = None
+    if page is None or against or not agrees(page):
+        return []
+    return [(0, len(st.text), page)]
+
+
+def _manifest_key(url: Any) -> Optional[str]:
+    """An IIIF address as compared here: without its scheme, query, closing slash or doubled
+    slashes, its host in lower case (the sidecar names one manifest as http:// and https://,
+    and some with ``//iiif``). The path keeps its case."""
+    text = str(url or "").strip().split("#", 1)[0].split("?", 1)[0]
+    text = re.sub(r"^https?://", "", text, flags=re.IGNORECASE)
+    host, _, path = text.partition("/")
+    path = re.sub(r"/{2,}", "/", path).strip("/")
+    if not host:
+        return None
+    return f"{host.lower()}/{path}" if path else host.lower()
+
+
+def _canvas_numbers(manifests: Dict[str, str], sys_id: str) -> Callable[[Dict[str, Any]], Optional[int]]:
+    """The image number a section's canvas names on fragment *sys_id* (*manifests*: each of the
+    document's fragments', ``_manifest_key``): N where the canvas is
+    ``<this fragment's manifest>/canvas/N``. None for any other canvas: one addressed by an
+    identifier (the sidecar's ``canvas_num`` then counts the sections across the whole edition,
+    not this fragment's images), PGP's own or another library's manifest, or a manifest two
+    fragments share. A fragment without a manifest has no numbered canvas."""
+    mine = manifests.get(str(sys_id))
+    if not mine or sum(1 for m in manifests.values() if m == mine) > 1:
+        return lambda section: None
+
+    def number(section: Dict[str, Any]) -> Optional[int]:
+        canvas = _manifest_key(section.get("canvas_url"))
+        if not canvas or not canvas.startswith(mine + "/"):
+            return None
+        m = re.fullmatch(r"/canvas/(\d+)", canvas[len(mine):])
+        return int(m.group(1)) if m else None
+
+    return number
+
+
+def _side_label(section: Dict[str, Any]) -> Optional[str]:
     label = str(section.get("label") or "").strip().lower().strip("():")
-    if label == "recto":
-        return pages[0]
-    if label == "verso":
-        return pages[1]
-    return None
+    return label if label in ("recto", "verso") else None
 
 
 # --- the generation ----------------------------------------------------------------------

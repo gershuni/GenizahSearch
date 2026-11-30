@@ -392,20 +392,24 @@ def test_an_edition_link_is_read_only_for_a_reader_it_is_served_to(monkeypatch):
 
 
 def test_the_json_export_excerpt_is_the_editions_text(web):
-    """A stored edition-led row has no text; the JSON export's excerpt is read from the edition
-    again, not left empty. A row that kept its text is left as is."""
+    """A stored edition-led row keeps no text but its page's excerpt (``page_excerpt``: the
+    edition's text on the hit's page), which the JSON export quotes. A row stored before it had
+    one is read from the edition again, not left empty; a row that kept its text is left as is."""
     from shared.search_serializer import serialize_search_payload
     from web.export_service import with_excerpts
     from web.export_state import _compact_search_result_row
     led = next(r for r in _rows(web, sources='editions') if r['uid'] == P11)
     kept, _ = _compact_search_result_row(led)
     assert 'full_text' not in kept and 'full_text_excerpt' not in kept
+    assert kept['page_excerpt'] and kept['page_excerpt'] == led['page_excerpt']
+    older = {k: v for k, v in kept.items() if k != 'page_excerpt'}
     plain = {'uid': 'u', 'snippet': 'x', 'full_text': 'kept'}
-    out = with_excerpts([kept, plain])
-    assert out[0]['full_text_excerpt'] == TEXTS[led['edition']['version']][:500]
-    assert out[1] is plain and 'full_text_excerpt' not in kept          # the stored row untouched
+    out = with_excerpts([kept, plain, older])
+    assert out[0] is kept and out[1] is plain
+    assert out[2]['full_text_excerpt'] == TEXTS[led['edition']['version']][:500]
+    assert 'full_text_excerpt' not in older                             # the stored row untouched
     payload = serialize_search_payload(out[:1], meta_mgr=web['eng'].meta_mgr, query='q', mode='text')
-    assert payload['results'][0]['excerpt'] == TEXTS[led['edition']['version']][:500]
+    assert payload['results'][0]['excerpt'] == kept['page_excerpt']
 
 
 # --- the deploy: promote, restore, check -------------------------------------------------------------

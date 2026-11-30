@@ -26,13 +26,30 @@ MS_C = "990000000030205171"   # PGP join, first fragment
 MS_D = "990000000040205171"   # PGP join, second fragment
 MS_E = "990000000050205171"   # two pages: a PGP text linked as verso
 MS_F = "990000000060205171"   # one page: a PGP text with no side
+MS_G = "990000000070205171"   # PGP join whose links both say recto: first fragment, two pages
+MS_H = "990000000080205171"   # ... second fragment, two pages
 PAGES = {
     MS_A: ["IE100_P000001_FL101", "IE100_P000002_FL102"],
     MS_C: ["IE300_P000001_FL301"],
     MS_D: ["IE400_P000001_FL401", "IE400_P000002_FL402"],
     MS_E: ["IE500_P000001_FL501", "IE500_P000002_FL502"],
     MS_F: ["IE600_P000001_FL601"],
+    MS_G: ["IE700_P000001_FL701", "IE700_P000002_FL702"],
+    MS_H: ["IE800_P000001_FL801", "IE800_P000002_FL802"],
 }
+MANIFEST_G = "https://cudl.lib.cam.ac.uk/iiif/MS-TS-00001"
+MANIFEST_H = "https://cudl.lib.cam.ac.uk/iiif/MS-TS-00002"
+#: PGP 1609's shape: a translation of a join, a heading and a section per fragment. The content
+#: keeps a no-break space at a line end where its section does not, and the second section
+#: names its manifest as http://.
+JOIN_TRANSLATION = ("T-S 1 1r\nWhat does our master say \nabout a slave\n"
+                    "T-S 2 1r\nsome dirhams or gold from each other")
+JOIN_SECTIONS = json.dumps([
+    {"canvas_num": 1, "canvas_url": MANIFEST_G + "/canvas/1", "label": "T-S 1 1r",
+     "text": "What does our master say\nabout a slave"},
+    {"canvas_num": 1, "canvas_url": MANIFEST_H.replace("https:", "http:") + "/canvas/1", "label": "T-S 2 1r",
+     "text": "some dirhams or gold from each other"},
+])
 IMAGES = {MS_A: [{"fgp_image_number_id": "11", "folio_label": "1r"},
                  {"fgp_image_number_id": "12", "folio_label": "1v"}]}
 
@@ -59,12 +76,15 @@ PGP_SOURCES = [
     (103, 2, "Digital Translation", "a widow claims her ketubba", None),
     (104, 2, "Edition ; Translation", "אלמאוחר סתין דינאר\nכתובה וקנין", None),
     (105, 3, "Digital Edition", "פי דלך ואן לזם אל\nבית דין ואמא", None),
+    (116, 14, "Digital Translation", JOIN_TRANSLATION, JOIN_SECTIONS),
+    (117, 14, "Digital Edition", "נוסח בלי חלוקה\nלקטעים", None),       # a join's text without sections
 ]
 PGP_FRAGMENTS = [
-    # document_id, sys_id, page_info
-    (1, MS_C, None), (1, MS_D, None),
-    (2, MS_E, "verso"),
-    (3, MS_F, None),
+    # document_id, sys_id, page_info, iiif_url
+    (1, MS_C, None, None), (1, MS_D, None, None),
+    (2, MS_E, "verso", None),
+    (3, MS_F, None, None),
+    (14, MS_G, "recto", MANIFEST_G), (14, MS_H, "recto", MANIFEST_H),
 ]
 
 
@@ -88,20 +108,25 @@ def make_fgp(path):
     con.close()
 
 
-def make_pgp(path):
+def make_pgp(path, iiif=True):
     con = sqlite3.connect(path)
     con.execute("CREATE TABLE document_sources (id INTEGER PRIMARY KEY, pgpid INTEGER, source_scholar TEXT, "
                 "doc_relation TEXT, language TEXT, content TEXT, content_length INTEGER, source_url TEXT, "
                 "notes TEXT, sequence_order INTEGER, sections TEXT)")
     con.execute("CREATE TABLE document_fragments (id INTEGER PRIMARY KEY, document_id INTEGER, sys_id TEXT, "
-                "shelfmark TEXT, sequence_order INTEGER, page_info TEXT)")
+                "shelfmark TEXT, sequence_order INTEGER, page_info TEXT"
+                + (", iiif_url TEXT" if iiif else "") + ")")
     for sid, pgpid, rel, content, sections in PGP_SOURCES:
         con.execute("INSERT INTO document_sources (id, pgpid, doc_relation, content, sections, language) "
                     "VALUES (?,?,?,?,?,?)",
                     (sid, pgpid, rel, content, sections, "English" if "Translation" in rel else None))
-    for doc, sid, page_info in PGP_FRAGMENTS:
-        con.execute("INSERT INTO document_fragments (document_id, sys_id, page_info) VALUES (?,?,?)",
-                    (doc, sid, page_info))
+    for doc, sid, page_info, iiif_url in PGP_FRAGMENTS:
+        if iiif:
+            con.execute("INSERT INTO document_fragments (document_id, sys_id, page_info, iiif_url) VALUES (?,?,?,?)",
+                        (doc, sid, page_info, iiif_url))
+        else:
+            con.execute("INSERT INTO document_fragments (document_id, sys_id, page_info) VALUES (?,?,?)",
+                        (doc, sid, page_info))
     con.execute("CREATE TABLE meta (key TEXT, value TEXT)")
     con.executemany("INSERT INTO meta VALUES (?,?)", [("version", "1.1.0"), ("upstream_commit", "abc")])
     con.commit()
@@ -151,11 +176,13 @@ def test_canonical_set(generation):
         "ED:pgp:102:" + MS_E, "ED:pgp:104:" + MS_E,        # "Edition ; Translation" is an edition
         "ED:pgp:103:" + MS_E,                              # a translation
         "ED:pgp:105:" + MS_F,
+        "ED:pgp:116:" + MS_G, "ED:pgp:116:" + MS_H,        # a join whose links both say recto
+        "ED:pgp:117:" + MS_G, "ED:pgp:117:" + MS_H,
     }
     _meta, payload = read_generation(generation["dir"])
     entry = next(e for e in payload["map"][MS_A] if e["uid"] == "ED:fgp:1")
     assert entry["also_ids"] == [5]
-    assert generation["meta"]["counts"]["documents_by_source"] == {"fgp": 6, "pgp": 6}
+    assert generation["meta"]["counts"]["documents_by_source"] == {"fgp": 6, "pgp": 10}
 
 
 def test_translations_are_marked(generation):
@@ -163,7 +190,8 @@ def test_translations_are_marked(generation):
     search keeps or leaves them out, and in the browse map with a translation's language."""
     from shared.editions_indexer import translation_count
     docs = generation["docs"]
-    translations = {"ED:fgp:6", "ED:fgp:8", "ED:fgp:9", "ED:pgp:103:" + MS_E}
+    translations = {"ED:fgp:6", "ED:fgp:8", "ED:fgp:9", "ED:pgp:103:" + MS_E,
+                    "ED:pgp:116:" + MS_G, "ED:pgp:116:" + MS_H}
     for uid, d in docs.items():
         assert d["relation"] == ["translation" if uid in translations else "edition"], uid
     index = generation["index"]
@@ -179,8 +207,8 @@ def test_translations_are_marked(generation):
     assert "language" not in entries["ED:pgp:104:" + MS_E]
     assert entries["ED:fgp:2"]["also_ids"] == [] and entries["ED:fgp:8"]["also_ids"] == []
     assert generation["meta"]["counts"]["relations"] == {
-        "fgp": {"edition": 3, "translation": 3}, "pgp": {"edition": 5, "translation": 1}}
-    assert translation_count(generation["meta"]) == 4
+        "fgp": {"edition": 3, "translation": 3}, "pgp": {"edition": 7, "translation": 3}}
+    assert translation_count(generation["meta"]) == 6
     # A translation is cleaned without the marks rule: the marks are the transcription team's.
     from shared.edition_search_text import SOURCE_FGP, search_text
     raw = next(r[4] for r in FGP_ROWS if r[0] == 9)
@@ -219,6 +247,303 @@ def test_unlocated_is_never_page_zero(generation):
     # A joined text is not placed even on a one-page fragment: it spans fragments.
     bounds = json.loads(docs["ED:pgp:101:" + MS_C]["boundaries"][0])
     assert [b["uid"] for b in bounds] == [None]
+
+
+def _part_at(doc, phrase):
+    """The page uid of the boundary part holding *phrase* in *doc*'s indexed text."""
+    text = doc["content"][0]
+    at = text.find(phrase)
+    assert at >= 0, phrase
+    return next(b["uid"] for b in json.loads(doc["boundaries"][0]) if b["start"] <= at < b["end"])
+
+
+def test_a_joined_text_is_placed_by_its_sections_canvases(generation):
+    """PGP 1609 (2026-11-30): both fragment links said recto, so the whole translation was placed
+    on page 1 of each fragment, and a search for a phrase on T-S 10K8.13 named T-S 6J2.15's page
+    as identified. Each fragment now holds only the sections whose canvas is in its manifest."""
+    docs = generation["docs"]
+    on_g, on_h = docs["ED:pgp:116:" + MS_G], docs["ED:pgp:116:" + MS_H]
+    assert _part_at(on_g, "What does our master say") == "IE700_P000001_FL701"
+    assert _part_at(on_g, "some dirhams or gold") is None          # on the other fragment
+    assert _part_at(on_h, "some dirhams or gold") == "IE800_P000001_FL801"   # http:// manifest
+    assert _part_at(on_h, "What does our master say") is None
+    # The section ends where its no-break space did not: found, the whole section placed.
+    assert _part_at(on_g, "about a slave") == "IE700_P000001_FL701"
+    for d in (on_g, on_h):                                           # never a page of its own
+        assert re.search(r"_P\d+_", d["full_header"][0]) is None
+    # A joined text without sections is placed on neither fragment, whatever the links say.
+    for sid in (MS_G, MS_H):
+        assert [b["uid"] for b in json.loads(docs["ED:pgp:117:" + sid]["boundaries"][0])] == [None]
+
+
+def test_a_joined_text_without_manifests_is_unlocated(tmp_path):
+    """A sidecar without ``iiif_url``: a joined text's sections name no fragment, so none is placed."""
+    from shared.editions_indexer import PageLocator, pgp_documents
+    pgp = str(tmp_path / "pgp.db")
+    make_pgp(pgp, iiif=False)
+    browse_map = {sid: [{"uid": u, "p_num": i + 1, "ie_id": u.split("_")[0]} for i, u in enumerate(uids)]
+                  for sid, uids in PAGES.items()}
+    docs = {d.uid: d for d in pgp_documents(pgp, PageLocator(browse_map))}
+    for sid in (MS_G, MS_H):
+        assert [b["uid"] for b in docs["ED:pgp:116:" + sid].boundaries] == [None]
+    # A one-fragment text's side still places it.
+    assert docs["ED:pgp:102:" + MS_E].page_uid == "IE500_P000002_FL502"
+
+
+# --- placement rules on small sidecars of their own ---------------------------------------------
+
+def _placed(tmp_path, sources, fragments, pages):
+    """Build a sidecar of *sources* ``(id, pgpid, content, sections)`` and *fragments*
+    ``(pgpid, sys_id, page_info, iiif_url)``; *pages*: sys_id -> its pages' numbers. Returns
+    uid -> (phrase -> the page number it is placed on, None when unlocated)."""
+    from shared.editions_indexer import PageLocator, pgp_documents
+    path = str(tmp_path / "pgp.db")
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE document_sources (id INTEGER PRIMARY KEY, pgpid INTEGER, source_scholar TEXT, "
+                "doc_relation TEXT, language TEXT, content TEXT, sections TEXT)")
+    con.execute("CREATE TABLE document_fragments (id INTEGER PRIMARY KEY, document_id INTEGER, sys_id TEXT, "
+                "shelfmark TEXT, page_info TEXT, iiif_url TEXT)")
+    for sid, pgpid, content, sections in sources:
+        con.execute("INSERT INTO document_sources (id, pgpid, doc_relation, content, sections) VALUES (?,?,?,?,?)",
+                    (sid, pgpid, "Digital Edition", content, json.dumps(sections) if sections else None))
+    con.executemany("INSERT INTO document_fragments (document_id, sys_id, page_info, iiif_url) VALUES (?,?,?,?)",
+                    fragments)
+    con.commit()
+    con.close()
+    browse_map = {sid: [{"uid": f"IE9{sid[-3:]}_P{n:06d}_FL{n}", "p_num": n, "ie_id": f"IE9{sid[-3:]}"}
+                        for n in numbers] for sid, numbers in pages.items()}
+    out = {}
+    for d in pgp_documents(path, PageLocator(browse_map)):
+        def page_of(phrase, d=d):
+            at = d.search.text.find(phrase)
+            assert at >= 0, phrase
+            uid = next(b["uid"] for b in d.boundaries if b["start"] <= at < b["end"])
+            return int(re.search(r"_P(\d+)_", uid).group(1)) if uid else None
+        out[d.uid] = page_of
+    return out
+
+
+CUL = "https://cudl.lib.cam.ac.uk/iiif/MS-TS-00009"
+
+
+def _sec(canvas, text, label=None):
+    return {"canvas_url": canvas, "canvas_num": 1, "label": label, "text": text}
+
+
+def test_a_canvas_number_is_read_only_from_the_fragments_own_manifest(tmp_path):
+    """A canvas addressed by an identifier gets ``canvas_num`` by its section's order across the
+    whole edition (two sources of PGP 764 put one canvas on p.1 and p.2); PGP's own textblock
+    canvases and other libraries' do not number this fragment's images (PGP 1395). Only
+    ``<manifest>/canvas/N`` is read, as page N."""
+    figgy = "https://figgy.princeton.edu/concern/scanned_resources/abc/manifest"
+    content = "first part here\nsecond part here"
+    placed = _placed(tmp_path, [
+        (1, 1, content, [_sec(figgy + "/canvas/9f2e", "first part here"),
+                         _sec(figgy + "/canvas/77aa", "second part here")]),
+        (2, 2, content, [_sec("https://geniza.princeton.edu/documents/2/iiif/textblock/5/canvas/2/",
+                              "first part here")]),
+        (3, 3, content, [_sec(CUL.replace("https:", "http:") + "/canvas/2", "first part here"),
+                         _sec(CUL + "/canvas/1", "second part here")]),
+    ], [(1, "990000000100205171", None, figgy), (1, "990000000110205171", None, None),
+        (2, "990000000120205171", None, CUL), (3, "990000000130205171", None, CUL)],
+        {"990000000100205171": [1, 2], "990000000120205171": [1, 2], "990000000130205171": [1, 2]})
+    assert placed["ED:pgp:1:990000000100205171"]("first part") is None
+    assert placed["ED:pgp:2:990000000120205171"]("first part") is None
+    assert placed["ED:pgp:3:990000000130205171"]("first part") == 2
+    assert placed["ED:pgp:3:990000000130205171"]("second part") == 1
+
+
+def test_a_page_is_named_by_its_own_number():
+    """T-S Misc.28.79 has no page 18: canvas 21 is page 21, not the twenty-first in the list."""
+    from shared.editions_indexer import PageLocator
+    pages = [{"uid": f"IE1_P{n:06d}_FL{n}", "p_num": n, "ie_id": "IE1"} for n in (*range(1, 18), *range(19, 27))]
+    loc = PageLocator({"990": pages})
+    assert loc.page_at("990", 21)["uid"] == "IE1_P000021_FL21"
+    assert loc.page_at("990", "21")["uid"] == "IE1_P000021_FL21"
+    assert loc.page_at("990", 18) is None
+    assert loc.page_at("990", True) is None and loc.page_at("990", 2.7) is None
+
+
+def test_manifests_are_compared_exactly():
+    from shared.editions_indexer import _canvas_numbers
+    sec = {"canvas_url": "https://x.org/iiif/M/child/canvas/3"}
+    # A canvas of a nested manifest is that manifest's, never the outer one's.
+    assert _canvas_numbers({"A": "x.org/iiif/M", "B": "x.org/iiif/M/child"}, "A")(sec) is None
+    assert _canvas_numbers({"A": "x.org/iiif/M", "B": "x.org/iiif/M/child"}, "B")(sec) == 3
+    # Two fragments on one manifest: neither owns a canvas.
+    assert _canvas_numbers({"A": "x.org/iiif/M/child", "B": "x.org/iiif/M/child"}, "A")(sec) is None
+    # http, a doubled slash and a closing slash name the same manifest; the path keeps its case.
+    from shared.editions_indexer import _manifest_key
+    assert _manifest_key("http://CUDL.lib.cam.ac.uk//iiif/MS-TS-1/") == "cudl.lib.cam.ac.uk/iiif/MS-TS-1"
+    assert _canvas_numbers({"A": _manifest_key("https://x.org/iiif/m")}, "A")(sec) is None
+
+
+def test_a_section_is_found_only_where_its_words_are_unambiguous():
+    """The reviews' counterexamples: a section whose words (spacing folded) occur twice is not
+    placed, whichever occurrence is spelled exactly; two sections whose spans overlap are
+    neither placed; a section found once is placed across a no-break space."""
+    from shared.editions_indexer import _section_spans
+
+    def spans(original, *texts):
+        return _section_spans(original, [{"text": t} for t in texts])
+
+    nbsp, nl = chr(0xA0), chr(10)
+    assert spans(f"a{nl}b --- a b", "a b") == [None]
+    assert spans(f"a{nbsp}{nl}b and more", "a b") == [(0, 4)]
+    assert spans(f"alpha{nl}beta{nl}alpha beta gamma", "alpha beta", "alpha beta gamma") == [None, (11, 27)]
+    assert spans(f"alpha{nbsp}{nl}beta", f"alpha{nl}beta", "beta") == [None, None]
+    assert spans(f"first{nl}second", "second", "first") == [(6, 12), (0, 5)]      # any order
+
+
+def test_a_one_fragment_text_follows_its_canvases_before_its_side(tmp_path):
+    """PGP 8043: the link says recto, the sections are on the library's canvases 1 and 2."""
+    content = "Recto:\nthe letter\nVerso:\nthe address"
+    placed = _placed(tmp_path, [(1, 1, content, [_sec(CUL + "/canvas/1", "the letter", "Recto:"),
+                                                 _sec(CUL + "/canvas/2", "the address", "Verso:")])],
+                     [(1, "990000000200205171", "recto", CUL)], {"990000000200205171": [1, 2]})
+    assert placed["ED:pgp:1:990000000200205171"]("the letter") == 1
+    assert placed["ED:pgp:1:990000000200205171"]("the address") == 2
+
+
+def test_a_whole_text_rule_yields_to_evidence_against_it(tmp_path):
+    """The side and only-page rules place a whole text only where nothing in it disagrees."""
+    sid = [f"9900000003{i}0205171" for i in range(6)]
+    placed = _placed(tmp_path, [
+        # T-S 32.7: one page indexed, but the text has both sides: not all on page 1.
+        (1, 1, "Recto\nthe letter\nVerso\nthe address", None),
+        # One page, a section on canvas 2 whose words are not this text's.
+        (2, 2, "a text on its own", [_sec(CUL + "/canvas/2", "words of another source")]),
+        # The link says verso, the heading is the document's recto, the canvas is 2: page 2.
+        (3, 3, "Recto\na deed of sale", [_sec(CUL + "/canvas/2", "words of another source")]),
+        # The link says recto, the library's canvas says 2: neither is taken.
+        (4, 4, "a deed of sale", [_sec(CUL + "/canvas/2", "words of another source")]),
+        # Hebrew headings for both sides in a one-page manuscript.
+        (5, 5, "צד א:\nשורה\nצד ב:\nשורה אחרת", None),
+        # Nothing against it: the side places the whole text.
+        (6, 6, "a plain text", None),
+    ], [(1, sid[0], None, CUL), (2, sid[1], None, CUL), (3, sid[2], "verso", CUL), (4, sid[3], "recto", CUL),
+        (5, sid[4], None, None), (6, sid[5], "verso", None)],
+        {sid[0]: [1], sid[1]: [1], sid[2]: [1, 2], sid[3]: [1, 2], sid[4]: [1], sid[5]: [1, 2]})
+    assert placed[f"ED:pgp:1:{sid[0]}"]("the address") is None
+    assert placed[f"ED:pgp:2:{sid[1]}"]("a text") is None
+    assert placed[f"ED:pgp:3:{sid[2]}"]("a deed") == 2
+    assert placed[f"ED:pgp:4:{sid[3]}"]("a deed") is None
+    assert placed[f"ED:pgp:5:{sid[4]}"]("שורה אחרת") is None
+    assert placed[f"ED:pgp:6:{sid[5]}"]("a plain") == 2
+
+
+def test_labels_and_identifier_canvases_place_nothing_against_the_evidence(tmp_path):
+    """PGP 3430's section is on canvas 4 and labelled verso, in a manuscript whose
+    map has pages 1 and 2: the label once put it on page 2. PGP 7231's two sections are on two
+    identifier canvases and its link says recto: the side rule once put the whole text on page 1."""
+    sid = ["990000000400205171", "990000000410205171", "990000000420205171"]
+    figgy = "https://figgy.princeton.edu/concern/scanned_resources/f1/manifest"
+    placed = _placed(tmp_path, [
+        (1, 1, "a deed of sale", [_sec(CUL + "/canvas/4", "words of another source", "verso")]),
+        (2, 2, "one side\nthe other side", [_sec(figgy + "/canvas/aa", "one side"),
+                                             _sec(figgy + "/canvas/bb", "the other side")]),
+        # A label alone is the document's heading: the link's side decides, as for a heading.
+        (3, 3, "Verso\na letter", [_sec(figgy + "/canvas/cc", "a letter", "Verso")]),
+    ], [(1, sid[0], "verso", CUL), (2, sid[1], "recto", figgy), (3, sid[2], "recto", figgy)],
+        {sid[0]: [1, 2], sid[1]: [1, 2], sid[2]: [1, 2]})
+    assert placed[f"ED:pgp:1:{sid[0]}"]("a deed") is None
+    assert placed[f"ED:pgp:2:{sid[1]}"]("one side") is None
+    assert placed[f"ED:pgp:3:{sid[2]}"]("a letter") == 1
+
+
+def _fgp_placed(tmp_path, rows, pages, images):
+    """FGP rows ``(id, sys_id, c_number, content, sections)`` -> uid -> boundaries' page uids."""
+    from shared.editions_indexer import PageLocator, fgp_documents
+    path = str(tmp_path / "fgp.db")
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE fgp_transcriptions (id INTEGER PRIMARY KEY, sys_id TEXT, c_number TEXT, "
+                "doc_relation TEXT, language TEXT, content TEXT, sections TEXT, page_info TEXT, "
+                "image_side TEXT, folio_num INTEGER, source_credit TEXT, source_credit_he TEXT, "
+                "source_credit_en TEXT, text_source TEXT, image_id TEXT)")
+    for rid, sys_id, cnum, content, sections in rows:
+        con.execute("INSERT INTO fgp_transcriptions (id, sys_id, c_number, doc_relation, content, sections, "
+                    "source_credit_en, text_source) VALUES (?,?,?,?,?,?,?,?)",
+                    (rid, sys_id, cnum, "Digital Edition", content, json.dumps(sections) if sections else None,
+                     "Other team", "gate3:docx"))
+    con.execute("CREATE TABLE fgp_meta (key TEXT, value TEXT)")
+    con.commit()
+    con.close()
+    browse_map = {s: [{"uid": f"IE7_P{n:06d}_FL{n}", "p_num": n, "ie_id": "IE7"} for n in ns]
+                  for s, ns in pages.items()}
+    locator = PageLocator(browse_map, folio_images_for=lambda s: [dict(i) for i in images.get(s, [])])
+    return {d.uid: ([b["uid"] for b in d.boundaries], d.also_ids) for d in fgp_documents(path, locator)}
+
+
+def test_fgp_pdf_pages_and_twins_on_two_pages_name_no_page(tmp_path):
+    """FGP 5057's first PDF section is on the fragment's second image, so a
+    whole-document row's sections name no page. Two image rows with one text on two pages:
+    neither page is the text's."""
+    ms, twin_ms = "990000000500205171", "990000000510205171"
+    out = _fgp_placed(tmp_path, [
+        (1, ms, None, "first pdf page\nsecond pdf page",
+         [{"page_num": 1, "text": "first pdf page"}, {"page_num": 2, "text": "second pdf page"}]),
+        (2, twin_ms, "C21", "the same text", None),
+        (3, twin_ms, "C22", "the same text", None),
+    ], {ms: [1, 2], twin_ms: [1, 2]},
+        {twin_ms: [{"fgp_image_number_id": "21", "folio_label": "1r"},
+                   {"fgp_image_number_id": "22", "folio_label": "1v"}]})
+    assert out["ED:fgp:1"][0] == [None]
+    # One document (the other id in also_ids), placed on neither row's image.
+    assert "ED:fgp:3" not in out and out["ED:fgp:2"] == ([None], [3])
+
+
+@pytest.mark.parametrize("text, several", [
+    ('the letter\n[ע"ב]\nthe address', True),      # FGP 4332: a second side headed after text
+    ("1r\nline\n1v\nline", True),                  # FGP 15546
+    ('ע"א\nx\nע"ב\ny', True),                      # PGP 4863's one section
+    ("צד א:\nx\nצד ב:\ny", True),
+    ("Recto:\nx\nVerso:\ny", True),
+    ("Recto\na deed", False),                      # one side, the document's own heading
+    ("Verso\na letter", False),
+    ("a title\nRecto\ntext", False),
+    ("T-S 10K8.13 1r\ntext", False),               # a shelfmark line is not a heading
+    ("1 very good\n2 rather", False),
+    ("r\nfront\nv\nback", True),                   # standalone side letters
+    ("1a\nfront\n1b\nback", True),                 # a and b for recto and verso
+    ("Recto - right margin\nx\nVerso\ny", True),   # a side header with a qualifier
+    ("earlier content\nverso text written later", False),   # prose, not a heading line
+])
+def test_a_text_heading_more_than_one_page(text, several):
+    from shared.editions_indexer import _names_both_sides
+    assert _names_both_sides(text) is several
+
+
+def test_one_indexed_page_is_not_the_only_image_when_nli_lists_more():
+    """FGP 4332: the index has page 1, the NLI image list has the recto and the verso."""
+    from shared.editions_indexer import PageLocator
+    pages = {"990": [{"uid": "IE1_P000001_FL1", "p_num": 1, "ie_id": "IE1"}]}
+    two = PageLocator(pages, folio_images_for=lambda s: [{"fgp_image_number_id": "1"}, {"fgp_image_number_id": "2"}])
+    one = PageLocator(pages, folio_images_for=lambda s: [{"fgp_image_number_id": "1"}])
+    assert two.only_page("990") is None
+    assert one.only_page("990")["uid"] == "IE1_P000001_FL1"
+    assert PageLocator(pages).only_page("990")["uid"] == "IE1_P000001_FL1"
+
+
+def test_a_section_on_its_own_canvas_heading_both_sides_is_not_placed(tmp_path):
+    """PGP 4863: one section on the fragment's own canvas 1 holds ע"א and ע"ב, the verso's
+    address among them."""
+    sid = "990000000600205171"
+    content = 'ע"א\nthe letter\nע"ב\nthe address'
+    placed = _placed(tmp_path, [(1, 1, content, [_sec(CUL + "/canvas/1", content)])],
+                     [(1, sid, "recto and verso", CUL)], {sid: [1, 2]})
+    assert placed[f"ED:pgp:1:{sid}"]("the address") is None
+
+
+def test_a_section_heading_both_sides_is_not_placed():
+    """FGP 16620: one PDF page's section holds צד א and צד ב; its page number is not a side."""
+    from shared.edition_search_text import SOURCE_FGP, search_text
+    from shared.editions_indexer import _section_parts
+    content = "צד א:\nשורה ראשונה\nצד ב:\nשורה שנייה\nעמוד שני"
+    st = search_text(content, SOURCE_FGP)
+    sections = [{"page_num": 1, "text": "צד א:\nשורה ראשונה\nצד ב:\nשורה שנייה"},
+                {"page_num": 2, "text": "עמוד שני"}]
+    parts = _section_parts(st, sections, lambda sec: {"uid": f"P{sec['page_num']}"})
+    assert [p[2]["uid"] for p in parts] == ["P2"]
 
 
 def test_a_one_page_manuscript_places_a_plain_text(generation):

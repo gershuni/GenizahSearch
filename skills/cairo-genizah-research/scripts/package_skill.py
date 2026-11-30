@@ -3,6 +3,11 @@ import argparse
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
+try:
+    from . import _config
+except ImportError:
+    import _config  # type: ignore
+
 
 def package(output: Path) -> None:
     root = Path(__file__).resolve().parent.parent
@@ -19,6 +24,7 @@ def package(output: Path) -> None:
 
 
 if __name__ == '__main__':
+    _config.utf8_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     package(parser.parse_args().output)

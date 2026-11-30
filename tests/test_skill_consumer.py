@@ -8,6 +8,7 @@ scholarly editions read with browse version= ('fgp_edition', 'pgp_edition') are
 full text (no honesty annotation); 'snippet', 'none' and unknown values are not.
 """
 import json
+import os
 
 import pytest
 from tests.conftest_skill import load_fixture
@@ -309,3 +310,85 @@ def test_a_page_that_also_matched_in_its_own_text_counts():
             "sources": ["pgp_edition", "pgp_translation"], "snippet": "a"}
     (merged,) = merge_results([[item]])
     assert merged["_phrase_count"] == 1 and merged["_tier"] == "C"
+
+
+# ---------------------------------------------------------------------------
+# Output encoding: a redirected stream on Windows takes the locale's code page
+# ---------------------------------------------------------------------------
+
+_SKILL_SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                              "skills", "cairo-genizah-research", "scripts")
+
+
+def test_utf8_output_writes_what_a_code_page_cannot():
+    """search.py, browse.py, stage.py and parallels.py stopped with UnicodeEncodeError when their
+    output went to a file on a cp1255 console (2026-11-30): transliterations (ḥ, ṭ) and the
+    snippet mark ‖ are not in that code page."""
+    import subprocess
+    import sys
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); import _config; _config.utf8_output(); "
+            "sys.stdout.write('ḥṭ‖ שלום')")
+    env = dict(os.environ, PYTHONIOENCODING="cp1255", PYTHONUTF8="0")
+    out = subprocess.run([sys.executable, "-c", code, _SKILL_SCRIPTS], capture_output=True, env=env)
+    assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
+    assert out.stdout.decode("utf-8") == "ḥṭ‖ שלום"
+
+
+def test_every_script_entry_point_writes_utf8():
+    """Each script run from the command line sets its output to UTF-8 before it runs
+    (package_skill.py too: it prints the archive's path)."""
+    import re
+    mains = []
+    for name in sorted(os.listdir(_SKILL_SCRIPTS)):
+        if not name.endswith(".py"):
+            continue
+        with open(os.path.join(_SKILL_SCRIPTS, name), encoding="utf-8") as f:
+            source = f.read()
+        main = re.search(r"^if __name__ == ['\"]__main__['\"]:\n((?:    .*\n?)*)", source, re.MULTILINE)
+        if main is None:
+            continue
+        mains.append(name)
+        assert main.group(1).lstrip().startswith("_config.utf8_output()"), name
+    assert "package_skill.py" in mains and "search.py" in mains
+
+
+def test_utf8_output_keeps_the_streams_error_policy():
+    """stderr escapes what it cannot encode (backslashreplace); reconfiguring its encoding
+    must not make it strict, or a diagnostic with a lone surrogate would raise."""
+    import subprocess
+    import sys
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); import _config; _config.utf8_output(); "
+            "sys.stderr.write('x\\udcff'); sys.stderr.flush()")
+    out = subprocess.run([sys.executable, "-c", code, _SKILL_SCRIPTS], capture_output=True,
+                         env=dict(os.environ, PYTHONIOENCODING="cp1255"))
+    assert out.returncode == 0, out.stderr.decode("utf-8", "replace")
+    assert out.stderr == b"x\\udcff"
+
+
+def test_a_page_found_first_in_a_translation_leads_with_its_own_text():
+    """PGP 17791: `lentisk` matched translation 85, then `מצטכי` edition 86 on the same page.
+    The candidate counts the edition's phrase and now carries the edition, so following it
+    reads the text that matched."""
+    page = {"uid": "IE1_P1_FL1", "locator": {"sys_id": "990001"}}
+    merged = merge_results([
+        [{**page, "sources": ["pgp_translation"], "snippet": "lentisk", "score": 5.0,
+          "edition": {"version": "pgp:85", "relation": "translation"}}],
+        [{**page, "sources": ["pgp_edition"], "snippet": "מצטכי", "score": 2.0,
+          "edition": {"version": "pgp:86", "relation": "edition"}}],
+    ])
+    (c,) = merged
+    assert c["edition"]["version"] == "pgp:86" and c["sources"] == ["pgp_edition"]
+    assert c["_matched_phrases"] == ["מצטכי"] and c["_translation_matches"] == ["lentisk"]
+    assert c["_tier"] == "C" and c["score"] == 5.0
+
+
+def test_a_browse_link_opens_the_page_and_the_text_that_matched():
+    from skills.cairo_genizah_research.scripts.format_output import _browse_url, render_json
+    hit = {"locator": {"sys_id": "990001", "volume_ie": "IE5", "p_num": "2"}, "page_identified": True,
+           "edition": {"version": "pgp:86"}, "_translation_matches": ["lentisk"]}
+    assert _browse_url("https://x.org/", hit) == \
+        "https://x.org/browse?sys_id=990001&page=2&volume_ie=IE5&version=pgp%3A86"
+    unplaced = {"locator": {"sys_id": "990001", "volume_ie": "IE5", "p_num": None}, "page_identified": False,
+                "edition": {"version": "pgp:86"}}
+    assert _browse_url("https://x.org", unplaced) == "https://x.org/browse?sys_id=990001&version=pgp%3A86"
+    assert json.loads(render_json([hit]))[0]["translation_matches"] == ["lentisk"]

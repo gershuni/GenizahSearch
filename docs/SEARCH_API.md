@@ -604,7 +604,7 @@ A background job (`POST /api/search/jobs`) refuses the same bodies with the same
 
 | Name | Type | Notes |
 | ---- | ---- | ----- |
-| `uid` | string \| null | the page, `IE{N}_P{M}_FL{K}`; send it unchanged to `/api/browse?uid=`. A match found in a manuscript's (or a codicological part's) text read whole, across a page break for example, is the page the match starts on, in `uid` and `locator` alike. `uid` is `null`, with the manuscript's first page in `locator`, only where that page cannot be told. |
+| `uid` | string \| null | the page, `IE{N}_P{M}_FL{K}`; send it unchanged to `/api/browse?uid=`. Not when `page_identified` is `false`: `uid` is then the edition's own identifier, read with `version` (below), and sent as `uid=` it can be refused. A match found in a manuscript's (or a codicological part's) text read whole, across a page break for example, is the page the match starts on, in `uid` and `locator` alike. `uid` is `null`, with the manuscript's first page in `locator`, only where that page cannot be told. |
 | `locator` | object | always present; exactly `{sys_id, volume_ie, p_num}`, any of which may be `null`. `p_num` is a **string** (`"1"`). There is no `fl_id` here: only `/api/browse`'s locator has one, and reading `result["locator"]["fl_id"]` raises a `KeyError`. |
 | `is_synthetic` | bool | `true` when the manuscript has no NLI catalogue record: an entry made for an inventory item known only from FJMS or from Cambridge. It has FJMS catalogue data but no NLI metadata; consider marking it so. |
 | `score` | float | the ranking quantity; results arrive in rank order |
@@ -612,7 +612,7 @@ A background job (`POST /api/search/jobs`) refuses the same bodies with the same
 | `title` | string | the manuscript's title (often Hebrew); may be empty |
 | `snippet` | string | the text around the match, highlight markers removed |
 | `match_terms` | list of strings | the matched words as the snippet highlighted them, in order of first appearance |
-| `excerpt` | string | up to 500 characters of the page's text, from its beginning; may be empty |
+| `excerpt` | string | up to 500 characters of the page's text, from its beginning; for an edition or translation hit, that text's part on the hit's page (its unplaced parts when `page_identified` is `false`); may be empty |
 | `library` | object | `{code, name}`, e.g. `{"code": "CUL", "name": "Cambridge University Library"}`. Not a bare string, and not under a `metadata` object (search and parallels items have no `metadata`). |
 | `domains` | list of strings | FJMS domains; may be empty |
 | `dating` | string \| null | the FJMS catalogue's copy date |
@@ -624,7 +624,7 @@ A background job (`POST /api/search/jobs`) refuses the same bodies with the same
 | `sources` | list of strings | only when the editions were read (`request.sources_effective` is not `automatic`): what matched on this page, from `automatic`, `fgp_edition`, `pgp_edition`, `fgp_translation` and `pgp_translation`, in rank order, translations after every transcription |
 | `page_identified` | bool | editions only: `false` for an edition hit whose page could not be named. It is a result of its own: its `uid` is the edition's own identifier, not a page uid (read it with `version`), and `locator.p_num` is `null`. |
 | `edition` | object \| null | editions only: the best member's edition record, `null` when the automatic transcription leads. `{kind, id, version, sys_id, located, cross_page, credit, relation, language}`: `version` (`fgp:<id>` / `pgp:<id>`) reads that edition with `GET /api/browse?version=`; `credit` is `{en, he}`, whom to credit for the text; `relation` is `edition` or `translation` (a modern translation of the manuscript's text, never its own words); `language` is a translation's language as its source names it (`English`, `Hebrew`), `null` for an edition or when unnamed. |
-| `members` | list of objects | editions only: every matching text of this page, best first (the automatic transcription and each edition or translation), each `{source, uid, locator, snippet, match_terms, edition}` (`edition` is `null` for the automatic transcription). A page found only in the automatic transcription still has one member. |
+| `members` | list of objects | editions only: every matching text of this page, best first (the automatic transcription and each edition or translation), each `{source, uid, locator, snippet, match_terms, edition}` (`edition` is `null` for the automatic transcription). A page found only in the automatic transcription still has one member. A result that folded others in (`also_in`) adds their members after its own: each member's `locator` and `edition.located` say where that member's match is, which need not be this page or manuscript. |
 | `also_in` | list of objects | editions only, when present: other manuscripts in which the same edition text matched, folded into this result, each `{sys_id, shelfmark}` |
 
 ### Request echo
@@ -781,7 +781,7 @@ Given with `uid`, the parameters `p_num`, `volume_ie` and `fl_id` must agree wit
 | `metadata.fjms` | object \| null | `{source_names, has_measurements, has_visual_suggestions}` from FJMS, or `null` |
 | `metadata.nli` | object \| null | `{physical_metadata, folio}` from the NLI catalogue, or `null`. `physical_metadata` is `{material, size, num_folio, num_bifolio}` and `folio` is `{fl_id, folio_label, thumb_url}`; either may be `null`. |
 | `image` | object | `{url, provider, sources[]}`: see [Images](#images) |
-| `edition` | object | only with `version`: `{kind, id, version, credit, page_identified, relation, language}`, as on a search item's edition record. A `pgp` edition also has `fragments`, the fragments of the edition's own PGP document (more than one is a join, whose edition is the whole document's text); it is `null`, with an `enrichment_failed` warning whose source is `edition`, when they could not be read. |
+| `edition` | object | only with `version`: `{kind, id, version, credit, page_identified, relation, language}`. Its `page_identified` is the edition's, not a search item's: `true` only when the index places the whole text on one named page, `false` when it places the text over several pages (recto and verso, or the fragments of a join), places only part of it, or none. It stays as it is when another page is asked for, and a search item's `page_identified` says where its match is. A `pgp` edition also has `fragments`, the fragments of the edition's own PGP document (more than one is a join, whose edition is the whole document's text); it is `null`, with an `enrichment_failed` warning whose source is `edition`, when they could not be read. |
 | `warnings` | array | see [Warnings array](#warnings-array) |
 
 Credit the text you show by `text_source`: a `pgp_transcription` by `metadata.pgp.transcription_source`

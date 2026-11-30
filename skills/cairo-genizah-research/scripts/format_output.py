@@ -101,12 +101,23 @@ def apply_known_witness_policy(
 
 
 def _browse_url(base_url: str, candidate: dict) -> str:
-    """Build a /browse URL from candidate locator."""
+    """The site's /browse address for a candidate: its manuscript, its page (`page`,
+    `volume_ie`, when the page was identified) and, for an edition or translation hit,
+    that text (`version`), so the link opens what matched rather than page 1's default."""
+    from urllib.parse import urlencode
     loc = candidate.get("locator") or {}
     sys_id = loc.get("sys_id") or candidate.get("sys_id")
     if not sys_id:
         return ""
-    return f"{base_url.rstrip('/')}/browse?sys_id={sys_id}"
+    params = {"sys_id": sys_id}
+    if loc.get("p_num") and candidate.get("page_identified") is not False:
+        params["page"] = loc["p_num"]
+        if loc.get("volume_ie"):
+            params["volume_ie"] = loc["volume_ie"]
+    version = (candidate.get("edition") or {}).get("version")
+    if version:
+        params["version"] = version
+    return f"{base_url.rstrip('/')}/browse?{urlencode(params)}"
 
 
 def render_markdown(candidates: list[dict], base_url: str = "https://genizahsearch.com") -> str:
@@ -144,6 +155,12 @@ def render_markdown(candidates: list[dict], base_url: str = "https://genizahsear
                 f"- **Matching phrases:** {len(phrases)} "
                 f"({', '.join(p[:40] + '...' if len(p) > 40 else p for p in phrases[:3])})"
             )
+        translations = c.get("_translation_matches") or []
+        if translations:
+            lines.append(
+                f"- **Matched only in a translation (not the manuscript's words):** {len(translations)} "
+                f"({', '.join(t[:40] + '...' if len(t) > 40 else t for t in translations[:3])})"
+            )
         lines.append(f"- **Justification:** {justification} {honesty}".rstrip())
         lines.append(f"- **Browse:** {browse_url}")
         lines.append(f"- **Image:** {image_line}")
@@ -164,6 +181,7 @@ def render_json(candidates: list[dict], base_url: str = "https://genizahsearch.c
             "tier": c.get("_tier"),
             "known_witness": c.get("known_witness", False),
             "matched_phrases": c.get("_matched_phrases", []),
+            "translation_matches": c.get("_translation_matches", []),
             "justification": c.get("_justification", ""),
             "honesty_annotation": honesty_annotation(browse_resp),
             "browse_url": _browse_url(base_url, c),

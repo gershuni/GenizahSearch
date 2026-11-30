@@ -261,4 +261,5 @@ def _main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    _config.utf8_output()
     sys.exit(_main())

@@ -6,9 +6,23 @@ server (a local development server, say) without changing each invocation.
 """
 from __future__ import annotations
 import os
+import sys
 from pathlib import Path
 
 DEFAULT_BASE_URL = "https://genizahsearch.com"
+
+
+def utf8_output() -> None:
+    """Write stdout and stderr as UTF-8 whatever the console's code page. On Windows a
+    redirected stream takes the locale's code page (cp1255, cp1252), which cannot encode the
+    transliterations (ḥ, ṭ) and Arabic that results carry: the script stopped with
+    UnicodeEncodeError after the request had been made."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            # The stream's own error policy is kept (stderr's backslashreplace among them).
+            stream.reconfigure(encoding="utf-8", errors=getattr(stream, "errors", None) or "strict")
+        except (AttributeError, ValueError):
+            pass
 
 
 def resolve_base_url(cli_arg: str | None) -> str:

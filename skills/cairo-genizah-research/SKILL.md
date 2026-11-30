@@ -335,7 +335,12 @@ refused with `title`, `shelfmark` and `catalog`.
   (`IE<N>_P<M>_FL<K>`; when false the uid is the edition's). The
   text is that edition's own, whole (`text_source` `fgp_edition` / `pgp_edition`);
   credit it with `edition.credit` verbatim. Without a page locator the page is the
-  edition's own, or page 1 with the warning `page_not_identified`.
+  edition's own, or page 1 with the warning `page_not_identified`. Browse's
+  `edition.page_identified` is the whole text's (true only when the index places
+  all of it on one page): false for a text over several pages is not a
+  contradiction of the search result's `page_identified`, which says where the
+  match is. A result that folded others in (`also_in`) lists their `members`
+  too; each member's own `locator` says where its match is.
 - **A translation is not the manuscript's text.** A result whose `sources` are
   all translations matched only in a modern translation: the phrase is not shown
   to be in the manuscript. `stage.py` lists such matches apart

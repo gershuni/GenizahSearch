@@ -1225,7 +1225,8 @@ def _build_search_results_xlsx_bytes(
         # the GenizahSearch proxy. ``library_code`` comes from the meta
         # resolver's primitive dict.
         _lib_code_for_url = (meta.get('library_code') if meta else '') or ''
-        image_url_cell = build_image_url_for_row(sys_id, _lib_code_for_url, img_page)
+        image_url_cell = ('' if res.get('page_identified') is False  # unlocated: no page-1 link
+                          else build_image_url_for_row(sys_id, _lib_code_for_url, img_page))
 
         row_cells = [
             sanitize_fn(sys_id),

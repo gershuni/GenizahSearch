@@ -24,6 +24,7 @@ import sys
 from typing import Any
 
 try:
+    from . import _config
     from .search import (
         _METADATA_MODES, SEARCH_MODES, add_text_options, call_search, merge_criteria)
 except ImportError:
@@ -31,6 +32,7 @@ except ImportError:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + "/..")
     from scripts.search import (  # type: ignore
         _METADATA_MODES, SEARCH_MODES, add_text_options, call_search, merge_criteria)
+    from scripts import _config  # type: ignore
 
 
 def _merge_key(item: dict, search_mode: str) -> str | None:
@@ -70,7 +72,9 @@ def merge_results(per_phrase_results: list[list[dict]],
     set, sorted by phrase count desc then score desc. A result that matched only
     in a translation (translation_only) adds its snippet to
     `_translation_matches`, never to `_matched_phrases` or `_phrase_count`; a
-    page with no other match gets tier T.
+    page with no other match gets tier T. A page first found in a translation
+    takes the fields (edition, sources, snippet) of its first match in the
+    manuscript's own text.
     """
     by_uid: dict[str, dict] = {}
     for p, phrase_results in enumerate(per_phrase_results):
@@ -83,6 +87,12 @@ def merge_results(per_phrase_results: list[list[dict]],
             if uid not in by_uid:
                 by_uid[uid] = {**item, "_matched_phrases": [], "_phrase_count": 0,
                                "_translation_matches": []}
+            elif not translation_only(item) and translation_only(by_uid[uid]):
+                # The first match on this page was in a translation; this one is in the
+                # manuscript's own text. Its fields lead (edition, version, sources, snippet),
+                # so following the result reads the text that matched, not the translation.
+                kept = {k: v for k, v in by_uid[uid].items() if k.startswith("_") or k == "score"}
+                by_uid[uid] = {**item, **kept}
             if translation_only(item):
                 by_uid[uid]["_translation_matches"].append(item.get("snippet", "") or "")
             else:
@@ -203,4 +213,5 @@ def _main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    _config.utf8_output()
     sys.exit(_main())

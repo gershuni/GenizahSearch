@@ -369,6 +369,26 @@ class TestPerItemShape:
         assert 'excerpt' in item
         assert len(item['excerpt']) <= 500
 
+    def test_an_edition_hits_excerpt_is_its_pages_text(self, mock_meta_mgr, sample_search_results):
+        """PGP 1609: the translation starts with T-S 6J2.15's text, the hit is on T-S 10K8.13. The
+        excerpt quotes the edition's text on the hit's page (``page_excerpt``), not its start."""
+        from shared.search_serializer import serialize_search_payload
+        row = dict(sample_search_results[0], full_text='T-S 6J2.15 1r\nWhat does his honor\nT-S 10K8.13 1r\n'
+                   'regarding a Jewish man', page_excerpt='T-S 10K8.13 1r\nregarding a Jewish man')
+        payload = serialize_search_payload([row], meta_mgr=mock_meta_mgr, query="x", mode="text")
+        assert payload['results'][0]['excerpt'] == 'T-S 10K8.13 1r\nregarding a Jewish man'
+
+    def test_a_saved_search_keeps_its_edition_hits_excerpt(self):
+        """The export's stored rows once dropped the page's excerpt, and the JSON
+        export reread the edition from its start (another fragment's text for PGP 1609)."""
+        from web.export_service import with_excerpts
+        from web.export_state import _compact_search_result_row
+        row = {'uid': 'IE1_P000001_FL1', 'display': {'id': '990051241890205171'},
+               'full_text': 'T-S 6J2.15 1r\nWhat does his honor', 'page_excerpt': 'T-S 10K8.13 1r\nregarding'}
+        kept, _truncated = _compact_search_result_row(row)
+        assert kept['page_excerpt'] == 'T-S 10K8.13 1r\nregarding'
+        assert with_excerpts([kept]) == [kept]          # not reread from the edition's start
+
     def test_score_rounded_to_4_decimals(self, mock_meta_mgr, sample_search_results):
         """Discretion: round(sort_score, 4)."""
         from shared.search_serializer import serialize_search_payload

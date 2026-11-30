@@ -3379,10 +3379,13 @@ class SearchEngine:
                 # header parser's "Unknown", which the card, Quick View and the exports read
                 # as one.
                 display['img'] = ''
+            # The edition's text on this hit's page (its unlocated parts when none). Its start is
+            # the API's excerpt (500 characters), never another page's text from the edition's.
+            hit_text = key_text(content, boundaries, key, uid)
             row = {
-                'display': display,
+                'display': display, 'page_excerpt': hit_text[:500],
                 'snippet': hl_c, 'full_text': content, 'uid': uid, 'raw_header': header,
-                'raw_file_hl': hl_f, 'highlight_pattern': pattern_for(key_text(content, boundaries, key, uid)),
+                'raw_file_hl': hl_f, 'highlight_pattern': pattern_for(hit_text),
                 'scope': 'page', 'score': float(score), 'group_key': key, 'cross_page': f['cross'],
                 'edition': edition_record(uid, sys_id, page_uid=f['page'], span=f['span'],
                                           cross_page=f['cross'], entry=self._edition_entries.get(uid),
@@ -3392,7 +3395,7 @@ class SearchEngine:
             if count:
                 row['_matches'] = f['n']
             if page_text:
-                row['_page_text'] = search_fold(key_text(content, boundaries, key, uid))
+                row['_page_text'] = search_fold(hit_text)
             rows.append(row)
         return rows
 

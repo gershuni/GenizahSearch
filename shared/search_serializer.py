@@ -460,8 +460,11 @@ def _serialize_item(
     snippet_clean = remove_highlight_markers(snippet_raw)
     match_terms = _extract_match_terms(snippet_raw)
 
-    # Excerpt slice (no full_text field)
-    full_text = result.get('full_text', '') or result.get('full_text_excerpt', '') or ''
+    # Excerpt slice (no full_text field). An edition hit quotes the edition's text on its own
+    # page (``page_excerpt``), not the start of an edition that may begin on another page or
+    # fragment.
+    full_text = (result.get('page_excerpt') or result.get('full_text', '')
+                 or result.get('full_text_excerpt', '') or '')
     excerpt = full_text[:500] if full_text else ''
 
     # Library

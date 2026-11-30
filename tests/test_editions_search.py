@@ -308,6 +308,9 @@ def test_edition_records(world):
     pgp_verso = members[(f"ED:pgp:10:{MS1}", P12)]
     assert pgp_verso["raw_header"] == f"{MS1}_ED_pgp_10_{P12}"
     assert pgp_verso["edition"]["version"] == "pgp:10"
+    # The API's excerpt quotes the edition's text on the hit's own page, not the edition's start.
+    assert pgp_verso["page_excerpt"].strip() == "שלום עליכם שתיים"
+    assert members[(f"ED:pgp:10:{MS1}", P11)]["page_excerpt"].strip() == "שלום עליכם אחד"
     unlocated = members[("ED:fgp:4", "ED:fgp:4")]
     assert unlocated["edition"]["located"] is False and unlocated["raw_header"] == f"{MS2}_ED_fgp_4"
     assert "_P" not in unlocated["raw_header"]
@@ -492,6 +495,21 @@ def test_the_same_text_is_shown_once():
     assert row["folded"] == 6
     # ids_only (completing a step) keeps every match.
     assert len(group_results([], eds, ids_only=True)) == 7
+
+
+def test_a_joined_translation_leads_with_the_fragment_that_holds_the_match():
+    """PGP 1609 (2026-11-30): the copy on T-S 6J2.15 ranked first. Once the index places the match
+    only on T-S 10K8.13, that copy leads in either order and the other is named in ``also_in``."""
+    for first_unplaced in (True, False):
+        unplaced = _ed("pgp", 9337, "990B", shelf="T-S 6J2.15")
+        placed = _ed("pgp", 9337, "990A", page="990A_p1", shelf="T-S 10K8.13")
+        for m in (unplaced, placed):
+            m["edition"].update(relation="translation")
+        rows = group_results([], [unplaced, placed] if first_unplaced else [placed, unplaced])
+        assert len(rows) == 1
+        assert rows[0]["uid"] == "990A_p1" and rows[0]["page_identified"] is True
+        assert rows[0]["display"]["shelfmark"] == "T-S 10K8.13"
+        assert [a["shelfmark"] for a in rows[0]["also_in"]] == ["T-S 6J2.15"]
 
 
 def test_the_same_text_is_one_result_in_every_order():

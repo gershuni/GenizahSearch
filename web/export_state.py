@@ -129,6 +129,9 @@ _MEMBER_SNIPPET_CHARS = 300
 _SEARCH_ROW_ALLOWLIST = frozenset((
     'uid', 'sys_id', 'sort_score', 'snippet', 'match_terms', 'raw_header',
     'img', 'source',
+    # An edition hit's excerpt, its text on the hit's page (500 characters at most): reread
+    # from the edition, the excerpt would start on whatever page the edition starts on.
+    'page_excerpt',
 ))
 _PARALLELS_ROW_ALLOWLIST = frozenset((
     'uid', 'sys_id', 'sort_score', 'score', 'snippet', 'match_terms',

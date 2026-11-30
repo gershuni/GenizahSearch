@@ -234,6 +234,14 @@ def _has_hebrew(s: str) -> bool:
     return re.search(f"[{_HEB}]", s) is not None
 
 
+def is_page_heading_line(line: str) -> bool:
+    """Is *line* only a folio or side label (``1r``, ``2v``, ``1a``, ``r``, ``Verso:``,
+    ``צד א'``, ``ע"ב``, ``fol. 3v``) or a PGP side header with a qualifier (``Recto - right
+    margin``)? The lines the cleaner drops as ``folio_lines``; a line of text that merely starts
+    with ``verso`` is not one."""
+    return bool(_FOLIO_LINE_RE.match(line) or (_SIDE_HEADER_LINE_RE.match(line) and not _has_hebrew(line)))
+
+
 def _inside_word(text: str, start: int, end: int) -> bool:
     """True when the span ``[start, end)`` is glued to a word on either side."""
     before = text[start - 1] if start > 0 else ""
@@ -276,7 +284,7 @@ def _stage_lines(ed: _Editor, source: str, rules: Counter) -> None:
         if i in dropped:
             continue
         line = text[a:b]
-        if _FOLIO_LINE_RE.match(line) or (_SIDE_HEADER_LINE_RE.match(line) and not _has_hebrew(line)):
+        if is_page_heading_line(line):
             dropped.add(i)
             rules["folio_lines"] += 1
         elif _HEADING_LINE_RE.match(line):
