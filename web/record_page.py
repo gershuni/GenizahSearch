@@ -48,6 +48,7 @@ from shared import manuscript_record
 from shared.api_errors import APIError
 from shared.manuscript_details import SECTIONS
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
+from web.api_near_misses import register_record_guesses, shelfmark_in_path
 from web.state import state
 
 logger = logging.getLogger(__name__)
@@ -886,7 +887,11 @@ def register_record_routes(app, *, pool: Optional[RecordPool] = None) -> None:
         started, caller = time.monotonic(), _resolve_rate_limit_key(request)
         status, outcome, complete = 500, 'error', None
         try:
-            response, outcome, complete = await _record_answer(sys_id, caller, chosen_pool())
+            guessed = shelfmark_in_path(sys_id)  # a shelfmark in place of the system number
+            if guessed is not None:
+                response, outcome = guessed, 'shelfmark_in_path'
+            else:
+                response, outcome, complete = await _record_answer(sys_id, caller, chosen_pool())
             status = response.status_code
             return response
         finally:
@@ -911,3 +916,5 @@ def register_record_routes(app, *, pool: Optional[RecordPool] = None) -> None:
     from web.transcription_page import register_page_route
     register_page_route(app, chosen_pool)
     register_text_route(app, chosen_pool)
+    # Last: the guessed addresses (a shelfmark with a slash in the path, /manuscripts).
+    register_record_guesses(app)

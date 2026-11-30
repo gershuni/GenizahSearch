@@ -31,8 +31,11 @@ reports the website release a deployment runs as `api_version`; that is not an A
 
 **Interactive docs:** [`/api/docs`](https://genizahsearch.com/api/docs) (Swagger UI),
 [`/api/redoc`](https://genizahsearch.com/api/redoc) (ReDoc) and
-[`/api/openapi.json`](https://genizahsearch.com/api/openapi.json) (OpenAPI). `/docs` and `/api/`
-redirect (307) to `/api/docs`, and `/openapi.json` to `/api/openapi.json`.
+[`/api/openapi.json`](https://genizahsearch.com/api/openapi.json) (OpenAPI). The addresses agents
+guess redirect (307) to them: `/docs`, `/swagger`, `/api-docs` and `/api/` to `/api/docs`;
+`/redoc` to `/api/redoc`; `/openapi.json`, `/swagger.json`, `/api/swagger.json` and
+`/api/v1/openapi.json` to `/api/openapi.json`; `/SEARCH_API.md`, `/api/SEARCH_API.md` and
+`/docs/SEARCH_API.md` to this reference.
 
 ---
 
@@ -448,6 +451,8 @@ as that manuscript. For one manuscript by its shelfmark, use
 `GET /manuscript?shelfmark=<shelfmark>`: the exact lookup. It opens the record when one
 manuscript has that shelfmark and lists them when several do; a similar shelfmark is only
 listed, under "No manuscript has exactly this shelfmark", never opened.
+A shelfmark in the record's own path, `/manuscript/<shelfmark>` (or
+`/manuscripts/<shelfmark>`), redirects (307) to this lookup.
 
 ### Shelfmark search: another spelling
 
@@ -1831,6 +1836,17 @@ Publisher pages for the listings: [terms](https://genizahsearch.com/terms),
 ## Changelog
 
 Newest first. Every change is additive unless marked **Changed** or **Fixed**.
+
+### 2026-11-30
+
+- More guessed addresses redirect (307, `Cache-Control: no-store`) to the real ones: the
+  documentation's (see the top of this reference); a shelfmark in the record page's path,
+  `/manuscript/<shelfmark>`, to `/manuscript?shelfmark=<shelfmark>`; `/manuscripts` and
+  `/manuscripts/<x>` to the record page; `/api/manuscript/<sys_id>`,
+  `/api/manuscripts/<sys_id>` and `/api/chatgpt/manuscript/<sys_id>` to
+  `/api/browse?sys_id=<sys_id>`; `/api/chatgpt/manuscript-details/<sys_id>?section=<section>`
+  to the details' query form. Under `/api`, such an address with no system number, or the
+  details with no section, is 404 with a `detail` that says what to send.
 
 ### 2026-11-29 (v11.5.0)
 

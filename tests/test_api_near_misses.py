@@ -1,13 +1,21 @@
 # -*- coding: utf-8 -*-
-"""Requests an agent sent that should have worked (AI traffic plan, PR 3d).
+"""Requests agents sent that should have worked.
 
-A server log showed one agent guessing its way to a manuscript. Four kinds of near miss
-are answered here; the fifth, ``/browse?q=``, is a page and is tested in
-``tests/render_smoke/test_browse_query_aliases_render_smoke.py``.
+The server logs show agents guessing their way to a manuscript. The near misses below are
+answered here; ``/browse?q=`` is a page and is tested in
+``tests/render_smoke/test_browse_query_aliases_render_smoke.py``, and a shelfmark in the
+record page's path (``/manuscript/<shelfmark>``, ``/manuscripts``) in
+``tests/test_record_page.py``.
 
-- ``/openapi.json``, ``/docs`` and ``/api/`` redirect to the API's own documentation. Read
-  on the real application with its ``/api`` mount: a bare FastAPI app serves ``/docs``
-  itself and would pass without the redirect.
+- ``/openapi.json``, ``/docs``, ``/api/`` and the other guessed documentation addresses
+  (``/redoc``, ``/swagger.json``, ``/SEARCH_API.md``, ...) redirect to the API's own
+  documentation. Read on the real application with its ``/api`` mount: a bare FastAPI app
+  serves ``/docs`` itself and would pass without the redirect.
+- ``/api/manuscript/<sys_id>``, ``/api/manuscripts/<sys_id>`` and
+  ``/api/chatgpt/manuscript/<sys_id>`` redirect to ``/api/browse``, and
+  ``/api/chatgpt/manuscript-details/<sys_id>`` to the details' query form; without a system
+  number (or a section) they are 404s that say what to send, naming the addresses as
+  ``/llms.txt`` lists them.
 - ``GET /api/browse?sys_id=...`` alone opens page 1, and ``page`` is read as ``p_num``.
 - ``GET /api/search`` and ``GET /mcp`` still answer 405 with ``Allow: POST``, and now say
   to POST and where the documentation is.
@@ -34,9 +42,12 @@ from web.search_api import (
     _validate_locator,
     init_search_api,
 )
+from shared.manuscript_details import SECTIONS
+from web.api_near_misses import SEARCH_API_DOC
 from web.services import BrowsePage, get_service
 from web.state import state
 
+SITE = 'https://genizahsearch.com'
 SHELFMARK = 'L-G Bib.VI.26'
 LOOKUP = '/manuscript?shelfmark=' + quote(SHELFMARK, safe='')
 
@@ -152,6 +163,107 @@ def test_the_redirects_land_on_the_documentation(real):
 def test_the_redirects_are_not_in_the_api_description(real):
     paths = real.get('/api/openapi.json').json()['paths']
     assert '/' not in paths and '/openapi.json' not in paths and '/docs' not in paths
+    assert not [path for path in paths if 'manuscript' in path and path != '/chatgpt/manuscript-details']
+    assert '/swagger.json' not in paths and '/v1/openapi.json' not in paths
+
+
+# The documentation's other guessed addresses, each seen in a server log.
+OTHER_DOC_GUESSES = [
+    ('/redoc', '/api/redoc'),
+    ('/swagger', '/api/docs'),
+    ('/api-docs', '/api/docs'),
+    ('/swagger.json', '/api/openapi.json'),
+    ('/api/swagger.json', '/api/openapi.json'),
+    ('/api/v1/openapi.json', '/api/openapi.json'),
+    ('/SEARCH_API.md', SEARCH_API_DOC),
+    ('/api/SEARCH_API.md', SEARCH_API_DOC),
+    ('/docs/SEARCH_API.md', SEARCH_API_DOC),
+]
+
+
+@pytest.mark.parametrize('guess,target', OTHER_DOC_GUESSES)
+def test_another_guessed_documentation_address_redirects_to_the_real_one(real, guess, target):
+    response = real.get(guess, follow_redirects=False)
+    assert response.status_code == 307, (guess, response.status_code, response.text[:200])
+    assert response.headers['location'] == target
+
+
+@pytest.mark.parametrize('target', sorted({t for _, t in OTHER_DOC_GUESSES if t.startswith('/')}))
+def test_each_documentation_target_is_served(real, target):
+    assert real.get(target).status_code == 200, target
+
+
+def test_the_markdown_guesses_go_to_the_reference_the_api_names(real):
+    assert SEARCH_API_DOC in real.get('/api/openapi.json').json()['info']['description']
+
+
+# --- a manuscript's guessed addresses under /api -----------------------------------------------
+
+SYS_ID = '990001520630205171'
+
+
+@pytest.mark.parametrize('guess', [
+    f'/api/manuscript/{SYS_ID}',
+    f'/api/manuscripts/{SYS_ID}',
+    f'/api/chatgpt/manuscript/{SYS_ID}',
+    f'/api/manuscripts?q={SYS_ID}',
+    f'/api/manuscript?sys_id={SYS_ID}',
+])
+def test_a_guessed_json_record_address_redirects_to_api_browse(real, guess):
+    response = real.get(guess, follow_redirects=False)
+    assert response.status_code == 307, (guess, response.status_code, response.text[:200])
+    assert response.headers['location'] == f'/api/browse?sys_id={SYS_ID}'
+
+
+def test_the_page_asked_for_goes_with_it(real):
+    response = real.get(f'/api/manuscript/{SYS_ID}?page=3', follow_redirects=False)
+    assert response.headers['location'] == f'/api/browse?sys_id={SYS_ID}&page=3'
+
+
+@pytest.mark.parametrize('guess,named', [
+    ('/api/manuscript/' + quote(SHELFMARK), SHELFMARK),
+    ('/api/manuscripts?q=' + quote('L-G Bib. 7.37'), 'L-G Bib. 7.37'),
+    ('/api/chatgpt/manuscript/' + quote('ARAB-YEVR 260'), 'ARAB-YEVR 260'),
+    ('/api/manuscript/3381', '3381'),  # digits, but not the corpus's system number (99...)
+])
+def test_a_guessed_json_record_address_with_a_shelfmark_says_how_to_look_it_up(real, guess, named):
+    response = real.get(guess, follow_redirects=False)
+    assert response.status_code == 404
+    detail = response.json()['detail']
+    assert f"'{named}' is not a system number" in detail
+    assert '/manuscript?shelfmark=' + quote(named, safe='') in detail
+    assert 'GET /api/browse?sys_id=<sys_id>' in detail
+    assert 'POST /api/search and "search_mode": "shelfmark"' in detail
+
+
+def test_details_with_the_sys_id_in_the_path_redirect_to_the_query_form(real):
+    response = real.get(f'/api/chatgpt/manuscript-details/{SYS_ID}?section=fjms_catalog&offset=0',
+                        follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers['location'] == (
+        f'/api/chatgpt/manuscript-details?sys_id={SYS_ID}&section=fjms_catalog&offset=0')
+
+
+@pytest.mark.parametrize('query', ['', '?section=nothing'])
+def test_details_with_no_section_say_what_the_query_form_takes(real, query):
+    response = real.get(f'/api/chatgpt/manuscript-details/{SYS_ID}{query}', follow_redirects=False)
+    assert response.status_code == 404
+    detail = response.json()['detail']
+    assert f'GET /api/chatgpt/manuscript-details?sys_id={SYS_ID}&section=<section>' in detail
+    assert all(section in detail for section in SECTIONS)
+
+
+def test_every_answer_names_the_addresses_as_llms_txt_lists_them(real):
+    """The 404s name the addresses llms.txt and /ai give (web/agent_addresses.py), written alike."""
+    listed = real.get('/llms.txt').text
+    detail = real.get('/api/manuscripts').json()['detail']
+    for method, path in (('GET ', '/api/browse?sys_id=<sys_id>'), ('GET ', '/manuscript/<sys_id>'),
+                         ('', '/manuscript?shelfmark=<shelfmark>')):
+        assert method + path in detail
+        assert method + SITE + path in listed, path
+    details = real.get(f'/api/chatgpt/manuscript-details/{SYS_ID}').json()['detail']
+    assert 'GET /api/chatgpt/manuscript-details?sys_id=' in details
+    assert f'GET {SITE}/api/chatgpt/manuscript-details?sys_id=<sys_id>&section=<section>' in listed
 
 
 # --- GET /api/browse: page 1 by default, `page` read as `p_num` ------------------------------

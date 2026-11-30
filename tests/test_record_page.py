@@ -222,12 +222,77 @@ def test_nothing_found_says_so_and_how_to_search(catalogue, sidecars, pool, even
 def test_an_unknown_sys_id_is_404(catalogue, sidecars, pool, events):
     with _client(pool) as client:
         missing = client.get('/manuscript/990000009990205171')
-        not_a_number = client.get('/manuscript/T-S 12.123')
     assert missing.status_code == 404
     assert 'The catalogue has no manuscript with the system number 990000009990205171.' in visible(missing.text)
-    assert not_a_number.status_code == 404
     outcomes = [e['properties']['outcome'] for e in events.drain()]
-    assert outcomes == ['unknown_sys_id', 'unknown_sys_id']
+    assert outcomes == ['unknown_sys_id']
+
+
+# ---------------------------------------------------------------- a shelfmark in the path
+
+def _lookup(shelfmark):
+    from urllib.parse import quote
+    return '/manuscript?shelfmark=' + quote(shelfmark, safe='')
+
+
+@pytest.mark.parametrize('path,shelfmark', [
+    ('/manuscript/ARAB-YEVR%20260', 'ARAB-YEVR 260'),
+    ('/manuscript/L-G%20Bib.VII.37', 'L-G Bib.VII.37'),
+    ('/manuscript/T-S 12.123', 'T-S 12.123'),
+    # A slash inside the shelfmark, sent encoded or not, is part of the shelfmark.
+    ('/manuscript/L-G%20Bib.%202%2F34', 'L-G Bib. 2/34'),
+    ('/manuscript/L-G Bib. 2/34', 'L-G Bib. 2/34'),
+    # Digits first are a system number only in the corpus's own form (99...): these are shelfmarks.
+    ('/manuscript/3381/49', '3381/49'),
+    ('/manuscript/151%2F2', '151/2'),
+    ('/manuscript/12345', '12345'),
+])
+def test_a_shelfmark_in_the_path_redirects_to_its_lookup(catalogue, sidecars, pool, events, path, shelfmark):
+    """Agents put a shelfmark where the system number goes; it was a 404 "No such manuscript"."""
+    with _client(pool) as client:
+        response = client.get(path, follow_redirects=False)
+    assert response.status_code == 307, (path, response.status_code, response.text[:200])
+    assert response.headers['location'] == _lookup(shelfmark)
+    assert response.headers['cache-control'] == 'no-store'
+    # A slash makes it an address of more than one segment, answered by a route that counts nothing.
+    outcomes = [e['properties']['outcome'] for e in events.drain()]
+    assert outcomes == ([] if '/' in shelfmark else ['shelfmark_in_path'])
+
+
+def test_a_shelfmark_in_the_path_lands_on_its_record(catalogue, sidecars, pool):
+    with _client(pool) as client:
+        response = client.get('/manuscript/L-G%20Bib.VI.26')
+    assert response.status_code == 200
+    assert str(response.url).endswith(f'/manuscript/{fx.SYS}')
+    assert 'L-G Bib.VI.26' in visible(response.text)
+
+
+@pytest.mark.parametrize('path,target', [
+    (f'/manuscripts/{fx.SYS}', f'/manuscript/{fx.SYS}'),
+    (f'/manuscripts/{fx.SYS}/text', f'/manuscript/{fx.SYS}/text'),
+    (f'/manuscripts/{fx.SYS}/page/IE1_P1_FL1', f'/manuscript/{fx.SYS}/page/IE1_P1_FL1'),
+    ('/manuscripts/ARAB-YEVR%20260', _lookup('ARAB-YEVR 260')),
+    ('/manuscripts/4028/50', _lookup('4028/50')),
+    ('/manuscripts?q=L-G%20Bib.VII.37', _lookup('L-G Bib.VII.37')),
+    ('/manuscripts?search=L-G%20Bib.%20V%2037', _lookup('L-G Bib. V 37')),
+    (f'/manuscripts?sys_id={fx.SYS}', f'/manuscript/{fx.SYS}'),
+    ('/manuscripts', '/manuscript'),
+    (f'/manuscript/{fx.SYS}/', f'/manuscript/{fx.SYS}'),
+])
+def test_a_guessed_record_address_redirects_to_the_record_page(catalogue, pool, path, target):
+    with _client(pool) as client:
+        response = client.get(path, follow_redirects=False)
+    assert response.status_code == 307, (path, response.status_code, response.text[:200])
+    assert response.headers['location'] == target
+
+
+@pytest.mark.parametrize('path', [
+    f'/manuscript/{fx.SYS}/pages', f'/manuscript/{fx.SYS}/page/IE1/more', f'/manuscripts/{fx.SYS}/pages'])
+def test_a_system_number_with_an_unknown_rest_is_still_404(catalogue, pool, path):
+    """Never a redirect to an address the record does not have, and never a loop."""
+    with _client(pool) as client:
+        response = client.get(path, follow_redirects=False)
+    assert response.status_code == 404
 
 
 def test_an_address_without_a_shelfmark_says_what_to_send(catalogue, pool):

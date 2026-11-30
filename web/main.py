@@ -891,6 +891,13 @@ def _api_root_guess():
     return RedirectResponse('/api/docs', status_code=307)
 
 
+# The other guessed addresses: the documentation's (/redoc, /swagger.json, ...) at the root and
+# under /api, and a manuscript's under /api (/api/manuscript/<sys_id>, ...). web/api_near_misses.py.
+from web.api_near_misses import DOC_GUESSES, register_api_guesses, register_doc_guesses
+register_doc_guesses(app, DOC_GUESSES)
+register_api_guesses(_search_helper_app)
+
+
 # Public MCP server: exact POST /mcp, registered
 # before the page routes below; no route at all unless MCP_ENABLED and the facade.
 from web.mcp_server import register_mcp_server

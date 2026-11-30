@@ -1537,12 +1537,17 @@ Public MCP server at `POST /mcp` (docs/plans/MCP_SERVER_PLAN.md; contract in doc
 
 ## web/api_near_misses.py
 
-Answers for requests an agent guessed (AI traffic plan, PR 3d, 2026-11-27); the routes stay in `web/search_api.py` and `web/mcp_server.py`, the documentation redirects (`/openapi.json`, `/docs`, `/api/`) in `web/main.py`. `/browse?q=` / `query=` / `search=` is read in `web/main.py::browse_page_route`. Tests: `tests/test_api_near_misses.py`.
+Answers for requests agents guess (2026-11-27, extended 2026-11-30); the routes stay in `web/search_api.py` and `web/mcp_server.py`, the first documentation redirects (`/openapi.json`, `/docs`, `/api/`) in `web/main.py`, which also calls `register_doc_guesses` and `register_api_guesses`; `web/record_page.py` calls `shelfmark_in_path` and `register_record_guesses`. `/browse?q=` / `query=` / `search=` is read in `web/main.py::browse_page_route`. Tests: `tests/test_api_near_misses.py`, and the record page's guesses in `tests/test_record_page.py`.
 - **Constant** `SEARCH_IS_POST` / `MCP_IS_POST` — the `detail` of `GET /api/search` and `GET /mcp`
 - **Function** `post_only` — 405 with `Allow: POST` and the given `detail`
 - **Function** `check_sys_id` — before `BrowseRequest` is built: 400 `invalid_request` for `shelfmark=` or a `sys_id` that is not all digits (with `/manuscript?shelfmark=` and the shelfmark search), and for an empty `sys_id`; spaces around a system number are dropped
 - **Function** `read_page_as_p_num` — `/api/browse`'s `page` renamed to `p_num` before the model; two different values are 400 `locator_conflict`
 - **Constant** `BROWSE_PAGE_PARAMETER` — `page` in the OpenAPI description of `/api/browse`
+- **Constant** `DOC_GUESSES` / `API_DOC_GUESSES` — the documentation's other guessed addresses (`/redoc`, `/swagger.json`, `/SEARCH_API.md`, ...) and their targets, at the root and under `/api`; `register_doc_guesses` adds a 307 for each
+- **Function** `record_target` — where `/manuscript/<rest>` or `/manuscripts/<rest>` goes: a corpus system number (`CORPUS_SYS_ID_RE`) keeps only `text` or `page/<uid>` after it (else None, a 404); anything else is a shelfmark, slashes and all, sent to `/manuscript?shelfmark=`
+- **Function** `shelfmark_in_path` — `/manuscript/<x>` with `x` not a corpus system number: 307 to the lookup (outcome `shelfmark_in_path`)
+- **Function** `register_record_guesses` — after the record's routes: `/manuscript/<x>/<rest>` no page route answered, `/manuscripts`, `/manuscripts/<rest>`
+- **Function** `register_api_guesses` — on the `/api` application: `/api/manuscript[s][/<x>]` and `/api/chatgpt/manuscript/<x>` (a system number: 307 to `/api/browse?sys_id=`; else 404 with what to send), `/api/chatgpt/manuscript-details/<sys_id>` (with a section: 307 to the query form; else 404 with the form and the sections)
 - `web/chatgpt_api.py::register_chatgpt_api` maps only documented routes (`include_in_schema`), so the GPT/MCP facade's `/search` stays the POST search
 
 ## web/nli_image_store.py

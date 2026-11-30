@@ -835,7 +835,8 @@ def capture_api_event(
     # predates the property.
     channel: Optional[str] = None,
     # The plain record page (web/record_page.py): what the request came to
-    # (record, redirect, candidates, suggestions, not_found, loading, unknown_sys_id, ...),
+    # (record, redirect, candidates, suggestions, not_found, loading, unknown_sys_id,
+    # shelfmark_in_path, ...),
     # how its shelfmark matched (exact, catalogue_form, alias, none), and whether every part
     # of the record was read. None on every other endpoint.
     outcome: Optional[str] = None,
