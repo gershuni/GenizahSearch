@@ -179,15 +179,17 @@ class RateLimiter:
     the fixed-window puzzle limiter pattern.
     """
 
-    def __init__(self, default_limit: int = 30):
+    def __init__(self, default_limit: int = 30, env_var: str = 'SEARCH_API_RATE_LIMIT'):
         # Bucket value: (deque[float], last_seen: float).
         self._buckets: dict[str, tuple[deque, float]] = {}
         self._lock = threading.Lock()
         self._default_limit = default_limit
+        # The image proxies' limiter has its own variable (web/image_proxy_limits.py).
+        self._env_var = env_var
 
     def _current_limit(self) -> int:
         try:
-            v = int(os.environ.get('SEARCH_API_RATE_LIMIT', str(self._default_limit)))
+            v = int(os.environ.get(self._env_var, str(self._default_limit)))
             return max(1, v)
         except ValueError:
             return self._default_limit

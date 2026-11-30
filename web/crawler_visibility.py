@@ -28,6 +28,10 @@ SEO_TOOL_USER_AGENT_TOKENS = (
     # 278,784 requests in 14 days to 2026-11-27, ~28,855 /browse page builds in one day,
     # unknown operator, no visitors referred.
     'shapbot',
+    # A bulk image downloader: 145,645 requests from 2026-11-24 to 2026-11-30, about 25,000 a
+    # day through /api/cambridge_image and /api/puzzle_folios from two or three addresses, every
+    # one fetched from Cambridge; no Browse page ever loaded.
+    'genizaharchivedownloader',
 )
 
 # Canonical product tokens for robots.txt (case matters for readability;
@@ -44,6 +48,7 @@ SEO_TOOL_ROBOTS_AGENTS = (
     'DataForSeoBot',
     'serpstatbot',
     'ShapBot',
+    'GenizahArchiveDownloader',
 )
 
 # The plain record page (web/record_page.py, AI traffic PR 3a) and everything under it.

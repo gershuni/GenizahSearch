@@ -744,3 +744,17 @@ def _reset_manuscript_limits():
     if mod is not None:
         mod.reset_for_tests()
 
+
+@pytest.fixture(autouse=True)
+def _reset_image_proxy_limits():
+    """The image proxies' counters are module singletons (web/image_proxy_limits.py), spent by
+    every test that requests an image route through an app built by web/main.py. Cleared around
+    every test, without importing the module for tests that never load it."""
+    mod = sys.modules.get('web.image_proxy_limits')
+    if mod is not None:
+        mod.reset_for_tests()
+    yield
+    mod = sys.modules.get('web.image_proxy_limits')
+    if mod is not None:
+        mod.reset_for_tests()
+

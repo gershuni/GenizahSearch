@@ -206,6 +206,13 @@ async def _inject_font_display_swap(request, call_next):
     )
 
 
+# The library image proxies' minute limit and daily budget per address
+# (web/image_proxy_limits.py). Registered BEFORE the crawler check below, so it runs inside it:
+# a crawler answered 403 there spends nothing.
+from web.image_proxy_limits import ImageProxyBudgetMiddleware
+app.add_middleware(ImageProxyBudgetMiddleware)
+
+
 @app.middleware('http')
 async def _mark_non_document_paths_noindex(request, call_next):
     """Keep implementation-detail URLs out of search and archive indexes."""

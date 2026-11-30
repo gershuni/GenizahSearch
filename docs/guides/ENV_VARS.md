@@ -220,6 +220,24 @@ IMAGE_CACHE_MAX_ENTRIES=2048          # in-memory image cache entries over 5 sha
 IMAGE_CACHE_MAX_BYTES=268435456       # in-memory image cache byte cap (256 MB, unchanged)
 IMAGE_CACHE_TTL=600                   # in-memory image cache lifetime, seconds (unchanged)
 
+# The image proxies' counters per address (2026-11-30; web-only, web/image_proxy_limits.py). Every
+# GET/HEAD to /api/nli_image, nli_image_by_sysid, cambridge/manchester/jts/katz_image, oxford_image,
+# oxford_image_url, oxford_images, proxy_image, puzzle_image, puzzle_ext_image and puzzle_folios is
+# charged to the visitor's address (_resolve_rate_limit_key), the minute limit first, so a request
+# refused for its rate spends no daily budget. Over either -> 429 (rate_limited / daily_limit_reached)
+# with Retry-After and Cache-Control: no-store. An image Cloudflare or the browser keeps never reaches
+# the server and costs nothing. Both are read again on every request (no restart); 0 switches either off.
+# Why: from 2026-11-24 one client took ~25,000 a day from Cambridge through /api/cambridge_image and
+# /api/puzzle_folios, from 2-3 addresses, with no limit. The defaults come from nginx 2026-11-16..30:
+# the heaviest day of an address with a browser's user agent was 2,866 image requests (p99 346), its
+# heaviest minute 408 (p99 93); the bulk client made 10,000-17,800 a day per address, <= 62 a minute.
+IMAGE_PROXY_DAILY_LIMIT=6000          # per-address image requests in a trailing 24 h, ONE budget across the routes
+                                       # above (its own, not SEARCH_API_DAILY_LIMIT): twice the heaviest reader's day.
+                                       # Before lowering it, read the heaviest browser days in the nginx logs: a
+                                       # reader's search-result and shelf thumbnails count too
+IMAGE_PROXY_MINUTE_LIMIT=1000         # per-address image requests in a sliding minute; above any reader's minute
+                                       # (thumbnails arrive faster than a bulk client's pulls), so it stops bursts only
+
 # Reconnect backoff (2026-10-21; web-only, web/reconnect_backoff.py)
 # A restart drops every open tab's socket; when the server is back, each tab's handshake carries
 # a client id the new process never had, NiceGUI refuses it and nicegui.js reloads the page AT

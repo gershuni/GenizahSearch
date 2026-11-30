@@ -103,9 +103,10 @@ def _is_session_free_path(path: str) -> bool:
 
 
 # The public library image proxies in web/api.py (``init_api_routes``). Each answers from
-# its path and query alone -- no session, user storage, auth or per-visitor limit -- so
-# without a cookie Cloudflare and browsers can keep the image bytes (their Cache-Control
-# is set by ``_image_cache_headers`` there). One path segment after the route name, so a
+# its path and query alone -- no session, user storage or auth -- so without a cookie
+# Cloudflare and browsers can keep the image bytes (their Cache-Control is set by
+# ``_image_cache_headers`` there). The one answer that depends on the visitor, the 429 of
+# web/image_proxy_limits.py, is sent no-store. One path segment after the route name, so a
 # longer route name never matches. NOT the puzzle routes: /api/puzzle_* serve a
 # signed-out upload only to its own browser. tests/test_image_route_sessions.py pins it.
 _PUBLIC_IMAGE_ROUTE_RE = re.compile(

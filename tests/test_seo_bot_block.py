@@ -23,10 +23,12 @@ AHREFS_UA = 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)'
 MJ12_UA = 'Mozilla/5.0 (compatible; MJ12bot/v1.4.8; http://mj12bot.com/)'
 # As logged (blocked like the SEO tools).
 SHAP_UA = 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ShapBot/0.1.0'
+# As logged (blocked like the SEO tools).
+ARCHIVE_DOWNLOADER_UA = 'Mozilla/5.0 (compatible; GenizahArchiveDownloader/5.0)'
 
 
 class TestIsSeoToolCrawler:
-    @pytest.mark.parametrize('ua', [SEMRUSH_UA, AHREFS_UA, MJ12_UA, SHAP_UA])
+    @pytest.mark.parametrize('ua', [SEMRUSH_UA, AHREFS_UA, MJ12_UA, SHAP_UA, ARCHIVE_DOWNLOADER_UA])
     def test_matches_known_seo_bots(self, ua):
         assert is_seo_tool_crawler(ua) is True
 
@@ -59,6 +61,12 @@ class TestShouldBlockSeoToolRequest:
     def test_blocks_shapbot_on_browse(self):
         assert should_block_seo_tool_request('/browse?sys_id=990001520630205171', SHAP_UA) is True
         assert should_block_seo_tool_request('/robots.txt', SHAP_UA) is False
+
+    @pytest.mark.parametrize('path', ['/api/cambridge_image/990001520630205171?page=0',
+                                      '/api/puzzle_folios/990001520630205171'])
+    def test_blocks_the_archive_downloader_on_the_image_routes(self, path):
+        assert should_block_seo_tool_request(path, ARCHIVE_DOWNLOADER_UA) is True
+        assert should_block_seo_tool_request('/robots.txt', ARCHIVE_DOWNLOADER_UA) is False
 
     def test_robots_txt_stays_reachable(self):
         # RFC 9309: a 4xx robots.txt means "allow all" — crawlers must be

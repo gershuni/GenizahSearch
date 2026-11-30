@@ -1473,6 +1473,15 @@ The manuscript-details counters' one owner (2026-11-27), spent by the details ro
 - `web/api_hardening.py::ua_family` / `request_ua_family` — the `ua_family` property of `search_api_request` and `mcp_tool_call`: a fixed set of User-Agent classes (`UA_FAMILIES`), never the User-Agent itself; the MCP adapter's scope mark (`UA_FAMILY_SCOPE_KEY`) wins over the header (docs/SEARCH_API.md "Usage events")
 - **Function** `reset_for_tests` — called by an autouse fixture in `tests/conftest.py`
 
+## web/image_proxy_limits.py
+
+The library image proxies' counters per address (2026-11-30): `MINUTE_LIMITER` (`IMAGE_PROXY_MINUTE_LIMIT`, 1,000) and `DAILY_BUDGET` (`IMAGE_PROXY_DAILY_LIMIT`, 6,000; 0 switches either off). Tests: `tests/test_image_proxy_limits.py`.
+- **Constant** `IMAGE_PROXY_ROUTES` — the routes charged, by the name after `/api/`; a test fails when web/api.py registers an image or folio route that is not in it
+- **Class** `ImageProxyBudgetMiddleware` — ASGI: a GET or HEAD to one of them is charged to `_resolve_rate_limit_key`; a spent counter is answered 429 here (Retry-After, `no-store`). Registered in web/main.py before the crawler check, so inside it
+- **Function** `charge(caller)` — the minute limit, then the day's budget; raises `APIError` 429 with Retry-After
+- **Function** `is_image_proxy_path(path)` — whether a request to `path` is charged
+- **Function** `reset_for_tests` — called by an autouse fixture in `tests/conftest.py`
+
 ## web/ux_timing.py
 
 User-perceived latency, measured in the browser (PostHog `ux_timing`, 2026-10-20). Browser side: `web/static/js/ux_timing.js`; env: `UX_TIMING_ENABLED`, `UX_TIMING_SAMPLE_RATE`. Event v2 (2026-11-22): `img_final` / `img_full_ms` / `img_source`, the image the reader ends up seeing (`sharpState` follows the selector across redraws).
