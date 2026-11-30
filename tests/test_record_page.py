@@ -710,3 +710,14 @@ def test_capture_api_event_carries_the_three_new_properties(events):
     first, second = (e['properties'] for e in events.drain())
     assert (first['outcome'], first['shelfmark_match'], first['record_complete']) == ('record', None, True)
     assert (second['outcome'], second['shelfmark_match'], second['record_complete']) == (None, None, None)
+
+
+def test_both_record_routes_report_the_callers_ua_family(catalogue, sidecars, pool, events):
+    chatgpt = ('Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; '
+               '+https://openai.com/bot')
+    with _client(pool) as client:
+        client.get(f'/manuscript/{fx.SYS}', headers={'User-Agent': chatgpt})
+        client.get('/manuscript', params={'shelfmark': 'T-S 12.123'}, headers={'User-Agent': 'curl/8.7.1'},
+                   follow_redirects=False)
+    assert [(e['properties']['mode'], e['properties']['ua_family']) for e in events.drain()] == [
+        ('record', 'chatgpt-user'), ('shelfmark', 'curl')]

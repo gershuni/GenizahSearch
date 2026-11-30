@@ -485,6 +485,61 @@ def api_channel(request) -> str:
     return channel + '_job' if scope.get('research_job') is not None else channel
 
 
+# The `ua_family` property: a coarse class of the caller's User-Agent, so the events can tell
+# the research skill, plain scripts and AI clients apart. The raw User-Agent is never sent.
+UA_FAMILIES = (
+    'genizah-skill', 'claude-code', 'claude-user', 'openai-mcp', 'codex', 'chatgpt-user',
+    'google-agent', 'python-requests', 'curl', 'headless', 'browser', 'other',
+)
+
+# First match wins, so the more specific token comes first: a Claude Code fetch can say
+# "Claude-User (claude-code/...)", and the ChatGPT and Claude-app agents look like browsers.
+_UA_TOKENS = (
+    ('genizah-research-skill/', 'genizah-skill'),
+    ('claude-code', 'claude-code'),
+    ('claude-user', 'claude-user'),
+    (' claude/', 'claude-user'),  # the Claude desktop app's own requests
+    ('openai-mcp', 'openai-mcp'),
+    ('codex', 'codex'),
+    ('chatgpt-user', 'chatgpt-user'),
+    ('google-agent', 'google-agent'),
+    ('python-requests', 'python-requests'),
+    ('headless', 'headless'),
+)
+_BROWSER_ENGINES = ('chrome/', 'firefox/', 'safari/')
+_NOT_A_BROWSER = ('bot', 'crawl', 'spider', 'slurp', 'compatible;', 'http://', 'https://')
+
+# Set by the MCP adapter on its in-process facade calls (web/mcp_server.py), which would
+# otherwise be classed by the HTTP client's own User-Agent. A scope key, as with the channel.
+UA_FAMILY_SCOPE_KEY = 'genizah_ua_family'
+
+
+def ua_family(user_agent: Optional[str]) -> str:
+    """One of UA_FAMILIES for a User-Agent string; 'other' when nothing matches."""
+    ua = (user_agent or '')[:512].lower()
+    for token, family in _UA_TOKENS:
+        if token in ua:
+            return family
+    if ua.startswith('curl/'):
+        return 'curl'
+    if (ua.startswith('mozilla/') and any(e in ua for e in _BROWSER_ENGINES)
+            and not any(t in ua for t in _NOT_A_BROWSER)):
+        return 'browser'
+    return 'other'
+
+
+def request_ua_family(request) -> str:
+    """The request's ua_family: the adapter's scope mark when present, else its User-Agent."""
+    scope = getattr(request, 'scope', None) or {}
+    marked = scope.get(UA_FAMILY_SCOPE_KEY)
+    if marked in UA_FAMILIES:
+        return marked
+    try:
+        return ua_family(request.headers.get('user-agent'))
+    except Exception:
+        return 'other'
+
+
 def wrap_endpoint(*, endpoint_name: str):
     """Decorator that owns the try/except/finally + envelope + PostHog
     capture pattern shared by all search-helper endpoints.
@@ -517,6 +572,7 @@ def wrap_endpoint(*, endpoint_name: str):
             t0 = time.monotonic()
             client_ip = _resolve_rate_limit_key(request)
             channel = api_channel(request)
+            family = request_ua_family(request)
             captured_state: dict = {
                 'mode': None,
                 'result_count': None,
@@ -575,6 +631,7 @@ def wrap_endpoint(*, endpoint_name: str):
                         # handler; /api/parallels intentionally leaves None.
                         is_synthetic=captured_state.get('is_synthetic'),
                         channel=channel,
+                        ua_family=family,
                     )
                 except Exception:
                     logger.warning(
@@ -745,6 +802,14 @@ def _should_sample() -> bool:
     return (idx % n) == 0
 
 
+def _known_ua_family(value: Optional[str]) -> Optional[str]:
+    """A ua_family as sent: a value outside UA_FAMILIES (a raw User-Agent passed by mistake,
+    say) goes out as 'other', never as itself."""
+    if value is None:
+        return None
+    return value if value in UA_FAMILIES else 'other'
+
+
 def capture_api_event(
     *,
     endpoint: str,
@@ -776,6 +841,8 @@ def capture_api_event(
     outcome: Optional[str] = None,
     shelfmark_match: Optional[str] = None,
     record_complete: Optional[bool] = None,
+    # request_ua_family(request): one of UA_FAMILIES. None only for a caller that predates it.
+    ua_family: Optional[str] = None,
 ) -> None:
     """Enqueue a search_api_request PostHog event. Never blocks; never raises.
 
@@ -810,6 +877,7 @@ def capture_api_event(
         props['outcome'] = outcome
         props['shelfmark_match'] = shelfmark_match
         props['record_complete'] = record_complete
+        props['ua_family'] = _known_ua_family(ua_family)
         event = {
             'event': 'search_api_request',
             'distinct_id': hash_ip(client_ip),
@@ -838,6 +906,7 @@ def capture_mcp_tool_event(
     protocol_version: Optional[str],
     client_label: Optional[str],
     client_ip: str,
+    ua_family: Optional[str] = None,
 ) -> None:
     """Enqueue an ``mcp_tool_call`` PostHog event. Never blocks; never raises.
 
@@ -862,6 +931,7 @@ def capture_mcp_tool_event(
                 'latency_bucket': latency_bucket(latency_seconds),
                 'protocol_version': protocol_version,
                 'client_label': client_label,
+                'ua_family': _known_ua_family(ua_family),
             },
             'timestamp': datetime.now(timezone.utc).isoformat(),
         }
@@ -881,6 +951,7 @@ __all__ = [
     '_resolve_rate_limit_key', '_is_loopback_request',
     'hash_ip', 'capture_api_event', 'capture_mcp_tool_event', 'get_dropped_event_count',
     'API_CHANNEL_SCOPE_KEY', 'API_CHANNELS', 'api_channel',
+    'UA_FAMILIES', 'UA_FAMILY_SCOPE_KEY', 'ua_family', 'request_ua_family',
     'latency_bucket', 'result_count_bucket',
     'wrap_endpoint', '_build_envelope_response',
     'POSTHOG_CAPTURE_URL', 'LOOPBACK_IPS', 'RATE_LIMIT_BUCKET_TTL',

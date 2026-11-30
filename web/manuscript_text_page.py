@@ -261,7 +261,7 @@ def register_text_route(app, chosen_pool) -> None:
             status = response.status_code
             return response
         finally:
-            rp._capture(caller, started, 'text', status, outcome, None, complete)
+            rp._capture(request, caller, started, 'text', status, outcome, None, complete)
 
     app.add_api_route(f'{rp.RECORD_PATH}/{{sys_id}}/{tp.TEXT_SEGMENT}', manuscript_whole_text,
                       methods=['GET'], include_in_schema=False)

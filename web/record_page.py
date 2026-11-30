@@ -804,12 +804,13 @@ def _charge(caller: str):
     return None
 
 
-def _capture(caller, started, mode, status, outcome, match, complete) -> None:
-    from web.api_hardening import capture_api_event
+def _capture(request, caller, started, mode, status, outcome, match, complete) -> None:
+    from web.api_hardening import capture_api_event, request_ua_family
     capture_api_event(endpoint='manuscript', mode=mode, latency_seconds=time.monotonic() - started,
                       result_count=None, status_code=status,
                       error_code=outcome if status >= 400 else None, client_ip=caller,
-                      channel='page', outcome=outcome, shelfmark_match=match, record_complete=complete)
+                      channel='page', outcome=outcome, shelfmark_match=match, record_complete=complete,
+                      ua_family=request_ua_family(request))
 
 
 async def _record_answer(sys_id: str, caller: str, pool: RecordPool):
@@ -889,7 +890,7 @@ def register_record_routes(app, *, pool: Optional[RecordPool] = None) -> None:
             status = response.status_code
             return response
         finally:
-            _capture(caller, started, 'record', status, outcome, None, complete)
+            _capture(request, caller, started, 'record', status, outcome, None, complete)
 
     async def manuscript_lookup_page(request: Request) -> Response:
         started, caller = time.monotonic(), _resolve_rate_limit_key(request)
@@ -900,7 +901,7 @@ def register_record_routes(app, *, pool: Optional[RecordPool] = None) -> None:
             status = response.status_code
             return response
         finally:
-            _capture(caller, started, 'shelfmark', status, outcome, match, None)
+            _capture(request, caller, started, 'shelfmark', status, outcome, match, None)
 
     app.add_api_route(RECORD_PATH, manuscript_lookup_page, methods=['GET'], include_in_schema=False)
     app.add_api_route(RECORD_PATH + '/{sys_id}', manuscript_record_page, methods=['GET'],

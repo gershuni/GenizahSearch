@@ -11,6 +11,17 @@ from pathlib import Path
 
 DEFAULT_BASE_URL = "https://genizahsearch.com"
 
+# Sent as the User-Agent of every request the scripts make, so the server can count the
+# skill's use apart from other scripts (the default would be python-requests). Raise the
+# version when the scripts change what they send.
+SKILL_VERSION = "1.0"
+USER_AGENT = f"genizah-research-skill/{SKILL_VERSION}"
+
+
+def request_headers() -> dict:
+    """The headers every request carries: a new dict each call."""
+    return {"User-Agent": USER_AGENT}
+
 
 def utf8_output() -> None:
     """Write stdout and stderr as UTF-8 whatever the console's code page. On Windows a

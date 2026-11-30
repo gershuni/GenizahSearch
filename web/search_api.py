@@ -53,6 +53,7 @@ from web.api_hardening import (
     _resolve_rate_limit_key,
     api_channel,
     capture_api_event,
+    request_ua_family,
     _build_envelope_response,
     wrap_endpoint,  # Also used for browse_endpoint.
 )
@@ -1900,6 +1901,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         endpoint_name = 'search'
         client_ip = _resolve_rate_limit_key(request)
         channel = api_channel(request)
+        family = request_ua_family(request)
         status_code = 200
         error_code: Optional[str] = None
         result_count: Optional[int] = None
@@ -2425,6 +2427,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     # after serialization. None on error paths (no envelope).
                     is_synthetic=posthog_is_synthetic,
                     channel=channel,
+                    ua_family=family,
                 )
             except Exception:
                 logger.warning(

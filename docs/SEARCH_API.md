@@ -1635,6 +1635,26 @@ option; and `GENIZAH_SKILL_REQ_PER_MIN` (default `96`), the skill's own per-buck
 the server's 120. The full server reference is [docs/guides/ENV_VARS.md](guides/ENV_VARS.md); the
 skill's is [skills/cairo-genizah-research/SKILL.md](../skills/cairo-genizah-research/SKILL.md).
 
+## Usage events
+
+The server records one `search_api_request` event per call to `/api/search`, `/api/browse`,
+`/api/parallels`, `GET /api/chatgpt/manuscript-details` (endpoint `manuscript_details`) and the
+plain `/manuscript` pages, and one `mcp_tool_call` event per MCP tool call. Refused calls are
+recorded too: a 429 from a rate limit or a daily budget carries its `error_code`
+(`rate_limited`, `daily_limit_reached`). An event holds the endpoint, the status, the error code,
+a latency bucket, `channel` (`api`, `chatgpt`, `mcp`, with `_job` for a background job; `page`
+for the plain pages), a hash of the client address, and `ua_family`. It never holds the query,
+the results, the address itself or the User-Agent itself.
+
+`ua_family` is a coarse class of the caller's User-Agent, so that scripts, AI clients and the
+research skill can be counted apart: `genizah-skill`, `claude-code`, `claude-user`, `openai-mcp`,
+`codex`, `chatgpt-user`, `google-agent`, `python-requests`, `curl`, `headless`, `browser`, or
+`other`. The first match wins, in that order (`web/api_hardening.py::ua_family`). A call through
+the MCP server is classed by the MCP client's own User-Agent, also in the events of the routes it
+calls. The research skill sends `genizah-research-skill/<version>` on every request
+(`skills/cairo-genizah-research/scripts/_config.py`). `SEARCH_API_POSTHOG_SAMPLE_N` above 1
+records every Nth event only.
+
 ## Limitations
 
 - No authentication and no API keys: access is anonymous and limited per client address.
@@ -1793,7 +1813,7 @@ translator), MiDRASH for the automatic transcription, or nobody when no text was
 **Telemetry** (best-effort; sampled when `SEARCH_API_POSTHOG_SAMPLE_N` > 1): facade events carry
 `channel: mcp` / `mcp_job`; a tool call adds one `mcp_tool_call` event (tool, status, error code,
 latency bucket, negotiated protocol version, the client's self-reported name when it sends one,
-hashed IP; never arguments or results).
+`ua_family`, hashed IP; never arguments or results). See [Usage events](#usage-events).
 
 Publisher pages for the listings: [terms](https://genizahsearch.com/terms),
 [support](https://genizahsearch.com/support), [privacy](https://genizahsearch.com/ai/privacy).

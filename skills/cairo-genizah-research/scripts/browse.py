@@ -159,7 +159,7 @@ def call_browse(
     throttle.acquire("browse")
 
     try:
-        resp = requests.get(url, params=params, timeout=timeout)
+        resp = requests.get(url, params=params, headers=_config.request_headers(), timeout=timeout)
     except requests.exceptions.Timeout:
         return {
             "error": {

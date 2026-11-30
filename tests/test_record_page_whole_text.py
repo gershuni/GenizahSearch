@@ -83,6 +83,13 @@ def _outcomes(events):
             for e in events.drain() if e['properties']['endpoint'] == 'manuscript']
 
 
+def test_the_whole_text_reports_the_callers_ua_family(pool, events):
+    with _client(pool) as client:
+        assert client.get(text_path(fx.SYS_BARE), headers={'User-Agent': 'openai-mcp/1.0.0'}).status_code == 200
+    assert [(e['properties']['mode'], e['properties']['ua_family']) for e in events.drain()
+            if e['properties']['endpoint'] == 'manuscript'] == [('text', 'openai-mcp')]
+
+
 # ---------------------------------------------------------------- every text, once, in order
 
 def test_every_text_of_the_manuscript_once_in_order_each_with_its_credit(pool, events):

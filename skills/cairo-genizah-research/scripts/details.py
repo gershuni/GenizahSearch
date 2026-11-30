@@ -36,7 +36,7 @@ def call_details(*, sys_id: str, section: str, offset: int = 0,
     throttle.acquire('details', rpm=min(24, _config.get_rpm()), burst=1)
     try:
         response = requests.get(_config.resolve_base_url(base_url) + '/api/chatgpt/manuscript-details',
-                                params=params, timeout=timeout)
+                                params=params, headers=_config.request_headers(), timeout=timeout)
     except requests.exceptions.Timeout:
         return {'error': {'code': 'transport_timeout', 'message':
                          'Details request timed out; no complete response received.'}}

@@ -164,6 +164,13 @@ def test_the_visible_text_is_the_apis_text_with_the_automatic_transcriptions_cre
             for e in page_events] == [('page', 'page', 200, 'page', True)]
 
 
+def test_the_page_reports_the_callers_ua_family(pool, events):
+    with _client(pool) as client:
+        assert client.get(page_path(fx.SYS, fx.P1), headers={'User-Agent': 'curl/8.7.1'}).status_code == 200
+    [event] = [e['properties'] for e in events.drain() if e['properties']['endpoint'] == 'manuscript']
+    assert (event['mode'], event['ua_family']) == ('page', 'curl')
+
+
 def test_unread_scholarly_texts_are_said(monkeypatch, pool, events):
     """When a provider's texts cannot be read, the page shows the others and says which could
     not be read; it never reads the failure as "no edition"."""

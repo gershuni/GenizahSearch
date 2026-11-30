@@ -16,6 +16,7 @@ Starlette's automatic slash redirect would otherwise answer first, to any host.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import json
 import re
 import time
@@ -38,7 +39,8 @@ from shared.export_utils import GENIZAHSEARCH_URL
 from shared.responsa import _MAX_GAP_TOKEN
 from shared.search_engine import MAX_WORD_GAP
 from version import APP_VERSION
-from web.api_hardening import API_CHANNEL_SCOPE_KEY, _resolve_rate_limit_key, capture_mcp_tool_event
+from web.api_hardening import (API_CHANNEL_SCOPE_KEY, UA_FAMILY_SCOPE_KEY, _resolve_rate_limit_key,
+                                capture_mcp_tool_event, request_ua_family)
 from web.api_near_misses import MCP_IS_POST, post_only
 from web.chatgpt_pagination import MCP_RESPONSE_BYTES
 from web.criteria_models import CriteriaModel
@@ -209,8 +211,25 @@ def _with_mcp_channel(facade_app):
     return channel_marked
 
 
+# The MCP caller's ua_family during one tool call (set by _run_tool). The facade's own
+# search_api_request events would otherwise class the in-process call by httpx's User-Agent.
+_CALLER_UA_FAMILY: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    'mcp_caller_ua_family', default=None)
+
+
+def _with_ua_family(app, family: str):
+    async def family_marked(scope, receive, send):
+        if scope.get('type') == 'http':
+            scope = {**scope, UA_FAMILY_SCOPE_KEY: family}
+        await app(scope, receive, send)
+    return family_marked
+
+
 async def _facade(target, client_ip: str, method: str, path: str, **kwargs) -> httpx.Response:
-    """Call a facade route in-process as the visitor ``client_ip``."""
+    """Call a facade route in-process as the visitor ``client_ip``, with the caller's ua_family."""
+    family = _CALLER_UA_FAMILY.get()
+    if family is not None:
+        target = _with_ua_family(target, family)
     transport = httpx.ASGITransport(app=target, client=(client_ip, 0))
     async with httpx.AsyncClient(transport=transport, base_url=FACADE_BASE_URL) as client:
         return await client.request(method, path, **kwargs)
@@ -306,9 +325,11 @@ class _RequestGuard:
 
     @staticmethod
     async def _refuse(scope, send, status: int, reason: str):
+        request = Request(scope)
         capture_mcp_tool_event(
             tool='(refused before dispatch)', status_code=status, error_code=reason, latency_seconds=0.0,
-            protocol_version=None, client_label=None, client_ip=_resolve_rate_limit_key(Request(scope)))
+            protocol_version=None, client_label=None, client_ip=_resolve_rate_limit_key(request),
+            ua_family=request_ua_family(request))
         payload = json.dumps({'jsonrpc': '2.0', 'id': None,
                               'error': {'code': -32600, 'message': f'Request refused: {reason}.'}}).encode()
         await send({'type': 'http.response.start', 'status': status,
@@ -389,10 +410,11 @@ class _ReplyCap:
         await self.send(message)
 
     def _record(self, status):
+        request = Request(self.scope)
         capture_mcp_tool_event(
             tool='(reply over the bound)', status_code=status, error_code='mcp_response_too_large',
             latency_seconds=0.0, protocol_version=None, client_label=None,
-            client_ip=_resolve_rate_limit_key(Request(self.scope)))
+            client_ip=_resolve_rate_limit_key(request), ua_family=request_ua_family(request))
 
 
 ADAPTER_FAILURE = {'code': 'adapter_exception',
@@ -547,6 +569,8 @@ async def _run_tool(ctx: Context, tool: str, operation, *, transform=None) -> Ca
     """
     request = ctx.request_context.request
     client_ip = _resolve_rate_limit_key(request) if request is not None else 'unknown'
+    family = request_ua_family(request) if request is not None else 'other'
+    family_token = _CALLER_UA_FAMILY.set(family)
     started = time.monotonic()
     status_code, error_code = 500, 'adapter_exception'
     try:
@@ -571,11 +595,12 @@ async def _run_tool(ctx: Context, tool: str, operation, *, transform=None) -> Ca
         error_code = oversize or error_code
         return result
     finally:
+        _CALLER_UA_FAMILY.reset(family_token)
         capture_mcp_tool_event(
             tool=tool, status_code=status_code, error_code=error_code,
             latency_seconds=time.monotonic() - started,
             protocol_version=ctx.protocol_version, client_label=_client_label(ctx),
-            client_ip=client_ip,
+            client_ip=client_ip, ua_family=family,
         )
 
 

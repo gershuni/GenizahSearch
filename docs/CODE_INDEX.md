@@ -1469,6 +1469,8 @@ One order for a shelfmark, in one place (AI traffic PR 3a, 3b, 2026-11-27). Test
 The manuscript-details counters' one owner (2026-11-27), spent by the details route (`web/chatgpt_details.py`) and the plain record page: `MINUTE_LIMITER` (30 a minute, `SEARCH_API_RATE_LIMIT` over it) and `DAILY_BUDGET` (`MANUSCRIPT_DETAILS_DAILY_LIMIT`, 2,000).
 - **Function** `charge(caller)` — the minute limiter, then the day's budget; raises `APIError` 429 with Retry-After
 - **Function** `make_details_daily_budget` — the budget's construction (also exported from `web/chatgpt_details.py`)
+- `web/chatgpt_details.py::capture_details_event` — one `search_api_request` (endpoint `manuscript_details`) per details call, refusals included; channel `chatgpt` unless MCP marked it (`tests/test_ua_family.py`)
+- `web/api_hardening.py::ua_family` / `request_ua_family` — the `ua_family` property of `search_api_request` and `mcp_tool_call`: a fixed set of User-Agent classes (`UA_FAMILIES`), never the User-Agent itself; the MCP adapter's scope mark (`UA_FAMILY_SCOPE_KEY`) wins over the header (docs/SEARCH_API.md "Usage events")
 - **Function** `reset_for_tests` — called by an autouse fixture in `tests/conftest.py`
 
 ## web/ux_timing.py
@@ -1530,6 +1532,7 @@ Public MCP server at `POST /mcp` (docs/plans/MCP_SERVER_PLAN.md; contract in doc
 - **Class** `_RequestGuard` — before dispatch: 64 KiB body, id/name lengths, undeclared arguments refused
 - **Class** `_ReplyCap` — every reply within 100,000 bytes; streams never held; ASGI order kept
 - **Function** `_run_tool` / `_start_and_wait` — one `mcp_tool_call` event per call; coded errors; in-tool wait of three polls
+- **Function** `_facade` / `_with_ua_family` — the in-process facade call, marked with the MCP caller's `ua_family` (`_CALLER_UA_FAMILY`, set per call by `_run_tool`) so the facade's own events do not class httpx's User-Agent (`tests/test_mcp_server.py`)
 - **Function** `how_to_cite` — page citation from `shared/transcription_credits.py`, by `text_source`; with `scope` (`shared/page_texts.py::pgp_join_scope`) when a `pgp_transcription` is a join's, from `metadata.pgp.fragments` (2026-11-29; `tests/test_browse_pgp_group.py`)
 
 ## web/api_near_misses.py

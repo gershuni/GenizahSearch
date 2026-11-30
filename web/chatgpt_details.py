@@ -62,6 +62,30 @@ def load_web_section(sys_id, section):
     return load_section(sys_id, section)
 
 
+def capture_details_event(request, response, started) -> None:
+    """One ``search_api_request`` per call (endpoint ``manuscript_details``), refusals included:
+    the daily budget's 429, the minute limit's, an invalid request, busy. Never raises."""
+    from web.api_hardening import (_resolve_rate_limit_key, api_channel, capture_api_event,
+                                   request_ua_family)
+    try:
+        if response is None:  # the handler raised
+            status, error_code = 500, 'internal_error'
+        else:
+            status, error_code = response.status_code, None
+            if status >= 400:
+                try:
+                    error_code = json.loads(response.body)['error']['code']
+                except Exception:
+                    pass
+        capture_api_event(endpoint='manuscript_details', mode=None,
+                          latency_seconds=time.monotonic() - started, result_count=None,
+                          status_code=status, error_code=error_code,
+                          client_ip=_resolve_rate_limit_key(request), channel=api_channel(request),
+                          ua_family=request_ua_family(request))
+    except Exception:
+        pass
+
+
 def register_manuscript_details(app, owner, loader=load_web_section, limiter=None, daily_budget=None):
     """*limiter* / *daily_budget*: tests only. By default the route spends the counters it
     shares with the plain record page (web/manuscript_limits.py)."""
@@ -89,6 +113,17 @@ def register_manuscript_details(app, owner, loader=load_web_section, limiter=Non
             active.pop(key, None)
 
     async def details(request: Request):
+        # A route of the GPT facade, so its channel is 'chatgpt' unless the MCP adapter
+        # already marked the call 'mcp' (web/chatgpt_api.py::_mark_chatgpt).
+        request.scope.setdefault(API_CHANNEL_SCOPE_KEY, 'chatgpt')
+        started, response = time.monotonic(), None
+        try:
+            response = await answer(request)
+            return response
+        finally:
+            capture_details_event(request, response, started)
+
+    async def answer(request: Request):
         caller = owner(request)
         if isinstance(caller, Response):
             return caller

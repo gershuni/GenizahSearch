@@ -24,7 +24,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 import web.api_hardening as hardening
 import web.mcp_server as mcp_server
-from web.api_hardening import API_CHANNEL_SCOPE_KEY, api_channel
+from web.api_hardening import API_CHANNEL_SCOPE_KEY, UA_FAMILY_SCOPE_KEY, api_channel, request_ua_family
 from web.chatgpt_api import _mark_chatgpt
 from tests.mcp_events import CapturedEvents
 
@@ -48,12 +48,14 @@ def facade():
     app = FastAPI()
     app.state.chatgpt_jobs = {}
     app.state.channels = []
+    app.state.families = []
     app.state.reply = (200, {'search_modes': ['exact']}, {})
 
     @app.get('/chatgpt/capabilities')
     async def capabilities(request: Request):
         _mark_chatgpt(request)
         app.state.channels.append(api_channel(request))
+        app.state.families.append(request_ua_family(request))
         status, body, headers = app.state.reply
         if isinstance(body, Exception):
             raise body
@@ -77,11 +79,12 @@ def host(facade, monkeypatch):
     return app
 
 
-def call(host, mode=LEGACY):
+def call(host, mode=LEGACY, user_agent=None):
     async def go():
         async with host.router.lifespan_context(host):
             http = httpx2.AsyncClient(transport=httpx2.ASGITransport(app=host, client=('198.51.100.9', 4444)),
-                                      base_url='http://127.0.0.1:8081')
+                                      base_url='http://127.0.0.1:8081',
+                                      headers={'User-Agent': user_agent} if user_agent else None)
             async with Client(streamable_http_client('http://127.0.0.1:8081/mcp', http_client=http),
                               mode='legacy' if mode == LEGACY else mode) as client:
                 return await client.call_tool('get_capabilities', {})
@@ -207,7 +210,7 @@ def test_one_event_per_successful_call(host, events, mode, label):
     assert event['properties'] == {
         'tool': 'get_capabilities', 'status_code': 200, 'error_code': None,
         'latency_bucket': event['properties']['latency_bucket'],
-        'protocol_version': mode, 'client_label': label}
+        'protocol_version': mode, 'client_label': label, 'ua_family': 'other'}
     assert event['distinct_id'] == hardening.hash_ip('198.51.100.9')
 
 
@@ -233,4 +236,51 @@ def test_events_never_carry_arguments_or_results(host, facade, events):
     [event] = events()
     assert 'בדיקה' not in json.dumps(event, ensure_ascii=False)
     assert set(event['properties']) == {'tool', 'status_code', 'error_code', 'latency_bucket',
-                                        'protocol_version', 'client_label'}
+                                        'protocol_version', 'client_label', 'ua_family'}
+
+
+# --- ua_family ------------------------------------------------------------------------
+
+CLAUDE_CODE = 'Claude-User (claude-code/2.0.31; +https://support.anthropic.com/)'
+
+
+@pytest.mark.parametrize('mode', [LEGACY, MODERN])
+def test_the_tool_call_event_carries_the_callers_family_not_its_user_agent(host, events, mode):
+    call(host, mode, user_agent=CLAUDE_CODE)
+    [event] = events()
+    assert event['properties']['ua_family'] == 'claude-code'
+    assert 'support.anthropic.com' not in json.dumps(event)
+
+
+@pytest.mark.parametrize('mode', [LEGACY, MODERN])
+def test_the_facade_sees_the_mcp_callers_family_not_the_in_process_client(host, facade, events, mode):
+    """The facade's own search_api_request events read this: without the adapter's mark they
+    would class httpx's User-Agent ('other') for every MCP call."""
+    call(host, mode, user_agent='openai-mcp/1.0.0')
+    assert facade.state.families == ['openai-mcp']
+
+
+def test_a_gpt_caller_cannot_claim_a_family_by_header(facade):
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=facade),
+                                     base_url='http://127.0.0.1') as client:
+            await client.get('/chatgpt/capabilities',
+                             headers={'User-Agent': 'curl/8.7.1', UA_FAMILY_SCOPE_KEY: 'claude-code'})
+    asyncio.run(go())
+    assert facade.state.families == ['curl']
+
+
+def test_a_refused_request_carries_the_callers_family(host, events):
+    async def go():
+        async with host.router.lifespan_context(host):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=host, client=('198.51.100.9', 4444)),
+                                         base_url='http://127.0.0.1:8081') as client:
+                return await client.post('/mcp', content=b'x' * (mcp_server.MAX_REQUEST_BYTES + 1),
+                                         headers={'User-Agent': 'codex-mcp-client/0.46.0',
+                                                  'content-type': 'application/json',
+                                                  'accept': 'application/json, text/event-stream'})
+    response = asyncio.run(go())
+    assert response.status_code in (400, 413)
+    [event] = events()
+    assert (event['properties']['tool'], event['properties']['ua_family']) == (
+        '(refused before dispatch)', 'codex')

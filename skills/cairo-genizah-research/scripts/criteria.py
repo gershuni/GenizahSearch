@@ -36,7 +36,7 @@ def call_criteria(*, base_url: str | None = None, timeout: float = 60.0) -> dict
     throttle.acquire('criteria', rpm=min(24, _config.get_rpm()), burst=1)
     try:
         response = requests.get(_config.resolve_base_url(base_url) + '/api/criteria',
-                                timeout=timeout)
+                                headers=_config.request_headers(), timeout=timeout)
     except requests.exceptions.Timeout:
         return {'error': {'code': 'transport_timeout', 'message':
                           f'Criteria request timed out after {timeout}s; no complete response received.'}}

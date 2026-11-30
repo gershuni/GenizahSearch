@@ -266,7 +266,7 @@ def call_search(
     throttle.acquire("search")
 
     try:
-        resp = requests.post(url, json=body, timeout=timeout)
+        resp = requests.post(url, json=body, headers=_config.request_headers(), timeout=timeout)
     except requests.exceptions.Timeout:
         return {
             "error": {
