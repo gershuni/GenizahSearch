@@ -378,6 +378,26 @@ def test_shelfmark_examples_are_given():
             f'The MCP instructions do not give {query!r} with one of {found}.')
 
 
+# A busy answer starts nothing and carries Retry-After: the synchronous concurrency budgets'
+# codes (every *_busy code) and the background job stores' (web/research_api.py).
+BUSY_CODES = {code for code in ERROR_CODES if code.endswith('_busy')} | {'research_queue_full',
+                                                                         'research_jobs_busy'}
+
+
+def test_the_skill_says_to_wait_and_retry_on_every_busy_answer():
+    """The scripts make one request each; the agent waits out a busy answer and runs the
+    script again, a bounded number of times, and gives up on every other error."""
+    rule = next((item for item in SKILL_MD.split('\n- ') if item.startswith('**Busy answers')), '')
+    rule = re.sub(r'\s+', ' ', rule)
+    missing = sorted(code for code in BUSY_CODES if f'`{code}`' not in rule)
+    assert rule and not missing, f"SKILL.md's busy-answer rule does not name {missing}. {FIX}"
+    assert 'Retry-After' in rule and 'at most twice' in rule
+    contract = re.sub(r'\s+', ' ', CONTRACT_MD)
+    missing = sorted(code for code in BUSY_CODES if not _mentioned(code, contract.split('exception is a busy answer')[-1]))
+    assert 'exception is a busy answer' in contract and not missing, \
+        f'references/api_contract.md does not say to retry {missing}. {FIX}'
+
+
 @pytest.fixture(scope='module')
 def real_catalogue(tmp_path_factory):
     from tests.shelfmark_corpus import MIN_ROWS, load_real_manager

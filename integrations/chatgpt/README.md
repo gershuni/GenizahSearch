@@ -75,17 +75,20 @@ characters per witness and three witnesses. The server validates these bounds.
 ChatGPT jobs are separate from the general API's IP-bound jobs. An opaque,
 unguessable 256-bit job ID authorizes retrieval across different egress IPs.
 Treat it as a private bearer token: do not publish IDs, cite them, or send them to
-web search. There is no listing endpoint. Admission is capped at two active jobs
-per resolved client IP and 32 retained jobs per process. Completed results expire
-after ten minutes; memory is reclaimed on later job requests or shutdown. Storage
-is capped at 8 MiB per job and 64 MiB across jobs. Admission reserves the full
-per-job allowance before starting work, and rejects new searches when full.
+web search. There is no listing endpoint. Admission is capped at two running jobs
+per resolved client IP and 32 running jobs per process; finished jobs do not count,
+and every busy refusal carries Retry-After. Completed results expire after ten
+minutes, or sooner, oldest first, once 512 are kept or their pages fill the storage;
+memory is reclaimed on later job requests or shutdown. Storage is capped at 8 MiB
+per job and 64 MiB across jobs. Admission reserves the full per-job allowance
+before starting work, and rejects new searches only when running searches hold it.
 Raw result input is capped at 16 MiB before parsing. Pages are serialized once
 off the event loop; later reads serve their cached bytes. A job permits 60 reads
 per minute and one outstanding pending poll; 429 includes Retry-After. These
-limits apply across IP changes using that job ID. No automatic eviction makes
-another researcher's live pagination disappear. The existing API mode gate still
-applies to polling.
+limits apply across IP changes using that job ID. A result released early to make
+room can go between two of its pages: the next page is then 404 job_not_found, and
+the client runs the search again. The existing API mode gate still applies to
+polling.
 Restart loses jobs; deployment assumes one web process (multiple processes would
 require shared storage or sticky routing). The general API's research jobs keep
 their own IP ownership rules.

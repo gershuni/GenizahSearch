@@ -247,10 +247,12 @@ DELETE the status URL to cancel. Pending results return 409.
 
 Mode gates and existing query validation/rate limits remain in force. Records
 are bound to the client IP resolved by the existing trusted-proxy rules, and use
-unguessable IDs. There are at most two active jobs per client IP and 32 retained
-jobs per web process. Shared institutional IPs therefore share the active-job
+unguessable IDs. There are at most two running jobs per client IP and 32 running
+jobs per web process; finished jobs do not count, and both refusals carry
+Retry-After. Shared institutional IPs therefore share the active-job
 allowance. Requests are limited to 64 KiB and API result files to 16 MiB. Finished
-records expire after ten minutes; expired files are removed on subsequent job
+records expire after ten minutes, or sooner, oldest first, once 512 are kept or
+their files reach 512 MiB; expired files are removed on subsequent job
 requests. Jobs/results are temporary and do not survive a server restart. Clients
 must use the same server process and client IP to retrieve them.
 

@@ -436,8 +436,10 @@ def test_an_unknown_job_is_a_coded_error_not_an_empty_result(stack):
     assert error['code'] == 'job_not_found' and error['http_status'] == 404
 
 
-def test_a_third_concurrent_search_is_refused_with_a_code(stack):
+def test_a_third_concurrent_search_is_refused_with_a_code(stack, monkeypatch):
+    """Still running after the tool's own wait: the refusal reaches the model with its delay."""
     host, _, engine = stack
+    monkeypatch.setattr(mcp_server, 'BUSY_WAIT_SECONDS', 0)
     engine.gate.clear()
 
     async def script(client):
@@ -447,12 +449,13 @@ def test_a_third_concurrent_search_is_refused_with_a_code(stack):
         return body(await client.call_tool('search_manuscripts', {'query': 'ג', 'search_mode': 'exact'}))
     error = run(host, script)['error']
     assert error['code'] == 'research_jobs_busy' and error['http_status'] == 429
-    assert 'retry_after_seconds' not in error
+    assert error['retry_after_seconds'] == chatgpt_jobs.BUSY_RETRY_SECONDS
 
 
 def test_a_full_job_store_is_a_coded_error(stack, monkeypatch):
     host, _, engine = stack
-    monkeypatch.setattr(chatgpt_jobs, 'MAX_JOBS', 1)
+    monkeypatch.setattr(chatgpt_jobs, 'MAX_ACTIVE_JOBS', 1)
+    monkeypatch.setattr(mcp_server, 'BUSY_WAIT_SECONDS', 0)
     engine.gate.clear()
 
     async def script(client):
@@ -460,6 +463,71 @@ def test_a_full_job_store_is_a_coded_error(stack, monkeypatch):
         return body(await client.call_tool('search_manuscripts', {'query': 'ב', 'search_mode': 'exact'}))
     error = run(host, script)['error']
     assert error['code'] == 'research_queue_full' and error['http_status'] == 503
+    assert error['retry_after_seconds'] == chatgpt_jobs.BUSY_RETRY_SECONDS
+
+
+def test_many_searches_in_a_row_are_all_answered(stack):
+    """The 2026-11-29/30 agent session, in small: one search after another, each finished
+    before the next. Kept results used to fill the 32-job store, so the 33rd was refused
+    with research_queue_full although no search was running."""
+    host, child, engine = stack
+
+    async def script(client):
+        results = [body(await client.call_tool('search_manuscripts', {'query': f'א{n}', 'search_mode': 'exact'}))
+                   for n in range(40)]
+        return results, len(child.state.chatgpt_jobs)  # before shutdown empties the store
+    results, kept = run(host, script)
+    assert [result.get('error', {}).get('code') for result in results] == [None] * 40
+    assert len(engine.calls) == 40
+    assert kept == 40
+
+
+def test_a_busy_search_is_sent_again_after_the_retry_delay(stack, monkeypatch):
+    """A busy refusal started no search, so the tool waits the Retry-After and sends it again
+    once the caller's own searches have finished, instead of handing the model the refusal."""
+    host, _, engine = stack
+    monkeypatch.setattr(chatgpt_jobs, 'BUSY_RETRY_SECONDS', 1)
+    engine.gate.clear()
+
+    async def script(client):
+        for word in ('א', 'ב'):
+            assert 'job_id' in body(await client.call_tool('search_manuscripts', {'query': word,
+                                                                                'search_mode': 'exact'}))
+        asyncio.get_running_loop().call_later(0.3, engine.gate.set)
+        return body(await client.call_tool('search_manuscripts', {'query': 'ג', 'search_mode': 'exact'}))
+    third = run(host, script)
+    assert 'error' not in third
+    assert [sent['query'] for _, sent in engine.calls] == ['א', 'ב', 'ג']
+
+
+def test_the_model_is_told_to_wait_and_send_a_busy_search_again(stack):
+    """What the tool's own wait does not absorb reaches the model: the search tool and the
+    server instructions say a busy answer started nothing and when to send it again."""
+    host, _, _ = stack
+
+    async def script(client):
+        return (await client.list_tools()).tools
+    description = {tool.name: tool for tool in run(host, script)}['search_manuscripts'].description
+    for text in (description, mcp_server.INSTRUCTIONS):
+        # mcp_server.BUSY_CODES: what the tool's own wait resends is what the model may resend.
+        for code in (*mcp_server.BUSY_CODES, 'retry_after_seconds'):
+            assert code in text
+        assert 'started no search' in text and 'send the same search again' in text
+
+
+@pytest.mark.parametrize('status, code, retry_after, delay', [
+    (429, 'research_jobs_busy', '5', 5),
+    (503, 'research_queue_full', '5', 5),
+    (503, 'chatgpt_storage_limit', '5', 5),
+    (429, 'research_jobs_busy', None, None),       # no delay given: not sent again
+    (429, 'rate_limited', '18', None),             # not a busy refusal of the submission
+    (400, 'invalid_request', '5', None),
+    (503, 'research_queue_full', 'soon', None),
+])
+def test_only_busy_refusals_with_a_delay_are_sent_again(status, code, retry_after, delay):
+    headers = {} if retry_after is None else {'Retry-After': retry_after}
+    response = httpx.Response(status, json={'error': {'code': code, 'message': 'm'}}, headers=headers)
+    assert mcp_server._busy_delay(response) == delay
 
 
 def test_cancelling_the_in_tool_wait_leaves_the_search_running_and_retrievable(stack, monkeypatch):

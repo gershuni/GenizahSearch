@@ -208,8 +208,13 @@ When ANY script invocation returns `{"error": {"code": ..., "message": ...}}`:
 - Add a one-line plain-text inline note for that candidate: e.g.
   `"browse failed: rate-limited, retry-after 12s"` or
   `"browse failed: manuscript page not found"`.
-- **Do NOT retry** automatically: each script makes one request and returns its
-  error.
+- **Busy answers are the exception** (`search_busy`, `heavy_search_busy`,
+  `passage_search_busy`, `research_queue_full`, `research_jobs_busy`): the server
+  started no search. Wait the `Retry-After` seconds, then run the same script
+  again, at most twice; each try spends one request of the daily budget. Still
+  busy after that: write the inline note and move on.
+- **Do NOT retry** any other error automatically: each script makes one request
+  and returns its error.
 - **Do NOT crash** the conversation. Continue processing remaining candidates.
 - Surface the `Retry-After` value (429 and 503) in the inline note when present.
 - Tally success/failure counts for the summary line.

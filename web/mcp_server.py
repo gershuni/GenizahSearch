@@ -158,6 +158,11 @@ def _gap_limit_message(search_mode: str, gap: int | None) -> str | None:
 JOB_ID_PATTERN = r'^[A-Za-z0-9_-]{16,128}$'
 # Three facade polls of up to ten seconds each: well inside Cloudflare's 125 s.
 WAIT_POLLS = 3
+# A submission refused as busy started no search, so it is sent again after the refusal's
+# Retry-After, for at most this long in all, before the model sees the refusal. With the
+# polls above that is still well inside Cloudflare's 125 s. The chunk search's 30 s is longer.
+BUSY_WAIT_SECONDS = 15
+BUSY_CODES = frozenset({'research_queue_full', 'research_jobs_busy', 'chatgpt_storage_limit'})
 DETAIL_SECTIONS = ('fgp_sources', 'fjms_bibliography', 'fjms_catalog', 'fjms_catalog_refs',
                    'nli_bibliography', 'nli_catalog', 'pgp_sources')
 
@@ -633,9 +638,15 @@ async def _start_and_wait(target, client_ip: str, path: str, body: dict) -> http
     pending reply with its job_id, so the model continues with get_research_job
     instead of resubmitting. An error after submission -- the search's own failure
     (e.g. a 429 it got from the engine) or a refused poll -- is returned as that
-    error, never as "pending", with the job_id added so the job is not lost.
+    error, never as "pending", with the job_id added so the job is not lost. A busy
+    refusal of the submission is sent again within BUSY_WAIT_SECONDS.
     """
     submitted = await _facade(target, client_ip, 'POST', path, json=body)
+    waited = 0
+    while (delay := _busy_delay(submitted)) is not None and waited + max(delay, 1) <= BUSY_WAIT_SECONDS:
+        await asyncio.sleep(delay)
+        waited += max(delay, 1)
+        submitted = await _facade(target, client_ip, 'POST', path, json=body)
     if submitted.status_code != 202:
         return submitted
     job_id = submitted.json()['job_id']
@@ -647,6 +658,18 @@ async def _start_and_wait(target, client_ip: str, path: str, body: dict) -> http
     if response.status_code >= 400:
         return _with_job_id(response, job_id)
     return response
+
+
+def _busy_delay(response: httpx.Response) -> int | None:
+    """The Retry-After of a submission refused as busy (BUSY_CODES), else None."""
+    retry_after = response.headers.get('retry-after', '')
+    if response.status_code not in (429, 503) or not retry_after.isdigit():
+        return None
+    try:
+        code = response.json()['error']['code']
+    except (ValueError, KeyError, TypeError):
+        return None
+    return int(retry_after) if code in BUSY_CODES else None
 
 
 def _with_job_id(response: httpx.Response, job_id: str) -> httpx.Response:
@@ -751,11 +774,14 @@ def build_server(facade_app) -> MCPServer:
         title='Search Genizah manuscripts',
         description=(
             'Search the Cairo Genizah corpus for a Hebrew or Judeo-Arabic word or phrase, or look up a '
-            'shelfmark. Starts a private background search that has no lasting effect and expires ten '
-            'minutes after it finishes, then waits briefly: you get the first page of results, or a '
+            'shelfmark. Starts a private background search that has no lasting effect and is kept up to '
+            'ten minutes after it finishes, then waits briefly: you get the first page of results, or a '
             'job_id to pass to get_research_job. Never resubmit a pending search; a retry after a lost '
-            'reply starts a second search. Start with exact; for a composition search two to four '
-            'distinctive phrases separately, or find_chunk_parallels for a whole text. ' + SEARCH_MODES +
+            'reply starts a second search. A busy answer (research_queue_full, research_jobs_busy, or '
+            'chatgpt_storage_limit with retry_after_seconds) started no search: wait '
+            'retry_after_seconds, then send the same search again. Start with '
+            'exact; for a composition search two to four distinctive phrases separately, or '
+            'find_chunk_parallels for a whole text. ' + SEARCH_MODES +
             ' limit is how many candidates to save (default 100, fuzzy 500), not the page size. '
             'Where the server searches the scholarly editions (FGP and PGP), each result is one page: '
             'sources names what matched and members lists each matching text with its own snippet '

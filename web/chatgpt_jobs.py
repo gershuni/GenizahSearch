@@ -13,11 +13,15 @@ from fastapi.responses import JSONResponse, Response
 
 from web.api_hardening import API_CHANNEL_SCOPE_KEY
 from web.chatgpt_api import CHUNK_JOB_SCOPE_KEY
-from web.research_api import APIJob
+from web.research_api import APIJob, BUSY_RETRY_SECONDS, release_oldest_finished
 from web.chatgpt_pagination import build_pages, page_budget, MAX_STORED_BYTES
 
-MAX_JOBS = 32
+# Admission counts only jobs still queued or running; finished results are bounded by
+# MAX_RETAINED_JOBS and MAX_CACHE_BYTES, and the oldest are released first to make room
+# (web/research_api.py says why).
+MAX_ACTIVE_JOBS = 32
 MAX_ACTIVE_PER_OWNER = 2
+MAX_RETAINED_JOBS = 512
 MAX_JOB_SECONDS = 600
 RETENTION_SECONDS = 600
 POLL_SECONDS = 10
@@ -38,6 +42,21 @@ def register_chatgpt_jobs(app, handlers, prepare, finish, owner):
     def error(code, message, status):
         return JSONResponse({'error': {'code': code, 'message': message}}, status_code=status,
                             headers={'Cache-Control': 'no-store'})
+
+    def busy(code, message, status, retry_after=None):
+        """A refusal that started no search: the same request may be sent after Retry-After."""
+        response = error(code, message, status)
+        response.headers['Retry-After'] = str(BUSY_RETRY_SECONDS if retry_after is None else retry_after)
+        return response
+
+    def make_room(active):
+        """Release the oldest finished results until a new job's saved pages fit beside the rest."""
+        # Running jobs, this one included, count too: once they finish no release runs,
+        # so the store holds at most MAX_RETAINED_JOBS jobs of either kind.
+        release_oldest_finished(jobs, max_count=MAX_RETAINED_JOBS - active,
+                                # Each running job, this one included, reserves MAX_STORED_BYTES.
+                                max_bytes=MAX_CACHE_BYTES - (active + 1) * MAX_STORED_BYTES,
+                                size=lambda job: job.stored_bytes)
 
     def prune():
         now = time.monotonic()
@@ -100,21 +119,23 @@ def register_chatgpt_jobs(app, handlers, prepare, finish, owner):
                 return prepared
             prune()
             # No await between admission and insertion.
-            if len(jobs) >= MAX_JOBS:
-                return error('research_queue_full', 'Background capacity is full. Try later.', 503)
-            reserved = sum(MAX_STORED_BYTES if j.finished is None else getattr(j, 'stored_bytes', 0)
-                           for j in jobs.values())
-            if reserved + MAX_STORED_BYTES > MAX_CACHE_BYTES:
-                return error('chatgpt_storage_limit', 'Saved-result capacity is full. Try later; no new search was started.', 503)
-            if sum(j.owner == client and j.finished is None for j in jobs.values()) >= MAX_ACTIVE_PER_OWNER:
-                return error('research_jobs_busy', 'Two searches are already active. Retrieve their results before submitting another.', 429)
+            active = [j for j in jobs.values() if j.finished is None]
+            if len(active) >= MAX_ACTIVE_JOBS:
+                return busy('research_queue_full', 'Every background search slot is running a search. '
+                            'Retry after the indicated delay; no search was started.', 503)
+            if (len(active) + 1) * MAX_STORED_BYTES > MAX_CACHE_BYTES:
+                # Finished results make room (make_room); running searches cannot.
+                return busy('chatgpt_storage_limit', 'Saved-result capacity is held by running searches. '
+                            'Retry after the indicated delay; no new search was started.', 503)
+            if sum(j.owner == client for j in active) >= MAX_ACTIVE_PER_OWNER:
+                return busy('research_jobs_busy', 'Two searches from this address are already running. '
+                            'Retry after the indicated delay; no search was started.', 429)
             chunk = bool(prepared.scope.get(CHUNK_JOB_SCOPE_KEY))
-            if chunk and sum(getattr(j, 'chunk', False) and j.finished is None
-                             for j in jobs.values()) >= MAX_ACTIVE_CHUNK_JOBS:
-                busy = error('research_jobs_busy', 'Another chunk search is running on the shared search '
-                             'workers. Retry after the indicated delay; no search was started.', 429)
-                busy.headers['Retry-After'] = str(CHUNK_BUSY_RETRY_SECONDS)
-                return busy
+            if chunk and sum(getattr(j, 'chunk', False) for j in active) >= MAX_ACTIVE_CHUNK_JOBS:
+                return busy('research_jobs_busy', 'Another chunk search is running on the shared search '
+                            'workers. Retry after the indicated delay; no search was started.', 429,
+                            CHUNK_BUSY_RETRY_SECONDS)
+            make_room(len(active))
             job = APIJob(client)
             job.chunk = chunk
             job.response = None

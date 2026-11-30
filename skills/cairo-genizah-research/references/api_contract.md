@@ -247,7 +247,10 @@ run without them -- no Retry-After; retry later or send it without filters).
 search.py refuses the server's cross-field combinations locally (code
 invalid_combination) before sending, since a refused request still spends daily
 budget. The full list is SKILL.md's error table and docs/SEARCH_API.md.
-Report failures and continue independent work without automatic retry loops.
+Report failures and continue independent work without automatic retry loops. The
+exception is a busy answer (search_busy, heavy_search_busy, passage_search_busy;
+research_queue_full and research_jobs_busy for background jobs): nothing was
+started, so wait its Retry-After and send the same request again, at most twice.
 Retry-After can accompany 429 or 503. Scripts self-throttle each endpoint.
 Chunk requests allow 130 seconds for the documented 110-second server ceiling;
 passage's documented ceiling is 30 seconds. Live capabilities may differ.

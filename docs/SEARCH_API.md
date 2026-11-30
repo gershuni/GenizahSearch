@@ -1345,12 +1345,14 @@ status.
 - Jobs are not held to the synchronous ceilings or the concurrency budgets. They run under the
   website's three-minute search time limit; a job that reaches it returns what it had found, with
   the warning `results_cut_off`. `variants_extended` runs only this way.
-- At most two active jobs per client address (more: 429 `research_jobs_busy`) and 32 kept jobs
-  per server process (more: 503 `research_queue_full`). Clients that share an address share the
-  allowance.
+- At most two running jobs per client address (more: 429 `research_jobs_busy`) and 32 running jobs
+  per server process (more: 503 `research_queue_full`). Finished jobs do not count. Both refusals
+  carry `Retry-After` and start nothing: send the same request again after it. Clients that share
+  an address share the allowance.
 - A job belongs to the client address that submitted it, and its id is unguessable: another
-  address gets 404 `job_not_found`. Finished jobs are kept for 600 seconds (`retention_seconds`),
-  then 404 `job_not_found`. Jobs do not survive a server restart.
+  address gets 404 `job_not_found`. Finished jobs are kept for up to 600 seconds
+  (`retention_seconds`), then 404 `job_not_found`; when 512 are kept, or their results fill the
+  server's room for them, the oldest go first. Jobs do not survive a server restart.
 - Asking for the result too early is 409 `job_pending`; a cancelled job's result is 409
   `job_cancelled`; a job that failed without producing a response is 409 `job_failed`. A result
   over 16 MiB is replaced by 503 `research_result_too_large`.
@@ -1472,8 +1474,8 @@ are at the end of the table.
 | `catalog_unavailable` | 400 | `search_mode="catalog"` where the server does not serve the catalogue text search (`/api/capabilities` does not list it) |
 | `responsa_unsupported_star` | 400 | a Responsa word made only of `*`, or a `*` word holding punctuation |
 | `responsa_query_too_large` | 400 | a Responsa query over 5,000 terms after every step down, with too many words, or with a word over 120 characters |
-| `research_jobs_busy` | 429 | background jobs: two jobs of this address are already active |
-| `research_queue_full` | 503 | background jobs: the server already keeps 32 jobs; retry shortly |
+| `research_jobs_busy` | 429 | background jobs: two jobs of this address are already running; nothing was started, send it again after `Retry-After` |
+| `research_queue_full` | 503 | background jobs: 32 jobs are already running on the server; nothing was started, send it again after `Retry-After` |
 | `job_not_found` | 404 | background jobs: no such job for this address, or it expired |
 | `job_pending` | 409 | background jobs: the result was asked for before the job finished |
 | `job_cancelled` | 409 | background jobs: the job was cancelled |
@@ -1795,7 +1797,10 @@ in-process as the visitor who made the call. It is served where `MCP_ENABLED` is
 | `get_manuscript_details` | `GET /api/chatgpt/manuscript-details` | builds a snapshot (`readOnlyHint=false`, idempotent) |
 
 The three job tools wait inside the call for up to three facade polls; they return page 0 if the job
-finishes, or `job_id` with `next_action: get_research_job` if not. `how_to_cite` gives the page
+finishes, or `job_id` with `next_action: get_research_job` if not. A submission refused as busy
+(`research_queue_full`, `research_jobs_busy`, `chatgpt_storage_limit`) started nothing, so the tool
+sends it again after its `Retry-After`, within 15 seconds in all; a refusal that lasts longer (the
+chunk search's 30 seconds) reaches the model with `retry_after_seconds`. `how_to_cite` gives the page
 citation in English and Hebrew, crediting whoever made the text served (`text_source`): the PGP
 edition, the scholarly edition or translation read by its `version` (a translation credits its
 translator), MiDRASH for the automatic transcription, or nobody when no text was served. For a join,
