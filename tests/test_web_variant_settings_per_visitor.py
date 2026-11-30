@@ -324,7 +324,7 @@ def test_an_api_variant_level_queues_what_the_search_page_queues(server, mode, p
     """A visitor who changed nothing types '?? word'; the API asks for the
     same level by name -- as its own background job and through the MCP/GPT facade's
     job (synchronously it is refused). Every worker gets the same engine mode and
-    settings. (docs/plans/MCP_CHUNK_AND_VARIANT_LEVELS_PLAN.md, section 3.)"""
+    settings."""
     body = {'query': WORD, 'search_mode': mode}
 
     async def driver(a, b):
@@ -494,7 +494,7 @@ def _restore_history(user, query):
 
 
 def test_a_restored_history_entry_does_not_take_the_shown_searchs_settings(server):
-    """GitHub review (Codex, 2026-10-07): restoring an old history entry that kept
+    """Restoring an old history entry that kept
     its rows left the variant settings of the search shown before it, so a search
     within the restored rows recorded -- and would replay -- its first step with
     those (here Maximum). Their settings are unknown: none are recorded, and a
@@ -654,7 +654,7 @@ def test_request_settings_reject_unknown_names_and_bound_values():
 
 
 def test_website_defaults_are_the_eleven_server_pairs_with_one_change_for_short_words():
-    """The website defaults the owner ruled (2026-09-28): the server file's eleven
+    """The website defaults: the server file's eleven
     custom pairs, Aggressive off (short words get one change), Basic = 30 pairs."""
     from web.variant_preferences import WEBSITE_DEFAULTS
     pairs = WEBSITE_DEFAULTS['custom_variants']
@@ -691,7 +691,7 @@ def test_parallels_fingerprint_keeps_old_identities_and_tells_preferences_apart(
 
 
 def test_a_preference_the_engine_does_not_read_is_not_part_of_the_search():
-    """GitHub review (Codex, 2026-10-07): the letter-level search reads none of the
+    """The letter-level search reads none of the
     visitor's preferences, Lab only its minimum score, and Exact mode no variant
     preference -- two such searches differing only there are the same search, so
     same-search export recovery keeps their richer rows."""

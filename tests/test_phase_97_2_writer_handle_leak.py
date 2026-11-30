@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Phase 97.2 R97.2-A + R97.2-B — rebuild_main_index_atomic must NOT leak writer lock.
+"""rebuild_main_index_atomic must NOT leak writer lock.
 
-REVISED per REVIEWS.md Codex HIGH #1: original test asserted only
+An earlier version of this test asserted only
 `_writer is not None` which passes for the wrong reason. New version forces a
 contended-writer scenario by explicitly closing _writer and re-acquiring a fresh
 writer — this is the ONLY check that proves the rebuild released the lock.
@@ -21,7 +21,7 @@ from tests.test_scan_run_id import (  # noqa: E402
 
 
 def test_rebuild_does_not_leak_writer_lock(tmp_path):
-    """RED before R97.2-A + R97.2-B; GREEN after (deterministic contended check)."""
+    """The rebuild releases the writer lock (deterministic contended check)."""
     indexer = _make_indexer(tmp_path)
     try:
         _add_doc_via_writer(indexer, "run_x", "LOCAL_X_P1", "hello")
@@ -78,9 +78,9 @@ def test_rebuild_does_not_leak_writer_lock(tmp_path):
 
 
 def test_rebuild_main_index_atomic_has_no_del_fresh_handles():
-    """Static AST/substring guard (REVIEWS.md Codex HIGH #1): the deprecated
+    """Static AST/substring guard: the deprecated
     `del fresh_writer` / `del fresh_index` patterns are absent from
-    shared/local_indexer.py. Mirrors the Phase 87 static AST guard pattern in
+    shared/local_indexer.py. Mirrors the static AST guard pattern in
     `tests/test_no_raw_storage_access.py`.
     """
     import shared.local_indexer as li_module
@@ -88,10 +88,10 @@ def test_rebuild_main_index_atomic_has_no_del_fresh_handles():
     with open(src_path, "r", encoding="utf-8") as fh:
         source = fh.read()
     # Substring check is sufficient — these patterns only ever appeared in
-    # the rebuild_main_index_atomic swap region per CONTEXT.md §canonical_refs.
+    # the rebuild_main_index_atomic swap region.
     assert "del fresh_writer" not in source, (
-        "del fresh_writer must be removed (R97.2-B uses null + gc.collect instead)"
+        "del fresh_writer must be removed (null + gc.collect is used instead)"
     )
     assert "del fresh_index" not in source, (
-        "del fresh_index must be removed (R97.2-B uses null + gc.collect instead)"
+        "del fresh_index must be removed (null + gc.collect is used instead)"
     )

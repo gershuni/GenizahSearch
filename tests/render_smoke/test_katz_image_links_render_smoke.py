@@ -47,7 +47,7 @@ def test_halper_77_opens_penn_and_switches_the_same_verso(metadata_only, row_has
         await _wait_until(lambda: verso_scan in _viewer_image_html(user))
         image = _viewer_image_html(user)
         assert verso_scan in image
-        # Its NLI fallback goes by the scan's place (page 0), not by a cached id (Codex on #169).
+        # Its NLI fallback goes by the scan's place (page 0), not by a cached id.
         assert 'data-nli-fl' not in image and f"handleImageError(this, '{sid}', 0," in image
         if metadata_only:
             assert (page.p_num, page.current_idx, page.total_pages, page.folio_label) == (2, 2, 2, '1v')

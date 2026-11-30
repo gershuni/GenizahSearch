@@ -61,7 +61,7 @@ def reveal_local_file(filepath: str | None) -> bool:
     # "documented" combined single-argument form (`/select,<path>`) BREAKS for
     # any path containing spaces — subprocess quotes the whole token as
     # "/select,C:\path with spaces\file", which Explorer cannot parse, so it
-    # silently opens "My Documents" instead of selecting the file (UAT-confirmed
+    # silently opens "My Documents" instead of selecting the file (a confirmed
     # regression, v7.16). The separate-argument form is the one that actually
     # works on Windows. explorer.exe returns exit code 1 even on success, so do
     # not check it. (Bare "explorer" resolves from System32 via PATH.)

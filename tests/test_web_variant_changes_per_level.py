@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Website: Num Changes (x1-x3) is kept per variant level, and the API pins it.
 
-Owner ruling 2026-09-28: Basic x1, Extended and Maximum x2 by default; the one
+Basic x1, Extended and Maximum x2 by default; the one
 value saved before levels had their own seeds Extended and Maximum only;
 Responsa (and composition, Joins) run with Basic's; the API runs variants and
 Responsa at x1 and fuzzy at x2. Drives the real /search and /api/search with
@@ -102,8 +102,8 @@ def test_the_api_runs_variants_at_x1_and_fuzzy_at_x2(server):  # noqa: F811 (the
 
 
 def test_composition_runs_at_basics_value_at_every_level(server):  # noqa: F811 (the imported fixture)
-    """/parallels searches at the chosen level's pairs but Basic's x1-x3 (owner
-    ruling K-20): Basic x1 / Extended x3 sends composition at Extended with x1."""
+    """/parallels searches at the chosen level's pairs but Basic's x1-x3:
+    Basic x1 / Extended x3 sends composition at Extended with x1."""
     from nicegui import events, ui
     from shared.search_engine import SearchEngine
     from tests.test_web_variant_settings_per_visitor import FakeSearchEngine
@@ -141,7 +141,7 @@ def test_composition_runs_at_basics_value_at_every_level(server):  # noqa: F811 
 
 def test_the_parallels_num_changes_control_is_basics_at_every_level(server):  # noqa: F811 (the imported fixture)
     """The /parallels Num Changes control is Basic's x1-x3 (composition runs with it at
-    every level, owner ruling K-20): edited while Extended is selected, it changes Basic
+    every level): edited while Extended is selected, it changes Basic
     in this visitor's table and leaves Extended and Maximum as they were."""
     import asyncio
 

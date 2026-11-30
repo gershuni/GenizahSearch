@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 92.1 READER-05 behavioral regression tests.
+"""Behavioral regression tests.
 
 Each migrated reader, when called with an auth_session present in storage,
 MUST build an authenticated client via the same code path get_user_client()
@@ -55,7 +55,7 @@ def _install_common_stubs(mod, monkeypatch):
     fake_client.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value = fake_response
     monkeypatch.setattr(mod, 'create_client', lambda *args, **kwargs: fake_client)
 
-    # Reviews L1 (2026-05-17): get_client must be a MagicMock(return_value=anon_sentinel)
+    # get_client must be a MagicMock(return_value=anon_sentinel)
     # so the negative control can assert it WAS called (proving anon fallback fired).
     anon_sentinel = MagicMock(name='anonymous_singleton')
     # Configure the anon sentinel to also support the same chain so anonymous reads
@@ -90,7 +90,7 @@ def test_reader_builds_authenticated_client_when_logged_in(reader_name, reader_a
 
     assert apply_mock.call_count == 1, (
         "Reader %r did NOT invoke _apply_user_auth_to_client -- it is still "
-        "using the anonymous singleton. Phase 92.1 READER-01 regression: "
+        "using the anonymous singleton. Regression: "
         "RLS-`TO authenticated` SELECT policy will return 0 rows for logged-in user. "
         "calls=%r" % (reader_name, apply_mock.mock_calls)
     )
@@ -117,7 +117,7 @@ def test_reader_falls_back_to_anonymous_when_no_auth_session(monkeypatch):
         "get_user_client() must short-circuit to get_client() when no auth_session. "
         "calls=%r" % apply_mock.mock_calls
     )
-    # Reviews L1 (2026-05-17): assert the anon fallback was ACTUALLY taken, not merely
+    # Assert the anon fallback was ACTUALLY taken, not merely
     # that auth wasn't applied. A reader that crashed before the fallback would also have
     # apply_mock.call_count == 0; this stronger assertion proves get_client() was invoked.
     assert get_client_mock.called is True, (

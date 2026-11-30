@@ -64,9 +64,9 @@ def test_every_shown_string_has_its_hebrew():
     missing = sorted(t for t in shown if not TRANSLATIONS.get(t))
     assert not missing, missing
     assert TRANSLATIONS[CONSTANTS["STATUS_NOTE"]] == "פוענח אוטומטית מתוך קובצי ה-PDF ולא נבדק. פתחו את הקישור כדי לוודא", \
-        "the owner's wording, 2026-11-07"
-    assert TRANSLATIONS[DICTS["VIA_LABELS"]["stem"]] == "נמצא לפי צורת הבסיס", "the owner's wording: not a stem"
-    approved = {  # the expression search's strings, approved by the owner as drafted, 2026-11-08
+        "the approved wording"
+    assert TRANSLATIONS[DICTS["VIA_LABELS"]["stem"]] == "נמצא לפי צורת הבסיס", "the approved wording: not a stem"
+    approved = {  # the expression search's strings
         "NOTHING_TOGETHER": "המילים לא נמצאו יחד במילון.",
         "GAP_LABEL": "מילים מותרות בין מילה למילה",
         "MATCHED_LABEL": "המילים שנמצאו",
@@ -88,7 +88,7 @@ def test_the_panel_the_page_and_the_startup_give_friedman_its_tab():
     assert "friedman_service.answer(word, gap=dict_gap['value'], stems=stems, before=before, after=after, ordered=dict_ordered['value'])" in DICT_SRC
     assert "get_friedman_service" in MAIN_SRC and "Friedman's dictionary not served" in MAIN_SRC
     assert PANEL_SRC.index("tabs.append(FRIEDMAN_TAB)") < PANEL_SRC.index("tabs.append(LANE_TAB)"), \
-        "Friedman's tab beside Blau's, before Lane's (owner, 2026-11-08)"
+        "Friedman's tab beside Blau's, before Lane's"
     from web.components.blau_panel import BLAU_TAB, FRIEDMAN_TAB, LANE_TAB, pick_tab
     assert pick_tab([BLAU_TAB, FRIEDMAN_TAB, LANE_TAB], {BLAU_TAB: False, FRIEDMAN_TAB: True, LANE_TAB: True}) == FRIEDMAN_TAB
 

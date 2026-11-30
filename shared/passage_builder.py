@@ -616,8 +616,8 @@ def build_index(records: Iterable, index_dir: str, *,
             raise IndexFormatError(f'unknown construction {construction!r}')
         require_little_endian()
         os.makedirs(index_dir, exist_ok=True)
-        # Preflight FIRST, invalidate second (PR #324 round 3). The first version
-        # of this ordering removed the manifest and then ran the free-space check,
+        # Preflight FIRST, invalidate second.
+        # The reverse order removes the manifest and then runs the free-space check,
         # so a failed preflight -- which touches nothing -- still left a perfectly
         # good existing index unopenable. A refusal to start must leave the world
         # exactly as it found it.

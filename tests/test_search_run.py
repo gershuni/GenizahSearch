@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """GS-14: Stop, New, a new search and Close never wait for the search worker, and
-never terminate it (desktop/search_run.py; owner ruling D1, "detach").
+never terminate it (desktop/search_run.py; "detach").
 
 Stop asks the worker to stop and lets it finish in the background: what it found
 so far still arrives as partial results. New and a new search over a running one
@@ -143,7 +143,7 @@ def test_a_new_run_discards_the_running_one_without_waiting():
 
 @pytest.mark.parametrize('still_running', [True, False], ids=['running', 'already_ended'])
 def test_what_the_old_run_already_queued_is_dropped_when_a_new_run_starts(still_running):
-    """Codex on #147: a disconnect does not reach a delivery Qt has already queued, and a
+    """A disconnect does not reach a delivery Qt has already queued, and a
     run that has just ended is not disconnected at all. Freeing the slot moves the run's
     generation on, so the queued results and error are dropped on arrival."""
     old = _Worker()
@@ -179,7 +179,7 @@ def test_the_index_install_waits_for_a_stopped_search():
     assert 'search' not in w._index_readers_busy()
 
 
-# -- the Search press (Codex on #147) -------------------------------------------
+# -- the Search press -------------------------------------------
 
 VARIANTS = 1    # the mode combo's row
 

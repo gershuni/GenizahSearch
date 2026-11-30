@@ -1,5 +1,4 @@
-"""The word-gap limit (docs/plans/DESKTOP_NATIVE_MATCHING_PLAN.md §3.6, owner ruling
-2026-10-12): at most MAX_WORD_GAP in the regular modes, which can match natively;
+"""The word-gap limit: at most MAX_WORD_GAP in the regular modes, which can match natively;
 no policy limit in Responsa and Regex, which keep the interruptible route -- only
 re's own repeat-count ceiling, rejected with a message instead of an OverflowError.
 """
@@ -48,7 +47,7 @@ def test_responsa_keeps_any_gap():
 
 
 @pytest.mark.parametrize('mode, options', [
-    ('literal', {'responsa_mode': True}),   # the request-level Responsa gap (Codex, PR #395)
+    ('literal', {'responsa_mode': True}),   # the request-level Responsa gap
     ('Regex', None),
     ('variants', None),
 ])

@@ -113,7 +113,7 @@ def test_db(tmp_path):
         cam_rows,
     )
 
-    # Create manchester_luna table (Phase 34)
+    # Create manchester_luna table
     conn.execute("""
         CREATE TABLE manchester_luna (
             image_source_name TEXT PRIMARY KEY,
@@ -129,7 +129,7 @@ def test_db(tmp_path):
         ],
     )
 
-    # Create jts_dpul table (Phase 34)
+    # Create jts_dpul table
     conn.execute("""
         CREATE TABLE jts_dpul (
             shelfmark TEXT PRIMARY KEY,
@@ -149,7 +149,7 @@ def test_db(tmp_path):
         ],
     )
 
-    # Additional test data for Phase 33 metadata enrichment tests
+    # Additional test data for metadata enrichment tests
     # A005: IsNotGenizah='True', has CatalogEntry and CollectionName/OBBox/OBVolume/OBFolio
     conn.execute(
         "INSERT INTO nli_images VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -1094,7 +1094,7 @@ def test_all_methods_return_empty_when_unavailable():
     assert svc.get_part_of("x") == []
     assert svc.get_see_references("x") == []
     assert svc.get_bifolio_partners("x") == []
-    # Phase 33 metadata enrichment methods
+    # Metadata enrichment methods
     assert svc.get_catalog_entry("x") is None
     assert svc.get_collection_storage("x") is None
     # Manchester and JTS methods
@@ -1217,7 +1217,7 @@ class TestFolioSideResolver:
     def ts_ns_158_112_svc(self, tmp_path):
         """Bare-schema SQLite fixture: 14 nli_images rows for T-S NS 158.112.
 
-        Plan Task 1 Step 0 verified: NliCrossrefService.__init__ only
+        Verified: NliCrossrefService.__init__ only
         opens the file; is_available() returns True for a bare schema
         with empty `meta` and a populated `nli_images` table. If that
         changes in future, seed ('version','0.0.0-test') into meta here.
@@ -1344,7 +1344,7 @@ class TestClassifyCambridgeAlignment:
     """Per-position alignment verdict for CUL Cambridge manuscripts.
 
     Covers the three real-world verdicts and edge cases surfaced by
-    Codex review 2026-04-21:
+    review:
 
     - ``aligned / ok``          — CUDL positions match NLI folio order
     - ``misaligned / count_mismatch``       — e.g. T-S NS 158.112 (14 NLI vs 12 CUDL)
@@ -1456,7 +1456,7 @@ class TestClassifyCambridgeAlignment:
     def test_misaligned_position_mismatch_or_2245(self, aligned_svc):
         """Or.2245 pattern: same count but position 2 diverges.
 
-        Codex's bounded live sample found Or.2245 (sys_id 990001332980205171)
+        A bounded live sample found Or.2245 (sys_id 990001332980205171)
         has 42 NLI rows vs 42 CUDL canvases but position 2 is NLI=2r /
         CUDL=1v. Reduced to 6 rows for the fixture: CUDL has a leading
         binding duplicate.

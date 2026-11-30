@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The "Matched in" result filter (the owner, 2026-11-29): a chip beside the other result
+"""The "Matched in" result filter: a chip beside the other result
 filters (Domains, Prints, PGP, Scholarly transcriptions, library) that keeps only the results
 that matched in a given kind of text -- automatic, scholarly or translation
 (shared.editions_search.matched_in / matched_kinds / offers_matched_in, already covered by
@@ -150,7 +150,7 @@ ROWS = [
 def _answer_with_grouped_rows(srv, monkeypatch, rows=None):
     """The search's rows come back exactly as given (already "grouped": members + sources), as
     the real editions search would group them -- the chooser's own scholarly-transcription
-    check is stubbed out (never used by this filter: Codex review of PR #22's pattern, reused
+    check is stubbed out (never used by this filter; the same stub is reused
     here so no real sidecar is read)."""
     from concurrent.futures import Future
 
@@ -186,7 +186,7 @@ _MODE_LABELS = {'all': 'All', 'automatic': 'Automatic transcription',
 
 
 def _label_matches(text, base):
-    """*text* is *base* itself, or *base* with a count appended (owner, 2026-11-29: "Automatic
+    """*text* is *base* itself, or *base* with a count appended (e.g. "Automatic
     transcription (2)"): a menu item is found by its bare label either way."""
     text = str(text)
     return text == base or text.startswith(base + ' (')
@@ -278,7 +278,7 @@ def test_the_chip_filters_by_kind_and_the_count_line_names_it(server, monkeypatc
 
 
 def test_reset_filters_clears_the_matched_in_chip(server, monkeypatch):  # noqa: F811
-    """Reset filters (owner, 2026-11-16) clears the "Matched in" choice along with the others,
+    """Reset filters clears the "Matched in" choice along with the others,
     stored key included, and shows every row again."""
     _answer_with_grouped_rows(server, monkeypatch)
     seen = {}
@@ -304,7 +304,7 @@ def test_reset_filters_clears_the_matched_in_chip(server, monkeypatch):  # noqa:
     assert seen['after'][1:] == ('Matched in', 'all'), seen
 
 
-# --- the menu's own counts (owner, 2026-11-29) -------------------------------------------
+# --- the menu's own counts -------------------------------------------
 
 def _menu_item_texts(user):
     """{bare_label: shown_text} for every item in the chip's menu: a count, when shown, is
@@ -323,7 +323,7 @@ def _menu_item_texts(user):
 
 
 def test_the_menu_shows_each_kinds_count(server, monkeypatch):  # noqa: F811
-    """Every option but All shows how many results it would leave (owner, 2026-11-29): no
+    """Every option but All shows how many results it would leave: no
     enrichment needed for "Matched in" (unlike Prints/PGP/Scholarly), so the counts are there
     the moment the chip is -- r1+r3 matched automatically, r3 in a scholarly edition, r2 in a
     translation (ROWS)."""

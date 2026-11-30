@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: /browse carries the phone layout's controls (owner, 2026-10-22).
+"""Render-smoke: /browse carries the phone layout's controls.
 
 The long header-card and control-bar buttons fold to their icons on a phone
 through ``browse-icon-collapse`` (text kept in the tree, named by aria-label,
@@ -21,9 +21,9 @@ from tests.render_smoke.test_browse_button_icons_render_smoke import (
     _run_browse,
 )
 
-# View All keeps its words on a phone now ("All pages", browse-icon-wide: owner, 2026-11-23);
+# View All keeps its words on a phone now ("All pages", browse-icon-wide);
 # tests/render_smoke/test_browse_phone_top_render_smoke.py.
-# The green card's are short (owner, 2026-11-23): "Parallels Search", "Metadata" (whose name says the
+# The green card's are short: "Parallels Search", "Metadata" (whose name says the
 # action, "Show Metadata": tests/render_smoke/test_browse_phone_top_render_smoke.py).
 FOLDING = ('Parallels Search', 'Edit', 'Send Comment')
 

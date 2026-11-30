@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Admin suppression of individual computed identifications (Phase 136).
+"""Admin suppression of individual computed identifications.
 
 WHY THIS EXISTS
 ---------------
-Owner ruling, 2026-08-06: a clearly-wrong row must come off the live beta
+A clearly-wrong row must come off the live beta
 immediately, without a long process. This is that mechanism, and it is
 deliberately the smallest thing that does the job: a list of identification ids,
 an admin-only ✕ that adds one, and a filter that drops them from the query.
@@ -20,7 +20,7 @@ outside the verified bytes, and is passed INTO the query at request time.
 
 WHY THE COUNTS FOLLOW
 ---------------------
-Owner ruling: suppressed rows come out of the totals too, not just the list. The
+Suppressed rows come out of the totals too, not just the list. The
 id set is handed to ``shared.discovery_service._build_findings_filter``, so it
 lands in the SQL ``WHERE`` -- and ``total``, the pager and every facet count are
 built from that one predicate, so all three drop by exactly what was hidden.
@@ -29,16 +29,16 @@ the reader is not being shown, which is the defect CLAUDE.md names for a capped
 total: "a capped total reported as exact is a correctness defect".
 
 The LAUNCH HEADLINE figures deliberately do NOT move. They are corpus figures on
-ruling U's fixed basis, read by a separate query, and a corpus figure that tracked
-an admin's hide list would stop being a corpus figure. Owner confirmed.
+a fixed basis, read by a separate query, and a corpus figure that tracked
+an admin's hide list would stop being a corpus figure.
 
 FAIL OPEN
 ---------
 If the Supabase read fails, this returns an EMPTY set -- i.e. everything is
-shown. Owner-confirmed, and the opposite is defensible, so the reasoning is
+shown. The opposite is defensible, so the reasoning is
 recorded: the alternative is that a Supabase hiccup blanks the entire findings
 page for every reader, which is a far worse failure than briefly showing one row
-the owner wanted hidden. This is a cosmetic takedown list, not a security
+an admin wanted hidden. This is a cosmetic takedown list, not a security
 boundary. What IS a security boundary is the RLS policy on the table: a non-admin
 cannot insert, whatever the UI shows them.
 """
@@ -62,7 +62,7 @@ TABLE = "discovery_suppressed"
 #: cache this would put a Supabase round trip on the critical path of every
 #: interaction, on a server with ONE uvicorn worker.
 #:
-#: 30s rather than a longer TTL because the owner's workflow is to click ✕ and
+#: 30s rather than a longer TTL because an admin's workflow is to click ✕ and
 #: check that the row is gone: a stale window measured in minutes would look like the button did
 #: not work. `invalidate()` is called on every write, so the reader who clicked
 #: sees the change immediately and 30s only bounds how long ANOTHER visitor's
@@ -229,8 +229,7 @@ def cached_ids() -> Optional[FrozenSet[str]]:
     critical path of every filter change and page turn, on a server with ONE
     uvicorn worker.
 
-    A PEEK ALONE IS NOT ENOUGH, and an earlier revision of this docstring claimed
-    otherwise (Codex re-review, 2026-08-07). The cache is warmed only by a page
+    A PEEK ALONE IS NOT ENOUGH. The cache is warmed only by a page
     load and by a local write, so once its TTL expires a long-open page's peek
     returns `None` indefinitely and the page keeps a list that can no longer
     change. `cache_needs_refresh()` above is the other half: the page dispatches a
@@ -256,7 +255,7 @@ def suppress(identification_id: str, client: Any = None) -> bool:
     """Hide one identification. Returns whether it is now hidden.
 
     ``client`` IS EFFECTIVELY REQUIRED, and passing it is the whole fix for a real
-    defect this shipped with (owner report, 2026-08-07: *"new row violates
+    defect this shipped with (the error was *"new row violates
     row-level security policy"*).
 
     THE TRAP, in full, because I documented it three lines away and then walked

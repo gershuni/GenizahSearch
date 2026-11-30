@@ -1,6 +1,6 @@
 """import_pgp_sections.py --execute must exit non-zero when any update fails.
 
-refresh_pgp_data.ps1 stops only on a non-zero exit. On 2026-11-26 one update raised
+refresh_pgp_data.ps1 stops only on a non-zero exit. When one update raised
 (a dropped connection), the script printed "1 errors during update", exited 0, and the
 refresh went on to export a sidecar with that row's sections stale.
 """
@@ -93,7 +93,7 @@ def test_a_dropped_connection_is_retried_once(monkeypatch, tmp_path, capsys):
 
 
 def test_an_update_that_matched_no_row_is_a_failure(monkeypatch, tmp_path, capsys):
-    """PostgREST returns success with no rows for a missing or RLS-hidden row (Codex, #149)."""
+    """PostgREST returns success with no rows for a missing or RLS-hidden row."""
     mod = _load()
     code, _ = _run_main(mod, monkeypatch, tmp_path, fail_ids=set(), no_row_ids={3})
     assert code == 1

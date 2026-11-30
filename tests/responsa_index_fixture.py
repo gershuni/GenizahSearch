@@ -1,6 +1,6 @@
 """A small corpus built by the real Indexer, as format 2 (the seam index and the
-reversed-words field, Responsa plan §6.1) and as format 1 (neither: every index before
-Phase 2). Not a test module; the Phase 3 tests import it.
+reversed-words field) and as format 1 (neither: every index before
+format 2 existed). Not a test module; the tests import it.
 
 Each corpus is (V0.8 pages, V0.7 pages), every page ``(sys_id, IE, page number, text)``,
 written as the corpus files are and indexed by ``Indexer.create_index``, so the page

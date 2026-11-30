@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 96-09 iteration 4 (Codex prescription): targeted tests for the
+"""Targeted tests for the
 six-item one-commit fix.
 
 Verification gates (per objective):
@@ -65,7 +65,7 @@ def _make_engine(sys_id="97000000010001", pages=None):
 def test_unknown_p_num_returns_none():
     """Gate a/d: typing a p_num not in the index returns None (not page 1).
 
-    Codex Item 5: 'If target p_num=N is not in the sorted page list, return
+    'If target p_num=N is not in the sorted page list, return
     None. Do NOT fall back to page 1.'
     """
     engine, sid = _make_engine()
@@ -159,11 +159,11 @@ def test_current_idx_is_ordinal_not_p_num():
 
 
 # ---------------------------------------------------------------------------
-# Browse i18n (Codex C): translation keys must exist
+# Browse i18n: translation keys must exist
 # ---------------------------------------------------------------------------
 
 def test_chunk_key_in_translations():
-    """Codex C: 'Chunk' must be in genizah_translations for Browse i18n."""
+    """'Chunk' must be in genizah_translations for Browse i18n."""
     try:
         from shared.genizah_translations import TRANSLATIONS
     except ImportError:
@@ -175,7 +175,7 @@ def test_chunk_key_in_translations():
 
 
 def test_per_page_key_in_translations():
-    """Codex C: 'Per page' must be in genizah_translations for view-toggle label."""
+    """'Per page' must be in genizah_translations for view-toggle label."""
     try:
         from shared.genizah_translations import TRANSLATIONS
     except ImportError:

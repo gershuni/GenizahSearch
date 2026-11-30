@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Phase 94 smoke verification round 2 (2026-05-21) regression suite.
+"""Export workbook regression suite.
 
-Pins the round-2 fixes:
+Pins these behaviors:
 
 1. Main sheet renamed 'Genizah Results' -> 'Search Results' (EN) /
    'תוצאות גניזה' -> 'תוצאות חיפוש' (HE).
@@ -27,8 +27,8 @@ import pytest
 
 
 # ---------------------------------------------------------------------------
-# Shared fixtures (kept minimal; the wave-3 / wave-4 test files have richer
-# fixtures — this file only needs the round-2 behaviors)
+# Shared fixtures (kept minimal; other test files have richer
+# fixtures — this file only needs the behaviors below)
 # ---------------------------------------------------------------------------
 
 
@@ -164,7 +164,7 @@ def test_main_sheet_named_search_results_he_desktop(stub_dossier):
     assert 'תוצאות גניזה' not in wb.sheetnames
 
 
-def test_sheet_titles_module_exports_round2_strings():
+def test_sheet_titles_module_exports_strings():
     from shared.export_dossier import sheet_titles
     assert sheet_titles('en')['main'] == 'Search Results'
     assert sheet_titles('he')['main'] == 'תוצאות חיפוש'
@@ -516,7 +516,7 @@ def test_domain_map_none_falls_through_to_english_web(stub_dossier):
 
 
 # ===========================================================================
-# Hebrew labels — pin the exact strings from the user's round-2 brief
+# Hebrew labels — pin the exact strings
 # ===========================================================================
 
 
@@ -527,7 +527,7 @@ def test_hebrew_label_search_query():
 
 def test_hebrew_label_search_mode():
     from shared.export_dossier import search_meta_labels
-    # Smoke round 3 (2026-05-21): realigned to 'מצב חיפוש' to match the
+    # Realigned to 'מצב חיפוש' to match the
     # existing tr() entry in genizah_translations.py.
     assert search_meta_labels('he')['search_mode'] == 'מצב חיפוש'
 
@@ -559,7 +559,7 @@ def test_hebrew_label_result_count():
 
 def test_hebrew_label_visit_link():
     from shared.export_dossier import search_meta_labels
-    # Smoke round 3 (2026-05-21): renamed from 'בקרו ב-GenizahSearch.com'
+    # Renamed from 'בקרו ב-GenizahSearch.com'
     # to 'אתר הגניזה של דיקטה' (EN parallel: 'Visit GenizahSearch.com'
     # → 'Dicta Genizah Search').
     assert search_meta_labels('he')['visit_link_label'] == 'אתר הגניזה של דיקטה'
@@ -567,13 +567,13 @@ def test_hebrew_label_visit_link():
 
 def test_english_label_visit_link():
     from shared.export_dossier import search_meta_labels
-    # Smoke round 3 (2026-05-21): renamed from 'Visit GenizahSearch.com'
+    # Renamed from 'Visit GenizahSearch.com'
     # to 'Dicta Genizah Search'.
     assert search_meta_labels('en')['visit_link_label'] == 'Dicta Genizah Search'
 
 
 # ===========================================================================
-# Smoke round 3 (2026-05-21): credit lines bilingual + Creator attribution
+# Credit lines bilingual + Creator attribution
 # ===========================================================================
 
 
@@ -692,7 +692,7 @@ def test_update_search_export_enrichment_patches_domain_name_map(stub_user_stora
 
 
 # ===========================================================================
-# Smoke round 4 (2026-05-21): Manuscripts-sheet URL cells are clickable
+# Manuscripts-sheet URL cells are clickable
 # ===========================================================================
 
 
@@ -794,7 +794,7 @@ def test_manuscript_url_column_indices_constant():
 
 
 # ===========================================================================
-# Smoke round 5 (2026-05-21): Domains list dedupes when one sys_id has
+# Domains list dedupes when one sys_id has
 # multiple FJMS rows for the same domain (e.g. 'Arabic Tafsir' × 7).
 # ===========================================================================
 
@@ -892,7 +892,7 @@ def test_desktop_on_domain_enrichment_dedupe_logic():
 
 
 # ===========================================================================
-# Smoke round 6 (2026-05-21): Image/Page numeric values are written as int
+# Image/Page numeric values are written as int
 # so Excel does not flag "Number stored as text".
 # ===========================================================================
 
@@ -955,7 +955,7 @@ def test_coerce_img_page_float_stays_string():
 
 
 # ===========================================================================
-# Phase 94.1 (2026-05-21): per-folio Image URL replaces the empty IIIF
+# Per-folio Image URL replaces the empty IIIF
 # Manifest column. Helper resolves to genizahsearch.com proxy endpoints.
 # ===========================================================================
 
@@ -1050,7 +1050,7 @@ def test_image_url_column_index_constant():
 
 
 def test_build_image_url_synthetic_sys_id_returns_empty():
-    # Synthetic sys_ids (Phase 53 metadata-only manuscripts) have no NLI
+    # Synthetic sys_ids (metadata-only manuscripts) have no NLI
     # image; the cell stays empty rather than emitting a broken link.
     from shared.export_dossier import build_image_url_for_row
     from shared.synthetic_sys_id import is_synthetic_sys_id

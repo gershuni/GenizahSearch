@@ -33,12 +33,12 @@ class SafeRotatingFileHandler(RotatingFileHandler):
                 raise
 import json
 
-# Phase 123: LIBRARY_CODES_HE retained on the compat facade (GUARD-04). It is now
+# LIBRARY_CODES_HE is retained on the compat facade. It is now
 # consumed only inside shared/ (browse_map_utils), but was importable from
 # genizah_core at v8.2.x, so the re-export is preserved for zero behavior change.
 from shared.genizah_translations import TRANSLATIONS, LIBRARY_CODES_HE  # noqa: F401
 
-# Phase 98 D-03 + D-22 + D-23: shared NLI circuit breaker (replaces the
+# Shared NLI circuit breaker (replaces the
 # class-attribute breaker that used to live on MetadataManager). Module-level
 # import (parallel to the stdlib/requests block above) so the migration is
 # grep-visible and so the aliased names match the original class-method
@@ -51,22 +51,22 @@ from shared.nli_circuit_breaker import (  # noqa: F401
     NLI_IIIF_READ_TIMEOUT,
     NLI_MARC_READ_TIMEOUT,
 )
-# Phase 122: Config extracted to shared/config.py — permanent compat facade (v8.3.0)
+# Config extracted to shared/config.py — permanent compat facade
 from shared.config import Config  # noqa: F401
 from shared.atomic_io import read_bytes, write_bytes_atomic
-# Phase 123: browse_map_utils extracted — permanent compat facade (v8.3.0)
+# browse_map_utils extracted — permanent compat facade
 from shared.browse_map_utils import (  # noqa: F401
     LIBRARY_CODES, normalize_shelfmark, natural_sort_key,
     get_library_display, dedupe_browse_map,
     _get_library_prefix_aliases, _strip_library_prefix,
     _load_ie_volume_map, _extract_ie_from_header, _repair_missing_ie_pages,
 )
-# Phase 123: text_normalize extracted — permanent compat facade (v8.3.0)
+# text_normalize extracted — permanent compat facade
 from shared.text_normalize import NIKUD_PATTERN, strip_nikud  # noqa: F401
 from shared.text_normalize import COMBINING_DIACRITICALS_PATTERN, strip_search_diacritics  # noqa: F401
-# Phase 123: variants extracted — permanent compat facade (v8.3.0)
+# variants extracted — permanent compat facade
 from shared.variants import VariantManager  # noqa: F401
-# Phase 123: unified_variants pairs retained on the compat facade (GUARD-04).
+# unified_variants pairs retained on the compat facade.
 # VariantManager moved to shared/variants.py (which imports UNIFIED_VARIANT_PAIRS
 # itself); these names were importable from genizah_core at v8.2.x, so the
 # try/except re-export is preserved verbatim for zero behavior change.
@@ -75,7 +75,7 @@ try:
 except ImportError:
     UNIFIED_VARIANT_PAIRS = []
     def get_top_pairs(n): return []
-# Phase 123: responsa extracted — permanent compat facade (v8.3.0)
+# responsa extracted — permanent compat facade
 from shared.responsa import (  # noqa: F401
     GRAMMATICAL_PREFIXES, GRAMMATICAL_SUFFIXES,
     _SOFIT_TO_NORMAL, _GAP_TOKEN_RE, _LINE_GAP_TOKEN_RE,
@@ -86,13 +86,13 @@ from shared.responsa import (  # noqa: F401
     _expand_inline_alternation, _count_expanded_terms, _apply_explosion_guard,
     _has_line_break_syntax, LineGroup, _parse_line_break_query,
 )
-# Phase 123: codicological extracted — permanent compat facade (v8.3.0)
+# codicological extracted — permanent compat facade
 from shared.codicological import CodicologicalManager  # noqa: F401
-# Phase 123: joins_manager extracted — permanent compat facade (v8.3.0)
+# joins_manager extracted — permanent compat facade
 from shared.joins_manager import JoinsManager  # noqa: F401
-# Phase 123: lists_manager extracted — permanent compat facade (v8.3.0)
+# lists_manager extracted — permanent compat facade
 from shared.lists_manager import ListsManager  # noqa: F401
-# Phase 124: metadata_manager extracted — permanent compat facade (v8.3.0)
+# metadata_manager extracted — permanent compat facade
 from shared.metadata_manager import (  # noqa: F401
     _NLI_CACHE_MAX_ENTRIES,
     _BoundedLRUCache,
@@ -104,7 +104,7 @@ from shared.metadata_manager import (  # noqa: F401
     _get_fjms_service,
     _parse_cudl_label,
 )
-# Phase 124: indexer extracted — permanent compat facade (v8.3.0)
+# indexer extracted — permanent compat facade
 from shared.indexer import Indexer  # noqa: F401
 
 
@@ -125,7 +125,7 @@ STANDARD_HEBREW_DIST = {
     'צ': 0.8, 'ץ': 0.4, 'ף': 0.3, 'ך': 0.3, 'ם': 2.5, 'ן': 1.0
 }
 
-# NIKUD_PATTERN, strip_nikud moved to shared/text_normalize.py (Phase 123). Re-exported above.
+# NIKUD_PATTERN, strip_nikud moved to shared/text_normalize.py. Re-exported above.
 
 # --- Responsa Search Constants ---
 # Hebrew grammatical prefixes for # expansion (~25 entries)
@@ -396,17 +396,17 @@ try:
 except ImportError:
     raise ImportError("Tantivy library missing. Please install it.")
 
-# Phase 125: lab_settings extracted — permanent compat facade (v8.3.0)
+# lab_settings extracted — permanent compat facade
 from shared.lab_settings import LabSettings  # noqa: F401
 
 
-# Phase 125: lab_engine extracted — permanent compat facade (v8.3.0)
+# lab_engine extracted — permanent compat facade
 from shared.lab_engine import LabEngine  # noqa: F401
 
 # LIBRARY_CODES, normalize_shelfmark, natural_sort_key, get_library_display,
 # _get_library_prefix_aliases, _strip_library_prefix, _load_ie_volume_map,
 # _extract_ie_from_header, _repair_missing_ie_pages, dedupe_browse_map
-# — all moved to shared/browse_map_utils.py (Phase 123). Re-exported above.
+# — all moved to shared/browse_map_utils.py. Re-exported above.
 
 
 
@@ -455,9 +455,9 @@ def resolve_volume_suffix(sys_id, ie_id):
 
 
 # ==============================================================================
-#  METADATA MANAGER (moved to shared/metadata_manager.py — Phase 124)
+#  METADATA MANAGER (moved to shared/metadata_manager.py)
 # ==============================================================================
-# Re-exported from genizah_core via the Phase 124 compat shim (import block above):
+# Re-exported from genizah_core via the compat shim (import block above):
 # _NLI_CACHE_MAX_ENTRIES, _BoundedLRUCache, MARC_FUTURE_TIMEOUT, NLI_IIIF_FUTURE_TIMEOUT,
 # EXTERNAL_IIIF_HTTP_TIMEOUT, MetadataManager, _get_crossref_service, _get_fjms_service,
 # _parse_cudl_label.  (_CUDL_LABEL_RE, the bridge-warning helpers, and the private service
@@ -631,7 +631,7 @@ except ImportError:
 
 
 
-# Phase 125: search_engine extracted — permanent compat facade (v8.3.0)
+# search_engine extracted — permanent compat facade
 from shared.search_engine import (  # noqa: F401
     # SearchEngine class
     SearchEngine,
@@ -642,7 +642,7 @@ from shared.search_engine import (  # noqa: F401
     _add_bracket_variants,
     _query_has_brackets,
     _strip_brackets,
-    # SEED-006 compat gate helpers
+    # compat gate helpers
     _index_has_field,
     content_search_staleness_messages,
     MARK_TOLERANT_INSERTER,

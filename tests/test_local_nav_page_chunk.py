@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 96 NEW-2: LOCAL navigation primitive + View-All separator tests.
-
-Implementation plan: 96-03-PLAN.md (engine primitive), 96-08-PLAN.md (UI wiring).
+"""LOCAL navigation primitive + View-All separator tests.
 """
 import pytest
 from unittest.mock import MagicMock, patch
@@ -43,12 +41,11 @@ def _make_engine_with_local_pages(sys_id="97000000010001", pages=None):
 
 
 def test_next_page():
-    """NEW-2: get_local_browse_page(sys_id, p_num=1, next_prev=1) returns page 2."""
+    """get_local_browse_page(sys_id, p_num=1, next_prev=1) returns page 2."""
     engine, sid = _make_engine_with_local_pages()
-    # Phase 96 NEW-2 shipped in plan 96-03 (closed 2026-05-24).
-    # BLOCKER 5 audit (96-09): skip converted to positive assertion.
+    # Positive assertion (not a skip).
     assert hasattr(engine, "get_local_browse_page"), (
-        "Phase 96 NEW-2 regression: get_local_browse_page missing from SearchEngine"
+        "Regression: get_local_browse_page missing from SearchEngine"
     )
     res = engine.get_local_browse_page(sid, p_num=1, next_prev=1)
     assert res is not None
@@ -57,13 +54,12 @@ def test_next_page():
 
 
 def test_no_wrap_at_boundary():
-    """NEW-2 D-12: get_local_browse_page returns None at end-of-file
+    """get_local_browse_page returns None at end-of-file
     (no wrap, buttons disabled)."""
     engine, sid = _make_engine_with_local_pages()
-    # Phase 96 NEW-2 shipped in plan 96-03 (closed 2026-05-24).
-    # BLOCKER 5 audit (96-09): skip converted to positive assertion.
+    # Positive assertion (not a skip).
     assert hasattr(engine, "get_local_browse_page"), (
-        "Phase 96 NEW-2 regression: get_local_browse_page missing from SearchEngine"
+        "Regression: get_local_browse_page missing from SearchEngine"
     )
     res_end = engine.get_local_browse_page(sid, p_num=3, next_prev=1)
     res_start = engine.get_local_browse_page(sid, p_num=1, next_prev=-1)
@@ -72,9 +68,8 @@ def test_no_wrap_at_boundary():
 
 
 def test_view_all_separators():
-    """NEW-2 D-14: View-All aggregates all pages with '-- page N --' separators."""
-    # Phase 96 NEW-2 View-All helper shipped in plan 96-08 (closed 2026-05-24).
-    # BLOCKER 5 audit (96-09): skip converted to direct import.
+    """View-All aggregates all pages with '-- page N --' separators."""
+    # Direct import (not a skip).
     from genizah_app import _aggregate_local_pages_with_separators as agg
     out = agg([(1, "alpha"), (2, "beta"), (3, "gamma")], is_pdf=True)
     assert "alpha" in out and "beta" in out and "gamma" in out
@@ -83,9 +78,8 @@ def test_view_all_separators():
 
 
 def test_format_aware_label():
-    """NEW-2 D-12: PDF gets 'page' label, DOCX/TXT gets 'chunk' label."""
-    # Phase 96 NEW-2 View-All helper shipped in plan 96-08 (closed 2026-05-24).
-    # BLOCKER 5 audit (96-09): skip converted to direct import.
+    """PDF gets 'page' label, DOCX/TXT gets 'chunk' label."""
+    # Direct import (not a skip).
     from genizah_app import _aggregate_local_pages_with_separators as agg
     pdf_out = agg([(1, "a"), (2, "b")], is_pdf=True)
     chunk_out = agg([(1, "a"), (2, "b")], is_pdf=False)

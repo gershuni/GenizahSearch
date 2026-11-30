@@ -312,7 +312,7 @@ class TestOnImageLoadFailedAutoFallback:
 
 
 # ---------------------------------------------------------------------------
-# 2026-09-07: the NLI copies of Bodleian-held images stopped being delivered
+# The NLI copies of Bodleian-held images stopped being delivered
 # (IIIF 500 / Rosetta stream 401 / Rosetta thumbnail = a generic 94x73
 # placeholder PNG), so the Oxford->NLI fallback itself now fails -- and the
 # notice strip was English-only in the Hebrew UI.
@@ -435,7 +435,7 @@ class TestOxfordNoticeWhenNliCannotHelp:
         w.images_ext[w.current_idx]['url'] = OXFORD_URL
 
         # tr(): CURRENT_LANG is whatever this machine's desktop config says
-        # (Hebrew on the owner's), so compare against the translated strings.
+        # (Hebrew on a Hebrew-configured machine), so compare against the translated strings.
         from genizah_core import tr
 
         w._on_image_load_failed(w._load_generation)   # Oxford fails -> NLI

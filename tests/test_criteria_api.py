@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """filters.criteria on /api/search and /api/parallels, the older keys read as
-criteria, and GET /api/criteria (PR 2 of docs/plans/CATALOGUE_CRITERIA_PLAN.md,
-§6.4).
+criteria, and GET /api/criteria.
 
 Drives the real endpoints over the real FjmsService and the criteria fixture
 sidecar (tests/criteria_sidecar.py), with only the searcher stubbed, so what is
@@ -170,7 +169,7 @@ def test_dates_are_the_period_span_overlap(client, searcher, svc):
     {'materials': ['Paper'], 'criteria': {'material': {'values': ['Vellum']}}},
     {'date_from': 1000, 'criteria': {'period': {'max': 1200}}},
     {'date_to': 1100, 'criteria': {'period': {'not_recorded': True}}},
-    # An entry that asks nothing still says which of the two the caller meant (Codex).
+    # An entry that asks nothing still says which of the two the caller meant.
     {'date_from': 1000, 'criteria': {'period': {}}},
     {'materials': ['Paper'], 'criteria': {'material': {'values': []}}},
 ])
@@ -203,9 +202,9 @@ def test_legacy_helpers():
     ({'attributes': {'values': ['gilded']}}, 'invalid_request'),
     ({'style': {'values': ['square']}}, 'unresolvable_filter_value'),  # values are exact
     ({'material': {'values': ['Vellum'], 'source': 'measured'}}, 'unresolvable_filter_value'),
-    # Nothing recorded at all: every value is unknown -- a 400, not a 503 (Codex).
+    # Nothing recorded at all: every value is unknown -- a 400, not a 503.
     ({'alphabet': {'values': ['Latin']}}, 'unresolvable_filter_value'),
-    # Attributes are checked too: only those present are listed (Codex).
+    # Attributes are checked too: only those present are listed.
     ({'attributes': {'values': ['autograph']}}, 'unresolvable_filter_value'),
 ])
 def test_malformed_or_unknown_criteria_are_400(client, searcher, svc, criteria, code):
@@ -225,7 +224,7 @@ def test_an_unknown_value_names_its_source_and_where_to_look(client, searcher, s
 
 def test_values_are_checked_against_the_corpus_as_listed(client, searcher, svc):
     """Validation and GET /api/criteria agree: a value no corpus manuscript has
-    is not listed, and is refused (Codex: validation had no universe)."""
+    is not listed, and is refused."""
     from web.state import state
     state.meta_mgr = _meta(lambda timeout=30.0: UNIVERSE - {A})
     listed = {v['value'] for v in _criterion(client.get('/api/criteria').json(), 'style')['values']}
@@ -236,7 +235,7 @@ def test_values_are_checked_against_the_corpus_as_listed(client, searcher, svc):
 
 def test_nothing_recorded_is_an_unknown_value_not_an_outage(svc, monkeypatch):
     """An empty value list read from the file is an answer: the value is
-    unknown (400), not 503 (Codex). With the corpus every recordable list
+    unknown (400), not 503. With the corpus every recordable list
     holds "_none", so only a list with nothing at all shows it."""
     from shared.api_errors import APIError
     monkeypatch.setattr(svc, 'get_criterion_values', lambda key, universe=None, source='either': [])
@@ -285,7 +284,7 @@ def _unloaded(timeout=30.0):
 @pytest.mark.parametrize('meta', [_meta(_unloaded), None])
 @pytest.mark.parametrize('filters', [
     {'criteria': {'region': {'values': ['Oriental'], 'mode': 'except'}}},
-    # Every criterion: the API never answers one catalogue-wide (Codex, round 2).
+    # Every criterion: the API never answers one catalogue-wide.
     {'criteria': {'style': {'values': ['Square']}}},
     {'criteria': {'lines': {'min': 20}}},
     {'materials': ['Paper']},

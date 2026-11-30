@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """/puzzle "Add from List" shows a signed-in visitor's own lists and items.
 
-2026-10-20 (RLS-06). The picker offloaded ``get_user_lists`` and
+The picker offloaded ``get_user_lists`` and
 ``get_list_items`` with ``run.io_bound`` and no client. The worker has no
 NiceGUI request, so ``get_user_client()`` there returned the anonymous
 singleton, the owner-only tables answered ``[]``, and every signed-in visitor
@@ -164,7 +164,7 @@ def test_add_from_list_shows_the_signed_in_visitors_lists_and_items(role_clients
 
 
 def test_a_pick_after_an_account_switch_reads_nothing(role_clients):
-    """Codex 2026-10-21 (P1): the picker kept the client it opened with, so a
+    """The picker kept the client it opened with, so a
     pick after signing out and in as someone else (another tab) read the first
     account's private items with its still-valid token. The account is checked
     again on each pick."""

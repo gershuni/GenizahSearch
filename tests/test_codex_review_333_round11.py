@@ -1,13 +1,13 @@
-"""Regressions for the two Codex findings in round 11 on PR #333 (2026-09-02).
+"""Regressions for two review findings.
 
-P2 `desktop/widgets/__init__.py` + `viewers.py` — round 10 correctly stopped
+`desktop/widgets/__init__.py` + `viewers.py` — the earlier change correctly stopped
 restoring a stale index after navigation, which exposed the mapper on the RETURN
 path: NLI's per-part list carries FL-only labels, so leaving it has no folio or
 side signal and index 0 mapped proportionally to Oxford image 0 instead of folio
 27a. The destination's last folio is now an anchor; the current image only picks
 recto/verso.
 
-P2 `web/pages/search_results.py` — Advanced View's Next/Previous re-renders the
+`web/pages/search_results.py` — Advanced View's Next/Previous re-renders the
 SAME result object, so `snippet` keeps describing the original hit page. Its
 phrase was reused on every folio visited afterwards.
 """

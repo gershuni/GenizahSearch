@@ -1,18 +1,18 @@
-"""Phase 98 — Shared NLI circuit breaker (module-level singleton).
+"""Shared NLI circuit breaker (module-level singleton).
 
 Trips after N consecutive failures across ANY NLI call site; short-circuits
-further calls for `NLI_CIRCUIT_WINDOW` seconds. Process-local (D-05).
+further calls for `NLI_CIRCUIT_WINDOW` seconds. Process-local.
 
 Decisions encoded:
-- D-01: single global "NLI" breaker key (not per-host)
-- D-02: shared global state across all call sites
-- D-03: module-level singleton with threading.Lock-guarded state
-- D-04: time.monotonic() (NEVER time.time())
-- D-06: Timeout / ConnectionError / 5xx / 429 trip the breaker
-- D-07: 404 and empty-manifest do NOT trip (caller responsibility)
-- D-08: record_success resets counter
-- D-09: env-driven thresholds + read timeouts
-- D-24/D-25: fire-and-forget PostHog telemetry on state transitions
+- single global "NLI" breaker key (not per-host)
+- shared global state across all call sites
+- module-level singleton with threading.Lock-guarded state
+- time.monotonic() (NEVER time.time())
+- Timeout / ConnectionError / 5xx / 429 trip the breaker
+- 404 and empty-manifest do NOT trip (caller responsibility)
+- record_success resets counter
+- env-driven thresholds + read timeouts
+- fire-and-forget PostHog telemetry on state transitions
 
 Auto-recovery semantics (RESEARCH Open Question 2):
 - When `_open_until` elapses WITHOUT explicit record_success, the counter is
@@ -54,7 +54,7 @@ from typing import Literal
 logger = logging.getLogger(__name__)
 
 # -----------------------------------------------------------------------------
-# Env-driven configuration (D-09). Read at module import. max(1, ...) defends
+# Env-driven configuration. Read at module import. max(1, ...) defends
 # against malformed values per V5 input validation (Security Domain).
 # -----------------------------------------------------------------------------
 NLI_CIRCUIT_THRESHOLD = max(1, int(os.environ.get('NLI_CIRCUIT_THRESHOLD', '3')))
@@ -69,14 +69,14 @@ NLI_IMAGE_READ_TIMEOUT = max(1, int(os.environ.get('NLI_IMAGE_READ_TIMEOUT', '5'
 NLI_CONNECT_TIMEOUT = max(1, int(os.environ.get('NLI_CONNECT_TIMEOUT', '3')))
 
 # -----------------------------------------------------------------------------
-# Locked module-level state. Per D-03, this is a process-local singleton.
+# Locked module-level state. This is a process-local singleton.
 # -----------------------------------------------------------------------------
 _lock = threading.Lock()
 _consecutive_failures = 0
-_open_until = 0.0  # monotonic timestamp (D-04)
+_open_until = 0.0  # monotonic timestamp
 _opened_at = 0.0   # monotonic timestamp at the moment of opening (for downtime telemetry)
 
-# Type alias for failure-typing per D-06
+# Type alias for failure-typing
 FailureType = Literal['timeout', 'connection_error', '5xx', '429']
 
 
@@ -94,7 +94,7 @@ def is_open() -> bool:
 
 
 def record_failure(failure_type: FailureType, path: str) -> None:
-    """Count an NLI failure. Trips the breaker when threshold reached. D-06.
+    """Count an NLI failure. Trips the breaker when threshold reached.
 
     Args:
         failure_type: one of 'timeout' | 'connection_error' | '5xx' | '429'
@@ -125,7 +125,7 @@ def record_failure(failure_type: FailureType, path: str) -> None:
 
 
 def record_success(path: str = '') -> None:
-    """Reset the consecutive-failure counter on any successful NLI fetch. D-08.
+    """Reset the consecutive-failure counter on any successful NLI fetch.
 
     Side effects:
         - Sets `_consecutive_failures = 0`, `_open_until = 0.0`, `_opened_at = 0.0`
@@ -177,8 +177,8 @@ def _reset_for_tests() -> None:
 
 
 # -----------------------------------------------------------------------------
-# Telemetry — D-24, D-25. NEVER raises into caller; logs at DEBUG on failure.
-# Imports the shared posthog_server module (Plan 98-01) — NOT web/analytics.
+# Telemetry. NEVER raises into caller; logs at DEBUG on failure.
+# Imports the shared posthog_server module — NOT web/analytics.
 # -----------------------------------------------------------------------------
 def _safe_emit_opened(failures: int, path: str, failure_type: str) -> None:
     try:

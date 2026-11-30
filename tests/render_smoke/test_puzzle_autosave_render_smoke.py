@@ -454,7 +454,7 @@ def test_the_shelfs_handoff_joins_the_canvas_up_to_its_room(offline, canvas_scri
 
 
 def test_a_fragment_already_on_the_canvas_takes_no_room_from_the_handoff(offline, canvas_scripts, monkeypatch):
-    """Codex on the round-3 web PR: a canvas of 29 handed [A, X, Y] where A's first folio is already
+    """A canvas of 29 handed [A, X, Y] where A's first folio is already
     on it. A is drawn again in its place, free; X takes the last place; Y is left out and said."""
     import web.pages.puzzle as puzzle_page
     from web.joins_lab_storage import PUZZLE_STAGING_SOURCE_SHELF, stage_fragments_for_puzzle
@@ -487,7 +487,7 @@ def test_a_fragment_already_on_the_canvas_takes_no_room_from_the_handoff(offline
 
 
 def test_a_fragment_without_an_image_leaves_its_place_to_the_next(offline, canvas_scripts, monkeypatch):
-    """Codex on #88: a canvas of 29 handed [N, X] where N has no image: X takes the place N left
+    """A canvas of 29 handed [N, X] where N has no image: X takes the place N left
     (the hand-off was cut to the room before any lookup, and X was never tried)."""
     import web.pages.puzzle as puzzle_page
     from web.joins_lab_storage import PUZZLE_STAGING_SOURCE_SHELF, stage_fragments_for_puzzle
@@ -518,7 +518,7 @@ def test_a_fragment_without_an_image_leaves_its_place_to_the_next(offline, canva
 
 
 def test_an_image_that_fails_while_the_canvas_is_full_frees_its_place(offline, canvas_scripts, monkeypatch):
-    """Codex on #88: a canvas of 29 handed [A, B]; A takes the last place, but its image fails. B
+    """A canvas of 29 handed [A, B]; A takes the last place, but its image fails. B
     waits for A's answer instead of being turned away, and takes the place A left."""
     import web.pages.puzzle as puzzle_page
     from web.joins_lab_storage import PUZZLE_STAGING_SOURCE_SHELF, stage_fragments_for_puzzle

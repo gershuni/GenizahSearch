@@ -1,25 +1,24 @@
-"""81A — search_mode x responsa_options x invalid-combination matrix.
+"""search_mode x responsa_options x invalid-combination matrix.
 
-Per D-12, this NEW file owns the matrix tests for the v7.10 API contract.
-The existing tests/test_search_api.py is being rewritten in-place by Plan 04
-to migrate Phase 78 hardening tests from the old `mode` field to `search_mode`;
-this file owns the new contract surface tests (Sections 1-7 below).
+This file owns the matrix tests for the v7.10 API contract.
+The hardening tests are in tests/test_search_api.py;
+this file owns the contract surface tests (the sections below).
 
-Regex is intentionally absent from the v7.10 enum (D-09 — deferred to v7.11).
+Regex is intentionally absent from the v7.10 enum (deferred to v7.11).
 The 6 valid search_mode values are: exact, variants, responsa, title, shelfmark, fuzzy.
 
 Sections:
-    1. search_mode value coverage (AC2; two layers — stub + real-index)
-    2. responsa_options flag effect (AC3)
-    3. Invalid combination matrix (AC4)
-    4. Bounds — query/limit (AC5)
-    5. Hard cutover for old `mode` field (AC1, D-13)
-    6. Request-echo correctness (AC6)
-    7. PostHog properties (D-08 / Codex MEDIUM-3)
+    1. search_mode value coverage (two layers — stub + real-index)
+    2. responsa_options flag effect
+    3. Invalid combination matrix
+    4. Bounds — query/limit
+    5. Hard cutover for old `mode` field
+    6. Request-echo correctness
+    7. PostHog properties
 
 All Pydantic constraint failures (e.g. limit out of range, Literal enum
 violation, extra='forbid' rejection) return HTTP 400 with
-`code='invalid_request'` per the Phase 78 envelope wrapper at
+`code='invalid_request'` per the envelope wrapper at
 web/api_hardening.py:326. NOT 422.
 """
 
@@ -32,7 +31,7 @@ from fastapi.testclient import TestClient
 
 
 # ---------------------------------------------------------------------------
-# Module imports — these symbols MUST exist after Plans 01-03.
+# Module imports — these symbols MUST exist.
 # ---------------------------------------------------------------------------
 
 from web.search_api import (  # noqa: E402
@@ -56,7 +55,7 @@ BACKGROUND_MODES = ['variants_extended']
 # mode run without it, and tests/test_catalog_text_api.py covers it.
 SERVED_WHERE_AVAILABLE_MODES = ['catalog']
 
-# Concrete fixture queries per AC2 — picked so a real Tantivy index would
+# Concrete fixture queries — picked so a real Tantivy index would
 # return ≥1 result. Layer-2 tests are skipped in environments without an
 # index (most CI runs).
 QUERIES_PER_MODE = {
@@ -70,7 +69,7 @@ QUERIES_PER_MODE = {
 }
 
 # Internal `mode` argument to SearchEngine.execute_search per
-# _SEARCH_MODE_TO_INTERNAL (Plan 01 Blocker-2 fix).
+# _SEARCH_MODE_TO_INTERNAL.
 EXPECTED_INTERNAL_MODE = {
     'exact': 'exact',
     'variants': 'variants',
@@ -82,7 +81,7 @@ EXPECTED_INTERNAL_MODE = {
     'catalog': 'Catalog',
 }
 
-# What the engine runs. 2026-10-21 (owner decision): API 'exact' is the website's
+# What the engine runs. API 'exact' is the website's
 # whole-word Exact, the engine's 'literal'; the table above (and so the response's
 # `mode`) still says 'exact'.
 EXPECTED_ENGINE_MODE = {**EXPECTED_INTERNAL_MODE, 'exact': 'literal'}
@@ -117,7 +116,7 @@ class StubSearcher:
         self.cascade_message: Optional[str] = None
 
     def execute_search(self, **kwargs) -> list:
-        # Record what the handler passed. Critical args for AC2/AC3:
+        # Record what the handler passed. Critical args:
         # `mode` (translated internal mode) and `responsa_options` dict.
         self.calls.append(kwargs)
         if self.cascade_message is not None:
@@ -131,7 +130,7 @@ class StubSearcher:
 
 @pytest.fixture(autouse=True)
 def _drain_thread_locals():
-    """T-81A05-01: drain both thread-local cascade channels before AND after
+    """Drain both thread-local cascade channels before AND after
     each test so monkeypatched stubs don't leak across tests on the same
     worker thread."""
     from genizah_core import (
@@ -156,7 +155,7 @@ def _silence_posthog(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _reset_rate_limiter():
-    """Clean rate-limiter and daily-budget state per test (R2-#2 pattern)."""
+    """Clean rate-limiter and daily-budget state per test."""
     from web.search_api import _rate_limiter, _daily_budget
     _rate_limiter.reset_for_tests()
     _daily_budget.reset_for_tests()
@@ -167,7 +166,7 @@ def _reset_rate_limiter():
 
 @pytest.fixture(autouse=True)
 def _reset_heavy_semaphore():
-    """P9X: reset the heavy-mode (and, since 2026-11-03, the interactive-mode)
+    """Reset the heavy-mode (and the interactive-mode)
     concurrency semaphores to their default sizes before and after each test
     so tests do not share state through the module-level singletons."""
     from web.search_api import (
@@ -189,7 +188,7 @@ def stub_searcher(monkeypatch):
     state.searcher again shares the one undo stack, which unwinds in order.
     The autouse fixtures above create monkeypatch BEFORE this fixture, so its
     undo ran after a save/restore teardown and put the stub back on the
-    shared state for the rest of the process (2026-10-22: the next file's
+    shared state for the rest of the process (the next file's
     browse core timeout widened to the warm-up budget, since
     GenizahService.is_warm() is False while a searcher is set)."""
     from web.state import state
@@ -270,7 +269,7 @@ def _post_search(client, **body):
 
 
 # ---------------------------------------------------------------------------
-# Section 1 — search_mode value coverage (AC2)
+# Section 1 — search_mode value coverage
 #   Layer 1: deterministic stub-searcher tests (always run).
 #   Layer 2: real-index integration tests (skipif no index).
 # ---------------------------------------------------------------------------
@@ -287,7 +286,7 @@ def test_search_mode_engine_receives_translated_internal_mode(client, stub_searc
 
 
 def test_exact_runs_whole_word_and_still_answers_exact(client, stub_searcher):
-    """2026-10-21 (owner decision): API 'exact' runs the engine's whole-word
+    """API 'exact' runs the engine's whole-word
     'literal' -- the website's Exact: no match inside a longer word, page-break
     crossings found -- while every field a caller reads still says 'exact'."""
     r = _post_search(client, query='ברכת המזון', search_mode='exact')
@@ -299,14 +298,14 @@ def test_exact_runs_whole_word_and_still_answers_exact(client, stub_searcher):
 
 
 def test_search_mode_exact_vs_variants_behavioral_difference(client, stub_searcher):
-    """LAYER 1 / Blocker-2: exact and variants produce DIFFERENT internal
+    """LAYER 1: exact and variants produce DIFFERENT internal
     `mode` args (NOT both collapsed to 'text'). The two API values exercise
     distinct variant tiers in var_mgr.get_variants(term, mode)."""
     r1 = _post_search(client, query='ברכת המזון', search_mode='exact')
     r2 = _post_search(client, query='ברכת המזון', search_mode='variants')
     assert r1.status_code == 200 and r2.status_code == 200
     assert len(stub_searcher.calls) == 2
-    assert stub_searcher.calls[0]['mode'] == 'literal'  # whole-word Exact (2026-10-21)
+    assert stub_searcher.calls[0]['mode'] == 'literal'  # whole-word Exact
     assert stub_searcher.calls[1]['mode'] == 'variants'
     assert stub_searcher.calls[0]['mode'] != stub_searcher.calls[1]['mode']
 
@@ -400,7 +399,7 @@ def test_search_mode_real_index_returns_at_least_one_result(search_mode, real_we
 
 
 # ---------------------------------------------------------------------------
-# Section 2 — responsa_options flag effect (AC3)
+# Section 2 — responsa_options flag effect
 # ---------------------------------------------------------------------------
 
 def test_responsa_options_variants_passed_to_engine(client, stub_searcher):
@@ -467,7 +466,7 @@ def test_responsa_options_bidirectional_passed_to_engine(client, stub_searcher):
 
 
 # ---------------------------------------------------------------------------
-# Section 3 — Invalid combination matrix (AC4)
+# Section 3 — Invalid combination matrix
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize('mode', ['exact', 'variants', 'title', 'shelfmark'])
@@ -504,9 +503,9 @@ def test_gap_zero_with_metadata_mode_legal(client, stub_searcher, mode):
     assert r.status_code == 200, r.text
 
 
-# The word-gap limit (docs/plans/DESKTOP_NATIVE_MATCHING_PLAN.md 3.6, gate 10): every text
+# The word-gap limit: every text
 # mode but responsa is capped at MAX_WORD_GAP; responsa's [N] tokens take any gap. Regex is
-# not an API search_mode (D-09), so there is no regex row: the cap covers all four of
+# not an API search_mode, so there is no regex row: the cap covers all four of
 # these, and `variants_extended` is only reachable as a background job.
 GAP_CAPPED_MODES = ['exact', 'variants', 'variants_extended', 'fuzzy']
 
@@ -574,8 +573,8 @@ def test_gap_field_has_a_floor_and_no_ceiling_and_says_the_limit():
 
 
 def test_exact_descriptions_say_what_exact_matches():
-    """EXACT-2: the descriptions agents read say what 'exact' matches. Search
-    'exact' is whole words since 2026-10-21 (the website's Exact); the parallels
+    """The descriptions agents read say what 'exact' matches. Search
+    'exact' is whole words (the website's Exact); the parallels
     chunk mode is unchanged."""
     from web.search_api import ParallelsRequest
     s = SearchRequest.model_json_schema()['properties']['search_mode']['description']
@@ -597,7 +596,7 @@ def test_negative_gap_is_400(client, stub_searcher):
 def test_a_responsa_gap_over_the_re_ceiling_is_400_on_both_routes(client, stub_searcher, route):
     """Responsa is exempt from the policy limit, not from re's repeat ceiling:
     the engine refuses it, which was a 500 here and a failed job on the jobs
-    route (Codex, #395 round 2)."""
+    route."""
     r = client.post(route, json={'query': 'שאלה', 'search_mode': 'responsa', 'gap': 4294967295})
     assert r.status_code == 400, r.text
     assert r.json()['error']['code'] == 'invalid_request'
@@ -630,7 +629,7 @@ def test_gap_over_the_limit_is_400_on_the_job_route_too(client, stub_searcher):
 
 
 # ---------------------------------------------------------------------------
-# Section 4 — Bounds (AC5)
+# Section 4 — Bounds
 #   All Pydantic constraint failures route through web/api_hardening.py:326
 #   and return HTTP 400 + code='invalid_request'.
 # ---------------------------------------------------------------------------
@@ -654,7 +653,7 @@ def test_query_at_cap_legal(client, stub_searcher):
 
 @pytest.mark.parametrize('limit', [101, 200, 500])
 def test_limit_above_max_rejected(client, limit):
-    """P9X: limit > MAX_LIMIT (100) for exact mode returns 400.
+    """limit > MAX_LIMIT (100) for exact mode returns 400.
     The error code is now `limit_too_high` (handler enforced) for limits in
     [101, FUZZY_HARD_MAX=2000]; Pydantic still rejects > FUZZY_HARD_MAX=2000
     with `invalid_request`.  Non-fuzzy mode behavior (reject) is unchanged."""
@@ -665,7 +664,7 @@ def test_limit_above_max_rejected(client, limit):
 
 
 def test_limit_above_fuzzy_hard_max_rejected_by_pydantic(client):
-    """P9X: limit > FUZZY_HARD_MAX=2000 is still rejected by Pydantic (invalid_request)
+    """limit > FUZZY_HARD_MAX=2000 is still rejected by Pydantic (invalid_request)
     for all modes including fuzzy."""
     r = _post_search(client, query='x', search_mode='exact', limit=9999)
     assert r.status_code == 400, r.text
@@ -690,11 +689,11 @@ def test_limit_at_min_legal(client, stub_searcher):
 
 
 # ---------------------------------------------------------------------------
-# Section 5 — Hard cutover for old `mode` field (AC1, D-13)
+# Section 5 — Hard cutover for old `mode` field
 # ---------------------------------------------------------------------------
 
 def test_old_mode_field_rejected_with_helpful_message(client):
-    """D-13: payload using old `mode` returns 400 invalid_request with a
+    """Payload using old `mode` returns 400 invalid_request with a
     cutover hint that names BOTH the old and the new field."""
     r = client.post('/api/search', json={'query': 'x', 'mode': 'text'})
     assert r.status_code == 400, r.text
@@ -726,7 +725,7 @@ def test_responsa_options_extra_field_rejected(client):
 
 
 def test_responsa_options_variants_extended_rejected(client):
-    """variants_extended is deferred to v7.11 (RESCOPE §3.2). v7.10
+    """variants_extended is deferred to v7.11. v7.10
     ResponsaOptions rejects it via extra='forbid'."""
     r = _post_search(
         client, query='x', search_mode='responsa',
@@ -737,14 +736,14 @@ def test_responsa_options_variants_extended_rejected(client):
 
 
 def test_search_mode_regex_rejected(client):
-    """D-09: regex is NOT in the v7.10 enum. Pydantic Literal rejects it."""
+    """Regex is NOT in the v7.10 enum. Pydantic Literal rejects it."""
     r = _post_search(client, query='x', search_mode='regex')
     assert r.status_code == 400, r.text
     assert r.json()['error']['code'] == 'invalid_request'
 
 
 # ---------------------------------------------------------------------------
-# Section 6 — request-echo correctness (AC6)
+# Section 6 — request-echo correctness
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize('mode', SEARCH_MODES)
@@ -767,7 +766,7 @@ def test_request_echo_responsa_no_cascade_options_equal_effective(client, stub_s
 
 
 def test_request_echo_search_mode_never_downgraded(client, stub_searcher):
-    """D-04: even when the cascade fires, request.search_mode stays
+    """Even when the cascade fires, request.search_mode stays
     'responsa' verbatim (never silently downgraded)."""
     stub_searcher.cascade_message = 'Judeo-Arabic expansion disabled'
     stub_searcher.cascade_meta = {
@@ -835,7 +834,7 @@ def test_request_echo_filters_passthrough(client, stub_searcher, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Section 7 — PostHog properties (D-08 / Codex MEDIUM-3)
+# Section 7 — PostHog properties
 # ---------------------------------------------------------------------------
 
 def _props(event: dict) -> dict:
@@ -881,7 +880,7 @@ def test_posthog_event_carries_responsa_options_count_three_for_three_flags(
 def test_posthog_search_mode_value_present_on_invalid_combination(
     client, captured_events,
 ):
-    """Codex MEDIUM-3: cross-field rejection (raised by @model_validator)
+    """Cross-field rejection (raised by @model_validator)
     happens AFTER raw-body provisional capture, so search_mode_value is
     preserved in telemetry. The rejection itself surfaces as
     code='invalid_combination'."""
@@ -929,9 +928,9 @@ def test_posthog_event_search_mode_value_null_on_pydantic_rejection(
 def test_posthog_search_mode_value_null_on_unknown_enum_value(
     client, captured_events, bad_mode,
 ):
-    """81A D-08 contract: unknown enum values are STRUCTURAL rejections,
+    """Unknown enum values are STRUCTURAL rejections,
     not cross-field rejections. PostHog must NOT receive the raw string —
-    search_mode_value stays None. Codex review finding."""
+    search_mode_value stays None."""
     r = client.post('/api/search', json={'query': 'x', 'search_mode': bad_mode})
     assert r.status_code == 400, r.text
     assert len(captured_events) >= 1
@@ -956,17 +955,17 @@ def test_search_mode_to_internal_mapping_complete():
 
 
 def test_invalid_combination_code_registered():
-    """81A D-03: invalid_combination is in the canonical taxonomy."""
+    """invalid_combination is in the canonical taxonomy."""
     assert 'invalid_combination' in ERROR_CODES
 
 
 def test_max_limit_lowered_to_100():
-    """81A D-06: ceiling lowered from 200 (Phase 78) to 100."""
+    """The ceiling is 100."""
     assert MAX_LIMIT == 100
 
 
 # ---------------------------------------------------------------------------
-# Section 8 — Per-mode timeout ladder (P9X Task 1)
+# Section 8 — Per-mode timeout ladder
 # ---------------------------------------------------------------------------
 
 def test_heavy_search_busy_code_registered():
@@ -1167,7 +1166,7 @@ def test_exact_not_gated_by_heavy_semaphore(client, monkeypatch, stub_searcher):
 
 
 def test_heavy_slot_held_until_worker_completes(stub_meta_mgr, monkeypatch):
-    """REGRESSION (Codex HIGH): a heavy search that hits its timeout must KEEP
+    """REGRESSION: a heavy search that hits its timeout must KEEP
     its concurrency slot until the worker thread ACTUALLY finishes — not release
     it the moment asyncio.wait returns. Otherwise a 504'd search keeps occupying
     a threadpool worker while new heavy work is admitted past the budget,
@@ -1278,7 +1277,7 @@ def test_heavy_semaphore_resize_does_not_strand_held_slot(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Section 9 — Fuzzy result cap raise (P9X Task 2)
+# Section 9 — Fuzzy result cap raise
 # ---------------------------------------------------------------------------
 
 def test_fuzzy_limit_above_100_allowed(client, monkeypatch):
@@ -1383,7 +1382,7 @@ def test_max_limit_unchanged():
 
 
 # ---------------------------------------------------------------------------
-# Section 8 — Library filter (SEED-026, server-side)
+# Section 8 — Library filter (server-side)
 #   filters.library is an inclusion filter resolved to sys_ids and intersected
 #   into restrict_sys_ids BEFORE the result cap. Unknown codes -> 400.
 # ---------------------------------------------------------------------------
@@ -1425,7 +1424,7 @@ def test_library_filter_unknown_code_400(client, stub_searcher):
 
 def test_library_filter_extra_field_allowed_in_model(client, stub_searcher, monkeypatch):
     """filters.library is a recognized field (NOT rejected by extra='forbid').
-    Regression guard: before SEED-026 the contract doc advertised it but the
+    Regression guard: the contract doc advertised it but the
     model would 400 it as an unknown field."""
     from shared import fjms_service as fjms_module
     monkeypatch.setattr(fjms_module, 'validate_filter_values', lambda d, **kw: None)
@@ -1475,7 +1474,7 @@ def test_intersect_helper_intersects_with_existing_restrict(monkeypatch):
 
 @pytest.mark.parametrize('path', ['/api/search', '/api/search/jobs'])
 def test_the_maximum_level_is_not_offered(client, stub_searcher, path):
-    """Held (2026-10-11): on the real index Maximum overran the worker time limit and
+    """Held: on the real index Maximum overran the worker time limit and
     its workers were stopped by force, stalling every other search meanwhile."""
     with client:
         r = client.post(path, json={'query': 'ברכת המזון', 'search_mode': 'variants_maximum'})
@@ -1485,8 +1484,8 @@ def test_the_maximum_level_is_not_offered(client, stub_searcher, path):
 
 @pytest.mark.parametrize('search_mode', BACKGROUND_MODES)
 def test_a_synchronous_variant_level_is_refused_and_pointed_to_jobs(client, stub_searcher, search_mode):
-    """Measured 2026-10-11: Extended and Maximum outlast any synchronous ceiling (owner
-    decision: background jobs only). Refused before any search runs, naming the job route."""
+    """Measured 2026-10-11: Extended and Maximum outlast any synchronous ceiling:
+    background jobs only. Refused before any search runs, naming the job route."""
     r = _post_search(client, query=QUERIES_PER_MODE[search_mode], search_mode=search_mode)
     assert r.status_code == 400, r.text
     error = r.json()['error']
@@ -1537,7 +1536,7 @@ def test_the_heavy_budget_still_gates_basic_variants_and_fuzzy(client, stub_sear
 
 
 # ---------------------------------------------------------------------------
-# 2026-11-03 scrape limits, at the call sites: the per-address daily budget
+# Scrape limits, at the call sites: the per-address daily budget
 # (one bucket across search/browse/parallels) and the interactive concurrency
 # budget for synchronous non-heavy searches. Unit tests for DailyBudget are in
 # tests/test_api_hardening.py.
@@ -1653,9 +1652,8 @@ def test_interactive_slot_released_after_completed_search(client, stub_searcher,
 
 
 # ---------------------------------------------------------------------------
-# The engine builds only the rows a response returns (2026-11-25)
-#   docs/open_issues.d/2026-11-24-responsa-common-word-searches-slow.md: a Responsa
-#   search for a common word built all of its 50,000 rows, then the handler cut them to
+# The engine builds only the rows a response returns
+#   A Responsa search for a common word built all of its 50,000 rows, then the handler cut them to
 #   `limit`, and the request ran past its 30 s limit. The handler now passes its limit
 #   (execute_search's max_rows), and the engine counts the other rows on the first row.
 # ---------------------------------------------------------------------------

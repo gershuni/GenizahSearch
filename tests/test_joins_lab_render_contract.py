@@ -1,19 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Render-contract tests for Phase 119 web integration.
+"""Render-contract tests for the Joins Lab web integration.
 
 These tests catch API-signature drift between web/pages/joins_lab.py and
 web/components/candidate_grid.py WITHOUT requiring a live NiceGUI server.
 They use ``inspect.signature`` introspection to assert that:
 
-  - TriageState accepts the calling form used by the page (CR-01 class)
+  - TriageState accepts the calling form used by the page
   - The kwargs joins_lab.py passes to open_filter_dialog are a subset of its
-    real parameters (CR-02 class)
+    real parameters
   - Every kwarg joins_lab.py passes to Candidate(...) is a real Candidate field
-    (CR-03 class)
-  - compose() returns (None, None, None) — not None — so the guard in
-    run_cross_side_core safely tests ``b_query is None`` (CR-05 class)
 
-These tests would have caught every Phase 119 critical finding.
+  - compose() returns (None, None, None) — not None — so the guard in
+    run_cross_side_core safely tests ``b_query is None``
 
 Robustness notes:
   - No NiceGUI import needed; all checks are structural/introspective.
@@ -30,11 +28,11 @@ import pytest
 
 
 # ---------------------------------------------------------------------------
-# CR-01: TriageState constructor accepts an optional backing dict
+# TriageState constructor accepts an optional backing dict
 # ---------------------------------------------------------------------------
 
 class TestTriageStateConstructorContract:
-    """TriageState() must accept 0 or 1 positional/keyword args (CR-01)."""
+    """TriageState() must accept 0 or 1 positional/keyword args."""
 
     def test_no_args_still_works(self):
         """Existing tests call TriageState() — backward compat must be preserved."""
@@ -74,7 +72,7 @@ class TestTriageStateConstructorContract:
         from web.components.candidate_grid import TriageState
         sig = inspect.signature(TriageState.__init__)
         assert "backing" in sig.parameters, (
-            "TriageState.__init__ must accept a 'backing' keyword argument (CR-01)"
+            "TriageState.__init__ must accept a 'backing' keyword argument"
         )
 
     def test_backing_defaults_to_none(self):
@@ -89,11 +87,11 @@ class TestTriageStateConstructorContract:
 
 
 # ---------------------------------------------------------------------------
-# Round-5 (PST + bulk toolbar): source-contract guards
+# Results persistence + bulk toolbar: source-contract guards
 # ---------------------------------------------------------------------------
 
 class TestRound5SourceContract:
-    """Structural guards for the round-5 features (no live server needed):
+    """Structural guards for these features (no live server needed):
 
     1. Results persistence is wired (persist_results_snapshot called).
     2. Restore prefers the per-tab snapshot before re-running the search
@@ -110,7 +108,7 @@ class TestRound5SourceContract:
     def test_results_snapshot_persisted(self):
         src = self._page_source()
         assert 'persist_results_snapshot(' in src, (
-            'results must be persisted to the per-tab snapshot (round-5 PST)'
+            'results must be persisted to the per-tab snapshot'
         )
 
     def test_restore_prefers_snapshot_over_rerun(self):
@@ -126,7 +124,7 @@ class TestRound5SourceContract:
     def test_bulk_toolbar_wired(self):
         src = self._page_source()
         assert '_refresh_bulk_toolbar' in src, (
-            'the selection bulk-action toolbar must exist (round-5)'
+            'the selection bulk-action toolbar must exist'
         )
         assert "_bulk_bar_ref" in src, (
             'the bulk toolbar must be reachable via a late-bound ref'
@@ -138,7 +136,7 @@ class TestRound5SourceContract:
     def test_triage_change_callback_wired_for_persistence(self):
         """The grid + table must accept on_triage_change, and the page must pass it.
 
-        Regression guard for round-5: grid/table triage clicks mutated the triage
+        Regression guard: grid/table triage clicks mutated the triage
         dict locally but never called _persist_state, so Y/?/X verdicts were lost
         on a session restore.
         """
@@ -154,7 +152,7 @@ class TestRound5SourceContract:
         src = self._page_source()
         assert src.count('on_triage_change=') >= 2, (
             'joins_lab.py must pass on_triage_change to both the grid and table '
-            'so triage verdicts persist (round-5).'
+            'so triage verdicts persist.'
         )
 
     def test_restore_re_persists_state(self):
@@ -164,12 +162,12 @@ class TestRound5SourceContract:
         # Step 9b re-persist marker.
         assert 'Step 9b' in src or 'RE-PERSIST' in src, (
             'restore must re-persist the full state after load_anchor clobbers the '
-            'blob to anchor-only (round-5).'
+            'blob to anchor-only.'
         )
 
     def test_search_type_persisted_not_engine_mode(self):
         """_persist_state must persist the UI search_type, NOT get_mode() (engine
-        mode), else a Responsa search reopens as Exact (round-5)."""
+        mode), else a Responsa search reopens as Exact."""
         src = self._page_source()
         assert "builder_mode=ab_state.get('search_type'" in src, (
             "_persist_state must persist ab_state['search_type'] as builder_mode."
@@ -186,10 +184,10 @@ class TestRound5SourceContract:
         """single-line-mode query text must be persisted + restored (not hardcoded '')."""
         src = self._page_source()
         assert "single_text=ab_state.get('single_text'" in src, (
-            'joins_lab.py must persist the builder single_text (round-5).'
+            'joins_lab.py must persist the builder single_text.'
         )
         # The stored blob goes through web/joins_lab_link.share_inputs_from_full_state
-        # (shared with the shared-link path) and _apply_inputs since 2026-10-19.
+        # (shared with the shared-link path) and _apply_inputs.
         from web.joins_lab_link import share_inputs_from_full_state
         assert share_inputs_from_full_state({'single_text': 'שלום'})['b']['text'] == 'שלום', (
             'the stored single_text must come back, not be hardcoded "".'
@@ -201,23 +199,23 @@ class TestRound5SourceContract:
 
     def test_table_does_not_render_duplicate_bulk_buttons(self):
         """create_candidate_table must NOT bind on_add_to_puzzle / on_add_to_list
-        to a button (those moved to the page toolbar — round-5)."""
+        to a button (those moved to the page toolbar)."""
         import web.components.candidate_grid as cgrid
         table_src = inspect.getsource(cgrid.create_candidate_table)
         assert 'on_click=on_add_to_puzzle' not in table_src, (
             'Add-to-Puzzle must not be rendered inside the table bulk bar '
-            '(moved to the page toolbar for both views — round-5)'
+            '(moved to the page toolbar for both views)'
         )
         assert 'on_click=on_add_to_list' not in table_src, (
             'Add-to-List must not be rendered inside the table bulk bar '
-            '(moved to the page toolbar for both views — round-5)'
+            '(moved to the page toolbar for both views)'
         )
         # Add-as-Join STAYS in the table bulk bar (pairwise single-select).
         assert 'on_add_as_join' in table_src
 
 
 # ---------------------------------------------------------------------------
-# CR-02: open_filter_dialog call-site kwargs must match the real signature
+# open_filter_dialog call-site kwargs must match the real signature
 # ---------------------------------------------------------------------------
 
 class TestOpenFilterDialogCallSiteContract:
@@ -251,7 +249,7 @@ class TestOpenFilterDialogCallSiteContract:
         from web.components.candidate_grid import open_filter_dialog
         sig = inspect.signature(open_filter_dialog)
         assert "on_reset" in sig.parameters, (
-            "open_filter_dialog must have an 'on_reset' parameter (CR-02)"
+            "open_filter_dialog must have an 'on_reset' parameter"
         )
 
     def test_on_apply_is_a_required_parameter(self):
@@ -264,7 +262,7 @@ class TestOpenFilterDialogCallSiteContract:
 
     def test_no_candidates_param(self):
         """candidates= gave the dialog its Library/Domain options. Those filters moved
-        to the results toolbar (2026-10-19), which takes the list as all_candidates."""
+        to the results toolbar, which takes the list as all_candidates."""
         from web.components.candidate_grid import create_candidate_grid, open_filter_dialog
         assert "candidates" not in inspect.signature(open_filter_dialog).parameters
         assert "all_candidates" in inspect.signature(create_candidate_grid).parameters
@@ -274,12 +272,12 @@ class TestOpenFilterDialogCallSiteContract:
         from web.components.candidate_grid import open_filter_dialog
         sig = inspect.signature(open_filter_dialog)
         assert "anchor_sys_id" not in sig.parameters, (
-            "open_filter_dialog must NOT have 'anchor_sys_id' — spurious kwarg (CR-02)"
+            "open_filter_dialog must NOT have 'anchor_sys_id' — spurious kwarg"
         )
 
 
 # ---------------------------------------------------------------------------
-# CR-03: Candidate(**kwargs) — every kwarg must be a real dataclass field
+# Candidate(**kwargs) — every kwarg must be a real dataclass field
 # ---------------------------------------------------------------------------
 
 class TestCandidateConstructorContract:
@@ -287,7 +285,7 @@ class TestCandidateConstructorContract:
 
     The anchor Candidate is built as:
         Candidate(sys_id=, page=, uid=, volume_ie=, is_anchor_self=True)
-    after the CR-03 fix removed the spurious fl_id= kwarg.
+    with no spurious fl_id= kwarg.
     """
 
     # The kwargs joins_lab.py now passes (post-fix):
@@ -314,7 +312,7 @@ class TestCandidateConstructorContract:
         real_fields = frozenset(f.name for f in dataclasses.fields(Candidate))
         assert "fl_id" not in real_fields, (
             "Candidate must NOT have an fl_id field — the page was passing it "
-            "spuriously, causing TypeError on every Compare open (CR-03)"
+            "spuriously, causing TypeError on every Compare open"
         )
 
     def test_anchor_candidate_construction_succeeds(self):
@@ -345,7 +343,7 @@ class TestCandidateConstructorContract:
 
 
 # ---------------------------------------------------------------------------
-# CR-05: compose() returns 3-tuple with None first element (not None itself)
+# compose() returns 3-tuple with None first element (not None itself)
 # ---------------------------------------------------------------------------
 
 class TestComposeEmptyInputContract:
@@ -358,7 +356,7 @@ class TestComposeEmptyInputContract:
         result = compose(sq)
         assert result == (None, None, None), (
             "compose() must return (None, None, None) for all-whitespace input "
-            "so `b_query is None` guard in run_cross_side_core works (CR-05)"
+            "so `b_query is None` guard in run_cross_side_core works"
         )
 
     def test_return_is_iterable_3_tuple(self):
@@ -380,18 +378,18 @@ class TestComposeEmptyInputContract:
 
 
 # ---------------------------------------------------------------------------
-# CR-04: create_candidate_grid must NOT write to a module-global _card_refs
+# create_candidate_grid must NOT write to a module-global _card_refs
 # ---------------------------------------------------------------------------
 
 class TestCardRefsNotModuleGlobal:
-    """create_candidate_grid must not rely on a module-level _card_refs dict (CR-04)."""
+    """create_candidate_grid must not rely on a module-level _card_refs dict."""
 
     def test_no_module_level_card_refs(self):
-        """The module-level _card_refs dict must not exist after the CR-04 fix."""
+        """The module-level _card_refs dict must not exist."""
         import web.components.candidate_grid as cg_module
         assert not hasattr(cg_module, "_card_refs"), (
             "web.components.candidate_grid must NOT have a module-level '_card_refs' "
-            "dict after the CR-04 fix — it was a cross-user DOM ref leak"
+            "dict — it was a cross-user DOM ref leak"
         )
 
     def test_make_restyle_fn_is_exported(self):

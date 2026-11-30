@@ -45,7 +45,7 @@ class SearchRun:
     cutoff: Optional[dict] = None     # the run's cut-off signals, filled when the job ends
     # Searched within a scope its address does not carry (a search within, a visual-
     # similarity set): never followed by a page reached by Back -- that page could not
-    # rebuild the scope -- and its address is stamped only once it is saved (Codex, PR #436).
+    # rebuild the scope -- and its address is stamped only once it is saved.
     scoped: bool = False
     cancelled: bool = False           # Stop from any page following the run
     watchers: list = field(default_factory=list)   # search states shown this run's progress
@@ -64,7 +64,7 @@ class SearchRun:
         still runs, or it ended with a result that no page has saved yet (the page
         that started it is still finishing it, or died on its deleted elements) --
         following it then takes that result at once instead of searching again
-        (Codex, PR #436). Not a stopped run, nor one whose job failed."""
+        Not a stopped run, nor one whose job failed."""
         if self.done or self.cancelled or self.scoped:
             return False
         if self.job is None or not self.job.done():
@@ -118,8 +118,8 @@ def finish_run(browser_id: Optional[str], stamp: Optional[str], snapshot: dict) 
     run.done = True
     # Saved: what it kept for Back is the compact snapshot. The finished job still
     # holds the search's full rows (an asyncio.Task keeps its result) and the owner
-    # its page, so neither stays referenced here for the run's 30 minutes (Codex,
-    # PR #436). The cut-off signals stay: a page still finishing it reads them.
+    # its page, so neither stays referenced here for the run's 30 minutes.
+    # The cut-off signals stay: a page still finishing it reads them.
     run.job = None
     run.owner = None
     run.watchers = []

@@ -80,20 +80,14 @@ async def _create_and_add_handler(
     on_success: Optional[Callable] = None,
     is_logged_in: bool,
 ) -> bool:
-    """Phase 92.1 READER-03: extracted from inline closure to make the
+    """Extracted from an inline closure to make the
     create-new-list-and-add-item flow unit-testable without instantiating a
     ui.dialog (which requires a full NiceGUI client context). Returns True on
     success (list created + item added + dialog.close called), False on any
     failure path (notify already shown to user).
 
-    Revision Blocker 2 (2026-05-17): this extraction is the LOCKED first step
-    of Plan 92.1-02 Task 2 regardless of Task 1 diagnosis outcome. The
-    no-repro branch was confirmed during browser reproduction (3 successful
-    list creations, zero safe_user_get('auth_session') WARNINGs, Supabase
-    rows persisted with correct user_id) -- Symptom 3 is gone as a
-    side-effect of Plan 92.1-01's reader migration. This function exists
-    to make `tests/test_add_to_list_dialog_ui_context.py` possible as a
-    permanent CI regression guard.
+    This function exists to make `tests/test_add_to_list_dialog_ui_context.py`
+    possible as a permanent CI regression guard.
     """
     if not name:
         ui.notify(tr('Please enter a list name'), type='warning')
@@ -274,11 +268,9 @@ def show_add_to_list_dialog(
                     ui.button(tr('Back'), on_click=back_to_list_selection).props('flat')
 
                 async def create_and_add():
-                    # READER-03 (Phase 92.1) -- delegate to module-level helper
-                    # for testability (Plan 92.1-02 Task 2 Revision Blocker 2
-                    # mandatory refactor; no-repro branch confirmed -- the refactor
-                    # is the permanent regression guard, exercised by
-                    # tests/test_add_to_list_dialog_ui_context.py).
+                    # Delegate to the module-level helper
+                    # for testability; it is exercised by
+                    # tests/test_add_to_list_dialog_ui_context.py.
                     await _create_and_add_handler(
                         name=new_list_name.value.strip(),
                         project_id=selected_project['value'],

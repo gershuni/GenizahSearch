@@ -2,7 +2,7 @@
 """The list_items.page migration is SQL the app never runs, so nothing else would notice
 if it drifted. It must add one nullable TEXT column in one transaction, be safe to run
 again, restate the table grants (CLAUDE.md, convention 6) without touching RLS or its
-policies, and carry the verify query the owner runs afterwards -- which must name `tags`,
+policies, and carry the verify query to run afterwards -- which must name `tags`,
 because the desktop's tag filters are written for a jsonb column. A fresh project built
 from supabase_setup.sql must get the same column.
 """

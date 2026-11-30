@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
-"""Phase 97.2 R97.2-H — discard_run short-circuits SQLite delete on Tantivy failure.
+"""discard_run short-circuits SQLite delete on Tantivy failure.
 
 RED gate: when Tantivy delete_documents raises, the current code logs and proceeds
 to SQLite deletion + scan_runs flip — leaving orphaned Tantivy docs without
 matching SQLite rows. Post-fix: raise LocalIndexerError BEFORE the SQLite
 transaction; SQLite rows + scan_runs.status preserved.
 
-REVISED per REVIEWS.md Codex MEDIUM (readonly Rust extension): uses a wrapper-
+Uses (for the readonly Rust extension) a wrapper-
 seam `_FailingIndex` proxy instead of `monkeypatch.setattr` on the Rust Index
 object, because newer tantivy-py versions may make `writer` a readonly
-attribute. The proxy exposes a valid `.schema` so the post-Task-7 schema-
+attribute. The proxy exposes a valid `.schema` so the schema-
 introspection / probe branch chooses the standard `delete_documents` path;
 the proxy's writer then makes that call raise.
 
-Post-Task-7 implementation note: the production code uses a PROBE-based
+Implementation note: the production code uses a PROBE-based
 fallback (try delete_documents("scan_run_id", ...), catch ValueError whose
 message contains "scan_run_id"). To trigger the OUTER `except Exception:`
 branch (not the per-uid LocalIndexerError path), our _FailingWriter raises
@@ -38,9 +38,9 @@ from tests.test_scan_run_id import (  # noqa: E402
 
 class _FailingWriter:
     """Shim writer whose delete_documents always raises a generic RuntimeError
-    (the message does NOT contain "scan_run_id" so the probe-based Phase 95
+    (the message does NOT contain "scan_run_id" so the probe-based older-schema
     fallback does NOT trigger — the outer except catches and sets
-    _tantivy_delete_ok = False). REVIEWS Codex MEDIUM — wrapper-seam fallback
+    _tantivy_delete_ok = False). Wrapper-seam fallback
     for readonly Rust extension attributes.
     """
 
@@ -83,9 +83,9 @@ class _FailingIndex:
 
 
 def test_discard_run_short_circuits_sqlite_on_tantivy_failure(tmp_path):
-    """RED before R97.2-H; GREEN after.
+    """A failing Tantivy delete leaves SQLite untouched.
 
-    Force Tantivy delete to fail (generic — not the Phase 95 signal). Assert
+    Force Tantivy delete to fail (generic — not the older-schema signal). Assert
     LocalIndexerError raised AND SQLite rows preserved AND scan_runs.status
     NOT flipped to 'discarded'.
     """
@@ -107,8 +107,8 @@ def test_discard_run_short_circuits_sqlite_on_tantivy_failure(tmp_path):
         indexer._close_internal_writer_index()
         gc.collect()
 
-        # Re-open through _FailingIndex wrapper (REVIEWS Codex MEDIUM —
-        # wrapper-seam, not setattr on Rust extension). Leave indexer._writer
+        # Re-open through _FailingIndex wrapper
+        # (wrapper-seam, not setattr on Rust extension). Leave indexer._writer
         # = None so discard_run step 2 is the first writer acquisition.
         import tantivy
         from shared.local_indexer import build_local_schema

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 112 Plan 01 — Consent UX test suite (Wave 0).
+"""Consent UX test suite.
 
 Two clearly-separated sections:
   - HEADLESS: no QApplication required; exercises gate logic, done()-finalizer,
@@ -30,7 +30,7 @@ from __future__ import annotations
 import queue
 import pytest
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 import shared.posthog_server as ph
 
@@ -79,10 +79,9 @@ def _reset_telemetry_state(monkeypatch):
 # ===========================================================================
 
 def test_first_run_gate_skips_if_shown(monkeypatch, _reset_telemetry_state):
-    """CONSENT-03: show_first_run_prompt() is a no-op when FIRST_RUN_SHOWN_KEY=True.
+    """show_first_run_prompt() is a no-op when FIRST_RUN_SHOWN_KEY=True.
 
-    NOTE: show_first_run_prompt is a no-op stub until Plan 02 fills the gate.
-    This test passes trivially now and remains meaningful after Plan 02 wires it.
+    NOTE: show_first_run_prompt gates on FIRST_RUN_SHOWN_KEY and does nothing when it is set.
     The sentinel class raises if instantiated — any invocation is a failure.
     """
     from desktop.telemetry import FIRST_RUN_SHOWN_KEY
@@ -101,11 +100,10 @@ def test_first_run_gate_skips_if_shown(monkeypatch, _reset_telemetry_state):
 
 
 def test_first_run_constructs_and_execs_once(monkeypatch, _reset_telemetry_state):
-    """CONSENT-02: show_first_run_prompt() constructs ConsentDialog exactly once and calls exec().
+    """show_first_run_prompt() constructs ConsentDialog exactly once and calls exec().
 
     NOTE: FIRST_RUN_SHOWN_KEY absent => gate should pass through and construct.
-    This test is authored in Wave 0 but goes GREEN only after Plan 02 fills the stub.
-    Plan 02 Task 1 acceptance criteria re-runs it with `-k constructs_and_execs_once`.
+    Run it with `-k constructs_and_execs_once`.
     """
     construct_count = [0]
     exec_count = [0]
@@ -131,7 +129,7 @@ def test_first_run_constructs_and_execs_once(monkeypatch, _reset_telemetry_state
 
 
 # ---------------------------------------------------------------------------
-# done()-finalizer tests (REVIEWS HIGH-1)
+# done()-finalizer tests
 # Each path drives ConsentDialog.done(result) and asserts:
 #   (a) FIRST_RUN_SHOWN_KEY=True in the fake config
 #   (b) set_consent called with the correct bool
@@ -225,7 +223,7 @@ def test_done_finalizer_writes_flag_on_close(monkeypatch, _reset_telemetry_state
 
 
 def test_settings_cancel_does_not_desync_telemetry(_reset_telemetry_state):
-    """D-07b / T-112-CancelDesync: Cancel in SettingsDialog must NOT overwrite
+    """Cancel in SettingsDialog must NOT overwrite
     telemetry keys that set_consent() already wrote to config.pkl.
 
     Simulates the exact fix in SettingsDialog.__init__: the snapshot is built by
@@ -261,7 +259,7 @@ def test_settings_cancel_does_not_desync_telemetry(_reset_telemetry_state):
     full_cfg = genizah_core.load_app_config()
     snapshot = {k: v for k, v in full_cfg.items() if k not in _TELEMETRY_SNAPSHOT_EXCLUDE}
     assert TELEMETRY_ENABLED_KEY not in snapshot, (
-        "Snapshot must not contain TELEMETRY_ENABLED_KEY (D-07b strip)"
+        "Snapshot must not contain TELEMETRY_ENABLED_KEY"
     )
 
     # Step 3: simulate _on_cancel restoring the snapshot (additive-merge)
@@ -272,7 +270,7 @@ def test_settings_cancel_does_not_desync_telemetry(_reset_telemetry_state):
     assert cfg_after_cancel.get(TELEMETRY_ENABLED_KEY) is True, (
         "After snapshot restore, TELEMETRY_ENABLED_KEY must remain True "
         "(save_app_config is additive-merge — omitted keys are preserved). "
-        "T-112-CancelDesync."
+        "Cancel must not desync telemetry."
     )
     assert tel.is_enabled() is True, (
         "is_enabled() must still return True after snapshot restore (no engine desync)"
@@ -280,9 +278,9 @@ def test_settings_cancel_does_not_desync_telemetry(_reset_telemetry_state):
 
 
 def test_optout_drains_queue(_reset_telemetry_state):
-    """CONSENT-08 verification: set_consent(False) drains any queued events.
+    """set_consent(False) drains any queued events.
 
-    Phase 111 already implemented _drain_and_discard inside set_consent(False).
+    The engine already implements _drain_and_discard inside set_consent(False).
     This test proves the drain via the engine's normal opt-in + track + opt-out flow.
     No new drain logic is re-implemented here.
     """
@@ -324,7 +322,7 @@ def _skip_if_no_qt():
 
 
 def test_consent_dialog_no_default_button():
-    """T-112-EnterOptIn SC#1: both buttons must NOT be default or auto-default."""
+    """Both buttons must NOT be default or auto-default."""
     _skip_if_no_qt()
     from desktop.consent_dialog import ConsentDialog
     dlg = ConsentDialog()
@@ -336,7 +334,7 @@ def test_consent_dialog_no_default_button():
 
 
 def test_consent_dialog_enter_is_decline(monkeypatch):
-    """REVIEWS HIGH-2: focused Enter on btn_enable must NOT opt in.
+    """Focused Enter on btn_enable must NOT opt in.
 
     Explicitly focuses btn_enable (worst case: a focused QPushButton could consume
     Return before the dialog's keyPressEvent), then posts a Key_Return event.
@@ -372,7 +370,7 @@ def test_consent_dialog_enter_is_decline(monkeypatch):
 
 
 def test_consent_dialog_escape_opts_out(monkeypatch):
-    """REVIEWS HIGH-1: Escape routes through done() — writes flag + set_consent(False)."""
+    """Escape routes through done() — writes flag + set_consent(False)."""
     _skip_if_no_qt()
     import desktop.telemetry as tel
     from desktop.telemetry import FIRST_RUN_SHOWN_KEY
@@ -398,7 +396,7 @@ def test_consent_dialog_escape_opts_out(monkeypatch):
 
 
 def test_consent_dialog_close_opts_out(monkeypatch):
-    """REVIEWS HIGH-1: X-close routes through reject()→done() — writes flag + set_consent(False).
+    """X-close routes through reject()→done() — writes flag + set_consent(False).
 
     Qt's X-button (window close) sends a closeEvent which calls reject() on a QDialog.
     reject() in turn calls done(Rejected). We drive reject() directly here because
@@ -426,7 +424,7 @@ def test_consent_dialog_close_opts_out(monkeypatch):
 
 
 def test_privacy_dialog_constructs_bilingual():
-    """PRIV-05: PrivacyDialog must contain bilingual EN+HE content covering D-10 points.
+    """PrivacyDialog must contain bilingual EN+HE content covering these points.
 
     Assertions:
     - Contains 'PostHog' (data processor)
@@ -465,12 +463,12 @@ def test_privacy_dialog_constructs_bilingual():
 
 
 # ===========================================================================
-# Phase 112 Plan 03 — Settings telemetry toggle tests (Task 2)
+# Settings telemetry toggle tests
 # Requires Qt-offscreen platform.
 # ===========================================================================
 
 def test_settings_toggle_initial_state(monkeypatch):
-    """CONSENT-04: chk_telemetry initial state matches is_enabled().
+    """chk_telemetry initial state matches is_enabled().
 
     When telemetry is disabled, the checkbox must be unchecked.
     When telemetry is enabled, the checkbox must be checked.
@@ -552,7 +550,7 @@ def test_settings_toggle_initial_state(monkeypatch):
 
 
 def test_settings_toggle_applies_on_confirm(monkeypatch):
-    """CONSENT-04 / D-07a: confirming the toggle calls set_consent(new_val).
+    """Confirming the toggle calls set_consent(new_val).
 
     Patches QMessageBox.question to return Yes, then triggers stateChanged.
     Verifies set_consent is called with the new value.
@@ -617,7 +615,7 @@ def test_settings_toggle_applies_on_confirm(monkeypatch):
 
 
 def test_settings_toggle_reverts_on_cancel_confirm(monkeypatch):
-    """CONSENT-04 / D-07a: cancelling the confirm reverts checkbox; set_consent NOT called.
+    """Cancelling the confirm reverts checkbox; set_consent NOT called.
 
     Patches QMessageBox.question to return No, then triggers stateChanged.
     Verifies set_consent is NOT called and the checkbox reverts to prior state.
@@ -688,7 +686,7 @@ def test_settings_toggle_reverts_on_cancel_confirm(monkeypatch):
 
 
 def test_settings_checkbox_refreshes_on_open(monkeypatch):
-    """REVIEWS HIGH-3 / T-112-StaleCheckbox: _open_settings_dialog refreshes
+    """_open_settings_dialog refreshes
     chk_telemetry from is_enabled() with signals blocked before exec().
 
     Simulates: (1) dialog built with telemetry OFF, (2) consent changes to ON
@@ -749,7 +747,7 @@ def test_settings_checkbox_refreshes_on_open(monkeypatch):
     tel.set_consent(True)
     assert tel.is_enabled() is True, "Post-consent: is_enabled() must be True"
 
-    # Now simulate _open_settings_dialog's refresh logic (REVIEWS HIGH-3)
+    # Now simulate _open_settings_dialog's refresh logic
     try:
         chk = getattr(sd, 'chk_telemetry', None)
         if chk is not None:
@@ -761,12 +759,12 @@ def test_settings_checkbox_refreshes_on_open(monkeypatch):
 
     # Checkbox must now be CHECKED (reflecting post-consent state)
     assert sd.chk_telemetry.isChecked() is True, (
-        "chk_telemetry must be refreshed to True after first-run opt-in (REVIEWS HIGH-3)"
+        "chk_telemetry must be refreshed to True after first-run opt-in"
     )
 
 
 # ===========================================================================
-# Mid-session opt-in from Settings runs the MAIN WINDOW's coordinator (D-13)
+# Mid-session opt-in from Settings runs the MAIN WINDOW's coordinator
 # ===========================================================================
 
 def _confirm_settings_opt_in(monkeypatch, main_win):
@@ -826,7 +824,7 @@ class _StubMainWin:
 
 
 def test_settings_opt_in_runs_main_window_coordinator(monkeypatch):
-    """D-13/HIGH-4: confirming an opt-in in Settings saves consent, THEN runs
+    """Confirming an opt-in in Settings saves consent, THEN runs
     GenizahGUI._run_startup_telemetry_coordinator exactly once.
 
     The coordinator lives on the main window, not on SettingsDialog; calling it

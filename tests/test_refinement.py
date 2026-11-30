@@ -381,7 +381,7 @@ class TestComputeAllTermsFilter:
 
 
 # ---------------------------------------------------------------------------
-# Replay runs each step's own search (D8 Phase 1, 2026-10-04)
+# Replay runs each step's own search
 # ---------------------------------------------------------------------------
 
 class TestReplayFidelity:
@@ -435,7 +435,7 @@ class TestReplayCutoff:
 
 
 class TestCompleteChain:
-    """D8 (2026-10-04): a cut-off step is completed before search-within or the
+    """A cut-off step is completed before search-within or the
     all-terms filter rely on it -- run again with ids_only, under the complete
     restriction of the steps before it."""
 

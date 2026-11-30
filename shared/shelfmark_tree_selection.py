@@ -5,12 +5,12 @@ Pure: no Qt, no NiceGUI. The web dialog (``web/components/shelfmark_tree_picker.
 the desktop widget keep one ``Selection`` per purpose (Exclude, the Reading Desk, a list ...) and
 hand their host what it resolves to.
 
-A selection is a list of *chips*, in the order chosen (plan §10.13, D11):
+A selection is a list of *chips*, in the order chosen:
 
 - a **shelfmark**: one placement of one manuscript;
 - a **whole node**: a volume, a range, a collection ... ``scope`` ``all`` is everything under it,
   ``direct`` only the node's own shelfmarks (a collection that also holds volumes). A whole
-  volume is ONE chip, however many manuscripts it holds (DX3); unticking a shelfmark inside it
+  volume is ONE chip, however many manuscripts it holds; unticking a shelfmark inside it
   records the manuscript in the chip's ``removed`` and lowers its count; removing the chip removes
   all of it.
 
@@ -21,14 +21,11 @@ manuscripts (a manuscript at two places in two chosen volumes counts once).
 What a node holds is ``service.members_under`` / ``service.leaves_under``: in ``sys_ids_under``'s
 order and with its policy for a catalogue's list (a node holding places on the shelf leaves the
 list's copies out; a node inside the list keeps them). A selection resolves to the picker's contract
-(§10.4) ``[{sys_id, shelfmark, placement_id}]`` or to the ids alone, never to a LOCAL ``97…`` id.
+``[{sys_id, shelfmark, placement_id}]`` or to the ids alone, never to a LOCAL ``97…`` id.
 
-It is kept as JSON (D12, versioned): ``to_dict`` / ``from_dict`` never raise on a stale or broken
+It is kept as JSON (versioned): ``to_dict`` / ``from_dict`` never raise on a stale or broken
 value, and ``prune`` drops what a rebuilt tree no longer has. ``consume`` takes out what a host
-applied, so a partial application (the Reading Desk's limit per add, DX5) keeps the rest.
-
-Plan: docs/plans/SHELFMARK_TREE_PICKER_PLAN.md (private repository), §3.3, §10.4, §10.8, §10.13;
-handoff DX3-DX5.
+applied, so a partial application (the Reading Desk's limit per add) keeps the rest.
 """
 from __future__ import annotations
 
@@ -257,7 +254,7 @@ class Selection:
         head = ", ".join(names[:shown])
         return head + (f" +{len(names) - shown}" if len(names) > shown else "")
 
-    # -- kept as JSON (D12) -------------------------------------------------------
+    # -- kept as JSON -------------------------------------------------------------
 
     def to_dict(self) -> dict:
         chips = []
@@ -277,7 +274,7 @@ class Selection:
         if not isinstance(data, dict) or data.get("format") != FORMAT or data.get("version") != VERSION:
             return cls()
         items = data.get("chips")
-        if not isinstance(items, list):            # a number, a string, a mapping ... (Codex, PR #70)
+        if not isinstance(items, list):            # a number, a string, a mapping ...
             return cls()
         chips = []
         seen = set()

@@ -288,7 +288,7 @@ def test_a_cancel_between_witnesses_stops_the_batch_and_keeps_what_it_found():
 
 
 def test_a_failed_seed_fails_the_whole_batch():
-    """Codex review round 3. The seed is not a `WitnessEntry`, so
+    """The seed is not a `WitnessEntry`, so
     `_absorb_witness_result` -- which walks `state.entries` -- never saw its
     report. A seed that raised was recorded and then silently discarded, and a
     LATER witness's hits were published as the answer to a source text that had
@@ -327,11 +327,11 @@ def test_a_failed_non_seed_witness_still_publishes():
 
 
 def test_a_cancelled_batch_with_a_failed_seed_still_fails(monkeypatch):
-    """REVERSED at review round 9, and the reversal is the point.
+    """A cancelled batch whose seed failed still fails.
 
-    Round 3 carved out an exception here: Stop promises "results found so far
-    are kept", so a cancelled batch published even when the seed had failed.
-    That confused completeness with validity. Stop keeps what THIS search
+    An exception is tempting here: Stop promises "results found so far
+    are kept", so a cancelled batch could publish even when the seed had failed.
+    That confuses completeness with validity. Stop keeps what THIS search
     found, and a search whose seed never ran found nothing for the query that
     was typed -- the surviving rows answer a different question, published
     under the user's heading. Losing a witness's work is a cost; publishing it
@@ -382,7 +382,7 @@ def test_a_cached_seed_is_not_dispatched_so_it_cannot_fail_the_batch():
 
 
 def test_a_cancelled_run_emits_no_perf_sample():
-    """Phase 115 D-08: telemetry describes COMPLETED runs. A partial batch
+    """Telemetry describes COMPLETED runs. A partial batch
     would report a fast search that did a fraction of the work."""
     s = _StubSearcher({'one': _rows(('990000000001_1r', 100)),
                        'two': _rows(('990000000002_1r', 90))})
@@ -514,7 +514,7 @@ def test_the_thread_declares_every_signal_dispatch_reaches_for():
 
 
 def test_the_single_witness_thread_is_untouched():
-    """Phase 146 kept `CompositionThread` byte-unchanged and 97 tests pin the
+    """`CompositionThread` stays byte-unchanged and 97 tests pin the
     fact; the multi-witness path is a SIBLING, not a mode of it."""
     import inspect
     from desktop.gui_threads import CompositionThread
@@ -660,8 +660,8 @@ def _app_src():
 # off by the number of disagreements. `str.splitlines` breaks on characters
 # Python's tokenizer treats as ordinary whitespace -- form feed most plausibly,
 # since it is legal in Python source and some tools emit it as a page break --
-# so _EXTRA_SPLIT_CHARS is asserted absent rather than assumed absent. Codex
-# raised this on PR #337; the file has none today, and the assertion is what
+# so _EXTRA_SPLIT_CHARS is asserted absent rather than assumed absent.
+# The file has none today, and the assertion is what
 # makes that a checked fact instead of a lucky one.
 _EXTRA_SPLIT_CHARS = '\v\f\x1c\x1d\x1e\x85  '
 
@@ -808,8 +808,8 @@ class _Win2:
 
 def _win(seed='the seed text of this work'):
     w = _Win2()
-    # The one-shot announcements live in the owner's own `config.pkl`, so a
-    # stub that read it would pass or fail by whether the owner had ever seen
+    # The one-shot announcements live in the user's own `config.pkl`, so a
+    # stub that read it would pass or fail by whether the user had ever seen
     # the badge. Pre-seeded allowed AND already-written: nothing reaches the
     # disk in either direction.
     w._announcements_allowed = {GAPP._ANNOUNCE_METHOD: True,
@@ -884,7 +884,7 @@ def test_the_roster_is_the_full_picture_with_the_seed_first():
 def test_dispatch_asks_for_an_uncapped_searcher_for_every_run():
     """Uncapped for a batch, where capping each witness before the fusion
     drops every contributor past rank 200 in its own witness -- and, since
-    the owner's 2026-10-17 ruling, for every other run too. The behaviour is
+    the cap was dropped, for every other run too. The behaviour is
     driven end to end in tests/test_desktop_letter_level_no_cap.py."""
     src = _fn_src('run_composition')
     assert 'render_cap=passage_witnesses.DESKTOP_GROUP_CAP' in src, (
@@ -941,7 +941,7 @@ def test_absorbing_keeps_the_reason_the_worker_knew():
         'witness_report': [{'witness_id': wid, 'status': 'failed',
                             'reason': 'empty_text'}]})
     # Compared against tr(), never an English literal: tr() reads the
-    # OWNER's configured language, so an assert-English test passes on a
+    # user's configured language, so an assert-English test passes on a
     # CI box and fails on a Hebrew desktop.
     from genizah_core import tr as _tr
     assert st.entries[0].error == _tr(
@@ -1155,7 +1155,7 @@ def test_auto_expand_is_driven_by_completed_searches_not_a_loop():
 
 
 def test_the_next_round_is_not_fired_from_the_scan_callback():
-    """Codex review, 2026-08-27: firing here stalls the DEFAULT configuration.
+    """Firing here stalls the DEFAULT configuration.
 
     With `chk_comp_flat` unchecked -- the default -- `on_comp_scan_finished`
     goes on to call `start_grouping`, which sets `is_comp_running = True`
@@ -1230,7 +1230,7 @@ def test_a_run_that_renders_nothing_stops_the_expansion():
 
 
 # ---------------------------------------------------------------------------
-# Owner hand-test follow-ups, 2026-08-27.
+# Hand-test follow-ups.
 # ---------------------------------------------------------------------------
 
 def test_new_clears_the_witness_list():
@@ -1246,7 +1246,7 @@ def test_new_clears_the_witness_list():
 
 
 def test_restored_manuscript_witnesses_are_rehydrated_before_dispatch():
-    """THE gap this follow-up closed. `snapshot()` stores a manuscript
+    """THE gap this test closes. `snapshot()` stores a manuscript
     witness WITHOUT its text, and the dispatch list skips a textless witness
     -- so after a restart those witnesses were silently left out and the run
     reported success with fewer witnesses than the dialog listed."""
@@ -1288,7 +1288,7 @@ def test_files_can_be_loaded_one_or_many():
 
 
 def test_loading_a_file_falls_back_from_utf8_to_the_hebrew_codepage():
-    """The owner's witness files come out of Word and Notepad; a hard utf-8
+    """Witness files come out of Word and Notepad; a hard utf-8
     read turns a cp1255 file into an unreadable one."""
     src = _fn_src('_load_witness_files')
     assert 'utf-8-sig' in src
@@ -1463,7 +1463,7 @@ def test_history_names_the_witness_count_in_the_entry(monkeypatch):
     # in English would keep reading English in a Hebrew history list.
     # Two witnesses plus the seed.
     assert captured['witness_count'] == 3
-    # Compared against tr(), not the English literal: tr() reads the OWNER's
+    # Compared against tr(), not the English literal: tr() reads the user's
     # configured language, so asserting the English form passes on a Hebrew
     # desktop no matter what was stored. A mutation proved exactly that.
     from genizah_core import tr as _tr
@@ -1493,7 +1493,7 @@ class _Combo0:
 
 # ---------------------------------------------------------------------------
 # A restore describes a WHOLE state, not a patch to the current one.
-# Owner-reported 2026-08-27: loading an old chunk search and switching to
+# Loading an old chunk search and switching to
 # letter-level showed twenty-two witnesses belonging to a different work.
 # ---------------------------------------------------------------------------
 
@@ -1594,10 +1594,9 @@ def test_the_history_suffix_is_hidden_for_a_single_witness():
 
 
 # ---------------------------------------------------------------------------
-# History outlives a build. These fixtures are the SHAPES found in the
-# owner's real search_history.json on 2026-08-27 -- three code versions'
-# worth of records sitting side by side, two of them written by my own
-# earlier attempts.
+# History outlives a build. These fixtures are the SHAPES found in a real
+# search_history.json -- three code versions' worth of records sitting side
+# by side.
 # ---------------------------------------------------------------------------
 
 class _HistWin:
@@ -1622,7 +1621,7 @@ def test_a_current_entry_uses_its_stored_count():
 
 
 def test_an_older_entry_recovers_the_count_from_its_witness_list():
-    """Owner-reported: the first search had one more witness, and the list
+    """The first search had one more witness, and the list
     did not mention it. That record was written before the count existed -- but
     it still carries the witnesses, so the number is recoverable. The seed is
     a witness too, so one stored witness reads as two."""
@@ -1632,7 +1631,7 @@ def test_an_older_entry_recovers_the_count_from_its_witness_list():
 
 
 def test_a_baked_english_suffix_is_replaced_not_appended_to():
-    """Owner-reported: the other entries were in English instead of Hebrew. Those
+    """The other entries were in English instead of Hebrew. Those
     records have the sentence baked in, in whatever language the app was in
     when they were saved, and no re-translation can reach a string that no
     longer knows it holds a number. Stripping it and re-rendering from the
@@ -1648,10 +1647,10 @@ def test_a_baked_english_suffix_is_replaced_not_appended_to():
     assert _expected(23) in out
 
 
-def test_the_owner_s_real_records_all_render_in_one_language():
-    """The shapes actually found in search_history.json on 2026-08-27 --
-    three builds' worth of records, two of them written by my own earlier
-    attempts. Found by running the real file through this function, not by
+def test_real_records_all_render_in_one_language():
+    """The shapes actually found in search_history.json --
+    three builds' worth of records.
+    Found by running the real file through this function, not by
     reading the code.
 
     The failure they produced: an end-anchored pattern ran AFTER the 35-char
@@ -1722,7 +1721,7 @@ def test_the_suffix_is_stripped_before_the_query_is_truncated():
 
 
 # ---------------------------------------------------------------------------
-# Two pre-existing export defects the owner found while hand-testing, both
+# Two pre-existing export defects found while hand-testing, both
 # unrelated to multi-witness.
 # ---------------------------------------------------------------------------
 
@@ -1746,7 +1745,7 @@ def test_the_xlsx_category_and_group_columns_have_a_width():
 
 def test_the_metadata_dialog_does_not_mix_two_languages():
     """Its title went through tr() while its body was a bare f-string, so the
-    window frame was Hebrew and its contents English -- owner-reported with a
+    window frame was Hebrew and its contents English, as seen in a
     screenshot. A drift guard cannot catch this: an f-string is not a tr()
     call, so nothing was ever missing from the table."""
     src = _fn_src('_fetch_metadata_with_dialog')
@@ -1764,7 +1763,7 @@ def test_the_metadata_dialog_title_defaults_through_tr():
     assert 'tr("Loading metadata...")' in src
 
 
-# --- cache invalidation (Codex review, 2026-08-27) --------------------------
+# --- cache invalidation --------------------------
 # Pressing Analyze again after an edit found the seed's rows cached and every
 # witness `searched`, so the dispatch list came out EMPTY and the worker
 # re-published the PREVIOUS query's rows as the new query's answer. Silent, and
@@ -1909,9 +1908,9 @@ def test_the_main_button_marks_stale_witnesses_like_the_witness_button_does():
     )
 
 
-# --- Codex review round 2, 2026-08-27 --------------------------------------
+# --- Review fixes --------------------------------------
 # All three are consequences of moving the auto-expand trigger to the render
-# point (round 1, P2), or gaps that move exposed.
+# point, or gaps that move exposed.
 
 
 def test_stop_ends_the_whole_expansion_not_just_the_current_batch():
@@ -2030,7 +2029,7 @@ def test_the_arming_is_what_witness_report_gates():
     )
 
 
-# --- Codex review round 3, 2026-08-27 --------------------------------------
+# --- Review fixes --------------------------------------
 
 
 def test_provenance_excludes_witnesses_the_run_left_out():
@@ -2099,15 +2098,15 @@ def test_the_filtered_rows_are_recorded_wherever_the_main_rows_are():
     assert '_comp_last_fused_filtered' in _fn_src('_reset_composition')
 
 
-# --- Codex review round 4, 2026-08-27 --------------------------------------
+# --- Review fixes --------------------------------------
 # Two of these are the SIXTH and SEVENTH exits from a dispatched round -- the
-# ones I asked to be found after fixing an instance and missing a sibling twice
+# ones found only after fixing an instance and missing a sibling twice
 # running. The invariant: every path out either advances the round or clears it.
 
 
 def test_new_drops_the_batch_before_it_can_arm_the_expansion():
     """A cancelled batch's partial completion renders, arms the expansion and schedules
-    the next round at zero delay. New (GS-14, PR 5) clears the tab at once, so the New
+    the next round at zero delay. New (GS-14) clears the tab at once, so the New
     generation moves FIRST: that completion is then dropped on arrival and arms nothing,
     and the reset clears the expansion state itself."""
     src = _fn_src('_reset_composition')
@@ -2201,7 +2200,7 @@ def test_a_pre_provenance_session_still_restores_something():
     )
 
 
-# --- Codex review round 5, 2026-08-27 --------------------------------------
+# --- Review fixes --------------------------------------
 
 
 def _restored(comp):
@@ -2298,7 +2297,7 @@ def test_a_zero_total_beside_named_contributors_is_repaired():
     )
 
 
-# --- Codex review round 6, 2026-08-27 --------------------------------------
+# --- Review fixes --------------------------------------
 
 
 class _Btn:
@@ -2437,7 +2436,7 @@ def test_the_removal_buttons_go_dead_while_a_batch_runs(monkeypatch):
     checked that the helper's NAME appeared in the function source and,
     separately, that the helper returned the right value -- which is true of a
     refresh that never runs at the moment the flag changes, and that is exactly
-    the defect it missed (Codex review round 7).
+    the defect it missed.
     """
     w = _panel_window(monkeypatch, running=True)
     assert w.btn_comp_witness_remove.enabled is False
@@ -2519,11 +2518,11 @@ def test_a_close_unparks_a_paused_batch():
     )
 
 
-# --- Codex review round 8, 2026-08-28 --------------------------------------
+# --- Review fixes --------------------------------------
 
 
 def test_the_removals_come_back_once_a_grouped_render_finishes():
-    """Round 7 covered both transitions UP and neither one DOWN.
+    """Both transitions UP were covered, neither one DOWN.
     `start_grouping` disables the removals on the way in, and
     `display_comp_results` is where the run actually ends -- so without a
     refresh there the buttons stayed dead after the results were on screen,
@@ -2564,7 +2563,7 @@ def test_every_busy_transition_refreshes_the_panel():
 
 
 # ---------------------------------------------------------------------------
-# The Witnesses button announces itself ONCE (owner, 2026-08-28).
+# The Witnesses button announces itself ONCE.
 #
 # It matters more than the method badge now: letter-level search is the
 # DEFAULT, so most people will never see the badge that used to introduce
@@ -2656,7 +2655,7 @@ def _themed(monkeypatch, lightness):
 
 def test_the_witness_accent_names_both_halves_of_its_contrast_pair(
         monkeypatch):
-    """Owner-reported with a screenshot: the first version named a light
+    """The first version named a light
     `background` and no `color`, so the label kept the palette's own
     near-white and the button read as pale text on cream on the dark theme.
     A rule that sets one half of a contrast pair inherits the other from a

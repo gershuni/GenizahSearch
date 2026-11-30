@@ -1,14 +1,13 @@
 # -*- coding: utf-8 -*-
-"""BLD-04 RED stubs — _merge_globals_web re-injection assertions.
+"""_merge_globals_web re-injection assertions.
 
-These tests verify that `_merge_globals_web` (to be added in Plan 04 to
+These tests verify that `_merge_globals_web` (in
 web/pages/joins_lab.py) correctly re-injects global UI toggle state into the
 compose()-produced `ro` dict. compose() hardcodes ja/flex_spacing/bidirectional=False;
-_merge_globals_web restores flex_spacing + bidirectional from toggle state (RR-14
-desktop parity, D-11). ja intentionally excluded per D-10.
+_merge_globals_web restores flex_spacing + bidirectional from toggle state (desktop
+parity). ja intentionally excluded.
 
-Tests are RED until Plan 04 adds _merge_globals_web to web.pages.joins_lab.
-Import is inside each test body so collection does NOT hard-fail before Plan 04 lands.
+Import is inside each test body so collection does NOT hard-fail if the helper is missing.
 """
 
 from shared.joins_lab import BuilderRow, SideQuery, compose
@@ -16,7 +15,7 @@ from shared.joins_lab import BuilderRow, SideQuery, compose
 
 def _get_merge_globals_web():
     """Import _merge_globals_web inside each test body to defer ImportError."""
-    from web.pages.joins_lab import _merge_globals_web  # noqa: F401 — RED until Plan 04
+    from web.pages.joins_lab import _merge_globals_web  # noqa: F401
     return _merge_globals_web
 
 
@@ -41,7 +40,7 @@ def test_bidirectional_injected_into_ro():
 
 
 def test_ja_not_injected():
-    """D-10: ja stays False regardless of any opts passed (user decision to drop JA)."""
+    """ja stays False regardless of any opts passed (user decision to drop JA)."""
     _merge_globals_web = _get_merge_globals_web()
     side = SideQuery(rows=(BuilderRow(term='אמת'),), variants=False)
     _, ro, _ = compose(side)
@@ -64,7 +63,7 @@ def test_merge_applies_to_other_side_ro():
     """_merge_globals_web is side-agnostic: can be called twice (anchor + other-side).
 
     Proves the helper is not anchor-specific — calling it on a second SideQuery's ro
-    produces the same injection (BLD-04: applies to BOTH sides).
+    produces the same injection (applies to BOTH sides).
     """
     _merge_globals_web = _get_merge_globals_web()
     # Anchor side

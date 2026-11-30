@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Every third-party import in shipped code must be a declared dependency.
 
-Why this exists. Phase 143 added `from rapidfuzz.distance import Levenshtein`
+Why this exists. A change added `from rapidfuzz.distance import Levenshtein`
 to shared/passage_search.py and shared/passage_hygiene.py and never declared
 rapidfuzz in requirements.txt or requirements-lock.txt. It survived two
 adversarial review rounds, a 9,326-test local suite and a `ruff` pass,

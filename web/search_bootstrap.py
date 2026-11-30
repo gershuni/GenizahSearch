@@ -65,7 +65,7 @@ def withhold_unserved_catalog(state: Dict[str, Any], *, catalog_served: bool,
     """*state* (``resolve_search_bootstrap``'s answer) where the catalogue text search is not
     served: the Catalog mode becomes Exact, and a Catalog run's rows are neither restored nor
     rejoined, with its filters and exclusions, so a reload or Back shows nothing of a surface
-    that is off (its switch turned off after the visitor searched; Codex review of PR #47).
+    that is off (its switch turned off after the visitor searched).
     Unchanged where the catalogue is served."""
     if catalog_served:
         return state
@@ -110,7 +110,7 @@ def resolve_search_bootstrap(
 
     A URL with only ``q`` (addresses stamped before runs had codes) is Back when its
     query matches ``saved_query`` and ``saved_results_count`` is positive (see
-    75-03-PLAN.md); it restores no filters (829cd7cf).
+    it restores no filters (829cd7cf).
     """
     explicit_mode = initial_mode if initial_mode in VALID_SEARCH_MODES else None
 
@@ -199,7 +199,7 @@ def address_variant_level(initial_mode: str | None, *, use_slider: bool, state: 
     into the /search box does. Only for a fresh address: Back (*state*'s
     ``restore_saved_results``) and a rejoined run (``rejoin_run``) show their own run's
     settings. The caller keeps it to the page; the visitor's saved level is not changed
-    (Codex review of PR #52). None when there is nothing to show.
+    None when there is nothing to show.
     """
     if not use_slider or initial_mode not in LEVEL_MODES:
         return None

@@ -46,7 +46,7 @@ _CACHE_MAX = 512
 # How long found links are kept. The catalogue services answer a failed query as "nothing
 # found" (get_library_viewer_url, get_document_for_fragment return None), which cannot be told
 # from a record with no such link: a kept answer is therefore asked again after this, as the
-# single page asks every time it is opened (GitHub Codex, #85).
+# single page asks every time it is opened.
 _CACHE_TTL = 600.0
 _CACHE_LOCK = threading.Lock()
 
@@ -85,7 +85,7 @@ def fragment_links(entry: Dict[str, Any], meta_mgr: Any = None, crossref: Any = 
     out: Dict[str, Any] = {'fragment': [], 'pages': {}, 'complete': True}
     entry_pgp = (entry.get('pgp_doc') or {}).get('pgp_url')
     if not sys_id or is_synthetic_sys_id(sys_id):
-        # A catalogue-only record: nothing at NLI, but its library's item may be known (Codex CLI).
+        # A catalogue-only record: nothing at NLI, but its library's item may be known.
         if cambridge_url:
             out['fragment'].append((('Cambridge CUDL',), cambridge_url))
         if entry_pgp:

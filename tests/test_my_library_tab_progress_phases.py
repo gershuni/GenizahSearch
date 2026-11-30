@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 97.3 R97.3-E (D-06 + D-07 + D-21) — Discovering files… status +
+"""Discovering files… status +
 indeterminate progress bar phase transitions.
 
 Pins the bilingual "Discovering files… / מאתר קבצים…" status, the
@@ -9,7 +9,7 @@ round-trip invariant that the bar returns to (0, 100) on finish/cancel/error.
   Test 1   test_status_updated_signal_exists
   Test 2   test_enumeration_status_emitted_before_first_progress
   Test 2b  test_enumeration_status_emitted_before_first_progress_with_500ms_delay
-           (Codex Critique #3 R97.3-E coverage gap fix — ≥500ms wall-clock gap)
+           (≥500ms wall-clock gap)
   Test 3   test_progress_bar_busy_during_enumeration
   Test 4   test_progress_bar_resets_to_100_on_finish
   Test 5   test_progress_bar_resets_to_100_on_error
@@ -24,7 +24,7 @@ import time
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -66,13 +66,13 @@ def _close_tab(tab):
 # ---------------------------------------------------------------------------
 
 def test_status_updated_signal_exists(tmp_path, monkeypatch):
-    """R97.3-E: LocalIndexerWorker exposes status_updated pyqtSignal(str)."""
+    """LocalIndexerWorker exposes status_updated pyqtSignal(str)."""
     from desktop.my_library_tab import LocalIndexerWorker
     tab = _make_tab(tmp_path, monkeypatch)
     try:
         worker = LocalIndexerWorker(tab._indexer)
         assert hasattr(worker, "status_updated"), (
-            "R97.3-E: LocalIndexerWorker must define status_updated signal"
+            "LocalIndexerWorker must define status_updated signal"
         )
         # pyqtBoundSignal instances expose .emit + .connect; checking attr names is enough.
         assert hasattr(worker.status_updated, "emit")
@@ -86,7 +86,7 @@ def test_status_updated_signal_exists(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_enumeration_status_emitted_before_first_progress(tmp_path, monkeypatch):
-    """D-07: status_updated('Discovering files… / מאתר קבצים…') fires BEFORE
+    """status_updated('Discovering files… / מאתר קבצים…') fires BEFORE
     any progress_updated signal.
     """
     from desktop.my_library_tab import LocalIndexerWorker
@@ -124,26 +124,26 @@ def test_enumeration_status_emitted_before_first_progress(tmp_path, monkeypatch)
         assert status_events, "status_updated must fire at least once"
         status_text = status_events[0][1]
         assert status_text == "Discovering files… / מאתר קבצים…", (
-            f"D-07: status text must match verbatim; got {status_text!r}"
+            f"status text must match verbatim; got {status_text!r}"
         )
         if progress_events:
             status_idx = order.index(status_events[0])
             progress_idx = order.index(progress_events[0])
             assert status_idx < progress_idx, (
-                "D-07: status_updated must fire BEFORE first progress_updated"
+                "status_updated must fire BEFORE first progress_updated"
             )
     finally:
         _close_tab(tab)
 
 
 # ---------------------------------------------------------------------------
-# Test 2b — ≥500ms wall-clock gap (Codex Critique #3 R97.3-E coverage gap)
+# Test 2b — ≥500ms wall-clock gap
 # ---------------------------------------------------------------------------
 
 def test_enumeration_status_emitted_before_first_progress_with_500ms_delay(
     tmp_path, monkeypatch,
 ):
-    """Codex Critique #3 R97.3-E coverage: status_updated must be visible to
+    """status_updated must be visible to
     user during slow enumeration (≥500ms before first progress_updated).
     Monkeypatch scan_all to sleep BEFORE yielding first progress callback.
     """
@@ -190,7 +190,7 @@ def test_enumeration_status_emitted_before_first_progress_with_500ms_delay(
         assert progress_ts, "progress_updated must fire (slow scan triggered it)"
         gap = progress_ts[0] - status_ts[0]
         assert gap >= 0.5, (
-            f"Codex Critique #3: gap between status_updated and first "
+            f"gap between status_updated and first "
             f"progress_updated must be >= 0.5s; got {gap:.3f}s"
         )
     finally:
@@ -202,7 +202,7 @@ def test_enumeration_status_emitted_before_first_progress_with_500ms_delay(
 # ---------------------------------------------------------------------------
 
 def test_progress_bar_busy_during_enumeration(tmp_path, monkeypatch):
-    """D-06: _start_worker puts progress bar in busy (setRange(0,0)) mode."""
+    """_start_worker puts progress bar in busy (setRange(0,0)) mode."""
     tab = _make_tab(tmp_path, monkeypatch)
     try:
         # Spy on setRange so we can capture all calls.
@@ -225,7 +225,7 @@ def test_progress_bar_busy_during_enumeration(tmp_path, monkeypatch):
             QApplication.processEvents()
 
         assert (0, 0) in calls, (
-            f"D-06: _start_worker must call setRange(0, 0) for busy mode; got {calls}"
+            f"_start_worker must call setRange(0, 0) for busy mode; got {calls}"
         )
     finally:
         _close_tab(tab)
@@ -236,7 +236,7 @@ def test_progress_bar_busy_during_enumeration(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_progress_bar_resets_to_100_on_finish(tmp_path, monkeypatch):
-    """D-21: _on_worker_finished resets progress bar to (0, 100)."""
+    """_on_worker_finished resets progress bar to (0, 100)."""
     tab = _make_tab(tmp_path, monkeypatch)
     try:
         # Put the bar in busy mode first (simulates mid-scan).
@@ -254,7 +254,7 @@ def test_progress_bar_resets_to_100_on_finish(tmp_path, monkeypatch):
             {"indexed": 0, "skipped": 0, "errors": 0, "cancelled": False}, False,
         )
         assert tab._progress_bar.maximum() == 100, (
-            f"D-21: after _on_worker_finished, maximum should be 100; "
+            f"after _on_worker_finished, maximum should be 100; "
             f"got {tab._progress_bar.maximum()}"
         )
     finally:
@@ -266,7 +266,7 @@ def test_progress_bar_resets_to_100_on_finish(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_progress_bar_resets_to_100_on_error(tmp_path, monkeypatch):
-    """D-21: _on_worker_error resets progress bar to (0, 100)."""
+    """_on_worker_error resets progress bar to (0, 100)."""
     tab = _make_tab(tmp_path, monkeypatch)
     try:
         tab._progress_bar.setRange(0, 0)
@@ -281,7 +281,7 @@ def test_progress_bar_resets_to_100_on_error(tmp_path, monkeypatch):
 
         tab._on_worker_error("synthetic boom")
         assert tab._progress_bar.maximum() == 100, (
-            f"D-21: after _on_worker_error, maximum should be 100; "
+            f"after _on_worker_error, maximum should be 100; "
             f"got {tab._progress_bar.maximum()}"
         )
     finally:
@@ -293,7 +293,7 @@ def test_progress_bar_resets_to_100_on_error(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_progress_bar_resets_to_100_on_cancel(tmp_path, monkeypatch):
-    """D-21: _on_cancel_finished_drain resets progress bar to (0, 100)."""
+    """_on_cancel_finished_drain resets progress bar to (0, 100)."""
     tab = _make_tab(tmp_path, monkeypatch)
     try:
         tab._progress_bar.setRange(0, 0)
@@ -301,7 +301,7 @@ def test_progress_bar_resets_to_100_on_cancel(tmp_path, monkeypatch):
 
         tab._on_cancel_finished_drain({})
         assert tab._progress_bar.maximum() == 100, (
-            f"D-21: after _on_cancel_finished_drain, maximum should be 100; "
+            f"after _on_cancel_finished_drain, maximum should be 100; "
             f"got {tab._progress_bar.maximum()}"
         )
     finally:

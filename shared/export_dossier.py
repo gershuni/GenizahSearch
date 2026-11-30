@@ -1,27 +1,27 @@
 # -*- coding: utf-8 -*-
-"""Shared dossier helpers for research-grade xlsx export (Phase 94).
+"""Shared dossier helpers for research-grade xlsx export.
 
 Both the web (`web/export_service.py`) and desktop (`genizah_app.py`) export
 pipelines consume this module to emit the new `Manuscripts` and `Bibliography`
 sub-sheets. Behavior is identical across both apps so the workbook structure
 is uniform.
 
-D-04 REVISION (2026-05-20, smoke verification gap fix)
------------------------------------------------------
+Language of row content
+-----------------------
 
-The original D-04 prohibition on Hebrew content was REVERSED during smoke
-verification: when `lang == 'he'`, row content is now Hebrew-preferred with
+Hebrew content is supported:
+when `lang == 'he'`, row content is Hebrew-preferred with
 graceful English fallback (and vice versa for `lang == 'en'`). Sheet titles
 and header rows are now bilingual via :func:`sheet_titles`,
 :func:`main_header_row`, :func:`manuscript_header_row`,
 :func:`bibliography_header_row`. The view-direction conditional RTL is
-unchanged. The D-02 prohibition on transcription text in NEW dossier surfaces
-is unchanged. The D-10 parallels-envelope strip is unchanged.
+unchanged. The prohibition on transcription text in NEW dossier surfaces
+is unchanged. The parallels-envelope strip is unchanged.
 
-REFINED 2026-05-21 (smoke verification round 2)
------------------------------------------------
+Sheet titles and credits
+------------------------
 
-After Hillel's round-2 smoke verification, three further refinements:
+Three refinements:
 
 1. The main sheet was renamed: ``"Genizah Results"`` → ``"Search Results"``
    (English) and ``"תוצאות גניזה"`` → ``"תוצאות חיפוש"`` (Hebrew). This is
@@ -51,22 +51,22 @@ try/except, logs a warning via the module logger, returns ``None`` or ``[]``):
 - :func:`nli_subset_for_sys_id` — narrow NLI projection (2 keys: ``catalog_entry``
   + ``library_viewer_url``). Column header is **NLI Catalog Entry** (NOT
   "NLI Description"); the underlying ``get_catalog_entry()`` returns
-  Neubauer–Cowley reference strings, not descriptions (Codex MUST-FIX 2).
+  Neubauer–Cowley reference strings, not descriptions.
 - :func:`catalog_summary_for_sys_id` — narrow FJMS catalog projection (4 fields:
   ``title``, ``author_text``, ``copy_date``, ``copy_place``). Uses the narrow
   ``FjmsService.get_catalog_records()`` query; the detail variant (which loads
   ``full_texts``) is intentionally not invoked, since it would break the
-  strict prohibition below — Codex MUST-FIX 3.
+  strict prohibition below.
 - :func:`bibliography_for_sys_id` — list of FJMS bib entries with the REAL
   service field names (``running_title``, ``title_year``, ``mention_page``,
   ``article_name``, ``article_author_eng``, ``catalog_acronym``); the
-  superseded plan invented field names that don't exist (Codex MUST-FIX 1).
+  superseded plan invented field names that don't exist.
 
 Two row-emitters (return Python primitives only — no openpyxl objects):
 
 - :func:`build_manuscript_row` — assembles one Manuscripts sub-sheet row by
   calling the PGP + NLI + Catalog helpers (3 helpers, NOT 4 — the bibliography
-  helper is intentionally NOT called from here; Codex MUST-FIX 4).
+  helper is intentionally NOT called from here).
 - :func:`build_bibliography_rows` — assembles 0..N Bibliography sub-sheet rows
   by calling only :func:`bibliography_for_sys_id`.
 
@@ -75,7 +75,7 @@ Two header constants (length-pinned by tests so row/header drift is caught):
 - :data:`MANUSCRIPT_HEADERS` (14 columns).
 - :data:`BIBLIOGRAPHY_HEADERS` (8 columns).
 
-D-02 strict prohibition (no transcription text in NEW dossier surfaces)
+Strict prohibition (no transcription text in NEW dossier surfaces)
 ----------------------------------------------------------------------
 
 The Manuscripts sub-sheet, Bibliography sub-sheet, and JSON envelope
@@ -90,11 +90,11 @@ that the helper output dicts never contain those keys; see
 ``tests/test_export_dossier.py::TestPgpSubset::test_no_transcription_text_leak``
 and ``TestBibliography::test_no_transcription_leak``).
 
-The pre-existing main-sheet ``Full Text`` column is GRANDFATHERED per
-CONTEXT D-02 amendment — that's downstream callers' concern, not this
+The pre-existing main-sheet ``Full Text`` column is GRANDFATHERED
+— that's downstream callers' concern, not this
 module's.
 
-D-04 contract (English-only metadata content)
+English-only metadata content
 ---------------------------------------------
 
 Row content is always English regardless of any ``lang`` parameter passed to
@@ -103,9 +103,9 @@ the CALLER's downstream sheet-view direction decision (Hebrew UI → RTL on
 the workbook sheet); this module never translates content. Library name
 resolution comes from the caller-supplied ``meta_resolver`` callable, which
 is expected to call ``genizah_core.get_library_display(code, short=False,
-lang='en')`` to hard-pin English (Codex SHOULD-FIX 9).
+lang='en')`` to hard-pin English.
 
-MUST-FIX 94-01-A — module-scope factory imports
+Module-scope factory imports
 -----------------------------------------------
 
 The 3 service factory functions are imported at MODULE SCOPE (top of file)
@@ -114,7 +114,7 @@ intercept the lookup. Lazy in-function imports would let calls bypass the
 patched name. See ``tests/test_export_dossier.py`` for the canonical
 fixture pattern.
 
-Codex MUST-FIX disposition
+Design points
 --------------------------
 
 1. **Real FJMS bib field names** — :func:`bibliography_for_sys_id` projects
@@ -126,7 +126,7 @@ Codex MUST-FIX disposition
 3. **Narrow catalog query only** — :func:`catalog_summary_for_sys_id` uses
    the narrow ``get_catalog_records`` query; the detail variant (which reads
    ``full_texts``) is intentionally not invoked, since the dossier surfaces
-   would otherwise breach D-02.
+   would otherwise breach the no-transcription rule.
 4. **build_manuscript_row calls 3 helpers, NOT 4** — bibliography rows live
    on a separate sub-sheet built by :func:`build_bibliography_rows`.
 """
@@ -139,7 +139,7 @@ from shared.export_utils import (
     GENIZAHSEARCH_URL as _GENIZAHSEARCH_URL,
 )
 
-# MUST-FIX 94-01-A: hoist factory functions to module scope so test
+# Hoist factory functions to module scope so test
 # monkeypatches at 'shared.export_dossier.<name>' targets actually
 # intercept. Lazy in-function imports break the patches.
 from shared.document_service import get_document_for_fragment, split_pgp_languages
@@ -150,7 +150,7 @@ logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Module-level header constants (Codex SHOULD-FIX 7)
+# Module-level header constants
 # ---------------------------------------------------------------------------
 
 MANUSCRIPT_HEADERS: List[str] = [
@@ -164,7 +164,7 @@ MANUSCRIPT_HEADERS: List[str] = [
     "PGP Date",
     "PGP Languages",
     "PGP Tags",
-    "NLI Catalog Entry",  # Codex MUST-FIX 2 — NOT 'NLI Description'.
+    "NLI Catalog Entry",  # NOT 'NLI Description'.
     "Catalog Summary",
     "Library Viewer URL",
     "GenizahSearch URL",
@@ -183,7 +183,7 @@ BIBLIOGRAPHY_HEADERS: List[str] = [
 ]  # 8 columns; matches build_bibliography_rows row output order.
 
 
-# Smoke round 4 (2026-05-21): which Manuscripts-sheet columns hold a URL
+# Which Manuscripts-sheet columns hold a URL
 # that should be rendered as a clickable hyperlink. 0-based indices into
 # the build_manuscript_row output: PGP URL = 4, Library Viewer URL = 12,
 # GenizahSearch URL = 13. Used by :func:`apply_manuscript_row_hyperlinks`.
@@ -223,7 +223,7 @@ def apply_manuscript_row_hyperlinks(ws, excel_row: int, row_values: List[Any]) -
 
 
 # ---------------------------------------------------------------------------
-# Bilingual header rows + sheet titles (D-04 REVISED 2026-05-20)
+# Bilingual header rows + sheet titles
 # ---------------------------------------------------------------------------
 #
 # Hebrew translations match the canonical strings already present in
@@ -246,7 +246,7 @@ _MAIN_HEADERS_HE: List[str] = [
     "יש PGP", "מודפס", "תחומים", "כתובת תמונה",
 ]
 
-# Phase 103 (LEXP-07 / D-13): Local Documents sheet bilingual column headers.
+# Local Documents sheet bilingual column headers.
 _LOCAL_HEADERS_EN: List[str] = [
     "Filename", "Parent Folder", "Full Filepath", "Page", "Matched Text",
 ]
@@ -390,11 +390,11 @@ _SHEET_TITLES_EN: Dict[str, str] = {
     'main': "Search Results",
     'manuscripts': "Manuscripts",
     'bibliography': "Bibliography",
-    # Smoke verification round 2 (2026-05-21): new 4th sheet for credits +
+    # A 4th sheet for credits +
     # search metadata. The main sheet no longer carries the credit/metadata
     # rows that previously rode above (desktop) or below (web) the data rows.
     'credits_info': "Credits and Info",
-    # Phase 103 (D-04/D-13): dedicated sheet for LOCAL ("My Library") rows.
+    # Dedicated sheet for LOCAL ("My Library") rows.
     'local_documents': "Local Documents",
 }
 
@@ -403,7 +403,7 @@ _SHEET_TITLES_HE: Dict[str, str] = {
     'manuscripts': "כתבי יד",
     'bibliography': "ביבליוגרפיה",
     'credits_info': "קרדיט ומידע",
-    # Phase 103 (D-04/D-13): dedicated sheet for LOCAL ("My Library") rows.
+    # Dedicated sheet for LOCAL ("My Library") rows.
     'local_documents': "מסמכים מקומיים",
 }
 
@@ -411,7 +411,7 @@ _SHEET_TITLES_HE: Dict[str, str] = {
 def main_header_row(lang: str = 'en') -> List[str]:
     """Return the 12 main-sheet column headers in the requested language.
 
-    Phase 94 D-04 REVISED (2026-05-20): Hebrew when ``lang == 'he'``, English
+    Hebrew when ``lang == 'he'``, English
     otherwise. The returned list is a fresh copy so callers cannot mutate the
     module constants.
     """
@@ -423,7 +423,7 @@ def main_header_row(lang: str = 'en') -> List[str]:
 def local_documents_header_row(lang: str = 'en') -> List[str]:
     """Return the 5 Local Documents sheet column headers in the requested language.
 
-    Phase 103 (LEXP-07 / D-13): bilingual headers for the new "Local Documents"
+    Bilingual headers for the new "Local Documents"
     sub-sheet. Hebrew when ``lang == 'he'``, English otherwise. Returns a fresh
     copy so callers cannot mutate the module constants.
     """
@@ -453,7 +453,7 @@ def bibliography_header_row(lang: str = 'en') -> List[str]:
 def sheet_titles(lang: str = 'en') -> Dict[str, str]:
     """Return a dict of localized sheet titles keyed by ``main`` / ``manuscripts`` / ``bibliography`` / ``credits_info``.
 
-    Smoke verification round 2 (2026-05-21): a 4th sheet ``credits_info``
+    A 4th sheet ``credits_info``
     was added — ``"Credits and Info"`` (English) / ``"קרדיט ומידע"`` (Hebrew).
     """
     if lang == 'he':
@@ -462,12 +462,12 @@ def sheet_titles(lang: str = 'en') -> Dict[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# Credits + Info sheet (smoke verification round 2, 2026-05-21)
+# Credits + Info sheet
 # ---------------------------------------------------------------------------
 #
 # Credits block — the canonical Stoekl Ben Ezra citation chain. Both apps
 # used to render this inline on the main sheet (web: bottom; desktop: above
-# the header row). The round-2 smoke pass requested it move to its own
+# the header row). It lives on its own
 # dedicated sheet alongside the per-export search metadata (Query / Mode /
 # Gap / Lab Mode / Deep Scan / date+time / result count) and a hyperlink
 # cell back to GenizahSearch.com.
@@ -502,10 +502,10 @@ _CREDITS_LINES_HE: List[str] = [
 ]
 
 
-# Search-metadata label dictionary. The user explicitly specified every
-# Hebrew label in the smoke-verification briefs on 2026-05-21. Round 3
-# (2026-05-21) realigned 'search_mode' Hebrew to 'מצב חיפוש' (matches the
-# existing genizah_translations.py entry) and renamed the link-row label
+# Search-metadata label dictionary. Every
+# Hebrew label is spelled out literally.
+# The 'search_mode' Hebrew is 'מצב חיפוש' (matches the
+# existing genizah_translations.py entry); the link-row label was renamed
 # from 'בקרו ב-GenizahSearch.com' → 'אתר הגניזה של דיקטה' (EN parallel
 # 'Visit GenizahSearch.com' → 'Dicta Genizah Search').
 _SEARCH_META_LABELS_EN: Dict[str, str] = {
@@ -538,7 +538,7 @@ _SEARCH_META_LABELS_HE: Dict[str, str] = {
     'off': "לא",
 }
 
-# Re-exported from `shared/export_utils` (2026-09-04), which is now the one
+# Re-exported from `shared/export_utils`, which is now the one
 # home for both the MiDRASH citation and the site's own credit. The name is
 # kept here so existing importers of `export_dossier.GENIZAHSEARCH_URL` are
 # untouched; it is the SAME object, not a second copy.
@@ -563,7 +563,7 @@ def credits_lines(
     app passes 'Dicta Genizah Search Pro' (its own product name). The
     citation/attribution rows below the header are untouched.
 
-    EXPUX-03: when ``local_only`` is True (an export set with no Genizah
+    When ``local_only`` is True (an export set with no Genizah
     rows), the MiDRASH data-source / dataset / citation rows are omitted —
     they are meaningless for a user's own local documents. The "Generated
     by" + "Creator" attribution lines are kept. The omit-prefixes are
@@ -607,7 +607,7 @@ def build_credits_info_sheet(
     ``app_name`` rebrands the "Generated by …" credit header (web keeps the
     default 'Dicta Genizah Search'; desktop passes 'Dicta Genizah Search Pro').
 
-    EXPUX-03: ``local_only=True`` omits the MiDRASH data-source / dataset /
+    ``local_only=True`` omits the MiDRASH data-source / dataset /
     citation credit rows (kept: "Generated by" + "Creator"). Used for a
     LOCAL-only export, where the Genizah transcription attribution is
     irrelevant. The search-metadata section is unaffected.
@@ -636,10 +636,10 @@ def build_credits_info_sheet(
     does NOT touch view direction (consistent with how the row builders for
     the other sheets work).
 
-    Note on label translation: the round-2 smoke brief explicitly specified
-    every Hebrew label; we use those exact literals (see
+    Note on label translation: each
+    Hebrew label is an exact literal (see
     :data:`_SEARCH_META_LABELS_HE`). 'Search Mode' / 'Gap' differ from the
-    existing UI tr() entries — that's intentional per the round-2 brief.
+    existing UI tr() entries — that's intentional.
     """
     from openpyxl.styles import Font
     from openpyxl.worksheet.hyperlink import Hyperlink
@@ -669,7 +669,7 @@ def build_credits_info_sheet(
     def _put(label_key: str, value: Any) -> None:
         nonlocal row
         if value is None or (isinstance(value, str) and not value.strip()):
-            return  # Skip rows with no value (D-06 — empty cells, but here we just omit the row entirely so the sheet is compact).
+            return  # Skip rows with no value (empty cells are usual, but here we just omit the row entirely so the sheet is compact).
         ws.cell(row=row, column=1, value=labels[label_key]).font = Font(bold=True)
         ws.cell(row=row, column=2, value=value)
         row += 1
@@ -718,7 +718,7 @@ def build_credits_info_sheet(
 # MetaResolver type alias
 # ---------------------------------------------------------------------------
 
-# Codex SHOULD-FIX 8 — callable returning a 4-key primitive dict,
+# A callable returning a 4-key primitive dict,
 # NOT an opaque meta_mgr object. Prevents silent web/desktop drift.
 MetaResolver = Callable[[str], Optional[Dict[str, Any]]]
 
@@ -757,9 +757,9 @@ def pgp_subset_for_sys_id(
     duplicates removed (preserving primary order).
 
     The helper NEVER emits ``page_section_text``, ``transcription``,
-    ``full_text``, or any field outside the 6-key whitelist (D-02 boundary).
+    ``full_text``, or any field outside the 6-key whitelist.
 
-    D-04 REVISED (2026-05-20): when ``lang == 'he'`` and the PGP sidecar has
+    When ``lang == 'he'`` and the PGP sidecar has
     a Hebrew translation for ``description`` (and/or ``document_type``) in
     the ``pgp_translations`` table (per ``shared/translation_service.py``),
     the Hebrew variant is preferred with English fallback. Type / date /
@@ -790,7 +790,7 @@ def pgp_subset_for_sys_id(
         description = doc.get('description')
         document_type = doc.get('document_type')
 
-        # D-04 REVISED: prefer Hebrew when lang=='he' AND a translation exists.
+        # Prefer Hebrew when lang=='he' AND a translation exists.
         if lang == 'he':
             he_translation = _pgp_translation_he_for_sys_id(sys_id)
             if he_translation:
@@ -848,7 +848,7 @@ def nli_subset_for_sys_id(sys_id: str) -> Optional[Dict[str, Any]]:
     otherwise returns ``None`` (no useful data).
 
     The column header in the workbook is **NLI Catalog Entry**
-    (Codex MUST-FIX 2 — :meth:`NliCrossrefService.get_catalog_entry` returns
+    (:meth:`NliCrossrefService.get_catalog_entry` returns
     Neubauer-Cowley reference strings such as ``'Neubauer - Cowley 2603.1'``,
     NOT descriptions).
 
@@ -901,7 +901,7 @@ def catalog_summary_for_sys_id(
     than picking a single record verbatim, because cataloging is often
     partial.
 
-    D-04 REVISED (2026-05-20): title preference depends on ``lang``. When
+    Title preference depends on ``lang``. When
     ``lang == 'he'``, ``title_heb`` (Hebrew) is preferred with English
     fallback (``title``). When ``lang == 'en'``, English ``title`` is
     preferred with Hebrew fallback. ``author_text`` / ``copy_place`` are
@@ -909,7 +909,7 @@ def catalog_summary_for_sys_id(
     so they pass through unchanged. ``copy_date`` is numeric — language-
     independent.
 
-    **Codex MUST-FIX 3 / D-02 boundary:** uses
+    **No-transcription boundary:** uses
     :meth:`FjmsService.get_catalog_records` only. The detail variant
     (which loads ``full_texts``) is intentionally not invoked from the
     dossier path.
@@ -931,7 +931,7 @@ def catalog_summary_for_sys_id(
                     return v
             return None
 
-        # D-04 REVISED: language-preferred title selection.
+        # Language-preferred title selection.
         if lang == 'he':
             title = _pick('title_heb') or _pick('title')
         else:
@@ -966,16 +966,16 @@ def bibliography_for_sys_id(
     """Return 0..N FJMS bibliography entries projected to 6 whitelisted keys.
 
     Keys per entry: ``running_title``, ``title_year``, ``mention_page``,
-    ``article_name``, ``article_author_eng``, ``catalog_acronym`` (Codex
-    MUST-FIX 1 — these are the REAL FJMS field names; the SUPERSEDED-v2 plan
+    ``article_name``, ``article_author_eng``, ``catalog_acronym`` (
+    these are the REAL FJMS field names; the SUPERSEDED-v2 plan
     invented Author / Publisher / Source Name which do not exist in
     :meth:`FjmsService.get_bibliography`'s return shape).
 
     The extended fields ``comment`` / ``note_for_display`` / ``catalog_entry``
     that the service may include are deliberately dropped — they don't fit
-    the dossier sub-sheet structure and risk D-02 boundary creep.
+    the dossier sub-sheet structure and risk boundary creep.
 
-    D-04 REVISED (2026-05-20): when ``lang == 'he'`` and the underlying
+    When ``lang == 'he'`` and the underlying
     bibliography row exposes ``running_title_heb`` / ``article_author_heb``
     fields, the Hebrew variants are preferred with English fallback. The
     other 4 keys (``title_year`` int, ``mention_page`` short string,
@@ -1033,16 +1033,16 @@ def build_manuscript_row(
 
     Calls 3 helpers — :func:`pgp_subset_for_sys_id`,
     :func:`nli_subset_for_sys_id`, :func:`catalog_summary_for_sys_id`.
-    Does NOT call :func:`bibliography_for_sys_id` (Codex MUST-FIX 4 —
+    Does NOT call :func:`bibliography_for_sys_id` (
     bibliography rows live on the separate Bibliography sub-sheet via
     :func:`build_bibliography_rows`).
 
     Returns a list of exactly 14 Python primitives matching
     :data:`MANUSCRIPT_HEADERS` (English) / :func:`manuscript_header_row('he')`
     (Hebrew) order. Missing data renders as empty strings (NOT 'N/A' /
-    placeholders — D-06).
+    placeholders).
 
-    Phase 95 D-45: when ``skip_local=True``, returns ``None`` for LOCAL
+    When ``skip_local=True``, returns ``None`` for LOCAL
     sys_ids (detected via :func:`~shared.local_sys_id.is_local_sys_id`).
     Web export passes ``skip_local=True`` (defense-in-depth — web Tantivy
     never indexes LOCAL docs, but the shared helper is hardened regardless).
@@ -1050,7 +1050,7 @@ def build_manuscript_row(
     the user's local xlsx file; PGP / NLI / Library-Viewer URL cells are
     empty for LOCAL rows since no upstream metadata exists).
 
-    D-04 REVISED (2026-05-20): when ``lang == 'he'`` the row prefers
+    When ``lang == 'he'`` the row prefers
     Hebrew variants from each source DB (PGP description / type via
     ``pgp_translations`` table, FJMS catalog title via ``title_heb``,
     library name via ``get_library_display(code, lang='he')``) with
@@ -1063,7 +1063,7 @@ def build_manuscript_row(
     ``lang`` (i.e. call ``genizah_core.get_library_display(code,
     short=False, lang=lang)``).
     """
-    # Phase 95 D-45: skip LOCAL rows on web export path.
+    # Skip LOCAL rows on web export path.
     if skip_local and sys_id:
         try:
             from shared.local_sys_id import is_local_sys_id
@@ -1089,13 +1089,13 @@ def build_manuscript_row(
     nli = nli_subset_for_sys_id(sys_id) or {}
     catalog = catalog_summary_for_sys_id(sys_id, lang=lang) or {}
 
-    # D-05: pipe-joined, NO surrounding spaces.
+    # Pipe-joined, NO surrounding spaces.
     languages_pipe = '|'.join(pgp.get('languages') or [])
     tags_pipe = '|'.join(pgp.get('tags') or [])
 
     # Catalog Summary cell: 'Title: X | Author: Y | Date: Z | Place: W'
-    # with empty fields omitted entirely (CONTEXT D-08 helper 3 strategy).
-    # D-04 REVISED: labels follow the row's language.
+    # with empty fields omitted entirely.
+    # Labels follow the row's language.
     if lang == 'he':
         _labels = (
             ('title', 'כותרת'),
@@ -1152,27 +1152,27 @@ def build_bibliography_rows(
 ) -> List[List[Any]]:
     """Build 0..N Bibliography sub-sheet rows for a sys_id.
 
-    Calls :func:`bibliography_for_sys_id` ONLY (Codex MUST-FIX 4).
+    Calls :func:`bibliography_for_sys_id` ONLY.
 
     Returns a list of row-lists, each row exactly 8 cells matching
     :data:`BIBLIOGRAPHY_HEADERS` (English) /
     :func:`bibliography_header_row('he')` (Hebrew) order. Empty list when
     the sys_id has no bib entries.
 
-    Per D-06, missing string fields render as empty cells.
+    Missing string fields render as empty cells.
 
-    Phase 95 D-45: when ``skip_local=True``, returns ``[]`` immediately for
+    When ``skip_local=True``, returns ``[]`` immediately for
     LOCAL sys_ids. Web export passes ``skip_local=True``; desktop passes
     ``skip_local=False``.
 
-    D-04 REVISED (2026-05-20): when ``lang == 'he'`` the row prefers Hebrew
+    When ``lang == 'he'`` the row prefers Hebrew
     variants from each underlying bib entry (running_title_heb,
     article_author_heb) with English graceful fallback. Threading lang
     happens via :func:`bibliography_for_sys_id`.
     """
     if not sys_id:
         return []
-    # Phase 95 D-45: skip LOCAL rows on web export path.
+    # Skip LOCAL rows on web export path.
     if skip_local:
         try:
             from shared.local_sys_id import is_local_sys_id
@@ -1215,7 +1215,7 @@ def build_bibliography_rows(
 
 
 # ---------------------------------------------------------------------------
-# Row emitter 3: Local Documents (Phase 103 — D-01 / D-14)
+# Row emitter 3: Local Documents
 # ---------------------------------------------------------------------------
 
 
@@ -1227,7 +1227,7 @@ def build_local_document_row(
     matched_text_raw,
     sanitize_fn=None,
 ):
-    """Build one Local Documents sheet row (Phase 103, D-01/D-14).
+    """Build one Local Documents sheet row.
 
     Returns a list of exactly 5 Python primitives matching
     :func:`local_documents_header_row` column order:
@@ -1235,11 +1235,11 @@ def build_local_document_row(
 
     Missing data renders as empty strings (NOT 'N/A' / placeholders).
     ``matched_text_raw`` retains its ``*``-markers — the CALLER applies
-    ``build_rich_snippet_cell`` at write time (D-03), so it is NOT passed
+    ``build_rich_snippet_cell`` at write time, so it is NOT passed
     through ``sanitize_fn`` here.
 
     Qt-free, offline-testable: filepath lookup and os.path.basename/dirname
-    happen in the CALLER (``_build_search_results_xlsx_bytes``), per D-14.
+    happen in the CALLER (``_build_search_results_xlsx_bytes``).
     """
     _san = sanitize_fn or (lambda x: '' if x is None else str(x))
     return [
@@ -1252,8 +1252,8 @@ def build_local_document_row(
 
 
 # ---------------------------------------------------------------------------
-# Phase 110 (EXP-F3 / C1): module-level helpers for LOCAL-aware composition
-# export. These are PURE (no Qt, no `self`) so the Wave-0 tests can import them
+# Module-level helpers for LOCAL-aware composition
+# export. These are PURE (no Qt, no `self`) so the tests can import them
 # directly as:
 #     from shared.export_dossier import _build_local_comp_row, _partition_comp_export_rows
 # `export_comp_report` (genizah_app.py) delegates to them — the LOCAL row/partition
@@ -1269,7 +1269,7 @@ def _build_local_comp_row(
     matched_text_raw,
     sanitize_fn=None,
 ):
-    """Thin pure wrapper over :func:`build_local_document_row` (Phase 110 C1).
+    """Thin pure wrapper over :func:`build_local_document_row`.
 
     Returns the same 5-cell list
     ``[filename, parent_folder, full_filepath, page, matched_text_raw]`` in the
@@ -1284,7 +1284,7 @@ def _build_local_comp_row(
 
 
 def _partition_comp_export_rows(items, is_local_fn, local_row_fn):
-    """Split grouped composition items into (genizah_items, local_rows) (Phase 110 C1).
+    """Split grouped composition items into (genizah_items, local_rows).
 
     Pure. ``is_local_fn(item) -> bool`` discriminates LOCAL vs Genizah;
     ``local_row_fn(item) -> list`` builds the 5-cell LOCAL row for a LOCAL item.
@@ -1297,7 +1297,7 @@ def _partition_comp_export_rows(items, is_local_fn, local_row_fn):
 
     When NO local items are present this returns ``(items_in_same_order, [])`` —
     the Genizah path is bit-for-bit the same input objects, which is the
-    structural cross-parity guarantee (C5).
+    structural cross-parity guarantee.
     """
     genizah_items = [it for it in items if not is_local_fn(it)]
     local_rows = [local_row_fn(it) for it in items if is_local_fn(it)]
@@ -1305,7 +1305,7 @@ def _partition_comp_export_rows(items, is_local_fn, local_row_fn):
 
 
 def filter_genizah_ids_for_metadata(unique_ids, is_local_fn):
-    """Filter LOCAL sys_ids out of a metadata-prefetch id list (Phase 110 Round-2 #1 / D-12).
+    """Filter LOCAL sys_ids out of a metadata-prefetch id list.
 
     Returns ``[uid for uid in unique_ids if not is_local_fn(uid)]`` — the Genizah
     ids only. ``export_comp_report`` uses this so a LOCAL/ALL composition export

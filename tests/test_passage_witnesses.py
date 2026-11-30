@@ -160,7 +160,7 @@ def test_the_cap_truncates_and_reports_the_overflow():
 
 
 def test_the_cap_is_flat_at_twenty_five():
-    """Owner ruling 2026-08-27: unlike the web's 25/8/4 depth ladder, the
+    """Unlike the web's 25/8/4 depth ladder, the
     desktop shares no pool and no timeout, so the cap does not vary."""
     assert pw.DESKTOP_WITNESS_CAP == 25
 
@@ -519,10 +519,6 @@ def test_a_restored_set_starts_with_no_key():
     assert pw.restore(pw.snapshot(st), FALLBACK).cache_key is None
 
 
-# --- Codex review round 10, 2026-08-28 -------------------------------------
-# Both findings are in this module, which nine rounds of review had never
-# looked at. Worth recording: I had pointed the reviewer here precisely
-# because it was heavily tested by me and unread by anyone else.
 
 
 def test_putting_the_original_seed_back_revives_its_witnesses():

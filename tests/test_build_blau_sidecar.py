@@ -5,7 +5,7 @@ The fixture mirrors the shapes of the real release-1.1 JSON (an ordinary root wi
 forms, a dictionary citation and a parsed reference; a sub-entry with a headword; a cross-reference
 root whose form points at the first; a root with an empty name) with invented text, so nothing
 of the dictionary itself is in the repository. The real build is run by hand on the download
-(docs/plans/BLAU_DICTIONARY_PLAN.md, §7) and gated by the same verifier with --expect-roots 3047
+and gated by the same verifier with --expect-roots 3047
 --expect-forms 12753.
 """
 from __future__ import annotations
@@ -397,7 +397,7 @@ def test_build_fails_on_a_dictionary_that_is_not_v6(tmp_path, capsys, data, mess
     ("sub_entries", "x", "sub-entry 0 has no id"),        # a string iterates as characters: caught by the walk
 ])
 def test_build_fails_without_a_traceback_on_a_field_of_the_wrong_type(tmp_path, capsys, field, value, message):
-    """Codex round 1: a scalar name_ja raised an uncaught TypeError; every wrong shape is EXIT_SOURCE."""
+    """A scalar name_ja raised an uncaught TypeError; every wrong shape is EXIT_SOURCE."""
     data = dictionary()
     data["בלג (بلغ)"][field] = value
     src = write_source(tmp_path / "download", data)
@@ -417,7 +417,7 @@ def test_build_fails_on_a_missing_or_malformed_bibliography(tmp_path, capsys):
 
 
 def test_build_fails_on_a_duplicate_bibliography_id(tmp_path, capsys):
-    """Codex round 3: a duplicate source id surfaced as a write failure (exit 4), not a source error."""
+    """A duplicate source id surfaced as a write failure (exit 4), not a source error."""
     src = write_source(tmp_path / "download", bibliography=BIBLIOGRAPHY + [BIBLIOGRAPHY[0]])
     assert build_main(["--source-dir", str(src), "--out", str(tmp_path / "blau.db")]) == EXIT_SOURCE
     assert "duplicate bibliography id 'blau-bib-000001'" in capsys.readouterr().out
@@ -562,7 +562,7 @@ def test_verify_fails_on_a_dangling_cross_reference(built):
 
 
 def test_verify_fails_on_a_cross_reference_without_a_target(built):
-    """Codex round 1: a NULL target slipped past the dangling-target check."""
+    """A NULL target slipped past the dangling-target check."""
     _mutate(built, "UPDATE roots SET target_id = NULL WHERE id = 'blau-e-000002'")
     assert any("cross-reference roots" in p and "no target" in p for p in verify(str(built), 3, 5))
 
@@ -579,7 +579,7 @@ def test_verify_fails_on_a_dropped_table(built):
 
 
 def test_verify_checks_columns_types_constraints_and_indexes(built):
-    """Codex round 2: table names alone let a file with a dropped column pass."""
+    """Table names alone let a file with a dropped column pass."""
     assert verify(str(built), 3, 5) == []
     _mutate(built, "ALTER TABLE roots DROP COLUMN name_ja_clean")
     problems = verify(str(built), 3, 5)
@@ -591,12 +591,12 @@ def test_verify_checks_columns_types_constraints_and_indexes(built):
     assert any("table stray is not part of the schema" in p for p in verify(str(built), 3, 5))
     _mutate(built, "CREATE INDEX idx_stray ON stray(x)")
     assert any(p.startswith("indexes ") for p in verify(str(built), 3, 5))
-    _mutate(built, 'CREATE TABLE "stray-table" (x)')      # Codex round 4: a name that needs quoting
+    _mutate(built, 'CREATE TABLE "stray-table" (x)')      # A name that needs quoting
     assert any("table stray-table is not part of the schema" in p for p in verify(str(built), 3, 5))
 
 
 def test_verify_checks_every_denormalized_root_count(built):
-    """Codex round 4: only num_forms was compared with the rows."""
+    """Only num_forms was compared with the rows."""
     _mutate(built, "UPDATE roots SET num_stems = 9 WHERE id = 'blau-e-000001'")
     assert any("1 roots record a num_stems that differs from their stems" in p for p in verify(str(built), 3, 5))
     _mutate(built, "UPDATE roots SET num_sub_entries = 0 WHERE id = 'blau-e-000001'")
@@ -605,7 +605,7 @@ def test_verify_checks_every_denormalized_root_count(built):
 
 
 def test_verify_stops_cleanly_when_a_queried_column_is_gone(built):
-    """Codex round 3: a dropped roots.name_ja raised OperationalError in a later check."""
+    """A dropped roots.name_ja raised OperationalError in a later check."""
     _mutate(built, "ALTER TABLE roots DROP COLUMN name_ja")
     problems = verify(str(built), 3, 5)
     assert any("table roots does not match the schema: missing ['name_ja']" in p for p in problems)
@@ -613,7 +613,7 @@ def test_verify_stops_cleanly_when_a_queried_column_is_gone(built):
 
 
 def test_verify_fails_when_a_cross_reference_flag_is_cleared(built):
-    """Codex round 3: the cross-reference total was not compared with meta.cross_references."""
+    """The cross-reference total was not compared with meta.cross_references."""
     _mutate(built, "UPDATE roots SET is_cross_reference = 0, target_id = NULL WHERE id = 'blau-e-000002'")
     assert any("0 roots are cross-references but meta.cross_references says '1'" in p
                for p in verify(str(built), 3, 5))
@@ -625,13 +625,13 @@ def test_verify_requires_the_schema_version_this_code_reads(built):
 
 
 def test_verify_fails_on_an_erased_sub_entry_name(built):
-    """Codex round 2: only unnamed roots were compared with the pinned count."""
+    """Only unnamed roots were compared with the pinned count."""
     _mutate(built, "UPDATE sub_entries SET name_ja = ''")
     assert any("sub-entries have no name_ja but meta.sub_entries_unnamed" in p for p in verify(str(built), 3, 5))
 
 
 def test_build_reports_an_unwritable_output_directory_as_exit_output(tmp_path, capsys):
-    """Codex round 2: a parent that is a file raised before the output-error handler."""
+    """A parent that is a file raised before the output-error handler."""
     src = write_source(tmp_path / "download")
     (tmp_path / "blocker").write_text("a file, not a directory", encoding="utf-8")
     out = tmp_path / "blocker" / "blau.db"

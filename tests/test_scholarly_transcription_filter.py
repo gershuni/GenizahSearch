@@ -105,7 +105,7 @@ def test_a_row_found_in_a_scholarly_transcription_has_one_unplaced_or_not(sideca
 
 def test_an_fgp_edition_hit_counts_only_where_fgp_is_shown(sidecars):
     """The web FGP switch off: a row found only in an FGP edition is checked by its page like
-    any other, and a row also found in a PGP edition still counts (Codex review of PR #22)."""
+    any other, and a row also found in a PGP edition still counts."""
     rows = [_row('fgp-only', NONE, 1, edition_match=True, edition=_edition('fgp'),
                  members=[{'uid': 'f', 'edition': _edition('fgp')}]),
             _row('both', NONE, 1, edition_match=True,
@@ -128,7 +128,7 @@ def test_one_manuscript_failing_leaves_the_others_checked_and_is_logged(sidecars
     with caplog.at_level(logging.WARNING, logger='shared.transcription_service'):
         assert _found([_row('fgp-2', FGP, 2), _row('ed-1', ED, 1)], include_fgp=True) == set()
     assert 'not checked' in caplog.text
-    # Not answered, not "none": the caller must not apply the filter on it (Codex, PR #22).
+    # Not answered, not "none": the caller must not apply the filter on it.
     assert _found.complete is False
     # FGP off: the PGP edition is found, the broken FGP read never made.
     assert _found([_row('fgp-2', FGP, 2), _row('ed-1', ED, 1)], include_fgp=False) == {'ed-1'}
@@ -137,7 +137,7 @@ def test_one_manuscript_failing_leaves_the_others_checked_and_is_logged(sidecars
 
 def test_the_edition_sets_are_read_strictly_and_a_failed_read_is_not_none(sidecars, monkeypatch):
     """The batch edition sets are asked for strictly; one that cannot be read leaves the check
-    incomplete, not "no editions", and an edition hit still counts (Codex review of PR #22)."""
+    incomplete, not "no editions", and an edition hit still counts."""
     import shared.document_service as document_service
     asked = []
 
@@ -164,7 +164,7 @@ class _FailingConn:
 
 def test_the_pgp_reads_raise_on_a_failed_query_when_strict_and_stay_quiet_otherwise():
     """Strict: a failed query raises; a sidecar that is not there answers empty, as the
-    chooser shows nothing from it (Codex reviews of PR #22)."""
+    chooser shows nothing from it."""
     from shared.document_service import PgpService
     svc = _bare(PgpService, _conn=_FailingConn())
     assert svc.get_sys_ids_with_editions([ED]) == set()
@@ -185,7 +185,7 @@ def _absent_fgp():
 
 def test_the_fgp_reads_raise_on_a_failed_query_when_strict(monkeypatch):
     """Strict: a failed query raises; a sidecar that is not there, or FGP switched off,
-    answers empty, as the chooser shows nothing from it (Codex reviews of PR #22)."""
+    answers empty, as the chooser shows nothing from it."""
     from shared.fgp_service import FgpService
     monkeypatch.setenv('FGP_TRANSCRIPTIONS_ENABLED', '1')
     svc = _bare(FgpService, _conn=_FailingConn(), _table='fgp', _columns={'sys_id', 'id'})
@@ -203,7 +203,7 @@ def test_the_fgp_reads_raise_on_a_failed_query_when_strict(monkeypatch):
 
 def test_a_missing_fgp_sidecar_leaves_the_check_complete(sidecars, monkeypatch):
     """No FGP sidecar installed: the PGP pages are still answered and the check completes,
-    so the filter works (Codex review of PR #22)."""
+    so the filter works."""
     import shared.fgp_service as fgp_service
     monkeypatch.setenv('FGP_TRANSCRIPTIONS_ENABLED', '1')
     absent = _absent_fgp()
@@ -295,7 +295,7 @@ _MODE_LABELS = {'only': 'Has scholarly transcription', 'hide': 'No scholarly tra
 
 
 def _label_matches(text, base):
-    """*text* is *base* itself, or *base* with a count appended (owner, 2026-11-29: "Has
+    """*text* is *base* itself, or *base* with a count appended (e.g. "Has
     scholarly transcription (2)"): a menu item is found by its bare label either way."""
     text = str(text)
     return text == base or text.startswith(base + ' (')
@@ -330,7 +330,7 @@ def _count_line_now(user):
 async def _count_line_after(user, before, what):
     """The count line once it is no longer *before*, waiting up to 15 s. The scholarly chip's
     choice and Toggle Filters' Apply are async handlers: a click only schedules them, so a
-    fixed wait can read the line they replace (public CI, 2026-11-17: Apply read after 0.3 s
+    fixed wait can read the line they replace (public CI: Apply read after 0.3 s
     on a Windows runner still showed the chip's line)."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + 15
@@ -370,7 +370,7 @@ def test_the_button_filters_the_results_by_their_pages(server, monkeypatch):  # 
 
 def _menu_item_texts(button):
     """{bare_label: shown_text} for every item in *button*'s menu: a count, when shown, is
-    appended to the bare label (owner, 2026-11-29: counts in the result filters' menus)."""
+    appended to the bare label (counts in the result filters' menus)."""
     from nicegui import ui
     texts = {}
     for item in button.descendants():
@@ -383,7 +383,7 @@ def _menu_item_texts(button):
 
 
 def test_the_scholarly_and_pgp_menus_show_their_counts(server, monkeypatch):  # noqa: F811
-    """Every option but All shows how many results it would leave (owner, 2026-11-29), over
+    """Every option but All shows how many results it would leave, over
     the full result list -- the same base the Domains and library filters already use -- once
     the enrichment that answers it has finished for every one of today's rows."""
     import web.pages.search as search_page
@@ -420,7 +420,7 @@ def test_the_scholarly_and_pgp_menus_show_their_counts(server, monkeypatch):  # 
 def test_a_kept_mode_applies_when_no_page_has_one_and_can_be_turned_off(server, monkeypatch):  # noqa: F811
     """'Only with one', kept from an earlier visit, and a search none of whose pages has one:
     no rows, the count line says why, and the button shows so the mode can be turned off --
-    not every row under a count line that claims the filter (Codex review of PR #22)."""
+    not every row under a count line that claims the filter."""
     _answer_with_rows(server, monkeypatch, set())
     seen = {}
 
@@ -451,7 +451,7 @@ def test_a_kept_mode_applies_when_no_page_has_one_and_can_be_turned_off(server, 
 def test_a_kept_mode_waits_for_every_row_to_be_checked(server, monkeypatch, background):  # noqa: F811
     """60 rows: the visible 50 are checked first, the rest in the background. A kept mode
     applies only once every row is checked; if the background pass fails, the rows are shown
-    unfiltered and the count line does not claim the filter (Codex review of PR #22)."""
+    unfiltered and the count line does not claim the filter."""
     rows = [_row(f'r{i}', f'99{i:016d}', 1, snippet='*שלום*') for i in range(60)]
     batches = []
 
@@ -462,7 +462,7 @@ def test_a_kept_mode_waits_for_every_row_to_be_checked(server, monkeypatch, back
         if len(batches) > 1 and background == 'fails':
             raise RuntimeError('sidecar gone')
         found = {r['uid'] for r in batch if r['uid'] in ('r1', 'r55')}
-        # A pass that could not read some manuscript answers incomplete (Codex, PR #22).
+        # A pass that could not read some manuscript answers incomplete.
         unanswered = {'first unanswered': len(batches) == 1,
                       'background unanswered': len(batches) > 1}.get(background, False)
         return ScholarlyCheck(found, not unanswered)
@@ -497,7 +497,7 @@ def test_a_kept_mode_waits_for_every_row_to_be_checked(server, monkeypatch, back
 
 def test_a_single_pass_that_could_not_answer_leaves_the_rows_unfiltered(server, monkeypatch):  # noqa: F811
     """Three rows, one pass, a manuscript it could not read: a kept mode is not applied, the
-    count line does not claim it and the button stays hidden (Codex review of PR #22)."""
+    count line does not claim it and the button stays hidden."""
     from shared.transcription_service import ScholarlyCheck
     _answer_with_rows(server, monkeypatch, set(), check=lambda rows_: ScholarlyCheck({'r1'}, False))
     seen = {}
@@ -519,7 +519,7 @@ def test_a_single_pass_that_could_not_answer_leaves_the_rows_unfiltered(server, 
 
 def test_the_filters_panel_keeps_the_scholarly_filter(server, monkeypatch):  # noqa: F811
     """Toggle Filters' Apply and Clear start from every row: the scholarly button's choice
-    stays in force under both (Codex review of PR #22)."""
+    stays in force under both."""
     from nicegui import ui
     _answer_with_rows(server, monkeypatch, {'r1'})
     seen = {}
@@ -545,8 +545,7 @@ def test_the_filters_panel_keeps_the_scholarly_filter(server, monkeypatch):  # n
 
 def test_the_button_keeps_the_rows_excluded_from_the_word_search_out(server, monkeypatch):  # noqa: F811
     """Rows excluded from the word search stay out when the filter changes: the button
-    passes through the word-search exclusions first, as the search's own render does
-    (Codex review of PR #22)."""
+    passes through the word-search exclusions first, as the search's own render does."""
     _answer_with_rows(server, monkeypatch, {'r1'})
     seen = {}
 
@@ -570,8 +569,7 @@ def test_the_button_keeps_the_rows_excluded_from_the_word_search_out(server, mon
 
 def test_a_restored_history_entry_is_checked_before_the_filter_applies(server, monkeypatch):  # noqa: F811
     """A history entry that kept its rows replaces the shown search's: the filter forgets that
-    search's answers and checks the entry's rows first, then applies to them (Codex review of
-    PR #22)."""
+    search's answers and checks the entry's rows first, then applies to them."""
     from tests.test_web_variant_settings_per_visitor import _restore_history
     earlier = 'ישן'
     entry = {'query': earlier, 'mode': 'exact', 'result_count': 2, 'params': {'mode': 'exact'},
@@ -606,8 +604,7 @@ def test_a_restored_history_entry_is_checked_before_the_filter_applies(server, m
 
 def test_a_session_restore_that_ends_after_a_new_search_changes_nothing(server, monkeypatch):  # noqa: F811
     """The page opens on saved rows and their check is slow; a new search meanwhile gets its
-    own answers. The saved rows' answer, arriving last, must not replace them (Codex review
-    of PR #22)."""
+    own answers. The saved rows' answer, arriving last, must not replace them."""
     import threading
     saved = [_row('o1', ED, 1, snippet=''), _row('o2', NONE, 1, snippet='')]
     release = threading.Event()
@@ -649,8 +646,7 @@ def test_a_session_restore_that_ends_after_a_new_search_changes_nothing(server, 
 
 def test_each_row_is_checked_once_the_first_page_first(server, monkeypatch):  # noqa: F811
     """60 hits on one edited manuscript: the first pass checks the first 50 rows, the
-    background pass the other 10 -- not every row of the manuscript twice (Codex review of
-    PR #22)."""
+    background pass the other 10 -- not every row of the manuscript twice."""
     rows = [_row(f'r{i}', ED, i + 1, snippet='*שלום*') for i in range(60)]
     batches = []
 
@@ -677,7 +673,7 @@ def test_each_row_is_checked_once_the_first_page_first(server, monkeypatch):  # 
 
 def test_changing_the_mode_keeps_the_filters_panel_fields(server, monkeypatch):  # noqa: F811
     """With the Toggle Filters panel's text field applied, changing the scholarly mode keeps
-    the rows it took out out (Codex review of PR #22)."""
+    the rows it took out out."""
     from nicegui import ui
     rows = [_row('r1', ED, 1, snippet='aaa'), _row('r2', NONE, 1, snippet='aaa'),
             _row('r3', TRANS, 1, snippet='bbb')]
@@ -713,7 +709,7 @@ def _reset_button(user):
 
 def test_reset_filters_shows_while_a_filter_is_on_and_clears_them(server, monkeypatch):  # noqa: F811
     """Filters kept from an earlier visit: the row offers Reset filters, which clears them
-    (stored too) and shows every row; with none on, it is hidden (owner, 2026-11-16)."""
+    (stored too) and shows every row; with none on, it is hidden."""
     _answer_with_rows(server, monkeypatch, {'r1'})
     seen = {}
 
@@ -740,8 +736,7 @@ def test_reset_filters_shows_while_a_filter_is_on_and_clears_them(server, monkey
 
 def test_the_pgp_chip_menu_filters_and_the_chip_fills(server, monkeypatch):  # noqa: F811
     """The PGP filter is a chip with a menu, not a cycle: choosing "No PGP" hides the rows with
-    PGP, names itself on the chip and fills it; "All" empties it again (owner's chip design,
-    2026-11-16)."""
+    PGP, names itself on the chip and fills it; "All" empties it again."""
     from nicegui import ui
 
     import web.pages.search as search_page
@@ -788,7 +783,7 @@ def test_the_pgp_chip_menu_filters_and_the_chip_fills(server, monkeypatch):  # n
 def test_a_chip_choice_applies_under_the_filters_panel_fields(server, monkeypatch):  # noqa: F811
     """With the Toggle Filters panel's text field applied, a chip's choice re-renders through
     the panel's Apply, which must stack the chip's filter on the panel's fields: "No PGP" takes
-    the PGP row out, "All" brings it back, the panel's field stays (Codex review of PR #26)."""
+    the PGP row out, "All" brings it back, the panel's field stays."""
     from nicegui import ui
 
     import web.pages.search as search_page

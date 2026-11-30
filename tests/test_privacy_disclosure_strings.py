@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 D-NEW-6: Privacy disclosure strings for zstd cleartext cache.
+"""Privacy disclosure strings for zstd cleartext cache.
 
 Tests verify that bilingual EN+HE privacy disclosure for the local_index.sqlite3
 zstd cache appears in:
@@ -16,7 +16,7 @@ REPO_ROOT = Path(__file__).parent.parent
 # ---------------------------------------------------------------------------
 
 def test_help_page_contains_local_cache_disclosure_en():
-    """D-NEW-6: desktop Help.html must mention local_index.sqlite3, zstd, and not encryption.
+    """Desktop Help.html must mention local_index.sqlite3, zstd, and not encryption.
 
     The web Help page (web/pages/help.py) no longer documents My Library — a desktop-only
     feature — it links to the /download page instead. The cleartext-at-rest disclosure now
@@ -24,10 +24,10 @@ def test_help_page_contains_local_cache_disclosure_en():
     """
     help_src = (REPO_ROOT / "Help.html").read_text(encoding="utf-8")
     assert "local_index.sqlite3" in help_src, (
-        "Desktop Help.html must mention 'local_index.sqlite3' (Phase 97 D-NEW-6 zstd cache disclosure)"
+        "Desktop Help.html must mention 'local_index.sqlite3' (zstd cache disclosure)"
     )
     assert "zstd" in help_src, (
-        "Desktop Help.html must mention 'zstd' compression (Phase 97 D-NEW-6)"
+        "Desktop Help.html must mention 'zstd' compression"
     )
     # "not encryption" OR "not encrypted" OR "not encrypt"
     assert (
@@ -35,12 +35,12 @@ def test_help_page_contains_local_cache_disclosure_en():
         or "not encrypted" in help_src
         or "not encrypt" in help_src
     ), (
-        "Desktop Help.html must clarify zstd is NOT encryption (Phase 97 D-NEW-6)"
+        "Desktop Help.html must clarify zstd is NOT encryption"
     )
 
 
 def test_help_page_contains_local_cache_disclosure_he():
-    """D-NEW-6: desktop Help.html (Hebrew section) must mention local_index.sqlite3, zstd, and אינה הצפנה / לא מוצפן."""
+    """Desktop Help.html (Hebrew section) must mention local_index.sqlite3, zstd, and אינה הצפנה / לא מוצפן."""
     help_src = (REPO_ROOT / "Help.html").read_text(encoding="utf-8")
     assert "local_index.sqlite3" in help_src, (
         "Desktop Help.html must mention 'local_index.sqlite3' (appears in both EN and HE sections)"
@@ -54,7 +54,7 @@ def test_help_page_contains_local_cache_disclosure_he():
         or "אינה הצפנה" in help_src
         or "אינו מוצפן" in help_src
     ), (
-        "Desktop Help.html must include Hebrew 'not encryption' phrase (Phase 97 D-NEW-6): "
+        "Desktop Help.html must include Hebrew 'not encryption' phrase: "
         "expected 'לא מוצפן' OR 'אינה הצפנה' OR 'אינו מוצפן'"
     )
 
@@ -64,27 +64,27 @@ def test_help_page_contains_local_cache_disclosure_he():
 # ---------------------------------------------------------------------------
 
 def test_about_dialog_contains_local_cache_disclosure_en():
-    """D-NEW-6: EN About dialog must mention zstd and 'never uploaded'.
+    """EN About dialog must mention zstd and 'never uploaded'.
 
-    Phase 127 final flip: SettingsDialog source is now definitively in
-    desktop/settings_dialogs.py (Phase 126 D1 shim retired; noqa suffix removed).
+    SettingsDialog source is in
+    desktop/settings_dialogs.py.
     Scan new-only location — the OR-location guard is no longer needed."""
     dialogs_src = (REPO_ROOT / "desktop" / "settings_dialogs.py").read_text(encoding="utf-8")
     assert "zstd" in dialogs_src, (
         "About dialog (desktop/settings_dialogs.py) must mention "
-        "'zstd' (Phase 97 D-NEW-6)"
+        "'zstd'"
     )
     assert (
         "never uploaded" in dialogs_src.lower()
         or "not uploaded" in dialogs_src.lower()
         or "never upload" in dialogs_src.lower()
     ), (
-        "About dialog must clarify cache is 'never uploaded' (Phase 97 D-NEW-6)"
+        "About dialog must clarify cache is 'never uploaded'"
     )
 
 
 def test_about_dialog_contains_local_cache_disclosure_he():
-    """D-NEW-6: the About dialog's Hebrew 'not encrypted / not uploaded' disclosure must ship.
+    """The About dialog's Hebrew 'not encrypted / not uploaded' disclosure must ship.
 
     Post the 2026-06 i18n audit, hardcoded Hebrew literals were moved out of genizah_app.py
     into genizah_translations.py (the desktop About text renders the Hebrew via tr()), so the
@@ -99,7 +99,7 @@ def test_about_dialog_contains_local_cache_disclosure_he():
         or "אינו מוצפן" in combined
         or "לא הצפנה" in combined
     ), (
-        "Hebrew About-dialog cache disclosure missing (Phase 97 D-NEW-6): expected one of "
+        "Hebrew About-dialog cache disclosure missing: expected one of "
         "'לא מוצפן' / 'אינו מועלה' / 'אינו מוצפן' / 'לא הצפנה' in genizah_app.py or "
         "shared/genizah_translations.py"
     )

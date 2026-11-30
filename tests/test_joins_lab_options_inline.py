@@ -1,4 +1,4 @@
-"""Phase 118 UAT follow-ups: inline Advanced options (#1) + other-side in the
+"""Inline Advanced options (#1) + other-side in the
 collapsed summary bar (#2), plus the Combine-mode dict-payload guard.
 
 Covers:

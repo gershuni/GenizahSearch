@@ -117,7 +117,7 @@ class GatedDownload(_ORIG_DOWNLOAD):
 
 @pytest.fixture(autouse=True)
 def _private_state(monkeypatch, tmp_path):
-    """No test reads or writes the owner's data folder or lists file."""
+    """No test reads or writes the user's data folder or lists file."""
     from shared.config import Config
     import shared.lists_manager as lm
 

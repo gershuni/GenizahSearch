@@ -1,14 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Phase 113 Plans 02 + 03 — Lock-free crash primitives, hook-restoring reset,
-and chained sys+threading exception hooks tests.
+"""Lock-free crash primitives, hook-restoring reset, and chained sys+threading
+exception hooks tests.
 
-Plan 02 covered: D-05 (lock-free), REVIEWS HIGH-2 (module-top import), HIGH-3
-(startup distinct-id), MEDIUM-8 (hook-restoring reset), PASS2 (OS props + dedup).
+Covered: lock-free hook body, module-top import, startup distinct-id,
+hook-restoring reset, OS props and dedup.
 
-Plan 03 covers: chained prior hook (CRASH-01), threading hook (CRASH-02),
-KI/SystemExit exclusion (SC#2), idempotent install (D-08/MEDIUM-8), atexit-once
-(MEDIUM-8/D-08), current prior threading hook captured (MEDIUM-7), Qt slot hook
-(D-01), QThread gap documented (D-01). REVIEWS MEDIUM-6: no qtbot.
+Also: chained prior hook, threading hook, KeyboardInterrupt/SystemExit
+exclusion, idempotent install, atexit registered once, current prior
+threading hook captured, Qt slot hook, QThread gap documented. No qtbot.
 """
 
 from __future__ import annotations
@@ -21,7 +20,7 @@ import threading
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 import desktop.telemetry as tel
 
@@ -36,10 +35,10 @@ def _use(crash_telemetry_state):
 
 
 # ---------------------------------------------------------------------------
-# CRASH-05 / D-05 BLOCKER — lock-free hook body
+# Lock-free hook body
 # ---------------------------------------------------------------------------
 def test_hook_acquires_no_locks(monkeypatch):
-    """D-05 BLOCKER: _emit_crash_direct acquires no locks.
+    """_emit_crash_direct acquires no locks.
 
     Monkeypatches both _enabled_lock and _state_lock to a fail-on-acquire
     object. Calling _emit_crash_direct must not raise AssertionError and
@@ -76,7 +75,7 @@ def test_hook_acquires_no_locks(monkeypatch):
 
 
 def test_recursion_guard(monkeypatch):
-    """CRASH-05: crash inside crash handler does not recurse.
+    """Crash inside crash handler does not recurse.
 
     Set _in_crash_hook True → assert zero sends.
     With guard False → assert one send and guard reset to False afterward.
@@ -101,7 +100,7 @@ def test_recursion_guard(monkeypatch):
 
 
 def test_is_enabled_nolock_returns_enabled(monkeypatch):
-    """D-05: _is_enabled_nolock() returns _enabled without acquiring a lock."""
+    """_is_enabled_nolock() returns _enabled without acquiring a lock."""
     monkeypatch.setattr(tel, '_enabled', False)
     assert tel._is_enabled_nolock() is False
 
@@ -110,7 +109,7 @@ def test_is_enabled_nolock_returns_enabled(monkeypatch):
 
 
 def test_base_props_no_lock(monkeypatch):
-    """D-05 / RESEARCH A1: _BASE_PROPS() acquires no lock.
+    """_BASE_PROPS() acquires no lock.
 
     Pins the invariant: if _BASE_PROPS() ever reads from _state_lock, crash
     hooks would be at risk of deadlock. Monkeypatch _state_lock to fail-on-
@@ -132,10 +131,10 @@ def test_base_props_no_lock(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# REVIEWS HIGH-2 — module-top import (no in-function import in _emit_crash_direct)
+# Module-top import (no in-function import in _emit_crash_direct)
 # ---------------------------------------------------------------------------
 def test_no_in_function_import():
-    """REVIEWS HIGH-2: send_crash_event_direct is imported at module top.
+    """send_crash_event_direct is imported at module top.
 
     _emit_crash_direct must NOT contain an 'import' statement inside its body
     (importing inside a failing-thread hook can take the import lock).
@@ -157,12 +156,12 @@ def test_no_in_function_import():
     code_text = ast.unparse(code_only)
     assert 'import' not in code_text, (
         "_emit_crash_direct contains an 'import' statement in its body — "
-        "importing inside the crash hook can take the import lock (HIGH-2)"
+        "importing inside the crash hook can take the import lock"
     )
 
 
 def test_send_crash_event_direct_imported_at_module_top():
-    """REVIEWS HIGH-2: send_crash_event_direct is in the module-top import block.
+    """send_crash_event_direct is in the module-top import block.
 
     The symbol must be accessible as tel.send_crash_event_direct would NOT be
     (it lives in shared.posthog_server), but the module-top `from shared.posthog_server
@@ -181,15 +180,15 @@ def test_send_crash_event_direct_imported_at_module_top():
                     break
     assert found, (
         "send_crash_event_direct is NOT in the module-top import block of desktop/telemetry.py "
-        "(required by REVIEWS HIGH-2 to avoid import-lock deadlock)"
+        "(required to avoid import-lock deadlock)"
     )
 
 
 # ---------------------------------------------------------------------------
-# REVIEWS PASS2 — OS base props (CRASH-04/SC#3/D-02)
+# OS base props
 # ---------------------------------------------------------------------------
 def test_base_props_includes_os(monkeypatch):
-    """REVIEWS PASS2 / CRASH-04: _BASE_PROPS() includes non-empty os_family and os_version.
+    """_BASE_PROPS() includes non-empty os_family and os_version.
 
     Also verifies that a crash payload (props passed to send_crash_event_direct
     via _emit_crash_direct) contains both keys.
@@ -222,10 +221,10 @@ def test_base_props_includes_os(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# REVIEWS PASS2 — traceback-id dedup (CONTEXT D-08)
+# Traceback-id dedup
 # ---------------------------------------------------------------------------
 def test_duplicate_traceback_deduped(monkeypatch):
-    """REVIEWS PASS2 / D-08: calling _emit_crash_direct twice with the SAME exc_tb
+    """Calling _emit_crash_direct twice with the SAME exc_tb
     yields exactly ONE send; with a DIFFERENT traceback yields a second send.
     """
     sent = []
@@ -262,10 +261,10 @@ def test_duplicate_traceback_deduped(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# REVIEWS HIGH-3 — startup distinct-id via set_consent
+# Startup distinct-id via set_consent
 # ---------------------------------------------------------------------------
 def test_set_consent_populates_crash_distinct_id(monkeypatch):
-    """HIGH-3: after set_consent(True), _crash_distinct_id equals the resolved distinct_id."""
+    """After set_consent(True), _crash_distinct_id equals the resolved distinct_id."""
     # After set_consent(True), _crash_distinct_id should be populated
     tel.set_consent(True)
     assert tel._crash_distinct_id is not None, (
@@ -279,10 +278,10 @@ def test_set_consent_populates_crash_distinct_id(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# REVIEWS MEDIUM-8 — hook-restoring reset
+# Hook-restoring reset
 # ---------------------------------------------------------------------------
 def test_reset_for_tests_restores_hooks(monkeypatch):
-    """REVIEWS MEDIUM-8: _reset_for_tests restores sys.excepthook and _hooks_installed=False.
+    """_reset_for_tests restores sys.excepthook and _hooks_installed=False.
 
     Install a sentinel sys.excepthook, call install_exception_hooks(), then
     _reset_for_tests(), assert sys.excepthook is back to the sentinel and
@@ -320,14 +319,14 @@ def test_reset_for_tests_restores_hooks(monkeypatch):
 
 
 # ===========================================================================
-# Phase 113 Plan 03 — chained hooks, KI/SE exclusion, idempotency, atexit, Qt
+# Chained hooks, KI/SE exclusion, idempotency, atexit, Qt
 # ===========================================================================
 
 # ---------------------------------------------------------------------------
-# CRASH-01 — chained prior sys.excepthook (SC#1)
+# Chained prior sys.excepthook
 # ---------------------------------------------------------------------------
 def test_prior_hook_chained(monkeypatch):
-    """CRASH-01: crash_log.txt writer (prior hook) still called after install.
+    """crash_log.txt writer (prior hook) still called after install.
 
     Installs a sentinel as the prior hook, then install_exception_hooks()
     wraps it. Firing sys.excepthook must call the sentinel.
@@ -346,7 +345,7 @@ def test_prior_hook_chained(monkeypatch):
         # Fire the hook — prior (sentinel) must be called
         sys.excepthook(ValueError, ValueError('test'), None)
         assert ValueError in prior_called, (
-            "Prior hook (sentinel) was not called — chain is broken (CRASH-01)"
+            "Prior hook (sentinel) was not called — chain is broken"
         )
     finally:
         sys.excepthook = original
@@ -354,7 +353,7 @@ def test_prior_hook_chained(monkeypatch):
 
 
 def test_telemetry_failure_does_not_suppress_chain(monkeypatch):
-    """CRASH-01 SC#1: a telemetry failure inside the hook does NOT suppress the prior hook.
+    """A telemetry failure inside the hook does NOT suppress the prior hook.
 
     Monkeypatches _emit_crash_direct to raise. The prior hook must still be called.
     """
@@ -377,7 +376,7 @@ def test_telemetry_failure_does_not_suppress_chain(monkeypatch):
 
         # The sentinel (prior hook) must still have been called
         assert ValueError in prior_called, (
-            "Prior hook not called after telemetry failure — chain was suppressed (CRASH-01 violation)"
+            "Prior hook not called after telemetry failure — chain was suppressed"
         )
     finally:
         sys.excepthook = original
@@ -385,12 +384,12 @@ def test_telemetry_failure_does_not_suppress_chain(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# CRASH-02 — threading.excepthook (D-08 / REVIEWS MEDIUM-7)
+# threading.excepthook
 # ---------------------------------------------------------------------------
 def test_threading_hook_fires_for_thread_raise(monkeypatch):
-    """CRASH-02: threading.excepthook wrapper fires _emit_crash_direct(is_background=True)
+    """threading.excepthook wrapper fires _emit_crash_direct(is_background=True)
     for a background thread raise. Also verifies the CURRENT threading.excepthook (not
-    threading.__excepthook__) is captured as prior (REVIEWS MEDIUM-7).
+    threading.__excepthook__) is captured as prior.
     """
     emit_calls = []
 
@@ -400,7 +399,7 @@ def test_threading_hook_fires_for_thread_raise(monkeypatch):
     monkeypatch.setattr(tel, '_emit_crash_direct', capture_emit)
     monkeypatch.setattr(tel, '_enabled', True)
 
-    # MEDIUM-7: install a non-default sentinel threading hook BEFORE install_exception_hooks
+    # Install a non-default sentinel threading hook BEFORE install_exception_hooks
     prior_threading_called = []
 
     def sentinel_threading_hook(args):
@@ -415,7 +414,7 @@ def test_threading_hook_fires_for_thread_raise(monkeypatch):
         # Verify the CURRENT threading hook (sentinel) was captured, not __excepthook__
         assert tel._prior_threading_hook is sentinel_threading_hook, (
             "install_exception_hooks captured threading.__excepthook__ instead of the "
-            "CURRENT threading.excepthook (REVIEWS MEDIUM-7 violation)"
+            "CURRENT threading.excepthook"
         )
 
         # Simulate a thread raise by calling threading.excepthook directly
@@ -438,7 +437,7 @@ def test_threading_hook_fires_for_thread_raise(monkeypatch):
 
         # The sentinel (prior threading hook) must also have been called (chain)
         assert ValueError in prior_threading_called, (
-            "Prior threading hook (sentinel) was not called — chain broken (MEDIUM-7)"
+            "Prior threading hook (sentinel) was not called — chain broken"
         )
     finally:
         threading.excepthook = original_threading
@@ -447,10 +446,10 @@ def test_threading_hook_fires_for_thread_raise(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# SC#2 — KeyboardInterrupt and SystemExit excluded from both hooks
+# KeyboardInterrupt and SystemExit excluded from both hooks
 # ---------------------------------------------------------------------------
 def test_keyboard_interrupt_excluded(monkeypatch):
-    """SC#2: KeyboardInterrupt produces zero sends but prior hook is still called."""
+    """KeyboardInterrupt produces zero sends but prior hook is still called."""
     sent = []
     monkeypatch.setattr(tel, 'send_crash_event_direct',
                         lambda ev, props, did, timeout=0.5: sent.append(ev))
@@ -476,7 +475,7 @@ def test_keyboard_interrupt_excluded(monkeypatch):
 
 
 def test_system_exit_excluded(monkeypatch):
-    """SC#2 / T-113-02-CLEANSHUTDOWN: SystemExit produces zero sends but prior hook called."""
+    """SystemExit produces zero sends but prior hook called."""
     sent = []
     monkeypatch.setattr(tel, 'send_crash_event_direct',
                         lambda ev, props, did, timeout=0.5: sent.append(ev))
@@ -502,10 +501,10 @@ def test_system_exit_excluded(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# D-08 / REVIEWS MEDIUM-8 — idempotent install + atexit registered at most once
+# Idempotent install + atexit registered at most once
 # ---------------------------------------------------------------------------
 def test_idempotent_install(monkeypatch):
-    """D-08 / REVIEWS MEDIUM-8: double install does not double-chain and
+    """Double install does not double-chain and
     does not double-register atexit.
 
     Fires sys.excepthook and asserts the prior hook is called only ONCE (not
@@ -538,12 +537,12 @@ def test_idempotent_install(monkeypatch):
 
         # Prior hook must be called exactly ONCE (not twice — double-chain check)
         assert prior_called.count(ValueError) == 1, (
-            f"Prior hook called {prior_called.count(ValueError)} times — double-chain detected (D-08)"
+            f"Prior hook called {prior_called.count(ValueError)} times — double-chain detected"
         )
 
         # atexit.register must have been called AT MOST ONCE across two installs
         assert len(register_calls) <= 1, (
-            f"atexit.register called {len(register_calls)} times — duplicate registration (MEDIUM-8)"
+            f"atexit.register called {len(register_calls)} times — duplicate registration"
         )
     finally:
         sys.excepthook = original_sys
@@ -551,13 +550,13 @@ def test_idempotent_install(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# D-05 / REVIEWS HIGH-4 — no _flush_before_exit inside crash hook
+# No _flush_before_exit inside crash hook
 # ---------------------------------------------------------------------------
 def test_no_flush_before_exit_in_crash_hook():
-    """REVIEWS HIGH-4: _telemetry_excepthook does not call _flush_before_exit.
+    """_telemetry_excepthook does not call _flush_before_exit.
 
     _flush_before_exit takes _capture_config_lock via _resolve_api_key —
-    calling it from the crash hook would be a deadlock risk (D-05/HIGH-4).
+    calling it from the crash hook would be a deadlock risk.
     The crash event is delivered by the lock-free send_crash_event_direct.
     Assert that _telemetry_excepthook source contains no _flush_before_exit call.
     """
@@ -575,7 +574,7 @@ def test_no_flush_before_exit_in_crash_hook():
     # A simpler check: if it appears, it must be inside a function named _atexit_flush
     assert '_flush_before_exit' in src, (
         "_flush_before_exit not found in install_exception_hooks at all — "
-        "atexit flush may not be registered (CRASH-06)"
+        "atexit flush may not be registered"
     )
     # Verify that the _telemetry_excepthook body does NOT call _flush_before_exit
     # by checking for its absence in the excepthook's direct flow
@@ -585,16 +584,16 @@ def test_no_flush_before_exit_in_crash_hook():
             hook_code = ast.unparse(ast.Module(body=node.body, type_ignores=[]))
             assert '_flush_before_exit' not in hook_code, (
                 "_telemetry_excepthook calls _flush_before_exit — this takes "
-                "_capture_config_lock and is a deadlock risk in crash context (HIGH-4)"
+                "_capture_config_lock and is a deadlock risk in crash context"
             )
             break
 
 
 # ---------------------------------------------------------------------------
-# Plan 03 — atexit registered INSIDE install_exception_hooks
+# atexit registered INSIDE install_exception_hooks
 # ---------------------------------------------------------------------------
 def test_atexit_registered_inside_install():
-    """D-08: atexit.register appears inside install_exception_hooks (not in posthog_server).
+    """atexit.register appears inside install_exception_hooks (not in posthog_server).
 
     Verify by AST inspection that install_exception_hooks contains an atexit.register call.
     Also verify shared/posthog_server.py contains NO atexit.register.
@@ -603,29 +602,29 @@ def test_atexit_registered_inside_install():
     src = inspect.getsource(tel.install_exception_hooks)
     assert 'atexit' in src, (
         "install_exception_hooks does not reference atexit — "
-        "clean-exit flush not registered (D-08)"
+        "clean-exit flush not registered"
     )
     assert 'register' in src, (
-        "install_exception_hooks does not call atexit.register (D-08)"
+        "install_exception_hooks does not call atexit.register"
     )
 
-    # Check shared/posthog_server.py has NO atexit.register (T-113-08-WEBEXIT)
+    # Check shared/posthog_server.py has NO atexit.register
     import shared.posthog_server as _ph
     ph_src = inspect.getsource(_ph)
     assert 'atexit.register' not in ph_src, (
         "shared/posthog_server.py contains atexit.register — "
-        "this would fire on web process restart (T-113-08-WEBEXIT)"
+        "this would fire on web process restart"
     )
 
 
 # ---------------------------------------------------------------------------
-# D-01 / REVIEWS MEDIUM-6 — Qt slot exception reaches sys.excepthook
+# Qt slot exception reaches sys.excepthook
 # ---------------------------------------------------------------------------
 def test_qtimer_slot_raise_reaches_excepthook(monkeypatch):
-    """D-01: a QTimer.singleShot slot raise reaches the installed sys.excepthook.
+    """A QTimer.singleShot slot raise reaches the installed sys.excepthook.
 
     Uses the pytest-qt-FREE QApplication.instance() or QApplication(sys.argv)
-    pattern. No qtbot parameter (REVIEWS MEDIUM-6).
+    pattern. No qtbot parameter.
 
     PyQt6 routes exceptions escaping a slot to sys.excepthook (since PyQt 5.5),
     so the telemetry wrapper on sys.excepthook should fire.
@@ -662,7 +661,7 @@ def test_qtimer_slot_raise_reaches_excepthook(monkeypatch):
         # The installed telemetry wrapper calls the capturing_hook via the chain
         assert RuntimeError in hook_called, (
             "QTimer.singleShot slot raise did NOT reach sys.excepthook — "
-            "D-01 behavior: hook fires (or document gap if not)"
+            "hook fires (or document gap if not)"
         )
     finally:
         sys.excepthook = original
@@ -670,20 +669,20 @@ def test_qtimer_slot_raise_reaches_excepthook(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# D-01 — QThread gap documented (known absence)
+# QThread gap documented (known absence)
 # ---------------------------------------------------------------------------
 @pytest.mark.xfail(
     reason=(
-        "D-01 documented gap: QThread.run() exceptions do NOT fire threading.excepthook "
+        "Documented gap: QThread.run() exceptions do NOT fire threading.excepthook "
         "in PyQt6 — QThread uses its own internal exception handler, not Python's "
         "threading.excepthook. Most workers (SearchThread, LocalIndexerWorker) already "
         "catch + emit error_signal, so the hooks are a backstop for the un-caught minority. "
-        "This xfail documents the known gap per CONTEXT D-01."
+        "This xfail documents the known gap."
     ),
     strict=False,
 )
 def test_qthread_gap_documented(monkeypatch):
-    """D-01: QThread.run() raise does NOT fire threading.excepthook — documented gap.
+    """QThread.run() raise does NOT fire threading.excepthook — documented gap.
 
     This test is xfail: it asserts that the hook fires, but we know it doesn't
     for QThread in PyQt6. The xfail documents the gap without failing the suite.

@@ -5,7 +5,7 @@ The index gives such a page ``total_pages`` 0, so Browse and Quick View showed "
 (T-S NS 243.145 has 4 NLI images). ``web.page_count.manuscript_image_count`` counts its images: the NLI crossref
 folio list (local), else the NLI FL-id list the image route pages through (``web.api.nli_fl_ids``, which may fetch
 the manifest). ``count_pages`` waits for it only ``PAGE_COUNT_WAIT_S``; a slower count is reported later, so neither
-view is held up by NLI (Codex on #454). Browse's Phase B and Quick View both use it; their render-smokes are tests/render_smoke/test_browse_page_count_render_smoke.py and
+view is held up by NLI. Browse and Quick View both use it; their render-smokes are tests/render_smoke/test_browse_page_count_render_smoke.py and
 tests/render_smoke/test_quick_view_without_automatic_text_render_smoke.py.
 """
 import asyncio
@@ -90,7 +90,7 @@ def test_the_callers_folio_list_is_used_as_given(registered):
 
 
 def test_a_later_volume_is_counted_from_its_own_manifest(registered):
-    # Codex on #454: the images of volume 2 come from manifest suffix 2; the crossref lists one set of folios.
+    # The images of volume 2 come from manifest suffix 2; the crossref lists one set of folios.
     registered['ids'][SID] = ['1', '2', '3', '4']
     crossref = _Crossref([{}, {}, {}])
     with patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref):

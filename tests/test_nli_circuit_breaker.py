@@ -1,11 +1,10 @@
-"""Phase 98 Plan 02 — shared.nli_circuit_breaker behavioral tests.
+"""shared.nli_circuit_breaker behavioral tests.
 
-Covers all 28 CONTEXT decisions D-01..D-28 via tests pinned to the
-Per-Task Verification Map in 98-VALIDATION.md.
+Covers the breaker's design decisions via tests.
 
 The Nyquist-critical invariant is
 `TestNliCircuitBreakerConcurrency.test_20_threads_saturate_then_short_circuit`.
-If this single test passes, the 2026-05-25 hang cannot recur.
+If this single test passes, the hang cannot recur.
 """
 
 import ast
@@ -91,7 +90,7 @@ class TestNliCircuitBreakerUnit:
         assert not br.is_open()
 
     def test_auto_recovery_when_window_elapses(self):
-        """is_open() returns False after _open_until passes — D-04 + RESEARCH Open Q2."""
+        """is_open() returns False after _open_until passes."""
         for _ in range(br.NLI_CIRCUIT_THRESHOLD):
             br.record_failure('timeout', 'x')
         assert br.is_open()
@@ -101,7 +100,7 @@ class TestNliCircuitBreakerUnit:
             assert not br.is_open()
 
     def test_auto_recovery_does_not_reset_counter(self):
-        """RESEARCH Open Question 2 recommendation: counter persists across auto-recovery.
+        """Counter persists across auto-recovery.
 
         Next failure after auto-recovery re-trips after just 1 increment.
         """
@@ -110,13 +109,13 @@ class TestNliCircuitBreakerUnit:
         future = time.monotonic() + br.NLI_CIRCUIT_WINDOW + 1.0
         with patch('shared.nli_circuit_breaker.time.monotonic', return_value=future):
             assert not br.is_open()
-        # Counter unchanged — RESEARCH Open Q2 recommendation
+        # Counter unchanged
         snap = br._state_snapshot()
         assert snap['consecutive_failures'] == br.NLI_CIRCUIT_THRESHOLD
 
 
 class TestFailureCounting:
-    """D-06: timeout / connection_error / 5xx / 429 all trip the breaker."""
+    """timeout / connection_error / 5xx / 429 all trip the breaker."""
 
     @pytest.mark.parametrize('failure_type', ['timeout', 'connection_error', '5xx', '429'])
     def test_each_failure_type_increments(self, failure_type):
@@ -131,7 +130,7 @@ class TestFailureCounting:
         assert br.is_open(), 'mixed failures should accumulate into shared counter'
 
     def test_failure_type_literal_excludes_404(self):
-        """D-07: 404 is NOT in the FailureType literal — callers MUST NOT pass it.
+        """404 is NOT in the FailureType literal — callers MUST NOT pass it.
 
         Static type guard: the literal's __args__ contains only the 4 allowed values.
         """
@@ -142,7 +141,7 @@ class TestFailureCounting:
 
 
 class TestNliBreakerTelemetry:
-    """D-24, D-25, D-28: PostHog event emission on open / close."""
+    """PostHog event emission on open / close."""
 
     def test_opened_event_emitted_on_threshold_cross(self, monkeypatch):
         events = []
@@ -197,7 +196,7 @@ class TestNliBreakerTelemetry:
         )
 
     def test_telemetry_never_raises(self, monkeypatch):
-        """D-25 — if enqueue_event raises, breaker still works."""
+        """If enqueue_event raises, breaker still works."""
         def raising(event, properties, distinct_id='system'):
             raise RuntimeError('simulated PostHog outage')
         monkeypatch.setattr(ph, 'enqueue_event', raising)
@@ -234,9 +233,9 @@ class TestStaticGuards:
     """AST-level invariants — cheap belt-and-suspenders against regressions."""
 
     def test_monotonic_time_used_not_wall_clock(self):
-        """D-04 invariant — time.time() must NOT appear in the breaker source.
+        """Invariant — time.time() must NOT appear in the breaker source.
 
-        Existing genizah_core.py:3947 uses time.time() (the bug). Phase 98
+        Existing genizah_core.py:3947 uses time.time() (the bug). The breaker
         eliminates that pattern from shared/nli_circuit_breaker.py.
         """
         src = pathlib.Path('shared/nli_circuit_breaker.py').read_text(encoding='utf-8')
@@ -246,11 +245,11 @@ class TestStaticGuards:
                 if isinstance(node.value, ast.Name) and node.value.id == 'time':
                     pytest.fail(
                         f'shared/nli_circuit_breaker.py uses time.time() at line '
-                        f'{node.lineno} — D-04 mandates time.monotonic()'
+                        f'{node.lineno} — time.monotonic() is required'
                     )
 
     def test_module_does_not_import_web(self):
-        """RESEARCH Option (a) — shared/ must not depend on web/."""
+        """shared/ must not depend on web/."""
         src = pathlib.Path('shared/nli_circuit_breaker.py').read_text(encoding='utf-8')
         for i, line in enumerate(src.splitlines(), start=1):
             stripped = line.strip()
@@ -277,10 +276,10 @@ class TestStaticGuards:
 
 
 class TestNliCircuitBreakerConcurrency:
-    """Nyquist-critical — proves the 2026-05-25 hang cannot recur (D-26, D-27)."""
+    """Nyquist-critical — proves the hang cannot recur."""
 
     def test_20_threads_saturate_then_short_circuit(self):
-        """D-26 Nyquist invariant — STRENGTHENED per Codex REVIEW Issue 2.
+        """Nyquist invariant, strengthened.
 
         Two-batch spawn proves the breaker actually short-circuits subsequent
         workers (not just that the test happens to finish quickly):
@@ -304,7 +303,7 @@ class TestNliCircuitBreakerConcurrency:
 
         This is the strict version of the Nyquist invariant: it proves that
         even with 20 workers READY TO FIRE, at most THRESHOLD calls hit the
-        network — exactly the property that prevents the 2026-05-25 hang.
+        network — exactly the property that prevents the hang.
         """
         import requests as _requests
 
@@ -326,7 +325,7 @@ class TestNliCircuitBreakerConcurrency:
             raise _requests.exceptions.ReadTimeout('simulated NLI timeout')
 
         def call_site_wrapper():
-            """The pattern that Wave 3 plans replicate at all 10 sites."""
+            """The pattern that the call sites replicate at all 10 sites."""
             if br.is_open():
                 return []  # short-circuit
             try:
@@ -413,7 +412,7 @@ class TestNliCircuitBreakerConcurrency:
         assert len(results) == N_WORKERS, f'lost workers: {len(results)} != {N_WORKERS}'
 
     def test_20_threads_breaker_observability_post_trip(self):
-        """Companion to D-26: after the strict Nyquist test, _state_snapshot
+        """Companion: after the strict Nyquist test, _state_snapshot
         reflects the actual call pattern (at least THRESHOLD failures recorded).
         This is a smaller, faster test (no slow sleeps) that verifies the
         breaker's introspection surface is consistent post-saturation.
@@ -426,7 +425,7 @@ class TestNliCircuitBreakerConcurrency:
         assert snap['open_until_monotonic'] > time.monotonic()
 
     def test_record_failure_under_n_threads(self):
-        """D-27: N concurrent record_failure calls — no lost increments.
+        """N concurrent record_failure calls — no lost increments.
 
         Proves the threading.Lock is doing its job. Without the lock,
         _consecutive_failures += 1 is not atomic and we'd lose increments

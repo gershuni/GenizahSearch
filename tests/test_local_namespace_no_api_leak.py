@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 REQ-9: LOCAL sys_ids must not appear in /api/search payload.
+"""LOCAL sys_ids must not appear in /api/search payload.
 
 Tests that shared.search_serializer.serialize_search_payload drops LOCAL
 items BEFORE _serialize_item runs, as defense-in-depth.
@@ -57,7 +57,7 @@ def _make_local_result() -> dict:
 # ---------------------------------------------------------------------------
 
 def test_serialize_search_payload_drops_local():
-    """REQ-9 defense-in-depth: LOCAL row dropped BEFORE _serialize_item runs."""
+    """Defense-in-depth: LOCAL row dropped BEFORE _serialize_item runs."""
     from shared.search_serializer import serialize_search_payload
 
     results = [

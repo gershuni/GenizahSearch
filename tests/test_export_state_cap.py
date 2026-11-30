@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Regression tests for the export payload size cap.
 
-Background (2026-05-18 forensic capture): a single user's
+Background: a single user's
 ``app.storage.user['export_search_payload']`` held a 31,572-result list
 weighing 498 MB. NiceGUI rehydrated that into RAM on every session load,
 producing the ~5 GB Python-heap growth that drove the P1 web memory leak.
@@ -17,7 +17,7 @@ These tests assert the cap is applied on all four write paths:
 
 Pattern matches tests/test_export_state_selection.py: monkeypatch
 ``web.safe_storage.app`` with an instance-isolated SimpleNamespace stub
-whose ``storage.user`` is a fresh dict (Phase 88 Refinement 6).
+whose ``storage.user`` is a fresh dict.
 """
 from types import SimpleNamespace
 import json
@@ -81,7 +81,7 @@ def test_set_search_export_passes_small_list_through(monkeypatch):
     assert payload['truncated'] is False
     assert payload['total_count'] == 100
     assert 'full_text' not in payload['results'][0]
-    # SEED-002 uid-only: full_text_excerpt is no longer kept on compacted rows.
+    # uid-only rows: full_text_excerpt is no longer kept on compacted rows.
     assert 'full_text_excerpt' not in payload['results'][0]
 
 
@@ -126,8 +126,7 @@ def test_set_search_export_strips_heavy_text_fields_even_for_few_results(monkeyp
     assert _json_size(payload) < 100_000
     assert all('full_text' not in r for r in payload['results'])
     assert all('raw_file_hl' not in r for r in payload['results'])
-    # SEED-002 uid-only: full_text_excerpt no longer kept (was 500-char prefix
-    # in ed6f89c4; rehydrate via Tantivy at export time instead).
+    # full_text_excerpt is no longer kept (rehydrate via Tantivy at export time instead).
     assert all('full_text_excerpt' not in r for r in payload['results'])
 
 
@@ -174,7 +173,7 @@ def test_update_search_export_results_noops_when_payload_missing(monkeypatch):
     from web import export_state
 
     # Empty storage -- update with nothing to update should be a silent no-op,
-    # not a fresh write (matches the existing Phase 88 D-11 contract).
+    # not a fresh write (matches the existing contract).
     storage: dict = {}
     monkeypatch.setattr('web.safe_storage.app', _make_stub(storage))
 
@@ -205,11 +204,11 @@ def test_set_parallels_export_caps_both_lists_independently(monkeypatch):
 
 
 def test_set_parallels_export_strips_full_text_and_caps_chunk_hits(monkeypatch):
-    """SEED-002 fixup: heavy fields stripped; chunk_hits IS kept but capped.
+    """Heavy fields stripped; chunk_hits IS kept but capped.
 
-    Initial SEED-002 (2a7440d6) dropped chunk_hits entirely; that broke the
-    public /api/export/parallels/json matches[] array. Restored with the
-    ed6f89c4 cap (100 entries x 1000 chars/string)."""
+    chunk_hits must not be dropped entirely: that would break the
+    public /api/export/parallels/json matches[] array. It is kept
+    with a cap (100 entries x 1000 chars/string)."""
     from web import export_state
 
     storage: dict = {}
@@ -277,17 +276,16 @@ def test_truncation_never_leaves_an_orphaned_highlight_marker():
 
 
 def test_compact_parallels_preserves_live_ui_metadata():
-    """SEED-002 fixup round 2 (Codex catch): compact_parallels_result_rows()
-    is used at web/pages/parallels.py:2338-2339 to overwrite the LIVE
+    """compact_parallels_result_rows()
+    is used at the parallels page to overwrite the LIVE
     main_results / filtered_results BEFORE they land in p_state.results.
     The UI reads these 6 small scalars from p_state.results:
       - final_score / has_boundary_matches / boundary_quality /
-        boundary_match_count at parallels.py:3124-3127 (boost badge +
+        boundary_match_count (boost badge +
         boundary chips on each per-match row)
-      - filter_reason / is_text_filtered at parallels.py:3063-3068 (specific
+      - filter_reason / is_text_filtered (specific
         reason chip on filtered manuscript groups)
-    The original SEED-002 commit + round-1 fixup BOTH dropped these fields,
-    which would have silently degraded the parallels UI in production
+    Dropping these fields would silently degrade the parallels UI in production
     (boost badges gone, generic 'Filtered' label everywhere). This test
     locks the contract so they survive compaction."""
     from web import export_state
@@ -315,11 +313,11 @@ def test_compact_parallels_preserves_live_ui_metadata():
     assert len(compacted) == 1
     kept = compacted[0]
 
-    # Round-1 contract still holds: identity + body fields are present.
+    # Identity + body fields are present.
     assert kept['score'] == 85.3
     assert kept['raw_header'] == '99001234567890 IE188433865 P1 FL1'
 
-    # Round-2 contract: live-UI scalars survive compaction so the parallels
+    # Live-UI scalars survive compaction so the parallels
     # UI keeps rendering boost badges and specific filter reasons.
     assert kept['final_score'] == 2150.0
     assert kept['has_boundary_matches'] is True
@@ -327,9 +325,9 @@ def test_compact_parallels_preserves_live_ui_metadata():
     assert kept['boundary_match_count'] == 3
     assert kept['filter_reason'] == 'high_frequency'
     assert kept['is_text_filtered'] is True
-    # Self-audit (post-Codex-round-2): is_filtered is the coarse
+    # is_filtered is the coarse
     # "filtered for some reason" flag; the chip-rendering fall-through
-    # at parallels.py:3070-3072 makes the field functionally redundant
+    # makes the field functionally redundant
     # with the post-loop default, but locking the contract prevents
     # future drift if non-display callers ever depend on the flag.
     assert kept['is_filtered'] is True
@@ -469,20 +467,19 @@ def test_cap_results_helper_returns_correct_shape():
 
 
 # ---------------------------------------------------------------------------
-# SEED-002: uid-only row schema invariants
+# uid-only row schema invariants
 # ---------------------------------------------------------------------------
 
 def test_search_export_row_keeps_identity_allowlist(monkeypatch):
-    """SEED-002 fixup (2026-05-19): compacted search rows MUST be a subset of
+    """Compacted search rows MUST be a subset of
     {uid, sys_id, sort_score, snippet, match_terms, raw_header}. The display
     dict, full_text, full_text_excerpt, raw_file_hl, content, and search-side
     `score` are dropped — display fields rehydrate via meta_mgr at export
     time, full_text rehydrates via Tantivy.
 
-    Fixup history: the original SEED-002 commit (2a7440d6) dropped raw_header
-    too, which made downstream display rehydration fail for production text-
-    search uids (``IE..._P..._FL...`` carry no sys_id digits). The fixup
-    re-adds raw_header to the allowlist AND synthesizes a top-level sys_id
+    raw_header stays in the allowlist: without it, display rehydration fails
+    for production text-search uids (``IE..._P..._FL...`` carry no sys_id digits).
+    Compaction also synthesizes a top-level sys_id
     from display.id / raw_header / uid at compaction time."""
     from web import export_state
 
@@ -524,7 +521,7 @@ def test_search_export_row_keeps_identity_allowlist(monkeypatch):
 
 
 def test_search_export_metadata_only_row_keeps_sys_id(monkeypatch):
-    """SEED-002 fixup regression: metadata-only rows (Title/Shelfmark search
+    """Regression: metadata-only rows (Title/Shelfmark search
     via genizah_core._execute_metadata_search) have uid='' AND raw_header=''.
     Only ``display.id`` carries the sys_id. The compactor MUST hoist that
     sys_id into a top-level field so the resolver can find it post-compaction.
@@ -543,7 +540,7 @@ def test_search_export_metadata_only_row_keeps_sys_id(monkeypatch):
         'display': {
             'shelfmark': 'T-S NS 329.96',
             'title': 'Synthetic FJMS row',
-            'id': '99800000000000123',  # 18-digit synthetic sys_id (Phase 85)
+            'id': '99800000000000123',  # 18-digit synthetic sys_id
             'library_code': 'CUL',
         },
     }]
@@ -579,7 +576,7 @@ def test_search_export_row_synthesizes_sys_id_from_raw_header(monkeypatch):
 
 
 def test_parallels_export_row_keeps_safe_allowlist(monkeypatch):
-    """SEED-002 fixup: compacted parallels rows MUST be a subset of
+    """Compacted parallels rows MUST be a subset of
     {uid, sys_id, sort_score, score, snippet, match_terms, source_ctx, text,
     raw_header, chunk_hits}.
 
@@ -623,7 +620,7 @@ def test_parallels_export_row_keeps_safe_allowlist(monkeypatch):
     allowed = {
         'uid', 'sys_id', 'sort_score', 'score', 'snippet', 'match_terms',
         'source_ctx', 'text', 'raw_header', 'chunk_hits',
-        # Round-2 live-UI scalars (web/pages/parallels.py:3063-3071, 3124-3127).
+        # Live-UI scalars.
         'final_score', 'has_boundary_matches', 'boundary_quality',
         'boundary_match_count', 'filter_reason', 'is_text_filtered',
         'is_filtered',
@@ -645,8 +642,8 @@ def test_parallels_export_row_keeps_safe_allowlist(monkeypatch):
 
 
 def test_parallels_export_chunk_hits_capped_at_100_entries(monkeypatch):
-    """SEED-002 fixup: chunk_hits over the 100-entry cap is truncated to 100
-    and each entry's strings are capped to 1000 chars (matching ed6f89c4)."""
+    """chunk_hits over the 100-entry cap is truncated to 100
+    and each entry's strings are capped to 1000 chars."""
     from web import export_state
 
     storage: dict = {}
@@ -675,8 +672,8 @@ def test_parallels_export_chunk_hits_capped_at_100_entries(monkeypatch):
 
 
 def test_per_row_bytes_drops_to_under_2kb():
-    """SEED-002 fixup: per-row sys.getsizeof of dict + values stays under 2KB
-    even with the fixup's added identity fields (raw_header ~50 bytes, sys_id
+    """Per-row sys.getsizeof of dict + values stays under 2KB
+    even with the added identity fields (raw_header ~50 bytes, sys_id
     ~16 bytes). Pre-fix worst case was ~22 KB per row; post-fix lands ~1.5KB.
     (Hebrew chars are 2 bytes each in CPython's PEP-393 storage, so a 500-char
     snippet itself is ~1100 bytes including str overhead.)
@@ -716,9 +713,9 @@ def test_per_row_bytes_drops_to_under_2kb():
 
 
 def test_5000_row_payload_well_under_pre_fix_ceiling(monkeypatch):
-    """SEED-002 fixup: a fully capped 5000-row search payload is dramatically
+    """A fully capped 5000-row search payload is dramatically
     smaller than the pre-fix 110 MB worst case. With realistic Hebrew snippets
-    (~500 chars each, 2-byte UTF-8 per char) and the fixup's small identity
+    (~500 chars each, 2-byte UTF-8 per char) and the small identity
     fields (raw_header ~50B + sys_id ~16B per row = 330 KB / 5000 rows total),
     we expect ~5-7 MB for the JSON payload — still a >15x reduction from the
     pre-fix ceiling.
@@ -753,7 +750,7 @@ def test_5000_row_payload_well_under_pre_fix_ceiling(monkeypatch):
 
 
 def test_field_strip_invariants_still_hold(monkeypatch):
-    """SEED-002 must preserve the ed6f89c4 invariants: heavyweight text
+    """Heavyweight text
     fields (full_text, raw_file_hl, content) are stripped regardless of
     the compaction shape. The uid-only allowlist subsumes these — verify
     that none of the three keys is present in the stored row (we no
@@ -778,31 +775,31 @@ def test_field_strip_invariants_still_hold(monkeypatch):
     assert 'full_text' not in stored
     assert 'raw_file_hl' not in stored
     assert 'content' not in stored
-    # SEED-002 post-fix: no excerpt field either; rehydrate via Tantivy.
+    # No excerpt field either; rehydrate via Tantivy.
     assert 'full_text_excerpt' not in stored
 
 
 # ---------------------------------------------------------------------------
-# Phase 94 MUST-FIX 94-03-A: img + source synthesis through compaction
+# img + source synthesis through compaction
 # ---------------------------------------------------------------------------
-# Wave 3's main-sheet Image/Page + Source columns must work for both LIVE
+# The main-sheet Image/Page + Source columns must work for both LIVE
 # rows (display dict present) and COMPACTED rows (display dict stripped).
 # The fix extends _SEARCH_ROW_ALLOWLIST to include 'img' and 'source', and
 # adds synthesis from display.img / display.source BEFORE the display dict
-# is dropped (mirrors the SEED-002 sys_id synthesis pattern).
+# is dropped (mirrors the sys_id synthesis pattern).
 
 
 def test_allowlist_contains_img_and_source():
-    """Phase 94 MUST-FIX 94-03-A: img + source keys survive compaction."""
+    """img + source keys survive compaction."""
     from web.export_state import _SEARCH_ROW_ALLOWLIST
     assert 'img' in _SEARCH_ROW_ALLOWLIST
     assert 'source' in _SEARCH_ROW_ALLOWLIST
 
 
 def test_compact_synthesizes_img_and_source_from_display(monkeypatch):
-    """Phase 94 MUST-FIX 94-03-A: when display dict carries img + source and
+    """When display dict carries img + source and
     top-level keys are absent, compaction hoists both to top level BEFORE
-    dropping the display dict (analog of SEED-002 sys_id synthesis)."""
+    dropping the display dict (analog of sys_id synthesis)."""
     from web import export_state
 
     storage: dict = {}
@@ -835,10 +832,10 @@ def test_compact_synthesizes_img_and_source_from_display(monkeypatch):
 
 
 def test_compact_top_level_img_wins_over_display(monkeypatch):
-    """Phase 94 MUST-FIX 94-03-A: top-level img/source survive compaction
+    """Top-level img/source survive compaction
     verbatim (allowlist hit); display.img / display.source are NOT consulted
     when top-level value already present. (Allowlist-first matches the
-    SEED-002 sys_id 'top-level wins' pattern.)"""
+    sys_id 'top-level wins' pattern.)"""
     from web import export_state
 
     storage: dict = {}
@@ -863,7 +860,7 @@ def test_compact_top_level_img_wins_over_display(monkeypatch):
 
 
 def test_compact_no_display_no_synth_passes_through(monkeypatch):
-    """Phase 94 MUST-FIX 94-03-A: when no display dict, top-level img/source
+    """When no display dict, top-level img/source
     pass through unchanged (no synthesis attempted, no clobber)."""
     from web import export_state
 
@@ -885,7 +882,7 @@ def test_compact_no_display_no_synth_passes_through(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# PR #325 review (Codex P2): the restore path must not clobber a richer
+# The restore path must not clobber a richer
 # same-search export payload with the 500-row display fallback.
 # ---------------------------------------------------------------------------
 
@@ -945,15 +942,14 @@ def test_restore_still_writes_when_nothing_would_be_lost(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# PR #325 round 2 (Codex P2): search identity is the fingerprint, not the
+# Search identity is the fingerprint, not the
 # text -- and the display recovers the payload's tail on reload.
 # ---------------------------------------------------------------------------
 
 def test_same_text_different_search_is_never_preserved(monkeypatch):
     """Two tabs, identical text, different width: whichever wrote last owns
     app.storage.user, and the other tab's restore must NOT preserve (or
-    recover) it. This is the exact cross-tab poisoning the round-2 review
-    named."""
+    recover) it. This is the exact cross-tab poisoning."""
     storage = {}
     _install_stub(monkeypatch, storage)
     from web.export_state import (
@@ -1003,7 +999,7 @@ def test_reload_recovers_the_pager_tail_from_the_payload(monkeypatch):
 
 
 def test_recovery_counts_the_filtered_bucket_too(monkeypatch):
-    """Round 4 (Codex P2): equal mains, richer filtered. Main-only richness
+    """Equal mains, richer filtered. Main-only richness
     skipped recovery here, so the pager lost 300 filtered rows the payload
     already held -- and the notice then asked the user to re-run a search
     whose rows were sitting in storage."""
@@ -1059,7 +1055,7 @@ def test_recovery_never_downgrades_on_a_poorer_payload(monkeypatch):
 
 
 def test_legacy_pairs_match_on_text_but_a_mixed_pair_fails_closed(monkeypatch):
-    """Round 6 refinement of the round-3 contract. A pre-upgrade session's
+    """A pre-upgrade session's
     first reload offers UNSTAMPED meta (the restore paths only stamp when
     the stored identity exists), so legacy-vs-legacy still preserves on
     source_text and no pre-upgrade session is clobbered by restoring. But a

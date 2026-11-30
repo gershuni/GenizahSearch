@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """LabEngine: Lab-mode fingerprint composition search + LOCAL-LAB side-index.
 
-Phase 125: Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
+Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
 genizah_core.py retains a permanent same-object re-export shim so all
 existing ``from genizah_core import LabEngine`` callers continue working.
 """
@@ -55,12 +55,12 @@ class LabEngine:
         self.lab_index_needs_rebuild = False
         self.dynamic_rank_map = None
 
-        # CR-02 FIX: LOCAL LAB side-index attributes — mirror SearchEngine so
+        # LOCAL LAB side-index attributes — mirror SearchEngine so
         # LabEngine.lab_composition_search can query LOCAL LAB hits in LAB mode.
-        # Previously these attributes only existed on SearchEngine, so the
+        # Without these attributes the
         # `getattr(self, "_check_local_lab_freshness", None)` guard in
-        # lab_composition_search returned None and the entire LOCAL LAB hook
-        # was silently skipped — REQ-6 (three-surface coverage) was broken.
+        # lab_composition_search would return None and the entire LOCAL LAB hook
+        # would be silently skipped.
         self.local_lab_searcher = None
         self._local_lab_index = None
         self.local_lab_searcher_stale = False
@@ -81,7 +81,7 @@ class LabEngine:
                 )
 
         self._reload_lab_index()
-        # CR-02 FIX: open LOCAL LAB side-index at startup so LAB-mode
+        # Open LOCAL LAB side-index at startup so LAB-mode
         # Composition Search sees LOCAL hits without waiting for a refresh.
         self.reload_local_lab_index()
 
@@ -128,16 +128,16 @@ class LabEngine:
         return False
 
     # ------------------------------------------------------------------
-    # CR-02 FIX: LOCAL LAB side-index handling on LabEngine
+    # LOCAL LAB side-index handling on LabEngine
     # ------------------------------------------------------------------
     # These mirror the SearchEngine.reload_local_lab_index /
     # _check_local_lab_freshness methods so LabEngine.lab_composition_search
-    # actually surfaces LOCAL hits in LAB mode (REQ-6).  Wired by
+    # actually surfaces LOCAL hits in LAB mode.  Wired by
     # MyLibraryTab on startup + after every Refresh / Add / Remove.
     def reload_local_lab_index(self) -> None:
         """Reopen the LOCAL LAB side-index against the current Config.LOCAL_LAB_INDEX_DIR.
 
-        Idempotent + defensive: D-37 semantics — on any open failure the
+        Idempotent + defensive: on any open failure the
         searcher falls back to None and the LAB-mode composition path
         cleanly skips LOCAL.
         """
@@ -149,7 +149,7 @@ class LabEngine:
                 from shared.local_indexer import build_local_lab_schema, LocalIndexer
                 schema = build_local_lab_schema()
                 local_lab_index = tantivy.Index(schema, path=Config.LOCAL_LAB_INDEX_DIR)
-                # Phase 110 UAT BLOCKER: the LOCAL LAB schema declares the
+                # The LOCAL LAB schema declares the
                 # fingerprint / fingerprint_dyn / content fields with
                 # tokenizer_name="simple" (and text_ngram with "whitespace").
                 # A freshly-opened tantivy.Index does NOT know those custom
@@ -184,7 +184,7 @@ class LabEngine:
             self._lab_local_meta = None
 
     def _current_lab_weights_hash(self) -> str:
-        """Compute hash of current LAB weights for D-38 staleness check.
+        """Compute hash of current LAB weights for the staleness check.
 
         Mirrors SearchEngine._current_lab_weights_hash; uses the real
         dynamic_rank_map / settings that live on LabEngine.
@@ -202,7 +202,7 @@ class LabEngine:
     def _check_local_lab_freshness(self) -> bool:
         """Return True if LOCAL LAB index is fresh; False if stale or missing.
 
-        D-38 mirror on LabEngine: compares current LAB weights_hash to value
+        Mirror on LabEngine: compares current LAB weights_hash to value
         stored in .meta.json by build_lab_side_index. Side effect: sets
         self.local_lab_searcher_stale.
         """
@@ -228,7 +228,7 @@ class LabEngine:
         return re.sub(r"[^\w֐-׿\s\*\~]", "", text).replace('_', ' ').lower()
 
     def rebuild_lab_index(self, progress_callback=None):
-        from genizah_core import calculate_smart_weights, text_to_fingerprint, HEBREW_FREQ  # noqa: PLC0415 — lazy; GUARD-01 safe
+        from genizah_core import calculate_smart_weights, text_to_fingerprint, HEBREW_FREQ  # noqa: PLC0415 — lazy
         LAB_LOGGER.info(f"Starting REBUILD at: {Config.LAB_INDEX_DIR}")
 
         # 1. Always Calculate Dynamic Weights First
@@ -440,7 +440,7 @@ class LabEngine:
                 # Same guard as the numeric call above: cancellation must propagate,
                 # but a callback that can't handle the single-string protocol must
                 # degrade to "no status text" — never abort a long deep-scan search
-                # (prod 2026-06-12: web two-arg callback raised TypeError here).
+                # (a web two-arg callback raised TypeError here).
                 try:
                     progress_callback(f"Scanning items {i}-{min(i+BATCH_SIZE, total_hits)} / {total_hits}...")
                 except (InterruptedError, KeyboardInterrupt):
@@ -457,7 +457,7 @@ class LabEngine:
         """
         Calculates importance using User Configurable Stop-Word scores.
         """
-        from genizah_core import HEBREW_FREQ  # noqa: PLC0415 — lazy; GUARD-01 safe
+        from genizah_core import HEBREW_FREQ  # noqa: PLC0415 — lazy
         raw_weight = 0
         for char in fp:
             raw_weight += HEBREW_FREQ.get(char, 0)
@@ -485,7 +485,7 @@ class LabEngine:
         1. Words appearing more times in text than in query yield ZERO score.
         2. Sequence matches get huge bonuses.
         """
-        from genizah_core import encode_word_shmidman  # noqa: PLC0415 — lazy; GUARD-01 safe
+        from genizah_core import encode_word_shmidman  # noqa: PLC0415 — lazy
         if not text:
             return 0, [], (0, 0)
 
@@ -684,17 +684,17 @@ class LabEngine:
                    corpus_scope: str = 'genizah'):
         """Lab Mode (fingerprint) word search.
 
-        Phase 110 (UAT bug #2): honor the corpus selector — ``corpus_scope`` is
+        Honor the corpus selector — ``corpus_scope`` is
         'genizah' (Genizah LAB index only, legacy default), 'local' (LOCAL LAB
-        side-index only), or 'all' (both, merged). Previously lab_search ignored
-        the selector entirely and always queried the Genizah LAB index, so a
-        regular Search-tab "Lab Mode + Local" run returned Genizah hits. Corpus
+        side-index only), or 'all' (both, merged). Ignoring the selector would
+        always query the Genizah LAB index, so a
+        regular Search-tab "Lab Mode + Local" run would return Genizah hits. Corpus
         is orthogonal to mode (Lab Mode is NOT hardwired to LOCAL), mirroring the
         composition path (lab_composition_search).
         """
-        from genizah_core import text_to_fingerprint, HEBREW_FREQ  # noqa: PLC0415 — lazy; GUARD-01 safe
-        from shared.search_engine import _note_search_cutoff, make_mark_tolerant_pattern  # noqa: PLC0415 — lazy; GUARD-01 safe
-        # Phase 110 C4: fail CLOSED — never expose LOCAL on a bad value.
+        from genizah_core import text_to_fingerprint, HEBREW_FREQ  # noqa: PLC0415 — lazy
+        from shared.search_engine import _note_search_cutoff, make_mark_tolerant_pattern  # noqa: PLC0415 — lazy
+        # Fail CLOSED — never expose LOCAL on a bad value.
         if corpus_scope not in ('genizah', 'local', 'all'):
             corpus_scope = 'genizah'
 
@@ -750,7 +750,7 @@ class LabEngine:
 
             full_header = doc['full_header'][0]
             if is_local:
-                # Phase 110 bug #2: build the LOCAL hit shape the search-results
+                # Build the LOCAL hit shape the search-results
                 # renderer expects (load_next_batch reads display.source=='LOCAL'
                 # and resolves the filename/parent-folder from the canonical
                 # filepath). Parse sys_id + page from the LOCAL full_header
@@ -875,7 +875,7 @@ class LabEngine:
             # 3b. LOCAL LAB loop (corpus_scope 'local' or 'all'). Mirrors the LOCAL
             # extension in lab_composition_search: query the LOCAL LAB side-index with
             # the same fingerprint field, build LOCAL-shaped hits. The simple/whitespace
-            # tokenizers are registered by reload_local_lab_index (Phase 110 UAT fix) so
+            # tokenizers are registered by reload_local_lab_index so
             # parse_query on the fingerprint field no longer raises.
             if (corpus_scope != 'genizah'
                     and getattr(self, 'local_lab_searcher', None) is not None
@@ -961,21 +961,21 @@ class LabEngine:
         - 'boundary': Only return results with boundary-crossing matches
         - 'combined': Full search with score boost for boundary matches
 
-        Phase 110 (COMP-LOC-01/02): corpus_scope selects which index loop runs —
+        corpus_scope selects which index loop runs —
         'genizah' (Genizah lab loop only), 'local' (LOCAL LAB loop only), or 'all'
         (both, merged into results_map). Corpus is orthogonal to mode (Lab Mode is
         NOT hardwired to LOCAL).
         """
-        from genizah_core import text_to_fingerprint, HEBREW_FREQ  # noqa: PLC0415 — lazy; GUARD-01 safe
-        from genizah_core import get_boundary_stats, get_crossed_boundaries  # noqa: PLC0415 — lazy; GUARD-01 safe
-        from genizah_core import calculate_boundary_quality, calculate_final_score_with_boost  # noqa: PLC0415 — lazy; GUARD-01 safe
-        from shared.search_engine import _count_unique_chunks  # noqa: PLC0415 — lazy; GUARD-01 safe
-        from shared.search_engine import _LabChunkPlan  # noqa: PLC0415 — lazy; GUARD-01 safe
-        from shared.search_engine import _note_search_cutoff  # noqa: PLC0415 — lazy; GUARD-01 safe
-        # Phase 110 C4: fail CLOSED — never expose LOCAL on a bad value.
+        from genizah_core import text_to_fingerprint, HEBREW_FREQ  # noqa: PLC0415 — lazy
+        from genizah_core import get_boundary_stats, get_crossed_boundaries  # noqa: PLC0415 — lazy
+        from genizah_core import calculate_boundary_quality, calculate_final_score_with_boost  # noqa: PLC0415 — lazy
+        from shared.search_engine import _count_unique_chunks  # noqa: PLC0415 — lazy
+        from shared.search_engine import _LabChunkPlan  # noqa: PLC0415 — lazy
+        from shared.search_engine import _note_search_cutoff  # noqa: PLC0415 — lazy
+        # Fail CLOSED — never expose LOCAL on a bad value.
         if corpus_scope not in ('genizah', 'local', 'all'):
             corpus_scope = 'genizah'
-        _local_lab_stale = False  # Phase 110 Round-2 #4: A2 default so EVERY return path carries it
+        _local_lab_stale = False  # default so EVERY return path carries it
 
         if not full_text:
             return {'main': [], 'filtered': [], 'known': [], 'partial': False, 'boundary_stats': None,
@@ -1044,7 +1044,7 @@ class LabEngine:
         was_interrupted = False
         chunks_processed = 0
 
-        # SEED-011 (125a): Build per-chunk lab plans ONCE before both LAB loops.
+        # Build per-chunk lab plans ONCE before both LAB loops.
         # fp_str / fp_list / needed_unique_fps / core_query are genuinely index-
         # independent — identical for the Genizah-LAB and LOCAL-LAB passes.
         # text_to_fingerprint is called ONCE per qualifying chunk (not 2x).
@@ -1053,9 +1053,8 @@ class LabEngine:
         # plan because the Genizah-LAB loop adds a source boost while the
         # LOCAL-LAB loop uses core_query directly.
         #
-        # Codex Gate-2 fix: gate the prep on whether EITHER lab loop will actually
-        # run.  In base, text_to_fingerprint / _is_phrase_statistically_weak ran
-        # INSIDE each loop, so an unbuilt or scoped-out LAB index never paid for
+        # Gate the prep on whether EITHER lab loop will actually
+        # run, so an unbuilt or scoped-out LAB index never pays for
         # the (costly) fingerprinting.  Without this guard a no-LAB-index run (the
         # common case — Lab Mode is opt-in) would fingerprint every chunk for
         # nothing.  (`is_searchable`/freshness are advisory and computed later, so
@@ -1107,8 +1106,8 @@ class LabEngine:
 
         # (Part 2: Scanning) - wrapped in try/except to support partial results on cancel
         try:
-          # Phase 110: gate the Genizah lab loop — skipped on a LOCAL-only run.
-          # Phase 110 UAT (Issue 3): guard against an UNBUILT Genizah fingerprint
+          # Gate the Genizah lab loop — skipped on a LOCAL-only run.
+          # Guard against an UNBUILT Genizah fingerprint
           # LAB index. When Config.LAB_INDEX_DIR has never been built,
           # self.lab_index / self.lab_searcher are None and a Lab-Mode + Genizah
           # run (chunk_size>3) crashed with
@@ -1119,7 +1118,7 @@ class LabEngine:
             LAB_LOGGER.info(
                 "lab_composition_search: Genizah LAB index not built — skipping Genizah lab loop"
             )
-          # Codex Gate-2 (round 2): also require the fingerprint pre-pass to have
+          # Also require the fingerprint pre-pass to have
           # actually run (_do_genizah_lab_pp or _do_local_lab_pp) — i.e.
           # lab_chunk_plans is populated.  Otherwise, if the LAB index were absent
           # at pre-pass (so plans stayed empty) but reloaded onto self before this
@@ -1133,7 +1132,7 @@ class LabEngine:
                 if progress_callback: progress_callback(i, total_chunks)
                 if plan is None: continue  # statistically-weak or too short — pre-pass skipped it
 
-                # Consume pre-built plan fields (SEED-011)
+                # Consume pre-built plan fields
                 token_start_idx = plan.token_start_idx
                 chunk_tokens = plan.chunk_tokens
                 chunk_text = plan.chunk_text
@@ -1206,7 +1205,7 @@ class LabEngine:
                                 # Boundary tracking - use set to count each boundary only once
                                 'boundary_chunk_scores': [],
                                 'crossed_boundaries': set(),
-                                # Phase 77 D-13: per-chunk attribution for parallels JSON
+                                # chunk_hits: per-chunk attribution for parallels JSON
                                 # matches[]. Tuples are (chunk_index_0_based, source_chunk_text,
                                 # match_score, manuscript_snippet). Used by
                                 # shared/search_serializer.serialize_parallels_payload.
@@ -1230,7 +1229,7 @@ class LabEngine:
                         if matches:
                             rec['ms_matches'].append((matches[start_m]['start'], matches[end_m]['end']))
                             for m in matches[start_m : end_m + 1]: rec['all_found_words'].add(m['word'])
-                            # Phase 77 D-13: per-chunk attribution for parallels matches[].
+                            # chunk_hits: per-chunk attribution for parallels matches[].
                             # i is the 0-based chunk index from the outer enumerate(chunks_data) loop.
                             # The manuscript snippet is the same substring used for ms_matches.
                             ms_snip = content[matches[start_m]['start']:matches[end_m]['end']]
@@ -1252,15 +1251,15 @@ class LabEngine:
         except InterruptedError:
             was_interrupted = True
 
-        # Phase 95 D-09: LOCAL LAB extension — query LOCAL LAB side-index with same
-        # fingerprint scoring path (NOT RRF, NOT BM25 — custom scoring per D-09).
+        # LOCAL LAB extension — query LOCAL LAB side-index with same
+        # fingerprint scoring path (NOT RRF, NOT BM25 — custom scoring).
         # Results merged into results_map so Part 3 handles them uniformly.
         # Guard: _check_local_lab_freshness is defined on SearchEngine (not LabEngine).
         _freshness_fn = getattr(self, "_check_local_lab_freshness", None)
-        # Phase 97 R-01: skip LOCAL LAB search if is_searchable gate is closed.
+        # Skip LOCAL LAB search if is_searchable gate is closed.
         _lab_tab = self._my_library_tab_ref() if getattr(self, "_my_library_tab_ref", None) is not None else None
         _lab_is_searchable = getattr(_lab_tab, "is_searchable", True) if _lab_tab is not None else True
-        # Phase 110: compute freshness ONCE (preserve D-37 try/except — never raise on
+        # Compute freshness ONCE (keep the try/except — never raise on
         # the worker thread; never trigger a rebuild here).
         _lab_fresh_lab = False
         if callable(_freshness_fn):
@@ -1275,7 +1274,7 @@ class LabEngine:
                     _lab_fresh_exc,
                 )
                 _lab_fresh_lab = False
-        # Phase 110 A2 + M2: per-run stale verdict — stale ONLY when an index is present
+        # Per-run stale verdict — stale ONLY when an index is present
         # but not fresh (stale != no-index). Set the back-compat engine flag only then.
         _local_index_present_lab = getattr(self, 'local_lab_searcher', None) is not None
         _local_lab_stale = bool(
@@ -1289,13 +1288,13 @@ class LabEngine:
                 "gate — the static fingerprint field is weights-independent; an empty "
                 "result is worse than a slightly-stale one)."
             )
-        # Phase 110 (UAT fix): gate the LOCAL LAB loop on corpus_scope + the index being
+        # Gate the LOCAL LAB loop on corpus_scope + the index being
         # PRESENT — NOT on `_lab_fresh_lab`. The weights-hash freshness check is perpetually
         # false-stale when the LabEngine's dynamic_rank_map differs build-vs-search (see
         # rebuild_local_lab_index docstring), which silently suppressed ALL Lab+LOCAL results.
         # Freshness stays advisory (per-run `local_lab_stale` payload + the log above); the
         # inner None-guard below keeps it crash-safe.
-        # Codex Gate-2 (round 2): also require the fingerprint pre-pass to have run
+        # Also require the fingerprint pre-pass to have run
         # (lab_chunk_plans populated) — same absent-at-pre-pass / reloaded-before-
         # gate race as the Genizah-LAB loop above.  The inner None-guard below keeps
         # a present->absent flip crash-safe.
@@ -1307,7 +1306,7 @@ class LabEngine:
                 local_lab_index = getattr(self, "_local_lab_index", None)
                 local_lab_searcher = self.local_lab_searcher
                 if local_lab_index is not None and local_lab_searcher is not None:
-                    # SEED-011 (125a): consume pre-built lab_chunk_plans — fingerprint
+                    # Consume pre-built lab_chunk_plans — fingerprint
                     # prep is index-independent and was already computed above.
                     _total_llb = len(lab_chunk_plans)
                     for _i, _plan in enumerate(lab_chunk_plans):
@@ -1528,7 +1527,7 @@ class LabEngine:
                 'has_boundary_matches': has_boundary_matches,
                 'boundary_match_count': len(data.get('crossed_boundaries', set())),
                 'boundary_quality': boundary_quality_normalized,
-                # Phase 77 D-13: surface per-chunk attribution to consumers
+                # chunk_hits: surface per-chunk attribution to consumers
                 # (serialize_parallels_payload, /api/parallels). Each tuple is
                 # (chunk_index_0_based, source_chunk_text, match_score,
                 # manuscript_snippet). May be empty if no chunks matched
@@ -1625,7 +1624,7 @@ class LabEngine:
             'filtered': filtered_list,
             'partial': was_interrupted,
             'boundary_stats': boundary_stats,
-            # Phase 110 A2 + Round-2 #4: per-run scope + staleness verdict.
+            # Per-run scope + staleness verdict.
             'corpus_scope': corpus_scope,
             'local_lab_stale': _local_lab_stale,
             'effective_chunk_size': c_size,
@@ -1661,7 +1660,7 @@ class LabEngine:
         Returns True if the phrase consists ONLY of extremely common words.
         If it has at least one 'rare' anchor word, it returns False (keep it).
         """
-        from genizah_core import encode_word_shmidman, HEBREW_FREQ  # noqa: PLC0415 — lazy; GUARD-01 safe
+        from genizah_core import encode_word_shmidman, HEBREW_FREQ  # noqa: PLC0415 — lazy
         # Clean punctuation and split to words
         words = re.findall(r"[\w֐-׿]+", phrase_text)
         if not words:

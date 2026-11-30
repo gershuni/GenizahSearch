@@ -1,7 +1,7 @@
-"""Unit tests for shared/local_indexer_rtl.py (Phase 102-01).
+"""Unit tests for shared/local_indexer_rtl.py.
 
 Drive the pure RTL reconstruction helpers from committed glyph-trace JSON
-fixtures (bbox-dependent — text-only fixtures cannot pin these — Codex LOW-11).
+fixtures (bbox-dependent — text-only fixtures cannot pin these).
 """
 import json
 import os
@@ -36,7 +36,7 @@ def line_glyphs(fixture, line_idx=0):
 
 
 # ---------------------------------------------------------------------------
-# Task 1 — fixtures present + richer contract + classification + grouping.
+# Fixtures present + richer contract + classification + grouping.
 # ---------------------------------------------------------------------------
 def test_all_fixtures_present():
     for name in ALL_FIXTURES:
@@ -91,7 +91,7 @@ def test_is_nikud_and_center_x():
     assert rtl._is_nikud(0x0591)  # etnahta — a te'am the OLD 0x05B0-0x05C7 missed
     assert not rtl._is_nikud(ord("א"))
     # Spacing punctuation in the Hebrew block must NOT count as a combining mark,
-    # or it corrupts ordering of ranges like סב־סג (2026-05-31 Mn fix).
+    # or it corrupts ordering of ranges like סב־סג
     assert not rtl._is_nikud(0x05BE)  # maqaf ־
     assert not rtl._is_nikud(0x05C3)  # sof pasuq ׃
     assert rtl._center_x({"bbox": [10.0, 0.0, 20.0, 5.0]}) == 15.0
@@ -142,7 +142,7 @@ def test_superscript_footnote_ref_not_merged():
 
 
 # ---------------------------------------------------------------------------
-# Task 2 — adaptive de-space -> word units (D-04/D-05/M3).
+# Adaptive de-space -> word units.
 # ---------------------------------------------------------------------------
 def _despaced_text(name, line_idx=0):
     fx = load(name)
@@ -174,7 +174,7 @@ def test_despace_overmerge_splits_by_edge_gap():
 
 
 def test_letter_spaced_separate_spans_do_not_shatter():
-    # Regression (2026-05-31): the production bug was letter-spaced Hebrew where
+    # Regression: the production bug was letter-spaced Hebrew where
     # PyMuPDF emits each glyph as its own span. The OLD center-gap + span/font
     # corroboration shattered such words into single letters ("פירוש" ->
     # "פירו ש"). Edge-gap ignores the span boundary: with intra-letter tracking
@@ -259,7 +259,7 @@ def test_nikud_between_consonants_no_boundary():
 
 
 def test_zero_width_space_glyph_forces_boundary():
-    # Regression (2026-05-31 b / N1): tightly-set headings/citations encode the
+    # Regression: tightly-set headings/citations encode the
     # inter-word space as a ZERO-WIDTH space glyph — the edge gap collapses to ~0
     # so the Otsu test cannot see it (e.g. "פרנץ רוזנצווייג ושמואל" rendered as one
     # run). The space glyph IS the only reliable boundary there. Two tight words
@@ -282,7 +282,7 @@ def test_zero_width_space_glyph_forces_boundary():
 
 
 def test_letter_spaced_run_spaces_suppressed():
-    # Regression (2026-05-31 b / N1): justified Hebrew encodes letter-spacing as a
+    # Regression: justified Hebrew encodes letter-spacing as a
     # space between EVERY letter. A space glyph must NOT split such a run, else a
     # heading like "ה כ ו כ ב י ם" shatters. The space signal is gated locally:
     # a space whose immediate neighbour position also carries a space is treated
@@ -303,7 +303,7 @@ def test_letter_spaced_run_spaces_suppressed():
 
 
 # ---------------------------------------------------------------------------
-# Task 3 — reorder + bracket fix + punctuation normalize.
+# Reorder + bracket fix + punctuation normalize.
 # ---------------------------------------------------------------------------
 def _reordered_text(name):
     fx = load(name)
@@ -314,7 +314,7 @@ def _reordered_text(name):
 
 def test_reorder_reversed_line():
     fx = load("letter_spaced_reversed_line.json")
-    # de-space yields the reversed string; reorder fixes it (D-05).
+    # de-space yields the reversed string; reorder fixes it.
     assert _despaced_text("letter_spaced_reversed_line.json") == fx["expected_despaced"]
     assert _reordered_text("letter_spaced_reversed_line.json") == fx["expected_reordered"]
 
@@ -358,7 +358,7 @@ def _digit_unit(visual_string):
 
 
 def test_order_unit_keeps_embedded_ltr_run_ascending():
-    # Regression (2026-05-31 b / N3): the blanket descending-center-x sort reversed
+    # Regression: the blanket descending-center-x sort reversed
     # embedded numbers (a year 1977 -> 7791). _order_unit_text_rtl must re-flip the
     # LTR run (digits / Latin / numeric separators) back to ascending.
     assert rtl._order_unit_text_rtl(_digit_unit("1977")) == "1977"
@@ -407,7 +407,7 @@ def test_normalize_punctuation_spacing_hebrew_maqaf():
 
 
 # ---------------------------------------------------------------------------
-# Real-PDF regression fixtures (2026-05-31 edge-gap + Mn de-space revision).
+# Real-PDF regression fixtures (edge-gap + Mn de-space).
 # Glyph traces captured from a real letter-spaced/justified book
 # ("איגרות הרמב״ם - שילת.pdf"); guard the exact shatter + maqaf-range bugs that
 # the synthetic fixtures could not (their geometry was hand-authored).

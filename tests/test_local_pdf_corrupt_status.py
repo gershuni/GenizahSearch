@@ -1,31 +1,29 @@
 # -*- coding: utf-8 -*-
-"""Phase 102 Plan 03 Task 2 — buffer-then-decide corrupt flow + cancel rollbacks + D-08 surfaces.
+"""Buffer-then-decide corrupt flow + cancel rollbacks + surfaces.
 
 Tests the following correctness invariants:
 
-HIGH-2 (detect-before-write):
+Detect-before-write:
   - A file whose >=50% of pages are flagged corrupt returns 'corrupt_encoding' with
     pages_written == 0 AND _write_page_doc is NEVER called (no garbage indexed).
 
-HIGH (Codex round-3 — buffer-phase cancel):
+Buffer-phase cancel:
   - Cancellation DURING buffering (before any page is written) returns 'cancelled',
     calls _rollback_partial, and leaves ZERO rows in both processed_files AND local_files
     for sys_id (the pre-inserted rows from _index_one_file are cleaned up).
 
-M5 (write-loop cancel):
+Write-loop cancel:
   - Cancellation DURING the write loop (after >=1 page written) returns 'cancelled',
     calls _rollback_partial, and leaves no partial rows.
 
-D-07 conservative threshold:
+Conservative threshold:
   - A file with only 1 of 3 pages flagged corrupt (< 50%) does NOT return 'corrupt_encoding'.
 
-D-08 surfaces:
+Surfaces:
   - 'corrupt_encoding' is in _ERROR_STATUSES_KEPT (surface 1).
   - Scan classification counts 'corrupt_encoding' as errors (not indexed) (surface 2).
   - The pre-existing 'encoding_error' is still classified as indexed (regression guard).
   - Folder counter SQL includes 'corrupt_encoding' in error_count subquery (surface 3).
-
-These tests FAIL until the implementation is updated (TDD RED).
 """
 import os
 import sqlite3
@@ -106,11 +104,11 @@ def test_corrupt_encoding_in_error_statuses_kept():
 
 
 # ---------------------------------------------------------------------------
-# HIGH-2: detect-before-write — corrupt file writes ZERO pages
+# Detect-before-write — corrupt file writes ZERO pages
 # ---------------------------------------------------------------------------
 
 def test_corrupt_file_writes_zero_pages(tmp_path):
-    """HIGH-2 detect-before-write: a >=50%-corrupt file returns 'corrupt_encoding',
+    """Detect-before-write: a >=50%-corrupt file returns 'corrupt_encoding',
     pages_written==0, AND _write_page_doc is NEVER called (no garbage indexed).
     """
     indexer, db_path = _make_indexer(tmp_path)
@@ -153,7 +151,7 @@ def test_corrupt_file_writes_zero_pages(tmp_path):
         )
         assert len(write_page_doc_calls) == 0, (
             f"_write_page_doc was called {len(write_page_doc_calls)} times for a corrupt file "
-            f"— HIGH-2 detect-before-write: NO garbage must reach the index"
+            f"— detect-before-write: NO garbage must reach the index"
         )
 
         # Verify no local_pages rows were written
@@ -170,11 +168,11 @@ def test_corrupt_file_writes_zero_pages(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# HIGH (Codex round-3): cancel DURING buffering rolls back pre-inserted rows
+# Cancel DURING buffering rolls back pre-inserted rows
 # ---------------------------------------------------------------------------
 
 def test_cancel_during_buffering_rolls_back_pre_inserted_rows(tmp_path):
-    """HIGH (Codex round-3) — cancel during the BUFFER phase (before any write,
+    """Cancel during the BUFFER phase (before any write,
     before the corrupt decision) calls _rollback_partial and leaves ZERO rows in
     both processed_files AND local_files for sys_id.
 
@@ -230,7 +228,7 @@ def test_cancel_during_buffering_rolls_back_pre_inserted_rows(tmp_path):
             f"Expected status='cancelled' after buffer-phase cancel, got '{status}'"
         )
         assert rollback_called[0], (
-            "HIGH (Codex round-3): _rollback_partial was NOT called after buffer-phase cancel. "
+            "_rollback_partial was NOT called after buffer-phase cancel. "
             "The caller's pre-inserted rows will persist and _commit_batch will flip the "
             "pending processed_files row to committed → committed-but-empty cancelled PDF."
         )
@@ -246,12 +244,12 @@ def test_cancel_during_buffering_rolls_back_pre_inserted_rows(tmp_path):
         conn.close()
 
         assert pf_after == 0, (
-            f"HIGH (Codex round-3) row leak: {pf_after} processed_files rows remain for "
+            f"Row leak: {pf_after} processed_files rows remain for "
             f"sys_id='{sys_id}' after buffer-phase cancel + rollback. Expected 0. "
             f"_rollback_partial must delete processed_files rows."
         )
         assert lf_after == 0, (
-            f"HIGH (Codex round-3) row leak: {lf_after} local_files rows remain for "
+            f"Row leak: {lf_after} local_files rows remain for "
             f"sys_id='{sys_id}' after buffer-phase cancel + rollback. Expected 0. "
             f"_rollback_partial must delete local_files rows."
         )
@@ -260,11 +258,11 @@ def test_cancel_during_buffering_rolls_back_pre_inserted_rows(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# M5: cancel DURING the write loop rolls back partial pages
+# Cancel DURING the write loop rolls back partial pages
 # ---------------------------------------------------------------------------
 
 def test_cancel_during_write_loop_rolls_back_partial(tmp_path):
-    """M5 — cancel during the write loop (after >=1 page already written) calls
+    """Cancel during the write loop (after >=1 page already written) calls
     _rollback_partial and leaves no partial rows.
     """
     indexer, db_path = _make_indexer(tmp_path)
@@ -311,7 +309,7 @@ def test_cancel_during_write_loop_rolls_back_partial(tmp_path):
             f"Expected status='cancelled' after write-loop cancel, got '{status}'"
         )
         assert rollback_called[0], (
-            "M5: _rollback_partial was NOT called after write-loop cancel. "
+            "_rollback_partial was NOT called after write-loop cancel. "
             "Partial pages remain in local_pages + Tantivy."
         )
 
@@ -322,18 +320,18 @@ def test_cancel_during_write_loop_rolls_back_partial(tmp_path):
         ).fetchone()[0]
         conn.close()
         assert page_count == 0, (
-            f"M5: {page_count} partial local_pages rows remain after write-loop cancel + rollback"
+            f"{page_count} partial local_pages rows remain after write-loop cancel + rollback"
         )
     finally:
         indexer.close()
 
 
 # ---------------------------------------------------------------------------
-# D-07 conservative threshold: 1 of 3 corrupt pages must NOT trigger corrupt_encoding
+# Conservative threshold: 1 of 3 corrupt pages must NOT trigger corrupt_encoding
 # ---------------------------------------------------------------------------
 
 def test_below_threshold_does_not_trigger_corrupt_encoding(tmp_path):
-    """D-07 conservative threshold guard: a file with only 1 of 3 pages corrupt
+    """Conservative threshold guard: a file with only 1 of 3 pages corrupt
     (< 50%) must NOT return 'corrupt_encoding' — it writes normally.
     """
     indexer, db_path = _make_indexer(tmp_path)
@@ -426,7 +424,7 @@ def test_scan_classification_corrupt_encoding_counts_as_error():
 
 def test_scan_classification_encoding_error_still_indexed():
     """Surface 2 regression guard: 'encoding_error' must still be classified as indexed
-    (pre-existing legacy status — must NOT be reclassified to errors by D-08 changes).
+    (pre-existing legacy status — must NOT be reclassified to errors by changes).
     """
     import inspect
     import re as _re

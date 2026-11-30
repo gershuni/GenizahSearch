@@ -28,7 +28,7 @@ I = "990000000000000009"  # a word with nikud
 J = "990000000000000010"  # a literal * in the text
 K = "990000000000000011"  # a long text with cheese in the middle; an unknown author
 M = "990000000000000012"  # shares a work title (id 3000) with H: one translation, two manuscripts
-N = "990000000000000013"  # כתבה, the defective spelling of כתובה (a near spelling, plan §4.7)
+N = "990000000000000013"  # כתבה, the defective spelling of כתובה (a near spelling)
 P = "990000000000000014"  # Saadya, a near spelling of Saadia; and a prefixed defective spelling
 
 LONG_TEXT = ("Letter about trade in the Mediterranean. " * 6

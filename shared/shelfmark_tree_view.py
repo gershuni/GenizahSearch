@@ -2,8 +2,6 @@
 """What both apps' shelf pickers and Browse show from the shelf tree: names, starting points, a
 manuscript's place and its position. Pure: it reads a ``ShelfmarkTreeService`` and returns
 values; no Qt, no NiceGUI.
-
-Plan: docs/plans/SHELFMARK_TREE_PICKER_PLAN.md (private repository), §3.3-§3.4, §10.4-§10.5.
 """
 from __future__ import annotations
 
@@ -31,7 +29,7 @@ def display_name(node: ShelfNode, lang: str = "en") -> str:
 
 
 def is_top_library(node: ShelfNode, service: ShelfmarkTreeService) -> bool:
-    """One of the libraries listed first by size (D9); the rest follow alphabetically."""
+    """One of the libraries listed first by size; the rest follow alphabetically."""
     try:
         floor = int(service.meta("top_library_min") or 0)
     except ValueError:

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The catalogue text search on the desktop (catalogue plan §4.4, PR 3): the combo's rows in one
+"""The catalogue text search on the desktop: the combo's rows in one
 place (desktop/catalog_search.py), the mode offered only where its file is installed, the % prefix,
 the switches reaching the search thread, a search-within step keeping them, and the Source column.
 No window is built: the GenizahGUI methods run on small hosts, as tests/test_desktop_variant_prefix_level.py does."""
@@ -173,7 +173,7 @@ def test_no_catalogue_combo_row_means_no_catalogue_search(monkeypatch):
     assert os.path.basename(cs.__file__) == 'catalog_search.py'
 
 
-# --- review of #48 -------------------------------------------------------------------------------
+# --- further cases -------------------------------------------------------------------------------
 
 def _variant_prefix_harness():
     import importlib
@@ -200,7 +200,7 @@ def test_a_catalogue_search_is_never_counted_as_a_lab_search(lab_on, query, expe
 
 
 def test_the_spec_itself_refuses_a_catalogue_file_the_reader_would_refuse():
-    # A direct PyInstaller run never goes through build_app.bat (Codex on #48).
+    # A direct PyInstaller run never goes through build_app.bat.
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     spec = (root / "GenizahSearchPro.spec").read_text(encoding="utf-8")
@@ -274,7 +274,7 @@ def test_restoring_an_entry_puts_its_switches_and_mode_back():
 
 
 def test_history_keeps_the_switches_the_run_searched_with(monkeypatch):
-    # The switches and the mode stay editable while the search runs (Codex on #48).
+    # The switches and the mode stay editable while the search runs.
     import shared.session_persistence as sp
     saved = []
     monkeypatch.setattr(sp, "add_history_entry", lambda kind, entry, limit=None: saved.append(entry))
@@ -435,7 +435,7 @@ def _browse_host():
 
 
 def test_browse_looks_up_off_the_gui_thread_and_draws_the_answer(fake_worker):
-    """Codex review of #51: the lookup ran on the GUI thread. Browse now starts a worker, shows
+    """The lookup ran on the GUI thread. Browse now starts a worker, shows
     nothing until it answers, keeps the answer and draws it; a reopened manuscript draws at once."""
     host = _browse_host()
     host._update_browse_found("990000000000000003")
@@ -507,7 +507,7 @@ def _row_for(sys_id):
 
 
 def test_paging_through_results_runs_one_lookup_at_a_time(fake_worker):
-    """Codex review of #51: each result paged to started its own thread, all repeating the same
+    """Each result paged to started its own thread, all repeating the same
     near spellings. One runs at a time; of those asked for meanwhile only the latest runs next."""
     host = _viewer_host()
     rows = [_row_for(f"99000000000000000{n}") for n in (1, 2, 3)]
@@ -552,7 +552,7 @@ def test_the_viewer_and_browse_call_the_catalogue_pane():
     assert "self._browse_catalogue_row = " in inspect.getsource(gui.open_result_in_browse)
 
 
-# -- Catalog right under Title (owner, 2026-11-18), every index as it was ---------------------------
+# -- Catalog right under Title, every index as it was ---------------------------
 
 _MODE_LABELS = ["Exact", "Variants", "Responsa", "Fuzzy", "Regex", "Title", "Shelfmark", "PGP Tags"]
 

@@ -1,4 +1,4 @@
-"""The word-gap limit at the web interfaces (docs/plans/DESKTOP_NATIVE_MATCHING_PLAN.md 3.6, gate 10).
+"""The word-gap limit at the web interfaces.
 
 The engine rejects a word gap over MAX_WORD_GAP in Exact, Variants and Fuzzy searches and
 leaves Responsa and Regex unlimited (shared/search_engine.py::_validate_word_gap). Three
@@ -10,7 +10,7 @@ interfaces state the same rule at the door:
 
 This file holds what spans them: the numbers agree, the interfaces refuse exactly what the
 engine refuses, and neither schema carries an unconditional `maximum` on gap (a bound there
-would reject Responsa too). Regex is not an API or MCP search_mode (D-09), so there is no
+would reject Responsa too). Regex is not an API or MCP search_mode, so there is no
 Regex row; Title and Shelfmark take gap 0 only and are covered by their own coupling check.
 """
 import importlib.util
@@ -30,7 +30,7 @@ CHATGPT_DIR = Path(__file__).resolve().parents[1] / 'integrations' / 'chatgpt'
 
 # The text modes: those the gap limit speaks to (title/shelfmark are gap-0 only).
 TEXT_MODES = ['exact', 'variants', 'variants_extended', 'fuzzy', 'responsa']
-# ... up to re's repeat-count ceiling, which every mode meets (Codex, #395 round 2).
+# ... up to re's repeat-count ceiling, which every mode meets.
 GAPS = [0, 1, MAX_WORD_GAP - 1, MAX_WORD_GAP, MAX_WORD_GAP + 1, 50, 1000,
         _MAX_GAP_TOKEN, _MAX_GAP_TOKEN + 1]
 
@@ -65,7 +65,7 @@ def engine_refuses(mode, gap):
 
 
 def test_the_limit_is_ten_and_every_interface_uses_the_engines():
-    assert MAX_WORD_GAP == 10   # owner ruling 2026-10-12 (plan D3): changing it is a decision
+    assert MAX_WORD_GAP == 10   # changing it is a decision
     assert search_api.MAX_WORD_GAP is MAX_WORD_GAP and mcp_server.MAX_WORD_GAP is MAX_WORD_GAP
     # The Actions builder imports neither the website nor the corpus, so it carries its own copy.
     assert load_build_schema().MAX_WORD_GAP == MAX_WORD_GAP
@@ -95,7 +95,7 @@ def test_the_mcp_check_is_silent_without_a_gap_and_for_the_gap_zero_modes():
     assert mcp_server._gap_limit_message('exact', None) is None
     # title/shelfmark: the facade's own coupling check says their gap must be 0 --
     # and it answers first for a gap at re's ceiling too, as the API's validator
-    # order does (Codex, #395 round 4), so the precheck stays out of it.
+    # order does, so the precheck stays out of it.
     assert mcp_server._gap_limit_message('title', 50) is None
     assert mcp_server._gap_limit_message('shelfmark', 50) is None
     assert mcp_server._gap_limit_message('title', _MAX_GAP_TOKEN + 1) is None

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-37: fallback when LOCAL side-index is missing/corrupt/locked.
+"""Fallback when LOCAL side-index is missing/corrupt/locked.
 
 Tests that SearchEngine.local_searcher is None on open failure, and that
 main search returns Genizah-only results without exception.
@@ -18,8 +18,8 @@ def _no_fl_id_index_build(monkeypatch):
     LOCAL open fallback, which worker_mode changes). Its constructor would
     start the FL-ID build on the REAL browse map in a daemon thread that
     outlives the test and writes SearchEngine._shared_browse_map mid-way
-    through a later test (test_browse_map_atomic_write read the real map,
-    2026-09-30)."""
+    through a later test (test_browse_map_atomic_write read the real map).
+    """
     from shared.search_engine import SearchEngine
     monkeypatch.setattr(SearchEngine, "start_fl_id_index_build", lambda self: None)
 
@@ -45,13 +45,13 @@ def _make_minimal_search_engine():
 # ---------------------------------------------------------------------------
 
 def test_corrupt_local_index_falls_back_to_genizah_only(tmp_path, caplog):
-    """D-37: an unopenable LOCAL index must not crash construction or contribute
+    """An unopenable LOCAL index must not crash construction or contribute
     spurious hits.
 
-    SEED-006 update: a corrupt/mismatched LOCAL index is now RECOVERED via an
+    Update: a corrupt/mismatched LOCAL index is now RECOVERED via an
     atomic rebuild from cached_text (SQLite) instead of being disabled. With no
     cached rows here the rebuild yields an EMPTY index, so local_searcher is a
-    valid empty searcher (was None pre-fix). Either outcome satisfies D-37: no
+    valid empty searcher (was None pre-fix). Either outcome satisfies no
     exception propagates, LOCAL contributes no hits, and a warning is logged.
     (A genuinely unrecoverable index — rebuild also fails — still falls back to
     None, exercised by test_missing_local_index_dir_falls_back.)
@@ -77,12 +77,12 @@ def test_corrupt_local_index_falls_back_to_genizah_only(tmp_path, caplog):
                 meta.parse_full_id_components.return_value = {}
                 engine = genizah_core.SearchEngine(meta, MagicMock())
 
-    # Recovered-to-empty (SEED-006) OR fell back to None — both are graceful.
+    # Recovered-to-empty OR fell back to None — both are graceful.
     assert engine.local_searcher is None or engine.local_searcher.num_docs == 0, (
         "corrupt LOCAL index must recover to an empty index or fall back to None, "
         f"never return docs (got {engine.local_searcher!r})"
     )
-    # D-37 core guarantee: no spurious LOCAL hits regardless of recover/fallback.
+    # Core guarantee: no spurious LOCAL hits regardless of recover/fallback.
     assert engine._query_local_index("בדיקה", "Phrase", 0) == [], (
         "a recovered-empty / absent LOCAL index must yield no hits"
     )
@@ -93,7 +93,7 @@ def test_corrupt_local_index_falls_back_to_genizah_only(tmp_path, caplog):
 
 
 def test_missing_local_index_dir_falls_back(tmp_path, caplog):
-    """D-37: when LOCAL_INDEX_DIR does not exist, local_searcher is None, no exception."""
+    """When LOCAL_INDEX_DIR does not exist, local_searcher is None, no exception."""
     import genizah_core
 
     nonexistent = str(tmp_path / "does_not_exist")
@@ -122,7 +122,7 @@ def test_local_searcher_attr_exists_on_engine():
 
 
 def test_main_search_returns_genizah_only_when_local_unavailable():
-    """D-37: when local_searcher is None, execute_search returns results without LOCAL rows."""
+    """When local_searcher is None, execute_search returns results without LOCAL rows."""
     from genizah_core import SearchEngine
 
     meta = MagicMock()
@@ -144,7 +144,7 @@ def test_main_search_returns_genizah_only_when_local_unavailable():
 
 
 def test_query_local_index_returns_empty_when_local_searcher_none():
-    """_query_local_index must return [] when local_searcher is None (D-37)."""
+    """_query_local_index must return [] when local_searcher is None."""
     from genizah_core import SearchEngine
 
     with patch("genizah_core.SearchEngine.reload_index", return_value=False):
@@ -159,7 +159,7 @@ def test_query_local_index_returns_empty_when_local_searcher_none():
 
 
 def test_rrf_merge_method_exists():
-    """SearchEngine must have a _rrf_merge method (D-08 / RESEARCH Pattern 1)."""
+    """SearchEngine must have a _rrf_merge method."""
     from genizah_core import SearchEngine
 
     with patch("genizah_core.SearchEngine.reload_index", return_value=False):

@@ -1,4 +1,4 @@
-/* Joins Lab anchor strip (owner, 2026-10-23).
+/* Joins Lab anchor strip.
  *
  * Under 1024px the Lab's anchor pane stacks above the work column and scrolls
  * away with the candidates (web/static/common.css, "Joins Lab"). This keeps

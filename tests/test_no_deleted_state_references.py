@@ -1,11 +1,11 @@
-"""Phase 88 D-07 -- static AST scanner for deleted AppState reference regressions.
+"""Static AST scanner for deleted AppState reference regressions.
 
 Walks web/ AND tests/ looking for references to the 10 per-user export-state
-fields deleted from web/state.py:AppState in Phase 88. Catches:
+fields deleted from web/state.py:AppState. Catches:
 
   1. Attribute access:  state.last_results, state.parallels_results, etc.
                         Also app_state.last_results (alternate binding name).
-                        Also aliased imports per Refinement 5:
+                        Also aliased imports:
                           from web.state import state as s   ->  s.last_results
                           from web.api import state as api_state -> api_state.last_results
                           import web.state as web_state      -> web_state.state.last_results
@@ -17,10 +17,8 @@ This is the STATIC guard. The companion RUNTIME guard
 instance access. The static check survives forever as a CI guard against
 dynamic re-introductions that runtime tests might miss when order-dependent.
 
-Per Phase 88 D-07: scan both web/ and tests/ -- Plan 88-01 + 88-02 cleaned
-both directories; this scanner is the forward-going regression guard.
-Per D-08: this test lives in Phase 88, NOT deferred to Phase 92 SWEEP-01.
-Per Phase 88 Refinement 5 (Codex MEDIUM): the scanner tracks per-file
+Scan both web/ and tests/ -- both directories were cleaned; this scanner is the
+forward-going regression guard. The scanner tracks per-file
 import aliases so it survives `from web.state import state as s` and
 chained `web_state.state.X` access patterns -- important because this
 scanner is a PERMANENT CI guard and must survive long enough to catch
@@ -35,7 +33,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCAN_DIRS = [REPO_ROOT / 'web', REPO_ROOT / 'tests']
 
-# The 10 fields deleted from web/state.py:AppState in Phase 88.
+# The 10 fields deleted from web/state.py:AppState.
 DELETED_FIELDS = frozenset({
     'last_results',
     'current_search_query',
@@ -53,9 +51,9 @@ DELETED_FIELDS = frozenset({
 # Conservative: only catch state.X / app_state.X -- does NOT catch self.X,
 # which would mass-false-positive (every class with a `last_results` attr
 # in any other module would trip). The AppState class itself defines none
-# of these post-Phase-88, so self.X inside AppState is safe to skip.
+# of these now, so self.X inside AppState is safe to skip.
 #
-# Per Refinement 5: this set is the DEFAULT -- the visitor extends it
+# This set is the DEFAULT -- the visitor extends it
 # per-file via ImportFrom alias tracking.
 STATE_BINDING_NAMES = frozenset({'state', 'app_state'})
 
@@ -71,7 +69,7 @@ class _DeletedStateAccessVisitor(ast.NodeVisitor):
     """Visit Import/ImportFrom to collect AppState bindings (including aliases),
     then Attribute/Call nodes to flag references to deleted AppState fields.
 
-    Per Phase 88 D-07 extension (Codex review, Refinement 5): the scanner
+    The scanner
     tracks aliased imports so that `from web.state import state as s;
     s.last_results = []` is caught alongside the canonical
     `state.last_results = []`.
@@ -198,7 +196,7 @@ def test_scanner_ignores_strings_and_comments():
 
 
 def test_scanner_catches_aliased_imports():
-    """Phase 88 D-07 extension (Codex review, Refinement 5): scanner must catch
+    """Scanner must catch
     aliased state bindings, not just the canonical `state` and `app_state` names.
 
     Aliased forms exercised:
@@ -229,7 +227,7 @@ def test_scanner_catches_aliased_imports():
 
 def test_no_deleted_state_references_in_web_and_tests():
     """Production guard: no Python file under web/ or tests/ references any of
-    the 10 Phase-88-deleted AppState fields via state.X / app_state.X / aliased /
+    the 10 deleted AppState fields via state.X / app_state.X / aliased /
     setattr(state, ...) / getattr(state, ...).
     """
     violations = []

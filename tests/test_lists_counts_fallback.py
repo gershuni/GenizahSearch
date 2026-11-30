@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Phase 92.2 Reviews MUST-FIX 1 behavioral tests for _resolve_list_item_count.
+"""Behavioral tests for _resolve_list_item_count.
 
 3 tests verifying the None-vs-empty-dict semantics:
 - counts=None  -> triggers legacy per-list _get_list_item_count() fallback
 - counts={}    -> returns 0 WITHOUT triggering legacy fallback (valid batched empty result)
 - counts={5:3} -> returns 3
 
-These cases all concern a NON-recent list. W3 (2026-06-23) added a recent-list
+These cases all concern a NON-recent list. A recent-list
 routing branch that ALWAYS resolves through _get_list_item_count (its items live in
 recent_items, not list_items), so the mocked manager must declare it is not the recent
 list — otherwise Mock's auto-attribute makes _is_recent_list() return a truthy Mock and
@@ -36,7 +36,7 @@ def test_counts_none_triggers_legacy():
 
 def test_counts_empty_dict_returns_zero_without_legacy():
     """counts={} is a VALID batched result (user has no items).
-    Must NOT trigger legacy fallback (Reviews MUST-FIX 1).
+    Must NOT trigger legacy fallback.
     """
     mgr = _regular_list_mgr()
     mgr._get_list_item_count.return_value = 9

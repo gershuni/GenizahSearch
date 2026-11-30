@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """A user-scoped Supabase call in a worker thread must carry the user's client.
 
-2026-10-20 (RLS-06). NiceGUI's ``run.io_bound`` submits with
+NiceGUI's ``run.io_bound`` submits with
 ``loop.run_in_executor``, which does not copy contextvars, so in the worker
 ``app.storage.user`` raises, ``safe_user_get`` returns ``{}`` and
 ``get_user_client()`` hands back the ANONYMOUS singleton. Owner-only tables then
@@ -12,7 +12,7 @@ answer ``[]`` and owner-only updates change 0 rows, with no error anywhere:
 * web sign-up never saved the chosen username: ``update_profile`` ran in a
   worker AND before the account had a session, so it was anonymous twice over.
   With email confirmation (production) there is no session at sign-up at all;
-  the database trigger writes it from the sign-up metadata (2026-10-21; the
+  the database trigger writes it from the sign-up metadata (the
   last section).
 
 These tests use the REAL ``get_user_client``, ``web.safe_storage`` and NiceGUI
@@ -50,7 +50,7 @@ def _jwt(sub, exp_in):
 USER_ID = 'user-a'
 USER_TOKEN = _jwt(USER_ID, 3600)
 
-# Tables whose RLS lets only the owner read or change rows: anon gets nothing.
+# Tables whose RLS lets only the row's own user read or change rows: anon gets nothing.
 _OWNER_ONLY = {'user_lists', 'list_items', 'recent_items', 'profiles'}
 
 
@@ -258,7 +258,7 @@ def test_add_recent_item_uses_the_given_client(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Web sign-up (2026-10-21). Production Supabase requires email confirmation,
+# Web sign-up. Production Supabase requires email confirmation,
 # so sign_up returns no session and the app cannot write the profile (RLS:
 # owner only). The Register form's fields go in the sign-up metadata, which
 # the database's new-user trigger writes into the profile

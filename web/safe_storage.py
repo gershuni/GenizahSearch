@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Safe wrappers around ``nicegui.app.storage.user``.
 
-Bug 2026-05-12: NiceGUI's session storage raises
+NiceGUI's session storage raises
 ``AssertionError: user storage for {uuid} should be created before
 accessing it`` (storage.py:121) when the cookie's session_id was just
 evicted by ``prune_user_storage`` (10s scheduler) but the request
@@ -9,8 +9,7 @@ already carried that cookie. Any code that touches ``app.storage.user``
 without a try/except inherits a 500 from this race.
 
 The hotfix for ``web/pages/browse_state.py`` wrapped the reads inline,
-but Codex review of v7.11.0 post-release commits flagged the SAME
-unprotected pattern at five more sites:
+but the SAME unprotected pattern existed at five more sites:
 
     web/pages/search_state.py:343    restore_search_snapshot
     web/pages/search_state.py:389    persist_search_snapshot
@@ -113,8 +112,8 @@ def safe_user_remove(key: str) -> bool:
 def _is_valid_uuid(value: Any) -> bool:
     """Return True iff `value` is a 32-char lowercase-hex string matching uuid4().hex shape.
 
-    Per M5 in 87-REVIEWS.md: this is the canonical validation that defends
-    against T-87-02 storage-poisoning (uppercase hex, non-string types,
+    This is the canonical validation that defends
+    against storage-poisoning (uppercase hex, non-string types,
     malformed length, non-hex characters all rejected).
     """
     return isinstance(value, str) and bool(_SESSION_UUID_RE.fullmatch(value))
@@ -126,8 +125,8 @@ def get_session_uuid() -> str:
     The UUID is generated lazily via :func:`uuid.uuid4` (CSPRNG-backed in
     CPython per Python docs `uuid.uuid4`) and stored in
     ``app.storage.user['_session_uuid']``. It survives token refresh
-    because it lives in storage, not in any auth dict -- Phase 91's
-    auth-token rotation will not affect it.
+    because it lives in storage, not in any auth dict -- auth-token
+    rotation does not affect it.
 
     Returns a fresh ephemeral UUID4 hex string if storage is unavailable
     (prune race) -- callers receive a valid 32-char lowercase hex string
@@ -138,9 +137,9 @@ def get_session_uuid() -> str:
     Validates retrieved value against ``^[0-9a-f]{32}$`` via
     :func:`_is_valid_uuid`. On storage-poisoning (non-string, uppercase
     hex, wrong length, or non-hex characters) mints fresh and overwrites.
-    This defends against the T-87-02 storage-poisoning threat.
+    This defends against storage poisoning.
 
-    Security note (T-87-03): NEVER log this UUID at INFO+ level, expose
+    Security note: NEVER log this UUID at INFO+ level, expose
     it in URLs/query strings, or include it in PostHog events without
     HMAC. It is an opaque server-side cache key -- treat as session-secret.
 
@@ -181,7 +180,7 @@ def get_persisted_session_uuid() -> Optional[str]:
     `_refresh_user_session` MUST NOT key by an ephemeral UUID because
     a second concurrent attempt would mint a DIFFERENT ephemeral UUID
     and bypass the per-uuid lock, re-introducing the concurrent
-    refresh-token burn that Phase 90 D-06 set out to prevent.
+    refresh-token burn the lock exists to prevent.
 
     On prune / storage AssertionError: returns None.
     On poisoned/malformed stored value: returns None (caller must
@@ -212,10 +211,10 @@ def ensure_session_uuid() -> bool:
     Use this from a top-of-page-handler when downstream code depends on
     the UUID being present in storage before any conditional path runs
     (e.g., for sharing the UUID with browser JavaScript via
-    ``add_head_html``, or for Phase 88+ code that reads _session_uuid
+    ``add_head_html``, or for code that reads _session_uuid
     without going through get_session_uuid).
 
-    Wired into web/main.py:create_layout() per B1 in 87-REVIEWS.md -- every
+    Wired into web/main.py:create_layout() -- every
     page render invokes this before any other layout logic, so the UUID
     is present in storage by the time downstream handlers execute.
 

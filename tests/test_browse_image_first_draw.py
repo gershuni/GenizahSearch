@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Browse draws a library's image from its first draw (2026-11-22).
+"""Browse draws a library's image from its first draw.
 
 A page turn on a Cambridge-aligned manuscript used to draw NLI's image in Phase A (a
 fresh BrowsePage has no external images), then Cambridge's after Phase B: two or three
@@ -53,7 +53,7 @@ class _Meta:
 
 
 CUL_CREDIT = 'Cambridge University Library (manifest credit)'
-# Under Cambridge's own image, its library alone (owner, 2026-11-23: not the Ktiv credit the cache keeps).
+# Under Cambridge's own image, its library alone (not the Ktiv credit the cache keeps).
 CUL_LIBRARY = ('Cambridge University Library', 'ספריית אוניברסיטת קיימברידג׳')
 
 
@@ -117,7 +117,7 @@ def test_the_snapshot_goes_on_a_fresh_page_only():
 
 
 def test_the_snapshot_brings_its_credit():
-    """Codex on #96: a Cambridge image drawn from memory kept the fresh page's NLI credit
+    """A Cambridge image drawn from memory kept the fresh page's NLI credit
     until Phase B (for good, if the enrichment failed)."""
     from web.services import BrowsePage
     meta = _Meta({SYS: _entry()})
@@ -272,7 +272,7 @@ def test_a_page_turn_draws_the_cambridge_image_first(monkeypatch, supabase_offli
     assert src == f'/api/cambridge_image/{SYS}?page=1&_cb=2&cv={cudl_identity.RESOLVER_REVISION}&width=400', src
     assert full == f'/api/cambridge_image/{SYS}?page=1&_cb=2&cv={cudl_identity.RESOLVER_REVISION}', full
     assert meta.enrich_calls == 0, 'Phase A enriched'
-    # ...under Cambridge's credit, not the fresh page's NLI one (Codex on #96).
+    # ...under Cambridge's credit, not the fresh page's NLI one.
     assert _last_credits and _cambridge_credit(_last_credits[-1]), _last_credits
 
 
@@ -306,7 +306,7 @@ def test_phase_b_keeps_the_same_image(monkeypatch, supabase_offline):
 
 
 def test_a_first_visit_draws_the_cambridge_image_under_its_own_credit(monkeypatch, supabase_offline):
-    """Owner, 2026-11-23: a Cambridge image, on a first visit, under NLI's credit until a reload. Phase B
+    """A Cambridge image, on a first visit, under NLI's credit until a reload. Phase B
     read the credit before its own enrichment filled the cache; it reads it again once the cache is filled."""
     meta = _Meta({})
 
@@ -322,7 +322,7 @@ def test_a_first_visit_draws_the_cambridge_image_under_its_own_credit(monkeypatc
 
 
 def test_an_nli_image_kept_for_misaligned_cambridge_images_has_nlis_credit(monkeypatch, supabase_offline):
-    """Codex on #116: Cambridge images found but misaligned leave NLI's image on screen; under it goes NLI's
+    """Cambridge images found but misaligned leave NLI's image on screen; under it goes NLI's
     own credit, not the Cambridge credit Phase B now reads once the cache is filled."""
     meta = _Meta({})
     misaligned = {'verdict': 'misaligned'}
@@ -339,7 +339,7 @@ def test_an_nli_image_kept_for_misaligned_cambridge_images_has_nlis_credit(monke
 
 
 def test_no_cambridge_images_after_the_enrichment_keep_nlis_credit(monkeypatch, supabase_offline):
-    """Codex on #116: an enrichment that finds no Cambridge images (CUDL's manifest down) can leave the old
+    """An enrichment that finds no Cambridge images (CUDL's manifest down) can leave the old
     Cambridge credit in the cache; the NLI image then on screen keeps NLI's credit, not that one."""
     meta = _Meta({})
 
@@ -355,7 +355,7 @@ def test_no_cambridge_images_after_the_enrichment_keep_nlis_credit(monkeypatch, 
 
 
 def test_the_first_draw_keeps_its_default_credit_out_of_sight(monkeypatch, supabase_offline):
-    """Owner, 2026-11-23: NLI's credit showed, then the library's. Nothing in memory, the first draw knows only
+    """NLI's credit showed, then the library's. Nothing in memory, the first draw knows only
     NLI's default credit: its strip is drawn pending (out of sight, its room kept) until Phase B draws it again."""
     _browse(monkeypatch, _Meta({}), phase_b=False)
     assert _last_credit_rows and 'is-pending' in _last_credit_rows[-1], _last_credit_rows
@@ -374,7 +374,7 @@ def test_phase_b_draws_the_credit_in_sight(monkeypatch, supabase_offline):
 
 
 def test_a_first_visit_without_library_images_has_the_catalogue_credit(monkeypatch, supabase_offline):
-    """Owner, 2026-11-23: NLI's image is Ktiv's photograph, under the catalogue's credit (the library and
+    """NLI's image is Ktiv's photograph, under the catalogue's credit (the library and
     Ktiv). On a first visit the cache was filled only by Phase B's enrichment, after its first read: the
     image kept NLI's bare default until a reload."""
     ktiv = 'Cambridge University Library, "Ktiv" Project, The National Library of Israel.'
@@ -406,7 +406,7 @@ def test_the_fallbacks_nli_credit_keeps_its_quotes(monkeypatch, supabase_offline
     ({'degraded': True}, False),                               # no sidecar: the route's positional CUDL image
 ])
 def test_the_viewer_knows_when_the_cambridge_proxy_serves_nlis_image(monkeypatch, answer, stand_in):
-    """Codex on #116: /api/cambridge_image answers a page CUDL lacks with NLI's image (200, so no error fallback
+    """/api/cambridge_image answers a page CUDL lacks with NLI's image (200, so no error fallback
     in the browser); the viewers' credit must follow. resolve_image_url says so for the viewer, never per
     thumbnail."""
     import shared.nli_crossref_service as ncs
@@ -430,7 +430,7 @@ def test_a_cambridge_page_served_from_nli_has_nlis_credit(monkeypatch, supabase_
 
 
 def test_a_library_image_turns_to_nlis_credit_when_the_browser_shows_nlis(monkeypatch, supabase_offline):
-    """Codex on #116: when the Cambridge (JTS, Manchester) proxy fails, handleImageError shows NLI's image and
+    """When the Cambridge (JTS, Manchester) proxy fails, handleImageError shows NLI's image and
     turns the credit to NLI's only for an image marked data-credit-fallback="nli" -- Katz's alone were."""
     _browse(monkeypatch, _Meta({SYS: _entry()}), phase_b=False)
     assert _last_marks['fallback'] is True
@@ -439,7 +439,7 @@ def test_a_library_image_turns_to_nlis_credit_when_the_browser_shows_nlis(monkey
 
 
 def test_the_full_screen_image_says_unavailable_in_the_readers_language():
-    """Codex on #116: the full-screen <img> lacked the texts handleImageError shows, so it said them in English."""
+    """The full-screen <img> lacked the texts handleImageError shows, so it said them in English."""
     import pathlib
     src = (pathlib.Path(__file__).resolve().parents[1] / 'web/pages/browse.py').read_text(encoding='utf-8')
     tag = src[src.index('id="fs-zoomable-image"') - 400:src.index('id="fs-zoomable-image"')]

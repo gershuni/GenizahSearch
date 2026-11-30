@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The discovery panel's display model (Phase 136, plan 136-15, PANEL-01/02).
+"""The discovery panel's display model.
 
 Every fixture here is named after the REAL case it protects, because every one
 of these display rules was found by looking at real data rather than by
@@ -17,7 +17,7 @@ reasoning:
   matched letters each, below the ratified 150-letter floor.
 * ``two_human_confirmed_rows``  -- Moss. V,374: two rows a human confirmed,
   treated differently because routing dropped one of them.
-* ``curated_w000176_liturgy``   -- ruling R's curated display title.
+* ``curated_w000176_liturgy``   -- the curated display title.
 
 The envelope fixtures are built from the EXACT live four-key shape; a fixture
 that invented a row shape would prove nothing about the code that will run.
@@ -56,7 +56,7 @@ from shared.discovery_surface_projection import (
     make_envelope,
 )
 # The FIVE independent detectors of the ONE shared discovery-surface honesty
-# gate (plan 136-02), reused rather than re-implemented so the rule can drift in
+# gate, reused rather than re-implemented so the rule can drift in
 # exactly one place. Asserting at the MODEL level is cheaper than rendering and
 # catches a violation earlier.
 from tests.render_smoke.discovery_honesty_gate import (  # noqa: E402
@@ -78,9 +78,9 @@ GATE1_DECISIONS = "136-read-surfaces-connections-panel-work-witnesses/136-GATE1-
 
 LANGS = ("en", "he")
 
-# The raw recorded title of the ONE curated work (ruling R). The curation
+# The raw recorded title of the ONE curated work (curated). The curation
 # exists because this bare title tells a reader "Maimonides' halakhic book"
-# over pages the owner ruled are mostly liturgy.
+# over pages that are mostly liturgy.
 W000176_RAW_TITLE = "משנה תורה, ספר אהבה"
 
 
@@ -108,10 +108,9 @@ def claim_row(**overrides):
         "author": None,
         "genre": None,
         "title_missing": False,
-        # C-track step 3b, narrowed to ONE field by step 3d: the matrix output,
-        # capped at member grain. The stored `relation_kind` left this surface
-        # with step 3d, which retired its last consumer (the expansion query's
-        # anchor now travels as the capped relation).
+        # The matrix output, capped at member grain. The stored `relation_kind` is
+        # not on this surface (the expansion query's anchor travels as the capped
+        # relation).
         "rendered_relation": ids.RENDERED_RELATION_DIRECT_WITNESS,
         "evidence_source": ids.EVIDENCE_SOURCE_TRACK1_DIRECT,
         "confidence_band": ids.CONFIDENCE_BAND_HIGH_CONFIDENCE_ALGORITHMIC,
@@ -262,7 +261,7 @@ def bundle(claim_items=(), lang="en", show_more=False, **overrides):
 
 @pytest.fixture
 def two_titles_duplicate():
-    """The SAME work recorded twice under two titles on one page (D-13a).
+    """The SAME work recorded twice under two titles on one page.
 
     `w000190` carries a title from one identity source, `w001382` the other;
     `canonical_work_id` already records the merge, but claims key on
@@ -281,7 +280,7 @@ def two_titles_duplicate():
 def verse_chain_generic_group():
     """The prayer book's page-6 verse-chain: one halakhic work claimed TWICE
     under two titles plus an unrelated midrashic collection, all on the
-    byte-identical span 0-555 (D-13d, the owner's own case)."""
+    byte-identical span 0-555."""
     return [
         claim_row(claim_id="claim-tur-a", evidence_id="ev-tur-a", work_id="w000300",
                   canonical_work_id="w000300", display_work_id="w000300",
@@ -304,7 +303,7 @@ def two_granularity_rashi():
     on the identical span 0-962, PLUS a genuinely separate identification on
     another span.
 
-    The pair collapses like a duplicate (D-13d's ratified rule) and STAYS an
+    The pair collapses like a duplicate (the ratified rule) and STAYS an
     identification; together with the separate row the page therefore renders
     TWO identifications and no generic group -- which is the defect the flaw
     note describes, where that manuscript rendered one where it should render
@@ -347,7 +346,7 @@ def sixty_six_letter_liturgical():
 def two_human_confirmed_rows():
     """Moss. V,374: two rows a human confirmed on one manuscript. Routing
     demoted one of them (`review_only` / `low_coverage`), and the query used to
-    drop it before the predicate meant to protect it ever ran (D-13g).
+    drop it before the predicate meant to protect it ever ran.
 
     Behavioral, NOT count-derived: the population figures for this class are
     artifact-specific and are recorded in the summary, never asserted here."""
@@ -373,7 +372,7 @@ def two_human_confirmed_rows():
 
 @pytest.fixture
 def curated_w000176_liturgy():
-    """Ruling R: the 10th most-claimed work in the corpus, whose bare recorded
+    """The 10th most-claimed work in the corpus, whose bare recorded
     title names a halakhic book over pages that are mostly liturgy."""
     return [
         claim_row(claim_id="claim-176", evidence_id="ev-176", work_id="w000176",
@@ -383,7 +382,7 @@ def curated_w000176_liturgy():
 
 
 # ===========================================================================
-# Task 1 -- the input bundle contract
+# The input bundle contract
 # ===========================================================================
 
 
@@ -473,7 +472,7 @@ def _ok_meta_key_sets_from_source(rel_path, func_name):
     `func_name`, as a LIST -- one entry per call site, never a union.
 
     Unioning them is what let a branch violate the declared shape while the
-    union matched (code review 2B, finding 5). Parsed, never imported --
+    union matched. Parsed, never imported --
     reading `web/discovery.py` must not drag NiceGUI into this suite.
     """
     tree = ast.parse(io.open(REPO_ROOT / rel_path, encoding="utf-8").read())
@@ -532,7 +531,7 @@ def test_the_declared_meta_shapes_are_per_branch_and_not_a_union():
 
 
 # ===========================================================================
-# Task 1 -- the not-requested state is its own state
+# The not-requested state is its own state
 # ===========================================================================
 
 
@@ -557,7 +556,7 @@ def test_not_requested_is_distinct_from_ok_zero_and_from_an_outage():
 
 
 # ===========================================================================
-# Task 1 -- the ten behaviors
+# The ten behaviors
 # ===========================================================================
 
 
@@ -715,7 +714,7 @@ def test_sixty_six_letter_rows_are_gated_not_deleted(sixty_six_letter_liturgical
 
 
 def test_short_evidence_row_kept_by_multi_folio_agreement_stays_in_the_default_level():
-    """D-13c's carve-out: the floor never applies to an identification already
+    """The short-evidence carve-out: the floor never applies to an identification already
     main via multi-folio agreement."""
     model = pm.build_panel_rows(bundle([
         claim_row(matched_letters=66, main_pool=True,
@@ -738,7 +737,7 @@ def test_two_human_confirmed_rows_both_show_by_default_with_a_coverage_note(
     assert demoted["bucket"] is not None
     assert demoted["main_pool_reason"] is not None
 
-    # D-13f: no review marker of ANY shape on the two rows most likely to grow
+    # No review marker of ANY shape on the two rows most likely to grow
     # one. Checked against the closed emitted schema, not by looking for the
     # substring "badge" in the top-level keys -- which an `expert_reviewed=True`
     # boolean passes without noticing.
@@ -746,7 +745,7 @@ def test_two_human_confirmed_rows_both_show_by_default_with_a_coverage_note(
 
 
 # ---------------------------------------------------------------------------
-# D-13g eligibility -- the four-value truth table, written out INDEPENDENTLY of
+# Eligibility -- the four-value truth table, written out INDEPENDENTLY of
 # the predicate under test. Reading the expectation out of
 # `_is_default_surface_eligible` (or out of the row's own derived fields) would
 # make the table agree with any implementation, including a wrong one.
@@ -758,7 +757,7 @@ _CONFIRMED = ids.ADJUDICATION_STATUS_HUMAN_CONFIRMED
 _UNREVIEWED = ids.ADJUDICATION_STATUS_UNREVIEWED
 
 #: `(routing_status, adjudication_status) -> eligible on the DEFAULT surface`.
-#: Hand-written from D-13g's sentence, not derived from the module.
+#: Hand-written from the ratified sentence, not derived from the module.
 _D13G_TRUTH_TABLE = {
     (_SHIPPED, _CONFIRMED): True,
     (_SHIPPED, _UNREVIEWED): True,
@@ -787,7 +786,7 @@ def test_d13g_eligibility_truth_table_on_the_default_surface(
         routing_status, adjudication_status):
     """All FOUR combinations. The one that fails both limbs is REFUSED, never
     silently dropped: a row disappearing between two layers that each assumed
-    the other had decided is the exact bug D-13g exists to fix."""
+    the other had decided is the exact bug the rule exists to fix."""
     eligible = _D13G_TRUTH_TABLE[(routing_status, adjudication_status)]
     rows = [_eligibility_row(routing_status, adjudication_status)]
 
@@ -897,7 +896,7 @@ def test_a_status_outside_the_frozen_vocabulary_is_refused_not_silently_ineligib
 
 
 # ---------------------------------------------------------------------------
-# D-13g x the LOSSY grouping steps (code review 2B, finding 4).
+# Human-confirmed rows x the LOSSY grouping steps.
 #
 # Each control is a PAIR: the same shape with the confirmation removed, to
 # establish that the row really does take the lossy path being tested, then the
@@ -907,7 +906,7 @@ def test_a_status_outside_the_frozen_vocabulary_is_refused_not_silently_ineligib
 
 
 def _confirmed(**overrides):
-    """A row a human confirmed AND routing demoted -- the D-13g case, with the
+    """A row a human confirmed AND routing demoted -- the human-confirmed case, with the
     derived fields consistent."""
     fields = {
         "adjudication_status": _CONFIRMED,
@@ -924,7 +923,7 @@ def _confirmed(**overrides):
 
 def _confirmed_plus_duplicate(confirm=True):
     """The SAME canonical work claimed twice; the confirmed one is NOT the
-    anchor, so D-13a's own winner rule would discard it."""
+    anchor, so the collapse's own winner rule would discard it."""
     maker = _confirmed if confirm else claim_row
     return [
         claim_row(claim_id="claim-anchor", evidence_id="ev-anchor",
@@ -943,11 +942,11 @@ def test_a_confirmed_row_wins_the_canonical_collapse_it_would_have_lost():
     survivor = list(pm.iter_rows(unconfirmed))
     assert len(survivor) == 1
     assert survivor[0]["claim_id"] == "claim-anchor", (
-        "the fixture must be one D-13a's rule resolves AGAINST the second row")
+        "the fixture must be one the collapse rule resolves AGAINST the second row")
 
     model = pm.build_panel_rows(bundle(_confirmed_plus_duplicate()))
     rows = list(pm.iter_rows(model))
-    assert len(rows) == 1, "still ONE row per canonical work -- D-13a is intact"
+    assert len(rows) == 1, "still ONE row per canonical work -- the collapse is intact"
     assert rows[0]["claim_id"] == "claim-confirmed"
     assert rows[0]["disclosure_level"] == pm.LEVEL_IDENTIFICATIONS
     # its claim identity AND its coverage note travelled with it
@@ -1008,7 +1007,7 @@ def test_two_confirmed_rows_in_one_granularity_group_are_both_emitted():
 
 def _confirmed_plus_generic(confirm=True, members=3):
     """Genuinely different works on one byte-identical span (no shared author,
-    so D-13d's predicate says generic shared text), one of them confirmed."""
+    so the granularity predicate says generic shared text), one of them confirmed."""
     maker = _confirmed if confirm else claim_row
     rows = [
         claim_row(claim_id="claim-generic-%d" % i, evidence_id="ev-generic-%d" % i,
@@ -1045,7 +1044,7 @@ def test_a_confirmed_row_is_lifted_out_of_a_generic_group_and_the_rest_stay():
 
 
 def test_a_generic_group_left_with_one_member_stops_being_a_group():
-    """D-13d's own precondition is >=2 works on one span."""
+    """The granularity rule's own precondition is >=2 works on one span."""
     model = pm.build_panel_rows(bundle(_confirmed_plus_generic(members=2)))
     assert model.generic_groups == ()
     assert sorted(r["claim_id"] for r in pm.iter_rows(model)) == [
@@ -1074,7 +1073,7 @@ def test_direct_family_row_carries_coverage_and_a_propagated_row_carries_none():
 
 
 # ---------------------------------------------------------------------------
-# C-track step 3b: the panel's claim rows render the MATRIX output, capped at
+# The panel's claim rows render the MATRIX output, capped at
 # member grain (matrix spec §3.2), and every display decision on the row reads
 # that ONE field.
 # ---------------------------------------------------------------------------
@@ -1085,7 +1084,7 @@ def test_the_row_chip_and_headline_follow_the_rendered_relation_not_the_stored_o
 
     The fixture keeps `relation_kind` at `direct_witness` on purpose: this is a
     row the build stored as a direct witness and the matrix demoted, which is
-    the entire population C-track exists for. If either string still came from
+    the entire population the matrix exists for. If either string still came from
     the stored column this assertion fails.
     """
     model = pm.build_panel_rows(bundle([
@@ -1100,7 +1099,7 @@ def test_the_row_chip_and_headline_follow_the_rendered_relation_not_the_stored_o
 
 
 def test_a_demoted_row_loses_its_coverage_percentage_with_its_chip():
-    """D-08a's gate reads the SAME field the chip does.
+    """The coverage gate reads the SAME field the chip does.
 
     The failure this pins is a row whose chip says "Shares text with this work"
     while the line beside it still advertises "68% of page" -- two answers to
@@ -1176,8 +1175,8 @@ def test_a_claim_row_without_a_rendered_relation_is_refused():
     this value to `relation_chip` and `row_headline` unconditionally, so an
     absent value would reach a lookup that raises while quoting it.
 
-    ⟨AMENDED 2026-08-12 -- C-track step 3d⟩ The refusal CODE changed, and the
-    change is correct rather than incidental. Step 3d made this field part of the
+    The refusal CODE changed, and the
+    change is correct rather than incidental. This field is now part of the
     anchor identity (`_anchor_identity` reads it instead of the stored
     `relation_kind`), and `_validate_claim_row` runs the anchor's ALL-OR-NONE
     contract FIRST by design -- so an absent value is now reported as a partial
@@ -1212,7 +1211,7 @@ def test_every_row_carries_the_relation_chip_and_the_band_label_as_a_tooltip_onl
 
 
 # ===========================================================================
-# Task 1 -- order of operations
+# Order of operations
 # ===========================================================================
 
 
@@ -1243,7 +1242,7 @@ def test_collapse_runs_before_the_generic_pull_out(two_titles_duplicate, two_gra
 
 
 # ===========================================================================
-# Task 1 -- module-level greps
+# Module-level greps
 # ===========================================================================
 
 
@@ -1255,7 +1254,7 @@ def test_module_imports_nothing_from_nicegui_and_executes_no_query():
 
 
 def test_module_defines_no_human_review_badge_field():
-    """The source half of D-13f, using the SHARED forbidden vocabulary rather
+    """The source half of the no-review-marker rule, using the SHARED forbidden vocabulary rather
     than a few spellings typed here -- so a key the projection layer already
     knows is forbidden cannot appear in this module just because nobody thought
     to add it to a local list."""
@@ -1291,7 +1290,7 @@ def test_module_defines_no_human_review_badge_field():
 
 def test_raw_recorded_title_is_read_at_exactly_one_call_site():
     """A model that formats the recorded title directly silently opts out of
-    ruling R's curation."""
+    the curation."""
     source = _model_source()
     reads = re.findall(r'\[["\']neutral_title["\']\]|\.get\(["\']neutral_title["\']', source)
     assert len(reads) == 1, "expected exactly one raw title read, found %d" % len(reads)
@@ -1320,7 +1319,7 @@ def _walk_strings(node, path="model"):
 
 
 # ===========================================================================
-# Task 2 -- status arbitration
+# Status arbitration
 # ===========================================================================
 
 _PAGE_ID_ENVELOPE_STATES = {
@@ -1341,11 +1340,11 @@ _EXPECTED_SCOPE_STATE = {
 #: `(claims status, page-scope state) -> (panel status, the hide rule may
 #: apply, the pane may report manuscript facts)`.
 #:
-#: WRITTEN OUT, all sixteen, from D-13's own sentences -- never read from
+#: WRITTEN OUT, all sixteen, from the ratified sentences -- never read from
 #: `ARBITRATION_TABLE`, and not derived by a formula either. Reading the
 #: expectation from the table production uses makes the two agree by
-#: construction: flip a cell and both change together (code review 2B, finding
-#: 7). The three sentences this table encodes:
+#: construction: flip a cell and both change together.
+#: The three sentences this table encodes:
 #:
 #:   * the PANEL's status is the claims envelope's own status, never invented
 #:     from a section's;
@@ -1354,8 +1353,8 @@ _EXPECTED_SCOPE_STATE = {
 #:     and that binds the PAGE-SCOPE read too. A claims zero is a fact about
 #:     this page; the panel's other pane is about the whole MANUSCRIPT, so
 #:     hiding on `("ok", SCOPE_OUTAGE)` says "this manuscript has nothing" on
-#:     the strength of a query that failed -- and takes the only retry with it
-#:     (code review round 12, finding 2). SCOPE_UNRESOLVED is NOT an outage: it
+#:     the strength of a query that failed -- and takes the only retry with it.
+#:     SCOPE_UNRESOLVED is NOT an outage: it
 #:     is a fact about the manuscript, so the hide rule still applies there;
 #:   * the pane may report facts ABOUT the manuscript only when the page scope
 #:     resolved (or resolved and truncated); otherwise anything it said would
@@ -1490,7 +1489,7 @@ def test_a_true_page_zero_plus_a_page_scope_OUTAGE_keeps_the_control_visible():
     the whole manuscript and its scope read did not come back, so hiding here
     says "this manuscript has nothing" on the strength of a query that failed --
     and, because the entry control is the only way to open the panel, it takes
-    the only retry with it (code review round 12, finding 2).
+    the only retry with it.
     """
     model = pm.build_panel_rows(bundle(
         claims=claims_envelope((), 0),
@@ -1718,24 +1717,24 @@ def test_no_truthiness_test_on_an_envelope_item_list_survives_in_the_module():
 
 
 # ===========================================================================
-# Task 2 -- the disclosure model
+# The disclosure model
 # ===========================================================================
 
 
 def _ratified_disclosure_level_count():
     """Read the ratified number out of the decision record, never a literal.
 
-    TWO amendments decide it now, both dated 2026-08-13, and both are read
+    TWO amendments decide it now, and both are read
     here -- retiring EITHER one silently should fail this test rather than
     quietly reviving the old four-level shape.
 
-    D-13e's own amendment sentence fixes the count directly: the panel
+    The first amendment's sentence fixes the count directly: the panel
     collapses to a base number of sections (the old middle "Also shares text
     with" level's content -- the generic groups, the related-pages block, the
     never-an-identification note -- merges into the gated "more matches"
     level rather than staying a level of its own).
 
-    Ruling F's own amendment separately RETIRES the default-hidden posture
+    The divergence rule separately RETIRES the default-hidden posture
     that used to add a fourth level on top of that base: a catalogue-divergent
     claim is no longer routed to a level of its own, so the base count IS the
     final count now, with no `+ 1`."""
@@ -1747,7 +1746,7 @@ def _ratified_disclosure_level_count():
         r"AMENDED 2026-08-13, owner ruling, direct session⟩ The panel "
         r"collapses to (\w+) sections", text)
     assert collapse is not None, (
-        "D-13e's 2026-08-13 amendment collapsing the panel to two sections "
+        "The amendment collapsing the panel to two sections "
         "is no longer in the decision record")
     base = {"two": 2, "three": 3, "four": 4}[collapse.group(1).lower()]
 
@@ -1756,7 +1755,7 @@ def _ratified_disclosure_level_count():
         r"[\s\S]{0,150}?default-hidden POSTURE is retired",
         text)
     assert ruling_f_retraction is not None, (
-        "ruling F's 2026-08-13 retraction of the default-hidden posture is no "
+        "The retraction of the default-hidden posture is no "
         "longer in the decision record -- the panel's fourth disclosure level "
         "may be ratified again")
     return base
@@ -1770,7 +1769,7 @@ def test_the_emitted_disclosure_level_count_equals_the_ratified_number():
 
 
 def test_the_more_matches_level_carries_the_old_middle_levels_merged_content():
-    """D-13e's 2026-08-13 amendment: the old middle "Also shares text with"
+    """The amendment: the old middle "Also shares text with"
     level is retired as a level of its own, but its display content -- the
     never-an-identification note -- merges unchanged into `LEVEL_MORE_MATCHES`.
     That level's rows are real (if screened) identifications, so unlike the
@@ -1805,7 +1804,7 @@ def test_the_default_level_holds_only_main_pool_identifications_and_nothing_is_d
 
 
 # ===========================================================================
-# Task 2 -- the manuscript pane
+# The manuscript pane
 # ===========================================================================
 
 
@@ -1923,7 +1922,7 @@ def test_a_resolved_scope_with_no_works_is_a_genuine_empty_not_an_unresolved_one
 
 
 def test_a_pane_work_claimed_on_the_current_page_carries_the_on_this_page_marker():
-    """Renamed 2026-08-13 (owner ruling): the pane lists ALL works in the
+    """The pane lists ALL works in the
     manuscript, including ones the OPEN page itself claims -- "Elsewhere in
     this manuscript" asserted something false whenever a work's pages include
     the current folio. `on_this_page` is always present; `this_page_marker` is
@@ -1970,7 +1969,7 @@ def test_the_on_this_page_marker_is_never_manufactured_from_a_failed_claims_read
 
 
 # ===========================================================================
-# Task 2 -- the related-pages section
+# The related-pages section
 # ===========================================================================
 
 
@@ -2058,7 +2057,7 @@ def test_opening_the_toggle_installs_the_rows_without_touching_the_other_envelop
 
 
 # ===========================================================================
-# Task 2 -- the per-work expansion descriptor
+# The per-work expansion descriptor
 # ===========================================================================
 
 
@@ -2143,7 +2142,7 @@ def test_a_partial_anchor_on_a_nested_granularity_row_is_refused(
 ])
 def test_a_partial_anchor_on_a_row_the_collapse_discards_is_refused(
         dropped, two_titles_duplicate):
-    """The furthest case: D-13a's collapse DROPS the losing duplicate from view,
+    """The furthest case: the collapse DROPS the losing duplicate from view,
     so a validation that runs after it never sees that row at all."""
     intact = pm.build_panel_rows(bundle(two_titles_duplicate))
     assert len(list(pm.iter_rows(intact))) == 1
@@ -2158,7 +2157,7 @@ def test_a_partial_anchor_on_a_row_the_collapse_discards_is_refused(
 
 
 # ===========================================================================
-# Error paths never quote what they refused (code review 2B, finding 1).
+# Error paths never quote what they refused.
 #
 # The threat is not that a refusal is unhelpful -- it is that a caller doing
 # `logger.exception(...)` around this model publishes a row the model was
@@ -2276,7 +2275,7 @@ def test_a_partial_anchor_does_not_name_the_claim_it_came_from():
 def test_a_non_numeric_field_is_refused_without_letting_int_quote_it(case):
     """`int('<raw value>')` names its input, and there is no f-string here for
     an auditor to find. This is the path that survived the first fix on the
-    sidecar loader (code review 2A, finding 1)."""
+    sidecar loader."""
     made = {
         "matched_letters": lambda: bundle([claim_row(matched_letters=SENTINEL)]),
         "span_start": lambda: bundle([claim_row(span_start=SENTINEL)]),
@@ -2349,7 +2348,7 @@ def test_no_literal_bucket_name_is_defined_in_the_module():
 
 
 # ===========================================================================
-# Task 3 -- model-level honesty invariants, with one positive control per
+# Model-level honesty invariants, with one positive control per
 # property.
 #
 # Asserting at the MODEL level is cheaper than rendering and catches a
@@ -2406,10 +2405,10 @@ def assert_model_honesty(model):
 
 
 # ---------------------------------------------------------------------------
-# The CLOSED emitted schema (code review 2B, finding 6).
+# The CLOSED emitted schema.
 #
 # The honesty walker above visits STRING LEAVES. An emitted `expert_reviewed`
-# boolean, or a key named after a review state, is invisible to it -- and D-13f
+# boolean, or a key named after a review state, is invisible to it -- and the rule
 # says no human-review marker may be emitted AT ALL, which is a statement about
 # the shape of the object, not about its prose.
 #
@@ -2459,7 +2458,7 @@ _EMITTED_SCHEMA = {
         "work_id": _OPT_STR, "work_title": _STR, "title_missing": _BOOL,
         "page_count": _OPT_INT, "gated": _BOOL, "in_main_pool": _BOOL,
         "bucket": _STR, "relation_chip": _STR,
-        # ⟨ADDED 2026-08-13, owner ruling⟩ the pane lists ALL works in the
+        # The pane lists ALL works in the
         # manuscript, including ones the OPEN page itself claims; this flag
         # (always present) is what lets the renderer say "includes this page"
         # instead of implying "elsewhere" (the header renamed for the same
@@ -2470,7 +2469,7 @@ _EMITTED_SCHEMA = {
     "model.disclosure_levels[]": {
         "key": _STR, "label": _STR, "is_identifications": _BOOL,
         "default_visible": _BOOL, "visible": _BOOL, "note": _STR,
-        # Owner ruling, 2026-08-13 (amending ruling F): the fourth level's
+        # The fourth level's
         # per-level WARNING is gone along with the level -- the caveat now
         # travels ON the row as `catalogue_divergent` / `divergence_chip`
         # (below), so no level anywhere carries a `warning` key any more.
@@ -2478,7 +2477,7 @@ _EMITTED_SCHEMA = {
     },
     "model.disclosure_levels[].rows[]": {
         "kind": _STR, "claim_id": _OPT_STR, "page_id": _OPT_STR,
-        # ⟨ADDED 2026-08-13 -- excerpt-v1⟩ what the row's text-vs-text
+        # What the row's text-vs-text
         # disclosure fetches by. An identity key carried verbatim from the
         # projected claim row, so the row on screen and the excerpt fetched
         # can never be two different identifications.
@@ -2491,7 +2490,7 @@ _EMITTED_SCHEMA = {
         "matched_letters": _OPT_INT, "nested": (tuple,), "expansion": (dict,),
         "coverage_ppm": _OPT_INT, "coverage_label": _STR,
         "low_coverage_note": _STR, "granularity_subline": _STR,
-        # Owner ruling, 2026-08-13 (amending ruling F): divergence is a PER-ROW
+        # Divergence is a PER-ROW
         # marker now, not a routing axis. `catalogue_divergent` is always
         # present (True/False, see `_REQUIRED_ROW_KEYS`); `divergence_chip`
         # follows the file's absent-not-None convention and is emitted ONLY
@@ -2504,7 +2503,7 @@ _EMITTED_SCHEMA = {
     },
     "model.disclosure_levels[].rows[].expansion": {
         "work_id": _OPT_STR, "heading": _STR, "page_size": (int,),
-        # ⟨CHANGED 2026-08-12 -- C-track step 3d⟩ Was `anchor_claim_type`. The
+        # Was `anchor_claim_type`. The
         # descriptor carries the anchor's CAPPED rendered relation, because that
         # is what the pane's anchor chip shows and what `relations_differ`
         # compares against the carrier's own capped relation.
@@ -2532,7 +2531,7 @@ _EMITTED_SCHEMA = {
     "model.disclosure_levels[].related_pages.service_state": {
         "status": _OPT_STR, "message": _STR, "retry": _STR, "reason": _OPT_STR,
     },
-    # THE COMPOSITE `related_page_id` IS DELIBERATELY ABSENT (2026-08-05). The
+    # THE COMPOSITE `related_page_id` IS DELIBERATELY ABSENT. The
     # row carried it and the panel printed it, so a scholarly surface showed an
     # internal identifier where a shelfmark belongs. Leaving it out of the
     # emitted row is what makes the fix structural: a renderer cannot print a
@@ -2541,15 +2540,10 @@ _EMITTED_SCHEMA = {
     "model.disclosure_levels[].related_pages.rows[]": {
         "sys_id": _OPT_STR, "library_code": _OPT_STR,
         "shelfmark_display": _OPT_STR, "page_number": _OPT_INT,
-        # ⟨ADDED 2026-08-12⟩ Part of the row's LINK address, not an assertion:
+        # Part of the row's LINK address, not an assertion:
         # folio numbers are per-volume, so a link needs sys_id AND volume. The
-        # production side shipped it in 3238194c ("the panel's two link sites
-        # now open the folio, through one builder"), which updated
-        # `SURFACE_RELATED_PAGE_FIELDS` and the honesty gate's
-        # `READER_TEXT_FIELDS` but never THIS table -- so the gate has been RED
-        # since, on all five scenarios in both languages. That is the cost of a
-        # hand-maintained closed schema, and also the point of one: it is the
-        # only structure that would have noticed a field appearing.
+        # table is hand-maintained and closed on purpose: it is the only
+        # structure that would notice a field appearing.
         "volume_ie": _OPT_STR,
         "display_missing": _BOOL, "evidence_row_count": _OPT_INT,
     },
@@ -2561,7 +2555,7 @@ _REQUIRED_ROW_KEYS = frozenset({
     "kind", "claim_id", "identification_id", "work_id", "work_title",
     "headline", "relation_chip", "band_tooltip", "in_main_pool", "bucket",
     "disclosure_level", "gated", "nested", "expansion",
-    # ⟨ADDED 2026-08-13, owner ruling⟩ always present (True/False) -- unlike
+    # Always present (True/False) -- unlike
     # `divergence_chip`, which is conditional and therefore NOT in this set.
     "catalogue_divergent",
 })
@@ -2660,7 +2654,7 @@ def assert_bucket_membership(made, model):
     Both halves, and the first one is the one that was missing: deriving the
     expected label from the emitted `in_main_pool` only ever proved the row
     agreed with itself, so an implementation that computed membership wrongly
-    and labelled it consistently passed (code review 2B, finding 8). The
+    and labelled it consistently passed. The
     materialized decision is A-1's -- taken at build time, never recomputed on
     a surface -- so the surface's only correct behaviour is to carry it.
     """
@@ -2829,7 +2823,7 @@ def test_the_qualified_coverage_passes_and_a_bare_percentage_fails(lang):
 #
 # Each seeds exactly ONE violation and asserts the SPECIFIC failure -- the
 # detector that fired AND the field it fired on -- never merely that the suite
-# went red. The counts each control raised are recorded in the plan summary.
+# went red.
 
 
 def _sole_violation(exc):
@@ -3011,12 +3005,11 @@ def test_the_sweep_reports_the_field_it_inspected_not_the_whole_model():
 
 
 # ===========================================================================
-# RULING F, AMENDED 2026-08-13 -- DIVERGENCE IS A PER-ROW MARKER, NOT A LEVEL
-# (136-GATE1-DECISIONS.md section F: "the default-hidden POSTURE is retired")
+# DIVERGENCE IS A PER-ROW MARKER, NOT A LEVEL
 #
-# The original ruling F tested `diverges_work` / `diverges_part` FIRST and
+# The original rule tested `diverges_work` / `diverges_part` FIRST and
 # routed a match to a fourth disclosure level of its own, hidden by default.
-# The owner's 2026-08-13 amendment retires that POSTURE: a catalogue-divergent
+# The amendment retires that POSTURE: a catalogue-divergent
 # claim now falls through `_disclosure_level_for` exactly like any other claim
 # and, when it qualifies for the default view, appears there -- carrying the
 # neutral `catalogue_divergent` flag and, only when True, the `divergence_chip`
@@ -3024,7 +3017,7 @@ def test_the_sweep_reports_the_field_it_inspected_not_the_whole_model():
 # filter all survive; only the routing/visibility posture is gone.
 #
 # The policy for WHICH shades are divergent has existed as
-# `HIDDEN_BY_DEFAULT_SHADES`/`is_hidden_by_default` since plan 136-04, and
+# `HIDDEN_BY_DEFAULT_SHADES`/`is_hidden_by_default`, and
 # still backs `catalogue_divergent` (`_is_catalogue_divergent`); it simply no
 # longer feeds `_disclosure_level_for`. Every test below asserts a property of
 # the MODEL.
@@ -3044,7 +3037,7 @@ def test_a_main_pool_default_eligible_divergent_row_stays_in_identifications_wit
 ):
     """The load-bearing one, in both languages. The row below is main-pool,
     default-eligible and long-evidence -- a level-1 row by every other test --
-    and the 2026-08-13 amendment says divergence no longer moves it out."""
+    and the amendment says divergence no longer moves it out."""
     model = pm.build_panel_rows(bundle([claim_row(novelty_status=shade)], lang=lang))
 
     default = _level_of(model, pm.LEVEL_IDENTIFICATIONS)
@@ -3079,7 +3072,7 @@ def test_a_non_main_pool_divergent_row_lands_in_more_matches_like_any_other_scre
 def test_human_confirmation_still_carries_the_chip_it_does_not_adjudicate():
     """Human confirmation adjudicates the CLAIM; it does not adjudicate the
     DISAGREEMENT. `divergence_correctness` -- the only field that could -- is
-    human-only (ruling L) and NULL on every shipped row, so a confirmed row
+    human-only and NULL on every shipped row, so a confirmed row
     still carries the neutral chip rather than the model silently supplying a
     verdict nobody has reached."""
     confirmed = claim_row(
@@ -3106,7 +3099,7 @@ def test_an_undivergent_row_carries_no_chip_key_at_all():
 
 
 def test_no_disclosure_level_carries_a_warning_key_any_more():
-    """Ruling F's old per-level warning was withdrawn along with the level it
+    """The divergence rule's old per-level warning was withdrawn along with the level it
     warned about; the caveat now travels ON the row as `divergence_chip`."""
     model = pm.build_panel_rows(bundle([claim_row(novelty_status="diverges_work")],
                                        show_more=True))
@@ -3115,7 +3108,7 @@ def test_no_disclosure_level_carries_a_warning_key_any_more():
 
 
 def test_the_more_matches_level_carries_note_generic_groups_and_related_pages():
-    """D-13e's amendment folds the old middle level's display content into
+    """The amendment folds the old middle level's display content into
     `LEVEL_MORE_MATCHES` unchanged: the never-an-identification note, the
     generic-passage groups and the related-pages block are all still there,
     alongside whatever rows were screened onto it."""

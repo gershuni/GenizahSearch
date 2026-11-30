@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The owner's Help corrections of 2026-11-05 (help_corrections.docx, tracked changes): the
-parts that are behaviour rather than wording."""
+"""Help corrections that are behaviour rather than wording."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -14,7 +13,7 @@ ENGLISH = HELP[HELP.index('def _create_english_content('):HELP.index('def _creat
 
 
 def test_a_tier_shows_only_the_sample_numbers_that_were_measured():
-    """Owner: what was not measured is not shown, here and below. A graded tier printed
+    """What was not measured is not shown, here and below. A graded tier printed
     a sample line of three "not yet measured" and an audit line repeating its status line."""
     parts = help_page._measured_sample_parts
     assert parts({}, 'he') == []
@@ -29,7 +28,7 @@ def test_a_tier_shows_only_the_sample_numbers_that_were_measured():
 
 def test_the_hebrew_syntax_table_shows_each_cell_in_its_own_direction():
     """In a left-to-right cell "#מילה" read as "מילה#" to a Hebrew reader: every prefix looked
-    like a suffix (the owner moved the % to the end of the word to fix what the page showed;
+    like a suffix (the % is moved to the end of the word to fix what the page showed;
     the parser takes it only in front). The cells take their direction from their text."""
     assert HEBREW.count(".props('dir=auto')") == 2
     assert "direction: ltr; text-align: left; white-space: nowrap;" not in HEBREW

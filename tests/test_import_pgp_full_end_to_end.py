@@ -109,7 +109,7 @@ def test_a_dry_run_pushes_nothing_and_records_nothing(importer, tmp_path, monkey
 def test_a_dry_run_writes_its_own_report_and_leaves_the_execute_report_alone(
         importer, tmp_path, monkeypatch):
     """The procedure says 'read the report, then --execute'. The dry run wrote none, so the
-    file it pointed at was the PREVIOUS execute's report (Codex review 7, astra round 5)."""
+    file it pointed at was the PREVIOUS execute's report."""
     execute_report = tmp_path / "pgp_data" / "full_import_report.txt"
     execute_report.write_text("STALE REPORT FROM LAST WEEK", encoding="utf-8")
 
@@ -208,7 +208,7 @@ def test_a_derived_file_with_an_unusable_row_is_refused(importer, tmp_path, monk
 
 
 def test_the_importer_parses_exactly_the_bytes_it_verified(importer, tmp_path, monkeypatch):
-    """Codex review 9: verify-then-reopen in import_pgp_full.py had the same
+    """Verify-then-reopen in import_pgp_full.py had the same
     swap-and-restore window. Every path-based loader is rigged to fail if main() touches
     it, and the bytes handed to one parser are compared to the manifest."""
     manifest = json.loads(
@@ -236,7 +236,7 @@ def test_the_importer_parses_exactly_the_bytes_it_verified(importer, tmp_path, m
 
 def test_the_record_carries_the_commit_of_the_manifest_that_verified_the_import(
         importer, tmp_path, monkeypatch):
-    """Codex review 10: write_import_provenance() re-opened upstream_provenance.json after
+    """write_import_provenance() re-opened upstream_provenance.json after
     the (long) push. A fetch landing meanwhile recorded the new commit against rows
     prepared from the old one, and the after-counts still corroborated."""
     real_upsert = importer.upsert_in_batches

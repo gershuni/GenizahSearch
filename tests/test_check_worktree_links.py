@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
 """scripts/check_worktree_links.ps1 names every reparse point in a worktree and exits 1.
 
-Why: on 2026-11-04 a worktree under .claude/worktrees/ held junctions to the main
+Why: a worktree under .claude/worktrees/ held junctions to the main
 checkout's gitignored data folders, and `git worktree remove --force` followed by
 `rm -rf` walked them and emptied C:\\GenizahSearch\\nli_data and fgp_data
 (docs/open_issues.d/2026-11-04-worktree-junctions-emptied-main-data.md). The scanner is
 what scripts/init.ps1 runs at every session start and what the cleanup step runs before
 a forced removal, so it must be shown able to fail: junctions at the top level, one
 level down and two levels down are all named with their target and the exit code is 1
-(Codex, PR round 1: the first version looked one level down only, and `rm -rf` walks at
+(the first version looked one level down only, and `rm -rf` walks at
 any depth); a clean folder exits 0; a folder the scan cannot list, or a -Path that is
-not a folder, is reported and the exit code is nonzero (Codex, round 2: an unreadable
+not a folder, is reported and the exit code is nonzero (an unreadable
 subtree was skipped silently and the scan still said clean); and the scan itself changes
 nothing (the links stay until `rmdir` removes them, and the target's file survives both
 the scan and the `rmdir`).
@@ -168,7 +168,7 @@ def test_from_a_main_checkout_the_default_scope_is_every_worktree(
 
 def test_a_scan_root_that_is_itself_a_junction_is_reported_not_entered(
         main_checkout: Path, main_data: Path) -> None:
-    """Codex, round 4: a -Path naming a junction, or a worktree folder that IS one, was
+    """A -Path naming a junction, or a worktree folder that IS one, was
     pushed onto the walk and its target enumerated; with no links inside the target the
     scan said clean while the root link stayed in the cleanup's path."""
     wt2 = main_checkout / ".claude" / "worktrees" / "wt2"
@@ -187,7 +187,7 @@ def test_a_scan_root_that_is_itself_a_junction_is_reported_not_entered(
 
 
 def test_an_unlistable_worktrees_folder_fails_closed(main_checkout: Path) -> None:
-    """Codex, round 3: with -ErrorAction SilentlyContinue an unlistable .claude/worktrees
+    """With -ErrorAction SilentlyContinue an unlistable .claude/worktrees
     became an empty scope and exit 0."""
     wts = main_checkout / ".claude" / "worktrees"
     user = os.environ.get("USERNAME") or getpass.getuser()

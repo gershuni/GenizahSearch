@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Seam documents and the reversed-words field (Responsa plan, Phase 2).
+"""Seam documents and the reversed-words field.
 
-docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md §6.1 is the design; this module is its
-pure half (no tantivy writer, no I/O), so the indexer, the measurement scripts and
+This module is the pure half of the design (no tantivy writer, no I/O), so the indexer, the measurement scripts and
 the tests build seams with one piece of code.
 
 A **run** is a sequence of pages that follow each other in reading order: one
@@ -34,7 +33,7 @@ from typing import Dict, Iterable, List, Optional
 SEAM_WORDS_EACH_SIDE = 30
 
 # The version of the main index's layout this code writes (index_format.json).
-# 1 = no marker (every index before Phase 2); 2 = seams + the reversed-words field.
+# 1 = no marker (every index before seams); 2 = seams + the reversed-words field.
 INDEX_FORMAT_VERSION = 2
 
 REVERSED_WORDS_FIELD = 'content_rev'
@@ -225,7 +224,7 @@ def reversed_ending_pattern(ending: str) -> Optional[str]:
     *ending* (folded here as content_search is), or None for an empty ending. Brackets
     and Hebrew marks are looked past between its letters and after its last one, as the
     content_search lookups do (``_T_CONTENT_SEARCH``): ``נתקנים[`` is the token
-    ``[םינקתנ``, ``[כהנים]`` is ``]םינהכ[`` (Codex review of PR #438)."""
+    ``[םינקתנ``, ``[כהנים]`` is ``]םינהכ[`` in the index."""
     from shared.responsa_match import _T_CONTENT_SEARCH, _rust_escape
     from shared.text_normalize import strip_search_diacritics
     folded = strip_search_diacritics(ending or '')

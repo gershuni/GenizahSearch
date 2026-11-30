@@ -1,23 +1,23 @@
 # -*- coding: utf-8 -*-
-"""Tests for DMF dual-mode library filter — Phase 131 Plan 01 — Catalog Surface.
+"""Tests for the dual-mode library filter — Catalog Surface.
 
 Coverage (mirrors the pure-mirror + AST-scan pattern of test_dual_mode_library_filter.py):
 
-  (1)  test_migrate_list_to_show_only         — plain list -> show_only migration (DMF-08)
-  (2)  test_migrate_empty_list_to_hide         — empty list -> hide/[] migration (DMF-08)
-  (3)  test_migrate_dict_roundtrip             — dict shape round-trips both modes (DMF-08)
-  (4)  test_migrate_bogus_mode_falls_back      — unknown mode -> 'hide' fallback (DMF-08)
-  (5)  test_migrate_show_only_empty_normalizes — show_only+empty codes -> hide (DMF-08)
-  (6)  test_migrate_sanitizes_local_unknown    — LOCAL + unknown dropped (DMF-10)
+  (1)  test_migrate_list_to_show_only         — plain list -> show_only migration
+  (2)  test_migrate_empty_list_to_hide         — empty list -> hide/[] migration
+  (3)  test_migrate_dict_roundtrip             — dict shape round-trips both modes
+  (4)  test_migrate_bogus_mode_falls_back      — unknown mode -> 'hide' fallback
+  (5)  test_migrate_show_only_empty_normalizes — show_only+empty codes -> hide
+  (6)  test_migrate_sanitizes_local_unknown    — LOCAL + unknown dropped
   (7)  test_shortlist_count_desc               — shortlist sorted count-desc, LOCAL absent
-  (8)  test_apply_dual_show_only               — Show-only: keep rows IN codes (DMF-08)
-  (9)  test_apply_dual_hide                    — Hide: keep rows NOT IN codes (DMF-08)
+  (8)  test_apply_dual_show_only               — Show-only: keep rows IN codes
+  (9)  test_apply_dual_hide                    — Hide: keep rows NOT IN codes
   (10) test_ast_catalog_restore_has_both_isinstance_branches — AST: restore has list+dict branches
-  (11) test_ast_catalog_apply_persists_dict_shape  — AST: apply handler writes dict (D-09)
+  (11) test_ast_catalog_apply_persists_dict_shape  — AST: apply handler writes dict
   (12) test_ast_catalog_apply_inline_local_guard   — AST: apply handler carries c != 'LOCAL' guard
-  (13) test_ast_catalog_dialog_references_library_codes_with_manuscripts  — DMF-13
-  (14) test_ast_catalog_dialog_fjms_instance_method  — Codex N1: fjms.get_browse_library_facets(
-  (15) test_ast_catalog_btn_three_state_pluralized_keys  — REAL Phase-130 keys (DMF-10)
+  (13) test_ast_catalog_dialog_references_library_codes_with_manuscripts
+  (14) test_ast_catalog_dialog_fjms_instance_method  — fjms.get_browse_library_facets(
+  (15) test_ast_catalog_btn_three_state_pluralized_keys  — the real pluralized keys
 """
 
 import ast
@@ -44,8 +44,8 @@ def _apply_library_filter_dual(results_list: list, mode: str, codes: set) -> lis
     """Pure mirror of the catalog dual-mode filter.
 
     Mode branch:
-      - 'show_only': keep rows IN codes; empty codes = show all (D-08).
-      - 'hide'     : keep rows NOT IN codes; empty codes = show all (D-05).
+      - 'show_only': keep rows IN codes; empty codes = show all.
+      - 'hide'     : keep rows NOT IN codes; empty codes = show all.
 
     Mirrors web/pages/search.py::_apply_library_filter (3830-3853).
     """
@@ -66,11 +66,11 @@ def _apply_library_filter_dual(results_list: list, mode: str, codes: set) -> lis
 def _migrate_library_filter(raw, valid_codes: set) -> dict:
     """Pure mirror of the catalog restore/migration path.
 
-    Branches (matching catalog_browse.py restore block after Plan 04):
+    Branches (matching catalog_browse.py restore block):
       - list  (legacy plain-list): non-empty -> show_only + sanitized;
                                    empty     -> hide + []
       - dict  (new shape): validated mode + sanitized codes; unknown mode -> 'hide';
-               show_only + empty codes -> normalised to hide/[] (Codex HIGH fix).
+               show_only + empty codes -> normalised to hide/[].
       - else  (None/garbage): fresh default hide + []
 
     Always drops non-str items, 'LOCAL', and codes not in valid_codes.
@@ -91,7 +91,7 @@ def _migrate_library_filter(raw, valid_codes: set) -> dict:
         if mode not in ('show_only', 'hide'):
             mode = 'hide'
         codes = _sanitize(raw.get('codes'))
-        # Normalise show_only + empty to hide (Codex HIGH fix: "show nothing" is not intent).
+        # Normalise show_only + empty to hide ("show nothing" is not intent).
         if mode == 'show_only' and not codes:
             mode = 'hide'
         return {'mode': mode, 'codes': codes}
@@ -153,11 +153,11 @@ def _extract_function_lines(source: str, func_name: str, max_lines: int = 300) -
 
 
 # ---------------------------------------------------------------------------
-# (1) Plain list migrates to show_only (DMF-08)
+# (1) Plain list migrates to show_only
 # ---------------------------------------------------------------------------
 
 def test_migrate_list_to_show_only():
-    """Non-empty plain list ['CUL','JTS'] -> mode='show_only', codes=['CUL','JTS'] (DMF-08)."""
+    """Non-empty plain list ['CUL','JTS'] -> mode='show_only', codes=['CUL','JTS']."""
     result = _migrate_library_filter(['CUL', 'JTS'], _VALID_CODES)
     assert result['mode'] == 'show_only', (
         f"Non-empty list must migrate to show_only, got mode={result['mode']!r}"
@@ -168,18 +168,18 @@ def test_migrate_list_to_show_only():
 
 
 # ---------------------------------------------------------------------------
-# (2) Empty list migrates to hide/[] (DMF-08)
+# (2) Empty list migrates to hide/[]
 # ---------------------------------------------------------------------------
 
 def test_migrate_empty_list_to_hide():
-    """Empty plain list [] -> mode='hide', codes=[] (DMF-08)."""
+    """Empty plain list [] -> mode='hide', codes=[]."""
     result = _migrate_library_filter([], _VALID_CODES)
     assert result['mode'] == 'hide', f"Empty list must migrate to hide, got {result['mode']!r}"
     assert result['codes'] == [], f"Empty list must have codes=[], got {result['codes']!r}"
 
 
 # ---------------------------------------------------------------------------
-# (3) Dict shape round-trips both modes (DMF-08)
+# (3) Dict shape round-trips both modes
 # ---------------------------------------------------------------------------
 
 def test_migrate_dict_roundtrip():
@@ -195,7 +195,7 @@ def test_migrate_dict_roundtrip():
 
 
 # ---------------------------------------------------------------------------
-# (4) Unknown mode falls back to hide (DMF-08)
+# (4) Unknown mode falls back to hide
 # ---------------------------------------------------------------------------
 
 def test_migrate_bogus_mode_falls_back():
@@ -207,11 +207,11 @@ def test_migrate_bogus_mode_falls_back():
 
 
 # ---------------------------------------------------------------------------
-# (5) show_only + empty codes normalizes to hide (Codex HIGH fix)
+# (5) show_only + empty codes normalizes to hide
 # ---------------------------------------------------------------------------
 
 def test_migrate_show_only_empty_normalizes():
-    """show_only + empty codes -> normalised to hide/[] (Codex HIGH fix)."""
+    """show_only + empty codes -> normalised to hide/[]."""
     result = _migrate_library_filter({'mode': 'show_only', 'codes': []}, _VALID_CODES)
     assert result['mode'] == 'hide', (
         f"show_only+empty must normalize to hide, got {result['mode']!r}"
@@ -220,7 +220,7 @@ def test_migrate_show_only_empty_normalizes():
 
 
 # ---------------------------------------------------------------------------
-# (6) Sanitize: LOCAL + unknown dropped (DMF-10)
+# (6) Sanitize: LOCAL + unknown dropped
 # ---------------------------------------------------------------------------
 
 def test_migrate_sanitizes_local_unknown():
@@ -249,11 +249,11 @@ def test_shortlist_count_desc():
 
 
 # ---------------------------------------------------------------------------
-# (8) Apply dual: Show-only keeps rows IN codes (DMF-08)
+# (8) Apply dual: Show-only keeps rows IN codes
 # ---------------------------------------------------------------------------
 
 def test_apply_dual_show_only():
-    """Show-only with codes={'CUL'} over [CUL, CUL, JTS] -> 2 CUL rows (DMF-08)."""
+    """Show-only with codes={'CUL'} over [CUL, CUL, JTS] -> 2 CUL rows."""
     results = [
         _make_result('CUL', 0),
         _make_result('CUL', 1),
@@ -271,11 +271,11 @@ def test_apply_dual_show_only():
 
 
 # ---------------------------------------------------------------------------
-# (9) Apply dual: Hide keeps rows NOT IN codes (DMF-08)
+# (9) Apply dual: Hide keeps rows NOT IN codes
 # ---------------------------------------------------------------------------
 
 def test_apply_dual_hide():
-    """Hide with codes={'RNL'} over [CUL, RNL, JTS] -> CUL+JTS rows (DMF-08)."""
+    """Hide with codes={'RNL'} over [CUL, RNL, JTS] -> CUL+JTS rows."""
     results = [
         _make_result('CUL', 0),
         _make_result('RNL', 1),
@@ -287,23 +287,21 @@ def test_apply_dual_hide():
     assert libs == {'CUL', 'JTS'}, f"Expected CUL+JTS, got {libs}"
     assert all(r['display']['library_code'] != 'RNL' for r in out)
 
-    # Empty codes = show all (D-05/D-08)
+    # Empty codes = show all
     results3 = [_make_result('CUL', i) for i in range(5)]
     out3 = _apply_library_filter_dual(results3, 'hide', set())
     assert len(out3) == 5, "Empty hide-set must return full list"
 
 
 # ---------------------------------------------------------------------------
-# (10) AST: catalog restore has both isinstance branches (DMF-08)
+# (10) AST: catalog restore has both isinstance branches
 # ---------------------------------------------------------------------------
 
 def test_ast_catalog_restore_has_both_isinstance_branches():
     """catalog_browse.py restore region must have isinstance(_lib_raw, list)
-    AND isinstance(_lib_raw, dict) branches (D-06 migration — DMF-08).
+    AND isinstance(_lib_raw, dict) branches (migration).
 
-    NOTE: This scan targets the POST-Plan-04 production file. It is RED until
-    Plan 04 lands — that is the intended Wave-0 state (normal failing assertion,
-    not a skip).
+    NOTE: This scan targets the production file.
     """
     source = CATALOG_BROWSE_PY.read_text(encoding='utf-8')
     # Find the restore region: look for the _lib_raw = safe_user_get block
@@ -320,24 +318,20 @@ def test_ast_catalog_restore_has_both_isinstance_branches():
     restore_src = '\n'.join(restore_lines)
 
     assert "isinstance(_lib_raw, list)" in restore_src or "isinstance(_lib_raw, list)" in source, (
-        "catalog_browse.py restore region must have isinstance(_lib_raw, list) branch (D-06 migration). "
-        "This test is RED until Plan 04 lands."
+        "catalog_browse.py restore region must have isinstance(_lib_raw, list) branch (migration)."
     )
     assert "isinstance(_lib_raw, dict)" in restore_src or "isinstance(_lib_raw, dict)" in source, (
-        "catalog_browse.py restore region must have isinstance(_lib_raw, dict) branch (D-06 migration). "
-        "This test is RED until Plan 04 lands."
+        "catalog_browse.py restore region must have isinstance(_lib_raw, dict) branch (migration)."
     )
 
 
 # ---------------------------------------------------------------------------
-# (11) AST: apply handler persists dict shape (D-09)
+# (11) AST: apply handler persists dict shape
 # ---------------------------------------------------------------------------
 
 def test_ast_catalog_apply_persists_dict_shape():
     """The catalog Apply handler must write a dict {'mode':..., 'codes':[...]}
-    (NOT a bare list) to safe_user_set / persist_value (D-09 dict shape contract).
-
-    NOTE: RED until Plan 04 lands.
+    (NOT a bare list) to safe_user_set / persist_value (dict shape contract).
     """
     source = CATALOG_BROWSE_PY.read_text(encoding='utf-8')
     fn_src = _extract_function_lines(source, 'apply_catalog_library_filter', max_lines=80)
@@ -351,19 +345,17 @@ def test_ast_catalog_apply_persists_dict_shape():
            "{'mode'" in fn_src or \
            '"mode"' in fn_src, (
         "apply_catalog_library_filter must write a dict shape {'mode':..., 'codes':[...]} "
-        "via safe_user_set (D-09). RED until Plan 04."
+        "via safe_user_set."
     )
 
 
 # ---------------------------------------------------------------------------
-# (12) AST: apply handler carries c != 'LOCAL' guard (DMF-10)
+# (12) AST: apply handler carries c != 'LOCAL' guard
 # ---------------------------------------------------------------------------
 
 def test_ast_catalog_apply_inline_local_guard():
     """The catalog Apply handler (or the dialog function containing it) must carry
     the inline 'LOCAL' exclusion guard.
-
-    NOTE: RED until Plan 04 lands.
     """
     source = CATALOG_BROWSE_PY.read_text(encoding='utf-8')
     fn_src = _extract_function_lines(source, '_open_library_filter_dialog', max_lines=300)
@@ -372,56 +364,49 @@ def test_ast_catalog_apply_inline_local_guard():
     has_local_guard = "c != 'LOCAL'" in fn_src or 'c != "LOCAL"' in fn_src
     assert has_local_guard, (
         "_open_library_filter_dialog (or apply_catalog_library_filter) must carry "
-        "the inline 'c != LOCAL' guard (DMF-10). RED until Plan 04."
+        "the inline 'c != LOCAL' guard."
     )
 
 
 # ---------------------------------------------------------------------------
-# (13) AST: dialog references library_codes_with_manuscripts (DMF-13)
+# (13) AST: dialog references library_codes_with_manuscripts
 # ---------------------------------------------------------------------------
 
 def test_ast_catalog_dialog_references_library_codes_with_manuscripts():
     """The catalog dialog build must reference library_codes_with_manuscripts
-    (DMF-13: universe = libraries with actual manuscripts).
-
-    NOTE: RED until Plan 04 lands.
+    (universe = libraries with actual manuscripts).
     """
     source = CATALOG_BROWSE_PY.read_text(encoding='utf-8')
     assert 'library_codes_with_manuscripts' in source, (
         "catalog_browse.py must reference library_codes_with_manuscripts "
-        "(DMF-13 — universe = libraries with manuscripts). RED until Plan 04."
+        "(universe = libraries with manuscripts)."
     )
 
 
 # ---------------------------------------------------------------------------
-# (14) AST: fjms instance-method call (Codex N1)
+# (14) AST: fjms instance-method call
 # ---------------------------------------------------------------------------
 
 def test_ast_catalog_dialog_fjms_instance_method():
     """The catalog dialog/fetch path must call fjms.get_browse_library_facets(
-    via the page's fjms instance handle — NOT a module-level import (Codex N1).
-
-    NOTE: RED until Plan 04 lands.
+    via the page's fjms instance handle — NOT a module-level import.
     """
     source = CATALOG_BROWSE_PY.read_text(encoding='utf-8')
     assert 'fjms.get_browse_library_facets(' in source, (
         "catalog_browse.py must call fjms.get_browse_library_facets( as an instance "
-        "method on the page fjms handle (NOT a module-level import). "
-        "Codex N1 contract. RED until Plan 04."
+        "method on the page fjms handle (NOT a module-level import)."
     )
 
 
 # ---------------------------------------------------------------------------
-# (15) AST: button references REAL Phase-130 pluralized keys (DMF-10)
+# (15) AST: button references real pluralized keys
 # ---------------------------------------------------------------------------
 
 def test_ast_catalog_btn_three_state_pluralized_keys():
     """_update_library_filter_btn in catalog_browse.py must reference the REAL
-    Phase-130 pluralized template keys (NOT an invented 'Filter by library (shown/total)').
+    pluralized template keys (NOT an invented 'Filter by library (shown/total)').
 
     Mirrors test_dual_mode_library_filter.py:test_ast_update_library_btn_three_states.
-
-    NOTE: RED until Plan 04 lands.
     """
     source = CATALOG_BROWSE_PY.read_text(encoding='utf-8')
     fn_src = _extract_function_lines(source, '_update_library_filter_btn', max_lines=120)
@@ -429,25 +414,24 @@ def test_ast_catalog_btn_three_state_pluralized_keys():
 
     assert "Showing {shown}/{total} library" in fn_src, (
         "_update_library_filter_btn must reference 'Showing {shown}/{total} library' "
-        "template key (REAL Phase-130 key). RED until Plan 04."
+        "template key."
     )
     assert "Showing {shown}/{total} libraries" in fn_src, (
         "_update_library_filter_btn must reference 'Showing {shown}/{total} libraries' "
-        "template key. RED until Plan 04."
+        "template key."
     )
     assert "Hiding {n} library" in fn_src, (
         "_update_library_filter_btn must reference 'Hiding {n} library' "
-        "template key. RED until Plan 04."
+        "template key."
     )
     assert "Hiding {n} libraries" in fn_src, (
         "_update_library_filter_btn must reference 'Hiding {n} libraries' "
-        "template key. RED until Plan 04."
+        "template key."
     )
     assert "tr('Filter by library')" in fn_src or 'tr("Filter by library")' in fn_src, (
-        "_update_library_filter_btn must have tr('Filter by library') for the neutral label. "
-        "RED until Plan 04."
+        "_update_library_filter_btn must have tr('Filter by library') for the neutral label."
     )
     assert 'library_mode' in fn_src or 'current_library_mode' in fn_src, (
         "_update_library_filter_btn must read library_mode (or current_library_mode) "
-        "to determine the active state. RED until Plan 04."
+        "to determine the active state."
     )

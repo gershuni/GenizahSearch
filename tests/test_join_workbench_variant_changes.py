@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Joins Lab searches with Basic's Num Changes (x1-x3), whatever the last main-window
-search left in the shared value (owner ruling 2026-09-28; the website's Joins Lab does
+search left in the shared value (the website's Joins Lab does
 the same).
 
 Since Num Changes acts on Variants search (25ed814e), a main-window search sets the

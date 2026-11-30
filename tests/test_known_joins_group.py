@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""ANC-04 — known-joins source attribution, dedup, and community merge tests.
+"""Known-joins source attribution, dedup, and community merge tests.
 
 These tests monkeypatch the I/O dependencies of fetch_connected_fragments so
 they run headless (no live Supabase / SQLite). All calls use force_refresh=True
@@ -10,14 +10,14 @@ Source attribution rules (from joins_panel.py):
   - PGP joins (from document_fragments via pgpid) → sources=['PGP']
   - FJMS joins (from fjms_service.get_join_group) → sources=['FJMS']
   - Community puzzle joins (published_join_fragments + published_joins) → sources=['community']
-    (currently only in create_joins_dialog; Plan 02 adds it to the Lab/confirmed_only path)
+    (also on the Lab/confirmed_only path)
 
 Test layout:
-  - GREEN NOW: test_user_join_has_user_source, test_fragment_details_populated,
+  - Existing behavior: test_user_join_has_user_source, test_fragment_details_populated,
     test_empty_returns_zero_joins, test_multi_source_dedup_merges_sources
     (exercise existing fetch_connected_fragments behavior)
-  - RED (Plan 02): test_community_member_appears_in_lab_group
-    (confirmed_only=True kwarg + community merge don't exist yet)
+  - Community merge: test_community_member_appears_in_lab_group
+    (confirmed_only=True merges the community puzzle joins)
 """
 
 from web.components import joins_panel
@@ -53,7 +53,7 @@ def _user_join_row(frag_a='T-S 12.1', frag_b='T-S 12.2',
 
 
 # ---------------------------------------------------------------------------
-# GREEN NOW: source attribution + basic structure tests
+# Source attribution + basic structure tests
 # ---------------------------------------------------------------------------
 
 
@@ -192,18 +192,18 @@ def test_multi_source_dedup_merges_sources(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# RED (Plan 02): community-source test
+# Community-source test
 # ---------------------------------------------------------------------------
 
 
 def test_community_member_appears_in_lab_group(monkeypatch):
-    """ANC-04 community source — RED until Plan 02 wires the Lab community merge.
+    """Community source on the Lab path.
 
     Calling fetch_connected_fragments with confirmed_only=True (Lab path) and
     asserting the result includes a join with sources=['community'] from published
-    puzzle joins. This kwarg does NOT exist yet → RED.
+    puzzle joins.
 
-    Plan 02 adds:
+    The merge consists of:
       - confirmed_only: bool=False param to fetch_connected_fragments
       - When confirmed_only=True: merge published community puzzle joins as sources=['community']
       - Uses a separate ':confirmed' cache key
@@ -255,7 +255,7 @@ def test_community_member_appears_in_lab_group(monkeypatch):
 
     monkeypatch.setattr('web.components.joins_panel.get_client', lambda: _FakeClient())
 
-    # This call FAILS (RED) because confirmed_only kwarg does not exist yet
+    # confirmed_only=True selects the Lab path
     result = fetch_connected_fragments(
         document_id='99001', pgpid=None, confirmed_only=True, force_refresh=True
     )
@@ -264,7 +264,7 @@ def test_community_member_appears_in_lab_group(monkeypatch):
     community_joins = [j for j in joins if 'community' in j.get('sources', [])]
     assert community_joins, (
         "Expected at least one join with sources=['community'] on the confirmed_only=True "
-        "Lab path. Plan 02 wires the community merge into fetch_connected_fragments."
+        "Lab path. fetch_connected_fragments must merge the community joins."
     )
 
 

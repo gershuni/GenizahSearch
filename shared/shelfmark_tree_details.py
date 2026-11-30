@@ -375,7 +375,7 @@ _FL_ID = re.compile(r'/FL(\d+)(?:/|$)')
 
 
 #: Libraries whose images are microfilm frames: a START target first, then a catalogue card, the leaves
-#: after them (the National Library of Russia's; owner, 2026-11-25).
+#: after them (the National Library of Russia's).
 MICROFILM_LIBRARIES = frozenset({'RNL'})
 
 

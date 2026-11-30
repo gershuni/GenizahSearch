@@ -1,4 +1,4 @@
-"""DESK-08: behavioral tests for GenizahGUI sidecar coordination methods.
+"""Behavioral tests for GenizahGUI sidecar coordination methods.
 
 Tests the three sidecar reset/download coordination methods that live IN PLACE
 on GenizahGUI (not extracted — RESEARCH Directive #2 crux verdict). They are
@@ -10,7 +10,7 @@ Methods under test:
   _download_next_sidecar()              — queue pop + thread launch (or reset)
   _on_sidecar_download_finished(...)    — advances queue
 
-SEED-020 §7 C-6: these methods had no direct test before Phase 127.
+These methods are tested directly here.
 """
 import os
 from unittest.mock import MagicMock, patch

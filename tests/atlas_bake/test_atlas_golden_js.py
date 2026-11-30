@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Cross-language golden decode + DOM-XSS neutralization + static no-innerHTML
-guard for the Phase 133 (ATLAS-01) client renderer web/static/js/atlas_decode.js.
+guard for the client renderer web/static/js/atlas_decode.js.
 
 Why here (tests/atlas_bake/)
 ----------------------------
@@ -17,12 +17,12 @@ What is proven
    with ``golden-v1-expected.json`` (the SAME values Python asserts in
    test_atlas_bake.py). sys_id is compared via ``BigInt(str)`` so no precision is
    lost above 2^53; floats are the Float32->Float64 widened values. This catches
-   silent encoder/decoder schema drift (T-133-16).
+   silent encoder/decoder schema drift.
 2. test_js_dom_xss_neutralized — Node drives the module's DOM builders
    (buildTooltipContent + buildFocusRow) over the fabricated malicious golden
    string via an injected fake ``document`` that records ``.textContent`` vs
    ``.innerHTML`` per element, and asserts the hostile string is assigned to
-   ``.textContent`` (inert text) and NEVER to any ``.innerHTML`` (HIGH-7 / T-133-15).
+   ``.textContent`` (inert text) and NEVER to any ``.innerHTML``.
 3. test_static_no_innerhtml_guard — pure Python: neither atlas_decode.js nor the
    renderer JS injected by web/pages/atlas.py assigns a catalogue-derived value
    into innerHTML (defense-in-depth against a future edit reintroducing the sink).
@@ -170,7 +170,7 @@ process.exit(0);
 # Corrupts one specific structural invariant of the committed golden .bin
 # (byte-patched in a throwaway Buffer copy, never the fixture on disk), then
 # asserts decodeAtlas() REFUSES it (throws) instead of silently producing
-# truncated/undefined records or reading out of bounds (Codex MEDIUM-1).
+# truncated/undefined records or reading out of bounds.
 # `mode` selects which invariant to break; each targets one of the specific
 # trust points the finding calls out: duplicate section ids, a heap
 # (offset,length) ref past the string heap, an edge endpoint past node_count,
@@ -257,8 +257,8 @@ process.exit(0);
 # manifest+asset -> decode -> draw -> attachInteractions) against a minimal
 # fake browser (DOM element graph with an id registry mirroring
 # getElementById/appendChild/removeChild, a no-op Canvas2D context proxy, and
-# a stubbed fetch()) to prove the actual UX contract end-to-end (Codex
-# MEDIUM-2 / MEDIUM-3): the "Loading…" placeholder is always removed exactly
+# a stubbed fetch()) to prove the actual UX contract end-to-end:
+# the "Loading…" placeholder is always removed exactly
 # once (never stuck), and a fetch/decode failure OR a canvas that never
 # mounts both surface the SAME normal, visible load-error UI rather than an
 # indefinite silent spinner or an overlapping stuck placeholder.
@@ -453,13 +453,13 @@ def test_js_golden_decode_matches_python(tmp_path):
     proc = _run_node(tmp_path, _DECODE_HARNESS, GOLDEN_BIN.as_posix(), GOLDEN_EXPECTED.as_posix())
     assert proc.returncode == 0, (
         "JS golden decode does NOT match the Python per-field expected values "
-        "(silent encoder/decoder schema drift — T-133-16):\n"
+        "(silent encoder/decoder schema drift):\n"
         f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
     )
 
 
 # ---------------------------------------------------------------------------
-# 2. DOM-XSS neutralization against the committed malicious fixture (HIGH-7)
+# 2. DOM-XSS neutralization against the committed malicious fixture
 # ---------------------------------------------------------------------------
 
 @pytest.mark.skipif(_NODE is None, reason="node not on PATH — runs in the atlas-bake CI job")
@@ -467,7 +467,7 @@ def test_js_dom_xss_neutralized(tmp_path):
     proc = _run_node(tmp_path, _XSS_HARNESS, GOLDEN_BIN.as_posix())
     assert proc.returncode == 0, (
         "DOM-XSS neutralization FAILED — a catalogue string was not rendered as "
-        "inert textContent, or an innerHTML sink was used (HIGH-7 / T-133-15):\n"
+        "inert textContent, or an innerHTML sink was used:\n"
         f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
     )
 
@@ -489,7 +489,7 @@ def test_static_no_innerhtml_guard():
 
     # No catalogue string interpolated into innerHTML in either file.
     assert not _INNERHTML_CATALOGUE_RE.search(js), (
-        "atlas_decode.js assigns a catalogue-derived value into innerHTML (HIGH-7)."
+        "atlas_decode.js assigns a catalogue-derived value into innerHTML."
     )
     assert not _INNERHTML_CATALOGUE_RE.search(py), (
         "web/pages/atlas.py renderer JS assigns a catalogue-derived value into innerHTML."
@@ -499,22 +499,22 @@ def test_static_no_innerhtml_guard():
     # and no insertAdjacentHTML — every data-bearing node goes through textContent.
     assert not re.search(r"\.innerHTML\s*=", js), (
         "atlas_decode.js contains a `.innerHTML =` assignment — build DOM via "
-        "createElement/textContent instead (HIGH-7)."
+        "createElement/textContent instead."
     )
     assert "insertAdjacentHTML" not in js, (
-        "atlas_decode.js uses insertAdjacentHTML — forbidden for catalogue DOM (HIGH-7)."
+        "atlas_decode.js uses insertAdjacentHTML — forbidden for catalogue DOM."
     )
     assert "textContent" in js, (
         "atlas_decode.js must build data-bearing DOM via textContent."
     )
     # The renderer's injected JS in atlas.py must not use innerHTML either.
     assert ".innerHTML" not in py, (
-        "web/pages/atlas.py renderer JS references innerHTML — forbidden (HIGH-7)."
+        "web/pages/atlas.py renderer JS references innerHTML — forbidden."
     )
 
 
 # ---------------------------------------------------------------------------
-# 4. Malformed-asset structural validation (Codex MEDIUM-1 defense-in-depth).
+# 4. Malformed-asset structural validation (defense-in-depth).
 #    A structurally-servable-but-corrupted golden .bin (duplicate section id,
 #    out-of-bounds heap ref, out-of-range edge endpoint, a section's dtype
 #    disagreeing with its schema-fixed type, or an absurd section_count) must
@@ -532,15 +532,15 @@ def test_js_decode_rejects_malformed_asset(tmp_path, mode):
     proc = _run_node(tmp_path, _MALFORMED_HARNESS, GOLDEN_BIN.as_posix(), mode)
     assert proc.returncode == 0, (
         f"malformed-asset case {mode!r} was NOT rejected by decodeAtlas "
-        "(MEDIUM-1 regression — a corrupted-but-structurally-servable asset must "
+        "(a corrupted-but-structurally-servable asset must "
         "raise, never silently decode):\n"
         f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
     )
 
 
 # ---------------------------------------------------------------------------
-# 5. init() UX — loading placeholder + normal load-error UI (Codex MEDIUM-2 /
-#    MEDIUM-3). Drives the FULL AtlasDecode.init(config) flow against a
+# 5. init() UX — loading placeholder + normal load-error UI. Drives the
+#    FULL AtlasDecode.init(config) flow against a
 #    minimal fake browser: on a successful render the "Loading…" placeholder
 #    is removed and no error overlay appears; on a fetch/decode failure OR a
 #    canvas that never mounts within the poll window, the placeholder is
@@ -554,6 +554,6 @@ def test_js_init_ux_states(tmp_path, mode):
     assert GOLDEN_BIN.exists(), f"missing golden fixture {GOLDEN_BIN}"
     proc = _run_node(tmp_path, _INIT_HARNESS, GOLDEN_BIN.as_posix(), mode)
     assert proc.returncode == 0, (
-        f"init() UX regression in mode {mode!r} (MEDIUM-2/MEDIUM-3):\n"
+        f"init() UX regression in mode {mode!r}:\n"
         f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
     )

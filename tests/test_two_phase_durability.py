@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 R-04 + LD-8: two-phase commit durability bracket tests.
+"""Two-phase commit durability bracket tests.
 
 Tests:
   - test_power_loss_simulation_pending_survives
@@ -150,7 +150,7 @@ def test_update_failure_rolls_back(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# startup_recovery reextract_pending deferral (2026-05-31) — the desktop launch
+# startup_recovery reextract_pending deferral — the desktop launch
 # path must NOT synchronously re-extract a bulk pending backlog on the UI thread
 # (froze launch when an interrupted "Re-index All" left many pending rows).
 # ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
-"""Homepage corpus statistics (SEED-023 Part A).
+"""Homepage corpus statistics.
 
-The five headline numbers are **hardcoded constants** by design (decision 2026-06-24):
+The five headline numbers are **hardcoded constants** by design:
 they change only on a data refresh + redeploy, and computing them live caused a
 partial-load race (``manuscripts`` was read mid ``csv_bank`` background load, yielding
 e.g. 17,852 instead of 255,723). Constants render instantly and CLS-free, with no
@@ -62,7 +62,7 @@ def _count_manuscripts() -> int:
     Prefers the loaded runtime metadata, but falls back to counting libraries.csv
     DIRECTLY so compute_live_stats() yields the real number from a plain shell
     (where web.state is never initialized) -- otherwise the regeneration recipe
-    would emit 0 (Codex #307)."""
+    would emit 0."""
     try:
         from web.state import state
         mm = getattr(state, "meta_mgr", None)
@@ -168,7 +168,7 @@ def _count_automatic_transcriptions() -> int:
     """DISTINCT manuscripts in the deduped GENIZAH browse_map (MiDRASH automatic
     transcriptions). Prefers the in-memory SearchEngine._shared_browse_map; falls
     back to reading the persisted browse_map.pkl so compute_live_stats() works from
-    a plain shell (Codex #307). NOTE: the pkl is deduped after the app's first load,
+    a plain shell. NOTE: the pkl is deduped after the app's first load,
     so the fallback is exact post-deploy."""
     try:
         from web.state import state

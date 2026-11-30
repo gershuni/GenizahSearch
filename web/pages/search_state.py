@@ -2,7 +2,7 @@
 """
 Search State Classes and Helpers
 
-Extracted from web/pages/search.py (Phase 72, Plan 01).
+Extracted from web/pages/search.py.
 Contains SearchUIState, AdvancedViewState, SearchPageRefs dataclass,
 search history management functions, and domain_display_name helper.
 
@@ -53,7 +53,7 @@ class SearchUIState:
         self.last_scroll_top = 0  # For scroll-based auto-collapse
         self.update_timer = None  # Track progress update asyncio Task to prevent duplicates
         self.transcription_sys_ids: Set[str] = set()  # sys_ids with PGP transcriptions (link-presence; PGP badge)
-        # SEED-022: sys_ids with ANY readable manual transcription/translation
+        # sys_ids with ANY readable manual transcription/translation
         # (PGP text ∪ FGP). Source-agnostic; rendered as a SEPARATE additive badge
         # alongside the PGP one. Do NOT conflate with transcription_sys_ids above.
         self.manual_transcription_sys_ids: Set[str] = set()
@@ -85,23 +85,23 @@ class SearchUIState:
         # Whether the printed/PGP enrichment above has finished for every one of today's
         # results (set at the same points as scholarly_checked, which it is gathered
         # alongside): the "Prints"/"PGP" menus' counts (printed_filter_counts/
-        # pgp_filter_counts, owner 2026-11-29) stay off a count until this is True, so a
+        # pgp_filter_counts) stay off a count until this is True, so a
         # row not yet enriched is never read as "not printed"/"no PGP".
         self.printed_checked: bool = False
         self.pgp_checked: bool = False
         self.printed_filter: str = 'all'  # 'all', 'hide_printed', 'only_printed'
-        self.pgp_filter: str = 'all'  # Phase 999.2: 'all', 'only_pgp', 'hide_pgp' — post-search PGP-presence filter
+        self.pgp_filter: str = 'all'  # 'all', 'only_pgp', 'hide_pgp' — post-search PGP-presence filter
         # 'all', 'only_scholarly', 'hide_scholarly': post-search filter on whether the
         # result's page has a scholarly transcription (scholarly_page_uids).
         self.scholarly_filter: str = 'all'
         # 'all', 'automatic', 'scholarly', 'translation': the "Matched in" post-search filter
-        # (owner, 2026-11-29) -- which kind of text the result's page matched in
+        # which kind of text the result's page matched in
         # (shared.editions_search.matched_in). Shown only over grouped results
         # (shared.editions_search.offers_matched_in): no enrichment check needed, unlike
         # scholarly_filter, since the data it reads (members/sources) is on the row already.
         self.matched_in_filter: str = 'all'
-        self.library_filter: list = []  # SEED-026 (LIBFILTER-01): active code set for the current mode (hide-set in Hide mode, allowlist in Show-only mode); empty = all
-        self.library_mode: str = 'hide'  # 'show_only' | 'hide' (D-05 default: Hide mode with empty set = show all)
+        self.library_filter: list = []  # Active code set for the current mode (hide-set in Hide mode, allowlist in Show-only mode); empty = all
+        self.library_mode: str = 'hide'  # 'show_only' | 'hide' (default: Hide mode with empty set = show all)
         self.domain_excluded_results: list = []  # Results hidden by domain exclusion (with reasons)
         # Pre-search filter state (Search only in... panel)
         self.filter_domains: list = []      # Selected domain filters (multi-select)
@@ -120,16 +120,16 @@ class SearchUIState:
         self.filter_text_not: list = []     # FTS5 text: exclude these words
         self.word_search_excluded_ids: set = set()  # Per-manuscript exclusions for word search mode
         self.word_search_excluded_results: list = []  # Results hidden by word search exclusion
-        # Post-search measurement filters (DIM-03, Phase 54) -- SEPARATE from the
-        # pre-search criteria, with the same meaning (D20): a criteria dict of the
+        # Post-search measurement filters -- SEPARATE from the
+        # pre-search criteria, with the same meaning: a criteria dict of the
         # measured-data keys, matched by FjmsService.match_result_criteria.
         self.post_filter_criteria: dict = {}
         self._measurement_cache: dict = {}  # {sys_id: summary_dict}
-        # Translation enrichment (Phase 46)
+        # Translation enrichment
         self.translation_data: dict = {}  # sys_id -> {description_he, document_type_he}
         self.title_translations: dict = {}  # sys_id -> {original_title, english_title, hebrew_title, source}
         self.search_generation: int = 0  # Monotonic counter to discard stale background enrichment
-        # Refinement chain state (Phase 55 -- search within results)
+        # Refinement chain state (search within results)
         self.refinement_chain: list = []               # list of RefinementStep (the chain)
         self.last_variant_settings: dict = None        # variant settings of the last search sent (recorded on its step)
         # The shown results leave matches out (D8): the search reached its candidate
@@ -147,18 +147,18 @@ class SearchUIState:
         self.last_run: dict = None
         self.refinement_restrict_sys_ids: set = None   # sys_ids from last chain step (RAW results, not post-filtered)
         self._refine_mode: bool = False                # True when user clicked "Search within" and is entering query
-        self._refinement_stale: bool = False           # True when filters changed during active chain (D-16)
+        self._refinement_stale: bool = False           # True when filters changed during active chain
         self._refinement_scope_sig: str = ''           # scope_signature at time of last chain step creation
-        self._zero_result_refine: bool = False         # True when last refine returned 0 results (D-14a)
+        self._zero_result_refine: bool = False         # True when last refine returned 0 results
         self._all_terms_filter: bool = False             # "Only results with all terms" checkbox state
-        # Visual Similarity restriction state (Phase 57)
+        # Visual Similarity restriction state
         self.vs_restrict_sys_ids: set = None   # Partner sys_ids from visual suggestions
         self.vs_restrict_label: str = None     # Display label for VS breadcrumb
         self.vs_restrict_source_ids: list = [] # Source manuscript sys_ids that generated the restrict set
         self.vs_restrict_mode: str = 'union'   # 'union' or 'intersection'
         self.vs_availability: dict = {}        # sys_id -> bool, batch VS availability for current results
         self.vs_browse_mode: bool = False      # True = show pool as results without text query
-        # Manuscript exclusion state (Phase 56 -- exclude known manuscripts)
+        # Manuscript exclusion state (exclude known manuscripts)
         self.exclusion_sources: list = []                    # list of ExclusionSource objects
         self.manuscript_excluded_results: list = []          # Results hidden by manuscript exclusion [{result, reason}]
         self._exclusion_shelf_map: dict | None = None        # Lazy-built norm->sys_id map for file resolution
@@ -184,8 +184,8 @@ class AdvancedViewState:
         self.current_page: Optional[BrowsePage] = None
         # (sys_id, volume_ie, p_num) the search hit belongs to. Next/Previous
         # re-renders the SAME result object, so `snippet` keeps pointing at the
-        # original hit page; the SEED-033 `must_contain` phrase must apply only
-        # while that page is displayed (Codex P2, 2026-09-02).
+        # original hit page; the `must_contain` phrase must apply only
+        # while that page is displayed.
         self.hit_scope: Optional[tuple] = None
         self.show_image_panel: bool = True
         self.zoom_level: float = 1.0
@@ -239,7 +239,6 @@ class SearchPageRefs:
     """UI element references and callbacks needed by extracted search_results functions.
 
     Populated in create_search_page() after all UI elements and callbacks are defined.
-    Plan 02 will wire this up; Plan 01 only defines the dataclass.
     """
     results_container: Any           # ui.scroll_area
     query_input: Any                 # ui.input
@@ -259,25 +258,24 @@ class SearchPageRefs:
 
 
 # ---------------------------------------------------------------------------
-# Phase 74: Page-scoped snapshot helpers (D-06)
+# Page-scoped snapshot helpers
 # ---------------------------------------------------------------------------
 #
 # These are the SOLE owners of the restorable_page_snapshot storage keys
 # for the search page. Direct app.storage.user writes to any of the keys in
-# _SEARCH_SNAPSHOT_KEYS elsewhere in the codebase is a violation after
-# Phase 74 (D-03, D-05, D-08).
+# _SEARCH_SNAPSHOT_KEYS elsewhere in the codebase is a violation.
 
 _SEARCH_SNAPSHOT_VERSION = 1
 _SEARCH_RUN_SNAPSHOT_VERSION = 1  # the shape of a run's snapshot (web/search_runs.py)
 _SEARCH_ACTIVE_USER_FALLBACK_LIMIT = 250
 _SEARCH_RESULT_EXCERPT_CHARS = 500
 
-# Legacy keys owned by these helpers (D-08 - no format change).
+# Legacy keys owned by these helpers (no format change).
 # Bootstrap-input keys (search_mode, search_query, search_preset,
 # search_max_changes, search_gap, search_text_position) are NOT in this set -
 # they feed resolve_search_bootstrap and are not SearchUIState fields
-# (per must_haves.truths[0]). Migration of bootstrap-input keys is explicitly
-# OUT OF SCOPE for Plan 74-01 (review-revision: Codex HIGH #1).
+# Migration of bootstrap-input keys is explicitly
+# OUT OF SCOPE.
 # Filter keys are NOT here either - they are owned by filter_panel.load_filter_state
 # / persist_value and cleared separately by clear_search_snapshot.
 _SEARCH_SNAPSHOT_KEYS = (
@@ -309,7 +307,7 @@ _SEARCH_LEGACY_FILTER_KEYS = tuple(
 # The pre-search filters a search ran with, as SearchUIState attribute names. They
 # are saved with its run (last_run['pre_search_filters']) so that a stamped Back
 # restores the filters ITS rows were searched with -- not the shared current filter
-# keys, which another tab may have changed since (Codex, PR #436).
+# keys, which another tab may have changed since.
 RUN_FILTER_FIELDS = tuple(key[len('search_'):] for key in _SEARCH_FILTER_KEYS)
 _LIST_FILTER_FIELDS = frozenset({
     'filter_domains', 'filter_authors', 'filter_works', 'filter_material_exclude',
@@ -405,7 +403,7 @@ def engine_mode(mode: str) -> str:
     """The engine mode a web search runs for the page's *mode*.
 
     The page's Exact is the engine's 'literal', as on the desktop: whole words
-    (owner, 2026-10-01) and the fast paths keyed on it -- pair phrases for a
+    and the fast paths keyed on it -- pair phrases for a
     phrase, page documents only for one word, whole manuscripts only for page-break
     crossings. The engine's 'exact' has none of them (deferred in e8decfca). The
     page keeps 'exact' for its own state (the mode selector, history, the URL,
@@ -445,7 +443,7 @@ def post_criteria_matches(state: 'SearchUIState', results, fetch: bool = True):
         cache['ids'] |= found or set()
         cache['checked'] |= missing
     # A worker whose criteria changed while it ran does not publish its answer
-    # over the new criteria's (Codex round 2 on PR 1b).
+    # over the new criteria's.
     if criteria_token(state.post_filter_criteria or {}) == token:
         state._post_match = cache
     return cache['ids']
@@ -455,8 +453,8 @@ class PostMatchRefill:
     """Checks result rows for the post-search filters off the event loop, then
     re-renders (D20). Every request is kept: rows asked for while a check runs
     are checked next, in the same task; the task lets go before the re-render,
-    so a miss the re-render meets starts a new check (Codex round 2 on PR 1b:
-    a request made meanwhile was dropped, and the list stayed short).
+    so a miss the re-render meets starts a new check (otherwise
+    a request made meanwhile would be dropped, and the list would stay short).
 
     ``prefetch(rows)`` is awaited (it fills the cache); ``rerender()`` draws
     the list from it; ``busy()`` says a search is running, whose own render
@@ -517,7 +515,7 @@ def search_run_snapshot(state: 'SearchUIState', *, with_results: bool = True) ->
         'results': _compact_result_rows(rows[:1000]),
         # A list longer than what is kept here comes back as a cut-off one.
         'result_count_capped': bool(state.result_count_capped or len(rows) > 1000),
-        # Completing cannot add what it left out (Codex round 3 on PR #442) -- unless rows
+        # Completing cannot add what it left out -- unless rows
         # were dropped here, which completing does read.
         'result_partial': bool(state.result_partial and len(rows) <= 1000),
         'search_refinement_chain': [s.to_dict() for s in (state.refinement_chain or [])],
@@ -557,8 +555,8 @@ def start_search_run(state: 'SearchUIState', stamp: str) -> 'search_runs.SearchR
 
 def exclusion_sources_of(value) -> list:
     """Exclusion sources as ``ExclusionSource`` objects, whatever a snapshot kept: the objects
-    themselves (a run's snapshot, in memory) or their serialized dicts (user storage). Until
-    2026-11-20 the user-storage path put the stored dicts on the page as they were, and the page
+    themselves (a run's snapshot, in memory) or their serialized dicts (user storage). Formerly
+    the user-storage path put the stored dicts on the page as they were, and the page
     failed (500) reading ``.sys_ids`` from them on the next load after any exclusion (found with
     the shelf picker's Exclude, PR 4)."""
     from shared.exclusion_service import ExclusionSource, deserialize_sources
@@ -615,7 +613,7 @@ def restore_search_active_snapshot(state: 'SearchUIState', stamp: Optional[str] 
 # The display filters applied to the shown rows. Their shared user-storage keys are
 # what every tab reads; the run's snapshot keeps the values this page showed, and is
 # updated as they change (save_post_filters_with_run), so Back shows this run's rows
-# under its own filters, not those another tab set since (Codex, PR #436).
+# under its own filters, not those another tab set since.
 _PGP_FILTER_STATES = ('all', 'only_pgp', 'hide_pgp')
 SCHOLARLY_FILTER_STATES = ('all', 'only_scholarly', 'hide_scholarly')
 MATCHED_IN_FILTER_STATES = ('all', 'automatic', 'scholarly', 'translation')
@@ -675,7 +673,7 @@ def persist_search_active_snapshot(state: 'SearchUIState') -> None:
     """Save what the page shows as its run's snapshot (the run in its address) -- once
     that run is saved. An unfinished run (preparing, running, or ended with rows not
     on the page yet) is saved only by its own search (save_search_run): a filter
-    applied meanwhile would save the old rows as the run's (Codex, PR #436)."""
+    applied meanwhile would save the old rows as the run's."""
     stamp = url_stamp_of(state)
     if not stamp:
         return
@@ -699,7 +697,7 @@ def discard_search_run(state: 'SearchUIState') -> None:
 def save_search_run(state: 'SearchUIState') -> bool:
     """A search's own save at its end: its rows are in *state* now, so its run is done.
     With session persistence off nothing is kept, as for the user-storage copy: the
-    run is forgotten (its job's rows and its page are let go of too -- Codex, PR #436).
+    run is forgotten (its job's rows and its page are let go of too).
     True when the run was saved (a scoped run's address is stamped only then)."""
     if not safe_user_get('session_persistence_enabled', True):
         discard_search_run(state)
@@ -723,8 +721,8 @@ def restore_search_snapshot(state: 'SearchUIState', stamp: Optional[str] = None)
     """Hydrate page-scoped state from the run *stamp* left, else app.storage.user.
 
     Called once at page mount. After this call, SearchUIState is authoritative -
-    direct app.storage.user reads for snapshot keys are forbidden (D-03).
-    Silently discards snapshot if version stamp is missing or stale (D-04).
+    direct app.storage.user reads for snapshot keys are forbidden.
+    Silently discards snapshot if version stamp is missing or stale.
 
     Does NOT hydrate filter_* keys - callers still use
     filter_panel.load_filter_state(state, 'search') for those.
@@ -735,10 +733,10 @@ def restore_search_snapshot(state: 'SearchUIState', stamp: Optional[str] = None)
     """
     stored_version = safe_user_get('search_snapshot_schema_version', 0)
     if stored_version == 0:
-        # Pre-Phase-74 snapshots have no version stamp. Adopt the legacy payload
+        # Older snapshots have no version stamp. Adopt the legacy payload
         # once by stamping to current; otherwise returning users would have
         # their search_results / exclusions / refinement chain silently wiped
-        # on the first post-upgrade load (Codex review 74-CODEX-REVIEW2.md #1).
+        # on the first post-upgrade load.
         # Class A try/except collapsed — safe_user_set absorbs AssertionError.
         safe_user_set('search_snapshot_schema_version', _SEARCH_SNAPSHOT_VERSION)
     elif stored_version != _SEARCH_SNAPSHOT_VERSION:
@@ -753,7 +751,7 @@ def restore_search_snapshot(state: 'SearchUIState', stamp: Optional[str] = None)
     try:
         # Restorable scalar/list fields (match RESEARCH §1.1 bucket).
         # A restored result set brings its downgrade note back with it, on either
-        # path (Codex review of PR #433).
+        # path.
         if restore_search_active_snapshot(state, stamp):
             return  # the run's snapshot set responsa_warning (kept even with no rows)
         state.results = safe_user_get('search_results', []) or []
@@ -761,7 +759,7 @@ def restore_search_snapshot(state: 'SearchUIState', stamp: Optional[str] = None)
         state.result_count_capped = bool(safe_user_get('search_result_count_capped', False))
         state.result_partial = bool(safe_user_get('search_result_partial', False))
         # The scholarly transcriptions could not be searched for these rows: the note comes
-        # back with them on this path too (Codex review of PR #18).
+        # back with them on this path too.
         state.editions_skipped = safe_user_get('search_editions_skipped', False) is True
         state.printed_filter = safe_user_get('search_printed_filter', 'all')
         _de = safe_user_get('domain_exclusions')
@@ -796,7 +794,7 @@ def persist_search_snapshot(state: 'SearchUIState') -> None:
     """
     if not safe_user_get('session_persistence_enabled', True):
         return
-    # Class B OUTER try-except PRESERVED per Fix 4 in 87-REVIEWS.md (M3):
+    # Outer try-except kept:
     # covers list/dict construction (_compact_result_rows, list(state.domain_exclusions),
     # list(state.exclusion_sources)) and persist_search_active_snapshot subcall.
     try:
@@ -826,7 +824,7 @@ def persist_search_snapshot(state: 'SearchUIState') -> None:
         safe_user_set('search_last_variant_settings', state.last_variant_settings)
         safe_user_set('search_last_run', state.last_run)
     except Exception:
-        pass  # Browser storage operation failed; snapshot not persisted (D-08)
+        pass  # Browser storage operation failed; snapshot not persisted
 
 
 def clear_search_snapshot() -> None:
@@ -847,16 +845,15 @@ def clear_search_snapshot() -> None:
     # NOT cleared here - they are owned by the bootstrap path. The existing
     # search.py:2019-2025 reset block writes search_query='' / search_mode='exact'
     # for UX reasons (New Search wipes the query bar); those writes STAY in
-    # search.py and are NOT migrated into this helper. This preserves the
-    # Plan 74-01 scope stated in must_haves.truths[0].
+    # search.py and are NOT migrated into this helper.
     defaults = {
         'search_results': [],
         'domain_exclusions': [],
         'search_printed_filter': 'all',
-        'search_pgp_filter': 'all',  # Phase 999.2 (PGP-FILTER-05, D-10) — central New-Search reset path
+        'search_pgp_filter': 'all',  # central New-Search reset path
         'search_scholarly_filter': 'all',
-        'search_matched_in_filter': 'all',  # owner, 2026-11-29 — central New-Search reset path
-        'search_library_filter': {'mode': 'hide', 'codes': []},  # DMF (LIBFILTER-01/DMF-06) — central New-Search reset path; D-09 dict shape; D-05 fresh default
+        'search_matched_in_filter': 'all',  # central New-Search reset path
+        'search_library_filter': {'mode': 'hide', 'codes': []},  # central New-Search reset path; dict shape; fresh default
         'word_search_excluded_ids': [],
         'search_exclusion_sources': [],
     }
@@ -869,7 +866,7 @@ def clear_search_snapshot() -> None:
                 'search_all_terms_filter', 'search_snapshot_schema_version'):
         safe_user_pop(key, None)
     # Filter keys (match search.py:806-832 reset block).
-    # Defaults match LIVE field types (review-revision: Codex HIGH #2):
+    # Defaults match LIVE field types:
     #   filter_include_mode is bool (default True) - NOT string 'any'
     #   filter_criteria is a dict (default {})
     clear_search_filters()
@@ -881,8 +878,7 @@ def clear_search_filters() -> None:
     Narrower than clear_search_snapshot: preserves live search state
     (search_results, domain_exclusions, search_printed_filter, refinement chain,
     exclusion sources). Intended for the Advanced Filters 'Clear All' button,
-    which should not wipe results / exclusions already on screen
-    (Codex review 74-CODEX-REVIEW2.md #3).
+    which should not wipe results / exclusions already on screen.
     """
     for key in _SEARCH_FILTER_KEYS:
         if key == 'search_filter_include_mode':
@@ -971,7 +967,7 @@ def domain_display_name(search_state: SearchUIState, en_name: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Result-filter menu counts (owner, 2026-11-29)
+# Result-filter menu counts
 #
 # Every option but "All" shows how many results it would leave, e.g. "Only printed (2)".
 # The base is the same one the Domains and library filters already use (web/pages/search.py

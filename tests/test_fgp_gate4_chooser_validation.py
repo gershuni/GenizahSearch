@@ -154,7 +154,7 @@ def test_two_runs_must_agree(world, capsys):
 
 
 def test_release_check_requires_the_file_gate_4_validated(world, capsys):
-    # Codex 2026-10-26: built_at alone let an edited candidate pass; the summary now carries the file's checksum
+    # built_at alone let an edited candidate pass; the summary now carries the file's checksum
     assert g4.main(_args(world, "--allow-single-run")) == 0, capsys.readouterr().out
     summary = os.path.join(world["out"], "gate4_summary.json")
     with open(summary, encoding="utf-8") as fh:
@@ -370,7 +370,7 @@ def test_new_row_image_rules():
               new(11, "C", "docx", "x\\word\\u11.docx"),
               new(12, "C", "docx", "x\\word\\u12.docx"),       # a legacy-font DOCX: vowel points where letters should be
               new(13, "E", "docx", "x\\word\\u13.docx"),       # a vocalised piyyut: every mark follows a letter -> passes
-              # the Word-file rulings of 2026-10-26: a difference gate 3 could not classify against the PDF holds,
+              # a difference gate 3 could not classify against the PDF holds,
               # a real table holds, and hidden runs, numbering, footnotes and a one-column table render and enter
               new(14, "G", "docx", "x\\word\\u14.docx", status="pdf_held", held_blocks=2, classes=json.dumps({"unclassified": 2}),
                   yardstick="pdf"),

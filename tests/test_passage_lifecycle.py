@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 146 Tasks 3+4: the desktop passage-index lifecycle state machine.
+"""The desktop passage-index lifecycle state machine.
 
 Every test drives the module's PUBLIC functions directly -- no QApplication,
 no Qt import anywhere in this file. `desktop/passage_lifecycle.py`'s own
@@ -1471,7 +1471,7 @@ def _pre_close_view_crash_script() -> str:
 
 def test_view_taken_before_close_faults_the_process_documented_violation(
         tmp_path):
-    """HIGH-2, pinned as the trap it is: a raw section view captured BEFORE
+    """Pinned as the trap it is: a raw section view captured BEFORE
     `close()` is NOT made safe by anything in this module, and cannot be --
     `close()`'s poisoning replaces the five ATTRIBUTES, which is unreachable
     from a reference a caller already holds off one of them, and deferring
@@ -2276,7 +2276,7 @@ def test_cancelled_latch_before_any_rename_leaves_live_untouched(
     renames. It used to assert only that `live` was openable at the end --
     which cannot tell "never renamed" apart from "renamed aside and rolled
     back", because the rollback path leaves `live` openable too and passed
-    this test just as happily (Codex review round 7, finding 2)."""
+    this test just as happily."""
     c = _Corpus(tmp_path)
     res1 = c.build()
     assert res1.status == 'installed'
@@ -2508,7 +2508,7 @@ def test_recovery_transient_open_failure_does_not_downgrade_valid_live(
 
 def test_recovery_two_transient_open_failures_does_not_downgrade_valid_current(
         tmp_path, monkeypatch):
-    """MEDIUM-2: `fail_times=1` above clears within `_open_with_retry`'s
+    """`fail_times=1` above clears within `_open_with_retry`'s
     own two immediate attempts at the top of the loop, so it never reaches
     the destroy branch at all -- it proves nothing about what happens once
     `current/` has ALREADY failed both of those. This is the two-failure
@@ -2528,15 +2528,15 @@ def test_recovery_two_transient_open_failures_does_not_downgrade_valid_current(
     # `_open_with_retry`'s own default attempts absorb both failures and
     # the re-confirmation's very FIRST try succeeds -- so the test passed
     # for any margin >= 1 and only caught the step being deleted outright.
-    # Weakening 5 -> 1 was invisible (adversarial audit 2026-08-26).
+    # Weakening 5 -> 1 was invisible.
     # Failing every attempt but the last one the shipped margin buys makes
     # the WHOLE margin load-bearing, and tracks the constants if either is
     # ever legitimately changed.
     # The VALUE, asserted outright. `fail_times` below is derived from the
     # constant so this test tracks a LEGITIMATE change to it -- but that
     # same derivation means a MUTATION of the constant moves the test with
-    # it and leaves it green, which is exactly what a reviewer demonstrated
-    # (Codex review round 8, finding 2). A floor is what makes the shipped
+    # it and leaves it green.
+    # A floor is what makes the shipped
     # value a claim some test actually makes. Five attempts with real
     # backoff between them is the margin a virus-scanner hold needs to
     # clear; anything less is the downgrade bug this test is named for.
@@ -3000,7 +3000,7 @@ def test_run_build_and_swap_uses_the_injected_seam_not_close_passage_state(
 
 def test_run_build_and_swap_seam_that_never_returns_times_out_and_frees_the_lock(
         tmp_path, monkeypatch):
-    """MEDIUM-1: `release_live_state` runs with the cross-process lock
+    """`release_live_state` runs with the cross-process lock
     already held (see `run_build_and_swap`'s docstring) -- a seam whose
     event loop never answers (a wedged or gone UI thread) must not be
     allowed to hold that lock forever, or every future build and startup
@@ -3296,7 +3296,7 @@ def test_passage_disabled_reason_reads_no_module_state(monkeypatch):
 
 
 # =========================================================================
-# Codex review round 7. Three defects the wave-1 suite passed straight
+# Three defects an earlier suite passed straight
 # over, each pinned by the state it actually produces rather than by the
 # state it happens to end up in.
 # =========================================================================
@@ -3444,8 +3444,8 @@ def test_reinstalling_the_same_state_leaves_a_pending_release_valid(tmp_path):
     it invalidates a release that is still perfectly valid, and
     `run_build_and_swap` reads that refusal as `readers_active` -- it cleans
     staging and skips the rename although no reader was ever blocking it, so
-    a ten-minute build is discarded and the user is told to retry (Codex
-    review round 8, finding 1)."""
+    a ten-minute build is discarded and the user is told to retry.
+    """
     c = _Corpus(tmp_path)
     assert c.build().status == 'installed'
     state = _genizah_slot().state

@@ -1,6 +1,6 @@
 """Which AI listings the site offers, from production settings.
 
-docs/plans/AI_LISTINGS_LAUNCH_PLAN.md: with no setting the site offers the GPT until OpenAI retires
+With no setting the site offers the GPT until OpenAI retires
 it; each listing URL switches its own surfaces on; the What's New key changes with each launch. The
 pages themselves are rendered in tests/render_smoke/test_ai_listings_render.py.
 """
@@ -70,7 +70,7 @@ def test_both_listings_chatgpt_first_and_a_new_key_for_each_launch(settings):
     CONNECTOR,                                          # the other provider's listing
 ])
 def test_only_a_well_formed_provider_link_is_published(settings, value):
-    """Codex (launch review): a bare https://, another site, or the GPT itself would have been
+    """A bare https://, another site, or the GPT itself would have been
     published site-wide, hiding a still-working GPT."""
     settings(AI_CHATGPT_PLUGIN_URL=value)
     assert listings.current().live == []
@@ -101,7 +101,7 @@ def test_after_retirement_each_combination(settings):
      'with ChatGPT and Claude, any MCP client'),
 ])
 def test_the_page_description_names_only_what_is_offered(settings, today, values, expected):
-    """Codex (launch review): after retirement with no listing it still advertised ChatGPT."""
+    """After retirement with no listing it still advertised ChatGPT."""
     settings(today=today, **values)
     assert expected in listings.page_description()
 

@@ -1,4 +1,4 @@
-"""shared/near_spellings.py: the catalogue search's near spellings (plan §4.7).
+"""shared/near_spellings.py: the catalogue search's near spellings.
 
 Hebrew: one ו or י added or dropped, the Responsa search's %word. Latin: the text search's Fuzzy
 edits, from five letters only. Anything else: none.

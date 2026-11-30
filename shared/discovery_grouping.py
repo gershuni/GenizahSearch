@@ -1,29 +1,27 @@
 # -*- coding: utf-8 -*-
 """Display-time collapse, deterministic lead attribution, and granularity
-separation for the discovery panel / work page / findings page (Phase 136,
-plan 136-07, PANEL-01/PANEL-02).
+separation for the discovery panel / work page / findings page.
 
-Three pure functions live here, each implementing ONE ratified owner
-decision (ruling A):
+Three pure functions live here, each implementing ONE ratified
+decision:
 
-- `collapse_canonical` -- D-13a: two claims recording the SAME
+- `collapse_canonical` -- two claims recording the SAME
   `canonical_work_id` (but a different `work_id`, because dedup historically
   ran per `(page_id, work_id)` claim key) collapse to one displayed row, the
   canonical work's own title winning.
-- `lead_attribution` -- D-13b: several works claiming a byte-identical span
+- `lead_attribution` -- several works claiming a byte-identical span
   on one page nest under ONE lead attribution, chosen by the SAME
   deterministic total order `scripts.discovery_ids.select_display_evidence`
   already implements (band rank, then its existing tie-break lattice, whose
   FINAL key is the lexicographic `evidence_id`) -- reused verbatim, per the
   ratified decision, never a fresh tie-break.
-- `separate_granularity` -- D-13d: for an identical-span group carrying >=2
+- `separate_granularity` -- for an identical-span group carrying >=2
   DIFFERENT canonical works, decides whether the group is the SAME work at
-  two catalogued granularities (collapses like a D-13a duplicate) or
-  genuinely different works sharing one passage (D-13e's "Also shares text
+  two catalogued granularities (collapses like a duplicate) or
+  genuinely different works sharing one passage (the "Also shares text
   with" bucket). Implements `works_related_by_title`, ported VERBATIM from
   the gate-1 evidence script (kept in the private repository; the module
-  the ratified rule was measured and validated against), per the decision record's own citation
-  instruction.
+  the ratified rule was measured and validated against).
 
 This is a DISPLAY-TIME module: it never imports anything from `web/`, never
 reads a table, and never reads the alignment's normalized edit-distance
@@ -41,8 +39,7 @@ from typing import Any, Dict, List, Mapping, Sequence, Tuple
 import scripts.discovery_ids as ids
 
 # ---------------------------------------------------------------------------
-# D-13a (136-CONTEXT.md, 136-GATE1-DECISIONS.md § A "D-13a"): collapse
-# duplicate canonical works at display time.
+# Collapse duplicate canonical works at display time.
 # ---------------------------------------------------------------------------
 
 
@@ -53,7 +50,7 @@ def collapse_canonical(rows: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]
     (never merged, never averaged): "the mockup's real page showed the SAME
     work twice under two titles... even though canonical_work_id... records
     the merge, because claims key on (page_id, work_id) and dedup runs per
-    claim key. Owner decision: collapse by canonical_work_id, and the
+    claim key. Decision: collapse by canonical_work_id, and the
     canonical work's own title wins."
 
     Each row in `rows` must carry at least `work_id` and `canonical_work_id`;
@@ -82,8 +79,7 @@ def collapse_canonical(rows: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]
 
 
 # ---------------------------------------------------------------------------
-# D-13b (136-CONTEXT.md, 136-GATE1-DECISIONS.md § A "D-13b"): deterministic
-# lead attribution for an identical-span group.
+# Deterministic lead attribution for an identical-span group.
 # ---------------------------------------------------------------------------
 
 
@@ -127,8 +123,7 @@ def lead_attribution(
 
 
 # ---------------------------------------------------------------------------
-# D-13d (136-CONTEXT.md, 136-GATE1-DECISIONS.md § A "D-13d"): the
-# granularity-separation predicate, ported VERBATIM from the gate-1
+# The granularity-separation predicate, ported VERBATIM from the gate-1
 # evidence script (kept in the private repository; the module it was
 # measured and validated against; 276/1,367 groups, 20.2%, collapse under this exact
 # rule). Reads ONLY works.author and works.neutral_title -- the fields the
@@ -164,7 +159,7 @@ def titles_share_prefix(title_a: str, title_b: str, min_len: int = 4) -> bool:
     leading-character-run prefix. Ported verbatim from the gate-1 evidence
     script, kept in the private repository (`titles_share_prefix`) --
     deliberately crude (a literal prefix match, not tokenized morphology):
-    "the 'concrete, testable' half of D-13d's proposed separation rule:
+    "the 'concrete, testable' half of the proposed separation rule:
     cheap, auditable, and explicitly a DISPLAY heuristic, never a data fix."
     """
     if len(title_a) < min_len or len(title_b) < min_len:
@@ -173,8 +168,7 @@ def titles_share_prefix(title_a: str, title_b: str, min_len: int = 4) -> bool:
 
 
 def works_related_by_title(work_a: Mapping[str, Any], work_b: Mapping[str, Any]) -> bool:
-    """D-13d's ratified separation predicate (136-GATE1-DECISIONS.md § A
-    "D-13d", verbatim owner ruling): SAME non-null `author` field AND
+    """The ratified separation predicate: SAME non-null `author` field AND
     (identical normalized `neutral_title` -- an undetected alias -- OR a
     shared >= 4-character normalized-title prefix, e.g. a common "<author>
     on ..." commentary marker). Ported VERBATIM from the gate-1 evidence
@@ -186,20 +180,17 @@ def works_related_by_title(work_a: Mapping[str, Any], work_b: Mapping[str, Any])
     entire noise class: the largest such author-gated cluster this rule
     deliberately does NOT collapse tops out at 43 members).
 
-    ⚠ DORMANT GAP, flagged -- do NOT fix here (136-03's own investigation,
-    136-GATE1-DECISIONS.md § A "D-13d", the paragraph beginning "What the
-    owner's skip note is actually evidence of"): this exact predicate would
+    ⚠ DORMANT GAP, flagged -- do NOT fix here: this exact predicate would
     ALSO collapse three genuinely distinct catalogued VOLUMES of one
     multi-volume opus -- `w000007` ("...כרך ב חלק ב"), `w000036` ("...כרך ט
     חלק ב"), `w000038` ("...כרך ט חלק א"), all authored by אברהם בן הרמב"ם
     and sharing the 4-character prefix "כרך " -- if any two of them ever
-    claimed a byte-identical span. Confirmed (136-03, a corpus-wide query
+    claimed a byte-identical span. Confirmed (a corpus-wide query
     against the live asset) that this NEVER currently occurs -- the gap is
     dormant, not an active defect in the shipped 276-group collapse
     population. This function implements the RATIFIED rule EXACTLY as
     decided; it must NOT be changed to work around this flaw -- a future
-    gate must rule on it explicitly first (per 136-GATE1-DECISIONS.md's own
-    "not an authorized code change" framing).
+    gate must rule on it explicitly first.
     """
     author_a = work_a.get("author")
     author_b = work_b.get("author")
@@ -218,9 +209,9 @@ def separate_granularity(group: Sequence[Mapping[str, Any]]) -> str:
     """For an identical-span group (>=2 works claiming a byte-identical
     span on one page, each item carrying at least `canonical_work_id`,
     `author`, `neutral_title`), decide whether the group is the SAME work
-    recorded at two catalogued granularities (collapses like a D-13a
+    recorded at two catalogued granularities (collapses like a
     duplicate and stays a standalone identification) or genuinely DIFFERENT
-    works sharing one passage (D-13e's "Also shares text with" bucket,
+    works sharing one passage (the "Also shares text with" bucket,
     generic shared text).
 
     Returns one of three values:
@@ -231,7 +222,7 @@ def separate_granularity(group: Sequence[Mapping[str, Any]]) -> str:
       `canonical_work_id` members and NO such pair satisfies the predicate.
     - `UNDECIDABLE` -- the group does not even carry >=2 distinct
       `canonical_work_id` members (this predicate's own precondition,
-      D-13d, is about identical-span groups with >=2 DIFFERENT canonical
+      is about identical-span groups with >=2 DIFFERENT canonical
       works -- a group failing that precondition is a malformed/degenerate
       input this function was never asked to decide). The CALLER must map
       this conservatively to the SAME bucket as `GENERIC_SHARED_TEXT`

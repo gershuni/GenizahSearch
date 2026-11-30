@@ -313,8 +313,7 @@ class _Slot:
         # the late close would silently take the feature offline until
         # restart. Bounding what the late call is permitted to do is the same
         # move `close()`'s poisoning makes -- the escaped caller cannot be
-        # recalled, so it is denied its effect instead (Codex review round 7,
-        # finding 1).
+        # recalled, so it is denied its effect instead.
         self.generation = 0
         # See "Reader leases" below.
         self.lease_lock = threading.Lock()
@@ -437,7 +436,7 @@ def install_passage_state(state: Optional[PassageState], *,
     # no-op invalidates a release that is still perfectly valid -- the
     # identical mapping is still installed -- and `run_build_and_swap` reads
     # that refusal as `readers_active`, cleans staging and skips the rename
-    # although nothing was blocking it (Codex review round 8, finding 1).
+    # although nothing was blocking it.
     if outgoing is not state:
         s.generation += 1
     _reset_freshness(s)
@@ -778,7 +777,7 @@ class PassageSearchAdapter:
         `(sys_id, IE, P)` and sys_ids -- and the record mask is built inside
         the lease from the index this call is actually running on, so a scope
         computed under one index generation can never select records of
-        another (docs/plans/COMPOSITION_CONDITIONS_PLAN.md section 4). The
+        another. The
         result is a `ConditionSearch`: tuples and a dict, no index reference.
         """
         return self._call_in_lease(
@@ -989,7 +988,7 @@ def get_passage_searcher(text_fetcher, width: str = _DEFAULT_WIDTH,
 
     * `None` (default) -- say nothing, and `PassageSearcher` applies its own
       `PARALLELS_GROUP_CAP` (200). The desktop window no longer asks for this:
-      until 2026-10-17 its single-witness search did, and kept 200
+      its single-witness search used to, and kept 200
       manuscripts without saying so.
     * `0` -- UNCAPPED, what every desktop run passes
       (`passage_witnesses.DESKTOP_GROUP_CAP`). A multi-witness batch needs it
@@ -1155,7 +1154,7 @@ def execute_build(root: str, records, source_paths: list, *,
     (`shared/passage_hygiene.py`: short pages, microfilm target sheets,
     library stamps), written for Genizah photography. On by default; the My
     Library build turns it off, because on a user's own documents those rules
-    drop real pages a search could match (owner, 2026-10-16).
+    drop real pages a search could match.
 
     Progress passes straight through to `build_index`'s own callback: pass 1
     is INDETERMINATE (records seen and records indexed, neither a total),
@@ -1253,8 +1252,7 @@ def begin_swap(staging_dir: str, source_paths: list,
         # until it either promotes or discards it, and nothing downstream
         # looks inside `passage_index.building` -- the startup recovery
         # walk explicitly does not -- so an escape without this cleanup
-        # strands it on disk until some later build happens to clear it
-        # (Codex review round 7, finding 3).
+        # strands it on disk until some later build happens to clear it.
         _cleanup_staging(staging_dir)
         raise
 
@@ -1343,7 +1341,7 @@ def _swap_rebuild(root: str, live: str, staging_dir: str,
     # latch be set a moment later, and the rollback that used to be the
     # only answer here is not free: it is a SECOND rename that can itself
     # fail with PermissionError and leave `current/` missing. Not renaming
-    # at all cannot fail (Codex review round 7, finding 2).
+    # at all cannot fail.
     if cancelled():
         _cleanup_staging(staging_dir)
         return SwapResult(status='cancelled')
@@ -1715,7 +1713,7 @@ def _delete_prev_generations(root: str) -> None:
             shutil.rmtree(os.path.join(root, n), ignore_errors=True)
 
 
-# MEDIUM-2: knobs for the ONE re-open `_recover_at_startup` gives `current/`
+# Knobs for the ONE re-open `_recover_at_startup` gives `current/`
 # immediately before it would otherwise be destroyed as unopenable. Wider
 # than `_open_with_retry`'s plain default (2 immediate attempts) on purpose
 # -- two consecutive access-denied errors from a virus scanner is an

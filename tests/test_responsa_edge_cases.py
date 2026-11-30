@@ -50,7 +50,7 @@ def _make_search_engine():
     # build on the REAL browse map in a background thread. It filled the
     # class-level SearchEngine._shared_browse_map with real data for every
     # later test in the process, and its CPU load exhausted the regex time
-    # budget of test_search_regex.py (both found 2026-09-30).
+    # budget of test_search_regex.py.
     with patch.object(SearchEngine, 'reload_index', return_value=False):
         engine = SearchEngine(meta_mgr, var_mgr, worker_mode=True, open_local=False)
 
@@ -110,7 +110,7 @@ class TestEmptyAndWhitespaceQueries:
             result = engine.execute_search(query, 'exact', 0,
                                             responsa_options=_default_responsa_options())
             assert isinstance(result, list), f"Query '{query}' did not return a list"
-        # A lone star matches any word: refused with a message (Phase 1), never a list.
+        # A lone star matches any word: refused with a message, never a list.
         from shared.responsa_match import ResponsaQueryRefused
         with pytest.raises(ResponsaQueryRefused):
             engine.execute_search('*', 'exact', 0, responsa_options=_default_responsa_options())
@@ -241,7 +241,7 @@ class TestHashSymbolConflict:
         mock_result.hits = []
         engine.searcher.search = MagicMock(return_value=mock_result)
 
-        # GUARD-03 retarget (Phase 125-04): execute_search moved to shared.search_engine
+        # execute_search lives in shared.search_engine
         with patch('shared.search_engine.parse_responsa_query') as mock_parse:
             mock_parse.return_value = [ResponsaComponent(words=["shalom"])]
 
@@ -357,7 +357,7 @@ class TestExplosionGuardEndToEnd:
         assert warning is not None, "Should have triggered cascade warning"
         assert actual_opts['variants_on'] is False
         assert actual_opts['ja_on'] is True
-        # #X# keeps its suffixes (plan §5.3)
+        # #X# keeps its suffixes
         assert expanded[0].grammatical_suffixes is True
 
     def test_two_words_prefix_only_no_variants_under_limit(self):

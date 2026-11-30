@@ -1,6 +1,6 @@
-"""Tool contract of the MCP adapter (web/mcp_server.py), build commit 3.
+"""Tool contract of the MCP adapter (web/mcp_server.py).
 
-docs/plans/MCP_SERVER_PLAN.md section 4 and section 8: facade failures come back as
+Facade failures come back as
 one JSON text block with the facade's code and message, the original HTTP status and
 Retry-After only when sent, flagged isError and never as an empty result; MCP traffic
 is labelled 'mcp' through a path no caller can reach, and the GPT's label is kept;

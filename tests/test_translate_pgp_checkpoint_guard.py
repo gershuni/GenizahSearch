@@ -5,12 +5,12 @@ The checkpoint file records only pgpids, never translated text, and the batch lo
 id it names. ``scripts/export_pgp_sidecar.py`` deletes pgp.db and recreates it *without*
 ``pgp_translations``, so after a rebuild every id in an old checkpoint points at a row that no
 longer exists. Resuming then skips those documents forever and prints a successful summary --
-which is exactly how the table stayed missing from 2026-04-22 to 2026-09-21.
+which is how the table stayed missing for months.
 
 This guard turns that into a stop condition, so it is worth a test that can fail: the first run
 against the real 2026-09 checkpoint found 221 such ids.
 
-The last two tests cover Codex's round-1 findings on the same guard: a refusal has to reach the
+The last two tests cover further cases on the same guard: a refusal has to reach the
 process exit code, or a wrapper reads it as a successful run; and a blank API answer has to be
 retried rather than accepted and then recorded as a failure the retries never fought.
 """
@@ -109,7 +109,7 @@ def test_a_missing_database_is_not_silently_treated_as_clean(script, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Codex round 1 on PR #355. Both of these were exit-code/retry blindness, not
+# Both of these were exit-code/retry blindness, not
 # logic errors -- the kind a green test suite happily reports as healthy.
 # ---------------------------------------------------------------------------
 
@@ -215,7 +215,7 @@ def _seed_db(path, pgpids):
 
 
 def test_the_delay_throttles_the_workers_not_the_consumer(script, tmp_path, monkeypatch):
-    """Codex round 3. Every task is submitted up front, so a sleep in the as_completed loop
+    """Every task is submitted up front, so a sleep in the as_completed loop
     paces result processing on the main thread while the pool runs flat out -- no throttle at
     all. The delay has to be inside the worker, which is what this asserts by thread name."""
     db = _seed_db(tmp_path / "pgp.db", range(1, 9))

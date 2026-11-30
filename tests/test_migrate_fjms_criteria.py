@@ -1,5 +1,5 @@
-"""scripts/migrate_fjms_criteria.py: the 5.0.x -> 5.1.0 sidecar step of
-docs/plans/CATALOGUE_CRITERIA_PLAN.md §6.5, on small real SQLite files."""
+"""scripts/migrate_fjms_criteria.py: the 5.0.x -> 5.1.0 sidecar step,
+on small real SQLite files."""
 import sqlite3
 
 import pytest

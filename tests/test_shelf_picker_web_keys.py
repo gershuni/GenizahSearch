@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The web shelf picker's keyboard (``_KEYS_JS``, owner 2026-11-25) in a real browser: a page laid out as
+"""The web shelf picker's keyboard (``_KEYS_JS``) in a real browser: a page laid out as
 the picker draws it (columns of rows, the shelfmarks as thumbnails, the filters, the back arrow, the pane's
 zoom and page buttons), driven by Node's Playwright. Skipped where Node or its Playwright is missing.
 
@@ -453,7 +453,7 @@ const { chromium } = require('playwright');
 
 
 def test_the_keys_answer_the_picker_on_screen_not_a_closed_one_still_in_the_page(tmp_path):
-    # Codex on #129: a closed picker's card may still be in the page; the first card found was its
+    # A closed picker's card may still be in the page; the first card found was its
     node = _node_with_playwright()
     if node is None:
         pytest.skip("node with playwright is not installed")
@@ -594,7 +594,7 @@ def test_the_quick_look_script_parses():
 
 
 def test_the_quick_look_waits_with_a_spinner_and_never_shows_a_broken_picture(tmp_path):
-    # owner, 2026-11-25: a broken image showed for 3 seconds; the picture at hand blurred, a spinner, instead
+    # A broken image showed for 3 seconds; the picture at hand blurred, a spinner, instead
     from web.components.shelfmark_tree_picker import _CSS, _LOOK_JS, _ZOOM_JS
     node = _node_with_playwright()
     if node is None:

@@ -53,8 +53,8 @@ def create_page():
         #
         # 1. It was one of four overlays a first visit stacked on this page
         #    (this, the What's New toast, the citation footer, and a blocking
-        #    citation modal) — the popup overload the owner reported
-        #    on 2026-09-04. Removing it removes an overlay AND a close button.
+        #    citation modal) — popup overload. Removing it removes an overlay
+        #    AND a close button.
         # 2. A toast that deletes itself after 30 seconds, permanently, is the
         #    wrong shape for this particular sentence. "These transcriptions
         #    were read by a machine and contain errors" is not news to be
@@ -161,13 +161,13 @@ def create_page():
                         if target:
                             ui.navigate.to(target)
 
-                    # One box, three destinations (owner, 2026-10-19): Hebrew
+                    # One box, three destinations: Hebrew
                     # or Arabic text runs a full-text search, a sys_id opens
                     # that manuscript, anything else is looked up as a
                     # shelfmark by /browse. The routing is
-                    # `web/home_query.py::home_query_target`. (On 2026-09-04
-                    # "Search manuscripts..." was dropped because readers typed
-                    # shelfmarks into what was then a text-only box; now the
+                    # `web/home_query.py::home_query_target`. ("Search manuscripts..."
+                    # was dropped because readers typed shelfmarks into what was
+                    # then a text-only box; now the
                     # box takes them.) The placeholder names all three inputs
                     # and fits the box on a 360px phone; a longer one was cut
                     # off even on desktop.
@@ -183,7 +183,7 @@ def create_page():
                         on_click=_navigate_search
                     ).props(f'round color=primary aria-label="{tr("Search")}"').style('width: 44px; height: 44px;')
 
-            # The on-screen Hebrew keyboard (web/hebrew_keyboard.py; owner, 2026-11-16):
+            # The on-screen Hebrew keyboard (web/hebrew_keyboard.py):
             # the button in the box, the keys under the box's row, as wide as it.
             with ui.row().classes('w-full justify-center'):
                 _hk_panel = hebrew_keyboard.attach(hero_search, hebrew_keyboard.HOME_FIELD, tr)[1]
@@ -274,8 +274,8 @@ def create_page():
             'each match yourself.')
 
         # The two big BETA ANNOUNCEMENT CARDS -- Computed Identifications and
-        # the Visual Genizah Atlas -- stood here until 2026-09-04. Removed on
-        # the owner's instruction: the promotional phase is over.
+        # the Visual Genizah Atlas -- are not shown here: the promotional phase
+        # is over.
         #
         # Both surfaces KEEP their other homepage entry points, which is why
         # this is a de-promotion and not a withdrawal: each still has a
@@ -296,7 +296,7 @@ def create_page():
         #
         # `_DISCOVERY_BLURB_PLAIN` above is still live: the carousel slide uses
         # it. The COUNTED variant and the deferred fill are gone with the card.
-        # === Corpus Stats Band (SEED-023) — advertises the scale of the corpus ===
+        # === Corpus Stats Band — advertises the scale of the corpus ===
         # Five HARDCODED headline numbers (web/stats_service.CORPUS_STATS). Rendered
         # synchronously — no async/placeholder/readiness poll, so no layout shift.
         from web.stats_service import get_corpus_stats as _get_corpus_stats
@@ -627,9 +627,9 @@ def create_page():
                             ui.badge(tr('Discoveries')).props('outline color=pink-9').classes('text-xs')
                             ui.badge(tr('Corrections')).props('outline color=pink-9').classes('text-xs')
 
-            # Connections Atlas Teaser Card (Phase 133, ATLAS-01 — beta, claim-free)
+            # Connections Atlas Teaser Card (beta, claim-free)
             # Gated on the SAME atlas_preview_available() predicate as the /atlas
-            # page route, its nav link, and the data routes (MEDIUM-6) — a
+            # page route, its nav link, and the data routes — a
             # flag-ON/asset-missing window must never advertise a broken link
             # from a fourth surface (the homepage). Static card (no async data
             # fetch) — CLS-safe — and carries no claim-level statements (no
@@ -821,7 +821,7 @@ def create_page():
                     if recent_items is None:
                         return  # app shutting down mid-flight
                     if client_gone(recent_container):
-                        return  # SEED-008: user navigated away while we were fetching
+                        return  # user navigated away while we were fetching
                     render_recent(recent_items[:6])
                 except RuntimeError as e:
                     # NiceGUI raises RuntimeError when mutating a torn-down client.
@@ -897,7 +897,7 @@ def create_page():
                     # License
                     ui.label(tr('Licensed under CC BY 4.0')).classes('text-xs mt-2').style('color: var(--text-muted);')
 
-        # === SEO content + FAQ, moved to bottom of page 2026-05-21 ===
+        # === SEO content + FAQ, at the bottom of the page ===
         # One block per UI language (no longer rendering both side-by-side).
         # The matching FAQPage JSON-LD in web/main.py:dashboard_page() is
         # also lang-gated so the Q&A text on the page matches the

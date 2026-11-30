@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Exclude manuscripts from the shelf on /search (shelf tree picker PR 4, plan §10.13, §6).
+"""Exclude manuscripts from the shelf on /search.
 
 The call site, on the real page in a NiceGUI User simulation with the fixture tree served: the
 exclusion dialog offers "Pick from the shelf"; a collection ticked whole and confirmed becomes one

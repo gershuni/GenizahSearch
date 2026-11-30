@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Fail-closed asset-state source for passage-matching parallels search
-(Phase 145). Modeled on ``web/discovery_assets.py``'s flag-AND-readiness
+Modeled on ``web/discovery_assets.py``'s flag-AND-readiness
 contract -- mirror it, don't reinvent -- but simplified because
 ``shared/passage_index.py::open_index`` already IS the fail-closed artifact
 validator (exact manifest, layout version, normalizer version, bit budgets,
@@ -82,7 +82,7 @@ def load_passage_state() -> bool:
     """Open + validate the passage index ONCE at startup -- but ONLY when
     ``PASSAGE_PARALLELS_ENABLED`` is on.
 
-    Codex review finding #14: the flag is checked FIRST, before anything
+    The flag is checked FIRST, before anything
     else runs. A disabled deployment gets ZERO filesystem/mmap footprint
     from this module: ``shared.passage_index.open_index`` memory-maps
     multi-GB files (``gram_offsets.bin``, ``postings.bin``, ``streams.bin``,
@@ -188,8 +188,8 @@ def get_passage_searcher(text_fetcher: "PageTextFetcher",
         return None
     from shared.passage_parallels import PassageSearcher  # local: shared/ stays import-light for web/
     from shared.passage_policy import compose
-    # widest-40 (density_scale 1.8) by owner ruling 2026-08-23, decided on two
-    # live GUI case studies graded row-by-row by the owner: at the old default
+    # widest-40 (density_scale 1.8), chosen from two
+    # live GUI case studies graded row-by-row: at the old default
     # (standard-40, 1.0) the Yom Shabbaton query surfaced 13 of his 28
     # verified manuscripts; at 1.8, 26 of 28 -- one behind the incumbent's
     # recall at ~74% precision vs its 49%, in 0.6s vs minutes. 2.0 is the
@@ -200,7 +200,7 @@ def get_passage_searcher(text_fetcher: "PageTextFetcher",
     # explicitly. A user-facing control for this knob is planned (146A).
     # `preset` is the page's Match-width control, `length` its
     # Passage-length control, and `depth` its Search-depth control (three
-    # measured axes, 2026-08-24: how far a copy may drift, how short a
+    # measured axes: how far a copy may drift, how short a
     # shared passage counts, and how much of the corpus the query may look
     # at -- the default posting budget admits <5% of a long composition's
     # postings, see DEPTH_PROFILES in shared/passage_policy.py). widest-40
@@ -208,8 +208,8 @@ def get_passage_searcher(text_fetcher: "PageTextFetcher",
     # compose() -- fail loudly, never silently fall back to different
     # settings.
     # render_cap: None keeps the searcher's own default (the API's
-    # 200-group envelope contract); the page passes 0 for UNCAPPED (owner
-    # ruling 2026-08-23 -- its display layer batches, its export layer has
+    # 200-group envelope contract); the page passes 0 for UNCAPPED
+    # (its display layer batches, its export layer has
     # its own 5,000-row bound).
     # One constructor call, not two: a second kwarg added to
     # PassageSearcher had to be remembered in both branches (workflow

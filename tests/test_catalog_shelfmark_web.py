@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Web pickers for shelfmarks that name several records (catalogue-shelfmark plan, gate 10).
+"""Web pickers for shelfmarks that name several records.
 
-Rows H (reading desk), I (Joins Lab) and J (Fragment Puzzle) of
-docs/plans/CATALOGUE_SHELFMARK_FORMS_PLAN.md, driven through NiceGUI's User simulation
+The reading desk, the Joins Lab and the Fragment Puzzle,
+driven through NiceGUI's User simulation
 (no index, no network): two results open the picker; choosing a card adds or loads
 that record; closing the picker does nothing; a lookup with no answer says nothing;
-the Joins Lab `?shelfmark=` deep link still loads the first match (owner question 3).
+the Joins Lab `?shelfmark=` deep link still loads the first match.
 """
 from __future__ import annotations
 

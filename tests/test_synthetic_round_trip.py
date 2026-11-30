@@ -1,29 +1,25 @@
-"""Phase 85 SYNTH-06 community-write + parallels round-trip tests (REVIEWS-MODE 2026-05-08).
+"""Community-write + parallels round-trip tests for synthetic sys_ids.
 
 Verifies that synthetic sys_ids round-trip cleanly through:
   - Lists (add via real UserListsManager.add_item_sync — opaque-string passthrough)
   - Comments (add/retrieve via real SupabaseCorrectionsClient.create_comment) —
-    REVIEWS-MODE Codex MEDIUM: REAL assertions, not pass-body
+    REAL assertions, not pass-body
   - Exclusions (filter inclusion — opaque-string set membership)
   - Parallels (composition-search via TEXT input, NOT sys_id) —
-    REVIEWS-MODE Codex MEDIUM: posts canonical shelfmark text and asserts no 500
+    posts canonical shelfmark text and asserts no 500
   - Corrections READ-side (returns [] safely for synthetic IDs)
-  - Corrections WRITE-side: REVIEWS-MODE iteration 1 B1+B2 — UI button hidden
+  - Corrections WRITE-side: UI button hidden
     AND backend rejects at the REAL write entry points
     (corrections_client.CorrectionsClient.create_correction +
     supabase_corrections_client.SupabaseCorrectionsClient.create_correction).
     There is NO `POST /api/corrections` HTTP route in this codebase; gating is
     at the client-class level.
 
-REVIEWS-MODE iteration 1 B3 import notes:
+Import notes:
   - `from supabase_corrections_client import SupabaseCorrectionsClient` is the
-    REAL Supabase comments + corrections write entry. The previous revision's
-    `from shared import comments_service` was a phantom reference.
-  - `from web.user_lists import UserListsManager` is the REAL web list-add entry.
-    The previous revision's `from lists_sync import add_to_list` was a phantom
-    reference (lists_sync only exposes ListsCloudSync class + get_lists_sync
-    factory).
-  - `from corrections_client import CorrectionsClient` is the REAL REST-wrapper
+    Supabase comments + corrections write entry.
+  - `from web.user_lists import UserListsManager` is the web list-add entry.
+  - `from corrections_client import CorrectionsClient` is the REST-wrapper
     write entry.
 """
 from __future__ import annotations
@@ -40,18 +36,16 @@ REAL_ALMA_ID = "990025143260205171"
 
 
 # ---------------------------------------------------------------------------
-# Lists — REVIEWS-MODE iteration 1 B3: real entry point UserListsManager
+# Lists — real entry point UserListsManager
 # ---------------------------------------------------------------------------
 
 
 class TestListsRoundTrip:
-    """REVIEWS-MODE iteration 1 B3: imports the REAL list-management entry point.
+    """Imports the REAL list-management entry point.
 
-    The previous revision's `from lists_sync import add_to_list, get_list_items`
-    was a phantom reference — lists_sync only exposes the ListsCloudSync class
-    and get_lists_sync factory.
+    (lists_sync only exposes the ListsCloudSync class and the get_lists_sync factory.)
 
-    Real list-add entry points (verified 2026-05-08):
+    Real list-add entry points:
       - web/user_lists.py:376 ``UserListsManager.add_item`` (async)
       - web/user_lists.py:417 ``UserListsManager.add_item_sync`` (sync; used here)
     """
@@ -94,22 +88,21 @@ class TestListsRoundTrip:
     def test_user_lists_manager_treats_synthetic_as_opaque_string(self):
         """Coarse contract test: synthetic sys_id satisfies is_synthetic_sys_id()
         (so the UI hide branches fire) AND is still acceptable as a list-item key
-        (UserListsManager has no synthetic-rejection branch for lists — D-10
-        covers ONLY corrections-write deferral)."""
+        (UserListsManager has no synthetic-rejection branch for lists; only
+        corrections-write is gated)."""
         assert is_synthetic_sys_id(SYNTHETIC_ID)
         # Should not raise when passed through normal list-key contract.
 
 
 # ---------------------------------------------------------------------------
-# Comments — REVIEWS-MODE iteration 1 B3 + Codex MEDIUM: REAL entry points
+# Comments — REAL entry points
 # ---------------------------------------------------------------------------
 
 
 class TestCommentsRoundTrip:
-    """REVIEWS-MODE iteration 1 B3: imports the REAL comments-write entry point.
+    """Imports the REAL comments-write entry point.
 
-    The previous revision's `from shared import comments_service` was a phantom
-    reference — no such module exists. Real entry points (verified 2026-05-08):
+    There is no `shared.comments_service` module. Real entry points:
       - supabase_corrections_client.py:1046 ``SupabaseCorrectionsClient.create_comment``
       - supabase_corrections_client.py:1083 ``SupabaseCorrectionsClient.get_document_comments``
       - supabase_corrections_client.py:1110 ``SupabaseCorrectionsClient.get_comments_for_document`` (alias)
@@ -161,7 +154,7 @@ class TestCommentsRoundTrip:
         return client, supabase_mock
 
     def test_add_comment_on_synthetic(self):
-        """REVIEWS-MODE Codex MEDIUM closure — REAL assertion, not pass-body.
+        """REAL assertion, not pass-body.
 
         Add a comment with a synthetic sys_id via the actual
         SupabaseCorrectionsClient.create_comment method; assert it serializes
@@ -222,15 +215,14 @@ class TestExclusionsRoundTrip:
 
 
 # ---------------------------------------------------------------------------
-# Parallels — REVIEWS-MODE Codex MEDIUM/HIGH: TEXT input, not sys_id
+# Parallels — TEXT input, not sys_id
 # ---------------------------------------------------------------------------
 
 
 class TestParallelsTextInputTolerance:
-    """REVIEWS-MODE Codex HIGH: /api/parallels takes `text`, not `sys_id`.
+    """/api/parallels takes `text`, not `sys_id`.
 
-    The previous test name `test_parallels_endpoint_handles_synthetic_seed`
-    was misleading — there's no synthetic seed to pass. We verify the endpoint
+    There is no synthetic seed to pass. We verify the endpoint
     tolerates `text` containing a canonical shelfmark string (the closest
     user-input scenario where a synthetic row could be conceptually relevant).
     """
@@ -303,7 +295,7 @@ class TestParallelsResultsNaturallyExcludeSynthetic:
         if r.status_code == 200:
             body = r.json()
             for item in body.get("main_results", []) or []:
-                # Per shared serializer (Plan 05 Task 1), each item carries
+                # Per shared serializer , each item carries
                 # is_synthetic at top level. Synthetic rows MUST NOT appear.
                 assert not item.get("is_synthetic"), (
                     f"Synthetic row appeared in parallels results — unexpected "
@@ -355,17 +347,16 @@ class TestCorrectionsReadSafe:
 
 
 # ---------------------------------------------------------------------------
-# Corrections WRITE-side — REVIEWS-MODE iteration 1 B1+B2: UI hide + BACKEND REJECT
+# Corrections WRITE-side — UI hide + BACKEND REJECT
 # ---------------------------------------------------------------------------
 
 
 class TestCorrectionsWriteRejected:
-    """REVIEWS-MODE iteration 1 B1+B2: backend rejects synthetic correction submission
-    at the REAL write entry points. The previous revision's fictional
+    """Backend rejects synthetic correction submission at the REAL write entry points.
     `shared.corrections_service.submit_correction` and `POST /api/corrections`
-    references DO NOT EXIST in the codebase.
+    DO NOT EXIST in the codebase.
 
-    Verified write paths (2026-05-08):
+    Write paths:
       - corrections_client.py:582 CorrectionsClient.create_correction
       - supabase_corrections_client.py:768 SupabaseCorrectionsClient.create_correction
         -> client.table('corrections').insert(data).execute() at line 811
@@ -457,7 +448,7 @@ class TestCorrectionsWriteRejected:
 
 
 # ---------------------------------------------------------------------------
-# UI hide audits — REVIEWS-MODE Gemini MEDIUM: web + desktop parity
+# UI hide audits — web + desktop parity
 # ---------------------------------------------------------------------------
 
 
@@ -509,7 +500,7 @@ class TestCorrectionsWriteUiHide:
         )
 
     def test_desktop_correction_entry_points_hidden_for_synthetic(self):
-        """REVIEWS-MODE Gemini MEDIUM: desktop correction entry points hidden for synthetic.
+        """Desktop correction entry points hidden for synthetic.
 
         Verifies at least one of:
           - btn_b_edit (the toolbar Edit button at line 6371)
@@ -543,7 +534,7 @@ class TestCorrectionsWriteUiHide:
                     guarded_count += 1
                     break  # one guarded site per pattern is sufficient
         assert guarded_count >= 1, (
-            "REVIEWS-MODE Gemini MEDIUM: no desktop correction entry point is "
+            "No desktop correction entry point is "
             "guarded by is_synthetic_sys_id within proximity. Verify one of: "
             "btn_b_edit (toolbar), _browse_save_correction (write site), "
             "_browse_toggle_edit_mode (entry point), or create_correction call."
@@ -551,27 +542,25 @@ class TestCorrectionsWriteUiHide:
 
 
 # ---------------------------------------------------------------------------
-# REVIEWS-MODE iteration 1 B1: assert no fictional symbols crept back in
+# Assert no fictional symbols crept back in
 # ---------------------------------------------------------------------------
 
 
 class TestNoFictionalSymbols:
-    """REVIEWS-MODE iteration 1 B1+B2 invariant: prior plan revisions referenced
-    fictional symbols. Ensure the codebase has not regressed by re-introducing
-    them."""
+    """Invariant: fictional symbols once referenced here must not be introduced."""
 
     def test_no_submit_correction_in_corrections_service(self):
         """shared/corrections_service.py exposes only get_pending_corrections_for_page;
-        a `submit_correction` function would indicate Plan 05 plan-vs-reality drift."""
+        a `submit_correction` function would be a drift from the client-class design."""
         from shared import corrections_service
         assert not hasattr(corrections_service, "submit_correction"), (
-            "REVIEWS-MODE iteration 1 B1: corrections_service.submit_correction "
+            "corrections_service.submit_correction "
             "should NOT exist (write entry points are the client classes)."
         )
 
     def test_no_post_corrections_route(self):
         """web/api.py must NOT register a POST /api/corrections route — gating
-        happens at the client classes per REVIEWS-MODE iteration 1 B2."""
+        happens at the client classes."""
         with open("web/api.py", "r", encoding="utf-8") as f:
             src = f.read()
         import re
@@ -581,6 +570,6 @@ class TestNoFictionalSymbols:
             src,
         )
         assert not bad, (
-            "REVIEWS-MODE iteration 1 B2: POST /api/corrections route added to "
+            "POST /api/corrections route added to "
             "web/api.py — should NOT exist (gating is at the client classes)."
         )

@@ -1,13 +1,13 @@
 """Web NLI image proxy: Rosetta thumbnail fallback + Bodleian direct link.
 
-2026-09-02 (debug/oxford-fgp-image-mismatch, owner UAT): NLI's IIIF server
+NLI's IIIF server
 answered HTTP 500 for every FL id of MS heb. g.2/27 at every size while
 Rosetta still served a thumbnail of the same FL. The desktop loader already
 fell back to Rosetta (desktop/image_loader.py attempt C) and showed an image;
 the web proxy returned 404 and the browse page ended in "Image not available".
 
 The proxy helper is closure-encapsulated in ``web.api.init_api_routes``; it is
-reached through the Phase 98 test seam exactly like
+reached through the test seam exactly like
 tests/test_api_nli_breaker_integration.py does.
 """
 from __future__ import annotations

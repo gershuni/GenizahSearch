@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The scholarly transcriptions on the website's pages (editions plan section 3.4, PR 3b): the
+"""The scholarly transcriptions on the website's pages: the
 result card's labels and links, the count line, opening a hit on /browse (the edition chosen,
 its match marked on its own characters, a stale hit told), Quick View's default, copy and
 exports reading the edition, the stored rows compacted, and the deploy's promote/restore/check.
@@ -160,7 +160,7 @@ def test_the_link_is_parsed_strictly():
 
 def test_an_unplaced_hit_opens_its_edition_and_says_its_page_is_not_known():
     """A link with no page (a hit whose page could not be identified) still opens the edition
-    with its match, and the reader is told, once (Codex review of PR #18); a changed edition
+    with its match, and the reader is told, once; a changed edition
     says that instead."""
     from web.pages.browse_editions import edition_target_notice, parse_target
     unplaced = parse_target('fgp:4', '0-4', placed=False)
@@ -214,7 +214,7 @@ def test_a_changed_or_missing_edition_is_a_stale_hit(web, monkeypatch):
 def test_a_link_marks_its_span_only_while_it_holds_what_the_search_read(web):
     """The link carries a fingerprint of its matched stretch: after the sidecar and the index are
     rebuilt together the version and the index still agree, so only that fingerprint shows the
-    edition changed under the span (Codex review of PR #18). A link without one is read as
+    edition changed under the span. A link without one is read as
     before."""
     from urllib.parse import parse_qs, urlparse
     from shared.editions_search import span_fingerprint
@@ -267,14 +267,13 @@ def test_only_the_folio_the_link_arrived_for_opens_on_the_edition(web):
     resolve_target(state, page2)
     assert state.edition_target.get('resolved') is None and state.edition_target.get('scope') is None
     # The arrival folio claims it on the loop when its enrichment starts; a folio reached while it
-    # is still loading cannot, and its worker resolves nothing (Codex review of #18).
+    # is still loading cannot, and its worker resolves nothing.
     assert claim_target(state, page1) is True
     assert claim_target(state, page2) is False
     resolve_target(state, page2)
     assert state.edition_target.get('resolved') is None
     resolve_target(state, page1)
-    # The address keeps version/span on page 1 only: a reload on page 2 must not claim the edition
-    # (Codex review of PR #18).
+    # The address keeps version/span on page 1 only: a reload on page 2 must not claim the edition.
     assert on_target_folio(state, page1) is True and on_target_folio(state, page2) is False
     assert target_version_for(state, page1) == 'fgp:1'
     assert target_version_for(state, page2) is None
@@ -303,7 +302,7 @@ def test_exports_keep_what_matched_and_read_the_edition(web):
     assert {m['uid'] for m in kept['members']} == {m['uid'] for m in row['members']}
     assert all(set(m) == {'uid', 'raw_header', 'snippet', 'edition'} for m in kept['members'])
     cell = _sources_cell(kept)
-    # An edition hit with no page named keeps saying so in the export (Codex review of #18).
+    # An edition hit with no page named keeps saying so in the export.
     loose = next(r for r in _rows(web) if r.get('page_identified') is False)
     assert _compact_search_result_row(loose)[0]['page_identified'] is False
     assert 'page_identified' not in kept
@@ -321,7 +320,7 @@ def test_an_export_after_the_edition_changed_does_not_carry_its_new_text(web, mo
     """A stored row keeps its match's span and fingerprint; exported after the sidecar was
     rebuilt with other text under the same version, it exports none of that text -- the
     spreadsheet's Full Text and the JSON excerpt stay empty, a live row falls back to the text
-    it was found in (Codex review of PR #18). The JSON still writes the public fields alone."""
+    it was found in. The JSON still writes the public fields alone."""
     from shared.search_serializer import serialize_search_payload
     from web import editions_assets
     from web.export_service import _resolve_result_full_text, with_excerpts
@@ -352,7 +351,7 @@ def test_an_export_after_the_edition_changed_does_not_carry_its_new_text(web, mo
 def test_quick_view_and_copy_never_read_a_changed_edition(web, monkeypatch):
     """Quick View's text and Copy read an edition again only while it is the text the hit was
     found in; changed under the match (a restored search after a rebuild), they show the text
-    the row kept, never the new one (Codex review of PR #18)."""
+    the row kept, never the new one."""
     from web import editions_assets
     from web.pages.search_editions import edition_text
     led = next(r for r in _rows(web, sources='editions') if r['uid'] == P11)
@@ -378,8 +377,7 @@ def test_quick_view_and_copy_never_read_a_changed_edition(web, monkeypatch):
 
 def test_an_edition_link_is_read_only_for_a_reader_it_is_served_to(monkeypatch):
     """With EDITIONS_SEARCH_ENABLED=editors, an editor's /browse link opened by another reader
-    opens the manuscript as usual: no edition chosen or marked from the editions index (Codex
-    review of PR #18)."""
+    opens the manuscript as usual: no edition chosen or marked from the editions index."""
     from web import editions_assets
     from web.auth_state import GlobalAuthState
     from web.pages.browse_editions import link_target
@@ -395,7 +393,7 @@ def test_an_edition_link_is_read_only_for_a_reader_it_is_served_to(monkeypatch):
 
 def test_the_json_export_excerpt_is_the_editions_text(web):
     """A stored edition-led row has no text; the JSON export's excerpt is read from the edition
-    again, not left empty (Codex review of PR #18). A row that kept its text is left as is."""
+    again, not left empty. A row that kept its text is left as is."""
     from shared.search_serializer import serialize_search_payload
     from web.export_service import with_excerpts
     from web.export_state import _compact_search_result_row
@@ -437,7 +435,7 @@ def test_promote_restore_and_check_live(web, tmp_path):
     assert not (live / 'marker').exists() and (tmp_path / 'Editions.failed' / 'marker').exists()
     assert _build_script('--restore-previous', env=env).returncode == 1    # no .prev left
     # A first install has no .prev: its rollback sets the new generation aside, and the site
-    # serves without editions (Codex review of PR #18).
+    # serves without editions.
     assert _build_script('--set-aside-live', env=env).returncode == 0
     assert not live.exists() and (tmp_path / 'Editions.failed').is_dir()
     assert _build_script('--check-live', env=env).returncode == 1
@@ -467,7 +465,7 @@ def test_drift_is_found_when_an_input_changed(web, monkeypatch):
 
 def test_quick_view_opens_the_edition_on_the_hits_page_only():
     """Quick View's chooser and its Browse links take the edition leading a result on the
-    page the hit belongs to; Next/Previous pages browse as usual (Codex review of #18)."""
+    page the hit belongs to; Next/Previous pages browse as usual."""
     from web.pages.search_results import _hit_scope_version
     result = {'edition': {'version': 'fgp:1'}}
     adv = SimpleNamespace(hit_scope=None, volume_ie='IE11')
@@ -511,7 +509,7 @@ def test_browses_search_for_parallels_sends_the_version_on_screen():
     assert _parallels_page_text(state, translated) == 'the automatic transcription'
     # A text with no info beside it was never chosen: not trusted.
     assert _parallels_page_text(state, {'current_version_text': 'stale'}) == 'the automatic transcription'
-    # Editing: the editor's text, not the version chosen before (Codex review of #33).
+    # Editing: the editor's text, not the version chosen before.
     editing = SimpleNamespace(current_page=state.current_page, edit_mode=True, edit_text='my draft')
     assert _parallels_page_text(editing, chosen) == 'my draft'
     assert _parallels_page_text(SimpleNamespace(current_page=state.current_page, edit_mode=True, edit_text=''),
@@ -520,7 +518,7 @@ def test_browses_search_for_parallels_sends_the_version_on_screen():
 
 def test_a_restored_search_drops_a_choice_the_reader_is_no_longer_served():
     """An editor's preview restored after they lost it: its last run and its search-within
-    steps replay without the editions (Codex review of #18)."""
+    steps replay without the editions."""
     from shared.refinement import RefinementStep
     from web.pages.search_editions import drop_source_choice
     state = SimpleNamespace(last_run={'query': 'x', 'sources': 'editions'},

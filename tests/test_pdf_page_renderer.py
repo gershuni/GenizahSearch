@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Phase 99 — test contract for desktop/pdf_page_renderer.py.
+"""Test contract for desktop/pdf_page_renderer.py.
 
-Wave 0 tests (Plans 01 — synchronous, no QThread):
-  Covers: PDFIMG-01 (render), PDFIMG-02 (LRU + no-disk-cache), PDFIMG-06
-  (failure classification).
+Synchronous tests (no QThread):
+  Covers: render, LRU + no-disk-cache, failure
+  classification.
 
-Wave 1 tests (Plan 02 — PdfRenderWorker signal wiring, D-03 token echo):
-  Covers: D-03 token echo via real signal emissions, PDFIMG-06 no-crash
+PdfRenderWorker signal wiring tests (token echo):
+  Covers: token echo via real signal emissions, failure no-crash
   (failure routing to render_failed), loop continuity across bad renders,
   enqueue-after-stop drop. Uses _handle_request synchronous call idiom or
   real QThread with DirectConnection (pytest-qt-FREE — mirrors
@@ -30,7 +30,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 # ---------------------------------------------------------------------------
 # Fixture paths
@@ -73,7 +73,7 @@ def _import_renderer():
 
 
 # ---------------------------------------------------------------------------
-# PDFIMG-01: single-page render
+# Single-page render
 # ---------------------------------------------------------------------------
 
 def test_render_single_page():
@@ -93,7 +93,7 @@ def test_render_single_page():
 
 def test_only_requested_page_rendered():
     """Prove 'no bulk render': get_pixmap called exactly once when rendering
-    one page of a 3-page PDF (SC1 / PDFIMG-01 — REVIEW item 5).
+    one page of a 3-page PDF.
 
     A single output pixel is not proof; the call count is.
     """
@@ -121,7 +121,7 @@ def test_only_requested_page_rendered():
 
 def test_qimage_independent_of_pixmap():
     """The returned QImage survives after the source pixmap goes out of scope
-    (verifies the mandatory .copy() in render_page — D-01b).
+    (verifies the mandatory .copy() in render_page).
     """
     m = _import_renderer()
     import fitz
@@ -143,7 +143,7 @@ def test_qimage_independent_of_pixmap():
 
 
 # ---------------------------------------------------------------------------
-# PDFIMG-02: LRU eviction + no-disk-cache
+# LRU eviction + no-disk-cache
 # ---------------------------------------------------------------------------
 
 def test_doc_lru_evict_and_close():
@@ -184,7 +184,7 @@ def test_doc_lru_evict_and_close():
 
 def test_lru_eviction_survives_close_error():
     """A doc whose .close() raises during eviction must NOT propagate the
-    exception out of the LRU (best-effort close — REVIEW item 5 Codex LOW).
+    exception out of the LRU (best-effort close).
 
     The cache entry must still be removed and the cache state consistent.
     """
@@ -217,7 +217,7 @@ def test_lru_eviction_survives_close_error():
 
 
 def test_no_disk_cache():
-    """No file is written to disk during a render (D-06 / PDFIMG-02).
+    """No file is written to disk during a render.
 
     Spy on builtins.open write modes and assert no new file appears in a
     temp directory used as cwd.
@@ -257,7 +257,7 @@ def test_no_disk_cache():
 
 
 # ---------------------------------------------------------------------------
-# PDFIMG-06: failure classification
+# Failure classification
 # ---------------------------------------------------------------------------
 
 def test_missing_file_reason():
@@ -291,8 +291,8 @@ def test_not_pdf_reason():
 
 def test_uppercase_pdf_not_misclassified(tmp_path):
     """A path ending .PDF (uppercase) must NOT be classified as NOT_PDF
-    and must render successfully (suffix check uses .lower() — REVIEW item 5
-    Codex MEDIUM, mirrors test_mixed_case_extensions_normalized precedent).
+    and must render successfully (suffix check uses .lower();
+    mirrors test_mixed_case_extensions_normalized precedent).
     """
     m = _import_renderer()
 
@@ -331,7 +331,7 @@ def test_corrupt_reason():
 
 def test_pdf_suffix_corrupt_bytes(tmp_path):
     """A file ending .pdf whose BYTES are not valid PDF classifies as CORRUPT
-    (REVIEW item 5 — Codex edge case: suffix-pass does NOT imply openable).
+    (suffix-pass does NOT imply openable).
     """
     m = _import_renderer()
 
@@ -348,7 +348,7 @@ def test_pdf_suffix_corrupt_bytes(tmp_path):
 def test_page_out_of_range():
     """Requesting page_num=99 on a 3-page PDF classifies as PAGE_OUT_OF_RANGE.
 
-    The bounds check must fire BEFORE any get_pixmap call (D-04a).
+    The bounds check must fire BEFORE any get_pixmap call.
     """
     m = _import_renderer()
     import fitz
@@ -376,7 +376,7 @@ def test_page_num_zero():
     """page_num=0 → idx=-1 → PAGE_OUT_OF_RANGE (0 is not a valid 1-based page number).
 
     The 0 <= idx < page_count guard rejects negative indices; get_pixmap
-    must NOT be called (REVIEW item 5 — Codex edge case).
+    must NOT be called.
     """
     m = _import_renderer()
     import fitz
@@ -402,8 +402,7 @@ def test_page_num_zero():
 
 def test_failures_logged(caplog):
     """Every failure path emits exactly one log record containing the reason
-    value + detail string (the single _log_and_raise helper guarantees this —
-    REVIEW item 1).
+    value + detail string (the single _log_and_raise helper guarantees this).
 
     Tests MISSING_FILE, NOT_PDF, ENCRYPTED, CORRUPT, PAGE_OUT_OF_RANGE.
 
@@ -483,7 +482,7 @@ def test_failures_logged(caplog):
 
 
 # ---------------------------------------------------------------------------
-# D-03: token echo contract (upgraded by Plan 02 with real signal-emission asserts)
+# Token echo contract (real signal-emission asserts)
 # ---------------------------------------------------------------------------
 
 def _require_pyqt():
@@ -501,13 +500,13 @@ def _require_pyqt():
 
 
 def test_token_echoed_in_signals():
-    """UPGRADED from Plan 01 stub: verify (token, sys_id, page_num) are echoed
+    """Verify (token, sys_id, page_num) are echoed
     verbatim in render_succeeded when _handle_request is called synchronously.
 
     Uses Qt.ConnectionType.DirectConnection so the slot fires inline on the
     calling thread — pytest-qt-FREE (mirrors test_folder_walk_worker.py idiom).
 
-    D-03 latest-wins: the Phase 100 controller compares the echoed token
+    Latest-wins: the controller compares the echoed token
     against its current counter; a stale result (old token) is discarded.
     """
     _require_pyqt()
@@ -546,7 +545,7 @@ def test_token_echoed_in_signals():
 
 
 # ---------------------------------------------------------------------------
-# Plan 02 additions — worker signal tests (pytest-qt-FREE)
+# Worker signal tests (pytest-qt-FREE)
 # ---------------------------------------------------------------------------
 
 def test_worker_failure_routes_to_render_failed():
@@ -554,7 +553,7 @@ def test_worker_failure_routes_to_render_failed():
     reason=MISSING_FILE, non-empty detail; render_succeeded must NOT fire.
 
     Uses synchronous _handle_request call (thread assertion in run() only).
-    Pins PDFIMG-06 failure routing contract via PdfRenderWorker.
+    Pins the failure routing contract via PdfRenderWorker.
     """
     _require_pyqt()
     from PyQt6.QtCore import Qt
@@ -594,7 +593,7 @@ def test_worker_failure_routes_to_render_failed():
 
 
 def test_worker_survives_bad_render_and_serves_next():
-    """PDFIMG-06 no-crash + D-03 loop-continuity proof.
+    """No-crash + loop-continuity proof.
 
     Enqueues a corrupt-PDF request THEN a valid multipage request on the SAME
     worker. Uses a REAL QThread (to prove the run loop does not die after an
@@ -655,7 +654,7 @@ def test_worker_survives_bad_render_and_serves_next():
     second = emissions[1]
     assert second[0] == "succeeded", (
         f"Second emission must be render_succeeded for the valid PDF; got {second[0]!r}. "
-        "This proves the run loop survived the bad render (PDFIMG-06 no-crash)."
+        "This proves the run loop survived the bad render."
     )
     img = second[4]
     assert img is not None and not img.isNull(), (
@@ -665,7 +664,7 @@ def test_worker_survives_bad_render_and_serves_next():
 
 def test_enqueue_after_stop_dropped():
     """enqueue() after stop() must drop the request (return False) and not queue
-    work that can never emit a result. Pins REVIEW item 4 (Codex MEDIUM).
+    work that can never emit a result.
 
     The thread never needs to be started — stop() sets _stopping immediately,
     so enqueue() observes the flag and returns False.

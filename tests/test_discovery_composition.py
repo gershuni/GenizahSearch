@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Composition tests for web/discovery.py (Phase 134, plan 134-06, Task 3).
+"""Composition tests for web/discovery.py.
 
 Proves: (1) import-before-load safety (DC12/F1) -- importing web/discovery.py
 while the sidecar is NOT yet loaded (or the flag is off) still resolves
@@ -90,7 +90,7 @@ def test_import_before_load_then_load_then_query_resolves_and_version_correct(mo
     # 3. NOW load the real committed fixture (simulating a later
     # rebuild+restart) -- the ALREADY-IMPORTED module must pick this up
     # purely because its providers are lazy/call-time, not import-time.
-    # Post-136-20 the readiness contract requires the Amendment 2026-08-02
+    # The readiness contract requires the Amendment 2026-08-02
     # shape, so the fixture is materialized as an UPGRADED copy rather than
     # read in place from the committed (pre-rebuild) directory.
     ready_dir = tmp_path / "ready"
@@ -132,7 +132,7 @@ def test_query_returns_fixture_rows_and_correct_version(monkeypatch, tmp_path):
 
 
 def test_discovery_available_false_makes_every_passthrough_a_noop(monkeypatch, tmp_path):
-    """T-134-failopen: with discovery_available() False (flag off, even
+    """With discovery_available() False (flag off, even
     though the sidecar itself is fully loaded/ready), every pass-through
     must no-op to an empty/None result -- never raise, never touch the DB."""
     materialize_sidecar(tmp_path)

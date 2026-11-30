@@ -129,7 +129,7 @@ def image_fl_id(image: Dict[str, Any]) -> str:
 def text_page_for_image(image: Dict[str, Any], pages: List[Dict[str, Any]]) -> Optional[int]:
     """The position, among a fragment's text ``pages``, of the page shown in ``image``; None
     when that image has no text page (a cover, a ruler, a page with no text): its text alone
-    is shown, never every page of the fragment together (owner, 2026-11-22).
+    is shown, never every page of the fragment together.
 
     By the NLI image id when a page records the image's own; else by the page number, page n
     with the fragment's n-th image (``image['index']`` + 1), which is how Browse pairs a page

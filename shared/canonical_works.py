@@ -29,7 +29,7 @@ genuine. The two losses are a Prophets manuscript and a Bavli manuscript that
 really did carry the searched text -- irreducible for a title rule. Hence the
 contract: this DEMOTES, never deletes, and the caller must keep it optional.
 
-What it does NOT do, stated because the owner named it: it does not address
+What it does NOT do: it does not address
 SHARED QUOTATIONS -- two non-canonical manuscripts matching each other only
 because both quote the same verse. That is a different problem and this
 module makes no claim on it.

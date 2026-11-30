@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Pick from the shelf in Share a Discovery and in the comment's shelfmark reference (shelf tree
-picker plan §3.5, §6, §10.4; PR 7, web half).
+"""Pick from the shelf in Share a Discovery and in the comment's shelfmark reference.
 
 Call sites, not the picker: on test pages in a NiceGUI User simulation, each host's "Pick from the
 shelf" button is clicked with the picker replaced by a stand-in that answers one selection, and the
@@ -154,7 +153,7 @@ def test_share_a_discovery_links_the_picked_document_through_select_document(ser
 
     _run(go)
     assert OPENED == [(None, None)]                              # nothing linked yet: the libraries
-    assert WORDS == ['Select']                                   # the picker's button (handoff DX21)
+    assert WORDS == ['Select']                                   # the picker's button
     assert seen['hidden'] == [PICKED_SYS, 'T-S AS 2.2']          # doc_id_input, shelfmark_hidden
     assert f'ID: {PICKED_SYS}' in seen['labels'] and 'T-S AS 2.2' in seen['labels']
     assert SAVED['create']['document_id'] == PICKED_SYS and SAVED['create']['shelfmark'] == 'T-S AS 2.2'
@@ -274,7 +273,7 @@ def test_the_comment_gets_the_mention_and_is_not_submitted(served, monkeypatch):
     _run(go)
     assert seen['submit_enabled']                                # signed in: submitting was possible
     assert OPENED == [('990000030205171', None)]                 # opens at the commented manuscript
-    assert WORDS == ['Add shelfmark reference']                  # the host's own words (DX21)
+    assert WORDS == ['Add shelfmark reference']                  # the host's own words
     assert seen['text'] == f'See [[shelfmark:T-S AS 2.2|id:{PICKED_SYS}]] '
     assert submitted == [] and len(seen['open']) == 1            # not submitted; the dialog stays open
 

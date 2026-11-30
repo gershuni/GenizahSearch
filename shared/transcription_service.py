@@ -1,4 +1,4 @@
-"""Source-agnostic "has manual transcription" presence (SEED-022).
+"""Source-agnostic "has manual transcription" presence.
 
 A reader wants to know, on a result row, whether there is a *manual / scholarly*
 transcription OR translation to READ for a manuscript -- regardless of which
@@ -155,8 +155,8 @@ def rows_with_scholarly_transcription(
         return ScholarlyCheck(found, True)
 
     sys_ids = list(by_sys_id)
-    # Strict reads: a query that fails raises here rather than answering "no editions" (Codex
-    # review of PR #22). A sidecar that is not there, or the FGP switch off, answers empty, as
+    # Strict reads: a query that fails raises here rather than answering "no editions".
+    # A sidecar that is not there, or the FGP switch off, answers empty, as
     # the chooser shows nothing from it.
     try:
         edited = set(get_sys_ids_with_editions(sys_ids, strict=True) or ())
@@ -197,5 +197,5 @@ def rows_with_scholarly_transcription(
     if failed:
         logger.warning("Scholarly transcription check: %d manuscript(s) not checked", failed)
     # A manuscript not checked leaves its rows unanswered: the caller must not read them as
-    # having none (Codex review of PR #22).
+    # having none.
     return ScholarlyCheck(found, failed == 0)

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Browse-map utilities, shelfmark normalisation, and library-code helpers.
 
-Phase 123: Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
+Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
 genizah_core.py retains permanent same-object re-export shims so all
 existing ``from genizah_core import …`` callers continue working unchanged.
 """
@@ -107,7 +107,7 @@ LIBRARY_CODES = {
     'Goldsmith': 'Goldsmith Museum',
     'SOS': 'Separated Orthodox Society',
     'MotB': 'Museum of the Bible',
-    # Phase 53: New codes for FIST gap records
+    # New codes for FIST gap records
     'Solomon': 'Solomon Halberstam Collection',
     'Reinach': 'Reinach Collection',
     'Vatican': 'Vatican Library',
@@ -115,7 +115,7 @@ LIBRARY_CODES = {
     'CentralArch': 'Central Archives for the History of the Jewish People',
     'JCMainz': 'Jewish Community of Mainz',
     'Corwin': 'Corwin Collection',
-    # Phase 95 D-13 — My Library namespace (LOCAL sys_ids start with 97).
+    # My Library namespace (LOCAL sys_ids start with 97).
     'LOCAL': 'My Library',
 }
 
@@ -127,10 +127,10 @@ def library_codes_with_manuscripts() -> frozenset:
     so repeated calls are free.  Fail-open: if the CSV is unavailable or unreadable,
     returns the full ``frozenset(LIBRARY_CODES)`` so the filter never silently empties.
 
-    Returns a ``frozenset`` so callers cannot mutate the cached result (Codex LOW fix).
+    Returns a ``frozenset`` so callers cannot mutate the cached result.
     ``c in <frozenset>`` membership tests work identically to a regular set.
 
-    Phase 131 note: reusable by catalog/parallels/desktop — keep import-safe (no web/
+    Reusable by catalog/parallels/desktop — keep import-safe (no web/
     or desktop/ imports here).
     """
     if library_codes_with_manuscripts._cache is not None:
@@ -278,7 +278,7 @@ def get_library_display(code: str, short: bool = True, lang: str = None,
         return code
     effective_lang = lang
     if not effective_lang:        # falsy: None OR "" — matches live `lang if lang else CURRENT_LANG`
-        from genizah_core import CURRENT_LANG  # noqa: PLC0415 — intentional lazy; GUARD-01 safe
+        from genizah_core import CURRENT_LANG  # noqa: PLC0415 — intentional lazy
         effective_lang = CURRENT_LANG
     if effective_lang == 'he':
         name = LIBRARY_CODES_HE.get(code, LIBRARY_CODES.get(code, code))
@@ -403,7 +403,7 @@ def _extract_ie_from_header(full_header):
 
 def _repair_missing_ie_pages(browse_map):
     """Repair browse_map for multi-IE manuscripts where pages from non-primary IEs
-    were lost by pre-Phase-58 dedup (which deduped by p_num across IEs).
+    were lost by an earlier dedup (which deduped by p_num across IEs).
 
     Also fixes uid format for pages that were repaired with full-header uids
     (should be IE_P_FL format to match Tantivy index keys).
@@ -416,7 +416,7 @@ def _repair_missing_ie_pages(browse_map):
     if not ie_volume_map:
         return browse_map, 0
 
-    # Phase 1: Fix uid format for already-repaired pages (full-header → IE_P_FL)
+    # Step 1: Fix uid format for already-repaired pages (full-header → IE_P_FL)
     uid_fix_count = 0
     uid_re = re.compile(r'(IE\d+_P\d+_FL\d+)')
     for sid in ie_volume_map:
@@ -438,7 +438,7 @@ def _repair_missing_ie_pages(browse_map):
     if not os.path.exists(transcriptions_path):
         return browse_map, uid_fix_count
 
-    # Phase 2: Find multi-IE manuscripts with missing IEs in browse_map
+    # Step 2: Find multi-IE manuscripts with missing IEs in browse_map
     needs_repair = {}  # {sid: set of expected ie_ids not in browse_map}
     for sid, vol_info in ie_volume_map.items():
         if sid not in browse_map:
@@ -544,7 +544,7 @@ def dedupe_browse_map(browse_map):
     For single-IE manuscripts, behavior is unchanged — pages are kept as-is
     with ie_id tagged.
 
-    Also repairs browse_maps where non-primary IE pages were lost by pre-Phase-58
+    Also repairs browse_maps where non-primary IE pages were lost by an earlier
     dedup that incorrectly deduped by p_num across IEs.
     """
     # First repair any missing IE pages from Transcriptions.txt

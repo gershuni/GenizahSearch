@@ -6,7 +6,7 @@ is behaviour that depends on Qt's own semantics, and the first hand-test found
 one: the dialog opened EMPTY, because the refresh that populates it checks
 `isVisible()` and a dialog is not visible until `show()`.
 
-Owner ruling 2026-08-27, from that hand-test: the witness list belongs in a
+The witness list belongs in a
 dialog, not inline. Seventeen witnesses on the main window put long Hebrew
 labels beside a character count and a status in a space too narrow to read
 any of them.

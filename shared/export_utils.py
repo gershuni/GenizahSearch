@@ -17,7 +17,7 @@ from typing import Optional, Tuple
 # ============================================================================
 #
 # Every export this project ships quotes MiDRASH automatic transcription: the
-# search snippet, the research dossier, and (from phase 136.2) the
+# search snippet, the research dossier, and the
 # computed-identifications workbook, whose manuscript side IS that text. The
 # citation was already written out verbatim in three places --
 # `web/export_service.CREDITS_TEXT`, `shared/export_dossier._CREDITS_LINES_*`
@@ -57,16 +57,15 @@ MIDRASH_CREDIT_LINES: Tuple[str, ...] = (
 )
 
 #: The same citation as ONE inline clause, for a one-sentence page citation a
-#: reader pastes into a bibliography (the "How to cite this page" chip, owner
-#: 2026-09-04). The three rows above are right for a credits SHEET, where each
+#: reader pastes into a bibliography (the "How to cite this page" chip).
+#: The three rows above are right for a credits SHEET, where each
 #: has its own line and its own label; this is the same citation as one
 #: unlabelled clause.
 #:
-#: FULL AUTHOR LIST, by the owner's decision of 2026-09-05, who supplied this
-#: exact string. It had been abbreviated to "Stoekl Ben Ezra, D. et al." on the
-#: reasoning that a pasteable sentence has no room for seventeen names and the
-#: fuller rows sit underneath it on the sheet and in the .docx. The owner's
-#: ruling is that the thing a reader COPIES has to be the thing they can
+#: FULL AUTHOR LIST, in the exact approved string; never abbreviate it to
+#: "Stoekl Ben Ezra, D. et al.". A pasteable sentence has little room for
+#: seventeen names and the fuller rows sit underneath it on the sheet and in the
+#: .docx, but the thing a reader COPIES has to be the thing they can
 #: publish -- and someone copying from the chip is not reading the rows.
 #:
 #: Consequences, all handled at the surfaces rather than here: the Word export
@@ -89,7 +88,7 @@ MIDRASH_INLINE_CITATION: str = (
 # The site's own credit -- ONE canonical copy, for the same reason
 # ============================================================================
 #
-# Moved here from `shared/export_dossier.py` on 2026-09-04, when the printed
+# Lives here, not in `shared/export_dossier.py`, because the printed
 # reading sheet needed to credit the site and would otherwise have declared a
 # fifth site-URL constant. The site name is copy-pasted as a bare literal in
 # dozens of places and the URL had four separately-named constants; this is the
@@ -192,8 +191,8 @@ def coerce_img_page_cell(value):
 
     The Image/Page column on the main search-results sheet usually holds a
     page number (``'5'``, ``'42'``) but can also hold non-numeric folio
-    markers (``'5r'``, ``'12-14'``, ``'fol. 3v'``). Smoke verification
-    round 6 (2026-05-21): writing ``str('5')`` triggers Excel's green
+    markers (``'5r'``, ``'12-14'``, ``'fol. 3v'``). Writing ``str('5')``
+    triggers Excel's green
     "Number stored as text" warning. Return an ``int`` so Excel recognizes
     it as numeric; non-numeric values fall through to the sanitized string
     path unchanged.
@@ -258,7 +257,7 @@ def remove_highlight_markers(text: Optional[str]) -> str:
 
 
 # ============================================================================
-# Expanded context for DOCX / TXT exports (Phase 105 EXPUX-04)
+# Expanded context for DOCX / TXT exports
 # ============================================================================
 
 # DOCX/TXT show fuller matched-passage context than the ±60-char on-screen
@@ -308,7 +307,7 @@ def _matched_terms_from_hl(raw_file_hl: Optional[str]) -> list:
 def build_expanded_context(full_text: Optional[str],
                            raw_file_hl: Optional[str],
                            cap: int = EXPORT_CONTEXT_CAP) -> str:
-    """Phase 105 EXPUX-04: a wider, highlighted context window for DOCX/TXT.
+    """A wider, highlighted context window for DOCX/TXT.
 
     Recovers the matched term(s) from ``raw_file_hl`` (text between ``*``
     markers), locates the first occurrence in ``full_text``, builds a window of
@@ -360,14 +359,14 @@ def build_expanded_context(full_text: Optional[str],
 
 
 # ============================================================================
-# Rich-text snippet rendering (Phase 94 D-14)
+# Rich-text snippet rendering
 # ============================================================================
 
 def build_rich_snippet_cell(text, sanitize_fn=None):
     """Render snippet text with ``*``-bracketed highlights as openpyxl rich text.
 
-    Phase 94 D-14: extracted from desktop's ``write_rich_cell`` inner helper at
-    ``genizah_app.py:18000`` so web's main-sheet Snippet column can adopt the
+    Extracted from desktop's ``write_rich_cell`` inner helper so web's
+    main-sheet Snippet column can adopt the
     same red+bold highlight rendering. Both apps consume this helper
     identically; the sanitize callback lets desktop pass its
     ``self._sanitize_for_excel`` and web pass the module-level
@@ -387,9 +386,9 @@ def build_rich_snippet_cell(text, sanitize_fn=None):
         - Empty string ``''`` when text is empty / None.
 
     Sub-sheets (Manuscripts, Bibliography) should NOT use this helper —
-    Phase 94 D-14 limits rich-text to the main-sheet Snippet column only.
+    Rich text is limited to the main-sheet Snippet column only.
 
-    Sanitize-first ordering (T-94-01 mitigation): the sanitize callback
+    Sanitize-first ordering: the sanitize callback
     runs BEFORE the ``*``-split so that formula-injection prefix
     (``"'="`` for ``'='``-leading text) is preserved into the first split
     part rather than getting interleaved with highlight markers.

@@ -1,14 +1,14 @@
-"""Regressions for the three Codex findings on PR #333 (2026-09-02).
+"""Regressions for three review findings.
 
-P1 `shared/fgp_service.py` — the text-match demotion validated *some* whole-doc
+`shared/fgp_service.py` — the text-match demotion validated *some* whole-doc
 edition instead of the one that would be displayed, so a long unrelated row could
 still win while a short related one satisfied the gate.
 
-P2 `desktop/result_dialog.py` — the search phrase for the `must_contain` policy
+`desktop/result_dialog.py` — the search phrase for the `must_contain` policy
 was scraped from text that already carried the reader's own `*...*` annotation
 markers, so a manual note could be taken for the search hit.
 
-P2 `desktop/viewers.py` — after the Oxford->NLI auto-fallback the credit label
+`desktop/viewers.py` — after the Oxford->NLI auto-fallback the credit label
 still read the Bodleian, under an NLI image.
 """
 from __future__ import annotations
@@ -111,7 +111,7 @@ class TestDesktopCreditFollowsTheDisplayedImage:
     def test_viewer_keeps_both_credits_and_swaps_them(self):
         src = _read("desktop/viewers.py")
         assert "def _apply_attribution_for_source(self):" in src
-        # NLI's credit from the shared rule (the catalogue's, else NLI's manifest's: owner, 2026-11-23)
+        # NLI's credit from the shared rule (the catalogue's, else NLI's manifest's)
         assert "self._attr_nli = nli_image_credit(meta)" in src
         # called on load, on the auto-fallback, and on the manual switch
         assert src.count("self._apply_attribution_for_source()") >= 3

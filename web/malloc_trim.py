@@ -1,7 +1,6 @@
 """Periodic glibc ``malloc_trim(0)`` — return dead allocator high-water to the OS.
 
-Why this exists (2026-07-08 attribution, see docs/OPEN_ISSUES.md web-memory
-addendum): the web process's RSS ratchets up under traffic because per-request
+Why this exists: the web process's RSS ratchets up under traffic because per-request
 transient churn (browse renders, IIIF manifest JSON, search full_text
 hydration) is freed back to the allocator but never returned to the kernel —
 smaps showed ~12 GB across ~300 arena-class anon regions while live Python
@@ -10,10 +9,10 @@ walks every glibc arena and MADV_DONTNEEDs free pages, directly attacking that
 retention. It does NOT reclaim partially-occupied pymalloc arenas or non-glibc
 native allocations, so the daily restart timer remains the backstop.
 
-Design (Codex pre-flight + code review, _tmp/codex-tier2-critique-2026-07-08.md):
+Design:
 - Started ONLY from ``app.on_startup`` (never at import) to avoid duplicate
   threads under dev reload / test collection; the module-level singleton is
-  guarded by a lock (code-review MEDIUM: unlocked check-then-set raced).
+  guarded by a lock (an unlocked check-then-set raced).
 - Plain daemon thread, not an asyncio task: the trim call can take tens of ms
   walking arenas; ctypes releases the GIL during the call, and a thread is
   immune to event-loop stalls.
@@ -230,8 +229,8 @@ _trimmer_lock = threading.Lock()
 def start_malloc_trim_from_env() -> Optional[MallocTrimmer]:
     """app.on_startup hook: create, start, and register the singleton trimmer.
 
-    Idempotent AND thread-safe (module lock guards the check-then-set — Codex
-    code-review MEDIUM). Never raises — a failure to start degrades to a log
+    Idempotent AND thread-safe (module lock guards the check-then-set).
+    Never raises — a failure to start degrades to a log
     line, the app runs as before.
     """
     global _trimmer

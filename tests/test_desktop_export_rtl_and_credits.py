@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Desktop exports: the full MiDRASH citation, and Hebrew Word files that
-read right to left from the right margin (owner, 2026-10-17).
+read right to left from the right margin.
 
 * `GenizahGUI._get_credit_header` -- the credit block on the desktop's Word,
   text and CSV exports and the Composition Search workbook -- was a short

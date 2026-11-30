@@ -412,9 +412,9 @@ a.nicegui-link[style*="--primary-600"] { color: var(--primary-700) !important; }
     color: var(--text-primary) !important;
 }
 
-/* R2-10: Candidate table (joins-candidate-table) dark-mode — mirrors q-card/q-menu pattern.
+/* Candidate table (joins-candidate-table) dark-mode — mirrors q-card/q-menu pattern.
    Uses CSS vars only (no hardcoded hex) so light/parchment/dark stay consistent.
-   The Browse bibliographies (FJMS, Ktiv) too: they were white in the dark theme (owner, 2026-11-23). */
+   The Browse bibliographies (FJMS, Ktiv) too: they were white in the dark theme. */
 [data-theme="dark"] .joins-candidate-table,
 [data-theme="dark"] .joins-candidate-table .q-table__container,
 [data-theme="dark"] .joins-candidate-table .q-table__card,
@@ -607,12 +607,12 @@ body {
 /* The main sidebar's content has no padding of its own (NiceGUI gives a drawer 16px a side):
    the rows and the footer set their own, and the 64px icon rail keeps its width for the icons. */
 .gs-main-drawer.nicegui-drawer { padding: 0 !important; }
-/* The list (web/main.py, owner 2026-11-05): no section titles, rows close together. A
+/* The list (web/main.py): no section titles, rows close together. A
    NiceGUI column puts 1rem between its children; the rows set their own spacing. */
 .nav-list { gap: 0 !important; padding: 2px 0 8px; align-items: stretch !important; }
 .nav-rail-row { justify-content: flex-end; padding: 2px 8px 2px; }
 /* The sidebar is at the screen's left in both languages, so its button sits at the sidebar's
-   right edge, beside the page, in both: in Hebrew "end" is the left (owner, 2026-11-05). */
+   right edge, beside the page, in both: in Hebrew "end" is the left. */
 [dir="rtl"] .q-drawer:not(.q-drawer--mini) .nav-rail-row { justify-content: flex-start; }
 .nav-separator { margin: 6px 16px !important; }
 
@@ -673,7 +673,7 @@ body {
    badges and footer hidden (`nav-mini-hide`), each icon named by its tooltip, which
    shows only while the rail is on (NAV_MINI_BODY_CLASS on <body>). Not Quasar's
    `q-mini-drawer-hide`: Quasar also hides that in the phone's overlay drawer, which is
-   never a rail, and the labels went with it (2026-11-05). */
+   never a rail, and the labels went with it. */
 .q-drawer--mini .nav-mini-hide { display: none !important; }
 /* The phone's overlay drawer is never a rail: no button to make it one. */
 .q-drawer--mobile .nav-rail-row { display: none; }
@@ -690,8 +690,8 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     margin-top: auto;
 }
 
-/* The "How to cite" chip -- replaces the global citation FOOTER (owner,
-   2026-09-04). Small, floating, always visible, bottom-start where the footer
+/* The "How to cite" chip -- replaces the global citation FOOTER.
+   Small, floating, always visible, bottom-start where the footer
    band used to be. z-index is set inline at 2000, matching the footer it
    replaces: above page content, and below Quasar's dialogs at 6000 so a dialog
    is never covered by a citation chip. */
@@ -718,7 +718,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     white-space: nowrap;
 }
 .citation-chip-panel {
-  /* The full 17-author MiDRASH citation (owner, 2026-09-05) takes a site
+  /* The full 17-author MiDRASH citation takes a site
      citation from ~3 rendered lines to ~6, and a manuscript page shows TWO
      citations. Nothing here bounded the panel before -- it relied on Quasar's
      own default `.q-menu` viewport clamp, which is real but undocumented and
@@ -1199,7 +1199,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     from { opacity: 0; max-height: 0; }
     to { opacity: 1; max-height: 500px; }
 }
-/* The expanded result (owner's mockup, 2026-10-22): the full text in the
+/* The expanded result: the full text in the
    snippet's place, a 150px thumbnail beside it, one line of actions under
    them. On a phone the thumbnail drops under the text at 56px. */
 .result-inline-expand { border-top: 0 !important; margin-top: 2px !important; padding-top: 0 !important; }
@@ -1321,7 +1321,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 /* Header mobile adjustments */
 @media (max-width: 640px) {
     .app-header { padding: 0 8px !important; }
-    /* No server status dot on a phone (owner, 2026-11-23): its room goes to the bar's buttons */
+    /* No server status dot on a phone: its room goes to the bar's buttons */
     .app-header .status-indicator { display: none !important; }
     .app-header .auth-buttons { gap: 4px !important; }
     .app-header .auth-buttons .q-btn {
@@ -1334,16 +1334,16 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     /* Hide logo text on mobile - only show icon */
     .header-logo-text { display: none !important; }
 }
-/* The theme button while the bar has room for it (owner, 2026-11-23: missing at half a screen's width,
+/* The theme button while the bar has room for it (missing at half a screen's width,
    with room to spare): from 370px, measured with the status dot gone on a phone (above); under that the
    buttons met. The sidebar's theme switcher stays reachable from the menu. */
 @media (max-width: 369.98px) {
     .theme-btn-header { display: none !important; }
 }
 
-/* The header's go-to box (web/main.py::render_header_center, 2026-11-04). The field sits in the
-   header while it has room, and narrows with the bar; with under 150px for it (owner,
-   2026-11-11: it used to give way at a fixed 1023px, and on a phone always, with room to spare)
+/* The header's go-to box (web/main.py::render_header_center). The field sits in the
+   header while it has room, and narrows with the bar; with under 150px for it
+   (it used to give way at a fixed 1023px, and on a phone always, with room to spare)
    the search button shows instead, and opens the field across the whole header bar while the row
    carries .is-open (set and cleared in the browser). The room is the search group's own width: the
    group takes the bar's free space and is a size container, and the rules that show the field
@@ -1364,7 +1364,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 /* Open (the button pressed, or "/"): the search group itself covers the bar, and the field fills
    it. The group, not the field, is placed: browsers that gave a size container layout
-   containment (Codex, round 3: Safari 16-18.3, Chrome 105-128, Firefox 110-132) made it the
+   containment (Safari 16-18.3, Chrome 105-128, Firefox 110-132) made it the
    containing block of a placed field, which then opened inside the narrow group. The group's own
    containing block is the header in every one. A bar widened while open stays open until closed. */
 .header-search.is-open {
@@ -1375,7 +1375,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 .header-search.is-open .header-search-close { display: inline-flex !important; }
 .header-search.is-open .header-search-toggle { display: none !important; }
 /* The field in the bar: at least 150px of room for it. Its width is today's (24vw, 220-320px) or the
-   room, if less. Beside the shelf button (2026-11-23: out of the field; the group has .has-shelf while
+   room, if less. Beside the shelf button (out of the field; the group has .has-shelf while
    the shelf tree is served) the button takes 50px of the room: its 34 and the row's gap, 16 (the field
    shows above 640px only). */
 @container header-search (min-width: 150px) {
@@ -1395,7 +1395,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     .app-header .header-search-toggle { min-width: 36px !important; padding: 4px !important; }
     .app-header > .header-search { min-width: 36px; }
     .app-header > .header-search.has-shelf { min-width: 76px; }  /* and the shelf button */
-    /* A phone has the button only, whatever the room (owner, 2026-11-23: the field crowded the bar
+    /* A phone has the button only, whatever the room (the field crowded the bar
        on Browse, which has a lookup box of its own), and the shelf button beside it; open, the field
        covers the bar as at every width. */
     .app-header .header-search:not(.is-open) .header-search-toggle { display: inline-flex !important; }
@@ -1403,12 +1403,12 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 /* The logo text gives its room to the go-to box below 826px: there the two no longer fit side by
    side in the widest header measured (Hebrew, signed out, What's New; the box at 150px), and the
-   box is the one readers use (owner, 2026-11-11). The logo link's clip below still hides the
+   box is the one readers use. The logo link's clip below still hides the
    text in a header wider than that. */
 @media (max-width: 825px) {
     .header-logo-text { display: none !important; }
 }
-/* Above 640px the header is one row too (owner's screenshot, 2026-11-11). Its three groups
+/* Above 640px the header is one row too. Its three groups
    were wrap rows there, and from 641px until they fit (about 700px, in either language) each
    group wrapped inside itself: the menu over the logo, "?" on a second line, all of it hanging
    over the page under the 64px bar. A browser zoomed to 200% on a 1360px window is 680px wide.
@@ -1444,8 +1444,8 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     }
 }
 
-/* Mobile drawer - CSS only, hide on phones/tablets. Up to 899px since
-   2026-11-23 (1023px from 2026-10-22): a portrait tablet gets the overlay
+/* Mobile drawer - CSS only, hide on phones/tablets. Up to 899px:
+   a portrait tablet gets the overlay
    drawer, so the content keeps the width; from 900px the sidebar pushes the
    page. The drawer's own breakpoint prop in web/main.py says the same: this
    rule, left at 1023px, slid the pushing sidebar over the page at 900-1023px. */
@@ -1460,7 +1460,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 
 /* The sidebar as an overlay (under its breakpoint, web/main.py: 899px) lies under the 64px header, not over
-   it, so the header's menu button, which opens and closes it, stays in sight (owner, 2026-11-23: it covered
+   it, so the header's menu button, which opens and closes it, stays in sight (it covered
    the button). Quasar puts the overlay at z-index 3000 and its backdrop at 2999, the header at 2000. */
 .q-layout:has(.q-drawer--mobile > .gs-main-drawer) .q-header { z-index: 3001; }
 .q-drawer--mobile:has(> .gs-main-drawer),
@@ -1761,8 +1761,8 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 
 /* discovery surfaces — ONE block serving BOTH the browse-page panel and the
-   corpus-wide findings page (Phase 136, plan 136-10, PANEL-01 / PANEL-02 /
-   NOVEL-01). Sources: the validated sketches in
+   corpus-wide findings page.
+   Sources: the validated sketches in
    .claude/skills/sketch-findings-genizahsearch/references/
    discovery-panel-layout.md § "CSS Patterns" and findings-page.md
    § "CSS Patterns".
@@ -1783,7 +1783,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
       Both surfaces render LTR and RTL; physical properties break RTL.
    2. The relation chip stays VISUALLY NEUTRAL. Colour-coding it by relation
       kind reintroduces per-tier confidence styling through the back door,
-      which is exactly what D-24 prohibits. There is NO confidence scale on
+      which is exactly what the design rules prohibit. There is NO confidence scale on
       either surface and no per-tier chip rule exists anywhere in this file.
 
    Phone-first: comparable surfaces on this site run ~68% mobile, so the
@@ -1813,7 +1813,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 
 /* ---- panel: a bucket that must NOT read as an identification ----
-   D-13e keeps "Also shares text with" as a distinct third disclosure level
+   This keeps "Also shares text with" as a distinct third disclosure level
    and requires it be explicitly never presented as an identification:
    tinted summary, inset inline-start rule, italic qualifier.
    Contrast — text-primary on bg-tertiary: light 13.35, parchment 13.28,
@@ -1857,7 +1857,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 [dir="rtl"] .gs-discovery .disc[open] > summary::before { transform: rotate(-90deg); }
 
 /* ---- panel: work chips in the manuscript pane ----
-   D-13h requires NAMED works rather than a bare count, so these carry real
+   This requires NAMED works rather than a bare count, so these carry real
    titles and must stay legible in both states.
    `.here`  — a work present on THIS folio: solid border + tinted fill.
    `.gated` — a work reachable only behind the screening toggle.
@@ -1868,15 +1868,15 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
    border and the recessed fill still carry the distinction.
    Contrast — .chip.here text-primary on bg-active: light 13.89,
    parchment 13.09, dark 8.87. */
-/* ---- the entry control's LAUNCH HIGHLIGHT (owner, 2026-08-07) ----
+/* ---- the entry control's LAUNCH HIGHLIGHT ----
    The panel arrives on a browse toolbar already carrying seven controls, every
    one of them `flat dense` — so the one new surface in the release looked
    exactly like the six things a reader already knows how to ignore. This gives
    it a border and a tint until the reader opens it once.
 
    PRESENTATIONAL ONLY. It marks the CONTROL as new; it says nothing about the
-   matches behind it, and there is no per-tier or per-confidence rule here (D-24
-   forbids confidence styling on this surface, and a "look at this" treatment
+   matches behind it, and there is no per-tier or per-confidence rule here (the design rules
+   forbid confidence styling on this surface, and a "look at this" treatment
    keyed on findings would be exactly that through the back door).
 
    `--accent-gold` deliberately, NOT `--primary-600`: the green primary is the
@@ -2039,8 +2039,8 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 
 /* ---- findings page: the mode strip ----
-   Phase 137's saved judgments and Phase 138's leads ship VISIBLE but inert
-   and phase-tagged, so those phases add a tab rather than a page. */
+   Saved judgments and leads ship VISIBLE but inert
+   and tagged for later, so each adds a tab rather than a page. */
 .gs-discovery .mode.future {
     opacity: .55;
     cursor: not-allowed;
@@ -2090,7 +2090,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
         row-gap: 4px;
     }
     /* The two grouped-row affordances get a full-width target, which is the
-       phone-sized fix the owner asked for on the preview. */
+       phone-sized fix. */
     .gs-discovery .gs-findings-row-expander,
     .gs-discovery .gs-findings-row-preview-toggle {
         width: 100%;
@@ -2099,7 +2099,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 
 /* ---- findings page: "How to read this page" is BODY TEXT, not a footnote ----
-   Owner, 2026-08-06: the text inside "How to read this page" was too small.
+   The text inside "How to read this page" was too small.
 
    The panel holds the page's honesty-critical prose — the recall disclaimer, the
    candidacy sub-line, the checked-source list, the staleness warning and the
@@ -2107,7 +2107,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
    for a note sitting BESIDE a row and the wrong size for four paragraphs a reader
    has deliberately opened in order to read. Prose set at footnote size is prose
    that gets skipped, which is the same failure the collapse was introduced to
-   fix — the owner's earlier verdict was that this text read like a draft, so
+   fix — this text once read like a draft, so
    nobody read it.
 
    Scoped to the panel's own class, so `.dnote` keeps its 11px everywhere else
@@ -2125,11 +2125,11 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     line-height: 1.55;
 }
 
-/* ---- findings row: text-vs-text disclosure (excerpt-v1, 2026-08-13) ----
+/* ---- findings row: text-vs-text disclosure (excerpt-v1) ----
    Two panes, even weight (the validated discovery-panel layout: 1fr/1fr wide,
    stacking on narrow screens). The highlight `-hl` is ONE rule for every row,
    pane, relation kind, band and novelty status — a per-anything variant of it
-   is exactly the styling D-24 prohibits (see the hard rules at the top of this
+   is exactly the styling the design rules prohibit (see the hard rules at the top of this
    block). Every directional property is logical; scroll is confined to each
    pane's own text box. Tokens only — the parchment/dark themes restyle these
    through the variables, never through a second rule set. */
@@ -2169,7 +2169,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 /* The matched-word mark wears the SITE'S match voice — the same amber
    gradient as `.highlight-match` on /parallels — because the first cut used
    --bg-active, which on the light theme is #ecfdf5 on a #f8fafc pane:
-   invisible (owner report, 2026-08-13). Still ONE rule for every row. */
+   invisible. Still ONE rule for every row. */
 .gs-discovery .gs-findings-row-excerpt-hl {
     background: linear-gradient(120deg, #fef08a 0%, #fde047 100%);
     border-radius: 3px;
@@ -2183,7 +2183,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 /* JA {...} Hebrew-word marks: content colored, braces removed by the
    renderer. Language markup carried by the source text -- one rule for every
-   row, so it stays clear of D-24 exactly the way the highlight does. */
+   row, so it stays clear of the design rules exactly the way the highlight does. */
 .gs-discovery .gs-findings-row-excerpt-heb {
     color: var(--primary-700);
     font-weight: 600;
@@ -2194,7 +2194,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 /* end discovery
    ------------------------------------------------------------------------
-   The discovery block's CLOSING marker, added 2026-09-04.
+   The discovery block's CLOSING marker.
 
    `tests/test_discovery_display_strings.discovery_css_block()` used to slice
    from the opening `/* discovery` comment to END OF FILE, which was accurate
@@ -2210,7 +2210,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
    above.
    ------------------------------------------------------------------------ */
 
-/* The one-time "New" on /search (web/components/new_mark.py, owner 2026-11-18), in the
+/* The one-time "New" on /search (web/components/new_mark.py), in the
    dictionaries switch's amber (.blau-switch.new): the mode list's frame, the Catalog item in
    its open list, and the Fuzzy search switch in Title mode. */
 .q-field--outlined.gs-new-highlight .q-field__control:before { border: 2px solid #f59e0b; }
@@ -2225,7 +2225,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 [data-theme="dark"] .q-checkbox.gs-new-highlight { color: #fcd34d; background: rgba(245, 158, 11, 0.16); }
 
 /* ==========================================================================
-   Dismiss controls  (owner, 2026-09-04: the closing X was unclear)
+   Dismiss controls  (the closing X was unclear)
    ==========================================================================
    Every dismiss X on the site was `flat dense size=xs` plus `opacity-50`,
    which produced a ~20px, half-transparent glyph that readers did not
@@ -2268,7 +2268,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 /* ==========================================================================
    Print / "Save as PDF"
    ==========================================================================
-   Owner request, 2026-09-04, scoped to the Browse reading view: a scholar
+   Scoped to the Browse reading view: a scholar
    wants the transcription on paper (or as a PDF via the browser's own print
    dialog), not a screenshot of an app.
 
@@ -2456,7 +2456,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 .print-only { display: none; }
 
 /* An image credit whose image could not be shown (manuscript_viewer.js sets `hidden`): no image, no
-   credit (owner, 2026-11-23). Quick View's; Browse's VIEWER_STYLES carry the same rule. A flex row's
+   credit. Quick View's; Browse's VIEWER_STYLES carry the same rule. A flex row's
    display beats the attribute's own, hence !important. */
 .browse-image-credit[hidden] { display: none !important; }
 
@@ -2476,7 +2476,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 
 
 /* ========================================================================
-   Phone layout (owner, 2026-10-22): a more compact layout on phones
+   Phone layout: a more compact layout on phones
    ========================================================================
    Below 640px the pages were the desktop layout stacked. Measured at 390x844
    before this: the English header wrapped out of its 64px bar, /search left
@@ -2506,7 +2506,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     .app-header { gap: 4px; }
     .app-header > .nicegui-row:not(.header-search) { min-width: 0; }
 }
-/* Signed in, the header shows the account icon alone (owner, 2026-11-05); the name heads
+/* Signed in, the header shows the account icon alone; the name heads
    its menu. */
 .auth-account-btn .q-icon { font-size: 1.75rem; }
 .auth-menu-name { padding: 10px 16px 4px; font-weight: 600; color: var(--text-primary); }
@@ -2566,9 +2566,9 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 
 /* The corner group holds the density toggle, Filter Results (.results-filter-btn) and the
-   Export menu (.results-export-btn) at every width (owner, 2026-11-18). Under 1024px the count,
+   Export menu (.results-export-btn) at every width. Under 1024px the count,
    Reset filters and the filter chips wrap onto as many lines as they need,
-   never off-screen to the side (owner, 2026-11-16: a reader must see that the
+   never off-screen to the side (a reader must see that the
    list is filtered). On a phone the count has the first line and Reset filters
    with the chips start the next (.results-chip-break). */
 @media (max-width: 1023px) {
@@ -2599,21 +2599,21 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 
 /* The result filter chips (web/pages/search.py::_style_filter_chip): compact
    pills, more room before the label than around the chevron, the same in
-   Hebrew and English (logical sides). Owner, 2026-11-16. */
+   Hebrew and English (logical sides). */
 .results-header .q-btn.filter-chip {
     min-height: 28px !important; padding-block: 0 !important;
     padding-inline: 12px 6px !important; font-size: 13px; line-height: 1.2;
 }
 .q-btn.filter-chip .q-btn__content { flex-wrap: nowrap; }
 /* An off chip (outline, no Quasar colour) takes the theme's secondary text colour, its
-   outline with it: Quasar's fixed grey-8 read as disabled on the dark theme (owner, 2026-11-16),
+   outline with it: Quasar's fixed grey-8 read as disabled on the dark theme,
    and its !important colour class cannot be overridden from here. */
 .q-btn.filter-chip-off { color: var(--text-secondary); }
 /* The same for every other on/off button (web/components/toggle_button.py): Advanced Options,
-   Search only in..., the row-density toggle, the criteria sections (owner, 2026-11-18). */
+   Search only in..., the row-density toggle, the criteria sections. */
 .q-btn.btn-off { color: var(--text-secondary); }
 
-/* A search of one kind of transcription only (owner, 2026-11-18; web/pages/search_editions.py):
+/* A search of one kind of transcription only (web/pages/search_editions.py):
    the Transcriptions selector, while not on All, is framed and tinted in the primary colour,
    and the results carry a notice saying so. The tint is an image over the theme's own field
    colour (whose rules are !important); the text keeps the theme's colour, bold. */
@@ -2639,11 +2639,11 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 
 /* A filter chip that is not available yet (or Reset filters while no filter
    is on) takes no space at any width: the chips close up rather than leave
-   holes between them (owner's chip design, 2026-11-16). */
+   holes between them. */
 .tb-hidden { display: none !important; }
 
 /* ========================================================================
-   Wide screens (the owner's screen-size table, 2026-10-22)
+   Wide screens
    ======================================================================== */
 @media (min-width: 1440px) {
     .main-content > .max-w-7xl { max-width: 1600px !important; }
@@ -2651,7 +2651,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 
 /* ========================================================================
-   Quick view (owner's mockups, 2026-10-22)
+   Quick view
    ======================================================================== */
 
 .adv-scroll .q-scrollarea__content { width: 100%; min-width: 0; box-sizing: border-box; }
@@ -2706,7 +2706,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 
 /* ========================================================================
-   Search at every width (owner's mockups, 2026-10-22)
+   Search at every width
    ======================================================================== */
 
 /* The form is one row: the field headings stay in the tree for screen
@@ -2731,7 +2731,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 }
 /* Phone: the box takes its own line at the card's width. Its 320px minimum was
    wider than the card's inside below ~370px, so the box, and the Hebrew keys
-   under it (web/hebrew_keyboard.py), ran off the card's right edge (2026-11-15). */
+   under it (web/hebrew_keyboard.py), ran off the card's right edge. */
 @media (max-width: 640px) {
     .search-main-row > .min-w-80 { min-width: 0 !important; flex-basis: 100%; }
 }
@@ -2782,8 +2782,8 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
    joins) sits above the builder and the candidates, each at the full width.
    The pane's inline style (web/pages/joins_lab.py) makes it a 380px sticky
    column with its own scroll; a 390px phone left 10px to the builder, whose
-   controls spilled across the pane while the page scrolled under it (owner's
-   screenshots, 2026-10-22). Only !important reaches an inline style. The
+   controls spilled across the pane while the page scrolled under it.
+   Only !important reaches an inline style. The
    transcription keeps a bounded scroll of its own so the builder stays
    within reach. */
 @media (max-width: 1023px) {
@@ -2802,7 +2802,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
        zoom figure goes and the folio counter never wraps. The bar itself
        still wraps: its two groups need about 290px, which a 360px phone
        has and a 320px phone has not, where the zoom group takes a second
-       row with each button whole and reachable (Codex on #439: with
+       row with each button whole and reachable (with
        wrapping off, the trailing buttons were clipped by the hidden body
        overflow). */
     .anchor-controls-bar { padding: 4px !important; gap: 2px !important; }
@@ -2821,7 +2821,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     .compare-panes > .nicegui-column:first-child { border-width: 0 !important; }
 }
 
-/* Compare on a phone (owner, 2026-10-23). The window's job is "anchor vs
+/* Compare on a phone. The window's job is "anchor vs
    candidate", and once its panes stack each pane is a head, an image capped
    at 40vh and the whole transcription, so the candidate's image sat several
    screens below the anchor's and the two were never on the screen together.
@@ -2872,14 +2872,14 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     /* A phone up to 640px wide on its side (640x360, 568x320) matched the
        phone block above as well, which stacked the panes, so with the image
        cap sized for one pane beside the other the two images were taller
-       than the screen together (Codex on #444). Side by side here too, two
+       than the screen together. Side by side here too, two
        312px panes (basis 0, as the desktop's flex-1: a 50% basis plus the
        row's 1rem gap wrapped), and the cap holds. Later in the file than
        the phone rule, at the same specificity, so this one wins. */
     .compare-panes > .nicegui-column { flex: 1 1 0% !important; min-width: 0; }
 }
 
-/* Joins Lab anchor strip (owner, 2026-10-23). Under 1024px the anchor pane
+/* Joins Lab anchor strip. Under 1024px the anchor pane
    stacks above the candidates and scrolls away with them; once it has left
    the screen, this strip keeps the anchor's thumbnail and shelfmark under the
    header, and a tap scrolls back up. web/static/js/joins_lab_anchor_strip.js
@@ -2927,8 +2927,8 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
     .lists-item-actions { flex-direction: row !important; flex: 1 1 100%; order: 10; gap: 0 !important; }
 }
 
-/* The Blau dictionary companion on /browse (docs/plans/BLAU_DICTIONARY_PLAN.md
-   §6.2; web/components/blau_panel.py draws it, web/static/js/blau_lookup.js
+/* The Blau dictionary companion on /browse (
+   web/components/blau_panel.py draws it, web/static/js/blau_lookup.js
    opens it). EVERY rule is scoped under `.gs-blau`, as the discovery block
    is, because the class names inside are generic.
    Phone-first: the base is a sheet at the foot of the screen; from 1024px the
@@ -3006,7 +3006,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 .gs-blau .automatic-note {
     font-size: 0.75rem; line-height: 1.4; color: var(--text-secondary, #475569); padding: 2px 0 0;
 }
-/* What the dictionary records, on every panel (owner, 2026-11-04). */
+/* What the dictionary records, on every panel. */
 .gs-blau .disclaimer {
     font-size: 0.75rem; line-height: 1.4; color: var(--text-muted, #64748b);
     padding: 2px 0 6px; border-bottom: 1px dashed var(--border-light, #e2e8f0); margin-bottom: 2px;
@@ -3111,7 +3111,7 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
    it, underlined so it reads as a link; beats the theme's `[data-theme] a`. */
 .gs-blau .credit a { color: inherit; text-decoration: underline; text-decoration-style: dotted; display: block; }
 .blau-hint { color: var(--text-muted, #64748b); }
-/* The switch's tooltip: what pressing it does, and under it the look-up key (owner, 2026-11-05). */
+/* The switch's tooltip: what pressing it does, and under it the look-up key. */
 .blau-switch-tip .blau-key-hint { margin-top: 3px; font-size: 0.75rem; opacity: 0.85; }
 /* D or M tapped: the next click looks up, and the pointer says so over the text. */
 html.blau-armed [data-blau-pane] { cursor: help; }
@@ -3124,7 +3124,7 @@ html.blau-armed [data-blau-pane] { cursor: help; }
     font-size: 0.9rem; font-weight: 600; line-height: 1.4;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
-/* One tab per dictionary (owner, 2026-11-04; plan D12), between the head and the scrolling
+/* One tab per dictionary, between the head and the scrolling
    body, so a long entry never hides the other tab. A tab with nothing for the word is greyed. */
 .gs-blau .dict-tabs {
     flex: none; padding-inline: 8px; border-bottom: 1px solid var(--border-light, #e2e8f0);
@@ -3144,7 +3144,7 @@ html.blau-armed [data-blau-pane] { cursor: help; }
     color: var(--text-secondary, #475569); text-decoration: none;
 }
 .gs-blau .dict-source:hover { text-decoration: underline; }
-/* Lane's Lexicon (docs/plans/ARABIC_DICTIONARY_LAYER_PLAN.md phase B, D12;
+/* Lane's Lexicon (
    web/components/lane_panel.py). It reuses the card, entry, sense and credit rules above;
    these are only what Lane adds: the title, the reading chips, the English text. */
 .gs-blau .lane-section, .gs-blau .lane-none { padding-top: 2px; }
@@ -3234,7 +3234,7 @@ html.blau-armed [data-blau-pane] { cursor: help; }
 .gs-blau .blau-expression .place .form-text { font-size: 0.85rem; }
 .gs-blau .blau-expression .place .under { font-size: 0.78rem; color: var(--text-secondary, #475569); }
 .gs-blau .blau-expression .place .locator { font-size: 0.72rem; color: var(--text-muted, #64748b); }
-/* The reader's switch in the version row (owner, 2026-11-04): the letters עع (blau_panel.GLYPH_SVG)
+/* The reader's switch in the version row: the letters עع (blau_panel.GLYPH_SVG)
    and, from 640px, its label; on a phone the letters alone, in a round button. Highlighted until
    this visitor first turns it on (.new: "New!" in the label, a dot on a phone), tinted while the
    lookup is on (.active). Amber for new, so a new switch never looks switched on. */

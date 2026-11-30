@@ -274,7 +274,7 @@ def test_build_refuses_to_overwrite(inputs, generation):
 
 def test_the_meta_records_the_inputs_as_they_were_before_the_build_read_them(tmp_path):
     """A sidecar replaced while the build reads (the desktop's sidecar update) must leave the
-    generation stale against the new file, never stamped with it (Codex review of PR #25)."""
+    generation stale against the new file, never stamped with it."""
     from shared.editions_indexer import file_fingerprint
     fgp, pgp, bm = str(tmp_path / "fgp.db"), str(tmp_path / "pgp.db"), str(tmp_path / "bm.pkl")
     make_fgp(fgp)

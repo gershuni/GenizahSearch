@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The owner's review of the desktop shelf picker (2026-11-21): "Select all in <node>" reads right
+"""The desktop shelf picker: "Select all in <node>" reads right
 in Hebrew when the node's name is Latin (the name isolated, the count outside it), and the Hebrew
 for what is chosen says "marked" (מסומנים), not "lads" (בחורים).
 

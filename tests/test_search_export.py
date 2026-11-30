@@ -3,9 +3,9 @@
 
 Part 1 made Export write every kept result, not the 500 loaded; 28,000 results then froze
 the window for a minute. Above EXPORT_IN_BACKGROUND rows the file is now built on a worker
-from a snapshot of the window, with progress and Cancel (owner ruling D5), the index install
+from a snapshot of the window, with progress and Cancel, the index install
 waits for it, and the saved message says how many rows were written. While the table is
-sorted by a column, the whole list is written in that order (owner ruling D4).
+sorted by a column, the whole list is written in that order.
 """
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ def test_a_small_export_is_built_at_once(window, monkeypatch, tmp_path):  # noqa
 
 
 def test_the_build_reads_a_snapshot_not_the_window(window, monkeypatch, tmp_path):  # noqa: F811 (the imported fixture)
-    """Codex F2 on the plan: New or another search while the file is built changes nothing in it."""
+    """New or another search while the file is built changes nothing in it."""
     monkeypatch.setattr(genizah_app, "EXPORT_IN_BACKGROUND", 10)
     w, out, shown = _export(window, monkeypatch, tmp_path, 300)
     gate = _gated_build(monkeypatch)
@@ -115,7 +115,7 @@ def _gated_build(monkeypatch):
 
 
 def test_a_sorted_table_exports_the_whole_list_in_its_order(window, monkeypatch, tmp_path):  # noqa: F811 (the imported fixture)
-    """D4: sorted by Shelfmark, the whole list is written in the table's sort, not the
+    """Sorted by Shelfmark, the whole list is written in the table's sort, not the
     loaded rows sorted and the rest after them. The test metadata names result i
     "T-S <last three digits>", so 1,200 results sort by i % 1000."""
     w, out, shown = _export(window, monkeypatch, tmp_path, 1200)
@@ -136,7 +136,7 @@ def test_export_order_is_stable_in_both_directions():
 
 
 def test_the_xlsx_steps_once_per_row_local_rows_too():
-    """Codex on #151: LOCAL rows never reach meta_resolver, so a LOCAL-only xlsx
+    """LOCAL rows never reach meta_resolver, so a LOCAL-only xlsx
     reported no progress and ignored Cancel. The builder steps once per result."""
     rows = [{'display': {'source': 'LOCAL', 'id': f'97{i:08d}', 'shelfmark': f'doc {i}'},
              'uid': f'97{i:08d}_1', 'snippet': 'word'} for i in range(3)]
@@ -147,7 +147,7 @@ def test_the_xlsx_steps_once_per_row_local_rows_too():
 
 
 def test_cancel_pressed_after_the_last_row_still_cancels():
-    """Codex round 2 on #151: Cancel pressed while the workbook is saved, after the last
+    """Cancel pressed while the workbook is saved, after the last
     row's step, must not save the file."""
     job = se.ExportJob(fmt='xlsx', results=[], selected=False, meta={}, lang='en')
     thread = se.ExportThread(lambda j, progress, cancelled: (thread.request_cancel(), b'file')[1], job)
@@ -159,7 +159,7 @@ def test_cancel_pressed_after_the_last_row_still_cancels():
 
 
 def test_the_sub_sheets_heed_cancel():
-    """Codex round 3 on #151: after the last main-sheet row, the Manuscripts and
+    """After the last main-sheet row, the Manuscripts and
     Bibliography sheets look each manuscript up; Cancel must stop that too."""
     job = se.ExportJob(fmt='xlsx', results=[], selected=False, meta={}, lang='en')
     step = job.tracker(cancelled=lambda: True)

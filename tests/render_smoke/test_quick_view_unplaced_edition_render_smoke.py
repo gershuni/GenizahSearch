@@ -3,7 +3,7 @@
 
 Such a hit claims the page Quick View opens on (web/pages/search_results.py::_hit_scope_version): its edition
 is shown there, chosen in the version chooser, though the page filter leaves it out, and the actions read the
-text on screen. Find Parallels searched the page's automatic text instead (Codex review of #33).
+text on screen. Find Parallels searched the page's automatic text instead.
 
 Drives the real dialog over the stubs of test_quick_view_without_automatic_text_render_smoke.py: T-S NS 243.146
 page 2 has an automatic text, and its one FGP edition is on folio 1r, so the page filter leaves it out on page 2.
@@ -65,8 +65,7 @@ def test_quick_view_shows_the_edition_and_find_parallels_searches_it():
 
 
 def test_find_parallels_while_editing_sends_the_editors_text():
-    """Edit mode: the textarea's text as typed, not the page Edit started from (Codex review of
-    #33)."""
+    """Edit mode: the textarea's text as typed, not the page Edit started from."""
     async def driver(user):
         await user.open(PAGE)
         await _wait_until(lambda: _edition_shown(user) and _button(user, 'Edit'))

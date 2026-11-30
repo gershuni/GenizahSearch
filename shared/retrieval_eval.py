@@ -24,8 +24,8 @@ Three things this enforces that a plain metrics function would not:
 
 3. STRATA ARE DECLARED, NOT DISCOVERED. Per-stratum results are computed for
    strata named up front, because a headline that passes while a subgroup
-   fails is a failure mode this project has already shipped once (CERT-01:
-   0.9382 weighted, 0.471 in one stratum, one work causing 45% of error).
+   fails is a failure mode this project has already shipped once:
+   0.9382 weighted, 0.471 in one stratum, one work causing 45% of error.
 """
 from __future__ import annotations
 
@@ -191,7 +191,7 @@ class EvalLedger:
     def _holdout_keys(self, entry_type: str) -> set:
         """Keys of holdout entries of one type ('reservation' or 'record').
 
-        The key includes query_set (external review, Codex #2): keyed on
+        The key includes query_set: keyed on
         (method, policy_id) alone, scoring the FGP holdout would have locked
         the SAME configs out of the witness holdout -- one shared ledger
         could not execute the pre-registered two-instrument plan.
@@ -203,7 +203,7 @@ class EvalLedger:
 
     def reserve(self, *, method: str, policy_id: str, split: str,
                 query_set: str) -> Optional[dict]:
-        """Durable pre-run reservation (external review, Codex #1).
+        """Durable pre-run reservation.
 
         The defect this closes: the runner used to evaluate and write the
         outcome dump BEFORE the ledger got a chance to refuse, so a duplicate

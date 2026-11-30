@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 REQ-7 + REQ-8: My Library tab registration and badge tests.
+"""My Library tab registration and badge tests.
 
 These tests are headless-safe: they use QApplication but avoid any GUI
 rendering that requires a display. Tests that can only run with a real Qt
@@ -29,7 +29,7 @@ pytestmark = [
 ),
     # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI
     # run segfaults after thousands of NiceGUI/asyncio tests
-    # share the process (2026-08-21).
+    # share the process.
     pytest.mark.gui,
 ]
 
@@ -60,13 +60,13 @@ def _make_mock_indexer(folders=None):
         "pending_deletes_recovered": 0,
         "pending_inserts_recovered": 0,
     }
-    # Phase 97 R-01: MyLibraryTab.__init__ calls start_recovery_probe() and, if it
+    # MyLibraryTab.__init__ calls start_recovery_probe() and, if it
     # returns a non-empty list, shows a MODAL recovery dialog (mb.exec()) that
     # blocks forever headless and pops a real dialog on a display. A bare
     # MagicMock returns a truthy auto-mock here, so this MUST be stubbed to [] —
     # otherwise every tab-construction test hangs / interrupts the user.
     m.start_recovery_probe.return_value = []
-    # Phase 96 fix-1/fix-2: new method returns prior scan status for the tree.
+    # New method returns prior scan status for the tree.
     m.get_file_status_for_folder.return_value = {}
     return m
 
@@ -85,17 +85,17 @@ def _make_mock_parent(searcher=None):
 # ---------------------------------------------------------------------------
 
 def test_my_library_tab_has_required_classes():
-    """Verify MyLibraryTab and LocalIndexerWorker are importable (REQ-8)."""
+    """Verify MyLibraryTab and LocalIndexerWorker are importable."""
     from desktop.my_library_tab import MyLibraryTab, LocalIndexerWorker  # noqa: F401
     assert MyLibraryTab is not None
     assert LocalIndexerWorker is not None
 
 
 def test_my_library_tab_has_folder_list_widget():
-    """REQ-8 + D-16: My Library tab has QListWidget, Add/Remove, progress bar,
+    """My Library tab has QListWidget, Add/Remove, progress bar,
     Refresh button, and a unified QTreeWidget (3 columns: Filename|Pages|Status).
 
-    Phase 96 bug #1 fix: the old per-file status QTableWidget was replaced by
+    The old per-file status QTableWidget was replaced by
     _UnifiedFileTreeWidget (a QTreeWidget subclass) that merges opt-out
     checkboxes with Pages + Status columns into a single tree. The test is
     updated to assert a QTreeWidget with 3 columns instead of a QTableWidget.
@@ -130,7 +130,7 @@ def test_my_library_tab_has_folder_list_widget():
     # Progress bar
     assert tab.findChild(QProgressBar) is not None, "Missing QProgressBar"
 
-    # Phase 96 bug #1: unified QTreeWidget replaces old QTableWidget.
+    # Unified QTreeWidget replaces old QTableWidget.
     # Three columns: Filename (with tri-state checkbox) | Pages | Status.
     tree = tab.findChild(QTreeWidget)
     assert tree is not None, "Missing QTreeWidget (unified file tree)"
@@ -140,7 +140,7 @@ def test_my_library_tab_has_folder_list_widget():
 
 
 def test_my_library_tab_registered():
-    """REQ-8: MyLibraryTab exists and is importable (used by genizah_app.py).
+    """MyLibraryTab exists and is importable (used by genizah_app.py).
 
     The genizah_app.py tab registration is tested by the import + attribute
     check in test_task2_genizah_app_registration below (avoids launching a full
@@ -151,7 +151,7 @@ def test_my_library_tab_registered():
 
 
 def test_task2_genizah_app_registration():
-    """REQ-8: verify genizah_app.py imports MyLibraryTab and registers it as 7th tab.
+    """Verify genizah_app.py imports MyLibraryTab and registers it as 7th tab.
 
     AST-level check (no import of genizah_app which would trigger heavy startup).
     """
@@ -174,7 +174,7 @@ def test_task2_genizah_app_registration():
 
 
 def test_reload_local_indexes_called_after_worker_finished():
-    """HIGH-1: _on_worker_finished calls search_engine.reload_local_indexes()."""
+    """_on_worker_finished calls search_engine.reload_local_indexes()."""
     from desktop.my_library_tab import MyLibraryTab
 
     mock_searcher = mock.MagicMock()
@@ -197,7 +197,7 @@ def test_reload_local_indexes_called_after_worker_finished():
 
 
 def test_reload_local_indexes_called_after_remove_folder():
-    """HIGH-1: _on_remove_folder_clicked calls search_engine.reload_local_indexes()."""
+    """_on_remove_folder_clicked calls search_engine.reload_local_indexes()."""
     from desktop.my_library_tab import MyLibraryTab
 
     mock_searcher = mock.MagicMock()
@@ -239,7 +239,7 @@ def test_reload_local_indexes_called_after_remove_folder():
 
 
 def test_reload_local_indexes_called_at_startup_recovery():
-    """HIGH-1: _on_startup_recovery_completed calls search_engine.reload_local_indexes()."""
+    """_on_startup_recovery_completed calls search_engine.reload_local_indexes()."""
     from desktop.my_library_tab import MyLibraryTab
 
     mock_searcher = mock.MagicMock()
@@ -260,7 +260,7 @@ def test_reload_local_indexes_called_at_startup_recovery():
 
 
 def test_reload_local_indexes_called_on_rebuild_lab():
-    """HIGH-1: _on_rebuild_lab_completed calls search_engine.reload_local_indexes()."""
+    """_on_rebuild_lab_completed calls search_engine.reload_local_indexes()."""
     from desktop.my_library_tab import MyLibraryTab
 
     mock_searcher = mock.MagicMock()
@@ -280,7 +280,7 @@ def test_reload_local_indexes_called_on_rebuild_lab():
 
 
 def test_refresh_then_search_in_same_session_returns_local_hits():
-    """HIGH-1 end-to-end wiring: after worker finishes, search_engine.reload_local_indexes()
+    """End-to-end wiring: after worker finishes, search_engine.reload_local_indexes()
     is called so the engine's searcher is updated (mocked)."""
     from desktop.my_library_tab import MyLibraryTab
 
@@ -305,7 +305,7 @@ def test_refresh_then_search_in_same_session_returns_local_hits():
 
 
 def test_delete_then_search_no_local_hits():
-    """HIGH-1 delete regression: after remove_folder, reload_local_indexes() is called
+    """Delete regression: after remove_folder, reload_local_indexes() is called
     so deleted LOCAL docs disappear from live search (mocked)."""
     from desktop.my_library_tab import MyLibraryTab
     from PyQt6.QtWidgets import QMessageBox as _QMB
@@ -345,7 +345,7 @@ def test_delete_then_search_no_local_hits():
 
 
 def test_refresh_completion_always_shows_status_message():
-    """B2 feedback: _on_worker_finished ALWAYS calls _show_status_message,
+    """_on_worker_finished ALWAYS calls _show_status_message,
     even when zero files were re-indexed (the zero-work case that previously
     gave no visible feedback to the user)."""
     from desktop.my_library_tab import MyLibraryTab
@@ -376,7 +376,7 @@ def test_refresh_completion_always_shows_status_message():
 
 
 def test_refresh_completion_message_includes_counts():
-    """B2 feedback: status message includes re-indexed and up-to-date counts."""
+    """Status message includes re-indexed and up-to-date counts."""
     from desktop.my_library_tab import MyLibraryTab
 
     parent = _make_mock_parent()
@@ -616,7 +616,7 @@ def test_my_library_tab_tr_keys_have_hebrew_translations():
     keys = set(pattern.findall(source))
 
     # Some keys like "OK", "Cancel", "Remove", "Refresh" exist from other
-    # tabs — only the Phase-95-specific ones are new.
+    # tabs — only the My Library-specific ones are new.
     phase95_keys = {
         "My Library",
         "Indexed folders:",

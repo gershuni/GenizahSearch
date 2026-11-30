@@ -28,8 +28,7 @@ What ``normalize_ja`` drops, and why:
   Arabic letters are separators. A form's key is its Hebrew-letter words joined by one
   space, so ``חיט(ה̈)`` keys as ``חיטה`` and ``לא אבד`` as ``לא אבד``.
 
-``normalize_arabic`` is the Arabic-script counterpart for ``arabic_spelling`` (phase 3 of
-``docs/plans/BLAU_DICTIONARY_PLAN.md``): NFKC (which folds the presentation forms the site
+``normalize_arabic`` is the Arabic-script counterpart for ``arabic_spelling``: NFKC (which folds the presentation forms the site
 maps by hand), marks dropped, tatweel dropped, hamza-carrying alefs folded to bare alef.
 
 ``candidate_stems`` is the phase-2 heuristic for a clicked corpus word: the word itself,
@@ -248,7 +247,7 @@ def lexical_key(text: str) -> str:
     return normalize_ja(text.translate(_ARABIC_TO_JA))
 
 
-# Phase-2 heuristic (docs/plans/BLAU_DICTIONARY_PLAN.md, §6.3). Order matters: the
+# Order matters: the
 # candidates are tried first to last, so the unpeeled word always comes first. The suffixes
 # are spelled with medial letters because they are peeled AFTER normalize_ja folded the finals.
 CONJUNCTIONS = ("ו", "פ")

@@ -37,7 +37,7 @@ LOGGER = logging.getLogger(__name__)
 def _resolve_list_item_count(list_id: str, lists_mgr, counts: Optional[Dict[int, int]]) -> int:
     """Resolve item count with correct legacy-fallback semantics.
 
-    Phase 92.2 Reviews MUST-FIX 1: None means 'no batched result available —
+    None means 'no batched result available —
     use legacy per-list fetch'. An empty dict means 'batched result was empty
     (zero items for this user) — return 0 WITHOUT triggering the legacy fallback'.
 
@@ -46,7 +46,7 @@ def _resolve_list_item_count(list_id: str, lists_mgr, counts: Optional[Dict[int,
         lists_mgr: UserListsManager (used only for legacy fallback when counts is None)
         counts: None -> legacy fallback; {} -> valid empty batched result; {id: n} -> use value
 
-    W3 (2026-06-23): the recent system list's items live in recent_items, NOT
+    The recent system list's items live in recent_items, NOT
     list_items, so the batched get_list_item_counts_for_user RPC never counts them
     (the list is absent from `counts` -> counts.get(...,0) == 0 -> a stale "(0)"
     badge even when the list is full). The recent list must ALWAYS resolve through
@@ -91,9 +91,9 @@ def create_project_tree(
         selected_list_id: Currently selected list ID (for highlighting)
         on_refresh: Callback to refresh the entire UI after changes
         data: Optional pre-fetched data dict. When provided, avoids a second
-              lists_mgr.data fetch (Reviews Round-2 HIGH-2 Path A — baseline
+              lists_mgr.data fetch (avoids baseline
               contamination fix). When None, falls back to lists_mgr.data.
-              Plan 92.2-02 Task 6 extends the contract with `counts` on top.
+              The contract also takes `counts` on top.
     """
     container.clear()
 
@@ -102,9 +102,9 @@ def create_project_tree(
             ui.label(tr('Lists manager not available')).classes('text-red-500')
         return
 
-    # Reviews Round-2 HIGH-2 Path A: when caller threads `data`, use it directly;
+    # When caller threads `data`, use it directly;
     # when None, fall back to existing lists_mgr.data fetch (preserves backward
-    # compatibility for any non-/lists caller that ships before Plan 92.2-02).
+    # compatibility for any non-/lists caller that does not pass `data`).
     if data is None:
         data = lists_mgr.data
     projects = data.get('projects', {})
@@ -356,10 +356,10 @@ def _render_list_item(
     """Render a single list item.
 
     Args:
-        data: Pre-fetched lists_mgr.data dict threaded from caller (Phase 92.2 D-FANOUT-01).
+        data: Pre-fetched lists_mgr.data dict threaded from caller.
               When provided, passed to get_list_display_color() so it need not call
               lists_mgr.data again internally.
-        counts: Batched item counts dict threaded from caller (Phase 92.2 D-FANOUT-02).
+        counts: Batched item counts dict threaded from caller.
                 None = use legacy per-list fallback; {} = valid empty result; {id:n} = value.
                 Passed to _resolve_list_item_count() which owns the None-vs-{} semantics.
     """
@@ -386,7 +386,7 @@ def _render_list_item(
     else:
         color = parent_color or '#999'
 
-    # Get item count via helper that owns None-vs-{} semantics (Phase 92.2 Reviews MUST-FIX 1)
+    # Get item count via helper that owns None-vs-{} semantics
     count = _resolve_list_item_count(list_id, lists_mgr, counts)
 
     # Item container

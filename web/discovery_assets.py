@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Authoritative asset-state source for the Discovery Data Spine (Phase 134,
-DATA-07/DATA-08). Modeled 1:1 on the Phase-133-hardened ``web/atlas_assets.py``
-(its structure survived 4 Codex hardening rounds) -- mirror it, don't reinvent.
+"""Authoritative asset-state source for the Discovery Data Spine. Modeled 1:1 on
+the hardened ``web/atlas_assets.py`` -- mirror it, don't reinvent.
 
 This module is the SINGLE source of truth for two questions the rest of the
 web app asks about the discovery sidecar:
@@ -10,9 +9,9 @@ web app asks about the discovery sidecar:
   2. "What sidecar am I reading right now?"    -> ``discovery_db_path()`` /
      ``discovery_sidecar_version()`` / ``discovery_meta(key)``
 
-Structural note (mirrors atlas HIGH-1): the sidecar lives in repo-root
+Structural note (as in the atlas loader): the sidecar lives in repo-root
 ``discovery_data/`` -- OUTSIDE ``web/static/`` -- so it can NEVER be served
-through the public ``/static`` mount. This phase (134-05) ships NO discovery
+through the public ``/static`` mount. This module ships NO discovery
 route/UI at all; the sidecar is read ONLY through this module's own read-only
 sqlite3 connection, never exposed as raw bytes to any HTTP surface.
 
@@ -30,9 +29,9 @@ Fail-closed validation matrix (docs/specs/discovery-sidecar-schema-v1.md is
 the frozen contract this validates against): the sidecar is resolved by the
 EXACT ``asset_basename`` named in ``manifest.json`` -- a sibling ``*.db`` file
 that is NOT that exact name is deliberately IGNORED (rollback-safe: a
-rollback that leaves an old sibling behind is never picked up, T-134-rollback).
+rollback that leaves an old sibling behind is never picked up).
 ANY of the following leaves the state ``ready=False`` with no traceback
-escaping the loader (T-134-tamper / T-134-failopen):
+escaping the loader:
   - the named file is absent (only a stale sibling present, or nothing at all)
   - the manifest's ``content_hash`` does not match the actual sidecar bytes
   - ``PRAGMA integrity_check`` does not return ``'ok'`` (corrupt/malformed DB)
@@ -40,7 +39,7 @@ escaping the loader (T-134-tamper / T-134-failopen):
     (reject-incompatible)
   - ``meta.audience`` is anything other than the single value this PUBLIC
     loader is allowed to serve -- private, missing, empty or unrecognised all
-    fail closed identically (Phase 136, plan 136-20; VIS-01). This is a second,
+    fail closed identically. This is a second,
     INDEPENDENT gate on the CONTENT of whatever the manifest selected: the
     manifest says WHICH file, the audience says what that file is allowed to
     be. Without it the public/private exclusion would be procedural (a
@@ -50,7 +49,6 @@ escaping the loader (T-134-tamper / T-134-failopen):
   - any required COLUMN is missing from a table that IS present -- a subset
     check per ``_REQUIRED_COLUMNS``, because a partially-built asset can carry
     every required table and still be missing a column a read path needs
-    (Phase 136, plan 136-20)
   - a release-contract expected row count does not match the actual count
   - a ``confidence_band``/``claim_type`` value falls outside the frozen enum
     vocab for its family (a cheap startup spot-check; the FULL 8-invariant
@@ -74,15 +72,15 @@ from web.feature_flags import DISCOVERY_ENABLED
 
 logger = logging.getLogger(__name__)
 
-# Repo-root discovery_data/ -- deliberately OUTSIDE web/static/ (mirrors atlas
-# HIGH-1). Computed as the parent of this file's directory (web/) -> repo
+# Repo-root discovery_data/ -- deliberately OUTSIDE web/static/ (as in the atlas
+# loader). Computed as the parent of this file's directory (web/) -> repo
 # root -> discovery_data/.
 _DEFAULT_DISCOVERY_DATA_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "discovery_data",
 )
 
-# DEV/CI-ONLY directory override (Phase 136, findings browser-actionability CI
+# DEV/CI-ONLY directory override (findings browser-actionability CI
 # gate). The repo's real `discovery_data/` is gitignored, so a CI runner has no
 # sidecar and every discovery surface hides cleanly -- which is correct, and
 # also makes it impossible to drive the findings page in a real browser on CI.
@@ -116,7 +114,7 @@ MANIFEST_FILENAME = "manifest.json"
 # field. A future incompatible schema bump mints a new string constant here
 # (reject-incompatible, never a silent int comparison).
 #
-# RETAIN DECISION (Phase 136, plan 136-20): the Amendment 2026-08-02 rebuild
+# WHY THE MARKER IS NOT BUMPED: the schema-amendment rebuild
 # does NOT bump this marker. Three reasons, recorded here so a later reader
 # never mistakes the non-bump for an oversight:
 #
@@ -139,19 +137,18 @@ MANIFEST_FILENAME = "manifest.json"
 # query.
 _EXPECTED_SCHEMA_VERSION = "discovery-v1"
 
-# The VIS-01 audience boundary (Phase 136, plan 136-20;
-# docs/specs/discovery-sidecar-schema-v1.md § Amendment 2026-08-02 (C1)).
+# The audience boundary (docs/specs/discovery-sidecar-schema-v1.md).
 # A CLOSED module-level enum, deliberately not an inline literal comparison:
 # `meta.audience` is written `private` by the private build and `public` by the
 # public-projection step, and THIS loader -- the one every publicly reachable
 # route resolves through -- may serve exactly one of them.
 #
-# Belt and braces, deliberately. The deploy (plan 136-13) points production's
+# Belt and braces, deliberately. The deploy points production's
 # manifest.json at the PUBLIC projection and keeps the private database off the
 # web box entirely, so this check should never fire in a correct deployment. It
 # exists because "never fires in a correct deployment" is exactly the property
 # that stops being true under a rushed rollback or a mistyped path, and because
-# VIS-01's exclusion is supposed to be STRUCTURAL rather than procedural. A
+# the public/private exclusion is supposed to be STRUCTURAL rather than procedural. A
 # control that only works when everyone is careful is a procedure, not a
 # control.
 _AUDIENCES = frozenset({"public", "private"})
@@ -159,7 +156,7 @@ _PUBLIC_LOADER_AUDIENCE = "public"
 
 # Required tables (docs/specs/discovery-sidecar-schema-v1.md SS1) -- the full
 # two-table claim model + its supporting tables, plus the two tables the
-# Amendment 2026-08-02 (B) adds.
+# schema amendment adds.
 _REQUIRED_TABLES = frozenset({
     "works",
     "discovery_claim",
@@ -168,13 +165,13 @@ _REQUIRED_TABLES = frozenset({
     "witness_unit_members",
     "meta",
     "band_precision",
-    # Amendment 2026-08-02 (B), Phase 136 plan 136-20.
+    # Tables the schema amendment adds.
     "discovery_identification",
     "manuscript_display",
 })
 
-# Required COLUMNS, per table (Amendment 2026-08-02). `_REQUIRED_TABLES` only
-# proves a table is PRESENT; this phase also adds columns to tables that already
+# Required COLUMNS, per table. `_REQUIRED_TABLES` only
+# proves a table is PRESENT; the amendment also adds columns to tables that already
 # existed, so an audience-public asset with both new tables and correct row
 # counts but a missing `coverage_ppm` or `novelty_status` would otherwise pass
 # readiness, expose the nav entry, and fail on the first query that touched it
@@ -185,7 +182,7 @@ _REQUIRED_TABLES = frozenset({
 # rejected).
 #
 # ADDING A COLUMN TO THE CONTRACT MEANS ADDING IT HERE. The source of truth is
-# docs/specs/discovery-sidecar-schema-v1.md § Amendment 2026-08-02 -- sections
+# docs/specs/discovery-sidecar-schema-v1.md -- sections
 # (A) (evidence/works additions), (B) (the two new tables' DDL), (C)
 # (`works.genre`, an EXISTING column the amendment populates and constrains) and
 # (F) (`discovery_routing_audit.demoted_work_id`, made contractual by the
@@ -219,7 +216,7 @@ _REQUIRED_COLUMNS: Dict[str, frozenset] = {
         "page_count",
         "max_coverage_ppm",
         "relation_kind",
-        #: ⟨PROMOTED 2026-08-12 -- C-track step 3c⟩ Also listed in
+        #: Also listed in
         #: `_AMENDMENT_2026_08_12_COLUMNS` below, where it is marker-CONDITIONAL.
         #: It is required UNCONDITIONALLY here because three read paths now
         #: SELECT it unconditionally (the claims query, the manuscript-pane
@@ -262,7 +259,7 @@ _REQUIRED_META_KEYS = frozenset({
     "expected_rows_works",
     "expected_rows_units",
     "frame_content_hash",
-    # Amendment 2026-08-02 (C1) -- the two new tables need the same
+    # The two new tables need the same
     # release-contract validation as claims/evidence/works/units.
     "expected_rows_discovery_identification",
     "expected_rows_manuscript_display",
@@ -274,13 +271,13 @@ _RELEASE_CONTRACT_COUNTS = (
     ("expected_rows_evidence", "discovery_evidence"),
     ("expected_rows_works", "works"),
     ("expected_rows_units", "witness_units"),
-    # Amendment 2026-08-02 (C1) -- fed through the SAME count loop below, no
+    # Fed through the SAME count loop below, no
     # new mechanism.
     ("expected_rows_discovery_identification", "discovery_identification"),
     ("expected_rows_manuscript_display", "manuscript_display"),
 )
 
-# CD batch / schema Amendment 2026-08-12 (U). The amendment is ADDITIVE with
+# The later schema amendment is ADDITIVE with
 # NO schema_version bump, so these requirements are CONDITIONAL on the
 # amendment's own unconditional marker key, `meta.locus_schema_version`: an
 # asset that carries the marker owes every table, column and count below (a
@@ -297,7 +294,7 @@ _AMENDMENT_2026_08_12_TABLES = frozenset({
     "discovery_curated_quoter",
     "discovery_stratum_membership",
     "discovery_withholding",
-    "discovery_region_band",  # Amendment 2026-08-13 (V)
+    "discovery_region_band",
 })
 _AMENDMENT_2026_08_12_COLUMNS: Dict[str, frozenset] = {
     "discovery_identification": frozenset({"routing_reason", "rendered_relation"}),
@@ -398,7 +395,7 @@ _AMENDMENT_EXCERPT_COLUMNS: Dict[str, frozenset] = {
         "attribution",
         "n_spans",
         "text_layer",
-        # round 2 (2026-08-13): word-level parallel-highlight intervals
+        # word-level parallel-highlight intervals
         # (JSON, char offsets into the span pieces) + the JA brace-markup flag.
         "frag_hl",
         "work_hl",
@@ -427,10 +424,10 @@ _AMENDMENT_EXCERPT_META_KEYS = frozenset({
 # invariant enforced by the sidecar-verify script (kept in the private
 # repository) at build time.
 _CLAIM_TYPES = frozenset({"direct_witness", "quotes_this_work", "shared_text"})
-# v1-read-compat window (Codex #8): the track1_direct top band accepts BOTH the
+# v1-read-compat window: the track1_direct top band accepts BOTH the
 # v1 stored key `expert_verified` (the live v1 asset + the v1 fixture) AND its
 # v2 rename `high_confidence_algorithmic`. Do NOT drop `expert_verified` until
-# the v2 manifest is live (135-08) -- a built v2 asset carries only the v2 key
+# the v2 manifest is live -- a built v2 asset carries only the v2 key
 # (the offline verifier's no-mixed-enum-state check enforces that), while this
 # runtime spot-check accepts whichever key the currently-loaded asset uses.
 _CONFIDENCE_BANDS_BY_SOURCE: Dict[str, frozenset] = {
@@ -470,8 +467,8 @@ class _LoaderRefusal(Exception):
     filename, a SQLite error -- may carry sensitive
     content. The standing rule is that such content must never reach a log.
 
-    Patching the individual interpolations was not enough: Codex code review
-    round 2A found the class still open through two paths nobody had listed --
+    Patching the individual interpolations was not enough: the class was still open
+    through two paths nobody had listed --
     ``int(expected)`` raising ``invalid literal for int() with base 10: '<raw
     artifact value>'``, and ``FileNotFoundError`` naming a path built from the
     manifest's own ``asset_basename``. Neither is an interpolation, so neither
@@ -497,7 +494,7 @@ def _resolve_versioned_db() -> Tuple[str, dict]:
     """Resolve the EXACT ``asset_basename``-named sidecar path from
     ``manifest.json``. Sibling ``*.db`` files in ``DISCOVERY_DATA_DIR`` are
     deliberately IGNORED -- only the manifest-named file is ever considered
-    (rollback-safe, T-134-rollback). Returns ``(db_path, manifest_dict)``;
+    (rollback-safe). Returns ``(db_path, manifest_dict)``;
     raises on any malformed/missing manifest (caught by the caller's
     fail-closed wrapper).
     """
@@ -596,7 +593,7 @@ def load_discovery_state() -> bool:
                 "found value withheld) -- reject-incompatible"
             )
 
-        # The VIS-01 audience boundary (plan 136-20). Same reject-incompatible
+        # The audience boundary. Same reject-incompatible
         # idiom as the schema_version check directly above -- fail closed on
         # private, missing, empty or unrecognised alike, so the DEFAULT is
         # closed and an artifact that says nothing about its audience is never
@@ -605,7 +602,7 @@ def load_discovery_state() -> bool:
         # The raw value is deliberately NEVER interpolated into the message:
         # this loader may be looking at an artifact it has just decided not to
         # trust, and the reason is fully expressible without echoing any of its
-        # content (T-136-20-05).
+        # content.
         audience = meta.get("audience")
         if audience != _PUBLIC_LOADER_AUDIENCE:
             if audience in _AUDIENCES:
@@ -618,7 +615,7 @@ def load_discovery_state() -> bool:
                 "enum -- fail-closed default, never treated as public"
             )
 
-        # CD batch (Amendment 2026-08-12 (U)): the marker key decides whether
+        # The marker key decides whether
         # this asset owes the batch's tables, columns and counts. The marker's
         # VALUE is untrusted artifact content and is never interpolated;
         # presence alone discriminates.
@@ -711,7 +708,7 @@ def load_discovery_state() -> bool:
         if missing_tables:
             raise _LoaderRefusal(f"missing required table(s): {sorted(missing_tables)}")
 
-        # Required COLUMNS (Amendment 2026-08-02). A SUBSET check per table via
+        # Required COLUMNS. A SUBSET check per table via
         # PRAGMA table_info -- an unexpected extra column is NOT a failure. The
         # table names come from the fixed `_REQUIRED_COLUMNS` allowlist above
         # (plus the fixed amendment allowlist when the marker is present),

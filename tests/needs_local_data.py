@@ -48,12 +48,12 @@ CI_UNCOLLECTED = (
     "test_local_optout_persistence.py",
     "test_recovery_scan_runs_cleanup.py",
     "test_disk_headroom.py",
-    # Phase 108 Join Lab widget construction smoke tests (QWidget build).
+    # Join Lab widget construction smoke tests (QWidget build).
     "test_join_workbench_construct.py",
-    # Phase 100 PdfImageController + PdfRenderWorker QThread.
+    # PdfImageController + PdfRenderWorker QThread.
     "test_pdf_image_controller.py",
     "test_pdf_page_renderer.py",
-    # Phase 97.2 discard_run / Tantivy-failure short-circuit -- Linux-only
+    # discard_run / Tantivy-failure short-circuit -- Linux-only
     # failure mode but skipping uniformly keeps the conftest simple.
     "test_phase_97_2_sqlite_vs_tantivy_consistency.py",
 )
@@ -129,11 +129,10 @@ TESTS = {
 # checkout, 2026-11-24. They stay listed so the gap is visible and
 # `fold_lane_timings.py --skips` does not report them again; making one run (or
 # deleting it) is its own change, after which it moves to TESTS.
-# 2026-11-24: the index tests now find the index where the apps do (tests/real_index.py),
+# The index tests now find the index where the apps do (tests/real_index.py),
 # and the research tree's two modules were copied into the main checkout from the retired
-# one; those moved to TESTS. 2026-11-25: the Responsa benchmarks, skipped while Responsa
-# searches over a common word were too slow, run again (the issue is fixed) and moved to
-# TESTS. None is left. 2026-11-29 (v11.5.0): the FIST export check of the `meta` table, whose
+# one; those moved to TESTS, as did the Responsa benchmarks once searches over a common
+# word were fast enough. Only the FIST export check of the `meta` table is left, whose
 # export_meta table the development machine's FIST.db does not have either.
 RUNS_NOWHERE: dict = {
     "tests/test_export_fist_synthetic.py::TestNonAlmaTablesUnchanged::test_table_has_no_synthetic_alma[meta]":

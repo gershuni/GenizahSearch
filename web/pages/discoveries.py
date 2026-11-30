@@ -193,7 +193,7 @@ def resolve_shelfmark(doc_id: str, shelfmark: str = None) -> tuple:
 
 def picked_document(selection: dict) -> tuple:
     """A shelf picker's choice as the document lists hand it to ``select_document``: ``(sys_id,
-    shelfmark, title, page)``. The shelfmark is the picker's (ours, D3); the title is looked up as
+    shelfmark, title, page)``. The shelfmark is the picker's (ours); the title is looked up as
     the list path does for an item that lacks one; the page is the first."""
     sys_id = selection['sys_id']
     _shelfmark, title = resolve_shelfmark(sys_id)
@@ -293,8 +293,8 @@ def _open_published_join_in_puzzle(join_id: str):
     """Open a published join on the puzzle page, as an unsaved canvas.
 
     Nothing is saved here: /puzzle opens the published version, and a copy is
-    saved only when the visitor presses Save there (owner ruling 2026-09-29;
-    saving a "Fork of:" copy on every click filled the drafts with copies).
+    saved only when the visitor presses Save there (saving a "Fork of:" copy on
+    every click filled the drafts with copies).
     """
     ui.navigate.to(f'/puzzle?doc={join_id}')
 
@@ -1605,7 +1605,7 @@ def open_edit_discovery_dialog(discovery_id: str, item: dict, on_refresh=None):
             with ui.row().classes('w-full gap-2 mb-3'):
                 ui.button(tr('Recent Activity'), icon='history', on_click=fetch_recent).props('outlined dense')
                 ui.button(tr('My Lists'), icon='bookmark', on_click=show_lists_view).props('outlined dense')
-                # Pick from the shelf (shelf tree picker plan §3.5, PR 7): into the same
+                # Pick from the shelf: into the same
                 # select_document as the lists; absent when the shelf tree is not served.
                 shelf_pick_button(lambda sel: select_document(*picked_document(sel)),
                                   start=lambda: selected_doc['sys_id'], props='outlined dense no-caps',
@@ -1939,7 +1939,7 @@ def create_new_discovery_dialog(on_success=None):
                     with ui.row().classes('w-full gap-2 mb-3'):
                         ui.button(tr('Recent Activity'), icon='history', on_click=fetch_recent).props('outlined dense')
                         ui.button(tr('My Lists'), icon='bookmark', on_click=show_lists_view).props('outlined dense')
-                        # Pick from the shelf (shelf tree picker plan §3.5, PR 7): into the same
+                        # Pick from the shelf: into the same
                         # select_document as the lists; absent when the shelf tree is not served.
                         shelf_pick_button(lambda sel: select_document(*picked_document(sel)),
                                           start=lambda: selected_doc['sys_id'], props='outlined dense no-caps',
@@ -2000,7 +2000,7 @@ def create_new_discovery_dialog(on_success=None):
 
                     with ui.row().classes('w-full gap-2 mt-2'):
                         ui.button(tr('Add shelfmark'), icon='add', on_click=lambda: add_additional_shelfmark()).props('outlined dense')
-                        # Pick from the shelf (shelf tree picker plan §3.5, PR 7): an entry that keeps
+                        # Pick from the shelf: an entry that keeps
                         # the manuscript's id; absent when the shelf tree is not served.
                         shelf_pick_button(add_additional_shelfmark, props='outlined dense no-caps',
                                           confirm_label=tr('Add shelfmark'),

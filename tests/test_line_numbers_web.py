@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 999.4 Plan 01 — Structural tests for the web line-number gutter helper.
-
-Covers decisions D-01, D-04, D-05, D-07, D-08, D-10 of phase 999.4 (line numbering).
+"""Structural tests for the web line-number gutter helper.
 
 The helper `_render_line_numbered_html(text, highlight_html, line_height, font_size,
 show_line_numbers)` lives in `web/pages/browse.py` at module scope. It is a PURE
@@ -9,15 +7,15 @@ function (str -> str) so these tests do not spin up NiceGUI; they exercise the
 helper directly.
 
 Hard invariants:
-  - D-04 copy-paste invariant: the gutter is a separate DOM element with
+  - Copy-paste invariant: the gutter is a separate DOM element with
     `user-select: none` AND lives in a separate grid column. Test 3 strips the
     `<span class="line-number-gutter">...</span>` from the HTML output via regex
     and asserts the remainder contains no stray digits beyond what was in the
     source `text`.
-  - D-10 split semantics: line count == `len(text.split('\\n'))`. Blank lines
+  - Split semantics: line count == `len(text.split('\\n'))`. Blank lines
     and trailing empties get their own number. We use `text.split('\\n')`, NOT
     `splitlines()` (which would silently drop a trailing empty line).
-  - D-07: when `show_line_numbers=False`, NO `line-number-gutter` class anywhere
+  - When `show_line_numbers=False`, NO `line-number-gutter` class anywhere
     in the output.
 """
 from __future__ import annotations
@@ -89,7 +87,7 @@ def test_render_line_numbered_html_basic():
 # ---------- Test 2: blank middle line is numbered ----------
 
 def test_render_line_numbered_html_blank_line_numbered():
-    """D-10: blank lines get their own number, preserving L<N>: alignment."""
+    """Blank lines get their own number, preserving L<N>: alignment."""
     text = "alpha\n\ngamma"
     out = _render_line_numbered_html(
         text=text, highlight_html=None,
@@ -102,10 +100,10 @@ def test_render_line_numbered_html_blank_line_numbered():
     )
 
 
-# ---------- Test 3: copy-paste invariant (D-04) ----------
+# ---------- Test 3: copy-paste invariant ----------
 
 def test_render_line_numbered_html_copy_paste_invariant():
-    """D-04: stripping the gutter span yields body HTML that contains NO line-number digits.
+    """Stripping the gutter span yields body HTML that contains NO line-number digits.
 
     This proves the gutter is structurally separable — a browser user copying
     text from the body column will not get the gutter content.
@@ -205,7 +203,7 @@ def test_render_line_numbered_html_line_height_param():
 # ---------- Test 8: blank-count matches text.split('\n') ----------
 
 def test_render_line_numbered_html_blank_count_matches():
-    """D-10 invariant: line count == len(text.split('\\n'))."""
+    """Invariant: line count == len(text.split('\\n'))."""
     text = "a\n\n\nb"  # 3 newlines -> 4 lines (a, blank, blank, b)
     expected_count = len(text.split('\n'))
     assert expected_count == 4

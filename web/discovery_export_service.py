@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""The findings-export workbook builder (EXPORT-01/02, phase 136.2).
+"""The findings-export workbook builder.
 
 ONE DATA PATH, NOT TWO. Every value in this workbook is the value the findings
 page renders, produced by the SAME helper the row renderer calls -- the work
-title through ``findings_rows._work_title`` (ruling R routes every title through
+title through ``findings_rows._work_title`` (every title goes through
 ``display_work_title``), the relation through ``ds.relation_chip``, the coverage
 clause through ``findings_rows.coverage_clause`` (which is itself derived from
 ``ds.row_headline`` so the one permitted percentage keeps its qualifier), the
@@ -12,7 +12,7 @@ novelty badge and the divergence marker through their own row helpers.
 That is why this module imports two private names from ``findings_rows``. The
 alternative is not "cleaner", it is a SECOND vocabulary: a spreadsheet that
 formatted ``neutral_title`` itself would silently opt out of the title curation
-and print a halakhic work's name over pages the owner ruled are mostly liturgy,
+and print a halakhic work's name over pages that are mostly liturgy,
 and a coverage figure composed here would be the second coverage vocabulary the
 honesty gate exists to prevent. Identity with the rendered row is the property
 being bought.
@@ -29,8 +29,7 @@ score, and it would leave the building in a file.
 coverage in matched letters, and only where ``coverage_clause`` yields it -- the
 direct family, non-propagated, with its qualifier attached.
 
-**THE PASSAGES RIDE ON THE FINDING'S OWN ROW** (owner instruction,
-2026-08-20). The first draft put them on a second sheet, which made the file
+**THE PASSAGES RIDE ON THE FINDING'S OWN ROW.** A second sheet would make the file
 unusable for the thing a reader actually does with it -- read a match and
 judge it -- because judging a row meant finding its counterpart by shelfmark
 on another sheet. One row now carries the claim and the evidence for it, the
@@ -81,8 +80,8 @@ __all__ = ["build_findings_workbook", "workbook_filename", "SHEET_KEYS"]
 #: title so a test can address a sheet without
 #: depending on the display language.
 #:
-#: THERE IS NO SEPARATE TEXT SHEET. It was one until the owner read a real
-#: export: splitting a finding from its own evidence made every judgement a
+#: THERE IS NO SEPARATE TEXT SHEET. Splitting a finding from its own evidence
+#: made every judgement a
 #: two-sheet lookup keyed on a shelfmark that repeats across rows. The
 #: passages are columns on the identification row now.
 SHEET_KEYS: Tuple[str, ...] = ("identifications", "about")
@@ -301,7 +300,7 @@ def _marked_span(text: str, intervals, ja_braces: bool, *, whole: bool) -> str:
     claim, and no wording has been ratified to explain what it would mean.
 
     `whole=True` is the fallback the pane uses when the bake carried no
-    intervals (no work side to be parallel to, or a pre-round-2 asset): the
+    intervals (no work side to be parallel to, or an older asset): the
     span's own offsets are then the claim.
     """
     n = len(text)
@@ -334,7 +333,7 @@ def _marked_span(text: str, intervals, ja_braces: bool, *, whole: bool) -> str:
         # is on the RAW run, not the escaped one -- a matched run consisting of
         # literal marker characters escapes to spaces, and keying off the
         # escaped text dropped its highlight, which is content loss dressed as
-        # tidiness (Codex round 4, finding 1).
+        # tidiness.
         out.append(f"{_MARKER}{chunk}{_MARKER}" if hl[i] and raw.strip()
                    else chunk)
         i = j
@@ -355,7 +354,7 @@ def _clip_context(text: str, *, tail: bool) -> str:
         return text
     # THE ELLIPSIS COMES OUT OF THE BUDGET, not on top of it. Slicing to
     # `_CONTEXT_CHARS` and then appending " …" returned 162 characters from a
-    # function documented as bounded by 160 (Codex round 4, finding 4) -- a
+    # function documented as bounded by 160 -- a
     # small number and a real one: a bound nobody enforces is a bound nobody
     # can rely on later.
     budget = _CONTEXT_CHARS - len(_ELLIPSIS) - 1
@@ -378,7 +377,7 @@ def _clip_context(text: str, *, tail: bool) -> str:
 #: the cell. The bake caps a span far below this (600 stream letters; the
 #: longest passage in the live artifact is 1,936 characters), so this is a
 #: backstop and not a live path -- but a backstop that fails silently is not a
-#: backstop (Codex round 4, finding 2).
+#: backstop.
 _CELL_TEXT_MAX = 32000
 
 
@@ -446,7 +445,7 @@ def _excerpt_values(item: Mapping[str, Any],
     # work pane on `row.get("work_span")`, so a row carrying only context would
     # be shown as an edition passage here while the page truthfully said the
     # edition is unavailable -- the exact divergence this module exists to
-    # prevent (Codex round 4, finding 5; the retired text sheet had the same
+    # prevent (the retired text sheet had the same
     # bug). No row in the live artifact is in that state, which is why nothing
     # caught it.
     has_work = bool(excerpt.get("work_span"))
@@ -471,7 +470,7 @@ def _excerpt_values(item: Mapping[str, Any],
     # its head and tail with a visible U+22EF, flagging the row -- 22.7% of
     # fragment spans and 25.3% of work spans in the live artifact. Neither
     # surface said so, so the mark sat in the middle of a quoted passage
-    # meaning nothing (Codex round 4, finding 9). A file that travels without
+    # meaning nothing. A file that travels without
     # its page has to carry the explanation with it.
     clipped = strings.get("clipped_note", "")
     if clipped and _flag(excerpt.get("work_clipped")) and has_work:
@@ -538,7 +537,7 @@ def _divergence_text(item: Mapping[str, Any], lang: str) -> str:
 
     On the page the two-sentence statement rides on the chip's tooltip. A
     spreadsheet has no hover, so dropping it would ship the marker without the
-    thing that makes the marker honest -- and ruling F's wording is the whole
+    thing that makes the marker honest -- and the statement's wording is the whole
     point of the marker. Both go in the cell.
     """
     marker = divergence_marker(item, lang)
@@ -584,7 +583,7 @@ def _row_values(item: Mapping[str, Any], lang: str,
         # NO STRUCTURAL CUE. On a row the leading arrow says "this line belongs
         # to the title above it"; a column header says the same thing already,
         # and the glyph carried into every cell breaks sorting and copy-paste
-        # for no gain (owner report, 2026-08-20). Still routed through the one
+        # for no gain. Still routed through the one
         # helper that owns what a locus looks like.
         locus_text = ds.locus_subline(locus.strip(), lang, cue=False)
     values = {
@@ -631,7 +630,7 @@ def _passage_cell(ws: Any, value: str, rtl: bool) -> Any:
     `build_rich_snippet_cell` is the helper the search and parallels exports
     already render their snippet column with -- the same colour, the same
     weight, one implementation. It sanitises before splitting on the marker
-    (the T-94-01 ordering) and returns a plain string when there is nothing
+    (in that order) and returns a plain string when there is nothing
     marked, so the "no text available" sentences stay unhighlighted.
     """
     cell = WriteOnlyCell(
@@ -664,8 +663,8 @@ def build_findings_workbook(
     """The workbook, as bytes, from ONE ``collect_findings_for_export`` envelope.
 
     ``write_only=True``: rows are streamed to the archive as they are appended
-    rather than held as a cell graph. The export is uncapped in rows by owner
-    decision, so an in-memory workbook of ~28,600 rows -- each now carrying two
+    rather than held as a cell graph. The export is uncapped in rows, so an
+    in-memory workbook of ~28,600 rows -- each now carrying two
     passages of highlighted rich text -- is exactly the shape that must not be
     built.
 
@@ -837,8 +836,8 @@ def build_findings_workbook(
     #
     # THE MANUSCRIPT SIDE OF EVERY PASSAGE IN THIS FILE IS MiDRASH AUTOMATIC
     # TRANSCRIPTION. The first export shipped without saying so: the workbook
-    # carried thousands of lines of someone else's dataset and named nobody
-    # (owner instruction, 2026-08-20). The citation rows come from
+    # carried thousands of lines of someone else's dataset and named nobody.
+    # The citation rows come from
     # `shared.export_utils.MIDRASH_CREDIT_LINES` -- the same three lines the
     # search export, the research dossier and the desktop app print -- and are
     # NEVER translated: a published citation is cited as published.
@@ -849,7 +848,7 @@ def build_findings_workbook(
     # excerpts are FGP transcriptions and 87 are PGP -- human work by other
     # projects -- and the export already distinguishes them in the
     # transcription-note column. A blanket credit would miscredit 5.9% of the
-    # rows to a project that did not make them (Codex round 4, finding 8).
+    # rows to a project that did not make them.
     _about(_pick({"en": "Manuscript text", "he": "טקסט כתב היד"}, lang),
            _pick({
                "en": "Manuscript passages marked as automated transcriptions "
@@ -885,7 +884,7 @@ def workbook_filename(meta: Optional[Mapping[str, Any]] = None) -> str:
     downloaded findings file is only reproducible against the artifact that
     produced it, and a filename built from user-supplied text is the shape that
     leaked one reader's query into another reader's download on the search
-    export (see the STATE-01 note in ``web/api.py``).
+    export.
     """
     version = ""
     if meta:

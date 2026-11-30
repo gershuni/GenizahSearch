@@ -2,7 +2,7 @@
 over them (built as Indexer._add_continuous_document builds them), and the same pages
 as a LOCAL (My Library) index. Not a test module; the tests import it.
 
-docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md §8 gate 3: one fixture corpus indexed as main
+One fixture corpus indexed as main
 and as LOCAL, so a query's witnesses can be compared over their common domain.
 """
 import gc

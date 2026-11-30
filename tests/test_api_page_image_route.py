@@ -13,11 +13,11 @@ What the live site answered on 2026-11-28 (seeded sample, read-only GETs a few s
 * ``/api/jts_image``: 2 of 3 (a JTS manuscript without JTS's own images: 404); the NLI route
   answered all three. ``/api/cambridge_image`` answered 3 of 3, with no volume.
 
-So the API asks for a page by the plain record pages' rules (PR #166's ``page_image_href``):
+So the API asks for a page by the plain record pages' rules (``page_image_href``):
 NLI's route, in the page's own volume; Manchester's for a one-volume Manchester manuscript;
 nothing where no route was seen to answer (Oxford, Mosseri, Lehmann, Geneva), or where the
 page's volume is not known. Unlike those pages it keeps NLI's route for a library not measured,
-the best-effort address the API promised (R-PR-01). ``image.url`` used to take volume 1's image
+the best-effort address the API promised. ``image.url`` used to take volume 1's image
 for a page in a later volume (5 of the 6 such live pages that answered without ``suffix`` gave a
 different image), and sent Oxford
 and Mosseri to routes that do not answer.
@@ -36,7 +36,7 @@ SYS = '990001433560205171'
                                      'HUC', 'Gaster'])
 def test_nli_route_at_the_pages_place(library):
     # Measured libraries that answered, and (HUC 1 of 4; Gaster not measured) the best-effort
-    # address the API promised before (R-PR-01) -- Codex on #169: HAS answered.
+    # address the API promised before: HAS answered.
     assert page_image_route(SYS, 7, library) == (f'/api/nli_image_by_sysid/{SYS}?page=6', 'nli')
 
 
@@ -48,7 +48,7 @@ def test_a_later_volume_is_asked_for_in_its_own_manifest():
 def test_manchester_takes_its_own_route_offset_by_the_earlier_volumes():
     # Manchester's canvases run through all the volumes, so a later volume's page is offset by
     # the earlier volumes' pages, as Browse offsets it (image_resolution.py); volume 1 is not
-    # (Codex on #169: its pages lost their image when a manuscript had several volumes).
+    # (its pages lost their image when a manuscript had several volumes).
     assert page_image_route(SYS, 1, 'Manchester') == (f'/api/manchester_image/{SYS}?page=0', 'manchester')
     assert page_image_route(SYS, 3, 'Manchester', volume_suffix=1, canvas_offset=0) == (
         f'/api/manchester_image/{SYS}?page=2', 'manchester')

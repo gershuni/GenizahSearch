@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The public Search API with the scholarly editions (editions plan §3.5, PR 3): the source
+"""The public Search API with the scholarly editions: the source
 choice, one item per page with its members, the edition locator on the browse endpoint, and
 today's responses wherever the editions are not searched.
 

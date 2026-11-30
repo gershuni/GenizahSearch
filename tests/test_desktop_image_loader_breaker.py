@@ -1,17 +1,16 @@
 # -*- coding: utf-8 -*-
-"""SEED-015 — desktop image fetches wire into the shared NLI circuit breaker
+"""Desktop image fetches wire into the shared NLI circuit breaker
 and the shared NLI host TLS policy.
 
-Covers audit findings:
-- #1  : the desktop image loader bypassed the Phase-98 NLI circuit breaker,
+Covers:
+- the desktop image loader bypassed the NLI circuit breaker,
         waited the full 10/30s read timeout on every image during an outage,
         and never fed the breaker on failure.
-- M2  : blanket ``verify=False`` disabled TLS for *any* host on the path and
+- blanket ``verify=False`` disabled TLS for *any* host on the path and
         suppressed ``InsecureRequestWarning`` non-host-scoped.
 
-The fuller image-loading unification (#2 / M1 / M4 — 4 divergent impls,
-browser-side direct-NLI fallback, unified failure taxonomy) is DEFERRED to a
-later milestone and intentionally NOT exercised here.
+The fuller image-loading unification (4 divergent impls,
+browser-side direct-NLI fallback, unified failure taxonomy) is intentionally NOT exercised here.
 
 Breaker module state is reset before/after each test by the autouse fixture in
 tests/conftest.py.
@@ -74,7 +73,7 @@ class TestHostPolicy:
 
     def test_is_nli_host_exact_match_not_suffix(self):
         # A spoofed host that merely contains the NLI host as a prefix must NOT
-        # be treated as NLI (this drives the TLS-verify decision — M2 security).
+        # be treated as NLI (this drives the TLS-verify decision).
         assert nli_fetch.is_nli_host("https://iiif.nli.org.il.evil.com/x") is False
 
     def test_host_of_lowercases(self):
@@ -175,7 +174,7 @@ class _OkResp:
 
 
 class TestNliImageGetRedirects:
-    """The TLS allowlist must not be escapable via a redirect (Codex bot P2)."""
+    """The TLS allowlist must not be escapable via a redirect."""
 
     def _script_get(self, monkeypatch, script):
         calls = []
@@ -309,7 +308,7 @@ class TestDownloadBytesBreaker:
         assert br._state_snapshot()["consecutive_failures"] == 1
 
     def test_404_does_not_trip_breaker(self, monkeypatch):
-        # 4xx other than 429 is the caller's concern (D-07); must NOT count.
+        # 4xx other than 429 is the caller's concern; must NOT count.
         import desktop.image_loader as il
 
         monkeypatch.setattr(il, "nli_image_get", lambda *a, **k: _Resp(404, b""))
@@ -388,7 +387,7 @@ class TestSourceGuards:
     def test_image_loader_no_blanket_verify_false(self):
         src = self._src("desktop/image_loader.py")
         assert "verify=False" not in src, (
-            "M2: image_loader must route TLS via shared nli_fetch policy, "
+            "image_loader must route TLS via shared nli_fetch policy, "
             "not a blanket verify=False"
         )
         assert "nli_image_get" in src
@@ -397,7 +396,7 @@ class TestSourceGuards:
     def test_join_workbench_thumb_breaker_wired(self):
         src = self._src("desktop/join_workbench.py")
         assert "verify=False" not in src, (
-            "M2: join_workbench thumb fetch must route TLS via shared nli_fetch policy"
+            "join_workbench thumb fetch must route TLS via shared nli_fetch policy"
         )
         assert "nli_image_get" in src
         assert "is_nli_host" in src

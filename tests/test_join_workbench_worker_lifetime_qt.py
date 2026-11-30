@@ -88,7 +88,7 @@ def _recording(base, quiet=False):
 
 @pytest.fixture(autouse=True)
 def _private_state(monkeypatch, tmp_path):
-    """No test reads or writes the owner's data folder, lists file or image cache."""
+    """No test reads or writes the user's data folder, lists file or image cache."""
     from shared.config import Config
     import shared.lists_manager as lm
 

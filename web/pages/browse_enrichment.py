@@ -2,10 +2,8 @@
 """
 Browse Enrichment Functions
 
-Extracted from web/pages/browse.py (Phase 73).
-Plan 01 creates this stub with BrowsePageRefs dataclass.
-Plan 02 adds the three enrichment function bodies
-(load_enrichment, update_enrichment_sections, populate_bib_catalog_buttons).
+Extracted from web/pages/browse.py. Holds the BrowsePageRefs dataclass and the three
+enrichment functions (load_enrichment, update_enrichment_sections, populate_bib_catalog_buttons).
 
 Each function that was a closure in create_browse_page() now takes explicit
 state and refs parameters instead of capturing them via closure.
@@ -38,16 +36,16 @@ from shared.url_hosts import CAMBRIDGE_HOSTS, is_on_host
 
 #: Per-user: has this reader OPENED the connections panel at least once? Drives
 #: the launch highlight on its toolbar entry control, and nothing else. Read and
-#: written ONLY through `web/safe_storage.py` (Phase 87 chokepoint).
+#: written ONLY through `web/safe_storage.py`.
 _PANEL_SEEN_KEY = 'discovery_panel_opened'
 
 logger = logging.getLogger(__name__)
 
 
 # ===========================================================================
-# The discovery connections panel (Phase 136, plan 136-17, PANEL-01/PANEL-02).
+# The discovery connections panel.
 #
-# THE OFFLOAD CONTRACT, stated where the code is rather than only in the plan:
+# THE OFFLOAD CONTRACT:
 #
 #   Every discovery read on this path is a DIRECT `await` on a `web.discovery`
 #   async wrapper. This path adds NO `run.io_bound`, makes no synchronous
@@ -90,7 +88,7 @@ def discovery_panel_enabled() -> bool:
     * flag ON, sidecar absent/corrupt -> `discovery_available()` is False, every
       wrapper short-circuits to an `unavailable` envelope, and the panel renders
       a visible temporary-unavailable state with a retry. An outage must never
-      look like a manuscript with nothing on it (D-13).
+      look like a manuscript with nothing on it.
     """
     from web.feature_flags import DISCOVERY_ENABLED
     return bool(DISCOVERY_ENABLED)
@@ -137,7 +135,7 @@ async def fetch_discovery_panel_bundle(page, lang: str, is_stale=None):
     # envelope carries no `resolved` key at all, and a branch that treated the
     # missing key as falsy-but-present -- or defaulted it to True -- would query
     # the empty page set and render "nothing elsewhere in this manuscript"
-    # during an outage (T-136-17-10).
+    # during an outage.
     scope_resolved = (
         page_ids_env.get('status') == STATUS_OK
         and (page_ids_env.get('meta') or {}).get('resolved') is True
@@ -206,7 +204,7 @@ class BrowsePageRefs:
     """UI element references and callbacks needed by extracted browse_enrichment functions.
 
     Populated in create_browse_page() after all UI elements and callbacks are defined.
-    These are ephemeral per-page references, NOT persistent state (per D-06).
+    These are ephemeral per-page references, NOT persistent state.
 
     Population timing:
     - enrichment_refs: alias assigned at construction, populated incrementally
@@ -255,7 +253,7 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
     state.enrichment_loading = True
     # The edition link (?version=&span=) belongs to the first folio whose enrichment starts:
     # claimed here, on the event loop, before any worker runs -- a folio reached while the
-    # first one is still loading cannot win it (Codex review of PR #18).
+    # first one is still loading cannot win it.
     claim_target(state, page)
 
     async def fetch_pgp():
@@ -264,14 +262,14 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
 
         def _pgp_sync():
             all_sources = get_all_sources_for_fragment(_page_sys_id) or []
-            # Merge FGP transcriptions as additional, distinct sources (FGP-05).
+            # Merge FGP transcriptions as additional, distinct sources.
             if web_fgp_enabled():
                 all_sources = all_sources + (get_fgp_sources_for_fragment(_page_sys_id) or [])
             pgp_doc = get_document_for_fragment(_page_sys_id, _page_p_num)
             # A scholarly transcription's hit (?version=&span=): its exact match, read
             # here, off the event loop (web/pages/browse_editions.py).
             resolve_target(state, page)
-            # SEED-030: a whole-document FGP edition must be judged against the
+            # A whole-document FGP edition must be judged against the
             # WHOLE-manuscript HTR (to demote selective excerpts while keeping
             # comprehensive ones). Fetch it here — off the event loop — but ONLY
             # when such a row exists, so the browse hot path is unaffected otherwise.
@@ -309,7 +307,7 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
                     'catalog_refs': fjms.get_catalog_refs(_page_sys_id),
                     'has_measurements': fjms.has_measurements(_page_sys_id),
                 }
-                # Phase 57: Visual Similarity availability check
+                # Visual Similarity availability check
                 try:
                     from shared.visual_similarity_service import get_vs_service
                     vs_svc = get_vs_service(thread_safe=True)
@@ -374,8 +372,8 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
 
             # Attribution cascade: one rule with Phase A's draw from memory
             # (image_credits). The NLI credit is NLI's OWN manifest credit, which
-            # MetadataManager stores separately from the primary one. Codex P2
-            # (2026-09-02): copying `attribution` here put the Bodleian credit under the
+            # MetadataManager stores separately from the primary one..
+            # Copying `attribution` here put the Bodleian credit under the
             # NLI image whenever the browser's Oxford->NLI fallback fired. Empty when the
             # manuscript has no NLI manifest; the footer then keeps the primary credit.
             from web.components.image_resolution import image_credits
@@ -466,8 +464,8 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
                 )
 
             # External images from nli_cache (populated by enrich_metadata).
-            # Phase 117 Plan 03: delegated to the shared resolve_external_images helper
-            # (web/components/image_resolution.py) — one source of truth for D-10.
+            # Delegated to the shared resolve_external_images helper
+            # (web/components/image_resolution.py) — one source of truth.
             # This runs inside _browse_enrich_sync which is already under run.io_bound
             # (browse_enrichment.py:269), so the I/O constraint is satisfied.
             if _sys_id:
@@ -500,7 +498,7 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
                     except Exception as e:
                         logger.error("Browse enrichment library link error: %s", e)
 
-                # Same ordering problem for the NLI credit (Codex P2, 2026-09-02):
+                # Same ordering problem for the NLI credit:
                 # the attribution block above runs BEFORE `enrich_metadata` populates
                 # `attribution_nli`, so on a first, uncached load the value was empty
                 # and the Oxford->NLI fallback fell back to the generic credit instead
@@ -508,7 +506,7 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
                 if hasattr(state_mod.meta_mgr, 'nli_cache'):
                     _cached_attr = state_mod.meta_mgr.nli_cache.get(_sys_id, {}) or {}
                     # Both credits too, read empty above on a first visit (a Cambridge image under NLI's
-                    # credit: owner, 2026-11-23); the library's only with its images in hand (Codex on #116).
+                    # credit); the library's only with its images in hand.
                     _warm_credit, _warm_nli = image_credits(_cached_attr, _library_code, _is_oxford, with_katz=False,
                                                             own_images=bool(_ext.get('cambridge_images')))
                     result.update({k: v for k, v in (('attribution', _warm_credit), ('attribution_nli', _warm_nli)) if v})
@@ -530,7 +528,7 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
             return {}
 
     async def fetch_discovery_panel():
-        """The FIFTH enrichment read (plan 136-17) -- the connections panel.
+        """The FIFTH enrichment read -- the connections panel.
 
         Shaped exactly like the four `fetch_*` closures above: it wraps its work
         in try/except and returns a safe default, so a discovery failure can
@@ -592,7 +590,7 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
     refs.enrichment_refs['discovery_approved_reviews'] = (
         await fetch_published_identification_reviews(discovery_bundle))
 
-    # Process PGP + FGP sources — centralized per-page filter (FGP-04.4). Preserves
+    # Process PGP + FGP sources — centralized per-page filter. Preserves
     # the prior PGP behavior exactly; FGP rows are aligned to the displayed image
     # by folio (1r↔1r) using the multi-IE-aware folio label resolved above.
     if all_sources:
@@ -609,7 +607,7 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
                                         target_version_for(state, page)) or None
     else:
         state.all_sources = None
-    # SEED-030: whole-MS HTR for the FGP coverage check (None unless a whole-doc
+    # Whole-MS HTR for the FGP coverage check (None unless a whole-doc
     # FGP edition is present; see fetch_pgp/_pgp_sync).
     state.fgp_full_htr_text = full_htr_text
 
@@ -694,7 +692,7 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
                 pg.cambridge_images = browse_enrich['cambridge_images'] or []
                 pg.external_provider = browse_enrich.get('external_provider') or ''
                 pg.cambridge_alignment = browse_enrich.get('cambridge_alignment')
-            # Phase 86: synthetic rows (no NLI crossref fl_id) have empty
+            # Synthetic rows (no NLI crossref fl_id) have empty
             # folio_images but cambridge_images populated via the bridge.
             # Derive total_pages from cambridge_images so pagination works,
             # and clamp p_num/current_idx into [1, total_pages].
@@ -707,7 +705,7 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
             # A manuscript the index holds no pages of (no automatic transcription at all) came with
             # total_pages 0: "Page 1 / 0", and no Next. Its pages are its images (web/page_count.py) --
             # after the external list above, which resolve_image_url shows first when there is one
-            # (Manchester, JTS, an aligned CUDL; Codex on #454). A count that needs the NLI manifest
+            # (Manchester, JTS, an aligned CUDL). A count that needs the NLI manifest
             # arrives after this render and renders the page again.
             if not pg.total_pages and pg.sys_id and not is_synthetic_sys_id(pg.sys_id):
                 def _late_page_count(count, pg=pg):
@@ -796,7 +794,7 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
 def update_enrichment_sections(state: BrowseState, refs: BrowsePageRefs):
     """Update enrichment placeholder containers after Phase B completes.
 
-    NO RUNTIME CALLER since 2026-10-21: Phase B's ``refs.update_content()``
+    NO RUNTIME CALLER: Phase B's ``refs.update_content()``
     fills these five placeholders inline (browse.py), and this second fill
     rebuilt them all again. Kept, with its source-text guards
     (tests/test_codex_review_333_round9.py, _round10.py), until those are
@@ -824,7 +822,7 @@ def update_enrichment_sections(state: BrowseState, refs: BrowsePageRefs):
         version_container.clear()
         handler = refs.enrichment_refs.get('version_change_handler')
         page = state.current_page
-        if handler and page_has_reading_view(page):  # also with no automatic text (owner, 2026-10-27)
+        if handler and page_has_reading_view(page):  # also with no automatic text
             with version_container:
                 from web.components import create_version_selector
                 create_version_selector(
@@ -835,10 +833,10 @@ def update_enrichment_sections(state: BrowseState, refs: BrowsePageRefs):
                     pgp_transcription=state.pgp_transcription,
                     all_sources=state.all_sources,
                     full_original_text=getattr(state, 'fgp_full_htr_text', None),
-                    # SEED-033 Option A: search-scoped phrase from the
+                    # Search-scoped phrase from the
                     # `/browse?highlight=` deep link, when present.
                     # Same folio scoping as browse.py: the phrase applies only
-                    # on the folio the deep link arrived for (Codex P2).
+                    # on the folio the deep link arrived for.
                     must_contain=(state.highlight_terms
                                   if state.highlight_scope in (None, (getattr(page, 'sys_id', None),
                                                                        getattr(page, 'volume_ie', None) or state.volume_ie,
@@ -854,7 +852,7 @@ def update_enrichment_sections(state: BrowseState, refs: BrowsePageRefs):
         if page and page.shelfmark:
             pgpid_for_joins = state.pgp_metadata.get('pgpid') if state.pgp_metadata else None
             navigate_fn = refs.enrichment_refs.get('navigate_to_shelfmark')
-            # FND-05 (D-19): build the Lab deep link so the joins dialog always
+            # Build the Lab deep link so the joins dialog always
             # offers a "Find Joins in the Joins Lab" entry point, even with zero
             # known joins. (The inline create_joins_button at browse.py builds the
             # same URL; this deferred Phase-B path is the one that runs in normal
@@ -880,7 +878,7 @@ def update_enrichment_sections(state: BrowseState, refs: BrowsePageRefs):
     if bib_catalog_container:
         populate_bib_catalog_buttons(bib_catalog_container, state, state.current_page)
 
-    # The discovery connections panel (plan 136-17) -- the FIFTH placeholder,
+    # The discovery connections panel -- the FIFTH placeholder,
     # filled on the same staleness-guarded path as the four above.
     update_discovery_panel_section(state, refs)
 
@@ -960,7 +958,7 @@ def update_discovery_panel_section(state: BrowseState, refs: BrowsePageRefs):
             refs.enrichment_refs['discovery_excerpts_on'] = False
         update_discovery_panel_section(state, refs)
 
-    # THE LAUNCH HIGHLIGHT on the entry control (owner, 2026-08-07: a highlight
+    # THE LAUNCH HIGHLIGHT on the entry control (a highlight
     # alone is enough). The panel is the release's one new browse surface, arriving
     # on a toolbar that already carries seven `flat dense` controls -- without a
     # marker it is a button nobody has a reason to notice.
@@ -971,7 +969,7 @@ def update_discovery_panel_section(state: BrowseState, refs: BrowsePageRefs):
     # just a badge, and a dismiss button for a highlight costs the reader more
     # attention than the highlight does.
     #
-    # Read through the `safe_storage` chokepoint (Phase 87), never `app.storage`
+    # Read through the `safe_storage` chokepoint, never `app.storage`
     # directly: this is per-user state and the AST guard
     # `tests/test_no_raw_storage_access.py` keeps its allowlist empty.
     highlight_new = not bool(safe_user_get(_PANEL_SEEN_KEY, False))
@@ -990,8 +988,7 @@ def update_discovery_panel_section(state: BrowseState, refs: BrowsePageRefs):
 
     # THE CATALOGUE TITLE for the expansion rows -- "what does the library call
     # this manuscript", beside its shelfmark, exactly as the corpus-wide findings
-    # page shows it (`web/pages/findings.py`, coordinator-authorized 2026-08-05;
-    # missing here until the owner reported it on 2026-08-07).
+    # page shows it (`web/pages/findings.py`).
     #
     # MEMOISED PER RENDER, and per-render is the right scope: the dict lives as
     # long as the closure the rows capture, so a work carried by twelve
@@ -1012,8 +1009,7 @@ def update_discovery_panel_section(state: BrowseState, refs: BrowsePageRefs):
     # re-render they have no reason to trigger. Caching only hits makes the miss
     # RETRYABLE -- the next page turn resolves it -- and costs one extra dict
     # lookup per unresolved row per paint, which is not a cost worth a stale
-    # answer. (Codex review, 2026-08-07; my first comment here asserted the
-    # atomic-startup claim, which is false.)
+    # answer.
     #
     # ~14% of manuscripts have no title in `libraries.csv` even fully loaded.
     # Those keep resolving to None, and the renderer draws nothing at all for
@@ -1066,8 +1062,7 @@ def update_discovery_panel_section(state: BrowseState, refs: BrowsePageRefs):
         every `review_only` carrier is absent from it -- 6,884 of 46,390, and
         those are exactly the rows that live behind "Show more possible matches".
         The panel therefore printed "Manuscript not in the display index" three
-        times on one screen for manuscripts the rest of the site names fine
-        (owner report, 2026-08-07).
+        times on one screen for manuscripts the rest of the site names fine.
 
         NOT A TRUST BOUNDARY WIDENING, and worth being explicit about why, since
         this reaches around the artifact:
@@ -1144,7 +1139,7 @@ def populate_bib_catalog_buttons(container, state: BrowseState, page):
 
     # NLI/Ktiv bibliography from crossref cache
     marc_bib = []
-    # Phase 85 D-06: synthetic sys_ids have no NLI MARC record — skip the cache
+    # Synthetic sys_ids have no NLI MARC record — skip the cache
     # read entirely so the bibliography panel doesn't render a "Bibliography Ktiv"
     # chip with empty contents.
     if not is_synthetic_sys_id(page.sys_id):
@@ -1208,7 +1203,7 @@ def populate_bib_catalog_buttons(container, state: BrowseState, page):
                 on_click=lambda s=page.sys_id, sm=page.shelfmark or '', side=_meas_side: show_measurements_dialog(s, sm, image_side=side),
             ).props('flat dense size=sm no-caps').classes('text-xs px-2 py-0 browse-icon-wide').style(measurements_chip_style)
 
-        # Phase 57: Visual Similarity chip (orange, distinct from other enrichment colors)
+        # Visual Similarity chip (orange, distinct from other enrichment colors)
         has_vs = fjms_data.get('has_visual_suggestions', False)
         if has_vs:
             from web.components.visual_similarity_dialog import show_visual_similarity_dialog

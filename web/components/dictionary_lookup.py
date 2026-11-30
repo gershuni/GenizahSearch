@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """The dictionary lookup on a page: which dictionaries are served, the popover and its handlers, the
-reader's switch (docs/plans/BLAU_DICTIONARY_PLAN.md §6.2; the Quick View plan in the private repository).
+reader's switch.
 
 ``/browse`` and the search page's Quick View both use it. ``web/components/blau_panel.py`` draws the
 answer; ``web/static/js/blau_lookup.js`` is the click side, which finds the ONE popover in the page and
@@ -82,9 +82,9 @@ class DictionaryLookup:
         # the page's client: a lookup answers from a background task, with no page.
         _blau_client = ui.context.client
         # The request counter: a lookup that finishes after a later
-        # click or a close is stale and draws nothing (Codex on
-        # #473: a slow earlier lookup overwrote the newer word, or
-        # reopened a panel the reader had closed).
+        # click or a close is stale and draws nothing (a slow
+        # earlier lookup would overwrite the newer word, or
+        # reopen a panel the reader had closed).
         _blau_request = {'value': 0}
 
         def _blau_hide(_e=None):
@@ -244,10 +244,10 @@ class DictionaryLookup:
         return Popover(blau_popover, _blau_hide)
 
     def mark_pane(self, container) -> bool:
-        """Mark a text pane; True when the reader's switch is on. The reader's switch (owner,
-        2026-11-04: the page never guesses the text's language): marked, the pane's words are looked
+        """Mark a text pane; True when the reader's switch is on. The reader's switch (the page never guesses the text's language):
+        marked, the pane's words are looked
         up; unmarked, a click on a word does nothing. The look-up key, Alt + a click and the phone's
-        chip work here with the switch off too (owner, 2026-11-05; blau_lookup.js); the chip's label
+        chip work here with the switch off too (blau_lookup.js); the chip's label
         is in the page's language."""
         lookup_on = self.on and blau_panel.lookup_on()
         if lookup_on:
@@ -260,8 +260,8 @@ class DictionaryLookup:
     def switch(self, container, popover: Popover, lookup_on: bool) -> None:
         """The switch, then (while it is on) the hint and the "type a word" button -- whose click the
         script handles: a server handler would race its close. The switch is the letters עع and, from
-        640px, its label; highlighted and saying "New!" until this visitor first turns it on (owner,
-        2026-11-04). ``container``: the pane it marks; ``lookup_on``: what ``mark_pane`` said."""
+        640px, its label; highlighted and saying "New!" until this visitor first turns it on.
+        ``container``: the pane it marks; ``lookup_on``: what ``mark_pane`` said."""
         if not self.on:
             return
         capture = self.capture
@@ -286,7 +286,7 @@ class DictionaryLookup:
             blau_label = ui.label(blau_panel.switch_label(blau_new)).classes(
                 blau_panel.LABEL_CLASS)
             # What pressing it does, and under it the look-up
-            # key, which works either way (owner, 2026-11-05).
+            # key, which works either way.
             with ui.tooltip().classes(blau_panel.TIP_CLASS):
                 blau_switch_tip = ui.label(
                     blau_panel.switch_tooltip(blau_lookup_on))

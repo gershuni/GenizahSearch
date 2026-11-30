@@ -35,7 +35,7 @@ concurrency:
 jobs:
   lint-and-docs:
     # Bounded so a hung runner fails in minutes instead of burning GitHub's
-    # 6-hour default. Added 2026-08-18 after a random ubuntu job stalled ~6h on
+    # 6-hour default. A random ubuntu job once stalled ~6h on
     # `apt-get` while the identical step succeeded in two sibling jobs of the
     # same run -- infrastructure, not this repo, but with no bound it made a
     # green build indistinguishable from a hung one for a whole working day.
@@ -60,12 +60,12 @@ jobs:
 
   tests:
     if: github.repository == 'gershuni/GenizahSearch'
-    # Three shards per OS (2026-10-19). As ONE process the Windows lane took
+    # Three shards per OS. As ONE process the Windows lane took
     # 41-52 min for 15,300 tests (it needed a 90-min timeout after being
     # cancelled at 60 twice at 97-99%) and Ubuntu ~25 -- the wall time of every
     # PR, paid again on each push. Each shard runs its share of
     # scripts/run_local_tests.py's balanced chunks (`--shard K/N`), each chunk a
-    # fresh process: the same selection, the same chunks the owner's local runs
+    # fresh process: the same selection, the same chunks the local runs
     # use. 45 = ~3x a shard's expected time, with the old Windows variance.
     timeout-minutes: 45
     name: tests (${{ matrix.os }}, ${{ matrix.python-version }}, shard ${{ matrix.shard }}/3)
@@ -110,7 +110,7 @@ jobs:
       # closing the event loop + deleting the auto-index client, which poisons any
       # later NiceGUI test in the same process. They run in the `render-smoke-tests`
       # job below (fresh process).
-      # `not atlas_bake` deselects the Phase 133 atlas-bake invariant tests
+      # `not atlas_bake` deselects the atlas-bake invariant tests
       # (auto-marked in tests/conftest.py): they require the pinned bake-time deps
       # in requirements-atlas-bake.txt (networkx/python-louvain/Brotli), which are
       # NOT installed in this job (the test module also self-skips via
@@ -238,8 +238,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libegl1
       - run: pip install -r requirements-lock.txt
       - run: pip install pytest
-      # R2-#5 (78-REVIEWS.md): dedicated slow-tests gate. Runs Phase 78 soak tests
-      # plus any other @pytest.mark.slow tests. Concern #7 preserved: the default
+      # Dedicated slow-tests gate. Runs the soak tests
+      # plus any other @pytest.mark.slow tests. The default
       # `tests` job above continues to run `pytest tests/` (no addopts filter), so
       # the existing tests/e2e/test_performance.py also runs there. This job is
       # ADDITIONAL coverage, NOT a replacement.
@@ -263,7 +263,7 @@ jobs:
       # -- also tagged `atlas_bake` under tests/atlas_bake/ -- can run in this
       # same dedicated job once that plan lands.
       - run: pip install -r requirements-lock.txt
-      # Bake-time-only deps (Phase 133 ATLAS-01, scripts/build_atlas_asset.py)
+      # Bake-time-only deps (scripts/build_atlas_asset.py)
       # -- deliberately NOT in requirements.txt/requirements-lock.txt; this
       # tooling never runs inside the web process.
       - run: pip install -r requirements-atlas-bake.txt

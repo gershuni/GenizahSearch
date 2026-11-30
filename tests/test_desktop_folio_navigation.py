@@ -2,9 +2,9 @@
 """
 Verification tests for desktop folio navigation and source indicators.
 
-Phase 31 / Plan 02: Confirms the desktop app implementation in genizah_app.py
+Confirms the desktop app implementation in genizah_app.py
 correctly integrates folio-labeled page navigation and source indicator buttons
-(KTIV, Cambridge, Oxford) consistent with the web app patterns from Plan 01.
+(KTIV, Cambridge, Oxford) consistent with the web app patterns.
 
 These tests read source code to verify patterns (avoids Qt dependency), and
 exercise parse_folio_label / get_folio_images directly where possible.

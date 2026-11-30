@@ -1,5 +1,5 @@
-"""A search with editions on the website: its two legs in two research workers at once (editions
-plan §3.10, the owner's parallel worker), merged in the web process. Real subprocesses with a
+"""A search with editions on the website: its two legs in two research workers at once,
+merged in the web process. Real subprocesses with a
 stand-in worker script, without the corpus (as tests/test_research_jobs.py)."""
 import sys
 import threading
@@ -150,7 +150,7 @@ def test_the_main_worker_shows_early_rows_once_the_editions_worker_left_its_rows
 
 
 def test_an_editions_worker_lost_after_its_early_rows_were_shown_is_not_lost_to_the_list(queues):
-    # Codex review of dev PR #128: the rows shown are the start of the list also when that worker
+    # The rows shown are the start of the list also when that worker
     # fails in saving what it found. With none shown, the main rows stand alone, as before.
     early = []
     rows = _engine().execute_search('early lost', 'literal', 0, corpus_scope='genizah', sources='all',
@@ -168,7 +168,7 @@ def test_without_early_rows_the_workers_share_no_file(queues):
 
 
 def test_a_search_that_shows_its_first_rows_runs_in_one_worker(queues):
-    # The API passes its limit as max_rows (2026-11-25): the coordinator runs the editions leg
+    # The API passes its limit as max_rows: the coordinator runs the editions leg
     # first and builds only the main rows that can be among the first results
     # (SearchEngine._first_grouped_rows), which two legs in two workers cannot know.
     value = _engine().execute_search('q', 'literal', 0, corpus_scope='genizah', sources='all', max_rows=5)
@@ -211,7 +211,7 @@ def test_a_failed_editions_worker_leaves_the_main_rows_with_a_note(queues):
 
 def test_a_worker_with_no_editions_open_is_said_not_passed_off_as_no_match(queues):
     """A Scholarly search whose worker could not open the editions: the note, not a plain
-    "0 results" (Codex review of PR #18)."""
+    "0 results"."""
     _engine().execute_search('edunavailable', 'literal', 0, sources='editions')
     assert consume_editions_skipped() is True
     _engine().execute_search('x', 'literal', 0, sources='editions')
@@ -274,7 +274,7 @@ def test_stop_ends_both_workers(queues):
 
 
 def test_a_spare_is_warm_only_when_its_catalogue_loaded(tmp_path):
-    """The web timing gate waits for warm workers; a failed preload is not warm (Codex, #17)."""
+    """The web timing gate waits for warm workers; a failed preload is not warm."""
     import sys
     import threading
     from types import SimpleNamespace
@@ -298,7 +298,7 @@ def test_a_spare_is_warm_only_when_its_catalogue_loaded(tmp_path):
 
 def test_the_deadline_after_the_main_leg_leaves_its_rows(queues):
     """A deadline (the API's core timeout) that passes while only the editions leg is still
-    running gives the main rows with the note, not a 504 (Codex review of PR #17)."""
+    running gives the main rows with the note, not a 504."""
     engine = IsolatedEngine(_engine()._engine, 'search').controlled(seconds=2)
     started = time.monotonic()
     rows = engine.execute_search('edslow', 'literal', 0, sources='all')

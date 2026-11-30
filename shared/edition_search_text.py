@@ -30,7 +30,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
-CLEANER_VERSION = 3   # 2: PGP side headers with a qualifier; 3: adjacent deleted lines (Codex, PR 1)
+CLEANER_VERSION = 3   # 2: PGP side headers with a qualifier; 3: adjacent deleted lines
 
 SOURCE_FGP = "fgp"
 SOURCE_PGP = "pgp"
@@ -211,7 +211,7 @@ def _delete_lines(text: str, spans: Sequence[Tuple[int, int]], indices) -> List[
 
     Adjacent lines go as ONE span: a line's own span would reach back over the newline the
     line before it already removes when the run ends the text, and the editor keeps only
-    the first of two overlapping edits (Codex review of PR 1: ``foo\\nRecto\\nVerso`` kept
+    the first of two overlapping edits (``foo\\nRecto\\nVerso`` kept
     ``Verso``). A run that ends the text takes the newline before it instead of after."""
     edits: List[Tuple[int, int, str]] = []
     run: List[int] = []

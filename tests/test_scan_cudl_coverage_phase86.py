@@ -1,12 +1,12 @@
-"""Phase 86 Plan 04: unit tests for scripts/scan_cudl_coverage_phase86.py.
+"""Unit tests for scripts/scan_cudl_coverage_phase86.py.
 
 Coverage:
-  - Pass 2 HIGH-1: synthetic-resolving lookup_cudl hits are classified as
+  - synthetic-resolving lookup_cudl hits are classified as
     phase86_synthetic, NOT phase84_hit
-  - Pass 2 HIGH-3: alias-only-Alma tier is exactly 'phase86_existing_alma_candidate'
+  - alias-only-Alma tier is exactly 'phase86_existing_alma_candidate'
     (renamed; explicit framing)
-  - Pass 2 HIGH-3: residue tier renamed from 'truly_orphan' to 'phase86_residue'
-  - Pass 3 HIGH-1 (Codex): no-Alma bridge hits MUST consult synthetic_manifest.json:
+  - residue tier renamed from 'truly_orphan' to 'phase86_residue'
+  - no-Alma bridge hits MUST consult synthetic_manifest.json:
       * manifest membership → phase86_synthetic
       * parent-shadow set    → phase86_excluded_parent_shadow
       * neither              → phase86_residue (safe fallback)
@@ -26,7 +26,7 @@ if str(ROOT) not in sys.path:
 class TestScanCudlCoverageClassification:
     @pytest.fixture(autouse=True)
     def _reset_scanner_caches(self, monkeypatch):
-        """Pass 3 HIGH-1: per-test reset of the manifest-membership and
+        """Per-test reset of the manifest-membership and
         parent-shadow caches the scanner now keeps as module state."""
         from scripts import scan_cudl_coverage_phase86 as scanner
         monkeypatch.setattr(scanner, "_SYNTHETIC_MANIFEST_INV_IDS", set())
@@ -42,7 +42,7 @@ class TestScanCudlCoverageClassification:
     def test_synthetic_resolving_lookup_cudl_classified_as_phase86_synthetic(
         self, monkeypatch
     ):
-        """Pass 2 HIGH-1: synthetic sys_id returned by lookup_cudl MUST classify
+        """Synthetic sys_id returned by lookup_cudl MUST classify
         as phase86_synthetic, NOT phase84_hit."""
         from scripts import scan_cudl_coverage_phase86 as scanner
         monkeypatch.setattr(
@@ -53,14 +53,14 @@ class TestScanCudlCoverageClassification:
         )
         tier, inv_id, notes = scanner.classify_classmark("tsns329.96")
         assert tier == scanner.TIER_SYNTHETIC, (
-            f"Pass 2 HIGH-1: expected phase86_synthetic, got {tier!r}"
+            f"expected phase86_synthetic, got {tier!r}"
         )
         assert tier != scanner.TIER_PHASE84
-        # Pass 3 LOW-86-04 (Gemini): inv_id is populated via decode_inventory_id.
+        # inv_id is populated via decode_inventory_id.
         assert inv_id == "65549106"
 
-    def test_pass3_high1_no_alma_in_manifest_classified_synthetic(self, monkeypatch):
-        """Pass 3 HIGH-1 (Codex): a no-Alma single bridge hit whose
+    def test_no_alma_in_manifest_classified_synthetic(self, monkeypatch):
+        """A no-Alma single bridge hit whose
         inventory_id IS in synthetic_manifest.json must classify as
         phase86_synthetic."""
         from scripts import scan_cudl_coverage_phase86 as scanner
@@ -80,9 +80,9 @@ class TestScanCudlCoverageClassification:
         assert inv_id == "65549106"
         assert "manifest membership confirmed" in notes
 
-    def test_pass3_high1_no_alma_parent_shadow_routes_to_excluded(self, monkeypatch):
-        """Pass 3 HIGH-1 (Codex): a no-Alma single bridge hit whose
-        inventory_id was EXCLUDED by D-06 parent-shadow MUST classify as
+    def test_no_alma_parent_shadow_routes_to_excluded(self, monkeypatch):
+        """A no-Alma single bridge hit whose
+        inventory_id was EXCLUDED by the parent-shadow filter MUST classify as
         phase86_excluded_parent_shadow, NOT phase86_synthetic."""
         from scripts import scan_cudl_coverage_phase86 as scanner
 
@@ -98,17 +98,17 @@ class TestScanCudlCoverageClassification:
 
         tier, inv_id, notes = scanner.classify_classmark("tsns161")
         assert tier == "phase86_excluded_parent_shadow", (
-            f"Pass 3 HIGH-1: parent-shadow excluded inventory must NOT "
+            f"parent-shadow excluded inventory must NOT "
             f"classify as phase86_synthetic; got {tier!r}"
         )
         assert tier == scanner.TIER_EXCLUDED_PARENT_SHADOW
         assert tier != scanner.TIER_SYNTHETIC
         assert "parent-shadow" in notes.lower() or "D-06" in notes
 
-    def test_pass3_high1_no_alma_not_in_manifest_falls_through_to_residue(
+    def test_no_alma_not_in_manifest_falls_through_to_residue(
         self, monkeypatch
     ):
-        """Pass 3 HIGH-1 (Codex): no-Alma bridge hit that is NEITHER in the
+        """No-Alma bridge hit that is NEITHER in the
         manifest NOR in the parent-shadow set (e.g. CSV-injection rejection)
         falls through to phase86_residue rather than being misreported as
         phase86_synthetic."""
@@ -126,7 +126,7 @@ class TestScanCudlCoverageClassification:
 
         tier, inv_id, notes = scanner.classify_classmark("tsmisc99.99")
         assert tier == "phase86_residue", (
-            f"Pass 3 HIGH-1: no-manifest no-parent-shadow no-Alma hit must "
+            f"no-manifest no-parent-shadow no-Alma hit must "
             f"route to phase86_residue, not phase86_synthetic; got {tier!r}"
         )
         assert tier != scanner.TIER_SYNTHETIC
@@ -145,7 +145,7 @@ class TestScanCudlCoverageClassification:
         assert tier == scanner.TIER_PHASE84
 
     def test_existing_alma_candidate_renamed_tier(self, monkeypatch):
-        """Pass 2 HIGH-3: alias-only-Alma tier MUST be exactly
+        """Alias-only-Alma tier MUST be exactly
         'phase86_existing_alma_candidate' (renamed from anything implying
         'coverage achieved')."""
         from scripts import scan_cudl_coverage_phase86 as scanner
@@ -159,7 +159,7 @@ class TestScanCudlCoverageClassification:
         )
         tier, inv_id, notes = scanner.classify_classmark("ts10j1.1")
         assert tier == "phase86_existing_alma_candidate", (
-            f"Pass 2 HIGH-3: expected renamed tier, got {tier!r}"
+            f"expected renamed tier, got {tier!r}"
         )
         assert tier == scanner.TIER_EXISTING_ALMA_CANDIDATE
         assert (
@@ -167,7 +167,7 @@ class TestScanCudlCoverageClassification:
         ), f"tier note must convey non-resolution framing; got: {notes!r}"
 
     def test_residue_tier_renamed_not_truly_orphan(self, monkeypatch):
-        """Pass 2 HIGH-3: residue tier renamed from 'truly_orphan' to 'phase86_residue'."""
+        """Residue tier renamed from 'truly_orphan' to 'phase86_residue'."""
         from scripts import scan_cudl_coverage_phase86 as scanner
         monkeypatch.setattr(scanner, "lookup_cudl", lambda cm: None)
         monkeypatch.setattr(

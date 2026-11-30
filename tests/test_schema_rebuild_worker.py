@@ -1,4 +1,4 @@
-"""SEED-006 HIGH-5 desktop wiring — SchemaRebuildWorker + MyLibraryTab hookup.
+"""Desktop wiring — SchemaRebuildWorker + MyLibraryTab hookup.
 
 These cover the off-the-UI-thread rebuild worker and guard the startup wiring
 that drives it. The full MyLibraryTab startup path is GUI/QThread-heavy and is
@@ -19,7 +19,7 @@ from desktop.my_library_tab import MyLibraryTab, SchemaRebuildWorker  # noqa: E4
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 
 class _StubIndexer:

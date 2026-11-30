@@ -41,7 +41,7 @@ whole list of (root, stem) pairs, built once in memory. A word written with the 
 puts the units of the dotted reading first and marks the rest (``dot_mismatch``), the rule of
 Blau's lookup (``shared.ja_roots.dot_pattern``); an undotted word gives no preference.
 
-Matches found by verb form (the plan's PR 3, sections 4.4 and 6.1): when the word itself, its base
+Matches found by verb form: when the word itself, its base
 form and the index reach nothing, the entries whose listed stems have the word among their generated
 forms (``verb_form_index``, ``shared.ja_verb_forms.verb_form_cards``), at most ``MAX_VERB_FORM_CARDS``,
 ``via`` "verb_form" with the form, the root and the stems as ``matched``. Beside matches the word
@@ -125,7 +125,7 @@ SIDECAR_DIR = "friedman_data"
 SIDECAR_FILENAME = "friedman.db"
 ENV_DB_PATH = "GENIZAH_FRIEDMAN_DB_PATH"
 ENV_ENABLED = "FRIEDMAN_DICTIONARY_ENABLED"
-#: The switches of the matches found by verb form (PR 3): the kinds shown ("A,B,D"), and those of
+#: The switches of the matches found by verb form: the kinds shown ("A,B,D"), and those of
 #: them that open on the stem's paragraph. Read live; unset is the default below, set and empty is none.
 ENV_VERB_FORM_KINDS = "FRIEDMAN_VERB_FORM_KINDS"
 ENV_VERB_FORM_STEM_KINDS = "FRIEDMAN_VERB_FORM_STEM_KINDS"
@@ -162,7 +162,7 @@ VIA_CHOSEN = "chosen"
 #: How a match was reached when another dictionary gave its root (``FriedmanService.borrow``):
 #: ``FriedmanMatch.borrowed`` names which, and with what.
 VIA_BORROWED = "borrowed"
-#: How a match was reached through the generated forms of a stem its entry lists (PR 3):
+#: How a match was reached through the generated forms of a stem its entry lists:
 #: ``FriedmanMatch.matched`` is the form, the root and the stems ("אסתדלו (ד̇לל X)").
 VIA_VERB_FORM = "verb_form"
 #: The book's valency frames, as the unit builder reads them (``scripts.friedman_units.FRAME_TOKENS``;
@@ -393,7 +393,7 @@ class FriedmanMatch:
     #: A match for a root another dictionary gave (``VIA_BORROWED``): each (source, evidence),
     #: ``shared.ja_roots.BorrowedRoot``'s.
     borrowed: tuple[tuple[str, str], ...] = ()
-    #: A match found by verb form (``VIA_VERB_FORM``): its kind, A to E (plan 6.1). '': not one.
+    #: A match found by verb form (``VIA_VERB_FORM``): its kind, A to E. '': not one.
     kind: str = ""
 
     analyses: tuple[tuple[str, ...], ...] = ()
@@ -857,7 +857,7 @@ class FriedmanService:
                 return self._lookup_stem(word, root, stem, max(1, int(limit)))
             key = lookup_key(word)
             # The stems come from the cleaned key: on the raw word the PDF's presentation-form
-            # harakat would split it and no clitic would be peeled (Codex, round 4 of #487).
+            # harakat would split it and no clitic would be peeled.
             candidates = tuple(dict.fromkeys([key, *query_stems(key)])) if key else ()
             if not candidates:
                 return replace(empty_lookup(word, key, (), self.status, self.credit_he), problem="unsupported")
@@ -961,7 +961,7 @@ class FriedmanService:
 
     def verb_form_index(self) -> dict[str, tuple[StemPair, ...]]:
         """Every form key the (root, stem) pairs the book lists may be written as, and the pairs that
-        give it (``shared.ja_verb_forms.verb_form_index``; plan section 4.3, PR 2): built once from
+        give it (``shared.ja_verb_forms.verb_form_index``): built once from
         the open file, held in memory. Nothing in the lookup calls it yet: the gate
         (``scripts/measure_dictionary_stems.py``) measures it first. {} when unavailable or on any
         error. Never raises."""
@@ -1115,7 +1115,7 @@ class FriedmanService:
                 keys_of.setdefault(row["unit_id"], set()).add(row["key"])
         # The second tier: the unit's own head, or its entry's head, holds the typed words IN
         # ORDER within the widest gap, whatever gap the reader chose. A head with the words
-        # reversed or scattered says nothing about the expression (Codex, round 3 of #487).
+        # reversed or scattered says nothing about the expression.
         head_units = list(set(places) | {p for p in parents.values() if p})
         head_items: dict[str, list[tuple[int, str]]] = {}
         if head_units:
@@ -1380,7 +1380,7 @@ class FriedmanService:
     def _verb_form_matches(self, candidates: tuple[str, ...], shown: set[Optional[str]], kinds: frozenset[str],
                            stem_kinds: frozenset[str], nominal: frozenset[str] = frozenset(),
                            limit: int = MAX_VERB_FORM_CARDS, eligible: Optional[set[str]] = None) -> tuple[list[FriedmanMatch], int]:
-        """The matches found by verb form (plan 4.4, PR 3): the entries the word's keys reach through
+        """The matches found by verb form: the entries the word's keys reach through
         the generated forms of a stem the entry lists (``shared.ja_verb_forms.verb_form_cards``, in the
         plan's order), other than the entries the word already reached (``shown``, which they join),
         of a kind switched on (``kinds``); at most ``MAX_VERB_FORM_CARDS``, the rest counted. A match
@@ -1529,7 +1529,7 @@ class FriedmanService:
             return unit.id if unit.kind == "entry" else (unit.parent or unit.id)
 
         shown = {entry_of(match.unit) for match in result.matches}
-        # A match found by verb form (PR 3) whose root another dictionary also gives keeps its place
+        # A match found by verb form whose root another dictionary also gives keeps its place
         # and names that dictionary too.
         verb_entries = {entry_of(match.unit) for match in result.matches if match.via == VIA_VERB_FORM}
         verb_sources: dict[str, list[tuple[str, str]]] = {}

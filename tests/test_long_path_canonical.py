@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Phase 97.1 — verify _canonical_filepath applies the Windows long-path prefix.
+"""Verify _canonical_filepath applies the Windows long-path prefix.
 
 Regression for: paths > 260 chars without `\\\\?\\` prefix fail with [WinError 3]
 on `os.stat`/`GetFileAttributesEx`, even though `os.walk` enumerated them fine.
-Debug session: phase 97 freeze (WinError 3).
 """
 import os
 import sys

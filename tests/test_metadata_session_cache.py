@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""What MetadataManager keeps for Browse's speed (2026-11-22).
+"""What MetadataManager keeps for Browse's speed.
 
 - A library's image list (CUDL, Figgy) is kept in memory: enrich_metadata downloaded it on
   every visit, most of the desktop's 0.8 s return to a manuscript seen a minute before. A
@@ -99,7 +99,7 @@ def test_an_enrichment_without_its_catalogue_record_is_not_fresh(svc):  # noqa: 
 
 
 def test_an_enrichment_without_images_is_not_fresh(svc):  # noqa: F811 -- the fixture imported above
-    """Codex on #98: NLI's manifest can fail while its MARC record comes; the entry then has
+    """NLI's manifest can fail while its MARC record comes; the entry then has
     no images, and must be enriched again on the next visit, not shown empty for hours."""
     sid = SID_318_41
     mm = _manager({sid: {"shelfmark": "T-S NS 318.41"}},
@@ -123,7 +123,7 @@ _FRESH_MANIFEST = {'canvas_map': {'1': '1r'}}
     ({**_FRESH_MARC, 'stale': True}, _FRESH_MANIFEST),                             # old, its time unknown
 ], ids=["marc-stale", "manifest-stale", "stale-without-time"])
 def test_an_enrichment_served_from_old_copies_is_not_fresh(svc, marc, manifest):  # noqa: F811 -- the fixture imported above
-    """Codex on #98: while NLI is down, enrich_metadata serves the stored copies (marked
+    """While NLI is down, enrich_metadata serves the stored copies (marked
     stale). Counted as fresh, Browse would keep showing them for hours after NLI is back."""
     sid = SID_318_41
     mm = _manager({sid: {"shelfmark": "T-S NS 318.41"}},

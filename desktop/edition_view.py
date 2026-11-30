@@ -30,9 +30,8 @@ LOGGER = logging.getLogger("genizah." + __name__)
 
 def display_is_rtl(source: Optional[str], language: Optional[str]) -> bool:
     """Whether a chosen PGP/FGP combo item renders right-to-left: an edition always (Hebrew or
-    Judeo-Arabic); a translation only when it is not English (translations plan, the owner,
-    2026-11-29: "A result found only in a translation shows the translation's text,
-    left-to-right when it is English")."""
+    Judeo-Arabic); a translation only when it is not English (a result found only in a
+    translation shows the translation's text, left-to-right when it is English)."""
     if source in ('pgp_translation', 'fgp_translation'):
         return language != 'English'
     return True
@@ -85,8 +84,7 @@ class EditionTarget:
     def keep_version(self, key: Tuple, engine=None) -> str:
         """The version the page's sources must keep (PGPSourceWorker ``keep_version``), on the
         folio this hit owns, else ''. With *engine*, the hit is resolved first: a stale edition
-        is never forced among the page's sources, where the default choice could then show it
-        (Codex review of #28)."""
+        is never forced among the page's sources, where the default choice could then show it."""
         if not self.owns(key):
             return ''
         if engine is not None:

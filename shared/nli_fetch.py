@@ -1,12 +1,11 @@
-"""SEED-015 — shared NLI image-fetch host policy (TLS + host detection).
+"""Shared NLI image-fetch host policy (TLS + host detection).
 
 The NLI image-delivery hosts (``iiif.nli.org.il``, ``rosetta.nli.org.il``)
 present a legacy TLS certificate chain that fails Python's default
 verification. Historically the desktop image loaders worked around this with a
 blanket ``requests.get(..., verify=False)`` — which (a) disabled TLS for *any*
 host that flowed through the same code path (Cambridge / Oxford / JTS images),
-and (b) emitted/suppressed ``InsecureRequestWarning`` globally (M2, audit
-2026-06-23).
+and (b) emitted/suppressed ``InsecureRequestWarning`` globally.
 
 This module centralises a *minimal* host policy shared by the web and desktop
 NLI fetch sites:
@@ -56,7 +55,7 @@ NLI_IMAGE_HOSTS = frozenset({
 })
 
 # NLI's IIIF server gives some collections' images (the National Library of
-# Russia's, 2026-11-25) only to a request that comes from NLI's own site; without
+# Russia's) only to a request that comes from NLI's own site; without
 # this it answers HTTP 500, "unauthorized ... no permissions".
 NLI_REFERER = 'https://www.nli.org.il/'
 

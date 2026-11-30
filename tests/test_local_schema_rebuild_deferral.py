@@ -1,6 +1,6 @@
-"""SEED-006 HIGH-5 — deferred LOCAL schema-rebuild (off the UI thread).
+"""Deferred LOCAL schema-rebuild (off the UI thread).
 
-A schema-marker change (e.g. the SEED-006 `content` -> hebword + `content_search`
+A schema-marker change (e.g. the `content` -> hebword + `content_search`
 migration) makes `LocalIndexer.__init__` rebuild from cached_text. On the desktop
 that constructor runs on the UI thread, so a synchronous rebuild freezes launch.
 `defer_schema_rebuild=True` makes __init__ flag `needs_schema_rebuild` instead and
@@ -36,7 +36,7 @@ from shared.local_indexer import (
 def _make_dirs(tmp_path):
     index_dir = str(tmp_path / "LocalIndex")
     lab_dir = str(tmp_path / "LocalLabIndex")
-    # SEED-006 P1: DB lives in the PARENT of the swapped index dir, never inside.
+    # DB lives in the PARENT of the swapped index dir, never inside.
     db_path = str(tmp_path / "local_index.sqlite3")
     os.makedirs(index_dir, exist_ok=True)
     return index_dir, lab_dir, db_path
@@ -157,7 +157,7 @@ def test_close_internal_writer_index_forces_gc(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# SEED-006 P1 — the SQLite sidecar must live OUTSIDE the atomically-swapped
+# The SQLite sidecar must live OUTSIDE the atomically-swapped
 # Tantivy index dir (else os.rename locks on Windows / orphans the DB on POSIX).
 # ---------------------------------------------------------------------------
 
@@ -214,7 +214,7 @@ def test_migrate_is_noop_when_external_db_exists(tmp_path):
 
 
 def test_migrate_fatal_on_move_failure_keeps_legacy(tmp_path, monkeypatch):
-    """Codex P1: a move failure must raise (not strand the legacy DB silently)."""
+    """A move failure must raise (not strand the legacy DB silently)."""
     import shutil as _shutil
     index_dir = str(tmp_path / "LocalIndex")
     os.makedirs(index_dir, exist_ok=True)
@@ -235,7 +235,7 @@ def test_migrate_fatal_on_move_failure_keeps_legacy(tmp_path, monkeypatch):
 
 
 def test_reset_db_quarantine_failure_rolls_back_live_dirs(tmp_path, monkeypatch):
-    """Codex REQUEST CHANGES: a DB-quarantine failure must roll back the LIVE
+    """A DB-quarantine failure must roll back the LIVE
     LocalIndex (restored with its marker), not leave it recreated-empty next to
     a stale DB."""
     index_dir = str(tmp_path / "LocalIndex")
@@ -294,7 +294,7 @@ def test_rebuild_raises_when_db_inside_index_dir(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# SEED-006 regression — a REAL on-disk schema mismatch (old index lacks the
+# Regression — a REAL on-disk schema mismatch (old index lacks the
 # content_search field) must rebuild from cached_text, not crash. The other
 # tests force a MARKER-only mismatch, which leaves the on-disk schema identical
 # to build_local_schema() — so the buggy seed `tantivy.Index(new_schema,
@@ -303,7 +303,7 @@ def test_rebuild_raises_when_db_inside_index_dir(tmp_path):
 # ---------------------------------------------------------------------------
 
 def _build_old_schema_index(index_dir):
-    """Replace the on-disk index with a genuine pre-SEED-006 schema: `content`
+    """Replace the on-disk index with a genuine older schema: `content`
     tokenized whitespace and NO `content_search` field, + a stale marker."""
     import gc as _gc
     import shutil as _sh

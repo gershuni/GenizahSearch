@@ -476,7 +476,7 @@ def test_a_rebuild_in_place_invalidates_the_old_manifest_first(tmp_path):
 
 
 def test_a_failed_space_preflight_leaves_the_old_index_openable(tmp_path):
-    """PR #324 round 3: the round-2 fix deleted the manifest and THEN ran the
+    """An earlier fix deleted the manifest and THEN ran the
     free-space check, so a refused rebuild -- which touches no data at all --
     still left a perfectly good existing index unopenable. A refusal to start
     must leave the world exactly as it found it."""
@@ -627,7 +627,7 @@ def test_a_truncated_file_is_still_caught(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Phase 146 Task 2a: cancel_check plumbing.
+# cancel_check plumbing.
 #
 # Every case below drives build_index() through its PUBLIC signature only --
 # no private pass1/pass2 function is imported directly. Determinism about
@@ -738,7 +738,7 @@ def _ndarrays_in_traceback(tb):
     an ordinary in-RAM array (e.g. `recs`, loaded via `np.fromfile`, or
     `offsets`, built in RAM by `_csr_offsets`) and only non-None for
     `streams`, the one array `build_index` actually memmaps. `streams`
-    reachable here at all is the exact shape of the HIGH-1 hazard: pass 2's
+    reachable here at all is the exact shape of the hazard: pass 2's
     own frame binds it as an argument, and if the exception boundary ever
     failed to keep that frame out of a RETAINED traceback, `still_mapped`
     is where it would show up."""
@@ -839,7 +839,7 @@ def test_cancel_mid_build_releases_the_memmap_for_immediate_deletion(
     assert n_mapped == 0, (
         f'{n_mapped} still-mapped array(s) reachable from the retained '
         "traceback -- the exception boundary let pass 2's frame back into "
-        'what excinfo holds, exactly the HIGH-1 hazard it exists to close '
+        'what excinfo holds, exactly the hazard it exists to close '
         'off')
 
     # Only once that is proven zero is it safe to actually DEREFERENCE what
@@ -958,7 +958,7 @@ def test_cancel_fires_once_more_before_write_manifest(tmp_path, construction):
 
 
 # =========================================================================
-# Adversarial audit 2026-08-26. The cancel tests above assert a call COUNT
+# Adversarial audit. The cancel tests above assert a call COUNT
 # ("cancel.calls['i'] == 2"), which cannot tell one checkpoint from the
 # next: delete the checkpoint a test is NAMED for and the following one
 # silently becomes the call it counted, leaving it green. Demonstrated for
@@ -1053,7 +1053,7 @@ def test_the_pass1_cancel_cadence_is_gated_on_records_seen_not_indexed(
     exactly this swap in its docstring and does not catch it: with every
     record filtered `n_records_indexed` stays 0, `0 % CANCEL_CHECK_RECORDS`
     is trivially 0, so the mutated check still fires on the first record and
-    the call count is 1 either way (adversarial audit 2026-08-26).
+    the call count is 1 either way.
 
     Counting checkpoints across a FULL uncancelled pass separates them: a
     seen-gated check fires once per cadence, an indexed-gated one fires on

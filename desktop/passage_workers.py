@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 146: the thin Qt shells around `desktop/passage_lifecycle.py`.
+"""The thin Qt shells around `desktop/passage_lifecycle.py`.
 
 The lifecycle module is deliberately Qt-free -- its whole test suite runs
 without a QApplication, which is what makes the build/swap/close state
@@ -270,7 +270,7 @@ class LocalPassageBuildThread(PassageBuildThread):
             # and discarding would leave a first build with no index at all.
             # The new index is installed, and the window's freshness check
             # after every build end (`_on_local_passage_build_finished`) shows
-            # the rebuild notice, as after any scan (owner, 2026-10-16).
+            # the rebuild notice, as after any scan.
             result = passage_lifecycle.run_build_and_swap(
                 self._root, records, [sig], self._db_path,
                 partitions=LOCAL_PARTITIONS, corpus_label='my_library',
@@ -280,7 +280,7 @@ class LocalPassageBuildThread(PassageBuildThread):
                 slot=passage_lifecycle.SLOT_LOCAL,
                 needed_bytes=needed,
                 # The Genizah photography filters drop real pages of a
-                # user's own documents (owner, 2026-10-16).
+                # user's own documents.
                 apply_hygiene=False)
         except passage_lifecycle.BuildCancelled:
             self.cancelled_signal.emit()

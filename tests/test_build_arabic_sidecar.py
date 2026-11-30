@@ -309,7 +309,7 @@ def test_the_repository_closed_class_table_is_well_formed():
     keys = [(skeleton(strip_harakat(f["form"])), root_key(strip_harakat(f["root"]))) for f in forms]
     assert len(keys) == len(set(keys)), "a form and root twice"
     assert all(f["form"].strip() and f["root"].strip() and f["note"].strip() for f in forms)
-    assert {"لنا", "ذلك", "الي", "علي"} <= {k for k, _ in keys}, "the owner's examples and the commonest words"
+    assert {"لنا", "ذلك", "الي", "علي"} <= {k for k, _ in keys}, "the example words and the commonest words"
 
 
 def test_the_gate_fails_a_missing_file_and_a_wrong_entry_count(tmp_path, small):
@@ -320,7 +320,7 @@ def test_the_gate_fails_a_missing_file_and_a_wrong_entry_count(tmp_path, small):
 
 
 def test_the_frequent_forms_the_judges_found_are_in_the_closed_class_table():
-    """Plan §5.4 (two AI judges, 2026-11-04): frequent words the method filed under the wrong root
+    """Frequent words the method filed under the wrong root
     (مولاي under مول 'wealth', ستين under تين 'fig', بن under بن 'coffee') are in the table, each
     under the root the judges gave."""
     from shared.arabic_normalize import root_key, skeleton, strip_harakat

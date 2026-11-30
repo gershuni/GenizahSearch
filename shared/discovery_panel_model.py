@@ -1,20 +1,18 @@
 # -*- coding: utf-8 -*-
 """The discovery panel's WHOLE display model, as pure functions over the LIVE
-service envelopes (Phase 136, plan 136-15, PANEL-01/PANEL-02).
+service envelopes.
 
 Every display rule the panel obeys lives here, in one pure function, and none
 of them lives inside a render call. That split is not tidiness: the rules are
 where this surface is most likely to be quietly wrong, and every one of them
 was found by looking at real data rather than by reasoning.
 
-* The SAME work appeared twice under two titles on a real page (D-13a).
-* One 66-letter span produced four separate liturgical "identifications"
-  (D-13c).
-* A verse-chain pulled three unrelated works onto byte-identical offsets
-  (D-13d).
+* The SAME work appeared twice under two titles on a real page.
+* One 66-letter span produced four separate liturgical "identifications".
+* A verse-chain pulled three unrelated works onto byte-identical offsets.
 * Two rows a human had confirmed were treated differently on one manuscript,
   because the query dropped one of them before the predicate meant to protect
-  it ever ran (D-13g).
+  it ever ran.
 
 THE INPUT IS THE ENVELOPE SET, NOT BARE ROWS
 --------------------------------------------
@@ -29,7 +27,7 @@ REQUESTED. Those rows load only when the reader opens the toggle, so on a normal
 page load there genuinely is no envelope to carry. Synthesising an
 `ok`/`items=[]`/`total=0` to fill the slot would tell a reader "this page has no
 related pages" on the strength of a query nobody ran -- the false-zero class
-plan 136-14 fixed for claims, re-entering through a constructor. `None` is
+already fixed for claims, re-entering through a constructor. `None` is
 rejected on the four EAGER fields for the mirror-image reason: a real outage
 must never be laundered as "nobody asked".
 
@@ -43,14 +41,14 @@ rule that already exists:
 * collapse, lead attribution and granularity separation are
   `shared.discovery_grouping`'s ratified predicates, called and not restated;
 * every reader-facing string is `shared.discovery_display_strings`;
-* EVERY work title goes through `display_work_title` (owner ruling R). The
+* EVERY work title goes through `display_work_title`. The
   service rows carry the RAW recorded title by design, so a model that formats
   `neutral_title` itself is not skipping a nicety -- on `w000176` it prints a
-  halakhic work's name over pages the owner ruled are mostly liturgy;
+  halakhic work's name over pages judged to be mostly liturgy;
 * outage detection is `is_outage(envelope)` and zero detection is an explicit
   `status == ok and total == 0`; a truthiness test on an item list is a defect.
 
-The ONE rule it does restate is D-13g's eligibility predicate (`routing_status
+The ONE rule it does restate is the eligibility predicate (`routing_status
 == 'shipped' OR adjudication_status == 'human_confirmed'`), and the reason is
 the bug in the fourth bullet above: that row was dropped one layer down from
 the predicate meant to protect it, because each layer assumed the other had
@@ -62,7 +60,7 @@ review population, in which case such a row is admitted and can never reach
 the default disclosure level.
 
 There is deliberately NO human-review-marker field on any object this module
-emits (D-13f): the badge is dropped until the provenance of those rows is
+emits: the badge is dropped until the provenance of those rows is
 established, and the safest implementation of "no marker" is that the field does
 not exist.
 """
@@ -180,8 +178,8 @@ SCOPE_STATES: Tuple[str, ...] = (
 #: below and the suite that reads it enumerate it identically.
 SURFACE_STATUSES_ORDERED: Tuple[str, ...] = tuple(sorted(SURFACE_STATUSES))
 
-#: TWO disclosure levels (owner ruling, 2026-08-13, collapsing D-13e's three
-#: plus ruling F's fourth). Level 2 -- LEVEL_MORE_MATCHES -- now carries
+#: TWO disclosure levels (collapsing the original three
+#: plus a fourth). Level 2 -- LEVEL_MORE_MATCHES -- now carries
 #: everything that used to be split across the old middle level (the generic
 #: identical-span groups, the related-pages section, the not-an-identification
 #: note) AND the old gated level (short-evidence / not-default-eligible rows).
@@ -190,12 +188,12 @@ SURFACE_STATUSES_ORDERED: Tuple[str, ...] = tuple(sorted(SURFACE_STATUSES))
 #: groups are) -- the note on the level distinguishes the two populations it
 #: merges.
 #:
-#: Ruling F's old fourth level is GONE as a routing axis (owner ruling,
-#: 2026-08-13, amending ruling F): a catalogue-divergent claim is no longer
+#: The old fourth level is GONE as a routing axis: a
+#: catalogue-divergent claim is no longer
 #: pulled into a level of its own. It routes through the SAME two levels as
 #: every other claim, on the SAME tests, and carries a per-row marker instead
 #: (`catalogue_divergent` / `divergence_chip` on the identification row, set in
-#: `_identification_row`). Ruling F's underlying rule -- the system never
+#: `_identification_row`). The underlying rule -- the system never
 #: treats the catalogue's non-correspondence as a verdict -- is unchanged; only
 #: where that fact is expressed moved from a level gate to a row flag.
 LEVEL_IDENTIFICATIONS = "identifications"
@@ -228,7 +226,7 @@ PIPELINE_STEPS: Tuple[str, ...] = (
 #: what keeps that sweep able to fail.
 MACHINE_VOCABULARY_FIELDS: frozenset = frozenset({
     "main_pool_reason",
-    #: C-track step 3d: was `anchor_claim_type`. The descriptor now carries the
+    #: Was `anchor_claim_type`. The descriptor now carries the
     #: anchor's CAPPED rendered relation, because that is what the pane's anchor
     #: chip shows and what `relations_differ` compares. Still machine vocabulary
     #: -- it feeds a later query and a renderer branch, and reaches a reader only
@@ -258,7 +256,7 @@ EXPANSION_PAGE_SIZE = 20
 # Status arbitration -- explicit and TOTAL.
 #
 # One row per (claims status, page-scope state) combination the panel can
-# receive. The failure this prevents is the one plan 136-14 found on the real
+# receive. The failure this prevents is the one found on the real
 # pre-rebuild asset: a failing query reporting `ok` with a total of zero, on a
 # surface whose rule is to hide itself on a zero. The envelope now NAMES the
 # failure; this table is where naming it turns into behaviour, and the suite
@@ -296,10 +294,9 @@ ARBITRATION_TABLE: Mapping[Tuple[str, str], ArbitrationOutcome] = {
     # SCOPE_OUTAGE is a FAILURE. The claims zero is true of THIS PAGE, but the
     # panel's other pane is about the whole MANUSCRIPT and its read did not come
     # back -- so hiding here says "this manuscript has nothing" on the strength
-    # of a query that failed. That is F-14's false zero relocated to the page-ID
+    # of a query that failed. That is the false zero relocated to the page-ID
     # read, and it also puts the only retry out of the reader's reach: with the
-    # control hidden there is no way to open the panel that carries it
-    # (code review round 12, finding 2).
+    # control hidden there is no way to open the panel that carries it.
     ("ok", SCOPE_OUTAGE): ArbitrationOutcome("ok", False, SCOPE_OUTAGE, False),
     # claims `unavailable` -- an outage is NEVER a zero; the control stays visible
     ("unavailable", SCOPE_RESOLVED): ArbitrationOutcome("unavailable", False, SCOPE_RESOLVED, True),
@@ -345,8 +342,8 @@ class PanelContractError(ValueError):
     reaches a log; a caller that does `logger.exception(...)` around
     `build_panel_rows` must not thereby publish a row it was handed.
 
-    Patching the interpolations Codex cited is NOT enough, and the loader next
-    door (`web/discovery_assets.py`, code review 2A finding 1) is why we know:
+    Patching the interpolations a review cited is NOT enough, and the loader next
+    door (`web/discovery_assets.py`) is why we know:
     two paths there carried artifact text into a log without a single f-string
     appearing in the file -- `int(x)` raising ``invalid literal for int() with
     base 10: '<raw value>'``, and `OSError` naming a path built from the
@@ -551,7 +548,7 @@ def _scope_state(page_ids: Mapping[str, Any], works: Mapping[str, Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Ruling R: THE one site that reads a raw recorded title.
+# THE one site that reads a raw recorded title.
 # ---------------------------------------------------------------------------
 
 
@@ -581,7 +578,7 @@ def _band_rank(row: Mapping[str, Any], key: str = "band_rank") -> int:
 
 
 # ---------------------------------------------------------------------------
-# STEP 1 -- collapse duplicate canonical works (D-13a).
+# STEP 1 -- collapse duplicate canonical works.
 # ---------------------------------------------------------------------------
 
 
@@ -617,16 +614,16 @@ def _collapse_duplicates(rows: Sequence[Mapping[str, Any]]) -> List[Dict[str, An
 
     Rows whose `canonical_work_id` is absent pass through untouched: grouping
     them would key every one of them on the same missing value and collapse
-    unrelated works into one row, which is the opposite of what D-13a asks for.
+    unrelated works into one row, which is the opposite of what the collapse asks for.
 
-    CONFIRMATION PRECEDENCE (D-13g x D-13a). The collapse is lossy by design --
+    CONFIRMATION PRECEDENCE. The collapse is lossy by design --
     the losing member is dropped from view entirely, "never merged, never
     averaged" -- so applied blind it can drop the one member a human confirmed
     in favour of a member nobody looked at, taking that row's claim identity and
     its coverage note with it. When a canonical group carries confirmed members,
-    only those are offered to the collapse. The RATIFIED rule still picks the
+    only those are offered to the collapse. The existing rule still picks the
     winner; this decides only what it picks from, so no tie-break is restated
-    here. Between two confirmed members D-13a's own deterministic rule decides,
+    here. Between two confirmed members the collapse's own deterministic rule decides,
     and the survivor is confirmed either way.
     """
     with_canon = [row for row in rows if row.get("canonical_work_id")]
@@ -678,7 +675,7 @@ def _generic_group(
     key: Tuple[int, int], members: Sequence[Mapping[str, Any]], lang: str
 ) -> Dict[str, Any]:
     """One identical-span group of genuinely different works, as it leaves the
-    identifications bucket entirely (D-13d).
+    identifications bucket entirely.
 
     Several works claiming byte-identical text with identical matched length is
     the signature of generic shared text -- a verse-chain, a liturgical formula
@@ -692,7 +689,7 @@ def _generic_group(
             "work_id": _display_work_id(member),
             "work_title": title,
             "title_missing": missing,
-            # C-track step 3b: the matrix output, capped at member grain -- not
+            # The matrix output, capped at member grain -- not
             # the stored claim type. A group member is a claim row like any
             # other; the only thing this group changes is that it leaves the
             # identifications bucket, not what each row may assert.
@@ -715,12 +712,12 @@ def _generic_group(
 
 
 def _is_shipped(row: Mapping[str, Any]) -> bool:
-    """D-13g limb 1, read from the row's OWN routing status."""
+    """Eligibility limb 1, read from the row's OWN routing status."""
     return row.get("routing_status") == ids.ROUTING_STATUS_SHIPPED
 
 
 def _is_human_confirmed(row: Mapping[str, Any]) -> bool:
-    """D-13g limb 2, and ONLY the explicit adjudication limb.
+    """Eligibility limb 2, and ONLY the explicit adjudication limb.
 
     The earlier version of this predicate also accepted
     `restored_by_human_confirmation` and a `main_pool_reason` of
@@ -738,7 +735,7 @@ def _is_human_confirmed(row: Mapping[str, Any]) -> bool:
 
 
 def _is_default_surface_eligible(row: Mapping[str, Any]) -> bool:
-    """D-13g's eligibility predicate, EXACTLY: `routing_status == 'shipped'`
+    """The eligibility predicate, EXACTLY: `routing_status == 'shipped'`
     OR `adjudication_status == 'human_confirmed'`.
 
     This is the same two-limb rule the page query materializes
@@ -755,7 +752,7 @@ def _is_default_surface_eligible(row: Mapping[str, Any]) -> bool:
 
 #: Closed stored vocabularies every input claim is checked against BEFORE any
 #: predicate reads them, and before any of them is handed to a display-string
-#: lookup. TWO reasons, and the second is the one Codex found:
+#: lookup. TWO reasons:
 #:
 #: 1. Without it the two-limb eligibility test is not total -- a row carrying a
 #:    routing status outside the frozen enum satisfies neither limb and neither
@@ -777,7 +774,7 @@ def _is_default_surface_eligible(row: Mapping[str, Any]) -> bool:
 _REQUIRED_CLAIM_VOCABULARIES: Tuple[Tuple[str, frozenset], ...] = (
     ("routing_status", ids.ROUTING_STATUSES),
     ("adjudication_status", ids.ADJUDICATION_STATUSES),
-    #: ⟨ADDED 2026-08-12 -- C-track step 3b⟩ Contract 1's matrix output, capped
+    #: Contract 1's matrix output, capped
     #: at member grain. REQUIRED, not anchor-optional, for reason 2 above: every
     #: row hands this value to `relation_chip` and `row_headline`
     #: unconditionally, so an absent or foreign value would reach a lookup that
@@ -788,9 +785,9 @@ _REQUIRED_CLAIM_VOCABULARIES: Tuple[Tuple[str, frozenset], ...] = (
     ("rendered_relation", ids.RENDERED_RELATIONS),
 )
 
-#: ⟨CHANGED 2026-08-12 -- C-track step 3d⟩ `relation_kind` is GONE from this
-#: list, because it is gone from the claim surface: step 3d retired its last
-#: consumer (the expansion query's anchor), so `SURFACE_CLAIM_FIELDS` no longer
+#: `relation_kind` is GONE from this
+#: list, because it is gone from the claim surface: its last
+#: consumer (the expansion query's anchor) was retired, so `SURFACE_CLAIM_FIELDS` no longer
 #: carries it and a vocabulary check on an absent field would be a check on
 #: nothing. The anchor's relation is validated by `rendered_relation` in
 #: `_REQUIRED_CLAIM_VOCABULARIES` above -- REQUIRED there rather than optional
@@ -801,13 +798,13 @@ _ANCHOR_CLAIM_VOCABULARIES: Tuple[Tuple[str, frozenset], ...] = (
 
 
 def _validate_claim_row(row: Mapping[str, Any], *, include_review: bool) -> None:
-    """The D-13g contract on ONE input claim, checked at the model boundary.
+    """The eligibility contract on ONE input claim, checked at the model boundary.
 
     `include_review` comes from the claims envelope's own `meta` -- the
     producer's record of WHICH population it returned. On the default surface
     (`include_review` false) a row failing both eligibility limbs is a producer
     -contract violation and is REFUSED, not silently dropped: dropping it would
-    reproduce, in the display layer, exactly the class of bug D-13g exists to
+    reproduce, in the display layer, exactly the class of bug the contract exists to
     fix -- a row disappearing between two layers that each assumed the other
     had decided. Under `include_review` such a row is the requested population;
     it is admitted and can never reach the default level.
@@ -887,11 +884,11 @@ def _validate_claim_row(row: Mapping[str, Any], *, include_review: bool) -> None
 
 
 def _is_catalogue_divergent(row: Mapping[str, Any]) -> bool:
-    """Whether this claim contradicts a catalogue identification (ruling F).
+    """Whether this claim contradicts a catalogue identification.
 
     Feeds the per-row `catalogue_divergent` flag and, when True, the
-    `divergence_chip` (`_identification_row`) -- since the owner's 2026-08-13
-    amendment this is no longer a routing decision (`_disclosure_level_for`
+    `divergence_chip` (`_identification_row`) -- since divergence left routing,
+    this is no longer a routing decision (`_disclosure_level_for`
     does not call it), only a labelling one.
 
     DERIVED from `shared.discovery_novelty.is_hidden_by_default`, never from a
@@ -924,11 +921,11 @@ def _disclosure_level_for(row: Mapping[str, Any]) -> str:
     a toggle and stays reachable. Bucket membership itself is the materialized
     shared-rule decision on the row (`main_pool`), never recomputed.
 
-    DIVERGENCE IS NO LONGER A ROUTING AXIS (owner ruling, 2026-08-13, amending
-    ruling F). The original ruling F tested `_is_catalogue_divergent` FIRST and
+    DIVERGENCE IS NO LONGER A ROUTING AXIS.
+    The original rule tested `_is_catalogue_divergent` FIRST and
     routed a match to a level of its own, orthogonal to the other three, so
     that the strongest divergent rows could never reach the default view. The
-    owner's amendment removes that first branch entirely: a catalogue-divergent
+    The change removes that first branch entirely: a catalogue-divergent
     claim now falls through to exactly the same tests as any other claim, and
     when it qualifies for the default view it appears there, carrying the
     existing neutral chip (`catalogue_divergent` / `ds.divergence_chip` on the
@@ -936,7 +933,7 @@ def _disclosure_level_for(row: Mapping[str, Any]) -> str:
     `_is_catalogue_divergent` is KEPT for that per-row flag; it no longer feeds
     this function.
 
-    `divergence_correctness` -- ruling L's human-only column -- remains NULL on
+    `divergence_correctness` -- the human-only column -- remains NULL on
     every shipped row, so the chip wording still takes no side: it states that
     the claim does not correspond to the catalogue and that neither side has
     been adjudicated, never which one is right. The amendment changes WHERE
@@ -960,7 +957,7 @@ def _disclosure_level_for(row: Mapping[str, Any]) -> str:
         and _int_or_refuse(matched, "matched_letters") < SHORT_EVIDENCE_THRESHOLD_MATCHED_LETTERS
         and row.get("main_pool_reason") != REASON_MAIN_MULTIFOLIO
     ):
-        # D-13c, with its ratified carve-out: the short-evidence floor never
+        # With its ratified carve-out: the short-evidence floor never
         # applies to an identification already qualified via multi-folio
         # agreement. A short liturgical passage may be exactly the correct
         # identification for a prayer book, so the row is demoted, never
@@ -993,7 +990,7 @@ def _anchor_identity(row: Mapping[str, Any]) -> Dict[str, Any]:
     """
     anchor = {
         "anchor_sys_id": row.get("sys_id"),
-        # C-track step 3d: the anchor travels as its CAPPED rendered relation,
+        # The anchor travels as its CAPPED rendered relation,
         # not as its stored `relation_kind`. The expansion pane renders this
         # value as the anchor's chip and compares it against the carrier's own
         # capped relation, so sending the stored type would put one surface's
@@ -1055,10 +1052,10 @@ def _identification_row(
     """
     anchor = _anchor_identity(row)
     title, missing = _routed_title(row, lang)
-    # C-track step 3b, narrowed by 3d: ONE relation feeds every display decision
-    # below -- the chip, the headline, the filter code and D-08a's percentage
+    # ONE relation feeds every display decision
+    # below -- the chip, the headline, the filter code and the percentage
     # gate -- and it is the matrix output capped at member grain. The stored
-    # claim type is no longer on this surface at all: step 3d retired its last
+    # claim type is no longer on this surface at all: its last
     # consumer, `_anchor_identity` above, which now carries this same capped
     # value into the expansion query.
     rendered_relation = row.get("rendered_relation")
@@ -1083,7 +1080,7 @@ def _identification_row(
         "in_main_pool": in_main_pool,
         "bucket": bucket_label(in_main_pool, lang),
         "main_pool_reason": row.get("main_pool_reason"),
-        # Owner ruling, 2026-08-13 (amending ruling F): divergence is now a
+        # Divergence is a
         # PER-ROW marker, not a routing axis -- `_disclosure_level_for` no
         # longer tests `_is_catalogue_divergent` first, so a catalogue-
         # divergent claim can land in EITHER level and must say so on the row
@@ -1093,8 +1090,8 @@ def _identification_row(
         # True, so a renderer cannot print an empty chip by forgetting to
         # check the flag first.
         "catalogue_divergent": _is_catalogue_divergent(row),
-        # The key the text-vs-text disclosure fetches by (excerpt-v1,
-        # 2026-08-13). Carried verbatim from the projected claim row, so the
+        # The key the text-vs-text disclosure fetches by (excerpt-v1).
+        # Carried verbatim from the projected claim row, so the
         # row on screen and the excerpt fetched can never be two different
         # identifications.
         "identification_id": row.get("identification_id"),
@@ -1116,14 +1113,14 @@ def _identification_row(
     if rendered_relation in ids.CLAIM_TYPES:
         emitted["relation_code"] = ds.filter_code(rendered_relation)
 
-    # Owner ruling, 2026-08-13 (amending ruling F). ABSENT, never a False-y
+    # ABSENT, never a False-y
     # empty string, when the claim is not catalogue-divergent -- a renderer
     # that forgot to check `catalogue_divergent` prints nothing rather than an
     # empty chip.
     if emitted["catalogue_divergent"]:
         emitted["divergence_chip"] = ds.divergence_chip(lang)
 
-    # D-08a: the ONE permitted percentage, direct family only, always with its
+    # The ONE permitted percentage, direct family only, always with its
     # matched-letter qualifier (which `row_headline` composes). Gated on the
     # RENDERED relation for the same reason the findings page is: a row the
     # matrix demoted must not go on advertising "68% of page" beside a chip that
@@ -1137,7 +1134,7 @@ def _identification_row(
         emitted["coverage_label"] = ds.coverage_label(lang)
 
     if bool(row.get("low_coverage_marker")) or bool(row.get("restored_by_human_confirmation")):
-        # D-13g/D-13f: the note is about COVERAGE, not review. No field on this
+        # The note is about COVERAGE, not review. No field on this
         # object asserts human review of any kind.
         emitted["low_coverage_note"] = ds.low_coverage_note(lang)
 
@@ -1158,14 +1155,14 @@ def _compose_rows(
 
     Applying these in a different order changes what a reader sees.
 
-    CONFIRMATION PRECEDENCE runs INSIDE the lossy steps, not after them (code
-    review 2B, finding 4). D-13g's contract -- "a human-confirmed row is
+    CONFIRMATION PRECEDENCE runs INSIDE the lossy steps, not after them.
+    The contract -- "a human-confirmed row is
     emitted in the default set" -- is unconditional, but preservation used to be
     a property of `_disclosure_level_for`, which sees only the rows that already
     survived the collapse and the generic separation. Both of those discard
     rows. So a confirmed row could lose the collapse to a member nobody looked
     at, or vanish into a generic group, and the predicate meant to protect it
-    never ran -- the same shape as the query bug D-13g was written for, one
+    never ran -- the same shape as the query bug, one
     layer further in. Three places ask the question first:
 
     * STEP 1 offers the collapse only the confirmed members of a canonical
@@ -1233,7 +1230,7 @@ def _compose_rows(
         if len(rest) >= 2:
             generic_groups.append(_generic_group(key, _in_ratified_order(rest), lang))
         else:
-            # Not a group any more. D-13d's own precondition is >=2 works on
+            # Not a group any more. The precondition is >=2 works on
             # one span; a single row falls back to the standalone path, where
             # STEP 4's gate still applies to it.
             leads.extend((row, []) for row in rest)
@@ -1278,7 +1275,7 @@ def _lead_sort_key(row: Mapping[str, Any]):
 
 
 # ---------------------------------------------------------------------------
-# The related-pages section (D-11/D-11a). The header count comes from the
+# The related-pages section. The header count comes from the
 # EAGER count envelope; the rows come only behind the toggle.
 # ---------------------------------------------------------------------------
 
@@ -1302,7 +1299,7 @@ def related_page_row(item: Mapping[str, Any]) -> Dict[str, Any]:
         "library_code": item.get("library_code"),
         "shelfmark_display": item.get("shelfmark_display"),
         "page_number": item.get("page_number"),
-        # The volume that folio number belongs to (2026-08-08). Carried for the
+        # The volume that folio number belongs to. Carried for the
         # row's LINK, which needs a COMPLETE address: folio numbering is per
         # volume, so `page=3` alone is a different page in each volume of a
         # multi-volume manuscript -- and this row emitted exactly that until the
@@ -1331,7 +1328,7 @@ def _related_pages(bundle: PanelServiceBundle) -> Dict[str, Any]:
     }
 
     # The header count is fetched EAGERLY and is what the default view renders,
-    # so the section still has a real number without the rows. D-11a: the unit
+    # so the section still has a real number without the rows. The unit
     # is DISTINCT OPPOSITE PAGES -- never evidence rows and never directed
     # pairs, three genuinely different populations an earlier figure conflated.
     if is_outage(count_envelope):
@@ -1365,7 +1362,7 @@ def _related_pages(bundle: PanelServiceBundle) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# The manuscript pane (D-13h). NAMED works, never a bare count: manuscript-level
+# The manuscript pane. NAMED works, never a bare count: manuscript-level
 # coherence is the context that makes a single claim judgeable -- a page-23
 # Esther identification looks arbitrary alone and obviously right once the
 # reader sees the neighbouring folios carry the same commentator on adjacent
@@ -1377,7 +1374,7 @@ def _related_pages(bundle: PanelServiceBundle) -> Dict[str, Any]:
 
 
 #: The rendered states that HAVE reader strings, which is the frozen vocabulary
-#: minus the one the owner has not assigned strings for. Derived from
+#: minus the one that has no reader strings. Derived from
 #: `NEVER_RENDERED_IN_V1` rather than listed, so the day a direction signal ships
 #: and `work_quotes_page` becomes reachable, this set grows with it instead of
 #: silently dropping a chip.
@@ -1406,12 +1403,12 @@ def _work_chip(
     }
     if on_this_page:
         chip["this_page_marker"] = ds.this_page_marker(lang)
-    # C-track step 3c: the strongest matrix output over this work's
+    # The strongest matrix output over this work's
     # identifications in this manuscript, NOT the strongest stored claim type.
     # The membership test widens with it -- `uncertain` is a renderable state
     # here, and a pane that dropped its chip would be silent about exactly the
     # rows the matrix exists to qualify. `work_quotes_page` stays out, because
-    # `relation_chip` raises on it (§1: no owner-assigned strings), and this
+    # `relation_chip` raises on it (§1: no assigned strings), and this
     # caller is the reason the test is a membership check rather than a
     # try/except: a swallowed ValueError drops the element instead of failing.
     rendered_relation = row.get("rendered_relation")
@@ -1452,7 +1449,7 @@ def _manuscript_pane(
     lang = bundle.lang
     works_envelope = bundle.manuscript_works
     pane: Dict[str, Any] = {
-        # Renamed 2026-08-13 (owner ruling): the pane lists ALL works in the
+        # The pane lists ALL works in the
         # manuscript, including works the OPEN page itself claims, so
         # "Elsewhere in this manuscript" asserted something false whenever a
         # work's pages include the current folio. See
@@ -1465,7 +1462,7 @@ def _manuscript_pane(
 
     # The scope decides FIRST. When it did not resolve, the pane reports nothing
     # about the manuscript at all -- not a total, not an empty marker, not a
-    # zero. 136-17 does not even issue the works query in that case, so
+    # zero. the caller does not even issue the works query in that case, so
     # whatever envelope reaches here says nothing either.
     if not outcome.pane_reports_manuscript_facts:
         pane["state"] = PANE_UNRESOLVED
@@ -1474,7 +1471,7 @@ def _manuscript_pane(
             # the first is temporary and re-running the reads can fix it, the
             # second is a fact about the manuscript that a retry cannot change.
             # Only the first gets a retry, because a retry button on a permanent
-            # condition is a control that cannot work (round 12, finding 2).
+            # condition is a control that cannot work.
             pane["service_state"] = _service_state(bundle.page_ids, lang)
         return pane
 
@@ -1508,7 +1505,7 @@ def _manuscript_pane(
 
 
 # ---------------------------------------------------------------------------
-# The entry control (D-13).
+# The entry control.
 # ---------------------------------------------------------------------------
 
 
@@ -1616,7 +1613,7 @@ class PanelModel:
     # -- below is walked twice by the honesty sweep.
     @property
     def related_pages(self) -> Dict[str, Any]:
-        # Owner ruling, 2026-08-13: the middle level merged into
+        # The middle level merged into
         # `LEVEL_MORE_MATCHES`, which now carries this key too.
         return self._level(LEVEL_MORE_MATCHES)["related_pages"]
 
@@ -1668,7 +1665,7 @@ def _build_panel_rows(bundle: PanelServiceBundle) -> PanelModel:
     lang = bundle.lang
     outcome = ARBITRATION_TABLE[(bundle.claims.get("status"),
                                  _scope_state(bundle.page_ids, bundle.manuscript_works))]
-    # WHICH population the producer says it returned (D-13g). Read from the
+    # WHICH population the producer says it returned. Read from the
     # envelope's own meta, never assumed: the default surface and the
     # review-opt-in surface admit different rows, and a model that guessed
     # would either refuse a legitimate opt-in read or admit an ineligible row.
@@ -1679,8 +1676,8 @@ def _build_panel_rows(bundle: PanelServiceBundle) -> PanelModel:
     default_rows = tuple(r for r in rows if r["disclosure_level"] == LEVEL_IDENTIFICATIONS)
     gated_rows = tuple(r for r in rows if r["disclosure_level"] == LEVEL_MORE_MATCHES)
 
-    # TWO levels only (owner ruling, 2026-08-13). The old middle level ("also
-    # shares text with") and the old fourth level (ruling F's divergence gate)
+    # TWO levels only. The old middle level ("also
+    # shares text with") and the old fourth level (the divergence gate)
     # are both gone as ROUTING; a row that used to land on either now lands on
     # `LEVEL_MORE_MATCHES` alongside the material that used to live on the
     # middle level -- the generic identical-span groups, the related-pages

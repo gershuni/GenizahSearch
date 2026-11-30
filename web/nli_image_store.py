@@ -10,9 +10,9 @@ Two stores, both safe to delete (they refill from NLI), both under
   last week needs no manifest download today. Only manifest lists go in: the
   MARC fallback usually names just the first image. It replaces
   ``nli_fl_ids_cache.json``, which was rewritten from the memory cache on every
-  save and so never held more than the last 5 minutes (2026-10-21). That file is
-  not read: it cannot tell a manifest's list from a MARC fallback's (Codex on
-  #427), and it is safe to delete.
+  save and so never held more than the last 5 minutes. That file is
+  not read: it cannot tell a manifest's list from a MARC fallback's,
+  and it is safe to delete.
 
 * **Thumbnail cache** (``nli_thumbs/``): the JPEG of one page at a grid width
   (``NLI_THUMB_CACHE_WIDTHS``, 300), written the first time the proxy gets it from
@@ -21,7 +21,7 @@ Two stores, both safe to delete (they refill from NLI), both under
   Capped by size (``NLI_THUMB_CACHE_MAX_MB``) and by the disk's free space
   (``NLI_THUMB_CACHE_MIN_FREE_MB``). A grid of thumbnails nobody had opened used to lose cards when more
   than 8 needed a manifest at once (``NLI_MAX_CONCURRENT_FETCHES``, 1-second
-  wait). Filling it ahead of time: docs/plans/NLI_THUMBNAIL_PREFETCH_PLAN.md.
+  wait).
 
 The locations are read from the environment on every call (a dict lookup), so
 tests point them at a temporary directory per test (``tests/conftest.py``).
@@ -242,11 +242,11 @@ def thumb_path(sys_id: str, page: int, width: int, suffix: int = 1,
 # The folder's size, for NLI_THUMB_CACHE_MAX_MB: counted once per process -- in a
 # background thread when the folder already exists, started at startup by
 # ``thumb_cache_prepare`` -- then kept up to date by the writes. Nothing is written
-# until the count is in, because the folder may already be full (Codex on #427).
+# until the count is in, because the folder may already be full.
 _size_lock = threading.Lock()
 _size = {'root': None, 'bytes': None}
 # Thumbnails being written now. A second request for the same thumbnail does not
-# write it again, so one file is never counted twice (Codex on #427).
+# write it again, so one file is never counted twice.
 _writing: set = set()
 
 

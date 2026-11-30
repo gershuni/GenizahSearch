@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """The "Manuscript features" control: a button with a badge, the chips under
-it, and the panel it opens (docs/plans/CATALOGUE_CRITERIA_PLAN.md §6.3, D2).
+it, and the panel it opens.
 
 The same control serves Catalog Browse (it lists manuscripts) and "Search
 only in..." on /search and /parallels (it restricts a text search). The
@@ -263,7 +263,7 @@ class CriteriaControl:
         # In the control's own column: the Apply button's dialog is deleted
         # when it hides (and a chip when the chips are redrawn) while the
         # page's callback is still awaiting -- a ui call it makes then in
-        # the deleted element's slot would raise (Codex round 1 on PR 1b).
+        # the deleted element's slot would raise.
         with self._root:
             result = self._on_apply(criteria)
             if asyncio.iscoroutine(result):
@@ -548,8 +548,7 @@ class CriteriaControl:
                 for c in range(9, 15):
                     ui.button(tr(f"{c + 1}th"), on_click=century(c, c)).props(
                         'flat dense size=xs no-caps').classes('text-xs')
-                # The 16th-19th centuries: 1500-1899, as "16th" would be 1500-1599
-                # (it said 1600-1999 before; GitHub Codex on PR 1b).
+                # The 16th-19th centuries: 1500-1899, as "16th" would be 1500-1599.
                 ui.button(tr('16-19'), on_click=century(15, 18)).props(
                     'flat dense size=xs no-caps').classes('text-xs')
 

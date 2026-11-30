@@ -163,7 +163,7 @@ def test_search_start_retires_the_old_cross_worker():
     assert "self._retire_cross_worker()" in src[max(0, start - 300):start]
 
 
-# --- Codex P1 on #359: a superseded worker must never overwrite a newer search -------
+# --- A superseded worker must never overwrite a newer search -------
 # Retiring only when the NEXT search also started a cross-side worker left a hole: clear
 # or disable the other side, search again, and the old worker's late result replaced the
 # new search's candidates.
@@ -212,7 +212,7 @@ def test_worker_result_is_connected_with_its_generation():
     assert "self._on_cross_done(res, g)" in src
 
 
-# --- Codex round 2 on #359 -------------------------------------------------------------
+# --- A retired worker's queued result is dropped -------------------------------------------------------------
 
 def test_retire_advances_the_generation_so_a_queued_result_is_dropped():
     """A result already queued when the worker is retired must not land (a disconnect
@@ -259,7 +259,7 @@ def test_cancel_stops_the_underlying_engine_scan():
         cb(2, 10)
 
 
-# --- Codex round 3 on #359: closing the lab must stop the scan ------------------------
+# --- Closing the lab must stop the scan ------------------------
 
 def test_shutdown_retires_and_waits_for_a_running_cross_worker():
     from desktop.join_workbench import JoinCandidatePane
@@ -294,7 +294,7 @@ def test_workbench_close_shuts_down_the_candidate_pane():
 
 
 def test_worker_that_outlives_the_shutdown_wait_is_kept_alive():
-    """Codex round 4: a timed-out wait must not drop the last reference to a running
+    """A timed-out wait must not drop the last reference to a running
     QThread -- it moves to a module-level keeper until finished()."""
     import desktop.join_workbench as jw
     from desktop.join_workbench import JoinCandidatePane
@@ -333,7 +333,7 @@ def test_worker_that_outlives_the_shutdown_wait_is_kept_alive():
             jw._ORPHANED_WORKERS.remove(worker)
 
 
-# --- Codex round 5 on #359 --------------------------------------------------------------
+# --- Widen synthesis stops when cancelled --------------------------------------------------------------
 
 def test_widen_synthesis_stops_when_cancelled():
     """The OR loop honours the same callback the engine scan does."""

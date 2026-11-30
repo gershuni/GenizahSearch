@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""DATA-10 witness-unit projection tests (Phase 134, plan 134-03, Task 3).
+"""Witness-unit projection tests.
 """
 import sqlite3
 from pathlib import Path
@@ -10,8 +10,8 @@ FIXTURE_DB = (
     Path(__file__).resolve().parent / "fixtures" / "discovery" / "discovery-v1-fixture.db"
 )
 
-# The "same scribe" pair the fixture deliberately keeps UNMERGED (DATA-10:
-# merge_basis is NEVER 'scribe').
+# The "same scribe" pair the fixture deliberately keeps UNMERGED:
+# merge_basis is NEVER 'scribe'.
 _SCRIBE_PAIR_SYS_IDS = ("990000000000000017", "990000000000000018")
 
 
@@ -36,7 +36,7 @@ def test_oxford_part_and_physical_join_pairs_are_merged():
     bases_seen = {mb for members in by_unit.values() for _, mb in members}
     assert ids.MERGE_BASIS_OXFORD_PART in bases_seen
     assert ids.MERGE_BASIS_PHYSICAL_JOIN in bases_seen
-    assert "scribe" not in bases_seen, "merge_basis must NEVER be 'scribe' (DATA-10)"
+    assert "scribe" not in bases_seen, "merge_basis must NEVER be 'scribe'"
 
     for unit_id, members in by_unit.items():
         member_bases = {mb for _, mb in members}

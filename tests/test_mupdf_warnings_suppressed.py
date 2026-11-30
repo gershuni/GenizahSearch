@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Phase 97.3 R97.3-C (D-11) — MuPDF stderr suppression at module import.
+"""MuPDF stderr suppression at module import.
 
 Pins behavior of `shared/local_indexer.py`'s import-time call to
 `fitz.TOOLS.mupdf_display_warnings(False)` (and the adjacent
 `mupdf_display_errors(False)` deviation — see source comment).
 
-Codex Critique #2 fix: broad `except Exception` is REQUIRED. Narrow
+Broad `except Exception` is REQUIRED. Narrow
 `except AttributeError` is explicitly forbidden because warning suppression
 is non-critical; a future PyMuPDF API change must NOT crash module import.
 
-Codex Critique #3 + round-4 MEDIUM tightening: Test 4 pins the EFFECT (zero
+Test 4 pins the EFFECT (zero
 `MuPDF error:` lines on stderr when running extract_pdf_pages against a
 deterministic malformed-Tf fixture). NO skip-on-missing-dep escape hatch
 (no `pytest` skip helpers anywhere in this file) — PyMuPDF is a hard
@@ -44,7 +44,7 @@ def test_module_import_invokes_mupdf_display_warnings(monkeypatch):
 
 
 def test_module_import_survives_attributeerror_on_tools(monkeypatch, caplog):
-    """Codex Critique #2: broad except Exception must catch AttributeError on TOOLS access."""
+    """Broad except Exception must catch AttributeError on TOOLS access."""
     import fitz
 
     class _BrokenTools:
@@ -68,7 +68,7 @@ def test_module_import_survives_attributeerror_on_tools(monkeypatch, caplog):
 
 
 def test_module_import_survives_arbitrary_exception(monkeypatch, caplog):
-    """Codex Critique #2 fix: broad except Exception (NOT narrow AttributeError).
+    """Broad except Exception (NOT narrow AttributeError).
 
     A future PyMuPDF API change might raise RuntimeError / TypeError / OSError
     — any of those must be recovered to a debug-log line instead of crashing
@@ -95,9 +95,9 @@ def test_module_import_survives_arbitrary_exception(monkeypatch, caplog):
 
 
 def test_extract_pdf_pages_emits_no_mupdf_error_to_stderr(tmp_path, capfd):
-    """SPEC R97.3-C verbatim acceptance: zero 'MuPDF error:' lines on stderr.
+    """Acceptance: zero 'MuPDF error:' lines on stderr.
 
-    Codex Critique #3 + round-4 MEDIUM: pins the EFFECT, not just the
+    Pins the EFFECT, not just the
     suppression call. Constructs a malformed-Tf PDF fixture deterministically
     (no skip-on-missing-dep — PyMuPDF is a hard project dependency).
 
@@ -121,7 +121,7 @@ def test_extract_pdf_pages_emits_no_mupdf_error_to_stderr(tmp_path, capfd):
     monkey_safe_fitz_tools_err(False)
 
     # --- Construct a deterministic malformed-Tf PDF fixture ---
-    # Phase 1: create a minimal valid PDF with one text page.
+    # Step 1: create a minimal valid PDF with one text page.
     fixture_path = tmp_path / "malformed.pdf"
     doc = fitz.open()
     page = doc.new_page()
@@ -129,10 +129,10 @@ def test_extract_pdf_pages_emits_no_mupdf_error_to_stderr(tmp_path, capfd):
     doc.save(str(fixture_path))
     doc.close()
 
-    # Phase 2: re-open and inject a malformed content-stream prefix that
+    # Step 2: re-open and inject a malformed content-stream prefix that
     # uses the invalid `sz` operand for Tf (PyMuPDF historically emits
     # `MuPDF error: syntax error: unknown keyword: 'sz'` here — same class
-    # of error as the user's UAT folder's 624× 'TF' noise).
+    # of error as the 624× 'TF' noise seen on a user's folder).
     doc = fitz.open(str(fixture_path))
     xref_ids = doc[0].get_contents()
     assert xref_ids, "fixture must have a content stream xref"
@@ -153,11 +153,11 @@ def test_extract_pdf_pages_emits_no_mupdf_error_to_stderr(tmp_path, capfd):
 
     captured = capfd.readouterr()
     assert "MuPDF error:" not in captured.err, (
-        "SPEC R97.3-C: extract_pdf_pages must produce zero 'MuPDF error:' "
+        "extract_pdf_pages must produce zero 'MuPDF error:' "
         f"lines on stderr. Captured stderr:\n{captured.err!r}"
     )
     assert "MuPDF warning:" not in captured.err, (
-        "SPEC R97.3-C: extract_pdf_pages must also produce zero 'MuPDF "
+        "extract_pdf_pages must also produce zero 'MuPDF "
         "warning:' lines on stderr (suppression covers both channels). "
         f"Captured stderr:\n{captured.err!r}"
     )

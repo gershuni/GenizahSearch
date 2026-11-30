@@ -1,18 +1,18 @@
 # -*- coding: utf-8 -*-
-"""Phase 111 Plan 01 — shared/posthog_server.py neutral-additions behavioral tests.
+"""shared/posthog_server.py neutral-additions behavioral tests.
 
-Covers the 5 new functions added in Phase 111:
+Covers the 5 new functions:
   set_default_distinct_id, register_scrub_hook, set_capture_api_key,
   set_capture_host, _flush_before_exit, _drain_and_discard
 
 Design contract:
 - These additions are NEUTRAL: existing web and NLI-circuit-breaker telemetry
   and the _event_queue monkeypatches in test_posthog_server.py remain unaffected.
-- set_capture_api_key does NOT mutate os.environ (D-04 / REVIEWS HIGH-1).
-- _flush_before_exit enforces a TRULY bounded wall-time deadline (REVIEWS MEDIUM).
-- _reset_for_tests clears all four new globals (REVIEWS HIGH-2).
+- set_capture_api_key does NOT mutate os.environ.
+- _flush_before_exit enforces a TRULY bounded wall-time deadline.
+- _reset_for_tests clears all four new globals.
 
-DO NOT put a global consent gate into shared/posthog_server.py (D-04).
+DO NOT put a global consent gate into shared/posthog_server.py.
 """
 
 import queue
@@ -25,15 +25,15 @@ import shared.posthog_server as ph
 
 # ---------------------------------------------------------------------------
 # Autouse fixture — verbatim copy from tests/test_posthog_server.py lines 33-46
-# plus belt-and-suspenders resets for the Phase 111 new globals.
+# plus belt-and-suspenders resets for the new globals.
 # ---------------------------------------------------------------------------
 @pytest.fixture(autouse=True)
 def _reset_posthog_server_state(monkeypatch):
     """Reset module state before EACH test (Pitfall 6 — module-level state).
 
     Verbatim copy of the fixture from test_posthog_server.py, extended with
-    explicit resets for the four new Phase 111 globals so test order does not
-    matter even before _reset_for_tests is extended in Task 2.
+    explicit resets for the four new globals so test order does not
+    matter even before _reset_for_tests is extended.
     """
     ph._reset_for_tests()
     fresh_q: queue.Queue = queue.Queue(maxsize=10000)
@@ -207,7 +207,7 @@ class TestCaptureTransportConfig:
         )
         _url, json_kwarg, _timeout = recorder.calls[0]
         assert json_kwarg['api_key'] == 'phc_desktop', (
-            'REVIEWS HIGH-1: desktop key override must reach the transport'
+            'desktop key override must reach the transport'
         )
 
     def test_web_path_uses_env_key_when_no_override(self, monkeypatch):
@@ -227,7 +227,7 @@ class TestCaptureTransportConfig:
         )
 
     def test_capture_api_key_does_not_mutate_environ(self, monkeypatch):
-        """set_capture_api_key must NEVER modify os.environ (D-04)."""
+        """set_capture_api_key must NEVER modify os.environ."""
         import os
         # Ensure env is clean or has a different value
         monkeypatch.delenv('POSTHOG_API_KEY', raising=False)
@@ -311,7 +311,7 @@ class TestFlushBeforeExit:
         With 5 events and each POST sleeping 0.3s, the sum would be 1.5s without
         a deadline. With timeout=0.5s, total wall time must be well under 1.0s.
         Also asserts that the last attempted POST's timeout kwarg was <= remaining budget
-        (REVIEWS MEDIUM — true deadline enforcement, not approximate).
+        (true deadline enforcement, not approximate).
         """
         monkeypatch.setenv('POSTHOG_API_KEY', 'phc_test')
         slow_recorder = _PostRecorder(sleep_secs=0.3)
@@ -340,16 +340,16 @@ class TestFlushBeforeExit:
         for _url, _json, timeout_kwarg in slow_recorder.calls:
             assert timeout_kwarg is not None
             assert timeout_kwarg <= 0.5 + 0.05, (  # small float-math slack
-                f'Per-POST timeout {timeout_kwarg} must be <= deadline 0.5s (REVIEWS MEDIUM)'
+                f'Per-POST timeout {timeout_kwarg} must be <= deadline 0.5s'
             )
 
 
 # ---------------------------------------------------------------------------
-# Test group 6: _reset_for_tests clears new globals (REVIEWS HIGH-2)
+# Test group 6: _reset_for_tests clears new globals
 # ---------------------------------------------------------------------------
 class TestResetForTestsClearsNewGlobals:
     def test_reset_for_tests_clears_new_globals(self):
-        """_reset_for_tests must clear all four new Phase 111 module globals."""
+        """_reset_for_tests must clear all four new module globals."""
         ph.set_default_distinct_id('x')
         ph.register_scrub_hook(lambda p: p)
         ph.set_capture_api_key('phc_test')

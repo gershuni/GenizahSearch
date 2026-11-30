@@ -342,7 +342,7 @@ def under_conjunction(form: str, key: str) -> bool:
 
 
 def hit_rank(stem: int, own: bool, length: int) -> tuple[bool, bool, int]:
-    """Plan 4.4: the word's own key first, then a prefixed stem, then a longer form."""
+    """The word's own key first, then a prefixed stem, then a longer form."""
     return (not own, stem not in PREFIXED, -length)
 
 

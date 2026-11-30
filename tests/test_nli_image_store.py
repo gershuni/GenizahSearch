@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The NLI image proxy's on-disk stores (web/nli_image_store.py).
 
-2026-10-21 (owner report): in the Visual Similarity grid some thumbnails came up
+In the Visual Similarity grid some thumbnails came up
 blank, and different ones after each size switch. Every card whose manuscript the
 server had not resolved needed an NLI manifest; only 8 manifests may be fetched at
 once with a 1-second wait (NLI_MAX_CONCURRENT_FETCHES / NLI_SEMAPHORE_TIMEOUT), so
@@ -28,7 +28,7 @@ from web import nli_image_store as store
 
 JPEG = b'\xff\xd8\xff\xe0' + b'\x00' * 5000
 PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 2500
-SID = '990051310150205171'   # T-S Ar.43.124, blank in the owner's Small screenshot
+SID = '990051310150205171'   # T-S Ar.43.124, blank in a Small screenshot
 DAY = 24 * 60 * 60
 
 
@@ -113,7 +113,7 @@ class TestThumbnailCache:
         assert store.thumb_put(SID, 1, 300, 1, JPEG) is False
 
     def test_two_requests_for_one_thumbnail_count_it_once(self, monkeypatch):
-        # Codex on #427 (P2): both writers counted the bytes, one file remained, and the
+        # Both writers counted the bytes, one file remained, and the
         # cache then refused new thumbnails it had room for.
         monkeypatch.setattr(store, 'NLI_THUMB_CACHE_MAX_MB', (2 * len(JPEG) + 100) / (1024 * 1024))
         entered, release = threading.Event(), threading.Event()
@@ -137,7 +137,7 @@ class TestThumbnailCache:
         assert store.thumb_put(SID, 1, 300, 1, JPEG)      # room for one more
 
     def test_no_write_while_the_folder_is_still_being_counted(self, monkeypatch):
-        # Codex on #427 (P2): after a restart every write was accepted while the folder
+        # After a restart every write was accepted while the folder
         # was counted, even when it was already full.
         assert store.thumb_put(SID, 0, 300, 1, JPEG)
         root = store.thumb_cache_dir()
@@ -289,7 +289,7 @@ class TestProxyUsesTheStores:
         assert nli.manifest_calls == 2
 
     def test_a_grid_of_stored_manuscripts_needs_no_manifest_and_no_slot(self, seam):
-        # The owner's screen: 20 cards at once. With their FL ids stored, no card
+        # A grid of 20 cards at once. With their FL ids stored, no card
         # waits for one of the 8 manifest slots -- all 8 are held here throughout.
         import web.api as api
         sys_ids = [f'9900000{i:04d}0205171' for i in range(20)]
@@ -335,7 +335,7 @@ class TestProxyUsesTheStores:
             assert seam['_fetch_nli_image_bytes'](SID, 1, width=300) == (JPEG, 'image/jpeg', '')
 
     def test_a_marc_fallback_list_is_kept_neither_30_days_nor_as_a_thumbnail(self, seam, request):
-        # Codex on #427 (P2): with the manifest failing, MARC names only the first image.
+        # With the manifest failing, MARC names only the first image.
         # Stored for 30 days, it answered every later page with that image after NLI
         # recovered; the old 5-minute memory cache recovered on its own.
         sid = '990000000000305171'
@@ -357,7 +357,7 @@ class TestProxyUsesTheStores:
         assert store.fl_id_store_get(sid, 30 * DAY) == ['31', '32', '33']
 
     def test_the_old_json_cache_is_not_trusted_after_the_upgrade(self, seam):
-        # Codex on #427 (P2): nli_fl_ids_cache.json mixes manifest lists with one-image
+        # nli_fl_ids_cache.json mixes manifest lists with one-image
         # MARC fallback lists and cannot tell them apart. Imported into the 30-day
         # store, such a list answered page 2 with page 1 after NLI recovered.
         sid = '990000000000405171'
@@ -382,7 +382,7 @@ class TestProxyUsesTheStores:
         assert store.thumb_get(SID, 0, 300, 1) is None
 
     def test_a_page_with_its_own_image_is_never_answered_with_another_page(self, seam):
-        # T-S 12.782 (2026-11-11): page 0's FL failed during an NLI hiccup and the loop
+        # T-S 12.782: page 0's FL failed during an NLI hiccup and the loop
         # answered it with page 1's image -- the verso shown as 1r, kept a week by the
         # browser and Cloudflare. Now: no answer, and nothing kept anywhere.
         nli = _FakeNli({SID: ['701', '702']}, iiif_ok=['702'])
@@ -409,7 +409,7 @@ class TestProxyUsesTheStores:
         assert store.thumb_get(sid, 2, 300, 1) is None
 
     def test_a_marc_list_replaced_by_a_manifest_list_meanwhile_is_still_not_kept(self, seam):
-        # Codex round 2: request A gets the MARC list; request B stores the manifest's list
+        # Request A gets the MARC list; request B stores the manifest's list
         # before A reads whether its list is complete. A's image came from the MARC list:
         # not kept. B lands in that window here: right after A stored its MARC list
         # (the breaker's success hook is the next thing A runs).

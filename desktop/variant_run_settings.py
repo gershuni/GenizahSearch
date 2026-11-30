@@ -141,8 +141,8 @@ class PreviewVariants:
 
 def basic_changes_searcher(searcher, settings_of):
     """*searcher* running each search with Basic's Num Changes, whatever the last
-    search left in the shared value (Joins Lab, like the website's: owner ruling
-    2026-09-28). *settings_of()* returns the LabSettings at the time of the search;
+    search left in the shared value (Joins Lab, like the website's).
+    *settings_of()* returns the LabSettings at the time of the search;
     without its per-level table the search runs as it is."""
     def bind():
         settings = settings_of()

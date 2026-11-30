@@ -5,8 +5,8 @@ and returns plain values (rows are dicts, shelfmarks are ``ShelfLeaf``); no Qt, 
 web dialog (``web/components/shelfmark_tree_picker.py``) and the desktop widget
 (``desktop/widgets/shelfmark_tree_picker.py``) draw what it returns, so the two cannot drift.
 
-Lifted from the web picker of PR 2 unchanged in behaviour (plan §3.3, D10; handoff "PR 3":
-the desktop uses these, it does not copy them).
+Lifted from the web picker unchanged in behaviour (the desktop uses these, it does not copy
+them).
 
 ``labels`` are the interface strings a view needs, translated by the caller before (a worker
 thread does not carry the visitor's language): ``library``, ``others``, ``in`` (with
@@ -243,9 +243,9 @@ def leaf_in_view(view: Optional[dict], leaf, columns: Optional[list] = None) -> 
     """Whether ``leaf`` is still in the lists ``view`` (``load_view``) draws: its own list of
     shelfmarks, whatever that list's filter hides, or a row a column's filter found. ``columns``: the
     node columns on screen (``shelfmark_tree_rows.shown_columns``: the last three, or the last one in
-    the table and the thumbnails); a column the layout leaves out is not in view (Codex #99). All of
+    the table and the thumbnails); a column the layout leaves out is not in view. All of
     the view's when not given. The details pane and the single choice follow it in both apps: a
-    shelfmark left behind is no longer shown or chosen (owner, 2026-11-22)."""
+    shelfmark left behind is no longer shown or chosen."""
     if not view or leaf is None:
         return False
     leaves = view.get('leaves')

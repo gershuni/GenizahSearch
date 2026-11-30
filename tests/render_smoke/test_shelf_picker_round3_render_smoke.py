@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
-"""The web shelf picker, round 3 (the handoff's DX19-DX25), on test pages in a NiceGUI User
+"""The web shelf picker, on test pages in a NiceGUI User
 simulation with the fixture tree of tests/shelfmark_tree_fixture.py.
 
-* DX19: the breadcrumb's arrow is the one mirrored character in Hebrew too.
-* DX20: a library code ("Harkavy", the Kiev library's) finds the library in the Hebrew filter.
-* DX21: a click selects a shelfmark (shown chosen, nothing picked); the foot's button, with the
+* The breadcrumb's arrow is the one mirrored character in Hebrew too.
+* A library code ("Harkavy", the Kiev library's) finds the library in the Hebrew filter.
+* A click selects a shelfmark (shown chosen, nothing picked); the foot's button, with the
   host's word, picks it; a double click, or Enter on the selected one, is the button.
-* DX22: Add to List and Add to Puzzle beside it, in both modes; the ticks stay after either.
-* DX23: no node boxes in the multiple choice, "Select all" only; the exclusions keep them.
-* DX24: a shelfmark's tooltip has the manuscript's title on its own line.
-* DX25 (as revised): the pane shows the shelfmark clicked last and what the manuscript has (a few
+* Add to List and Add to Puzzle beside it, in both modes; the ticks stay after either.
+* No node boxes in the multiple choice, "Select all" only; the exclusions keep them.
+* A shelfmark's tooltip has the manuscript's title on its own line.
+* The pane shows the shelfmark clicked last and what the manuscript has (a few
   lines of text, the facts lines, the community's joins and comments last), its thumbnail after the
   text; a newer click wins.
 """
@@ -144,7 +144,7 @@ def _label_of(_svc, sys_id) -> str:
     return LABEL[sys_id]
 
 
-# -- DX19, DX20 ----------------------------------------------------------------------------------
+# -- Breadcrumb arrow and library filter ----------------------------------------------------------------------------------
 
 def test_hebrew_crumbs_use_the_mirrored_arrow_and_a_code_finds_its_library(tmp_path):
     svc = _setup(tmp_path)
@@ -172,7 +172,7 @@ def test_hebrew_crumbs_use_the_mirrored_arrow_and_a_code_finds_its_library(tmp_p
     assert seen['libs'] == {'lib:3'}
 
 
-# -- DX21, DX25 ----------------------------------------------------------------------------------
+# -- Selecting and the pane ----------------------------------------------------------------------------------
 
 def test_a_click_selects_the_button_opens_and_the_pane_follows(tmp_path, monkeypatch):
     from web.components import shelfmark_tree_picker as picker
@@ -291,7 +291,7 @@ def test_the_pane_is_empty_until_a_shelfmark_is_chosen_and_a_newer_click_wins(tm
 
 
 def test_leaving_a_shelfmark_empties_the_pane_and_the_selection(tmp_path, monkeypatch):
-    """Owner, 2026-11-22: the pane and the selected shelfmark follow the place. A filter on the
+    """The pane and the selected shelfmark follow the place. A filter on the
     shelfmark's own list keeps them; leaving the list (All libraries) empties the pane and turns the
     foot's button off: it would open a shelfmark no longer in sight."""
     from web.components import shelfmark_tree_picker as picker
@@ -320,7 +320,7 @@ def test_leaving_a_shelfmark_empties_the_pane_and_the_selection(tmp_path, monkey
             assert await _until(lambda: _pane_shelfmark(user) == '')
             seen['left'] = (_texts_in(_testid(user, 'shelf-details')[0]),
                             [b.enabled for b in _testid(user, 'shelf-picker-confirm')])
-            # back to its list: it is not drawn selected (Codex #99), nor shown, nor chosen
+            # back to its list: it is not drawn selected, nor shown, nor chosen
             for node in ('lib:1', 'col:10', 'vol:100'):
                 if any(e.props['data-sys-id'] == here for e in _els(user, 'data-leaf')):
                     break
@@ -345,7 +345,7 @@ def test_leaving_a_shelfmark_empties_the_pane_and_the_selection(tmp_path, monkey
 
 
 def test_a_filter_that_hides_the_row_a_shelfmark_was_chosen_in_lets_it_go(tmp_path, monkeypatch):
-    """Codex #99: a shelfmark a column's filter found, selected there, goes from the pane and the selection
+    """A shelfmark a column's filter found, selected there, goes from the pane and the selection
     when the filter changes and its row is no longer drawn (that list drawn alone, not the whole dialog)."""
     from web.components import shelfmark_tree_picker as picker
     monkeypatch.setattr(picker, '_thumbnail_src', lambda sys_id, shelfmark, width=320: '')
@@ -389,7 +389,7 @@ def test_a_filter_that_hides_the_row_a_shelfmark_was_chosen_in_lets_it_go(tmp_pa
 
 
 def test_the_pane_counts_only_the_columns_on_screen(tmp_path, monkeypatch):
-    """Codex #99: a shelfmark a column's filter found is in view only while that column is drawn; in the
+    """A shelfmark a column's filter found is in view only while that column is drawn; in the
     table (and the thumbnails) only the last column is, so the check is asked with the columns on screen."""
     from web.components import shelfmark_tree_picker as picker
     monkeypatch.setattr(picker, '_thumbnail_src', lambda sys_id, shelfmark, width=320: '')
@@ -428,7 +428,7 @@ def test_the_pane_counts_only_the_columns_on_screen(tmp_path, monkeypatch):
         assert (len(drawn) == 1) == (view != 'list'), (view, drawn)
 
 
-# -- DX24 ----------------------------------------------------------------------------------------
+# -- Tooltip ----------------------------------------------------------------------------------------
 
 def test_a_shelfmarks_tooltip_has_its_title_on_its_own_line(tmp_path, monkeypatch):
     from web.components import shelfmark_tree_picker as picker
@@ -454,7 +454,7 @@ def test_a_shelfmarks_tooltip_has_its_title_on_its_own_line(tmp_path, monkeypatc
     assert seen[SYS['as2'][4]] == [(_label_of(svc, SYS['as2'][4]), True)]   # no title: the shelfmark alone
 
 
-# -- DX22 ----------------------------------------------------------------------------------------
+# -- Add to List and Puzzle ----------------------------------------------------------------------------------------
 
 class _Lists:
     """A reader's lists: one of their own, a system list (not offered)."""
@@ -513,7 +513,7 @@ def test_add_to_list_and_to_the_puzzle_in_the_single_choice(tmp_path, monkeypatc
     assert seen['words'] == ['Add to List', 'Add to Puzzle', 'Open']
     assert asked == [(SYS['as2'][5], _label_of(svc, SYS['as2'][5]), mgr)]
     assert seen['open_after_list'] is True                              # the picker stays open
-    # one goes as several do: the Puzzle takes it only if its canvas has room (Codex on #88)
+    # one goes as several do: the Puzzle takes it only if its canvas has room
     assert staged == [([SYS['as2'][5]], 'shelf')]
     assert seen['to'] == [('/puzzle',)] and seen['open_after_puzzle'] is False
     assert PICKED == []
@@ -581,7 +581,7 @@ def test_add_to_list_and_to_the_puzzle_keep_the_ticks(tmp_path, monkeypatch):
     assert CONFIRMED == []                                               # only the confirm takes them
 
 
-# -- DX23 ----------------------------------------------------------------------------------------
+# -- Node boxes ----------------------------------------------------------------------------------------
 
 def test_no_node_boxes_in_the_multiple_choice_but_the_exclusions_keep_them(tmp_path):
     svc = _setup(tmp_path)
@@ -617,7 +617,7 @@ def test_the_thumbnail_is_asked_of_the_sites_own_image_route():
 
 
 def test_add_to_puzzle_pressed_with_several_does_nothing_if_the_switch_is_flipped_meanwhile(tmp_path, monkeypatch):
-    # Codex on this PR: the button read the mode again after the choice was resolved, and sent only
+    # The button read the mode again after the choice was resolved, and sent only
     # the selected shelfmark of the single choice the switch had gone back to
     from web import joins_lab_storage
     from web.components import shelfmark_tree_picker as picker
@@ -668,7 +668,7 @@ def test_add_to_puzzle_pressed_with_several_does_nothing_if_the_switch_is_flippe
 
 
 def test_the_pane_says_what_the_manuscript_has(tmp_path, monkeypatch):
-    # DX25 as revised, laid out as round 4 has it: its text page by page (``read_pages``), the field
+    # The pane: its text page by page (``read_pages``), the field
     # lines, and what the community database knows (its joins with the other sources' partners once,
     # its public comments), read last
     from web.components import shelfmark_tree_picker as picker
@@ -710,7 +710,7 @@ def test_the_pane_says_what_the_manuscript_has(tmp_path, monkeypatch):
 
 
 def test_the_list_chooser_reads_the_lists_already_loaded():
-    # Codex on #88: asking the manager whether each list is the recent one read all the lists again
+    # Asking the manager whether each list is the recent one read all the lists again
     # from the database, on the event loop, once per list; the recent list is a system list anyway
     from web.components import shelfmark_tree_picker as picker
 
@@ -724,7 +724,7 @@ def test_the_list_chooser_reads_the_lists_already_loaded():
 
 
 def test_no_list_chooser_once_the_picker_is_closed(tmp_path, monkeypatch):
-    # Codex on #92: the reader closes the picker while the lists are read (a slow database); the
+    # The reader closes the picker while the lists are read (a slow database); the
     # Add to List dialog must not open on its own afterwards
     import threading
 
@@ -774,7 +774,7 @@ def test_no_list_chooser_once_the_picker_is_closed(tmp_path, monkeypatch):
 
 
 def test_the_list_chooser_reads_the_lists_off_the_event_loop():
-    # Codex on #88: the manager's `data` is a fresh database read; on the event loop a slow answer
+    # The manager's `data` is a fresh database read; on the event loop a slow answer
     # holds every reader on the server. Read in a worker, with the reader's context resolved first.
     import threading
 

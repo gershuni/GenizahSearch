@@ -407,7 +407,7 @@ class _Killed(BaseException):
 
 @pytest.mark.parametrize('kill_at', ['-t', 'reload'])
 def test_a_run_killed_before_its_reload_finishes_is_finished_by_the_next(tmp_path, kill_at):
-    """Codex round 2: a run terminated after writing the new snippet but before the reload
+    """A run terminated after writing the new snippet but before the reload
     finished must not leave the next identical run saying "unchanged" with nginx still on
     the previous trust list."""
     dest = tmp_path / 'snippet.conf'

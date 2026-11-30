@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """User list management with offline-first caching.
 
-Phase 123: Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
+Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
 genizah_core.py retains a permanent same-object re-export shim so all
 existing ``from genizah_core import ListsManager`` callers continue working.
 
@@ -32,10 +32,10 @@ def _tr(text: str) -> str:
     """Translate text if current language is Hebrew.
 
     Mirrors genizah_core.tr() — lazy import of CURRENT_LANG inside the
-    function body so we always see the live value (Pitfall 2 of Phase 123).
-    GUARD-01-safe: the import is function-body-only, not module-level.
+    function body so we always see the live value. The import is
+    function-body-only, not module-level.
     """
-    from genizah_core import CURRENT_LANG  # noqa: PLC0415 — intentional lazy; GUARD-01 safe
+    from genizah_core import CURRENT_LANG  # noqa: PLC0415 — intentional lazy
     if CURRENT_LANG == 'he':
         return TRANSLATIONS.get(text, text)
     return text
@@ -89,7 +89,7 @@ def _queue_record(state, item_id, item, rec, from_list):
 
 
 def _identity(item_id, item):
-    from shared.lists_sync import _item_identity  # noqa: PLC0415 - GUARD-01: no module-level engine import
+    from shared.lists_sync import _item_identity  # noqa: PLC0415 - no module-level engine import
     return list(_item_identity(item_id, item))
 
 
@@ -1052,7 +1052,7 @@ class ListsManager:
             color: Optional hex color (e.g. '#4CAF50'). When None, auto-assigned
                 from the palette via _get_next_project_color().
 
-        Phase 89 (D-06): the optional ``color`` parameter was added for parity
+        The optional ``color`` parameter exists for parity
         with web/user_lists.py:UserListsManager.create_project, which used to
         pass ``self.local_mgr.create_project(name, color)`` (and raised
         TypeError when local_mgr was a stock ListsManager). The web no longer
@@ -1576,7 +1576,7 @@ class ListsManager:
         with the bookkeeping a removal has (remove_item_from_list), an entry left in no list dropped
         -- and without saving, so the store is as it was before that add and the file it never
         reached is not touched. A retry then writes only what is chosen by then (the shelf picker's
-        hosts; Codex PR #74). Answers how many were taken out."""
+        hosts). Answers how many were taken out."""
         taken = 0
         for item_id in item_ids:
             item = self.data['items'].get(item_id)
@@ -1924,7 +1924,7 @@ class ListsManager:
             if title:
                 lines.append(f"{_tr('Title:')} {title}")
             lines.append(f"{_tr('System ID:')} {sys_id}")
-            # Add Ktiv link — Phase 85 D-06: skip for synthetic sys_ids
+            # Add Ktiv link — skip for synthetic sys_ids
             if not is_synthetic_sys_id(sys_id):
                 ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{sys_id}"
                 lines.append(f"{_tr('Link:')} {ktiv_url}")

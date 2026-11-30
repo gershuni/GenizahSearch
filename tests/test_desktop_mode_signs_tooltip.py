@@ -62,7 +62,7 @@ def test_the_example_shows_variants_and_responsa_signs():
 
 def test_the_example_survives_a_table_without_variants_or_responsa(monkeypatch):
     """The search tab builds this unconditionally: a mode leaving the table changes the example,
-    never raises (Codex review of #58)."""
+    never raises."""
     import shared.search_mode_signs as signs
     monkeypatch.setattr(signs, 'MODE_SIGNS', tuple(
         (sign, mode) for sign, mode in MODE_SIGNS if mode not in ('variants', 'responsa')))

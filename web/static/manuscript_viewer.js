@@ -30,7 +30,7 @@ const _flIdCache = {};
  * sidecar (815K pre-resolved records). This client-side manifest fetch is a
  * last-resort fallback for uncovered manuscripts.
  *
- * Phase 85 D-06/D-14: synthetic sys_ids skip the NLI manifest fetch entirely.
+ * Synthetic sys_ids skip the NLI manifest fetch entirely.
  * The window.GENIZAH_IS_SYNTHETIC flag is set by web/pages/browse.py at
  * page render time. Saves cold-cache external requests + prevents
  * polluting NLI access logs with PNX_MANUSCRIPTS99...000000 404s.
@@ -141,7 +141,7 @@ async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
             console.log('Oxford API image loaded');
             // The reverse fallback: the page was explicitly showing NLI, that image
             // failed, and Oxford answered. The footer would otherwise keep crediting
-            // and linking NLI under a Bodleian image (Codex P2, 2026-09-02).
+            // and linking NLI under a Bodleian image.
             switchImageCredit('oxford');
             if (viewerName && window[viewerName] && typeof window[viewerName].init === 'function') window[viewerName].init();
         };
@@ -175,7 +175,7 @@ async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
     }
 
     // Try 3: Use server-side NLI proxy (handles collections that block browser requests)
-    // Phase 85 D-06/D-14: synthetic sys_ids skip the proxy entirely — the
+    // Synthetic sys_ids skip the proxy entirely — the
     // /api/nli_image_by_sysid endpoint returns 204 for synthetic, but the
     // <img> would still issue an unnecessary request. Skip cleanly to the
     // "All fallbacks exhausted" branch.
@@ -196,7 +196,7 @@ async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
 
     // All fallbacks exhausted
     console.log('All image sources failed for:', currentSrc);
-    // No image on screen, so no credit for one (owner, 2026-11-23). The `hidden` attribute, not a style
+    // No image on screen, so no credit for one. The `hidden` attribute, not a style
     // or a class: the server's redraw of the strip replaces those, and leaves an attribute it never set.
     try {
         const card = img.closest && img.closest('.q-card');
@@ -213,7 +213,7 @@ async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
         // keep them inert here.
         const direct = img.dataset.oxfordDirect || '';
         const label = img.dataset.oxfordDirectLabel || 'Open in Bodleian Libraries';
-        // in the reader's language: the page puts both texts on the image (owner, 2026-11-23)
+        // in the reader's language: the page puts both texts on the image
         const unavailable = img.dataset.unavailableLabel || 'Image not available';
         const box = document.createElement('div');
         box.style.cssText = 'text-align: center; color: #888;';
@@ -241,7 +241,7 @@ async function handleImageError(img, sysId, pageIdx, isOxford, viewerName) {
 // (the browse page draws again after its enrichment) can be dropped.
 var _progressiveFulls = [];
 
-// Fetch the full image only after the preview has arrived, as before 2026-11-22, when
+// Fetch the full image only after the preview has arrived, as before, when
 // the browser asks to save data or is on a 2G connection: there the two would share
 // too little bandwidth.
 function _progressiveSequential() {
@@ -258,14 +258,14 @@ function _progressiveSequential() {
  * paint (or error).
  *
  * The full image used to be asked for only after the preview had arrived, so the
- * two waits added up: about a second more on every page (2026-11-22). Started
+ * two waits added up: about a second more on every page. Started
  * together, one owner decides what is shown:
  * - a full image that arrives first replaces the preview at once (the preview's
  *   request is dropped with it);
  * - a full image that fails leaves the preview on screen;
  * - once handleImageError has taken over (a failed preview), nothing here touches
  *   the image again: it would put the library's image back under the NLI credit
- *   the fallback switched to (Codex review, 2026-11-11);
+ *   the fallback switched to;
  * - an image no longer in the page (drawn again meanwhile) starts nothing, and is
  *   not swapped when its full image arrives.
  *
@@ -291,7 +291,7 @@ function progressiveLoad(img) {
     // preview) needs no upgrade. `img.src` is the URL the browser resolved and
     // data-full-src the one as written, so compare the written `src` too: the
     // relative full URL never equals the absolute one, and the same full image was
-    // fetched again and reassigned (Codex on #64, 2026-11-20).
+    // fetched again and reassigned.
     function needsFull() {
         return !!fullSrc && img.src !== fullSrc && img.getAttribute('src') !== fullSrc;
     }
@@ -321,7 +321,7 @@ function progressiveLoad(img) {
     if (img.complete) {
         // A preview from the browser's cache can finish loading before this runs (Quick
         // View calls initProgressiveImages 200 ms after drawing the image): its load
-        // event is gone, so the image would stay at 400 px (2026-11-11). One that failed
+        // event is gone, so the image would stay at 400 px. One that failed
         // before this ran is handleImageError's: nothing is fetched for it.
         if (img.naturalWidth > 0) onPreviewLoad();
         return;
@@ -349,7 +349,7 @@ function initProgressiveImages() {
     });
 }
 
-// Zoom (2026-11-03). PostHog's 30 days to 2026-11-03 held 50 rage clicks by 19
+// Zoom. PostHog's 30 days to 2026-11-03 held 50 rage clicks by 19
 // readers on /browse's + button: each click added a linear 0.25 and went
 // through a server round-trip. Every step is now multiplicative -- ZOOM_FACTOR
 // per click, so five clicks take the page from 100% to 759% where the old steps
@@ -439,8 +439,7 @@ function createManuscriptViewer(options) {
             // a rebuild within the wheel's reporting pause, or with a report
             // still on its way (its `data-zoom-seq` is behind this viewer's
             // last report): then the live state is the newer one, it goes
-            // back onto the new element, and the level is said again (Codex
-            // on #471).
+            // back onto the new element, and the level is said again.
             if (this._boundEl !== this.el) {
                 var drawnSeq = parseInt((this.el.dataset && this.el.dataset.zoomSeq) || '0', 10) || 0;
                 var stale = !!this._boundEl && (!!this._notifyTimer || drawnSeq < (this.reportSeq || 0));
@@ -454,7 +453,7 @@ function createManuscriptViewer(options) {
                 }
             }
 
-            // Attach mousedown directly to the IMAGE element. SEED-010: move/up are
+            // Attach mousedown directly to the IMAGE element. Move/up are
             // bound to `document` on drag START and removed on release (see
             // onMouseDown/onMouseUp) instead of overwriting window.onmousemove
             // globally — so multiple viewers on one page (e.g. Compare's two panes)
@@ -470,15 +469,15 @@ function createManuscriptViewer(options) {
             // `manipulation` leaves panning and pinching to the handlers.
             this.el.style.touchAction = 'manipulation';
 
-            // Touch (2026-10-22): two fingers pinch-zoom; one finger pans once
+            // Touch: two fingers pinch-zoom; one finger pans once
             // the image is zoomed in. A single finger on an unzoomed image is
             // left to the page, so a phone can still scroll past the picture.
             // init() runs again whenever the image reloads or is replaced (the
             // inline onload, the scheduled init, the progressive-load swap), so
             // the handlers are bound ONCE and taken off the previous element
             // first: adding the same function to the same element is a no-op,
-            // where a fresh bind() per call stacked a handler set per init
-            // (Codex on #434). The mouse handlers are assigned, not added, so
+            // where a fresh bind() per call stacked a handler set per init.
+            // The mouse handlers are assigned, not added, so
             // they never stacked.
             if (!this._touch) {
                 this._touch = {
@@ -674,7 +673,7 @@ function createManuscriptViewer(options) {
             this.state.startX = e.clientX - this.state.x;
             this.state.startY = e.clientY - this.state.y;
             this.el.style.cursor = 'grabbing';
-            // SEED-010: bind move/up for THIS drag only (removed on mouseup) so
+            // Bind move/up for THIS drag only (removed on mouseup) so
             // concurrent viewers don't clobber each other's window handlers.
             if (!this._boundMove) this._boundMove = this.onMouseMove.bind(this);
             if (!this._boundUp) this._boundUp = this.onMouseUp.bind(this);
@@ -696,7 +695,7 @@ function createManuscriptViewer(options) {
         onMouseUp: function() {
             this.state.isDragging = false;
             if (this.el) this.el.style.cursor = 'grab';
-            // SEED-010: detach this drag's document listeners (paired with onMouseDown).
+            // Detach this drag's document listeners (paired with onMouseDown).
             if (this._boundMove) document.removeEventListener('mousemove', this._boundMove);
             if (this._boundUp) document.removeEventListener('mouseup', this._boundUp);
         },
@@ -758,7 +757,7 @@ function createManuscriptViewer(options) {
             if (e.touches.length < 2 && this._pinch) {
                 this._pinch = null;
                 // A pinch that drops to one finger goes on as a pan of the
-                // zoomed image from where that finger is (Codex on #434):
+                // zoomed image from where that finger is:
                 // without this hand-off the remaining finger moved nothing
                 // until it was lifted and put down again.
                 if (e.touches.length === 1 && this.state.scale > 1.01) {

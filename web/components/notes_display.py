@@ -282,7 +282,7 @@ def create_notes_panel(
         Tuple of (panel element, refresh function)
         The refresh function can be called to reload notes and expand the panel
     """
-    # `print-hide` (owner, 2026-09-04): notes and comments are workflow around
+    # `print-hide`: notes and comments are workflow around
     # the document, not part of it. On a printed reading sheet the panel came
     # out as a bare "Notes & Comments" heading with a collapsed chevron -- a
     # control, printed as furniture, carrying no content. Set on the panel

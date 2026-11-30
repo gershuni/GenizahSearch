@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""A "Pick from the shelf" button for the web pages that name one manuscript (shelf tree picker
-plan §3.5, §10.4; handoff PRs 5-6): the Fragment Puzzle, the Reading Desk, the Joins Lab
+"""A "Pick from the shelf" button for the web pages that name one manuscript:
+the Fragment Puzzle, the Reading Desk, the Joins Lab
 anchor, fragment B of a new join, and the home page.
 
 Each host keeps its own resolved-selection path: the button opens the shared picker
@@ -12,12 +12,12 @@ typed shelfmark or its list already reaches. The picker itself is not copied her
   checked: ``web.shelfmark_tree_assets.shelf_tree_service()``); with the file missing it is absent.
 - Single choice, repeated: the next opening starts where the last pick was, so a reader adding
   several fragments walks along the shelf. A click selects; the foot's button (``confirm_label``)
-  picks (handoff DX21).
+  picks.
 - ``on_open()``, when given, runs at the click and returns the handler for that opening, so a
   host can bind the pick to what was on screen when it was asked for (the Puzzle's canvas).
 - Only a corpus ``sys_id`` reaches a handler: the tree never holds LOCAL ``97…`` ids, and a pick
   that did would not be the tree's.
-- ``multi=True`` (plan §10.13; handoff DX5, DX13): the picker's multiple-choice mode for a host that
+- ``multi=True``: the picker's multiple-choice mode for a host that
   takes several at once (the Reading Desk, the Puzzle, a list). The handler is the host's
   ``on_confirm(entries, label)``: it answers None when it took them all, else the ids it took; what
   it did not take stays chosen, kept per reader and ``purpose`` (``web/shelf_selection_store.py``).
@@ -95,13 +95,13 @@ def shelf_pick_button(on_pick: Optional[Handler] = None, *, on_open: Optional[Ca
     site's lists manager is made per access). ``hint``: the button's tooltip and accessible name, where
     it says more than "Pick from the shelf".
 
-    ``confirm_label`` is also the single choice's button (handoff DX21: a click selects, the button
+    ``confirm_label`` is also the single choice's button (a click selects, the button
     picks): "Open" where the pick opens the manuscript, the host's own words elsewhere, "Select" by
-    default. ``add_to`` (DX22, the hosts whose pick opens a manuscript): "Add to List" (through
+    default. ``add_to`` (the hosts whose pick opens a manuscript): "Add to List" (through
     ``lists_mgr``) and "Add to Puzzle" beside it.
 
     ``switch_label`` with ``on_several`` (the header and the home page, as Browse's own picker): the
-    single choice with a switch to the multiple choice in the same dialog (DX16); several ticked go to
+    single choice with a switch to the multiple choice in the same dialog; several ticked go to
     ``on_several(entries, label)`` for ``purpose``, its button ``several_label``, each tick limited by
     ``limit`` (or a callable answering one at the click).
     """

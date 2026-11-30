@@ -13,9 +13,9 @@ Test classes:
 - TestSchemaDiscovery: finds the source table under different names; no-sys_id table
 - TestGetFgpSourcesForFragment: source-dict shape + ordering + page_info
 - TestSectionNormalization: page_num -> canvas_num
-- TestGetFgpSectionForPage: recto/verso split, no-both-sides invariant (FGP-02)
-- TestSourceKindHelpers: provider / relation-kind / namespaced id (FGP-03)
-- TestFeatureFlag: flag off -> [] (FGP-04)
+- TestGetFgpSectionForPage: recto/verso split, no-both-sides invariant
+- TestSourceKindHelpers: provider / relation-kind / namespaced id
+- TestFeatureFlag: flag off -> []
 - TestServiceUnavailable: missing DB degrades gracefully
 - TestBatchLookup: get_sys_ids_with_fgp_sources
 """
@@ -167,7 +167,7 @@ class TestGetFgpSourcesForFragment:
         sources = fgp_svc.get_fgp_sources_for_fragment("003072766")
         assert len(sources) == 2
         s = sources[0]
-        # Discriminator + attribution (FGP-01/03)
+        # Discriminator + attribution
         assert s["source"] == "fgp"
         assert s["is_fgp"] is True
         assert s["source_scholar"] == "FGP"
@@ -212,7 +212,7 @@ class TestSectionNormalization:
         assert sources[1]["sections"] is None
 
 
-# ── TestGetFgpSectionForPage (FGP-02) ─────────────────────────────
+# ── TestGetFgpSectionForPage ─────────────────────────────
 
 
 class TestGetFgpSectionForPage:
@@ -259,7 +259,7 @@ class TestGetFgpSectionForPage:
         assert get_fgp_section_for_page({"content": "   "}, 1) is None
 
 
-# ── TestSourceKindHelpers (FGP-03) ────────────────────────────────
+# ── TestSourceKindHelpers ────────────────────────────────
 
 
 class TestSourceKindHelpers:
@@ -287,7 +287,7 @@ class TestSourceKindHelpers:
         assert namespaced_source_id({"source": "fgp"}) is None
 
 
-# ── TestGroupTranscriptionSources (FGP-03/07) ─────────────────────
+# ── TestGroupTranscriptionSources ─────────────────────
 
 
 class TestGroupTranscriptionSources:
@@ -329,7 +329,7 @@ class TestGroupTranscriptionSources:
         assert group_transcription_sources([]) == empty
 
 
-# ── TestFilterSourcesForPage (FGP-04.4) ───────────────────────────
+# ── TestFilterSourcesForPage ───────────────────────────
 
 
 class TestFilterSourcesForPage:
@@ -356,7 +356,7 @@ class TestFilterSourcesForPage:
         assert kept[0]["content"] == "full translation"
 
     def test_fgp_kept_full_on_every_page(self):
-        # Codex HIGH-1: FGP is per-image and NOT side-filtered — kept with full
+        # FGP is per-image and NOT side-filtered — kept with full
         # content on BOTH recto and verso (its numbering is independent of the
         # displayed page model, so side-filtering wrongly hid rows).
         fgp = {"source": "fgp", "is_fgp": True, "doc_relation": "Digital Edition",
@@ -372,7 +372,7 @@ class TestFilterSourcesForPage:
         out = filter_sources_for_page([pgp, fgp], 1)
         # both present on recto, original order
         assert [s["content"] for s in out] == ["p-recto", "f-unsided"]
-        # verso: pgp(recto) dropped; fgp kept full (no side-filtering) — Codex HIGH-1
+        # verso: pgp(recto) dropped; fgp kept full (no side-filtering)
         assert [s["content"] for s in filter_sources_for_page([pgp, fgp], 2)] == ["f-unsided"]
 
     def test_fgp_dict_not_mutated(self):
@@ -658,7 +658,7 @@ class TestFolioForDisplayedPage:
         assert folio_label_for_displayed_page(self.IMGS, 11, 12) == "2r"  # (10 % 4)=2
 
     def test_page_past_total_is_blank_not_modulo(self):
-        # Codex MEDIUM: a page index beyond total_pages is stale/bad — must NOT
+        # A page index beyond total_pages is stale/bad — must NOT
         # be folded back onto a folio via the modulo (would show a wrong image).
         f = folio_label_for_displayed_page
         assert f(self.IMGS, 9, 8) == ""    # 9 > total 8 even though 8 % 4 == 0
@@ -691,7 +691,7 @@ class TestFolioForDisplayedPage:
         assert f(None, 1, 4) == ""
 
 
-# ── TestFeatureFlag (FGP-04) ──────────────────────────────────────
+# ── TestFeatureFlag ──────────────────────────────────────
 
 
 class TestFeatureFlag:
@@ -701,7 +701,7 @@ class TestFeatureFlag:
         assert fgp_svc.get_sys_ids_with_fgp_sources(["003072766"]) == set()
 
     def test_flag_unset_defaults_on(self, fgp_svc, monkeypatch):
-        # Default is ON (2026-06-22 go-live): with the env unset, FGP surfaces
+        # Default is ON: with the env unset, FGP surfaces
         # wherever the sidecar DB is present. Kill-switch is FGP_TRANSCRIPTIONS_ENABLED=0.
         monkeypatch.delenv("FGP_TRANSCRIPTIONS_ENABLED", raising=False)
         assert len(fgp_svc.get_fgp_sources_for_fragment("003072766")) == 2
@@ -829,19 +829,19 @@ class TestDedupeWholeDocAndCredit:
         assert [s["folio_label"] for s in srcs] == ["1r", "1v", "2r", "2v"]
 
     def test_relation_kind_compound_is_edition(self):
-        # Codex LOW-1: compound "Edition ; Translation" -> edition (desktop parity)
+        # Compound "Edition ; Translation" -> edition (desktop parity)
         assert source_relation_kind(
             {"doc_relation": "Digital Edition ; Digital Translation"}) == "edition"
         assert source_relation_kind({"doc_relation": "Digital Translation"}) == "translation"
 
     def test_folio_label_falls_back_to_cnumber(self):
-        # Codex MEDIUM-1: no side/folio -> use the FGP c_number, not "" (identical labels)
+        # No side/folio -> use the FGP c_number, not "" (identical labels)
         from shared.fgp_service import _fgp_folio_label
         assert _fgp_folio_label({"c_number": "C520386"}) == "C520386"
         assert _fgp_folio_label({"image_side": "1r", "c_number": "C1"}) == "1r"
 
     def test_whole_doc_translation_kept_across_language(self):
-        # Codex MEDIUM-3: a c-numbered Hebrew translation must NOT drop a whole-doc
+        # A c-numbered Hebrew translation must NOT drop a whole-doc
         # English translation (both are 'Digital Translation').
         srcs = [
             {"fgp_c_number": "C1", "doc_relation": "Digital Translation",
@@ -853,7 +853,7 @@ class TestDedupeWholeDocAndCredit:
         assert {s["language"] for s in out} == {"Hebrew", "English"}
 
     def test_filter_keeps_all_fgp_rows_full(self):
-        # Codex HIGH-1: FGP is per-image; NOT side-filtered. Both rows survive on
+        # FGP is per-image; NOT side-filtered. Both rows survive on
         # page 2 (verso) with full content (no recto/verso narrowing).
         fgp = [
             {"source": "fgp", "is_fgp": True, "doc_relation": "Digital Edition",
@@ -865,7 +865,7 @@ class TestDedupeWholeDocAndCredit:
         assert {s["content"] for s in out} == {"R", "V"}
 
     def test_parse_datasource_order_independent_and_multi(self):
-        # Codex LOW-2: parse eng/heb in either order; aggregate multi-source.
+        # Parse eng/heb in either order; aggregate multi-source.
         from scripts.fgp_rebuild_text_and_credit import _parse_datasource
         assert _parse_datasource("{heb: שלום, eng: hello}") == "שלום"
         assert _parse_datasource("{eng: hello, heb: שלום}") == "שלום"

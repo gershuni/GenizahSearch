@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """Every `tr()` literal in `web/main.py` must resolve to Hebrew.
 
-Written after a live miss on 2026-08-26. The What's New banner's wording was
+Written after a live miss. The What's New banner's wording was
 revised, the new English/Hebrew pairs were added to the translation table, and
 the `tr()` calls in `web/main.py` were left asking for the OLD keys. `tr()`
 does not raise on a missing key -- it returns its argument -- so nothing failed
 anywhere. The banner rendered, in English, on a Hebrew page, and the only thing
-that caught it was the owner looking at the screen.
+that caught it was someone looking at the screen.
 
 That is the shape worth guarding: not a crash, not a wrong value, but a silent
 fallback that looks like working software. `web/main.py` is where the shell

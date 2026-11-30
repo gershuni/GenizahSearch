@@ -1,7 +1,6 @@
 """Responsa reads pages first, and its matches across pages come from the seams on format 2
-(a star query's always, finite words' when S <= K: decision 10) and from the
-whole-manuscript documents on format 1, a star query's bounded
-(docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md §5.4, §6.1 point 2, §7 Phase 3 points 7-11).
+(a star query's always, finite words' when S <= K) and from the
+whole-manuscript documents on format 1, a star query's bounded.
 
 One corpus, built by the real Indexer as format 2 (seams, K = 30) and as format 1
 (tests/responsa_index_fixture.py), and a second format-2 build with K = 2 for the queries
@@ -147,7 +146,7 @@ def test_pages_first_and_the_first_row_wins(engines, fmt):
 
 
 def test_finite_words_read_the_seams_on_format_2_and_whole_manuscripts_on_format_1(engines):
-    # Decision 10 (plan §7, Phase 3 point 7): a finite sequence with S <= K reads the seams;
+    # A finite sequence with S <= K reads the seams;
     # format 1 keeps today's whole-manuscript documents.
     assert by_uid(search(engines['2'], 'כהנים גדולים')[0])[page(109)]['scope'] == 'seam'
     row = by_uid(search(engines['1'], 'כהנים גדולים')[0])[page(109)]
@@ -203,7 +202,7 @@ def test_past_k_the_seams_still_give_the_short_crossings_and_the_search_says_n_p
 
 
 def test_crossings_left_out_by_rule_are_partial_not_a_limit(short_seams, monkeypatch):
-    # Codex on PR #442, round 1: "N+" either way, but reading every candidate (ids_only)
+    # "N+" either way, but reading every candidate (ids_only)
     # completes only a limit's cut, so the signal tells them apart.
     _rows, cutoff, _note = search(short_seams, 'כהנ* [3] גדול*')
     assert cutoff == {'capped': True, 'interrupted': False, 'partial': True, 'limited': False}
@@ -231,7 +230,7 @@ def test_a_step_that_left_crossings_out_by_rule_is_not_completed(short_seams):
 
 @pytest.mark.parametrize('child_cut, runs_again', [({}, []), ({'capped': True}, [('child', True)])])
 def test_a_step_searched_within_a_partial_step_is_not_completed_either(child_cut, runs_again):
-    # Codex round 2 on PR #442: the child of a step that left crossings out by rule is "+"
+    # The child of a step that left crossings out by rule is "+"
     # (its restriction is incomplete) and, unless its own candidate limit cut it, running
     # it again with every candidate gives the same rows: it is not completed either. Cut by
     # its own limit, it is run again once; then it, too, has nothing left to complete.
@@ -301,7 +300,7 @@ def test_a_failed_crossing_step_marks_the_search_incomplete(engines, fmt, monkey
     assert cutoff['capped'] and note and 'could not be searched' in note
 
 
-# --- Limits (decision 3) ----------------------------------------------------------------------
+# --- Limits ----------------------------------------------------------------------
 
 def _limits(monkeypatch):
     seen = []
@@ -333,7 +332,7 @@ def test_the_page_limit_cuts_and_says_n_plus(engines, monkeypatch):
     assert sum(1 for r in rows if r['scope'] == 'page') == 1
 
 
-# --- Order (decision 2) -----------------------------------------------------------------------
+# --- Order -----------------------------------------------------------------------
 
 @pytest.mark.parametrize('fmt', ['2', '1'])
 def test_an_all_star_query_goes_by_matches_on_the_page_then_shelfmark(engines, fmt):
@@ -345,7 +344,7 @@ def test_an_all_star_query_goes_by_matches_on_the_page_then_shelfmark(engines, f
 
 
 def test_equal_matches_go_by_shelfmark_in_its_natural_order():
-    # Codex round 4 on PR #443: the tie-break compared shelfmarks as strings, so T-S 10
+    # The tie-break compared shelfmarks as strings, so T-S 10
     # came before T-S 2. It is the natural order the other shelfmark sort uses.
     rows = [{'display': {'shelfmark': s}, '_matches': n}
             for s, n in (('T-S 10', 1), ('T-S 2', 1), ('T-S 10.5', 2), ('T-S 9', 1))]
@@ -359,7 +358,7 @@ def test_a_query_with_a_finite_word_keeps_the_score_order_pages_first(engines):
     assert scopes == sorted(scopes, key=lambda s: s != 'page') and 'seam' in scopes
 
 
-# --- Exact, Variants and Fuzzy: their crossings from the seams (decision 10, point 12) -----
+# --- Exact, Variants and Fuzzy: their crossings from the seams -----
 
 def evf(eng, query, mode, gap=0, **kwargs):
     se.consume_last_search_cutoff()
@@ -413,7 +412,7 @@ def test_exact_past_k_keeps_the_whole_manuscripts(short_seams, gap, scope):
     assert not cutoff['capped'] and not cutoff.get('partial')
 
 
-# --- A line query with a star: every crossing of a manuscript (Codex round 2 on PR #442) ---
+# --- A line query with a star: every crossing of a manuscript ---
 
 LINE_MANUSCRIPTS = {
     301: ["פתח מאמר\nקורא שם",          # p1: a match inside the page, before the crossings
@@ -441,7 +440,7 @@ def test_a_star_line_query_gives_every_crossing_of_a_manuscript(line_engines, fm
     assert rows[uid(3301, 2)]['cross_page'] and rows[uid(3301, 3)]['cross_page']
 
 
-# --- Two crossings of one break, from different pages (Codex review of PR #443) ------------
+# --- Two crossings of one break, from different pages ------------
 
 SHADOW_V08 = [(sid(401), 3401, p, text) for p, text in enumerate(["כהנים", "כהנים", "גדולים"], 1)]
 
@@ -464,7 +463,7 @@ def test_a_crossing_from_an_earlier_page_does_not_hide_the_next_pages_own(shadow
 
 @pytest.mark.parametrize('mode', ['literal', 'variants', 'fuzzy'])
 def test_a_seam_gives_the_next_pages_own_exact_crossing_too(shadow_engines, mode):
-    # כהנים גדולים with a gap of 1 (Codex round 3 on PR #443): the same two crossings of
+    # כהנים גדולים with a gap of 1: the same two crossings of
     # the p2 | p3 seam. A seam counts the one that starts on the page before its break,
     # as Responsa's do.
     rows = by_uid(evf(shadow_engines['2'], 'כהנים גדולים', mode, 1)[0])
@@ -472,7 +471,7 @@ def test_a_seam_gives_the_next_pages_own_exact_crossing_too(shadow_engines, mode
     assert all(r['scope'] == 'seam' and r['cross_page'] for r in rows.values())
 
 
-# --- My Library alone: the all-star order too (Codex round 6 on PR #442) ------------------
+# --- My Library alone: the all-star order too ------------------
 
 def test_my_library_alone_orders_an_all_star_query_by_matches_on_the_page(engines, tmp_path):
     from tests.test_search_cutoff_signal import _build as build_local

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: the on-screen Hebrew keyboard in every search box (owner, 2026-11-16).
+"""Render-smoke: the on-screen Hebrew keyboard in every search box.
 
 The /search box had it first (pilot); the homepage box and the header's go-to box
 followed. Each box carries its field as the script's target name, and its panel the

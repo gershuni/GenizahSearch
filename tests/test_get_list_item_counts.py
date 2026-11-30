@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Phase 92.2 D-FANOUT-02 behavioral tests for the zero-arg get_list_item_counts()
+"""Behavioral tests for the zero-arg get_list_item_counts()
 RPC reader in web/supabase_client.py.
 
 6 tests:
 - Test 1: authenticated call invokes _apply_user_auth_to_client + rpc('get_list_item_counts_for_user', {})
 - Test 2: return shape {list_id: count} from rpc rows
 - Test 3: empty/None response returns {} (valid batched empty result, not None)
-- Test 4: RE-RAISES on non-JWT exception (Reviews MUST-FIX 1)
+- Test 4: RE-RAISES on non-JWT exception
 - Test 5: JWT-expired retry: refresh_session + retry; RE-RAISES on non-JWT after retry
 - Test 6: anonymous fallback negative control: RE-RAISES permission-denied
 """
@@ -87,7 +87,7 @@ def test_get_list_item_counts_return_shape(monkeypatch):
 
 
 def test_get_list_item_counts_empty_response_returns_empty_dict(monkeypatch):
-    """Test 3: empty/None data returns {} (valid batched empty result per Reviews MUST-FIX 1).
+    """Test 3: empty/None data returns {} (valid batched empty result).
 
     {} means 'RPC succeeded but user has no items' — NOT an error.
     The legacy fallback is triggered only by None (which signals RPC failure/anon).
@@ -103,7 +103,7 @@ def test_get_list_item_counts_empty_response_returns_empty_dict(monkeypatch):
 
 
 def test_get_list_item_counts_raises_on_non_jwt_error(monkeypatch):
-    """Test 4: RE-RAISES on non-JWT exception (Reviews MUST-FIX 1).
+    """Test 4: RE-RAISES on non-JWT exception.
 
     This is the pivot point: the helper must NOT swallow to {} — the caller
     (_load_list_item_counts in lists.py) catches and sets counts=None which
@@ -154,7 +154,7 @@ def test_get_list_item_counts_jwt_expired_retry(monkeypatch):
 def test_get_list_item_counts_anonymous_raises(monkeypatch):
     """Test 6: anonymous fallback negative control — RE-RAISES permission-denied.
 
-    The anonymous role has NO EXECUTE grant (Reviews MUST-FIX 2 — REVOKE ALL FROM PUBLIC, anon).
+    The anonymous role has NO EXECUTE grant (REVOKE ALL FROM PUBLIC, anon).
     When called without auth, the helper RE-RAISES so the caller sets counts=None
     and triggers per-list legacy fetch.
     """

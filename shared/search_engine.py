@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Full-text search execution, browse utilities, and LOCAL index management.
 
-Phase 125: Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
+Extracted from genizah_core.py.
 genizah_core.py retains a permanent same-object re-export shim so all
 existing ``from genizah_core import SearchEngine`` callers continue working.
 """
@@ -74,17 +74,17 @@ def _tr(text: str) -> str:
     """Translate text if current language is Hebrew.
 
     Mirrors genizah_core.tr() -- lazy import of CURRENT_LANG inside the
-    function body so we always see the live value (Pitfall 2 of Phase 123).
-    GUARD-01-safe: the import is function-body-only, not module-level.
+    function body so we always see the live value.
+    Import-safe: the import is function-body-only, not module-level.
     """
-    from genizah_core import CURRENT_LANG  # noqa: PLC0415 -- intentional lazy; GUARD-01 safe
-    from shared.genizah_translations import TRANSLATIONS  # noqa: PLC0415 -- intentional lazy; GUARD-01 safe
+    from genizah_core import CURRENT_LANG  # noqa: PLC0415 -- intentional lazy
+    from shared.genizah_translations import TRANSLATIONS  # noqa: PLC0415 -- intentional lazy
     if CURRENT_LANG == 'he':
         return TRANSLATIONS.get(text, text)
     return text
 
 
-# --- Phase 78 (Concern #6): thread-local cascade-downgrade signal ---
+# --- thread-local cascade-downgrade signal ---
 # When a Responsa query triggers MAX_EXPANDED_TERMS downgrade, the cascade
 # code sets this AND ALSO attaches responsa_warning to deduped[0] (legacy
 # path, preserved for callers that read result rows). The /api/search handler
@@ -95,8 +95,8 @@ def _tr(text: str) -> str:
 # engine may be invoked concurrently from FastAPI threads.
 _LAST_RESPONSA_DOWNGRADE = threading.local()
 
-# Phase 81A — structured per-flag cascade outcome carried alongside the
-# legacy string message. Skill consumer (81B) reads this to populate
+# Structured per-flag cascade outcome carried alongside the
+# legacy string message. Skill consumer reads this to populate
 # responsa_options_effective in the /api/search envelope echo.
 _LAST_RESPONSA_DOWNGRADE_META = threading.local()
 
@@ -104,7 +104,7 @@ _LAST_RESPONSA_DOWNGRADE_META = threading.local()
 def _set_last_responsa_downgrade(message: str) -> None:
     """Record a Responsa downgrade signal on the current thread.
 
-    Phase 78 Concern #6: called from the cascade decision site so the
+    Called from the cascade decision site so the
     /api/search handler can surface the warning even when results == [].
     """
     _LAST_RESPONSA_DOWNGRADE.value = message
@@ -113,7 +113,7 @@ def _set_last_responsa_downgrade(message: str) -> None:
 def _consume_last_responsa_downgrade() -> Optional[str]:
     """Read-and-clear the per-thread downgrade signal. Returns None if unset.
 
-    Phase 78 Concern #6: called once per /api/search invocation in the finally
+    Called once per /api/search invocation in the finally
     branch of the response builder. Read-and-clear semantics ensure the signal
     is attributed to exactly one request.
     """
@@ -127,7 +127,7 @@ def _consume_last_responsa_downgrade() -> Optional[str]:
     return msg
 
 
-# D8 (2026-10-04): did the search just run on this thread leave matches out? 'capped':
+# Did the search just run on this thread leave matches out? 'capped':
 # a query matched more than Config.SEARCH_LIMIT candidates, so some were not read (_top_hits);
 # 'interrupted': Stop ended it early (it returns what it found). The desktop shows such a
 # count as "N+" and completes the step before search-within or all-terms rely on it.
@@ -139,7 +139,7 @@ def _note_search_cutoff(capped=False, interrupted=False, partial=False) -> None:
     """Add to the current search's cut-off signal (any part of it can say so).
     *partial*: matches across pages were left out by the search's own rule (a star
     query's crossings past the seams' K words, or in more manuscripts than can be read
-    in time; plan §7, Phase 3 point 8) -- "N+" like a cut, but reading every candidate
+    in time) -- "N+" like a cut, but reading every candidate
     (``ids_only``) would leave them out again, so a search-within does not try."""
     cur = getattr(_LAST_SEARCH_CUTOFF, 'value', None) or {'capped': False, 'interrupted': False}
     value = {'capped': cur['capped'] or bool(capped) or bool(partial),
@@ -153,7 +153,7 @@ def _note_search_cutoff(capped=False, interrupted=False, partial=False) -> None:
 
 def _search_interrupted() -> bool:
     """Has the search running on this thread been stopped so far (without clearing the
-    signal)? A stopped first leg starts no second (editions plan §3.3 item 5)."""
+    signal)? A stopped first leg starts no second."""
     return bool((getattr(_LAST_SEARCH_CUTOFF, 'value', None) or {}).get('interrupted'))
 
 
@@ -169,7 +169,7 @@ def _joined_warnings(*warnings):
 
 
 def _all_star_count(row, regex, strip):
-    """An all-star query's matches on a row (decision 2): the count set as the row was built
+    """An all-star query's matches on a row: the count set as the row was built
     (``_matches``), else a whole-manuscript or seam row counts one, else the matches on its
     text. Pops ``_matches``."""
     n = row.pop('_matches', None)
@@ -227,7 +227,7 @@ def consume_editions_unavailable() -> bool:
     editions-only search then searched nothing, an 'all' one the automatic transcriptions
     alone. A research worker hands it on (shared/research_worker.py), and the website says
     the scholarly transcriptions could not be searched rather than showing a plain "0
-    results" (Codex review of PR #18)."""
+    results"."""
     value = bool(getattr(_EDITIONS_UNAVAILABLE, 'value', False))
     _EDITIONS_UNAVAILABLE.value = False
     return value
@@ -261,7 +261,7 @@ def _variants_noting_cutoff(var_mgr, term, mode, limit):
 
 
 def _set_last_responsa_downgrade_meta(meta: dict) -> None:
-    """Phase 81A — record a structured per-flag cascade outcome.
+    """Record a structured per-flag cascade outcome.
 
     `meta` is a dict with the four ResponsaOptions field names as keys and
     booleans indicating whether each was applied (True) or cascade-disabled
@@ -272,7 +272,7 @@ def _set_last_responsa_downgrade_meta(meta: dict) -> None:
 
 
 def _consume_last_responsa_downgrade_meta() -> Optional[dict]:
-    """Phase 81A — read-and-clear the structured cascade outcome.
+    """Read-and-clear the structured cascade outcome.
 
     Returns None when no downgrade occurred OR when already consumed
     on the current thread.
@@ -308,8 +308,8 @@ _PREVIEW_AFTER_S = 0.5
 _FEED_FIRST = 25
 _EarlyHit = namedtuple('_EarlyHit', 'key at most score addr seam')
 
-# Why a Responsa search did not read every match across a page break (plan §7, "Phase 3,
-# settled before building", points 7-8). Each one marks the search incomplete ("N+")
+# Why a Responsa search did not read every match across a page break.
+# Each one marks the search incomplete ("N+")
 # and is said in the results line beside the guard's downgrades.
 CROSSING_NOTE_LONG = ("Matches across a page break with more than {k} words on one side of it "
                       "were not searched (a query with *).")
@@ -345,13 +345,13 @@ def _count_unique_chunks(chunk_hits):
 
 @dataclass
 class _ChunkPlan:
-    """Per-chunk precomputed plan for search_composition_logic (SEED-011 dedup).
+    """Per-chunk precomputed plan for search_composition_logic (dedup).
 
     Computed ONCE in a pre-pass over chunks_data before the index loops begin,
     then shared by both the Genizah loop and the LOCAL loop.
 
     The two query strings genuinely differ: the LOCAL pass applies diacritic
-    folding (SEED-006 M1) so local_query_str / compiled_regex_local are built
+    folding so local_query_str / compiled_regex_local are built
     from the folded chunk while genizah_query_str / compiled_regex_genizah are
     built from the raw chunk.  build_tantivy_query / build_regex_pattern are
     each still called once per (chunk x flavor) — the dedup does NOT reduce that
@@ -369,7 +369,7 @@ class _ChunkPlan:
 
 @dataclass
 class _LabChunkPlan:
-    """Per-chunk fingerprint plan for lab_composition_search (SEED-011 dedup).
+    """Per-chunk fingerprint plan for lab_composition_search (dedup).
 
     Computed ONCE per qualifying chunk before the two LAB loops (Genizah-LAB and
     LOCAL-LAB).  The fingerprint prep is genuinely index-independent: fp_str,
@@ -466,7 +466,7 @@ def _first_position_valid_match(regex, text, first_match, text_position, line_co
 
     A page can hold the term several times: the first occurrence may sit
     mid-line while a later one ends the line. Checking only the first dropped
-    such pages (found 2026-09-30). 'start' can only be met by the earliest
+    such pages. 'start' can only be met by the earliest
     occurrence, and L<n>: line constraints do not depend on the occurrence, so
     both check one match. Uses repeated ``search(pos=...)``: the budgeted
     Pattern wrapper has no ``finditer``.
@@ -482,7 +482,7 @@ def _first_position_valid_match(regex, text, first_match, text_position, line_co
     return None
 
 
-# Whole words (owner, D1 for Exact, 2026-10-01 for Variants and Fuzzy): a match inside a
+# Whole words (Exact, Variants and Fuzzy): a match inside a
 # longer Hebrew word is not a match -- that kind of search is Responsa mode's job.
 # Marks (nikud, cantillation, the Judeo-Arabic dot), quotes/geresh and lacuna brackets
 # belong to the word they sit in (ו[שלום is one word), so they are looked past. Any
@@ -501,7 +501,7 @@ def _looked_past(ch):
 def _continues_word(ch):
     """A character a word goes on through: a letter or a decimal digit of any script,
     or '_' -- the hebword tokenizer's word class, so Exact's tokens agree. Hebrew letters
-    alone missed `abc` inside `xabc` and `שלום` before a digit (Codex review of PR #375)."""
+    alone missed `abc` inside `xabc` and `שלום` before a digit."""
     cat = unicodedata.category(ch)
     return cat[0] == 'L' or cat in ('Nd', 'Pc')
 
@@ -540,7 +540,7 @@ def _local_match_accept(whole_words, text_position, query_str):
     whole word (Exact, Variants, Fuzzy) at the text position, when one is set. None
     when neither applies. The LOCAL rows took the first regex match anywhere, so
     `בשלום עולם` was a hit for `שלום עולם` and a start-position search ignored the
-    position (Codex review of PR #375)."""
+    position."""
     if not whole_words and not text_position:
         return None
     strip_br = not _query_has_brackets(query_str)
@@ -563,7 +563,7 @@ def _page_in_restriction(page, page_uids, sys_ids):
 def _matched_page_text(content, span, boundaries):
     """The text of the pages *span* covers in a whole-manuscript / part doc (its page, or
     for a match across a break, every page the span touches): what an excluded word is
-    looked for in (owner, 2026-10-21, decision 7 of docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md).
+    looked for in.
     The whole document when the span touches no page."""
     s, e = span
     parts = [content[b.get('start', 0):b.get('end', 0)] for b in boundaries
@@ -572,7 +572,7 @@ def _matched_page_text(content, span, boundaries):
 
 
 def _exclusion_test(words):
-    """A test of a text for the excluded *words* (decision 7: their letters anywhere),
+    """A test of a text for the excluded *words* (their letters anywhere),
     or None when there are none. A Responsa ``-כ*נים`` (StarExclusion) is matched with
     its star as letters; any other word is a substring, as it always was (the "Exclude
     Words" box of Exact, Variants and Fuzzy has no wildcards)."""
@@ -589,7 +589,7 @@ def _exclusion_test(words):
 
 def _without_excluded(rows, words):
     """*rows* without those whose matched page holds the letters of one of *words*,
-    anywhere inside a word (decision 7, every mode). The page: a page row's own text;
+    anywhere inside a word (every mode). The page: a page row's own text;
     a whole-manuscript row's matched page(s) (``_page_text``, set when the row is
     built); an ids_only row decided as it was built (``_excluded``). It was the
     row's snippet and full_text -- for a row found through its whole manuscript, the
@@ -623,7 +623,7 @@ def _first_accepted_match(regex, text, first_match, accept):
 
 def _count_matches(regex, text, strip):
     """The accepted matches of *regex* (a Responsa check) on *text*, one after another
-    (decision 2's order for an all-star query). *strip*: the text with its brackets out."""
+    (the order for an all-star query). *strip*: the text with its brackets out."""
     if strip:
         text = _strip_brackets(text)
     n, m = 0, regex.search(text)
@@ -640,7 +640,7 @@ def _add_bracket_variants(term: str) -> list:
     (e.g., ``]הנתשנ``), so a bare query needs the plausible bracket positions
     so Tantivy returns them as candidates.
 
-    SEED-006 (invariants 1 & 2): only expand a term that has NO bracket of its
+    Only expand a term that has NO bracket of its
     own. A query that already contains ``[`` / ``]`` is an *exact* bracket
     search (``[סגן`` must return only ``[סגן``), so it is returned unchanged
     — never broadened to the bare/other-bracket forms. A bare ``סגן`` still
@@ -648,10 +648,10 @@ def _add_bracket_variants(term: str) -> list:
     contain it.
 
     ``]term[`` is a word standing between two lacunae (the text before it ends
-    in a gap, the text after it opens one). It was missing until 2026-09-30:
+    in a gap, the text after it opens one). Without this:
     for שלום, 10 V0.8 pages carry the token ``]שלום[`` and none was reachable
     from a bare query. Brackets INSIDE a word (``ש[לום``) are still not
-    expanded here -- see docs/plans/SEARCH_UNCAPPED_STREAMING_PLAN.md, stage 0b.
+    expanded here.
     """
     variants = [term]
     if not term:
@@ -792,7 +792,7 @@ def _unstripped_span(text, start, end):
 
 
 def _index_has_field(index, field_name: str) -> bool:
-    """SEED-006 compat gate: True if *index*'s schema defines *field_name*.
+    """Compat gate: True if *index*'s schema defines *field_name*.
 
     tantivy-py 0.25 ``Schema`` exposes no field introspection, so we probe via
     ``parse_query`` — querying a missing field raises ``ValueError`` mentioning
@@ -819,7 +819,7 @@ def _index_has_field(index, field_name: str) -> bool:
 
 def content_search_staleness_messages(genizah_present: bool,
                                       local_present):
-    """SEED-019 #28: human-readable staleness diagnostics for the SEED-006
+    """Human-readable staleness diagnostics for the
     ``content_search`` compat gate.
 
     The compat gate (:func:`_index_has_field`) lets search keep working against an
@@ -856,7 +856,7 @@ def content_search_staleness_messages(genizah_present: bool,
 
 
 # Inserted between regex tokens to allow optional combining marks and apostrophe/quote variants.
-# SEED-006: U+0022 (ASCII double quote) is included so the second-phase regex filter stays
+# U+0022 (ASCII double quote) is included so the second-phase regex filter stays
 # symmetric with strip_search_diacritics / COMBINING_DIACRITICALS_PATTERN (which fold U+0022).
 # Without it, a clean query retrieves the stored quoted abbreviation via content_search but the
 # filter then drops it (no tolerated quote between letters).
@@ -938,7 +938,7 @@ def _tree_falls_back(forms):
 
 
 # --- Native matching (stdlib re in process) for engine-built patterns ---------
-# docs/plans/DESKTOP_NATIVE_MATCHING_PLAN.md. The regex module is ~60x slower
+# The regex module is ~60x slower
 # than stdlib re on Extended/Maximum prefix trees, but re holds the GIL and cannot
 # be stopped, so only shapes whose cost per start position is bounded go native,
 # under a subject cap derived from that cost (search_regex.compile_generated).
@@ -1033,7 +1033,7 @@ def _tree_cost_ns(forms):
     return total
 
 
-# Owner ruling 2026-10-12: the word gap is capped in the regular modes (Exact/
+# The word gap is capped in the regular modes (Exact/
 # Literal, Variants, Fuzzy -- the ones that can match natively); Responsa [N]
 # tokens and Regex mode keep any gap and stay on the interruptible route.
 MAX_WORD_GAP = 10
@@ -1049,7 +1049,7 @@ def _validate_word_gap(mode, gap, responsa_options=None):
         return
     # re's own repeat-count ceiling applies to every mode: one more and the
     # Responsa builder's broad handler turns the OverflowError into an empty
-    # result (Codex review of PR #395). The [N] token has the same check.
+    # result. The [N] token has the same check.
     if int(gap) > _MAX_GAP_TOKEN:
         raise ValueError(f"The gap {gap} is too large; the most is {_MAX_GAP_TOKEN}.")
     if responsa_options and responsa_options.get('responsa_mode'):
@@ -1076,7 +1076,7 @@ def _gap_separator(max_gap):
 _BRACKET_AFFIXES = tuple(tuple(v.split('|')) for v in _add_bracket_variants('|'))
 
 
-# Fuzzy = near spellings (owner 2026-10-01; prefixes 2026-10-02): every whole word
+# Fuzzy = near spellings: every whole word
 # within a few edits of the query word -- a letter added, dropped or replaced, or two
 # neighbours swapped (OSA distance, which is how Tantivy's own fuzzy query counts).
 # One edit for a word of 3-4 letters, two from 5 letters, none below 3. A prefix
@@ -1388,7 +1388,7 @@ def _fuzzy_matcher(terms, max_gap):
 # ==============================================================================
 #  SEARCH ENGINE
 # ==============================================================================
-# Reciprocal Rank Fusion constant (D-08 Codex P0): BM25 scores from two
+# Reciprocal Rank Fusion constant: BM25 scores from two
 # independent indexes are not comparable, so LOCAL + Genizah hits are fused by
 # rank. k=60 is the Cormack/Clarke (2009) default.
 RRF_K = 60
@@ -1399,7 +1399,7 @@ RRF_K = 60
 # translated label and switches the progress bar to indeterminate, so it must
 # never have to pattern-match on prose.  A phase is not a status message.
 PHASE_LOCAL_SEARCH = 'local_search'
-# The editions leg of a search with editions (plan §3.3 item 5): the desktop ignores phases
+# The editions leg of a search with editions: the desktop ignores phases
 # it does not know.
 PHASE_EDITIONS_SEARCH = 'editions_search'
 
@@ -1440,7 +1440,7 @@ def mark_word_highlights(snippet, highlights):
     Extracted for the same reason as ``build_marked_composition_fragment``
     above: the marker contract must be testable without a Tantivy index.
 
-    Codex round 6 (PR #325): the source-context builder inserted markers into
+    The source-context builder inserted markers into
     the user's PASTED text verbatim, so a literal ``*`` already in it (a
     copied footnote marker, say) toggled the xlsx rich-text state and styled
     the rest of the cell as matched. Neutralize literal asterisks FIRST --
@@ -1473,7 +1473,7 @@ _FL_ID_RE = re.compile(r'FL(\d+)')
 
 class SearchEngine:
     """Run searches, build queries, and provide browsing utilities."""
-    # Editions search (plan §3.3), as class defaults so an engine made without __init__
+    # Editions search, as class defaults so an engine made without __init__
     # (tests' stand-ins) is a main engine with no editions child. Never mutated in place.
     _edition_leaf = False
     _editions = None
@@ -1489,7 +1489,7 @@ class SearchEngine:
         self.var_mgr = variants_mgr
         self.index = None
         self.searcher = None
-        # Editions search (plan §3.3): *index_path* opens another index than
+        # Editions search: *index_path* opens another index than
         # <INDEX_DIR>/tantivy_db; *edition_leaf* makes this engine the editions index's leaf
         # (its own browse map, every edition uid kept, no seams, no child, no My Library).
         # A main engine holds the leaf as its child (attach_editions).
@@ -1502,14 +1502,14 @@ class SearchEngine:
         self._edition_entries = {}
         if self._edition_leaf:
             self._browse_map_cache = None
-        # Responsa plan §6.1: the seam index and the reversed-words field, when the
+        # The seam index and the reversed-words field, when the
         # open index has them (_open_index_format); off for an old index.
         self.index_format = None
         self.seam_index = None
         self.seam_searcher = None
         self.seam_words = 0
         self._has_reversed_words = False
-        # SEED-006 compat gate: whether the on-disk main / LOCAL indexes carry
+        # Compat gate: whether the on-disk main / LOCAL indexes carry
         # the additive content_search field. Set at open time; gates the Stage 2
         # OR-fallback so the NEW query code never crashes against an OLD index
         # built before content_search existed (graceful degradation to content).
@@ -1526,27 +1526,27 @@ class SearchEngine:
         # restored manuscript is shown (desktop/startup_work.py, build_fl_id_index_now).
         if not worker_mode and not self._edition_leaf and build_fl_index:
             self.start_fl_id_index_build()
-        # Phase 95 — open LOCAL side-index alongside main (D-14 + D-37 fallback).
+        # Open LOCAL side-index alongside main.
         self.local_index = None            # tantivy.Index for LOCAL side-index
         self.local_searcher = None         # tantivy.Searcher snapshot
-        self._local_has_content_search = False  # SEED-006 compat gate (LOCAL)
+        self._local_has_content_search = False  # compat gate (LOCAL)
         self.local_lab_searcher = None     # tantivy.Searcher for LOCAL LAB side-index
         self._local_lab_index = None       # tantivy.Index for LOCAL LAB side-index (parse_query)
-        self.local_lab_searcher_stale = False  # D-38: True when weights_hash mismatch
+        self.local_lab_searcher_stale = False  # True when weights_hash mismatch
         self._lab_local_meta = None        # dict from .meta.json, or None
-        # Phase 96 D-F5 (Codex HIGH #3): instrumentation for test spies.
+        # Instrumentation for test spies.
         self._last_local_query_regex = None
-        # Phase 96 NEW-2: per-sys_id page-list cache for get_local_browse_page.
+        # Per-sys_id page-list cache for get_local_browse_page.
         self._local_pages_cache = {}
-        # Phase 97 R-01: weakref to MyLibraryTab for is_searchable gate.
+        # Weakref to MyLibraryTab for is_searchable gate.
         # Default True when no tab attached (e.g. standalone CLI / tests).
         self._my_library_tab_ref: weakref.ref | None = None
-        # Phase 97 R-02: error from last atomic rebuild attempt; surfaced in UI banner.
+        # Error from last atomic rebuild attempt; surfaced in UI banner.
         self._local_open_error: str | None = None
         if open_local and not self._edition_leaf:
             self._open_local_searcher()
 
-    # --- Editions (plan §3.3): the leaf engine on the editions index ----------------------
+    # --- Editions: the leaf engine on the editions index ----------------------
 
     def set_edition_generation(self, gen_dir, meta, edition_map):
         """A leaf's generation (shared/editions_search.py::open_editions_engine, after its
@@ -1598,7 +1598,7 @@ class SearchEngine:
             return False
         self.close_editions()
         self._editions_dir = gen_dir
-        self._editions_wanted = True      # reload_index reopens it (plan §3.3 item 12)
+        self._editions_wanted = True      # reload_index reopens it
         self._editions = child
         return child is not None
 
@@ -1608,16 +1608,16 @@ class SearchEngine:
         self.close_editions()
 
     def set_editions_reopen(self, reopen):
-        """Whether reload_index reopens the editions child after it reopens the main index
-        (plan §3.3 item 12). The child open now is left as it is. The desktop turns it off
+        """Whether reload_index reopens the editions child after it reopens the main index.
+        The child open now is left as it is. The desktop turns it off
         while a main-index build or a sidecar update runs: the generation it would reopen,
         on the thread that reloads (the UI thread), was built from the inputs being replaced
-        and is closed again when they are (desktop/editions_index.py; Codex review of PR
-        #25). install_editions turns it on again."""
+        and is closed again when they are (desktop/editions_index.py).
+        install_editions turns it on again."""
         self._editions_wanted = bool(reopen) and not self._edition_leaf
 
     def close_editions(self):
-        """Release the editions child (before its generation is promoted: plan §3.7)."""
+        """Release the editions child (before its generation is promoted)."""
         child = getattr(self, '_editions', None)
         self._editions = None
         if child is not None:
@@ -1683,7 +1683,7 @@ class SearchEngine:
     def _editions_for_request(self):
         """The child bound to this engine's variant and metadata managers: a request-scoped
         copy of the engine (desktop engine_with_variant_settings) gets a copy of the child
-        that expands variants with the same settings (plan §3.3 item 6)."""
+        that expands variants with the same settings."""
         child = getattr(self, '_editions', None)
         if child is None or child.searcher is None:
             return None
@@ -1695,7 +1695,7 @@ class SearchEngine:
         return view
 
     def attach_my_library_tab(self, tab) -> None:
-        """Phase 97 R-01: attach a weakref to the MyLibraryTab for is_searchable gate.
+        """Attach a weakref to the MyLibraryTab for is_searchable gate.
 
         Called from MyLibraryTab.__init__ after engine reference is available.
         The gate at _query_local_index checks is_searchable via this weakref.
@@ -1704,7 +1704,7 @@ class SearchEngine:
         self._my_library_tab_ref = weakref.ref(tab)
 
     def close_local_searcher(self) -> None:
-        """Phase 97 R-02 LD-5: close BOTH main + LAB searcher + index handles.
+        """Close BOTH main + LAB searcher + index handles.
 
         Called BEFORE os.rename in rebuild_main_index_atomic to prevent
         Windows os error 5 (Access denied) from an open reader handle.
@@ -1718,14 +1718,14 @@ class SearchEngine:
         self._local_lab_index = None  # exact attribute name (line 6745)
 
     def close_local_lab_searcher(self) -> None:
-        """Phase 97 R-02 LD-5 (LAB-only variant used by rebuild_lab_index_atomic)."""
+        """LAB-only variant used by rebuild_lab_index_atomic."""
         self.local_lab_searcher = None
         self._local_lab_index = None
 
     def _open_local_searcher(self) -> None:
-        """Phase 97 R-02: open LOCAL side-index with atomic-rebuild recovery.
+        """Open LOCAL side-index with atomic-rebuild recovery.
 
-        Replaces D-37 silent None fallback per Codex HIGH #3 and ADVICE LD-4.
+        Replaces a silent None fallback.
         On Index.open exception OR schema-mismatch, attempts atomic rebuild from
         cached_text via LocalIndexer. On rebuild failure, logs + sets both to None
         AND records error in self._local_open_error for UI banner consumption.
@@ -1758,7 +1758,7 @@ class SearchEngine:
         try:
             schema = build_local_schema()
             local_index = tantivy.Index(schema, path=Config.LOCAL_INDEX_DIR)
-            register_search_tokenizers(local_index)  # SEED-006: hebword + builtins
+            register_search_tokenizers(local_index)  # hebword + builtins
             if schema_mismatch:
                 raise RuntimeError(
                     f"Schema marker mismatch (actual={actual_marker!r}, "
@@ -1780,17 +1780,17 @@ class SearchEngine:
             )
             try:
                 import gc as _gc
-                # Codex MED #3: drop the probe Tantivy handle opened above BEFORE
+                # Drop the probe Tantivy handle opened above BEFORE
                 # constructing the indexer. The LocalIndexer constructor performs the
                 # atomic rebuild from cached_text on the mismatch/open-failure it
                 # re-detects (which renames LOCAL_INDEX_DIR); a live read handle here
                 # would block os.rename on Windows.
                 local_index = None
                 _gc.collect()
-                # SEED-006 P1: DB must live OUTSIDE the atomically-swapped LocalIndex
+                # DB must live OUTSIDE the atomically-swapped LocalIndex
                 # dir; migrate any legacy in-dir DB out before constructing.
                 db_path = migrate_legacy_local_db(Config.LOCAL_INDEX_DIR)
-                # Codex MED #3: the constructor already does the SINGLE atomic rebuild
+                # The constructor already does the SINGLE atomic rebuild
                 # on the same mismatch — do NOT call rebuild_main_index_atomic() again
                 # (the prior code rebuilt twice: once in __init__, once explicitly).
                 indexer = LocalIndexer(
@@ -1798,7 +1798,7 @@ class SearchEngine:
                     lab_index_dir=Config.LOCAL_LAB_INDEX_DIR,
                     db_path=db_path,
                 )
-                # D-01: close the temp indexer's writer + index handles before
+                # Close the temp indexer's writer + index handles before
                 # opening the live searcher below, so its writer lock is released
                 # (a still-live writer would block writer acquisition on the dir).
                 try:
@@ -1809,7 +1809,7 @@ class SearchEngine:
                     LOGGER.exception("temp indexer close failed (continuing)")
                 schema2 = build_local_schema()
                 local_index2 = tantivy.Index(schema2, path=Config.LOCAL_INDEX_DIR)
-                register_search_tokenizers(local_index2)  # SEED-006
+                register_search_tokenizers(local_index2)
                 self.local_index = local_index2
                 self.local_searcher = local_index2.searcher()
                 self._local_has_content_search = _index_has_field(local_index2, "content_search")
@@ -1827,24 +1827,24 @@ class SearchEngine:
                 self.local_searcher = None
 
     def reload_local_indexes(self) -> None:
-        """HIGH-1 review fix: reopen LOCAL Tantivy searchers (main + LAB) so newly
+        """Reopen LOCAL Tantivy searchers (main + LAB) so newly
         committed docs become visible in the live session.
 
-        Called by MyLibraryTab (Plan 07) AFTER every refresh / delete / rebuild /
+        Called by MyLibraryTab AFTER every refresh / delete / rebuild /
         recovery commit. Idempotent + defensive: on any open failure, the searcher
-        falls back to None (D-37 semantics).
+        falls back to None.
         """
-        # Phase 96 NEW-2: invalidate page-list cache so get_local_browse_page
+        # Invalidate page-list cache so get_local_browse_page
         # sees fresh docs after a rebuild/refresh.
         self._local_pages_cache = {}
         self._open_local_searcher()
         self.reload_local_lab_index()
 
     def reload_local_lab_index(self) -> None:
-        """HIGH-1 review fix (LAB-only narrow reload). Reopens self.local_lab_searcher
+        """LAB-only narrow reload. Reopens self.local_lab_searcher
         and re-reads the .meta.json staleness sentinel.
 
-        Plan 06: also reads .meta.json for D-38 weights_hash freshness check.
+        Also reads .meta.json for the weights_hash freshness check.
         """
         self.local_lab_searcher = None
         self._lab_local_meta = None
@@ -1853,7 +1853,7 @@ class SearchEngine:
                 from shared.local_indexer import build_local_lab_schema, LocalIndexer
                 schema = build_local_lab_schema()
                 local_lab_index = tantivy.Index(schema, path=Config.LOCAL_LAB_INDEX_DIR)
-                # Phase 110 UAT BLOCKER (mirror of LabEngine.reload_local_lab_index):
+                # Mirror of LabEngine.reload_local_lab_index:
                 # the LOCAL LAB schema's fingerprint / fingerprint_dyn / content
                 # fields use tokenizer_name="simple" (text_ngram uses "whitespace").
                 # Without registering them on this freshly-opened Index, any
@@ -1873,7 +1873,7 @@ class SearchEngine:
                     except Exception:
                         pass  # May fail on reopen — non-fatal, like _ensure_lab_tokenizers
                 self.local_lab_searcher = local_lab_index.searcher()
-                # Phase 95 D-38: read .meta.json for weights_hash freshness check
+                # Read .meta.json for weights_hash freshness check
                 self._lab_local_meta = LocalIndexer.read_lab_meta(Config.LOCAL_LAB_INDEX_DIR)
                 self._local_lab_index = local_lab_index  # kept for parse_query
                 LOGGER.info(
@@ -1894,9 +1894,9 @@ class SearchEngine:
             self._lab_local_meta = None
 
     def _current_lab_weights_hash(self) -> str:
-        """Compute hash of current LAB weights for D-38 staleness check.
+        """Compute hash of current LAB weights for the staleness check.
 
-        CR-01 FIX: ``dynamic_rank_map`` and ``settings`` are NOT defined on
+        ``dynamic_rank_map`` and ``settings`` are NOT defined on
         :class:`SearchEngine` — they live on :class:`LabEngine`.  Until the
         two classes share a registry, ``getattr`` with safe defaults is the
         smallest correctness fix:
@@ -1908,11 +1908,11 @@ class SearchEngine:
             weights are picked up via ``getattr`` and the hash matches what
             ``build_lab_side_index`` writes into ``.meta.json``.
         """
-        # Phase 110 RF-4: standard composition uses the LabEngine's hash;
+        # Standard composition uses the LabEngine's hash;
         # SearchEngine.dynamic_rank_map is always None → would never match
         # .meta.json otherwise. The app injects
         # searcher._lab_weights_hash_override = lab_engine._current_lab_weights_hash()
-        # (Plan 03 — at GenizahGUI init + after every LOCAL LAB rebuild) so the
+        # (at GenizahGUI init + after every LOCAL LAB rebuild) so the
         # standard-composition freshness check compares against the SAME hash the
         # index was built with, letting 'all'-scope LOCAL LAB hits through.
         _override = getattr(self, '_lab_weights_hash_override', None)
@@ -1920,7 +1920,7 @@ class SearchEngine:
             return _override
         import hashlib as _hashlib
         import json as _json
-        # CR-01: use getattr defaults so missing attrs don't raise.
+        # Use getattr defaults so missing attrs don't raise.
         dyn_map = getattr(self, "dynamic_rank_map", None)
         settings = getattr(self, "settings", None)
         weights_dict = {
@@ -1939,7 +1939,7 @@ class SearchEngine:
         """Return True if LOCAL LAB index is fresh; False if stale or missing.
 
         Side effect: sets self.local_lab_searcher_stale.
-        D-38: compares current LAB weights_hash to value stored in .meta.json.
+        Compares current LAB weights_hash to value stored in .meta.json.
         """
         if self.local_lab_searcher is None:
             return False
@@ -1960,15 +1960,15 @@ class SearchEngine:
 
     def rebuild_local_lab_index(self, local_indexer, lab_engine=None) -> None:
         """Trigger LOCAL LAB rebuild via LocalIndexer, passing fingerprint helpers
-        as callbacks (W5 — Option C LOCKED). Called from MyLibraryTab Refresh
-        (Plan 07) and Tools→Rebuild LAB (per D-38).
+        as callbacks. Called from MyLibraryTab Refresh
+        and Tools→Rebuild LAB.
 
         The three bound-method callbacks (_compute_fingerprint_dyn,
         _compute_fingerprint_static, _normalize_text) are thin wrappers around
         the existing text_to_fingerprint / lab_index_normalize helpers in this class.
 
         The LAB weights (``dynamic_rank_map`` + ``settings``) live on
-        :class:`LabEngine`, NOT on :class:`SearchEngine` (same split CR-01 fixed
+        :class:`LabEngine`, NOT on :class:`SearchEngine` (same split as
         for ``_current_lab_weights_hash``). The caller passes the live LabEngine
         as ``lab_engine`` so the weights — and therefore the build-time
         fingerprints and the ``weights_hash`` written into ``.meta.json`` —
@@ -2003,18 +2003,18 @@ class SearchEngine:
 
     def _compute_fingerprint_dyn(self, content: str, dynamic_rank_map) -> str:
         """Compute fingerprint_dyn for a content string using the given rank map.
-        W5 Option C callback — wraps text_to_fingerprint with dynamic weights."""
-        from genizah_core import text_to_fingerprint  # noqa: PLC0415 -- lazy; GUARD-01 safe
+        Callback — wraps text_to_fingerprint with dynamic weights."""
+        from genizah_core import text_to_fingerprint  # noqa: PLC0415 -- lazy
         return text_to_fingerprint(content, freq_map=dynamic_rank_map)
 
     def _compute_fingerprint_static(self, content: str) -> str:
         """Compute static fingerprint for a content string using HEBREW_FREQ.
-        W5 Option C callback — wraps text_to_fingerprint with static weights."""
-        from genizah_core import text_to_fingerprint, HEBREW_FREQ  # noqa: PLC0415 -- lazy; GUARD-01 safe
+        Callback — wraps text_to_fingerprint with static weights."""
+        from genizah_core import text_to_fingerprint, HEBREW_FREQ  # noqa: PLC0415 -- lazy
         return text_to_fingerprint(content, freq_map=HEBREW_FREQ)
 
     def _normalize_text(self, content: str) -> str:
-        """Normalize content for the text_normalized field (W5 Option C callback).
+        """Normalize content for the text_normalized field (passed in as a callback).
 
         Wraps ``LabEngine.lab_index_normalize`` — a pure ``@staticmethod`` that
         lives on :class:`LabEngine`, NOT on :class:`SearchEngine`. The previous
@@ -2031,32 +2031,31 @@ class SearchEngine:
                            limit=None, regex=None, tantivy_query_str=None,
                            progress_callback=None, phase_callback=None, tantivy_query=None,
                            accept=None, pattern_str=None, strip_brackets=False):
-        """Query the LOCAL side-index. Returns [] if local_searcher is None (D-37).
+        """Query the LOCAL side-index. Returns [] if local_searcher is None.
 
-        MEDIUM-1 note: this uses a simplified parse_query (not the full Responsa
-        expansion pipeline used by the main searcher). The divergence is documented
-        as a deferred follow-up — see plan 95-05 <deferred> block.
+        Note: this uses a simplified parse_query (not the full Responsa
+        expansion pipeline used by the main searcher). The full builder is not extracted yet.
 
-        Phase 96 D-F5: accept an optional `regex` parameter so each hit dict
+        Accept an optional `regex` parameter so each hit dict
         can carry `highlight_pattern` + asterisk-marker `snippet`, matching
         the Genizah hit shape. When `regex` is None (legacy callers), hits
         are returned with raw snippets (back-compat).
 
-        REVISION 2026-05-24 — D-04.1 LOAD-BEARING (Codex HIGH #2): when
+        LOAD-BEARING: when
         `regex` is provided AND `_build_local_result_dict` returns None (regex
         didn't match), the candidate is SKIPPED. Visible LOCAL hits all satisfy
         the regex — same algebra as Genizah hits (genizah_core.py:8335-8345
         `if hl_c:` filter-out pattern).
 
-        REVISION 2026-05-24 — Codex HIGH #3: records the last-passed regex
+        Records the last-passed regex
         object on `self._last_local_query_regex` so test spies can assert the
         merge call site genuinely threaded regex (rather than passing None
         silently). Cleared on each call entry to avoid stale state.
         """
-        # Codex HIGH #3 instrumentation — record what we got passed.
+        # Instrumentation — record what we got passed.
         self._last_local_query_regex = regex
 
-        # Phase 97 R-01 is_searchable gate — FIRST executable check.
+        # is_searchable gate — FIRST executable check.
         # Returns [] while MyLibraryTab recovery modal is unresolved.
         # Default-True if weakref is dead (engine running standalone / CLI / tests).
         tab = self._my_library_tab_ref() if self._my_library_tab_ref is not None else None
@@ -2071,15 +2070,15 @@ class SearchEngine:
         try:
             # Use self.local_index (kept alongside local_searcher) for parse_query.
             # tantivy.Searcher has no .index attribute — Index must be stored separately.
-            # MEDIUM-1 deferred: full query builder (variants/Responsa) not extracted yet.
-            # SEED-006 Stage 2: fan field-less terms across content_search too (the
+            # The full query builder (variants/Responsa) is not extracted yet.
+            # Fan field-less terms across content_search too (the
             # diacritic-folded field) so צמאן / צ'מאן reach צ̇מאן. query_str is
             # already diacritic-stripped by both callers. Gated on the compat flag
             # so an OLD LOCAL index (no content_search) keeps working.
             _fields = ["content", "content_head", "content_tail"]
             if getattr(self, "_local_has_content_search", False):
                 _fields.append("content_search")
-            # Phase 95-05 follow-up (Responsa-over-LOCAL): when the caller supplies
+            # Responsa-over-LOCAL: when the caller supplies
             # a pre-expanded candidate query (the SAME operator-expanded query the
             # main index uses for Responsa #/*/%/(a/b)), parse THAT — the simplified
             # parse_query below strips operator metacharacters and returns nothing,
@@ -2157,7 +2156,7 @@ class SearchEngine:
                         doc, score, regex=regex, pattern_str=pattern_str, accept=accept,
                         **({'strip_brackets': True} if strip_brackets else {}),
                     )
-                    # D-04.1 filter-out: skip candidates whose regex didn't match.
+                    # Filter-out: skip candidates whose regex didn't match.
                     # _build_local_result_dict returns None for those.
                     if hit is None:
                         continue
@@ -2184,15 +2183,14 @@ class SearchEngine:
 
     def _build_local_result_dict(self, doc, score, regex=None, pattern_str=None, accept=None,
                                  strip_brackets=False):
-        """Construct a result row from a LOCAL Tantivy doc per D-34 shape.
+        """Construct a result row from a LOCAL Tantivy doc.
 
-        Phase 96 D-F5: when `regex` is provided, populate snippet + raw_file_hl
+        When `regex` is provided, populate snippet + raw_file_hl
         + highlight_pattern so the LOCAL hit shape matches Genizah hits and
         downstream UI (format_snippet, ResultDialog highlight branch) works
         without per-source branching. Mirrors genizah_core.py:8335-8345.
 
-        REVISION 2026-05-24 — D-04.1 LOAD-BEARING (per user CONTEXT update +
-        Codex HIGH #2): when `regex` is provided AND the regex does NOT match
+        LOAD-BEARING: when `regex` is provided AND the regex does NOT match
         `content`, this function returns **None** to signal the caller to FILTER
         OUT this candidate. This matches the Genizah two-phase model — Tantivy
         candidates that fail the regex are silently dropped from the result list.
@@ -2206,18 +2204,18 @@ class SearchEngine:
 
         *strip_brackets* (Responsa, a bracket-free query): the match is made on the
         text with its brackets out and marked where it stands in the original, as
-        on the main index -- one bracket rule (plan §4; LOCAL read the raw text).
+        on the main index -- one bracket rule (the LOCAL index reads the raw text).
 
         Returns:
             - dict (the hit) when regex matches OR regex is None
             - None when regex is provided AND regex does NOT match content
-              → caller MUST skip this candidate (D-04.1)
+              → caller MUST skip this candidate
         """
         unique_id = doc.get_first("unique_id") or ""
         full_header = doc.get_first("full_header") or ""
         content = doc.get_first("content") or ""
         shelfmark = doc.get_first("shelfmark") or ""
-        # Phase 97 D-NEW-5: chunk_locator — location string set by extractor
+        # chunk_locator — location string set by extractor
         # (e.g. "p. 3" for PDF, "paragraphs 1-20" for DOCX, "§ Introduction" for HTML).
         chunk_locator = doc.get_first("chunk_locator") or ""
         # Parse sys_id + p_num from full_header (format: {sys_id}_LOCAL_P{page}_F{file_id})
@@ -2231,8 +2229,8 @@ class SearchEngine:
                 p_part = parts[1].split("_F")[0]
                 p_num = p_part
 
-        # Phase 96 D-F5: compute snippet via self.highlight when regex provided.
-        # D-04.1: filter-out signal when regex doesn't match (return None).
+        # Compute snippet via self.highlight when regex provided.
+        # Filter-out signal when regex doesn't match (return None).
         if regex is not None:
             if accept is not None or strip_brackets:
                 text = _strip_brackets(content) if strip_brackets else content
@@ -2242,7 +2240,7 @@ class SearchEngine:
                 if not accepted:
                     return None
                 # Mark the occurrence accepted, not the first one -- which may sit
-                # inside a longer word or away from the position (Codex review).
+                # inside a longer word or away from the position.
                 span = ((accepted.start(), accepted.end()) if text is content
                         else _unstripped_span(content, accepted.start(), accepted.end()))
                 hl_c, hl_f = self._highlight_pair(content, span)
@@ -2250,7 +2248,7 @@ class SearchEngine:
                 hl_c = self.highlight(content, regex, for_file=False)
                 hl_f = self.highlight(content, regex, for_file=True) if hl_c else None
             if not hl_c:
-                # D-04.1: Tantivy matched but regex didn't.
+                # Tantivy matched but regex didn't.
                 # SILENTLY DROP this candidate by returning None.
                 # _query_local_index will skip it.
                 return None
@@ -2274,20 +2272,20 @@ class SearchEngine:
             "highlight_pattern": effective_pattern,
             "sys_id": sys_id,
             "p_num": p_num,
-            # Phase 96 fix-4: populate 'img' with p_num (page/chunk number).
+            # Populate 'img' with p_num (page/chunk number).
             # Genizah hits use 'img' for the folio page number; LOCAL hits must
             # mirror this so ResultDialog.load_result and _open_local_browse can
             # both open at the correct page (not always page 1).
             "img": p_num,
             "score": float(score),
-            # Phase 97 D-NEW-5: chunk_locator for human-readable position in source file.
+            # chunk_locator for human-readable position in source file.
             "chunk_locator": chunk_locator,
             "display": {
                 "id": sys_id,
                 "source": "LOCAL",
                 "library_code": "LOCAL",
                 "shelfmark": shelfmark,
-                # Phase 96 fix-3 (Img column): search results render the Img
+                # Img column: search results render the Img
                 # column from meta.get('img') where meta = res['display'].
                 # Genizah hits populate 'img' inside the display dict via
                 # get_display_data().  LOCAL hits must mirror this so the Img
@@ -2298,7 +2296,7 @@ class SearchEngine:
         }
 
     def _rrf_merge(self, genizah_hits, local_hits, k: int = RRF_K, limit=None):
-        """Reciprocal Rank Fusion merger (D-08 Codex P0). BM25 scores from two
+        """Reciprocal Rank Fusion merger. BM25 scores from two
         independent indexes are NOT comparable; RRF fuses by rank (Cormack/Clarke 2009).
 
         Tie-break: Genizah first when LOCAL and Genizah hits have identical scores.
@@ -2378,14 +2376,14 @@ class SearchEngine:
         """After an index rebuild replaced browse_map.pkl (shared/index_swap.py, or the
         in-place build): forget the map in memory, both caches, and the FL-id lookup built
         from it, and build that lookup again. A build running from the old map stores
-        nothing and goes again (Codex round 2 on PR #446: Browse by FL id answered from
+        nothing and goes again (otherwise Browse by FL id answered from
         the old map's offsets until a restart)."""
         if getattr(self, '_edition_leaf', False):
             return              # its map is its generation's: replaced only with it
         SearchEngine._shared_browse_map = None
         self._browse_map_cache = None
         # The cross-manuscript order Browse walks (get_browse_page / the neighbour lookup)
-        # is the old map's key order: forgotten too (Codex round 3 on PR #446).
+        # is the old map's key order: forgotten too.
         self._ordered_sys_ids = []
         with self._fl_id_index_lock:
             self._fl_id_index_generation += 1
@@ -2428,7 +2426,7 @@ class SearchEngine:
 
     def close_index(self):
         """Release Tantivy index and searcher to unlock files (required before rebuild on Windows).
-        The editions child too (plan §3.3 item 12)."""
+        The editions child too."""
         self.searcher = None
         self.index = None
         self.seam_searcher = None
@@ -2440,7 +2438,7 @@ class SearchEngine:
         gc.collect()
 
     def _open_index_format(self, db_path):
-        """What the open index holds beyond format 1 (Responsa plan §6.1): the
+        """What the open index holds beyond format 1: the
         reversed-words field (in the schema) and the seam index (the marker, the seam
         marker of the same build, and the seam index opening with its fields). Anything
         less is an old index: the attributes stay off and every search keeps today's
@@ -2482,7 +2480,7 @@ class SearchEngine:
         seams = self.seam_searcher is not None
         reversed_words = bool(getattr(self, '_has_reversed_words', False))
         fmt = (getattr(self, 'index_format', None) or {}).get('format', 1)
-        # An editions index has no seams by design (plan §3.3 item 3): current with its
+        # An editions index has no seams by design: current with its
         # reversed words.
         current = reversed_words if getattr(self, '_edition_leaf', False) else bool(seams and reversed_words)
         return {'format': fmt, 'reversed_words': reversed_words, 'seams': seams,
@@ -2494,12 +2492,12 @@ class SearchEngine:
         if os.path.exists(db_path):
             try:
                 self.index = tantivy.Index.open(db_path)
-                # SEED-006: register hebword (content field) BEFORE searcher use,
-                # then detect content_search for the Stage 2 compat gate.
+                # Register hebword (content field) BEFORE searcher use,
+                # then detect content_search for the compat gate.
                 register_search_tokenizers(self.index)
                 self._has_content_search = _index_has_field(self.index, "content_search")
                 if not self._has_content_search:
-                    # SEED-006 M3 + SEED-019 #28: the GENIZAH main index has no schema
+                    # The GENIZAH main index has no schema
                     # marker, so nothing else detects that it predates this fix.
                     # Surface it loudly — the punctuation/diacritic retrieval fix is
                     # INERT (degrades to whitespace-tokenized content-only) until the
@@ -2513,7 +2511,7 @@ class SearchEngine:
                 self._open_index_format(db_path)
                 if getattr(self, '_editions_wanted', False) and not getattr(self, '_edition_leaf', False):
                     # The main index was reopened (after a rebuild's close_index): its
-                    # editions child with it (editions plan §3.3 item 12).
+                    # editions child with it.
                     self.attach_editions(self._editions_dir)
                 return True
             except MemoryError:
@@ -2539,7 +2537,7 @@ class SearchEngine:
         return self._page_scope_complete
 
     def index_staleness_report(self) -> dict:
-        """SEED-019 #28: queryable verdict on the SEED-006 ``content_search`` compat
+        """Queryable verdict on the ``content_search`` compat
         gate, so a degraded (stale) index is visible beyond the one-shot WARNING
         emitted at index open.
 
@@ -2570,8 +2568,8 @@ class SearchEngine:
         }
 
     def _warn_if_local_index_stale(self) -> None:
-        """SEED-019 #28: log a remediation warning when a freshly-opened LOCAL
-        side-index predates the SEED-006 ``content_search`` field. LOCAL normally
+        """Log a remediation warning when a freshly-opened LOCAL
+        side-index predates the ``content_search`` field. LOCAL normally
         self-heals via its schema marker (a mismatch triggers an atomic rebuild),
         so this is a defensive catch for the rare case where it opened degraded —
         parity with the GENIZAH warning in :meth:`reload_index`.
@@ -2719,7 +2717,7 @@ class SearchEngine:
         # *note_cutoff*: a word whose spellings do not all fit the query's 200 marks
         # the search cut off (D8). False where the query is not the retrieval: the
         # whole-word Variants path retrieves every verifier form (build_variant_query).
-        # SEED-006 Stage 2: when *content_search_field* is supplied (only by the
+        # When *content_search_field* is supplied (only by the
         # plain word-search + composition retrieval sites, NOT position /
         # line-break / responsa), each term gets an extra lower-weighted
         # ``content_search:"<diacritic-folded>"`` OR-clause so צמאן / צ'מאן reach
@@ -2746,7 +2744,7 @@ class SearchEngine:
         # (headers, shelfmarks, apparatus) lost its chunk to that error.
         parts = []
         for term in terms:
-            # SEED-006 P2: a raw ASCII double-quote inside a term (the typed
+            # A raw ASCII double-quote inside a term (the typed
             # gershayim substitute, e.g. רמב"ם) would break the quoted Tantivy
             # clauses below (f'"{term}"' -> "רמב"ם" = a parse error). The normal
             # entry points already fold it via strip_search_diacritics, but
@@ -2798,7 +2796,7 @@ class SearchEngine:
                         clean_vars.append(f'"{bv}"')
                         seen_vars.add(bv)
 
-                # SEED-006 Stage 2: lower-weighted diacritic-folded fallback so a
+                # Lower-weighted diacritic-folded fallback so a
                 # query like צמאן / צ'מאן reaches the corpus form צ̇מאן (U+0307).
                 # Explicit field clause (works without content_search being in the
                 # parse_query default list — verified on tantivy 0.25); strip
@@ -2834,8 +2832,8 @@ class SearchEngine:
         The AND-of-terms query returns every document holding the words anywhere
         -- whole manuscripts included -- and the regex then discards most of them
         (אהרן כהן: 8,897 candidates, 252 verified). Pairs instead of one phrase
-        keep the bracket-form expansion linear in the query length. Owner
-        decision 2026-09-30: Literal matches exact words, in phrases too, so a
+        keep the bracket-form expansion linear in the query length.
+        Literal matches exact words, in phrases too, so a
         pair found only inside a longer word (לאהרן כהן) is not a match.
 
         Returns None when the fast path does not apply (a term that is not one
@@ -2901,9 +2899,9 @@ class SearchEngine:
 
     def _reversed_words_field(self, index):
         """The reversed-words field of *index* (the main index or the seam index), where a
-        Responsa word that begins with a star and ends with a letter is looked up (plan §7,
-        Phase 3 point 6), or None: an old index, a seam index built without the field, and
-        My Library's LOCAL index keep the ``.*`` scan (§6.1: LOCAL is small)."""
+        Responsa word that begins with a star and ends with a letter is looked up,
+        or None: an old index, a seam index built without the field, and
+        My Library's LOCAL index keep the ``.*`` scan (LOCAL is small)."""
         if index is None or not getattr(self, '_has_reversed_words', False):
             return None
         if index is getattr(self, 'index', None):
@@ -2913,15 +2911,14 @@ class SearchEngine:
         return None
 
     def reversed_ending_query(self, ending, *, seams=False):
-        """The documents holding a word that ends with *ending* (plan §5.6 B, decision 1):
+        """The documents holding a word that ends with *ending*:
         a prefix lookup on the reversed-words field (``reversed_ending_pattern``: brackets
         and Hebrew marks looked past), where ``regex_query('.*X')`` walks the whole term
         dictionary (§3.6.1: 0.14-1.8 s against 4.6-6.1 s). *seams*: on the seam index.
         None when that index has no such field (an old index): the caller keeps today's
-        route. Phase 3 builds its star lookups on this; nothing searches through it yet.
+        route. The star lookups are built on this.
         The seams' field counts only when the build wrote the field (the marker, as for the
-        main index): a seam index built with --no-reversed-field has none to look in
-        (Codex review of PR #440)."""
+        main index): a seam index built with --no-reversed-field has none to look in."""
         if not getattr(self, '_has_reversed_words', False):
             index = None
         elif seams:
@@ -3024,8 +3021,8 @@ class SearchEngine:
 
     def _local_forms_query(self, query_str, mode):
         """My Library candidates for Variants and Fuzzy: build_variant_query on the
-        LOCAL index -- every form as a whole token, not the typed word alone (Codex
-        review of PR #375: a local document holding only a near spelling or a
+        LOCAL index -- every form as a whole token, not the typed word alone (otherwise
+        a local document holding only a near spelling or a
         variant was never found). Regex: _regex_candidate_query (the LOCAL regex runs
         on the stored text). None for other modes, which keep the typed query,
         and if the query cannot be built (then the typed query still runs)."""
@@ -3047,7 +3044,7 @@ class SearchEngine:
         forms (Variants, Fuzzy), or the word itself when Fuzzy matches it as typed.
         A form with a Latin letter or a digit is never a run of Hebrew letters, so
         such forms come apart as (Hebrew forms, others), the others looked for as
-        text (Codex review of PR #375: a crossing of `abc def` was never found)."""
+        text (a crossing of `abc def` was never found)."""
         if mode == 'fuzzy' and _near_spellings(term) is None:
             return term
         forms = self._folded_forms(term, mode)
@@ -3059,7 +3056,7 @@ class SearchEngine:
         (the term boosted, its first 200 variants, its bracket forms) OR every form
         the verifier accepts, as whole tokens -- raw on ``content`` and folded on
         *content_search_field*. Term sets: 8,000 forms cost 0.45 s where the
-        parsed OR of them cost 4 s (Codex, real index, 2026-10-01). Before this,
+        parsed OR of them cost 4 s (measured on the real index). Before this,
         a page holding only form 201+ was never retrieved. *index*: the LOCAL
         index (My Library), else the main one; the two schemas share these fields.
         """
@@ -3281,7 +3278,7 @@ class SearchEngine:
             'page_highlights': page_highlights,
             'cross_page': span_map.get('cross_page', False),
             'scope': scope,
-            # Phase 77 D-01: surface Tantivy relevance score so
+            # Surface Tantivy relevance score so
             # serialize_search_payload emits non-zero scores.
             'score': float(score),
             **({'_page_text': _matched_page_text(content, span, boundaries)} if page_text else {}),
@@ -3290,7 +3287,7 @@ class SearchEngine:
     def _edition_members(self, doc, content, regex, accept, *, strip_br, score, pattern_for,
                          ids_only=False, excluded=None, page_text=False, count=False,
                          word_span=None, nearness=None):
-        """The rows of one editions-index document (editions plan §3.3 item 13): every
+        """The rows of one editions-index document: every
         occurrence of *regex* that *accept* takes, placed on the page its FIRST character
         lies on -- strictly: the part holding it, never _map_span_to_pages's fallback to the
         first part -- one member per page, its occurrences on that page counted
@@ -3412,7 +3409,7 @@ class SearchEngine:
         *whole_words*: a match must also pass ``_whole_word_span``.
         *page_start* (a seam, one break): only a match that starts there or later, on
         the page just before the break, counts; one from an earlier page crossed an
-        earlier break first and is that break's (Codex round 3 on PR #443).
+        earlier break first and is that break's.
 
         For a multi-word Literal query the page docs already give every match
         inside one page, so an aggregate adds only the matches that cross a
@@ -3428,9 +3425,9 @@ class SearchEngine:
         The window is *side_words* word-holding chunks on each side: a match
         across the break holds at most that many words on one side (n - 1 terms
         and gap words between them), and the regex has no lookaround, so the
-        window finds exactly the match the whole text would. It was a fixed
-        number of characters until 2026-10-01, which lost a crossing after a
-        long run of dots or lacuna brackets (Codex review; 333 V0.8 pages end
+        window finds exactly the match the whole text would. A fixed
+        number of characters lost a crossing after a
+        long run of dots or lacuna brackets (333 V0.8 pages end
         with a non-word run over 60 characters).
         """
         if len(boundaries) < 2:
@@ -3534,16 +3531,15 @@ class SearchEngine:
         match falls in (_page_in_restriction: its uid, or its manuscript in
         *sys_ids*). An Oxford part can span manuscripts, so a later match may be the
         one inside the restriction -- and a match across the part's own page break
-        counts when either page is inside (it tested only the first until
-        2026-10-04). *accept* (e.g. a position check) must also hold.
-        Before 2026-09-30 every aggregate hit was discarded under search-within.
+        counts when either page is inside.
+        *accept* (e.g. a position check) must also hold.
 
         *to_original*: *text* is the bracket-stripped text the match was found in;
         each match is mapped onto the original (whose offsets the boundaries and
         *accept* use) and returned mapped. The scan goes on in *text*: in the
         original, an occurrence that needs its brackets out (של[ו]ם) is never found
         again, so a row whose first match fell outside the restriction was lost
-        (Codex review of PR #375). *accept_raw* tests the match itself, in *text*,
+       . *accept_raw* tests the match itself, in *text*,
         before it is mapped (a Responsa match: its words' groups are read).
         """
         if not boundaries or not any(_page_in_restriction(b, page_uids, sys_ids) for b in boundaries):
@@ -3612,7 +3608,7 @@ class SearchEngine:
                     page = primary
         rec['_first_match'] = (span[0], page)
 
-    # --- Crossings (plan §6.1 point 2, §7 Phase 3 points 7-12) --------------------------
+    # --- Crossings --------------------------
 
     def _seams_ready(self):
         """The open index has its seam index (format 2): crossings can come from it."""
@@ -3636,16 +3632,16 @@ class SearchEngine:
         return sum(spans) + sum(gap if g is None else g for g in gaps) - 1
 
     def _responsa_crossings(self, compiled, options, text_position, per_pair_gaps, gap, line=False):
-        """Where a Responsa query's matches across pages come from, after its pages (plan
-        §7, Phase 3 point 7): a _CrossingPlan.
+        """Where a Responsa query's matches across pages come from, after its pages:
+        a _CrossingPlan.
 
         - one word without flex spacing (or a star word alone): none -- it cannot cross;
         - ``AND``, a text position or a line query: the whole-manuscript and part
           documents, each checked whole; with a star word only when they are few enough
           to read in time (*bounded*: ``Config.RESPONSA_STAR_AGGREGATE_LIMIT``);
-        - a sequence on format 2: the seams when S <= K (finite words too: decision 10);
+        - a sequence on format 2: the seams when S <= K (finite words too);
           past K, finite words today's whole-manuscript documents, and a star word the
-          seams, marked incomplete (decision 9: never the whole manuscripts);
+          seams, marked incomplete (never the whole manuscripts);
         - a sequence on format 1: finite words today's whole-manuscript documents; a star
           word their page breaks, a window of S words each side (*windows*), *bounded* --
           §3.5's billions of characters are what a broad star would read otherwise."""
@@ -3689,8 +3685,8 @@ class SearchEngine:
         it (§6.1 point 2), so each crossing is found at that seam. *page_start*: where the
         page just before *cut* begins in *content* -- only a match that starts on it
         counts here, so one from an earlier page (found at the earlier break, which it
-        crossed first) cannot hide one that starts on this page (Codex review of PR
-        #443). *strip*: matched on the text with its brackets out, the span mapped back
+        crossed first) cannot hide one that starts on this page.
+        *strip*: matched on the text with its brackets out, the span mapped back
         (_unstripped_span)."""
         lo = _left_window_start(content, cut, side_words)
         hi = _right_window_end(content, cut, side_words)
@@ -3812,7 +3808,7 @@ class SearchEngine:
         its rows go by the matches on the row's page, most first (a row read through a
         whole manuscript or a seam counts one; a page row's count set as it was built,
         ``_matches``, else counted on its text), then by shelfmark in its natural order
-        (T-S 2 before T-S 10, as the other shelfmark sort; Codex round 4 on PR #443).
+        (T-S 2 before T-S 10, as the other shelfmark sort).
         Stable: equal rows keep their order."""
         keyed = [(-_all_star_count(r, regex, strip), natural_sort_key(str((r.get('display') or {}).get('shelfmark') or '')), i, r)
                  for i, r in enumerate(rows)]
@@ -3965,7 +3961,7 @@ class SearchEngine:
             return []
         opts = responsa_options or {}
 
-        # CR HIGH-5: the whole-query Text Position 'line_start'/'line_end' applies
+        # The whole-query Text Position 'line_start'/'line_end' applies
         # to the FIRST / LAST line group in a line-break query. The line-break path
         # previously ignored text_position entirely, so the dropdown silently did
         # nothing once a query became multi-line.
@@ -3990,8 +3986,7 @@ class SearchEngine:
             if not compiled.accept(text, m):
                 return False
             if self._edition_leaf and text_position in ('start', 'end'):
-                # An edition's start and end are read past signs and points (editions
-                # plan §3.3 item 11).
+                # An edition's start and end are read past signs and points.
                 from shared.editions_search import edition_position_ok
                 return edition_position_ok(text, m, text_position,
                                            strip_brackets=not has_brackets)
@@ -4007,7 +4002,7 @@ class SearchEngine:
             # Every word on the content field, where its forms and the bracket-
             # tolerant pattern are looked up: the line fields hold a line's first or
             # last whitespace token raw (שלום, with its comma), which is narrower than
-            # what the check accepts (plan §4: retrieval never narrower).
+            # what the check accepts (retrieval is never narrower).
             # With flex spacing, a split word's halves too (של ום for שלום).
             query = compiled.retrieval(self.index, has_content_search=getattr(self, '_has_content_search', False),
                                        flex_spacing=compiled.flex_spacing,
@@ -4020,7 +4015,7 @@ class SearchEngine:
                 query = tantivy.Query.boolean_query([(tantivy.Occur.Must, query), (
                     tantivy.Occur.Must, self._restriction_query(restrict_sys_ids))])
             query = self._with_relations(query, _relations)   # an editions leaf: its texts' kinds
-            # Pages first (plan §5.4), up to the Responsa page limit (decision 3); then the
+            # Pages first, up to the Responsa page limit; then the
             # whole-manuscript documents for lines across a page break, with a limit of
             # their own (a star query: only when few enough to read in time).
             crossings = (self._responsa_crossings(compiled, opts, text_position, [], 0, line=True)
@@ -4131,7 +4126,7 @@ class SearchEngine:
 
                     content = self._get_field(doc, 'content', [""])[0]
 
-                    # One bracket rule (plan §4): a bracket-free query matches the text
+                    # One bracket rule: a bracket-free query matches the text
                     # with its brackets out, and the row is kept, marked in the original.
                     match_content = content if has_brackets else _strip_brackets(content)
 
@@ -4147,10 +4142,10 @@ class SearchEngine:
                         continue
 
                     if scope != 'page' and crossings is not None and crossings.bounded:
-                        # A star query (plan §7, Phase 3 point 7): every match of the
+                        # A star query: every match of the
                         # manuscript that runs across a page break, each its own row --
                         # not only its first match, which a page row may already show
-                        # (Codex round 2 on PR #442). Its matches inside one page are
+                        #. Its matches inside one page are
                         # the page documents' rows.
                         boundaries = self._parse_boundaries(doc)
                         kept = 0
@@ -4222,15 +4217,15 @@ class SearchEngine:
             _note_search_cutoff(interrupted=True)
 
         LOGGER.debug(f"Line-break search: {len(results)} results, filtered: {regex_filtered}, interrupted: {was_interrupted}")
-        # First wins (plan §5.4): pages are read first.
+        # First wins: pages are read first.
         deduped = self._deduplicate(results, first_wins=crossings is not None, pages_win=crossings is None)
 
         deduped = _without_excluded(deduped, exclude_words)
         if compiled.all_star and _leg is None:
             deduped = self._order_all_star(deduped, regex, not has_brackets)
 
-        # The guard's downgrade, reported as on the main path (plan §5.3), with what was
-        # not searched across pages (plan §7, Phase 3 point 8).
+        # The guard's downgrade, reported as on the main path, with what was
+        # not searched across pages.
         warning = '; '.join(([compiled.warning] if compiled.warning else []) + crossing_notes) or None
         if _leg is not None:
             _leg.update(local=[], regex=regex, strip=not has_brackets, all_star=bool(compiled.all_star),
@@ -4270,7 +4265,7 @@ class SearchEngine:
         lookup then skips the research worker (web/research_jobs.py), and a broad
         search's worker skips the catalogue.
 
-        *near_spellings* (Title only; catalogue plan §4.7): each word of the query is
+        *near_spellings* (Title only): each word of the query is
         found as typed or as one of its near spellings, in any order
         (metadata_manager._title_matcher). Shelfmark mode has none.
         """
@@ -4402,8 +4397,7 @@ class SearchEngine:
 
         except InterruptedError:
             # Cancelled mid-scan: fall through to the sort and return partials -- and
-            # say so, or a refinement step built on them counts as complete (Codex
-            # review of PR #375).
+            # say so, or a refinement step built on them counts as complete.
             _note_search_cutoff(interrupted=True)
 
         results.sort(key=lambda r: natural_sort_key(r.get('display', {}).get('shelfmark', '')))
@@ -4445,9 +4439,9 @@ class SearchEngine:
         carries its switches (``include_translations``, ``near_spellings``), and the
         transcription options (gap, NOT-words, position, sources) do not apply. In
         Title mode, *catalog_options*' ``near_spellings`` searches the titles with near
-        spellings (plan §4.7; ``metadata_search_ids``); its other switch does not apply.
+        spellings (``metadata_search_ids``); its other switch does not apply.
 
-        *sources* (editions plan §3.4, D1): which texts are read -- ``'automatic'`` (or
+        *sources*: which texts are read -- ``'automatic'`` (or
         None: today's search, row for row), ``'all'`` (the automatic transcriptions, the
         scholarly editions and, where the editions index holds them, their translations),
         ``'editions'`` (editions only), ``'editions_translations'`` (the
@@ -4623,7 +4617,7 @@ class SearchEngine:
                            corpus_scope: str = "all", phase_callback=None, ids_only=False,
                            preview_callback=None, edition_rows=None, relations=None):
         """One leg of a search with editions, for a research worker of its own beside the other
-        leg's (the website: editions plan §3.10, the owner's parallel worker). *leg*: ``'main'``
+        leg's (the website's parallel worker). *leg*: ``'main'``
         (the main index and My Library, as ``execute_search(sources='all')`` runs it first) or
         ``'editions'`` (the editions index, attach_editions).
 
@@ -4712,13 +4706,13 @@ class SearchEngine:
         before and is the start of the final list, since rows keep their
         first-seen order. Only offered where no later step can drop or
         move those rows: Genizah scope (no LOCAL rank fusion), no exclude_words
-        (a Responsa query's -words are some), no all-star order (Responsa:
-        decision 2). The rows are the first-seen V0.8 row per uid in hit order,
+        (a Responsa query's -words are some), no all-star order (Responsa).
+        The rows are the first-seen V0.8 row per uid in hit order,
         which is the order _deduplicate keeps (V0.7 rows only go at the end),
         and it keeps these same first rows as well (first_wins: every search but
         Responsa on an index whose documents do not all carry a scope).
 
-        *max_rows* (2026-11-25, the API's ``limit``): the caller shows the first
+        *max_rows* (the API's ``limit``): the caller shows the first
         *max_rows* rows only. Full rows are built until the first *max_rows* of the
         final list are settled -- that many pages with a V0.8 row not excluded, in
         the order above, which no later row can move -- and every later candidate is
@@ -4743,7 +4737,7 @@ class SearchEngine:
         for are checked out of turn, their rows kept for where they belong. Used where
         *preview_callback* would be without editions.
 
-        *ids_only* (D8, 2026-10-04): the COMPLETE set of matches, as light rows
+        *ids_only*: the COMPLETE set of matches, as light rows
         ({'uid', 'display': {'id', 'source'}, 'scope'}) -- every candidate read, no
         limit, and no snippets, metadata, highlight patterns or previews. What counts as
         a match is a normal search's, page by page (the same verifiers, the same drop of
@@ -4758,7 +4752,7 @@ class SearchEngine:
             # Keeps the signal one-shot per execute_search call, so it cannot
             # leak across requests on the same worker thread.
             _consume_last_responsa_downgrade()
-            # Phase 81A (Codex MEDIUM-2) — drain the structured-meta channel
+            # Drain the structured-meta channel
             # symmetrically so a direct-core caller cannot leave a stale meta
             # dict that a later web request would read as "the cascade fired."
             _consume_last_responsa_downgrade_meta()
@@ -4773,14 +4767,14 @@ class SearchEngine:
         # matcher (which never reaches build_regex_pattern).
         _validate_word_gap(mode, gap, responsa_options)
 
-        # Phase 95 smoke-fix (item 2): corpus_scope gates which index is queried.
+        # corpus_scope gates which index is queried.
         # 'local' → query LOCAL side-index only (skip Genizah Tantivy).
         # 'genizah' → query Genizah only (LOCAL merge block below is skipped).
         # 'all' → current behavior: Genizah + LOCAL merged via RRF.
         if corpus_scope == "local":
             if getattr(self, "local_searcher", None) is None:
                 return []
-            # SEED-006: strip diacritics here (the 'all' path strips at the
+            # Strip diacritics here (the 'all' path strips at the
             # shared site below) so the LOCAL regex is built mark-tolerant
             # AND content_search retrieval folds צ'מאן -> צמאן. Mirrors the
             # main path; Regex mode is left untouched (user owns the pattern).
@@ -4802,7 +4796,7 @@ class SearchEngine:
                     refuse_unsupported_stars([c for g in _local_lines for c in g.components])
             try:
                 # ids_only (complete_chain completing a My Library step): every candidate;
-                # Responsa: its page limit (decision 3).
+                # Responsa: its page limit.
                 _local_limit = (max(Config.SEARCH_LIMIT, self.local_searcher.num_docs + 1) if ids_only
                                 else Config.RESPONSA_PAGE_LIMIT if _local_compiled is not None else None)
                 if _local_compiled is not None:
@@ -4814,7 +4808,7 @@ class SearchEngine:
                     # are pages), as on the main index.
                     rows = _without_excluded(rows, list(exclude_words or []) + _local_compiled.negated_words)
                     if _local_compiled.all_star and not ids_only:
-                        # Decision 2, as on the main path (Codex round 6 on PR #442).
+                        # As on the main path.
                         rows = self._order_all_star(rows, _local_compiled.compile_check(),
                                                     not _query_has_brackets(query_str))
                     if _local_compiled.warning:
@@ -4825,8 +4819,8 @@ class SearchEngine:
                         rows[0]['responsa_expanded_count'] = _local_compiled.expanded_count
                         rows[0]['responsa_pattern_count'] = _local_compiled.pattern_count
                     return rows
-                # Phase 96 D-F5: build regex here so LOCAL-only path also gets
-                # D-04.1 filter-out + highlight_pattern, same as the RRF merge path.
+                # Build regex here so LOCAL-only path also gets
+                # filter-out + highlight_pattern, same as the RRF merge path.
                 if mode == 'Regex':
                     _local_terms = [query_str]
                 else:
@@ -4868,7 +4862,7 @@ class SearchEngine:
         responsa_warning = None
         # The compiled Responsa query (shared/responsa_match.py): one check and one
         # whole-word rule for every index, its retrieval built per index -- the main
-        # one below, the LOCAL one in the merge (plan §5.1). None outside Responsa.
+        # one below, the LOCAL one in the merge. None outside Responsa.
         _responsa = None
         if responsa_options and responsa_options.get('responsa_mode'):
             # a. Bypass prefix shortcuts
@@ -4952,14 +4946,14 @@ class SearchEngine:
                 # VariantManager forms here (near spellings instead).
                 if mode not in ('Regex', 'fuzzy'):
                     self._get_or_compute_variants(terms, mode)
-                # Variants match whole words too (owner 2026-10-01), so they get
+                # Variants match whole words too, so they get
                 # Literal's paths: every verifier form retrieved as a whole token
                 # (build_variant_query below), so the query string's first 200
                 # spellings are not what retrieves them. Position searches keep the
                 # old query (their fields hold head/tail tokens only).
                 _by_forms = mode in _WHOLE_WORD_MODES and mode != 'literal' and not text_position
 
-                # SEED-006 Stage 2: only fold-fallback for a plain content search.
+                # Only fold-fallback for a plain content search.
                 # When text_position is set the query is reused against
                 # content_head/tail/line_starts/ends, where a full-content
                 # content_search clause would defeat the position filter.
@@ -5004,7 +4998,7 @@ class SearchEngine:
                         text_position)
                 # A single word cannot span a page break, so a whole-manuscript or
                 # part doc only repeats a page hit -- or adds a match inside a
-                # longer word, which is not a match (owner decision 2026-09-30).
+                # longer word, which is not a match.
                 # Those docs averaged 62K chars and were most of the load time
                 # (שלום: 15,490 of them, 9.7 s).
                 if (mode in _WHOLE_WORD_MODES and not text_position and len(terms) == 1
@@ -5022,7 +5016,7 @@ class SearchEngine:
         LOGGER.debug(f"Regex pattern: {regex.pattern[:500]}")
 
         # Save pattern string for passing to results. A Responsa row carries the
-        # highlight pattern: the check's words with fixed-width edges (plan §5.2).
+        # highlight pattern: the check's words with fixed-width edges.
         pattern_str = _responsa.highlight_pattern if _responsa is not None else regex.pattern
         # Fuzzy's regex differs per text (_FuzzyMatcher): each row gets its own.
         def _row_pattern(text):
@@ -5042,7 +5036,7 @@ class SearchEngine:
             """ids_only's row for a match: the identity a full row would carry -- the
             page the match falls in (an aggregate's primary page), its manuscript as
             get_display_data gives it -- and whether a NOT-word is in the text the full
-            row's exclusion check reads (the page the match is on: decision 7)."""
+            row's exclusion check reads (the page the match is on)."""
             header, source, uid = doc['full_header'][0], doc['source'][0], doc['unique_id'][0]
             if boundaries:
                 primary = self._map_span_to_pages(span, boundaries).get('primary') or {}
@@ -5082,13 +5076,13 @@ class SearchEngine:
         # Candidates read per query: the display's cut-off, or every doc (ids_only) --
         # one more than there are, so a query every doc matches is not reported cut off.
         _limit = max(Config.SEARCH_LIMIT, self.searcher.num_docs + 1) if ids_only else Config.SEARCH_LIMIT
-        # Responsa's page candidates (decision 3): a true * scores every match alike, so
+        # Responsa's page candidates: a true * scores every match alike, so
         # a cut at 50,000 kept an arbitrary part. Its whole-manuscript documents and
         # seams read up to _limit of their own.
         _page_limit = _limit if (ids_only or _responsa is None) else Config.RESPONSA_PAGE_LIMIT
         # Where a Responsa search reads its matches across pages, after its pages
         # (_responsa_crossings), and Exact's, Variants' or Fuzzy's when they come from
-        # the seams (decision 10); otherwise None, as on an index whose documents do not
+        # the seams; otherwise None, as on an index whose documents do not
         # all carry a scope (the one mixed query, as before).
         _crossings = None
         _evf_seam_q = None      # Exact / Variants / Fuzzy: their lookup on the seam index
@@ -5120,7 +5114,7 @@ class SearchEngine:
                         _note_search_cutoff(partial=True)
             agg_q = None
             if _crossings is not None:
-                # Responsa reads pages first (plan §5.4), as Exact does: every match inside
+                # Responsa reads pages first, as Exact does: every match inside
                 # one page, then -- only now, with a limit of their own -- the documents
                 # that hold its matches across pages. One word cannot cross a page break,
                 # so for it the pages are the whole answer (ספר read every manuscript).
@@ -5145,7 +5139,7 @@ class SearchEngine:
                 # the page hits: the first rows need not wait for it.
                 if (_cross_page_terms is not None and not text_position and self._seams_ready()
                         and _cross_page_side_words <= self.seam_words):
-                    # Decision 10 (plan §7, Phase 3 point 12): the matches across a page
+                    # The matches across a page
                     # break from the seams, which hold every true junction and none of
                     # the false ones (the V0.8 -> V0.7 restart, a volume change).
                     _evf_seam_q = self._evf_seam_query(terms, mode, t_query_str, t_query_obj is not None,
@@ -5194,8 +5188,7 @@ class SearchEngine:
         def _crossing_hits():
             """The hits that hold matches across pages, read once: the whole-manuscript / part
             documents, or the seams, with a limit of their own. A step that fails, or that a
-            star query may not read in time, leaves the search marked "N+" -- never silently
-            (plan §5.4)."""
+            star query may not read in time, leaves the search marked "N+" -- never silently complete."""
             nonlocal total_hits, tantivy_elapsed_ms, _crossing_found
             if _crossing_found is not None:
                 return _crossing_found
@@ -5237,7 +5230,7 @@ class SearchEngine:
             of the page hits, then the V0.7 pages max_rows put aside, then -- fetched only now,
             unless a grouped preview asked -- the whole-manuscript / part hits or the seams (_crossing_hits):
             they are the only source of a phrase's page-break matches, so page hits that
-            fill the limit must not leave them no room (Codex review of PR #375)."""
+            fill the limit must not leave them no room."""
             nonlocal _hit_at
             for place, (score, addr) in enumerate(hits):
                 while _early_queue:
@@ -5275,7 +5268,7 @@ class SearchEngine:
                 for page in browse_map.get(sid, []):
                     restrict_uids.add(page['uid'])
 
-        # Exact and Variants match whole words (owner decisions D1, 2026-10-01).
+        # Exact and Variants match whole words.
         _whole_words = (mode in _WHOLE_WORD_MODES
                         and not (responsa_options and responsa_options.get('responsa_mode')))
 
@@ -5287,12 +5280,12 @@ class SearchEngine:
                 return False
             if _responsa is not None and not _responsa.accept(text, m):
                 return False
-            # An edition's position is read on its folded words (editions plan §3.3 item 11).
+            # An edition's position is read on its folded words.
             return (not text_position or _position_check(
                 text, m, text_position, _line_constraints or None, strip_brackets=strip_br))
 
         # Responsa rows whose every word holds a star are ordered by their matches on the
-        # page (decision 2): a page row counts them as it is built.
+        # page: a page row counts them as it is built.
         _count_rows = _responsa is not None and _responsa.all_star and not ids_only
         # The final list keeps the first row found for each page, V0.8 rows first, in the
         # order they are found (_deduplicate's first_wins): every search but Responsa on
@@ -5347,8 +5340,8 @@ class SearchEngine:
         _seam_pages = {}     # (uid, source) -> page text: a seam row carries its pages whole
 
         def _seam_hit(score, doc_addr, light):
-            """The rows of one seam: the first match across its central break (plan §6.1
-            point 2), shown as the page it starts on, carrying the pages it covers whole.
+            """The rows of one seam: the first match across its central break,
+            shown as the page it starts on, carrying the pages it covers whole.
             Returns how many it gave."""
             nonlocal document_load_seconds, candidate_match_seconds
             load_started = time.perf_counter()
@@ -5666,10 +5659,10 @@ class SearchEngine:
                     stripped_match = match_obj           # in match_content's offsets
                     if match_content is not content and _responsa is not None:
                         # Responsa marks the occurrence its check accepted, where it
-                        # stands in the original text (plan §4: שלום finds של[ו]ם): a later
+                        # stands in the original text (e.g. שלום finds של[ו]ם): a later
                         # bracket-free occurrence must not take its place, or a crossing
                         # (כה[נים | גדולים) is filed under that later page and its page row
-                        # drops it (Codex review of PR #432).
+                        # drops it.
                         match_obj = _Span(*_unstripped_span(content, match_obj.start(), match_obj.end()))
                     elif match_content is not content:
                         first_orig = orig_match = regex.search(content)
@@ -5688,8 +5681,8 @@ class SearchEngine:
                         else:
                             # The accepted occurrence holds a bracket (של[ו]ם עולם): mark
                             # it where it stands in the original text, brackets included --
-                            # not an earlier occurrence the rule rejected (Codex review of
-                            # PR #375), nor the stripped text's offsets (a whole-manuscript
+                            # not an earlier occurrence the rule rejected,
+                            # nor the stripped text's offsets (a whole-manuscript
                             # row mapped those onto the wrong characters and page).
                             match_obj = _Span(*_unstripped_span(content, match_obj.start(), match_obj.end()))
                             # A page row whose original text holds no match at all is
@@ -5757,7 +5750,7 @@ class SearchEngine:
                                 'uid': doc['unique_id'][0], 'raw_header': doc['full_header'][0],
                                 'raw_file_hl': hl_f, 'highlight_pattern': _row_pattern(content),
                                 'scope': scope,
-                                # Phase 77 D-01: Tantivy relevance score for JSON.
+                                # Tantivy relevance score for JSON.
                                 'score': float(score),
                                 **({'_matches': _count_matches(regex, match_content, False)}
                                    if _count_rows else {}),
@@ -5780,24 +5773,24 @@ class SearchEngine:
 
         materialize_elapsed_ms = (time.perf_counter() - materialize_started) * 1000.0
         LOGGER.debug(f"Regex filtered out: {regex_filtered_count}, Results before dedup: {len(results)}, interrupted: {was_interrupted}")
-        # First wins (plan §5.4): pages are read first, so a page's own row; Responsa on
+        # First wins: pages are read first, so a page's own row; Responsa on
         # an index without scopes keeps its one mixed query, where the page row wins.
         deduped = self._deduplicate(
             results, first_wins=_responsa is None or _crossings is not None,
             pages_win=_responsa is not None and _crossings is None)
 
-        # Phase 95 D-08 (Codex P0): LOCAL hits merge AFTER _deduplicate.
+        # LOCAL hits merge AFTER _deduplicate.
         # The dedup body at _deduplicate() whitelists V0.8/V0.7 only and would
         # otherwise DROP LOCAL hits. RRF k=60 used (BM25 IDF from two independent
-        # indexes is not comparable; raw score sort would mis-rank — Codex revision).
-        # Phase 95 smoke-fix (item 2): skip LOCAL merge when corpus_scope='genizah'.
+        # indexes is not comparable; raw score sort would mis-rank).
+        # Skip LOCAL merge when corpus_scope='genizah'.
         local_merge_elapsed_ms = 0.0
         if corpus_scope != "genizah" and getattr(self, "local_searcher", None) is not None:
             local_merge_started = time.perf_counter()
             try:
                 # Responsa: the same compiled query, its lookup built on the LOCAL
                 # index's own schema (a query string cannot be reparsed against
-                # another schema; Codex 2.4), its check and whole-word rule unchanged.
+                # another schema), its check and whole-word rule unchanged.
                 # Non-Responsa: the simplified path. Line-break (|) returned early above.
                 if _responsa is not None:
                     local_hits = self._local_responsa_hits(
@@ -5839,18 +5832,18 @@ class SearchEngine:
                 else:
                     deduped = self._rrf_merge(deduped, local_hits, k=RRF_K)
             local_merge_elapsed_ms = (time.perf_counter() - local_merge_started) * 1000.0
-        # End Phase 95 D-08 LOCAL merge.
+        # End LOCAL merge.
 
         # --- Apply Exclusion Filter (NOT Filter): on the page the match is on ---
         deduped = _without_excluded(deduped, exclude_words)
         if _leg is not None:
             _leg['local'] = _without_excluded(_leg.get('local') or [], exclude_words)
-        # An all-star query has no score to order by (decision 2): matches on the page,
+        # An all-star query has no score to order by: matches on the page,
         # then shelfmark.
         if _count_rows and _leg is None:
             deduped = self._order_all_star(deduped, regex, _strip_q)
-        # What was not searched across pages joins the guard's note (plan §7, Phase 3
-        # point 8): the results line, the API, MCP.
+        # What was not searched across pages joins the guard's note:
+        # the results line, the API, MCP.
         if crossing_notes and _responsa is not None:
             responsa_warning = '; '.join(([responsa_warning] if responsa_warning else []) + crossing_notes)
 
@@ -5873,12 +5866,12 @@ class SearchEngine:
         )
 
         # --- Attach Responsa explosion guard warning to first result ---
-        # Phase 78 Concern #6: ALSO record on the thread-local so the
+        # ALSO record on the thread-local so the
         # /api/search handler can surface the warning even when deduped is
         # empty (the legacy results[0] attachment is preserved as a fallback).
         if responsa_warning:
             _set_last_responsa_downgrade(responsa_warning)
-            # Phase 81A — structured per-flag effective state alongside the
+            # Structured per-flag effective state alongside the
             # legacy string channel. The local variables variants_on / ja_on /
             # flex_spacing / bidirectional are bound at lines ~7295-7298 from
             # the input responsa_options dict and are mutated by the cascade
@@ -5910,7 +5903,7 @@ class SearchEngine:
 
     def _deduplicate(self, results, first_wins=False, pages_win=False):
         if getattr(self, '_edition_leaf', False):
-            # Every edition uid is kept (editions plan §3.3 item 2): one member per
+            # Every edition uid is kept: one member per
             # (page, edition), in hit order.
             seen, kept = set(), []
             for r in results:
@@ -5930,7 +5923,7 @@ class SearchEngine:
         # with *pages_win* a page doc's row is never replaced by a row a whole-
         # manuscript doc gives for the same page (a match across a break, or one
         # whose snippet reads the whole manuscript): the page's own match, on the
-        # page's own text (plan §5.4, "first wins: the page row").
+        # page's own text.
         if first_wins:
             v8 = {}
             for r in results:
@@ -5949,7 +5942,7 @@ class SearchEngine:
         final = list(v8.values())
         # V0.7: the first row of a uid, at its first position -- with *pages_win*, its
         # page row when one arrives (Responsa reads page and whole-manuscript docs in
-        # one query, so either may come first; Codex review of PR #432).
+        # one query, so either may come first).
         v7 = {}
         for r in results:
             if r['display']['source'] != "V0.7":
@@ -5978,11 +5971,11 @@ class SearchEngine:
         - 'boundary': Only return results with boundary-crossing matches
         - 'combined': Full search with score boost for boundary matches
 
-        Phase 110 (COMP-LOC-01/02): corpus_scope selects which index loop runs —
+        corpus_scope selects which index loop runs —
         'genizah' (Genizah Tantivy loop only), 'local' (regular My-Library index
         only), or 'all' (both, merged into the same doc_hits accumulator — NOT RRF).
 
-        Phase 110 DESIGN CORRECTION (2026-06-08): standard composition queries the
+        Standard composition queries the
         REGULAR My-Library index (self.local_searcher), the same index regular
         search scope=Local uses — NOT the LAB side-index. The LAB side-index is
         opt-in via Lab Mode (LabEngine.lab_composition_search). The default path
@@ -5997,10 +5990,10 @@ class SearchEngine:
         # The cut-off signal of this run only: what an earlier search on this
         # thread left there must not mark it (execute_search drains it the same way).
         consume_last_search_cutoff()
-        # Phase 110 C4: fail CLOSED — never expose LOCAL on a bad value.
+        # Fail CLOSED — never expose LOCAL on a bad value.
         if corpus_scope not in ('genizah', 'local', 'all'):
             corpus_scope = 'genizah'
-        _local_lab_stale = False  # Phase 110 Round-2 #4: A2 default so EVERY return path carries it
+        _local_lab_stale = False  # Default so EVERY return path carries it
 
         # 1. Tokenize original text - track positions for preserving formatting
         token_matches = list(re.finditer(Config.WORD_TOKEN_PATTERN, full_text))
@@ -6025,7 +6018,7 @@ class SearchEngine:
         chunk_size = window_plan.size
 
         # Get boundary stats (includes parsed boundaries to avoid double parsing)
-        from genizah_core import get_boundary_stats, get_crossed_boundaries  # noqa: PLC0415 -- lazy; GUARD-01 safe
+        from genizah_core import get_boundary_stats, get_crossed_boundaries  # noqa: PLC0415 -- lazy
         boundary_stats = get_boundary_stats(full_text, boundary_delimiter, chunk_size, min_delimiter_distance)
         boundaries = boundary_stats.get('boundaries', [])
 
@@ -6038,11 +6031,11 @@ class SearchEngine:
         # Single map for all results - track filtering status per uid
         doc_hits = defaultdict(lambda: {
             'head': '', 'src': '', 'content': '', 'matches': [], 'src_indices': set(),
-            # Phase 110 UAT (Issue 1): carry the LOCAL doc's shelfmark (filename)
+            # Carry the LOCAL doc's shelfmark (filename)
             # so build_items can emit it for the comp display. Empty for Genizah hits.
             'shelfmark': '',
             'patterns': set(), 'boundary_chunk_scores': [], 'crossed_boundaries': set(),
-            # Phase 77 D-13: per-chunk attribution mirrors lab_composition_search
+            # chunk_hits: per-chunk attribution mirrors lab_composition_search
             # at line 1366. Same tuple shape (chunk_index, chunk_text, score, snippet)
             # so shared.search_serializer consumes both producers uniformly.
             # chunk_count is derived from chunk_hits at build_items time via
@@ -6067,21 +6060,21 @@ class SearchEngine:
             # In the query at any size. Above 500 manuscripts this was left out (the
             # OR of phrases was too slow): each chunk's 50 hits came from the whole
             # corpus and were filtered afterwards, so a narrow filter found almost
-            # nothing in its own manuscripts (2026-10-04; main search had the same).
+            # nothing in its own manuscripts (main search had the same).
             _sid_restriction = self._restriction_query(restrict_sys_ids, pages_only=True)
 
-        # SEED-011 (125a): Build per-chunk plans ONCE for both index loops.
+        # Build per-chunk plans ONCE for both index loops.
         # Each _ChunkPlan carries both flavor query strings (Genizah raw +
         # LOCAL diacritic-folded) and both compiled regexes.  Both loops then
         # consume the same plans rather than re-deriving them independently.
         # A plan is built when its chunk is first reached, after that chunk's
         # progress checkpoint: an Extended or Maximum chunk regex takes seconds to
         # compile, and building them all first ran past the worker's time limit
-        # with no checkpoint (2026-10-11: 0-1 results, or the worker killed).
+        # with no checkpoint (0-1 results, or the worker killed).
         # build_tantivy_query / build_regex_pattern are called once per
         # (chunk x flavor) — for corpus_scope='all' that is the same 2*N as base
-        # (the two flavors genuinely differ: LOCAL folds diacritics for SEED-006
-        # M1).  Codex Gate-2 fix: each flavor's build is GATED on the same
+        # (the two flavors genuinely differ: LOCAL folds diacritics).
+        # Each flavor's build is GATED on the same
         # predicate as its consuming loop, so a scoped run (incl. the default
         # corpus_scope='genizah') no longer builds the unused opposite flavor —
         # restoring base behavior, where each build lived inside its own loop.
@@ -6112,7 +6105,7 @@ class SearchEngine:
             else:
                 _genizah_q_str = None
                 _genizah_regex = None
-            # LOCAL flavor: diacritic-folded chunk for SEED-006 M1 compat
+            # LOCAL flavor: diacritic-folded chunk for compat
             if _do_local_pp:
                 if _local_has_cs_prepass and mode != 'Regex':
                     _local_chunk_q = [strip_search_diacritics(_w) for _w in chunk_pp]
@@ -6138,8 +6131,8 @@ class SearchEngine:
 
         # 2. Scan chunks (wrapped in try/except to support partial results on cancel)
         try:
-          # Phase 110: gate the Genizah Tantivy loop — skipped on a LOCAL-only run.
-          # doc_hits/was_cancelled/total_chunks are initialized ABOVE this branch (M1),
+          # Gate the Genizah Tantivy loop — skipped on a LOCAL-only run.
+          # doc_hits/was_cancelled/total_chunks are initialized ABOVE this branch,
           # so a corpus_scope='local' run never NameErrors on a loop-local variable.
           if corpus_scope != 'local':
             last_tick = time.monotonic()
@@ -6152,7 +6145,7 @@ class SearchEngine:
                 chunk = plan.chunk
                 chunk_crossed_bounds = plan.chunk_crossed_bounds
 
-                # Consume the Genizah-flavor query + regex (SEED-011)
+                # Consume the Genizah-flavor query + regex
                 t_query = plan.genizah_query_str
                 regex = plan.compiled_regex_genizah
                 if not regex: continue
@@ -6196,18 +6189,17 @@ class SearchEngine:
                         # Verify exact Regex match. Both searches complete BEFORE
                         # the row is touched: a Stop landing between them must not
                         # leave a row without spans that build_items would emit
-                        # (Codex review, 2026-10-12).
+                        #.
                         _sm = regex.search(match_content)
                         if _sm:
                             # Original content span if possible; else the stripped match,
                             # mapped onto the original (its offsets cut a bracketed word
-                            # short: *אבג ש[לו*ם -- Codex review of PR #375). The
+                            # short: *אבג ש[לו*ם -- for instance). The
                             # stripped match is reused: no third search.
                             # A whole-manuscript / part doc: always the stripped match,
                             # mapped -- the original text's own first match may be a later
                             # occurrence on another page (של[ו]ם on page 2, שלום on page 3),
-                            # and the row is placed on the page of the one it shows
-                            # (Codex review of PR #125).
+                            # and the row is placed on the page of the one it shows.
                             _aggregate = (self._get_field(doc, 'scope', ['page']) or ['page'])[0] != 'page'
                             _orig_m = (_sm if match_content is content
                                        else None if _aggregate else regex.search(content))
@@ -6243,7 +6235,7 @@ class SearchEngine:
                             # whenever the source repeats a phrase or Tantivy
                             # returns the same uid from multiple segments.
 
-                            # Phase 77 D-13: per-chunk attribution mirrors
+                            # chunk_hits: per-chunk attribution mirrors
                             # lab_composition_search at line 1390. ms_snip is a
                             # 60-char window around the match for parallels JSON
                             # matches[*].manuscript_snippet (chunk_index is the
@@ -6288,8 +6280,8 @@ class SearchEngine:
         except InterruptedError:
             was_cancelled = True
 
-        # Phase 110 DESIGN CORRECTION (2026-06-08, Plan 110-03 UAT checkpoint):
-        # Standard (Lab-Mode-OFF) composition now queries the REGULAR My-Library
+        # LOCAL source of standard composition:
+        # Standard (Lab-Mode-OFF) composition queries the REGULAR My-Library
         # index (self.local_searcher / self.local_index) — the SAME index that
         # regular search scope=Local uses — NOT the LOCAL LAB side-index. The LAB
         # side-index is opt-in ("Lab Mode") only; routing the default path through
@@ -6304,13 +6296,13 @@ class SearchEngine:
         # is treated exactly like an empty Genizah result ("no results"), with no
         # staleness banner.
         #
-        # CR-01 fallback semantics preserved: the outer try/except below guarantees
+        # Fallback semantics preserved: the outer try/except below guarantees
         # LOCAL never breaks standard Composition Search.
-        # Phase 110 correction: the regular index has no staleness — the standard
+        # The regular index has no staleness — the standard
         # path never reports stale. (Lab-Mode staleness is handled in
         # lab_composition_search only.) Keep the per-run key for the result payload.
         _local_lab_stale = False
-        # Phase 97 R-01 + Codex Gate-2 (round 2): enter the LOCAL block IFF the
+        # Enter the LOCAL block IFF the
         # pre-pass actually built the LOCAL-flavor query/regex (`_do_local_pp` —
         # the SAME snapshot of corpus_scope != 'genizah' + local index present +
         # is_searchable used above to decide the build), so build and consume can
@@ -6324,7 +6316,7 @@ class SearchEngine:
             try:
                 _local_index_scl = self.local_index
                 _local_searcher_scl = self.local_searcher
-                # SEED-006 M1: parity with the regular LOCAL path (_query_local_index)
+                # Parity with the regular LOCAL path (_query_local_index)
                 # — when the diacritic-folded content_search field exists, fan
                 # field-less chunk terms across it too so צמאן/צ'מאן reach צ̇מאן in
                 # LOCAL composition/parallels, not just regular LOCAL search.
@@ -6333,10 +6325,10 @@ class SearchEngine:
                 if _local_has_cs_scl:
                     _local_fields_scl.append("content_search")
                 if _local_index_scl is not None and _local_searcher_scl is not None:
-                    # SEED-011 (125a): consume the chunk plans (built by the Genizah
+                    # Consume the chunk plans (built by the Genizah
                     # loop, or here on a LOCAL-only run) instead of re-deriving
                     # query/regex per chunk.  The diacritic-folded local_query_str /
-                    # compiled_regex_local have the SEED-006 M1 fold already applied.
+                    # compiled_regex_local have the fold already applied.
                     _total_scl = len(chunk_plans)
                     for _i_scl in range(_total_scl):
                         # Every chunk, no modulo: one chunk is a parse_query + a
@@ -6423,7 +6415,7 @@ class SearchEngine:
                                             _rec_scl['filter_reason'] = 'high_frequency'
                                     _rec_scl['head'] = _doc_scl['full_header'][0]
                                     _rec_scl['src'] = _doc_scl['source'][0]
-                                    # Phase 110 UAT (Issue 1): carry the LOCAL
+                                    # Carry the LOCAL
                                     # doc's shelfmark (filename) through to the
                                     # comp display so the manuscript row shows the
                                     # filename, not "unknown". Tolerate a missing
@@ -6552,7 +6544,7 @@ class SearchEngine:
                 base_score = sum(e-s for s,e in merged)
 
                 # Calculate boundary match quality and final score
-                from genizah_core import calculate_boundary_quality, calculate_final_score_with_boost  # noqa: PLC0415 -- lazy; GUARD-01 safe
+                from genizah_core import calculate_boundary_quality, calculate_final_score_with_boost  # noqa: PLC0415 -- lazy
                 boundary_chunk_scores = data.get('boundary_chunk_scores', [])
                 has_boundary_matches = len(boundary_chunk_scores) > 0
                 boundary_quality = calculate_boundary_quality(boundary_chunk_scores)
@@ -6583,7 +6575,7 @@ class SearchEngine:
                     'uid': uid,
                     'raw_header': data['head'],
                     'src_lbl': data['src'],
-                    # Phase 110 UAT (Issue 1): per-item shelfmark (filename) for
+                    # Per-item shelfmark (filename) for
                     # LOCAL comp hits; empty for Genizah (UI computes Genizah
                     # shelfmark from raw_header via the Genizah meta path).
                     'shelfmark': data.get('shelfmark', ''),
@@ -6659,7 +6651,7 @@ class SearchEngine:
                 # Which of the two: Stop, or spellings (and so pages) left out.
                 'cancelled': was_cancelled, 'capped': capped,
                 'boundary_stats': boundary_stats,
-                # Phase 110 A2 + Round-2 #4: per-run scope + staleness verdict.
+                # Per-run scope + staleness verdict.
                 'corpus_scope': corpus_scope, 'local_lab_stale': _local_lab_stale,
                 'effective_chunk_size': chunk_size,
                 'composition_notices': composition_notices}
@@ -6772,7 +6764,7 @@ class SearchEngine:
                     'source_ctx': rep_page.get('source_ctx', ''),
                     'highlight_pattern': rep_page.get('highlight_pattern', ''),
                     'source_highlight_pattern': rep_page.get('source_highlight_pattern', ''),
-                    # Phase 110 UAT (Issue 1): carry the representative page's source
+                    # Carry the representative page's source
                     # label + shelfmark (filename) so the comp UI can render LOCAL
                     # manuscript rows as filename / parent-folder (mirroring regular
                     # search) instead of the Genizah-meta "unknown".
@@ -6799,7 +6791,7 @@ class SearchEngine:
         if status_callback:
             status_callback(_tr("Fetching metadata..."))
 
-        # Phase 110 (D-12 / Round-2 #1): filter LOCAL `97…` sys_ids OUT of the
+        # Filter LOCAL `97…` sys_ids OUT of the
         # NLI/FJMS metadata fetch. A private LOCAL id is not in csv_bank, so a
         # grouped LOCAL composition run would otherwise reach the NLI network
         # path. LOCAL display data comes only from the primed filepath cache.
@@ -6892,7 +6884,7 @@ class SearchEngine:
     def get_full_text_by_id(self, uid):
         from shared.editions_search import is_edition_uid
         if is_edition_uid(uid):
-            # An edition's indexed text (editions plan §3.3 item 10): from the editions index.
+            # An edition's indexed text: from the editions index.
             if not self._edition_leaf:
                 child = getattr(self, '_editions', None)
                 return child.get_full_text_by_id(uid) if child is not None else None
@@ -6920,7 +6912,7 @@ class SearchEngine:
     def get_full_text_by_header(self, full_header):
         """Fetch a page's stored `content` by its exact `full_header` value.
 
-        Phase 145 (passage-matching parallels search): the passage index
+        The passage index
         identifies a record by the same corpus-record id the Tantivy
         `full_header` field stores verbatim (`shared/passage_corpus.py`'s
         ``==> {sys_id}_{IE..}_{P######}_{FL..} <==`` header, stripped of its
@@ -6954,7 +6946,7 @@ class SearchEngine:
         edition = parse_edition_header(full_header)
         if edition is not None:
             # An edition member's header names the page it is shown on, which no stored
-            # header need hold: read the edition by its uid (editions plan §3.3 item 10).
+            # header need hold: read the edition by its uid.
             sys_id, kind, eid, _page = edition
             return self.get_full_text_by_id(edition_uid(kind, eid, sys_id))
         try:
@@ -7018,7 +7010,7 @@ class SearchEngine:
     def _get_metadata_only_browse_page(self, sys_id, p_num=None, absolute_index=None, next_prev=0):
         """Build a minimal browse result from csv_bank for records with no Tantivy text.
 
-        Phase 86: synthetic (and other metadata-only) records have no Tantivy
+        Synthetic (and other metadata-only) records have no Tantivy
         pages, but enriched images can drive pagination at the UI layer. Thread
         the caller's p_num / absolute_index / direction through so Next/Prev
         and combo selection produce a moving target page that the renderer can
@@ -7080,7 +7072,7 @@ class SearchEngine:
         # Filter to specific IE for multi-IE manuscripts
         active_ie = volume_ie
         if volume_ie:
-            from genizah_core import get_volume_pages  # noqa: PLC0415 -- lazy; GUARD-01 safe
+            from genizah_core import get_volume_pages  # noqa: PLC0415 -- lazy
             pages = get_volume_pages(all_pages, volume_ie)
             if not pages:
                 # Requested IE not found — fall back to all pages
@@ -7162,9 +7154,9 @@ class SearchEngine:
 
     def get_local_browse_page(self, sys_id, p_num=None, next_prev=0,
                               absolute_index=None, allow_cross=False, volume_ie=None):
-        """Phase 96 NEW-2: LOCAL analog to `get_browse_page` (folio nav for LOCAL files).
+        """LOCAL analog to `get_browse_page` (folio nav for LOCAL files).
 
-        Page identity contract (Codex Item 4 / tech-debt D):
+        Page identity contract:
           p_num       — physical page number in the source file.  For PDFs this is
                         the real PDF page number; blank/empty pages are skipped by
                         the indexer so the set of p_nums is SPARSE (not contiguous).
@@ -7185,7 +7177,7 @@ class SearchEngine:
 
         Parameters mirror get_browse_page for drop-in dispatch, but LOCAL
         semantics differ:
-          - allow_cross is IGNORED (D-12: no wrap, no cross-file nav)
+          - allow_cross is IGNORED (no wrap, no cross-file nav)
           - volume_ie is IGNORED (LOCAL files have no volume concept)
           - absolute_index is IGNORED (p_num + current position in sorted page
             list is the authoritative navigation state for LOCAL files)
@@ -7194,9 +7186,9 @@ class SearchEngine:
           - sys_id has no LOCAL pages in the index
           - target p_num is not found in the sorted page list (Item 5: no
             silent fallback to page 1 — let the caller preserve its current state)
-          - next_prev would land outside [0, total_pages) (D-12: no wrap)
+          - next_prev would land outside [0, total_pages) (no wrap)
 
-        Note: this method does NOT use Task 1's D-04.1 filter-out semantics.
+        Note: this method does NOT use the filter-out semantics.
         Browse navigation must return ALL pages of the file (user navigated
         into a specific file and wants to see ALL its pages, regardless of
         whether the search regex matches each page). Filter-out is search-only.
@@ -7279,7 +7271,7 @@ class SearchEngine:
             target_idx = 0 + next_prev
 
         if target_idx < 0 or target_idx >= len(pages):
-            return None  # D-12: no wrap at boundaries
+            return None  # No wrap at boundaries
 
         target = pages[target_idx]
         return {
@@ -7310,7 +7302,7 @@ class SearchEngine:
             text = self.get_full_text_by_id(page['uid'])
             ie_id = page.get('ie_id') or _extract_ie_from_header(page.get('full_header', ''))
             # For multi-IE manuscripts, filter to the page's IE for correct page count
-            from genizah_core import get_volume_pages  # noqa: PLC0415 -- lazy; GUARD-01 safe
+            from genizah_core import get_volume_pages  # noqa: PLC0415 -- lazy
             if ie_id:
                 volume_pages = get_volume_pages(all_pages, ie_id)
                 if volume_pages:

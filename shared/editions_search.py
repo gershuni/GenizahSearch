@@ -10,7 +10,7 @@ This module holds what is not the engine itself:
 * the switch (``EDITIONS_SEARCH_ENABLED``: on / off / ``editors``) and the generation's
   readiness (one build id, the schema's fields, the document count);
 * the source choice (``all`` / ``editions`` / ``editions_translations`` / ``translations`` /
-  ``automatic``; the translations, from builder 3, only when asked for: translations plan);
+  ``automatic``; the translations, from builder 3, only when asked for);
 * edition identities (``ED:fgp:<id>``, ``ED:pgp:<id>:<sys_id>``, ``<sys_id>_ED_<kind>_<id>``) and
   the ``edition`` record every edition row carries;
 * the grouping of main, edition and My Library rows into one result per page (§3.4);
@@ -45,11 +45,11 @@ LOGGER = logging.getLogger("genizah." + __name__)
 SWITCH_ENV = "EDITIONS_SEARCH_ENABLED"
 
 #: Everything: the automatic transcriptions, the editions and, where the editions index holds
-#: them (builder 3), the translations (the owner, 2026-11-29). The default once served.
+#: them (builder 3), the translations. The default once served.
 SOURCES_ALL = "all"
 SOURCES_EDITIONS = "editions"  # editions only
-#: The translations (translations plan, private repository; the owner's five choices,
-#: 2026-11-29): the editions and the translations, or the translations alone.
+#: The translations:
+#: the editions and the translations, or the translations alone.
 SOURCES_EDITIONS_TRANSLATIONS = "editions_translations"
 SOURCES_TRANSLATIONS = "translations"
 SOURCES_AUTOMATIC = "automatic"  # automatic transcriptions only: today's search exactly
@@ -61,7 +61,7 @@ SOURCES = (SOURCES_ALL, SOURCES_EDITIONS, SOURCES_EDITIONS_TRANSLATIONS, SOURCES
 #: offered either way.)
 TRANSLATION_SOURCES = frozenset({SOURCES_EDITIONS_TRANSLATIONS, SOURCES_TRANSLATIONS})
 
-#: The labels a result names the texts that matched by (plan §3.5).
+#: The labels by which a result names the texts that matched.
 SOURCE_AUTOMATIC_LABEL = "automatic"
 SOURCE_LOCAL_LABEL = "local"
 EDITION_SOURCE_LABELS = {SOURCE_FGP: "fgp_edition", SOURCE_PGP: "pgp_edition"}
@@ -89,7 +89,7 @@ def editions_served_to(editor: bool) -> bool:
 
 
 def check_generation(gen_dir: str) -> Tuple[bool, str, Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
-    """``(ready, reason, meta, browse map payload)`` of the generation at *gen_dir* (plan §3.6):
+    """``(ready, reason, meta, browse map payload)`` of the generation at *gen_dir*:
     its index, browse map, format marker and meta share one build id; the schema has every field
     the search reads; the index holds as many documents as the meta says. Never raises."""
     from shared.index_format import read_index_format
@@ -213,8 +213,8 @@ def edition_version(kind: str, edition_id: Any) -> str:
 def span_fingerprint(text: str, span: Sequence[int]) -> str:
     """A short fingerprint of the stretch *span* of an edition's indexed text. A hit's link
     carries it, and the reading page marks that span only while the text there is still the
-    same: a rebuilt edition keeps its version, not necessarily its text (Codex review of PR
-    #18)."""
+    same: a rebuilt edition keeps its version, not necessarily its text.
+    """
     a, b = int(span[0]), int(span[1])
     return hashlib.sha256(text[a:b].encode('utf-8')).hexdigest()[:12]
 
@@ -223,7 +223,7 @@ def edition_unchanged(edition: Dict[str, Any], resolved: Optional[Dict[str, Any]
     """Whether *resolved* (EditionResolver.resolve: the sidecar's edition now) is still the
     text an edition record's match was found in: the stretch of its search text under the
     record's span holds what it held (span_fingerprint). A rebuilt edition keeps its version,
-    not necessarily its text (Codex review of PR #18). A record without a fingerprint (kept
+    not necessarily its text. A record without a fingerprint (kept
     before it was) is taken as it is."""
     span, fp = edition.get('span'), edition.get('span_fp')
     if not fp or not isinstance(span, (list, tuple)) or len(span) != 2:
@@ -239,7 +239,7 @@ def edition_record(uid: str, sys_id: str, *, page_uid: Optional[str], span: Tupl
                    cross_page: bool, entry: Optional[Dict[str, Any]] = None,
                    generation: Optional[Dict[str, Any]] = None,
                    span_fp: Optional[str] = None) -> Dict[str, Any]:
-    """The ``edition`` record of an edition row (plan §3.4): consumers branch on it, never on uid
+    """The ``edition`` record of an edition row: consumers branch on it, never on uid
     syntax. *page_uid*: the main index's page the match starts on, None when unlocated. *span*:
     the match in the indexed search text (the viewer maps it to the original through the
     versioned cleaner). *entry*: the edition's browse-map entry (credit, also_ids, and from
@@ -309,7 +309,7 @@ class MatchText:
     ``text``: the points folded as the index folds them (``search_fold``: the maqaf a space,
     every other point or cantillation mark dropped) and, for a bracket-free query, the brackets
     out -- so a pointed edition that the index retrieves by its plain spelling is also accepted
-    (1,764 editions are pointed, plan §3.9). Built with one regex pass, its kept runs recorded;
+    (1,764 editions are pointed). Built with one regex pass, its kept runs recorded;
     a span maps back by binary search (an edition can be tens of thousands of characters, and
     every occurrence is mapped)."""
 
@@ -378,7 +378,7 @@ class MatchText:
         return s, e
 
 
-# --- text positions (plan §3.3 item 11) ----------------------------------------------------
+# --- text positions ----------------------------------------------------
 
 _WORD_CHAR_RE = re.compile(r"[^\W_]")
 _analyzer = None
@@ -440,7 +440,7 @@ def edition_position_ok(content: str, match, text_position: Optional[str],
     return True
 
 
-# --- one result per page (plan §3.4) -------------------------------------------------------
+# --- one result per page -------------------------------------------------------
 
 def source_label(row: Dict[str, Any]) -> str:
     """A row's source as results name it: ``automatic``, ``local``, ``fgp_edition``, ``pgp_edition``,
@@ -490,7 +490,7 @@ def group_results(main_rows: Sequence[Dict[str, Any]], edition_rows: Sequence[Di
     editions index's members, one per edition and page) are each in rank order; a row's group is
     ``group_key``. A group's members are ordered by their leg rank (``1/(k + rank)``, the automatic
     text first on a tie), a translation after every transcription (a page's own text, automatic
-    or scholarly, is what its result shows; translations plan), and its first member is its
+    or scholarly, is what its result shows), and its first member is its
     best: the group row is that member's row with ``uid`` = the group key, ``members``,
     ``sources`` and ``edition``. Groups and *local_rows* (never grouped) are ordered by
     reciprocal rank fusion of each group's best rank in each leg.
@@ -641,7 +641,7 @@ def _fold_linked(rows: Sequence[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
 
     def another_match(target: Optional[int], keys: set) -> bool:
         # The same edition at another span in *target*: a separate find, never folded by
-        # manuscript alone (Codex review of PR #36).
+        # manuscript alone.
         if target is None:
             return False
         held = hits[target]
@@ -650,7 +650,7 @@ def _fold_linked(rows: Sequence[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
     def other_page(target: Optional[int], row: Dict[str, Any], keys: set) -> bool:
         # A located row joins a result that already has a located row only through a hit one
         # of those located rows holds: two identified pages that share no hit are two finds,
-        # however an unplaced member links them (Codex review of PR #36).
+        # however an unplaced member links them.
         if target is None or row.get("page_identified") is False:
             return False
         # A hit in common with EVERY located row: a page holding X and Y must not bridge a page
@@ -682,7 +682,7 @@ def _fold_linked(rows: Sequence[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
                 target = unplaced_sys.get(sid)
                 # One located page per result by manuscript alone: a result that already has
                 # one (on this manuscript or another it took by hit) leaves a second located
-                # page, which shares no hit with it, a result of its own (Codex review of #36).
+                # page, which shares no hit with it, a result of its own.
                 if another_match(target, versions) or other_page(target, row, versions):
                     target = None
         if target is None:
@@ -696,7 +696,7 @@ def _fold_linked(rows: Sequence[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
         if sid:
             by_sys.setdefault(sid, target)
             # Every manuscript an unplaced hit stands for, also one that went into another
-            # manuscript's result by hit (Codex review of PR #36): a later located hit of
+            # manuscript's result by hit: a later located hit of
             # another edition there joins it. Not a result whose own page matched: a located
             # hit on another page of the manuscript is a find of its own beside it.
             if row.get("page_identified") is False and all(_editions_only(r) for r in clusters[target]):
@@ -772,7 +772,7 @@ def _join_linked(clusters: List[List[Dict[str, Any]]],
     The first pass places each row once, in rank order, and never joins two results it has
     started: a row linking two of them (one by its hit, the other by its manuscript) went into
     one, and the text stayed two results, so how many results a document gave depended on the
-    order its rows ranked in (T-S 24.18 shown twice, 2026-11-17). Here two results are joined
+    order its rows ranked in (T-S 24.18 shown twice). Here two results are joined
     while any two are linked and ``_can_join`` allows it: by manuscript first (an unplaced hit
     goes to its manuscript's result first, as in the first pass), then by a hit they share. A
     joined result is placed at the earlier one's place, its rows in rank order. Rows without
@@ -874,7 +874,7 @@ def row_sys_ids(row: Dict[str, Any]) -> List[str]:
     return list(dict.fromkeys(s for s in out if s))
 
 
-#: The "Matched in" filter (the owner, 2026-11-29): which kind of text a result matched in. A
+#: The "Matched in" filter which kind of text a result matched in. A
 #: result's page can match in several; it passes when the chosen kind is among them.
 MATCH_AUTOMATIC = "automatic"
 MATCH_SCHOLARLY = "scholarly"
@@ -920,7 +920,7 @@ def results_summary(rows: Iterable[Dict[str, Any]]) -> Dict[str, int]:
     """``{'results': N, 'with_edition': M, 'with_translation': T}`` for the count line (plan
     §3.4): it never says "edition-only", which a capped automatic search cannot establish.
     ``with_edition``: results with a scholarly transcription among their matches;
-    ``with_translation``: results with a translation among them (translations plan)."""
+    ``with_translation``: results with a translation among them."""
     n = m = t = 0
     for r in rows:
         n += 1
@@ -938,7 +938,7 @@ class EditionResolver:
     """An edition's original text and credit, read from the sidecars by version (``fgp:<id>``,
     ``pgp:<id>``) or uid. ``search_text`` re-runs the versioned cleaner, so a span in the indexed
     text maps to the original's characters (``SearchText.span_to_original``); a cleaner version or
-    text other than the build's means the hit is stale (plan §3.4)."""
+    text other than the build's means the hit is stale."""
 
     def __init__(self, fgp_db: Optional[str] = None, pgp_db: Optional[str] = None):
         # The sidecars the services read (their own lookup: the user's data folder first).
@@ -1027,7 +1027,7 @@ def _relation_of(src: Dict[str, Any]) -> Dict[str, Any]:
 
 def promote_with_lease(new_dir: str, live_dir: Optional[str] = None) -> None:
     """Promote *new_dir* to the live generation under the exclusive lease the research workers'
-    read leases block (plan §3.7). A process that holds the index for its lifetime closes it
+    read leases block. A process that holds the index for its lifetime closes it
     first (``SearchEngine.close_editions``)."""
     from shared.editions_indexer import promote_generation
     from shared.local_index_leases import index_leases

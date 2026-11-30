@@ -27,18 +27,17 @@ from web.supabase_client import (
     get_oauth_url
 )
 
-# Phase 91 AUTHW-01: chokepoint helpers replace raw app.storage.user access.
-# Note (Rule-1 deviation from NEW-H2): the plan claimed `app` could be
-# dropped from this import line after migrating all app.storage.user sites.
-# That claim is incorrect — `create_login_dialog()` below still uses
+# Chokepoint helpers replace raw app.storage.user access.
+# `app` must stay in this import line, even after migrating all
+# app.storage.user sites:
+# `create_login_dialog()` below still uses
 # `app.storage.browser.*` (lines ~382, 383, 408, 409, 411, 412) for the
 # "Remember me" feature, which is a separate NiceGUI storage backend
 # (browser localStorage, not server-side per-user storage) and is OUTSIDE
-# the Phase 87 lint scanner's scope (the scanner only flags
+# the storage lint scanner's scope (the scanner only flags
 # `app.storage.user`). Dropping `app` would NameError at first login dialog
 # render. ruff F401 will NOT fire because `app` is genuinely referenced.
-# We therefore keep `from nicegui import app, ui` unchanged — recorded as
-# a deviation in 91-01-SUMMARY.md.
+# We therefore keep `from nicegui import app, ui` unchanged.
 from web.safe_storage import safe_user_get, safe_user_set, safe_user_pop
 
 
@@ -56,7 +55,7 @@ class GlobalAuthState:
     def get_user(cls) -> Optional[Dict]:
         """Get the current user info.
 
-        Phase 91 AUTHW-01 (D-01): safe_user_get already handles AssertionError
+        safe_user_get already handles AssertionError
         (prune race, debug-logged) and other Exception (warning-logged) per
         web/safe_storage.py contract -- the manual try/except wrapper here
         would suppress the warning-level logging that safe_user_get provides
@@ -68,7 +67,7 @@ class GlobalAuthState:
     def get_profile(cls) -> Optional[Dict]:
         """Get the current user's profile.
 
-        Phase 91 AUTHW-01 (D-01): see get_user docstring.
+        See get_user docstring.
         """
         return safe_user_get(cls.PROFILE_KEY)
 
@@ -116,8 +115,7 @@ class GlobalAuthState:
         write fails (prune race) -- caller MUST handle by surfacing an error
         and rolling back any pre-existing partial state.
 
-        Phase 91 D-04 (REVISED per Revision MUST-2 / Codex HIGH catch in
-        91-REVIEWS.md): multi-write atomicity is best-effort under NiceGUI
+        Multi-write atomicity is best-effort under NiceGUI
         storage semantics (no compare-and-swap). On partial-write failure we
         roll back ALL successful writes SYMMETRICALLY across set_auth's OWN
         keys -- USER_KEY + PROFILE_KEY (2 keys; auth_session is the outer
@@ -125,9 +123,9 @@ class GlobalAuthState:
         half-state AND so stale auth_profile from a prior session cannot
         survive (GlobalAuthState.get_role()/is_admin()/is_editor() read profile
         independently of user -- leaving stale auth_profile would be a
-        security/correctness leak per Codex's HIGH).
+        security/correctness leak).
 
-        NEW-M1 (round-2 cross-AI review) wording note: "SYMMETRIC rollback"
+        Note on wording: "SYMMETRIC rollback"
         here means USER_KEY + PROFILE_KEY only (2 keys). Do NOT add an
         auth_session pop inside set_auth -- that key is owned by the outer
         caller (do_login / _oauth_complete_login), which performs its own
@@ -176,14 +174,14 @@ class GlobalAuthState:
     def update_profile_cache(cls, profile: Dict):
         """Update the cached profile.
 
-        Phase 91 D-04 (best-effort note): this is an update-on-existing-state
+        Best-effort: this is an update-on-existing-state
         path, not a login boundary. A failed write leaves the prior profile
         in storage unchanged -- correct half-state for a profile-only update.
         No return value (void) and no rollback.
 
-        Note: Revision MAY-8 (Codex defensive suggestion to also check
-        profile['id'] == auth_user['id'] before writing) is DEFERRED to
-        Phase 92's final-sweep audit per 91-REVIEWS.md item 8. update_profile_cache
+        Note: the write does not also check
+        profile['id'] == auth_user['id'] before writing.
+        update_profile_cache
         is called only after a successful Supabase profile fetch by the
         current user; the cross-user case is theoretical and best handled
         as a cross-cutting defensive hardening pass.
@@ -193,24 +191,24 @@ class GlobalAuthState:
     @classmethod
     def clear_auth(cls):
         """Clear authentication (logout). Revoke server-side BEFORE local cleanup
-        so the token is actually invalidated on Supabase's side (Phase 90 D-11).
+        so the token is actually invalidated on Supabase's side.
 
         Local key cleanup happens in a finally block so it runs even when
         server revocation fails -- half-state (revoked server-side but local
         keys still present) is worse than no revocation at all.
 
-        Phase 91 AUTHW-01 (D-01): 3 raw pops -> safe_user_pop. The deferred
+        Local keys are popped with safe_user_pop. The deferred
         safe_user_get import is now redundant -- module-top import covers it.
         """
         auth_session = safe_user_get('auth_session') or {}
         access_token = auth_session.get('access_token')
         try:
-            # AUTHW-04: server-side revocation FIRST, with the user's own token
+            # Server-side revocation FIRST, with the user's own token
             supabase_sign_out(access_token)
         except Exception:
             pass  # Server revocation failed; local cleanup still runs below
         finally:
-            # AUTHW-03 + AUTHW-01: local keys popped unconditionally (no half-state)
+            # Local keys popped unconditionally (no half-state)
             safe_user_pop(cls.USER_KEY, None)
             safe_user_pop(cls.PROFILE_KEY, None)
             safe_user_pop('auth_session', None)
@@ -241,20 +239,20 @@ class GlobalAuthState:
 async def do_login(email: str, password: str) -> Dict:
     """Perform login and update global auth state.
 
-    Phase 91 D-05 (REVISED per Revision MUST-2): session-first ordering.
+    Session-first ordering.
     The smallest-blast-radius write (the auth_session key) goes first;
     on failure we return an explicit error so the caller doesn't reload
     into a half-logged-in state. If the set_auth call later fails, we
     DEFENSIVELY pop ALL 3 auth keys (set_auth's own SYMMETRIC 2-key
     rollback should have handled user/profile, but the outer 3-key
     cleanup covers the case where set_auth's internal rollback also
-    failed -- Codex HIGH catch in 91-REVIEWS.md round 1).
+    failed).
 
-    NEW-M1 wording note: this is the DEFENSIVE 3-key cleanup at the
+    This is the DEFENSIVE 3-key cleanup at the
     CALLER level. set_auth itself does SYMMETRIC 2-key rollback
     (USER_KEY + PROFILE_KEY only). Together they form layered defense.
 
-    NEW-L2 (round-2 cross-AI review polish): both storage-failure
+    Both storage-failure
     posthog events emit `'method': 'password'` for parity with
     `_oauth_complete_login`'s `'method': 'google_oauth'` -- consistent
     dashboard slicing for partial-write failures by login method.
@@ -285,7 +283,7 @@ async def do_login(email: str, password: str) -> Dict:
 
     profile = get_profile(user['id'])
 
-    # D-05 (REVISED): session-first; defensive 3-key cleanup on later failure.
+    # Session-first; defensive 3-key cleanup on later failure.
     if session:
         if not safe_user_set('auth_session', {
             'access_token': session.get('access_token'),
@@ -410,8 +408,8 @@ def do_logout():
 def create_forgot_password_dialog():
     """Build the "Forgot password?" dialog: enter email -> send Supabase recovery email.
 
-    Debug session password-reset-link-dead-end (2026-07-28): this is the
-    web app's first-ever entry point into the password-recovery flow (the
+    This is the
+    web app's entry point into the password-recovery flow (the
     web previously had none at all -- only the desktop login dialog's
     "Forgot password?" link could trigger a reset). Deliberately reuses
     ``supabase_client.request_password_reset(email)`` -- called WITHOUT a
@@ -447,7 +445,7 @@ def create_forgot_password_dialog():
             if result is None:
                 return  # cancelled or app stopping
             if 'error' in result:
-                # Codex review 2026-07-28 MEDIUM-4: never render the raw
+                # Never render the raw
                 # Supabase/httpx error string. It is English-only (leaks into
                 # the Hebrew UI, breaking the i18n invariant) and exposes
                 # backend operational detail -- throttle windows, SMTP
@@ -498,8 +496,7 @@ def create_login_dialog():
                     # Remember me checkbox
                     remember_me = ui.checkbox(tr('Remember me')).classes('w-full')
 
-                    # Forgot password link (debug session
-                    # password-reset-link-dead-end, 2026-07-28): the web app's
+                    # Forgot password link: the web app's
                     # only entry point into the recovery flow -- lazily builds
                     # its own dialog on first click.
                     forgot_password_dialog = create_forgot_password_dialog()
@@ -728,7 +725,7 @@ def create_auth_buttons():
         username = GlobalAuthState.get_username()
         role = GlobalAuthState.get_role() or 'user'
 
-        # The account icon alone (owner, 2026-11-05): the name is the menu's first line
+        # The account icon alone: the name is the menu's first line
         # and the icon's tooltip, so the header keeps its room at every width.
         with ui.button(icon='account_circle').props(
             f'flat round text-color=white aria-label="{tr("Account")}"'
@@ -775,7 +772,7 @@ def create_auth_buttons():
             d.tabs.set_value(d.login_tab)
             d.open()
 
-        # One button (owner, 2026-11-05): the dialog it opens has the Register tab.
+        # One button: the dialog it opens has the Register tab.
         # `phone-icon-only` (common.css): at phone width the label goes and the
         # icon stays, the name living on in aria-label and the tooltip; on wider
         # screens the icon is hidden.

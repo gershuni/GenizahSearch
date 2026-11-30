@@ -3,7 +3,7 @@
 
 Seven files tell a person or an agent how to work here: ``AGENTS.md`` (the canonical commands and
 layout rules), ``CLAUDE.md``, ``CONTRIBUTING.md``, ``.cursorrules``, ``README.md``,
-``tests/README.md`` and the release skill. Until 2026-09-18 they disagreed on the Python version
+``tests/README.md`` and the release skill. They used to disagree on the Python version
 (3.10+ vs 3.11), on how to run the tests (``pytest tests/`` as one process, which the suite cannot
 survive -- see tests/README.md), and on whether FastAPI was removed (it was not; the standalone
 backend process was). Each of those was a real sentence someone could act on.
@@ -123,7 +123,7 @@ def offending_pytest_lines(text: str) -> list[tuple[int, str]]:
     The comment is stripped and chained commands are split BEFORE anything is judged, so
     ``pytest tests/  # use scripts/run_local_tests.py instead`` and
     ``python scripts/run_local_tests.py && pytest tests/`` are both flagged: a runner named in a
-    comment or in a sibling command does not excuse the broad invocation (Codex, PR #347).
+    comment or in a sibling command does not excuse the broad invocation.
     The runner itself is never a pytest invocation, so it needs no exemption.
     """
     bad: list[tuple[int, str]] = []
@@ -144,7 +144,7 @@ def fastapi_sentences_missing_scope(text: str) -> list[str]:
 
     Single line breaks are Markdown wrapping, not sentence boundaries, so they are folded into
     spaces first; otherwise ``FastAPI backend was\\nremoved`` would split into two harmless
-    fragments and pass (Codex, PR #347). Blank lines still separate paragraphs.
+    fragments and pass. Blank lines still separate paragraphs.
     """
     bad: list[str] = []
     text = re.sub(r"[ \t]*\n(?!\n)[ \t]*", " ", text)

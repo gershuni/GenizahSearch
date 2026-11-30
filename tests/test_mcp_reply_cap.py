@@ -1,6 +1,6 @@
 """The reply cap in front of the MCP SDK (web/mcp_server.py::_ReplyCap).
 
-Codex fix verification (2026-10-09): JSON replies are held and capped, with their
+JSON replies are held and capped, with their
 representation headers rewritten; anything else is never held -- a streamed reply
 passes through as it comes and is ended at the bound, and a non-body message first
 releases the held start so ASGI ordering holds; a start without headers is fine.

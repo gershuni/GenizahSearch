@@ -191,7 +191,7 @@ def swap_in_staged_index(index_dir=None, browse_map=None):
         try:
             os.replace(source, target)
         except OSError:
-            # Codex round 1 on PR #446: without this the new index stayed in place while the
+            # Without this the new index stayed in place while the
             # caller reported the old one restored. Both renames back, then raise.
             try:
                 _rename_retry(live, staged)

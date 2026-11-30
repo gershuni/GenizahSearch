@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: the homepage search box routes what is typed (owner, 2026-10-19).
+"""Render-smoke: the homepage search box routes what is typed.
 
 The rules themselves are unit-tested in ``tests/test_home_query_routing.py``;
 this proves the live ``/`` page wires them in: Enter in the hero box navigates
@@ -39,7 +39,7 @@ def _press_enter(user, element) -> None:
 async def _navigated(nav_mock, timeout: float = 5.0) -> list:
     """The navigate.to calls once the box's handler is done.
 
-    The handler is async since 2026-11-04 (the catalogue lookup runs off the
+    The handler is async (the catalogue lookup runs off the
     loop), so it navigates after the key press returns."""
     deadline = time.perf_counter() + timeout
     while not nav_mock.called and time.perf_counter() < deadline:

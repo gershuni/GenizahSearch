@@ -1,6 +1,6 @@
-"""Regression for the Codex finding in round 5 on PR #333 (2026-09-02).
+"""Regression for a review finding.
 
-P2 `web/pages/search_results.py` — the Advanced-view image runs the same
+`web/pages/search_results.py` — the Advanced-view image runs the same
 `handleImageError` chain as the browse page (Oxford proxy → NLI manifest → NLI
 proxy), but its credit footer was a plain label with none of the
 `data-role="image-credit"` metadata `switchImageCredit()` updates. An Oxford
@@ -27,14 +27,14 @@ def _footer_block(src):
 class TestAdvancedViewCreditIsSwitchable:
     def test_footer_renders_the_switchable_metadata(self):
         block = _footer_block(_read(SRC))
-        # set directly since 2026-11-23 (escaped into a props string, `&quot;` stayed as text)
+        # set directly (escaped into a props string, `&quot;` stayed as text)
         assert "_adv_credit_lbl.props['data-role'] = 'image-credit'" in block
         assert "_adv_credit_lbl.props['data-credit-oxford']" in block
         assert "_adv_credit_lbl.props['data-credit-nli']" in block
 
     def test_both_credit_variants_are_set_as_values_not_markup(self):
         # props set directly are attribute values (Vue escapes them); escaping them as well put `&quot;`
-        # in the text the fallback shows (2026-11-23)
+        # in the text the fallback shows
         block = _footer_block(_read(SRC))
         assert block.count("html.escape(") == 0
 
@@ -60,7 +60,7 @@ class TestAdvancedViewCreditIsSwitchable:
 
     def test_metadata_is_only_emitted_for_pages_whose_image_can_fall_back(self):
         # An NLI image has nothing to switch away from; keep the DOM clean. Oxford's image and
-        # a library's own (Cambridge, ...) fall back to NLI (2026-11-11).
+        # a library's own (Cambridge, ...) fall back to NLI.
         src = _read(SRC)
         i = src.index("_adv_credit_lbl = ui.label(attribution)")
         window = src[i:i + 700]

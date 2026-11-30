@@ -1,31 +1,29 @@
 # -*- coding: utf-8 -*-
 """Compare modal for the Joins Lab — full-screen two-pane side-by-side fragment comparison.
 
-Phase 119 Plan 03 (CMP-01 / CMP-02 / CMP-03 / VSM-02).
-
 Design invariants
 -----------------
-D-01: Full-screen modal overlay (ui.dialog maximized + persistent), anchor pane |
-      candidate pane.  Each pane uses a FRESH AnchorViewer instance (Pitfall 3 —
-      separate per-pane page state; navigating one pane must NEVER move the other).
-D-02: Compare opens on a FULL candidate (initial_candidate), located in
+Layout: Full-screen modal overlay (ui.dialog maximized + persistent), anchor pane |
+      candidate pane.  Each pane uses a FRESH AnchorViewer instance (separate
+      per-pane page state; navigating one pane must NEVER move the other).
+Opening: Compare opens on a FULL candidate (initial_candidate), located in
       filtered_candidates by per-image identity (uid or (sys_id, page)) — NOT
       by sys_id alone (same sys_id can appear on multiple folios, Candidate.key
       == (sys_id, page), joins_lab.py:124-137).
-D-03: Y/?/N verdict buttons; recording a verdict calls on_verdict(sys_id, verdict)
+Verdicts: Y/?/N verdict buttons; recording a verdict calls on_verdict(sys_id, verdict)
       and auto-advances to the next candidate (wrap-around).
-D-07/VSM-02: Candidate pane header shows the 👁 badge via badge_and_tooltip() and
+Badges: Candidate pane header shows the 👁 badge via badge_and_tooltip() and
       a size-mismatch warning badge when ratio > 1.4.
-T-119-09 (SSRF prevention): Images load exclusively via AnchorViewer (reuses the
-      per-provider proxy + Phase-98 NLI circuit breaker); no image URLs constructed
+SSRF prevention: Images load exclusively via AnchorViewer (reuses the
+      per-provider proxy + NLI circuit breaker); no image URLs constructed
       directly in this module.
-T-119-09 (propagation): Nested clickables use js_handler='(e) => e.stopPropagation()';
+Propagation: Nested clickables use js_handler='(e) => e.stopPropagation()';
       Python-side propagation methods are not used (AST guard applies).
-T-119-10 (XSS): Shelfmarks/tooltips rendered via ui.label/ui.icon (auto-escaped);
+XSS: Shelfmarks/tooltips rendered via ui.label/ui.icon (auto-escaped);
       no .html() of raw candidate text.
-T-119-11 (state): Compare state is a local mutable dict; zero raw storage access.
+State: Compare state is a local mutable dict; zero raw storage access.
 
-IMPORTANT: The viewer asset injection function is NOT called here.  Plan 04 calls it
+IMPORTANT: The viewer asset injection function is NOT called here.  The page build calls it
 once at page-build time; the window._msViewerLoaded idempotency guard in AnchorViewer
 covers the dynamically-created Compare viewers (anchor_viewer.py:59-60).
 """
@@ -57,7 +55,7 @@ def _find_candidate_idx(cand: Candidate, candidates: list) -> int:
 
     Per-image lookup matches on:
       1. uid (if both sides have a non-empty uid)
-      2. (sys_id, page) tuple — Candidate.key (D-02 / Pitfall 6)
+      2. (sys_id, page) tuple — Candidate.key
 
     NOT matched by sys_id alone — the same sys_id can appear on multiple folios
     (proven by tests/test_joins_lab.py:425-433: two candidates sharing a sys_id
@@ -78,7 +76,7 @@ def _find_candidate_idx(cand: Candidate, candidates: list) -> int:
         c_uid = getattr(c, "uid", None)
         if cand_uid and c_uid and cand_uid == c_uid:
             return i
-        # Fallback: (sys_id, page) match — D-02 per-image identity
+        # Fallback: (sys_id, page) match — per-image identity
         if (c.sys_id, c.page) == cand_key:
             return i
 
@@ -125,7 +123,7 @@ def step_pane_page(state: dict, pane: str, delta: int) -> None:
     """Advance a pane's current page number by delta.
 
     Pure helper — no NiceGUI.  Used by tests to assert per-pane folio
-    independence (CMP-02 / Pitfall 3).
+    independence.
 
     Args:
         state:  Compare state dict from create_compare_state().
@@ -165,11 +163,11 @@ def record_verdict(
     triage: dict,
     on_verdict: Optional[Callable] = None,
 ) -> None:
-    """Record a verdict and auto-advance to the next candidate (CMP-03).
+    """Record a verdict and auto-advance to the next candidate.
 
     Pure helper — no NiceGUI.  Used by tests and by the live _record_verdict() closure.
 
-    Verdict is keyed by sys_id (triage is per-sys_id, D-11).
+    Verdict is keyed by sys_id (triage is per-sys_id).
     Navigation/lookup is per-image (state carries the full candidate).
 
     Args:
@@ -182,11 +180,11 @@ def record_verdict(
     cand = state.get("current_candidate")
     if cand is None:
         return
-    # Verdict is keyed by sys_id (D-11)
+    # Verdict is keyed by sys_id
     triage[cand.sys_id] = verdict
     if on_verdict is not None:
         on_verdict(cand.sys_id, verdict)
-    # Auto-advance to next candidate (D-03, wrap-around)
+    # Auto-advance to next candidate (wrap-around)
     step_candidate(state, delta=1)
 
 
@@ -281,7 +279,7 @@ def create_compare_modal(
     on_copy_link: Optional[Callable] = None,
     details_fetcher: Optional[Callable] = None,
 ) -> ui.dialog:
-    """Full-screen two-pane Compare modal (CMP-01 / CMP-02 / CMP-03 / VSM-02).
+    """Full-screen two-pane Compare modal.
 
     Desktop parity: join_workbench.py:3724 (_fill_anchor:4051, _fill_candidate:4086,
     step:3741, _mark:4202).
@@ -294,17 +292,17 @@ def create_compare_modal(
         triage:              Shared page-level triage dict keyed by sys_id.
         on_verdict:          Callback(sys_id, verdict) — updates the shared triage.
         enrichment:          Optional dict[sys_id → {width_cm, height_cm, ...}] for
-                             the size-mismatch badge (D-15).
+                             the size-mismatch badge.
         on_close:            Optional callback invoked when the modal closes.
         metadata_prefetcher: Optional async callable(sys_id) → dict with keys
                              'fjms_bib': list and 'catalog_detail': dict|None.
                              When provided the per-pane metadata is fetched off-loop
                              inside the dialog's async show handler and fed to the
-                             FJMS/PGP info buttons (D-09/H3/R2-H3); when None the
+                             FJMS/PGP info buttons; when None the
                              info buttons are not rendered.
         on_candidate_change: Optional sync callback(center_idx: int) — called when
                              the shown candidate changes (open, step, verdict).
-                             Used by joins_lab.py D-10 to schedule adjacent image
+                             Used by joins_lab.py to schedule adjacent image
                              prefetch; passes the new candidate's index in
                              filtered_candidates.
         on_add_as_join:      Optional callback(sys_id, shelfmark) for the "Add as Join"
@@ -313,7 +311,7 @@ def create_compare_modal(
                              handles the anonymous/auth branching + confirm dialog.
                              When None the button is not rendered.
         on_add_to_puzzle:    Optional callback(sys_id) for the "Add to Puzzle" button in
-                             the modal header (Round-4 Issue 7).  Stages the anchor + the
+                             the modal header.  Stages the anchor + the
                              CURRENTLY-shown candidate into the Fragment Puzzle.  When None
                              the button is not rendered.
         on_copy_link:        Optional callback (sync or async, no arguments) for the
@@ -331,19 +329,19 @@ def create_compare_modal(
         The ui.dialog() instance (caller opens it with dialog.open()).
 
     SECURITY:
-        - Viewer assets are NOT injected here — Plan 04 injects them at page-build time.
-        - Zero raw storage access (Phase-87 invariant).
+        - Viewer assets are NOT injected here — they are injected at page-build time.
+        - Zero raw storage access.
         - No direct iiif.nli.org.il URL.
-        - Nested clickables use js_handler (see T-119-09).
+        - Nested clickables use js_handler.
 
     ASYNC LOADING (G5 fix):
         - create_compare_modal stays SYNC (returns the dialog).
         - Both panes are loaded via an async ``dialog.on("show", _on_show)`` handler
           that awaits BOTH anchor+candidate pane update_content. This runs in the
           active NiceGUI client context when the dialog mounts — NOT via a naked
-          background-task coroutine (Codex client-context regression rule, T-119-09).
+          background-task coroutine.
         - _step / _record_verdict are ASYNC; they await candidate-pane reload only
-          (anchor pane is never reloaded — per-pane independence, CMP-02).
+          (anchor pane is never reloaded — per-pane independence).
         - Modal-level candidate-load generation guard (F-G5): ``_cand_load_gen``
           is incremented each time _fill_candidate creates a NEW candidate viewer
           instance. The candidate-reload coroutine captures its generation, awaits
@@ -356,7 +354,7 @@ def create_compare_modal(
     if enrichment is None:
         enrichment = {}
 
-    # Compare state — mutable dict so closures see current values (D-02 Pitfall 6)
+    # Compare state — mutable dict so closures see current values
     _state = create_compare_state(
         anchor_cand=anchor_cand,
         initial_candidate=initial_candidate,
@@ -370,7 +368,7 @@ def create_compare_modal(
     _cand_shelfmark_ref: list = []     # [label_element]
     _cand_badge_row_ref: list = []     # [row_element]
     _cand_viewer_container_ref: list = []  # [column_element]
-    _cand_pane_ref: list = []          # [column_element] — R2-5 verdict border
+    _cand_pane_ref: list = []          # [column_element] — verdict border
     _prev_btn_ref: list = []           # [button_element]
     _next_btn_ref: list = []           # [button_element]
     _text_shown: dict = {"value": False}   # phone: transcriptions shown (Show text)
@@ -393,7 +391,7 @@ def create_compare_modal(
     # Populated during the verdict-buttons loop; refreshed by _refresh_verdict_buttons.
     _verdict_btn_refs: dict = {}
 
-    # Phase-120 D-08/D-09: per-pane info button container refs.
+    # Per-pane info button container refs.
     # Populated in the UI build block below; mutated in _on_show to add
     # Browse buttons and FJMS/PGP info buttons once metadata is prefetched.
     _anchor_info_row_ref: list = []   # [row_element] — anchor pane info row
@@ -413,11 +411,11 @@ def create_compare_modal(
     # still loading) is what that loader fetches, not the page the pane opened on.
     _shown_page: dict = {"anchor": None, "candidate": None}
 
-    # D-08: candidate shelfmark+browse row ref — cleared+rebuilt in _fill_candidate
+    # Candidate shelfmark+browse row ref — cleared+rebuilt in _fill_candidate
     # so the Browse URL stays in sync each time the candidate flips.
     _cand_shelfmark_row_ref: list = []  # [row_element] — set during UI build
 
-    # Round-4 Issue 3: candidate title row ref — cleared+rebuilt in _fill_candidate
+    # Candidate title row ref — cleared+rebuilt in _fill_candidate
     # so the title tracks the flipped candidate (was previously missing entirely).
     _cand_title_row_ref: list = []     # [row_element] — set during UI build
 
@@ -432,7 +430,7 @@ def create_compare_modal(
     def _update_nav_buttons() -> None:
         """Enable/disable Prev/Next based on candidate count (wrap-around rule).
 
-        With wrap-around (D-03 UI-SPEC): both buttons stay enabled when >1 candidate;
+        With wrap-around: both buttons stay enabled when >1 candidate;
         disable both when ≤1 (nothing to navigate).
         """
         cands = _state["candidates"]
@@ -455,7 +453,7 @@ def create_compare_modal(
         is persisted in triage and visible when the user navigates back.
 
         Render-local — _verdict_btn_refs is a factory-scoped dict (no module globals).
-        Also updates the candidate pane border (R2-5).
+        Also updates the candidate pane border.
         """
         if not _verdict_btn_refs:
             return
@@ -473,11 +471,11 @@ def create_compare_modal(
                 # Inactive: outline style
                 btn.props(f"outline color={_triage_colors[v]}")
 
-        # R2-5: update candidate pane border to reflect verdict state
+        # Update candidate pane border to reflect verdict state
         _refresh_pane_border(active_verdict)
 
     def _refresh_pane_border(active_verdict: Optional[str]) -> None:
-        """Update the candidate pane border to reflect the current verdict (R2-5).
+        """Update the candidate pane border to reflect the current verdict.
 
         When a verdict exists: 2px solid {TRIAGE_ICONS[verdict]["color"]} (green/amber/red).
         When no verdict: 1px solid var(--border-light) — neutral.
@@ -508,7 +506,7 @@ def create_compare_modal(
         _state["current_candidate"] = cand
         _state["candidate_page"] = cand.page or 1
 
-        # D-08: Shelfmark + Browse button row — clear and rebuild on each flip so
+        # Shelfmark + Browse button row — clear and rebuild on each flip so
         # the Browse URL tracks the current candidate.  The shelfmark text ref
         # must be updated too (first child of the rebuilt row).
         if _cand_shelfmark_row_ref:
@@ -526,7 +524,7 @@ def create_compare_modal(
                     _cand_shelfmark_ref.append(new_sm_label)
                 _render_copy_shelfmark_button(cand.shelfmark or "")
                 # Browse button — js_handler opens in new tab (no Python navigate call;
-                # avoids server-side stop_propagation AST guard, T-119-09).  Coloured
+                # avoids server-side stop_propagation AST guard).  Coloured
                 # like the shelfmark: it was white on the light pane, so it could be
                 # seen only in the dark theme.
                 _cand_browse_url = build_browse_url(cand)
@@ -549,7 +547,7 @@ def create_compare_modal(
             # Fallback: if no shelfmark-row ref just update the label text
             _cand_shelfmark_ref[0].set_text(cand.shelfmark or "?")
 
-        # Round-4 Issue 3: candidate title — clear + rebuild on each flip.
+        # Candidate title — clear + rebuild on each flip.
         if _cand_title_row_ref:
             _render_title(_cand_title_row_ref[0], getattr(cand, "title", None) or "",
                           "compare-candidate-title")
@@ -559,12 +557,12 @@ def create_compare_modal(
             badge_row = _cand_badge_row_ref[0]
             badge_row.clear()
             with badge_row:
-                # 👁 badge via badge_and_tooltip (D-07/VSM-02)
+                # 👁 badge via badge_and_tooltip
                 icon_name, tooltip_text = badge_and_tooltip(cand)
                 if icon_name:
                     ui.icon(icon_name).style("color:#f59e0b;").tooltip(tr(tooltip_text))
 
-                # Size-mismatch warning badge (D-15: ratio > 1.4, anchor's width_cm)
+                # Size-mismatch warning badge (ratio > 1.4, anchor's width_cm)
                 m = enrichment.get(cand.sys_id, {})
                 anchor_w = enrichment.get(anchor_cand.sys_id, {}).get("width_cm")
                 if is_size_mismatch(m.get("width_cm"), anchor_w):
@@ -590,10 +588,10 @@ def create_compare_modal(
                 None,
             )
 
-        # Fresh AnchorViewer for candidate pane — independent from anchor pane (Pitfall 3).
+        # Fresh AnchorViewer for candidate pane — independent from anchor pane.
         # Store it in _cand_viewer_ref so _load_candidate_pane can await update_content.
-        # R2-6: suppress_shelfmark_header=True — Compare's green subtitle is the only shelfmark.
-        # R2-3: image_max_height="40vh" — caps image so transcription is also visible.
+        # suppress_shelfmark_header=True — Compare's green subtitle is the only shelfmark.
+        # image_max_height="40vh" — caps image so transcription is also visible.
         _details_page["candidate"] = None
         _shown_page["candidate"] = None
         if _cand_viewer_container_ref:
@@ -621,10 +619,10 @@ def create_compare_modal(
         _cand_load_gen["n"] += 1
 
         # Refresh verdict buttons for the newly shown candidate (G3-compare).
-        # This also updates the candidate pane border (R2-5).
+        # This also updates the candidate pane border.
         _refresh_verdict_buttons(cand)
 
-        # D-10: notify caller (joins_lab.py) of the new candidate index so it can
+        # Notify caller (joins_lab.py) of the new candidate index so it can
         # schedule adjacent image prefetch.  The candidate index is stored in
         # _state["idx"] (set by step_candidate / create_compare_state).
         if on_candidate_change is not None:
@@ -641,7 +639,7 @@ def create_compare_modal(
         superseded this load (F-G5 — works across instance replacement, unlike the
         per-instance _nav_gen guard inside AnchorViewer).
 
-        CMP-02: only the CANDIDATE pane is reloaded; the anchor pane is fixed.
+        Only the CANDIDATE pane is reloaded; the anchor pane is fixed.
         """
         if not _cand_viewer_ref:
             return
@@ -676,7 +674,7 @@ def create_compare_modal(
         try:
             await _fill_anchor_meta()
         except RuntimeError:
-            return  # SEED-008: NiceGUI client disconnected
+            return  # NiceGUI client disconnected
 
     async def _fill_anchor_meta() -> None:
         page = _details_page["anchor"] = _shown_page["anchor"] or anchor_cand.page or 1
@@ -734,7 +732,7 @@ def create_compare_modal(
                     details,
                 )
         except RuntimeError:
-            return  # SEED-008: NiceGUI client disconnected
+            return  # NiceGUI client disconnected
 
     async def _refetch_details(which: str, sys_id: str, page: int, container_ref: list,
                                library_code: str) -> None:
@@ -751,7 +749,7 @@ def create_compare_modal(
             _render_pane_details(container_ref[0], library_code,
                                  enrichment.get(sys_id), details)
         except RuntimeError:
-            return  # SEED-008: NiceGUI client disconnected
+            return  # NiceGUI client disconnected
 
     async def _on_anchor_page_loaded(page: int) -> None:
         """AnchorViewer hook: the anchor pane drew *page*; keep its links with it."""
@@ -778,7 +776,7 @@ def create_compare_modal(
 
         ASYNC: after rebuilding the candidate viewer via _fill_candidate, awaits
         _load_candidate_pane so the new candidate's image+transcription actually loads.
-        The anchor pane is NEVER reloaded (per-pane independence, CMP-02).
+        The anchor pane is NEVER reloaded (per-pane independence).
         """
         step_candidate(_state, delta)
         _fill_candidate(_state["current_candidate"])
@@ -788,7 +786,7 @@ def create_compare_modal(
         await _load_candidate_meta()
 
     async def _record_verdict(verdict: str) -> None:
-        """Record verdict and AUTO-ADVANCE (D-03, parity _mark → wb.mark → triage:4202).
+        """Record verdict and AUTO-ADVANCE (parity _mark → wb.mark → triage:4202).
 
         ASYNC: after record_verdict() writes the verdict and advances _state (F-G3c
         constraint — write+advance is atomic), _fill_candidate is called on the
@@ -818,8 +816,7 @@ def create_compare_modal(
         # height:100% only resolves when every ancestor is height-bounded, and that
         # chain silently breaks inside the maximized dialog wrapper — leaving the
         # flex body unbounded so the panes grew past the window and the verdict bar
-        # / image overflowed off-screen (round-5 UAT: "does not adapt to window
-        # height").  100dvh (with a 100vh fallback) gives a hard viewport bound so
+        # / image overflowed off-screen.  100dvh (with a 100vh fallback) gives a hard viewport bound so
         # the inner flex column distributes correctly and the panes' scroll areas
         # cap to whatever the window actually is.
         with ui.card().classes("w-full").style(
@@ -837,7 +834,7 @@ def create_compare_modal(
                 # compare-header-title: hidden on a phone, where the row's width
                 # goes to the counter and the buttons.
                 ui.label(tr("Compare")).classes("text-lg font-semibold compare-header-title")
-                # R2-2: force LTR + bidi-isolate so "5 / 118" is not flipped to
+                # Force LTR + bidi-isolate so "5 / 118" is not flipped to
                 # "118 / 5" by the Hebrew RTL UI direction.
                 # Marked 'compare-flip-counter' for render-smoke element location.
                 counter_label = ui.label("").classes("text-sm").style(
@@ -845,9 +842,9 @@ def create_compare_modal(
                 ).mark("compare-flip-counter")
                 _counter_label_ref.append(counter_label)
 
-                # Phase-120 ACT-01: Add-as-Join — acts on the CURRENTLY-shown
-                # candidate (_state['current_candidate']).  Primary scholarly action
-                # (UI-SPEC §2); the callback handles the anonymous/auth + confirm flow.
+                # Add-as-Join — acts on the CURRENTLY-shown
+                # candidate (_state['current_candidate']).  Primary scholarly action;
+                # the callback handles the anonymous/auth + confirm flow.
                 if on_add_as_join is not None:
                     def _on_add_join_click() -> None:
                         cand = _state.get("current_candidate")
@@ -867,7 +864,7 @@ def create_compare_modal(
                         .tooltip(tr("Add as Join"))
                     )
 
-                # Round-4 Issue 7: Add to Puzzle — stages anchor + CURRENT candidate
+                # Add to Puzzle — stages anchor + CURRENT candidate
                 # into the Fragment Puzzle and navigates to /puzzle.
                 if on_add_to_puzzle is not None:
                     def _on_add_puzzle_click() -> None:
@@ -922,7 +919,7 @@ def create_compare_modal(
                 ).classes("text-white")
 
             # ── Two-pane body ─────────────────────────────────────────────────
-            # Round-5 (UAT): the WHOLE area above the navigation scrolls as ONE
+            # The WHOLE area above the navigation scrolls as ONE
             # unit — metadata + image + transcription of BOTH panes scroll together
             # (overflow-y:auto here); the top header and the bottom verdict/nav bar
             # stay fixed.  Inside, everything is natural height (no per-pane or
@@ -952,7 +949,7 @@ def create_compare_modal(
                             "text-xs font-bold uppercase"
                         ).style("color: var(--text-muted);")
 
-                        # D-08: shelfmark + Browse button row for anchor pane
+                        # Shelfmark + Browse button row for anchor pane
                         with ui.row().classes("items-center gap-1"):
                             ui.label(anchor_cand.shelfmark or "?").classes(
                                 "text-sm font-semibold"
@@ -977,7 +974,7 @@ def create_compare_modal(
                                 )
                             )
 
-                        # Round-4 Issue 3: anchor title (RTL, muted) when present;
+                        # Anchor title (RTL, muted) when present;
                         # otherwise filled from the details fetcher in _load_anchor_meta.
                         anchor_title_row = ui.row().classes("w-full compare-pane-title")
                         _anchor_title_row_ref.append(anchor_title_row)
@@ -995,9 +992,9 @@ def create_compare_modal(
                             None,
                         )
 
-                        # D-09/H3: anchor pane info button row — MOVED UP into the
-                        # header so the FJMS/PGP buttons stay visible at 100% zoom
-                        # (Round-4 Issue 3).  Populated off-loop in _on_show.
+                        # Anchor pane info button row — in the header so the
+                        # FJMS/PGP buttons stay visible at 100% zoom.
+                        # Populated off-loop in _on_show.
                         anchor_info_row = ui.row().classes(
                             "gap-2 items-center py-1 compare-pane-info"
                         ).style("display:none;")
@@ -1005,12 +1002,12 @@ def create_compare_modal(
 
                     # Viewer area — natural height (image capped at 40vh +
                     # transcription at full height).  NO inner scroll here: the
-                    # outer two-pane body scrolls as one (round-5 UAT).
+                    # outer two-pane body scrolls as one.
                     with ui.column().classes("w-full gap-4"):
-                        # Fresh AnchorViewer for anchor pane — NOT the sticky-page viewer (Pitfall 3).
+                        # Fresh AnchorViewer for anchor pane — NOT the sticky-page viewer.
                         # Stored in _anchor_viewer_ref so the show-loader can await update_content.
-                        # R2-6: suppress_shelfmark_header=True — green subtitle is the only shelfmark.
-                        # R2-3: image_max_height="40vh" — caps image so transcription stays visible.
+                        # suppress_shelfmark_header=True — green subtitle is the only shelfmark.
+                        # image_max_height="40vh" — caps image so transcription stays visible.
                         anchor_viewer = AnchorViewer(
                             sys_id=anchor_cand.sys_id,
                             p_num=anchor_cand.page,
@@ -1023,7 +1020,7 @@ def create_compare_modal(
                         _anchor_viewer_ref.append(anchor_viewer)
 
                 # ── Candidate pane (right) ────────────────────────────────────
-                # R2-5: capture ref for verdict-border updates; mark for render-smoke.
+                # Capture ref for verdict-border updates; mark for render-smoke.
                 cand_pane_col = ui.column().classes("flex-1 gap-2 p-4").mark(
                     "compare-candidate-pane"
                 ).style(
@@ -1041,7 +1038,7 @@ def create_compare_modal(
                             "text-xs font-bold uppercase"
                         ).style("color: var(--text-muted);")
 
-                        # D-08: shelfmark + Browse button row for candidate pane.
+                        # Shelfmark + Browse button row for candidate pane.
                         # The row is cleared + rebuilt in _fill_candidate so the Browse
                         # URL stays in sync each time the candidate flips.
                         cand_shelfmark_row = ui.row().classes("items-center gap-1")
@@ -1053,7 +1050,7 @@ def create_compare_modal(
                             ).style("color: var(--primary-700);")
                         _cand_shelfmark_ref.append(cand_shelfmark_label)
 
-                        # Round-4 Issue 3: candidate TITLE (RTL, muted) — was missing.
+                        # Candidate TITLE (RTL, muted).
                         # Cleared + rebuilt on each flip in _fill_candidate.
                         cand_title_row = ui.row().classes("w-full compare-pane-title")
                         _cand_title_row_ref.append(cand_title_row)
@@ -1065,14 +1062,14 @@ def create_compare_modal(
                         cand_badge_row = ui.row().classes("gap-2 items-center flex-wrap")
                         _cand_badge_row_ref.append(cand_badge_row)
 
-                        # D-09/H3: candidate pane info button row — MOVED UP into the
-                        # header (Round-4 Issue 3) so it stays visible at 100% zoom.
+                        # Candidate pane info button row — in the
+                        # header so it stays visible at 100% zoom.
                         cand_info_row = ui.row().classes(
                             "gap-2 items-center py-1 compare-pane-info"
                         ).style("display:none;")
                         _cand_info_row_ref.append(cand_info_row)
 
-                    # Viewer area — natural height; the outer body scrolls (round-5).
+                    # Viewer area — natural height; the outer body scrolls.
                     with ui.column().classes("w-full gap-4"):
                         cand_viewer_container = ui.column().classes("w-full gap-4")
                         _cand_viewer_container_ref.append(cand_viewer_container)
@@ -1082,7 +1079,7 @@ def create_compare_modal(
             # on the browser auto-flipping flex order — see joins_lab.py:1169
             # `flex-row-reverse if is_rtl()`).  Without this, ‹ Prev (DOM-first)
             # landed on the LEFT and Next › on the RIGHT in Hebrew — the LTR order,
-            # which reads reversed to a Hebrew user (round-5 UAT). Reversing puts
+            # which reads reversed to a Hebrew user. Reversing puts
             # הבא (Next) on the left and הקודם (Prev) on the right.
             _nav_dir_class = "flex-row-reverse" if is_rtl() else "flex-row"
             with ui.row().classes(
@@ -1090,7 +1087,7 @@ def create_compare_modal(
             ).style(
                 "background: var(--bg-tertiary); position:sticky; bottom:0; flex-shrink:0;"
             ):
-                # R2-2: nav buttons — label carries the RTL-correct chevron (from 119-09
+                # Nav buttons — label carries the RTL-correct chevron (from the
                 # HE translations: "‹ Prev"→"הקודם ›", "Next ›"→"‹ הבא").  No fixed
                 # icon= so there is no contradicting LTR chevron-icon under RTL.
                 prev_btn = ui.button(
@@ -1098,7 +1095,7 @@ def create_compare_modal(
                 ).props("flat dense").on("click", lambda: _step(-1))
                 _prev_btn_ref.append(prev_btn)
 
-                # R2-4: Verdict buttons — ✓/?/✗ glyph buttons (desktop parity).
+                # Verdict buttons — ✓/?/✗ glyph buttons (desktop parity).
                 # Refs captured into _verdict_btn_refs so _refresh_verdict_buttons can
                 # toggle active/inactive state on each candidate change (G3-compare).
                 # PRESERVE active(unelevated)/inactive(outline) toggle logic (G3-compare).
@@ -1123,7 +1120,7 @@ def create_compare_modal(
                         )
                         _verdict_btn_refs[_v] = _btn
 
-                # R2-2: Next button — no fixed icon= (avoids LTR chevron contradicting HE label).
+                # Next button — no fixed icon= (avoids LTR chevron contradicting HE label).
                 next_btn = ui.button(
                     tr("Next ›")
                 ).props("flat dense").on("click", lambda: _step(1))
@@ -1137,7 +1134,7 @@ def create_compare_modal(
     ) -> None:
         """Build FJMS + PGP/Bib info buttons inside *row_el* from prefetched *meta*.
 
-        D-09/H3 — called from the async _on_show show-handler AFTER metadata has
+        Called from the async _on_show show-handler AFTER metadata has
         been fetched off-loop.  Must run on the event loop (NiceGUI element mutation).
 
         meta must have keys:
@@ -1147,8 +1144,8 @@ def create_compare_modal(
                               presence signal.  get_catalog_detail() does NOT contain
                               a 'source_names' key, so the "has catalog" gate reads
                               this separately-fetched list, mirroring the Browse
-                              enrichment path (browse_enrichment.py:551).  UAT 2026-06-21:
-                              relying on catalog_detail['source_names'] left the FJMS
+                              enrichment path (browse_enrichment.py:551).
+                              Relying on catalog_detail['source_names'] left the FJMS
                               Catalog button permanently hidden.
         """
         from web.components.catalog_dialog import show_catalog_dialog
@@ -1248,22 +1245,21 @@ def create_compare_modal(
     # Attach async show-loader: fires when dialog mounts in the live client context.
     # Awaits BOTH the anchor pane and the candidate pane's update_content so images
     # and transcriptions actually render (G5 fix). Runs in the active NiceGUI client
-    # context via dialog.on("show") — NOT via a naked background coroutine
-    # (T-119-09 / Codex client-context regression rule).
+    # context via dialog.on("show") — NOT via a naked background coroutine.
     async def _on_show(_: object = None) -> None:
         """Async show handler — awaits both pane update_content calls (G5 fix).
 
-        D-09/H3: When metadata_prefetcher / details_fetcher are provided, also
+        When metadata_prefetcher / details_fetcher are provided, also
         fetches per-pane bibliography + catalog detail and details (info line,
         links, anchor title) off-loop (run.io_bound) and fills each pane.
-        SEED-008 guarded (entire body).
+        Guarded against a disconnected client (entire body).
         """
         try:
             if _anchor_viewer_ref:
                 await _anchor_viewer_ref[0].update_content(p_num=anchor_cand.page or 1)
             await _load_candidate_pane()
 
-            # D-09/H3: off-loop per-pane metadata (FJMS/PGP buttons) and details
+            # Off-loop per-pane metadata (FJMS/PGP buttons) and details
             # (info line, links, anchor title), both panes concurrently.  Each
             # fetcher is optional; with neither, nothing is fetched.
             # Both loaders end on a client-gone RuntimeError themselves, so one pane
@@ -1276,18 +1272,18 @@ def create_compare_modal(
                     if isinstance(outcome, BaseException):
                         raise outcome
         except RuntimeError:
-            return  # SEED-008: NiceGUI client disconnected
+            return  # NiceGUI client disconnected
 
     dialog.on("show", _on_show)
 
-    # R2-7: Escape-key handler — close the modal when Escape is pressed (keydown only).
+    # Escape-key handler — close the modal when Escape is pressed (keydown only).
     # The dialog is props("persistent") so the built-in Esc-close is DISABLED;
     # we install a ui.keyboard listener scoped to this dialog's open state.
     # Guard: only act when THIS dialog is currently open (dialog.value truthy) so
     # a stale hidden-dialog keyboard from a prior _open_compare call cannot fire
-    # globally (Codex P119-R2-7-1).
+    # globally.
     def _has_nested_dialog_open() -> bool:
-        """Round-4 Issue 4: True when ANOTHER dialog is open on top of Compare.
+        """True when ANOTHER dialog is open on top of Compare.
 
         A child dialog opened over Compare (e.g. the Add-as-Join confirm dialog,
         or the Add-to-List picker) registers as a separate ui.dialog with a truthy
@@ -1320,15 +1316,15 @@ def create_compare_modal(
         return False
 
     def _on_escape(e: object) -> None:
-        """Close the Compare modal on Escape keydown (R2-7).
+        """Close the Compare modal on Escape keydown.
 
-        Round-4 Issue 4: no-op when a nested dialog (Add-as-Join / Add-to-List) is
+        No-op when a nested dialog (Add-as-Join / Add-to-List) is
         open on top — Esc dismisses only the topmost dialog, never Compare beneath it.
         """
         # Guard: only act when this dialog instance is currently open
         if not getattr(dialog, "value", False):
             return
-        # Round-4 Issue 4: a child dialog over Compare owns Esc — leave Compare open.
+        # A child dialog over Compare owns Esc — leave Compare open.
         if _has_nested_dialog_open():
             return
         # Guard: keydown only (avoid double-fire on keyup)

@@ -3,12 +3,11 @@
 End-to-end through ``SearchEngine.execute_search`` on a tiny index with the main
 schema and the real ``hebword`` tokenizer. The tokenizer keeps ``]שלום[`` as one
 token, so the page is reachable only if the Tantivy query carries that form
-(``_add_bracket_variants``). Before 2026-09-30 it did not: 10 V0.8 pages for
+(``_add_bracket_variants``). It once did not: 10 V0.8 pages for
 שלום were unreachable on the real index.
 
 A bracket INSIDE the word (``ש[לום``) is still out of reach; that page is
-pinned as not-returned so the gap stays visible until it is fixed (plan
-docs/plans/SEARCH_UNCAPPED_STREAMING_PLAN.md, stage 0b/0a).
+pinned as not-returned so the gap stays visible until it is fixed.
 """
 import gc
 import os

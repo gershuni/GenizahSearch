@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """The shelfmarks pane's table and thumbnail views, in both apps' shelf pickers: which view a reader
 chose, the table's columns, and the details of a page of shelfmarks, so the web and the desktop draw
-the same values (``SHELFMARK_PICKER_VIEWS_PLAN.md`` in the private repository, VX1-VX9).
+the same values.
 
-The pane shows a node's shelfmarks as a list (the picker as it was), a table (VX3: the desktop search
+The pane shows a node's shelfmarks as a list (the picker as it was), a table (the desktop search
 results table's columns -- Shelfmark, Title, Snippet, Domain, Pages, Printed, PGP, Edition) or
 thumbnails (each manuscript's first image, in the Joins Lab's three sizes). ``normal_view`` and
 ``normal_size`` read a stored choice: anything unknown is the list and the medium size, never an error.
@@ -21,7 +21,7 @@ app can name it without the network, its thumbnail's address. The sources are ba
 - PGP: a PGP document names the fragment (``get_sys_ids_with_transcriptions``: the search results'
   green badge, and the row's ``pgp`` sign);
 - edition: a scholarly transcription, PGP's editions or FGP's digital editions: the rule of the row's
-  ``edition`` sign and of the details pane (``shared.shelfmark_tree_signs``, DX35), so the column, the
+  ``edition`` sign and of the details pane (``shared.shelfmark_tree_signs``), so the column, the
   sign and the pane never disagree.
 
 A source that fails or is missing leaves its field None (not known: the cell stays blank) and the
@@ -104,7 +104,7 @@ def choice_value(view: str, size: str) -> dict:
 
 
 def folds_columns(view: str, has_leaves: bool) -> bool:
-    """The layout rule (VX2, the owner's): in the table and thumbnail views the shelfmarks take the
+    """The layout rule: in the table and thumbnail views the shelfmarks take the
     room and only the last node column stays; with no shelfmarks pane shown there is nothing to give
     it to, and every column is drawn, as in the list."""
     return normal_view(view) != 'list' and bool(has_leaves)

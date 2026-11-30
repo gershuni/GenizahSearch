@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-20: delete Tantivy docs by uid (via local_pages sidecar).
+"""Delete Tantivy docs by uid (via local_pages sidecar).
 
 Tests that Tantivy delete_documents works correctly with raw tokenizer on unique_id.
-Without tokenizer_name='raw', delete_documents silently fails (Pitfall #2 / tantivy-py #297).
+Without tokenizer_name='raw', delete_documents silently fails (tantivy-py #297).
 """
 import os
 import sqlite3
@@ -16,7 +16,7 @@ from shared.local_indexer import (
 
 
 def test_delete_by_uid_with_raw_tokenizer(tmp_path):
-    """D-20 + Pitfall #2: Tantivy unique_id with tokenizer_name='raw' allows
+    """Tantivy unique_id with tokenizer_name='raw' allows
     delete_documents(Term('unique_id', uid)) to correctly remove a doc.
 
     Without raw tokenizer the delete silently fails because the default tokenizer
@@ -53,7 +53,7 @@ def test_delete_by_uid_with_raw_tokenizer(tmp_path):
     uid = pages[0][0]
     sys_id = pages[0][1]
 
-    # Confirm uid format matches D-34 pattern: LOCAL_{sys_id}_P{page_num}
+    # Confirm uid format matches the pattern: LOCAL_{sys_id}_P{page_num}
     assert uid.startswith("LOCAL_"), f"UID should start with 'LOCAL_', got: {uid}"
     assert f"_{sys_id}_" in uid, f"UID should contain sys_id, got: {uid}"
 
@@ -80,7 +80,7 @@ def test_delete_by_uid_with_raw_tokenizer(tmp_path):
     assert total_after == 0, (
         f"Expected 0 docs after delete, got {total_after}. "
         f"This would indicate the raw tokenizer is NOT working correctly "
-        f"(Pitfall #2 / tantivy-py #297)."
+        f"(tantivy-py #297)."
     )
 
     # Also verify local_pages + local_files rows are gone

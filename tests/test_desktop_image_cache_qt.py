@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The desktop image loader's cache (2026-11-22, faster Browse images).
+"""The desktop image loader's cache (faster Browse images).
 
 - One disk file per size (GS-66: a 400-px preview and the 2000-px page shared one file).
 - A request for an image another request is downloading waits for it (a preload, a
@@ -203,7 +203,7 @@ def test_downloads_use_a_leased_session_and_give_it_back(cache_dir, monkeypatch)
 
 
 def test_a_claim_left_by_a_terminated_loader_does_not_hold_later_requests(cache_dir, monkeypatch):
-    """Codex on #98: a loader terminated at shutdown never releases its claim. A claim
+    """A loader terminated at shutdown never releases its claim. A claim
     older than the wait is taken over at once; the image is downloaded and the claim gone."""
     url = f"{CUDL}/full/2000,/0/default.jpg"
     path = cache_path_for(url)
@@ -231,7 +231,7 @@ def test_a_request_that_waited_out_a_silent_claim_takes_it_over(cache_dir, monke
 
 
 def test_a_rosetta_thumbnail_answered_for_a_page_is_shown_but_not_kept_as_the_page(cache_dir, monkeypatch):
-    """Codex on #98: the 2000-px IIIF image and the Rosetta stream fail, the Rosetta thumbnail
+    """The 2000-px IIIF image and the Rosetta stream fail, the Rosetta thumbnail
     answers. It is shown for that load, but memory (like the disk) never serves it as the page,
     so the next request tries the page again."""
     calls = []

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The /search box follows the mode, on the real page (owner, 2026-11-18).
+"""The /search box follows the mode, on the real page.
 
 The box's label says what to type in the mode chosen and its placeholder holds one of the mode's
 examples (shared/search_mode_examples.py, whose table is pinned in

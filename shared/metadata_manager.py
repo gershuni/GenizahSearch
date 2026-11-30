@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """NLI metadata fetch, IIIF/MARC enrichment, and persistent caching.
 
-Phase 124: Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
+Extracted from genizah_core.py.
 genizah_core.py retains a permanent same-object re-export shim so all
 existing ``from genizah_core import MetadataManager`` callers continue working.
 """
@@ -66,7 +66,7 @@ def _title_matcher(query, near_spellings=False, latin_near=None):
     title holding its letters in a longer word instead.) A pair of double quotes
     around the whole query is not a mark.
 
-    *near_spellings* (catalogue plan §4.7): each word of the query is looked for on
+    *near_spellings*: each word of the query is looked for on
     its own, as typed or as one of its near spellings, every word somewhere in the
     title and in any order (``_title_near_matcher``). *latin_near*: a callable that
     returns a Latin query word's near spellings the titles hold as words
@@ -170,7 +170,7 @@ def _title_near_matcher(q, latin_near=None):
 OXFORD_IMAGE_CREDIT_EN = "Image provided by the Bodleian Libraries, University of Oxford"
 OXFORD_GENIZAH_FRAGMENTS_URL = "https://hebrew.bodleian.ox.ac.uk/"
 
-# An image's credit follows the server it came from (owner, 2026-11-23), in both apps:
+# An image's credit follows the server it came from in both apps:
 # * a library's image from its own server (Cambridge's CUDL; JTS's, through Princeton's) names the
 #   library alone -- Ktiv had no part in it;
 # * NLI's image of the same leaf is Ktiv's photograph: the catalogue's credit, which names the library
@@ -198,7 +198,7 @@ def own_server_image_credit(entry, *, provider: str = '', library_code: str = ''
 
 
 # NLI's catalogue (MARC 597) names NLI twice in most of its credits ("<library>, The National Library of
-# Israel. "Ktiv" Project, The National Library of Israel."): once, as Cambridge's reads (owner, 2026-11-23).
+# Israel. "Ktiv" Project, The National Library of Israel."): once, as Cambridge's reads.
 _DOUBLED_NLI = re.compile(r',\s*The National Library of Israel\.\s*(?="Ktiv" Project, The National Library of Israel)')
 
 
@@ -220,7 +220,7 @@ ROSETTA_PLACEHOLDER_MAX_BYTES = 2000
 
 LOGGER = logging.getLogger("genizah." + __name__)
 
-# Phase 84: WARNING-once flag for shelfmark_bridge import failures (Gemini LOW).
+# WARNING-once flag for shelfmark_bridge import failures.
 _BRIDGE_IMPORT_WARNED = False
 
 
@@ -528,7 +528,7 @@ def _get_fjms_service():
 # ------------------------------------------------------------------------------
 #  Bounded, thread-safe LRU for MetadataManager.nli_cache
 # ------------------------------------------------------------------------------
-# Origin: 2026-06-06 production heap re-attribution. ``self.nli_cache`` was a
+# Origin: a production heap re-attribution. ``self.nli_cache`` was a
 # plain ``dict`` with NO eviction; on the long-running web service it accrued
 # one metadata entry per unique manuscript ever browsed/enriched and never
 # released them (50K+ entries and still climbing on a 3-day-old process). This
@@ -665,7 +665,7 @@ class _BoundedLRUCache:
 MARC_FUTURE_TIMEOUT = 15          # await fetch_marc_data() future result
 NLI_IIIF_FUTURE_TIMEOUT = 15      # await fetch_iiif_manifest() future result
 EXTERNAL_IIIF_HTTP_TIMEOUT = 5    # external IIIF manifest GET (Figgy/CUDL etc.)
-# A library's image list (CUDL, Figgy) kept in memory (2026-11-22). enrich_metadata
+# A library's image list (CUDL, Figgy) kept in memory. enrich_metadata
 # downloaded it on every visit -- 0.5-1.7 s of the desktop's 0.8 s return to a manuscript
 # seen a minute before (measured). The lists change rarely; a failed fetch is not kept.
 EXTERNAL_IIIF_CACHE_TTL = 6 * 3600
@@ -850,8 +850,8 @@ class MetadataManager:
 
     def corpus_sys_ids(self, timeout: float = 30.0) -> frozenset:
         """Every corpus sys_id of libraries.csv: the universe of the catalogue
-        criteria and of Catalog Browse (docs/plans/CATALOGUE_CRITERIA_PLAN.md,
-        D14, D16). Waits up to ``timeout`` seconds for the background load to
+        criteria and of Catalog Browse.
+        Waits up to ``timeout`` seconds for the background load to
         read the whole file and never returns a partial list (rule 9): raises
         FilterUnavailable('corpus_unavailable') when it has not."""
         if not self._csv_bank_loaded:
@@ -889,7 +889,7 @@ class MetadataManager:
                         continue
                     # Format: system_number, oxford_part_id, call_numbers, library_code, ..., titles_non_placeholder
                     raw_sys_id = row[0]
-                    # Phase 85 D-04a: tolerate marker-block lines from scripts/generate_synthetic_rows.py
+                    # Tolerate marker-block lines from scripts/generate_synthetic_rows.py
                     # (e.g. '# BEGIN SYNTHETIC', '# END SYNTHETIC'). Without this guard, the loader's
                     # digit-normalization would produce sys_id='' and overwrite previous '' entries.
                     if raw_sys_id.startswith('#'):
@@ -935,7 +935,7 @@ class MetadataManager:
             self._shelfmark_search_index = None
             LOGGER.info("Loaded %d records into csv_bank from libraries.csv", len(self.csv_bank))
 
-            # Phase 84: build CUDL alias index for cross-system shelfmark lookups (D-03).
+            # Build CUDL alias index for cross-system shelfmark lookups.
             try:
                 if build_alias:
                     from shared.shelfmark_bridge import build_alias_index as _build_cudl_alias_index
@@ -1191,7 +1191,7 @@ class MetadataManager:
         return sys.group(1) if sys else "UNKNOWN"
 
     def parse_header_smart(self, full_header):
-        # Phase 95 D-13 (Codex P0) — namespace-AGNOSTIC on purpose: this parser
+        # Namespace-AGNOSTIC on purpose: this parser
         # is reached with LOCAL ("My Library", 97-prefix) headers on desktop.
         # Do NOT narrow to the corpus pattern. See shared/sys_id_patterns.py.
         sys_match = ANY_SYS_ID_RE.search(full_header)
@@ -1212,7 +1212,7 @@ class MetadataManager:
         """
         result = {'sys_id': None, 'ie_id': None, 'p_num': None, 'fl_id': None}
 
-        # 1. System ID (99... or 97... for LOCAL — Phase 95 D-13 Codex P0).
+        # 1. System ID (99... or 97... for LOCAL).
         # Namespace-AGNOSTIC on purpose; do NOT narrow to the corpus pattern.
         # See shared/sys_id_patterns.py.
         sys_match = ANY_SYS_ID_RE.search(full_header)
@@ -1223,7 +1223,7 @@ class MetadataManager:
         ie_match = re.search(r'(IE\d+)', full_header)
         if ie_match:
             result['ie_id'] = ie_match.group(1)
-        # Phase 95 D-34 — LOCAL full_header has no IE\d+ component; instead uses F\d{4}.
+        # LOCAL full_header has no IE\d+ component; instead uses F\d{4}.
         if not result.get('ie_id'):
             f_match = re.search(r'_F(\d{3,5})', full_header)
             if f_match:
@@ -1288,7 +1288,7 @@ class MetadataManager:
     # requested manuscript in process memory for the lifetime of the service.
     _iiif_manifest_cache = OrderedDict()
     _IIIF_MANIFEST_CACHE_MAX = max(0, int(os.environ.get('IIIF_MANIFEST_CACHE_MAX_ENTRIES', '5000')))
-    # 260421 follow-up (L81 lag) — Phase 98 migration: per-sys_id negative
+    # Per-sys_id negative
     # cache lives HERE (per-(sys_id, suffix) for IIIF, per-sys_id for MARC),
     # but the global "NLI is down" circuit breaker has MOVED to
     # shared/nli_circuit_breaker.py (a module-level singleton — single source
@@ -1345,7 +1345,7 @@ class MetadataManager:
     # The manifest memory cache holds (result, fetched_at) and ages with the disk
     # store's TTL (NLI_METADATA_STORE_TTL): a server that runs past it asks NLI again
     # instead of serving one manifest for the life of the process, and a TTL of 0
-    # means every call asks (Codex on #470).
+    # means every call asks.
     def _manifest_memory_get(self, cache_key, now: float):
         entry = self._bounded_cache_get(self._iiif_manifest_cache, cache_key)
         if entry is None:
@@ -1380,7 +1380,7 @@ class MetadataManager:
             suffix: IE suffix for multi-volume manuscripts (1=primary, 2=second IE, etc.)
         """
         import time
-        # Phase 85 D-14: synthetic sys_ids have no NLI Alma record — skip the
+        # Synthetic sys_ids have no NLI Alma record — skip the
         # network call BEFORE issuing it. Saves ~93-2K external requests per
         # cold cache cycle and prevents NLI 404 access-log pollution.
         from shared.synthetic_sys_id import is_synthetic_sys_id
@@ -1416,7 +1416,7 @@ class MetadataManager:
                 return _nli_store.served_stale(stored)
             return {'physical_desc': '', 'canvas_map': {}, 'attribution': ''}
 
-        # Phase 98 D-03 + D-13: shared NLI circuit breaker. If NLI has been
+        # Shared NLI circuit breaker. If NLI has been
         # failing consistently across ANY call site, skip entirely without
         # burning another timeout on this sys_id.
         if _nli_circuit_is_open():
@@ -1472,9 +1472,9 @@ class MetadataManager:
                 if not _nli_store.has_content(result):
                     # A well-formed body with nothing in it (NLI's JSON error object
                     # with status 200, a manifest without canvases) is not an answer:
-                    # neither a breaker success nor a failure (D-07), the per-sys_id
+                    # neither a breaker success nor a failure, the per-sys_id
                     # negative cache as for a 404, never the memory cache, and the
-                    # stored copy when there is one (Codex P1 on #470).
+                    # stored copy when there is one.
                     LOGGER.warning(f"IIIF manifest for {system_id} (suffix={suffix}) parsed empty")
                     self._timestamp_cache_set(self._iiif_manifest_fail_cache, cache_key, time.time())
                     return _unavailable()
@@ -1491,7 +1491,7 @@ class MetadataManager:
             elif 500 <= resp.status_code < 600:
                 _nli_record_failure(failure_type='5xx', path='fetch_iiif_manifest')
                 LOGGER.warning(f"IIIF {resp.status_code} for {system_id} (suffix={suffix})")
-            # 404 / other 4xx -> per-sys_id negative cache only (D-07);
+            # 404 / other 4xx -> per-sys_id negative cache only;
             # do NOT increment the breaker.
             self._timestamp_cache_set(self._iiif_manifest_fail_cache, cache_key, time.time())
             return _unavailable()
@@ -1507,7 +1507,7 @@ class MetadataManager:
             return _unavailable()
         except Exception as e:
             # Parse errors / data structure issues — code-level, not upstream.
-            # Per-sys_id negative cache only; do NOT trip the breaker (D-07).
+            # Per-sys_id negative cache only; do NOT trip the breaker.
             LOGGER.warning(f"IIIF parse failed for {system_id} (suffix={suffix}): {e}")
             self._timestamp_cache_set(self._iiif_manifest_fail_cache, cache_key, time.time())
             return _unavailable()
@@ -1515,7 +1515,7 @@ class MetadataManager:
     def fetch_marc_data(self, system_id):
         """Fetch and parse MARC XML for bibliography, notes, and extended metadata."""
         import time
-        # Phase 85 D-14: synthetic sys_ids have no NLI MARC record — skip the
+        # Synthetic sys_ids have no NLI MARC record — skip the
         # network call BEFORE issuing it (parallel to fetch_iiif_manifest guard).
         from shared.synthetic_sys_id import is_synthetic_sys_id
 
@@ -1551,7 +1551,7 @@ class MetadataManager:
         url = f"{Config.NLI_IIIF_BASE}/marc/bib/{system_id}"
         headers = Config.HTTP_HEADERS
 
-        # Phase 98 D-03 + D-13: shared NLI circuit breaker + per-sys_id
+        # Shared NLI circuit breaker + per-sys_id
         # negative cache (complementary layers). Breaker trips across ALL
         # sys_ids after THRESHOLD consecutive failures so a dead NLI host
         # doesn't gate navigation; per-sys_id cache prevents re-trying the
@@ -1688,7 +1688,7 @@ class MetadataManager:
             elif 500 <= resp.status_code < 600:
                 _nli_record_failure(failure_type='5xx', path='fetch_marc_data')
                 LOGGER.warning(f"MARC {resp.status_code} for {system_id}")
-            # 404 / other 4xx -> per-sys_id negative cache only (D-07);
+            # 404 / other 4xx -> per-sys_id negative cache only;
             # do NOT increment the breaker.
             self._timestamp_cache_set(self._marc_fail_cache, system_id, time.time())
             return _unavailable()
@@ -1704,7 +1704,7 @@ class MetadataManager:
             return _unavailable()
         except Exception as e:
             # XML parse errors / data structure issues — code-level, not upstream.
-            # Per-sys_id negative cache only; do NOT trip the breaker (D-07).
+            # Per-sys_id negative cache only; do NOT trip the breaker.
             LOGGER.warning(f"MARC parse failed for {system_id}: {e}")
             self._timestamp_cache_set(self._marc_fail_cache, system_id, time.time())
             return _unavailable()
@@ -1946,10 +1946,10 @@ class MetadataManager:
         # `attribution` is the credit for the manuscript's PRIMARY image source
         # (an external provider when it has one). `attribution_nli` keeps NLI's own
         # manifest credit no matter which won, so a viewer that falls back to the
-        # NLI image can credit NLI instead of the provider (Codex P2, 2026-09-02).
+        # NLI image can credit NLI instead of the provider.
         # A refresh whose manifest timed out or came back empty must not erase a
         # credit an earlier run already cached: enrich_metadata mutates the cached
-        # dict in place and is re-run for cached manuscripts (Codex P2, round 15).
+        # dict in place and is re-run for cached manuscripts.
         _nli_attr = nli_iiif_data.get('attribution', '') or ''
         if _nli_attr or 'attribution_nli' not in current_meta:
             current_meta['attribution_nli'] = _nli_attr
@@ -1996,7 +1996,7 @@ class MetadataManager:
         current_meta['images_ext'] = images_ext
         current_meta['external_meta'] = external_meta
 
-        # 3. Enrich with image source info and folio labels (Phase 31: IMG-04)
+        # 3. Enrich with image source info and folio labels
         if crossref_svc and crossref_svc.is_available():
             try:
                 shelfmark = current_meta.get('shelfmark', '')
@@ -2007,12 +2007,12 @@ class MetadataManager:
                 )
                 current_meta['folio_images'] = crossref_svc.get_folio_images(system_id)
 
-                # Physical metadata (Phase 32: META-01, META-02)
+                # Physical metadata
                 phys_meta = crossref_svc.get_physical_metadata(system_id)
                 if phys_meta:
                     current_meta['physical_metadata'] = phys_meta
 
-                # Library viewer URL (Phase 32: META-04) -- the CUDL item itself
+                # Library viewer URL -- the CUDL item itself
                 # when the Cambridge decision named one, not a CUDL search.
                 lib_url = crossref_svc.get_library_viewer_url(
                     system_id,
@@ -2021,7 +2021,7 @@ class MetadataManager:
                 if lib_url:
                     current_meta['library_viewer_url'] = lib_url
 
-                # Phase 33: Metadata enrichment from NLI crossref
+                # Metadata enrichment from NLI crossref
                 # Neubauer-Cowley catalog entry (Oxford manuscripts)
                 catalog_entry = crossref_svc.get_catalog_entry(system_id)
                 if catalog_entry:
@@ -2034,7 +2034,7 @@ class MetadataManager:
             except Exception as e:
                 LOGGER.debug(f"Folio enrichment error for {system_id}: {e}")
 
-        # Phase 33: FJMS bibliography and catalog references
+        # FJMS bibliography and catalog references
         fjms_svc = _get_fjms_service()
         if fjms_svc and fjms_svc.is_available():
             try:
@@ -2065,8 +2065,7 @@ class MetadataManager:
         if suffix == 1 and marc_data and has_images and not served_stale:
             # Only a whole, current answer counts as fresh: a failed catalogue or image-list
             # fetch (NLI's manifest can fail while its MARC record comes), or an old copy served
-            # while NLI was down, is tried again on the next visit, not kept for hours (Codex
-            # on #98).
+            # while NLI was down, is tried again on the next visit, not kept for hours.
             self._enriched_times()[system_id] = _time.monotonic()
         else:
             self._enriched_times().pop(system_id, None)
@@ -2218,7 +2217,7 @@ class MetadataManager:
             return result
 
     def _fetch_single_worker(self, system_id):
-        # Phase 85 D-14: synthetic sys_ids skip the NLI MARC network call
+        # Synthetic sys_ids skip the NLI MARC network call
         # (no Alma record exists). Returns the default empty meta structure.
         from shared.synthetic_sys_id import is_synthetic_sys_id
         meta = {'shelfmark': 'Unknown', 'title': '', 'desc': '', 'fl_ids': [], 'thumb_url': None, 'thumb_checked': False}
@@ -2227,14 +2226,14 @@ class MetadataManager:
             # callers unpack it (`_, meta = ...` at fetch_nli_data; `sid, meta =
             # future.result()` in batch_fetch_shelfmarks). Returning a bare dict
             # raised "ValueError: too many values to unpack" for any synthetic
-            # sys_id absent from both nli_cache and csv_bank (audit 2026-05-29).
+            # sys_id absent from both nli_cache and csv_bank.
             return system_id, meta
 
-        # Phase 98 D-22: shared NLI circuit breaker guard. Without this, the
+        # Shared NLI circuit breaker guard. Without this, the
         # retry loop below (2 attempts * (10s + 1s sleep) = up to 22s of
         # blocking) re-burns on every navigation when NLI is degraded.
         # `is_synthetic_sys_id` check is intentionally BEFORE this so synthetic
-        # sys_ids do not consume breaker logic (Phase 85 D-14 invariant).
+        # sys_ids do not consume breaker logic.
         if _nli_circuit_is_open():
             return system_id, meta
 
@@ -2245,7 +2244,7 @@ class MetadataManager:
         import time
 
         for attempt in range(2):
-            # Phase 98 Codex REVIEW Issue 3: per-iteration breaker recheck.
+            # Per-iteration breaker recheck.
             # If the first attempt tripped the breaker, the second retry
             # must short-circuit immediately rather than burn another timeout.
             if _nli_circuit_is_open():
@@ -2323,7 +2322,7 @@ class MetadataManager:
 
                     except ET.ParseError:
                         # Parse error — code-level, not upstream. Bail out of
-                        # the retry loop without incrementing the breaker (D-07).
+                        # the retry loop without incrementing the breaker.
                         break
                 elif resp.status_code == 429:
                     _nli_record_failure(failure_type='429', path='_fetch_single_worker')
@@ -2343,7 +2342,7 @@ class MetadataManager:
             except Exception:
                 # Non-network error (DNS lookup quirks, etc.) — preserve
                 # existing retry-with-sleep behavior but do NOT touch the
-                # breaker (D-07).
+                # breaker.
                 time.sleep(1)
 
         return system_id, meta
@@ -2389,14 +2388,14 @@ class MetadataManager:
         return f"https://rosetta.nli.org.il/delivery/DeliveryManagerServlet?dps_func=stream&dps_pid=FL{digits}"
 
     def _fetch_fl_ids(self, system_id):
-        # Phase 85 D-14: synthetic sys_ids have no NLI manifest — skip the network call.
+        # Synthetic sys_ids have no NLI manifest — skip the network call.
         from shared.synthetic_sys_id import is_synthetic_sys_id
         if is_synthetic_sys_id(system_id):
             return []
 
-        # Phase 98 D-23: shared NLI circuit breaker guard. `is_synthetic_sys_id`
+        # Shared NLI circuit breaker guard. `is_synthetic_sys_id`
         # check is intentionally BEFORE this so synthetic sys_ids do not consume
-        # breaker logic (Phase 85 D-14 invariant).
+        # breaker logic.
         if _nli_circuit_is_open():
             return []
 
@@ -2419,7 +2418,7 @@ class MetadataManager:
                 _nli_record_failure(failure_type='429', path='_fetch_fl_ids')
             elif 500 <= resp.status_code < 600:
                 _nli_record_failure(failure_type='5xx', path='_fetch_fl_ids')
-            # 404 / other 4xx -> just return [] without touching the breaker (D-07).
+            # 404 / other 4xx -> just return [] without touching the breaker.
         except requests.exceptions.Timeout as e:
             LOGGER.debug('Metadata batch fetch timeout: %s', e)
             _nli_record_failure(failure_type='timeout', path='_fetch_fl_ids')
@@ -2495,7 +2494,7 @@ class MetadataManager:
             if check_cancel and check_cancel():
                 # The requests still queued are dropped, not left to run unread on
                 # the shared executor: the request that replaced this one asks for
-                # the ids it did not reach again (Codex review of PR #376). The
+                # the ids it did not reach again. The
                 # ones already running finish unread.
                 for pending in futures:
                     pending.cancel()
@@ -2575,7 +2574,7 @@ class MetadataManager:
         - Missing/extra spaces, dashes, dots
         - Case insensitivity
 
-        *near_spellings* (title only; catalogue plan §4.7): each query word is found as
+        *near_spellings* (title only): each query word is found as
         typed or as a near spelling, in any order (``_title_matcher``).
         """
         results = set()
@@ -2607,7 +2606,7 @@ class MetadataManager:
                 if val and matches(val):
                     results.add(sys_id)
 
-        # Phase 84: CUDL classmark fallback (NORM-01/02). Zero-regression by construction:
+        # CUDL classmark fallback. Zero-regression by construction:
         # only runs when canonical matching returned no hits.
         if field == 'shelfmark' and not results:
             try:
@@ -2620,7 +2619,7 @@ class MetadataManager:
             except Exception as e:
                 LOGGER.debug("Bridge fallback failed for query %r: %s", query, e)
 
-        # Catalogue-form fallback (docs/plans/CATALOGUE_SHELFMARK_FORMS_PLAN.md, row B): only
+        # Catalogue-form fallback: only
         # for a catalogue-shaped query that found nothing, so an ordinary empty search never
         # builds the shelfmark index (a research worker would pay seconds and ~160 MiB for it).
         # Exact or catalogue-form records only, never substring options.
@@ -2759,7 +2758,7 @@ class MetadataManager:
         ``cached_variants`` are the NLI-cache strings it was built from: the index entries and the
         collection provenance (``catalog_shelfmark.in_libraries``) come from one frozen copy and are
         published by one assignment, so a cache eviction or a concurrent rebuild can never pair
-        these entries with other provenance (docs/plans/SHELFMARK_PREFIX_SCOPE_PLAN.md).
+        these entries with other provenance.
         """
         if hasattr(self, '_shelfmark_index') and self._shelfmark_index is not None:
             # The web app loads libraries.csv in a background thread. If shelfmark search runs
@@ -2866,7 +2865,7 @@ class MetadataManager:
             q = query.strip()
             stripped = _strip_library_prefix(q)
             if stripped != q:
-                # A prefix that names a library keeps it (docs/plans/SHELFMARK_PREFIX_SCOPE_PLAN.md).
+                # A prefix that names a library keeps it.
                 from shared.catalog_shelfmark import named_prefix
                 named_codes, whole_key, whole_query = named_prefix(q, stripped)
             query = stripped
@@ -2906,7 +2905,7 @@ class MetadataManager:
                 whole_matches.append(entry)
         key_matches = list(exact_matches)
 
-        # Phase 84 follow-up: bridge resolution as exact match. The legacy
+        # Bridge resolution as exact match. The legacy
         # normalize_shelfmark() does NOT collapse CUDL leading zeros or merge
         # slash/comma/dot variants, so user queries in the canonical/NLI form
         # (e.g. 'T-S F 8.2') never match libraries.csv rows stored only in CUDL
@@ -2915,7 +2914,7 @@ class MetadataManager:
         # promote it to exact-match status — that row is the user's intended
         # target, and ranking it ahead of substring prefix-noise (8.20/8.21/8.22)
         # gives a single-exact-match path back to the picker-free direct browse.
-        # UAT Test 1 sub-issue 1b: 'T-S F 8.2' resolves to row 990026242400205171.
+        # 'T-S F 8.2' resolves to row 990026242400205171.
         try:
             from shared.shelfmark_bridge import lookup_cudl
             bridge_hit = lookup_cudl(query)
@@ -2970,7 +2969,7 @@ class MetadataManager:
             result['options'] = exact_matches[:limit]
             return result
 
-        # Catalogue-form fallback (docs/plans/CATALOGUE_SHELFMARK_FORMS_PLAN.md). Reached only
+        # Catalogue-form fallback. Reached only
         # when nothing above matched exactly, so it never changes an exact answer; it may
         # replace substring options with the records a catalogue form names.
         catalog = self._resolve_catalog_t2(index, original_query, limit)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 92.2 D-MEMO-01..04 behavioral tests for the task-scoped WeakKeyDictionary
+"""Behavioral tests for the task-scoped WeakKeyDictionary
 memo wrapping get_user_client().
 
 9 tests covering:
@@ -9,9 +9,9 @@ memo wrapping get_user_client().
 - Test 4: sync context (no asyncio task) bypasses memo
 - Test 5: anonymous fallback path bypasses memo
 - Test 6: memo entry GC'd when task ends
-- Test 7: Phase 90 D-12 invariant (no cross-request cache introduced)
-- Test 8: run.io_bound / asyncio.to_thread context bypasses memo (Reviews Codex-MEDIUM-3)
-- Test 9: get_persisted_session_uuid() is used (NOT safe_user_get('_session_uuid')) (Reviews Codex-MEDIUM-2)
+- Test 7: no cross-request cache introduced
+- Test 8: run.io_bound / asyncio.to_thread context bypasses memo
+- Test 9: get_persisted_session_uuid() is used (NOT safe_user_get('_session_uuid'))
 """
 
 import asyncio
@@ -192,16 +192,16 @@ def test_memo_gc_on_task_end(monkeypatch):
 
 
 def test_memo_no_cross_request_cache_introduced(monkeypatch):
-    """Test 7: Phase 90 D-12 — no non-WeakKeyDictionary cross-request cache introduced.
+    """Test 7: no non-WeakKeyDictionary cross-request cache introduced.
 
-    Checks that the 3 names deleted in Phase 90 D-12 are not ASSIGNED anywhere in the
+    Checks that the 3 names deleted are not ASSIGNED anywhere in the
     module (assignment = re-introduction of a cross-request cache variable).
     Comment references to these names are allowed (they document why they were deleted).
     """
     import ast
     src = open('web/supabase_client.py', encoding='utf-8').read()
 
-    # Parse AST and check no assignment targets use the deleted Phase 90 names.
+    # Parse AST and check no assignment targets use the deleted names.
     tree = ast.parse(src)
     assigned_names = set()
     for node in ast.walk(tree):
@@ -213,16 +213,16 @@ def test_memo_no_cross_request_cache_introduced(monkeypatch):
             if isinstance(node.target, ast.Name):
                 assigned_names.add(node.target.id)
 
-    assert '_client_cache' not in assigned_names, "_client_cache was deleted in Phase 90 D-12; must remain absent as an assignment"
-    assert '_CLIENT_CACHE_TTL' not in assigned_names, "_CLIENT_CACHE_TTL deleted in Phase 90 D-12"
-    assert '_prune_session_client_cache' not in assigned_names, "_prune_session_client_cache deleted in Phase 90 D-12"
+    assert '_client_cache' not in assigned_names, "_client_cache was deleted; must remain absent as an assignment"
+    assert '_CLIENT_CACHE_TTL' not in assigned_names, "_CLIENT_CACHE_TTL deleted"
+    assert '_prune_session_client_cache' not in assigned_names, "_prune_session_client_cache deleted"
     # _user_client_memo IS present as the task-scoped memo (the ONLY cache re-introduction)
     assert '_user_client_memo' in assigned_names, "_user_client_memo must be assigned"
     assert 'WeakKeyDictionary' in src, "_user_client_memo WeakKeyDictionary must be present"
 
 
 def test_memo_bypass_in_to_thread(monkeypatch):
-    """Test 8: asyncio.to_thread context bypasses memo (Reviews Codex-MEDIUM-3).
+    """Test 8: asyncio.to_thread context bypasses memo.
 
     Inside asyncio.to_thread, asyncio.current_task() returns None (the thread
     runs in a thread pool, not an event loop coroutine). The memo must be bypassed
@@ -245,7 +245,7 @@ def test_memo_bypass_in_to_thread(monkeypatch):
 
 
 def test_memo_uses_get_persisted_session_uuid(monkeypatch):
-    """Test 9: get_persisted_session_uuid() is used for the memo key (Reviews Codex-MEDIUM-2).
+    """Test 9: get_persisted_session_uuid() is used for the memo key.
 
     Verifies the memo path calls get_persisted_session_uuid() (the validated UUID
     accessor) rather than the raw safe_user_get('_session_uuid') path.

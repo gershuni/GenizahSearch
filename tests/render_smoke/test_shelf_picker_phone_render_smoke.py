@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The web shelf picker on a phone (owner, 2026-11-23): the list gets the screen.
+"""The web shelf picker on a phone: the list gets the screen.
 
 On test pages in a NiceGUI User simulation with the fixture tree of tests/shelfmark_tree_fixture.py:
 
@@ -138,7 +138,7 @@ def test_the_folded_pane_line_follows_the_pane(tmp_path, monkeypatch):
             assert await _until(lambda: _bar(user)[0] == LABEL[OTHER])
             seen['other'] = _bar(user)
             # left behind (back to all the libraries) while open: the pane is empty, the line its hint,
-            # no button, and the pane folded, not left over the list (Codex #106)
+            # no button, and the pane folded, not left over the list
             UserInteraction(user, {button}, None).trigger('click')
             assert await _until(lambda: 'stp-pane-open' in main.classes)
             [crumb] = [e for e in _classed(user, 'stp-crumb') if isinstance(e, ui.link)]
@@ -180,11 +180,11 @@ def test_the_foot_is_marked_in_the_multiple_choice_only(tmp_path, monkeypatch):
             assert await _until(lambda: foot_multi(user))
             seen['names'] = sorted((cls, e.props.get('aria-label')) for cls in ('stp-clear', 'stp-save', 'stp-puzzle')
                                    for e in _classed(user, cls))
-            with user.client:                       # and a tooltip each (owner, 2026-11-23: none there)
+            with user.client:                       # and a tooltip each (none there)
                 tips = [t for t in user.client.elements.values() if isinstance(t, ui.tooltip)]
                 seen['tips'] = sorted((cls, [t.text for t in tips if t.props.get('target') == f'#{e.html_id}'])
                                       for cls in ('stp-clear', 'stp-save', 'stp-puzzle') for e in _classed(user, cls))
-            # opened again: as the reader left it (owner, 2026-11-23)
+            # opened again: as the reader left it
             await _get_page(user, f'/_test/shelf-phone-switch?start={HERE}')
             await _connect(user)
             assert await _until(lambda: bool(_els(user, 'data-leaf')))

@@ -6,7 +6,7 @@ app is stopping (tests/test_web_io_bound_none.py). Where a callback can itself
 answer None (or nothing), the website now reads the call through
 ``web.io_bound_result``, which returns ``INTERRUPTED`` for "no answer". These
 tests drive the real page handlers (NiceGUI User simulation, no index, no
-network) through the review findings of 2026-10-07:
+network) through these cases:
 
 * a filter removed while its lookup waits for a worker does not abandon the
   search (/search, /parallels): the filters are read when Search is pressed;
@@ -19,7 +19,7 @@ network) through the review findings of 2026-10-07:
 * the Fragment Puzzle never saves an interrupted save again as a new document,
   and never says "Deleted" for a deletion that gave no answer;
 * the identification review never says "sent" for a submission with no answer;
-* (round 2, 2026-10-08) a refinement replay answers only for the chain it
+* a refinement replay answers only for the chain it
   replayed: a chain cleared while its replay waits for a worker is not brought
   back as an invisible restriction that blocks the next search.
 """
@@ -213,7 +213,7 @@ def test_a_gathered_enrichment_lookup_with_no_answer_never_reaches_the_page(page
     assert _none_errors(errors) == [], errors.messages
 
 
-# --- /search: a replay answers only for the chain it replayed (round 2) -------------
+# --- /search: a replay answers only for the chain it replayed -------------
 
 def _held_io_bound(monkeypatch, name, module='web.pages.search', fail=None):
     """run.io_bound whose call to the callback *name* waits, before it starts,
@@ -761,7 +761,7 @@ def test_joins_lab_a_search_past_its_time_limit_says_so(server, monkeypatch):  #
 
 
 def test_joins_lab_an_other_side_search_past_its_time_limit_says_so(server, monkeypatch):  # noqa: F811
-    """As above, for the other side of the leaf (round-2 advice): its own time limit
+    """As above, for the other side of the leaf: its own time limit
     makes run.io_bound return None too, and the page must say that leg timed out --
     not "Could not resolve the other side", which is what reading None as a result
     gives."""
@@ -809,7 +809,7 @@ def test_joins_lab_an_other_side_search_past_its_time_limit_says_so(server, monk
 
 def test_joins_lab_a_visual_similarity_service_that_answers_unavailable_says_so(server, monkeypatch):  # noqa: F811
     """The availability probe answering False (a real answer, not an interruption)
-    must still disable the switch and say "unavailable" (round-2 advice: reading
+    must still disable the switch and say "unavailable" (reading
     the probe with ``if not available`` instead of ``is None`` passed every test)."""
     from nicegui import ui
 
@@ -1071,7 +1071,7 @@ def test_puzzle_a_deletion_that_removes_nothing_never_says_deleted(monkeypatch, 
 def test_puzzle_a_published_join_whose_delete_removes_nothing_shows_it_unpublished(monkeypatch, tmp_path):
     """Delete unpublishes first, then deletes the saved copy. When that delete removed
     nothing, the open join stayed marked published with a green Publish button,
-    though its public copy was gone (Codex on PR #421)."""
+    though its public copy was gone."""
     from nicegui import ui
     from nicegui.testing.user_interaction import UserInteraction
 
@@ -1246,7 +1246,7 @@ def test_review_a_submission_with_no_answer_never_says_sent(server, monkeypatch)
     assert review.review_text('unavailable', 'en') in shown['messages'], shown['messages']
 
 
-# --- the filter selects (Codex question 3) -----------------------------------------------
+# --- the filter selects -----------------------------------------------
 
 def test_an_author_list_refresh_with_no_answer_stops_saying_loading(page, monkeypatch):  # noqa: F811
     """A domain change reloads the author list with the select marked 'loading'.
@@ -1279,7 +1279,7 @@ def test_an_author_list_refresh_with_no_answer_stops_saying_loading(page, monkey
 @pytest.mark.parametrize('disrupt', ['clear all', 'new search'])
 def test_back_to_previous_step_whose_replay_fails_runs_nothing_for_a_changed_chain(
         page, monkeypatch, disrupt):  # noqa: F811
-    """Codex round 3: the replay behind "Back to previous step" can fail (a time
+    """The replay behind "Back to previous step" can fail (a time
     limit, a worker error). When the visitor has meanwhile pressed Clear all or
     started another search, the failure path must not switch refinement back on
     and search within the old chain's manuscripts."""
@@ -1337,7 +1337,7 @@ def test_back_to_previous_step_whose_replay_fails_runs_nothing_for_a_changed_cha
 
 
 def test_back_to_previous_step_with_its_chain_unchanged_searches_once_within_it(page, monkeypatch):  # noqa: F811
-    """The positive case next to the ones above (Codex round 4): with nothing
+    """The positive case next to the ones above: with nothing
     changed meanwhile, "Back to previous step" replays the remaining chain and then
     runs the last step's search once, within the replayed manuscripts."""
     from nicegui import ui

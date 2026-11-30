@@ -89,7 +89,7 @@ def test_local_pattern_is_local_only():
 @pytest.mark.parametrize('n, label', [
     (0, '0 MB'),
     (1, '1 MB'),
-    (282_694_858, '283 MB'),       # the owner's library; it read "0 GB"
+    (282_694_858, '283 MB'),       # a real library; it read "0 GB"
     (999_400_000, '999 MB'),
     (999_600_000, '1.0 GB'),       # never "1000 MB"
     (11_000_000_000, '11.0 GB'),
@@ -395,7 +395,7 @@ def test_local_slot_searches_through_the_router(slots, local_db, tmp_path):
     assert all(r['src_lbl'] == 'LOCAL' for r in rows)
     # A pre-search restriction is a set of Genizah ids and applies to
     # Genizah rows only: My Library rows always show, as in chunk search
-    # (owner, 2026-10-16) -- not "every My Library row hidden".
+    # (not "every My Library row hidden".
     restricted = router.search_composition_logic(
         PSALM, corpus_scope='local', restrict_sys_ids={SYS_G})
     assert {r['raw_header'] for r in
@@ -516,7 +516,7 @@ def test_the_my_library_build_worker_turns_hygiene_off(monkeypatch, tmp_path):
 @pytest.mark.parametrize('change_mid_build', [False, True])
 def test_a_library_change_during_the_build_reads_stale_after_it(
         slots, local_db, tmp_path, monkeypatch, change_mid_build):
-    """Codex, PR #397 (P1): a scan that changes My Library during a build
+    """A scan that changes My Library during a build
     does not discard the build (by design; see `LocalPassageBuildThread.
     run`), so the index it installs must read STALE -- that is what puts up
     the rebuild notice the window shows after every build end."""
@@ -580,7 +580,7 @@ def test_a_snapshot_keeps_seeing_the_library_as_it_was(local_db, tmp_path):
 
 def test_a_reindex_during_the_build_cannot_leave_a_partial_index_reading_fresh(
         slots, local_db, tmp_path, monkeypatch):
-    """Codex, PR #399 (P1): Re-index All marks every file pending and later
+    """Re-index All marks every file pending and later
     restores it unchanged. Landing between the build's signature and its
     reading of the records, it left a build that read the library apart
     indexing nothing while recording the unchanged signature -- FRESH. The
@@ -756,7 +756,7 @@ def test_router_sends_conditions_to_the_genizah_index(monkeypatch):
 @pytest.mark.parametrize('bucket', ['main', 'filtered'])
 def test_all_scope_caps_the_merged_list_once(
         monkeypatch, n_genizah, n_local, render_cap, kept, truncated, bucket):
-    """Codex, PR #397 (P2, two rounds): each index caps its own list at 200
+    """Each index caps its own list at 200
     manuscripts, so the All scope merged up to 400 and reported nothing
     truncated. The merged list is capped once more, keeping the best-scored
     manuscripts, and either bucket overflowing sets the flag -- filtered rows

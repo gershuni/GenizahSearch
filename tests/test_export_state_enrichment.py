@@ -1,4 +1,4 @@
-"""Phase 94 EXPORT-META-06: enrichment kwargs on set_search_export +
+"""Enrichment kwargs on set_search_export +
 update_search_export_enrichment behavior.
 
 Covers:
@@ -6,7 +6,7 @@ Covers:
     printed_ids, result_domains) and casts sets to sorted lists for
     JSON-safety inside safe_storage.
   - update_search_export_enrichment patches only the specified fields,
-    preserving Phase 88 D-11 (isinstance guard) + D-12 (copy-on-update)
+    preserving the isinstance guard + copy-on-update
     invariants.
   - Backward-compat: omitting the new kwargs yields stored payload with
     empty defaults ([], [], {}).
@@ -123,7 +123,7 @@ def test_update_enrichment_can_clear_via_empty(stub_storage):
 
 
 def test_session_isolation_across_two_stubs(monkeypatch):
-    """Replicates Phase 88 instance-isolated SimpleNamespace cross-session test."""
+    """Replicates the instance-isolated SimpleNamespace cross-session test."""
     from web.export_state import set_search_export, get_search_export
 
     # Session A

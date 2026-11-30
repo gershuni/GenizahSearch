@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Judeo-Arabic words read as Arabic, and the keys the Arabic dictionary sidecar is built on.
 
-docs/plans/ARABIC_DICTIONARY_LAYER_PLAN.md (§3, §4) is the reasoning; this module is the
+The reasoning is below; this module is the
 one copy of it. ``scripts/build_arabic_sidecar.py`` keys the sidecar's tables by these
 functions, ``scripts/verify_arabic_sidecar.py`` recomputes every key with them, and
 ``scripts/measure_arabic_readings.py`` measured them against the PGP editions. Stdlib only:
@@ -35,7 +35,7 @@ from shared.blau_normalize import QUOTE_MARKS, fold_finals
 NORMALIZER_VERSION = 1
 
 #: Each Hebrew letter (finals folded) -> the Arabic letters it may stand for, the plain
-#: reading first. Measured on Blau's own one-word spellings (plan §3): ג 151 غ / 3 ج and
+#: reading first. Measured on Blau's own one-word spellings: ג 151 غ / 3 ج and
 #: ג̇ 404 ج; ד 647 د / 2 ذ and ד̇ 125 ذ; and so on.
 LETTERS = {
     "א": ("ا",), "ב": ("ب",), "ג": ("غ", "ج"), "ד": ("د", "ذ"), "ה": ("ه",), "ו": ("و",), "ז": ("ز",),
@@ -86,7 +86,7 @@ def readings(word: str, plural_alif: bool = False) -> list[str]:
     """Every Arabic skeleton a Judeo-Arabic word may be, plain letters first, the last
     letter varying fastest; at most ``MAX_READINGS``.
 
-    ``plural_alif`` (the plan's method v2 and later): Judeo-Arabic mostly omits the
+    ``plural_alif`` (method v2 and later): Judeo-Arabic mostly omits the
     silent alif after the plural -ū, so a word ending in ו is also read with it."""
     base = _readings(word)
     letters = ja_letters(word)

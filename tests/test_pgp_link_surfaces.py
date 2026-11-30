@@ -31,7 +31,7 @@ from genizah_app import GenizahGUI
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed
 # non-GUI run segfaults after thousands of NiceGUI/asyncio tests share the
-# process (2026-08-21).
+# process.
 
 
 _APP = QApplication.instance() or QApplication([])
@@ -94,7 +94,7 @@ def pgp_urls_fn(tmp_path):
 
 
 def test_candidates_keep_their_null_urls_for_the_page_selection(pgp_urls_fn):
-    """Codex P2, PR #334 -- filtering here hid a candidate from page selection.
+    """Filtering here hid a candidate from page selection.
 
     A recto document with no url and a verso document with one: drop the recto
     candidate and the recto ROW falls back to the verso document. The honest
@@ -555,7 +555,7 @@ def test_browse_pgp_button_is_added_to_the_toolbar_row():
 def test_result_dialog_adds_both_pgp_buttons_to_their_rows():
     src = _read("desktop/result_dialog.py")
     # The info row wraps (FlowWidget) and the compact twins share an overflow row
-    # since the high-zoom layout work (2026-09-24).
+    # since the high-zoom layout work.
     assert "self.btn_rd_pgp, self.lbl_info" in src and "self.info_flow.add_widget(_w)" in src
     assert "self.compact_actions.add(self.btn_compact_pgp" in src
 
@@ -653,7 +653,7 @@ def test_result_dialog_local_page_drops_the_stale_link():
 # 8. A row that names its OWN PGP document links to that document
 # ---------------------------------------------------------------------------
 #
-# Codex P2 on PR #334. A PGP-tag hit stands for one specific tagged document --
+# A PGP-tag hit stands for one specific tagged document --
 # the snippet IS that document's transcription -- and 1,845 of 34,171 linked
 # manuscripts have more than one PGP document (one has 104). Resolving those
 # rows through the per-manuscript map sends them all to the lowest pgpid,
@@ -754,7 +754,7 @@ def test_the_tag_path_resolves_urls_by_pgpid_not_by_sys_id():
 # 9. An ordinary row resolves by its PAGE
 # ---------------------------------------------------------------------------
 #
-# Codex P2, round 3. 144 manuscripts in the live sidecar have both a
+# 144 manuscripts in the live sidecar have both a
 # recto-tagged and a verso-tagged PGP document, and the lowest pgpid is not
 # reliably the recto -- so "one url per manuscript" sent verso hits to the
 # recto document, disagreeing with the reading dialog opened from that very row.

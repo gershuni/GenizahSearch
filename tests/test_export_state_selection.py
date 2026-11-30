@@ -1,29 +1,28 @@
 """
-Phase 77 Plan 06 -- gap-closure regression tests.
+Gap-closure regression tests.
 
 Covers:
-  Gap #1 (UAT test 8): _reset_search clears the export payload so
+  - _reset_search clears the export payload so
                        post-reset exports return 400.
-  Gap #2 (UAT test 9): exports honor session_payload['selected_uids']:
+  - exports honor session_payload['selected_uids']:
                        - None  -> full set
                        - list  -> uid-filtered subset
                        - []    -> defensive -- treated as None
                        Filename gets '-selected-N' suffix when filtered.
 
-Updated 2026-05-13 (Phase 88 D-02): tests now monkeypatch
+Tests monkeypatch
 ``web.safe_storage.app`` to a stub whose ``storage.user`` is a plain
-dict. The pre-Phase-88 state-proxy wrapper and the in-process test
-backend shim are deleted; tests call
+dict, and call
 ``export_state.set_search_export(...)`` and
 ``export_state.update_search_export_selection(...)`` directly.
 
-Per Phase 88 Refinement 6 (Codex review): the stub uses
+The stub uses
 ``SimpleNamespace(storage=SimpleNamespace(user=...))`` for
 instance-isolated state -- no class-level ``_StubApp.storage.user``
 shared across tests.
 
 Builds a bare FastAPI app per fixture (mirrors test_api_export_json.py
-HIGH-08 pattern) so handler logic can be exercised without NiceGUI.
+pattern) so handler logic can be exercised without NiceGUI.
 """
 import pytest
 from types import SimpleNamespace
@@ -35,7 +34,7 @@ from fastapi.testclient import TestClient
 def _make_stub(initial_storage: dict):
     """Instance-isolated stub mirroring app.storage.user surface.
 
-    Per Phase 88 review (Codex LOW, Refinement 6): each invocation returns
+    Each invocation returns
     a fresh SimpleNamespace tree -- no class-level state shared across tests.
     """
     return SimpleNamespace(storage=SimpleNamespace(user=initial_storage))
@@ -43,9 +42,9 @@ def _make_stub(initial_storage: dict):
 
 @pytest.fixture(scope='module')
 def bare_app_with_routes():
-    """Build a bare FastAPI app and register Phase 77 routes onto it.
+    """Build a bare FastAPI app and register the routes onto it.
 
-    Per HIGH-08 commentary in tests/test_api_export_json.py:
+    As in tests/test_api_export_json.py:
     init_api_routes(app_override=bare) is idempotent and safe to call
     multiple times across the test session because each call targets
     the bare-app passed in (not nicegui.app).
@@ -122,7 +121,7 @@ def session_with_5_results(mock_meta_mgr, monkeypatch):
     state.meta_mgr = saved_meta
 
 
-# --- Gap #2 tests: selection filtering ----------------------------------
+# --- Selection filtering tests ----------------------------------
 
 def test_export_json_no_selection_returns_full_set(client, session_with_5_results):
     # Already None from fixture; no extra setup needed.
@@ -191,8 +190,7 @@ def test_export_excel_of_a_cut_off_list_counts_it_as_n_plus(client, session_with
     """A list the search cut off (its candidate limit, Stop, or the website's time
     limit) is exported as it is shown: the workbook's Result count says "N+". The
     route passes that on from the session's 'results-cut-off' warning; a selection
-    is counted as selected (review round 2, 2026-10-07: only the export service
-    was tested)."""
+    is counted as selected."""
     import io
 
     from openpyxl import load_workbook
@@ -217,14 +215,13 @@ def test_export_excel_of_a_cut_off_list_counts_it_as_n_plus(client, session_with
     assert result_count() == 2
 
 
-# --- Gap #1 test: reset clears per-session payload ----------------------
+# --- Reset clears per-session payload ----------------------
 
 def test_reset_clears_per_session_payload_then_export_returns_400(client, session_with_5_results):
     """Per-session payload clear (via clear_search_export) gates the export
-    handler. Plan 06 Gap #1 fix + 2026-05-12 cross-user fix.
+    handler.
 
-    Pre-Phase-88 this test also asserted legacy ``state.*`` field clears
-    propagated; Phase 88 deletes those fields (Plan 88-03). The handler
+    The handler
     only reads through ``web.export_state``, so the per-session clear is
     the only thing that matters.
     """
@@ -233,7 +230,7 @@ def test_reset_clears_per_session_payload_then_export_returns_400(client, sessio
     payload = export_state.get_search_export()
     assert payload is not None and len(payload['results']) == 5
 
-    # The clear the post-Plan-88-01 _reset_search executes:
+    # The clear _reset_search executes:
     export_state.clear_search_export()
 
     # And the export handler now returns 400 cleanly:
@@ -242,10 +239,10 @@ def test_reset_clears_per_session_payload_then_export_returns_400(client, sessio
     assert b'No results to export' in r.content
 
 
-# --- Refinement 4 (Codex review): getter isinstance guard --------------
+# --- getter isinstance guard --------------
 
 def test_getters_return_none_on_poisoned_payload(monkeypatch):
-    """Phase 88 D-11 extension (Refinement 4 -- Codex review): get_search_export
+    """get_search_export
     and get_parallels_export must return None when storage holds a non-dict at
     the key. Callers in web/api.py do ``payload.get('results')`` which would
     crash TypeError on a non-dict payload; the isinstance guard makes the

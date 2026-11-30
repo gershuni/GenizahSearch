@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The shelf picker's shared part of round 3 (2026-11-21): the
+"""The shelf picker's shared part: the
 breadcrumb's arrow, the library codes in the library filter, the title in a shelfmark's tooltip and
 the details pane's contents. On the fixture tree of tests/shelfmark_tree_fixture.py."""
 from __future__ import annotations

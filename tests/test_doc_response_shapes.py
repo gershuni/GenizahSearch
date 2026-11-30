@@ -6,7 +6,7 @@ Why a gate needs its own tests: the first version of this helper selected "the
 response example" as `blocks[-1]`, the last fenced json block in a subsection.
 That is a positional guess, not a check. It happened to be right for all three
 Quick Start sections, so every test passed and the gate looked sound -- while a
-Codex reviewer pointed out that a second example, or a trailing request body,
+reviewer pointed out that a second example, or a trailing request body,
 would silently redirect the comparison or defeat it entirely. A gate that can
 quietly stop checking is worse than no gate, because the green build is then
 evidence for a claim nobody is testing.
@@ -19,7 +19,7 @@ So these tests pin the two properties that matter:
      document, so adding an unchecked example reddens the build.
 
 The real document is never mutated here: the helper's path is monkeypatched to
-a temp file. (An earlier round of this work rewrote docs/SEARCH_API.md through
+a temp file. (An earlier edit rewrote docs/SEARCH_API.md through
 Path.read_text/write_text and silently converted 1,264 CRLF lines to LF.)
 """
 from __future__ import annotations
@@ -39,7 +39,7 @@ from tests import doc_response_shapes as drs
 def test_every_json_block_is_checked_or_named_exempt():
     """Adding a response example nobody checks must redden the build.
 
-    This is the assertion that would have caught the 2026-09-08 round-2
+    This is the assertion that would have caught the earlier
     defects: five response examples existed, three were checked, and the two
     (later four) unchecked ones documented shapes the serializers have never
     emitted.
@@ -339,7 +339,7 @@ def test_no_documented_key_contains_a_dot():
     `key_paths` joins nesting with '.', so a hypothetical literal key
     `"a.b": 1` would render as the path `a.b` and be indistinguishable from
     `{"a": {"b": 1}}` -- one could satisfy the gate in place of the other, in
-    either direction. Codex raised this against the helper; it is latent rather
+    either direction. This is latent rather
     than live (no example has such a key today, and none of these serializers
     produces one), so the honest fix is this assertion rather than machinery to
     disambiguate a case that does not exist. If a serializer ever does emit a

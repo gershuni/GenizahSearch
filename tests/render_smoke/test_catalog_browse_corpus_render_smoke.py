@@ -1,6 +1,5 @@
-"""/catalog-browse over the whole corpus (PR 1a of
-docs/plans/CATALOGUE_CRITERIA_PLAN.md): the page hands the metadata manager's
-corpus list to the service (D16), marks a manuscript with no catalogue record,
+"""/catalog-browse over the whole corpus: the page hands the metadata manager's
+corpus list to the service, marks a manuscript with no catalogue record,
 and shows an error -- not "no manuscripts match" -- when the list cannot be
 read (rule 9)."""
 

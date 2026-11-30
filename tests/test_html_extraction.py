@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 Wave C — F-01 HTML extraction tests.
+"""HTML extraction tests.
 
 Tests:
 - test_semantic_chunking_at_h1_h2: 5 h2 + 30 paragraphs -> 5 chunks with '§' locators
@@ -67,7 +67,7 @@ def test_fallback_to_20_paragraph_chunks(tmp_path):
 
 
 def test_rtl_logical_order_preserved(tmp_path):
-    """Hebrew logical-order text must survive extraction unchanged (F-06).
+    """Hebrew logical-order text must survive extraction unchanged.
 
     The string 'שלום עולם' in the HTML must appear character-for-character
     in the extracted text. The reversed string must NOT appear.
@@ -125,7 +125,7 @@ def test_encoding_chain(tmp_path):
 
 
 def test_semicolonless_nbsp_entity_decoded(tmp_path):
-    """v7.16 BUG-1: `&nbsp` WITHOUT a trailing semicolon (common in hand-authored
+    """`&nbsp` WITHOUT a trailing semicolon (common in hand-authored
     Hebrew transcription files) must NOT survive as the literal text '&nbsp'.
 
     libxml2's HTML parser does not decode entity refs lacking a ';', so the

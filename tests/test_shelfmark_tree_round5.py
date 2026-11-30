@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The shared parts of the shelf picker's round 5: the extra large size, the details pane's kept
+"""The shared parts of the shelf picker: the extra large size, the details pane's kept
 choice, and a manuscript's images at a width (both apps)."""
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def test_an_image_is_found_in_the_list_by_its_nli_id_whatever_its_width():
 
 
 def test_a_microfilm_opens_on_its_middle_image_past_the_start_target_and_the_card():
-    # owner, 2026-11-25: the National Library of Russia's images begin with a START frame and a card
+    # The National Library of Russia's images begin with a START frame and a card
     from shared.shelfmark_tree_details import opening_image
     assert opening_image('RNL', 29) == 14 and opening_image('rnl ', 29) == 14
     assert opening_image('RNL', 3) == 2 and opening_image('RNL', 4) == 2 and opening_image('RNL', 5) == 2

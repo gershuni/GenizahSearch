@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Whether the website serves the catalogue text search (docs/plans/CATALOGUE_TEXT_SEARCH_PLAN.md
-§4.5), and its startup hook.
+"""Whether the website serves the catalogue text search, and its startup hook.
 
 Fail-closed, per decision 0004: the ``CATALOG_TEXT_SEARCH_ENABLED`` flag AND a sidecar that
 ``shared/catalog_text_service.py`` opened and checked. The file is opened once, at startup, off
@@ -16,7 +15,7 @@ from shared.catalog_text_rows import CATALOG_NEAR_TOOLTIP, CATALOG_TRANSLATIONS_
 
 #: How many of the near spellings a search added the line under the count names.
 CATALOG_NEAR_FORMS_SHOWN = 8
-#: The search page's modes that show the Fuzzy search (near spellings) switch (plan §4.7). Title
+#: The search page's modes that show the Fuzzy search (near spellings) switch. Title
 #: mode has it whether or not the catalogue text search is served: it reads the titles only.
 NEAR_SPELLINGS_MODES = frozenset({'Catalog', 'Title'})
 

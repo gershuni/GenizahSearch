@@ -2,7 +2,7 @@
 """Several at once from the shelf on the desktop (the desktop half of the web's #71): the Reading
 Desk (the desk toolbar's shelf button; Browse reaches the same choice through its picker's switch,
 tests/test_shelf_picker_desktop_browse_switch.py), the Fragment
-Puzzle's shelf button and the Lists tab's "Add from the shelf" (D8), each through the one picker's
+Puzzle's shelf button and the Lists tab's "Add from the shelf", each through the one picker's
 multiple-choice mode (desktop/widgets/shelfmark_tree_picker.py::pick_several_from_shelf).
 
 The call sites; the cap with the rest kept; the desk's batch (one render, one source worker, no
@@ -320,7 +320,7 @@ def test_no_source_result_is_lost_when_adds_overlap_and_the_exit_retires_them(ap
 
 
 def test_the_desk_worker_s_results_are_not_its_thread_s_end():
-    # Codex: ReadingDeskWorker.finished carried the results and shadowed QThread.finished, so
+    # ReadingDeskWorker.finished carried the results and shadowed QThread.finished, so
     # _keep_until_finished let the worker go before its thread had ended
     from PyQt6.QtCore import QThread
     from desktop.gui_threads import ReadingDeskWorker
@@ -365,7 +365,7 @@ def test_a_fragment_is_taken_only_once_its_image_is_on_the_canvas(puzzle, svc):
 
 
 def test_bytes_that_are_not_an_image_put_nothing_on_the_canvas(puzzle, svc):
-    # Codex #74 round 1: a "loaded" image that was not one left a null-pixmap item in the scene, and
+    # A "loaded" image that was not one left a null-pixmap item in the scene, and
     # the next confirm took the fragment as already on the canvas
     sids = _many(svc, 1)
     store = _store_with(svc, "puzzle", sids)
@@ -389,7 +389,7 @@ def test_bytes_that_are_not_an_image_put_nothing_on_the_canvas(puzzle, svc):
 
 
 def test_a_replaced_canvas_does_not_keep_the_picker_waiting(puzzle, svc, monkeypatch):
-    # Codex #74 round 1: waits sent to the old canvas blocked the picker on the new one for 30 s
+    # Waits sent to the old canvas blocked the picker on the new one for 30 s
     opened = []
     monkeypatch.setattr(shelf_picker, "pick_several_from_shelf", lambda *a, **k: opened.append(k))
     sids = _many(svc, 1)
@@ -405,7 +405,7 @@ def test_a_replaced_canvas_does_not_keep_the_picker_waiting(puzzle, svc, monkeyp
 
 
 def test_a_stale_failure_of_a_replaced_canvas_leaves_the_new_canvas_s_wait(puzzle, svc):
-    # Codex #74 round 2: the old canvas's folio lookup failed after the canvas was replaced and the
+    # The old canvas's folio lookup failed after the canvas was replaced and the
     # same manuscript sent again; the failure removed the new wait, so its landing took nothing
     sids = _many(svc, 1)
     sid = sids[0]
@@ -604,7 +604,7 @@ def test_a_list_save_that_failed_takes_nothing_and_a_retry_saves(app, svc, lists
                         lambda *a, **k: (_ for _ in ()).throw(OSError("full")) if broken["on"] else real_write(*a, **k))
     assert host._lists_take_from_shelf(_entries(svc, sids), lists.list_id) == []
     assert host.status_label.text() == "The list could not be saved." and host.refreshed == 0
-    assert host.uploads == 0                                                   # nothing written: no upload (Codex #74)
+    assert host.uploads == 0                                                   # nothing written: no upload
     broken["on"] = False
     assert host._lists_take_from_shelf(_entries(svc, sids), lists.list_id) == sids       # all held in memory: saved now
     assert host.uploads == 1                                                   # the saved retry: exactly one
@@ -622,7 +622,7 @@ def _breakable_writes(lists, monkeypatch):
 
 
 def test_a_failed_add_is_rolled_back_so_the_retry_writes_the_choice_as_it_is_then(app, svc, lists, monkeypatch):
-    # Codex on a65dfe5: the failed try's manuscripts stayed in memory, and a retry after the reader
+    # The failed try's manuscripts stayed in memory, and a retry after the reader
     # changed the choice wrote them too
     a, b, c = _many(svc, 3)
     host = _Lists(app, lists.mgr, lists.list_id)
@@ -731,7 +731,7 @@ def _untick_in_dialog(svc, store, purpose, limit, sids):
 
 
 def test_an_untick_always_passes_on_a_desk_over_its_limit(app, svc):
-    # #80, Codex: an untick passes before anything is counted
+    # An untick passes before anything is counted
     sids = _many(svc, 35)
     desk = _Desk(app, active=True, on_desk=sids[2:35])                       # 33 held: over 30
     store = _store_with(svc, "reading_desk", sids[:2])
@@ -754,7 +754,7 @@ def test_an_untick_always_passes_on_a_full_puzzle(puzzle, svc):
 
 
 def test_the_desk_fetches_unknown_image_lists_before_the_room_is_checked(app, svc):
-    # Codex #84: a manuscript not fetched yet counts 2, then the desk draws every image it fetches;
+    # A manuscript not fetched yet counts 2, then the desk draws every image it fetches;
     # the confirm fetches them first, so what has too many images stays chosen
     sids = _many(svc, 3)
     desk = _Desk(app, active=True, on_desk=[sids[0]])
@@ -787,7 +787,7 @@ def _stale_when_marked(monkeypatch, predicate):
 
 @pytest.mark.parametrize("predicate", _STALE_TESTS)
 def test_a_stale_image_list_is_fetched_again_before_the_room_is_checked(app, svc, monkeypatch, predicate):
-    # Codex #84: an entry holding images but due a refresh was taken as known, so its short list passed
+    # An entry holding images but due a refresh was taken as known, so its short list passed
     # the 1,000-page check and the desk, refreshing it right after the add, went past the limit
     _stale_when_marked(monkeypatch, predicate)
     sids = _many(svc, 3)
@@ -836,7 +836,7 @@ def test_the_desk_fetches_again_exactly_what_the_confirm_counts_as_not_known(app
 
 
 def test_a_batch_queued_for_the_puzzle_is_dropped_when_the_canvas_is_replaced(puzzle, svc, monkeypatch):
-    # Codex #87: Add to Puzzle while an earlier batch loads queues the new one; a new puzzle (or another
+    # Add to Puzzle while an earlier batch loads queues the new one; a new puzzle (or another
     # join opened) meanwhile must not receive it, nor autosave it into an unrelated join
     sids = _many(svc, 2)
     win = puzzle.win

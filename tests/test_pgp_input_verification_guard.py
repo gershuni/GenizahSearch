@@ -306,7 +306,7 @@ def test_two_missing_commits_are_not_a_match(tmp_path):
 
 def test_an_input_edited_while_the_derivation_ran_cannot_verify_clean(exporter, tmp_path,
                                                                      monkeypatch):
-    """gpt-6-astra, round 5: the fingerprints were taken AFTER the derivation read the
+    """The fingerprints were taken AFTER the derivation read the
     files. Editing libraries.csv between the read and the stamp produced output from the
     old mapping stamped with the new file's hash -- and it verified clean. Fingerprinted
     before the read, the same edit leaves the file on disk disagreeing with the stamp."""
@@ -331,7 +331,7 @@ def test_an_input_edited_while_the_derivation_ran_cannot_verify_clean(exporter, 
 
 def test_the_stamp_describes_exactly_the_bytes_the_derivation_parsed(exporter, tmp_path,
                                                                     monkeypatch):
-    """gpt-6-astra, round 6: fingerprinting BEFORE the read still left a window --
+    """Fingerprinting BEFORE the read still left a window --
     fingerprint A, swap in B, let the loader open() B, restore A: output from B, stamp for
     A, verification clean. The only closure is one read: the bytes that are hashed are the
     bytes that are parsed. This test captures what the parser received and compares it to
@@ -383,7 +383,7 @@ def test_the_bytes_loader_and_the_path_loader_agree(exporter, tmp_path):
 
 def test_the_bytes_loader_keeps_the_old_loaders_newline_tolerance(exporter):
     """The path loader used text-mode open(), which translates bare CR and CRLF to LF before
-    the csv module sees them. io.StringIO does not unless told (gpt-6-astra, round 7), and a
+    the csv module sees them. io.StringIO does not unless told, and a
     bare-CR file that used to parse raised csv.Error."""
     for raw in (b"id,x,call\r1,,T-S 12.123\r", b"id,x,call\r\n1,,T-S 12.123\r\n",
                 b"id,x,call\n1,,T-S 12.123\n"):
@@ -396,7 +396,7 @@ def test_the_bytes_loader_keeps_the_old_loaders_newline_tolerance(exporter):
 
 def test_the_derived_file_comes_from_the_verified_upstream_bytes(exporter, tmp_path,
                                                                  monkeypatch):
-    """Codex review 9: _require_verified_inputs() hashed documents.csv / footnotes.csv by
+    """_require_verified_inputs() hashed documents.csv / footnotes.csv by
     path and the loaders re-opened them -- the same swap-and-restore window as the mapping
     inputs. Now the bytes the verifier checks ARE the bytes the parsers receive. The
     path-based loaders are rigged to tamper the file on the way in, so any route that
@@ -460,7 +460,7 @@ def test_the_verifier_checks_the_bytes_it_is_handed_not_the_disk(tmp_path):
 
 
 def test_bytes_swapped_under_the_read_are_what_gets_verified(exporter, tmp_path, monkeypatch):
-    """The race Codex named, from the other side: the file is swapped when the derivation
+    """The race, from the other side: the file is swapped when the derivation
     READS it and restored before anything looks at the disk again. The verifier must be
     handed the bytes that were read -- a verifier that re-reads the (restored) disk passes,
     and the swapped content is derived under a clean stamp."""
@@ -485,7 +485,7 @@ def test_bytes_swapped_under_the_read_are_what_gets_verified(exporter, tmp_path,
 
 def test_the_stamp_carries_the_commit_of_the_manifest_that_verified_the_inputs(
         exporter, tmp_path, monkeypatch):
-    """Codex review 10: the stamp writer re-opened upstream_provenance.json. A fetch that
+    """The stamp writer re-opened upstream_provenance.json. A fetch that
     landed mid-derivation (here: the manifest is rewritten with commit B after the inputs
     verified as A) relabelled A-derived output as B, and B's checksums then verified the
     B inputs clean. The commit must come from the manifest bytes that did the verifying."""
@@ -543,7 +543,7 @@ def _deny_manifest(monkeypatch, exporter):
 
 
 def test_an_unreadable_manifest_is_a_problem_not_a_crash(exporter, tmp_path, monkeypatch):
-    """gpt-6-astra, pass 9 (P3): round 13 moved the manifest read out from under the
+    """A later change moved the manifest read out from under the
     verifier's try/except, so a PermissionError propagated before the derivation said
     anything. Without the override it must fail with a reason; with it, complete stamp-less."""
     pgp_data = fx.build_tree(tmp_path, derived=False)

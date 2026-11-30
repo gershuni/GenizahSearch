@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Result rows of the catalogue text search (docs/plans/CATALOGUE_TEXT_SEARCH_PLAN.md §4.3).
+"""Result rows of the catalogue text search.
 
 ``SearchEngine.execute_search`` in mode ``CATALOG_MODE`` answers with these rows, so the search
 page, the public API and the exports take a catalogue search like any other: one row per
@@ -51,7 +51,7 @@ AUTOMATIC_LABEL = "automatic translation"
 
 def catalog_options(options: Optional[dict]) -> dict:
     """The catalogue search's two switches from a request's options: ``include_translations``
-    (default on, plan D2) and ``near_spellings`` (default off, D8)."""
+    (default on) and ``near_spellings`` (default off)."""
     options = options or {}
     return {
         "include_translations": bool(options.get("include_translations", True)),
@@ -184,7 +184,7 @@ def near_forms_for_display(forms: Iterable[str]) -> list[str]:
 
 def _known(meta_mgr: Any, sys_id: str) -> bool:
     """False when the catalogue the app has loaded does not know ``sys_id`` (a manuscript dropped
-    since the file was built, plan §4.6); True while that catalogue is not loaded."""
+    since the file was built); True while that catalogue is not loaded."""
     bank = getattr(meta_mgr, "csv_bank", None)
     return not bank or sys_id in bank
 
@@ -215,7 +215,7 @@ def catalog_search_rows(query: str, options: Optional[dict], meta_mgr: Any,
 
     *ids_only* (a search-within completing its step): every match, uncut, as a light row -- the
     manuscript's id, as the text modes' id rows carry it -- with no card, record text or snippet,
-    so a broad word costs one row per manuscript and no more (Codex review of PR #47)."""
+    so a broad word costs one row per manuscript and no more."""
     from shared.catalog_text_service import get_catalog_text_service
 
     opts = catalog_options(options)

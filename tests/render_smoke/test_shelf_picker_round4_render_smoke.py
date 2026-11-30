@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The web shelf picker, round 4, on test pages in a NiceGUI User simulation with the fixture tree of
+"""The web shelf picker's details pane, on test pages in a NiceGUI User simulation with the fixture tree of
 tests/shelfmark_tree_fixture.py.
 
 * The pane is labelled fields: the shelfmark (and its other shelfmarks), the title, a box with every
@@ -8,7 +8,7 @@ tests/shelfmark_tree_fixture.py.
 * A join with a place on the shelf is a link: the dialog goes to that shelfmark, selects it and the
   pane shows it. Its box chooses it as its box in the list would, turning the multiple choice on in
   a picker that has it; unticked, it is no longer chosen. A partner with no id or no place is its
-  shelfmark alone. Ticking a join ticks the shelfmark the pane shows too (round 5, as on the desktop).
+  shelfmark alone. Ticking a join ticks the shelfmark the pane shows too (as on the desktop).
 * The rows' signs (PGP, a scholarly transcription, a join), read once off the loop: the rows are
   drawn without them, then again with them; the tooltip names them.
 """
@@ -397,7 +397,7 @@ def _bar(user):
 # module, this one was loaded a second time under another name, and that copy's pages took the place of
 # these (its service closed), failing every test here after it in the same run.
 def test_a_join_followed_with_the_pane_open_keeps_it_open(tmp_path, monkeypatch):
-    """Codex on #106: a join's partner outside the view is reached by drawing the dialog anew, which
+    """A join's partner outside the view is reached by drawing the dialog anew, which
     empties (and so folds) the pane on the way; the pane the reader had open stays open on the partner."""
     from web.components import shelfmark_tree_picker as picker
     monkeypatch.setattr(picker, 'item_details', _details_of(JOINS))

@@ -3,7 +3,7 @@
 The catalogue's line and column counts are text (``catalog.NumRow`` /
 ``NumColumn``): ``13``, ``19-21``, ``22,25``, ``16–31``, ``8-9-12``,
 ``15 (-16)``, ``5-``. ``parse_number_text`` reads them into intervals by
-the owner's ruling D7 of docs/plans/CATALOGUE_CRITERIA_PLAN.md, and
+the rules below, and
 ``scripts/migrate_fjms_criteria.py`` stores the result in the sidecar's
 ``criteria_numbers`` table, so a search never parses text.
 

@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """The browse Word export must credit the transcription it actually exported.
 
-Owner, 2026-09-04: if the Word export carries the manuscript text, fix it too.
-It is — `export_browse_word` writes the transcription itself via
-`add_hebrew_paragraph`, on both the single-page and the all-pages path — so the
-condition is met and the credit has to follow the source.
+The Word export carries the manuscript text itself:
+`export_browse_word` writes the transcription itself via
+`add_hebrew_paragraph`, on both the single-page and the all-pages path — so
+the credit has to follow the source.
 
 THE TRAP THIS FILE EXISTS TO GUARD
 ----------------------------------
@@ -31,7 +31,7 @@ REPO = Path(__file__).resolve().parents[1]
 EXPORT_SERVICE = REPO / 'web' / 'export_service.py'
 BROWSE = REPO / 'web' / 'pages' / 'browse.py'
 
-#: ISO in (it crosses JSON session storage); the owner's format out.
+#: ISO in (it crosses JSON session storage); the display format out.
 DATE_ISO = '2026-09-04'
 DATE_SHOWN_EN = 'Sept. 4, 2026'
 DATE_SHOWN_HE = '4 בספטמבר, 2026'
@@ -178,7 +178,7 @@ def test_the_document_carries_the_full_author_list_EXACTLY_ONCE():
     This function printed the one-sentence citation and then every row of
     `credit.citation_lines`, on the explicit reasoning (its own comment) that
     the sentence abbreviated to "et al." and a document has room for the full
-    list. Since the owner's 2026-09-05 ruling the sentence IS the full list, so
+    list. Now the sentence IS the full list, so
     printing the rows unfiltered put the same seventeen names on one page twice,
     back to back -- the repetition the citation was collapsed into one
     sentence to fix.

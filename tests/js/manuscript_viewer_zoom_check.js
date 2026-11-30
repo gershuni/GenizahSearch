@@ -275,7 +275,7 @@ const checks = {
     async 'an image the server drew before hearing the latest level is not taken over'() {
         // The page was rebuilt (Show Metadata, Edit) right after a click: the
         // server drew the new image at the level it last heard, numbered
-        // behind this viewer's last report (Codex on #471).
+        // behind this viewer's last report.
         const page = makePage();
         page.viewer.zoomIn();
         assert.equal(page.viewer.reportSeq, 1);

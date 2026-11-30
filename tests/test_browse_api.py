@@ -1,31 +1,31 @@
 # -*- coding: utf-8 -*-
-"""Phase 79 Plan 04 -- Test surface for GET /api/browse.
+"""Test surface for GET /api/browse.
 
-Mirrors Phase 78's tests/test_search_api.py fixture pattern (TestClient against
+Mirrors tests/test_search_api.py fixture pattern (TestClient against
 a bare FastAPI app, per-test fresh idempotency marker, mock searcher + state for
 fast tests).
 
-Coverage scope (D-24 + cross-AI review reflected updates):
+Coverage scope:
   - Locator validation (8 tests): missing, conflicts, malformed uid, p_num bounds
   - Happy paths (4 tests): uid-only, p_num+volume_ie, p_num alone, fl_id
   - Enrichment failure modes (3 tests): timeout, exception, truncation
   - Rate-limit topology (2 tests): 429 envelope + independence from /api/search bucket
   - Mode gate (2 tests): disabled / localhost-only loopback success
   - Envelope shape (3 tests): error envelope shape, image picker per library, image.sources[] shape
-  - Cross-phase integrity (2 tests): real-HTTP round-trip [R-PR-06] + serializer-direct unit
-  - Real-core smoke (1 test, skipif) [R-PR-07]
+  - Cross-surface integrity (2 tests): real-HTTP round-trip + serializer-direct unit
+  - Real-core smoke (1 test, skipif)
   - Unit (3 tests): _parse_uid, _validate_locator/NormalizedLocator, decorator contract
 
-R-PR-01 (D-14 reopened): NO test asserts image.url == null on proxy failure or
+NO test asserts image.url == null on proxy failure or
 warnings: ['image_unavailable']. The replacement asserts image.url is emitted
 unconditionally even when the proxy is unreachable.
 
-R-PR-06: PRIMARY round-trip test does a real HTTP POST /api/search ->
+The PRIMARY round-trip test does a real HTTP POST /api/search ->
 GET /api/browse flow against TestClient. The serializer-direct shortcut is a
 SEPARATE secondary unit test, NOT a fallback inside the round-trip test.
 
-R-PR-07: at least one test exercises the REAL WebDataService core fetch shape
-(post-R-PR-02 fix path), not the fully-mocked enriched-dict shape.
+At least one test exercises the REAL WebDataService core fetch shape
+(post-fix path), not the fully-mocked enriched-dict shape.
 """
 
 from __future__ import annotations
@@ -83,7 +83,7 @@ def clean_env(monkeypatch):
 
 
 def _make_browse_page(**overrides) -> BrowsePage:
-    """Build a hydrated BrowsePage instance (post-R-PR-02 canonical shape)."""
+    """Build a hydrated BrowsePage instance (canonical shape)."""
     base = dict(
         uid='IE99_P3_FL12345',
         p_num=3,
@@ -113,7 +113,7 @@ def _make_browse_page(**overrides) -> BrowsePage:
 @pytest.fixture
 def mock_browse_page(monkeypatch):
     """Default: WebDataService returns a single multi-IE-but-1-volume page.
-    R-PR-02 / R-PR-07: real BrowsePage instances, not synthetic dicts.
+    Real BrowsePage instances, not synthetic dicts.
     """
     svc = get_service()
     page = _make_browse_page()
@@ -140,8 +140,8 @@ def enriched_sidecars(monkeypatch):
     the doc-shape gate (tests/doc_response_shapes.py::_unexpanded). So with
     silent sidecars the gate CANNOT see those three sub-objects at all.
 
-    That mattered: every key of all three was wrong in
-    docs/SEARCH_API.md until 2026-09-08 (`metadata.pgp` claimed `editions`
+    That mattered: every key of all three was once wrong in
+    docs/SEARCH_API.md (`metadata.pgp` claimed `editions`
     and `translations`, `metadata.fjms` claimed `catalog_records`/
     `free_descriptions`/`bibliography`, `metadata.nli` claimed
     `manifest_url`/`fl_index`) -- and a mutation test proved the gate stayed
@@ -172,11 +172,11 @@ def enriched_sidecars(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Route registration + decorator contract (R-PR-03)
+# Route registration + decorator contract
 # ---------------------------------------------------------------------------
 
 def test_init_search_api_registers_browse_endpoint(bare_app):
-    """Plan 03 Block C: GET /api/browse is registered on init_search_api."""
+    """GET /api/browse is registered on init_search_api."""
     paths = [getattr(r, 'path', None) for r in bare_app.routes]
     assert '/api/browse' in paths, f'expected /api/browse in routes; got {paths!r}'
     # Confirm GET method registered for it.
@@ -187,7 +187,7 @@ def test_init_search_api_registers_browse_endpoint(bare_app):
 
 
 def test_browse_endpoint_uses_wrap_endpoint_decorator():
-    """R-PR-03 contract test: @wrap_endpoint(endpoint_name='browse') applied."""
+    """Contract test: @wrap_endpoint(endpoint_name='browse') applied."""
     import web.search_api as sapi
     src = inspect.getsource(sapi.init_search_api)
     # The decorator must appear adjacent to async def browse_endpoint.
@@ -195,7 +195,7 @@ def test_browse_endpoint_uses_wrap_endpoint_decorator():
            '@wrap_endpoint(endpoint_name="browse")' in src, (
         'browse_endpoint must be decorated with '
         "@wrap_endpoint(endpoint_name='browse'); decorator string not found in "
-        'init_search_api source. R-PR-03 regression.'
+        'init_search_api source.'
     )
     # And make sure the decorator string sits before the def line.
     decorator_idx = src.find("@wrap_endpoint(endpoint_name='browse')")
@@ -231,8 +231,8 @@ def test_documented_browse_examples_match_a_real_response(
     does not return.
 
     The Quick Start example advertised a `manuscript{shelfmark,library_code}` /
-    `page{text,text_source,image_url}` nesting plus a `request` echo until
-    2026-09-08 -- none of which the endpoint has ever returned. The REFERENCE
+    `page{text,text_source,image_url}` nesting plus a `request` echo --
+    none of which the endpoint has ever returned. The REFERENCE
     example was worse and outlived that repair: flat `library_code`/
     `library_name` instead of `library:{code,name}`, and `metadata.pgp`,
     `metadata.fjms`, `metadata.nli` and `image.sources` each carrying an
@@ -258,11 +258,11 @@ def test_documented_browse_examples_match_a_real_response(
 
 
 def test_browse_uid_only_path_resolves(client, monkeypatch, silent_sidecars, clean_env):
-    """R-PR-04 contract test: uid-only path normalizes to {p_num, volume_ie, fl_id}
+    """Contract test: uid-only path normalizes to {p_num, volume_ie, fl_id}
     and passes the parsed components (NOT uid) to WebDataService.
 
     When uid carries an FL component, _fetch_core routes via
-    get_browse_page_by_fl (fl_id is the most specific pin). The R-PR-04
+    get_browse_page_by_fl (fl_id is the most specific pin). The
     contract is satisfied as long as the handler forwarded the parsed
     fl_id from the uid (rather than handing the raw uid string down)."""
     svc = get_service()
@@ -283,16 +283,16 @@ def test_browse_uid_only_path_resolves(client, monkeypatch, silent_sidecars, cle
     assert r.status_code == 200, r.text
     assert captured_args, 'no WebDataService browse method was called'
     call = captured_args[0]
-    # R-PR-04: handler must pass parsed components (fl_id='FL12345') derived
+    # Handler must pass parsed components (fl_id='FL12345') derived
     # from uid, NOT the raw uid string.
     if call['fn'] == 'get_browse_page_by_fl':
         assert call.get('fl_id') == 'FL12345', (
-            f"expected fl_id='FL12345' parsed from uid, got {call!r}. R-PR-04 regression."
+            f"expected fl_id='FL12345' parsed from uid, got {call!r}."
         )
         assert call.get('sys_id') == '99001'
     else:
         assert call.get('p_num') == 3, (
-            f'expected p_num=3 normalized from uid, got {call!r}. R-PR-04 regression.'
+            f'expected p_num=3 normalized from uid, got {call!r}.'
         )
         assert call.get('volume_ie') == 'IE99', (
             f"expected volume_ie='IE99' normalized from uid, got {call!r}"
@@ -486,7 +486,7 @@ def test_browse_manuscript_not_found_returns_404(
 def test_browse_uid_post_resolution_mismatch_returns_404(
     client, monkeypatch, silent_sidecars, clean_env,
 ):
-    """D-03b/R-03: resolved page.uid != requested uid -> 404."""
+    """Resolved page.uid != requested uid -> 404."""
     svc = get_service()
     page_with_different_uid = _make_browse_page(uid='IE100_P3_FL999')
     monkeypatch.setattr(svc, 'get_browse_page', lambda *a, **k: page_with_different_uid)
@@ -503,13 +503,13 @@ def test_browse_uid_post_resolution_mismatch_returns_404(
 
 
 # ---------------------------------------------------------------------------
-# Image picker (D-12, D-13) -- R-PR-01 reflected
+# Image picker
 # ---------------------------------------------------------------------------
 
 def test_browse_image_url_picker_per_library(
     client, monkeypatch, silent_sidecars, clean_env,
 ):
-    """image.url by shared/search_serializer.py::page_image_route (2026-11-28): NLI's route
+    """image.url by shared/search_serializer.py::page_image_route: NLI's route
     for the libraries it answered on the live site, Manchester's own for one volume, null
     where no route answered (Oxford's answered an HTML page; tests/test_api_page_image_route.py)."""
     svc = get_service()
@@ -540,10 +540,10 @@ def test_browse_image_url_picker_per_library(
 def test_browse_image_emitted_unconditionally(
     client, mock_browse_page, silent_sidecars, clean_env,
 ):
-    """R-PR-01 / D-14 reopened: no upstream probe and no image_unavailable warning.
+    """No upstream probe and no image_unavailable warning.
 
     image.url is emitted for a library whose route answers (a CUL page here) without
-    probing it. Since 2026-11-28 it is null where no route was seen to answer
+    probing it. It is null where no route was seen to answer
     (shared/search_serializer.py::page_image_route), rather than an address that fails.
     """
     r = client.get('/api/browse?sys_id=99001&p_num=3')
@@ -559,7 +559,7 @@ def test_browse_image_emitted_unconditionally(
     for w in warnings:
         s = str(w) if not isinstance(w, dict) else json.dumps(w)
         assert 'image_unavailable' not in s, (
-            f'image_unavailable warning leaked despite R-PR-01: {warnings!r}'
+            f'image_unavailable warning leaked: {warnings!r}'
         )
     # image.sources must be a list (may be empty per R-06; with a CUL page
     # that has a valid library-aware URL, sources contains the iiif_proxy entry).
@@ -569,7 +569,7 @@ def test_browse_image_emitted_unconditionally(
 def test_browse_image_sources_shape(
     client, monkeypatch, silent_sidecars, clean_env,
 ):
-    """Each entry in image.sources[] has keys per D-13 / R-05."""
+    """Each entry in image.sources[] has keys."""
     svc = get_service()
     page = _make_browse_page(
         cambridge_images=[
@@ -674,7 +674,7 @@ def test_browse_enrichment_timeout_warning(
 def test_browse_enrichment_exception_warning(
     client, monkeypatch, mock_browse_page, clean_env,
 ):
-    """R-PR-05 contract: inner sync helper raises -> enrichment_failed warning."""
+    """Contract: inner sync helper raises -> enrichment_failed warning."""
 
     def _boom(*a, **k):
         raise RuntimeError('boom')
@@ -763,7 +763,7 @@ def test_browse_rate_limit_returns_429_with_retry_after(
 def test_browse_rate_limit_independent_from_search(
     bare_app, mock_browse_page, silent_sidecars, monkeypatch,
 ):
-    """D-18: separate per-IP buckets per endpoint.
+    """Separate per-IP buckets per endpoint.
 
     Burst 31 requests on /api/browse exhausts that bucket; a follow-up
     POST /api/search MUST succeed (separate bucket).
@@ -802,7 +802,7 @@ def test_browse_rate_limit_independent_from_search(
             r = c.post('/api/search', json={'query': 'x', 'search_mode': 'exact'})
         assert r.status_code != 429, (
             f'search bucket was incorrectly exhausted by browse traffic '
-            f'(D-18 regression); got status {r.status_code} body={r.text[:200]!r}'
+            f'(regression); got status {r.status_code} body={r.text[:200]!r}'
         )
         # Should be a successful 200 (empty results from mocked searcher).
         assert r.status_code == 200, r.text
@@ -855,10 +855,10 @@ def test_browse_error_envelope_shape(client, mock_browse_page, clean_env):
 def test_browse_locator_round_trip_real_http(
     client, monkeypatch, silent_sidecars, clean_env,
 ):
-    """R-PR-06 PRIMARY round-trip test: real HTTP POST /api/search ->
+    """PRIMARY round-trip test: real HTTP POST /api/search ->
     GET /api/browse flow against TestClient.
 
-    No serializer-direct fallback inside this test. If the Phase 78 search
+    No serializer-direct fallback inside this test. If the search
     pipeline cannot be driven through TestClient with the synthetic result,
     the test FAILS -- the round-trip is the contract.
     """
@@ -953,7 +953,7 @@ def test_browse_locator_round_trip_real_http(
 def test_browse_locator_round_trip_serializer_unit(
     client, mock_browse_page, silent_sidecars, clean_env,
 ):
-    """R-PR-06 SECONDARY unit test: serializer-direct locator extraction.
+    """SECONDARY unit test: serializer-direct locator extraction.
 
     Constructs a synthetic search-serializer envelope via direct call;
     extracts a locator; uses it to GET /api/browse. This is preserved as a
@@ -995,12 +995,12 @@ def test_browse_locator_round_trip_serializer_unit(
 
 
 def test_browse_real_core_shape_smoke(real_web_state):
-    """R-PR-07 integration smoke test.
+    """Integration smoke test.
 
     Constructs a fresh FastAPI app + init_search_api. Does NOT mock
     WebDataService at all. Browses the first page of a real manuscript, one
     that is in the catalogue and has pages in the index. This is the test that
-    fails if R-PR-02 regresses (someone reverts _fetch_core to call the raw
+    fails if the fix regresses (someone reverts _fetch_core to call the raw
     core resolver and the resulting minimal-dict shape breaks serializer
     attribute access).
 
@@ -1047,7 +1047,7 @@ def test_parse_uid_unit():
 
 
 def test_validate_locator_returns_normalized_locator(clean_env):
-    """R-PR-04 unit test: _validate_locator returns NormalizedLocator with
+    """Unit test: _validate_locator returns NormalizedLocator with
     effective_* fields normalized from uid (when present)."""
     # uid path -- effective fields derived from parsing.
     req = BrowseRequest(sys_id='99001', uid='IE99_P3_FL12345')

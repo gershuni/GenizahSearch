@@ -1,14 +1,14 @@
-"""Phase 85 SYNTH-01 helper unit tests.
+"""Helper unit tests.
 
 Covers is_synthetic_sys_id, encode_inventory_sys_id, decode_inventory_id.
 Test fixtures imported from tests/fixtures/synthetic_fixtures.py and reused
-by Plans 02-05 to ensure consistent boundary cases across the phase.
+by other tests to ensure consistent boundary cases.
 
-REVIEWS-MODE NOTE: the positive ``is_synthetic_sys_id(990001234560000000) -> True``
-test (with int input) was INTENTIONALLY REMOVED per Codex MEDIUM-1. The helper
-internally tolerates int via str(s) coercion (migration safety) but D-01b
-discipline says string-only. The TestNoIntCoercion class is the affirmative
-D-01b enforcement — it walks first-party Python files and fails CI if any
+NOTE: the positive ``is_synthetic_sys_id(990001234560000000) -> True``
+test (with int input) is INTENTIONALLY ABSENT. The helper
+internally tolerates int via str(s) coercion (migration safety) but the
+discipline is string-only. The TestNoIntCoercion class is the affirmative
+enforcement — it walks first-party Python files and fails CI if any
 ``int(sys_id)`` pattern is found outside the helper module itself.
 """
 from __future__ import annotations
@@ -40,20 +40,20 @@ class TestIsSyntheticSysId:
 
     @pytest.mark.parametrize("sys_id, library_code, notes", REAL_ALMA_NEGATIVE_CASES)
     def test_real_alma_not_synthetic(self, sys_id, library_code, notes):
-        # D-01a invariant: real Alma rows MUST NOT classify synthetic.
+        # Invariant: real Alma rows MUST NOT classify synthetic.
         assert is_synthetic_sys_id(sys_id) is False, (
-            f"{sys_id} ({library_code}, {notes}) classified synthetic — D-01a collision violation"
+            f"{sys_id} ({library_code}, {notes}) classified synthetic — collision violation"
         )
 
     @pytest.mark.parametrize("bad_input, reason", D13_NORMALIZATION_NEGATIVES)
-    def test_d13_normalization_contract(self, bad_input, reason):
-        # D-13: helper accepts canonical all-digit form only.
+    def test_normalization_contract(self, bad_input, reason):
+        # The helper accepts canonical all-digit form only.
         assert is_synthetic_sys_id(bad_input) is False, (
             f"{bad_input!r} ({reason}) should reject"
         )
 
     # NOTE: positive int-input test (`is_synthetic_sys_id(990001234560000000) is True`)
-    # INTENTIONALLY ABSENT per Codex MEDIUM-1 review. See module docstring.
+    # INTENTIONALLY ABSENT. See module docstring.
     # The helper still tolerates int internally via `str(s)` coercion for migration
     # safety; that property is exercised indirectly via D13_NORMALIZATION_NEGATIVES
     # (which include None) and via the synthetic positives (which pass strings).
@@ -95,7 +95,7 @@ class TestEncodeInventorySysId:
             encode_inventory_sys_id(False)
 
     def test_encode_returns_string_never_int(self):
-        # D-01b: encode result is a string, always.
+        # Encode result is a string, always.
         result = encode_inventory_sys_id(123456)
         assert isinstance(result, str)
         assert not isinstance(result, int)
@@ -115,7 +115,7 @@ class TestDecodeInventoryId:
         assert decode_inventory_id(None) is None
 
     @pytest.mark.parametrize("bad_input, reason", D13_NORMALIZATION_NEGATIVES)
-    def test_decode_d13_negatives_return_none(self, bad_input, reason):
+    def test_decode_negatives_return_none(self, bad_input, reason):
         # decode never raises on non-synthetic input; returns None.
         assert decode_inventory_id(bad_input) is None, (
             f"{bad_input!r} ({reason}) should decode as None"
@@ -133,22 +133,22 @@ class TestRoundTrip:
 
 
 class TestRealAlmaCollisionNegative:
-    """D-01a invariant — collision check is the safety net.
+    """Collision check is the safety net.
 
-    These assertions MUST hold for the entire libraries.csv corpus. Plan 02
-    adds an export-time scan that re-uses is_synthetic_sys_id; failures here
+    These assertions MUST hold for the entire libraries.csv corpus. The export-time
+    scan re-uses is_synthetic_sys_id; failures here
     indicate the discriminator is broken.
     """
 
     @pytest.mark.parametrize("sys_id, library_code, notes", REAL_ALMA_NEGATIVE_CASES)
     def test_no_real_alma_classifies_synthetic(self, sys_id, library_code, notes):
         assert not is_synthetic_sys_id(sys_id), (
-            f"D-01a VIOLATION: real Alma {sys_id} ({library_code}) classified synthetic"
+            f"VIOLATION: real Alma {sys_id} ({library_code}) classified synthetic"
         )
 
 
 class TestNoIntCoercion:
-    """REVIEWS-MODE — D-01b drift guard (Codex MEDIUM-1 affirmative replacement).
+    """Drift guard against int coercion of sys_ids.
 
     Repo-grep that fails CI if any first-party Python file contains
     ``int(sys_id)``, ``int(raw_sys_id)``, or analogous coercion patterns
@@ -157,7 +157,7 @@ class TestNoIntCoercion:
     Allowlist:
       - shared/synthetic_sys_id.py (the documented ``int(str(sys_id)[2:12])`` slice)
       - tests/test_synthetic_sys_id.py (this file — references the pattern in regex)
-      - third-party packages, .git/, .planning/, _tmp/, build/
+      - third-party packages, .git/, hidden tool directories, _tmp/, build/
 
     Detection patterns (see PATTERN regex below):
       - ``int(sys_id)``
@@ -240,7 +240,7 @@ class TestNoIntCoercion:
                 if m:
                     violations.append(f"{rel}:{ln}: {line.strip()[:160]}")
         assert not violations, (
-            "D-01b VIOLATION: bare int(sys_id) coercion found outside the helper module.\n"
+            "VIOLATION: bare int(sys_id) coercion found outside the helper module.\n"
             "Use decode_inventory_id() from shared.synthetic_sys_id instead.\n"
             "Violations:\n  " + "\n  ".join(violations[:20])
         )

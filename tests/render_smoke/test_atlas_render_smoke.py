@@ -1,16 +1,14 @@
 # -*- coding: utf-8 -*-
 """Render-smoke test: NiceGUI User drives the live server-render path for /atlas.
 
-Phase 133, Plan 04 (ATLAS-01).
-
-Scope (deliberately narrow — MEDIUM-2)
+Scope (deliberately narrow)
 --------------------------------------
 This harness only asserts what a SERVER-SIDE render can prove:
 
   * with ``web.main.atlas_preview_available()`` mocked True (no real 2.9 GB DB
     or scp'd asset needed), ``/atlas`` renders the beta chrome (Beta badge +
     the standing honesty banner) and a ``#atlas-canvas`` element with RESERVED
-    dimensions (fixed 720px height, not just a max-height — CLS-safe, D-10);
+    dimensions (fixed 720px height, not just a max-height — CLS-safe);
   * EN and HE both render, with the correct text direction (RTL under HE);
   * the client-side decoder module is injected (``/static/js/atlas_decode.js``
     + the ``AtlasDecode.init`` bootstrap that fetches ``/atlas-data/manifest.json``).
@@ -18,7 +16,7 @@ This harness only asserts what a SERVER-SIDE render can prove:
 It does NOT (and must not) claim to exercise fetch/decode or any Canvas
 interaction — those run only in a real browser and are covered by the Node
 golden/DOM-XSS tests in ``tests/atlas_bake/test_atlas_golden_js.py`` plus the
-live UAT in plan 133-06.
+live browser checks.
 
 Harness shape mirrors ``test_joins_lab_render_smoke.py``: a NiceGUI ``User`` over
 ``httpx.ASGITransport(core.app)``, auto-tagged ``render_smoke`` by tests/conftest.py.
@@ -157,7 +155,7 @@ def test_atlas_renders_chrome_canvas_and_decoder_injection():
             "Atlas render FAIL: Beta badge label ('בטא') not found. "
             f"Labels: {labels[:20]}"
         )
-        # Standing honesty banner (D-15) — algorithmic-not-provenance disclaimer.
+        # Standing honesty banner — algorithmic-not-provenance disclaimer.
         assert any('אלגוריתמית' in t for t in labels), (
             "Atlas render FAIL: honesty banner text not found in any label."
         )
@@ -168,7 +166,7 @@ def test_atlas_renders_chrome_canvas_and_decoder_injection():
         # id, breaking the renderer's getElementById mount ("could not be loaded").
         # Asserting the element + id + native tag guards that at the render layer.
         #
-        # This stays the FLAT pixel reservation: the 2026-07-29 mobile scroll-trap
+        # This stays the FLAT pixel reservation: the mobile scroll-trap
         # fix caps the height on touch-primary devices through a stylesheet media
         # query, NOT by making this inline value viewport-relative (which also
         # shrank every desktop under 1200px tall). See

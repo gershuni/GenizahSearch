@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Headless tests for web/components/candidate_grid.py (Phase 117 CND-02).
+"""Headless tests for web/components/candidate_grid.py.
 
 Tests pure helper functions — build_thumbnail_url, build_browse_url, _truncate_title —
 without requiring a NiceGUI event loop or Qt runtime.  The helper functions are
@@ -117,7 +117,7 @@ class TestBuildThumbnailUrlSynthetic:
 
 
 # ===========================================================================
-# Tests: build_thumbnail_url — Oxford fork (MEDIUM-6)
+# Tests: build_thumbnail_url — Oxford fork
 # ===========================================================================
 
 class TestBuildThumbnailUrlOxford:
@@ -321,7 +321,7 @@ class TestCapCandidates:
         assert len(to_render) == 200
 
     def test_over_cap_truncates_but_reports_full_total(self):
-        # The 782-candidate "פזורה" case from UAT.
+        # The 782-candidate "פזורה" case.
         cands = self._cands(782)
         to_render, total = self.cap_candidates(cands)
         assert total == 782, "header must show the FULL count"
@@ -370,7 +370,7 @@ class TestLibraryChipGating:
 # ===========================================================================
 
 class TestThreatBoundaryAsserts:
-    """Source-level asserts that T-117-07 and T-117-03 boundaries are not breached."""
+    """Source-level asserts that the security boundaries are not breached."""
 
     def _get_source_lines(self):
         import inspect
@@ -435,13 +435,13 @@ class TestThreatBoundaryAsserts:
 
 
 # ===========================================================================
-# Tests: G1 — Snippet + highlight render (Phase 119-05)
+# Tests: Snippet + highlight render
 # ===========================================================================
 
 class TestSnippetHighlightRender:
-    """Source-level structural assertions for G1 (CND-03).
+    """Source-level structural assertions for the snippet render.
 
-    Plan 119-05 adds a transcription snippet render to _create_candidate_card.
+    _create_candidate_card renders a transcription snippet.
     These assertions verify that:
     (a) snippet_html is imported from shared.joins_lab;
     (b) _create_candidate_card renders the snippet via ui.html(sanitize=False)
@@ -450,7 +450,7 @@ class TestSnippetHighlightRender:
     (d) the actual highlight markup used is <b style='color:#dc2626'> (NOT <mark>).
 
     A live render-driven assertion for the <b style='color:#dc2626'> highlight is
-    owned by Plan-08's render-smoke harness (which exercises the full NiceGUI async
+    owned by the render-smoke harness (which exercises the full NiceGUI async
     render path); these structural checks are the in-file co-required owner.
     """
 
@@ -521,7 +521,7 @@ class TestSnippetHighlightRender:
         assert "world" in result, "The matched term must appear in the snippet output"
 
     def test_snippet_html_escapes_corpus_text(self):
-        """snippet_html must HTML-escape corpus text before injecting highlights (T-119-05)."""
+        """snippet_html must HTML-escape corpus text before injecting highlights."""
         from shared.joins_lab import snippet_html
         xss_text = "<script>alert(1)</script> normal text"
         result = snippet_html(xss_text, None)
@@ -532,13 +532,13 @@ class TestSnippetHighlightRender:
 
 
 # ===========================================================================
-# Tests: G4 — Image click opens Compare (Phase 119-05)
+# Tests: Image click opens Compare
 # ===========================================================================
 
 class TestImageClickCompare:
-    """Source-level structural assertions for G4 (CND-04 image click).
+    """Source-level structural assertions for the image click.
 
-    Plan 119-05 wires img_el.on('click', ...) calling on_compare(cand) with the
+    The card wires img_el.on('click', ...) calling on_compare(cand) with the
     FULL candidate, and adds cursor:pointer to the image style.  The synthetic
     placeholder also gets click + cursor:pointer.
     """
@@ -622,14 +622,14 @@ class TestImageClickCompare:
 
 
 # ===========================================================================
-# Tests: G3 — Immediate triage-button fill update (Phase 119-05)
+# Tests: Immediate triage-button fill update
 # ===========================================================================
 
 class TestTriageButtonFillImmediate:
-    """Source-level structural assertions for G3 (immediate triage button fill).
+    """Source-level structural assertions for the immediate triage button fill.
 
-    Plan 119-05 extends _make_triage_handler to hold render-local refs to the
-    three triage buttons and update their fill style on click.
+    _make_triage_handler holds render-local refs to the
+    three triage buttons and updates their fill style on click.
     """
 
     def _get_source(self):
@@ -640,7 +640,7 @@ class TestTriageButtonFillImmediate:
         """_create_candidate_card must maintain a render-local _triage_btn_refs dict."""
         source = self._get_source()
         assert "_triage_btn_refs" in source, \
-            "_triage_btn_refs must be defined as a per-card render-local dict (G3, T-119-07)"
+            "_triage_btn_refs must be defined as a per-card render-local dict"
 
     def test_triage_btn_refs_keyed_into_handler_in_source(self):
         """_make_triage_handler must receive _triage_btn_refs (not a module global)."""
@@ -665,7 +665,7 @@ class TestTriageButtonFillImmediate:
     def test_triage_btn_refs_assigned_after_button_creation(self):
         """Each button element must be captured into _triage_btn_refs after creation.
 
-        R2-4 (119-10): the button assignment may use a multi-line chained form
+        The button assignment may use a multi-line chained form
         (``_btn_el = (\n    ui.button(glyph)\n    .props(...)``). Accept either
         the inline ``_btn_el = ui.button(`` or the parenthesised form
         ``_btn_el = (`` followed by ``ui.button(`` elsewhere in the source.
@@ -691,7 +691,7 @@ class TestTriageButtonFillImmediate:
 
 
 # ===========================================================================
-# Issue D (UAT 2026-06-21): restyle fn updates the V/?/X triage BUTTON fills
+# Restyle fn updates the V/?/X triage BUTTON fills
 # on the grid after a Compare verdict — not just the card border.
 # ===========================================================================
 
@@ -759,7 +759,7 @@ class TestRestyleUpdatesTriageButtons:
             f"Got: {btn_map['yes'].last_style!r}"
         )
         assert "color:#fff" in btn_map["yes"].last_style
-        # Round-4 Issue 6: the other two buttons must be EXPLICITLY reset to a
+        # The other two buttons must be EXPLICITLY reset to a
         # transparent fill — NOT merely omit a background.  element.style() does not
         # remove a previously-set background, so a prior verdict's color would
         # otherwise persist (all three lit at once).  Assert the inactive buttons
@@ -774,7 +774,7 @@ class TestRestyleUpdatesTriageButtons:
             )
             assert "background:transparent" in btn_map[v].last_style, (
                 f"{v} button should be EXPLICITLY reset to background:transparent when "
-                f"YES is active (Round-4 Issue 6). Got: {btn_map[v].last_style!r}"
+                f"YES is active. Got: {btn_map[v].last_style!r}"
             )
 
     def test_verdict_change_also_updates_card_border(self):
@@ -798,13 +798,13 @@ class TestRestyleUpdatesTriageButtons:
         # No verdict for this sys_id → all buttons reset, neutral border
         restyle(self._SYS_ID, {})
 
-        # Round-4 Issue 6: a cleared verdict must EXPLICITLY reset each button to a
+        # A cleared verdict must EXPLICITLY reset each button to a
         # transparent fill (not just omit a background) so no prior color lingers.
         for v in ("yes", "maybe", "no"):
             assert btn_map[v].last_style is not None
             assert "background:transparent" in btn_map[v].last_style, (
                 f"{v} button should be reset to background:transparent on clear "
-                f"(Round-4 Issue 6). Got: {btn_map[v].last_style!r}"
+                f"Got: {btn_map[v].last_style!r}"
             )
             # And no TRIAGE color fill remains
             for _color in cgrid._TRIAGE_COLORS.values():
@@ -821,7 +821,7 @@ class TestRestyleUpdatesTriageButtons:
 
 
 # ===========================================================================
-# Issue A (UAT 2026-06-21): Add-as-Join in the TABLE bulk action bar — enabled
+# Add-as-Join in the TABLE bulk action bar — enabled
 # only when exactly ONE row is selected (pairwise anchor + one candidate).
 # ===========================================================================
 
@@ -1072,34 +1072,34 @@ class TestTableRowsHaveRawShelfmark:
 
 
 # ===========================================================================
-# Round 4 UAT (2026-06-21) — Issues 6, 7, 8 (candidate grid)
+# Candidate grid fixes
 # ===========================================================================
 
 import inspect as _inspect  # noqa: E402
 
 
-def test_issue7_8_grid_accepts_new_callbacks():
-    """Round-4 Issues 7+8: create_candidate_grid must accept on_add_to_puzzle,
+def test_grid_accepts_new_callbacks():
+    """create_candidate_grid must accept on_add_to_puzzle,
     on_card_select, and selected_sys_ids."""
     sig = _inspect.signature(cgrid.create_candidate_grid)
     for p in ("on_add_to_puzzle", "on_card_select", "selected_sys_ids"):
         assert p in sig.parameters, (
-            f"create_candidate_grid must accept {p!r} (Round-4 Issues 7/8)."
+            f"create_candidate_grid must accept {p!r}."
         )
 
 
-def test_issue7_8_card_accepts_new_callbacks():
-    """Round-4 Issues 7+8: _create_candidate_card must accept on_add_to_puzzle,
+def test_card_accepts_new_callbacks():
+    """_create_candidate_card must accept on_add_to_puzzle,
     on_card_select, and selected."""
     sig = _inspect.signature(cgrid._create_candidate_card)
     for p in ("on_add_to_puzzle", "on_card_select", "selected"):
         assert p in sig.parameters, (
-            f"_create_candidate_card must accept {p!r} (Round-4 Issues 7/8)."
+            f"_create_candidate_card must accept {p!r}."
         )
 
 
 def test_grid_pagination_is_rtl_aware():
-    """Round-5 UAT ('הבא/הקודם reversed in Grid too'): the pagination row must
+    """Labels ('הבא/הקודם reversed in Grid too'): the pagination row must
     reverse for RTL (flex-row-reverse if is_rtl()), matching the app idiom — it
     does not rely on browser flex auto-flip — so Next (הבא) is on the left and
     Prev (הקודם) on the right in Hebrew."""
@@ -1110,8 +1110,8 @@ def test_grid_pagination_is_rtl_aware():
     )
 
 
-def test_issue6_in_card_triage_handler_resets_background_on_clear():
-    """Round-4 Issue 6: the in-card triage handler must EXPLICITLY reset the inactive
+def test_in_card_triage_handler_resets_background_on_clear():
+    """The in-card triage handler must EXPLICITLY reset the inactive
     buttons to background:transparent (not just omit a background) so the previously
     lit button turns off when a new verdict is clicked."""
     import pathlib
@@ -1124,8 +1124,8 @@ def test_issue6_in_card_triage_handler_resets_background_on_clear():
     )
 
 
-def test_issue6_restyle_clear_branch_resets_background():
-    """Round-4 Issue 6: _make_restyle_fn's button-update path must reset inactive
+def test_restyle_clear_branch_resets_background():
+    """_make_restyle_fn's button-update path must reset inactive
     buttons to a transparent fill (mutual exclusivity from the restyle path too)."""
     card_refs = {}
     triage_btn_refs = {}
@@ -1158,7 +1158,7 @@ def test_issue6_restyle_clear_branch_resets_background():
 
 
 # ---------------------------------------------------------------------------
-# SEED-010: breaker-aware grid thumbnail routing
+# Breaker-aware grid thumbnail routing
 # ---------------------------------------------------------------------------
 # When NLI is UP (breaker closed) non-Oxford thumbnails use the fast NLI proxy
 # (unchanged). When NLI is DOWN (breaker open) they route to the provider's own

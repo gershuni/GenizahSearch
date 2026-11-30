@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Phase 98 Plan 01 — shared/posthog_server.py behavioral tests.
+"""shared/posthog_server.py behavioral tests.
 
-Covers the 6 behaviors from <behavior> in 98-01-PLAN.md plus the reset seam.
-Autouse fixture prevents test order pollution per RESEARCH Pitfall 6.
+Covers the 6 behaviors plus the reset seam.
+Autouse fixture prevents test order pollution.
 
 DO NOT mock requests.post — these are pure module-state tests. The drain
 thread will try to POST but POSTHOG_API_KEY is empty in test environment,
@@ -20,9 +20,9 @@ import shared.posthog_server as ph
 
 # ---------------------------------------------------------------------------
 # Autouse fixture — resets module-level state before AND after each test.
-# This is the Phase 98 RESEARCH.md Pitfall 6 guard against test order pollution.
+# This is the guard against test order pollution.
 #
-# Rule 1 deviation: the fixture ALSO swaps _event_queue for a private,
+# The fixture ALSO swaps _event_queue for a private,
 # drain-free queue.Queue per test. The lazy-started daemon thread (started on
 # the first enqueue_event call of the test session) continues to drain
 # whatever queue OBJECT it was bound to when it started — but that object is
@@ -83,8 +83,8 @@ class TestEnqueueEvent:
 # ---------------------------------------------------------------------------
 # Test 3: drop counter under queue.Full
 #
-# NOTE — Rule 1 deviation from 98-01-PLAN.md <behavior>:
-# The plan suggested filling the real _event_queue to maxsize then asserting
+# NOTE:
+# Filling the real _event_queue to maxsize then asserting
 # the next enqueue_event drops. That race-fails: once enqueue_event lazy-starts
 # the drain daemon thread, the daemon actively drains the queue in the
 # background (get with 60s timeout, immediate re-loop on success), so the
@@ -232,7 +232,7 @@ class TestPublicAPI:
         assert ph.POSTHOG_CAPTURE_URL == 'https://eu.i.posthog.com/capture'
 
     def test_no_web_dependencies(self):
-        """Phase 98 RESEARCH Option (a): shared/ must NOT depend on web/."""
+        """shared/ must NOT depend on web/."""
         src = pathlib.Path('shared/posthog_server.py').read_text(encoding='utf-8')
         # Static check — no `from web.` or `import web` lines
         for line in src.splitlines():

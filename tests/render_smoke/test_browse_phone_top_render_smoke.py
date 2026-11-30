@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: Browse's top on a phone (owner, 2026-11-23).
+"""Render-smoke: Browse's top on a phone.
 
 At 375x812 the image began 897px down, under a 310px green card (library and shelfmark on three
 lines, the title, a row of buttons, the place on the shelf) and a 254px toolbar of unnamed icons.
@@ -110,18 +110,18 @@ def test_the_green_card_is_the_shelfmark_and_the_whole_title_with_the_rest_in_it
                      r'<span class="browse-h2-sm">T-S 12.001</span></h2>', content), content
     title, tips, taps = seen['title']
     assert title == LONG_TITLE and tips == [LONG_TITLE]                 # whole: not cut at five words
-    # ... in a box of bounded size; and the title's row narrower than the title at every width (owner,
-    # 2026-11-23: at half the screen a long title stretched the card and the page to ~12,800px)
+    # ... in a box of bounded size; and the title's row narrower than the title at every width
+    # (at half the screen a long title stretched the card and the page to ~12,800px)
     assert seen['tip_bounds'] == [('min(640px, 90vw)', '40vh')]
     assert '\n    .browse-header-center { min-width: 0; }\n' in browse.VIEWER_STYLES
     assert taps == [browse._TITLE_TAP_JS]
     # no puzzle button on the card; every other button there is a wide screen's
-    # share in sight on a phone too, copying the shelfmark before it (owner, 2026-11-23)
+    # share in sight on a phone too, copying the shelfmark before it
     assert seen['inline'] == [('info', True), ('search', True), ('share', False), ('star_border', True)]
     assert seen['ktiv_link_wide']
     assert seen['more'] == (True, 'More actions')                       # a phone's only (the puzzle is on the toolbar)
     entries = seen['entries']
-    # the plain record: a wider screen has it in the card's corner (AI traffic PR 3a, 2026-11-27)
+    # the plain record: a wider screen has it in the card's corner
     assert [t for t, _phone, _h in entries] == ['Ktiv', 'Plain record', 'Search for Parallels', 'Show Metadata',
                                                 'Add to List']
     assert [t for t, phone, _h in entries if not phone] == []
@@ -130,7 +130,7 @@ def test_the_green_card_is_the_shelfmark_and_the_whole_title_with_the_rest_in_it
 
 def test_every_piece_of_the_card_has_its_place_on_a_phone():
     """A phone orders the card's line: the shelfmark (an Oxford part's badge beside it), ⋮, then the title.
-    A piece the phone rules do not place takes order 0 and goes first (Codex #107: the Oxford badge did)."""
+    A piece the phone rules do not place takes order 0 and goes first (the Oxford badge did)."""
     seen = {}
     placed = {'browse-header-h2': 1, 'browse-header-part': 1, 'browse-header-more': 2, 'browse-header-tool': 2,
               'browse-header-titlebox': 3}
@@ -152,7 +152,7 @@ def test_every_piece_of_the_card_has_its_place_on_a_phone():
 
 
 def test_the_cards_words_are_short_and_its_names_whole():
-    # Owner, 2026-11-23: "Parallels Search" and "Metadata" on the card; the metadata button's name says
+    # "Parallels Search" and "Metadata" on the card; the metadata button's name says
     # the action (it contains its words); CUDL for the Cambridge Digital Library, its whole name a tooltip
     seen = {}
 
@@ -221,7 +221,7 @@ def test_the_toolbar_menu_stands_in_for_the_buttons_a_phone_hides():
         hidden = [b for b in _buttons(user) if b.props.get('icon') in ('print', 'library_add', 'star_border', 'extension')
                   and 'browse-controls-card' in {c for a in b.ancestors() for c in a.classes}]
         seen['hidden'] = sorted((b.props.get('icon'), 'browse-wide-only' in b.classes) for b in hidden)
-        # by the text, on every width: copy, print, edit, send a comment (owner, 2026-11-23)
+        # by the text, on every width: copy, print, edit, send a comment
         [head] = [e for e in _all_elements(user) if 'browse-text-head' in e.classes]
         seen['by_text'] = sorted((b.props.get('icon'), 'browse-wide-only' in b.classes) for b in head.descendants()
                                  if isinstance(b, ui.button) and b.props.get('icon') in
@@ -230,7 +230,7 @@ def test_the_toolbar_menu_stands_in_for_the_buttons_a_phone_hides():
     _run(PAGE, driver)
     assert seen['more'] == (True, 'More actions')
     texts = [t for t, _js in seen['entries']]
-    # print, edit and send a comment are by the text, in sight on a phone too (owner, 2026-11-23)
+    # print, edit and send a comment are by the text, in sight on a phone too
     assert texts == ['Add to List', 'Toggle Image', 'View Comments', 'Joined Fragments', 'Add to Reading Desk',
                      'Add to Puzzle']
     # each entry that clicks a hidden button names one that is there, and hidden on a phone
@@ -241,7 +241,7 @@ def test_the_toolbar_menu_stands_in_for_the_buttons_a_phone_hides():
     assert sorted(set(clicked)) == ['image', 'joins', 'notes']
     assert all(seen['tools'].get(tool) for tool in clicked), seen['tools']
     # the print, Reading Desk and puzzle buttons are a wide screen's (the menu does their work itself);
-    # Add to Puzzle is on the toolbar, beside Print (owner, 2026-11-23)
+    # Add to Puzzle is on the toolbar, beside Print
     assert seen['hidden'] == [('extension', True), ('library_add', True), ('star_border', True)]
     assert [icon for icon, wide in seen['by_text'] if wide] == []
     assert {'content_copy', 'print', 'edit'} <= {icon for icon, _w in seen['by_text']}
@@ -250,11 +250,11 @@ def test_the_toolbar_menu_stands_in_for_the_buttons_a_phone_hides():
 def test_the_phone_rules_ship_with_the_page_and_the_header():
     styles = browse.VIEWER_STYLES
     # the computed identifications are their icon on the toolbar, "New" a dot; less room above the
-    # lookup (owner, 2026-11-23)
+    # lookup
     assert ('.browse-discovery-slot .gs-discovery .q-btn__content > .block { font-size: 0; width: 0; '
             'overflow: hidden; }') in styles
     assert '.browse-title-wrap { position: absolute !important; }' in styles
-    # no credit under an image that could not be shown (owner, 2026-11-23; manuscript_viewer.js hides it)
+    # no credit under an image that could not be shown (manuscript_viewer.js hides it)
     assert '.browse-image-credit[hidden] { display: none !important; }' in styles
     assert '.main-content:has(> .browse-root) { padding-top: 8px !important; }' in styles
     assert '@media not all and (max-width: 640px) {\n        .browse-phone-only { display: none !important; }' in styles
@@ -264,7 +264,7 @@ def test_the_phone_rules_ship_with_the_page_and_the_header():
                  '.browse-joins-slot:not(:has(.ring-2)) { display: none !important; }'):
         assert rule in phone, rule
     # the library is hidden from sight only: display: none would drop it from the heading a screen reader
-    # reads (Codex #107)
+    # reads
     assert '.browse-h2-lib { display: none' not in styles
     css = Path(__file__).resolve().parents[2].joinpath('web', 'static', 'common.css').read_text(encoding='utf-8')
     block = css[css.index('@media (max-width: 640px) {\n    .app-header > .nicegui-row'):]

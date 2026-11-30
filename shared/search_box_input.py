@@ -70,14 +70,14 @@ SHELFMARK_WORDS = COLLECTION_PREFIXES | frozenset({
 # Letters, digits and the marks shelfmarks are written with (``T-S NS 307.61b``,
 # ``Halper 331``, ``Moss. IV,12.2``, ``MS Heb c 57``, ``ENA 2156.1``).
 # ``=`` and ``_`` too: catalogue shelfmarks carry them (``Ms. Heb. 1149.5=24``,
-# ``LON BL Or. 10126_2 f. 5-6``; 1,058 libraries.csv strings, Codex on #476).
+# ``LON BL Or. 10126_2 f. 5-6``; 1,058 libraries.csv strings).
 # ``*`` and ``?`` (257 strings) stay out: in a search box they are a wildcard
 # and a question.
 _SHELFMARK_CHARS_RE = re.compile(r"^[A-Za-z0-9 .,:;'()\[\]/\-=_]+$")
 _FIRST_TOKEN_RE = re.compile(r'^[A-Za-z][A-Za-z.\-]*')
 _LETTER_RUN_RE = re.compile(r'[A-Za-z]+')
 # A Roman numeral, or one with a letter after it: Mosseri volumes are ``IIIa``,
-# ``IVb`` (``Moss. IIIa,20``, 22 libraries.csv shelfmarks; Codex on #476).
+# ``IVb`` (``Moss. IIIa,20``, 22 libraries.csv shelfmarks).
 _ROMAN_RE = re.compile(r'^[ivxlcdm]+[a-z]?$')
 _DOTTED_NUMBER_RE = re.compile(r'[0-9A-Za-z]\.\d')
 _LETTER_DIGIT_RE = re.compile(r'[A-Za-z]\d|\d[A-Za-z]')
@@ -87,8 +87,8 @@ def has_hebrew_or_arabic_letter(text: str) -> bool:
     """True when ``text`` holds at least one Hebrew or Arabic LETTER.
 
     Letters only: niqqud, cantillation and Arabic-Indic digits do not count,
-    so a string of them alone is not routed to full-text search. (Here since
-    2026-11-04, from shared/quick_open.py, which re-exports it.)
+    so a string of them alone is not routed to full-text search.
+    (shared/quick_open.py re-exports it.)
     """
     for ch in text:
         if ch.isalpha() and unicodedata.name(ch, '').startswith(('HEBREW ', 'ARABIC ')):
@@ -111,7 +111,7 @@ def is_latin_script_query(text: Optional[str]) -> bool:
 def asks_where_to_search_english(text: Optional[str], *, text_mode: bool, sources: Optional[str],
                                  translations_ready: bool, catalog_ready: bool) -> bool:
     """Should an English (Latin-letter) query in a text mode be met with the question "the
-    catalogue records or the translations?" (the owner, 2026-11-29: both apps), rather than be
+    catalogue records or the translations?" (both apps), rather than be
     searched as it is? Only when both can answer it, and the Transcriptions choice reads no
     translation already (``editions_search.TRANSLATION_SOURCES``: those are searched as
     asked). Otherwise each app keeps what it did before the translations: the website sends
@@ -183,7 +183,7 @@ def go_to_kind(query: Optional[str], has_shelfmark: Optional[Callable[[str], boo
     ``search_box_input_kind`` decides, except that text with a digit and no Hebrew
     or Arabic letter is first looked up in the catalogue when ``has_shelfmark`` is
     given (``MetadataManager.has_shelfmark``): no set of rules knows every catalogue
-    form (``Mingana 9``; Codex on #476). Words alone are never looked up."""
+    form (``Mingana 9``). Words alone are never looked up."""
     text = (query or '').strip()
     if not text:
         return None

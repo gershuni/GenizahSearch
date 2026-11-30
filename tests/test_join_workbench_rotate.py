@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SEED-017 (#10) — desktop Joins Lab + Compare rotate/fullscreen parity.
+"""Desktop Joins Lab + Compare rotate/fullscreen parity.
 
 Mirrors the stub pattern in test_join_workbench_vs.py (pytest-qt-free) so the
 CompareDialog pane handlers and the workbench anchor handlers are exercised
@@ -22,7 +22,7 @@ pytestmark = [
     pytest.mark.skipif(not QT_AVAILABLE, reason="PyQt6 not available"),
     # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI
     # run segfaults after thousands of NiceGUI/asyncio tests
-    # share the process (2026-08-21).
+    # share the process.
     pytest.mark.gui,
 ]
 

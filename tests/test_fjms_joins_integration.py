@@ -146,7 +146,7 @@ class TestFjmsJoinsMergeIntoFetchConnectedFragments:
 
 
 class TestViewAllFragmentsOfAnFjmsJoin:
-    """Owner, 2026-11-23 (ENA 2069.29, an FJMS join of two): "View All Fragments" opened the Reading Desk
+    """Case (ENA 2069.29, an FJMS join of two): "View All Fragments" opened the Reading Desk
     with the other fragment alone. An FJMS group named only the other members in its details, and the
     desk was built from the details whenever there were any."""
 

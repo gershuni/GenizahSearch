@@ -1,16 +1,12 @@
 # -*- coding: utf-8 -*-
-"""RED test scaffold for CND-07: Candidate pagination (24/page, filter-before-paginate).
-
-Requirement: CND-07
-Wave that turns this green: Wave 1 (Plan 119-02)
-Phase: 119-candidates-compare-visual-similarity
+"""Candidate pagination (24/page, filter-before-paginate).
 
 These tests are marked xfail/skip because the target production symbols (pagination
 helpers and the paginate() function) are not yet implemented.  They form the failing
-seams that Wave 1 will make green.
+seams that will make green.
 
-Design intent (per CONTEXT.md D-08 / RESEARCH.md Pattern 5):
-  - ~24 candidates per page (replaces Phase-117's _MAX_RENDERED_CANDIDATES=200 silent cap)
+Design intent:
+  - ~24 candidates per page (replaces the old _MAX_RENDERED_CANDIDATES=200 silent cap)
   - Filters apply BEFORE pagination (filter the full set, then slice)
   - Triage persists across page changes (triage dict is not reset by pagination)
   - Enrichment batch covers the FULL filtered set, not just the current page
@@ -32,11 +28,11 @@ class _Cand:
 
 
 @pytest.mark.xfail(
-    reason="Phase 119 Wave 1 — pagination helper not yet implemented",
+    reason="pagination helper not yet implemented",
     strict=False,
 )
 def test_paginate_first_page_slice():
-    """CND-07: page 0, page_size=24 returns the first 24 candidates."""
+    """page 0, page_size=24 returns the first 24 candidates."""
     from web.components.candidate_grid import paginate
     all_cands = [_Cand(sys_id=str(i), page=1) for i in range(50)]
     page_slice, current_page, total_pages = paginate(all_cands, page=0, page_size=24)
@@ -46,11 +42,11 @@ def test_paginate_first_page_slice():
 
 
 @pytest.mark.xfail(
-    reason="Phase 119 Wave 1 — pagination helper not yet implemented",
+    reason="pagination helper not yet implemented",
     strict=False,
 )
 def test_paginate_last_page_has_remainder():
-    """CND-07: the last page has the remainder (50 % 24 = 2 candidates)."""
+    """the last page has the remainder (50 % 24 = 2 candidates)."""
     from web.components.candidate_grid import paginate
     all_cands = [_Cand(sys_id=str(i), page=1) for i in range(50)]
     page_slice, current_page, total_pages = paginate(all_cands, page=2, page_size=24)
@@ -60,11 +56,11 @@ def test_paginate_last_page_has_remainder():
 
 
 @pytest.mark.xfail(
-    reason="Phase 119 Wave 1 — pagination helper not yet implemented",
+    reason="pagination helper not yet implemented",
     strict=False,
 )
 def test_paginate_empty_list_yields_one_page():
-    """CND-07: empty candidate list → total_pages=1, page_slice=[]."""
+    """empty candidate list → total_pages=1, page_slice=[]."""
     from web.components.candidate_grid import paginate
     page_slice, current_page, total_pages = paginate([], page=0, page_size=24)
     assert page_slice == []
@@ -72,11 +68,11 @@ def test_paginate_empty_list_yields_one_page():
 
 
 @pytest.mark.xfail(
-    reason="Phase 119 Wave 1 — filter-before-paginate contract not yet enforced",
+    reason="filter-before-paginate contract not yet enforced",
     strict=False,
 )
 def test_filter_applies_before_pagination():
-    """CND-07: filters are applied to the full candidate set BEFORE pagination.
+    """filters are applied to the full candidate set BEFORE pagination.
 
     A filter that keeps only via_text=True candidates applied to 30 candidates
     (15 with via_text=True, 15 without) should yield 15 filtered candidates; the
@@ -96,11 +92,11 @@ def test_filter_applies_before_pagination():
 
 
 @pytest.mark.xfail(
-    reason="Phase 119 Wave 1 — triage persists across page changes",
+    reason="triage persists across page changes",
     strict=False,
 )
 def test_triage_survives_page_change():
-    """CND-07: triage dict is NOT reset when the page changes.
+    """triage dict is NOT reset when the page changes.
 
     Setting a verdict on page 0 then navigating to page 1 and back must preserve it.
     """

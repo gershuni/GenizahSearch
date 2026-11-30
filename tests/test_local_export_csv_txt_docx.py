@@ -1,25 +1,25 @@
 # -*- coding: utf-8 -*-
-"""Phase 103 LEXP-01/06/07: CSV / TXT / DOCX LOCAL-aware export tests.
+"""CSV / TXT / DOCX LOCAL-aware export tests.
 
 Offline tests (no Qt, no genizah_app module-level side-effects) that exercise
-the module-level helpers extracted in Phase 103 Plan 03:
+the module-level helpers extracted for the export:
 
     genizah_app._build_export_data_row
     genizah_app._csv_extra_cols
     genizah_app._format_txt_local_block
     genizah_app._format_txt_genizah_block
 
-and the Wave-1 shared DOCX writer:
+and the shared DOCX writer:
 
     shared.docx_export.write_docx_result_block
 
 Covers:
-- CSV mixed: Filepath + Page columns appended only when LOCAL present (D-08)
-- CSV Genizah-only: unchanged 7-column table (LEXP-08)
+- CSV mixed: Filepath + Page columns appended only when LOCAL present
+- CSV Genizah-only: unchanged 7-column table
 - CSV LOCAL column remap: Shelfmark=filename, Library=parent, Source='LOCAL'
-- CSV formula injection: LOCAL values beginning with =+-@ are neutralized (T-103-07)
+- CSV formula injection: LOCAL values beginning with =+-@ are neutralized
 - TXT LOCAL block: === filename | parent === / Path: filepath (page N) / snippet
-- TXT Genizah block: byte-identical to pre-v7.17 output (LEXP-08)
+- TXT Genizah block: byte-identical to pre-v7.17 output
 - DOCX two-results: LOCAL + Genizah blocks, no table, correct fields
 """
 
@@ -124,7 +124,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def test_csv_mixed_appends_filepath_page_columns():
-    """Mixed CSV: Filepath and Page columns appended for LOCAL rows (D-08)."""
+    """Mixed CSV: Filepath and Page columns appended for LOCAL rows."""
     local_r = _local_result()
     gen_r = _genizah_result()
     results = [local_r, gen_r]
@@ -144,7 +144,7 @@ def test_csv_mixed_appends_filepath_page_columns():
 
 
 def test_csv_genizah_only_no_extra_columns():
-    """Genizah-only CSV: header is the unchanged 7-column table (LEXP-08)."""
+    """Genizah-only CSV: header is the unchanged 7-column table."""
     gen_r = _genizah_result()
     # No LOCAL source → _has_local_in_export would be False → no extra cols
     extra = _csv_extra_cols(gen_r)
@@ -177,7 +177,7 @@ def test_csv_genizah_only_no_extra_columns():
 
 
 def test_csv_local_row_column_remap():
-    """LOCAL row: Shelfmark=filename, Library=parent folder, Source='LOCAL' (D-08)."""
+    """LOCAL row: Shelfmark=filename, Library=parent folder, Source='LOCAL'."""
     local_r = _local_result()
     fp_fn = lambda sid: LOCAL_FP  # noqa: E731
 
@@ -193,7 +193,7 @@ def test_csv_local_row_column_remap():
 
 
 def test_csv_local_filepath_formula_escaped():
-    """T-103-07 HIGH: LOCAL values beginning with =+-@ are neutralized in CSV.
+    """LOCAL values beginning with =+-@ are neutralized in CSV.
 
     Covers all four meta-characters: =, +, -, @.
     """
@@ -244,10 +244,10 @@ def test_csv_local_filepath_formula_escaped():
 
 
 def test_txt_local_block_format():
-    """TXT LOCAL block: === filename | parent ===, Path: filepath, (p. N) (D-09).
+    """TXT LOCAL block: === filename | parent ===, Path: filepath, (p. N).
 
-    D-02: chunk_locator ('p. 5') is used VERBATIM and wrapped as '(p. 5)' — it
-    must NOT be double-prefixed to '(page p. 5)' (Codex MEDIUM #1).
+    The chunk_locator ('p. 5') is used VERBATIM and wrapped as '(p. 5)' — it
+    must NOT be double-prefixed to '(page p. 5)'.
     """
     local_r = _local_result(locator="p. 5", p_num="5")
     fp_fn = lambda sid: LOCAL_FP  # noqa: E731
@@ -259,12 +259,12 @@ def test_txt_local_block_format():
     assert f"Path: {LOCAL_FP}" in block, f"Path line missing in block:\n{block!r}"
     assert "(p. 5)" in block, f"Page info missing in block:\n{block!r}"
     assert "(page p. 5)" not in block, (
-        f"Page locator must not be double-prefixed (D-02):\n{block!r}"
+        f"Page locator must not be double-prefixed:\n{block!r}"
     )
 
 
 def test_txt_local_block_strips_markers():
-    """TXT LOCAL block: snippet has '*' markers stripped (D-09 clean output)."""
+    """TXT LOCAL block: snippet has '*' markers stripped (clean output)."""
     local_r = _local_result(snippet="*highlight* word", locator="p. 1")
     fp_fn = lambda sid: LOCAL_FP  # noqa: E731
     block = _format_txt_local_block(local_r, filepath_fn=fp_fn)
@@ -276,7 +276,7 @@ def test_txt_local_block_strips_markers():
 
 
 def test_txt_genizah_block_byte_identical():
-    """Genizah TXT block: byte-identical to pre-v7.17 output (LEXP-08).
+    """Genizah TXT block: byte-identical to pre-v7.17 output.
 
     The pre-v7.17 Genizah TXT block was:
         === {shelfmark} | {title} ===
@@ -315,18 +315,18 @@ def test_txt_genizah_block_no_path_line():
 
 
 # ---------------------------------------------------------------------------
-# Page-label (D-02) tests — Codex MEDIUM #1
+# Page-label tests — #1
 # ---------------------------------------------------------------------------
 
 
 def test_local_page_label_chunk_locator_verbatim():
-    """D-02: a human-formatted chunk_locator is used VERBATIM, never re-prefixed."""
+    """A human-formatted chunk_locator is used VERBATIM, never re-prefixed."""
     assert _local_page_label({"chunk_locator": "p. 3", "p_num": "3"}) == "p. 3"
     assert _local_page_label({"chunk_locator": "ff. 2v-3r"}) == "ff. 2v-3r"
 
 
 def test_local_page_label_pnum_fallback_synthesized():
-    """D-02: with no chunk_locator, a raw p_num is synthesized as 'p. N'."""
+    """With no chunk_locator, a raw p_num is synthesized as 'p. N'."""
     assert _local_page_label({"p_num": "7"}) == "p. 7"
 
 
@@ -397,7 +397,7 @@ def test_docx_local_block_parent_folder():
 
 
 def test_docx_genizah_block_no_filepath():
-    """DOCX Genizah block: no LOCAL filepath, has genizahsearch URL (D-11)."""
+    """DOCX Genizah block: no LOCAL filepath, has genizahsearch URL."""
     from docx import Document
 
     from shared.docx_export import write_docx_result_block

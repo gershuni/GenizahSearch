@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-45 — export_dossier skip_local parameter.
+"""export_dossier skip_local parameter.
 
 Tests that build_manuscript_row and build_bibliography_rows correctly handle
 the skip_local kwarg:
@@ -56,7 +56,7 @@ def mock_dossier_services(monkeypatch):
 class TestBuildManuscriptRowSkipLocal:
 
     def test_skip_local_false_includes_local_row(self, mock_dossier_services):
-        """D-45 desktop default: skip_local=False — LOCAL row is returned."""
+        """Desktop default: skip_local=False — LOCAL row is returned."""
         from shared.export_dossier import build_manuscript_row
         row = build_manuscript_row(LOCAL_SYS_ID, None, skip_local=False)
         assert row is not None, "skip_local=False must return a row for LOCAL sys_id"
@@ -65,20 +65,20 @@ class TestBuildManuscriptRowSkipLocal:
         assert row[0] == LOCAL_SYS_ID
 
     def test_skip_local_true_excludes_local_row(self, mock_dossier_services):
-        """D-45 web defense: skip_local=True — LOCAL row returns None."""
+        """Web defense: skip_local=True — LOCAL row returns None."""
         from shared.export_dossier import build_manuscript_row
         row = build_manuscript_row(LOCAL_SYS_ID, None, skip_local=True)
         assert row is None, "skip_local=True must return None for LOCAL sys_id"
 
     def test_skip_local_true_keeps_genizah_row(self, mock_dossier_services):
-        """D-45: skip_local=True must NOT drop regular Genizah rows."""
+        """skip_local=True must NOT drop regular Genizah rows."""
         from shared.export_dossier import build_manuscript_row
         row = build_manuscript_row(GENIZAH_SYS_ID_1, None, skip_local=True)
         assert row is not None, "skip_local=True must not drop Genizah rows"
         assert row[0] == GENIZAH_SYS_ID_1
 
     def test_skip_local_default_is_false(self, mock_dossier_services):
-        """D-45: default behaviour (no kwarg) must include LOCAL rows."""
+        """Default behaviour (no kwarg) must include LOCAL rows."""
         from shared.export_dossier import build_manuscript_row
         row = build_manuscript_row(LOCAL_SYS_ID, None)
         assert row is not None, "Default (skip_local omitted) must include LOCAL"
@@ -100,7 +100,7 @@ class TestBuildManuscriptRowSkipLocal:
 class TestBuildBibliographyRowsSkipLocal:
 
     def test_skip_local_false_includes_local(self, mock_dossier_services, monkeypatch):
-        """D-45 desktop: skip_local=False — bib lookup proceeds for LOCAL."""
+        """Desktop: skip_local=False — bib lookup proceeds for LOCAL."""
         from shared import export_dossier
 
         # Simulate one bib entry for the LOCAL sys_id.
@@ -118,13 +118,13 @@ class TestBuildBibliographyRowsSkipLocal:
         assert rows[0][0] == LOCAL_SYS_ID
 
     def test_skip_local_true_excludes_local(self, mock_dossier_services):
-        """D-45 web defense: skip_local=True — LOCAL returns empty list."""
+        """Web defense: skip_local=True — LOCAL returns empty list."""
         from shared.export_dossier import build_bibliography_rows
         rows = build_bibliography_rows(LOCAL_SYS_ID, None, skip_local=True)
         assert rows == [], "skip_local=True must return [] for LOCAL sys_id"
 
     def test_skip_local_true_keeps_genizah(self, mock_dossier_services, monkeypatch):
-        """D-45: skip_local=True must not drop Genizah bib rows."""
+        """skip_local=True must not drop Genizah bib rows."""
         from shared import export_dossier
 
         def _one_bib(sys_id, lang='en'):
@@ -140,7 +140,7 @@ class TestBuildBibliographyRowsSkipLocal:
         assert len(rows) == 1, "skip_local=True must not drop Genizah bib rows"
 
     def test_skip_local_default_is_false(self, mock_dossier_services):
-        """D-45: default kwarg omitted — LOCAL proceeds (no filtering)."""
+        """Default kwarg omitted — LOCAL proceeds (no filtering)."""
         from shared.export_dossier import build_bibliography_rows
         # With mocked empty bib service, LOCAL returns [] (no entries), not filtered.
         rows = build_bibliography_rows(LOCAL_SYS_ID, None)

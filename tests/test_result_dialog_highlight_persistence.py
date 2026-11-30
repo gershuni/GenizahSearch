@@ -22,7 +22,7 @@ BEFORE `_htmlify` converts the markers) in `self._rd_original_marked_text`.
 `_rd_load_versions()` seeds the cache from THAT instead of
 `toPlainText()`. `self._rd_original_text` (still toPlainText()-derived) is
 left untouched — other callers use it as clean HTR text for PGP-edition
-coverage-ratio matching (SEED-030 htr_text= sites), which must not see
+coverage-ratio matching (htr_text= sites), which must not see
 literal '*' characters.
 
 Qt-FREE, in the pattern of tests/test_result_dialog_manuscript_nav.py: every
@@ -155,7 +155,7 @@ def test_cache_seeded_from_marked_text_when_available(monkeypatch):
 
 def test_rd_original_text_stays_plain_for_htr_matching_consumers(monkeypatch):
     """self._rd_original_text must NOT gain '*' markers -- it's used
-    elsewhere (SEED-030 sites) as clean HTR text for PGP-edition
+    elsewhere as clean HTR text for PGP-edition
     coverage-ratio matching."""
     _patch(monkeypatch)
     rd = _RD()

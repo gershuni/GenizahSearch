@@ -8,7 +8,7 @@ kill a thread inside the Tantivy searcher or an SQLite handle. Cancellation has 
 time bound (a native regex, a catalogue query, the editions' grouping run without
 a checkpoint), so no wait is long enough and no terminate is safe.
 
-Now (owner ruling D1, "detach"):
+Now ("detach"):
 
 - **Stop** asks the worker to stop and lets it finish in the background. It still
   delivers what it found so far, shown as partial results, as before.

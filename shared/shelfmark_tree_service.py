@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """Read-only access to the shelf tree (``shelfmark_tree_data/shelfmark_tree.db``).
 
-Plan: docs/plans/SHELFMARK_TREE_PICKER_PLAN.md (private repository), §3.2 as amended by §10.
 ``scripts/build_shelfmark_tree.py`` builds the file and ``scripts/verify_shelfmark_tree_sidecar.py`` gates
 it; this module only reads it. No Qt, no NiceGUI.
 
@@ -99,7 +98,7 @@ class ShelfLeaf:
         return self.id
 
     def as_selection(self) -> dict:
-        """What a picker hands its host (plan §10.4)."""
+        """What a picker hands its host."""
         return {"sys_id": self.sys_id, "shelfmark": self.shelfmark, "placement_id": self.id}
 
 
@@ -375,7 +374,7 @@ class ShelfmarkTreeService:
         ``sys_ids_under``'s order and its policy for a catalogue's list: a node holding places on the
         shelf leaves the list's copies out, a node inside the list keeps them. ``direct``: only the
         node's own shelfmarks (a collection that also holds volumes). What a whole-node choice of the
-        picker resolves to (plan §10.13); never a manuscript's first place elsewhere (``path_of``)."""
+        picker resolves to; never a manuscript's first place elsewhere (``path_of``)."""
         node = self.node(node_id)
         if node is None:
             return []

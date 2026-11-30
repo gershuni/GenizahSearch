@@ -1,29 +1,29 @@
 # -*- coding: utf-8 -*-
-"""Phase 103 LEXP-08 non-regression + D-12 DOCX carve-out consolidated gate.
+"""Non-regression + DOCX carve-out consolidated gate.
 
-This module is the final phase-103 safety net.  It asserts FOUR guarantees:
+This module is the final safety net.  It asserts FOUR guarantees:
 
   A. xlsx cross-parity invariant (tests/test_export_xlsx_cross_parity.py) passes
-     WITHOUT modification — LEXP-08 xlsx clause; ROADMAP Phase-103 SC#5.
+     WITHOUT modification.
 
   B. Genizah-only xlsx export is structurally identical to pre-v7.17: exactly
      4 sheets ['Search Results', 'Manuscripts', 'Bibliography',
      'Credits and Info'], no 'Local Documents' sheet added, 'Search Results'
-     active — LEXP-08.
+     active.
 
   C. Genizah-only CSV header is the unchanged 7-column table (no Filepath/Page
-     appended) — LEXP-08.  Genizah TXT block content is byte-identical to
-     pre-v7.17 (markers preserved, same f-string format) — LEXP-08.
+     appended).  Genizah TXT block content is byte-identical to
+     pre-v7.17 (markers preserved, same f-string format).
 
-  D. D-12 CARVE-OUT (APPROVED DEVIATION): Genizah-only DOCX is INTENTIONALLY a
+  D. CARVE-OUT (APPROVED DEVIATION): Genizah-only DOCX is INTENTIONALLY a
      per-result block layout — NOT a cramped 7-column python-docx table.  This
-     change is approved scope (user decision 2026-06-01, see 103-CONTEXT.md
-     D-10/D-12 and ROADMAP Phase-103 SC#5 amendment).  The test below ASSERTS
+     change is approved scope.
+     The test below ASSERTS
      the block layout as EXPECTED behaviour, so a future verifier does NOT treat
      it as a regression.
 
 CRITICAL: do NOT add any Genizah-DOCX byte-identity-vs-pre-v7.17 assertion here
-— that would contradict the approved D-12 carve-out.
+— that would contradict the approved carve-out.
 """
 from __future__ import annotations
 
@@ -115,12 +115,12 @@ def _build_genizah_only_workbook(stub_dossier_fixture=None, lang="en"):
 
 
 # ---------------------------------------------------------------------------
-# A. xlsx cross-parity invariant passes unmodified (LEXP-08 / ROADMAP SC#5)
+# A. xlsx cross-parity invariant passes unmodified
 # ---------------------------------------------------------------------------
 
 
 def test_cross_parity_invariant_still_passes():
-    """LEXP-08 / ROADMAP SC#5: the xlsx cross-parity invariant passes UNMODIFIED.
+    """The xlsx cross-parity invariant passes UNMODIFIED.
 
     Runs tests/test_export_xlsx_cross_parity.py in a subprocess and asserts the
     entire module exits 0.  If this fails, Plans 02 or 03 introduced a parity
@@ -134,7 +134,7 @@ def test_cross_parity_invariant_still_passes():
         cwd=str(Path(__file__).resolve().parent.parent),
     )
     assert result.returncode == 0, (
-        f"cross-parity invariant FAILED (LEXP-08 regression):\n"
+        f"cross-parity invariant FAILED (regression):\n"
         f"{result.stdout}\n{result.stderr}"
     )
 
@@ -144,7 +144,7 @@ def test_cross_parity_file_assertion_intact():
     parity assertion so accidental weakening is caught.
 
     The file must contain ``wb_web.sheetnames == wb_desktop.sheetnames`` — this is
-    the structural invariant that LEXP-08 and ROADMAP SC#5 depend on.
+    the structural invariant that the cross-parity check depends on.
     """
     cross_parity_path = (
         Path(__file__).resolve().parent.parent
@@ -160,19 +160,19 @@ def test_cross_parity_file_assertion_intact():
 
 
 # ---------------------------------------------------------------------------
-# B. Genizah-only xlsx structurally unchanged (LEXP-08)
+# B. Genizah-only xlsx structurally unchanged
 # ---------------------------------------------------------------------------
 
 
 def test_genizah_only_xlsx_four_sheets(stub_dossier):
-    """LEXP-08: Genizah-only xlsx export produces the unchanged 4-sheet workbook."""
+    """Genizah-only xlsx export produces the unchanged 4-sheet workbook."""
     wb = _build_genizah_only_workbook()
     assert wb.sheetnames == [
         "Search Results",
         "Manuscripts",
         "Bibliography",
         "Credits and Info",
-    ], f"Genizah-only sheet names changed (LEXP-08 regression): {wb.sheetnames}"
+    ], f"Genizah-only sheet names changed (regression): {wb.sheetnames}"
     assert "Local Documents" not in wb.sheetnames, (
         "Genizah-only export must NOT contain a 'Local Documents' sheet"
     )
@@ -182,7 +182,7 @@ def test_genizah_only_xlsx_four_sheets(stub_dossier):
 
 
 def test_genizah_only_xlsx_four_sheets_he(stub_dossier):
-    """LEXP-08 + bilingual: Genizah-only HE export is still 4-sheet, no Local Documents."""
+    """Bilingual: Genizah-only HE export is still 4-sheet, no Local Documents."""
     wb = _build_genizah_only_workbook(lang="he")
     # HE sheet names for the 4 core Genizah sheets
     assert len(wb.sheetnames) == 4, (
@@ -194,7 +194,7 @@ def test_genizah_only_xlsx_four_sheets_he(stub_dossier):
 
 
 # ---------------------------------------------------------------------------
-# C. Genizah-only CSV 7-column + TXT byte-identical (LEXP-08)
+# C. Genizah-only CSV 7-column + TXT byte-identical
 # ---------------------------------------------------------------------------
 
 try:
@@ -217,7 +217,7 @@ _skip_if_no_helpers = pytest.mark.skipif(
 
 @_skip_if_no_helpers
 def test_genizah_only_csv_seven_columns():
-    """LEXP-08: Genizah-only CSV helper yields two empty extra cells (no Filepath/Page appended).
+    """Genizah-only CSV helper yields two empty extra cells (no Filepath/Page appended).
 
     In export_results the full CSV header is
         headers + [_fp_label, _pg_label]  ONLY when _has_local_in_export.
@@ -229,13 +229,13 @@ def test_genizah_only_csv_seven_columns():
     extra = _csv_extra_cols(gen_r)
     assert extra == ["", ""], (
         f"Genizah row extra CSV cols must be ['', ''], got {extra!r} — "
-        "Filepath/Page columns must NOT be appended for Genizah-only exports (LEXP-08)"
+        "Filepath/Page columns must NOT be appended for Genizah-only exports"
     )
 
 
 @_skip_if_no_helpers
 def test_genizah_only_txt_block_byte_identical():
-    """LEXP-08: Genizah TXT block content is byte-identical to pre-v7.17.
+    """Genizah TXT block content is byte-identical to pre-v7.17.
 
     Pre-v7.17 format:
         f"=== {shelfmark} | {title} ===\\n{snippet}"
@@ -243,7 +243,7 @@ def test_genizah_only_txt_block_byte_identical():
 
     Pinned behaviours:
     - Header line starts with '=== T-S 12.1 | Letter ==='
-    - Snippet preserves '*' highlight markers (NOT stripped in Genizah TXT — LEXP-08)
+    - Snippet preserves '*' highlight markers (NOT stripped in Genizah TXT)
     - No 'Path:' line (LOCAL-only feature)
     """
     gen_r = _gen_result()
@@ -251,13 +251,13 @@ def test_genizah_only_txt_block_byte_identical():
 
     expected_header = "=== T-S 12.1 | Letter ==="
     assert block.startswith(expected_header), (
-        f"Genizah TXT header mismatch (LEXP-08 byte-identical failure).\n"
+        f"Genizah TXT header mismatch (byte-identical failure).\n"
         f"  Expected start: {expected_header!r}\n"
         f"  Actual start:   {block[:80]!r}"
     )
     # Markers preserved (byte-identical to pre-v7.17)
     assert "*" in block, (
-        "Genizah TXT must preserve '*' highlight markers — pre-v7.17 behaviour (LEXP-08)"
+        "Genizah TXT must preserve '*' highlight markers — pre-v7.17 behaviour"
     )
     # No 'Path:' line — that is LOCAL-only
     assert "Path:" not in block, (
@@ -266,27 +266,26 @@ def test_genizah_only_txt_block_byte_identical():
 
 
 # ---------------------------------------------------------------------------
-# D. DOCX carve-out asserted as EXPECTED (D-12)
+# D. DOCX carve-out asserted as EXPECTED
 # ---------------------------------------------------------------------------
 
 docx = pytest.importorskip("docx", reason="python-docx not installed")
 
 
 def test_genizah_docx_is_block_layout_not_table():
-    """D-12 CARVE-OUT: Genizah-only DOCX is INTENTIONALLY a per-result block layout
+    """CARVE-OUT: Genizah-only DOCX is INTENTIONALLY a per-result block layout
     (no table).
 
     The pre-v7.17 DOCX used doc.add_table(…) — a cramped 7-column table.
-    Phase 103 (D-10) replaces this with a per-result rich-document block via
+    The current code replaces this with a per-result rich-document block via
     shared.docx_export.write_docx_result_block.  This is an APPROVED scope
-    decision (103-CONTEXT.md D-12, ROADMAP Phase-103 SC#5 amendment, user
-    direction 2026-06-01).
+    decision.
 
     This test asserts the block layout as the EXPECTED Genizah output so a
     future verifier does NOT treat the DOCX change as a regression.
 
     IMPORTANT: do NOT assert byte-identity with pre-v7.17 — that would
-    contradict the approved D-12 carve-out.
+    contradict the approved carve-out.
     """
     from docx import Document
 
@@ -306,9 +305,9 @@ def test_genizah_docx_is_block_layout_not_table():
     }
     write_docx_result_block(doc, gen_r, filepath="", lang="en")
 
-    # D-12: must be block layout, NOT a table
+    # Must be block layout, NOT a table
     assert len(doc.tables) == 0, (
-        f"D-12 VIOLATION: Genizah DOCX must be block layout (no table), "
+        f"VIOLATION: Genizah DOCX must be block layout (no table), "
         f"got {len(doc.tables)} table(s).  Check that export_results DOCX branch "
         f"uses write_docx_result_block and NOT doc.add_table(...)."
     )
@@ -320,9 +319,9 @@ def test_genizah_docx_is_block_layout_not_table():
         f"Shelfmark 'T-S 12.1' not found in Genizah DOCX block:\n{joined[:300]!r}"
     )
 
-    # URL line is present (D-11 — GenizahSearch URL for Genizah rows)
+    # URL line is present (GenizahSearch URL for Genizah rows)
     assert "genizahsearch.com" in joined, (
-        f"GenizahSearch URL not found in Genizah DOCX block (D-11):\n{joined[:300]!r}"
+        f"GenizahSearch URL not found in Genizah DOCX block:\n{joined[:300]!r}"
     )
 
     # Separator paragraph exists

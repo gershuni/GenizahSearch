@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-25: single indexer mutex prevents concurrent side-index writes.
+"""Single indexer mutex prevents concurrent side-index writes.
 
 Tests that QMutex in MyLibraryTab serialises Refresh requests so only one
 worker runs at a time and additional requests collapse into a FIFO queue of
@@ -37,7 +37,7 @@ pytestmark = [
 ),
     # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI
     # run segfaults after thousands of NiceGUI/asyncio tests
-    # share the process (2026-08-21).
+    # share the process.
     pytest.mark.gui,
 ]
 
@@ -68,7 +68,7 @@ def _make_mock_indexer(folders=None, scan_delay=0.0):
         "pending_deletes_recovered": 0,
         "pending_inserts_recovered": 0,
     }
-    # Phase 97 R-01: MyLibraryTab.__init__ calls start_recovery_probe() and, if it
+    # MyLibraryTab.__init__ calls start_recovery_probe() and, if it
     # returns a non-empty list, shows a MODAL recovery dialog (mb.exec()) that
     # blocks forever headless. A bare MagicMock returns a truthy auto-mock, so this
     # MUST be stubbed to [] — otherwise every tab-construction test hangs.
@@ -93,7 +93,7 @@ def _make_tab(mock_idx):
 
 
 def test_concurrent_refresh_no_interleave():
-    """D-25: firing 3 Refresh requests rapidly; only one worker runs at a time.
+    """Firing 3 Refresh requests rapidly; only one worker runs at a time.
 
     We verify that:
     - _indexer_mutex prevents concurrent access (tryLock returns False when held)
@@ -137,7 +137,7 @@ def test_concurrent_refresh_no_interleave():
 
 
 def test_mutex_released_after_worker_finishes():
-    """D-25: mutex is released in _on_worker_finished so subsequent workers can run."""
+    """Mutex is released in _on_worker_finished so subsequent workers can run."""
     mock_idx = _make_mock_indexer()
     tab = _make_tab(mock_idx)
 
@@ -154,7 +154,7 @@ def test_mutex_released_after_worker_finishes():
 
 
 def test_mutex_released_after_worker_error():
-    """D-25: mutex is released even when _on_worker_error is called."""
+    """Mutex is released even when _on_worker_error is called."""
     mock_idx = _make_mock_indexer()
     tab = _make_tab(mock_idx)
 
@@ -169,7 +169,7 @@ def test_mutex_released_after_worker_error():
 
 
 def test_queued_action_runs_after_worker_finishes():
-    """D-25: if an action is queued while worker runs, it executes after completion."""
+    """If an action is queued while worker runs, it executes after completion."""
     mock_idx = _make_mock_indexer()
     tab = _make_tab(mock_idx)
 

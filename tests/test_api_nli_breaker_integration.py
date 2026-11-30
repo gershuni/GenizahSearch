@@ -1,11 +1,11 @@
-"""Phase 98 Plan 03 — integration tests for web/api.py NLI breaker wiring.
+"""Integration tests for web/api.py NLI breaker wiring.
 
-Covers D-10, D-11, D-12, D-14..D-18 at the call-site level. The unit-level
-breaker behavior is covered by tests/test_nli_circuit_breaker.py (Plan 02);
+Covers the call-site level. The unit-level
+breaker behavior is covered by tests/test_nli_circuit_breaker.py;
 this file verifies the CALL-SITE WIRING in web/api.py is correct.
 
 State isolation: the autouse fixture in tests/conftest.py
-(_reset_nli_breaker_state from Plan 02) automatically resets the breaker
+(_reset_nli_breaker_state) automatically resets the breaker
 before each test. NO additional fixtures needed here.
 """
 
@@ -36,7 +36,7 @@ class _MockResponse:
 
 @pytest.fixture(scope='module', autouse=True)
 def _initialize_api_routes():
-    """Phase 98 Plan 03: init_api_routes() populates web.api._api_test_seam
+    """init_api_routes() populates web.api._api_test_seam
     with the closure-encapsulated NLI helpers (fetch_fl_ids_from_nli /
     _fetch_nli_image_bytes). Tests reach the breaker-guarded paths via
     that seam. Mounted on a throwaway FastAPI app so the NiceGUI singleton
@@ -62,7 +62,7 @@ def _clear_nli_in_memory_cache():
 
     The cache is captured in the closure of fetch_fl_ids_from_nli; we reach
     it through __closure__/co_freevars rather than refactoring the production
-    code shape (which would expand Plan 03's blast radius).
+    code shape (which would widen the change).
     """
     from web.api import _api_test_seam
     fn = _api_test_seam.get('fetch_fl_ids_from_nli')
@@ -85,10 +85,10 @@ def _api_fetch_fl_ids_from_nli(*args, **kwargs):
 
 
 class TestCircuitGuardsInFetchFlIdsFromNli:
-    """D-11, D-12: circuit check BEFORE and AFTER semaphore acquisition."""
+    """Circuit check BEFORE and AFTER semaphore acquisition."""
 
     def test_circuit_check_before_semaphore(self):
-        """D-11: when breaker is open, do not even call _nli_session.get."""
+        """When breaker is open, do not even call _nli_session.get."""
         from web import api as api_mod
 
         # Trip the breaker via the shared module
@@ -117,11 +117,11 @@ class TestCircuitGuardsInFetchFlIdsFromNli:
             elapsed = time.monotonic() - start
 
         assert result == []
-        assert get_calls['n'] == 0, 'D-11 violation: session.get was called while breaker open'
-        assert elapsed < 0.5, f'D-11 short-circuit was slow: {elapsed:.2f}s'
+        assert get_calls['n'] == 0, 'Violation: session.get was called while breaker open'
+        assert elapsed < 0.5, f'Short-circuit was slow: {elapsed:.2f}s'
 
     def test_circuit_check_after_semaphore_releases_slot(self):
-        """D-12 + RESEARCH Pitfall 3: breaker flips during semaphore wait; slot released."""
+        """Breaker flips during semaphore wait; slot released."""
         from web import api as api_mod
 
         # Track is_open call count to flip mid-call
@@ -139,7 +139,7 @@ class TestCircuitGuardsInFetchFlIdsFromNli:
             result = _api_fetch_fl_ids_from_nli('test_sysid_d12')
 
         assert result == []
-        assert is_open_calls['n'] >= 2, 'D-12 violation: post-acquire re-check not invoked'
+        assert is_open_calls['n'] >= 2, 'Violation: post-acquire re-check not invoked'
 
         # Critical invariant: semaphore slot was released even on short-circuit path.
         # We probe by trying to acquire NLI_MAX_CONCURRENT_FETCHES slots in a row
@@ -159,7 +159,7 @@ class TestCircuitGuardsInFetchFlIdsFromNli:
 
 
 class TestFailureTypingViaApi:
-    """D-06: 5xx, 429, Timeout, ConnectionError trip the breaker. 404 does NOT (D-07)."""
+    """5xx, 429, Timeout, ConnectionError trip the breaker. 404 does NOT."""
 
     def test_5xx_response_trips_breaker(self):
         from web import api as api_mod
@@ -189,7 +189,7 @@ class TestFailureTypingViaApi:
         assert br.is_open(), '429 responses should trip the breaker (rate-limited)'
 
     def test_404_does_not_trip_breaker(self):
-        """D-07: 404 → per-sys_id negative cache only, NO breaker increment."""
+        """404 → per-sys_id negative cache only, NO breaker increment."""
         from web import api as api_mod
 
         def fake_get(*args, **kwargs):
@@ -202,10 +202,10 @@ class TestFailureTypingViaApi:
 
         snap = br._state_snapshot()
         assert snap['consecutive_failures'] == 0, (
-            f'D-07 violation: 404 incremented breaker counter to '
+            f'Violation: 404 incremented breaker counter to '
             f'{snap["consecutive_failures"]}'
         )
-        assert not br.is_open(), 'D-07 violation: 404 should NOT trip breaker'
+        assert not br.is_open(), 'Violation: 404 should NOT trip breaker'
 
     def test_timeout_exception_trips_breaker(self):
         from web import api as api_mod
@@ -234,7 +234,7 @@ class TestFailureTypingViaApi:
         assert br.is_open()
 
     def test_successful_200_resets_counter(self):
-        """D-08: a successful 200 IIIF response resets consecutive_failures to 0.
+        """A successful 200 IIIF response resets consecutive_failures to 0.
 
         Note: each fetch_fl_ids_from_nli call may hit BOTH the IIIF manifest
         and the MARC fallback, so a single failing call typically increments
@@ -276,12 +276,12 @@ class TestFailureTypingViaApi:
             result = _api_fetch_fl_ids_from_nli('sysid_recovery_2')
             assert result == ['12345']
             assert br._state_snapshot()['consecutive_failures'] == 0, (
-                '200 success should reset counter (D-08)'
+                '200 success should reset counter'
             )
 
 
 class TestOneManifestDownloadPerManuscript:
-    """Browse asks for a page's preview and its full image together (2026-11-22): two
+    """Browse asks for a page's preview and its full image together: two
     requests for a manuscript nobody has opened must download its manifest once."""
 
     @staticmethod
@@ -330,7 +330,7 @@ class TestOneManifestDownloadPerManuscript:
         assert api_mod._fl_fetch_inflight == {}, 'an entry outlived its requests'
 
     def test_different_manuscripts_do_not_wait_for_each_other(self):
-        """Codex on #96: striped locks made unrelated manuscripts wait for each other.
+        """Striped locks made unrelated manuscripts wait for each other.
         Any two ids, whatever they hash to, download side by side."""
         from web import api as api_mod
         for first, second in (('sysid_dedup_x', 'sysid_dedup_y'), ('990000000000017', '990000000000025')):
@@ -387,13 +387,13 @@ class TestStaticInvariantsInWebApi:
         return pathlib.Path('web/api.py').read_text(encoding='utf-8')
 
     def test_nli_semaphore_timeout_default_is_one(self):
-        """D-10: default '20' → '1'."""
+        """Default '20' → '1'."""
         src = self._read_api_source()
         assert "NLI_SEMAPHORE_TIMEOUT', '1'" in src, (
-            'D-10 violation: NLI_SEMAPHORE_TIMEOUT default not dropped to 1'
+            'Violation: NLI_SEMAPHORE_TIMEOUT default not dropped to 1'
         )
         assert "NLI_SEMAPHORE_TIMEOUT', '20'" not in src, (
-            'D-10 violation: old NLI_SEMAPHORE_TIMEOUT default 20 still present'
+            'Violation: old NLI_SEMAPHORE_TIMEOUT default 20 still present'
         )
 
     def test_breaker_import_present(self):
@@ -401,7 +401,7 @@ class TestStaticInvariantsInWebApi:
         assert 'from shared.nli_circuit_breaker import' in src
 
     def test_circuit_check_count_at_least_8(self):
-        """D-13 + D-14..D-18 + Codex REVIEW Issue 3 fallback rechecks: every call
+        """Fallback rechecks: every call
         site checks is_open() AND each fallback branch (MARC, Rosetta, per-_try_fl)
         rechecks. Expected count: 5 entry checks + 3 fallback rechecks = 8.
         """
@@ -409,13 +409,13 @@ class TestStaticInvariantsInWebApi:
         count = src.count('_nli_circuit_is_open()')
         assert count >= 8, (
             f'expected >= 8 circuit checks in web/api.py: 5 entry checks per call '
-            f'site (D-11/D-12/D-16/D-17/D-18) + 3 fallback rechecks per Codex '
-            f'REVIEW Issue 3 (MARC fallback, Rosetta fallback, per-_try_fl iteration). '
+            f'site + 3 fallback rechecks '
+            f'(MARC fallback, Rosetta fallback, per-_try_fl iteration). '
             f'Got {count}.'
         )
 
     def test_no_hardcoded_timeout_in_nli_paths_ast(self):
-        """D-14..D-18 — Codex REVIEW Issue 4: AST-aware audit.
+        """AST-aware audit.
 
         Previous version used raw `src.count('timeout=15')` which false-flagged
         legitimate non-NLI image endpoints at web/api.py:1037, :1105, :1162, :1280
@@ -565,7 +565,7 @@ class TestStaticInvariantsInWebApi:
         # recognises no call proves nothing.
         assert inspected >= 4, f'only {inspected} NLI calls were recognised'
         assert not violations, (
-            'NLI timeout audit failures (Codex REVIEW Issue 4):\n  '
+            'NLI timeout audit failures:\n  '
             + '\n  '.join(violations)
         )
 
@@ -577,7 +577,7 @@ class TestStaticInvariantsInWebApi:
         assert 'timeout=(NLI_CONNECT_TIMEOUT, NLI_IMAGE_READ_TIMEOUT)' in src
 
     def test_record_failure_typed_correctly(self):
-        """D-06: failure_type literal values appear in source."""
+        """failure_type literal values appear in source."""
         src = self._read_api_source()
         assert "failure_type='5xx'" in src
         assert "failure_type='429'" in src

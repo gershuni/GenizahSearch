@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The panel body renderer (Phase 136, plan 136-17, Task 2).
+"""The panel body renderer.
 
 What this suite is FOR: proving the renderer adds nothing. Every honesty
 invariant on this surface is a property of a pure model plus a renderer that
@@ -60,9 +60,9 @@ from shared.discovery_surface_projection import (
 PANEL_PATH = 'web/components/discovery_panel.py'
 CSS_PATH = 'web/static/common.css'
 
-#: The raw recorded title of the ONE curated work (ruling R). The curation
+#: The raw recorded title of the ONE curated work (curated). The curation
 #: exists because this bare title tells a reader "Maimonides' halakhic book"
-#: over pages the owner ruled are mostly liturgy.
+#: over pages that are mostly liturgy.
 W000176 = 'w000176'
 W000176_RAW_TITLE = 'משנה תורה, ספר אהבה'
 
@@ -97,7 +97,7 @@ def claim_row(**overrides):
         'display_work_id': 'w000001',
         'neutral_title': 'Some Recorded Work',
         'title_missing': False,
-        # C-track step 3b, narrowed to ONE field by 3d: the matrix output,
+        # The matrix output,
         # capped at member grain.
         'rendered_relation': ids.RENDERED_RELATION_DIRECT_WITNESS,
         'evidence_source': ids.EVIDENCE_SOURCE_TRACK1_DIRECT,
@@ -424,7 +424,7 @@ def test_the_no_decision_guard_can_fail():
 
 
 def test_renderer_contains_no_bare_neutral_title_read():
-    """Ruling R. The ONE place a title could arrive uncurated is a 136-21
+    """The ONE place a title could arrive uncurated is an
     expansion row, and `_expansion_work_title` routes it through
     `display_work_title` rather than formatting it."""
     tree = ast.parse(_read(PANEL_PATH))
@@ -451,7 +451,7 @@ def test_the_curated_w000176_label_renders_and_the_raw_title_does_not(spy, lang)
                     display_work_id=W000176, neutral_title=W000176_RAW_TITLE)
     model = model_for(claim_items=[row], lang=lang)
     curated = ds.display_work_title(W000176, W000176_RAW_TITLE, lang)
-    assert curated != W000176_RAW_TITLE, 'the ruling-R curation table lost w000176'
+    assert curated != W000176_RAW_TITLE, 'the curation table lost w000176'
 
     async def driver(client):
         for button in _buttons(client):
@@ -489,7 +489,7 @@ def test_the_curated_w000176_label_renders_and_the_raw_title_does_not(spy, lang)
 # ===========================================================================
 
 def test_work_titles_render_as_plain_text_not_links():
-    """`/work/{id}` does not exist until Phase 136.1, and a dead link is worse
+    """`/work/{id}` does not exist, and a dead link is worse
     than plain text."""
     model = model_for(claim_items=[claim_row()])
     client = _render(model)
@@ -513,7 +513,7 @@ def test_the_relation_chip_carries_the_band_label_as_a_title_attribute_only():
     assert (chip._props or {}).get('title') == expected_tooltip
     assert chip.text == ds.relation_chip(row['rendered_relation'], 'en')
     assert expected_tooltip not in (chip.text or ''), (
-        'the band label is VISIBLE text; it is tooltip-only (D-24)')
+        'the band label is VISIBLE text; it is tooltip-only')
 
 
 def test_no_relation_keyed_class_is_applied_to_any_chip():
@@ -527,12 +527,12 @@ def test_no_relation_keyed_class_is_applied_to_any_chip():
             assert kind not in classes
             assert not (classes - {'rel'}), (
                 f'the chip carries {sorted(classes)} for {kind} -- colour-coding '
-                'by relation kind reintroduces per-tier styling (D-24)')
+                'by relation kind reintroduces per-tier styling')
 
 
 def test_the_discovery_css_block_is_the_only_source_of_chip_styling():
-    """No CSS is added by this plan: the grid, the two chip states and the
-    neutral chip all come from plan 136-10's block."""
+    """No CSS is added here: the grid, the two chip states and the
+    neutral chip all come from the shared discovery block."""
     css = _read(CSS_PATH)
     assert '.gs-discovery .dpanes { display: block; }' in css
     assert 'grid-template-columns: 1fr 1fr;' in css
@@ -587,7 +587,7 @@ def test_a_gated_work_renders_dimmed_rather_than_being_absent():
 
 
 def test_the_manuscript_pane_RENDERS_the_relation_beside_each_work():
-    """Owner ruling 2026-08-12, C-track step 3c.
+    """The relation sits beside each work.
 
     The model computed `relation_chip` for every work on this pane and the
     renderer dropped it on the floor, so a pane listing a dozen works said
@@ -609,7 +609,7 @@ def test_the_manuscript_pane_RENDERS_the_relation_beside_each_work():
                      ids.RENDERED_RELATION_SHARED_TEXT,
                      ids.RENDERED_RELATION_UNCERTAIN):
         assert ds.relation_chip(relation, 'en') in text, (relation, text)
-    # ...and it is the NEUTRAL chip, not a per-relation class (D-24).
+    # ...and it is the NEUTRAL chip, not a per-relation class.
     rel_chips = [c for c in _elements_with_class(client, 'rel')
                  if c.text in {ds.relation_chip(r, 'en')
                                for r in (ids.RENDERED_RELATION_DIRECT_WITNESS,
@@ -633,7 +633,7 @@ def test_a_pane_work_with_no_relation_renders_the_work_without_an_empty_chip():
 
 
 def test_the_manuscript_pane_carries_no_catalogue_description():
-    """D-13i, implemented as OMISSION plus an explicit scope note. The browse
+    """Implemented as OMISSION plus an explicit scope note. The browse
     header's catalogue line describes the SHELFMARK, and on a composite
     shelfmark that means OTHER leaves."""
     client = _render(model_for(claim_items=[claim_row()], works=[work_summary_row()]))
@@ -692,10 +692,10 @@ def test_opening_the_related_toggle_issues_the_lazy_read_once_and_renders(spy):
 
 
 # ===========================================================================
-# TASK F (2026-08-05) -- a candidate alignment NAMES ITS MANUSCRIPT.
+# A candidate alignment NAMES ITS MANUSCRIPT.
 #
 # The section rendered `990051620920205171_IE167198813_P000003_FL167198817` --
-# a raw internal composite identifier, to a scholarly audience. The owner
+# a raw internal composite identifier, to a scholarly audience. A reader
 # reported it. The fix resolves the name in the SERVICE (one joined query) and
 # renders it in the findings page's own row anatomy: the library chip IS the
 # badge, and the shelfmark is the link.
@@ -726,7 +726,7 @@ def test_a_related_page_row_shows_a_library_chip_and_a_linked_shelfmark(spy, lan
 
     chips = [el for el in section.descendants()
              if 'chip' in (el._classes or []) and (el.text or '') == 'CUL']
-    assert chips, 'the library chip -- the badge the owner asked for -- is absent'
+    assert chips, 'the library chip -- the expected badge -- is absent'
 
     links = [el for el in section.descendants() if type(el).__name__ == 'Link']
     assert len(links) == 1, f'the shelfmark is not a link ({len(links)} links)'
@@ -735,7 +735,7 @@ def test_a_related_page_row_shows_a_library_chip_and_a_linked_shelfmark(spy, lan
     # `page` as an int and an alignment is about one page of the other
     # manuscript -- but folio numbering is PER VOLUME, so this row used to emit
     # `&page=3` alone and that is a different page in each volume of a
-    # multi-volume manuscript (owner request, 2026-08-08). The volume is not
+    # multi-volume manuscript. The volume is not
     # decoration on the address; it is half of it.
     assert (links[0]._props or {}).get('href') == (
         f'/browse?sys_id={RELATED_SYS_ID}&page=3&volume_ie=IE1'), (
@@ -846,7 +846,7 @@ def test_an_opened_expansion_excludes_the_anchor_and_shows_the_weaker_band(spy):
         setattr(dp_disc, 'get_work_expansion_enveloped', real)
 
     assert captured['anchor_sys_id'] == '990051079570205171', captured
-    # C-track step 3d: the anchor crosses into the expansion query as its CAPPED
+    # The anchor crosses into the expansion query as its CAPPED
     # rendered relation, never as its stored claim type.
     assert captured['anchor_rendered_relation'] == ids.RENDERED_RELATION_DIRECT_WITNESS
     assert 'anchor_claim_type' not in captured, captured
@@ -894,8 +894,8 @@ def test_a_display_missing_carrier_gets_an_explicit_unnamed_treatment(spy):
     `ds.missing_title` -- "Title unavailable" -- which is about a missing WORK
     title: the expansion borrowed it for a manuscript with no
     `manuscript_display` row, so the panel told the reader a title was
-    unavailable while the work was named in the heading directly above (owner
-    report, 2026-08-07). Same property, same intent; keyed to the string that
+    unavailable while the work was named in the heading directly above.
+    Same property, same intent; keyed to the string that
     path actually emits.
 
     NOTE the harness matters here: this test drives the panel with NO
@@ -1060,7 +1060,7 @@ def test_hebrew_renders_rtl_and_bilingual():
 
 
 # ===========================================================================
-# THE FOUR EAGER READS, FAILING INDEPENDENTLY (code review round 12, finding 2).
+# THE FOUR EAGER READS, FAILING INDEPENDENTLY.
 #
 # Every fixture in this phase's suites assigned ONE status to claims, works and
 # the related count together, so a MIXED state was structurally unreachable and
@@ -1154,7 +1154,7 @@ def test_every_outage_a_reader_can_reach_offers_a_retry(failing, status, lang):
     """One eager read fails; the other three succeed. In EVERY such state the
     reader must be able to reach the panel and must find a retry in it.
 
-    Codex reproduced three mixed states that failed this: successful claims plus
+    Three mixed states that failed this: successful claims plus
     a timed-out works or related-count read rendered an outage with no way to
     retry, and a claims-level zero plus a page-scope timeout hid the entry
     control entirely -- which removes the panel that carries the only retry.
@@ -1205,7 +1205,7 @@ def _entry_control_client(model):
 
 
 def test_the_entry_controls_words_are_also_its_name_and_tooltip():
-    # Browse shows it as its icon alone (owner, 2026-11-23): its words stay its name and its tooltip.
+    # Browse shows it as its icon alone: its words stay its name and its tooltip.
     from nicegui import ui as _ui
     client = _entry_control_client(model_for(claim_items=[], works=[work_summary_row()]))
     with client:
@@ -1351,7 +1351,7 @@ def test_no_service_state_block_call_site_takes_the_DEFAULT_handler():
     `None`. It cannot see what the forwarded name is worth at run time --
     `_service_state_block(state, on_retry=on_retry)` inside a function whose own
     `on_retry` defaults to `None` satisfies every syntactic check and still
-    renders an outage with no way out. That is exactly what round 13's finding 5
+    renders an outage with no way out. That is exactly the shape that was
     named, and the BEHAVIOURAL test below is what actually enforces the
     property. This one survives because it is the check that runs without
     rendering anything, and it names the line.
@@ -1424,7 +1424,7 @@ def test_every_service_state_block_the_renderer_can_draw_gets_a_WORKING_retry(
         spy, monkeypatch):
     """The property the guard above only NAMES, enforced by rendering it.
 
-    Round 13, finding 5: asserting that an `on_retry` KEYWORD is present is not
+    Asserting that an `on_retry` KEYWORD is present is not
     asserting that a retry exists. `_service_state_block(state, on_retry=None)`
     passes the keyword check while rendering no button, and so does forwarding a
     parameter that defaulted to `None` two frames up -- which is the shape four
@@ -1548,10 +1548,10 @@ def test_the_mixed_fixture_really_does_vary_the_four_reads_independently(failing
 
 
 # ---------------------------------------------------------------------------
-# RULING F, AMENDED 2026-08-13 -- divergence renders as a per-row CHIP, not a
-# fourth <details> disclosure any more. The old ruling F routed a divergent
-# claim to a hidden-by-default level with its own warning; the owner's
-# 2026-08-13 amendment retires that posture. The chip is `findings_rows.py`'s
+# Divergence renders as a per-row CHIP, not a
+# fourth <details> disclosure any more. The old rule routed a divergent
+# claim to a hidden-by-default level with its own warning; the later
+# amendment retires that posture. The chip is `findings_rows.py`'s
 # own `ROW_DIVERGENCE_CLASS` treatment, reused rather than reinvented, so the
 # two surfaces read as one product -- these tests assert what a reader
 # actually meets now: the chip sits ON the row, wherever the row's own
@@ -1574,7 +1574,7 @@ def _divergence_chip_labels(client, lang='en'):
 @pytest.mark.parametrize('lang', ['en', 'he'])
 def test_a_main_pool_divergent_row_renders_its_chip_outside_any_disclosure(lang):
     """The row is main-pool, default-eligible and long-evidence -- a level-1
-    row by every other test -- so the 2026-08-13 amendment puts it in the
+    row by every other test -- so the amendment puts it in the
     OPEN default level: no `<details>` wraps IT (the empty "more matches"
     level still renders its own, always-present, always-collapsed
     `<details>`, which is not this row's), and the chip sits right there
@@ -1639,8 +1639,8 @@ def test_no_disclosure_carries_a_divergence_warning_any_more():
 
 
 # ---------------------------------------------------------------------------
-# The text-vs-text disclosure on identification rows (excerpt-v1, owner
-# 2026-08-13). The panel renders the SAME injected component as the findings
+# The text-vs-text disclosure on identification rows (excerpt-v1).
+# The panel renders the SAME injected component as the findings
 # page (`findings_rows.render_excerpt_disclosure`); these tests pin the
 # WIRING -- presence is loader-gated, and the loader receives the row's own
 # identification_id -- not the component's internals, which the findings

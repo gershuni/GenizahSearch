@@ -1,10 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Phase 96 D-F1: opt-out filter composition with three-state LOCAL filter.
+"""Opt-out filter composition with three-state LOCAL filter.
 
-Implementation plan: 96-05-PLAN.md
-
-REVISION 2026-05-24 -- W10: added three explicit cascade-interaction tests
-covering Phase 95 `_local_filter_inactive_chip_visible` state transitions.
+Includes three explicit cascade-interaction tests
+covering `_local_filter_inactive_chip_visible` state transitions.
 """
 
 
@@ -38,10 +36,10 @@ class _Stub:
         return results
 
     def _apply_local_optout_filter(self, results):
-        """Phase 96 D-F1: drop LOCAL hits whose canonical filepath is in
+        """Drop LOCAL hits whose canonical filepath is in
         _local_file_optouts. Non-LOCAL hits passthrough unchanged.
 
-        NOTE: when plan 96-05 introduces the real method, REMOVE this stub
+        NOTE: when the real method exists, REMOVE this stub
         and import from genizah_app.py.
         """
         if not self._local_file_optouts:
@@ -68,7 +66,7 @@ def _hits():
 
 
 def test_optout_filter_alone():
-    """D-F1: opt-out drops the named LOCAL hit only."""
+    """Opt-out drops the named LOCAL hit only."""
     stub = _Stub()
     stub._filepath_by_sys_id = {'L1': '/p/a.pdf', 'L2': '/p/b.pdf'}
     stub._local_file_optouts = {'/p/a.pdf'}
@@ -80,7 +78,7 @@ def test_optout_filter_alone():
 
 
 def test_optout_composes_with_only_local():
-    """D-F1: opt-out + three-state 'only_local' composes — LOCAL set minus opt-outs."""
+    """Opt-out + three-state 'only_local' composes — LOCAL set minus opt-outs."""
     stub = _Stub()
     stub._filepath_by_sys_id = {'L1': '/p/a.pdf', 'L2': '/p/b.pdf'}
     stub._local_file_optouts = {'/p/a.pdf'}
@@ -91,7 +89,7 @@ def test_optout_composes_with_only_local():
 
 
 def test_optout_composes_with_no_local():
-    """D-F1: opt-out + three-state 'no_local' composes — opt-outs are
+    """Opt-out + three-state 'no_local' composes — opt-outs are
     redundant (already excluded by no_local) but must not error."""
     stub = _Stub()
     stub._filepath_by_sys_id = {'L1': '/p/a.pdf', 'L2': '/p/b.pdf'}
@@ -103,9 +101,9 @@ def test_optout_composes_with_no_local():
 
 
 def test_optout_with_zero_local_hits_preserves_chip_visible_state():
-    """W10 cascade interaction (REVISION 2026-05-24): when results contain
+    """Cascade interaction: when results contain
     NO LOCAL hits AND three-state is 'only_local' or 'no_local', the
-    Phase 95 chip-visible flag must be True (chip shown 'LOCAL filter
+    Chip-visible flag must be True (chip shown 'LOCAL filter
     inactive -- no LOCAL hits in this query'). Opt-out passes through
     without resetting the chip state.
     """
@@ -113,7 +111,7 @@ def test_optout_with_zero_local_hits_preserves_chip_visible_state():
     genizah_only = [{'display': {'source': 'V0.8', 'id': 'g1'}}]
     stub._local_file_optouts = {'/p/a.pdf'}  # opt-out set non-empty
     step1 = stub._apply_local_filter(genizah_only, 'only_local')
-    # Phase 95 invariant: chip is visible because there are no LOCAL hits.
+    # Invariant: chip is visible because there are no LOCAL hits.
     assert stub._local_filter_inactive_chip_visible is True
     step2 = stub._apply_local_optout_filter(step1)
     # Opt-out filter does NOT reset chip-visible flag.
@@ -123,7 +121,7 @@ def test_optout_with_zero_local_hits_preserves_chip_visible_state():
 
 
 def test_optout_with_only_local_hits_chip_invisible():
-    """W10 cascade interaction: when results contain ONLY LOCAL hits and
+    """Cascade interaction: when results contain ONLY LOCAL hits and
     three-state is engaged, chip is invisible. Opt-out filter does not
     flip the chip flag."""
     stub = _Stub()
@@ -141,7 +139,7 @@ def test_optout_with_only_local_hits_chip_invisible():
 
 
 def test_optout_with_mixed_hits_chip_invisible():
-    """W10 cascade interaction: mixed Genizah + LOCAL hits, three-state
+    """Cascade interaction: mixed Genizah + LOCAL hits, three-state
     engaged -> chip invisible; opt-out applies on top without flipping chip."""
     stub = _Stub()
     stub._filepath_by_sys_id = {'L1': '/p/a.pdf', 'L2': '/p/b.pdf'}

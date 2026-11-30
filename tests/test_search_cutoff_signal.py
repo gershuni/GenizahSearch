@@ -1,4 +1,4 @@
-"""The engine says when a result list leaves matches out (owner decision D8, 2026-10-04).
+"""The engine says when a result list leaves matches out.
 
 The desktop keeps today's 50,000-candidate cut-off for the display but must say so:
 the count shows "N+", and a combination built on such a step completes it first.
@@ -112,7 +112,7 @@ def test_whole_manuscript_docs_that_reach_their_limit_are_capped(engine):
 
 
 def test_the_line_break_search_reports_its_limit(engine):
-    # Responsa reads pages up to its own limit (decision 3 of the true-wildcards plan).
+    # Responsa reads pages up to its own limit.
     opts = {"responsa_mode": True}
     with patch.object(Config, "RESPONSA_PAGE_LIMIT", 2):
         assert _cutoff(engine, f"{W} | {C}", 2, responsa_options=opts)["capped"]
@@ -134,7 +134,7 @@ def test_stop_is_reported(engine):
 def test_a_stopped_composition_search_is_reported(engine):
     """The website's time limit stops a composition search (a background /api/parallels
     job) through its progress callback: the payload says 'partial', and the cut-off
-    signal says so too, as for every other search (2026-10-07)."""
+    signal says so too, as for every other search."""
     text = " ".join([f"אבג {W} דהו {C} זחט"] * 3)
 
     def stop(i, total):
@@ -184,7 +184,7 @@ def test_the_desktop_thread_hands_the_signal_over_before_the_results(engine):
     assert [k for k, _v in got] == ["cutoff", "results"] and got[0][1]["capped"]
 
 
-# --- Codex review of PR #375 (round 5) ------------------------------------------------
+# --- A LOCAL library search's cut-off signal ------------------------------------------------
 
 @pytest.fixture
 def my_library(engine, tmp_path):
@@ -242,7 +242,7 @@ def test_a_stopped_title_or_shelfmark_search_is_reported(mode):
     assert not se.consume_last_search_cutoff()["interrupted"], "a finished scan is not"
 
 
-# --- Exactly the limit is not a cut (Codex review of the Regex prefilter PR) --------
+# --- Exactly the limit is not a cut --------
 # A query with exactly SEARCH_LIMIT candidates left nothing out, yet showed "N+": the
 # flag was len(hits) >= limit. Now one more hit is asked for and only `limit` are read.
 

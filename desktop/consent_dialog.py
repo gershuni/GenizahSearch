@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Phase 112 Plan 01 — Bilingual consent + privacy-disclosure dialogs.
+"""Bilingual consent + privacy-disclosure dialogs.
 
 Two dialog classes:
   ConsentDialog  — first-run opt-in prompt (single done() finalizer).
-  PrivacyDialog  — full bilingual disclosure (D-10 points, EN+HE stacked).
+  PrivacyDialog  — full bilingual disclosure (EN+HE stacked).
 
 Design invariants:
-  - NEVER imports the shared PostHog transport module (PRIV-03 AST guard).
+  - NEVER imports the shared PostHog transport module (an AST guard checks it).
     All consent writes go through desktop.telemetry.set_consent().
   - save_app_config is called via MODULE-ATTRIBUTE access
     (`genizah_core.save_app_config(...)`) so the test fixture's monkeypatch
@@ -14,10 +14,10 @@ Design invariants:
     Do NOT change to a from-import of save_app_config.
   - The SINGLE done(result) finalizer is the SOLE exit path that writes
     FIRST_RUN_SHOWN_KEY and calls set_consent — accept/decline/Escape/X
-    all route through done() (REVIEWS HIGH-1).
-  - Both buttons have setDefault(False) + setAutoDefault(False) (SC#1).
+    all route through done().
+  - Both buttons have setDefault(False) + setAutoDefault(False).
   - keyPressEvent routes Return/Enter to _on_decline so Enter can never
-    silently opt in even when a button is focused (REVIEWS HIGH-2, D-05).
+    silently opt in even when a button is focused.
 """
 
 from __future__ import annotations
@@ -46,13 +46,13 @@ class ConsentDialog(QDialog):
     """First-run bilingual consent dialog.
 
     Features:
-    - Personal first-person appeal from the developer (D-11).
-    - Both EN and HE text always visible regardless of CURRENT_LANG (D-01).
-    - Two equal-weight buttons, neither default (T-112-EnterOptIn SC#1).
-    - keyPressEvent intercepts Return/Enter → implicit decline (D-05).
+    - Personal first-person appeal from the developer.
+    - Both EN and HE text always visible regardless of CURRENT_LANG.
+    - Two equal-weight buttons, neither default.
+    - keyPressEvent intercepts Return/Enter → implicit decline.
     - Single done() finalizer writes FIRST_RUN_SHOWN_KEY + calls set_consent
-      on ALL exit paths: Enable, Not now, Escape, X-close (REVIEWS HIGH-1).
-    - "Learn more" button opens PrivacyDialog (D-09).
+      on ALL exit paths: Enable, Not now, Escape, X-close.
+    - "Learn more" button opens PrivacyDialog.
     """
 
     def __init__(self, parent=None):
@@ -63,7 +63,7 @@ class ConsentDialog(QDialog):
         self.setWindowFlags(
             self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint
         )
-        # Do NOT call setLayoutDirection — both languages always visible (D-01)
+        # Do NOT call setLayoutDirection — both languages always visible
 
         # Internal flag: True ONLY when user explicitly clicks Enable.
         # Every other exit (decline, Escape, X) leaves this False.
@@ -120,7 +120,7 @@ class ConsentDialog(QDialog):
         layout.addLayout(btn_row)
 
     # ------------------------------------------------------------------
-    # Message HTML (bilingual, personal first-person appeal — D-11)
+    # Message HTML (bilingual, personal first-person appeal)
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -177,7 +177,7 @@ class ConsentDialog(QDialog):
         dlg.exec()
 
     # ------------------------------------------------------------------
-    # Key event override (REVIEWS HIGH-2, D-05, SC#1)
+    # Key event override
     # Return/Enter routes to _on_decline — Enter can NEVER silently opt in.
     # This is belt-and-braces on top of no-default buttons: a focused
     # QPushButton could otherwise consume Return before keyPressEvent fires.
@@ -190,7 +190,7 @@ class ConsentDialog(QDialog):
         super().keyPressEvent(event)
 
     # ------------------------------------------------------------------
-    # SINGLE done() finalizer (REVIEWS HIGH-1)
+    # SINGLE done() finalizer
     # This is the SOLE path that writes FIRST_RUN_SHOWN_KEY and calls
     # set_consent — it fires on accept(), reject(), close(), and any
     # programmatic QDialog termination (Escape and X both route through
@@ -199,7 +199,7 @@ class ConsentDialog(QDialog):
     # ------------------------------------------------------------------
 
     def done(self, result: int) -> None:  # type: ignore[override]
-        # Write the shown-flag UNCONDITIONALLY on every exit path (D-05).
+        # Write the shown-flag UNCONDITIONALLY on every exit path.
         # genizah_core.save_app_config is called via MODULE-ATTRIBUTE access
         # so the test fixture's monkeypatch of genizah_core.save_app_config
         # intercepts this call correctly.
@@ -207,7 +207,7 @@ class ConsentDialog(QDialog):
         # Opt-in ONLY when the user explicitly clicked Enable.
         telemetry.set_consent(True if self._accepted_telemetry else False)
         if not self._accepted_telemetry:
-            # SEED-031: a decline starts the re-ask clock (count=1, last-asked
+            # A decline starts the re-ask clock (count=1, last-asked
             # version/timestamp stamped) so a later new-version launch can
             # gently re-invite via the throttled, non-modal bar. Wrapped in
             # try/except — the finalizer must always complete regardless.
@@ -226,7 +226,7 @@ class ConsentDialog(QDialog):
 class PrivacyDialog(QDialog):
     """Full bilingual privacy disclosure dialog.
 
-    Covers D-10 points bilingually (EN+HE stacked, both always visible — D-02):
+    Covers these points bilingually (EN+HE stacked, both always visible):
     - what IS collected (privacy-preserving usage/feature counts, OS/version,
       perf buckets, crash signals — counts only)
     - what is NOT collected (no search/query content, no My Library file paths
@@ -236,10 +236,10 @@ class PrivacyDialog(QDialog):
     - pseudonymous install id
 
     Tone: neutral, factual reference text (NOT a personal appeal — that is
-    ConsentDialog's role per D-11).
+    ConsentDialog's role).
 
-    NOTE: Hebrew copy is best-effort and flagged for translation-workflow review
-    (RESEARCH Open Question 2).  English copy is authoritative.
+    NOTE: Hebrew copy is best-effort and flagged for translation review.
+    English copy is authoritative.
     """
 
     def __init__(self, parent=None, bilingual=False):

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: Quick View opens on the image Browse opens on (owner, 2026-11-11).
+"""Render-smoke: Quick View opens on the image Browse opens on.
 
 T-S 12.782 opened on Cambridge's image in Browse and on NLI's in Quick View, which built
 the NLI URL itself. ``open_advanced_dialog`` now fetches the manuscript's library images
@@ -85,12 +85,12 @@ def test_quick_view_opens_on_the_cambridge_image_browse_shows():
             assert _shows(user, f'/api/cambridge_image/{SID}?page=1'), _html(user)[:500]
             assert f'/api/nli_image_by_sysid/{SID}' not in _html(user)
             assert 'Cambridge University Library' in {getattr(e, 'text', '') for e in user._client.elements.values()}
-            # Codex review: if the browser falls back to NLI's image, the credit turns to NLI's.
+            # If the browser falls back to NLI's image, the credit turns to NLI's.
             assert 'data-credit-fallback="nli"' in _image_element(user).content
             credit = _credit_label(user)
             assert credit is not None and credit.props['data-credit-oxford'] == 'Cambridge University Library'
             assert credit.props['data-credit-nli'] == search_results.QUICK_VIEW_NLI_CREDIT
-            # the row manuscript_viewer.js hides when no source's image loads: no image, no credit (2026-11-23)
+            # the row manuscript_viewer.js hides when no source's image loads: no image, no credit
             assert 'browse-image-credit' in credit.parent_slot.parent.classes
 
     _run(driver)
@@ -107,7 +107,7 @@ def test_library_images_that_come_late_redraw_the_image():
             image, chooser = _image_element(user), _version_label(user)
             await _wait_until(lambda: _shows(user, f'/api/cambridge_image/{SID}'))
             assert _shows(user, f'/api/cambridge_image/{SID}?page=1'), _html(user)[:500]
-            # Only the image was swapped (Codex review): the dialog was not drawn again, so
+            # Only the image was swapped: the dialog was not drawn again, so
             # the edition the reader may have chosen meanwhile stays.
             assert _image_element(user) is image
             assert _version_label(user) == chooser
@@ -133,7 +133,7 @@ def _external_after(seconds):
 
 
 def test_the_wait_for_library_images_counts_from_the_lookups_start():
-    """Codex on #6: the wait began only after the page and enrichment reads, so their time
+    """The wait began only after the page and enrichment reads, so their time
     came on top of it. Here the cross-reference read (1.2 s) outlasts the whole wait (1.0 s):
     the dialog is drawn at once, on NLI, and swapped when the images come (1.8 s). Timed
     from the end of the reads, the wait would have lasted until the images came and the
@@ -177,7 +177,7 @@ def _credit_text(user):
 
 
 def test_a_late_answer_that_keeps_nlis_image_brings_its_catalogue_credit():
-    """Codex on #116: misaligned Cambridge images, answered after the wait, keep NLI's image -- the same URL,
+    """Misaligned Cambridge images, answered after the wait, keep NLI's image -- the same URL,
     so nothing was redrawn, and NLI's image kept the first credit. Its credit now comes all the same."""
     def misaligned_late(sys_id):
         time.sleep(1.0)
@@ -200,7 +200,7 @@ def test_a_late_answer_that_keeps_nlis_image_brings_its_catalogue_credit():
 
 
 def test_a_late_library_image_takes_hidden_off_its_credit_row():
-    """Codex on #116: NLI's image failing meanwhile, manuscript_viewer.js hid the credit row (`hidden`, in the
+    """NLI's image failing meanwhile, manuscript_viewer.js hid the credit row (`hidden`, in the
     browser); the library image swapped in later came without its credit. The swap takes `hidden` off."""
     from nicegui import Client
     sent = []

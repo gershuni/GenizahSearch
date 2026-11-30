@@ -278,7 +278,7 @@ def test_lab_min_chunk_matches_is_lowered_to_what_the_text_can_give(monkeypatch)
 
 
 # ---------------------------------------------------------------------------
-# The cap counts DISTINCT chunk texts (Codex design review K-12): a result's
+# The cap counts DISTINCT chunk texts: a result's
 # chunk count counts distinct chunk texts, so a text that repeats a phrase
 # offers fewer chunks to match than it has windows.
 # ---------------------------------------------------------------------------
@@ -305,7 +305,7 @@ def test_lab_min_chunk_cap_counts_distinct_chunk_texts(monkeypatch):
 
 
 def test_eval_chunk_retriever_counts_composition_notices():
-    # Codex design review K-13: a query shorter than chunk_size runs as one
+    # A query shorter than chunk_size runs as one
     # whole-text window; the evaluation must be able to say how many did AND
     # at which size each ran -- a two-word and a three-word query at chunk 5
     # are two different searches. The notices are the real ones the engine

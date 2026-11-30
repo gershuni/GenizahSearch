@@ -1,35 +1,35 @@
 # -*- coding: utf-8 -*-
-"""Phase 85 SYNTH-04 browse hide-NLI behavior tests (REVIEWS-MODE 2026-05-08).
+"""Browse hide-NLI behavior tests.
 
-Network-call guards (D-14): genizah_core.fetch_iiif_manifest and fetch_marc_data
+Network-call guards: genizah_core.fetch_iiif_manifest and fetch_marc_data
 MUST early-return for synthetic sys_ids — without issuing the NLI HTTP request.
 Saves ~93-2K external requests per cold cache cycle.
 
 API endpoint guards:
   - /api/nli_image_by_sysid: 204 for synthetic (image endpoint, <img> tags expect 204/error)
-  - /api/fl_ids: 200 with {"fl_ids": []} for synthetic (REVIEWS-MODE Codex MEDIUM —
+  - /api/fl_ids: 200 with {"fl_ids": []} for synthetic (
     JSON-expecting clients call .json() and would break on 204 No Content)
 
 Browse enrichment (line 503): marc_bib short-circuits to [] for synthetic.
 
-Per-site UI branch-correctness tests (REVIEWS-MODE Codex MEDIUM): replace
-grep-occurrence counts. Each enumerated NLI/KTIV operation in 85-04-AUDIT.md
+Per-site UI branch-correctness tests: replace
+grep-occurrence counts. Each enumerated NLI/KTIV operation
 is asserted to have an is_synthetic_sys_id (or GENIZAH_IS_SYNTHETIC) guard
 within a small window of the operation.
 
-REVIEWS-MODE iteration 1 deviations:
-  W1: methods live on MetadataManager class (genizah_core.py:3306+), NOT on
+Notes:
+  methods live on MetadataManager class (genizah_core.py:3306+), NOT on
       a non-existent GenizahCore class. Tests import MetadataManager.
-  B4: web/services.py exports GenizahService (NOT WebDataService). The
+  web/services.py exports GenizahService (NOT WebDataService). The
       browse-page method is GenizahService.get_browse_page with kwarg
       `p_num=None` (NOT `page_idx`).
-  Plan deviation: get_cambridge_manifest_with_bridge returns a manifest URL
+  get_cambridge_manifest_with_bridge returns a manifest URL
       string (NOT a dict with canvases). cambridge_images is populated in
-      browse_enrichment.py Phase B, NOT in web/services.py Phase A. The
-      plan's web/services.py page-count plumbing test is therefore reframed
+      browse_enrichment.py, NOT in web/services.py. The
+      the web/services.py page-count plumbing test is therefore reframed
       as a defensive smoke test asserting the synthetic+no-CUDL fallback
-      preserves total_pages=0 (Phase 53 metadata-only). This matches the
-      current data state where Plan 02 produced 0 CUDL-eligible synthetic
+      preserves total_pages=0 (metadata-only). This matches the
+      current data state with 0 CUDL-eligible synthetic
       rows (all 5,035 are Tier 3 FJMS-only).
 """
 from __future__ import annotations
@@ -52,18 +52,18 @@ REAL_ALMA_ID = "990025143260205171"
 
 
 # ---------------------------------------------------------------------------
-# genizah_core network-call guards (D-14)
+# genizah_core network-call guards
 # ---------------------------------------------------------------------------
 
 
 class TestFetchIiifManifestGuard:
-    """REVIEWS-MODE iteration 1 W1: import MetadataManager (not the non-existent
+    """Import MetadataManager (not the non-existent
     GenizahCore). fetch_iiif_manifest is a method on MetadataManager defined at
     genizah_core.py:3718."""
 
     def test_fetch_iiif_manifest_skips_synthetic_no_network_call(self):
         """For synthetic sys_id, fetch_iiif_manifest returns empty dict WITHOUT
-        invoking _make_session or requests. D-14 critical path."""
+        invoking _make_session or requests. Critical path."""
         from genizah_core import MetadataManager
 
         mm = MetadataManager.__new__(MetadataManager)
@@ -85,7 +85,7 @@ class TestFetchIiifManifestGuard:
         either succeed or fail through circuit breaker / negative cache, but
         should NOT short-circuit via the synthetic early-return).
 
-        Phase 98 D-03: the breaker has moved from a class-attribute on
+        The breaker has moved from a class-attribute on
         MetadataManager to a module-level singleton in
         shared.nli_circuit_breaker. Trip it via record_failure().
         """
@@ -113,7 +113,7 @@ class TestFetchIiifManifestGuard:
 
 
 class TestFetchMarcDataGuard:
-    """REVIEWS-MODE iteration 1 W1: fetch_marc_data lives on MetadataManager
+    """fetch_marc_data lives on MetadataManager
     at genizah_core.py:3788."""
 
     def test_fetch_marc_data_skips_synthetic(self):
@@ -133,7 +133,7 @@ class TestFetchMarcDataGuard:
 
 
 # ---------------------------------------------------------------------------
-# /api endpoint guards (REVIEWS-MODE Codex MEDIUM: differentiated by content type)
+# /api endpoint guards (differentiated by content type)
 # ---------------------------------------------------------------------------
 
 
@@ -146,19 +146,19 @@ class TestApiEndpointGuards:
     """
 
     def test_fl_ids_handler_returns_empty_list_for_synthetic(self):
-        """REVIEWS-MODE Codex MEDIUM: 200 + {"fl_ids": []}, NOT 204."""
+        """200 + {"fl_ids": []}, NOT 204."""
         path = os.path.join(ROOT, "web", "api.py")
         with open(path, "r", encoding="utf-8") as f:
             src = f.read()
         assert "is_synthetic_sys_id" in src, \
-            "Plan 04 Task 1 (web/api.py): is_synthetic_sys_id import missing"
+            "web/api.py: is_synthetic_sys_id import missing"
         # Verify the get_fl_ids handler has a synthetic short-circuit returning
         # a JSON-shaped empty list (NOT 204).
         # Look for the pattern: "fl_ids": [] near a synthetic guard
         # (handler shape can vary; the load-bearing assertion is presence of guard
         # and JSON-empty-list short-circuit close together).
         assert "{\"fl_ids\": []}" in src or "{'fl_ids': []}" in src, \
-            "Plan 04: /api/fl_ids handler must return empty JSON list for synthetic"
+            "/api/fl_ids handler must return empty JSON list for synthetic"
 
     def test_nli_image_handler_returns_204_for_synthetic(self):
         """Image endpoint returns 204 (binary endpoint; <img> consumers handle 204/error)."""
@@ -167,7 +167,7 @@ class TestApiEndpointGuards:
             src = f.read()
         # Look for status_code=204 within the handler region
         assert "status_code=204" in src, \
-            "Plan 04: /api/nli_image_by_sysid handler must return 204 for synthetic"
+            "/api/nli_image_by_sysid handler must return 204 for synthetic"
 
     def test_handlers_check_is_synthetic_before_action(self):
         """Branch-correctness: both endpoints' is_synthetic_sys_id guard must
@@ -208,7 +208,7 @@ class TestBrowseEnrichmentMarcBib:
             src = f.read()
 
         assert "is_synthetic_sys_id" in src, \
-            "Plan 04 (web/pages/browse_enrichment.py): is_synthetic_sys_id guard missing"
+            "web/pages/browse_enrichment.py: is_synthetic_sys_id guard missing"
         # Verify the marc_bib assignment is present
         assert "marc_bib" in src, "marc_bib variable missing"
         # Verify the synthetic short-circuit pattern: the synthetic guard appears
@@ -228,51 +228,51 @@ class TestBrowseEnrichmentMarcBib:
 
 
 # ---------------------------------------------------------------------------
-# REVIEWS-MODE Codex HIGH: web/services.py defensive marker
+# web/services.py defensive marker
 # ---------------------------------------------------------------------------
 
 
 class TestServicesGetBrowsePagePlumbing:
-    """Plan-vs-reality deviation: get_cambridge_manifest_with_bridge returns
+    """get_cambridge_manifest_with_bridge returns
     a manifest URL string, NOT a dict with canvases. cambridge_images is
     populated in browse_enrichment.py Phase B, NOT in web/services.py Phase A.
 
-    Per the audit deviation, web/services.py gets a defensive import +
-    comment marker so Phase 86 AUDIT-03 can confirm gate presence. We
-    verify the marker is in place but DO NOT test the plan's pseudo-code
+    web/services.py gets a defensive import +
+    comment marker so gate presence can be confirmed. We
+    verify the marker is in place but DO NOT test the original pseudo-code
     contract (which doesn't match the real architecture).
     """
 
     def test_services_imports_synthetic_helper(self):
         """Defensive marker: web/services.py imports is_synthetic_sys_id so
         future code touching the browse path has the helper in scope and
-        Phase 86 audit can confirm the gate."""
+        a later audit can confirm the gate."""
         path = os.path.join(ROOT, "web", "services.py")
         with open(path, "r", encoding="utf-8") as f:
             src = f.read()
         assert "is_synthetic_sys_id" in src, (
-            "Plan 04 (web/services.py): is_synthetic_sys_id import missing — "
-            "Phase 86 AUDIT-03 cannot confirm gate presence"
+            "web/services.py: is_synthetic_sys_id import missing — "
+            "gate presence cannot be confirmed"
         )
 
     def test_synthetic_no_cudl_metadata_only_fallback(self):
-        """Phase 53 metadata-only fallback: synthetic sys_id without a
+        """Metadata-only fallback: synthetic sys_id without a
         Cambridge manifest yields total_pages=0. Verified by inspecting
-        get_metadata_only_browse_page which is the canonical Phase 53 path
+        get_metadata_only_browse_page which is the canonical path
         for csv_bank-only rows.
         """
         path = os.path.join(ROOT, "web", "services.py")
         with open(path, "r", encoding="utf-8") as f:
             src = f.read()
-        # Phase 53 metadata-only path returns total_pages=0 (verified in
+        # The metadata-only path returns total_pages=0 (verified in
         # web/services.py:get_metadata_only_browse_page line 393)
         assert "total_pages=0" in src or "total_pages = 0" in src, (
-            "Phase 53 metadata-only path with total_pages=0 missing"
+            "metadata-only path with total_pages=0 missing"
         )
 
 
 # ---------------------------------------------------------------------------
-# REVIEWS-MODE Codex MEDIUM: per-site branch-correctness tests
+# Per-site branch-correctness tests
 # ---------------------------------------------------------------------------
 
 
@@ -284,7 +284,7 @@ class TestUiBranchCorrectness:
     (within max_distance lines) by an is_synthetic_sys_id check (or
     GENIZAH_IS_SYNTHETIC for client JS).
 
-    Sites enumerated per the phase 85 audit (plan 85-04).
+    Sites enumerated per the audit.
     """
 
     SITES = [
@@ -292,9 +292,9 @@ class TestUiBranchCorrectness:
         ("web/pages/browse.py", r"PNX_MANUSCRIPTS\{page\.sys_id\}", 8),
         # web/pages/browse_enrichment.py — marc_bib
         ("web/pages/browse_enrichment.py", r"cached\.get\(['\"]marc['\"]", 8),
-        # web/pages/search_results.py — REVIEWS-MODE NEW (Codex HIGH)
+        # web/pages/search_results.py
         ("web/pages/search_results.py", r"/api/nli_image_by_sysid/\{sys_id\}", 10),
-        # web/components/bibliography_dialog.py — REVIEWS-MODE NEW (Codex HIGH)
+        # web/components/bibliography_dialog.py
         ("web/components/bibliography_dialog.py", r"PNX_MANUSCRIPTS\{sys_id\}", 8),
         # web/api.py — fl_ids and nli_image_by_sysid handlers (large docstrings,
         # so the synthetic guard appears further from the def line)
@@ -305,12 +305,12 @@ class TestUiBranchCorrectness:
         # the PNX_MANUSCRIPTS line is several lines after the cache check.
         ("web/static/manuscript_viewer.js", r"PNX_MANUSCRIPTS", 18),
         # shared/metadata_manager.py — fetch_iiif_manifest has a long docstring + cache check
-        # before the URL builder line; widen window (Phase 124: moved from genizah_core.py)
+        # before the URL builder line; widen window (moved from genizah_core.py)
         ("shared/metadata_manager.py", r"PNX_MANUSCRIPTS\{system_id\}", 30),
         ("shared/metadata_manager.py", r"NLI_IIIF_BASE\}/marc/bib/\{system_id\}", 30),
-        # desktop/dialogs_scholarly.py — REVIEWS-MODE NEW (Codex HIGH)
+        # desktop/dialogs_scholarly.py
         ("desktop/dialogs_scholarly.py", r"PNX_MANUSCRIPTS\{sys_id\}", 8),
-        # desktop/result_dialog.py — REVIEWS-MODE NEW (Codex HIGH)
+        # desktop/result_dialog.py
         ("desktop/result_dialog.py", r"PNX_MANUSCRIPTS\{self\.current_sys_id\}", 8),
         # genizah_app.py
         ("genizah_app.py", r"PNX_MANUSCRIPTS\{sys_id\}", 8),

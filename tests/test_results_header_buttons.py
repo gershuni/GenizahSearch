@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """The results header's Filter Results and Export buttons, driven through the real /search page
-(NiceGUI User simulation; no index, no network). Owner, 2026-11-18: inside one "More actions"
+(NiceGUI User simulation; no index, no network). Inside one "More actions"
 menu the filter panel and the exports were too hidden, so each is a button of its own; Filter
 Results is on (primary) while its panel is open and off (the theme's secondary text) otherwise."""
 from __future__ import annotations

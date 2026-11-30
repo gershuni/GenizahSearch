@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Regression tests for Phase 111 code-review fixes (REVIEW.md 2026-06-14).
+"""Regression tests for desktop telemetry code-review fixes.
 
 Covers:
-- CR-01: _scrub_props recurses into $set/$set_once dicts and lists
-- WR-01: scrubbed string length is always <= 500 (cap before regex)
-- WR-02: opt-out resets in-memory identity and clears IDENTIFIED_USER_KEY
-- WR-05: placeholder key resolves to None -> set_capture_api_key(None)
-- IN-02: anonymous track() cannot override $process_person_profile=True
+- _scrub_props recurses into $set/$set_once dicts and lists
+- scrubbed string length is always <= 500 (cap before regex)
+- opt-out resets in-memory identity and clears IDENTIFIED_USER_KEY
+- placeholder key resolves to None -> set_capture_api_key(None)
+- anonymous track() cannot override $process_person_profile=True
 
 Monkeypatches shared.posthog_server._event_queue to capture payloads.
 NO real network calls made.
@@ -57,24 +57,24 @@ def _reset_telemetry_state(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# CR-01: _scrub_props MUST recurse into $set dict -- nested PII redacted
+# _scrub_props MUST recurse into $set dict -- nested PII redacted
 # ---------------------------------------------------------------------------
 
-def test_cr01_nested_dict_email_dropped():
-    """CR-01: $set dict containing 'email' key: banned key must be dropped at nested level."""
+def test_nested_dict_email_dropped():
+    """$set dict containing 'email' key: banned key must be dropped at nested level."""
     from desktop.telemetry import _scrub_props
     result = _scrub_props({
         '$set': {'email': 'leak@x.com', 'platform': 'desktop'},
     })
     nested = result.get('$set', {})
     assert 'email' not in nested, (
-        "Banned key 'email' must be dropped from nested $set dict (CR-01)"
+        "Banned key 'email' must be dropped from nested $set dict"
     )
     assert nested.get('platform') == 'desktop', "Non-banned nested key must survive"
 
 
-def test_cr01_nested_dict_windows_path_redacted():
-    """CR-01: $set dict containing a Windows path value must be redacted."""
+def test_nested_dict_windows_path_redacted():
+    """$set dict containing a Windows path value must be redacted."""
     from desktop.telemetry import _scrub_props
     result = _scrub_props({
         '$set': {'p': r'C:\secret\file.pdf'},
@@ -85,8 +85,8 @@ def test_cr01_nested_dict_windows_path_redacted():
     )
 
 
-def test_cr01_nested_dict_hebrew_redacted():
-    """CR-01: $set dict containing Hebrew text value must be redacted."""
+def test_nested_dict_hebrew_redacted():
+    """$set dict containing Hebrew text value must be redacted."""
     from desktop.telemetry import _scrub_props
     # Hebrew word: tshuvot (responses) - common Cairo Genizah research term
     hebrew = 'תשובות'
@@ -99,8 +99,8 @@ def test_cr01_nested_dict_hebrew_redacted():
     )
 
 
-def test_cr01_set_once_nested_pii_redacted():
-    """CR-01: $set_once dict with email and path must be cleaned at nested level."""
+def test_set_once_nested_pii_redacted():
+    """$set_once dict with email and path must be cleaned at nested level."""
     from desktop.telemetry import _scrub_props
     result = _scrub_props({
         '$set_once': {
@@ -113,8 +113,8 @@ def test_cr01_set_once_nested_pii_redacted():
     assert nested.get('p') == '[REDACTED]', "Windows path in $set_once must be redacted"
 
 
-def test_cr01_nested_list_values_scrubbed():
-    """CR-01: a list value on an allowed key has each element scrubbed."""
+def test_nested_list_values_scrubbed():
+    """A list value on an allowed key has each element scrubbed."""
     from desktop.telemetry import _scrub_props
     result = _scrub_props({
         '$set': [
@@ -133,10 +133,10 @@ def test_cr01_nested_list_values_scrubbed():
     assert lst[2] == 42, "Int in list must pass through unchanged"
 
 
-def test_cr01_track_with_set_nested_pii_does_not_leak():
-    """CR-01 full pipeline: track() with $set containing email/path/Hebrew does not leak PII.
+def test_track_with_set_nested_pii_does_not_leak():
+    """Full pipeline: track() with $set containing email/path/Hebrew does not leak PII.
 
-    This is the exact exploit scenario from the REVIEW.md finding.
+    This is the exact exploit scenario.
     """
     import desktop.telemetry as tel
     tel.set_consent(True)
@@ -155,7 +155,7 @@ def test_cr01_track_with_set_nested_pii_does_not_leak():
     props = payload['properties']
     nested = props.get('$set', {})
 
-    assert 'email' not in nested, "email must NOT reach enqueue_event (CR-01)"
+    assert 'email' not in nested, "email must NOT reach enqueue_event"
     assert nested.get('p') == '[REDACTED]', (
         f"Windows path in $set must be [REDACTED] in queue, got {nested.get('p')!r}"
     )
@@ -165,11 +165,11 @@ def test_cr01_track_with_set_nested_pii_does_not_leak():
 
 
 # ---------------------------------------------------------------------------
-# WR-01: length cap BEFORE regex -- result is always <= 500 chars
+# length cap BEFORE regex -- result is always <= 500 chars
 # ---------------------------------------------------------------------------
 
-def test_wr01_huge_string_capped_to_500():
-    """WR-01: a 100,000-char string value is capped at 500 chars in the scrubbed output."""
+def test_huge_string_capped_to_500():
+    """A 100,000-char string value is capped at 500 chars in the scrubbed output."""
     from desktop.telemetry import _scrub_value
     big = 'x' * 100_000
     result = _scrub_value(big)
@@ -177,8 +177,8 @@ def test_wr01_huge_string_capped_to_500():
     assert len(result) <= 500, f"Result length must be <= 500, got {len(result)}"
 
 
-def test_wr01_scrub_props_caps_nested_string():
-    """WR-01: nested string values in $set are also capped at 500 chars."""
+def test_scrub_props_caps_nested_string():
+    """Nested string values in $set are also capped at 500 chars."""
     from desktop.telemetry import _scrub_props
     big = 'a' * 5000
     result = _scrub_props({'$set': {'label': big}})
@@ -189,11 +189,11 @@ def test_wr01_scrub_props_caps_nested_string():
 
 
 # ---------------------------------------------------------------------------
-# WR-02: opt-out resets in-memory identity + clears IDENTIFIED_USER_KEY
+# opt-out resets in-memory identity + clears IDENTIFIED_USER_KEY
 # ---------------------------------------------------------------------------
 
-def test_wr02_opt_out_resets_identity_state():
-    """WR-02: opt-in -> identify -> opt-out -> opt-in: events are anonymous."""
+def test_opt_out_resets_identity_state():
+    """opt-in -> identify -> opt-out -> opt-in: events are anonymous."""
     import desktop.telemetry as tel
     from desktop.telemetry import DesktopEvent, IDENTIFIED_USER_KEY
 
@@ -207,7 +207,7 @@ def test_wr02_opt_out_resets_identity_state():
     # IDENTIFIED_USER_KEY must be cleared in config
     cfg = tel.load_app_config()
     assert cfg.get(IDENTIFIED_USER_KEY) is None, (
-        "IDENTIFIED_USER_KEY must be None in config after opt-out (WR-02)"
+        "IDENTIFIED_USER_KEY must be None in config after opt-out"
     )
 
     # in-memory state must be reset to anonymous
@@ -232,8 +232,8 @@ def test_wr02_opt_out_resets_identity_state():
     )
 
 
-def test_wr02_identified_user_key_cleared_on_opt_out():
-    """WR-02: IDENTIFIED_USER_KEY is written to None in config on opt-out."""
+def test_identified_user_key_cleared_on_opt_out():
+    """IDENTIFIED_USER_KEY is written to None in config on opt-out."""
     import desktop.telemetry as tel
     from desktop.telemetry import IDENTIFIED_USER_KEY
 
@@ -251,13 +251,13 @@ def test_wr02_identified_user_key_cleared_on_opt_out():
 
 
 # ---------------------------------------------------------------------------
-# WR-05: placeholder key -> set_capture_api_key(None)
+# placeholder key -> set_capture_api_key(None)
 # ---------------------------------------------------------------------------
 
-def test_wr05_placeholder_key_resolves_to_none(monkeypatch):
-    """WR-05: with no real key embedded, _wire_transport_config passes None to set_capture_api_key.
+def test_placeholder_key_resolves_to_none(monkeypatch):
+    """With no real key embedded, _wire_transport_config passes None to set_capture_api_key.
 
-    The real phc_ key is now baked into _TELEMETRY_KEY_DEFAULT (2026-06-15), so this test
+    The real phc_ key is now baked into _TELEMETRY_KEY_DEFAULT, so this test
     simulates an unbaked build by setting the default back to the unfilled sentinel and
     clearing both env keys — the sentinel must still resolve to None (events drop locally).
     """
@@ -273,8 +273,8 @@ def test_wr05_placeholder_key_resolves_to_none(monkeypatch):
     )
 
 
-def test_wr05_real_key_passes_through(monkeypatch):
-    """WR-05: a real phc_... key must reach set_capture_api_key unchanged."""
+def test_real_key_passes_through(monkeypatch):
+    """A real phc_... key must reach set_capture_api_key unchanged."""
     import desktop.telemetry as tel
 
     monkeypatch.setenv('GENIZAH_TELEMETRY_KEY', 'phc_realkey123')
@@ -285,8 +285,8 @@ def test_wr05_real_key_passes_through(monkeypatch):
     )
 
 
-def test_wr05_consent_granted_with_placeholder_no_post(monkeypatch):
-    """WR-05: granting consent with placeholder key -> api_key_override is None -> no POST.
+def test_consent_granted_with_placeholder_no_post(monkeypatch):
+    """Granting consent with placeholder key -> api_key_override is None -> no POST.
 
     The drain thread checks `if not api_key: continue`, so None means silent drop.
     """
@@ -304,11 +304,11 @@ def test_wr05_consent_granted_with_placeholder_no_post(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# IN-02: anonymous track() cannot override $process_person_profile=True
+# anonymous track() cannot override $process_person_profile=True
 # ---------------------------------------------------------------------------
 
-def test_in02_anonymous_cannot_force_person_profile():
-    """IN-02: anonymous track() with $process_person_profile=True must be overridden to False."""
+def test_anonymous_cannot_force_person_profile():
+    """Anonymous track() with $process_person_profile=True must be overridden to False."""
     import desktop.telemetry as tel
     from desktop.telemetry import DesktopEvent
 
@@ -322,12 +322,12 @@ def test_in02_anonymous_cannot_force_person_profile():
 
     assert props.get('$process_person_profile') is False, (
         "Anonymous track() must NOT allow caller to override $process_person_profile "
-        f"to True -- got {props.get('$process_person_profile')!r} (IN-02)"
+        f"to True -- got {props.get('$process_person_profile')!r}"
     )
 
 
-def test_in02_identified_user_has_person_profile_true():
-    """IN-02: after identify(), $process_person_profile is True for subsequent events."""
+def test_identified_user_has_person_profile_true():
+    """After identify(), $process_person_profile is True for subsequent events."""
     import desktop.telemetry as tel
     from desktop.telemetry import DesktopEvent
 

@@ -1,4 +1,4 @@
-"""Phase 94 MUST-FIX 94-04-C: cross-parity regression test for EXPORT-META-09.
+"""Cross-parity regression test for the export workbook structure.
 
 Asserts the web app (via :class:`web.export_service.ExportService`) AND the
 desktop app (via :func:`genizah_app._build_search_results_xlsx_bytes`)
@@ -10,14 +10,14 @@ Scope (intentional): this parity test pins SHEET NAMES + HEADER ROWS only.
 It does NOT pin cell-value identity for data rows. Rationale: web reads
 ``Full Text`` via ``web/export_service._resolve_result_full_text(res)``
 (Tantivy-indexed page text resolved via meta_mgr), while desktop reads via
-the ``full_text_fetcher`` callback (MUST-FIX 94-04-D). These two sources
+the ``full_text_fetcher`` callback. These two sources
 can legitimately produce different strings for the same sys_id (e.g.,
 page-text vs full-document text), so a strict cell-value parity assertion
 would either fail spuriously or require fragile mock alignment. Identical
-structure (EXPORT-META-09) covers what the user can OBSERVE on tab-name +
+structure covers what the user can OBSERVE on tab-name +
 column-header — that's what the parity gate enforces. The one cell-value
 pin is how line breaks are written in Snippet and Full Text on a page row
-(2026-10-21). Functional drift in other data cells is caught by the per-app
+Functional drift in other data cells is caught by the per-app
 unit tests
 (:file:`tests/test_export_service_multi_sheet.py` for web,
 :file:`tests/test_desktop_xlsx_multi_sheet.py` for desktop).
@@ -127,7 +127,7 @@ def _find_header_row(ws):
 
 
 def test_sheet_names_identical(stub_dossier):
-    # MUST-FIX 94-04-C: web + desktop both produce identical sheet names
+    # Web + desktop both produce identical sheet names
     # in identical order on identical input.
     results = [_make_result('99001234567890')]
     wb_web = _build_web(results)
@@ -143,8 +143,7 @@ def test_main_sheet_headers_byte_identical(stub_dossier):
     results = [_make_result('99001234567890')]
     wb_web = _build_web(results)
     wb_desktop = _build_desktop(results)
-    # Smoke verification round 2 (2026-05-21): main sheet renamed
-    # 'Genizah Results' -> 'Search Results' on both apps; parity preserved.
+    # Main sheet is 'Search Results' on both apps; parity preserved.
     sheet_name = 'Search Results'
     hr_web = _find_header_row(wb_web[sheet_name])
     hr_desktop = _find_header_row(wb_desktop[sheet_name])
@@ -182,7 +181,7 @@ def test_bibliography_sub_sheet_headers_identical(stub_dossier):
 
 
 def test_line_breaks_in_snippet_and_full_text_match_the_website(stub_dossier):
-    # One cell-value pin, on a page row (OPEN_ISSUES P2, 2026-10-21): the
+    # One cell-value pin, on a page row: the
     # desktop glued the words on either side of a line break, because the
     # sanitizer drops '\n'. The website writes the snippet's line breaks as
     # ' ‖ ' and the full text through clean_text_single_line. A search row

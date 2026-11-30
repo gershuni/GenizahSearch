@@ -1,4 +1,4 @@
-"""The release's one-time "New" (owner, 2026-11-18), as letter-level search was announced: the
+"""The release's one-time "New", as letter-level search was announced: the
 control highlighted and its label saying it is new, no badge. The search-mode list and its Catalog
 item ("New! Catalog (%)", the list's tooltip saying what it searches); the Fuzzy search switch in
 Title mode ("New! Fuzzy search"). Each is shown ONE time: spent on the launch (website: the visit)
@@ -111,7 +111,7 @@ class _Host:
 
 @pytest.mark.gui
 def test_each_new_goes_when_the_reader_chooses_another_mode(cfg, monkeypatch):
-    """The owner's case (2026-11-18): the orange stayed after switching to another mode."""
+    """The orange stayed after switching to another mode."""
     _history(monkeypatch)
     host = _Host()
     host._update_new_feature_marks()
@@ -190,7 +190,7 @@ def test_no_catalogue_new_where_it_is_not_offered_or_already_used(cfg, monkeypat
 
 @pytest.mark.gui
 def test_pgp_tags_keeps_the_mode_list(cfg, monkeypatch):
-    """The owner's case (2026-11-18): PGP Tags hid row 1 whole, the mode list with it, so it
+    """PGP Tags hid row 1 whole, the mode list with it, so it
     could not be left. Leaving shows again what it hid, and only that."""
     host = _Host()
     host.search_row1_container = QWidget()
@@ -214,7 +214,7 @@ def _function(name):
 
 
 def test_no_badge_and_shown_from_the_start():
-    """The controls themselves say it (owner, 2026-11-18: no "New" badge beside them)."""
+    """The controls themselves say it (no "New" badge beside them)."""
     assert "lbl_catalog_mode_new" not in _SRC and "lbl_title_near_new" not in _SRC
     init = _SRC[_SRC.index("        self._wire_tip_signals()\n"):][:200]
     assert "self._update_new_feature_marks()" in init
@@ -308,7 +308,7 @@ def test_the_website_retires_the_marks_on_a_search():
     (None, set()),
 ])
 def test_a_run_shown_again_spends_its_features_new(monkeypatch, run, spent):
-    """A reader whose restored results are a Catalog search ran one (Codex review of PR #55)."""
+    """A reader whose restored results are a Catalog search ran one."""
     from web import safe_storage
     from web.components import new_mark
     store = {}

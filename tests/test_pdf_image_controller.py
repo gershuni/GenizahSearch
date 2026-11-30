@@ -8,8 +8,8 @@ Tests cover:
   - Terminal-state callback release (success / failure / watchdog timeout)
   - Same sys_id different page: per-scope latest-wins discards stale token
   - Watchdog TIMEOUT: fires placeholder + invalidates scope for late results
-  - OLD watchdog does NOT time out a NEWER same-scope request (REVIEWS-R2-1)
-  - discard_scope removes timer dict entries + is idempotent (REVIEWS-R2-3)
+  - OLD watchdog does NOT time out a NEWER same-scope request
+  - discard_scope removes timer dict entries + is idempotent
   - Latest success invokes on_image exactly once
   - Extension gate (.pdf accepted; .docx/.html/.xlsx/.csv/.txt rejected; uppercase .PDF accepted; None safe)
   - Per-reason localized placeholder map (en + he) + CANCELLED → None
@@ -25,7 +25,7 @@ import pytest
 
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 # ---------------------------------------------------------------------------
 # QApplication helper
@@ -110,13 +110,13 @@ def test_request_returns_global_monotonic_tokens():
 
 
 # ---------------------------------------------------------------------------
-# Test: cross-surface independence (REVIEWS HIGH-1)
+# Test: cross-surface independence
 # ---------------------------------------------------------------------------
 
 def test_cross_surface_independence():
     """Browse render in flight is NOT stranded when ResultDialog makes a request.
 
-    Proves REVIEWS HIGH-1 is fixed: per-scope _awaiting_token means a
+    Proves that per-scope _awaiting_token means a
     ResultDialog request cannot supersede Browse's awaited token.
     """
     app, worker = _make_fake_worker()
@@ -156,7 +156,7 @@ def test_cross_surface_independence():
 
 
 # ---------------------------------------------------------------------------
-# Test: cancel() before debounce fires (REVIEWS HIGH-2)
+# Test: cancel() before debounce fires
 # ---------------------------------------------------------------------------
 
 def test_cancel_before_debounce_no_enqueue_no_callback():
@@ -207,7 +207,7 @@ def test_genizah_nav_before_success_no_stale_display():
 
 
 # ---------------------------------------------------------------------------
-# Test: terminal-state callback release (REVIEWS MEDIUM-4)
+# Test: terminal-state callback release
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("terminal", ["success", "failure", "watchdog"])
@@ -454,13 +454,13 @@ def test_watchdog_fires_timeout_placeholder():
 
 
 # ---------------------------------------------------------------------------
-# Test: OLD watchdog does NOT time out a NEWER same-scope request (REVIEWS-R2-1)
+# Test: OLD watchdog does NOT time out a NEWER same-scope request
 # ---------------------------------------------------------------------------
 
 def test_old_watchdog_does_not_timeout_newer_request():
     """An OLD watchdog armed for token1 must NOT fire when token2 has replaced _awaiting_token.
 
-    Proves REVIEWS-R2-1 fix: _watchdog_token guard causes _on_watchdog to
+    Proves that _watchdog_token guard causes _on_watchdog to
     no-op when the armed token no longer matches the scope's awaited token.
     """
     app, worker = _make_fake_worker()
@@ -485,10 +485,10 @@ def test_old_watchdog_does_not_timeout_newer_request():
     # Must be a NO-OP: no TIMEOUT placeholder, _awaiting_token still == t2
     timeout_text = [p for p in ph_calls if "timed out" in p.lower() or "זמן" in p]
     assert len(timeout_text) == len([p for p in ph_before if "timed out" in p.lower() or "זמן" in p]), (
-        "Old watchdog must NOT emit a TIMEOUT placeholder (REVIEWS-R2-1)"
+        "Old watchdog must NOT emit a TIMEOUT placeholder"
     )
     assert ctrl._awaiting_token.get("s") == t2, (
-        "Old watchdog must NOT clear the newer token (REVIEWS-R2-1)"
+        "Old watchdog must NOT clear the newer token"
     )
 
     # The new request (token2) must still succeed: fire pending + emit render_succeeded
@@ -499,7 +499,7 @@ def test_old_watchdog_does_not_timeout_newer_request():
 
 
 # ---------------------------------------------------------------------------
-# Test: discard_scope removes timer dict entries (REVIEWS-R2-3)
+# Test: discard_scope removes timer dict entries
 # ---------------------------------------------------------------------------
 
 def test_discard_scope_removes_timer_entries():
@@ -553,12 +553,12 @@ def test_failure_maps_to_localized_placeholder_via_signal(monkeypatch):
 
 
 def test_discard_scope_clears_pending():
-    """WR-02 (D-08, REVISED per REVIEWS round 2 Codex MEDIUM #8): _pending[scope]
+    """_pending[scope]
     has NO entry immediately after discard_scope. Use `not in` rather than
     `.get(scope) is None` so the test fails if the dict retains `{scope: None}`
     -- the documented contract is key absence, not None-valued key.
 
-    Regression guard for 100-REVIEW.md WR-02: if _pending retains the scope key
+    Regression guard if _pending retains the scope key
     after discard_scope, a late render_succeeded could land on a closed dialog.
     """
     app, worker = _make_fake_worker()
@@ -571,8 +571,8 @@ def test_discard_scope_clears_pending():
 
     ctrl.discard_scope("dialog")
     assert "dialog" not in ctrl._pending, (
-        "WR-02: _pending must have NO entry for the scope after discard_scope "
-        "(key absence, not None-valued key -- REVIEWS round 2 Codex MEDIUM #8)"
+        "_pending must have NO entry for the scope after discard_scope "
+        "(key absence, not None-valued key)"
     )
 
     # Idempotent: a second discard_scope must not raise.

@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """What a typed "go to" query is: a manuscript to open, or words to search.
 
-The desktop's Go to box (Ctrl+G, owner 2026-10-24) routes what was typed as
+The desktop's Go to box (Ctrl+G) routes what was typed as
 the website's homepage and header boxes do (``web/home_query.py``; one rule,
-``shared/search_box_input.py::go_to_kind``, since 2026-11-04), with two
+``shared/search_box_input.py::go_to_kind``), with two
 desktop additions:
 
 * a system number              -> open it in Browse. Both namespaces: on the
@@ -14,9 +14,8 @@ desktop additions:
 * anything else -- Hebrew, Arabic, English words, Hebrew typed on the English
   layout (``dcuk``), ``Psalm 23``, a bare ``12345`` -> a text search
 
-Until 2026-11-04 everything without a Hebrew or Arabic letter went to Browse,
-so ``dcuk`` ended on "No manuscript found" and never reached the Search tab's
-"Did you mean <Hebrew>?".
+Words without a Hebrew or Arabic letter are searched as text, not sent to Browse:
+``dcuk`` reaches the Search tab's "Did you mean <Hebrew>?", not "No manuscript found".
 
 Pure, no Qt: ``tests/test_quick_open.py``.
 """
@@ -25,7 +24,7 @@ from __future__ import annotations
 import re
 from typing import Callable, Optional, Tuple
 
-# has_hebrew_or_arabic_letter is re-exported: it lived here until 2026-11-04.
+# has_hebrew_or_arabic_letter is re-exported: its home is shared.search_box_input.
 from shared.search_box_input import go_to_kind, has_hebrew_or_arabic_letter  # noqa: F401
 from shared.sys_id_patterns import ANY_SYS_ID_RE
 

@@ -617,14 +617,14 @@ class TestApplyExplosionGuard:
             )
 
     def test_max_expanded_terms_in_config(self):
-        """MAX_EXPANDED_TERMS = 5,000 real lookup terms (plan §5.3; measured 2026-10-21:
+        """MAX_EXPANDED_TERMS = 5,000 real lookup terms (measured 2026-10-21:
         1,200 scored terms 0.6-0.8 s, 4,800 2.9-3.7 s). It was 500 estimated forms,
         which cut #X#'s 600 (24 prefixes x 25 suffixes): changed on purpose."""
         assert hasattr(Config, 'MAX_EXPANDED_TERMS')
         assert Config.MAX_EXPANDED_TERMS == 5000
 
     def test_suffixes_counted_in_explosion_guard(self):
-        """Suffix expansion is counted, and #X# keeps its suffixes (plan §5.3).
+        """Suffix expansion is counted, and #X# keeps its suffixes.
 
         1 word * 24 prefixes * 25 suffixes * 10 variants = 6,000 > 5,000. The cascade
         turns variants off first; the 600 grammatical forms then fit, so the suffixes

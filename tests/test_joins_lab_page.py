@@ -11,7 +11,7 @@ Also exercises the real compose() + dedup_candidates() pipeline from shared.join
 
 The off-loop static guard (tests/test_joins_lab_off_loop.py) is run/verified here to
 confirm it passes against the real web/pages/joins_lab.py and that execute_search
-is only inside the run.io_bound closure (MEDIUM-4).
+is only inside the run.io_bound closure.
 """
 
 import pytest
@@ -173,7 +173,7 @@ class TestDedupCandidates:
 
 class TestDecideInitialAnchor:
     def test_url_sys_id_wins_over_stored(self):
-        """D-13: URL sys_id wins over stored anchor."""
+        """URL sys_id wins over stored anchor."""
         stored = {'anchor_sys_id': '990009999', 'schema_version': 1}
         result = decide_initial_anchor('990001234', None, stored)
         assert result is not None
@@ -245,7 +245,7 @@ class TestShouldApplyResults:
 
 class TestMakeProgressCb:
     def test_superseded_raises_interrupted_error(self):
-        """MEDIUM cooperative cancel: callback raises InterruptedError when superseded."""
+        """Cooperative cancel: callback raises InterruptedError when superseded."""
         gen_ref = {'value': 2}
         cb = _make_progress_cb(my_gen=1, gen_ref=gen_ref)
         with pytest.raises(InterruptedError):
@@ -290,7 +290,7 @@ class TestMakeProgressCb:
             cb(50, 100)  # Now superseded
 
 
-# ── End-to-end discard test (MEDIUM, Codex round-3) ──────────────────────────
+# ── End-to-end discard test ──────────────────────────
 
 
 class TestEndToEndDiscard:
@@ -337,12 +337,12 @@ class TestEndToEndDiscard:
 
 
 # ---------------------------------------------------------------------------
-# Plan 119-07 Task 2: A2 view-mode-aware render + F-VSavail
+# View-mode-aware render + VS availability
 # ---------------------------------------------------------------------------
 
 
 class TestA2ViewModeRender:
-    """Source assertions for the A2 grid↔table render fix and F-VSavail VS-unavailable."""
+    """Source assertions for the grid↔table render and the VS-unavailable affordance."""
 
     def _source(self):
         from pathlib import Path
@@ -351,21 +351,21 @@ class TestA2ViewModeRender:
         return p.read_text(encoding="utf-8")
 
     def test_create_candidate_table_imported(self):
-        """A2: create_candidate_table must be imported from web.components.candidate_grid."""
+        """create_candidate_table must be imported from web.components.candidate_grid."""
         source = self._source()
         assert "create_candidate_table" in source, (
-            "joins_lab.py must import create_candidate_table (A2 fix)"
+            "joins_lab.py must import create_candidate_table"
         )
 
     def test_render_surface_branches_on_view_mode(self):
-        """A2: _render_candidates_surface must branch on _view_mode['value']."""
+        """_render_candidates_surface must branch on _view_mode['value']."""
         source = self._source()
         # Check that both table and grid calls exist
         assert "create_candidate_table" in source, (
-            "joins_lab.py must call create_candidate_table (A2 fix)"
+            "joins_lab.py must call create_candidate_table"
         )
         assert "create_candidate_grid" in source, (
-            "joins_lab.py must call create_candidate_grid (A2 fix)"
+            "joins_lab.py must call create_candidate_grid"
         )
         # The render function must check _view_mode
         assert "_view_mode" in source and "table" in source, (
@@ -373,19 +373,19 @@ class TestA2ViewModeRender:
         )
 
     def test_view_toggle_button_sets_view_mode_and_rerenders(self):
-        """A2: a Grid/Table toggle button must set _view_mode['value'] and call _re_render_candidates_surface."""
+        """A Grid/Table toggle button must set _view_mode['value'] and call _re_render_candidates_surface."""
         source = self._source()
         # The toggle handler function must set _view_mode['value']
         assert "_view_mode['value']" in source or "_view_mode[\"value\"]" in source, (
-            "A toggle handler must write _view_mode['value'] (A2 fix)"
+            "A toggle handler must write _view_mode['value']"
         )
         # _re_render_candidates_surface must be called from the toggle handler
         assert "_re_render_candidates_surface" in source, (
-            "The view toggle must call _re_render_candidates_surface (A2 fix)"
+            "The view toggle must call _re_render_candidates_surface"
         )
 
     def test_view_toggle_does_not_clear_triage_or_reset_page(self):
-        """A2: the view toggle handler must NOT clear _triage or reset _current_page (D-10)."""
+        """The view toggle handler must NOT clear _triage or reset _current_page."""
         source = self._source()
         # Find the _on_view_toggle_click function
         lines = source.splitlines()
@@ -399,50 +399,50 @@ class TestA2ViewModeRender:
                 if (stripped.startswith("def ") or stripped.startswith("async def ")) and stripped != "def _on_view_toggle_click() -> None:":
                     fn_end = i
                     break
-        assert fn_start is not None, "_on_view_toggle_click must be defined (A2 fix)"
+        assert fn_start is not None, "_on_view_toggle_click must be defined"
         fn_body = "\n".join(lines[fn_start: fn_end or fn_start + 20])
         # The toggle handler must NOT clear _triage (no triage.clear() inside)
         assert "_triage.clear()" not in fn_body, (
-            "View toggle handler must NOT call _triage.clear() — triage survives view switch (D-10)"
+            "View toggle handler must NOT call _triage.clear() — triage survives view switch"
         )
         # Must NOT reset _current_page to 0
         assert "_current_page['value'] = 0" not in fn_body, (
-            "View toggle handler must NOT reset _current_page to 0 — page survives view switch (D-10)"
+            "View toggle handler must NOT reset _current_page to 0 — page survives view switch"
         )
 
     def test_vs_unavailable_string_present(self):
-        """F-VSavail: joins_lab.py must use tr('Visual similarity unavailable')."""
+        """joins_lab.py must use tr('Visual similarity unavailable')."""
         source = self._source()
         assert "Visual similarity unavailable" in source, (
-            "joins_lab.py must contain tr('Visual similarity unavailable') for the F-VSavail affordance"
+            "joins_lab.py must contain tr('Visual similarity unavailable') for the unavailable affordance"
         )
 
     def test_vs_unavailable_switch_disabled(self):
-        """F-VSavail: joins_lab.py must disable the VS switch when the service is unavailable."""
+        """joins_lab.py must disable the VS switch when the service is unavailable."""
         source = self._source()
         # The unavailability handler must call vs_switch_el.disable()
         assert ".disable()" in source, (
-            "joins_lab.py must call vs_switch_el.disable() when VS service is unavailable (F-VSavail)"
+            "joins_lab.py must call vs_switch_el.disable() when VS service is unavailable"
         )
 
     def test_vs_availability_probe_via_run_io_bound(self):
-        """F-VSavail: the VS availability probe must be dispatched via run.io_bound (not bare event-loop call)."""
+        """The VS availability probe must be dispatched via run.io_bound (not bare event-loop call)."""
         source = self._source()
         # _check_vs_service_available must be the module-level sync function
         assert "_check_vs_service_available" in source, (
-            "joins_lab.py must define _check_vs_service_available as an off-loop probe (F-VSavail)"
+            "joins_lab.py must define _check_vs_service_available as an off-loop probe"
         )
         # It must be passed to run.io_bound
         assert "run.io_bound(_check_vs_service_available)" in source, (
             "The VS availability probe must be dispatched via run.io_bound(_check_vs_service_available) "
-            "— NOT called directly on the event loop (F-VSavail)"
+            "— NOT called directly on the event loop"
         )
 
     def test_vs_unavailable_distinct_from_no_data(self):
-        """F-VSavail: 'Visual similarity unavailable' string is distinct from 'No visual similarity data...'."""
+        """'Visual similarity unavailable' string is distinct from 'No visual similarity data...'."""
         source = self._source()
         assert "Visual similarity unavailable" in source, (
-            "F-VSavail affordance string must be present"
+            "VS-unavailable affordance string must be present"
         )
         assert "No visual similarity data for this fragment" in source, (
             "No-data string must also be present (distinct from unavailable)"
@@ -450,16 +450,15 @@ class TestA2ViewModeRender:
 
 
 # ---------------------------------------------------------------------------
-# Phase 120-03 PST-01/02/03: Persistence wiring + restore + Clear/Reset
+# Persistence wiring + restore + Clear/Reset
 # ---------------------------------------------------------------------------
 
 
 class TestPersistenceWiring:
-    """Source-level assertions for the persistence wiring (PST-01/02/03).
+    """Source-level assertions for the persistence wiring.
 
     These are static / structural tests (no NiceGUI runtime needed).
-    They verify the load-bearing source patterns that the threat model
-    (T-120-blob, T-120-loop, T-120-leak, T-120-fnf) depends on.
+    They verify the load-bearing source patterns that the security model depends on.
     """
 
     def _source(self):
@@ -468,31 +467,31 @@ class TestPersistenceWiring:
         assert p.exists(), "web/pages/joins_lab.py must exist"
         return p.read_text(encoding="utf-8")
 
-    # PST-01 — save-on-change wiring
+    # Save-on-change wiring
 
     def test_write_full_state_present(self):
-        """PST-01: joins_lab.py must call write_full_state (persistence helper)."""
+        """joins_lab.py must call write_full_state (persistence helper)."""
         source = self._source()
         assert "write_full_state" in source, (
-            "joins_lab.py must call write_full_state (PST-01 save trigger)"
+            "joins_lab.py must call write_full_state"
         )
 
     def test_persist_state_helper_defined(self):
-        """PST-01: _persist_state helper must be defined in joins_lab.py."""
+        """_persist_state helper must be defined in joins_lab.py."""
         source = self._source()
         assert "_persist_state" in source, (
-            "_persist_state helper must be defined (PST-01)"
+            "_persist_state helper must be defined"
         )
 
     def test_persist_state_uses_get_state_not_raw_closure(self):
-        """PST-01: _persist_state must snapshot the builder via get_state(), not raw closure."""
+        """_persist_state must snapshot the builder via get_state(), not raw closure."""
         source = self._source()
         assert "get_state" in source, (
-            "_persist_state must call anchor_builder['get_state']() (PST-01 D-13)"
+            "_persist_state must call anchor_builder['get_state']()"
         )
 
     def test_persist_state_not_inside_run_io_bound(self):
-        """PST-01: _persist_state must NOT be called inside a run.io_bound closure (Pitfall 4)."""
+        """_persist_state must NOT be called inside a run.io_bound closure."""
         source = self._source()
         lines = source.splitlines()
         # Find every run.io_bound block and assert _persist_state is not inside
@@ -510,12 +509,12 @@ class TestPersistenceWiring:
                     in_io_bound = False
                 else:
                     assert "_persist_state" not in line, (
-                        f"_persist_state must NOT appear inside run.io_bound (Pitfall 4).\n"
+                        f"_persist_state must NOT appear inside run.io_bound.\n"
                         f"Found in line: {line!r}"
                     )
 
     def test_persist_state_called_from_triage_handler(self):
-        """PST-01: _on_triage_verdict must call _persist_state (triage change triggers save)."""
+        """_on_triage_verdict must call _persist_state (triage change triggers save)."""
         source = self._source()
         lines = source.splitlines()
         in_triage_fn = False
@@ -529,11 +528,11 @@ class TestPersistenceWiring:
                 if i > 0 and "def " in line and "_on_triage_verdict" not in line and in_triage_fn:
                     break
         assert calls_persist, (
-            "_on_triage_verdict must call _persist_state() (PST-01 triage save trigger)"
+            "_on_triage_verdict must call _persist_state()"
         )
 
     def test_persist_state_called_from_view_toggle(self):
-        """PST-01: _on_view_toggle_click must call _persist_state (view mode change triggers save)."""
+        """_on_view_toggle_click must call _persist_state (view mode change triggers save)."""
         source = self._source()
         lines = source.splitlines()
         in_view_fn = False
@@ -547,11 +546,11 @@ class TestPersistenceWiring:
                 if i > 0 and "def " in line and "_on_view_toggle_click" not in line and in_view_fn:
                     break
         assert calls_persist, (
-            "_on_view_toggle_click must call _persist_state() (PST-01 view-mode save trigger)"
+            "_on_view_toggle_click must call _persist_state()"
         )
 
     def test_persist_state_does_not_include_full_text(self):
-        """PST-01 D-13: _persist_state function body must NOT pass full_text to write_full_state.
+        """_persist_state function body must NOT pass full_text to write_full_state.
 
         Captures only the body of _persist_state (between its def and the next def
         at the same indentation level) to avoid false matches elsewhere in the file.
@@ -597,75 +596,75 @@ class TestPersistenceWiring:
                     break
         call_text = "\n".join(call_lines)
         assert "full_text" not in call_text, (
-            "_persist_state must NOT include full_text in write_full_state call (D-13 inputs only).\n"
+            "_persist_state must NOT include full_text in write_full_state call (inputs only).\n"
             f"Found in call: {call_text!r}"
         )
 
-    # PST-02 — restore on load
+    # Restore on load
 
     def test_read_full_state_called_in_bootstrap(self):
-        """PST-02: _bootstrap_anchor must call read_full_state() for restore."""
+        """_bootstrap_anchor must call read_full_state() for restore."""
         source = self._source()
         assert "read_full_state" in source, (
-            "_bootstrap_anchor must call read_full_state() (PST-02)"
+            "_bootstrap_anchor must call read_full_state()"
         )
 
     def test_set_state_called_in_bootstrap(self):
-        """PST-02: _bootstrap_anchor must call anchor_builder['set_state'] (B1 restore)."""
+        """_bootstrap_anchor must call anchor_builder['set_state'] (restore)."""
         source = self._source()
         assert "set_state" in source, (
-            "_bootstrap_anchor must call anchor_builder['set_state'] (PST-02 B1 restore)"
+            "_bootstrap_anchor must call anchor_builder['set_state'] (restore)"
         )
 
     def test_restoring_indicator_present(self):
-        """PST-02 UI-SPEC §8: restoring indicator must be present (spinner + label)."""
+        """Restoring indicator must be present (spinner + label)."""
         source = self._source()
         assert "Restoring your search" in source, (
-            "joins_lab.py must contain the 'Restoring your search…' indicator text (PST-02)"
+            "joins_lab.py must contain the 'Restoring your search…' indicator text"
         )
 
     def test_restore_flow_does_not_show_stop_button(self):
-        """PST-02 D-11: the Stop button must NOT be shown during auto-restore re-run."""
+        """The Stop button must NOT be shown during auto-restore re-run."""
         source = self._source()
         # The restore path in _bootstrap_anchor calls execute_joins_search()
         # but must NOT set stop_btn visible (search_btn.set_visibility + stop_btn swap
         # is only for user-initiated searches).
         # We verify by static assertion: the restore path comment documents this.
         assert "auto-restore" in source or "Stop NOT shown" in source, (
-            "joins_lab.py must document that Stop is not shown on auto-restore path (PST-02 D-11)"
+            "joins_lab.py must document that Stop is not shown on auto-restore path"
         )
 
-    # PST-03 — Clear/Reset control
+    # Clear/Reset control
 
     def test_clear_joins_lab_state_imported(self):
-        """PST-03: joins_lab.py must import clear_joins_lab_state."""
+        """joins_lab.py must import clear_joins_lab_state."""
         source = self._source()
         assert "clear_joins_lab_state" in source, (
-            "joins_lab.py must import and use clear_joins_lab_state (PST-03)"
+            "joins_lab.py must import and use clear_joins_lab_state"
         )
 
     def test_reset_button_in_summary_bar(self):
-        """PST-03 UI-SPEC §9: Reset button must be inside summary_bar_container."""
+        """Reset button must be inside summary_bar_container."""
         source = self._source()
         assert "Clear Joins Lab" in source or "Clear everything" in source, (
-            "joins_lab.py must contain the Clear/Reset dialog strings (PST-03)"
+            "joins_lab.py must contain the Clear/Reset dialog strings"
         )
 
     def test_navigate_to_joins_lab_after_reset(self):
-        """PST-03: after clear, ui.navigate.to('/joins-lab') must be called."""
+        """After clear, ui.navigate.to('/joins-lab') must be called."""
         source = self._source()
         assert "navigate.to('/joins-lab')" in source or 'navigate.to("/joins-lab")' in source, (
-            "joins_lab.py must call ui.navigate.to('/joins-lab') after clear (PST-03)"
+            "joins_lab.py must call ui.navigate.to('/joins-lab') after clear"
         )
 
 
 # ---------------------------------------------------------------------------
-# Phase 120-04: ACT-01/D-02/D-03/H1/H2 — Add-as-Join, remove-join, selection
+# Add-as-Join, remove-join, selection
 # ---------------------------------------------------------------------------
 
 
 class TestLoadKnownJoinsForceRefresh:
-    """Task 1 (H1/D-02): _load_known_joins now accepts force_refresh and uses confirmed_only=False."""
+    """_load_known_joins now accepts force_refresh and uses confirmed_only=False."""
 
     def _source(self):
         from pathlib import Path
@@ -674,17 +673,17 @@ class TestLoadKnownJoinsForceRefresh:
         return p.read_text(encoding="utf-8")
 
     def test_force_refresh_in_signature(self):
-        """_load_known_joins must accept a force_refresh parameter (H1)."""
+        """_load_known_joins must accept a force_refresh parameter."""
         source = self._source()
         assert "force_refresh" in source, (
-            "_load_known_joins must accept force_refresh (H1)"
+            "_load_known_joins must accept force_refresh"
         )
 
     def test_confirmed_only_false_not_true(self):
-        """_load_known_joins must pass confirmed_only=False (D-02 override)."""
+        """_load_known_joins must pass confirmed_only=False (override)."""
         source = self._source()
         assert "confirmed_only=False" in source, (
-            "_load_known_joins must pass confirmed_only=False (D-02 Lab shows proposed+confirmed)"
+            "_load_known_joins must pass confirmed_only=False (Lab shows proposed+confirmed)"
         )
         # Ensure no confirmed_only=True remains on the _load_known_joins path
         # (it may still exist in /browse; we just check our call passes False)
@@ -702,19 +701,19 @@ class TestLoadKnownJoinsForceRefresh:
                 break
 
     def test_force_refresh_threaded_into_fetch(self):
-        """force_refresh must be passed to fetch_connected_fragments call (H1)."""
+        """force_refresh must be passed to fetch_connected_fragments call."""
         source = self._source()
         assert "force_refresh=force_refresh" in source, (
-            "_load_known_joins must thread force_refresh into fetch_connected_fragments (H1)"
+            "_load_known_joins must thread force_refresh into fetch_connected_fragments"
         )
 
     def test_user_id_in_formatted_joins(self):
-        """joins_panel.formatted_joins must include user_id key (Task 1 user_id propagation)."""
+        """joins_panel.formatted_joins must include user_id key (user_id propagation)."""
         from pathlib import Path
         p = Path(__file__).parent.parent / "web" / "components" / "joins_panel.py"
         source = p.read_text(encoding="utf-8")
         assert "'user_id'" in source, (
-            "formatted_joins must include 'user_id' key for own-join detection (Task 1)"
+            "formatted_joins must include 'user_id' key for own-join detection"
         )
 
     def test_old_confirmed_copy_gone(self):
@@ -737,7 +736,7 @@ class TestLoadKnownJoinsForceRefresh:
 
 
 class TestAddAsJoinGate:
-    """Task 2: ACT-01 Add-as-Join login gate + pending-action replay."""
+    """Add-as-Join login gate + pending-action replay."""
 
     def _source(self):
         from pathlib import Path
@@ -746,24 +745,24 @@ class TestAddAsJoinGate:
         return p.read_text(encoding="utf-8")
 
     def test_create_fragment_join_called(self):
-        """ACT-01: joins_lab.py must call create_fragment_join (the Supabase write path)."""
+        """joins_lab.py must call create_fragment_join (the Supabase write path)."""
         source = self._source()
         assert "create_fragment_join" in source, (
-            "joins_lab.py must call create_fragment_join (ACT-01 D-01)"
+            "joins_lab.py must call create_fragment_join"
         )
 
     def test_no_status_confirmed_kwarg(self):
-        """D-02: create_fragment_join must NOT be called with status='confirmed'."""
+        """create_fragment_join must NOT be called with status='confirmed'."""
         source = self._source()
         assert "status='confirmed'" not in source, (
-            "create_fragment_join must NOT receive status='confirmed' — status stays 'proposed' (D-02)"
+            "create_fragment_join must NOT receive status='confirmed' — status stays 'proposed'"
         )
 
     def test_pending_action_key_used(self):
-        """H4: anonymous add-as-join must persist descriptor via safe_user_* under joins_lab_pending."""
+        """Anonymous add-as-join must persist descriptor via safe_user_* under joins_lab_pending."""
         source = self._source()
         assert "joins_lab_pending" in source, (
-            "joins_lab.py must use 'joins_lab_pending' key for anonymous pending action (H4)"
+            "joins_lab.py must use 'joins_lab_pending' key for anonymous pending action"
         )
 
     def test_pending_replay_checks_schema_version(self):
@@ -788,106 +787,106 @@ class TestAddAsJoinGate:
         )
 
     def test_safe_user_pop_used_for_replay(self):
-        """H4: replay must use safe_user_pop (one-shot pop, prevents double-fire)."""
+        """Replay must use safe_user_pop (one-shot pop, prevents double-fire)."""
         source = self._source()
         assert "safe_user_pop" in source, (
-            "joins_lab.py must use safe_user_pop for pending-action replay (H4 one-shot)"
+            "joins_lab.py must use safe_user_pop for pending-action replay (one-shot)"
         )
 
     def test_force_refresh_true_after_insert(self):
         """After successful insert, _load_known_joins must be called with force_refresh=True."""
         source = self._source()
         assert "force_refresh=True" in source, (
-            "_load_known_joins must be called with force_refresh=True after insert (D-02)"
+            "_load_known_joins must be called with force_refresh=True after insert"
         )
 
     def test_add_as_join_button_tr_present(self):
-        """ACT-01 UI: 'Add as Join' button label must be via tr()."""
+        """UI: 'Add as Join' button label must be via tr()."""
         source = self._source()
         assert "Add as Join" in source, (
-            "joins_lab.py must contain 'Add as Join' string (ACT-01 UI)"
+            "joins_lab.py must contain 'Add as Join' string"
         )
 
-    # -- Round-4 Issue 1: Add-as-Join dialog matches the regular dialog --------
+    # -- Add-as-Join dialog matches the regular dialog --------
 
     def test_add_as_join_dialog_has_join_type_radio(self):
-        """Round-4 Issue 1: the confirm dialog must offer the same relationship/join-type
+        """The confirm dialog must offer the same relationship/join-type
         radio as the regular join dialog (physical_join / same_composition / not-sure)."""
         source = self._source()
         assert "relationship_select" in source, (
-            "Issue 1: _on_add_as_join_click must build a relationship/join-type radio "
+            "_on_add_as_join_click must build a relationship/join-type radio "
             "(relationship_select) matching joins_panel.py."
         )
         assert "'physical_join'" in source and "'same_composition'" in source, (
-            "Issue 1: the join-type radio must offer physical_join + same_composition "
+            "The join-type radio must offer physical_join + same_composition "
             "options (parity with the regular dialog)."
         )
 
     def test_add_as_join_dialog_has_notes_textarea(self):
-        """Round-4 Issue 1: the confirm dialog must offer a notes textarea."""
+        """The confirm dialog must offer a notes textarea."""
         source = self._source()
         assert "notes_input" in source, (
-            "Issue 1: _on_add_as_join_click must build a notes textarea (notes_input)."
+            "_on_add_as_join_click must build a notes textarea (notes_input)."
         )
 
     def test_add_as_join_passes_join_type_and_notes(self):
-        """Round-4 Issue 1: create_fragment_join must receive join_type= and notes=
+        """create_fragment_join must receive join_type= and notes=
         from the dialog (was previously called with NEITHER)."""
         source = self._source()
         # The _run_create closure inside _do_add_join must forward both kwargs.
         assert "join_type=_jt" in source, (
-            "Issue 1: create_fragment_join must be called with join_type= from the radio."
+            "create_fragment_join must be called with join_type= from the radio."
         )
         assert "notes=_nt" in source, (
-            "Issue 1: create_fragment_join must be called with notes= from the textarea."
+            "create_fragment_join must be called with notes= from the textarea."
         )
 
-    # -- Round-4 Issue 7: per-candidate Add-to-Puzzle ([anchor, candidate]) ----
+    # -- per-candidate Add-to-Puzzle ([anchor, candidate]) ----
 
     def test_single_candidate_add_to_puzzle_handler_present(self):
-        """Round-4 Issue 7: a single-candidate Add-to-Puzzle handler must exist."""
+        """A single-candidate Add-to-Puzzle handler must exist."""
         source = self._source()
         assert "_on_add_candidate_to_puzzle_click" in source, (
-            "Issue 7: joins_lab.py must define _on_add_candidate_to_puzzle_click "
+            "joins_lab.py must define _on_add_candidate_to_puzzle_click "
             "(stages anchor + ONE candidate into the puzzle)."
         )
 
     def test_single_candidate_add_to_puzzle_payload_is_pair(self):
-        """Round-4 Issue 7: the single-candidate handler must stage exactly
+        """The single-candidate handler must stage exactly
         [anchor, candidate] and navigate to /puzzle."""
         source = self._source()
         # The handler builds fragments = [anchor_sys_id, candidate_sys_id]
         assert "[anchor_sys_id, candidate_sys_id]" in source, (
-            "Issue 7: the single-candidate Add-to-Puzzle payload must be "
+            "The single-candidate Add-to-Puzzle payload must be "
             "[anchor_sys_id, candidate_sys_id] (exactly the anchor + that candidate)."
         )
         assert "puzzle_staging" in source, (
-            "Issue 7: the handler must write a puzzle_staging payload via safe_user_set."
+            "The handler must write a puzzle_staging payload via safe_user_set."
         )
 
     def test_compare_modal_call_passes_on_add_to_puzzle(self):
-        """Round-4 Issue 7: _open_compare must pass on_add_to_puzzle to create_compare_modal."""
+        """_open_compare must pass on_add_to_puzzle to create_compare_modal."""
         source = self._source()
         assert "on_add_to_puzzle=_on_add_candidate_to_puzzle_click" in source, (
-            "Issue 7: create_compare_modal(...) must receive "
+            "create_compare_modal(...) must receive "
             "on_add_to_puzzle=_on_add_candidate_to_puzzle_click."
         )
 
     def test_grid_call_passes_on_add_to_puzzle_and_card_select(self):
-        """Round-4 Issues 7+8: create_candidate_grid(...) must receive the per-card
+        """create_candidate_grid(...) must receive the per-card
         Add-to-Puzzle and selection callbacks."""
         source = self._source()
         assert "on_add_to_puzzle=_on_add_candidate_to_puzzle_click" in source, (
-            "Issue 7: create_candidate_grid(...) must receive on_add_to_puzzle."
+            "create_candidate_grid(...) must receive on_add_to_puzzle."
         )
         assert "on_card_select=_on_card_select" in source, (
-            "Issue 8: create_candidate_grid(...) must receive on_card_select to wire "
+            "create_candidate_grid(...) must receive on_card_select to wire "
             "per-card selection into the page _selected set."
         )
 
 
 class TestRemoveJoin:
-    """Task 3: D-03 remove-my-join on own joins only."""
+    """Remove-my-join on own joins only."""
 
     def _known_joins_source(self):
         from pathlib import Path
@@ -902,51 +901,51 @@ class TestRemoveJoin:
         return p.read_text(encoding="utf-8")
 
     def test_on_remove_join_param_in_signature(self):
-        """D-03: render_known_joins_group must accept on_remove_join param."""
+        """render_known_joins_group must accept on_remove_join param."""
         source = self._known_joins_source()
         assert "on_remove_join" in source, (
-            "render_known_joins_group must accept on_remove_join param (D-03)"
+            "render_known_joins_group must accept on_remove_join param"
         )
 
     def test_on_remove_join_defaults_to_none(self):
-        """D-03: on_remove_join must default to None (backward compat)."""
+        """on_remove_join must default to None (backward compat)."""
         source = self._known_joins_source()
         assert "on_remove_join: Callable[[int], None] | None = None" in source or \
                "on_remove_join=None" in source, (
-            "on_remove_join must default to None (D-03 backward compat)"
+            "on_remove_join must default to None (backward compat)"
         )
 
     def test_link_off_icon_rendered(self):
-        """D-03: link_off icon button must be rendered for own joins."""
+        """link_off icon button must be rendered for own joins."""
         source = self._known_joins_source()
         assert "link_off" in source, (
-            "known_joins_group.py must render link_off icon for remove (D-03)"
+            "known_joins_group.py must render link_off icon for remove"
         )
 
     def test_remove_only_on_own_join(self):
-        """D-03: remove button rendered only when is_mine=True."""
+        """Remove button rendered only when is_mine=True."""
         source = self._known_joins_source()
         assert "is_mine" in source, (
-            "known_joins_group.py must use is_mine flag for conditional remove button (D-03)"
+            "known_joins_group.py must use is_mine flag for conditional remove button"
         )
 
     def test_delete_fragment_join_called_from_lab(self):
-        """D-03: joins_lab.py must call delete_fragment_join (the Supabase delete path)."""
+        """joins_lab.py must call delete_fragment_join (the Supabase delete path)."""
         source = self._lab_source()
         assert "delete_fragment_join" in source, (
-            "joins_lab.py must call delete_fragment_join (D-03)"
+            "joins_lab.py must call delete_fragment_join"
         )
 
     def test_remove_tooltip_present(self):
-        """D-03: remove tooltip must be via tr()."""
+        """Remove tooltip must be via tr()."""
         source = self._known_joins_source()
         assert "Remove this join" in source, (
-            "known_joins_group.py must contain remove tooltip copy (D-03)"
+            "known_joins_group.py must contain remove tooltip copy"
         )
 
 
 class TestCandidateTableSelectionSubstrate:
-    """Task 4: H2 — candidate-table multi-select feeds page _selected set."""
+    """Candidate-table multi-select feeds page _selected set."""
 
     def _grid_source(self):
         from pathlib import Path
@@ -961,38 +960,38 @@ class TestCandidateTableSelectionSubstrate:
         return p.read_text(encoding="utf-8")
 
     def test_on_selection_change_param_in_create_candidate_table(self):
-        """H2: create_candidate_table must accept on_selection_change param."""
+        """create_candidate_table must accept on_selection_change param."""
         source = self._grid_source()
         assert "on_selection_change" in source, (
-            "create_candidate_table must accept on_selection_change callback (H2)"
+            "create_candidate_table must accept on_selection_change callback"
         )
 
     def test_on_selection_change_called_from_on_selection(self):
-        """H2: _on_selection handler must invoke on_selection_change callback."""
+        """_on_selection handler must invoke on_selection_change callback."""
         source = self._grid_source()
         # Look for the on_selection_change call inside _on_selection
         assert "on_selection_change" in source, (
-            "on_selection_change must be called from _on_selection handler (H2)"
+            "on_selection_change must be called from _on_selection handler"
         )
 
     def test_on_selection_change_defaults_to_none(self):
-        """H2: on_selection_change defaults to None (backward compat)."""
+        """on_selection_change defaults to None (backward compat)."""
         source = self._grid_source()
         assert (
             "on_selection_change: Optional[Callable] = None" in source
             or "on_selection_change: Callable" in source
             or "on_selection_change=None" in source
-        ), "on_selection_change must default to None for backward compat (H2)"
+        ), "on_selection_change must default to None for backward compat"
 
     def test_selected_wired_in_lab(self):
-        """H2: joins_lab.py must wire on_selection_change to update _selected set."""
+        """joins_lab.py must wire on_selection_change to update _selected set."""
         source = self._lab_source()
         assert "_selected" in source and "on_selection_change" in source, (
-            "joins_lab.py must wire on_selection_change → _selected set (H2)"
+            "joins_lab.py must wire on_selection_change → _selected set"
         )
 
     def test_grid_has_no_on_selection_change(self):
-        """H2: create_candidate_grid does NOT have a bulk-selection bar (grid view is per-card only)."""
+        """create_candidate_grid does NOT have a bulk-selection bar (grid view is per-card only)."""
         source = self._grid_source()
         # create_candidate_grid should NOT have on_selection_change
         lines = source.splitlines()
@@ -1019,7 +1018,7 @@ class TestPersistStatePayloadContract:
     """
 
     def test_persist_payload_has_no_full_text_key(self, monkeypatch):
-        """PST-01 D-13: _persist_state must NOT pass full_text to write_full_state."""
+        """_persist_state must NOT pass full_text to write_full_state."""
         captured = {}
 
         def _fake_write_full_state(**kwargs):
@@ -1035,7 +1034,7 @@ class TestPersistStatePayloadContract:
         assert jl_module.write_full_state is _fake_write_full_state
 
     def test_joins_lab_storage_imports(self):
-        """PST-01: all three storage helpers must be importable from joins_lab_storage."""
+        """All three storage helpers must be importable from joins_lab_storage."""
         from web.joins_lab_storage import (
             clear_joins_lab_state,
             read_full_state,
@@ -1047,7 +1046,7 @@ class TestPersistStatePayloadContract:
 
 
 # ===========================================================================
-# UAT 2026-06-21 — Issue A/B/C/D wiring assertions in web/pages/joins_lab.py
+# Wiring assertions in web/pages/joins_lab.py
 # ===========================================================================
 
 def _jl_source() -> str:
@@ -1057,40 +1056,40 @@ def _jl_source() -> str:
 
 
 class TestAddAsJoinWiring:
-    """Issues A + B: Add-as-Join must be wired into the TABLE and the Compare modal."""
+    """Add-as-Join must be wired into the TABLE and the Compare modal."""
 
     def test_table_call_passes_on_add_as_join(self):
-        """Issue A: create_candidate_table(...) must receive on_add_as_join=_on_add_as_join_click."""
+        """create_candidate_table(...) must receive on_add_as_join=_on_add_as_join_click."""
         source = _jl_source()
         # Find the create_candidate_table call block
         idx = source.find("create_candidate_table(")
         assert idx != -1, "create_candidate_table call must exist"
         block = source[idx:idx + 800]
         assert "on_add_as_join=_on_add_as_join_click" in block, (
-            "Issue A: the create_candidate_table call must pass "
+            "The create_candidate_table call must pass "
             "on_add_as_join=_on_add_as_join_click"
         )
 
     def test_compare_modal_call_passes_on_add_as_join(self):
-        """Issue B: create_compare_modal(...) must receive on_add_as_join=_on_add_as_join_click."""
+        """create_compare_modal(...) must receive on_add_as_join=_on_add_as_join_click."""
         source = _jl_source()
         idx = source.find("create_compare_modal(")
         assert idx != -1, "create_compare_modal call must exist"
         block = source[idx:idx + 800]
         assert "on_add_as_join=_on_add_as_join_click" in block, (
-            "Issue B: the create_compare_modal call must pass "
+            "The create_compare_modal call must pass "
             "on_add_as_join=_on_add_as_join_click"
         )
 
 
 class TestMetadataPrefetcherSourceNames:
-    """Issue C: _metadata_prefetcher_sync must fetch source_names (the catalog-presence
+    """_metadata_prefetcher_sync must fetch source_names (the catalog-presence
     signal) so the Compare info buttons render — get_catalog_detail has no such key."""
 
     def test_prefetcher_calls_get_source_names(self):
         source = _jl_source()
         assert "get_source_names" in source, (
-            "Issue C: _metadata_prefetcher_sync must call svc.get_source_names(sys_id) — "
+            "_metadata_prefetcher_sync must call svc.get_source_names(sys_id) — "
             "the catalog-presence signal mirroring browse_enrichment.py:551"
         )
 
@@ -1098,12 +1097,12 @@ class TestMetadataPrefetcherSourceNames:
         source = _jl_source()
         # The returned dict must carry a 'source_names' key
         assert "'source_names'" in source or '"source_names"' in source, (
-            "Issue C: _metadata_prefetcher_sync must return a dict carrying a "
+            "_metadata_prefetcher_sync must return a dict carrying a "
             "'source_names' key so compare_modal can gate the FJMS Catalog button on it"
         )
 
     def test_prefetcher_returns_source_names_behaviorally(self, monkeypatch):
-        """Issue C behavioral: the prefetcher must put get_source_names() output under
+        """Behavioral: the prefetcher must put get_source_names() output under
         the 'source_names' key of its return dict.
 
         We can't call the page-level closure directly, but we replicate its contract
@@ -1143,14 +1142,14 @@ class TestMetadataPrefetcherSourceNames:
 
         meta = prefetch("990053850470205171")
         assert meta["source_names"] == ["Goitein", "Schwab"], (
-            "Issue C: prefetcher must return get_source_names() output under "
+            "Prefetcher must return get_source_names() output under "
             "'source_names'"
         )
         assert meta["fjms_bib"] == [{"citation": "X"}]
 
 
 class TestCompareVerdictRestylesGridButtons:
-    """Issue D: a Compare verdict must propagate to the grid triage buttons via the
+    """A Compare verdict must propagate to the grid triage buttons via the
     render-scoped restyle fn (not just the card border)."""
 
     def test_make_restyle_fn_passed_triage_btn_refs(self):
@@ -1159,11 +1158,11 @@ class TestCompareVerdictRestylesGridButtons:
         import web.components.candidate_grid as cg
         grid_src = inspect.getsource(cg.create_candidate_grid)
         assert "_render_triage_btn_refs" in grid_src, (
-            "Issue D: create_candidate_grid must maintain a render-scoped "
+            "create_candidate_grid must maintain a render-scoped "
             "_render_triage_btn_refs dict and pass it to _make_restyle_fn"
         )
         assert "_make_restyle_fn(_render_card_refs, _render_triage_btn_refs)" in grid_src, (
-            "Issue D: _make_restyle_fn must receive the triage_btn_refs dict so the "
+            "_make_restyle_fn must receive the triage_btn_refs dict so the "
             "restyle path can update the V/?/X button fills"
         )
 
@@ -1173,7 +1172,7 @@ class TestCompareVerdictRestylesGridButtons:
         import web.components.candidate_grid as cg
         card_src = inspect.getsource(cg._create_candidate_card)
         assert "triage_btn_refs.setdefault(cand.sys_id, []).append(_triage_btn_refs)" in card_src, (
-            "Issue D: _create_candidate_card must register its _triage_btn_refs into the "
+            "_create_candidate_card must register its _triage_btn_refs into the "
             "render-scoped triage_btn_refs dict keyed by sys_id"
         )
 
@@ -1184,6 +1183,6 @@ class TestCompareVerdictRestylesGridButtons:
         assert idx != -1, "_on_compare_verdict must be defined"
         block = source[idx:idx + 700]
         assert "rf(sys_id, _triage)" in block, (
-            "Issue D: _on_compare_verdict must call the render-scoped restyle fn "
+            "_on_compare_verdict must call the render-scoped restyle fn "
             "rf(sys_id, _triage) so grid buttons + border update after a Compare verdict"
         )

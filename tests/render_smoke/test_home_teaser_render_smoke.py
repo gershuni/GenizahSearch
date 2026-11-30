@@ -2,9 +2,9 @@
 """Render-smoke test: NiceGUI User drives the live server-render path for `/`
 (the homepage Connections Atlas teaser card).
 
-Phase 133, Plan 05 (ATLAS-01 SC#6). This is the fourth-surface half of the
-MEDIUM-6 predicate coverage — the /atlas page route, the nav append, and both
-data routes are covered by plan 133-03's ``tests/test_atlas_flag_gating.py``
+This is the fourth-surface half of the
+predicate coverage — the /atlas page route, the nav append, and both
+data routes are covered by ``tests/test_atlas_flag_gating.py``
 (``test_all_three_surfaces_gate_on_the_single_predicate``); this file proves
 the homepage teaser gates on the SAME ``atlas_preview_available()`` predicate
 (flag AND loaded asset), so a flag-ON/asset-missing window never advertises a
@@ -70,7 +70,7 @@ _ASSIGN_RE = re.compile(r'window\.location\.assign\("([^"]*)"\)')
 def _client_nav_targets(element) -> dict:
     """{event type: path} of the element's navigation handlers that run IN THE BROWSER
     (web/client_nav.py::go_to_js). A homepage card no longer asks the server to navigate:
-    that cost a round trip before the next page started (2026-11-11)."""
+    that cost a round trip before the next page started."""
     found = {}
     for listener in element._event_listeners.values():
         if listener.element_id != element.id:
@@ -81,7 +81,7 @@ def _client_nav_targets(element) -> dict:
             found[listener.type] = match.group(1)
     return found
 
-# Claim-level wording the teaser must NEVER carry (T-133-06 / D-16). Digits are
+# Claim-level wording the teaser must NEVER carry. Digits are
 # checked separately (any ASCII digit anywhere in the teaser's own text).
 _FORBIDDEN_SUBSTRINGS_EN = ('identification', 'discoveries found', 'discovery')
 # HE: "תגליות" (discoveries) is the Pitfall #8 name-collision to avoid (never
@@ -99,7 +99,7 @@ def _set_atlas_predicate(monkeypatch, *, flag_on: bool, ready: bool) -> None:
     """Drive the REAL atlas_preview_available() predicate (flag AND loaded
     asset) via the underlying module state -- not a return_value mock -- so
     this test proves the teaser reads the SAME predicate the page/nav/data
-    routes use (MEDIUM-6), not a hand-wired stand-in."""
+    routes use, not a hand-wired stand-in."""
     monkeypatch.setattr(aa, 'ATLAS_PREVIEW_ENABLED', flag_on)
     monkeypatch.setattr(aa, '_state', aa._AtlasState(ready=ready))
 
@@ -296,7 +296,7 @@ def test_teaser_present_when_available_he_real_hebrew_values(monkeypatch):
             "Home teaser (HE) FAIL: raw English 'Beta' leaked under the "
             "Hebrew UI -- the tr() key must resolve to the Hebrew value."
         )
-        # The Hebrew title value (renamed 2026-07-21: the card uses the short
+        # The Hebrew title value (the card uses the short
         # sidebar name 'The Genizah Atlas' -> 'אטלס הגניזה').
         assert any('אטלס הגניזה' in t for t in texts), (
             f"Home teaser (HE) FAIL: Hebrew 'אטלס הגניזה' title not found. Texts: {texts}"
@@ -353,7 +353,7 @@ def test_teaser_absent_when_flag_off(monkeypatch):
 def test_teaser_absent_when_flag_on_but_asset_not_loaded(monkeypatch):
     """flag ON but the asset never loaded (ready=False): the teaser card is
     absent -- a flag-ON/asset-missing window must never advertise a broken
-    /atlas link from the homepage (MEDIUM-6, the fourth surface)."""
+    /atlas link from the homepage (the fourth surface)."""
     _set_atlas_predicate(monkeypatch, flag_on=True, ready=False)
     assert aa.atlas_preview_available() is False
 
@@ -441,7 +441,7 @@ def test_the_hero_text_column_keeps_a_width_floor_so_the_row_wraps_on_a_phone():
     to NOTHING, so the row's min-content width was the stats' width alone, the
     line never overflowed, `flex-wrap` never fired on a phone, and the stats
     kept their intrinsic width while the Hebrew title wrapped one word per line
-    down a tall, mostly-empty card (reported 2026-08-13, on mobile).
+    down a tall, mostly-empty card (seen on mobile).
 
     `min-w-0` is the right default nearly everywhere in a flex layout, which is
     exactly why this needs a guard rather than a comment: the floor reads like

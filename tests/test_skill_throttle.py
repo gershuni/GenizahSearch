@@ -1,8 +1,4 @@
-"""RED tests for Phase 81B SKILL-06 token-bucket throttle.
-
-All imports from skills.cairo_genizah_research.scripts.throttle fail at
-collection time with ModuleNotFoundError until Plan 02 lands throttle.py.
-That is the intended RED state — Plan 02's acceptance criteria flips them GREEN.
+"""Tests for the token-bucket throttle.
 
 Tests use monkeypatch + fake clock (never time.sleep) to keep CI fast.
 Throttle state is filesystem-backed; tests use tmp_path for isolation.
@@ -12,7 +8,7 @@ from skills.cairo_genizah_research.scripts.throttle import acquire, _read_state
 
 
 # ---------------------------------------------------------------------------
-# SKILL-06: Token-bucket throttle tests
+# Token-bucket throttle tests
 # ---------------------------------------------------------------------------
 
 def test_throttle_first_call_does_not_block(tmp_path, monkeypatch):
@@ -89,7 +85,7 @@ def test_throttle_state_persists_across_processes(tmp_path, monkeypatch):
 
 
 def test_throttle_15_search_plus_10_browse_completes_under_60_seconds(tmp_path, monkeypatch):
-    """SKILL-06 verification math: 15 search + 10 browse <= 60s total wall-clock advance.
+    """Verification math: 15 search + 10 browse <= 60s total wall-clock advance.
 
     Burst=5 means first 5 of each endpoint are immediate. Remaining calls space out
     at 60/rpm seconds each. With rpm=24, 15 search calls: ~37.5s; 10 browse: ~12.5s.

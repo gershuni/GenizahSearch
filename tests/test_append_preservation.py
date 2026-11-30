@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The append-preservation gate (OPS-02): every way it must pass, and every way it must fail.
+"""The append-preservation gate: every way it must pass, and every way it must fail.
 
 Every fixture is FABRICATED (small temp SQLite files with synthetic ids and titles), never
 research content. The baseline pair passes first; without it the failure cases below

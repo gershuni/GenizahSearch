@@ -1,15 +1,15 @@
-"""Regressions for the two Codex findings in round 7 on PR #333 (2026-09-02).
+"""Regressions for two review findings.
 
-P2 — `_snippet_match_phrase` kept the results table's line-break sentinel
+`_snippet_match_phrase` kept the results table's line-break sentinel
 (`SearchEngine.highlight` renders `\\n` as ` \\u2016 `). Source texts contain no
 such character, so a match spanning a line break could never satisfy
 `must_contain` -- precisely the multi-line hits that most need it. (The original
 report, `תקום רבה / דיניך`, is exactly this shape.)
 
-P2 — the Advanced view's `_adv_credit_nli` was the empty string: the round-5
+the Advanced view's `_adv_credit_nli` was the empty string: the earlier
 patch lifted `attribution = ''` instead of the NLI credit literal, and
 `switchImageCredit()` skips a falsy value, so the Bodleian label survived the
-fallback anyway. The round-5 test asserted the WIRING but not the VALUE.
+fallback anyway. The earlier test asserted the WIRING but not the VALUE.
 """
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ class TestAdvancedNliCreditIsNonEmpty:
         m = re.search(r"_adv_credit_nli = (.+)", src)
         assert m, "_adv_credit_nli not found"
         value = m.group(1).split("#")[0].strip()
-        if value.isidentifier():  # a module constant (QUICK_VIEW_NLI_CREDIT, 2026-11-11)
+        if value.isidentifier():  # a module constant (QUICK_VIEW_NLI_CREDIT)
             c = re.search(rf"^{value} = (.+)", src, re.M)
             assert c, f"{value} not defined in {SRC}"
             value = c.group(1).split("#")[0].strip()

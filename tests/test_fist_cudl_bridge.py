@@ -1,16 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Phase 86 Plan 01: deterministic unit tests for shared/fist_cudl_bridge.
+"""Deterministic unit tests for shared/fist_cudl_bridge.
 
 Builds small in-memory FIST.db schemas and exercises bridge logic directly;
-NEVER touches real fist_data/FIST.db. Follows Phase 84 Round 3 Codex MEDIUM
-discipline: no monkeypatch of sqlite3.connect outside test boundary.
+NEVER touches real fist_data/FIST.db. No monkeypatch of sqlite3.connect outside test boundary.
 
 Coverage:
-  - 4 D-02a normalizers + Mosseri concat form (HIGH #1)
-  - (N) strip family-gating negative fixture (Codex MEDIUM)
-  - explain_fist_by_cudl status API (HIGH #6)
+  - 4 normalizers + Mosseri concat form
+  - (N) strip family-gating negative fixture
+  - explain_fist_by_cudl status API
   - InventoryRecord title metadata propagation via 3-table production join
-    (Gemini HIGH #8 + Pass 2 HIGH-2)
   - T-S NS 329.96 closure (originating user case)
 """
 from __future__ import annotations
@@ -49,7 +47,7 @@ def _reset_fist_alias_index():
 
 
 # ---------------------------------------------------------------------------
-# TestFistToCudlKeys -- the 4 D-02a normalizers + Mosseri concat + (N) gating
+# TestFistToCudlKeys -- the 4 normalizers + Mosseri concat + (N) gating
 # ---------------------------------------------------------------------------
 
 
@@ -63,10 +61,10 @@ class TestFistToCudlKeys:
         assert "mosseriiii27.1" in keys, f"keys={keys}"
 
     def test_mosseri_roman_concat_form(self):
-        """RESEARCH.md Pitfall 1 / Gemini+Codex HIGH #1: CUDL stores BOTH dotted and concat forms."""
+        """CUDL stores BOTH dotted and concat forms."""
         keys = fist_to_cudl_keys("Moss. III,27.1")
         assert "mosseriiii271" in keys, (
-            f"Mosseri concat form missing (HIGH #1): {keys}"
+            f"Mosseri concat form missing: {keys}"
         )
 
     def test_mosseri_roman_case_insensitive(self):
@@ -110,7 +108,7 @@ class TestFistToCudlKeys:
         )
 
     def test_series_n_strip_family_gating_add_not_stripped(self):
-        """Codex MEDIUM: (N) strip is family-gated to T-S F / T-S Ar.
+        """(N) strip is family-gated to T-S F / T-S Ar.
 
         Unrelated shelfmarks like 'Add. 12 (1)' must NOT spuriously gain
         a dropped-(N) alias.
@@ -132,7 +130,7 @@ class TestFistToCudlKeys:
 
 # ---------------------------------------------------------------------------
 # In-memory FIST.db seed helper.
-# Pass 2 HIGH-2: schema MUST include dbo_Signature so the test exercises
+# The schema MUST include dbo_Signature so the test exercises
 # the same 3-table join as production scripts/export_fist_enrichment.py.
 # ---------------------------------------------------------------------------
 
@@ -143,7 +141,7 @@ def _seed_fist(rows, signatures=None, sig_links=None, ucr_rows=None):
     rows:        list of (inv_id, shelfmark, alma_id_or_None)
     signatures:  optional list of (inv_id, set_signature_id) -> dbo_InventorySignature
     sig_links:   optional list of (set_signature_id, signature_id) -> dbo_Signature
-                 (Pass 2 HIGH-2: production join routes through this table)
+                 (production join routes through this table)
     ucr_rows:    optional list of (ucr_id, signature_id, title_heb, genizah_title)
                  where signature_id matches dbo_Signature.SignatureId (NOT
                  dbo_InventorySignature.SetSignatureId -- that was the bug)
@@ -187,7 +185,7 @@ def _seed_fist(rows, signatures=None, sig_links=None, ucr_rows=None):
 
 
 # ---------------------------------------------------------------------------
-# TestExplainFistByCudl -- status API (Codex HIGH #6)
+# TestExplainFistByCudl -- status API
 # ---------------------------------------------------------------------------
 
 
@@ -207,7 +205,7 @@ class TestExplainFistByCudl:
         assert entries[0].inventory_id == 65549106
 
     def test_status_multi_inventory_ambiguous(self):
-        """Codex HIGH #6: multi_inventory MUST be distinguishable from not_found."""
+        """multi_inventory MUST be distinguishable from not_found."""
         conn = _seed_fist([
             (10, "T-S 12.345", None),
             (11, "T-S 12.345", None),
@@ -235,18 +233,18 @@ class TestLookupFistByCudl:
 
         The new CUDL-walked architecture queries dbo_Inventory directly;
         multi-signature within one InventoryId is implicit. The behaviour
-        being tested is: 'one inventory resolves cleanly via D-04 relax'.
+        being tested is: 'one inventory resolves cleanly'.
         T-S NS 329.96 (InventoryId 65549106) is the originating user case.
         """
         conn = _seed_fist([(65549106, "T-S NS 329.96", None)])
         build_fist_alias_index(conn)
         rec = lookup_fist_by_cudl("tsns329.96")
-        assert rec is not None, "T-S NS 329.96 must close under D-04 relax"
+        assert rec is not None, "T-S NS 329.96 must close"
         assert rec.inventory_id == 65549106
         assert rec.has_alma is False
 
     def test_inventory_record_carries_title_metadata(self):
-        """Gemini HIGH #8 + Pass 2 HIGH-2: title_heb/genizah_title must propagate
+        """title_heb/genizah_title must propagate
         from dbo_UnitCatalogRec, exercising the production 3-table join shape
         (dbo_InventorySignature -> dbo_Signature -> dbo_UnitCatalogRec).
         """

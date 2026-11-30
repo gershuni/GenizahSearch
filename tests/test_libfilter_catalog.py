@@ -1,4 +1,4 @@
-"""LIBFILTER-02 — catalog "Browse by identification" library filter service tests.
+"""Catalog "Browse by identification" library filter service tests.
 
 Covers:
 - _FILTER_TEMP_TABLES allowlist contains ``"_browse_filter_library"``;
@@ -6,9 +6,9 @@ Covers:
   the full filtered set (not the page-size subset);
 - None/empty library args are a no-op (backward-compatible);
 - content-derived token prevents same-size-but-different selections from
-  reusing stale TEMP-table data (GUARD-02 / Codex REQUIRED CHANGE 1);
+  reusing stale TEMP-table data;
 - 3-way AND composition with PGP + Editions filters;
-- selected-but-resolved-to-empty fails open (Codex REQUIRED CHANGE 2).
+- selected-but-resolved-to-empty fails open.
 
 Mirrors the shape of ``tests/test_seed023_catalog_filters.py``.
 """
@@ -79,7 +79,7 @@ def _result_ids(svc, **kw):
     return {r["sys_id"] for r in results}
 
 
-# ── LIBFILTER-02 tests ────────────────────────────────────────────────────────
+# ── tests ────────────────────────────────────────────────────────
 
 
 def test_allowlist_contains_library_table():
@@ -123,7 +123,7 @@ def test_library_none_or_empty_is_noop(tiny_fjms):
 def test_same_size_different_selection_not_stale(tiny_fjms):
     """Two same-size-but-different library selections must return DIFFERENT result sets.
 
-    This directly tests the Codex REQUIRED CHANGE 1: the TEMP-table token must be
+    This directly tests that the TEMP-table token must be
     content-derived (hash of selection), NOT len-derived.  Two selections of size 3
     would share the same ``len`` token and reuse stale TEMP rows — the wrong results
     would then be silently returned.
@@ -181,7 +181,7 @@ def test_composition_pgp_editions_library_3way_and(tiny_fjms):
 def test_selected_but_resolved_empty_fails_open(tiny_fjms):
     """A non-empty library_codes that resolves to an empty sys_id set must fail open.
 
-    This documents Codex REQUIRED CHANGE 2: when library_codes is truthy but
+    This documents that when library_codes is truthy but
     library_sys_ids is empty/None (e.g. all selected codes were invalid, or the
     csv_bank was not yet loaded), the filter must be SKIPPED (fail-open), returning
     ALL results rather than 0.  The result must equal the unfiltered total (6), NOT 0.
@@ -192,16 +192,16 @@ def test_selected_but_resolved_empty_fails_open(tiny_fjms):
     assert _total(tiny_fjms, library_codes=["CUL"], library_sys_ids=None) == 6
 
 
-# ── GAP-E + GAP-F closure tests (129-06) ─────────────────────────────────────
+# ── threading and control tests ─────────────────────────────────────
 # These tests encode the threading (build/consume/lifecycle) and control (dialog
-# vs. ui.select) requirements.  They are RED until Tasks 2 and 3 are implemented.
+# vs. ui.select) requirements.
 
-# ── GAP-F: build ────────────────────────────────────────────────────────────
+# ── build ────────────────────────────────────────────────────────────
 
 def test_has_active_filters_true_when_library_selected():
     """_has_active_filters() must return True when a library code is selected.
 
-    Encodes GAP-F: _has_active_filters omitted current_library_filter, so
+    Pins the fix for _has_active_filters, which omitted current_library_filter, so
     "Search in these results" was always disabled when library was the only
     active filter.  After the fix, the any([...]) in _has_active_filters
     includes current_library_filter['value'].
@@ -222,31 +222,31 @@ def test_has_active_filters_true_when_library_selected():
     func_snippet = source[has_active_idx:has_active_idx + 800]
     assert 'current_library_filter' in func_snippet, (
         "current_library_filter['value'] must appear inside _has_active_filters(); "
-        "without it, library-only selections leave 'Search in these results' disabled (GAP-F)"
+        "without it, library-only selections leave 'Search in these results' disabled"
     )
 
 
 def test_build_incoming_filters_includes_library_filter():
     """_build_incoming_filters() must include library_filter when codes are selected.
 
-    Encodes GAP-F: catalog_browse._build_incoming_filters omitted the library
+    Pins the fix for catalog_browse._build_incoming_filters, which omitted the library
     selection so the key 'library_filter' was never sent to consume_incoming_filters.
     """
     import pathlib
     source = pathlib.Path('web/pages/catalog_browse.py').read_text(encoding='utf-8')
-    # Signature gained an include_library kwarg (Codex MEDIUM 2026-06-29) — match the
+    # Signature gained an include_library kwarg — match the
     # def by prefix, not the old zero-arg form.
     build_idx = source.find('def _build_incoming_filters(')
     assert build_idx != -1, "_build_incoming_filters(...) must exist in catalog_browse.py"
     func_snippet = _func_body(source, build_idx)
     assert "incoming['library_filter']" in func_snippet or "incoming[\"library_filter\"]" in func_snippet, (
         "_build_incoming_filters() must set incoming['library_filter'] from "
-        "current_library_filter['value'] (GAP-F)"
+        "current_library_filter['value']"
     )
 
 
 def test_parallels_handoff_excludes_library():
-    """Codex MEDIUM (2026-06-29): web Parallels ignores library_filter, so the
+    """Web Parallels ignores library_filter, so the
     catalog→parallels handoff must NOT carry it (it would silently produce unscoped
     parallels), and a library-ONLY selection must not enable the Parallels button.
 
@@ -293,19 +293,19 @@ def test_parallels_handoff_excludes_library():
     )
 
 
-# ── GAP-F: consume ───────────────────────────────────────────────────────────
+# ── consume ───────────────────────────────────────────────────────────
 
 def test_consume_sets_library_filter_and_persists(monkeypatch):
     """consume_incoming_filters must set state.library_filter and persist search_library_filter.
 
-    Encodes GAP-F consume side: after the fix, consume_incoming_filters reads
+    Consume side: after the fix, consume_incoming_filters reads
     incoming.get('library_filter') and:
       1. sets state.library_filter via setattr (to the codes list)
-      2. calls persist_value('search_library_filter', ...) with the D-09 dict shape
+      2. calls persist_value('search_library_filter', ...) with the dict shape
 
     The incoming value is a bare list ['CUL', 'JTS'] (legacy shape).  The backward-compat
     branch in consume_incoming_filters interprets a bare-list as Show-only and persists
-    the D-09 dict shape: {'mode': 'show_only', 'codes': ['CUL', 'JTS']}.
+    the dict shape: {'mode': 'show_only', 'codes': ['CUL', 'JTS']}.
     state.library_filter is set to the codes list (the live-render value).
     Both are required: setattr for the live render, persist for the next fresh render.
     """
@@ -349,10 +349,10 @@ def test_consume_sets_library_filter_and_persists(monkeypatch):
         "consume_incoming_filters must persist 'search_library_filter' (the literal key "
         "that search.py loads at :187-189)"
     )
-    # D-09 contract: persisted value is ALWAYS the dict shape {'mode','codes'}.
+    # Contract: persisted value is ALWAYS the dict shape {'mode','codes'}.
     # A bare-list incoming is interpreted as Show-only (backward-compat branch).
     assert persisted['search_library_filter'] == {'mode': 'show_only', 'codes': ['CUL', 'JTS']}, (
-        "Persisted value must be the D-09 dict shape {'mode': 'show_only', 'codes': [...]}. "
+        "Persisted value must be the dict shape {'mode': 'show_only', 'codes': [...]}. "
         "A bare-list incoming is interpreted as Show-only; search.py's load path reads "
         "this dict shape and still migrates legacy plain-lists (search.py:189+)."
     )
@@ -397,19 +397,19 @@ def test_consume_does_not_crash_without_library_filter_attr(monkeypatch):
     # No assertion on attribute state — the point is no crash
 
 
-# ── GAP-F: LIFECYCLE (persist→reload) ────────────────────────────────────────
+# ── LIFECYCLE (persist→reload) ────────────────────────────────────────
 
 def test_lifecycle_persist_then_reload(monkeypatch):
-    """Full persist→reload lifecycle: consume persists D-09 dict, subsequent read returns it.
+    """Full persist→reload lifecycle: consume persists dict, subsequent read returns it.
 
     (a) consume_incoming_filters with library_filter=['CUL'] (bare list, legacy shape)
-        → persists 'search_library_filter' as {'mode': 'show_only', 'codes': ['CUL']} (D-09 dict shape)
+        → persists 'search_library_filter' as {'mode': 'show_only', 'codes': ['CUL']} (dict shape)
     (b) A fresh state-init render reads storage.get('search_library_filter') → returns that dict
 
-    The D-09 contract (locked in Phase 130): persist key is ALWAYS the dict shape so the
+    The contract: persist key is ALWAYS the dict shape so the
     restore path (search.py:189+) reads back the correct mode.  search.py still migrates
-    legacy plain-list values for backward compat with pre-Phase-130 storage entries.
-    Both halves are required for the selection to survive a /search reload (GAP-F lifecycle).
+    legacy plain-list values for backward compat with older storage entries.
+    Both halves are required for the selection to survive a /search reload.
     """
     storage = {}
 
@@ -444,10 +444,10 @@ def test_lifecycle_persist_then_reload(monkeypatch):
     # (a) Run consume — simulating the browse→search handoff with a bare-list incoming value
     state = FakeState()
     fp.consume_incoming_filters(state, 'search', require_from_browse=False)
-    # D-09 contract: consume persists the dict shape, NOT the bare list.
+    # Contract: consume persists the dict shape, NOT the bare list.
     # A bare-list incoming ['CUL'] is interpreted as Show-only (backward-compat branch).
     assert storage.get('search_library_filter') == {'mode': 'show_only', 'codes': ['CUL']}, (
-        "consume_incoming_filters must persist 'search_library_filter' as the D-09 dict shape "
+        "consume_incoming_filters must persist 'search_library_filter' as the dict shape "
         "{'mode': 'show_only', 'codes': ['CUL']} so a subsequent fresh render can reload it "
         "with the correct mode"
     )
@@ -456,7 +456,7 @@ def test_lifecycle_persist_then_reload(monkeypatch):
     # This is the load path at search.py:189+ — reads the dict shape and restores mode+codes.
     reloaded = storage.get('search_library_filter', [])
     assert reloaded == {'mode': 'show_only', 'codes': ['CUL']}, (
-        "The persisted 'search_library_filter' value on a fresh render must be the D-09 dict "
+        "The persisted 'search_library_filter' value on a fresh render must be the dict "
         "{'mode': 'show_only', 'codes': ['CUL']}; got %r" % (reloaded,)
     )
 
@@ -496,11 +496,11 @@ def test_lifecycle_source_order_load_before_consume():
     )
 
 
-# ── GAP-E: control (dialog vs. ui.select) ───────────────────────────────────
+# ── control (dialog vs. ui.select) ───────────────────────────────────
 
 def test_catalog_library_control_is_dialog_not_select():
     """catalog_browse.py must implement _open_library_filter_dialog and ui.dialog,
-    and must NOT implement a multiple=True ui.select for the library filter (GAP-E).
+    and must NOT implement a multiple=True ui.select for the library filter.
     """
     import pathlib
     source = pathlib.Path('web/pages/catalog_browse.py').read_text(encoding='utf-8')
@@ -508,12 +508,12 @@ def test_catalog_library_control_is_dialog_not_select():
     # The dialog function must exist
     assert '_open_library_filter_dialog' in source, (
         "catalog_browse.py must define _open_library_filter_dialog() "
-        "(the checkbox dialog replacing the ui.select — GAP-E)"
+        "(the checkbox dialog replacing the ui.select)"
     )
 
     # ui.dialog must be used (for the library dialog)
     assert 'ui.dialog()' in source or 'ui.dialog(' in source, (
-        "catalog_browse.py must use ui.dialog() for the library filter (GAP-E)"
+        "catalog_browse.py must use ui.dialog() for the library filter"
     )
 
     # The old ui.select(multiple=True) LIBRARY control must be gone.
@@ -526,14 +526,14 @@ def test_catalog_library_control_is_dialog_not_select():
     # We check that 'Select libraries...' (the old label) is gone from catalog_browse.py.
     assert "Select libraries..." not in source, (
         "The old ui.select label 'Select libraries...' must be gone from catalog_browse.py "
-        "(the ui.select library control was replaced by a checkbox dialog — GAP-E)"
+        "(the ui.select library control was replaced by a checkbox dialog)"
     )
 
 
-# ── FINDING 1: all-unchecked guard ───────────────────────────────────────────
+# ── all-unchecked guard ───────────────────────────────────────────
 
 def test_catalog_dialog_no_deselect_all_and_apply_guarded():
-    """FINDING 1: the catalog library dialog must not have a deselect-all affordance,
+    """The catalog library dialog must not have a deselect-all affordance,
     and Apply must be guarded against a zero-checked commit.
 
     Locked design: only 'Select All' is provided (re-checks everything = clear filter);
@@ -547,7 +547,7 @@ def test_catalog_dialog_no_deselect_all_and_apply_guarded():
 
     # The all-unchecked Python guard (hint string) must be present in catalog_browse.py
     assert 'Select at least one library' in source, (
-        "catalog_browse.py must contain the FINDING-1 hint string "
+        "catalog_browse.py must contain the hint string "
         "'Select at least one library' in the Apply guard "
         "(prevents all-unchecked '[]' collision with the show-all sentinel)"
     )
@@ -558,17 +558,17 @@ def test_catalog_dialog_no_deselect_all_and_apply_guarded():
         "catalog_browse.py must provide a 'Select All' action in the library dialog"
     )
 
-    # BUG-C fix: 'Select None' IS now present in catalog_browse.py as a convenience
+    # 'Select None' IS now present in catalog_browse.py as a convenience
     # clear-checkboxes action. It does NOT commit — Apply is disabled when zero are
     # checked (catLibFilterUpdateApply JS guard + Python if-not-checked guard).
     # Verify that 'Select None' is paired with a guarded Apply (both must coexist):
     assert "tr('Select All')" in source or 'tr("Select All")' in source, (
         "catalog_browse.py must still provide a 'Select All' action alongside 'Select None'"
     )
-    # The all-unchecked Apply guard must remain (FINDING 1 invariant — '[] = show-all' safe).
+    # The all-unchecked Apply guard must remain ('[] = show-all' safe).
     assert 'Select at least one library' in source, (
         "The Python Apply guard 'Select at least one library' must still be present "
-        "alongside the new 'Select None' button (FINDING 1 invariant)"
+        "alongside the new 'Select None' button"
     )
 
 
@@ -600,21 +600,21 @@ def test_catalog_apply_mapping_all_checked_clears_filter():
     # Accept any version of "if checked_set equals full set, clear filter"
     assert all_checked_clears or 'return []' in source, (
         "catalog_browse.py must implement the all-checked => [] (clear filter) branch "
-        "in the library dialog apply handler (FINDING 1 apply mapping)"
+        "in the library dialog apply handler (apply mapping)"
     )
 
 
 # ---------------------------------------------------------------------------
-# BUG-B static guard: no <script> inside ui.html in the catalog library dialog
+# Static guard: no <script> inside ui.html in the catalog library dialog
 # ---------------------------------------------------------------------------
 
 def test_catalog_no_script_in_library_dialog_html():
-    """BUG-B static guard: _open_library_filter_dialog in catalog_browse.py must NOT
+    """Static guard: _open_library_filter_dialog in catalog_browse.py must NOT
     pass a string containing '<script' to ui.html().
 
     NiceGUI raises ValueError: 'HTML elements must not contain <script> tags.' when
     ui.html() content contains a <script> tag. This guard catches the class of bug
-    that was BUG-B: JS functions embedded inside the dialog's ui.html() call.
+    that is JS functions embedded inside the dialog's ui.html() call.
 
     The correct pattern: JS defined once at page level in ui.add_head_html().
     """
@@ -648,7 +648,7 @@ def test_catalog_no_script_in_library_dialog_html():
     )
 
     # If ui.html( and <script both appear on non-comment lines in the function,
-    # that is the BUG-B pattern. Comments may legitimately mention '<script>' as docs.
+    # that is the pattern. Comments may legitimately mention '<script>' as docs.
     non_comment_fn_lines = [
         ln for ln in fn_lines
         if ln.strip() and not ln.strip().startswith('#')
@@ -664,7 +664,7 @@ def test_catalog_no_script_in_library_dialog_html():
 
     # Positive: the page-level ui.add_head_html must define the catLibFilter JS functions.
     assert 'catLibFilterGetChecked' in source, (
-        "BUG-B: catLibFilterGetChecked JS function not found in catalog_browse.py. "
+        "catLibFilterGetChecked JS function not found in catalog_browse.py. "
         "It must be defined in ui.add_head_html() at page setup (not inside ui.html)."
     )
     # The JS must be defined in a ui.add_head_html() call, not inside a ui.html() call.
@@ -678,18 +678,18 @@ def test_catalog_no_script_in_library_dialog_html():
             js_fn_line = i
             break
     assert js_fn_line is not None, (
-        "BUG-B: 'function catLibFilterGetChecked' definition not found in catalog_browse.py. "
+        "'function catLibFilterGetChecked' definition not found in catalog_browse.py. "
         "The JS function must be defined (not just called) in ui.add_head_html() setup."
     )
     # Check that ui.add_head_html appears within the preceding 20 lines
     preceding_block = '\n'.join(catalog_lines[max(0, js_fn_line - 20): js_fn_line + 1])
     assert 'ui.add_head_html' in preceding_block, (
-        "BUG-B: 'function catLibFilterGetChecked' is not inside a ui.add_head_html() block. "
+        "'function catLibFilterGetChecked' is not inside a ui.add_head_html() block. "
         "The catLibFilter JS functions must be registered via ui.add_head_html at page setup."
     )
 
 
-# ── GAP-131-08: with_code param on get_library_display ─────────────────────
+# ── with_code param on get_library_display ─────────────────────
 
 def test_get_library_display_with_code_he():
     """with_code=True + lang='he' appends ' (CODE)' after the Hebrew name."""
@@ -763,10 +763,10 @@ def test_get_library_display_empty_code_with_code():
     )
 
 
-# ── GAP-131-08: web data-label includes code in Hebrew UI ───────────────────
+# ── web data-label includes code in Hebrew UI ───────────────────
 
 def test_web_catalog_shortlist_label_builder_passes_with_code():
-    """GAP-131-09: Shortlist + expand label builders pass with_code=True to get_library_display.
+    """Shortlist + expand label builders pass with_code=True to get_library_display.
 
     AST/source scan: the two label builder call sites inside the catalog dialog function
     must pass with_code=True (always-on, both EN and HE UI), and the A-Z expand sort
@@ -775,15 +775,15 @@ def test_web_catalog_shortlist_label_builder_passes_with_code():
     import pathlib
     source = pathlib.Path('web/pages/catalog_browse.py').read_text(encoding='utf-8')
 
-    # Both the shortlist and expand row builders must pass with_code=True (GAP-131-09)
+    # Both the shortlist and expand row builders must pass with_code=True
     assert "with_code=True" in source, (
-        "GAP-131-09: Both shortlist + expand label builders must pass with_code=True "
+        "Both shortlist + expand label builders must pass with_code=True "
         "to get_library_display in web/pages/catalog_browse.py (always-on, both EN and HE UI)"
     )
 
     # The old language-gated pattern must be gone from the call sites
     assert "with_code=(_lang == 'he')" not in source, (
-        "GAP-131-09: The language-gated with_code=(_lang == 'he') must be replaced by "
+        "The language-gated with_code=(_lang == 'he') must be replaced by "
         "with_code=True in web/pages/catalog_browse.py"
     )
 

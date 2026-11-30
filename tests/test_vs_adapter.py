@@ -1,22 +1,18 @@
 # -*- coding: utf-8 -*-
-"""RED test scaffold for VSM-01: VS adapter (field mapping, conditional intersection/union model).
-
-Requirements: VSM-01
-Wave that turns this green: Wave 2 (Plan 119-04)
-Phase: 119-candidates-compare-visual-similarity
+"""VS adapter tests (field mapping, conditional intersection/union model).
 
 These tests are marked xfail/skip because the target production symbols (VS adapter
 and conditional merge in joins_lab.py) are not yet implemented.  They form the failing
-seams that Wave 2 will make green.
+seams that the implementation must turn green.
 
-Design intent (per CONTEXT.md D-04/D-05 / RESEARCH.md Pitfall 4):
+Design intent:
   - VS adapter maps get_suggestions result {alma_id, svm_score, rank} → Candidate
   - CRITICAL field mapping: svm_score → vs_score (NOT vs_rank), rank → vs_rank (NOT swapped!)
   - Conditional model:
       ON + builder has query → INTERSECTION (c.via_text AND c.via_vs)
       ON + empty builder   → UNION (pure VS browse: merge_candidates([], vs))
       OFF                  → text-only; tier0+tier1 only (via_text required)
-  - None vs_score means "no VS data", NOT dissimilar (Pitfall 4)
+  - None vs_score means "no VS data", NOT dissimilar
 """
 from __future__ import annotations
 
@@ -24,11 +20,11 @@ import pytest
 
 
 @pytest.mark.xfail(
-    reason="Phase 119 Wave 2 — VS adapter not yet implemented",
+    reason="VS adapter not yet implemented",
     strict=False,
 )
 def test_vs_adapter_maps_svm_score_to_vs_score_not_rank():
-    """VSM-01 Pitfall-4 guard: svm_score MUST map to vs_score, rank MUST map to vs_rank.
+    """svm_score MUST map to vs_score, rank MUST map to vs_rank.
 
     This is the critical field-mapping invariant — a transposition would cause vs_score
     to receive an integer rank (0-200) and vs_rank to receive a float score (0.0-1.0),
@@ -57,11 +53,11 @@ def test_vs_adapter_maps_svm_score_to_vs_score_not_rank():
 
 
 @pytest.mark.xfail(
-    reason="Phase 119 Wave 2 — VS adapter alma_id mapping not yet implemented",
+    reason="VS adapter alma_id mapping not yet implemented",
     strict=False,
 )
 def test_vs_adapter_alma_id_maps_to_sys_id():
-    """VSM-01 D-05: returned alma_id (the PARTNER sys_id = alma_id_b) must map to Candidate.sys_id.
+    """Returned alma_id (the PARTNER sys_id = alma_id_b) must map to Candidate.sys_id.
 
     Verified in visual_similarity_service.py:111-124: 'SELECT alma_id_b ... WHERE alma_id_a = ?'
     So the returned alma_id IS the candidate, not the anchor.
@@ -74,11 +70,11 @@ def test_vs_adapter_alma_id_maps_to_sys_id():
 
 
 @pytest.mark.xfail(
-    reason="Phase 119 Wave 2 — VS conditional intersection model not yet implemented",
+    reason="VS conditional intersection model not yet implemented",
     strict=False,
 )
 def test_vs_conditional_model_intersection_when_query():
-    """VSM-01 D-04: ON + builder has query → INTERSECTION (keep only via_text AND via_vs).
+    """ON + builder has query → INTERSECTION (keep only via_text AND via_vs).
 
     Desktop parity: join_workbench.py:2788-2802.
     """
@@ -107,11 +103,11 @@ def test_vs_conditional_model_intersection_when_query():
 
 
 @pytest.mark.xfail(
-    reason="Phase 119 Wave 2 — VS conditional union model not yet implemented",
+    reason="VS conditional union model not yet implemented",
     strict=False,
 )
 def test_vs_conditional_model_union_when_empty_builder():
-    """VSM-01 D-04: ON + empty builder → UNION (pure VS browse: all VS candidates).
+    """ON + empty builder → UNION (pure VS browse: all VS candidates).
 
     Desktop parity: join_workbench.py:2788-2802.
     """
@@ -134,13 +130,13 @@ def test_vs_conditional_model_union_when_empty_builder():
 
 
 @pytest.mark.xfail(
-    reason="Phase 119 Wave 2 — VS OFF model not yet implemented",
+    reason="VS OFF model not yet implemented",
     strict=False,
 )
 def test_vs_off_keeps_only_text_candidates():
-    """VSM-01 D-04: OFF → text-only; VS-only (tier2) candidates excluded.
+    """OFF → text-only; VS-only (tier2) candidates excluded.
 
-    D-04 specifies: 'text-only but look-alikes among text hits still carry the 👁 badge'
+    Specification: 'text-only but look-alikes among text hits still carry the 👁 badge'
     → text candidates that also appear in VS get via_vs=True badge; pure VS-only are excluded.
     """
     from shared.joins_lab import Candidate
@@ -170,7 +166,7 @@ def test_vs_off_keeps_only_text_candidates():
 
 
 def test_vs_score_none_is_no_data_not_dissimilar():
-    """VSM-01 Pitfall-4: vs_score=None means 'no VS data', NOT dissimilar.
+    """vs_score=None means 'no VS data', NOT dissimilar.
 
     A Candidate with vs_score=None but via_vs=True still carries the 👁 badge.
     Only vs_score=0.0 would indicate dissimilar; None must not be treated as falsy
@@ -190,7 +186,7 @@ def test_vs_score_none_is_no_data_not_dissimilar():
 
 
 # ---------------------------------------------------------------------------
-# Plan 119-07: G2 — raw baseline + _compute_display_candidates helper
+# raw baseline + _compute_display_candidates helper
 # ---------------------------------------------------------------------------
 
 
@@ -242,7 +238,7 @@ def test_toggle_on_vs_off_produces_different_set_from_raw_baseline():
 def test_compute_display_candidates_symbol_exists_in_joins_lab():
     """G2 source assertion: joins_lab.py must define _compute_display_candidates.
 
-    This test is RED until Plan 07 Task 1 implements the helper.
+    This test is RED until the helper is implemented.
     """
     from pathlib import Path
 

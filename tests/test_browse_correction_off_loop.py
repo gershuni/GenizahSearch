@@ -385,7 +385,7 @@ def test_text_typed_during_a_draft_save_is_not_marked_saved(editor):
 
 
 def test_a_draft_that_lands_after_a_page_turn_does_not_become_the_new_pages_draft(editor):
-    """Save Draft, then a page turn while the write runs (Codex on #430): the
+    """Save Draft, then a page turn while the write runs: the
     old draft's id must not land in the state of the page now shown, or the
     next save would overwrite that draft with the other page's text."""
     editor['writing'], editor['hold'] = threading.Event(), threading.Event()
@@ -546,7 +546,7 @@ def test_an_edit_entered_through_the_edit_button_belongs_to_its_page(editor, mon
 
 def test_an_edit_that_could_not_be_kept_reopens_when_the_reader_returns(editor):
     """The write of a left page's edit fails: the text is not lost, and the editor reopens with it
-    when that page is shown again (Codex on #118)."""
+    when that page is shown again."""
     editor['answer'] = None
 
     async def go_back(client, state):
@@ -563,7 +563,7 @@ def test_an_edit_that_could_not_be_kept_reopens_when_the_reader_returns(editor):
 
 def test_a_submission_in_flight_during_a_page_turn_is_not_turned_back_into_a_draft(editor):
     """Submit, then a page turn while it runs: the kept draft queued behind it must not write the
-    submitted text back as a draft (Codex on #118)."""
+    submitted text back as a draft."""
     editor['writing'], editor['hold'] = threading.Event(), threading.Event()
 
     async def _run():
@@ -588,7 +588,7 @@ def test_a_submission_in_flight_during_a_page_turn_is_not_turned_back_into_a_dra
 
 def test_a_submission_that_lands_after_the_reader_opened_another_page_leaves_that_editor_open(editor, monkeypatch):
     """Submit page 1, turn to page 2 and open its editor while the submission runs: when it lands,
-    the editor on page 2 and its text are the reader's (Codex on #118, round 2)."""
+    the editor on page 2 and its text are the reader's."""
     import web.pages.browse as browse
     monkeypatch.setattr(browse, 'get_corrections', lambda **_k: [])
     editor['writing'], editor['hold'] = threading.Event(), threading.Event()
@@ -620,7 +620,7 @@ def test_a_submission_that_lands_after_the_reader_opened_another_page_leaves_tha
 def test_edit_on_a_page_whose_kept_draft_is_still_being_written_does_not_make_a_second_draft(editor):
     """Turn away with an unsaved edit, come back and press Edit while its draft is still being
     written: the editor reopens with that edit, and a Save then updates the kept draft instead of
-    creating another (Codex on #118, round 2)."""
+    creating another."""
     editor['writing'], editor['hold'] = threading.Event(), threading.Event()
 
     async def _run():
@@ -649,7 +649,7 @@ def test_edit_on_a_page_whose_kept_draft_is_still_being_written_does_not_make_a_
 def test_a_submit_waiting_behind_a_save_goes_out_for_its_own_page_after_a_page_turn(editor, monkeypatch, open_page_two):
     """Save Draft, Submit while the save runs (it waits for the lock), then a page turn before the save
     answers: the Submit still goes out, for page 1 with page 1's text. It used to read the editor after
-    the wait: closed, it dropped the Submit; open on page 2, it submitted page 2 (Codex on #118, round 3)."""
+    the wait: closed, it dropped the Submit; open on page 2, it submitted page 2."""
     import web.pages.browse as browse
     monkeypatch.setattr(browse, 'get_corrections', lambda **_k: [])
     editor['writing'], editor['hold'] = threading.Event(), threading.Event()
@@ -699,7 +699,7 @@ def test_a_newer_edit_waiting_to_be_kept_survives_the_older_keep_finishing(edito
     """Turn away with an edit; come back while its draft is written, reopen it, change it, turn away
     again: a second keep waits behind the first. When the first is done (or fails) the second is still
     being kept, so Edit on the page opens the newest text, not the server's older one, and a failure
-    of the older text is not reopened over it (Codex on #118, round 4)."""
+    of the older text is not reopened over it."""
     import web.pages.browse as browse
     monkeypatch.setattr(browse, 'get_corrections', lambda **_k: [
         {'id': 41, 'page_number': 1, 'corrected_text': 'שלום עולם', 'notes': '', 'status': 'draft', 'created_at': '1'}])
@@ -746,8 +746,7 @@ def test_a_newer_edit_waiting_to_be_kept_survives_the_older_keep_finishing(edito
 def test_a_submission_landing_in_its_reopened_editor_keeps_text_typed_since(editor, typed):
     """Submit page 1, turn away and come back while it runs, reopen the edit (still being kept) and
     type: when the submission lands, the editor keeps the newer text, and its Save is a new draft, never
-    an update of the submitted row. Nothing typed, the editor closes as after any submission (Codex on
-    #118, round 5)."""
+    an update of the submitted row. Nothing typed, the editor closes as after any submission."""
     editor['writing'], editor['hold'] = threading.Event(), threading.Event()
     newest = 'שלום עולם ומלואו'
 

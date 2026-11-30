@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Desktop telemetry transport-key resolution (INFRA-01 reversal + Codex 2026-06-15).
+"""Desktop telemetry transport-key resolution.
 
 Desktop reuses the SHARED PostHog project (segmented by platform='desktop'); the
 key is resolved by _wire_transport_config. These tests pin the resolution order
-and the three Codex-flagged fixes:
+and these fixes:
 
-  #1 sentinel separation — a real key baked into _TELEMETRY_KEY_DEFAULT must NOT
+  - sentinel separation — a real key baked into _TELEMETRY_KEY_DEFAULT must NOT
      be nulled by the "drop locally" guard (which compares against the fixed
      _UNFILLED_KEY_SENTINEL, not the mutable constant).
-  #3 frozen-build hardening — POSTHOG_API_KEY is honored only in source/dev runs,
+  - frozen-build hardening — POSTHOG_API_KEY is honored only in source/dev runs,
      never in a frozen .exe (a stray env var could hijack the project).
-  #4 key validation — accept only phc_, reject phx_ (personal key) and placeholder.
+  - key validation — accept only phc_, reject phx_ (personal key) and placeholder.
 
 No `qtbot` parameter anywhere (repo is pytest-qt-FREE).
 """
@@ -60,7 +60,7 @@ def test_posthog_api_key_used_in_source_run(monkeypatch):
 
 
 def test_personal_key_is_rejected(monkeypatch):
-    """A phx_ personal/management key must never be wired (Codex #4)."""
+    """A phx_ personal/management key must never be wired."""
     captured = _wire_and_capture(monkeypatch, POSTHOG_API_KEY='phx_personal_secret')
     assert captured['key'] is None
 
@@ -76,7 +76,7 @@ def test_explicit_override_beats_posthog_api_key(monkeypatch):
 
 
 def test_frozen_build_ignores_posthog_api_key(monkeypatch):
-    """Codex #3: a frozen .exe must NOT honor a stray POSTHOG_API_KEY in the user env."""
+    """A frozen .exe must NOT honor a stray POSTHOG_API_KEY in the user env."""
     monkeypatch.setattr(tel, '_TELEMETRY_KEY_DEFAULT', tel._UNFILLED_KEY_SENTINEL)
     captured = _wire_and_capture(monkeypatch, frozen=True, POSTHOG_API_KEY='phc_foreign')
     assert captured['key'] is None
@@ -89,7 +89,7 @@ def test_frozen_build_still_honors_explicit_override(monkeypatch):
 
 
 def test_baked_in_real_key_survives_drop_guard(monkeypatch):
-    """Codex #1 release-blocker: a real key baked into _TELEMETRY_KEY_DEFAULT is NOT
+    """A real key baked into _TELEMETRY_KEY_DEFAULT is NOT
     nulled by the unfilled-sentinel guard (which compares against the fixed sentinel)."""
     monkeypatch.setattr(tel, '_TELEMETRY_KEY_DEFAULT', 'phc_real_embedded_release_key')
     # No env, source run -> falls through to the embedded default.
@@ -105,7 +105,7 @@ def test_embedded_default_is_a_real_phc_key():
 
 
 def test_frozen_build_uses_embedded_key(monkeypatch):
-    """Codex release test: a frozen .exe with no env vars wires the embedded phc_ key
+    """A frozen .exe with no env vars wires the embedded phc_ key
     (proves production telemetry flows without relying on an end-user env var)."""
     captured = _wire_and_capture(monkeypatch, frozen=True)
     assert captured['key'] == tel._TELEMETRY_KEY_DEFAULT

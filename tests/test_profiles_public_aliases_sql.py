@@ -1,4 +1,4 @@
-"""migrations/profiles_public_aliases.sql (2026-10-24) lives in SQL the app
+"""migrations/profiles_public_aliases.sql lives in SQL the app
 never runs, so nothing else would notice if it drifted. These checks pin what a
 later edit is most likely to break: every alias the generator can make is one
 the verification script recognises, the new-user trigger still never copies the
@@ -71,7 +71,7 @@ def test_the_trigger_never_copies_the_email_and_always_leaves_a_name():
     insert, handler = loop.split("exception when unique_violation then", 1)
     assert "insert into public.profiles" in insert and "exit;" in insert
     assert "v_username := public.new_public_alias();" in handler, "a lost race must take a fresh alias"
-    # Codex (PR #447): an insert inside the handler escapes it on a second clash
+    # An insert inside the handler escapes it on a second clash
     # and aborts the sign-up; the retry must be the loop around the insert.
     assert "insert into" not in handler
     assert "if attempt = 5 or exists (select 1 from public.profiles p where p.id = new.id) then" in handler
@@ -112,7 +112,7 @@ def test_sign_ups_wait_and_names_are_marked_before_aliases_are_given():
     marked = sql.index("set public_name_confirmed = true")
     aliases = sql.index("v_alias := public.new_public_alias()")
     assert lock < marked < aliases, "an alias must never count as a name the person chose"
-    # ...nor on a second run of the file (Codex, PR #447): by then the trigger has
+    # ...nor on a second run of the file: by then the trigger has
     # given aliases with no record here, so the marking runs only on the run
     # that adds the column, decided before the column is added.
     first_run = sql.index("select set_config('genizah.first_run'")
@@ -136,7 +136,7 @@ def test_the_migration_refuses_a_trigger_owner_that_cannot_make_aliases():
 
 
 def test_the_verification_writes_the_expected_flag_as_the_profile_read_does():
-    """Live run 2026-10-25: format('%s', boolean) gives t/f, but the profile is read
+    """In a live run: format('%s', boolean) gives t/f, but the profile is read
     through jsonb (true/false), so all 11 sign-ups FAILED with the right values."""
     sql = _without_comments(_sql(VERIFY))
     expect = sql.split("function pg_temp.expect_sign_up", 1)[1].split("end $$;", 1)[0]

@@ -414,7 +414,7 @@ def test_a_stopped_pool_delivers_nothing(monkeypatch):
 
 
 def test_a_tile_shows_the_start_of_its_title(svc, monkeypatch, _isolated_profile):
-    """Owner, 2026-11-22: the start of the title under the shelfmark, readable at a glance."""
+    """The start of the title under the shelfmark, readable at a glance."""
     _isolated_profile[STORAGE_KEY] = {'view': 'gallery', 'size': 'm'}
     monkeypatch.setattr(picker, '_thumbnail_image', lambda sid, meta, *_w: None)
     monkeypatch.setattr(picker, 'title_of', lambda sid: f'מכתב ממשה אל אחיו על ענייני מסחר {sid}')
@@ -439,7 +439,7 @@ def test_the_title_takes_two_lines_at_most_cut_with_an_ellipsis():
     assert picker.tile_title_lines('', font, 160) == [] and picker.tile_title_lines('x', font, 0) == []
 
 
-# -- Codex on #95 ---------------------------------------------------------------------------------------
+# -- the reader's place and the thumbnail queue ---------------------------------------------------------------------------------------
 
 def test_leaving_the_gallery_drops_the_thumbnails_waiting(svc, monkeypatch, _isolated_profile):
     _isolated_profile[STORAGE_KEY] = {'view': 'gallery', 'size': 's'}
@@ -511,7 +511,7 @@ def test_the_row_chosen_in_the_list_is_the_tables_current_one(svc, monkeypatch):
 
 
 def test_a_size_change_keeps_the_readers_place(svc, monkeypatch, _isolated_profile):
-    """Codex on #95: scrolled down, a new size keeps the tile at the top at the top (not the gallery's top)."""
+    """Scrolled down, a new size keeps the tile at the top at the top (not the gallery's top)."""
     _isolated_profile[STORAGE_KEY] = {'view': 'gallery', 'size': 'l'}
     monkeypatch.setattr(picker, '_thumbnail_image', lambda sid, meta, *_w: None)
     dialog = _open(svc, height=520)
@@ -535,7 +535,7 @@ def test_a_size_change_keeps_the_readers_place(svc, monkeypatch, _isolated_profi
 
 
 def test_switching_views_keeps_the_readers_place(svc, monkeypatch, _isolated_profile):
-    """Codex on #95: scrolled down in the thumbnails, a switch to the table and back keeps the shelfmark
+    """Scrolled down in the thumbnails, a switch to the table and back keeps the shelfmark
     that was at the top in sight (the table's offset no longer overwrites the gallery's)."""
     _isolated_profile[STORAGE_KEY] = {'view': 'gallery', 'size': 'l'}
     monkeypatch.setattr(picker, '_thumbnail_image', lambda sid, meta, *_w: None)
@@ -564,7 +564,7 @@ def test_switching_views_keeps_the_readers_place(svc, monkeypatch, _isolated_pro
 # -- opened at a manuscript ------------------------------------------------------------------------------
 
 def test_opened_at_a_manuscript_it_is_chosen_and_the_pane_shows_it(svc):
-    """Owner, 2026-11-22: as on the web, the shelfmark the picker opens at is the one chosen (Open takes it)
+    """As on the web, the shelfmark the picker opens at is the one chosen (Open takes it)
     and the details pane shows it at once."""
     here = SYS["as2"][3]
     dialog = _open(svc, start=here, act_label="Open")
@@ -585,7 +585,7 @@ def test_opened_at_a_manuscript_it_is_chosen_and_the_pane_shows_it(svc):
 
 
 def test_leaving_a_shelfmark_empties_the_pane_and_the_choice(svc):
-    """Owner, 2026-11-22: the pane, and in the single choice the shelfmark chosen, follow the place. A filter
+    """The pane, and in the single choice the shelfmark chosen, follow the place. A filter
     on the shelfmark's own list keeps them; leaving the list empties the pane and turns Open off (it would
     take a shelfmark no longer in sight); coming back brings neither back by itself."""
     here = SYS["as2"][3]
@@ -621,7 +621,7 @@ def test_leaving_a_shelfmark_empties_the_pane_and_the_choice(svc):
 
 
 def test_the_pane_counts_only_the_columns_on_screen(svc, monkeypatch):
-    """Codex #99: a shelfmark a column's filter found is in view only while that column is drawn; in the
+    """A shelfmark a column's filter found is in view only while that column is drawn; in the
     table (and the thumbnails) only the last column is, so the check is asked with the columns on screen."""
     asked = []
     real = picker.leaf_in_view
@@ -645,7 +645,7 @@ def test_the_pane_counts_only_the_columns_on_screen(svc, monkeypatch):
 
 
 def test_a_filter_that_hides_the_row_a_shelfmark_was_chosen_in_lets_it_go(svc):
-    """Codex #99: a shelfmark a column's filter found, chosen there, goes from the pane and the choice when
+    """A shelfmark a column's filter found, chosen there, goes from the pane and the choice when
     the filter changes and its row is no longer drawn (a list drawn alone, not the whole dialog)."""
     dialog = _open(svc, start="col:10", act_label="Open")
     try:
@@ -679,7 +679,7 @@ def test_opened_at_a_manuscript_in_the_multiple_choice_the_pane_shows_it_unticke
 
 
 def test_new_tiles_drop_the_thumbnails_waiting_for_the_old(svc, monkeypatch, _isolated_profile):
-    """Codex on #95: a filter (or another node) replaces the tiles; what waited for the old ones is not
+    """A filter (or another node) replaces the tiles; what waited for the old ones is not
     fetched."""
     _isolated_profile[STORAGE_KEY] = {'view': 'gallery', 'size': 's'}
     release = threading.Event()
@@ -708,7 +708,7 @@ def test_new_tiles_drop_the_thumbnails_waiting_for_the_old(svc, monkeypatch, _is
         _close(dialog)
 
 
-# -- owner, 2026-11-22: one fetch a thumbnail; resizable columns ----------------------------------------
+# -- one fetch a thumbnail; resizable columns ----------------------------------------
 
 @pytest.fixture
 def _fresh_caches(monkeypatch):
@@ -792,7 +792,7 @@ def test_the_table_columns_can_be_resized_and_keep_their_widths(svc, monkeypatch
 
 
 def test_a_clicked_table_row_stays_selected_right_to_left(svc, monkeypatch, _isolated_profile):
-    """Owner, 2026-11-22 (Hebrew): the selection line went after a click in the table. selectRow looks for a
+    """(Hebrew) The selection line went after a click in the table. selectRow looks for a
     column at the far edge of a right-to-left viewport and found none; the row is now selected through its
     current cell."""
     _APP.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
@@ -817,7 +817,7 @@ def test_a_clicked_table_row_stays_selected_right_to_left(svc, monkeypatch, _iso
 
 
 def test_a_picture_under_way_in_the_gallery_is_not_fetched_again_by_the_pane(svc, monkeypatch, _isolated_profile):
-    """Codex on #95: a tile clicked while the gallery still fetches its picture starts no second fetch;
+    """A tile clicked while the gallery still fetches its picture starts no second fetch;
     the gallery's answer reaches the pane."""
     _isolated_profile[STORAGE_KEY] = {'view': 'gallery', 'size': 'm'}
     monkeypatch.setattr(picker, 'catalogue', object())
@@ -856,7 +856,7 @@ def test_the_gallery_skips_a_picture_the_pane_is_fetching(monkeypatch):
     assert started == ['free']
 
 
-# -- Codex on #95's head: one loader for every thumbnail; a failed batch is not read again ------------
+# -- one loader for every thumbnail; a failed batch is not read again ------------
 
 def test_the_panes_request_goes_first_and_the_gallerys_own_requests_never_drop_it(monkeypatch):
     release = threading.Event()

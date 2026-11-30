@@ -1,15 +1,14 @@
-"""Behavioral test for Phase 90 _refresh_user_session lock semantics (D-17).
+"""Behavioral test for _refresh_user_session lock semantics.
 
 Three deterministic tests verifying refresh-lock serialization,
 parallelism across distinct sessions, and stale-snapshot short-circuit.
 Uses threading.Barrier for deterministic ordering; monkeypatches
-`web.safe_storage.app` to an instance-isolated stub (Phase 87 B3
+`web.safe_storage.app` to an instance-isolated stub (the
 pattern from tests/test_browse_state.py) for Tests A and C, OR to a
 threading.local-routed _ThreadRoutedApp proxy for Test B (per-thread
 storage isolation -- plan-checker round catch replacing the 5ms stagger
 workaround). Avoids real NiceGUI storage contexts in worker threads.
 
-See CONTEXT.md D-17 + D-06.
 """
 
 import threading
@@ -21,7 +20,7 @@ import pytest
 
 
 class _ThreadRoutedApp:
-    """Per-thread storage routing for D-17 Test B (distinct-uuid parallelism).
+    """Per-thread storage routing for Test B (distinct-uuid parallelism).
 
     Each thread sees its own storage dict via threading.local. Mimics
     `nicegui.app.storage.user` interface used by safe_storage helpers
@@ -298,5 +297,5 @@ def test_c_stale_snapshot_short_circuits(monkeypatch):
         f"stale-snapshot short-circuit failed: {recorder.call_count} refreshes "
         "instead of 1. Second thread should have detected its snapshot was "
         "obsolete (refresh_token rotated) and returned True without "
-        "burning another refresh (D-06)."
+        "burning another refresh."
     )

@@ -1,7 +1,7 @@
-"""Mocked unit tests for Plan 90-01 auth boundary behaviors.
+"""Mocked unit tests for auth boundary behaviors.
 
-Codex review round 1 M3: three behaviors that lacked direct test
-coverage in the original plan:
+Three behaviors that lacked direct test
+coverage:
   - admin.sign_out(access_token, "global") is the actual revocation path
   - change_password sends all four required headers on the PUT
   - _apply_user_auth_to_client applies the access token to ALL THREE
@@ -137,7 +137,7 @@ def test_apply_user_auth_sets_storage_header():
     assert mock_client.functions.set_auth.call_args == call('test-jwt'), (
         f"Expected functions.set_auth('test-jwt'); got {mock_client.functions.set_auth.call_args}"
     )
-    # Storage header is the load-bearing one Codex F1 caught
+    # Storage header is the load-bearing one
     assert mock_client.storage.session.headers.__setitem__.call_args == call(
         'Authorization', 'Bearer test-jwt',
     ), (

@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 D-NEW-1 + Phase 102: SQLite migration ladder for the LOCAL indexer database.
+"""SQLite migration ladder for the LOCAL indexer database.
 
-Migrates local_index.sqlite3 from user_version=0 (Phase 95 baseline + fresh
-installs) to user_version=3 (Phase 102 target schema) via an idempotent ladder.
+Migrates local_index.sqlite3 from user_version=0 (baseline + fresh
+installs) to user_version=3 (target schema) via an idempotent ladder.
 
 Migration summary:
-  0 -> 1: Baseline stamp — Phase 95 tables already exist via init_sqlite;
+  0 -> 1: Baseline stamp — the tables already exist via init_sqlite;
            this step formally records them under the versioning scheme.
-  1 -> 2: Column additions (per 97-CONTEXT.md LD-1 SQL block):
+  1 -> 2: Column additions:
            - local_pages: cached_text, cached_text_codec, cached_text_uncompressed_len,
              extraction_format_version, chunk_locator
            - processed_files: scan_run_id, mtime_ns
@@ -15,15 +15,15 @@ Migration summary:
              last_aggregate_at
            - NEW TABLE: scan_runs (replaces _pending_cleanup sentinel anti-pattern)
            - NEW TABLE: pending_dir_cleanup (GC for .old-<ts> rebuild dirs)
-           - D-NEW-4 prune: delete unsupported-extension rows with NULL/unset status
-  2 -> 3: Phase 102 stamp — no DDL change; registers corrupt_encoding as a kept
-           status (already in _KEPT_STATUSES) and bumps user_version so pre-Phase-102
+           - prune: delete unsupported-extension rows with NULL/unset status
+  2 -> 3: stamp — no DDL change; registers corrupt_encoding as a kept
+           status (already in _KEPT_STATUSES) and bumps user_version so older
            rows (extraction_format_version=1) stay identifiable for the manual
-           'Re-index All' recovery (D-10 — NO auto-flip / mass re-index).
+           'Re-index All' recovery (NO auto-flip / mass re-index).
 
 THREAT:
-  T-97A-01 — PRAGMA integrity_check BEFORE migration; raises RuntimeError on != "ok"
-  surfacing "Reset My Library" (D-NEW-1). Each migration runs in its own
+  PRAGMA integrity_check BEFORE migration; raises RuntimeError on != "ok"
+  surfacing "Reset My Library". Each migration runs in its own
   BEGIN IMMEDIATE / COMMIT / ROLLBACK transaction so partial migrations don't
   advance user_version.
 """
@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 _LATEST_VERSION = 3
 
-# Supported file extensions — D-NEW-4: rows for other extensions with NULL/unset
+# Supported file extensions: rows for other extensions with NULL/unset
 # status are pruned in the 1->2 migration to prevent SQLite bloat at 100K+ trees.
 _SUPPORTED_EXTENSIONS = (
     ".pdf",
@@ -47,7 +47,7 @@ _SUPPORTED_EXTENSIONS = (
     ".csv",
 )
 
-# Status codes that ALWAYS keep a row regardless of extension (D-NEW-4).
+# Status codes that ALWAYS keep a row regardless of extension.
 _KEPT_STATUSES = (
     "oversized",
     "error",
@@ -77,7 +77,7 @@ def _alter_safe(cur: sqlite3.Cursor, ddl: str) -> None:
 def _migrate_0_to_1(conn: sqlite3.Connection) -> None:
     """0 -> 1: No-op baseline stamp.
 
-    Phase 95 tables already exist via init_sqlite(). This migration only
+    The tables already exist via init_sqlite(). This migration only
     formalises that they constitute 'version 1' in our versioning scheme.
     No DDL changes are needed.
     """
@@ -88,32 +88,32 @@ def _migrate_0_to_1(conn: sqlite3.Connection) -> None:
 
 
 def _migrate_1_to_2(conn: sqlite3.Connection) -> None:
-    """1 -> 2: Phase 97 column additions + new tables + D-NEW-4 prune.
+    """1 -> 2: column additions + new tables + prune.
 
     All ALTER TABLE ADD COLUMN calls are wrapped via _alter_safe so a second
     run after a partial migration crash is fully idempotent.
     """
     cur = conn.cursor()
 
-    # --- local_pages: Phase 97 R-03 + D-NEW-5 ---
+    # --- local_pages ---
     _alter_safe(cur, "ALTER TABLE local_pages ADD COLUMN cached_text BLOB")
     _alter_safe(cur, "ALTER TABLE local_pages ADD COLUMN cached_text_codec TEXT NOT NULL DEFAULT 'zstd'")
     _alter_safe(cur, "ALTER TABLE local_pages ADD COLUMN cached_text_uncompressed_len INTEGER")
     _alter_safe(cur, "ALTER TABLE local_pages ADD COLUMN extraction_format_version INTEGER NOT NULL DEFAULT 1")
     _alter_safe(cur, "ALTER TABLE local_pages ADD COLUMN chunk_locator TEXT")
 
-    # --- processed_files: Phase 97 U-02 + D-NEW-8 ---
+    # --- processed_files ---
     _alter_safe(cur, "ALTER TABLE processed_files ADD COLUMN scan_run_id TEXT")
     _alter_safe(cur, "ALTER TABLE processed_files ADD COLUMN mtime_ns INTEGER")
 
-    # --- folders: Phase 97 C-04 persisted counters ---
+    # --- folders: persisted counters ---
     _alter_safe(cur, "ALTER TABLE folders ADD COLUMN indexed_count INTEGER NOT NULL DEFAULT 0")
     _alter_safe(cur, "ALTER TABLE folders ADD COLUMN error_count INTEGER NOT NULL DEFAULT 0")
     _alter_safe(cur, "ALTER TABLE folders ADD COLUMN pending_count INTEGER NOT NULL DEFAULT 0")
     _alter_safe(cur, "ALTER TABLE folders ADD COLUMN oversized_count INTEGER NOT NULL DEFAULT 0")
     _alter_safe(cur, "ALTER TABLE folders ADD COLUMN last_aggregate_at REAL")
 
-    # --- NEW TABLE: scan_runs (replaces _pending_cleanup sentinel — D-NEW-1 / LD-6) ---
+    # --- NEW TABLE: scan_runs (replaces _pending_cleanup sentinel) ---
     cur.execute("""
         CREATE TABLE IF NOT EXISTS scan_runs (
             scan_run_id   TEXT PRIMARY KEY,
@@ -132,7 +132,7 @@ def _migrate_1_to_2(conn: sqlite3.Connection) -> None:
         )
     """)
 
-    # --- D-NEW-4: prune Phase 95 rows for unsupported extensions with no status ---
+    # --- prune rows for unsupported extensions with no status ---
     # Build a LIKE chain for supported extensions (SQLite has no REGEXP by default).
     ext_conditions = " AND ".join(
         f"LOWER(filepath) NOT LIKE '%{ext}'" for ext in _SUPPORTED_EXTENSIONS
@@ -152,10 +152,10 @@ def _migrate_1_to_2(conn: sqlite3.Connection) -> None:
 
 
 def _migrate_2_to_3(conn: sqlite3.Connection) -> None:
-    """2 -> 3: Phase 102 stamp. No DDL change — registers corrupt_encoding as a
-    kept status (already in _KEPT_STATUSES) and bumps user_version so pre-Phase-102
+    """2 -> 3: stamp. No DDL change — registers corrupt_encoding as a
+    kept status (already in _KEPT_STATUSES) and bumps user_version so older
     rows (extraction_format_version=1) stay identifiable for the manual
-    'Re-index All' recovery (D-10 — NO auto-flip / mass re-index)."""
+    'Re-index All' recovery (NO auto-flip / mass re-index)."""
     logger.info("Phase 102 migration 2->3: stamping rawdict-extractor schema (no-op DDL)")
     # Intentionally no DDL: the existing extraction_format_version column carries the
     # per-row 1 vs 2 distinction written by _write_page_doc; no auto re-flip here.

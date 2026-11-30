@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The browse seam the discovery_panel attaches to (Phase 136, plan 136-17, Task 1).
+"""The browse seam the discovery_panel attaches to.
 
 Four things this suite proves that no existing suite can:
 
@@ -25,7 +25,7 @@ still. It is no longer the only evidence that `busy` exists:
 browse-concurrency budget and drives the real
 `DiscoveryService._acquire_slot`.
 
-That test could not have been written before code review round 12: the panel's
+That test could not have been written while the panel's
 reads passed `heavy=False`, the semaphore was entered only when `heavy=True`,
 and so `DiscoveryOverload` was genuinely unreachable on this path -- a state
 three suites rendered, arbitrated and asserted over, that production could not
@@ -114,7 +114,7 @@ def test_panel_path_contains_no_run_io_bound():
             assert not chain.endswith('io_bound'), (
                 f'{where} calls {chain!r} -- the panel path awaits the '
                 'web.discovery async wrappers directly; they already dispatch '
-                'off the loop internally (offload contract, plan 136-17)'
+                'off the loop internally'
             )
             assert not chain.endswith('cpu_bound'), f'{where} calls {chain!r}'
 
@@ -151,7 +151,7 @@ def test_panel_path_makes_no_direct_synchronous_service_call():
 
     Checked over the AST, never over the source TEXT: both modules explain this
     rule in prose, and a text scan that fails on its own explanation is a scan
-    the next person deletes (the failure 136-10 recorded).
+    the next person deletes.
     """
     for path in (_ENRICHMENT_SRC, _PANEL_SRC):
         tree = ast.parse(_read(path))
@@ -417,10 +417,9 @@ def test_busy_reaches_the_panel_THROUGH_THE_LIVE_GATE(monkeypatch):
     `DiscoveryOverload` before any executor dispatch, `web/discovery.py` maps it
     to the `busy` envelope, and the model renders the outage.
 
-    Before round 12 this test could not exist: the panel's reads asked for no
+    This test could not exist while the panel's reads asked for no
     slot, so the live gate never ran for them and every `busy` assertion on this
-    surface was an injection describing a state production could not reach
-    (code review round 12, finding 4).
+    surface was an injection describing a state production could not reach.
     """
     import web.discovery as wd
     import web.services as web_services
@@ -621,8 +620,7 @@ def test_the_catalogue_title_resolver_does_not_cache_a_warmup_miss(monkeypatch):
     may simply not be there yet. Caching that miss would pin "no catalogue title"
     for the life of the panel: the loader finishes moments later and the reader
     still sees no "Catalogued as:" line, on every page of the expansion, until a
-    full re-render they have no reason to trigger (Codex review, 2026-08-07 --
-    the first version of this resolver cached `None`).
+    full re-render they have no reason to trigger (the first version of this resolver cached `None`).
 
     Drives the REAL closure out of `update_discovery_panel_section`, with a
     csv_bank that fills between two calls, rather than re-implementing the memo
@@ -657,8 +655,7 @@ def test_the_fallback_names_a_manuscript_the_artifact_could_not(monkeypatch):
     """`manuscript_display` covers only `shipped`/`human_confirmed` carriers, so
     every `review_only` one is absent -- 6,884 of 46,390, and precisely the rows
     behind "Show more possible matches". The panel printed "Manuscript not in the
-    display index" for manuscripts the rest of the site names fine (owner report,
-    2026-08-07).
+    display index" for manuscripts the rest of the site names fine.
 
     Both parts of the name are required: a library with no shelfmark, or the
     reverse, is not a name and must keep the honest unresolved state rather than
@@ -755,7 +752,7 @@ def test_update_content_refills_the_discovery_placeholders_it_rebuilds():
     `state.enrichment_loaded`); the discovery pair was not. So every later
     `update_content()` -- Show Metadata, the line-number toggle, entering edit
     mode, a comment refresh -- destroyed a panel the reader had open and offered
-    no way back short of reloading the page (owner report, 2026-08-07).
+    no way back short of reloading the page.
 
     Checked as a STRUCTURAL property over the AST -- "the refill call is lexically
     inside `update_content`" -- rather than as a substring of the file, because
@@ -773,7 +770,7 @@ def test_update_content_refills_the_discovery_placeholders_it_rebuilds():
         'them. It rebuilds every enrichment placeholder as empty, so without a '
         'refill the toolbar control and the panel body are destroyed by any '
         'later re-render -- the panel had not failed and the reader had not '
-        'closed it (owner report, 2026-08-07)'
+        'closed it'
     )
     # ...and it is the LAST of the two placeholders that carries it, so both
     # exist by the time the refill runs.

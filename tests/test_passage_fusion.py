@@ -185,7 +185,7 @@ def test_split_pasted_splits_on_blank_lines_and_counts_what_it_drops():
 
 
 def test_split_pasted_tolerates_a_lone_asterisk_separator():
-    """The shape of the owner's hand-maintained witness file."""
+    """The shape of a hand-maintained witness file."""
     texts, skipped = pf.split_pasted("aleph bet gimel\n*\nhe vav zayin")
     assert texts == ["aleph bet gimel", "he vav zayin"]
     assert skipped == 0
@@ -366,7 +366,7 @@ def test_split_by_length_survives_none_and_empty():
 
 
 # ---------------------------------------------------------------------------
-# PR #329 review round 1: the `best_witness_score` fallback.
+# The `best_witness_score` fallback.
 # ---------------------------------------------------------------------------
 
 
@@ -393,7 +393,7 @@ def test_the_fallback_never_overrides_a_real_fused_value():
 
 
 # ---------------------------------------------------------------------------
-# PR #329 review round 3: routing vs. the contributor arithmetic.
+# Routing vs. the contributor arithmetic.
 # ---------------------------------------------------------------------------
 
 def _r(rec, rank, score, **extra):

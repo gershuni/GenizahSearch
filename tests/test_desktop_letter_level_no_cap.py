@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Desktop letter-level Composition Search keeps EVERY manuscript it finds
-(owner ruling 2026-10-17; `passage_witnesses.DESKTOP_GROUP_CAP`).
+(`passage_witnesses.DESKTOP_GROUP_CAP`).
 
 Until then every run kept at most 200 manuscripts -- the public API's group
 cap -- and the window never said so: a single search, a batch of witnesses, a

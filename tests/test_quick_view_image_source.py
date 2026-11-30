@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Quick View shows the image Browse shows first (web/pages/search_results.py::quick_view_image).
 
-Owner report, 2026-11-11: T-S 12.782 (990051340280205171) opened on Cambridge's image in
+T-S 12.782 (990051340280205171) opened on Cambridge's image in
 Browse and on NLI's in Quick View, which built the NLI URL itself. Quick View now asks
 ``resolve_image_url``, as Browse does, with the library images of
 ``quick_view_external_images``.
@@ -92,7 +92,7 @@ def test_the_external_images_carry_their_sys_id_and_the_manifest_credit():
 
 
 def test_a_catalogue_only_record_keeps_quick_views_metadata_only_view():
-    # Codex review: Quick View could show its first library image but not page through them.
+    # Quick View could show its first library image but not page through them.
     synthetic = '990001234560000000'
     with patch('shared.nli_circuit_breaker.is_open', return_value=False):
         got = quick_view_image(synthetic, 0, page=_page(sys_id=synthetic), external=_external(sys_id=synthetic))
@@ -117,7 +117,7 @@ def test_the_viewer_switches_the_credit_for_a_marked_image_on_both_nli_fallbacks
 
 
 def test_the_image_says_unavailable_in_the_readers_language():
-    """Owner, 2026-11-23: Quick View said "Image not available" and "Open in Bodleian Libraries" in English in the
+    """Quick View said "Image not available" and "Open in Bodleian Libraries" in English in the
     Hebrew interface; handleImageError reads both from the image."""
     from web.pages.search_results import quick_view_img_html
     from web.translations import using_language

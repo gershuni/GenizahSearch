@@ -80,9 +80,9 @@ class InputNotice:
         as_text.on('keydown.enter', _run_as_text)
 
     def show_catalog_routed_notice(self):
-        """A Latin-script query searched in the catalogue (catalogue plan D6): said, with the
+        """A Latin-script query searched in the catalogue: said, with the
         same query as a transcription search one click away -- the translations instead, when
-        they are ready (the owner, 2026-11-29): this query could have gone there too."""
+        they are ready: this query could have gone there too."""
         self._start()
         with self.row:
             ui.label(tr('Searched the catalogue records.'))
@@ -99,7 +99,7 @@ class InputNotice:
 
     def show_english_query_prompt(self):
         """An English (Latin-script) query the catalogue and the translations could both
-        answer (the owner, 2026-11-29): the reader picks, before either runs."""
+        answer: the reader picks, before either runs."""
         self._start()
         with self.row:
             ui.label(tr('This search is in English. Search the catalogue records or the translations?'))
@@ -118,7 +118,7 @@ class InputNotice:
         translations_link.on('keydown.enter', _run_translations)
 
     def show_near_forms(self, forms):
-        """The near spellings a catalogue search added (catalogue plan §4.7), the commonest
+        """The near spellings a catalogue search added, the commonest
         first: the reader sees what was searched besides the words as typed."""
         if not forms:
             return
@@ -130,8 +130,8 @@ class InputNotice:
 
     def _show_catalog_offer(self, clean_query, count, *, intro=True):
         """Under a text search that found nothing: how many manuscripts' catalogue records
-        hold the words, as a link to that search here (catalogue plan §4.4; PostHog
-        search_suggestion, kind=catalogue, shown and taken). *intro*=False (owner, 2026-11-29):
+        hold the words, as a link to that search here (PostHog
+        search_suggestion, kind=catalogue, shown and taken). *intro*=False:
         the choices offer below already said there were no matches and cleared the row --
         this adds only the count link, to the same notice."""
         from web.analytics import posthog_capture
@@ -173,7 +173,7 @@ class InputNotice:
 
     def _show_sources_choice_offer(self, mode):
         """Under a narrowed text search (search_state.last_run['sources'] not 'all', in a mode
-        that reads transcriptions) that found nothing (the owner, 2026-11-29): "No matches with
+        that reads transcriptions) that found nothing: "No matches with
         this choice of transcriptions." then "Try:" and one link per other choice the reader is
         offered (search_editions.other_source_choices; All first), each re-running this search
         with it (the page's _search_with_sources, as the sources notice's own button does).

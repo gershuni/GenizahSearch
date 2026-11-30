@@ -109,8 +109,8 @@ def test_wrapper_forwards_caller_and_enforces_bounded_inputs():
             assert client.post('/api/chatgpt/parallels', json=body).status_code == 400
         assert client.post('/api/chatgpt/search', content='x' * 65537).status_code == 413
         assert len(calls) == 1
-        # A chunk search runs only as a job (the one-at-a-time admission lives there, Codex
-        # build review): the synchronous route refuses it and names the job route.
+        # A chunk search runs only as a job (the one-at-a-time admission lives there):
+        # the synchronous route refuses it and names the job route.
         refused = client.post('/api/chatgpt/parallels', json={'method': 'chunk', 'text': 'abc'})
         assert refused.status_code == 400 and '/api/chatgpt/parallels/jobs' in refused.json()['error']['message']
         assert len(calls) == 1

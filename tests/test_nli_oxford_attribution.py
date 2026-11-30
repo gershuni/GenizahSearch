@@ -1,5 +1,5 @@
-"""v7.9.4 regression test (AUDIT-03 D-10): canonical 461 NLI-flipped rows
-must stay library_code='NLI' (Pass 2 MEDIUM-4 — canonical fixture from v7.9.4
+"""v7.9.4 regression test: canonical 461 NLI-flipped rows
+must stay library_code='NLI' (canonical fixture from v7.9.4
 fix-commit replay).
 """
 from __future__ import annotations
@@ -37,7 +37,7 @@ def golden_sysids():
 
 
 def test_golden_fixture_size(golden_sysids):
-    """Pass 2 MEDIUM-4: canonical fixture has exactly 461 sys_ids."""
+    """Canonical fixture has exactly 461 sys_ids."""
     assert len(golden_sysids) == 461, (
         f"Expected exactly 461 canonical sys_ids, got {len(golden_sysids)}"
     )

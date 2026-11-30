@@ -1,6 +1,6 @@
-"""Phase 84 Plan 05: deterministic unit tests for the alias-index/lookup path.
+"""Deterministic unit tests for the alias-index/lookup path.
 
-Codex MEDIUM #7: avoid integration-only coverage. These tests build small synthetic
+These tests avoid integration-only coverage: they build small synthetic
 csv_banks in memory and exercise the bridge logic directly. Run in any environment.
 """
 from shared.shelfmark_bridge import (
@@ -43,7 +43,7 @@ class TestShelfmarkToCudlLabel:
         assert shelfmark_to_cudl_label("Or. 1080 J 15") == "or1080j15"
 
     def test_or_numeric_collapse(self):
-        # Round 3 Codex MEDIUM regression check
+        # Regression check
         assert shelfmark_to_cudl_label("Or. 1080.1.1") == "or1080.11"
 
     def test_ts_ar(self):
@@ -82,7 +82,7 @@ class TestAliasIndexInMemory:
         assert r and r["sys_id"] == "X2"
 
     def test_or_expanded_form_resolves_via_tier3(self, tmp_path):
-        # Round 3 Codex HIGH #2 regression — lookup_cudl tier-3 collapse retry
+        # Regression: lookup_cudl tier-3 collapse retry
         build_alias_index({
             "X2b": {"shelfmark": "Or. 1080.1.1", "library_code": "CUL", "call_numbers_raw": ["Or. 1080.1.1"]},
         }, report_path=tmp_path / "col.csv")
@@ -90,7 +90,7 @@ class TestAliasIndexInMemory:
         assert r and r["sys_id"] == "X2b"
 
     def test_forward_label_form_still_resolves(self, tmp_path):
-        # Round 3 Codex HIGH #2 regression — Plan 02 tier-2 forward-label fallback
+        # Regression: tier-2 forward-label fallback
         build_alias_index({
             "X2c": {"shelfmark": "Moss. III,27O", "library_code": "Mosseri", "call_numbers_raw": ["Moss. III,27O"]},
         }, report_path=tmp_path / "col.csv")

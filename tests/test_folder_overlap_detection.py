@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-17: folder overlap detection via os.path.commonpath.
+"""Folder overlap detection via os.path.commonpath.
 
 Tests check_folder_overlap() with ancestor, descendant, exact-match,
 and sibling cases. Windows-specific junction/UNC tests are skipped on
@@ -14,7 +14,7 @@ from shared.local_indexer import check_folder_overlap
 
 
 def test_overlap_via_commonpath(tmp_path):
-    """D-17 Codex P1: reject a new folder whose resolved canonical path equals,
+    """Reject a new folder whose resolved canonical path equals,
     is an ancestor of, or is a descendant of an existing registered folder.
     Uses Path.resolve() + os.path.normcase() + os.path.commonpath().
     """
@@ -78,7 +78,7 @@ def test_overlap_multiple_registered(tmp_path):
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Case-insensitive path test (Windows only)")
 def test_overlap_case_insensitive_windows(tmp_path):
-    """D-17 + D-42: Windows path normalization — mixed-case paths overlap correctly."""
+    """Windows path normalization — mixed-case paths overlap correctly."""
     base = tmp_path / "FolderA"
     base.mkdir()
     registered = str(base)

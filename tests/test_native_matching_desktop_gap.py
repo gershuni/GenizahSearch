@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The word gap limit on the desktop (docs/plans/DESKTOP_NATIVE_MATCHING_PLAN.md §3.6,
-gate 10's desktop rows). Owner ruling 2026-10-12: at most 10 in Exact, Variants and
+"""The word gap limit on the desktop: at most 10 in Exact, Variants and
 Fuzzy; Responsa and Regex take any gap. Never clamped: another gap is another search.
 
 - The Search press (GenizahGUI.start_search) refuses a capped-mode gap over the limit
@@ -119,7 +118,7 @@ def test_a_gap_over_the_limit_is_refused_at_the_press(monkeypatch, notices, lang
 @pytest.mark.parametrize("mode_idx", [RESPONSA, REGEX, VARIANTS], ids=["responsa", "regex", "variants"])
 def test_a_gap_at_the_re_ceiling_gets_the_ceiling_notice_not_mode_advice(monkeypatch, notices, mode_idx):
     """re's repeat ceiling applies to every mode, so the notice must not tell a
-    Responsa or Regex user to switch to Responsa or Regex (Codex, #395 round 3)."""
+    Responsa or Regex user to switch to Responsa or Regex."""
     w, search, lab_search = _pressing(monkeypatch, mode_idx, 4294967295)
     APP.start_search(w)
     ((kind, title, text),) = notices

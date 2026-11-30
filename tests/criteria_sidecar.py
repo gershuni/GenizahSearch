@@ -1,5 +1,4 @@
-"""A small FJMS sidecar for the catalogue-criteria tests (PR 1a of
-docs/plans/CATALOGUE_CRITERIA_PLAN.md). A helper module, like
+"""A small FJMS sidecar for the catalogue-criteria tests A helper module, like
 tests/fjms_filter_sidecar.py.
 
 ``build_criteria_sidecar(path, upgrade=True)`` writes a 5.0.0 file with the

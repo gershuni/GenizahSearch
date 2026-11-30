@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 96 D-F5: LOCAL hit dict highlight-shape normalization tests.
-
-Implementation plan: 96-03-PLAN.md
+"""LOCAL hit dict highlight-shape normalization tests.
 """
 import re
 from unittest.mock import MagicMock, patch
@@ -9,8 +7,7 @@ import pytest
 
 
 def _make_engine():
-    """Phase 95 engine-stub pattern (verbatim copy from
-    tests/test_local_post_dedup_merge.py:21-30)."""
+    """Engine stub (same pattern as tests/test_local_post_dedup_merge.py)."""
     try:
         from genizah_core import SearchEngine
     except ImportError:
@@ -38,43 +35,39 @@ def _mock_doc(content="the genizah text matches here", uid="local_uid",
 
 
 def test_local_hit_dict_has_highlight_pattern():
-    """D-F5: _build_local_result_dict must add 'highlight_pattern' field
+    """_build_local_result_dict must add 'highlight_pattern' field
     when called with a regex parameter."""
     engine = _make_engine()
-    # Phase 96 D-F5 shipped in plan 96-03 (closed 2026-05-24).
-    # BLOCKER 5 audit (96-09): skip converted to positive assertion.
     assert hasattr(engine, "_build_local_result_dict"), (
-        "Phase 96 D-F5 regression: _build_local_result_dict missing from SearchEngine"
+        "Regression: _build_local_result_dict missing from SearchEngine"
     )
-    # Phase 96 signature change: regex param added.
+    # The regex param is passed.
     regex = re.compile(r"genizah", re.IGNORECASE)
     result = engine._build_local_result_dict(_mock_doc(), 1.0, regex=regex,
                                               pattern_str="genizah")
     assert "highlight_pattern" in result, (
-        "D-F5: LOCAL hit dict must carry 'highlight_pattern' so "
+        "LOCAL hit dict must carry 'highlight_pattern' so "
         "ResultDialog can apply highlighting (mirrors Genizah hit shape)"
     )
     assert result["highlight_pattern"] == "genizah"
 
 
 def test_local_snippet_has_asterisk_markers_when_regex_matches():
-    """D-F5: snippet must contain *...* markers when regex matches content."""
+    """Snippet must contain *...* markers when regex matches content."""
     engine = _make_engine()
-    # Phase 96 D-F5 shipped in plan 96-03 (closed 2026-05-24).
-    # BLOCKER 5 audit (96-09): skip converted to positive assertion.
     assert hasattr(engine, "_build_local_result_dict"), (
-        "Phase 96 D-F5 regression: _build_local_result_dict missing from SearchEngine"
+        "Regression: _build_local_result_dict missing from SearchEngine"
     )
     regex = re.compile(r"genizah", re.IGNORECASE)
     result = engine._build_local_result_dict(_mock_doc(), 1.0, regex=regex,
                                               pattern_str="genizah")
     assert "*" in result["snippet"], (
-        "D-F5: snippet must contain asterisk markers when regex matches"
+        "snippet must contain asterisk markers when regex matches"
     )
 
 
 def test_regex_non_match_filtered_out():
-    """D-F5 / D-04.1 LOAD-BEARING (REVISION 2026-05-24 — Codex HIGH #2 closure):
+    """LOAD-BEARING:
     when the regex does NOT match the LOCAL content, _build_local_result_dict
     returns None and _query_local_index SKIPS that candidate. The candidate
     is ABSENT from the result list (not displayed with empty highlight_pattern,
@@ -84,16 +77,12 @@ def test_regex_non_match_filtered_out():
     filter+highlight -> only matches survive). Tantivy false positives are
     silently filtered.
 
-    Implementation plan: 96-03-PLAN.md (REVISION 2026-05-24).
-    REPLACES the old test_local_snippet_fallback_when_regex_no_match — the
-    old test asserted fallback-display semantics that D-04.1 explicitly
-    reverses.
+    A non-matching candidate is dropped, not shown with fallback-display
+    semantics.
     """
     engine = _make_engine()
-    # Phase 96 D-F5 shipped in plan 96-03 (closed 2026-05-24).
-    # BLOCKER 5 audit (96-09): skip converted to positive assertion.
     assert hasattr(engine, "_build_local_result_dict"), (
-        "Phase 96 D-F5 regression: _build_local_result_dict missing from SearchEngine"
+        "Regression: _build_local_result_dict missing from SearchEngine"
     )
     regex = re.compile(r"completely-absent-token", re.IGNORECASE)
 
@@ -102,10 +91,10 @@ def test_regex_non_match_filtered_out():
                                               pattern_str="completely-absent-token")
 
     assert result is None, (
-        "D-04.1 (Codex HIGH #2 closure): _build_local_result_dict MUST return "
+        "_build_local_result_dict MUST return "
         "None when the regex does not match the LOCAL content. Got a dict — "
-        "this is the old 'fallback display' semantics that D-04.1 explicitly "
-        "reverses. The Tantivy false positive must be silently filtered out."
+        "this is the old 'fallback display' semantics. The Tantivy false "
+        "positive must be silently filtered out."
     )
 
     # Test B: _query_local_index returns an empty results list for the same case.
@@ -119,19 +108,17 @@ def test_regex_non_match_filtered_out():
     engine.local_index = MagicMock()
     engine.local_index.parse_query.return_value = MagicMock()
 
-    # Phase 96 D-F5 shipped in plan 96-03 (closed 2026-05-24).
-    # BLOCKER 5 audit (96-09): skip converted to positive assertion.
     results = engine._query_local_index("genizah", "exact", 0, regex=regex)
 
     assert results == [], (
-        "D-04.1 (Codex HIGH #2 closure): _query_local_index MUST return an "
+        "_query_local_index MUST return an "
         "EMPTY list when all Tantivy candidates fail the regex check. Got "
         f"{len(results)} hits — the filter-out path is broken."
     )
 
 
 def test_result_dialog_render_uses_highlight_pattern():
-    """D-F5 integration: ResultDialog uses highlight_pattern to apply
+    """Integration: ResultDialog uses highlight_pattern to apply
     markers on full_text. We do not need a QApplication — just AST-verify
     that the relevant branch (result_dialog.py:2052-2061) still uses
     `highlight_pattern`."""
@@ -139,25 +126,21 @@ def test_result_dialog_render_uses_highlight_pattern():
     src = (Path(__file__).parent.parent / "desktop" / "result_dialog.py").read_text(encoding="utf-8")
     assert "highlight_pattern" in src, (
         "ResultDialog must still consume 'highlight_pattern' field — "
-        "Phase 96 D-F5 normalizes LOCAL to use this field too"
+        "LOCAL hits use this field too"
     )
 
 
-def test_d_f5_integration_regex_arrives_at_build_local_result_dict():
-    """D-F5 integration (REVISION 2026-05-24 — checker BLOCKER 4 closure):
+def test_regex_arrives_at_build_local_result_dict():
+    """Integration:
     when _query_local_index is invoked via the search merger, the compiled
     `regex` must arrive at _build_local_result_dict NON-None. This converts
     the silent-no-op failure mode (regex=None -> fallback content[:200])
-    into a loud, observable test failure if 96-03's merge-site rewire
+    into a loud, observable test failure if the merge-site wiring
     regresses.
-
-    Phase 96 D-F5 shipped in plan 96-03 (closed 2026-05-24).
-    BLOCKER 5 audit (96-09): skips converted to positive assertions.
     """
     engine = _make_engine()
-    # Phase 96 D-F5 shipped in plan 96-03 (closed 2026-05-24).
     assert hasattr(engine, "_build_local_result_dict"), (
-        "Phase 96 D-F5 regression: _build_local_result_dict missing from SearchEngine"
+        "Regression: _build_local_result_dict missing from SearchEngine"
     )
 
     captured = {}
@@ -183,14 +166,14 @@ def test_d_f5_integration_regex_arrives_at_build_local_result_dict():
     engine._query_local_index("genizah", "exact", 0, regex=regex)
 
     assert captured.get('regex') is not None, (
-        "BLOCKER 4: regex did NOT arrive at _build_local_result_dict — "
+        "regex did NOT arrive at _build_local_result_dict — "
         "merge call site (genizah_core.py around line 8363) is not passing "
-        "the compiled regex through. This silently degrades D-F5 to no-op."
+        "the compiled regex through. This silently degrades highlighting to no-op."
     )
 
 
 def test_render_pipeline_format_snippet_handles_local_markers():
-    """D-F5: SearchEngine.format_snippet converts *word* to highlighted
+    """SearchEngine.format_snippet converts *word* to highlighted
     spans — this is the rendering primitive both Genizah and LOCAL hits
     flow through. Confirm it still works (smoke)."""
     try:

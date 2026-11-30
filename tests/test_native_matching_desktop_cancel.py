@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Gate 7 of docs/plans/DESKTOP_NATIVE_MATCHING_PLAN.md (§3.4): Stop between native calls.
+"""Stop between native calls.
 
 An engine-generated pattern matches with stdlib `re` on the desktop, and a `re`
 call cannot be interrupted. So the three desktop search threads put their own

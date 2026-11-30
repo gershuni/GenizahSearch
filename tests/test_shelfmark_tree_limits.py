@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """The shelf picker's limits when ticking, and the chips' names (``shared/shelfmark_tree_limits.py``;
-owner, 2026-11-21: thousands of shelfmarks at once is not reasonable; the Reading Desk is limited by
+thousands of shelfmarks at once is not reasonable; the Reading Desk is limited by
 pages, not by a number of shelfmarks; the chips carry the library's code)."""
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def test_an_unknown_or_broken_page_count_is_one_page():
 
 
 def test_a_host_counting_items_counts_each_tick_as_one_more():
-    # Codex on #82: a Puzzle canvas holding two folios of one manuscript holds two fragments, and a
+    # A Puzzle canvas holding two folios of one manuscript holds two fragments, and a
     # manuscript ticked again is one more fragment
     canvas = {'items': 28}
     limit = lim.limit_for('puzzle', base_items=lambda: canvas['items'])
@@ -75,7 +75,7 @@ def test_a_host_counting_items_counts_each_tick_as_one_more():
 
 
 def test_an_untick_passes_however_the_host_moves_meanwhile():
-    # Codex on #82: the host's count read twice (28 for "before", 30 for "after" as typed adds
+    # The host's count read twice (28 for "before", 30 for "after" as typed adds
     # landed) refused an untick. A change that only takes out passes before anything is counted.
     reads = iter([28, 30, 30, 30])
     limit = lim.limit_for('puzzle', base_items=lambda: next(reads))
@@ -110,14 +110,14 @@ def test_a_node_too_big_is_read_from_its_stored_count():
 
 
 def test_select_all_over_a_mixed_node_counts_its_own_shelfmarks():
-    # Codex on #80: a collection with thousands in its volumes and a few shelfmarks of its own;
+    # A collection with thousands in its volumes and a few shelfmarks of its own;
     # "Select all" (scope_for: DIRECT) takes those few, which fit
     from shared.shelfmark_tree_selection import ALL, DIRECT
     desk = lim.limit_for('reading_desk', pages_of=_pages)
     mixed = SimpleNamespace(id='col:1', manuscripts=5000, direct_leaves=10)
     assert desk.node_too_big(mixed) and desk.node_too_big(mixed, ALL)
     assert not desk.node_too_big(mixed, DIRECT)
-    # direct_leaves counts placements: 40 rows naming 25 distinct manuscripts fit 30 (Codex on #80)
+    # direct_leaves counts placements: 40 rows naming 25 distinct manuscripts fit 30
     dup = SimpleNamespace(id='col:2', manuscripts=5000, direct_leaves=40)
     service = SimpleNamespace(members_under=lambda node_id, direct=False: frozenset(f's{i}' for i in range(25)))
     assert not desk.node_too_big(dup, DIRECT, service)
@@ -164,7 +164,7 @@ def test_the_desk_counts_never_below_what_it_draws():
     pages_of = lim.desk_pages_function(lambda sid: {'t': 412, 'one': 1}.get(sid, 0))
     assert pages_of('t') == 412
     assert pages_of('untranscribed') == lim.UNTRANSCRIBED_DESK_PAGES == 2
-    # Codex on #80: one indexed page whose text is empty is drawn as the two images of one leaf
+    # One indexed page whose text is empty is drawn as the two images of one leaf
     assert pages_of('one') == 2
 
     def broken(sid):
@@ -190,7 +190,7 @@ def test_the_refusal_messages():
 
 
 def test_the_puzzle_and_a_join_count_fragments_and_say_so():
-    # Codex on #80: the Puzzle counts its canvas's fragments, and a join joins fragments
+    # The Puzzle counts its canvas's fragments, and a join joins fragments
     puzzle = lim.limit_for('puzzle', base_items=lambda: 30)
     assert puzzle.refusal(set(), {'a'}) == lim.Refusal('fragments', 30, 31)
     join = lim.limit_for('join')
@@ -253,7 +253,7 @@ def test_a_chip_carries_its_library_code():
 
 
 def test_the_manuscripts_own_code_comes_first():
-    # Codex on #80: Penn's library node holds "Katz" and "UPenn"; the first A-Z named a UPenn
+    # Penn's library node holds "Katz" and "UPenn"; the first A-Z named a UPenn
     # manuscript Katz. The host says the manuscript's own code.
     tree = _Tree()
     tree.nodes['lib:90'] = SimpleNamespace(id='lib:90', short='Penn U.', name_en='Philadelphia', name_he='')

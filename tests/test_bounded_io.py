@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Tests for web/bounded_io.py -- permit accounting under cancellation.
 
-The bug this module exists to prevent (Codex PR #319 review):
+The bug this module exists to prevent:
 
     async with semaphore:
         await run.io_bound(blocking_call)

@@ -1,7 +1,7 @@
-"""D-17 producer-layer AST guard: telemetry call arguments must not source values
-from forbidden UI accessors (REVIEWS HIGH-3 re-scope + LOW-10 identity check).
+"""Producer-layer AST guard: telemetry call arguments must not source values
+from forbidden UI accessors (identity check included).
 
-Phase 114 REVIEWS HIGH-3: the original whole-FunctionDef design would false-positive on
+A whole-FunctionDef design would false-positive on
 functions that legitimately call forbidden accessors for NON-telemetry work:
   - on_search_finished: calls query_input.text() / gap_input.text()
   - export_results: calls mode_combo.currentText()
@@ -10,11 +10,11 @@ functions that legitimately call forbidden accessors for NON-telemetry work:
 RE-SCOPE FIX: inspect ONLY the argument/keyword-value expressions passed to telemetry
 calls, NOT whole FunctionDefs.  Co-located accessor calls for non-telemetry work are FINE.
 
-REVIEWS LOW-10: identity callsite check — identify() arguments must be _uuid sources,
+Identity callsite check — identify() arguments must be _uuid sources,
 never user.id / getattr(user, "id") / hash(...) / bare numerics.
 
-Mirrors tests/test_no_raw_storage_access.py (Phase 87) and
-tests/test_telemetry_no_direct_posthog.py (Phase 111) structurally.
+Mirrors tests/test_no_raw_storage_access.py and
+tests/test_telemetry_no_direct_posthog.py structurally.
 """
 import ast
 import textwrap
@@ -27,19 +27,19 @@ TARGET_FILES = [
     REPO_ROOT / 'genizah_app.py',
     REPO_ROOT / 'desktop' / 'gui_threads.py',
     REPO_ROOT / 'desktop' / 'result_dialog.py',
-    # Phase 115 REVIEWS finding 7: scan indexing telemetry call sites in my_library_tab.py.
-    # track_performance(INDEXING_COMPLETE, ...) and accumulate_performance(...) land in plan 04.
+    # Scan indexing telemetry call sites in my_library_tab.py.
+    # track_performance(INDEXING_COMPLETE, ...) and accumulate_performance(...) are emitted there.
     REPO_ROOT / 'desktop' / 'my_library_tab.py',
 ]
 
-# Forbidden method names that must never appear as ARGUMENTS to telemetry calls (D-04).
+# Forbidden method names that must never appear as ARGUMENTS to telemetry calls.
 # Safe for non-telemetry use — the guard only inspects telemetry-call argument subtrees.
 FORBIDDEN_ACCESSORS = frozenset({
-    'currentText',   # QComboBox — translated EN/HE (D-05)
-    'tabText',       # QTabWidget — translated EN/HE (D-01)
-    'windowTitle',   # may embed shelfmark (D-04, genizah_app.py VS dialog note)
+    'currentText',   # QComboBox — translated EN/HE
+    'tabText',       # QTabWidget — translated EN/HE
+    'windowTitle',   # may embed shelfmark (genizah_app.py VS dialog note)
     'text',          # QLabel/QLineEdit — may carry user content
-    'selectedFiles', # QFileDialog — file paths (D-04)
+    'selectedFiles', # QFileDialog — file paths
     'toPlainText',   # QTextEdit — query content
 })
 
@@ -60,7 +60,7 @@ def _is_telemetry_call(node: ast.Call) -> bool:
         '_emit_pgp_tag_search_telemetry',
         '_emit_feature_opened',
         'track',
-        # Phase 115 REVIEWS finding 7: recognize Phase 115 perf emission call sites so
+        # Recognize perf emission call sites so
         # track_performance(INDEXING_COMPLETE, ...) and accumulate_performance(...) in
         # desktop/my_library_tab.py are inspected for forbidden UI accessor arguments.
         'track_performance',
@@ -128,7 +128,7 @@ def _is_allowed_identity_source(arg_node: ast.expr) -> bool:
 
 
 class _ForbiddenAccessorInTelemetryArgsVisitor(ast.NodeVisitor):
-    """REVIEWS HIGH-3 re-scoped visitor: inspect ONLY telemetry call argument subtrees.
+    """Re-scoped visitor: inspect ONLY telemetry call argument subtrees.
 
     For each telemetry call, walks node.args and each node.keywords[i].value subtree
     via ast.walk.  If any descendant is a Call whose func.attr is in FORBIDDEN_ACCESSORS,
@@ -136,9 +136,9 @@ class _ForbiddenAccessorInTelemetryArgsVisitor(ast.NodeVisitor):
 
     Does NOT scan the rest of the enclosing function — that is the load-bearing fix that
     prevents on_search_finished / export_results / export_comp_report from being
-    false-flagged (HIGH-3).
+    false-flagged.
 
-    Also detects identify() callsites that pass non-_uuid identity sources (LOW-10).
+    Also detects identify() callsites that pass non-_uuid identity sources.
     """
 
     def __init__(self):
@@ -162,7 +162,7 @@ class _ForbiddenAccessorInTelemetryArgsVisitor(ast.NodeVisitor):
                                 ))
 
         elif _is_identify_call(node):
-            # LOW-10: check identify() first positional argument is a _uuid source
+            # Check identify() first positional argument is a _uuid source
             if node.args:
                 first_arg = node.args[0]
                 if not _is_allowed_identity_source(first_arg):
@@ -207,13 +207,13 @@ def test_lint_rejects_synthetic_arg_violation():
     visitor.visit(tree)
     assert visitor.violations, (
         "AST visitor failed to detect currentText() inside telemetry call argument — "
-        "guard is vacuous (REVIEWS HIGH-3)."
+        "guard is vacuous."
     )
     assert any('currentText' in desc for _, desc in visitor.violations)
 
 
 def test_lint_accepts_forbidden_accessor_outside_telemetry_args():
-    """REVIEWS HIGH-3 re-scope: accessor outside telemetry args must NOT be flagged.
+    """Re-scope: accessor outside telemetry args must NOT be flagged.
 
     This is the load-bearing test proving on_search_finished / export_results /
     export_comp_report style functions are NOT false-flagged.
@@ -233,7 +233,7 @@ def test_lint_accepts_forbidden_accessor_outside_telemetry_args():
     visitor = _ForbiddenAccessorInTelemetryArgsVisitor()
     visitor.visit(tree)
     assert not visitor.violations, (
-        f"Guard incorrectly flagged non-telemetry use of forbidden accessor (REVIEWS HIGH-3): "
+        f"Guard incorrectly flagged non-telemetry use of forbidden accessor: "
         f"{visitor.violations}"
     )
 
@@ -255,7 +255,7 @@ def test_lint_accepts_clean_producer():
 
 
 def test_lint_rejects_identify_non_uuid():
-    """LOW-10: telemetry.identify(user.id) must be flagged; identify(user._uuid) must pass."""
+    """telemetry.identify(user.id) must be flagged; identify(user._uuid) must pass."""
     # BAD: user.id
     bad_synthetic = textwrap.dedent("""\
         def bad_identify(user, telemetry):
@@ -265,7 +265,7 @@ def test_lint_rejects_identify_non_uuid():
     visitor = _ForbiddenAccessorInTelemetryArgsVisitor()
     visitor.visit(tree)
     assert visitor.violations, (
-        "identify(user.id) must be flagged as non-_uuid identity source (REVIEWS LOW-10)"
+        "identify(user.id) must be flagged as non-_uuid identity source"
     )
     assert any('identify' in desc for _, desc in visitor.violations)
 
@@ -278,12 +278,12 @@ def test_lint_rejects_identify_non_uuid():
     visitor2 = _ForbiddenAccessorInTelemetryArgsVisitor()
     visitor2.visit(tree2)
     assert not visitor2.violations, (
-        f"identify(user._uuid) must NOT be flagged (LOW-10): {visitor2.violations}"
+        f"identify(user._uuid) must NOT be flagged: {visitor2.violations}"
     )
 
 
 def test_lint_rejects_perf_accessor_violation():
-    """Phase 115 REVIEWS finding 7: extended EMIT_HELPERS recognizes track_performance.
+    """Extended EMIT_HELPERS recognizes track_performance.
 
     A synthetic track_performance(..., operation_kind=w.currentText()) MUST be flagged.
     This proves the extended detector is non-vacuous — it actually inspects
@@ -301,7 +301,7 @@ def test_lint_rejects_perf_accessor_violation():
     visitor.visit(tree)
     assert visitor.violations, (
         "AST visitor failed to detect currentText() inside track_performance() argument — "
-        "EMIT_HELPERS must include 'track_performance' (Phase 115 REVIEWS finding 7)."
+        "EMIT_HELPERS must include 'track_performance'."
     )
     assert any('currentText' in desc for _, desc in visitor.violations), (
         f"Expected 'currentText' in violation descriptions, got: {visitor.violations}"
@@ -311,16 +311,16 @@ def test_lint_rejects_perf_accessor_violation():
 def test_no_dynamic_telemetry_strings_in_producers():
     """Production guard: scan TARGET_FILES for forbidden-accessor-in-telemetry-arg violations.
 
-    Phase 114 producers (genizah_app.py, gui_threads.py, desktop/result_dialog.py) plus
-    Phase 115 producer (desktop/my_library_tab.py — REVIEWS finding 7) must pass because
+    Producers (genizah_app.py, gui_threads.py, desktop/result_dialog.py) plus
+    the producer desktop/my_library_tab.py must pass because
     they use only hardcoded string constants / the static _EXPORT_ACTION_BY_FMT map /
     user._uuid in telemetry/identify call arguments.
 
     on_search_finished / export_results / export_comp_report are NOT false-flagged because
-    the guard is telemetry-argument-scoped (REVIEWS HIGH-3).
+    the guard is telemetry-argument-scoped.
 
-    my_library_tab.py passes now because Phase 115 plan 04 call sites do not exist yet;
-    they will land clean (literal constants for operation_kind, no forbidden accessors).
+    my_library_tab.py passes because its call sites use only literal constants for operation_kind
+    and no forbidden accessors.
     """
     violations = []
     for path in TARGET_FILES:

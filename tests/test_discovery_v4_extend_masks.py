@@ -70,7 +70,7 @@ def build_ref_index(works, masks=None):
 # and it failed with "cannot import name accept_density from track1_match
 # (…pytest-of-<user>/…/probe/scripts/track1_match.py)" whenever this file ran
 # first in the same process. It passes alone, so nothing looked wrong until
-# a different test-file grouping put the two together (2026-09-09).
+# a different test-file grouping put the two together.
 #
 # Named explicitly rather than "pop everything new": these are the only two
 # modules this file stubs, and an explicit list cannot over-reach. Popping a
@@ -139,7 +139,7 @@ def _work(raw_id: str, cat: str, stream: str = "אבגדהוזחטי" * 3) -> di
 
 
 def test_liturgy_is_a_masking_authority():
-    """Owner ruling liturgy-is-a-masking-authority (2026-08-17)."""
+    """Liturgy is a masking authority."""
     assert "Liturgy" in CANONICAL_CATEGORIES
 
 

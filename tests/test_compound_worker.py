@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """Composition Search conditions on the desktop: the worker, the adapter, the
-dispatch gate and Stop (gates G4 and G5 of
-docs/plans/COMPOSITION_CONDITIONS_PLAN.md).
+dispatch gate and Stop.
 
 Qt-free: the worker's REAL `run` is borrowed onto a stub, as in
 tests/test_desktop_multi_witness.py, and window methods are borrowed onto a
@@ -306,7 +305,7 @@ def test_the_adapter_runs_the_real_masked_search(monkeypatch, tmp_path):
 
 def test_a_swap_between_the_check_and_the_lease_resolves_keys_in_the_new_build(
         monkeypatch, tmp_path):
-    """The race Codex probed: the scope is computed while build A is current,
+    """The race: the scope is computed while build A is current,
     the index swaps to B (same pages, different record ORDER) before the
     lease is taken. Keys are resolved inside the lease, against B."""
     from shared.passage_pages import clear_cache, page_index_for
@@ -489,7 +488,7 @@ def test_evidence_rows_travel_tagged_and_only_when_referenced():
          'where': cq.WHERE_ADJACENT}]
 
 
-# -- own text (owner, 2026-10-14): must_not removes only a quoting work's own
+# -- own text: must_not removes only a quoting work's own
 # letters, never a page where it only matched because it quotes the main text.
 
 def test_the_protection_step_gets_its_own_status_line():
@@ -636,7 +635,7 @@ def test_main_row_windows_protect_even_when_protection_finds_nothing_there():
     carried on its result rows) protect that page even when a SECOND search
     of the main text (the protection step) re-finds LESS there than the main
     search itself already established -- the experiment's remaining
-    weakness (docs/plans/COMPOSITION_CONDITIONS_PLAN.md section 12): without
+    weakness: without
     this union the page would be wrongly removed below."""
     c = Condition(cq.REQ_MUST_NOT, cq.WHERE_SAME_IMAGE, ('hg',))
     main_result = {'main': [{'raw_header': P1, 'score': 100.0, 'uid': P1,

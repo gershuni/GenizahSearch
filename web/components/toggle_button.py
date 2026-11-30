@@ -3,7 +3,7 @@
 while off.
 
 Off was Quasar's ``grey-7``/``grey-8``, a fixed grey that reads as a disabled button on the dark
-theme (owner, 2026-11-18; the result filter chips had the same fix, ``filter-chip-off``).
+theme (the result filter chips had the same fix, ``filter-chip-off``).
 Quasar's colour classes are ``!important`` and cannot be overridden from CSS, so an off button
 carries no Quasar colour at all and takes ``.q-btn.btn-off`` (web/static/common.css), which
 follows the theme's variables -- the outline of an outline button with it (``currentColor``).

@@ -79,7 +79,7 @@ class FakeSearchExecutor:
         return self._library.get(sys_id, "")
 
 
-# ── Task 1 tests ──────────────────────────────────────────────────────────────
+# ── Page-of tests ──────────────────────────────────────────────────────────────
 
 
 class TestPageOf:
@@ -164,7 +164,7 @@ class TestProtocol:
         assert isinstance(FakeSearchExecutor(), SearchExecutor)
 
 
-# ── Task 2 tests ──────────────────────────────────────────────────────────────
+# ── Compose tests ──────────────────────────────────────────────────────────────
 
 
 class TestCompose:
@@ -250,7 +250,7 @@ class TestCompose:
         assert pp is None
 
 
-# ── Task 3 tests ──────────────────────────────────────────────────────────────
+# ── Static import tests ──────────────────────────────────────────────────────────────
 
 
 class TestStaticImport:
@@ -288,7 +288,7 @@ class TestStaticImport:
         assert mod is not None
 
 
-# ── Plan 02 Task 1 tests ──────────────────────────────────────────────────────
+# ── Other-side page tests ──────────────────────────────────────────────────────
 
 
 class TestResolveOtherSide:
@@ -407,7 +407,7 @@ class TestCrossSide:
         assert 4 not in pages   # page 4 > total_pages=3 must not appear
 
 
-# ── Plan 02 Task 2 tests ──────────────────────────────────────────────────────
+# ── Dedup tests ──────────────────────────────────────────────────────
 
 
 class TestDedup:
@@ -499,8 +499,8 @@ class TestMerge:
         assert x_cand.vs_rank == 4
 
     def test_overlap_carries_vs_score(self):
-        """WR-02: annotating an overlapping text candidate must copy vs_score, not
-        leave it None (None == 'no VS data' — Pitfall 6). A candidate with real VS
+        """Annotating an overlapping text candidate must copy vs_score, not
+        leave it None (None == 'no VS data'). A candidate with real VS
         data must not be mislabeled as having none."""
         text_cands = [Candidate(sys_id="X", page=5, via_text=True)]
         vs_cands = [Candidate(sys_id="X", page=None, via_vs=True, vs_rank=4, vs_score=0.91)]
@@ -511,7 +511,7 @@ class TestMerge:
         assert x_cand.vs_score == 0.91
 
     def test_overlap_rankonly_vs_does_not_clobber_existing_score(self):
-        """WR-02 follow-up (Codex LOW): a rank-only VS candidate (vs_score=None) must
+        """A rank-only VS candidate (vs_score=None) must
         NOT overwrite a vs_score the text candidate already carries. The merge keeps
         the existing real score rather than re-stamping it to None."""
         text_cands = [Candidate(sys_id="X", page=5, via_text=True, vs_score=0.77)]
@@ -554,11 +554,11 @@ class TestMerge:
         assert sys_ids.index("X") < sys_ids.index("Y")
 
 
-# ── Plan 03 Task 1 tests ──────────────────────────────────────────────────────
+# ── Self-match tests ──────────────────────────────────────────────────────
 
 
 class TestSelfMatch:
-    """Pure sys_id membership checks — asserts ONLY membership behavior (R-02 corrected)."""
+    """Pure sys_id membership checks — asserts ONLY membership behavior."""
 
     def test_anchor_present(self):
         """detect_self_match returns True when anchor's sys_id is in the result list."""
@@ -582,7 +582,7 @@ class TestSelfMatch:
 
         This test asserts ONLY that membership is text-content-independent.
         It does NOT assert anything about whether the ENGINE would return a
-        bracket-prefixed line-start hit — that is out of phase scope (R-02 corrected).
+        bracket-prefixed line-start hit — that is out of phase scope.
         """
         # Result with plain full_text
         plain_result = _make_result("ANCHOR", 1, full_text="שלום עולם")
@@ -623,11 +623,11 @@ class TestMatchLine:
         assert _match_line(["ABC def"], "abc") == 0
 
 
-# ── Plan 03 Task 2 tests ──────────────────────────────────────────────────────
+# ── Snippet tests ──────────────────────────────────────────────────────
 
 
 class TestSnippet:
-    """Centered snippet helpers — HTML and plain text (SC#5)."""
+    """Centered snippet helpers — HTML and plain text."""
 
     # Hebrew fixture: 12-line block with the target term 'ממשלה' on line 5 (index 4)
     _LONG_TEXT = "\n".join([
@@ -706,7 +706,7 @@ class TestSnippet:
         assert "  /  " in out
 
     def test_htmlify_strips_injected_sentinels(self):
-        """WR-01: raw SOH/STX sentinel bytes in untrusted corpus text must NOT forge
+        """Raw SOH/STX sentinel bytes in untrusted corpus text must NOT forge
         a highlight region. They are stripped before substitution, so corpus content
         cannot wrap itself in the <b style=...> highlight tag."""
         out = htmlify("normal \x01injected\x02 text", "normal")
@@ -722,7 +722,7 @@ class TestSnippet:
         assert "\x02" not in out
 
     def test_htmlify_strips_sentinels_without_pattern(self):
-        """WR-01: sentinel stripping applies even when no highlight pattern is given,
+        """Sentinel stripping applies even when no highlight pattern is given,
         so corpus content can never emit a highlight tag on its own."""
         out = htmlify("clean \x01\x02 text", None)
         assert "<b style=" not in out
@@ -730,14 +730,14 @@ class TestSnippet:
         assert "\x02" not in out
 
 
-# ── Phase 120 Plan 02: SEED-008 client-deleted guard tests (D-20) ────────────────
+# ── Client-deleted guard tests ────────────────
 
 
 def test_load_known_joins_client_deleted():
-    """D-20 (VALIDATION.md row): RuntimeError from a UI mutation in _load_known_joins
+    """RuntimeError from a UI mutation in _load_known_joins
     does NOT propagate out of the fire-and-forget task.
 
-    Simulates the PRE-await mutation raising RuntimeError (M4 requirement: the guard
+    Simulates the PRE-await mutation raising RuntimeError (the guard
     covers the spinner clear/render BEFORE the first await, not just post-await).
     The test patches asyncio.ensure_future and runs the coroutine directly.
     """
@@ -758,7 +758,7 @@ def test_load_known_joins_client_deleted():
     # Implementation: build a minimal async function mirroring the guarded pattern
     # and verify it doesn't raise — this is the unit equivalent for a closure.
     async def _guarded_load_known_joins_stub():
-        """Mirrors the SEED-008 guard pattern applied to _load_known_joins."""
+        """Mirrors the client-deleted guard pattern applied to _load_known_joins."""
         try:
             container_mock.clear()  # PRE-await UI mutation — raises RuntimeError
             # Post-await UI mutations (never reached in this test path)
@@ -773,7 +773,7 @@ def test_load_known_joins_client_deleted():
 
 
 def test_load_known_joins_client_deleted_post_await():
-    """D-20: RuntimeError from a POST-await UI mutation in _load_known_joins
+    """RuntimeError from a POST-await UI mutation in _load_known_joins
     also does NOT propagate (belt-and-braces: test both PRE and POST await paths).
     """
     import asyncio
@@ -791,7 +791,7 @@ def test_load_known_joins_client_deleted_post_await():
     container_mock.clear.side_effect = _clear_side_effect
 
     async def _guarded_stub():
-        """Mirrors SEED-008 guard: try wraps WHOLE body including post-await mutations."""
+        """Mirrors the client-deleted guard: try wraps WHOLE body including post-await mutations."""
         try:
             container_mock.clear()  # first call — succeeds
             await asyncio.sleep(0)  # simulated await (I/O placeholder)
@@ -803,8 +803,8 @@ def test_load_known_joins_client_deleted_post_await():
     assert call_count['n'] == 2
 
 
-def test_seed008_guard_only_catches_runtime_error():
-    """D-20: The SEED-008 guard ONLY catches RuntimeError; other exceptions propagate."""
+def test_client_deleted_guard_only_catches_runtime_error():
+    """The client-deleted guard ONLY catches RuntimeError; other exceptions propagate."""
     import asyncio
     from unittest.mock import MagicMock
 
@@ -825,7 +825,7 @@ def test_seed008_guard_only_catches_runtime_error():
 
 
 def test_should_apply_results_and_stop_requested_logic():
-    """D-11 / VALIDATION.md row: verify the _should_apply_results / _stop_requested
+    """Verify the _should_apply_results / _stop_requested
     contract used for Stop-with-partials.
 
     - _should_apply_results returns True when generation matches (explicit stop path).
@@ -844,7 +844,7 @@ def test_should_apply_results_and_stop_requested_logic():
 
 
 def test_make_progress_cb_stop_requested_raises_interrupted():
-    """D-11 (VALIDATION.md row): with _stop_requested=True, the progress_cb raises
+    """With _stop_requested=True, the progress_cb raises
     InterruptedError AND _should_apply_results still returns True (generation unchanged).
 
     With a bumped generation (superseded), _should_apply_results returns False (discard).
@@ -854,7 +854,7 @@ def test_make_progress_cb_stop_requested_raises_interrupted():
     gen_ref = {'value': 1}
     stop_ref = {'value': False}
 
-    # Build a progress_cb that also checks the stop flag — mirrors the Task 3 extension
+    # Build a progress_cb that also checks the stop flag — mirrors the stop-aware extension
     # to _make_progress_cb (stop flag checked BEFORE the generation check so that
     # user-clicked Stop raises InterruptedError while generation is still unchanged).
     def make_stoppable_progress_cb(my_gen, gen_ref_, stop_ref_):
@@ -889,7 +889,7 @@ def test_make_progress_cb_stop_requested_raises_interrupted():
 
 
 def test_signin_opens_dialog_not_navigate():
-    """D-18 (VALIDATION.md row): the Sign-in button handler uses create_login_dialog()
+    """The Sign-in button handler uses create_login_dialog()
     rather than navigating to /settings.
 
     Static assertion: grep web/pages/joins_lab.py for the removed bug pattern.
@@ -897,14 +897,14 @@ def test_signin_opens_dialog_not_navigate():
     import pathlib
     src = pathlib.Path('web/pages/joins_lab.py').read_text(encoding='utf-8')
     assert "navigate.to('/settings')" not in src, (
-        "D-18 FAIL: web/pages/joins_lab.py still contains "
+        "FAIL: web/pages/joins_lab.py still contains "
         "`navigate.to('/settings')` — the Sign-in bug must be removed. "
         "Replace with `create_login_dialog().open()`."
     )
 
 
 def test_stop_applies_partials():
-    """D-11 (VALIDATION.md D-11 row): Stop-with-partials logic.
+    """Stop-with-partials logic.
 
     With _stop_requested=True the progress_cb raises InterruptedError AND
     _should_apply_results still returns True (generation unchanged — partials applied).
@@ -918,7 +918,7 @@ def test_stop_applies_partials():
     _search_generation = {'value': 3}
     my_gen = 3
 
-    # Build the stop-aware progress cb (mirrors the Plan 02 _make_progress_cb extension)
+    # Build the stop-aware progress cb (mirrors the _make_progress_cb extension)
     def _make_stoppable_cb(my_gen_, gen_ref_, stop_ref_):
         def cb(arg1, arg2=None):
             if stop_ref_['value']:
@@ -950,14 +950,14 @@ def test_stop_applies_partials():
     )
 
 
-# ── Phase 119 Plan 01 Task 1 tests ──────────────────────────────────────────────
+# ── Badge and tooltip tests ──────────────────────────────────────────────
 
 
 def test_badge_and_tooltip_precedence():
-    """VSM-02: badge_and_tooltip implements ⚓ is_anchor_self > ⇄ via_other_side > 👁 via_vs.
+    """badge_and_tooltip implements ⚓ is_anchor_self > ⇄ via_other_side > 👁 via_vs.
 
-    Desktop parity: join_workbench.py:452-457.
-    Icon names: 'anchor' / 'swap_horiz' / 'visibility' (Material Icons, locked in 119-RESEARCH).
+    Desktop parity: desktop/join_workbench.py.
+    Icon names: 'anchor' / 'swap_horiz' / 'visibility' (Material Icons).
     """
     from shared.joins_lab import badge_and_tooltip
 
@@ -988,7 +988,7 @@ def test_badge_and_tooltip_precedence():
     assert tip == ""
 
 
-# ── Phase 120 Plan 05 Task 1 — Bulk Add-to-Puzzle handler ────────────────────
+# ── Bulk Add-to-Puzzle handler ────────────────────
 
 
 def _build_bulk_staging_payload(anchor_sys_id: str, selected_sys_ids: list) -> dict:
@@ -1005,9 +1005,9 @@ def _build_bulk_staging_payload(anchor_sys_id: str, selected_sys_ids: list) -> d
 
 
 class TestBulkAnchorAlwaysIncluded:
-    """VALIDATION.md ACT-02 V5-input row — anchor always fragments[0].
+    """Anchor always fragments[0].
 
-    R2-H2: the bulk bar appears only on ≥1 table selection, so there is no
+    The bulk bar appears only on ≥1 table selection, so there is no
     zero-selected path.  Tests verify anchor-first ordering and cap at 20
     candidates.
     """
@@ -1067,7 +1067,7 @@ class TestBulkAnchorAlwaysIncluded:
     def test_no_raw_app_storage_user_access_for_puzzle(self):
         """No raw app.storage.user ACCESS (as attribute) for staging write.
 
-        The Phase-87 CI guard (test_no_raw_storage_access.py) is authoritative;
+        The CI guard (test_no_raw_storage_access.py) is authoritative;
         this test confirms the puzzle_staging write uses safe_user_set exclusively.
         """
         import pathlib
@@ -1075,7 +1075,7 @@ class TestBulkAnchorAlwaysIncluded:
         # The _on_add_to_puzzle_click handler must use safe_user_set, not raw storage.
         assert "safe_user_set('puzzle_staging'" in src, (
             "joins_lab.py _on_add_to_puzzle_click must use safe_user_set('puzzle_staging') "
-            "not raw app.storage.user access (Phase-87 invariant)"
+            "not raw app.storage.user access"
         )
 
     def test_add_to_puzzle_button_in_bulk_bar(self):
@@ -1095,11 +1095,11 @@ class TestBulkAnchorAlwaysIncluded:
         )
 
 
-# ── Phase 120 Plan 05 Task 2 — Puzzle page pops puzzle_staging ───────────────
+# ── Puzzle page pops puzzle_staging ───────────────
 
 
 class TestBulkPuzzleStaging:
-    """VALIDATION.md ACT-02 T-120-stale row — one-shot pop, sequential adds.
+    """One-shot pop, sequential adds.
 
     Tests verify that:
     - safe_user_pop('puzzle_staging', ...) is called in create_puzzle_page (sync body)
@@ -1114,7 +1114,7 @@ class TestBulkPuzzleStaging:
         src = pathlib.Path("web/pages/puzzle.py").read_text(encoding="utf-8")
         assert "safe_user_pop('puzzle_staging'" in src, (
             "puzzle.py create_puzzle_page must use safe_user_pop('puzzle_staging', ...) "
-            "for atomic one-shot read+delete (Pitfall 6 / T-120-stale)"
+            "for atomic one-shot read+delete"
         )
 
     def test_no_raw_app_storage_user_in_puzzle_for_staging(self):
@@ -1153,7 +1153,6 @@ class TestBulkPuzzleStaging:
         # Validation: 'schema_version' must appear in the bulk staging section of puzzle.py
         assert "schema_version" in src, (
             "puzzle.py must validate schema_version in the puzzle_staging payload "
-            "(T-120-input mitigation)"
         )
 
     def test_bulk_staging_payload_logic(self):
@@ -1193,11 +1192,11 @@ class TestBulkPuzzleStaging:
         assert result is not None and len(result) == 21
 
 
-# ── Phase 120 Plan 06 Task 1 — Add-to-List login gate ────────────────────────
+# ── Add-to-List login gate ────────────────────────
 
 
 class TestAddToList:
-    """VALIDATION.md ACT-03 D-05: Add-to-List — login-gated cloud write.
+    """Add-to-List — login-gated cloud write.
 
     Tests verify:
     - _on_add_to_list_click is defined in joins_lab.py
@@ -1227,14 +1226,14 @@ class TestAddToList:
         src = pathlib.Path('web/pages/joins_lab.py').read_text(encoding='utf-8')
         assert 'GlobalAuthState.is_logged_in()' in src, (
             "joins_lab.py _on_add_to_list_click must gate on GlobalAuthState.is_logged_in() "
-            "(Phase-92 RLS: list_items INSERT is authenticated-only)"
+            "(RLS: list_items INSERT is authenticated-only)"
         )
 
     def test_add_list_item_runs_on_event_loop(self):
         """add_list_item is an AUTHENTICATED write — it MUST run on the event loop,
         NOT via run.io_bound.
 
-        Regression (UAT 2026-06-21): run.io_bound dispatches to a thread-pool
+        Regression: run.io_bound dispatches to a thread-pool
         worker, and NiceGUI does not propagate contextvars there, so
         app.storage.user (the per-request auth session) is unavailable ->
         get_user_client() falls back to the anon client -> RLS denies the write.
@@ -1274,10 +1273,10 @@ class TestAddToList:
         """Authenticated Supabase reads/writes MUST run on the event loop, NOT
         via run.io_bound.
 
-        Regression (UAT 2026-06-21): off-loop (run.io_bound -> thread pool) loses
+        Regression: off-loop (run.io_bound -> thread pool) loses
         the contextvar-scoped app.storage.user auth session, so get_user_client()
         falls back to the anon client and RLS returns 0 rows (reads) / denies
-        (writes) -- the D-17 picker showed "no lists found" and Add-as-Join /
+        (writes) -- the picker showed "no lists found" and Add-as-Join /
         Add-to-List silently failed. Public/heavy cores (search, VS, enrichment)
         stay OFF-loop -- they read public data and must not block the loop.
 
@@ -1315,24 +1314,23 @@ class TestAddToList:
         for key in required_keys:
             assert key in src, (
                 f"genizah_translations.py must include '{key}' translation key "
-                "(Phase 120 Plan 06 Add-to-List)"
             )
 
     def test_no_raw_app_storage_user_in_add_to_list_handler(self):
         """_on_add_to_list_click must not access app.storage.user directly.
 
-        Structural guard: the Phase-87 CI test is authoritative; this spot-checks
+        Structural guard: the CI test is authoritative; this spot-checks
         that the new handler used GlobalAuthState/run.io_bound, not raw storage.
         """
         src = pathlib.Path('web/pages/joins_lab.py').read_text(encoding='utf-8')
         # The authoritative guard is test_no_raw_storage_access.py (allowlist=[]).
         # Spot-check: GlobalAuthState is used (not app.storage.user for auth check).
         assert 'GlobalAuthState' in src, (
-            "joins_lab.py add-to-list handler must use GlobalAuthState (Phase-87 invariant)"
+            "joins_lab.py add-to-list handler must use GlobalAuthState"
         )
 
 
-# ── Phase 120 Plan 06 Task 2 — Export flat CSV/XLSX ──────────────────────────
+# ── Export flat CSV/XLSX ──────────────────────────
 
 
 def _make_stub_candidate(sys_id: str, page=None, shelfmark: str = '', via_text: bool = True):
@@ -1349,10 +1347,10 @@ def _make_stub_candidate(sys_id: str, page=None, shelfmark: str = '', via_text: 
 
 
 class TestExport:
-    """VALIDATION.md ACT-03 D-06: Export — flat CSV/XLSX with off-loop batched text fetch.
+    """Export — flat CSV/XLSX with off-loop batched text fetch.
 
     Tests verify:
-    - R2-H2: export uses _filtered_candidates (NOT _selected)
+    - export uses _filtered_candidates (NOT _selected)
     - CSV header has the 10 columns including Triage and Transcription (page)
     - Matched page passed for text hits; None (first page) passed for VS-only candidates
     - Text capped at _EXPORT_TEXT_CAP characters
@@ -1365,10 +1363,10 @@ class TestExport:
         """_export_candidates async handler must be present in joins_lab.py."""
         src = pathlib.Path('web/pages/joins_lab.py').read_text(encoding='utf-8')
         assert '_export_candidates' in src, (
-            "joins_lab.py must define _export_candidates async handler (D-06)"
+            "joins_lab.py must define _export_candidates async handler"
         )
         assert 'async def _export_candidates' in src, (
-            "joins_lab.py _export_candidates must be an async def (D-06 off-loop pattern)"
+            "joins_lab.py _export_candidates must be an async def (off-loop pattern)"
         )
 
     def test_export_button_in_joins_lab(self):
@@ -1379,11 +1377,11 @@ class TestExport:
         """
         src = pathlib.Path('web/pages/joins_lab.py').read_text(encoding='utf-8')
         assert "'Export'" in src or "tr('Export')" in src or 'tr("Export")' in src, (
-            "joins_lab.py must include an Export button (D-06 persistent toolbar control)"
+            "joins_lab.py must include an Export button (persistent toolbar control)"
         )
 
     def test_export_uses_filtered_set_not_selected(self):
-        """R2-H2: _export_candidates snapshots _filtered_candidates, not _selected.
+        """_export_candidates snapshots _filtered_candidates, not _selected.
 
         Source check: the export implementation must read _filtered_candidates
         (the full post-filter sorted set) — NOT _selected (the table checkbox selection).
@@ -1393,12 +1391,12 @@ class TestExport:
         assert 'candidates_snapshot = list(_filtered_candidates)' in src or \
                'candidates_snapshot=list(_filtered_candidates)' in src or \
                'list(_filtered_candidates)' in src, (
-            "joins_lab.py _export_candidates must snapshot _filtered_candidates (R2-H2), "
+            "joins_lab.py _export_candidates must snapshot _filtered_candidates, "
             "not _selected — export operates on the FULL filtered set"
         )
 
     def test_export_csv_columns(self):
-        """The CSV header must have exactly 10 columns matching the UI-SPEC §7 spec.
+        """The CSV header must have exactly 10 columns.
 
         Columns: Shelfmark, Library, Title, Triage, Score, Material, Dimensions,
         Page, Transcription (page), Image URL.
@@ -1413,7 +1411,7 @@ class TestExport:
         for col in required_columns:
             assert col in src, (
                 f"joins_lab.py _export_candidates must include '{col}' in the CSV/XLSX headers "
-                "(UI-SPEC §7 — 10-column flat export)"
+                "(10-column flat export)"
             )
 
     def test_export_text_page_selection(self):
@@ -1444,7 +1442,7 @@ class TestExport:
         """_EXPORT_CANDIDATE_CAP must be 500 (aligns with SEARCH_API_FUZZY_MAX_LIMIT)."""
         src = pathlib.Path('web/pages/joins_lab.py').read_text(encoding='utf-8')
         assert '_EXPORT_CANDIDATE_CAP = 500' in src, (
-            "joins_lab.py must define _EXPORT_CANDIDATE_CAP = 500 (D-06)"
+            "joins_lab.py must define _EXPORT_CANDIDATE_CAP = 500"
         )
 
     def test_export_csv_utf8_sig(self):
@@ -1468,13 +1466,13 @@ class TestExport:
             "(off-loop discipline — test_joins_lab_off_loop.py AST guard)"
         )
 
-    def test_export_seed008_guard(self):
-        """_export_candidates must have a SEED-008 (D-20) try/except RuntimeError guard."""
+    def test_export_client_deleted_guard(self):
+        """_export_candidates must have a client-deleted try/except RuntimeError guard."""
         src = pathlib.Path('web/pages/joins_lab.py').read_text(encoding='utf-8')
         # The whole body is wrapped in try/except RuntimeError: return
         assert 'except RuntimeError' in src, (
             "joins_lab.py _export_candidates must wrap its body in try/except RuntimeError "
-            "(SEED-008 D-20 — client teardown must not propagate)"
+            "(client teardown must not propagate)"
         )
 
     def test_export_late_bind_wired(self):
@@ -1496,7 +1494,6 @@ class TestExport:
         for key in required_keys:
             assert key in src, (
                 f"genizah_translations.py must include '{key}' translation key "
-                "(Phase 120 Plan 06 Export)"
             )
 
     def test_export_build_rows_logic(self):
@@ -1524,7 +1521,7 @@ class TestExport:
     def test_export_csv_row_count_matches_filtered_set(self):
         """Pure-logic: row count for export equals the (capped) filtered set size, not _selected.
 
-        Simulates R2-H2 invariant: with a filtered set of 5 and _selected of 2,
+        Simulates the invariant: with a filtered set of 5 and _selected of 2,
         the row count must be 5 (entire filtered set), not 2.
         """
         # Simulate what _export_candidates does (snapshot + cap)
@@ -1539,114 +1536,113 @@ class TestExport:
         candidates_snapshot = filtered_set[:_EXPORT_CANDIDATE_CAP]
         assert len(candidates_snapshot) == 5, (
             "Export row count must equal the filtered set size (5), not len(_selected)=2 "
-            "(R2-H2 invariant)"
         )
         assert len(candidates_snapshot) != len(selected), (
             "Export row count must differ from _selected count — "
-            "export is NOT selection-scoped (R2-H2)"
+            "export is NOT selection-scoped"
         )
 
 
 # ---------------------------------------------------------------------------
-# Phase 120 Plan 07: D-07 Set-as-Anchor + metadata prefetcher source guards
+# Set-as-Anchor + metadata prefetcher source guards
 # ---------------------------------------------------------------------------
 
 class TestSetAsAnchor:
-    """D-07: Set-as-Anchor button on candidate cards (Plan 120-07).
+    """Set-as-Anchor button on candidate cards.
 
     The candidate grid must expose on_set_as_anchor; joins_lab.py must wire
     it to load_anchor(sys_id) via asyncio.ensure_future.
     """
 
-    def test_d07_create_candidate_grid_accepts_on_set_as_anchor(self):
-        """D-07: create_candidate_grid must accept on_set_as_anchor= callback param."""
+    def test_create_candidate_grid_accepts_on_set_as_anchor(self):
+        """create_candidate_grid must accept on_set_as_anchor= callback param."""
         import inspect
         from web.components.candidate_grid import create_candidate_grid
         sig = inspect.signature(create_candidate_grid)
         assert "on_set_as_anchor" in sig.parameters, (
-            "D-07: create_candidate_grid must accept on_set_as_anchor= so joins_lab.py "
+            "create_candidate_grid must accept on_set_as_anchor= so joins_lab.py "
             "can wire it to load_anchor()"
         )
 
-    def test_d07_on_set_as_anchor_param_in_create_candidate_grid_source(self):
-        """D-07 source: on_set_as_anchor forwarded to _create_candidate_card."""
+    def test_on_set_as_anchor_param_in_create_candidate_grid_source(self):
+        """Source: on_set_as_anchor forwarded to _create_candidate_card."""
         import pathlib
         source = pathlib.Path("web/components/candidate_grid.py").read_text(encoding="utf-8")
         assert "on_set_as_anchor" in source, (
-            "D-07: candidate_grid.py must use on_set_as_anchor in both "
+            "candidate_grid.py must use on_set_as_anchor in both "
             "_create_candidate_card and create_candidate_grid"
         )
 
-    def test_d07_push_pin_icon_in_candidate_card(self):
-        """D-07: the Set-as-Anchor button must use push_pin icon."""
+    def test_push_pin_icon_in_candidate_card(self):
+        """The Set-as-Anchor button must use push_pin icon."""
         import pathlib
         source = pathlib.Path("web/components/candidate_grid.py").read_text(encoding="utf-8")
         assert "push_pin" in source, (
-            "D-07: candidate_grid.py must render icon='push_pin' for the Set-as-Anchor button"
+            "candidate_grid.py must render icon='push_pin' for the Set-as-Anchor button"
         )
 
-    def test_d07_joins_lab_passes_on_set_as_anchor_to_grid(self):
-        """D-07: joins_lab.py must pass on_set_as_anchor= to create_candidate_grid."""
+    def test_joins_lab_passes_on_set_as_anchor_to_grid(self):
+        """joins_lab.py must pass on_set_as_anchor= to create_candidate_grid."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "on_set_as_anchor=_on_set_as_anchor" in source, (
-            "D-07: joins_lab.py must pass on_set_as_anchor=_on_set_as_anchor "
+            "joins_lab.py must pass on_set_as_anchor=_on_set_as_anchor "
             "to create_candidate_grid"
         )
 
-    def test_d07_on_set_as_anchor_calls_load_anchor(self):
-        """D-07: _on_set_as_anchor in joins_lab.py must call load_anchor(sys_id)."""
+    def test_on_set_as_anchor_calls_load_anchor(self):
+        """_on_set_as_anchor in joins_lab.py must call load_anchor(sys_id)."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "load_anchor" in source, (
-            "D-07: joins_lab.py must define _on_set_as_anchor that calls load_anchor(sys_id)"
+            "joins_lab.py must define _on_set_as_anchor that calls load_anchor(sys_id)"
         )
         # The function must dispatch via ensure_future (async load_anchor)
         assert "asyncio.ensure_future" in source, (
-            "D-07: _on_set_as_anchor must use asyncio.ensure_future(load_anchor(sys_id)) "
+            "_on_set_as_anchor must use asyncio.ensure_future(load_anchor(sys_id)) "
             "so it can be used as a sync callback while awaiting the async re-anchor flow"
         )
 
 
 class TestMetadataPrefetcher:
-    """D-09/H3/R2-H3: Per-pane metadata prefetcher in joins_lab.py (Plan 120-07).
+    """Per-pane metadata prefetcher in joins_lab.py.
 
     _metadata_prefetcher_sync fetches bibliography + catalog detail via get_fjms_service
     and must be dispatched via run.io_bound (never called directly on the event loop).
     """
 
-    def test_d09_metadata_prefetcher_defined_in_joins_lab(self):
-        """D-09: joins_lab.py must define _metadata_prefetcher_sync."""
+    def test_metadata_prefetcher_defined_in_joins_lab(self):
+        """joins_lab.py must define _metadata_prefetcher_sync."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "_metadata_prefetcher_sync" in source, (
-            "D-09: joins_lab.py must define _metadata_prefetcher_sync to fetch "
+            "joins_lab.py must define _metadata_prefetcher_sync to fetch "
             "per-pane bibliography + catalog detail off-loop for Compare"
         )
 
-    def test_d09_metadata_prefetcher_uses_get_fjms_service(self):
-        """D-09: _metadata_prefetcher_sync must use get_fjms_service (thread_safe=True)."""
+    def test_metadata_prefetcher_uses_get_fjms_service(self):
+        """_metadata_prefetcher_sync must use get_fjms_service (thread_safe=True)."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "get_fjms_service" in source, (
-            "D-09: _metadata_prefetcher_sync must call get_fjms_service(thread_safe=True) "
+            "_metadata_prefetcher_sync must call get_fjms_service(thread_safe=True) "
             "for thread-safe SQLite access (off-loop from run.io_bound)"
         )
 
-    def test_d09_metadata_prefetcher_passed_to_create_compare_modal(self):
-        """D-09: joins_lab.py must pass metadata_prefetcher= to create_compare_modal."""
+    def test_metadata_prefetcher_passed_to_create_compare_modal(self):
+        """joins_lab.py must pass metadata_prefetcher= to create_compare_modal."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "metadata_prefetcher=_metadata_prefetcher_sync" in source, (
-            "D-09: joins_lab.py must pass metadata_prefetcher=_metadata_prefetcher_sync "
+            "joins_lab.py must pass metadata_prefetcher=_metadata_prefetcher_sync "
             "to create_compare_modal so the per-pane info buttons are populated"
         )
 
-    def test_d09_metadata_prefetcher_is_not_called_directly_on_event_loop(self):
-        """D-09: _metadata_prefetcher_sync must NOT be called directly in an async def.
+    def test_metadata_prefetcher_is_not_called_directly_on_event_loop(self):
+        """_metadata_prefetcher_sync must NOT be called directly in an async def.
 
         It must be dispatched via run.io_bound from compare_modal's _on_show.
-        This ensures the SQLite fetches run off the event loop (R2-H3 off-loop rule).
+        This ensures the SQLite fetches run off the event loop.
         """
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
@@ -1654,12 +1650,12 @@ class TestMetadataPrefetcher:
         # and never called with direct await or inline call in an async def
         # (the call site is: metadata_prefetcher=_metadata_prefetcher_sync)
         assert "metadata_prefetcher=_metadata_prefetcher_sync" in source, (
-            "D-09: _metadata_prefetcher_sync must be passed as metadata_prefetcher= "
+            "_metadata_prefetcher_sync must be passed as metadata_prefetcher= "
             "to create_compare_modal (not called directly)"
         )
 
-    def test_d09_metadata_prefetcher_returns_correct_keys(self):
-        """D-09 BEHAVIORAL: _metadata_prefetcher_sync returns dict with fjms_bib + catalog_detail keys.
+    def test_metadata_prefetcher_returns_correct_keys(self):
+        """Behavioral: _metadata_prefetcher_sync returns dict with fjms_bib + catalog_detail keys.
 
         Drives the function directly with mocked fjms_service methods.
         """
@@ -1677,194 +1673,194 @@ class TestMetadataPrefetcher:
 
         # Source assertions for the return dict shape
         assert "'fjms_bib'" in source, (
-            "D-09: _metadata_prefetcher_sync must return a dict with 'fjms_bib' key"
+            "_metadata_prefetcher_sync must return a dict with 'fjms_bib' key"
         )
         assert "'catalog_detail'" in source, (
-            "D-09: _metadata_prefetcher_sync must return a dict with 'catalog_detail' key"
+            "_metadata_prefetcher_sync must return a dict with 'catalog_detail' key"
         )
 
 
 # ---------------------------------------------------------------------------
-# Phase 120 Plan 07 Task 2: D-10 Compare image prefetch (bounded pool)
+# Compare image prefetch (bounded pool)
 # ---------------------------------------------------------------------------
 
 class TestImagePrefetch:
-    """D-10/M3: Compare image prefetch — bounded 5-slot off-loop pool (Plan 120-07).
+    """Compare image prefetch — bounded 5-slot off-loop pool.
 
     Source-level assertions: prefetch uses the RICH resolver path (service.get_browse_page +
     resolve_external_images + resolve_image_url), is bounded to _PREFETCH_SLOTS, is
     generation-guarded, and does NOT use executor.get_browse_page.
     """
 
-    def test_d10_prefetch_slots_constant_defined(self):
-        """D-10: _PREFETCH_SLOTS constant must be defined in joins_lab.py."""
+    def test_prefetch_slots_constant_defined(self):
+        """_PREFETCH_SLOTS constant must be defined in joins_lab.py."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "_PREFETCH_SLOTS" in source, (
-            "D-10: joins_lab.py must define _PREFETCH_SLOTS (pool size = 5)"
+            "joins_lab.py must define _PREFETCH_SLOTS (pool size = 5)"
         )
         assert "5" in source, (
-            "D-10: _PREFETCH_SLOTS must be set to 5 (desktop parity)"
+            "_PREFETCH_SLOTS must be set to 5 (desktop parity)"
         )
 
-    def test_d10_prefetch_cache_state_defined(self):
-        """D-10: _prefetch_cache and _prefetch_running state dicts must be defined."""
+    def test_prefetch_cache_state_defined(self):
+        """_prefetch_cache and _prefetch_running state dicts must be defined."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "_prefetch_cache" in source, (
-            "D-10: joins_lab.py must define _prefetch_cache = {} for resolved proxy URLs"
+            "joins_lab.py must define _prefetch_cache = {} for resolved proxy URLs"
         )
         assert "_prefetch_running" in source, (
-            "D-10: joins_lab.py must define _prefetch_running = set() for in-flight tasks"
+            "joins_lab.py must define _prefetch_running = set() for in-flight tasks"
         )
         assert "_prefetch_anchor_gen" in source, (
-            "D-10: joins_lab.py must define _prefetch_anchor_gen generation token"
+            "joins_lab.py must define _prefetch_anchor_gen generation token"
         )
 
-    def test_d10_prefetch_uses_rich_resolver_not_executor(self):
-        """D-10/M3: image prefetch must use the RICH resolver path, NOT executor.get_browse_page."""
+    def test_prefetch_uses_rich_resolver_not_executor(self):
+        """Image prefetch must use the RICH resolver path, NOT executor.get_browse_page."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         # Rich resolver: service.get_browse_page + resolve_external_images + resolve_image_url
         assert "resolve_external_images" in source, (
-            "D-10/M3: joins_lab.py must use resolve_external_images in the prefetch path "
+            "joins_lab.py must use resolve_external_images in the prefetch path "
             "(the RICH resolver that populates cambridge_images; NOT executor.get_browse_page)"
         )
         assert "resolve_image_url" in source, (
-            "D-10/M3: joins_lab.py must use resolve_image_url in the prefetch path "
+            "joins_lab.py must use resolve_image_url in the prefetch path "
             "(the canonical proxy URL builder)"
         )
-        # Must NOT call executor.get_browse_page directly (narrow text dict — M3).
+        # Must NOT call executor.get_browse_page directly (narrow text dict).
         # We check that the executor's method is not invoked (not merely mentioned in comments).
         # The implementation must use get_service().get_browse_page() instead.
         assert "get_service()" in source, (
-            "D-10/M3: joins_lab.py must use get_service().get_browse_page() in "
+            "joins_lab.py must use get_service().get_browse_page() in "
             "_prefetch_image_sync (the RICH resolver path)"
         )
 
-    def test_d10_prefetch_guarded_with_generation_check(self):
-        """D-10: _prefetch_one must check generation before AND after the await."""
+    def test_prefetch_guarded_with_generation_check(self):
+        """_prefetch_one must check generation before AND after the await."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "_prefetch_anchor_gen" in source, (
-            "D-10: _prefetch_one must reference _prefetch_anchor_gen for generation guard"
+            "_prefetch_one must reference _prefetch_anchor_gen for generation guard"
         )
         # The generation check appears twice (before + after the await)
         assert source.count("_prefetch_anchor_gen['value']") >= 2, (
-            "D-10: _prefetch_one must check generation BEFORE the await AND AFTER "
+            "_prefetch_one must check generation BEFORE the await AND AFTER "
             "the await (guards both entry and stale-result discard)"
         )
 
-    def test_d10_prefetch_seed008_guarded(self):
-        """D-10/SEED-008: _prefetch_one must be wrapped in try/except RuntimeError."""
+    def test_prefetch_client_deleted_guarded(self):
+        """_prefetch_one must be wrapped in try/except RuntimeError."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
-        # SEED-008 present (whole _prefetch_one body)
+        # client-deleted guard present (whole _prefetch_one body)
         assert "except RuntimeError" in source, (
-            "D-10/SEED-008: joins_lab.py must guard _prefetch_one with "
+            "joins_lab.py must guard _prefetch_one with "
             "try/except RuntimeError: return"
         )
 
-    def test_d10_prefetch_bounded_to_slots(self):
-        """D-10: _schedule_image_prefetch must check len(_prefetch_running) >= _PREFETCH_SLOTS."""
+    def test_prefetch_bounded_to_slots(self):
+        """_schedule_image_prefetch must check len(_prefetch_running) >= _PREFETCH_SLOTS."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "_PREFETCH_SLOTS" in source and "_prefetch_running" in source, (
-            "D-10: _schedule_image_prefetch must bound concurrent tasks by _PREFETCH_SLOTS"
+            "_schedule_image_prefetch must bound concurrent tasks by _PREFETCH_SLOTS"
         )
 
-    def test_d10_reanchor_clears_prefetch_state(self):
-        """D-10: load_anchor must clear _prefetch_cache, _prefetch_running, bump generation."""
+    def test_reanchor_clears_prefetch_state(self):
+        """load_anchor must clear _prefetch_cache, _prefetch_running, bump generation."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         # All three operations must appear together in load_anchor
         assert "_prefetch_cache.clear()" in source, (
-            "D-10: load_anchor must clear _prefetch_cache on re-anchor "
+            "load_anchor must clear _prefetch_cache on re-anchor "
             "(stale URLs from old anchor set)"
         )
         assert "_prefetch_running.clear()" in source, (
-            "D-10: load_anchor must clear _prefetch_running on re-anchor"
+            "load_anchor must clear _prefetch_running on re-anchor"
         )
         assert "_prefetch_anchor_gen['value'] += 1" in source, (
-            "D-10: load_anchor must bump _prefetch_anchor_gen on re-anchor "
+            "load_anchor must bump _prefetch_anchor_gen on re-anchor "
             "so in-flight _prefetch_one coroutines discard stale results"
         )
 
-    def test_d10_no_direct_iiif_url_in_prefetch(self):
-        """D-10: the prefetch path must NOT introduce direct iiif.nli.org.il URLs."""
+    def test_no_direct_iiif_url_in_prefetch(self):
+        """The prefetch path must NOT introduce direct iiif.nli.org.il URLs."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "iiif.nli.org.il" not in source, (
-            "D-10: joins_lab.py must not contain direct iiif.nli.org.il URLs; "
-            "all image traffic goes through proxy + Phase-98 circuit breaker"
+            "joins_lab.py must not contain direct iiif.nli.org.il URLs; "
+            "all image traffic goes through proxy + circuit breaker"
         )
 
-    def test_d10_on_candidate_change_param_in_compare_modal(self):
-        """D-10: create_compare_modal must accept on_candidate_change= callback."""
+    def test_on_candidate_change_param_in_compare_modal(self):
+        """create_compare_modal must accept on_candidate_change= callback."""
         import inspect
         from web.components.compare_modal import create_compare_modal
         sig = inspect.signature(create_compare_modal)
         assert "on_candidate_change" in sig.parameters, (
-            "D-10: create_compare_modal must accept on_candidate_change= so "
+            "create_compare_modal must accept on_candidate_change= so "
             "joins_lab.py can trigger prefetch on candidate flip"
         )
 
-    def test_d10_schedule_image_prefetch_passed_to_compare_modal(self):
-        """D-10: a Compare flip schedules the adjacent-image prefetch.
+    def test_schedule_image_prefetch_passed_to_compare_modal(self):
+        """A Compare flip schedules the adjacent-image prefetch.
 
-        Since the shared link (2026-10-19) the callback is a small wrapper that
+        The callback is a small wrapper that
         also records the shown pair for the URL; it must still call
         _schedule_image_prefetch with the index it receives.
         """
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "on_candidate_change=_on_compare_candidate_change" in source, (
-            "D-10: joins_lab.py must pass its compare candidate-change callback "
+            "joins_lab.py must pass its compare candidate-change callback "
             "to create_compare_modal"
         )
         wrapper = source[source.index("def _on_compare_candidate_change("):]
         wrapper = wrapper[:wrapper.index("\n\n")]
         assert "_schedule_image_prefetch(idx)" in wrapper, (
-            "D-10: the candidate-change callback must schedule the image prefetch"
+            "The candidate-change callback must schedule the image prefetch"
         )
 
 
 # ---------------------------------------------------------------------------
-# Phase 120 Plan 07 Task 3: D-12/L1 Hide VS toggle when anchor has no VS data
+# Hide VS toggle when anchor has no VS data
 # ---------------------------------------------------------------------------
 
 class TestVSToggleHide:
-    """D-12/L1: VS toggle hidden (not disabled) when anchor has no VS look-alikes."""
+    """VS toggle hidden (not disabled) when anchor has no VS look-alikes."""
 
-    def test_d12_probe_function_defined(self):
-        """D-12: _probe_vs_data_and_update_toggle must be defined in joins_lab.py."""
+    def test_probe_function_defined(self):
+        """_probe_vs_data_and_update_toggle must be defined in joins_lab.py."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "_probe_vs_data_and_update_toggle" in source, (
-            "D-12: joins_lab.py must define _probe_vs_data_and_update_toggle "
+            "joins_lab.py must define _probe_vs_data_and_update_toggle "
             "for the off-loop VS data probe"
         )
 
-    def test_d12_probe_is_async_def(self):
-        """D-12: _probe_vs_data_and_update_toggle must be an async def."""
+    def test_probe_is_async_def(self):
+        """_probe_vs_data_and_update_toggle must be an async def."""
         import pathlib
         import re
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert re.search(r"async def _probe_vs_data_and_update_toggle\b", source), (
-            "D-12: _probe_vs_data_and_update_toggle must be async def "
+            "_probe_vs_data_and_update_toggle must be async def "
             "(fired via asyncio.ensure_future from load_anchor)"
         )
 
-    def test_d12_probe_called_from_load_anchor(self):
-        """D-12: load_anchor must fire-and-forget _probe_vs_data_and_update_toggle."""
+    def test_probe_called_from_load_anchor(self):
+        """load_anchor must fire-and-forget _probe_vs_data_and_update_toggle."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "_probe_vs_data_and_update_toggle" in source, (
-            "D-12: load_anchor must call asyncio.ensure_future(_probe_vs_data_and_update_toggle(...))"
+            "load_anchor must call asyncio.ensure_future(_probe_vs_data_and_update_toggle(...))"
         )
 
-    def test_d12_probe_uses_get_suggestions_method_not_free_function(self):
-        """D-12/L1: probe must call get_vs_service().get_suggestions() as a METHOD (L1).
+    def test_probe_uses_get_suggestions_method_not_free_function(self):
+        """Probe must call get_vs_service().get_suggestions() as a METHOD.
 
         get_suggestions is NOT a free function — it's a method on the service instance.
         The correct pattern is: svc = get_vs_service(thread_safe=True); svc.get_suggestions(sid, 1).
@@ -1873,51 +1869,51 @@ class TestVSToggleHide:
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "svc.get_suggestions" in source, (
-            "D-12/L1: _probe_vs_data_and_update_toggle must call svc.get_suggestions(...) "
-            "as a METHOD on the service instance (L1), not as a free function import"
+            "_probe_vs_data_and_update_toggle must call svc.get_suggestions(...) "
+            "as a METHOD on the service instance, not as a free function import"
         )
 
-    def test_d12_probe_dispatched_off_loop_via_run_io_bound(self):
-        """D-12: the get_suggestions probe must be dispatched off-loop via run.io_bound."""
+    def test_probe_dispatched_off_loop_via_run_io_bound(self):
+        """The get_suggestions probe must be dispatched off-loop via run.io_bound."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         # The probe must use run.io_bound (not direct await on a sync method)
         assert "run.io_bound" in source, (
-            "D-12: _probe_vs_data_and_update_toggle must dispatch get_suggestions "
+            "_probe_vs_data_and_update_toggle must dispatch get_suggestions "
             "via run.io_bound (off-loop — SQLite access)"
         )
 
-    def test_d12_probe_uses_set_visibility_not_disable(self):
-        """D-12: probe must use set_visibility(False) to HIDE the toggle (not props('disable'))."""
+    def test_probe_uses_set_visibility_not_disable(self):
+        """Probe must use set_visibility(False) to HIDE the toggle (not props('disable'))."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "set_visibility" in source, (
-            "D-12: VS toggle hide must use set_visibility(False/True) — "
+            "VS toggle hide must use set_visibility(False/True) — "
             "NOT props('disable') — so the toggle is absent from the flex row (no placeholder)"
         )
 
-    def test_d12_probe_is_generation_guarded(self):
-        """D-12: _probe_vs_data_and_update_toggle must check anchor generation before+after await."""
+    def test_probe_is_generation_guarded(self):
+        """_probe_vs_data_and_update_toggle must check anchor generation before+after await."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         # The function has two generation checks: one before the probe and one after the await
         # Verify both patterns exist in the function context
         assert "_anchor_generation['value']" in source, (
-            "D-12: _probe_vs_data_and_update_toggle must guard with anchor generation check "
+            "_probe_vs_data_and_update_toggle must guard with anchor generation check "
             "to discard stale probes after re-anchor"
         )
 
-    def test_d12_probe_seed008_guarded(self):
-        """D-12/SEED-008: _probe_vs_data_and_update_toggle must be wrapped in try/except RuntimeError."""
+    def test_probe_client_deleted_guarded(self):
+        """_probe_vs_data_and_update_toggle must be wrapped in try/except RuntimeError."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "except RuntimeError" in source, (
-            "D-12/SEED-008: joins_lab.py must guard _probe_vs_data_and_update_toggle "
+            "joins_lab.py must guard _probe_vs_data_and_update_toggle "
             "with try/except RuntimeError: return"
         )
 
-    def test_d12_behavioral_empty_probe_hides_toggle(self):
-        """D-12 BEHAVIORAL: empty probe result → set_visibility(False) called on VS toggle element.
+    def test_behavioral_empty_probe_hides_toggle(self):
+        """Behavioral: empty probe result → set_visibility(False) called on VS toggle element.
 
         Drives _probe_vs_data_and_update_toggle with a mocked VS service that returns []
         and verifies set_visibility(False) is invoked.
@@ -1937,28 +1933,28 @@ class TestVSToggleHide:
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         assert "set_visibility(has_vs_data)" in source or "set_visibility(" in source, (
-            "D-12 BEHAVIORAL: _probe_vs_data_and_update_toggle must call "
+            "Behavioral: _probe_vs_data_and_update_toggle must call "
             "vs_el.set_visibility(has_vs_data) where has_vs_data = bool(probe_result)"
         )
 
-    def test_d12_behavioral_non_empty_probe_shows_toggle(self):
-        """D-12 BEHAVIORAL: non-empty probe result → set_visibility(True) called on VS toggle."""
+    def test_behavioral_non_empty_probe_shows_toggle(self):
+        """Behavioral: non-empty probe result → set_visibility(True) called on VS toggle."""
         import pathlib
         source = pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
         # Both True and False branches must be covered by a single set_visibility call
         # that takes the bool(probe_result) value
         assert "bool(probe_result)" in source or "has_vs_data" in source, (
-            "D-12: _probe_vs_data_and_update_toggle must set visibility to bool(probe_result) "
+            "_probe_vs_data_and_update_toggle must set visibility to bool(probe_result) "
             "so non-empty probes show the toggle and empty probes hide it"
         )
 
 
 # ---------------------------------------------------------------------------
-# Phase 120 Plan 08 Task 1: D-17 Choose-anchor-from-lists picker
+# Choose-anchor-from-lists picker
 # ---------------------------------------------------------------------------
 
 class TestListPickerD17:
-    """D-17: authenticated 'Choose anchor from my lists' picker (Plan 120-08 Task 1).
+    """Authenticated 'Choose anchor from my lists' picker.
 
     Source-level assertions against the live web/pages/joins_lab.py:
 
@@ -1979,9 +1975,9 @@ class TestListPickerD17:
         return p.read_text(encoding="utf-8")
 
     def test_list_picker_go_to_lists_placeholder_removed(self):
-        """D-17: the logged-in 'Go to Lists' placeholder must be replaced by the real picker.
+        """The logged-in 'Go to Lists' placeholder must be replaced by the real picker.
 
-        The acceptance criteria for Task 1:
+        Acceptance check:
           grep -n 'Go to Lists' web/pages/joins_lab.py  → returns nothing (or only comments).
         """
         source = self._get_source()
@@ -1995,112 +1991,111 @@ class TestListPickerD17:
             if isinstance(node, ast.Constant) and isinstance(node.value, str)
         ]
         assert "Go to Lists" not in string_literals, (
-            "D-17: 'Go to Lists' string literal still present in joins_lab.py — "
+            "'Go to Lists' string literal still present in joins_lab.py — "
             "the placeholder must be replaced by the two-level picker."
         )
 
     def test_list_picker_get_list_items_imported(self):
-        """D-17: get_list_items must be imported in joins_lab.py."""
+        """get_list_items must be imported in joins_lab.py."""
         source = self._get_source()
         assert "get_list_items" in source, (
-            "D-17: get_list_items is not imported in web/pages/joins_lab.py. "
+            "get_list_items is not imported in web/pages/joins_lab.py. "
             "The two-level picker requires it to fetch fragments for a chosen list."
         )
 
     def test_list_picker_get_user_lists_imported(self):
-        """D-17: get_user_lists must be imported in joins_lab.py."""
+        """get_user_lists must be imported in joins_lab.py."""
         source = self._get_source()
         assert "get_user_lists" in source, (
-            "D-17: get_user_lists is not imported in web/pages/joins_lab.py. "
+            "get_user_lists is not imported in web/pages/joins_lab.py. "
             "The two-level picker requires it to fetch the user's lists."
         )
 
     def test_list_picker_level1_heading_present(self):
-        """D-17: the Level-1 heading 'Choose a List' must appear in the picker."""
+        """The Level-1 heading 'Choose a List' must appear in the picker."""
         source = self._get_source()
         assert "Choose a List" in source, (
-            "D-17: 'Choose a List' (Level-1 heading) not found in joins_lab.py. "
+            "'Choose a List' (Level-1 heading) not found in joins_lab.py. "
             "The picker must render a 'Choose a List' heading at Level 1."
         )
 
     def test_list_picker_filter_lists_placeholder_present(self):
-        """D-17: 'Filter lists…' placeholder must appear in the Level-1 filter input."""
+        """'Filter lists…' placeholder must appear in the Level-1 filter input."""
         source = self._get_source()
         assert "Filter lists" in source, (
-            "D-17: 'Filter lists…' placeholder not found in joins_lab.py. "
+            "'Filter lists…' placeholder not found in joins_lab.py. "
             "Level 1 must have a filterable list input."
         )
 
     def test_list_picker_filter_fragments_placeholder_present(self):
-        """D-17: 'Filter fragments…' placeholder must appear in the Level-2 filter input."""
+        """'Filter fragments…' placeholder must appear in the Level-2 filter input."""
         source = self._get_source()
         assert "Filter fragments" in source, (
-            "D-17: 'Filter fragments…' placeholder not found in joins_lab.py. "
+            "'Filter fragments…' placeholder not found in joins_lab.py. "
             "Level 2 must have a filterable fragment input."
         )
 
     def test_list_picker_back_to_lists_tooltip_present(self):
-        """D-17: 'Back to lists' must appear (back button tooltip at Level 2)."""
+        """'Back to lists' must appear (back button tooltip at Level 2)."""
         source = self._get_source()
         assert "Back to lists" in source, (
-            "D-17: 'Back to lists' not found in joins_lab.py. "
+            "'Back to lists' not found in joins_lab.py. "
             "Level 2 must have a Back button with this tooltip."
         )
 
     def test_list_picker_calls_load_anchor(self):
-        """D-17: the picker must call load_anchor(sys_id) after fragment selection."""
+        """The picker must call load_anchor(sys_id) after fragment selection."""
         source = self._get_source()
         assert "load_anchor" in source, (
-            "D-17: load_anchor not referenced in joins_lab.py — "
+            "load_anchor not referenced in joins_lab.py — "
             "the picker must call load_anchor(sys_id) to load the chosen fragment."
         )
         # More specific: load_anchor must be called inside _open_picker or a nested function
-        # that handles fragment-row clicks (the D-17 authenticated path)
+        # that handles fragment-row clicks (the authenticated path)
         assert "picker_dialog" in source, (
-            "D-17: picker_dialog not found — the picker must use a ui.dialog instance."
+            "picker_dialog not found — the picker must use a ui.dialog instance."
         )
 
     def test_list_picker_runs_get_user_lists_on_event_loop(self):
-        """D-17: get_user_lists is an authenticated read — it must run ON the event
+        """get_user_lists is an authenticated read — it must run ON the event
         loop, NOT via run.io_bound. Off-loop loses the contextvar-scoped
         app.storage.user auth session -> anon client -> RLS returns 0 rows
-        ('no lists found'). UAT 2026-06-21 inverted the original off-loop assertion.
+        ('no lists found').
         """
         source = self._get_source()
         assert "io_bound(get_user_lists" not in source, (
-            "D-17: get_user_lists must NOT be wrapped in run.io_bound — authenticated "
+            "get_user_lists must NOT be wrapped in run.io_bound — authenticated "
             "reads lose the user's auth context off-loop. Run it on the event loop."
         )
         assert "get_user_lists(" in source, (
-            "D-17: the picker must still call get_user_lists."
+            "The picker must still call get_user_lists."
         )
 
     def test_list_picker_runs_get_list_items_on_event_loop(self):
-        """D-17: get_list_items is an authenticated read — it must run ON the event
+        """get_list_items is an authenticated read — it must run ON the event
         loop, NOT via run.io_bound (off-loop -> anon -> RLS returns 0 fragments).
-        UAT 2026-06-21 inverted the original off-loop assertion.
         """
         source = self._get_source()
         assert "io_bound(get_list_items" not in source, (
-            "D-17: get_list_items must NOT be wrapped in run.io_bound — authenticated "
+            "get_list_items must NOT be wrapped in run.io_bound — authenticated "
             "fragment reads lose auth off-loop. Run it on the event loop."
         )
         assert "get_list_items(" in source, (
-            "D-17: the picker must still call get_list_items."
+            "The picker must still call get_list_items."
         )
 
-    def test_list_picker_seed008_guard_present(self):
-        """D-17: the async picker coroutine must have a SEED-008 RuntimeError guard."""
+    def test_list_picker_client_deleted_guard_present(self):
+        """The async picker coroutine must have a client-deleted RuntimeError guard."""
         source = self._get_source()
         # The guard pattern: except RuntimeError: return — inside _open_picker
         # (The plan requires this for fire-and-forget tasks that mutate UI after await.)
-        assert "except RuntimeError" in source and "return  # SEED-008" in source, (
-            "D-17: SEED-008 guard (except RuntimeError: return) not found in joins_lab.py. "
+        assert "except RuntimeError" in source and "return  # client/tab deleted" in source, (
+            "client-deleted guard (except RuntimeError: return) not found in joins_lab.py. "
             "The picker async task must guard against client-deleted teardowns."
         )
 
     def test_list_picker_counts_failure_is_non_fatal(self):
-        """D-17 regression (UAT 2026-06-21): a counts-RPC failure must NOT abort the picker.
+        """Regression: a counts-RPC failure must NOT abort the picker.
 
         get_list_item_counts() RE-RAISES on failure (e.g. 'permission denied for
         function get_list_item_counts_for_user', Postgres 42501). The picker runs
@@ -2111,27 +2106,27 @@ class TestListPickerD17:
         source = self._get_source()
         # Counts must be fetched on-loop (authenticated), not off-loop.
         assert "io_bound(get_list_item_counts" not in source, (
-            "D-17: get_list_item_counts must run on the event loop, not run.io_bound."
+            "get_list_item_counts must run on the event loop, not run.io_bound."
         )
         # The degraded path must be tracked + the count badge hidden.
         assert "counts_available" in source, (
-            "D-17 regression: the picker must track counts availability and hide "
+            "Regression: the picker must track counts availability and hide "
             "the per-list count badge when counts could not be fetched."
         )
         # A counts failure must be caught and logged as a non-fatal degrade.
         assert "item counts unavailable" in source, (
-            "D-17 regression: a counts-RPC failure must be caught and degraded "
+            "Regression: a counts-RPC failure must be caught and degraded "
             "(logged 'item counts unavailable'), not allowed to abort the picker."
         )
 
     def test_list_picker_loads_via_show_handler_not_pre_await(self):
-        """D-17 regression (UAT 2026-06-21): picker dialog must mount, then load.
+        """Regression: picker dialog must mount, then load.
 
         Root cause of "click does nothing": the picker was a naked background
         coroutine (asyncio.ensure_future) that AWAITED the off-loop fetch BEFORE
         building ui.dialog(). After the await the NiceGUI client slot is detached,
         so the dialog mounts nowhere and .open() silently no-ops. The fix follows
-        the compare_modal pattern (T-119-09 client-context rule): build the dialog
+        the compare_modal pattern (client-context rule): build the dialog
         synchronously, then fetch off-loop in an async dialog.on('show', ...)
         handler that runs in the live client context.
         """
@@ -2139,13 +2134,13 @@ class TestListPickerD17:
         # The dialog must load its data via an on('show') handler (live client
         # context), not by awaiting before the dialog is created.
         assert "picker_dialog.on('show'" in source or 'picker_dialog.on("show"' in source, (
-            "D-17 regression: the picker must load lists via picker_dialog.on('show', ...) "
-            "(T-119-09 client-context rule) — building ui.dialog() after an await in a "
+            "Regression: the picker must load lists via picker_dialog.on('show', ...) "
+            "(client-context rule) — building ui.dialog() after an await in a "
             "background coroutine detaches the slot and .open() does nothing."
         )
 
     def test_export_menu_nested_in_button_not_row(self):
-        """Regression (UAT 2026-06-21): Export dropdown must anchor to its button.
+        """Regression: Export dropdown must anchor to its button.
 
         The export ui.menu() was a child of the toolbar ROW, so Quasar's q-menu
         anchored to the row and its default parent-click listener popped it open
@@ -2169,7 +2164,7 @@ class TestListPickerD17:
         )
 
     def test_add_to_list_picker_built_synchronously(self):
-        """Regression (UAT 2026-06-21): Add-to-List picker must render.
+        """Regression: Add-to-List picker must render.
 
         _open_list_picker built its dialog inside an asyncio.ensure_future task that
         ran on a later tick — after the click handler's NiceGUI slot context was
@@ -2191,11 +2186,11 @@ class TestListPickerD17:
 
 
 # ---------------------------------------------------------------------------
-# Phase 120 Plan 08 Task 2: D-19 "Open in Joins Lab" button on /lists
+# "Open in Joins Lab" button on /lists
 # ---------------------------------------------------------------------------
 
 class TestListsOpenInJoinsLabD19:
-    """D-19: 'Open in Joins Lab' button on /lists items (Plan 120-08 Task 2).
+    """'Open in Joins Lab' button on /lists items.
 
     Source-level assertions against the live web/pages/lists.py:
 
@@ -2215,51 +2210,51 @@ class TestListsOpenInJoinsLabD19:
         return p.read_text(encoding="utf-8")
 
     def test_open_in_joins_lab_icon_link(self):
-        """D-19: the Joins Lab entry button must use icon='link' (UAT 2026-06-21).
+        """The Joins Lab entry button must use icon='link'.
 
         Changed from 'science' to 'link' at the user's request — 'link' reads as
         "open the joins/link workbench".
         """
         source = self._get_lists_source()
         assert "icon='link'" in source or 'icon="link"' in source, (
-            "D-19: icon='link' not found in web/pages/lists.py. "
+            "icon='link' not found in web/pages/lists.py. "
             "The 'Open in Joins Lab' button must use the link icon."
         )
 
     def test_open_in_joins_lab_deep_link_present(self):
-        """D-19: navigation target must be /joins-lab?sys_id=... (FND-08 deep-link contract)."""
+        """Navigation target must be /joins-lab?sys_id=... (deep-link contract)."""
         source = self._get_lists_source()
         assert "/joins-lab?sys_id=" in source, (
-            "D-19: '/joins-lab?sys_id=' deep link not found in web/pages/lists.py. "
-            "The button must navigate to /joins-lab?sys_id={sid} in a new tab (FND-08)."
+            "'/joins-lab?sys_id=' deep link not found in web/pages/lists.py. "
+            "The button must navigate to /joins-lab?sys_id={sid} in a new tab."
         )
 
     def test_open_in_joins_lab_new_tab(self):
-        """D-19: the deep link must open in a new tab (consistent with Phase-118 entry points)."""
+        """The deep link must open in a new tab."""
         source = self._get_lists_source()
         assert "new_tab=True" in source, (
-            "D-19: 'new_tab=True' not found near the Joins Lab button in web/pages/lists.py. "
-            "The button must open in a new tab (118 D-18 contract)."
+            "'new_tab=True' not found near the Joins Lab button in web/pages/lists.py. "
+            "The button must open in a new tab."
         )
 
     def test_open_in_joins_lab_tooltip(self):
-        """D-19: the button tooltip must use tr('Open in Joins Lab')."""
+        """The button tooltip must use tr('Open in Joins Lab')."""
         source = self._get_lists_source()
         assert "Open in Joins Lab" in source, (
-            "D-19: 'Open in Joins Lab' not found in web/pages/lists.py. "
+            "'Open in Joins Lab' not found in web/pages/lists.py. "
             "The button must have a tooltip with this text."
         )
 
     def test_open_in_joins_lab_aria_label(self):
-        """D-19: the button must carry aria-label='Open in Joins Lab' (icon-only accessibility)."""
+        """The button must carry aria-label='Open in Joins Lab' (icon-only accessibility)."""
         source = self._get_lists_source()
         assert 'aria-label="Open in Joins Lab"' in source or "aria-label='Open in Joins Lab'" in source, (
-            "D-19: aria-label not found for the Joins Lab button in web/pages/lists.py. "
-            "Icon-only buttons MUST carry an aria-label for accessibility (UI-SPEC §11)."
+            "aria-label not found for the Joins Lab button in web/pages/lists.py. "
+            "Icon-only buttons MUST carry an aria-label for accessibility."
         )
 
     def test_open_in_joins_lab_between_browse_and_puzzle(self):
-        """D-19: the link button must appear between menu_book (Browse) and extension (Puzzle)."""
+        """The link button must appear between menu_book (Browse) and extension (Puzzle)."""
         source = self._get_lists_source()
         # Find the positions of each icon string in the source
         browse_pos = source.find("icon='menu_book'")
@@ -2272,18 +2267,18 @@ class TestListsOpenInJoinsLabD19:
         if puzzle_pos == -1:
             puzzle_pos = source.find('icon="extension"')
 
-        assert browse_pos != -1, "D-19: menu_book (Browse) button not found in lists.py"
-        assert link_pos != -1, "D-19: link (Joins Lab) button not found in lists.py"
-        assert puzzle_pos != -1, "D-19: extension (Puzzle) button not found in lists.py"
+        assert browse_pos != -1, "menu_book (Browse) button not found in lists.py"
+        assert link_pos != -1, "link (Joins Lab) button not found in lists.py"
+        assert puzzle_pos != -1, "extension (Puzzle) button not found in lists.py"
         assert browse_pos < link_pos < puzzle_pos, (
-            f"D-19: button order wrong in lists.py — link button (pos={link_pos}) "
+            f"Button order wrong in lists.py — link button (pos={link_pos}) "
             f"must be between menu_book (pos={browse_pos}) and extension (pos={puzzle_pos}). "
-            f"Insert it BETWEEN Browse and Add-to-Puzzle per UI-SPEC §11."
+            f"Insert it BETWEEN Browse and Add-to-Puzzle."
         )
 
 
 # ===========================================================================
-# Round 4 UAT (2026-06-21) — Issue 5: Compare image prefetch warms browser cache
+# Compare image prefetch warms browser cache
 # ===========================================================================
 
 def _round4_jl_src():
@@ -2291,35 +2286,35 @@ def _round4_jl_src():
     return pathlib.Path("web/pages/joins_lab.py").read_text(encoding="utf-8")
 
 
-def test_issue5_prefetch_warms_browser_image_cache():
-    """Round-4 Issue 5 (root cause): resolving the proxy URL alone did nothing — the
+def test_prefetch_warms_browser_image_cache():
+    """Resolving the proxy URL alone did nothing — the
     candidate-pane AnchorViewer re-resolves its own URL, so the flip felt slow.  The
     prefetch must now WARM THE BROWSER CACHE by issuing `new Image().src = <url>` in
     the captured client context so the eventual <img src> is served from cache."""
     src = _round4_jl_src()
     assert "new Image()" in src, (
-        "Issue 5: _prefetch_one must warm the browser image cache via "
+        "_prefetch_one must warm the browser image cache via "
         "ui.run_javascript('... new Image(); _i.src = <url> ...') so flips are instant."
     )
     assert "run_javascript" in src, (
-        "Issue 5: the prefetch warm-up must run JS in the client to fetch the image bytes."
+        "The prefetch warm-up must run JS in the client to fetch the image bytes."
     )
     assert "_prefetch_client_ref" in src, (
-        "Issue 5: the prefetch must capture the live client (in _schedule_image_prefetch) "
+        "The prefetch must capture the live client (in _schedule_image_prefetch) "
         "so _prefetch_one can run JS from its fire-and-forget task."
     )
 
 
-def test_issue5_prefetch_captures_client_on_schedule():
-    """Round-4 Issue 5: _schedule_image_prefetch must capture ui.context.client (it
+def test_prefetch_captures_client_on_schedule():
+    """_schedule_image_prefetch must capture ui.context.client (it
     runs in the flip/click handler context) so the warm-up JS has a client to run in."""
     src = _round4_jl_src()
     # The capture happens inside _schedule_image_prefetch.
     sched_idx = src.find("def _schedule_image_prefetch")
-    assert sched_idx != -1, "Issue 5: _schedule_image_prefetch must exist."
+    assert sched_idx != -1, "_schedule_image_prefetch must exist."
     one_idx = src.find("def _open_compare", sched_idx)
     block = src[sched_idx:one_idx if one_idx != -1 else sched_idx + 2000]
     assert "_prefetch_client_ref['client'] = ui.context.client" in block, (
-        "Issue 5: _schedule_image_prefetch must capture ui.context.client into "
+        "_schedule_image_prefetch must capture ui.context.client into "
         "_prefetch_client_ref so _prefetch_one can warm the browser cache."
     )

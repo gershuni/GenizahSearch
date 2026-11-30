@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: free rotation on /browse and in Quick View (2026-11-18).
+"""Render-smoke: free rotation on /browse and in Quick View.
 
-The /browse rotation slider sat in the image toolbar and showed only from 1440px
-(2026-10-22), so a laptop or a phone had the 90° buttons alone. It now sits in the
+The /browse rotation slider sat in the image toolbar and showed only from 1440px,
+so a laptop or a phone had the 90° buttons alone. It now sits in the
 image-adjustment row behind ``tune`` at every width, runs -180..180, and the 90°
 buttons, the other slider and Reset Image all keep it showing the image's angle.
 Quick View gets the same slider. Harnesses:
@@ -86,7 +86,7 @@ def test_the_slider_sits_behind_tune_at_every_width():
 
 
 def test_the_page_shortcuts_leave_a_focused_slider_its_arrow_keys():
-    """Codex on #45: an arrow key on the rotation slider must not also turn the folio. Quasar
+    """An arrow key on the rotation slider must not also turn the folio. Quasar
     already stops the slider's arrow keydowns (measured in a browser, 2026-11-18: none reached
     a document listener); the page's shortcut handler also returns for a slider target, so the
     rule does not rest on Quasar's internals. Focus lands on the slider's inner track, hence
@@ -95,7 +95,7 @@ def test_the_page_shortcuts_leave_a_focused_slider_its_arrow_keys():
     handler = src[src.index("document.addEventListener('keydown', function(e) {"):]
     handler = handler[:handler.index('</script>')]
     # Only the arrows: + - 0 F are not the slider's, so they still zoom, reset and go full
-    # screen while a slider has focus (Codex on #45, round 2).
+    # screen while a slider has focus.
     guard = ("if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight')\n"
              "                    && e.target.closest && e.target.closest('.q-slider, [role=\"slider\"]')) return;")
     assert guard in handler.replace('\r\n', '\n')
@@ -218,7 +218,7 @@ def _qv_image(user):
 
 
 def test_quick_view_keeps_the_angle_through_its_redraws_and_resets_it_for_another_result():
-    """Codex on #45: the dialog redraws its image and slider for full screen, edit mode, a
+    """The dialog redraws its image and slider for full screen, edit mode, a
     folio or a late page count; each redraw drew them upright, dropping the reader's angle."""
     async def driver(user):
         with patch('shared.nli_circuit_breaker.is_open', return_value=False):

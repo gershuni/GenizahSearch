@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 R-01: recovery gate + scan_runs lifecycle tests.
+"""Recovery gate + scan_runs lifecycle tests.
 
 Tests:
   - test_search_returns_empty_during_recovery

@@ -10,7 +10,7 @@ and ``fetch_iiif_manifest`` answered empty whenever NLI could not answer. Now:
 * an older one is refreshed, and served marked ``stale`` when NLI fails or the
   breaker is open;
 * an error body is never stored; the cap prunes oldest first;
-* a synthetic sys_id (Phase 85 D-14) touches neither the store nor the network.
+* a synthetic sys_id touches neither the store nor the network.
 
 tests/conftest.py gives every test its own (empty) store file.
 """
@@ -350,10 +350,10 @@ def test_browse_shows_the_stale_note_and_the_web_counts_the_store():
     assert BrowsePage.__dataclass_fields__['nli_stale_from'].default is None
 
 
-# ─── Codex round 1 on #470 ────────────────────────────────────────────────────
+# ─── An empty answer with status 200 ─────────────────────────────
 
 class TestAnEmptyAnswerWithStatus200:
-    """P1: a well-formed body with nothing in it must not replace the stored copy, be
+    """A well-formed body with nothing in it must not replace the stored copy, be
     recorded as a success, or sit in the memory cache."""
 
     def test_marc_stale_row_survives_an_empty_record(self, mm, monkeypatch):

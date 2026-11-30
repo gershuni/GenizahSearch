@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-08 (Codex P0): LOCAL hits must merge AFTER _deduplicate().
+"""LOCAL hits must merge AFTER _deduplicate().
 
 Pin that:
   1. A LOCAL hit passed to _deduplicate() is dropped (dedup only passes V0.8/V0.7).
@@ -53,11 +53,11 @@ def _local_hit(uid: str = "local_uid") -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Test 1: _deduplicate drops LOCAL hits (proves why D-08 matters)
+# Test 1: _deduplicate drops LOCAL hits (proves why the merge order matters)
 # ---------------------------------------------------------------------------
 
 def test_local_hit_before_dedup_dropped():
-    """D-08 Codex P0: a LOCAL hit injected BEFORE _deduplicate() is dropped
+    """A LOCAL hit injected BEFORE _deduplicate() is dropped
     because _deduplicate() only passes V0.8/V0.7 sources through.
     This is the REGRESSION TEST proving why merging after dedup is required.
     """
@@ -80,7 +80,7 @@ def test_local_hit_before_dedup_dropped():
 # ---------------------------------------------------------------------------
 
 def test_local_hit_after_dedup_survives():
-    """D-08 Codex P0: a LOCAL hit merged AFTER _deduplicate() via _rrf_merge
+    """A LOCAL hit merged AFTER _deduplicate() via _rrf_merge
     survives in the final result list.
     """
     engine = _make_engine()
@@ -129,7 +129,7 @@ def _statement_contains_attr_call(stmt: ast.stmt, target_attr: str) -> bool:
 
 def test_local_merge_inserts_after_dedup_call_site():
     """W6: AST-asserted that LOCAL merge appears AFTER the _deduplicate(results)
-    call site in AT LEAST ONE enclosing function (D-08 Codex P0).
+    call site in AT LEAST ONE enclosing function.
     There are multiple functions that call _deduplicate; we assert that at least
     one of them has a subsequent _rrf_merge or _query_local_index call (i.e.,
     execute_search has the hook, even if _execute_line_break_search does not).
@@ -163,5 +163,5 @@ def test_local_merge_inserts_after_dedup_call_site():
     assert any_found, (
         "LOCAL merge hook not found AFTER _deduplicate(results) call site in any "
         "function — expected _rrf_merge or _query_local_index after dedup in "
-        "execute_search (D-08 Codex P0)"
+        "execute_search"
     )

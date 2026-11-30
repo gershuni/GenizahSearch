@@ -555,7 +555,7 @@ class TestSchemaCreation:
 
 
 # =============================================================================
-# Plan 46-02: PGP Batch Translation Script Tests
+# PGP Batch Translation Script Tests
 # =============================================================================
 
 
@@ -777,7 +777,7 @@ class TestCheckpointSaveLoad:
 
 
 # =============================================================================
-# Plan 46-04: Search Integration Tests (search methods + sys_id mapping)
+# Search Integration Tests (search methods + sys_id mapping)
 # =============================================================================
 
 

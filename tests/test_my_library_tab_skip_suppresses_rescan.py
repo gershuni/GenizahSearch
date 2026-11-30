@@ -1,24 +1,19 @@
 # -*- coding: utf-8 -*-
-"""Phase 97.3 R97.3-D (D-08 + D-09) — Skip suppresses same-launch auto-rescan.
+"""Skip suppresses same-launch auto-rescan.
 
 Pins the new one-shot `_skip_startup_rescan_once` flag semantics on MyLibraryTab:
 
-  - Test 1 (D-09 invariant): the attribute is initialised to False in __init__
+  - Test 1 (invariant): the attribute is initialised to False in __init__
     BEFORE the recovery-modal call path, so it always exists.
-  - Test 2 (D-09 suppression): when the flag is True at entry to
+  - Test 2 (suppression): when the flag is True at entry to
     `_auto_rescan_on_startup`, the function returns early without calling
     `_start_worker` AND clears the flag (consumed on first read).
-  - Test 3 (D-25 default unchanged): when the flag is False and folders are
+  - Test 3 (default unchanged): when the flag is False and folders are
     registered, `_auto_rescan_on_startup` fires normally and spawns a worker.
 
-These tests MUST be RED against the current (pre-D-08/D-09) code where the
-attribute does NOT exist (Test 1) and where `_auto_rescan_on_startup` does NOT
-consult the flag (Test 2). Test 3 is GREEN against current code (D-25 default)
-and stays GREEN after the fix — it is the regression guard.
-
-RED-before-fix protocol: this file is created in Task 1 expecting Tests 1 + 2
-to fail; Task 2 implements D-08 + D-09 in desktop/my_library_tab.py to flip
-them GREEN.
+Test 1 fails if the attribute does not exist and Test 2 fails if
+`_auto_rescan_on_startup` does NOT consult the flag. Test 3 is the
+regression guard for the default path.
 """
 from __future__ import annotations
 
@@ -31,10 +26,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 # PyQt6-aware fixture pattern mirroring tests/test_folder_walk_worker.py and
-# tests/test_my_library_tab_reset_guard.py (Phase 97.3-01 Task 1).
+# tests/test_my_library_tab_reset_guard.py.
 try:
     from PyQt6.QtWidgets import QApplication
     _app = QApplication.instance() or QApplication(sys.argv[:1])
@@ -75,7 +70,7 @@ def _close_tab(tab):
 
 
 def test_skip_flag_initialised_false_in_init(tmp_path, monkeypatch):
-    """D-09 invariant: `_skip_startup_rescan_once` attribute exists, False.
+    """Invariant: `_skip_startup_rescan_once` attribute exists, False.
 
     The flag must be initialised in __init__ BEFORE the recovery-modal call
     path so the attribute always exists even on init failure paths. A fresh
@@ -85,11 +80,11 @@ def test_skip_flag_initialised_false_in_init(tmp_path, monkeypatch):
     tab = _make_tab(tmp_path, monkeypatch)
     try:
         assert hasattr(tab, "_skip_startup_rescan_once"), (
-            "D-09: MyLibraryTab.__init__ must initialise _skip_startup_rescan_once "
+            "MyLibraryTab.__init__ must initialise _skip_startup_rescan_once "
             "BEFORE the recovery-modal call path so the attribute always exists."
         )
         assert tab._skip_startup_rescan_once is False, (
-            "D-09: Initial value of _skip_startup_rescan_once must be False; "
+            "Initial value of _skip_startup_rescan_once must be False; "
             f"got {tab._skip_startup_rescan_once!r}."
         )
     finally:
@@ -97,7 +92,7 @@ def test_skip_flag_initialised_false_in_init(tmp_path, monkeypatch):
 
 
 def test_auto_rescan_returns_early_when_flag_set(tmp_path, monkeypatch):
-    """D-09 suppression: flag=True -> `_auto_rescan_on_startup` returns early.
+    """Suppression: flag=True -> `_auto_rescan_on_startup` returns early.
 
     Simulates the Skip-click outcome by directly setting the flag, then calls
     `_auto_rescan_on_startup` and verifies (a) `_start_worker` was NOT invoked
@@ -120,11 +115,11 @@ def test_auto_rescan_returns_early_when_flag_set(tmp_path, monkeypatch):
         tab._auto_rescan_on_startup()
 
         assert calls == [], (
-            "D-09: _auto_rescan_on_startup must NOT call _start_worker when "
+            "_auto_rescan_on_startup must NOT call _start_worker when "
             f"_skip_startup_rescan_once is True; got calls={calls!r}."
         )
         assert tab._skip_startup_rescan_once is False, (
-            "D-09: _skip_startup_rescan_once must be CLEARED after first read "
+            "_skip_startup_rescan_once must be CLEARED after first read "
             "(one-shot semantics) so a subsequent manual Refresh fires normally."
         )
     finally:
@@ -132,10 +127,10 @@ def test_auto_rescan_returns_early_when_flag_set(tmp_path, monkeypatch):
 
 
 def test_auto_rescan_fires_normally_when_flag_unset(tmp_path, monkeypatch):
-    """D-25 default unchanged: flag=False + folders registered -> worker spawns.
+    """Default unchanged: flag=False + folders registered -> worker spawns.
 
     Verifies the no-modal path (no orphan scan_runs rows) still triggers the
-    D-25 silent auto-rescan exactly as before Phase 97.3.
+    silent auto-rescan exactly as before.
     """
     tab = _make_tab(tmp_path, monkeypatch)
     try:
@@ -149,7 +144,7 @@ def test_auto_rescan_fires_normally_when_flag_unset(tmp_path, monkeypatch):
         # Flag at default False (no Skip click)
         tab._skip_startup_rescan_once = False
 
-        # Record _start_worker calls — exactly one expected (D-25 default).
+        # Record _start_worker calls — exactly one expected (default).
         calls = []
         monkeypatch.setattr(
             tab,
@@ -160,12 +155,12 @@ def test_auto_rescan_fires_normally_when_flag_unset(tmp_path, monkeypatch):
         tab._auto_rescan_on_startup()
 
         assert len(calls) == 1, (
-            "D-25: _auto_rescan_on_startup must call _start_worker exactly once "
+            "_auto_rescan_on_startup must call _start_worker exactly once "
             f"when flag is False and folders are registered; got calls={calls!r}."
         )
-        # toast_on_complete=True is the existing D-25 contract
+        # toast_on_complete=True is the existing contract
         assert calls[0] is True, (
-            "D-25: silent auto-rescan must pass toast_on_complete=True; "
+            "silent auto-rescan must pass toast_on_complete=True; "
             f"got {calls[0]!r}."
         )
     finally:

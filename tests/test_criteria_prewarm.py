@@ -68,7 +68,7 @@ def test_after_the_warm_up_the_panel_runs_no_query(new_file, monkeypatch):
     assert meta.timeouts == [300.0]
     monkeypatch.setattr(fjms_service, 'criterion_values', _no_query)
     monkeypatch.setattr(fjms_service, '_recorded_count', _no_query)
-    # the corpus note's width query (GitHub Codex on PR 461)
+    # the corpus note's width query
     monkeypatch.setattr(svc, 'get_filter_sys_ids', _no_query)
     _panel_reads(svc, meta.corpus_sys_ids)       # the panel hands the service the callable
 
@@ -104,7 +104,7 @@ def _together(read, n=4):
 def test_readers_during_the_warm_up_share_one_build(new_file, monkeypatch, read):
     """A visitor who opens the panel while the start is still building it
     waits for that build rather than running the same corpus-wide query
-    beside it (GitHub Codex on PR 461): one query, however many ask."""
+    beside it: one query, however many ask."""
     svc = FjmsService(db_path=new_file)
     svc.catalogued_ids()                         # cached already; not what is counted
     calls = []
@@ -126,7 +126,7 @@ def test_readers_during_the_warm_up_share_one_build(new_file, monkeypatch, read)
 def test_different_features_are_built_side_by_side(new_file, monkeypatch):
     """One build at a time per feature, not for all of them: a visitor who
     opens Language while the warm-up is still counting Material does not wait
-    for Material (GitHub Codex on PR 461, round 3). The two counts must be
+    for Material. The two counts must be
     inside the query together to pass the barrier."""
     svc = FjmsService(db_path=new_file)
     barrier = threading.Barrier(2, timeout=3)

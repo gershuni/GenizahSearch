@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Static AST guard: no web/*.py calls .stop_propagation() in Python code.
 
-Origin: prod AttributeError 2026-06-12 — `web/components/visual_similarity_dialog.py:602`
+Origin: a prod AttributeError — `web/components/visual_similarity_dialog.py:602`
 registered `.on('click', lambda e: e.stop_propagation())`. NiceGUI's
 GenericEventArguments has no `stop_propagation` method, and it never could work:
 by the time the server hears about a DOM event it has ALREADY propagated in the
@@ -66,10 +66,10 @@ def test_no_python_side_stop_propagation_in_web():
 
 
 def test_fixed_sites_use_client_side_stop():
-    """Positive assertion: the four sites fixed on 2026-06-12 stop propagation
+    """Positive assertion: the four fixed sites stop propagation
     client-side via js_handler (visual_similarity_dialog x2, version_selector x2
     — the PGP menu_item link and the edition menu_item link, the latter flagged
-    by Codex review: it bubbled into select_edition without any shield).
+    for bubbling into select_edition without any shield).
     """
     vs_src = (WEB_DIR / "components" / "visual_similarity_dialog.py").read_text(
         encoding="utf-8"

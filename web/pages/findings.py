@@ -1,29 +1,28 @@
 # -*- coding: utf-8 -*-
-"""The corpus-wide "Computed Identifications" findings page (Phase 136, plan 136-16).
+"""The corpus-wide "Computed Identifications" findings page.
 
-The surface the owner described as the reason the milestone is worth shipping --
-a major new feature that gives the most room to see new findings -- and the one
+The surface that gives the most room to see new findings -- and the one
 place the caveat is given a designed home rather than being buried as fine print.
 
 WHAT THIS MODULE OWNS
 ---------------------
 The page SHELL: the header with its reserved launch-headline slot and its
 permanent caveat slot, the mode strip, the filter bar (including the "more
-matches" control ruling T made load-bearing), the result bar, a minimal result
+matches" control), the result bar, a minimal result
 row, the pager, and the four service states. The full row anatomy -- relation
 chip, novelty badge, coverage clause, side actions -- belongs to the row track
-(plans 136-17 / 136-18) and is deliberately NOT built here.
+(the findings-rows component) and is deliberately NOT built here.
 
-LAYOUT (2026-08-04, owner verdict)
+LAYOUT
 ----------------------------------
 The page was one long column: a wall of prose, then a flat unstyled stack of
-domain links, then the rest. The owner read it as a draft and pointed at
-``/catalog-browse`` as the shape it should have. It now uses that page's own
+domain links, then the rest. It read as a draft, and ``/catalog-browse`` is the
+shape it should have had. It now uses that page's own
 structure -- centred title, ONE visible line, then a LEFT COLUMN OF WHITE CARDS
 (each with the same uppercase small-caps header) beside the results region --
 and the explanatory prose that used to sit above the first control lives in a
 collapsed "how to read this page" panel. Not one word of that prose was deleted
-or reworded: every line of it is honesty-critical text under D-06a and the
+or reworded: every line of it is honesty-critical text and the
 match-framing rule, so MOVING it was the task and REWRITING it was not.
 
 No stylesheet rule was added for any of it (``web/static/common.css`` is
@@ -31,7 +30,7 @@ untouched, and two tests assert so): the cards are ``ui.card``, the columns are
 flex-basis on a wrapping row, and every existing ``.gs-discovery`` class the
 page already relied on is still on the element it was written for.
 
-OFF-LOOP DISCIPLINE (T-136-16-05)
+OFF-LOOP DISCIPLINE
 ---------------------------------
 Every read on this page is a direct ``await`` on an async wrapper that offloads
 EXACTLY ONCE internally. Three modules provide those wrappers:
@@ -57,21 +56,20 @@ dispatch spy.
 WHERE EVERY STRING COMES FROM
 -----------------------------
 ``tr()`` owns page chrome; ``shared.discovery_display_strings`` owns the claim
-vocabulary (plan 136-10 fixed that split and a test enforces it). A small number
+vocabulary (a test enforces that split). A small number
 of strings this page needs had no home in either -- the caveat, the reserved
 headline region's label, the approximate-count note, the second-bucket result-bar
 line and the disabled-filter tag. They live in ``_FINDINGS_COPY`` below, in both
 languages, and every one of them is swept through the SHARED honesty gate
-(``tests/render_smoke/discovery_honesty_gate.py``) by this plan's suite. See the
-plan summary for why they are not in ``genizah_translations.py``.
+(``tests/render_smoke/discovery_honesty_gate.py``) by this page's tests.
 
 NO GRADE FILTER
 ---------------
-D-16 was ratified on 2026-08-02: this page ships WITHOUT a relation or
+This page ships WITHOUT a relation or
 quality-grade filter control. Within the main pool one relation kind dominates
 heavily, so such a filter would restate the bucket rather than narrow it.
 Quality is the bucket; kind is the panel's own filter. (The measured split is
-recorded in `136-GATE1-DECISIONS.md` D-16 and is deliberately not quoted here:
+deliberately not quoted here:
 no figure of any kind belongs in a discovery surface module, not even in a
 docstring, because a figure in a docstring is one careless copy away from a
 surface.)
@@ -174,19 +172,19 @@ if BUCKET_MORE not in FINDINGS_BUCKETS or BUCKET_MORE == BUCKET_MAIN:
 
 # ---------------------------------------------------------------------------
 # Route + stable selectors. Every marker class below is part of this module's
-# contract with its test suite and with plan 136-18 (which fills the reserved
+# contract with its test suite and with the headline painter (which fills the reserved
 # headline slot); renaming one is a breaking change, not a refactor.
 # ---------------------------------------------------------------------------
 
 FINDINGS_ROUTE = "/computed-identifications"
 
-#: The discovery CSS block (plan 136-10) is scoped under `.gs-discovery`; the
+#: The discovery CSS block is scoped under `.gs-discovery`; the
 #: page root must carry it or none of the block applies.
 ROOT_CLASS = "gs-discovery"
 PAGE_CLASS = "gs-findings"
 
 HEAD_CLASS = "gs-findings-head"
-#: Reserved by THIS plan, filled by plan 136-18 from plan 136-22's
+#: Reserved here, filled by `_paint_headline` from the
 #: artifact-backed reader. This module writes no number into it -- see
 #: `_render_headline_slot`.
 HEADLINE_SLOT_CLASS = "gs-findings-headline"
@@ -213,7 +211,7 @@ RESULT_BAR_CLASS = "gs-findings-rbar"
 #: pool -- see `_active_filter_chips`.
 ACTIVE_FILTERS_CLASS = "gs-findings-active"
 #: The second-pool invitation strip -- a SECOND live entry point beside the
-#: results, never a replacement for the ruling-T control in the filter bar.
+#: results, never a replacement for the bucket control in the filter bar.
 POOL_INVITE_CLASS = "gs-findings-pool-invite"
 RESULTS_CLASS = "gs-findings-results"
 ROW_CLASS = "gs-findings-row"
@@ -223,7 +221,7 @@ STATE_CLASS = "gs-findings-state"
 
 # ---------------------------------------------------------------------------
 # Per-user state. Everything goes through the storage chokepoint
-# (`web/safe_storage.py`) -- never the raw per-user store (T-136-16-07).
+# (`web/safe_storage.py`) -- never the raw per-user store.
 # ---------------------------------------------------------------------------
 
 #: "Not in the cache", distinct from a cached `None` ("looked up; there is no
@@ -237,7 +235,7 @@ _STORAGE_PREFIX = "discovery_findings_"
 _KEY_UNIT = _STORAGE_PREFIX + "unit"
 _KEY_BUCKET = _STORAGE_PREFIX + "bucket"
 _KEY_SORT = _STORAGE_PREFIX + "sort"
-#: THE FOUR-STATE SELECTOR's persisted value (owner ruling, 2026-08-06). A NEW
+#: THE FOUR-STATE SELECTOR's persisted value. A NEW
 #: key, deliberately, rather than a reinterpretation of either old one: a reader
 #: returning with `novelty_only=True` and `divergence=hidden` in storage would
 #: otherwise have those read as some third thing, and a silent reinterpretation
@@ -261,7 +259,7 @@ _KEY_WORK = _STORAGE_PREFIX + "work_id"
 #: a cold load, so the label cannot be looked up from the list at render time.
 #: What is persisted is therefore the RAW RECORDED TITLE the facet item carried
 #: -- data, not a rendered string -- and it is routed through
-#: `facet_display_label` (i.e. through ruling R's curation, in the CURRENT
+#: `facet_display_label` (i.e. through the display curation, in the CURRENT
 #: language) every time it is shown. Persisting the rendered label instead
 #: would show a reader who switches language the title they picked in the
 #: other one.
@@ -279,7 +277,7 @@ _KEY_PAGE = _STORAGE_PREFIX + "page"
 # ---------------------------------------------------------------------------
 
 _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
-    # ---- the xlsx download (EXPORT-01, phase 136.2) ------------------------
+    # ---- the xlsx download ------------------------
     #
     # "Download these results" and not "Export all findings": the file carries
     # the CURRENT filters, and a label promising the corpus over a filtered view
@@ -304,7 +302,7 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
         "en": "Preparing your file. Large result sets can take a minute.",
         "he": "הקובץ בהכנה. מערך תוצאות גדול עשוי להימשך כדקה.",
     },
-    # THE WARNING BEFORE A LONG WAIT (owner report, 2026-08-21). A control that
+    # THE WARNING BEFORE A LONG WAIT. A control that
     # looks instant and then does nothing visible for a minute reads as broken;
     # a control that says how big the thing is lets a reader narrow the filters
     # first, which is the action they would actually want.
@@ -342,8 +340,7 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
     # a prohibited relation phrase inside a NEGATION, which a grep-based guard
     # cannot see. This wording states what a match IS and what it is not,
     # without reaching for any of the three prohibited words.
-    # TWO SENTENCES ADDED 2026-08-07, at the owner's request, rephrased from
-    # their draft (matches may point to a work with shared text; the candidates
+    # TWO SENTENCES (matches may point to a work with shared text; the candidates
     # for new finds and the catalogue non-correspondences came from an LLM and
     # may be inaccurate).
     #
@@ -357,12 +354,12 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
     # THE WORDING IS CONSTRAINED IN THREE WAYS, none of them stylistic:
     #
     # 1. "shares wording", not "a copy of" / "quotes" / "a witness of" -- all
-    #    three are in the honesty gate's prohibited-relation list (D-21), and
+    #    three are in the honesty gate's prohibited-relation list, and
     #    "shared text" is the relation kind's OWN neutral label.
-    # 2. "does not correspond", never "disagree" (ruling F). The catalogue is not
+    # 2. "does not correspond", never "disagree". The catalogue is not
     #    adjudicated here and neither is our match; they either correspond or
     #    they do not.
-    # 3. NO RATE WORD AND NO QUANTITY. The owner's "inaccuracies" sits one
+    # 3. NO RATE WORD AND NO QUANTITY. The word "inaccuracies" sits one
     #    morpheme from `accuracy`, which is a rate word in the gate's lexicon --
     #    and the honest thing to say is not how OFTEN a shade is wrong (we have
     #    no reader-facing number and are prohibited from publishing one) but THAT
@@ -370,8 +367,8 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
     #    for no figure.
     #
     # NO INTERNAL VOCABULARY IN THE PROSE. An earlier revision said "the two
-    # candidacy readings" / "שני ממדי המועמדות" -- owner, 2026-08-07: it reads
-    # badly, and they were right for a reason worth recording. "Candidacy" and
+    # candidacy readings" / "שני ממדי המועמדות" -- it reads
+    # badly, for a reason worth recording. "Candidacy" and
     # "axis" are this project's OWN words for the model: a reader meeting them in
     # the caveat, before any row, has nothing to attach them to. The sentence now
     # names the two markings by WHAT THEY SAY ("whether a row looks new, and
@@ -396,9 +393,9 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
             "מתאים לקטלוגים נעשה על ידי מודל שפה, ולכן ייתכנו בו טעויות."
         ),
     },
-    # H1 -- THE BETA NOTE (owner-approved wording, applied verbatim).
+    # H1 -- THE BETA NOTE (approved wording, applied verbatim).
     #
-    # Three constraints, all owner rulings, and each one is why this reads the
+    # Three constraints, and each one is why this reads the
     # way it does rather than the obvious way:
     #
     # 1. NO ENUMERATED ROADMAP. The general form was asked for explicitly; an
@@ -434,15 +431,15 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
             "נוספות לעיין בהם ולשפוט אותם."
         ),
     },
-    # The reserved launch-headline region's accessible label. Ruling U's framing
+    # The reserved launch-headline region's accessible label. The framing
     # ("what the release adds to the existing finding aids") with NO number:
     # the figures are artifact-backed and version-dependent, they are supplied
-    # by plan 136-22 and rendered by plan 136-18, and a placeholder digit here
+    # by the artifact reader and painted by the headline painter, and a placeholder digit here
     # would survive as a hardcoded launch number -- precisely the failure
-    # ruling U was issued to prevent.
+    # the no-hardcoded-figure rule exists to prevent.
     #
-    # "THE CATALOGUES WE CHECKED", not "the finding aids" (owner ruling,
-    # 2026-08-06). This is the region's SCREEN-READER label, so it was the one
+    # "THE CATALOGUES WE CHECKED", not "the finding aids".
+    # This is the region's SCREEN-READER label, so it was the one
     # place the retired jargon would have survived the visible-copy sweep -- and
     # a blind reader meeting "finding aids" while every visible card says
     # "catalogues" gets a different vocabulary for the same fact. Same scope
@@ -452,7 +449,7 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
         "en": "What this release adds to the catalogues we checked",
         "he": "מה מוסיפה מהדורה זו לקטלוגים שבדקנו",
     },
-    # Ruling U constraint 1: a silently approximate number presented as exact is
+    # A silently approximate number presented as exact is
     # worse than no number.
     "approximate_note": {
         "en": "This total is approximate.",
@@ -476,25 +473,25 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
         "en": "Showing {bucket}.",
         "he": "מוצגות {bucket}.",
     },
-    # THE RECONCILIATION LINE (ruling F, 2026-08-05). The headline reports what
+    # THE RECONCILIATION LINE. The headline reports what
     # the release CONTAINS -- every identification in the artifact, on one
     # stated basis -- and the default view shows ~23.6% fewer rows than that,
-    # because ruling F hides the catalogue-divergent ones. A reader who counts
+    # because the default view hides the catalogue-divergent ones. A reader who counts
     # would find the gap and have nothing to attribute it to.
     #
     # The headline was deliberately NOT made to track the reader's filters: a
     # corpus figure that moves when a toggle moves stops being a corpus figure,
-    # and ruling U's whole discipline is that a figure names its own basis and
+    # and the rule is that a figure names its own basis and
     # keeps it. So the OTHER number explains itself, here, beside the rows it
     # describes -- and it says so in BOTH directions, because a line that
     # appeared only while something was excluded would leave the wider view
     # unexplained and the two figures disagreeing again.
     #
     # NO FIGURE of its own. A count of what is excluded would be a third number
-    # on a fourth basis, which is the mixed-basis defect ruling U was issued
-    # over; and the exclusion is a category, which words state exactly.
+    # on a fourth basis, which is the mixed-basis defect the single-basis rule
+    # prevents; and the exclusion is a category, which words state exactly.
     #
-    # "DO NOT CORRESPOND", never "disagree" (owner ruling, 2026-08-06 -- the
+    # "DO NOT CORRESPOND", never "disagree" (the
     # same vocabulary as the selector and as `shared.discovery_display_strings`'
     # warning and row chip). These three lines had been left on the older
     # wording after the selector was renamed, so a reader filtered on "do not
@@ -512,9 +509,9 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
         "en": "Counted here: only findings that do not correspond to the catalogue.",
         "he": "נכללים כאן: רק ממצאים שאינם מתאימים לקטלוג.",
     },
-    # THE THREE STATE LABELS (owner, 2026-08-05). Each one names WHAT THIS STATE
+    # THE THREE STATE LABELS. Each one names WHAT THIS STATE
     # DOES, which is the whole correction: the control shipped with the panel's
-    # ratified `TOGGLE_DIVERGENCE` wording -- "Show findings that disagree with
+    # `TOGGLE_DIVERGENCE` wording -- "Show findings that disagree with
     # the catalogue" -- on a mechanic that is purely ADDITIVE here. On the panel
     # that string labels a disclosure that opens onto a divergent-ONLY section
     # and is exactly accurate; on this page it widened 24,480 main-pool rows to
@@ -522,10 +519,10 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
     # the disagreements got a mixed list in which they were 12% of the rows and
     # the top of the page did not change at all.
     #
-    # The panel keeps the ratified string. This page names its states.
+    # The panel keeps the string. This page names its states.
     #
     # None of the three asserts which side is right: they say only whether the
-    # disagreements are out, in, or the whole of what is counted. The ratified
+    # disagreements are out, in, or the whole of what is counted. The
     # warning still sits beside them as card prose.
     # NO `divergence_state_*` STRINGS. They labelled the three positions of the
     # cycling divergence CONTROL, which the four-state selector replaced; their
@@ -535,20 +532,20 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
     # `מחלוקות`) for a fact the selector and the row chip already state, purely
     # to keep a dead table populated. The result bar's basis line uses
     # `divergence_excluded` / `_included` / `_alone` above, which are live.
-    # -- THE FOUR-STATE SELECTOR (owner ruling + owner-authored Hebrew,
-    #    2026-08-06). ONE control replacing two, because `novelty_status` is ONE
+    # -- THE FOUR-STATE SELECTOR.
+    #    ONE control replacing two, because `novelty_status` is ONE
     #    column and the two chips were fighting over it.
     #
-    # WHY "CORRESPOND" AND NOT "DISAGREE". The owner's Hebrew is
+    # WHY "CORRESPOND" AND NOT "DISAGREE". The Hebrew is
     # `חוסר התאמה עם הקטלוג` -- literally "lack of correspondence with the
     # catalogue" -- and that is a better description than `מחלוקות`
     # ("disputes"), in a way that matters here rather than being a matter of
-    # taste: a dispute has parties and implies one of them is wrong, and ruling
-    # F's whole position is that NEITHER side is adjudicated. So the English
+    # taste: a dispute has parties and implies one of them is wrong, and
+    # the page's whole position is that NEITHER side is adjudicated. So the English
     # follows the Hebrew rather than the reverse.
     #
-    # THIS IS NOW THE WHOLE PAGE'S VOCABULARY, not just this control's (owner
-    # ruling, 2026-08-06). It was applied to the selector first and the older
+    # THIS IS NOW THE WHOLE PAGE'S VOCABULARY, not just this control's.
+    # It was applied to the selector first and the older
     # "disagree"/`חולק`/`מחלוקות` wording was left standing on the result bar's
     # basis lines, the shared warning and the row chip -- so one screen carried
     # two vocabularies for one fact, and a reader who filtered on "do not
@@ -575,7 +572,7 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
         "en": "All findings",
         "he": "כל הממצאים",
     },
-    # State 2 reuses the RATIFIED candidacy name (`novelty_strings()['toggle']`)
+    # State 2 reuses the candidacy name (`novelty_strings()['toggle']`)
     # rather than a second name for the same axis -- substituted at render time,
     # never retyped, so the two cannot drift.
     "novelty_view_divergent": {
@@ -590,7 +587,7 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
     # divergence shades are mutually exclusive values of it -- so with the
     # candidacy filter on, this axis cannot change anything. Saying so is the
     # same treatment `novelty_unit_note` already gives the other inert pair.
-    # `{candidates}` is the candidacy control's own ratified name, substituted
+    # `{candidates}` is the candidacy control's own name, substituted
     # rather than retyped.
     "divergence_candidacy_note": {
         "en": (
@@ -629,7 +626,7 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
     # it publishable at all. "The same works and the same kinds of match" is a
     # statement about WHAT IS THERE, and it is the measured shape of that pool
     # (its largest single group is same-work claims); "the evidence did not
-    # meet the main-pool rule" restates `bucket_label`'s own ratified gloss and
+    # meet the main-pool rule" restates `bucket_label`'s own gloss and
     # is a statement about EVIDENCE, never a verdict that those identifications
     # are wrong. `{bucket}` / `{main_bucket}` are filled from `bucket_name`,
     # the single definition, so neither name is retyped here.
@@ -647,15 +644,15 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
             "שם הראיות לא עמדו בכלל המאגר העיקרי."
         ),
     },
-    # THE SIZED VARIANT (owner ruling, 2026-08-05). The pool carried no number
-    # anywhere, deliberately: this design did not need one, and a figure was an
-    # owner ruling rather than a designer's choice. The owner has now ruled that
-    # it may be shown, so it is shown HERE -- on the invitation, where a reader
+    # THE SIZED VARIANT. The pool carried no number
+    # anywhere, deliberately: this design did not need one, and a figure was a
+    # deliberate choice. It may be shown, so it is shown HERE -- on the invitation,
+    # where a reader
     # decides whether to go and look -- and NOT on the bucket control, which
-    # ruling T keeps digit-free.
+    # stays digit-free.
     #
     # `{count}` IS A SIZE. What it may never become is a quality figure: the
-    # owner's assessment of that pool must not turn into a percentage, a rate,
+    # assessment of that pool must not turn into a percentage, a rate,
     # an interval or a score anywhere, and a count of what is in a pool is a
     # different kind of fact from a judgement about it. The sentence is
     # otherwise the digit-free one, verbatim, so nothing about the framing
@@ -663,7 +660,7 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
     # "findings you are missing" and never a lure.
     #
     # The figure is read from the artifact at request time
-    # (`meta.more_pool_total`) and is a LITERAL nowhere -- ruling U, enforced by
+    # (`meta.more_pool_total`) and is a LITERAL nowhere -- enforced by
     # a repository-wide scan that fails on any committed launch figure.
     "pool_invite_body_counted": {
         "en": (
@@ -695,7 +692,7 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
             "המאגר העיקרי דורש. קראו כל אחת ככיוון לבדיקה."
         ),
     },
-    # The AUTHOR and WORK selects' own placeholder (2026-08-05). `ui.select`
+    # The AUTHOR and WORK selects' own placeholder. `ui.select`
     # takes its label as a plain argument and an AST check forbids a literal
     # there, so the two strings live here beside the page's other copy rather
     # than inline. They name the ACTION ("search"), because the card header
@@ -742,8 +739,8 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
     # Why the candidacy switch is inert while the row unit is a work -- and,
     # crucially, WHAT STILL WORKS THERE.
     #
-    # Owner, 2026-08-05: within each work the manuscripts can be filtered too,
-    # to the divergent ones only. He was right, and the previous wording was over-broad in a
+    # Within each work the manuscripts can be filtered too,
+    # to the divergent ones only. The previous wording was over-broad in a
     # way that mattered. It said only "Not offered while each row is a work",
     # sitting on a card that holds TWO controls -- so it read as if the whole
     # card were dead, when in fact only ONE axis is withdrawn.
@@ -776,7 +773,7 @@ _FINDINGS_COPY: Dict[str, Dict[str, str]] = {
 
 #: Divergence mode -> the result bar's basis line.
 #:
-#: THERE IS NO LONGER A `_DIVERGENCE_STATE_KEY` (deleted 2026-08-06). It mapped
+#: THERE IS NO LONGER A `_DIVERGENCE_STATE_KEY`. It mapped
 #: each mode to a chip label for the cycling divergence CONTROL, and that control
 #: no longer exists -- the four-state selector replaced it. The table was never
 #: indexed again, only validated, so it and its three
@@ -840,7 +837,7 @@ _SORT_LABEL_KEYS: Dict[str, str] = {
 
 #: The two buckets this page OFFERS, in display order. A subset of the exported
 #: closed vocabulary: the all-bucket sentinel is deliberately not a reader
-#: choice, because ruling U constraint 1 requires ONE stated basis and a control
+#: choice, because a figure requires ONE stated basis and a control
 #: that silently unions the two pools would produce a figure the page could not
 #: name.
 _OFFERED_BUCKETS: Tuple[str, ...] = (BUCKET_MAIN, BUCKET_MORE)
@@ -853,8 +850,8 @@ _OUTAGE_STATUSES: Tuple[str, ...] = ("unavailable", "timeout", "busy")
 #: The mode strip. "All findings" is live; the other two ship visible and inert
 #: so plans 137/138 add a tab rather than a page.
 #:
-#: The badge says "Coming soon", NOT the plan number. It previously read
-#: "Phase 138" / "Phase 137" — internal planning vocabulary rendered to readers,
+#: The badge says "Coming soon", NOT a plan number: internal planning
+#: vocabulary rendered to readers,
 #: who have no way to know what a phase is or when one lands. The tab stays
 #: inert either way; only the word a reader sees changes.
 _MODES: Tuple[Tuple[str, Optional[str]], ...] = (
@@ -954,7 +951,7 @@ def read_state() -> Dict[str, Any]:
 def normalise_state(state: Dict[str, Any]) -> Dict[str, Any]:
     """Settle the axes that are not independent, IN PLACE, and return `state`.
 
-    THERE ARE NONE LEFT (owner ruling, 2026-08-06), and this function is kept as
+    THERE ARE NONE LEFT, and this function is kept as
     a no-op with its history rather than deleted, because the history is the
     argument for why nothing here should grow back.
 
@@ -964,7 +961,7 @@ def normalise_state(state: Dict[str, Any]) -> Dict[str, Any]:
     * The candidacy switch and the ROW UNIT. `_build_findings_filter` refused
       novelty on the per-work unit, so a reader who turned the switch on and then
       chose "one row per work" drove the shipped builder into an unhandled
-      `ValueError` and the results simply stopped updating (round 15, finding 1).
+      `ValueError` and the results simply stopped updating.
       GONE because the builder no longer refuses: the filter asks "does this row
       have such an identification under it", which every unit can answer.
     * The candidacy switch and the DIVERGENCE control. Both selected on
@@ -1025,7 +1022,7 @@ def _novelty_selection(state: Dict[str, Any]) -> Optional[Tuple[str, ...]]:
     assembled here: which statuses count as a candidate and which as
     non-correspondence is policy (`shared/discovery_novelty.py`), and a page that
     built its own tuple would keep matching the old policy after the policy
-    moved. Ruling F's shades reached this page as a hardcoded pair once already
+    moved. The divergence shades reached this page as a hardcoded pair once already
     and the mistake is cheap to repeat.
 
     NO UNIT CHECK ANY MORE. It used to return `None` on the per-work unit because
@@ -1045,8 +1042,8 @@ async def fetch_findings(state: Dict[str, Any],
     page-clamp path and a second Supabase read for the same list would be a
     second network round trip for an answer the caller already has.
     
-    It reaches the SQL predicate, so the COUNTS follow the hide list (owner
-    ruling, 2026-08-06): `total`, the pager and the facet counts all drop by
+    It reaches the SQL predicate, so the COUNTS follow the hide list:
+    `total`, the pager and the facet counts all drop by
     whatever was hidden, because all three are built from that one predicate.
     """
     return await get_findings_enveloped(
@@ -1055,7 +1052,7 @@ async def fetch_findings(state: Dict[str, Any],
         novelty=_novelty_selection(state),
         suppressed=suppressed,
         # ALWAYS `SHOWN` -- i.e. the divergence axis adds NO predicate. The
-        # selector now expresses ruling F's rows through `novelty` (they are
+        # selector now expresses the divergent rows through `novelty` (they are
         # shades of the same column), so leaving the old axis at its
         # hidden-by-default value would silently subtract them again and the
         # "do not correspond" view would return nothing at all.
@@ -1065,7 +1062,7 @@ async def fetch_findings(state: Dict[str, Any],
         work_id=state.get("work_id"),
         locus_from=state.get("locus_from"),
         locus_to=state.get("locus_to"),
-        # THE MANUSCRIPT AXIS (2026-08-07), read from the state like every other
+        # THE MANUSCRIPT AXIS, read from the state like every other
         # filter. NORMALLY ABSENT here: no control on this page sets `sys_id`, so
         # `state.get` returns `None` and the predicate adds nothing. It is passed
         # anyway, and that is not defensive padding --
@@ -1087,10 +1084,10 @@ async def fetch_launch_stats() -> Dict[str, Any]:
 
     `web.discovery.get_launch_stats_enveloped` is THE only supported way to
     obtain any launch figure: every number is computed from the artifact being
-    served at request time, on the single basis ruling U fixed, and carries the
+    served at request time, on the single fixed basis, and carries the
     sidecar version and audience that produced it. Not one of those numbers may
-    appear as a literal anywhere in code or in a translation, and plan 136-22
-    ships a repo-level guard that fails naming the file, the line and this
+    appear as a literal anywhere in code or in a translation, and
+    a repo-level guard fails naming the file, the line and this
     accessor.
     """
     return await get_launch_stats_enveloped()
@@ -1120,7 +1117,7 @@ def _facet_request(level: str, state: Dict[str, Any],
     return {
         "bucket": state["bucket"],
         "novelty": _novelty_selection(state),
-        # `SHOWN` for the same reason `fetch_findings` passes it: ruling F's rows
+        # `SHOWN` for the same reason `fetch_findings` passes it: the divergent rows
         # are now selected through `novelty`, so the old axis must add no
         # predicate or the facet counts would describe a narrower population than
         # the rows beside them.
@@ -1358,7 +1355,7 @@ async def create_findings_page() -> None:
     #
     # A MUTABLE HOLDER, because the ✕ handler replaces the value: after hiding a
     # row it re-reads and writes back here, so the next `refresh` filters on the
-    # new list. Without that the row the owner just hid would stay on screen.
+    # new list. Without that the row an admin just hid would stay on screen.
     #
     # NO `try` AROUND THIS. The fail-open is `suppressed_identification_ids`'s own
     # (it catches every exception and returns `()`), so a second handler here would
@@ -1390,10 +1387,10 @@ def _render_head(lang: str) -> Any:
     THE HEAD IS DELIBERATELY SHORT. It previously opened with a wall of prose:
     a caveat line, a four-line headline, a bordered disclaimer, a heading with
     three explanatory lines under it, a sources-checked line and a bucket
-    explanation, all before the first control. The owner read that as a draft
+    explanation, all before the first control. That read as a draft
     rather than a page. Everything except the caveat and the headline now lives
     one click away in `_render_howto`; NOTHING is deleted and NOTHING is
-    reworded, because every line of it is honesty-critical text under D-06a and
+    reworded, because every line of it is honesty-critical text and
     the match-framing rule. Moving it was the task. Rewriting it was not.
 
     Returns the headline region's stable empty child, which `_paint_headline`
@@ -1431,9 +1428,9 @@ def _render_howto(lang: str) -> None:
     * `rule_sentence` -- the two-bucket rule, in the one place it is worded.
 
     Collapsed is not hidden: the panel is always rendered, always in the page's
-    own head, and its title names what it holds. The alternative the owner
-    rejected was leaving all of it stacked above the first control, where -- by
-    his own account -- it read as a draft and therefore got read by nobody.
+    own head, and its title names what it holds. The rejected alternative
+    was leaving all of it stacked above the first control, where -- by
+    their own account -- it read as a draft and therefore got read by nobody.
     """
     panel = ui.expansion(copy_text("howto_title", lang), value=False)
     panel.classes(f"{HOWTO_CLASS} w-full").props("dense expand-separator")
@@ -1457,14 +1454,14 @@ def _render_howto(lang: str) -> None:
 
 
 def _render_headline_slot(lang: str):
-    """The launch-headline region: reserved by plan 136-16, PAINTED by
-    `_paint_headline` from plan 136-22's artifact-backed reader.
+    """The launch-headline region: reserved here, PAINTED by
+    `_paint_headline` from the artifact-backed reader.
 
     This function still writes NO NUMBER of any kind -- it builds the named,
     structurally-present container and its bilingual accessible label and
     returns the empty child. Every figure arrives later, from the envelope. A
     placeholder digit here would survive as a hardcoded launch number, which is
-    precisely the failure ruling U was issued to prevent.
+    precisely the failure the single-basis rule exists to prevent.
     """
     region = ui.column().classes(f"{HEADLINE_SLOT_CLASS} w-full gap-1")
     region.props(f'role=region aria-label="{copy_text("headline_slot_label", lang)}"')
@@ -1483,14 +1480,14 @@ async def _paint_headline(region: Any, lang: str, page_client: Any,
     the outage state's retry re-runs exactly this path rather than a second copy
     of it.
 
-    WHAT THIS DOES NOT CLAIM, corrected 2026-08-05 (§3.7). It used to promise
+    WHAT THIS DOES NOT CLAIM. It used to promise
     that a slow read here holds nothing else up, while the caller awaited that
     read before rendering the body at all -- the claim was the opposite of the
     code. The read is now DISPATCHED before the body and awaited after it, so
     the two corpus-scale reads overlap and the page waits for the slower of them
     rather than for their sum. That is an improvement and not isolation: the
-    pool invitation shows the second pool's size from the SAME envelope (an
-    owner ruling, 2026-08-05), so the body has a real data dependency on this
+    pool invitation shows the second pool's size from the SAME envelope,
+    so the body has a real data dependency on this
     read, and a first paint that ignored it would show a figure-less invitation
     that never gained its figure.
 
@@ -1522,7 +1519,7 @@ def _render_caveat(lang: str) -> None:
     """The permanent caveat slot -- a designed element with the gold
     inline-start rule, never fine print and never a dismissible warning.
 
-    IT NOW CARRIES AN ICON (owner report, 2026-08-06: the disclaimer was
+    IT NOW CARRIES AN ICON (the disclaimer was
     easily missed). The `caveat` class already gives it a tinted plate and a gold
     inline-start rule, and it was still being read past -- so the missing signal
     was the one thing that marks a block as an ADVISORY rather than as more prose.
@@ -1606,7 +1603,7 @@ async def _render_body(state: Dict[str, Any], lang: str, page_client: Any,
     #:
     #: A dict rather than a local, because the ✕ handler has to be able to replace
     #: it: suppressing a row calls `invalidate()` and then re-reads, and `refresh`
-    #: must see the NEW list or the row the owner just hid would stay on screen
+    #: must see the NEW list or the row an admin just hid would stay on screen
     #: until a reload -- which reads as the button not working.
     #:
     #: NOT DEFAULTED HERE. An earlier revision carried `if hidden is None: hidden
@@ -1707,7 +1704,7 @@ async def _render_body(state: Dict[str, Any], lang: str, page_client: Any,
         if _stale():
             return
         # THE ADMIN HIDE LIST, read ONCE per refresh and threaded into all three
-        # reads below (owner ruling, 2026-08-06). One read, not three: it is a
+        # reads below. One read, not three: it is a
         # Supabase round trip, it is process-cached, and the rows, the count and
         # the facet cascade must all be built from the SAME list -- a second read
         # between them could return a different one and put a count beside rows it
@@ -1720,15 +1717,15 @@ async def _render_body(state: Dict[str, Any], lang: str, page_client: Any,
         # row read serialised the whole chain again. Caught by
         # `test_the_launch_read_and_the_row_read_OVERLAP`, not by reading the diff.
         #
-        # RE-CHECKED ON EVERY REFRESH, THROUGH A CACHE PEEK THAT NEVER AWAITS
-        # (Codex review, 2026-08-07, HIGH). "Once per page" is the wrong lifetime
+        # RE-CHECKED ON EVERY REFRESH, THROUGH A CACHE PEEK THAT NEVER AWAITS.
+        # "Once per page" is the wrong lifetime
         # for a fact other people can change: a row hidden by another admin -- or by
         # this admin in a second tab -- stayed visible here for as long as the page
         # was open, through every filter change and page turn.
         #
         # AND THE OBVIOUS FIX IS WRONG. Awaiting `suppressed_identification_ids`
         # here puts a Supabase round trip on the critical path of every control the
-        # reader touches, and two guards caught it within a minute of my trying:
+        # reader touches, and two guards caught it immediately:
         # the one-dispatch-per-read probe, and
         # `test_clicking_cycles_hidden_then_shown_then_only_and_the_query_follows`,
         # whose rows stopped arriving inside its yield budget. Dispatching it
@@ -1744,18 +1741,17 @@ async def _render_body(state: Dict[str, Any], lang: str, page_client: Any,
         # case specifically. The union is belt-and-braces on the same point: this
         # holder only ever grows within a page's life.
         #
-        # AND A PEEK ALONE IS NOT ENOUGH -- the previous revision of this block
-        # claimed coherence it did not deliver, and Codex's re-review was right to
-        # reject it. The cache is warmed ONLY by a page load and by a local write,
+        # AND A PEEK ALONE IS NOT ENOUGH: it would claim coherence it cannot deliver.
+        # The cache is warmed ONLY by a page load and by a local write,
         # so on a long-open page the entry expires, the peek returns `None` forever
         # after, and the page keeps a list that can no longer change. "Within the
         # TTL the peek IS the current list" was true; "so a peek is enough" did not
         # follow.
         #
         # THE RE-WARM IS DISPATCHED AND NOT AWAITED, and it APPLIES ITSELF when it
-        # lands (re-rendering only if the list actually changed). An earlier revision
-        # left the result for "the next refresh", which Codex's third pass rightly
-        # rejected: with no further interaction there is no next refresh, so
+        # lands (re-rendering only if the list actually changed). Leaving
+        # the result for "the next refresh" would not do:
+        # with no further interaction there is no next refresh, so
         # staleness stayed unbounded rather than becoming bounded by one click. This
         # refresh still pays nothing, and convergence needs no help from the reader.
         cached = cached_suppressed_identification_ids()
@@ -1829,8 +1825,8 @@ def _render_filter_bar(state: Dict[str, Any], lang: str, refresh) -> List[Any]:
     # `_render_bucket_control`'s "IT WENT STALE".
     syncs.append(_render_bucket_control(state, lang, refresh))
     _render_facet_groups(lang)
-    # NO COVERAGE FILTER, and its absence is a decision rather than an omission
-    # (owner ruling, 2026-08-06). This bar carried a permanently-disabled
+    # NO COVERAGE FILTER, and its absence is a decision rather than an omission.
+    # This bar carried a permanently-disabled
     # coverage card on the "never silently absent" principle -- a filter that
     # vanishes is indistinguishable from one that never existed. That principle
     # is right when the axis is COMING; measurement says this one is not,
@@ -1843,8 +1839,8 @@ def _render_filter_bar(state: Dict[str, Any], lang: str, refresh) -> List[Any]:
     # >=50% coverage and 88.8% are past the floor itself.
     #
     # It also made a PROMISE. An amber "not available yet" tag on a beta surface
-    # is an enumerated roadmap item, which is exactly what the owner's beta note
-    # ruling excludes. The figure itself still renders on every row that has one
+    # is an enumerated roadmap item, which is exactly what the beta note
+    # excludes. The figure itself still renders on every row that has one
     # (`coverage_clause`), so a reader loses no fact -- only a control they
     # could never use.
     return syncs
@@ -1876,12 +1872,12 @@ def _card_header(text: str, *extra_classes: str) -> Any:
 def _render_novelty_switch(state: Dict[str, Any], lang: str, refresh):
     """THE FOUR-STATE SELECTOR -- one control where this card had two chips.
 
-    Owner ruling, 2026-08-06: three states -- by default show all, then only
+    Three states -- by default show all, then only
     the candidates for a new find, then only the divergent rows -- and then
     perhaps a fourth, divergent OR novel.
 
     WHY ONE CONTROL AND NOT TWO. `novelty_status` holds ONE value per
-    identification, and `fills_gap` (a candidate) and the two ruling-F shades are
+    identification, and `fills_gap` (a candidate) and the two divergence shades are
     three mutually exclusive values of it. Two independent controls over one
     column can therefore be driven into combinations where one of them silently
     does nothing -- which is exactly what happened: a cycling divergence chip
@@ -1893,23 +1889,23 @@ def _render_novelty_switch(state: Dict[str, Any], lang: str, refresh):
     THE FOURTH STATE IS A UNION, not an intersection, and the measurement is why:
     "divergent AND novel" is EMPTY at the leaf grain (0 of 53,581 rows -- one
     column cannot hold two values), while "divergent OR novel" is 7,381
-    main-pool rows. The owner asked for the second.
+    main-pool rows. The second is the one offered.
 
-    WORDING. The Hebrew is the owner's own (`חוסר התאמה עם הקטלוג` -- "lack of
+    WORDING. The Hebrew is the approved wording (`חוסר התאמה עם הקטלוג` -- "lack of
     correspondence with the catalogue") and the English follows it rather than
     the reverse. `מחלוקות` / "disagreements", used by the strings this replaces,
-    implies parties and implies one of them is wrong; ruling F's entire position
-    is that NEITHER side is adjudicated. The candidacy state reuses the RATIFIED
+    implies parties and implies one of them is wrong; the page's entire position
+    is that NEITHER side is adjudicated. The candidacy state reuses the
     name from `novelty_strings()` rather than a second name for the same axis.
 
-    NO COUNTS IN THE OPTIONS (owner ruling). Ruling T already forbids a count on
+    NO COUNTS IN THE OPTIONS A count is already forbidden on
     the bucket control, for the reason that applies here too: a number inside a
     filter reads as a finding. Four counting queries per render would also have
     to track every other active filter or contradict the list below them.
 
     A DROPDOWN, not a segmented row: four states with prose labels do not fit a
     chip row at phone width, and the reader sees all four at once instead of
-    discovering them by clicking. The warning stays CARD PROSE -- ruling F's
+    discovering them by clicking. The warning stays CARD PROSE -- the divergence
     control is an "explicitly warned" one, and a warning a reader must hover to
     find is not one they were given before choosing.
 
@@ -1955,7 +1951,7 @@ def _render_novelty_switch(state: Dict[str, Any], lang: str, refresh):
 
     def _sync() -> None:
         # The selector is actionable in EVERY state -- the service answers the
-        # novelty filter on all three row units as of 2026-08-06, so there is no
+        # novelty filter on all three row units, so there is no
         # unit that can withdraw it and nothing to disable. Kept as a no-op so
         # the filter bar's build contract (every card returns a re-sync) holds.
         select.value = _current_novelty_view(state)
@@ -1973,7 +1969,7 @@ def _novelty_view_options(lang: str) -> Dict[str, str]:
     """
     labels = {
         NOVELTY_VIEW_ALL: copy_text("novelty_view_all", lang),
-        # The RATIFIED candidacy name, substituted rather than retyped.
+        # The candidacy name, substituted rather than retyped.
         NOVELTY_VIEW_CANDIDATES: novelty_strings(lang)["toggle"],
         NOVELTY_VIEW_DIVERGENT: copy_text("novelty_view_divergent", lang),
         NOVELTY_VIEW_EITHER: copy_text("novelty_view_either", lang),
@@ -1996,7 +1992,7 @@ def _current_novelty_view(state: Dict[str, Any]) -> str:
 #: CSS block and `.fchip.here` has none at all -- only `.chip.here` does, which
 #: is a different class on a different element -- so before this the active
 #: bucket was announced through `aria-pressed` and through nothing a sighted
-#: reader could see. These are the ratified `.chip.here` values, applied
+#: reader could see. These are the `.chip.here` values, applied
 #: INLINE: this work adds no stylesheet rule, and every property here is
 #: side-neutral, so neither needs to flip for RTL.
 _SEGMENT_OFF = "border-radius: 4px; margin: 0;"
@@ -2007,14 +2003,14 @@ _SEGMENT_ON = (
 
 
 def _render_bucket_control(state: Dict[str, Any], lang: str, refresh):
-    """THE "more matches" control (ruling T).
+    """THE "more matches" control.
 
     A first-class, always-rendered control in the filter bar -- never inside an
     overflow menu, a `<details>`, an "advanced" disclosure or a footer link, and
     never below the results. ONE interaction switches the result set between the
     two buckets.
 
-    It carries NO count. The owner's assessment of that bucket is an impression
+    It carries NO count. Any assessment of that bucket is an impression
     over a rendered sample with no draw protocol and no blind grading; it must
     never become a percentage, a quality score or a number here or anywhere
     else. The bucket names come from the shared vocabulary, in match framing:
@@ -2022,15 +2018,15 @@ def _render_bucket_control(state: Dict[str, Any], lang: str, refresh):
     rule, never that those identifications are probably wrong.
 
     The card is a plain `q-card` and stays one: putting this control inside an
-    expansion, a menu or any other disclosure container would break ruling T,
+    expansion, a menu or any other disclosure container would break that rule,
     and a test kept in the private repository fails on the ancestor.
 
-    NAMED AND EXPLAINED (2026-08-05). Of the five sidebar cards, the two
+    NAMED AND EXPLAINED. Of the five sidebar cards, the two
     carrying the page's AXES were the only two with no header, while the three
     that merely NARROW all carried the loud uppercase one -- so the page shouted
     its narrowing tools and whispered its axes, and this axis in particular was
     two unlabelled grey pills in a header-less box. Three things changed, all of
-    them things ruling T explicitly permits: the card takes a HEADER naming the
+    them things the page's rules permit: the card takes a HEADER naming the
     axis, the two chips are joined into ONE VISUAL SEGMENT so they read as one
     control with two states rather than two unrelated buttons, and
     `rule_sentence` -- the one worded statement of what decides between the two
@@ -2040,18 +2036,18 @@ def _render_bucket_control(state: Dict[str, Any], lang: str, refresh):
     a test pins it in both places. Nothing was demoted to make room here.
 
     STILL NO COUNT, anywhere in this subtree, and no quality language: the
-    owner's assessment of the second bucket is an impression over a rendered
+    assessment of the second bucket is an impression over a rendered
     sample with no draw protocol and no blind grading. The bucket names come
     from the shared vocabulary, in match framing -- the second bucket means
     there was not enough evidence for the main-pool rule, never that those
     identifications are probably wrong.
 
-    IT WENT STALE (fixed 2026-08-05, found by two external reviewers). This
+    IT WENT STALE. This
     function returned None and the filter bar collected a re-sync callable only
     from the novelty switch -- and the bar is BUILT ONCE, so `selected` was
     evaluated at build time and never again. Clicking "more matches" switched
     the result set while the chip kept `here` on the main pool and
-    `aria-pressed="true"` stayed on the wrong control: ruling T's own control
+    `aria-pressed="true"` stayed on the wrong control: the bucket control
     visibly and accessibly contradicting the result set it had just produced,
     for sighted and screen-reader readers alike.
 
@@ -2268,7 +2264,7 @@ async def _populate_facets(
 ) -> None:
     """Fill the three facet lists from the cascade -- on EVERY refresh.
 
-    Every work-level label routes through `display_work_title` (ruling R): the
+    Every work-level label routes through `display_work_title`: the
     cascade selects the RAW recorded title at the work level, and a facet list
     that prints it directly opts out of the curation in the very control a
     reader uses to find that work.
@@ -2282,7 +2278,7 @@ async def _populate_facets(
     itself -- is unchanged.
 
     The cards themselves are never rebuilt: this clears and refills the
-    `-items` containers only, so the filter bar's structure (and the ruling-T
+    `-items` containers only, so the filter bar's structure (and the
     bucket control living beside it) is built exactly once per page.
 
     `is_stale()` is the caller's REVISION TOKEN, checked after every await here
@@ -2369,7 +2365,7 @@ def facet_display_label(level: str, item: Dict[str, Any], lang: str) -> str:
     persists on, so it stays the stored English string in both languages. Only
     what a reader sees is language-dependent.
 
-    * `work` -- ruling R's curated display title, never the raw recorded one.
+    * `work` -- the curated display title, never the raw recorded one.
     * `domain` -- the FJMS Hebrew name for a Hebrew reader, the stored English
       string otherwise, and the stored English string for any part the
       vocabulary cannot place (never a blank).
@@ -2406,11 +2402,11 @@ def _node_text(label: str, count: Any) -> str:
 
     The count is the facet envelope's own, so a number beside a domain always
     agrees with the result set that domain produces. (This is a FACET count,
-    not a claim about anything: the ruling-T prohibition is on attaching a
+    not a claim about anything: the prohibition is on attaching a
     number to the BUCKET control, and that control still carries none.)
 
-    STILL ONE STRING, and that is a decision rather than an omission (owner
-    report, 2026-08-06: the counts in the domain list did not line up).
+    STILL ONE STRING, and that is a decision rather than an omission
+    (the counts in the domain list did not line up).
 
     The report is right about the symptom -- a ragged column of counts is harder
     to scan than a flush one -- and the shared CSS block already ships the rule
@@ -2452,7 +2448,7 @@ def _facet_node(
     """One selectable facet node, with the classes the shared CSS block
     styles (`.dnode`, `.dnode.leaf`, `.here`).
 
-    THE DOMAIN LEVEL ONLY, since 2026-08-05: author and work are searchable
+    THE DOMAIN LEVEL ONLY: author and work are searchable
     selects (`_render_facet_select`), and their `work_label` bookkeeping moved
     there with them. The `level` parameter stays because the state key it
     resolves is the shared mapping, not a domain-specific constant -- but a
@@ -2470,7 +2466,7 @@ def _facet_node(
         await refresh()
 
     # `align=left` WOULD BE A PHYSICAL DIRECTION and is deliberately absent
-    # (external review, 2026-08-06). Quasar's `align` prop maps to a physical
+    #. Quasar's `align` prop maps to a physical
     # side, so a domain label in Hebrew stayed pinned to the LEFT edge of its
     # own button while the rest of the tree read right-to-left. The shared block
     # already carries the logical equivalent -- `.gs-discovery .dnode {
@@ -2590,7 +2586,7 @@ def _render_facet_select(
     THE DOMAIN FACET KEEPS ITS TREE. It is two levels with counts and a
     collapse, and it reads as navigation rather than as a lookup.
 
-    LABELS route through `facet_display_label` (ruling R): the work level's raw
+    LABELS route through `facet_display_label`: the work level's raw
     recorded title must never be printed, and this is the very control a reader
     uses to find a work. VALUES stay the stored key the service filters and
     persists on, so a work chosen in Hebrew narrows exactly what the same work
@@ -2723,7 +2719,7 @@ def _render_results(
     if items:
         _render_pool_invite(state, lang, refresh, more_pool_total)
 
-    # THE CATALOGUE TITLE (2026-08-05, coordinator-authorized addition, so a
+    # THE CATALOGUE TITLE (so a
     # reader can recognise the physical object beside its shelfmark). Resolved
     # ONCE for the whole page, never per row: `libraries.csv` has no home in
     # the discovery sidecar, and `state.meta_mgr.csv_bank` is a PLAIN DICT
@@ -2743,7 +2739,7 @@ def _render_results(
     from web.state import state as app_state
     # MEMOISED ON DEMAND, and there is no separate pre-pass. There WAS one, added
     # when this only had to serve the rows on the page; when expansion children
-    # needed titles too (2026-08-07) I added a lazy miss branch beside it and left
+    # needed titles too, a lazy miss branch was added beside it and left
     # the pre-pass in place -- and the render sweep's line gate immediately reported
     # the miss branch as never executed, because the pre-pass had already resolved
     # every key any test could ask for.
@@ -2768,7 +2764,7 @@ def _render_results(
         """The catalogue's title for `item`'s manuscript, batch first.
 
         MEMOISED ON MISS, and that is what makes this work for EXPANSION CHILDREN
-        (owner report, 2026-08-07: the "Catalogued as:" line was absent from a work
+        (the "Catalogued as:" line was absent from a work
         row's children). The batch above can only see the sys_ids on the CURRENT
         page; a child is fetched lazily, long after this closure was built, and its
         manuscript may not appear at the top level at all. A pure `dict.get` returned
@@ -2792,7 +2788,7 @@ def _render_results(
         `csv_bank` is NOT populated atomically at startup, whatever the sentence
         below once claimed: `MetadataManager.start_background_loading` spawns a
         daemon thread that inserts the ~255k rows ONE AT A TIME, so early in a
-        process every lookup misses (the owner's startup log, 2026-08-07, shows
+        process every lookup misses (a startup log shows
         four `/computed-identifications` requests served before "Loaded 255723
         records into csv_bank"). A memo that OUTLIVED the render would therefore
         pin "no catalogue title" for a reader who arrived during warm-up -- which
@@ -2855,7 +2851,7 @@ def _render_empty_state(state: Dict[str, Any], lang: str, refresh,
     this names a real (zero) result and offers the OTHER POOL, because retrying
     a query that answered correctly is not a thing to suggest. An outage that
     reads as "this corpus has no findings" silently under-reports the corpus
-    (T-136-16-04), and the converse misleads just as badly.
+   , and the converse misleads just as badly.
 
     Note that no invitation is rendered on an outage at all: the other pool is
     served by the same sidecar and is not answering either, so offering it there
@@ -2875,7 +2871,7 @@ def _render_empty_state(state: Dict[str, Any], lang: str, refresh,
 
 def _render_outage_state(status: Optional[str], lang: str, refresh) -> None:
     """`unavailable` / `timeout` / `busy` -- each a VISIBLE temporary condition
-    with a retry affordance, never an empty result (T-136-16-04).
+    with a retry affordance, never an empty result.
 
     `busy` is genuinely reachable here rather than theoretical: the corpus-wide
     query is heavy and takes a bounded-concurrency slot, so a burst degrades to
@@ -2901,7 +2897,7 @@ def _render_divergence_basis(meta: Dict[str, Any], lang: str,
 
     THE RECONCILIATION between the headline and the result bar, and the reason
     it lives here rather than in the headline: the headline reports what the
-    RELEASE contains, on the single basis ruling U fixed, and a corpus figure
+    RELEASE contains, on a single basis, and a corpus figure
     that silently tracked the reader's filters would stop being a corpus figure
     at all. So the figure that moves is the one that explains itself.
 
@@ -2922,9 +2918,9 @@ def _render_divergence_basis(meta: Dict[str, Any], lang: str,
     something it was not told. The shipped reader always supplies it, and a test
     pins that.
 
-    READ FROM `meta['divergent_included']`, NOT `meta['divergence']`
-    (2026-08-06). The old key would now report "included" on EVERY render and be
-    a lie on three of the four views: the selector expresses ruling F's rows as
+    READ FROM `meta['divergent_included']`, NOT `meta['divergence']`.
+    The old key would now report "included" on EVERY render and be
+    a lie on three of the four views: the selector expresses the catalogue-divergent rows as
     novelty shades and pins `divergence=SHOWN` unconditionally, so that key no
     longer varies with what the reader chose. The new one is derived by the
     service from the predicate it actually applied.
@@ -3102,8 +3098,7 @@ async def start_export(state: Dict[str, Any], lang: str) -> None:
     A `ui.download` is a browser navigation: nothing tells the server the bytes
     arrived and nothing tells the page either, so the old `type="ongoing"`
     notify -- which Quasar gives `timeout: 0` -- had no event that could ever
-    dismiss it and stayed on screen after the file had landed (owner report,
-    2026-08-21).
+    dismiss it and stayed on screen after the file had landed.
 
     A cookie is the one signal that crosses from a download response back to the
     document that asked for it. The token is minted here, the route sets it on
@@ -3146,7 +3141,7 @@ def _render_export_button(state: Dict[str, Any], lang: str,
 
     THIS IS THE ONE COPY/EXPORT EGRESS ON THIS SURFACE, and the render sweep
     is written to expect exactly it: `_COPY_EXPORT_APIS` was an asserted
-    ABSENCE over this module until phase 136.2, and it is now a scoped
+    ABSENCE over this module, and it is now a scoped
     inventory naming `ui.download` here. If a second egress is ever added to
     this page, that test fails -- which is the point of it.
     """
@@ -3175,7 +3170,7 @@ def _render_result_bar(
     """The count, WHICH BUCKET it covers, the "Show as" row unit, and the sort.
 
     The count is the envelope's real pre-`LIMIT` total, never `len(items)`; the
-    bar names its bucket in words in BOTH bucket states (ruling U constraint 1 --
+    bar names its bucket in words in BOTH bucket states (that is:
     one basis, stated, never a main-pool figure and an all-bucket figure summed
     into one number); and an approximate total says so, because a silently
     approximate number presented as exact is worse than no number.
@@ -3217,7 +3212,7 @@ def _render_result_bar(
 #: THE POOL IS NOT HERE, and adding it would be a design error rather than a
 #: feature: a removable chip promises a neutral "no pool" state to return to,
 #: and `_OFFERED_BUCKETS` offers exactly two buckets with no union between them
-#: (ruling U constraint 1 -- a control that silently unioned the two would
+#: (a control that silently unioned the two would
 #: produce a figure the page could not name). The pool is switched on its own
 #: always-present control, never dismissed.
 #:
@@ -3226,8 +3221,8 @@ def _render_result_bar(
 #: second display of the same state.
 #:
 #: `divergence` IS here, and it is here for the reason the pool is not: this
-#: axis HAS a neutral state to return to, and it is the ratified default. Off
-#: means "the corpus as ruling F says it renders by default"; on is a
+#: axis HAS a neutral state to return to, and it is the default. Off
+#: means "the corpus as it renders by default"; on is a
 #: deliberate opt-in the reader made and can therefore undo the same way they
 #: undo a domain. Leaving it off the bar would make it the one selection that
 #: changes ~23.6% of the corpus without appearing anywhere in "why am I looking
@@ -3273,10 +3268,10 @@ def _active_filter_chips(state: Dict[str, Any], lang: str) -> List[Tuple[str, st
     """`(axis, reader label)` for every active selection, in display order.
 
     Every label comes from vocabulary that already exists -- the candidacy
-    switch's own ratified name, and `facet_display_label`, which is the same
+    switch's own name, and `facet_display_label`, which is the same
     function the facet lists route through -- so this bar introduces no second
     name for anything and no claim vocabulary of its own. In particular the work
-    chip goes through ruling R's curation exactly as the work facet does.
+    chip goes through the display curation exactly as the work facet does.
 
     The candidacy chip is gated on the SERVICE's own axis predicate as well as
     on the flag: on a unit that does not offer the axis the flag is already
@@ -3395,31 +3390,31 @@ def _render_pool_invite(state: Dict[str, Any], lang: str, refresh,
     and switches the whole result set. What it never did was say that a second
     pool exists, what is in it, or why anyone would look.
 
-    So this is a SECOND live entry point, not a move and not a demotion. Ruling
-    T's control stays exactly where it is, first-class in the filter bar, and
+    So this is a SECOND live entry point, not a move and not a demotion. The
+    bucket control stays exactly where it is, first-class in the filter bar, and
     every ancestry and no-count assertion over it still runs. The one placement
-    ruling T names -- never below the results -- is honoured here too: this
+    the rule names -- never below the results -- is honoured here too: this
     strip is rendered between the result bar and the rows column, never after
     the rows.
 
     CREATION ORDER IS LOAD-BEARING. `_find_bucket_control` in the suite resolves
     the FIRST element whose accessible name is the second bucket's, and the
-    ruling-T ancestry assertions are made about whatever it returns. The sidebar
+    ancestry assertions are made about whatever it returns. The sidebar
     card is built in `_render_filter_bar` BEFORE the first `refresh()` paints
     this strip, so it wins. Reordering those two would silently re-point those
     assertions at an element in the results region -- where `RESULTS_CLASS` in
     the ancestor set is exactly what one of them fails on.
 
-    THE SECOND POOL'S SIZE (owner ruling, 2026-08-05). It carried no number
-    anywhere and this design deliberately did not need one; the owner has now
-    ruled that the size may be shown, and this strip -- where a reader decides
-    whether to go and look -- is where it goes. THREE things that ruling does
+    THE SECOND POOL'S SIZE. It carried no number
+    anywhere and this design deliberately did not need one;
+    the size may be shown, and this strip -- where a reader decides
+    whether to go and look -- is where it goes. THREE things this does
     NOT move, each with a test:
 
-    * the BUCKET CONTROL stays digit-free (ruling T). The figure lives here and
+    * the BUCKET CONTROL stays digit-free. The figure lives here and
       never there;
-    * it is a SIZE, not a quality figure. The prohibition on the owner's
-      assessment of that pool becoming a percentage, a rate, an interval or a
+    * it is a SIZE, not a quality figure. The prohibition on
+      any assessment of that pool becoming a percentage, a rate, an interval or a
       score is untouched and absolute; a count of what is IN a pool is a
       different kind of fact from a judgement about it;
     * the FRAMING is unchanged. The second pool means the evidence did not meet
@@ -3427,7 +3422,7 @@ def _render_pool_invite(state: Dict[str, Any], lang: str, refresh,
       "findings you are missing".
 
     `more_pool_total` arrives from the artifact through `meta.more_pool_total`
-    (ruling U: read at request time, never a literal). When it is ABSENT -- an
+    (read at request time, never a literal). When it is ABSENT -- an
     older sidecar, a launch read that failed, the render-smoke sentinel envelope
     -- this renders exactly the digit-free sentence it always did. A missing
     figure must never print as `0`, as `None`, or as a gap in a sentence.
@@ -3500,7 +3495,7 @@ def _render_sort_select(state: Dict[str, Any], refresh) -> None:
 
     Novelty is deliberately NOT among them: absence from a finding aid is not
     evidence a match is correct, and offering it as an ordering would imply
-    otherwise (D-15a / D-24).
+    otherwise.
     """
     options = {sort: tr(_SORT_LABEL_KEYS[sort]) for sort in sorted(FINDINGS_SORTS)}
 
@@ -3619,7 +3614,7 @@ async def _fetch_children(state: Dict[str, Any], item: Mapping[str, Any],
         # children drawn from an UNFILTERED predicate -- the parent's count and
         # its own rows disagreeing, which is exactly the wrongness a reader
         # cannot see and `_child_state`'s docstring promises cannot happen.
-        # Invisible until 2026-08-20 only because the parent query timed out
+        # Invisible only because the parent query timed out
         # first (the correlated locus predicate in `_build_findings_filter`), so
         # fixing that query is what made this reachable.
         #
@@ -3631,7 +3626,7 @@ async def _fetch_children(state: Dict[str, Any], item: Mapping[str, Any],
         # for a comment. Cite the function name alone, never the path.
         locus_from=child.get("locus_from"),
         locus_to=child.get("locus_to"),
-        # THE MANUSCRIPT AXIS (2026-08-07). `_child_state` pins whichever axis the
+        # THE MANUSCRIPT AXIS. `_child_state` pins whichever axis the
         # parent's unit names, so this reads the same `child` dict `work_id` does --
         # only one of the two is ever set for a given parent.
         sys_id=child.get("sys_id"),
@@ -3661,8 +3656,8 @@ def preview_url(item: Mapping[str, Any]) -> Optional[str]:
     property that matters here -- previewing a manuscript from this page must not
     overwrite wherever the reader had left `/browse`.
 
-    `page` AND `volume_ie` ARE ADDED TOGETHER OR NOT AT ALL (owner report,
-    2026-08-08). They are the two components of ONE address the service parsed
+    `page` AND `volume_ie` ARE ADDED TOGETHER OR NOT AT ALL.
+    They are the two components of ONE address the service parsed
     out of ONE page id; a folio number without its volume addresses more than one
     page in the 988 identifications that span volumes, and `/browse` would
     resolve it against whichever volume it happened to open. Requiring both is
@@ -3701,7 +3696,7 @@ def _viewer_is_admin() -> bool:
 
     Fails CLOSED (no control) on any error: an unreadable auth state must not
     render an admin affordance, and the cost of a false negative is that the
-    owner reloads the page.
+    admin reloads the page.
     """
     try:
         from web.auth_state import GlobalAuthState
@@ -3715,7 +3710,7 @@ def _rewarm_hide_list(hidden: Optional[Dict[str, Any]] = None,
                       refresh=None, page_client: Any = None) -> None:
     """Dispatch a background re-read of the admin hide list. Awaits nothing.
 
-    THE OTHER HALF OF THE PEEK (Codex re-review, 2026-08-07). `cached_ids` never
+    THE OTHER HALF OF THE PEEK. `cached_ids` never
     fetches, and the cache is warmed only by a page load and by a local write -- so
     without this, a long-open page's entry expires and its peek returns `None`
     forever after, leaving the page on a list that can no longer change. The peek
@@ -3723,8 +3718,8 @@ def _rewarm_hide_list(hidden: Optional[Dict[str, Any]] = None,
 
     NOT AWAITED BY THE REFRESH -- awaiting it would restore exactly the
     round-trip-per-interaction this design exists to avoid -- but IT APPLIES ITSELF
-    WHEN IT LANDS. An earlier revision only warmed the cache and left the result for
-    "the next refresh", which Codex's third pass correctly rejected: with no
+    WHEN IT LANDS. Only warming the cache and leaving the result for
+    "the next refresh" would not do: with no
     subsequent interaction there is no next refresh, so staleness was still
     unbounded rather than bounded by one click. The task now folds what it read into
     the page's holder and re-renders if that changed anything, so convergence needs
@@ -3740,7 +3735,7 @@ def _rewarm_hide_list(hidden: Optional[Dict[str, Any]] = None,
 
     SINGLE-FLIGHT, via the holder itself. Without a marker, every concurrent refresh
     across every open page passes the expired-cache test and dispatches its own task
-    (Codex, MEDIUM): the shared semaphore then serialises the I/O, so they queue
+   : the shared semaphore then serialises the I/O, so they queue
     rather than storm Supabase, but the task queue itself is unbounded and every one
     of them is redundant. The flag lives in `hidden` rather than at module scope
     because it is per-page state -- a global would let one page's in-flight read
@@ -3775,8 +3770,7 @@ async def _reread_hide_list(hidden: Dict[str, Any], refresh,
 
     Applying is the part that makes this converge. Warming the cache alone leaves
     the new list sitting in a dict that only a future interaction would consult, so
-    a page nobody touches again never picks it up -- the defect Codex's third pass
-    named.
+    a page nobody touches again never picks it up.
 
     THE UNION, never an assignment, for the reason the ✕ handler documents: the
     reader fails open to `()`, so assigning would un-hide every row on a failed
@@ -3809,7 +3803,7 @@ async def _reread_hide_list(hidden: Dict[str, Any], refresh,
 def _notify_suppress_failed() -> None:
     """Tell the admin the hide did NOT take effect.
 
-    A silent failure here is the worst outcome of the whole mechanism: the owner
+    A silent failure here is the worst outcome of the whole mechanism: an admin
     clicks ✕ to take an embarrassing row off a live beta, sees the page repaint,
     and reasonably concludes it is gone. It would not be. So a failed write says
     so, in the one place the person who clicked is looking.
@@ -3818,24 +3812,18 @@ def _notify_suppress_failed() -> None:
     an ACTION, not a fact about the data, and nothing on the page should change
     because a write failed.
 
-    WRAPPED IN `try`, and the wrapping was REMOVED and then RESTORED -- the round
-    trip is the useful part of this comment.
-
-    The render sweep's line gate reported the `except` as never executed, so I
-    deleted it, having convinced myself `ui.notify` cannot raise without a client
-    context. It can. Codex review, 2026-08-07, checked the installed NiceGUI (3.8.0)
-    and was right: `notify()` reads `context.client`, which reads `context.slot`,
-    which RAISES `RuntimeError` on an empty slot stack. My probe missed it because I
-    called `notify` at module scope, where a default slot exists -- not from a
-    background task, where the stack is empty and it raises. That is the exact trap
-    `reference_io_bound_safe_storage_trap` already records: `ensure_future` empties
+    WRAPPED IN `try`. The render sweep's line gate reports the `except` as never
+    executed, but `ui.notify` can raise without a client context: `notify()` reads
+    `context.client`, which reads `context.slot`, which RAISES `RuntimeError` on an
+    empty slot stack. A probe at module scope, where a default slot exists, misses
+    it; a background task, where the stack is empty, raises. `ensure_future` empties
     the slot stack, so `ui.*` RAISES there.
 
     So the failure mode is real: a hide that fails after the reader's client has
     gone away would turn a reported failure into an unhandled callback exception --
     losing the report AND adding a traceback.
 
-    THE LINE GATE WAS THE RIGHT SIGNAL AND I DREW THE WRONG CONCLUSION FROM IT. "No
+    A LINE THE GATE REPORTS AS UNPAINTED IS NOT NECESSARILY DEAD. "No
     capture paints this line" has two possible causes: the branch is dead, or the
     capture cannot produce the condition. `NON_PAINTING_EXEMPT` exists for the
     second, and its stated admissible reason is "a `return` taken when the reader's
@@ -3862,7 +3850,7 @@ def _render_row(item: Dict[str, Any], lang: str,
     """One result row, in whichever of the three shipped units the service
     produced it.
 
-    Delegated to `web/components/findings_rows.py` (plan 136-18), which owns the
+    Delegated to `web/components/findings_rows.py`, which owns the
     anatomy, the novelty badge, the coverage clause and the bucket name. The
     same component renders BOTH buckets: a second-bucket row is a first-class
     result, not a footnote, and giving it its own renderer here is how a
@@ -3914,8 +3902,8 @@ def _render_row(item: Dict[str, Any], lang: str,
                 # would repaint the row that was just hidden -- indistinguishable
                 # from a broken button.
                 #
-                # THE UNION, NOT THE RE-READ ALONE (Codex review, 2026-08-07,
-                # HIGH). `suppressed_identification_ids` FAILS OPEN to `()`, so on
+                # THE UNION, NOT THE RE-READ ALONE.
+                # `suppressed_identification_ids` FAILS OPEN to `()`, so on
                 # a Supabase blip between the write and the re-read the holder was
                 # being overwritten with an empty tuple -- un-hiding every row
                 # hidden earlier in the session, right after a click whose whole

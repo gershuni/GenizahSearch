@@ -1,11 +1,11 @@
-"""The first rows of a search with the scholarly editions, while it runs (2026-11-25).
+"""The first rows of a search with the scholarly editions, while it runs.
 
 With the editions the list is a fusion of two legs, folded: what its first result is depends on
 rows found later. The early rows must still be the start of the finished list, as they are
 without the editions -- so ``GroupedPrefix`` hands over only the results no later row can move.
 Here: against the finished list on thousands of made-up searches, at every step of each, and
 through the real engine on a small pair of indexes. The same comparison on the real indexes is
-a script of the PR's, run by hand.
+a script, run by hand.
 """
 import copy
 import gc
@@ -373,8 +373,7 @@ def test_a_stop_while_reading_ahead_leaves_no_row_out_of_its_place(shelf, eager)
 
 
 def test_a_refused_crossing_query_is_the_searchs_error_also_when_read_ahead(shelf, eager):
-    """Not a fault of the early rows, after which the search would go on without its crossings
-    (Codex review of dev PR #128)."""
+    """Not a fault of the early rows, after which the search would go on without its crossings."""
     editions = shelf.execute_search_leg(f"{WORD} {NEXT}", "responsa", 0, "editions", corpus_scope="genizah",
                                         responsa_options=dict(R))["rows"]
     asked = []
@@ -391,8 +390,7 @@ def test_a_refused_crossing_query_is_the_searchs_error_also_when_read_ahead(shel
 
 @pytest.mark.parametrize("crossings", [f"{WORD} {NEXT}", WORD], ids=["seams", "none"])
 def test_a_stop_is_met_before_the_crossings_are_read_ahead(shelf, eager, crossings):
-    """The second query cannot be stopped: the checkpoint before it holds for the preview too
-    (Codex review of dev PR #128)."""
+    """The second query cannot be stopped: the checkpoint before it holds for the preview too."""
     editions = shelf.execute_search_leg(crossings, "literal", 0, "editions", corpus_scope="genizah")["rows"]
     asked, ticks = [], []
     real = se._top_hits
@@ -436,7 +434,7 @@ def test_the_edition_rows_are_left_whole_and_only_the_first_with_their_texts(tmp
 
 @pytest.mark.parametrize("where", ["light rows", "saving"])
 def test_no_memory_for_the_handed_rows_costs_only_the_early_rows(tmp_path, monkeypatch, where):
-    # Codex review of dev PR #128: the editions leg is complete by then, its rows still to be saved.
+    # The editions leg is complete by then, its rows still to be saved.
     from shared import research_worker as rw
 
     class Full(dict):
@@ -490,7 +488,7 @@ def test_the_editions_worker_leaves_its_rows_and_the_main_one_reads_them(tmp_pat
 
 @pytest.mark.parametrize("letters, plain_max, allowed_mb, plain", [
     (10, 1000, "512", True), (4000, 1000, "512", False),
-    # What the parent takes (GENIZAH_RESEARCH_RESULT_MB) holds too (Codex review of dev PR #128):
+    # What the parent takes (GENIZAH_RESEARCH_RESULT_MB) holds too:
     # a repetitive result it would refuse plain fits it compressed, as before.
     (3 * 1024**2, 256 * 1024**2, "1", False), (3 * 1024**2, 256 * 1024**2, "4", True),
 ], ids=["plain", "compressed", "past_the_parents_limit", "within_it"])

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 R-02: atomic Tantivy rebuild tests.
+"""Atomic Tantivy rebuild tests.
 
 Tests:
   - test_write_page_doc_populates_cached_text
@@ -75,7 +75,7 @@ def test_write_page_doc_populates_cached_text(tmp_path):
     assert row["cached_text"] is not None, "cached_text should be non-NULL"
     assert row["cached_text_codec"] == "zstd"
     assert row["cached_text_uncompressed_len"] == len(text.encode("utf-8"))
-    assert row["extraction_format_version"] == 3  # 2026-05-31: bumped 2->3 (edge-gap + Mn de-space)
+    assert row["extraction_format_version"] == 3  # format 3 (edge-gap + Mn de-space)
     assert row["chunk_locator"] == chunk_locator
 
     # Verify round-trip
@@ -207,8 +207,8 @@ def test_corrupt_index_recovery_from_cached_text(tmp_path):
         searcher = indexer2._index.searcher()
         assert searcher is not None
     except RuntimeError as e:
-        # Rebuild from cached_text may fail if cached_text is NULL (pre-Phase 97 data)
-        # This is acceptable behavior per the plan
+        # Rebuild from cached_text may fail if cached_text is NULL (older data)
+        # This is acceptable behavior
         if "Reset My Library" in str(e):
             pass  # Expected when cached_text is NULL
         else:
@@ -284,7 +284,7 @@ def test_rebuild_failure_raises_does_not_silent_fresh_empty(tmp_path):
     indexer.scan_all()
     indexer.close()
 
-    # Null out all cached_text in local_pages (simulate pre-Phase 97 data)
+    # Null out all cached_text in local_pages (simulate older data)
     conn = sqlite3.connect(db_path)
     conn.execute("UPDATE local_pages SET cached_text = NULL")
     conn.commit()

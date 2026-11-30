@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Near spellings in Title mode on the real /search page (catalogue plan §4.7, PR 2b).
+"""Near spellings in Title mode on the real /search page.
 
 An address with ``mode=Title&near=1`` runs the Title search with the option, the switch
 shows in Title mode without the Automatic translations switch, its tooltip adds that the

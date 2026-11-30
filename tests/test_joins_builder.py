@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tests for create_joins_builder get_state/set_state/on_change (B1 — Phase 120-03).
+"""Tests for create_joins_builder get_state/set_state/on_change.
 
 Covers:
 1. get_state() / set_state() round-trip: lines_state, search_type, variants,
@@ -52,14 +52,14 @@ def _make_builder(allow_page_position: bool = True,
 
 
 # ---------------------------------------------------------------------------
-# TestHandleContract (B1 handle keys)
+# TestHandleContract (handle keys)
 # ---------------------------------------------------------------------------
 
 class TestHandleContract:
-    """All Phase-117/118 and Phase-120 B1 keys must be present."""
+    """All handle keys must be present."""
 
     def test_existing_handle_keys_still_present(self):
-        """All Phase-117/118 handle keys present after adding Phase-120 B1 keys."""
+        """All the original handle keys are present alongside the state keys."""
         handle = _make_builder()
         required_keys = [
             'container',
@@ -76,15 +76,15 @@ class TestHandleContract:
         for key in required_keys:
             assert key in handle, f"Required pre-existing handle key {key!r} is missing"
 
-    def test_new_b1_handle_keys_present(self):
-        """Phase-120 B1 additions (get_state, set_state, on_change) are in the handle dict."""
+    def test_new_handle_keys_present(self):
+        """The state additions (get_state, set_state, on_change) are in the handle dict."""
         handle = _make_builder()
-        assert 'get_state' in handle, "'get_state' must be in the builder handle dict (B1)"
-        assert 'set_state' in handle, "'set_state' must be in the builder handle dict (B1)"
-        assert 'on_change' in handle, "'on_change' must be in the builder handle dict (B1)"
+        assert 'get_state' in handle, "'get_state' must be in the builder handle dict"
+        assert 'set_state' in handle, "'set_state' must be in the builder handle dict"
+        assert 'on_change' in handle, "'on_change' must be in the builder handle dict"
 
-    def test_b1_handle_values_are_callable(self):
-        """Phase-120 B1 handle values are callable."""
+    def test_handle_values_are_callable(self):
+        """The state handle values are callable."""
         handle = _make_builder()
         assert callable(handle['get_state'])
         assert callable(handle['set_state'])
@@ -92,11 +92,11 @@ class TestHandleContract:
 
 
 # ---------------------------------------------------------------------------
-# TestBuilderStateRoundTrip (B1)
+# TestBuilderStateRoundTrip
 # ---------------------------------------------------------------------------
 
 class TestBuilderStateRoundTrip:
-    """get_state → set_state round-trip (B1 acceptance criteria)."""
+    """get_state → set_state round-trip."""
 
     def test_initial_get_state_has_expected_keys(self):
         """get_state() returns a dict with all expected keys."""
@@ -282,7 +282,7 @@ class TestOtherSideBuilderRoundTrip:
     """The other-side builder (show_search_type=False) also round-trips."""
 
     def test_other_side_builder_has_b1_keys(self):
-        """Other-side builder (show_search_type=False) also exposes B1 keys."""
+        """Other-side builder (show_search_type=False) also exposes the state keys."""
         handle = _make_builder(allow_page_position=True, show_search_type=False)
         assert 'get_state' in handle
         assert 'set_state' in handle
@@ -391,7 +391,7 @@ class TestSetStatePartialBlob:
         assert handle['get_search_type']() == 'responsa'
 
     def test_set_state_legacy_line_missing_words_does_not_crash(self):
-        """Regression (UAT 2026-06-21): a persisted line WITHOUT a 'words' key.
+        """Regression: a persisted line WITHOUT a 'words' key.
 
         A session restored from a pre-word-level-builder schema crashed the page
         with `KeyError: 'words'` in _render_line (via _bootstrap_anchor). set_state

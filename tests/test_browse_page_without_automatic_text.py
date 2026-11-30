@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""A page without an automatic transcription gets its reading view (owner, 2026-10-27): its text is taken as empty,
+"""A page without an automatic transcription gets its reading view: its text is taken as empty,
 so the version selector, Edit, Comment, Notes and Joins are built and an FGP or PGP edition of the page shows by the
 usual default rule. A synthetic catalogue-only record still gets none of them.
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Drift guard for sys_id extraction (2026-08-25).
+"""Drift guard for sys_id extraction.
 
 Background: ~20 sites hand-rolled ``re.search(r'(99\\d{8,})', raw_header)`` while
 4 hand-rolled the wider ``((?:99|97)\\d{8,})``. The two dialects drifted because
@@ -12,7 +12,7 @@ definition and this module is the enforcement:
     site cannot silently swap in its own compiled pattern.
   * ``TestCorpusNeverMatchesLocal`` -- the property that makes the narrowing
     safe, and the one that fails if anyone re-widens or un-anchors.
-  * ``TestLocalParsersStillAgnostic`` -- Phase 95 D-13 regression: the desktop
+  * ``TestLocalParsersStillAgnostic`` -- regression: the desktop
     parsers must KEEP accepting 97.
   * ``TestPrefixCheckScript`` -- runs scripts/check_sys_id_prefixes.py the way its
     docstring documents it, over a REAL Tantivy index. Added after a review found
@@ -167,7 +167,7 @@ class TestCorpusNeverMatchesLocal:
 
 
 class TestLocalParsersStillAgnostic:
-    """Phase 95 D-13: the desktop parsers must KEEP accepting 97."""
+    """The desktop parsers must KEEP accepting 97."""
 
     @pytest.fixture
     def mgr(self):

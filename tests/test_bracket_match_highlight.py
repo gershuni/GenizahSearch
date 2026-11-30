@@ -1,4 +1,4 @@
-"""A row whose accepted occurrence holds a bracket marks that occurrence (Codex review of PR #375).
+"""A row whose accepted occurrence holds a bracket marks that occurrence.
 
 Membership is decided on the text with its brackets out; the snippet then looks for the
 match again in the original text, where של[ו]ם is not שלום. When the original's only
@@ -100,7 +100,7 @@ def test_unstripped_span(text, start, end, want):
     assert se._strip_brackets(text[want[0]:want[1]]) == se._strip_brackets(text)[start:end]
 
 
-# --- Search-within over an Oxford part scans the stripped text (Codex review, round 7) ---
+# --- Search-within over an Oxford part scans the stripped text ---
 # The part's first match is a clean one on a page of a manuscript outside the restriction;
 # the one inside matches only with its bracket out. The scan for an in-scope match went on
 # in the original text, where it never finds ש[לו]ם, so the row was lost. Regex mode
@@ -188,7 +188,7 @@ def test_ids_only_finds_it_too(part_engine):
     assert "b1" in {r["uid"] for r in rows}
 
 
-# --- Composition marks a bracketed match whole (Codex review sweep, round 7) -------------
+# --- Composition marks a bracketed match whole -------------
 
 def test_composition_marks_a_match_found_only_with_its_bracket_out(tmp_path):
     root = tmp_path / "comp"

@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Neutral, web-free exception types for the Discovery Data Spine (Phase 134,
-DATA-06 async chokepoint).
+"""Neutral, web-free exception types for the Discovery Data Spine.
 
 Modeled 1:1 on ``shared/api_errors.py``: these types live in ``shared/`` and
 deliberately import NOTHING from the web layer or any web framework (nicegui,
@@ -18,7 +17,7 @@ class DiscoveryUnavailable(Exception):
     the sidecar is unavailable, a per-query timeout elapsed, or a heavy-query
     concurrency slot could not be acquired. Callers should render a
     "temporarily unavailable" message -- never let a traceback escape to the
-    user (T-134-failopen)."""
+    user."""
 
 
 class DiscoveryOverload(DiscoveryUnavailable):

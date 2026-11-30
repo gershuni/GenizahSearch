@@ -1,11 +1,11 @@
-"""Regressions for the two Codex findings in round 9 on PR #333 (2026-09-02).
+"""Regressions for two review findings.
 
-P2 `web/pages/browse.py` — clearing the search phrase on a MANUSCRIPT change was
+`web/pages/browse.py` — clearing the search phrase on a MANUSCRIPT change was
 not enough: paging within the same manuscript kept it, so on a structurally
 unalignable manuscript (whole-document FGP sources offered on every folio) a later
 folio could default to the edition containing the PREVIOUS folio's hit.
 
-P2 `web/api.py` — the Rosetta call caught only Timeout and ConnectionError.
+`web/api.py` — the Rosetta call caught only Timeout and ConnectionError.
 `TooManyRedirects` / `ChunkedEncodingError` (both `RequestException` subclasses)
 escaped `_fetch_nli_image_bytes`, turning a degraded image fetch into a 500.
 """
@@ -35,7 +35,7 @@ class _Page:
     def __init__(self, sys_id, p_num, volume_ie=None):
         self.sys_id = sys_id
         self.p_num = p_num
-        self.volume_ie = volume_ie      # part of the scope key since round 10
+        self.volume_ie = volume_ie      # part of the scope key
 
 
 def _load_scope_helper():
@@ -49,7 +49,7 @@ def _load_scope_helper():
     class _State:
         highlight_terms = None
         highlight_scope = None
-        volume_ie = None                # read by the helper since round 10
+        volume_ie = None                # read by the helper
 
     ns = {"state": _State}
     exec(body, ns)

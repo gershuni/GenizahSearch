@@ -1,15 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Phase 113 Plan 03 — Native crash detection + persisted consent tests.
+"""Native crash detection + persisted consent tests.
 
-Plan 03 (filled here): test_prior_crash_emitted_on_consent,
+Native crash detection (filled here): test_prior_crash_emitted_on_consent,
 test_pending_emit_after_consent, test_no_emit_without_consent,
 test_classify_all_prefixes, test_classify_unknown_maps_to_unknown_native,
 test_read_before_enable_ordering, test_native_payload_has_os_and_dump_reused.
 
-Plan 02 (retained): test_persisted_consent_populates_crash_distinct_id.
+Persisted consent (retained): test_persisted_consent_populates_crash_distinct_id.
 
-No `qtbot` parameter is used anywhere in this file (repo is pytest-qt-FREE;
-REVIEWS MEDIUM-6).
+No `qtbot` parameter is used anywhere in this file (repo is pytest-qt-FREE).
 """
 
 import pytest
@@ -38,10 +37,10 @@ def mock_index_dir(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# CRASH-07 D-02 — native crash classification (fixed enum, never raw text)
+# native crash classification (fixed enum, never raw text)
 # ---------------------------------------------------------------------------
 def test_classify_all_prefixes():
-    """CRASH-07 D-02: all _NATIVE_CRASH_LABELS prefixes map to known enum labels.
+    """All _NATIVE_CRASH_LABELS prefixes map to known enum labels.
 
     Case-insensitive prefix matching. Raw text is NEVER returned — only enum
     labels from {segmentation_fault, access_violation, abort, stack_overflow,
@@ -83,7 +82,7 @@ def test_classify_all_prefixes():
 
 
 def test_classify_unknown_maps_to_unknown_native():
-    """CRASH-07 D-02: unrecognized prefix and empty string → 'unknown_native'."""
+    """Unrecognized prefix and empty string → 'unknown_native'."""
     from desktop.telemetry import _classify_native_crash
 
     # Empty string
@@ -98,10 +97,10 @@ def test_classify_unknown_maps_to_unknown_native():
 
 
 # ---------------------------------------------------------------------------
-# CRASH-07 — prior native crash emit (consent True path)
+# prior native crash emit (consent True path)
 # ---------------------------------------------------------------------------
 def test_prior_crash_emitted_on_consent(monkeypatch, mock_index_dir):
-    """CRASH-07: prior native crash + consent True at startup → desktop_prior_crash
+    """Prior native crash + consent True at startup → desktop_prior_crash
     emitted exactly once, dump truncated (pending is memory-only).
     """
     dump = mock_index_dir / 'faulthandler_dump.txt'
@@ -133,7 +132,7 @@ def test_prior_crash_emitted_on_consent(monkeypatch, mock_index_dir):
 
 
 def test_pending_emit_after_consent(monkeypatch, mock_index_dir):
-    """CRASH-07 D-03: prior crash held pending when consent is False;
+    """Prior crash held pending when consent is False;
     emitted exactly once when set_consent(True) is called.
     """
     dump = mock_index_dir / 'faulthandler_dump.txt'
@@ -173,7 +172,7 @@ def test_pending_emit_after_consent(monkeypatch, mock_index_dir):
 
 
 def test_no_emit_without_consent(monkeypatch, mock_index_dir):
-    """CRASH-07: user never consents → prior native crash never emitted."""
+    """User never consents → prior native crash never emitted."""
     dump = mock_index_dir / 'faulthandler_dump.txt'
     dump.write_text('segmentation fault\nThread 0x0001\n')
 
@@ -198,10 +197,10 @@ def test_no_emit_without_consent(monkeypatch, mock_index_dir):
 
 
 # ---------------------------------------------------------------------------
-# CRASH-03 — faulthandler read-before-enable ordering (D-03)
+# faulthandler read-before-enable ordering
 # ---------------------------------------------------------------------------
 def test_read_before_enable_ordering(monkeypatch, mock_index_dir):
-    """CRASH-03 D-03: the previous dump is READ before faulthandler.enable() is called.
+    """The previous dump is READ before faulthandler.enable() is called.
 
     Monkeypatches faulthandler.enable to record when it was called, and writes
     a marker to the dump file. Asserts that the prior content was read BEFORE
@@ -260,10 +259,10 @@ def test_read_before_enable_ordering(monkeypatch, mock_index_dir):
 
 
 # ---------------------------------------------------------------------------
-# REVIEWS PASS2 — OS props in native payload + dump reused (memory-only pending)
+# OS props in native payload + dump reused (memory-only pending)
 # ---------------------------------------------------------------------------
 def test_native_payload_has_os_and_dump_reused(monkeypatch, mock_index_dir):
-    """REVIEWS PASS2: desktop_prior_crash payload includes os_family + os_version;
+    """desktop_prior_crash payload includes os_family + os_version;
     after _setup_faulthandler runs with a prior dump, the dump is TRUNCATED
     (STEP 3 'w' reopen) and pending is memory-only.
     """
@@ -320,10 +319,10 @@ def test_native_payload_has_os_and_dump_reused(monkeypatch, mock_index_dir):
 
 
 # ---------------------------------------------------------------------------
-# REVIEWS HIGH-3 — persisted-consent startup populates _crash_distinct_id
+# persisted-consent startup populates _crash_distinct_id
 # ---------------------------------------------------------------------------
 def test_persisted_consent_populates_crash_distinct_id(crash_telemetry_state):
-    """REVIEWS HIGH-3: _load_consent_state() sets _crash_distinct_id when enabled=True.
+    """_load_consent_state() sets _crash_distinct_id when enabled=True.
 
     Simulates a persisted-consent launch by populating the fake config with
     enabled=True + an install_id, then calling _load_consent_state().
@@ -345,7 +344,7 @@ def test_persisted_consent_populates_crash_distinct_id(crash_telemetry_state):
     # (NOT None — a crash before any set_consent() call must not emit as 'system')
     assert tel._crash_distinct_id is not None, (
         "_crash_distinct_id is None after _load_consent_state() with enabled=True — "
-        "persisted-consent users would emit crashes as 'system' (REVIEWS HIGH-3)"
+        "persisted-consent users would emit crashes as 'system'"
     )
     assert tel._crash_distinct_id == fake_install_id, (
         f"_crash_distinct_id ({tel._crash_distinct_id!r}) != install_id ({fake_install_id!r}) "

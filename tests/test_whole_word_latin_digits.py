@@ -1,4 +1,4 @@
-"""A Latin letter or a digit continues a word (Codex review of PR #375).
+"""A Latin letter or a digit continues a word.
 
 The whole-word rule of Exact, Variants and Fuzzy took only Hebrew letters as part
 of a word, so `abc def` matched inside `xabc defz` and `שלום עולם` matched

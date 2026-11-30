@@ -526,8 +526,8 @@ def get_queue():
 
 def get_editions_queue():
     """The editions leg's own worker slots (``GENIZAH_EDITIONS_WORKERS``, default 1, at most 4),
-    beside the main queue's: a search with editions runs its two legs at once (editions plan
-    §3.10, the owner's parallel worker), and the editions leg never waits behind another
+    beside the main queue's: a search with editions runs its two legs at once
+    (a parallel worker), and the editions leg never waits behind another
     visitor's search in the main queue, nor takes a slot from one. Its slots are numbered
     after the main queue's, so their workers run on other CPUs."""
     global _editions_queue
@@ -546,7 +546,7 @@ _editions_skipped = threading.local()
 def consume_editions_skipped() -> bool:
     """Whether the last search on this thread was asked to read the editions and could not (the
     editions worker failed, or its queue was full): its rows are the automatic transcriptions'
-    alone, and the results say so once (editions plan §4, PR 3). Then forget it."""
+    alone, and the results say so once. Then forget it."""
     skipped = bool(getattr(_editions_skipped, 'value', False))
     _editions_skipped.value = False
     return skipped
@@ -561,7 +561,7 @@ def _leg_arguments(arguments, leg):
     out['leg'] = leg
     if leg == 'editions':
         # The editions index's texts the choice reads ("All": the editions and, where the
-        # index holds them, the translations -- the owner, 2026-11-29; translations plan).
+        # index holds them, the translations).
         from shared.editions_search import normalize_sources, relations_for
         out['relations'] = list(relations_for(normalize_sources(arguments.get('sources'))))
     return out
@@ -650,7 +650,7 @@ class IsolatedEngine:
         an engine without the method (a test fake), or a catalogue still loading
         (the web app reads libraries.csv in the background; a worker loads its own,
         whole, so until then the worker resolves them as before). A Title search with near
-        spellings (``catalog_options``, catalogue plan §4.7) is resolved with them."""
+        spellings (``catalog_options``) is resolved with them."""
         resolve = getattr(self._engine, 'metadata_search_ids', None)
         if resolve is None:
             return None
@@ -780,7 +780,7 @@ class IsolatedEngine:
             handoff = None
             if parallel and preview is not None:
                 # Where the editions leg's worker leaves its rows for the main leg's, which
-                # shows the first grouped rows while it runs (editions plan §3.3 item 7).
+                # shows the first grouped rows while it runs.
                 handoff = tempfile.TemporaryDirectory(prefix='genizah-editions-', ignore_cleanup_errors=True)
                 payload['editions_file'] = str(Path(handoff.name) / 'editions.pkl')
 
@@ -790,7 +790,7 @@ class IsolatedEngine:
             try:
                 if parallel:
                     # The two legs of a search with editions, each in a worker of its own, at
-                    # once (editions plan §3.10): the main index in the main queue, the editions
+                    # once: the main index in the main queue, the editions
                     # index in its own. Both share the time limit and a Stop.
                     waiting = [_Waiting(queue, queue.submit(
                         {**payload, 'method': 'execute_search_leg', 'arguments': _leg_arguments(arguments, 'main')}))]
@@ -828,8 +828,7 @@ class IsolatedEngine:
                     _editions_skipped.value = True
             if any(r.get('editions_unavailable') for r in results):
                 # A worker asked to read the editions had none open: an editions-only search
-                # searched nothing, which the page says rather than "0 results" (Codex review
-                # of PR #18).
+                # searched nothing, which the page says rather than "0 results".
                 log.warning('Editions asked for, but the worker had no editions index open')
                 _editions_skipped.value = True
             for result in results:
@@ -873,8 +872,8 @@ class IsolatedEngine:
         stuck past its time limit, or a required job's failure (raised). A job that is not
         required keeps its failure in ``error``; the others' results are in ``result``.
 
-        A job that is not required never costs the required ones their answer (Codex review of
-        PR #17): at the deadline, once every required job has its result, the others still
+        A job that is not required never costs the required ones their answer:
+        at the deadline, once every required job has its result, the others still
         queued or running are stopped and given SearchBudgetExceeded as their ``error``; and a
         worker stuck past its time limit is stopped the same way when it is not required."""
         from shared.search_regex import _deadline, SearchBudgetExceeded

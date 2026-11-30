@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Startup tips (owner, 2026-10-25): one tip each time the program starts, in a
+"""Startup tips: one tip each time the program starts, in a
 thin strip under the top bars, for the features people miss.
 
-The owner wrote and approved the 55 tips (English and Hebrew; the Hebrew is
+There are 55 tips (English and Hebrew; the Hebrew is
 each English text's TRANSLATIONS entry), three more for the Manuscript
-features with v9.13.0 (2026-11-02), and three for the catalogue search and
-Title's Fuzzy search (2026-11-18), and chose: the strongest first, a tip
+features, and three for the catalogue search and
+Title's Fuzzy search. The order: the strongest first, a tip
 at every start, the strip rather than a window, and tips that need the
 letter-level index or an account shown to everyone as invitations (their
 button then builds the index or opens the login).
@@ -51,7 +51,7 @@ class Tip:
     requires: str | None = None  # 'catalog': shown only where the catalogue search is offered
 
 
-# The strongest five first (owner), then the rest in the review sheet's order.
+# The strongest five first, then the rest in the review sheet's order.
 TIPS = (
     Tip('go_to',
         "Ctrl+G opens any manuscript from anywhere: type a shelfmark or system number, or pick one of the last ten you opened.",
@@ -68,7 +68,7 @@ TIPS = (
     Tip('responsa_star',
         "In **Responsa** style, * stands for any letters inside a word: כהנ* גדו* finds both כהן גדול and כהנים גדולים.",
         show='responsa', used='responsa_search'),
-    # The catalogue search and Title's Fuzzy search (owner, 2026-11-18): right after the
+    # The catalogue search and Title's Fuzzy search: right after the
     # strongest five, as the Manuscript features were, so people who have seen the earlier
     # tips get them next. The catalogue's two only where the catalogue search is offered.
     Tip('catalog_search',
@@ -80,7 +80,7 @@ TIPS = (
     Tip('title_fuzzy',
         "In **Title** search, **Fuzzy search** finds each word anywhere in the title, in any order, and in plene or defective spelling.",
         show='title_fuzzy', used='title_fuzzy'),
-    # The Manuscript features (owner, 2026-11-02, v9.13.0): right after the
+    # The Manuscript features: right after the
     # strongest five, so people who have seen the earlier tips get them next.
     # Applying a feature in either place retires all three.
     Tip('features_search',
@@ -191,8 +191,8 @@ TIPS = (
     Tip('side_menu',
         "Prefer a menu down the side of the window? ☰ > **Move the menu to the side**.",
         show='menu', used='side_menu'),
-    # 'result_keys', not the old 'space_scroll' (owner, 2026-10-30: Space ticks
-    # now): a user who read the paging tip is shown this one.
+    # 'result_keys', not the old 'space_scroll': Space ticks
+    # now; a user who read the paging tip is shown this one.
     Tip('result_keys',
         "In the search results, Space ticks a result, Enter opens it, and Ctrl+Enter or Ctrl+B opens it in **Browse by Shelfmark**.",
         show=None, used=None),
@@ -277,7 +277,7 @@ def next_tip(seen, used, tips=TIPS):
 
 def pick_tip(seen, used, current=None, tips=TIPS):
     """(tip, new_round): the next tip not shown yet whose feature is not in use.
-    Once every such tip has been shown, a new round starts (owner, 2026-11-02:
+    Once every such tip has been shown, a new round starts (
     the tips used to stop for good): the shown ones may come again, the one on
     the strip (*current*, a key) last. (None, False) when no tip is left at all."""
     tip = next_tip(seen, used, tips)
@@ -330,7 +330,7 @@ def start_round() -> None:
 
 
 def show_all_again() -> None:
-    """Settings > Show all tips again (owner, 2026-11-02): one round of every
+    """Settings > Show all tips again: one round of every
     tip from the first, those for features already in use too, with the tips on."""
     save_app_config({TIPS_SEEN_KEY: [], TIPS_ALL_KEY: True, TIPS_OFF_KEY: False, TIPS_CLOSED_KEY: 0})
 

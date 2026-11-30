@@ -5,7 +5,7 @@ Drives web.components.filter_panel.recompute_filter_count (the live count of
 /search and /parallels) against the real FjmsService singleton pointed at a
 small 5.0.0 sidecar (no criteria tables), and at no sidecar. Also drives
 load_filter_state, which drops a saved criterion only when the open catalog
-is KNOWN to lack its data (rule 9 of docs/plans/CATALOGUE_CRITERIA_PLAN.md).
+is KNOWN to lack its data.
 """
 import asyncio
 import os

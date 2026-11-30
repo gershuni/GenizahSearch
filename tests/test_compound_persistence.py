@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Composition Search conditions: persistence and the paths that must not
-bypass them (gates G6 and G9 of docs/plans/COMPOSITION_CONDITIONS_PLAN.md).
+bypass them.
 
 Qt-free: window methods are borrowed onto stubs, as in
 tests/test_desktop_passage_gate.py.

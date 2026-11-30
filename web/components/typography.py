@@ -71,12 +71,12 @@ def render_line_numbered_html(
     show_line_numbers: bool = True,
     rtl: bool = True,
 ) -> str:
-    """Render transcription text with an RTL-aware line-number gutter (Phase 999.4).
+    """Render transcription text with an RTL-aware line-number gutter.
 
-    *rtl* False: a left-to-right text (an English translation a search hit opened on:
-    translations plan), laid out left to right with its gutter on the left.
+    *rtl* False: a left-to-right text (an English translation a search hit opened on),
+    laid out left to right with its gutter on the left.
 
-    Per D-10, a "line" is one element of `text.split('\\n')`. Blank lines
+    A "line" is one element of `text.split('\\n')`. Blank lines
     DO get a number — preserving 1-to-1 alignment with the Responsa
     `L<N>:word` search syntax in genizah_core.py:7679-7691 (parser) and
     :4970-5010 (line_constraints).
@@ -99,12 +99,12 @@ def render_line_numbered_html(
 
     The gutter is a SEPARATE grid column with `user-select: none` so a user
     drag-selecting inside the body copies the body only, NOT the line
-    numbers (D-04 invariant — tested structurally via
+    numbers (tested structurally via
     tests/test_line_numbers_web.py::test_render_line_numbered_html_copy_paste_invariant
-    and confirmed end-to-end in the Phase 999.4 Plan 01 human-verify smoke check).
+    and confirmed end-to-end by a smoke check).
 
-    Promoted from web/pages/browse.py to this shared component (Phase 117 Plan 03)
-    so the anchor pane and Phase 119 Compare can reuse it directly (ANC-03).
+    Promoted from web/pages/browse.py to this shared component
+    so the anchor pane and Compare can reuse it directly.
     No browse module globals or state dependencies — pure function.
     """
     import html as _html_module
@@ -133,7 +133,7 @@ def render_line_numbered_html(
     # If a body line wraps to multiple visual lines, the row grows in height and
     # the gutter number stays anchored to the top via `align-self: start`. The
     # body cell carries an absolute `min-height` so blank lines reserve their
-    # row height instead of collapsing to zero (D-10 visual parity with the
+    # row height instead of collapsing to zero (visual parity with the
     # Responsa `L<N>:` parser).
     if highlight_html is not None:
         # Some callers pre-convert \n to <br>; normalize for counting.

@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Phase 103 (D-10/D-11) — write_docx_result_block unit tests.
+"""write_docx_result_block unit tests.
 
 Tests pin the module-level DOCX per-result block writer in shared/docx_export.py:
 - Block layout: heading / metadata / matched-text paragraph / URL line / separator
 - LOCAL vs Genizah result dicts
-- chunk_locator verbatim (D-02, no double-prefix)
+- chunk_locator verbatim (no double-prefix)
 - p_num fallback synthesized as 'p. N'
 - Bold-red highlight runs for *-marked terms
 - RTL applied on lang='he'
@@ -69,7 +69,7 @@ def test_local_block_fields():
 
 
 def test_local_block_page_locator_verbatim():
-    """(REVIEWS LOW) chunk_locator='p. 3' must appear as-is — no 'page p. 3' double-prefix."""
+    """chunk_locator='p. 3' must appear as-is — no 'page p. 3' double-prefix."""
     from docx import Document
     from shared.docx_export import write_docx_result_block
 
@@ -78,7 +78,7 @@ def test_local_block_page_locator_verbatim():
     texts = _texts(doc)
     combined = ' '.join(texts)
     assert 'p. 3' in combined, "chunk_locator should appear verbatim in metadata line"
-    assert 'page p. 3' not in combined, "Must not double-prefix chunk_locator (D-02)"
+    assert 'page p. 3' not in combined, "Must not double-prefix chunk_locator"
 
 
 def test_local_block_page_pnum_fallback():

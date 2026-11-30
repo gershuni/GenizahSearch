@@ -1,29 +1,29 @@
 # -*- coding: utf-8 -*-
-"""BLD-03 RED stubs — per-row modifier hoist + compose() line_start/end/gap assertions.
+"""Per-row modifier hoist + compose() line_start/end/gap assertions.
 
 Two layers:
 
-Part 1 (GREEN NOW): compose() line_start/line_end/gap behavior tested directly against
+Part 1: compose() line_start/line_end/gap behavior tested directly against
 shared.joins_lab. These test existing code and pass immediately.
 
-Part 2 (RED until Plan 03): per-row text-modifier hoist via
+Part 2: per-row text-modifier hoist via
 web.components.joins_builder._apply_modifiers_to_term. Import is inside each test
-body so collection does NOT hard-fail before Plan 03 lands.
+body so collection does NOT hard-fail.
 
-Modifier rules (from PATTERNS.md §"Per-row hoist rules", desktop parity RR-13):
+Modifier rules (desktop parity):
   negation       → '-term' (single-token) or '-(term)' (slash-group)
   plene          → '%term'
   prefix         → '#term'
   suffix         → 'term#'
   wildcard_suffix → 'term*'
-  wildcard_prefix → '*term' (NOT on slash-groups — RR-13 parity)
+  wildcard_prefix → '*term' (NOT on slash-groups — desktop parity)
 """
 
 from shared.joins_lab import BuilderRow, SideQuery, compose
 
 
 # ---------------------------------------------------------------------------
-# Part 1: compose() line_start / line_end / gap behavior (GREEN NOW)
+# Part 1: compose() line_start / line_end / gap behavior
 # ---------------------------------------------------------------------------
 
 
@@ -88,7 +88,7 @@ def test_gap_zero_emitted_for_consecutive():
 
 
 # ---------------------------------------------------------------------------
-# Part 2: _apply_modifiers_to_term — RED until Plan 03
+# Part 2: _apply_modifiers_to_term
 # ---------------------------------------------------------------------------
 
 
@@ -141,7 +141,7 @@ def test_wildcard_suffix():
 
 
 def test_wildcard_prefix_not_applied_to_slash_group():
-    """wildcard_prefix is NOT applied to slash-groups (RR-13 parity).
+    """wildcard_prefix is NOT applied to slash-groups (desktop parity).
 
     'א/ב' with wildcard_prefix should NOT start with '*'.
     """

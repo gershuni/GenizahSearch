@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""The desktop picker's multiple-choice mode and "Exclude from the shelf" (shelf tree picker PR 4,
-desktop half): desktop/widgets/shelfmark_tree_picker.py (``mode='multi'``, ``SelectionStore``,
+"""The desktop picker's multiple-choice mode and "Exclude from the shelf"
+Desktop half: desktop/widgets/shelfmark_tree_picker.py (``mode='multi'``, ``SelectionStore``,
 ``pick_several_from_shelf``), desktop/dialogs_filter.py::ExcludeDialog and its host
-genizah_app.py::open_exclude_dialog, and the pending choice's place in the session file (D12).
+genizah_app.py::open_exclude_dialog, and the pending choice's place in the session file.
 
 On the fixture tree of tests/shelfmark_tree_fixture.py: a whole volume is one chip and unticking a
 shelfmark inside it lowers its count; quick ticks all count; a node's box ticks and its name opens;
@@ -80,7 +80,7 @@ def _quiet(dialog):
 
 
 def _open(svc, start=None, store=None, on_confirm=None, purpose="search_exclude", node_boxes=True, **kw):
-    # the exclusion pickers' dialog: a box on every node below the libraries (DX23)
+    # the exclusion pickers' dialog: a box on every node below the libraries
     taken = []
 
     def take(entries, label):
@@ -154,7 +154,7 @@ def test_a_whole_volume_is_one_chip_and_unticking_a_shelfmark_inside_lowers_it(s
         assert item.checkState() == Qt.CheckState.Unchecked
         assert whole.checkState() == Qt.CheckState.PartiallyChecked
         assert one not in _chosen(dialog, svc)
-        assert store.load("search_exclude").to_dict() == dialog.chosen().to_dict()    # kept at once (D12)
+        assert store.load("search_exclude").to_dict() == dialog.chosen().to_dict()    # kept at once
     finally:
         _close(dialog)
 
@@ -351,7 +351,7 @@ def _slow_resolving(dialog, seconds=0.4):
 
 @pytest.mark.parametrize("staged", [False, True])
 def test_what_is_chosen_again_while_the_host_works_stays_chosen(svc, staged):
-    # the web's rule (Codex PR #70): Clear, then the same shelfmark again, while a confirm is with
+    # the web's rule: Clear, then the same shelfmark again, while a confirm is with
     # the host -- the host took the choice it was sent, not the later one
     store = picker.SelectionStore()
     first, second = SYS["as2"][:2]
@@ -446,7 +446,7 @@ def test_save_as_a_list_goes_through_the_desktop_list_path(svc, monkeypatch):
 
 
 def test_a_list_whose_save_failed_is_not_reported_saved(svc, monkeypatch, tmp_path):
-    # Codex, PR #73: create_list and add_items_bulk ignore what save() returns; a read-only or full
+    # create_list and add_items_bulk ignore what save() returns; a read-only or full
     # profile left the list in memory only while the picker said "Saved as a list"
     from shared import lists_manager as lm
     monkeypatch.setattr(lm.ListsManager, "LISTS_FILE", str(tmp_path / "lists.pkl"))
@@ -478,7 +478,7 @@ def test_a_list_whose_save_failed_is_not_reported_saved(svc, monkeypatch, tmp_pa
 
 
 def test_a_retry_after_a_failed_save_fills_the_same_list(svc, monkeypatch, tmp_path):
-    # Codex, PR #73 round 2: the failed try's list is in memory already; a retry that made another
+    # The failed try's list is in memory already; a retry that made another
     # left two lists of one name once storage worked again
     from shared import lists_manager as lm
     monkeypatch.setattr(lm.ListsManager, "LISTS_FILE", str(tmp_path / "lists.pkl"))
@@ -519,7 +519,7 @@ def test_a_retry_after_a_failed_save_fills_the_same_list(svc, monkeypatch, tmp_p
 
 
 def test_a_retry_after_the_failed_list_was_put_in_the_trash_makes_it_again(svc, monkeypatch, tmp_path):
-    # Codex, PR #73 round 3: delete_list keeps the id (deleted_at); a retry into it hid the manuscripts
+    # delete_list keeps the id (deleted_at); a retry into it hid the manuscripts
     from shared import lists_manager as lm
     monkeypatch.setattr(lm.ListsManager, "LISTS_FILE", str(tmp_path / "lists.pkl"))
     monkeypatch.setattr(lm.Config, "INDEX_DIR", str(tmp_path))
@@ -561,7 +561,7 @@ def test_a_retry_after_the_failed_list_was_put_in_the_trash_makes_it_again(svc, 
 
 
 def test_a_failed_save_as_a_list_is_rolled_back_and_the_retry_writes_the_choice_then(svc, monkeypatch, tmp_path):
-    # Codex on a65dfe5: a failed try left its list and manuscripts in memory; a retry after the
+    # A failed try left its list and manuscripts in memory; a retry after the
     # reader changed the choice wrote the old manuscripts too
     from shared import lists_manager as lm
     monkeypatch.setattr(lm.ListsManager, "LISTS_FILE", str(tmp_path / "lists.pkl"))

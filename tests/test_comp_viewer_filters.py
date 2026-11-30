@@ -2,7 +2,7 @@
 """The Composition Manuscript Viewer follows the result-list filters (user letter, A4/A5).
 
 One rule (desktop/comp_view_filter.py) decides which manuscripts and pages the tree
-shows and which the viewer walks through. Owner decisions, 2026-09-23:
+shows and which the viewer walks through. Decisions:
   * split by filter type -- manuscript-level filters keep/drop a whole manuscript,
     the Context / MS Context text filters keep only the matching pages;
   * the viewer keeps the snapshot it opened with; its strip names the filters.
@@ -371,7 +371,7 @@ def _ctx_stub(qt, results, idx=0, summary=""):
     class _D:
         pass
 
-    # Since the high-zoom layout (2026-09-24) the category, a Filters button that
+    # In the high-zoom layout the category, a Filters button that
     # holds the summary, and "Back to results" sit in the navigation row instead
     # of a strip of their own. Parented so that isHidden() means "hidden by code".
     d = _D()
@@ -419,7 +419,7 @@ def test_uncategorized_lists_show_nothing_new(qt):
     assert mixed.btn_res_filters.toolTip() == "S"
 
 
-# ------------------------------------------------------------------ Codex #360 --------
+# ---------------------------------------------------------------------------
 
 def test_shelfmark_matches_the_visible_cell_then_page_rows():
     """The Shelfmark cell shows "(Image 3)" / "(2 matches)" / "[2v]": a filter on that
@@ -511,7 +511,7 @@ def test_back_to_results_switches_to_the_composition_tab(qt):
 
 
 def test_shelfmark_exclusion_drops_matching_page_rows_and_manuscripts():
-    """Codex #360 round 3: "does not contain Image 4" must hide the Image 4 row even
+    """The filter "does not contain Image 4" must hide the Image 4 row even
     when the manuscript's own cell ("T-S 1 (Image 1...)") passes."""
     ms = _ms("a", "x", "y")
     ms["pages"][0]["_cell"] = "Image 1"

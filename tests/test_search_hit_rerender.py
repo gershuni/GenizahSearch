@@ -1,6 +1,6 @@
 r"""Every re-render of the manuscript pane must keep the search-hit highlight.
 
-Owner UAT 2026-09-03: searched `תקום רבה דיניך` (Exact, gap 0) on
+Searching for `תקום רבה דיניך` (Exact, gap 0) on
 MS heb. g.2/27 and the reading pane showed the V0.8 text with no highlight,
 while the results-table snippet highlighted it correctly.
 
@@ -15,7 +15,7 @@ reachable, and several branches did not satisfy that:
     plain `_rd_original_text` when the versions cache was never seeded, and
     `_rd_load_versions` used to return BEFORE seeding it whenever the app had
     no `corrections_client`;
-  - `_rd_display_pgp_text` applied no highlighting at all, even though SEED-033
+  - `_rd_display_pgp_text` applied no highlighting at all, even though the pane
     deliberately prefers the source that CONTAINS the searched phrase.
 
 The fix makes both display helpers re-derive the markers from the result's own
@@ -129,7 +129,7 @@ def test_a_result_with_no_pattern_renders_plain():
 
 
 def test_pgp_edition_containing_the_phrase_is_highlighted():
-    """SEED-033 picks the source that CONTAINS the phrase; it must show it."""
+    """The pane picks the source that CONTAINS the phrase; it must show it."""
     d = _DialogHarness()
     d._rd_display_pgp_text("פירוש קדום\nתקום רבה דיניך\nוכהדרי", is_rtl=True)
     assert _is_red(d.text_ms)
@@ -198,7 +198,7 @@ def test_browse_without_a_search_pattern_renders_plain():
 
 
 def test_a_pgp_edition_note_is_not_bolded_outside_a_search():
-    """Codex P2, PR #334 round 5 -- an editorial `*note*` is source text.
+    """An editorial `*note*` is source text.
 
     9 of 7,112 PGP transcriptions carry a literal asterisk pair. Converting it
     deleted the stars and showed the word as a red hit nobody searched for.
@@ -219,7 +219,7 @@ def test_a_version_note_is_not_bolded_outside_a_search():
 
 
 def test_an_rd_edition_note_is_not_bolded_outside_a_search():
-    """The ResultDialog twin of the Browse case (Codex P2, PR #334 round 5).
+    """The ResultDialog twin of the Browse case.
 
     Opened from Browse rather than a search, so nothing inserted a marker --
     the edition's own `*note*` is source text and must reach the reader intact.

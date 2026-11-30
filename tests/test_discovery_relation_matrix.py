@@ -109,8 +109,8 @@ def test_step_3_needs_positive_knowledge_of_the_whole_footprint(footprint):
 
 
 def test_step_4_curated_arm_fires_with_no_threshold_set():
-    """The curated list is an owner ruling, not a measurement: it needs no T.
-    This is the arm that is LIVE in deploy 1 (both Yalkut works, 2026-08-12)."""
+    """The curated list is a ruling, not a measurement: it needs no T.
+    This is the arm that is LIVE in deploy 1 (both Yalkut works)."""
     row = _baseline(on_curated_quoter_list=True)
     assert render_relation(row, DEPLOY_1_PARAMETERIZATION) == (
         ids.RENDERED_RELATION_QUOTES_THIS_WORK
@@ -260,14 +260,14 @@ def test_every_input_combination_renders_a_member_of_the_frozen_vocabulary():
 
 def test_work_quotes_page_is_unreachable_in_v1():
     """Spec §1: it renders only where a validated direction signal supports it,
-    and no such signal exists. Assigning its reader strings is an owner item
-    deferred until one ships — so the surface must never be handed this token."""
+    and no such signal exists. Assigning its reader strings is deferred
+    until one ships — so the surface must never be handed this token."""
     for row in _exhaustive_rows():
         for params in _ALL_PARAMS:
             assert render_relation(row, params) != ids.RENDERED_RELATION_WORK_QUOTES_PAGE
 
 
-def test_deploy_1_is_the_owner_ruled_parameterization():
+def test_deploy_1_is_the_ratified_parameterization():
     """Steps 1, 2, 5, 6 active (unparameterized); step 3 NOT activated; step 4's
     threshold arm unset. Pinned because flipping either flag silently changes
     what every shipped asset asserts."""
@@ -344,8 +344,8 @@ def test_the_one_disputed_cell_follows_the_principle_not_the_enumeration():
     §3.2's enumeration ("members already asserting a non-direct relation keep
     their own") would keep `quotes_this_work` here; §3.2's own lead-in sentence
     ("it never out-asserts its identification") demotes it, because §3.1's
-    frozen order puts `quotes_this_work` ABOVE `shared_text`. The amendment of
-    2026-08-12 resolves it for the principle, priced at <=53 claim rows in the
+    frozen order puts `quotes_this_work` ABOVE `shared_text`. The amendment
+    resolves it for the principle, priced at <=53 claim rows in the
     panel's 150,604-row default population.
 
     This is the ONE cell where the two readings differ, so it is the one test

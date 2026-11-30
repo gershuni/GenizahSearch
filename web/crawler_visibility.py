@@ -8,7 +8,7 @@ ARCHIVE_USER_AGENT_TOKENS = (
 )
 
 # SEO-tool crawlers: no search-engine visibility value, but they walk the
-# ~255K-manuscript sitemap 24/7 (2026-07-08: SemrushBot at ~7K /browse
+# ~255K-manuscript sitemap 24/7 (SemrushBot at ~7K /browse
 # requests/day drove the web process to its cgroup MemoryHigh cap within
 # ~12h of every restart). Deliberately does NOT include Googlebot/bingbot
 # (real SEO) or ClaudeBot (negligible volume). nginx carries the same list
@@ -24,7 +24,7 @@ SEO_TOOL_USER_AGENT_TOKENS = (
     'blexbot',
     'dataforseobot',
     'serpstatbot',
-    # Not an SEO tool, but blocked for the same reason (owner decision D2, 2026-11-27):
+    # Not an SEO tool, but blocked for the same reason:
     # 278,784 requests in 14 days to 2026-11-27, ~28,855 /browse page builds in one day,
     # unknown operator, no visitors referred.
     'shapbot',
@@ -47,8 +47,8 @@ SEO_TOOL_ROBOTS_AGENTS = (
 )
 
 # The plain record page (web/record_page.py, AI traffic PR 3a) and everything under it.
-# robots.txt lets only the fetchers that act on a person's request at it (owner,
-# 2026-11-27): the sources' terms for passing their texts on have not been checked. It is
+# robots.txt lets only the fetchers that act on a person's request at it:
+# the sources' terms for passing their texts on have not been checked. It is
 # never indexed, and the archive crawlers are refused it at run time too.
 RECORD_PAGE_PATH = '/manuscript'
 

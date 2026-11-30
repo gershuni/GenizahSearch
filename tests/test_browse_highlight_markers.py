@@ -1,6 +1,6 @@
 """Regression tests for search-hit highlighting on the desktop Browse tab.
 
-Two defects, both found 2026-09-03 and both fixed here:
+Two defects, both fixed here:
 
 1. The browse render path had NO ``*...*`` -> bold conversion at all. It
    inserted the markers (``browse_render_page``) and then built the HTML with a
@@ -12,8 +12,8 @@ Two defects, both found 2026-09-03 and both fixed here:
 2. ``browse_original_page_text`` is captured from the pristine ``pd['text']``
    one line BEFORE the markers are applied, so switching the version selector
    back to V0.8 re-rendered an unmarked snapshot. That is the Browse-side twin
-   of the ResultDialog ``_rd_original_marked_text`` fix (sub-issue B,
-   2026-09-02), which was never applied here.
+   of the ResultDialog ``_rd_original_marked_text`` fix,
+   which was never applied here.
 
 Defect 2 was masked by defect 1: with no bold conversion, all that was lost on
 switch-back was the literal asterisks.
@@ -163,7 +163,7 @@ def test_stale_marked_text_degrades_to_plain_rather_than_showing_a_wrong_page(br
 
 
 def test_page_text_containing_a_literal_asterisk_keeps_its_highlight(browse):
-    """Codex P2, PR #334 -- this used to degrade to plain, losing the highlight.
+    """This used to degrade to plain, losing the highlight.
 
     mark_pattern_hits neutralizes the page's own asterisk to a space as it
     inserts markers, so the guard compares marker-stripped against
@@ -218,12 +218,12 @@ def test_every_v08_fallback_goes_through_the_accessor():
 
 
 # ---------------------------------------------------------------------------
-# Literal asterisks in the source text (Codex P2, PR #334)
+# Literal asterisks in the source text
 # ---------------------------------------------------------------------------
 #
 # `*` is the marker. A page carrying one of its own -- a copied footnote
 # marker; shared/search_engine.mark_word_highlights fixed the same thing for
-# xlsx export in Codex round 6 on PR #325 -- would otherwise pair up with an
+# xlsx export -- would otherwise pair up with an
 # inserted marker and bold the wrong span, strand a stray asterisk, or be
 # mistaken for already-marked text and never highlighted at all.
 
@@ -277,7 +277,7 @@ def test_a_page_with_a_literal_asterisk_still_gets_highlighted():
 
 
 # ---------------------------------------------------------------------------
-# Outside a search, an asterisk is the page's own (Codex P2, PR #334 round 5)
+# Outside a search, an asterisk is the page's own
 # ---------------------------------------------------------------------------
 #
 # The Browse render paths converted every `*...*` pair unconditionally, so an

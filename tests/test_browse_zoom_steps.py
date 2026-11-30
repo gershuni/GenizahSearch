@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The /browse image zoom: multiplicative steps, clamps, and client-side clicks (2026-11-03).
+"""The /browse image zoom: multiplicative steps, clamps, and client-side clicks.
 
 PostHog's 30 days to 2026-11-03 held 50 rage clicks by 19 readers on /browse's
 + button (9 by 8 on -, 4 by 3 on reset), the only real rage-click target on the
@@ -122,7 +122,7 @@ def test_the_browse_buttons_zoom_in_the_browser_and_keep_their_hooks():
     [button_out] = [line for line in zoom_out if 'ui.button' in line]
     assert ".on('click', js_handler=ZOOM_IN_JS)" in button_in and 'on_click=' not in button_in
     assert ".on('click', js_handler=ZOOM_OUT_JS)" in button_out and 'on_click=' not in button_out
-    # The keys click those buttons (the key script's action table, 2026-11-05).
+    # The keys click those buttons (the key script's action table).
     assert "else if (e.key === '+' || e.key === '=') action = 'zoom-in';" in browse
     assert "else if (e.key === '-') action = 'zoom-out';" in browse
     assert "if (action) document.querySelector('[data-action=\"' + action + '\"]')?.click();" in browse
@@ -135,7 +135,7 @@ def test_the_browse_buttons_zoom_in_the_browser_and_keep_their_hooks():
     assert "ui.on('browse_zoom', _zoom_changed)" in browse
     assert "emitEvent('browse_zoom', { scale: viewer.state.scale, seq: viewer.reportSeq || 0 })" in browse
     # Every image the page draws says which report it followed, so the viewer
-    # can tell a rebuild drawn before its latest level (Codex on #471).
+    # can tell a rebuild drawn before its latest level.
     assert browse.count('data-zoom-seq="{int(state.zoom_seq)}"') == 2
     assert 'drawnSeq < (this.reportSeq || 0)' in js
     transform = browse[browse.index('def update_image_transform'):browse.index('async def _submit_correction_now')]

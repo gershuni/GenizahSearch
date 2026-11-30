@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """What the /search box was given (shared/search_box_input.py).
 
-The shelfmarks are real zero-result text searches from PostHog ``search_executed``
-(2026-11-03). The page's wiring -- Browse for a system number, Shelfmark mode and
+The shelfmarks are real zero-result text searches from PostHog ``search_executed``.
+The page's wiring -- Browse for a system number, Shelfmark mode and
 the notice for a shelfmark, the keyboard-layout suggestion -- is
 tests/render_smoke/test_search_box_input_render_smoke.py.
 """
@@ -42,7 +42,7 @@ SHELFMARKS = ['ts 20.57', 't-s ns 307.61b', 'add 3356', 'ts k2.27', 't-s 10g4.5'
     'Westminster College Arabica I.12',
     'Evr. II A 12',
     'Gen 1.1',                 # three letters: a collection prefix or a short code, never a word
-    'Moss. IIIa,20',           # a Roman numeral with a letter after it (Codex on #476)
+    'Moss. IIIa,20',           # a Roman numeral with a letter after it
     'Moss. IVb,12',
     'Ms. Heb. 1149.5=24',      # '=' and '_' are written in catalogue shelfmarks
     'LON BL Or. 10126_2 f. 5-6',
@@ -56,7 +56,7 @@ def test_a_shelfmark_is_recognised(typed):
 @pytest.mark.parametrize('sys_id', [
     '990053835020205171',      # libraries.csv row 1
     '  990053835020205171  ',
-    '990000012345000000',      # Phase-85 synthetic
+    '990000012345000000',      # synthetic
 ])
 def test_a_corpus_system_number_is_a_sys_id_not_a_shelfmark(sys_id):
     assert search_box_input_kind(sys_id) == 'sys_id'
@@ -71,10 +71,10 @@ def test_a_corpus_system_number_is_a_sys_id_not_a_shelfmark(sys_id):
     'dcuk',                    # גבול on the English layout: a word, not a shelfmark
     'fufch anh',
     'marriage',                # an English word
-    'Psalm 23',                # a word and a number: no shelfmark shape (Codex on #469)
+    'Psalm 23',                # a word and a number: no shelfmark shape
     'chapter 2',
     'version 1',
-    'version 1.2',             # a word of four letters or more is a word, whatever follows it (round 2)
+    'version 1.2',             # a word of four letters or more is a word, whatever follows it
     'Psalm 23.1',
     'COVID19',
     'test123',

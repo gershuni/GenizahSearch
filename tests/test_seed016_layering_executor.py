@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""SEED-016 -- shared/ -> web/ layering decoupling + bounded browse executor.
+"""shared/ -> web/ layering decoupling + bounded browse executor.
 
 Two findings, two test groups:
 
-#3 (layering): shared/browse_service.py and shared/parallels_service.py must not
+Layering: shared/browse_service.py and shared/parallels_service.py must not
    import from web/ at runtime. Proven by
    (a) a SOURCE guard (AST) that no `from web.` / `import web.` appears outside
        a TYPE_CHECKING block, and
@@ -13,7 +13,7 @@ Two findings, two test groups:
        is too weak here because the imports were already late; poisoning proves
        the call path itself is decoupled.
 
-#29 (bounded executor): browse enrichment fan-out must run on a module-level
+Bounded executor: browse enrichment fan-out must run on a module-level
    NAMED, size-bounded executor with a source-concurrency cap, and one slow
    source must time out WITHOUT starving the others.
 """
@@ -164,7 +164,7 @@ def _reset_browse_executor():
 
 
 # ---------------------------------------------------------------------------
-# #3 -- SOURCE guard (AST)
+# Layering -- SOURCE guard (AST)
 # ---------------------------------------------------------------------------
 
 def test_browse_service_has_no_runtime_web_import():
@@ -173,7 +173,7 @@ def test_browse_service_has_no_runtime_web_import():
     )
     assert offenders == [], (
         'shared/browse_service.py imports web.* outside TYPE_CHECKING '
-        f'(SEED-016 #3 regression): {offenders!r}'
+        f'(layering regression): {offenders!r}'
     )
 
 
@@ -208,12 +208,12 @@ def test_parallels_service_has_no_runtime_web_import():
     )
     assert offenders == [], (
         'shared/parallels_service.py imports web.* outside TYPE_CHECKING '
-        f'(SEED-016 #3 regression): {offenders!r}'
+        f'(layering regression): {offenders!r}'
     )
 
 
 # ---------------------------------------------------------------------------
-# #3 -- BEHAVIOR: call with injected fakes while web.* is poisoned
+# Layering -- BEHAVIOR: call with injected fakes while web.* is poisoned
 # ---------------------------------------------------------------------------
 
 def test_browse_bundle_runs_with_web_poisoned(monkeypatch):
@@ -304,7 +304,7 @@ def test_parallels_group_cap_with_injected_meta():
 
 
 # ---------------------------------------------------------------------------
-# #29 -- bounded NAMED executor
+# Bounded NAMED executor
 # ---------------------------------------------------------------------------
 
 def test_browse_executor_is_named_and_bounded():
@@ -428,7 +428,7 @@ def test_browse_slow_source_times_out_without_starving_others(monkeypatch):
 
 
 def test_timed_out_source_keeps_slot_and_does_not_hang_contenders(monkeypatch):
-    """SEED-016 #29 (in-session Codex REQUEST-CHANGES) + GitHub Codex PR #297 P1.
+    """A timed-out source keeps its slot, and a waiting contender does not hang.
 
     Two properties that must coexist with BROWSE_SOURCE_CONCURRENCY = 1:
 
@@ -437,7 +437,7 @@ def test_timed_out_source_keeps_slot_and_does_not_hang_contenders(monkeypatch):
           until asyncio.wait_for cancels the await. So a contender must NOT begin
           executing its blocking body while the timed-out holder is still running.
 
-      (B) No-hang (PR #297 P1 FIX): a contender waiting for that held slot is
+      (B) No-hang: a contender waiting for that held slot is
           bounded -- once it cannot get a slot within the per-source timeout it is
           SKIPPED with an enrichment_timeout warning, rather than blocking outside
           any timeout until the hung thread returns. Browse stays responsive even
@@ -491,7 +491,7 @@ def test_timed_out_source_keeps_slot_and_does_not_hang_contenders(monkeypatch):
 
         # (B) The whole gather must resolve PROMPTLY (~per-source timeout), NOT
         # wait out the slow holder's 5s block. If the contender's slot-acquire
-        # were unbounded (the PR #297 P1 bug) this await would hang until we set
+        # were unbounded this await would hang until we set
         # slow_may_finish below.
         bundle, warnings = await asyncio.wait_for(task, timeout=2.0)
 
@@ -501,7 +501,7 @@ def test_timed_out_source_keeps_slot_and_does_not_hang_contenders(monkeypatch):
         assert not second_started.is_set(), (
             'contender ran its blocking body while the timed-out holder still held '
             'the slot -- the slot was freed on coroutine timeout instead of on real '
-            'completion (SEED-016 #29 regression)'
+            'completion (bounded-executor regression)'
         )
         return bundle, warnings
 

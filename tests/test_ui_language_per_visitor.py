@@ -119,7 +119,7 @@ def test_first_paint_direction_follows_the_browser(
 
 @pytest.mark.parametrize("page_lang", ["en", "he"])
 def test_the_toggle_switches_from_the_language_its_page_was_rendered_in(monkeypatch, wm, page_lang):
-    """Codex review of #378: the header toggle chose the next language from
+    """The header toggle chose the next language from
     get_language() at CLICK time. With per-browser defaults two open pages can
     differ, so after another visitor's render the toggle saved the language its
     page already showed and reloaded to no change."""

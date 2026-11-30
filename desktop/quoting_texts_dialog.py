@@ -1,4 +1,4 @@
-"""The "Quoting texts..." dialog (owner decision 2026-10-15): looks like the
+"""The "Quoting texts..." dialog: looks like the
 Quoted texts dialog (desktop/filter_text_dialog.py::FilterTextDialog) rather
 than the generic ConditionDialog, and reuses that dialog's Sefaria library
 browser under the name "Load from Sefaria...".

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The translations (FGP and PGP) in the website's text search (translations plan, 2026-11-29):
+"""The translations (FGP and PGP) in the website's text search:
 the Transcriptions selector's two extra choices, a translation member's label and the count
 line, the notices, the English-query prompt's routing decision, a translation's version
 selected by default, and ``info_version`` recognising one.
@@ -57,7 +57,7 @@ def test_five_choices_in_the_owners_order_with_translations():
 
 
 def test_automatic_only_label_either_way():
-    # The owner's wording applies whether or not the translations are offered.
+    # The wording applies whether or not the translations are offered.
     assert source_choices(False)['automatic'] == 'Automatic only'
     assert source_choices(True)['automatic'] == 'Automatic only'
 
@@ -178,7 +178,7 @@ def test_sources_notice_reads_the_run():
     assert sources_notice(None) is None
 
 
-# --- the empty-search choices offer (owner, 2026-11-29) -------------------------------------
+# --- the empty-search choices offer -------------------------------------
 
 from web.pages.search_editions import NO_SOURCES_MODES, other_source_choices  # noqa: E402
 
@@ -416,7 +416,7 @@ def test_an_fgp_translation_asked_for_by_version_is_selected_and_labeled():
 
 def test_info_version_matches_what_the_selector_reports_for_a_pgp_translation():
     """browse_editions.info_version, fed the selector's own report, resolves to the same
-    version the link asked for -- the gap the owner flagged (decision 6)."""
+    version the link asked for."""
     from web.pages.browse_editions import info_version
     src = _pgp_translation(42, 'English', 'M. Gil')
     info, _label = _apply_default([src], 'pgp:42')
@@ -595,8 +595,8 @@ def _notice_labels(user):
 
 @pytest.mark.usefixtures('server')
 def test_a_narrowed_empty_search_offers_the_other_choices(server, monkeypatch):  # noqa: F811
-    """A text search run with a Transcriptions choice other than All that finds nothing (the
-    owner, 2026-11-29): the notice names it, then offers every other choice (All first), each a
+    """A text search run with a Transcriptions choice other than All that finds nothing:
+    the notice names it, then offers every other choice (All first), each a
     link that re-runs the same search with it -- as the sources notice's own "Search all
     transcriptions" button does."""
     from nicegui import ui
@@ -635,9 +635,9 @@ def test_a_narrowed_empty_search_offers_the_other_choices(server, monkeypatch): 
 
 @pytest.mark.usefixtures('server')
 def test_the_choices_offer_and_the_catalogue_link_share_one_notice(server, monkeypatch):  # noqa: F811
-    """The existing catalogue offer (decision/catalogue plan §4.4) still runs too: the choices
+    """The existing catalogue offer still runs too: the choices
     line, then its own link once the count arrives, on the same notice -- no repeated "no
-    matches" intro (owner, 2026-11-29)."""
+    matches" intro."""
     from nicegui import ui
 
     import shared.catalog_text_service as catalog_text_service
@@ -674,7 +674,7 @@ def test_the_choices_offer_and_the_catalogue_link_share_one_notice(server, monke
 @pytest.mark.usefixtures('server')
 def test_with_the_choice_all_the_catalogue_offer_alone_is_unchanged(server, monkeypatch):  # noqa: F811
     """The selector left on All: no choices line, the catalogue offer runs exactly as it did
-    before this feature (owner, 2026-11-29)."""
+    before this feature."""
     import shared.catalog_text_service as catalog_text_service
     import web.pages.search as search_page
     from shared.catalog_text_service import CatalogResult

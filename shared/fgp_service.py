@@ -20,7 +20,7 @@ Thread-safe: uses per-thread SQLite connections via ``ThreadLocalConnection`` so
 concurrent NiceGUI ``run.io_bound()`` calls each get their own connection.
 
 ------------------------------------------------------------------------------
-SCHEMA — confirmed from fgp_data/README.md (the data-store reference, 2026-06-21)
+SCHEMA — confirmed from fgp_data/README.md (the data-store reference)
 ------------------------------------------------------------------------------
 The real DB is gitignored/absent in this repo, but its schema is documented in
 ``fgp_data/README.md``. Source table ``fgp_transcriptions`` (45,034 rows) — the
@@ -41,7 +41,7 @@ in the DB (``fgp_meta``, ``fgp_shelfmark_meta``, ``fgp_cnumber_info``) are ignor
 
 The service still DISCOVERS the source table + columns at connect time (see
 ``_discover_source_table``) and reads every column defensively, so it tolerates a
-refreshed/renamed schema; Phase C should still smoke-test against the live DB.
+refreshed/renamed schema; smoke-test it against the live DB after a refresh.
 """
 
 import functools
@@ -64,7 +64,7 @@ logger = logging.getLogger(__name__)
 _SIDECAR_FILENAME = "fgp_transcriptions.db"
 _SIDECAR_DIR = "fgp_data"
 
-# ── Source-kind discriminator (FGP-03) ─────────────────────────────
+# ── Source-kind discriminator ──────────────────────────────────────
 # Shared, normalized provider tags + an attribution string. Used at EVERY
 # classifier surface (web version_selector, desktop _populate_pgp_combo) so FGP
 # rows never silently fold into the green "PGP" group just because they share
@@ -72,8 +72,8 @@ _SIDECAR_DIR = "fgp_data"
 SOURCE_FGP = "fgp"
 SOURCE_PGP = "pgp"
 
-# Default attribution. NOTE (FGP-10): the EXACT credit/licensing text is a
-# release-gated sign-off item; this is the working default per the milestone doc.
+# Default attribution. NOTE: the EXACT credit/licensing text is a
+# release-gated sign-off item; this is the working default.
 FGP_ATTRIBUTION = "FGP (Friedberg Genizah Project)"
 
 # Candidate source-table names, confirmed name first (fgp_data/README.md). The
@@ -103,8 +103,8 @@ def _quote_ident(name: str) -> str:
     """Quote a SQL identifier (table name), doubling embedded quotes.
 
     The source table name is DISCOVERED from the sidecar DB, not user input, but
-    a malformed/hostile identifier could otherwise break or alter the SQL (Codex
-    MEDIUM). Defense-in-depth for the f-string-interpolated table name.
+    a malformed/hostile identifier could otherwise break or alter the SQL.
+    Defense-in-depth for the f-string-interpolated table name.
     """
     return '"' + str(name).replace('"', '""') + '"'
 
@@ -118,7 +118,7 @@ def _fgp_enabled() -> bool:
     ``web/`` (the web app layers an optional ``WEB_FGP_ENABLED`` override on top
     via ``web/feature_flags.py``).
 
-    Default: ON (2026-06-22, go-live). FGP transcriptions surface wherever the
+    Default: ON. FGP transcriptions surface wherever the
     gitignored sidecar DB is present; absent the DB this is a graceful no-op
     (``get_fgp_sources_for_fragment`` returns ``[]`` via ``is_available()``), so
     enabling by default is safe even before the DB is deployed. Kill-switch:
@@ -130,7 +130,7 @@ def _fgp_enabled() -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
-# ── Source-kind helpers (pure; FGP-03) ─────────────────────────────
+# ── Source-kind helpers (pure) ─────────────────────────────────────
 
 
 def source_provider(source: Dict[str, Any]) -> str:
@@ -155,7 +155,7 @@ def source_relation_kind(source: Dict[str, Any]) -> str:
     rel = source.get("doc_relation") or ""
     # Check Edition FIRST: a compound "Edition ; Translation" is an edition (this
     # matches the desktop classifier; checking Translation first mis-routed
-    # compounds and drifted from desktop — Codex LOW).
+    # compounds and drifted from desktop).
     if "Edition" in rel:
         return "edition"
     if "Translation" in rel:
@@ -164,7 +164,7 @@ def source_relation_kind(source: Dict[str, Any]) -> str:
 
 
 def namespaced_source_id(source: Dict[str, Any]) -> Optional[str]:
-    """Return a collision-free id like ``'pgp:123'`` / ``'fgp:123'`` (FGP-03).
+    """Return a collision-free id like ``'pgp:123'`` / ``'fgp:123'``.
 
     Both PGP and FGP carry an integer ``id`` that would collide when merged into a
     single ``all_sources`` list. Namespacing by provider keeps selection state and
@@ -177,7 +177,7 @@ def namespaced_source_id(source: Dict[str, Any]) -> Optional[str]:
 
 
 def group_transcription_sources(sources: Optional[List[Dict[str, Any]]]) -> Dict[str, List[Dict[str, Any]]]:
-    """Split a merged PGP+FGP source list into chooser groups (FGP-03/07).
+    """Split a merged PGP+FGP source list into chooser groups.
 
     Centralizes the Edition/Translation + provider classification so the web
     ``version_selector`` and the desktop ``_populate_pgp_combo`` render identical
@@ -210,7 +210,7 @@ def group_transcription_sources(sources: Optional[List[Dict[str, Any]]]) -> Dict
 
 
 def _normalize_fgp_sections(sections: Any) -> Optional[List[Dict[str, Any]]]:
-    """Normalize FGP ``sections`` so canvas-based page lookup works (FGP-02).
+    """Normalize FGP ``sections`` so canvas-based page lookup works.
 
     FGP ``sections`` are keyed ``page_num``; the shared canvas-matching code
     keys on ``canvas_num``. Copy ``page_num`` -> ``canvas_num`` where missing so
@@ -247,10 +247,10 @@ def get_fgp_section_for_page(source: Dict[str, Any], page_num: int) -> Optional[
          normalized to ``canvas_num``): the section for this page, else ``None``.
       3. Neither -> default to recto only (page 1).
 
-    Never returns the full text on BOTH recto and verso (FGP-02). Deliberately
+    Never returns the full text on BOTH recto and verso. Deliberately
     does NOT reuse ``document_service.get_section_for_page`` (whose "return full
     transcription" fallbacks would duplicate marker-less FGP text on both sides),
-    and never touches the shared PGP path (FGP-12).
+    and never touches the shared PGP path.
     """
     content = (source.get("content") or "").strip()
     if not content:
@@ -277,7 +277,7 @@ def get_fgp_section_for_page(source: Dict[str, Any], page_num: int) -> Optional[
                 return text if text else None
         return None  # page not covered -> no content (never full-on-both)
 
-    # 3. No page_info, no sections -> recto only (FGP-02).
+    # 3. No page_info, no sections -> recto only.
     return content if page_num == 1 else None
 
 
@@ -529,11 +529,11 @@ def _heb_token_set(text: Optional[str]) -> Set[str]:
     return set(_HEBWORD_RE.findall(_NIKUD_RE.sub("", text)))
 
 
-# ── Search-scoped "must contain" override (SEED-033 Option A) ──────────────
+# ── Search-scoped "must contain" override ──────────────────────────────────
 # Unlike ``_heb_token_set`` (an unordered word-overlap fingerprint used for
 # FGP-vs-HTR alignment), a "does this source contain the searched phrase"
 # check needs ORDERED text, so a set is unusable — this is a plain substring
-# test on normalized text. Normalizes with the SAME rule SEED-030 uses for
+# test on normalized text. Normalizes with the SAME rule the coverage policy uses for
 # symmetric comparison (``strip_search_diacritics``: geresh/gershayim/quote
 # variants), plus nikud (a pointed FGP/PGP edition vs an unpointed search
 # phrase must still match) and whitespace (a phrase spanning a line break in
@@ -555,7 +555,7 @@ def _normalize_for_contains(text: Optional[str]) -> str:
     return _WS_RE.sub(" ", t).strip()
 
 
-# ── FGP-vs-HTR default-coverage policy (SEED-030) ──────────────────────────────
+# ── FGP-vs-HTR default-coverage policy ─────────────────────────────────────────
 # The reading-view default cascade (web ``version_selector.load_and_apply_latest``
 # + desktop ``_auto_select_pgp_edition``) auto-selects an FGP source over the
 # V0.8/HTR ("MiDRASH") transcription whenever one exists. For most collections FGP
@@ -653,7 +653,7 @@ def choose_default_source(
     it is unit-testable without a GUI or the sidecar DB) — callers RENDER the
     returned decision only, they do not re-implement precedence.
 
-    ``must_contain`` (SEED-033 Option A) — when the caller supplies the phrase
+    ``must_contain`` — when the caller supplies the phrase
     the user actually searched for, prefer the first source (PGP edition, then
     FGP edition, then V0.8) whose text CONTAINS it (substring, normalized via
     :func:`_normalize_for_contains` on both sides — nikud/diacritics/whitespace
@@ -668,7 +668,7 @@ def choose_default_source(
     lived in one place: any PGP edition wins outright (``reason='pgp_edition'``);
     only when NONE exists does FGP-vs-HTR coverage arbitration below run.
 
-    FGP-vs-HTR coverage (SEED-030) — coverage = FGP edition's displayed
+    FGP-vs-HTR coverage — coverage = FGP edition's displayed
     base-Hebrew-letter count ÷ the HTR letter count of the RIGHT baseline. The
     baseline depends on the edition's scope:
       * **Foliated** row (``_fgp_match_folio`` → a folio): the DISPLAYED folio's
@@ -736,7 +736,7 @@ def choose_default_source(
             _full_len_cache["v"] = _heb_letter_count_cached(txt)
         return _full_len_cache["v"]
 
-    # ── SEED-033 Option A: search-scoped override ──────────────────────────
+    # ── Search-scoped override ─────────────────────────────────────────────
     needle = _normalize_for_contains(must_contain) if must_contain else ""
     if needle:
         for ed in pgp_eds:
@@ -744,7 +744,7 @@ def choose_default_source(
                 return {"source": ed, "reason": "must_contain_match", "ratio": None,
                         "eligible": True, "provider": "pgp", "must_contain_matched": True}
         # An FGP row that contains the phrase must still clear the coverage bar
-        # (Codex P2, 2026-09-02). For an HTR-backed hit the phrase is necessarily
+        # For an HTR-backed hit the phrase is necessarily
         # in V0.8 too, and a very short excerpt can contain the same common word,
         # so returning here unconditionally promoted exactly the partial
         # transcription ordinary browsing demotes. Below the bar we prefer the
@@ -812,7 +812,7 @@ def choose_default_source(
     # unmeasurable baseline) does not mean it is ABOUT this folio. Foliated /
     # c-numbered rows (a confident per-image alignment) are never subject to
     # this — their coverage baseline is already this folio's own HTR.
-    # Codex P1 (2026-09-02): validate the edition that will actually be DISPLAYED.
+    # Validate the edition that will actually be DISPLAYED.
     # An `any(...)` over all whole-doc editions accepted `candidate` whenever some
     # OTHER edition matched the folio -- and `candidate` was picked purely by
     # coverage ratio, so the long unrelated row could still be shown while a short
@@ -821,11 +821,11 @@ def choose_default_source(
     # demote when none does.
     if _fgp_is_whole_doc(candidate) and len(page_tokens) >= _SIM_MIN_TOKENS:
         if _content_similarity(page_tokens, candidate.get("content")) < _SIM_FLOOR:
-            # Codex P1 (2026-09-02): the replacement must clear the COVERAGE bar
+            # The replacement must clear the COVERAGE bar
             # as well as the similarity floor. `_content_similarity` divides by the
             # smaller token set, so a one-word excerpt sharing one word with the
             # folio scores 1.0 -- promoting it here would walk straight past the
-            # low-coverage demotion (SEED-030) this function exists to enforce.
+            # low-coverage demotion this function exists to enforce.
             # Editions with no reliable baseline stay eligible, same as above.
             best_match, best_sim, best_match_ratio = None, _SIM_FLOOR, None
             for ed in eds:
@@ -944,7 +944,7 @@ def _pgp_text_for_page(source: Dict[str, Any], page_num: int) -> Optional[str]:
         one-sided texts that would otherwise show whole on the other page;
       * with no heading, a page nothing splits out is shown the whole text: PGP
         says it covers both sides, so hiding it on the second page would hide
-        the edition there (owner, 2026-11-16: 49 such texts on 42 manuscripts).
+        the edition there (49 such texts on 42 manuscripts).
     """
     from shared.document_service import get_section_for_page, has_side_markers
 
@@ -974,7 +974,7 @@ def filter_sources_for_page(
 
     The one copy of the per-page rule, used by the web enrichment path
     (``browse_enrichment``), the web Advanced-view path (``search_results``)
-    and the desktop ``PGPSourceWorker`` (FGP-04.4).
+    and the desktop ``PGPSourceWorker``.
 
     PGP, by the fragment link's ``page_info``:
       * 'recto' shows on page 1, 'verso' on every other page;
@@ -1043,7 +1043,7 @@ def _fgp_folio_label(d: Dict[str, Any]) -> str:
         return f"{folio}{sfx}"
     if sfx:
         return "recto" if sfx == "r" else "verso"
-    # No side/folio at all (Codex MEDIUM: 5,822 such rows render identically).
+    # No side/folio at all (5,822 such rows render identically).
     # Fall back to the FGP image id (c_number) so entries stay distinguishable.
     cn = d.get("c_number") or d.get("fgp_c_number")
     return str(cn) if cn else ""
@@ -1095,7 +1095,7 @@ def dedupe_fgp_sources(sources: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
     # Key on (doc_relation, language): a c-numbered Hebrew translation must not
     # suppress a whole-doc English translation, since both are 'Digital
-    # Translation' (Codex MEDIUM).
+    # Translation'.
     relations_with_cnum = {
         (s.get("doc_relation"), s.get("language"))
         for s in sources if s.get("fgp_c_number")
@@ -1135,8 +1135,8 @@ def _decode_entity(match: "re.Match") -> str:
     decoded = html.unescape(ref)
     # A reference to a control or invalid code point stays as typed:
     # html.unescape drops `&#7` outright, which deleted it from the garbled
-    # Arabic `ا&#7س` of rows 8299 and 19989 (Codex round 2).
-    # Some valid entities expand to two characters (`&fjlig;` -> "fj"; Codex round 3).
+    # Arabic `ا&#7س` of rows 8299 and 19989.
+    # Some valid entities expand to two characters (`&fjlig;` -> "fj").
     if not decoded or any(ch == "�" or not (ch.isprintable() or ch in "\t\n") for ch in decoded):
         return ref
     return decoded
@@ -1166,7 +1166,7 @@ def decode_stored_entities(text: Optional[str], layers: int = 2) -> Optional[str
 
 
 def _row_to_fgp_source(row: sqlite3.Row) -> Dict[str, Any]:
-    """Map a raw FGP DB row to a chooser-shaped source dict (FGP-01/02/03).
+    """Map a raw FGP DB row to a chooser-shaped source dict.
 
     Output keys mirror what ``version_selector`` / ``_populate_pgp_combo`` read
     from PGP sources (``doc_relation``, ``content``, ``source_scholar``,
@@ -1211,7 +1211,7 @@ def _row_to_fgp_source(row: sqlite3.Row) -> Dict[str, Any]:
         # Per-source FGP credit (team leader, e.g. "יעקב זוסמן, ראש צוות FGP…").
         # None on an old DB lacking the column (graceful — display falls back to
         # the generic attribution). ``source_credit`` is the legacy single-language
-        # value; ``_he``/``_en`` are the bilingual split (2026-06-24) — the UI picks
+        # value; ``_he``/``_en`` are the bilingual split — the UI picks
         # by language via :func:`pick_fgp_credit`, falling back across all three.
         "source_credit": d.get("source_credit"),
         "source_credit_he": d.get("source_credit_he"),
@@ -1247,9 +1247,8 @@ def number_repeated_labels(labels: List[str]) -> List[str]:
 
     Several FGP rows on one page (MS heb. g.2 has ~10) all read "FGP
     Transcription"; a number tells them apart. A label that occurs once is
-    returned as it is. The owner ruled on 2026-10-27 that the chooser shows no
-    text of the transcription, so this replaced the opening-words excerpt
-    (D2) in both apps.
+    returned as it is. The chooser shows no text of the transcription, so
+    a number is used instead of an opening-words excerpt, in both apps.
     """
     totals: Dict[str, int] = {}
     for label in labels:
@@ -1369,7 +1368,7 @@ class FgpService:
 
         try:
             # Editions before translations (doc_relation alpha), then folio order,
-            # stable by id (integration plan §4a). Built from columns that exist —
+            # stable by id. Built from columns that exist —
             # there is no sequence_order column in fgp_transcriptions.
             order_cols = [c for c in ("doc_relation", "folio_num", "id") if c in self._columns]
             order = f" ORDER BY {', '.join(order_cols)}" if order_cols else ""
@@ -1396,7 +1395,7 @@ class FgpService:
         Batch-check which sys_ids have FGP transcription sources.
 
         Chooser-availability helper ONLY (e.g. to show an "FGP" affordance). This
-        is NOT a search/discovery signal — FGP-12 forbids touching Tantivy,
+        is NOT a search/discovery signal — it must not touch Tantivy,
         ``get_sys_ids_with_transcriptions``, ``has_pgp`` or PGP search filters.
 
         Args:
@@ -1430,7 +1429,7 @@ class FgpService:
 
     def get_sys_ids_with_fgp_editions(self, sys_ids: Optional[List[str]] = None, *,
                                       strict: bool = False) -> Set[str]:
-        """Batch-check which sys_ids have an FGP scholarly EDITION (SEED-023).
+        """Batch-check which sys_ids have an FGP scholarly EDITION.
 
         EDITIONS-ONLY: ``doc_relation = 'Digital Edition'`` -- deliberately NOT
         :meth:`get_sys_ids_with_fgp_sources` (which also counts 'Digital
@@ -1605,7 +1604,7 @@ def get_sys_ids_with_fgp_sources(sys_ids: List[str]) -> Set[str]:
 
 def get_sys_ids_with_fgp_editions(sys_ids: Optional[List[str]] = None, *,
                                   strict: bool = False) -> Set[str]:
-    """sys_ids with an FGP scholarly edition (SEED-023, 'Digital Edition' only).
+    """sys_ids with an FGP scholarly edition ('Digital Edition' only).
     ``None`` => full corpus. See
     :meth:`FgpService.get_sys_ids_with_fgp_editions`."""
     return get_fgp_service().get_sys_ids_with_fgp_editions(sys_ids, strict=strict)

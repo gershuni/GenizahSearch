@@ -1,16 +1,16 @@
-"""Phase 98 Plan 05 — verify genizah_core.py breaker migration.
+"""Verify genizah_core.py breaker migration.
 
 Covers:
-- Removal of legacy class-attribute breaker on MetadataManager (RESEARCH Pitfall 5)
+- Removal of legacy class-attribute breaker on MetadataManager
 - All 6 call sites wired to shared.nli_circuit_breaker
-- Per-sys_id negative caches preserved (D-07)
-- Failure typing correct (D-06) and shared with web/api.py (Issue 1/2)
+- Per-sys_id negative caches preserved
+- Failure typing correct and shared with web/api.py
 - Behavioral integration: breaker open => fetch_iiif_manifest / fetch_marc_data
   short-circuit; 5xx trips; 404 does not trip; per-attempt recheck inside the
-  _fetch_single_worker retry loop (Codex REVIEW Issue 3) short-circuits the
+  _fetch_single_worker retry loop short-circuits the
   second retry when the first attempt opens the breaker.
 
-State isolation via autouse fixture in tests/conftest.py (Plan 02 Wave 2).
+State isolation via autouse fixture in tests/conftest.py.
 """
 
 import pathlib
@@ -32,10 +32,10 @@ class _MockResponse:
 
 
 # ---------------------------------------------------------------------------
-# Source audit: RESEARCH Pitfall 5 ("class-attribute breaker not fully removed")
+# Source audit: ("class-attribute breaker not fully removed")
 # ---------------------------------------------------------------------------
 class TestLegacyBreakerRemoved:
-    """RESEARCH Pitfall 5 — class-attribute breaker fully removed."""
+    """Class-attribute breaker fully removed."""
 
     def _read_source(self):
         return pathlib.Path('genizah_core.py').read_text(encoding='utf-8')
@@ -43,7 +43,7 @@ class TestLegacyBreakerRemoved:
     def test_no_self_dot_nli_circuit_is_open_calls(self):
         src = self._read_source()
         assert 'self._nli_circuit_is_open' not in src, (
-            'RESEARCH Pitfall 5 violation: self._nli_circuit_is_open() call still present'
+            'Violation: self._nli_circuit_is_open() call still present'
         )
 
     def test_no_self_dot_nli_record_failure_calls(self):
@@ -104,10 +104,10 @@ class TestLegacyBreakerRemoved:
 
 
 # ---------------------------------------------------------------------------
-# Per-sys_id negative caches preserved (D-07)
+# Per-sys_id negative caches preserved
 # ---------------------------------------------------------------------------
 class TestPerSysIdNegativeCachesPreserved:
-    """D-07 semantics — per-sys_id negative caches are NOT removed."""
+    """Per-sys_id negative caches are NOT removed."""
 
     def test_iiif_manifest_fail_cache_still_class_attribute(self):
         from genizah_core import MetadataManager
@@ -131,7 +131,7 @@ class TestSharedBreakerWiring:
     """The migration wired all expected call sites + failure types."""
 
     def _read_source(self):
-        # Phase 124: MetadataManager (and its NLI call sites) moved to
+        # MetadataManager (and its NLI call sites) lives in
         # shared/metadata_manager.py — read both files so wiring assertions
         # pass regardless of which file contains the patterns.
         src = pathlib.Path('genizah_core.py').read_text(encoding='utf-8')
@@ -162,7 +162,7 @@ class TestSharedBreakerWiring:
         assert shared_is_open() is True
 
     def test_all_4_call_sites_check_breaker(self):
-        """D-13: each of 4 migrated/wired functions checks is_open() first."""
+        """Each of 4 migrated/wired functions checks is_open() first."""
         src = self._read_source()
         # The zero-arg guard form
         guard_count = src.count('if _nli_circuit_is_open()')
@@ -239,7 +239,7 @@ class TestBreakerBehaviorIntegration:
 
         assert result == {'physical_desc': '', 'canvas_map': {}, 'attribution': ''}
         assert session_get_called['n'] == 0, (
-            'D-22 violation: fetch_iiif_manifest hit network with open breaker'
+            'fetch_iiif_manifest hit network with open breaker'
         )
 
     def test_breaker_open_blocks_fetch_marc_data(self):
@@ -295,7 +295,7 @@ class TestBreakerBehaviorIntegration:
         )
 
     def test_404_does_not_trip_breaker_via_fetch_marc(self):
-        """D-07: 404 -> per-sys_id negative cache only, no breaker increment."""
+        """404 -> per-sys_id negative cache only, no breaker increment."""
         mm = self._make_metadata_manager()
 
         def fake_make_session(self):
@@ -312,7 +312,7 @@ class TestBreakerBehaviorIntegration:
 
         snap = br._state_snapshot()
         assert snap['consecutive_failures'] == 0, (
-            'D-07 violation: 404 incremented breaker counter via fetch_marc_data'
+            '404 incremented breaker counter via fetch_marc_data'
         )
         assert not br.is_open()
 
@@ -342,7 +342,7 @@ class TestBreakerBehaviorIntegration:
         )
 
     def test_retry_loop_short_circuits_when_breaker_opens(self):
-        """Codex REVIEW Issue 3: if the first attempt of _fetch_single_worker
+        """If the first attempt of _fetch_single_worker
         opens the breaker (e.g. threshold == 1), the second retry must NOT
         burn another timeout. We do this by setting THRESHOLD effectively
         low via direct state manipulation: pre-load THRESHOLD-1 failures so
@@ -375,7 +375,7 @@ class TestBreakerBehaviorIntegration:
         # per-iteration recheck at the top of the second attempt must catch
         # the now-open breaker and break BEFORE calling session.get again.
         assert session_get_calls['n'] == 1, (
-            f'Codex REVIEW Issue 3 violation: retry loop made '
+            f'Retry loop made '
             f'{session_get_calls["n"]} network calls, expected 1 (first '
             f'attempt fires, second attempt short-circuits on per-iteration '
             f'breaker recheck).'
@@ -385,8 +385,8 @@ class TestBreakerBehaviorIntegration:
         assert sys_id == 'sysid_retry_short_circuit'
         assert meta.get('shelfmark') == 'Unknown'
 
-    def test_d22_fetch_single_worker_breaker_pre_loop_guard(self):
-        """D-22: a pre-opened breaker prevents _fetch_single_worker from
+    def test_fetch_single_worker_breaker_pre_loop_guard(self):
+        """A pre-opened breaker prevents _fetch_single_worker from
         ever entering the retry loop."""
         mm = self._make_metadata_manager()
         for _ in range(br.NLI_CIRCUIT_THRESHOLD):
@@ -410,8 +410,8 @@ class TestBreakerBehaviorIntegration:
         assert sys_id == 'sysid_d22_preopen'
         assert meta.get('shelfmark') == 'Unknown'
 
-    def test_d23_fetch_fl_ids_breaker_guard(self):
-        """D-23: a pre-opened breaker short-circuits _fetch_fl_ids to []."""
+    def test_fetch_fl_ids_breaker_guard(self):
+        """A pre-opened breaker short-circuits _fetch_fl_ids to []."""
         mm = self._make_metadata_manager()
         for _ in range(br.NLI_CIRCUIT_THRESHOLD):
             br.record_failure('timeout', 'preload')

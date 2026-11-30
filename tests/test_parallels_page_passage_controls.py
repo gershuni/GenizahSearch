@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Codex review finding #13(c): while passage matching is selected, the GUI
+"""While passage matching is selected, the GUI
 must disable chunk_size/mode_select/freq_threshold (in addition to the
 pre-existing boundary_mode disable) -- web/search_api.py rejects a
 non-default value of any of them with 400 'passage_option_unsupported' when
@@ -99,7 +99,7 @@ def test_passage_mode_forces_and_disables_freq_threshold():
 
 
 def test_passage_mode_forces_and_disables_min_chunks():
-    """Owner ruling 2026-08-23 (round 3): 'Min. chunk matches' counts
+    """'Min. chunk matches' counts
     CHUNKS, which letter-level search does not have -- and the value DOES
     reach the passage searcher (as an n_spans floor, where one long
     continuous match is a single span), so any min>1 would silently drop
@@ -147,7 +147,7 @@ def test_disable_calls_are_inside_the_passage_mode_true_branch():
 
 
 # ---------------------------------------------------------------------------
-# Codex review finding #15: the page must route passage searches through
+# The page must route passage searches through
 # the shared execution budget (run_passage_search), never NiceGUI's
 # generic, unbounded run.io_bound.
 # ---------------------------------------------------------------------------
@@ -188,7 +188,7 @@ def test_passage_branch_calls_run_passage_search_not_io_bound():
 
 
 def test_passage_branch_handles_busy_and_timeout_with_translated_messages():
-    """Codex review finding #15 explicitly requires 'a translated busy/
+    """The page needs 'a translated busy/
     timeout message in the UI' -- not a bare exception, and not English-only
     (tr() is this codebase's i18n mechanism, used throughout this page)."""
     tree = ast.parse(_read_source())
@@ -212,7 +212,7 @@ def test_passage_branch_handles_busy_and_timeout_with_translated_messages():
 
 
 # ---------------------------------------------------------------------------
-# PR #324 round 4: the page must surface passage truncation, and every
+# The page must surface passage truncation, and every
 # passage-UI string must actually be translated.
 # ---------------------------------------------------------------------------
 
@@ -235,8 +235,8 @@ def test_page_notifies_on_a_truncated_passage_search():
 
 
 def test_every_passage_ui_string_has_a_hebrew_translation():
-    """Phase 145 shipped its passage strings untranslated -- Hebrew users got
-    English notifies (found in PR #324 round 4). Pin every passage tr()
+    """The passage strings once shipped untranslated -- Hebrew users got
+    English notifies. Pin every passage tr()
     string on the page to a real Hebrew entry so the leak class cannot
     recur silently."""
     import re as _re
@@ -276,7 +276,7 @@ def test_the_truncation_string_used_matches_its_translation_key():
 
 
 # ---------------------------------------------------------------------------
-# Owner ruling 2026-08-23: letter-level search is the DEFAULT method.
+# Letter-level search is the DEFAULT method.
 # ---------------------------------------------------------------------------
 
 def test_letter_level_is_the_default_method():
@@ -300,8 +300,8 @@ def test_the_default_selection_state_is_applied_on_load():
 
     And the call must sit AFTER every widget the handler closes over: the
     first version invoked it right after the handler definition, and the
-    whole page died with NameError at build time (owner-reported,
-    2026-08-23) because mode_select/chunk_size/freq_threshold are created
+    whole page died with NameError at build time
+    because mode_select/chunk_size/freq_threshold are created
     BELOW the selector block. Source-order is exactly what this pins.
     """
     src = _read_source()
@@ -318,7 +318,7 @@ def test_the_default_selection_state_is_applied_on_load():
 
 
 # ---------------------------------------------------------------------------
-# Owner rulings 2026-08-23 (round 3): width-ladder terminology and tooltip
+# Width-ladder terminology and tooltip
 # scope. The 'assage'/'etter-level' i18n gate above cannot see the width
 # labels (none contain either substring), so they get their own pins.
 # ---------------------------------------------------------------------------
@@ -326,15 +326,15 @@ def test_the_default_selection_state_is_applied_on_load():
 def _passage_width_creation_slice() -> str:
     src = _read_source()
     idx = src.index('passage_width = ui.select(')
-    # The letter-level controls now live in the Options pane (owner
-    # feedback 2026-08-24), so the slice ends at the first chunk-side
+    # The letter-level controls now live in the Options pane,
+    # so the slice ends at the first chunk-side
     # control that follows them rather than at the old method-row marker.
     end = src.index('mode_select = ui.select(', idx)
     return src[idx:end]
 
 
 def test_width_ladder_has_no_rung_above_widest():
-    """Owner ruling: a rung called widest cannot have a wider one above
+    """A rung called widest cannot have a wider one above
     it. The 1.8 preset's label must not claim to be the extreme while
     the 2.0 option sits above it."""
     slice_ = _passage_width_creation_slice()
@@ -361,14 +361,14 @@ def test_every_width_control_string_has_a_hebrew_translation():
 
 
 def test_the_tooltip_does_not_scope_to_the_genizah_corpus():
-    """Owner ruling: the website is Genizah-only everywhere, so the scope
+    """The website is Genizah-only everywhere, so the scope
     note is noise. (Desktop, which really has local/all corpus scopes, gets
     its own scoped wording with the 146B method selector.)"""
     assert 'Genizah corpus only' not in _read_source()
 
 
 # ---------------------------------------------------------------------------
-# PR #325 round 3 (Codex P2): the search fingerprint IS the identity the
+# The search fingerprint IS the identity the
 # export preserve/recover logic trusts across reloads and tabs. Every input
 # that changes the returned buckets must be hashed, canonicalized -- one
 # omitted input means two tabs differing only in it share a fingerprint,
@@ -440,7 +440,7 @@ def test_fingerprint_call_passes_every_result_affecting_input():
 
 
 def test_fingerprint_call_reads_no_live_widget():
-    """Round 5 (Codex P2) generalized: only the Run button is disabled during
+    """Only the Run button is disabled during
     the await, so ANY `.value` read at this call site describes post-edit
     state the engine never used. Everything must be a dispatch capture."""
     slice_ = _fingerprint_call_slice()
@@ -471,7 +471,7 @@ def test_the_library_hide_pass_uses_the_same_captures_it_is_hashed_with():
 
 
 def test_fingerprint_and_meta_use_the_dispatched_text():
-    """Round 4 (Codex P2): the textarea stays editable during the await, so
+    """The textarea stays editable during the await, so
     reading text_input.value after it fingerprints text that was never
     searched -- colliding with a tab that really searched the edited text."""
     slice_ = _fingerprint_call_slice()
@@ -542,8 +542,8 @@ def test_programmatic_boundary_write_calls_its_handler():
 
 
 # The page must actually BUILD. Source-text pins cannot execute closures; the
-# NameError that took the whole /parallels page down (owner-reported,
-# 2026-08-23: on_passage_mode_change() invoked at build time before
+# NameError that took the whole /parallels page down
+# (on_passage_mode_change() invoked at build time before
 # chunk_size existed) sailed through every source-level gate in this file.
 # This is the render-executed test that catches that class.
 # ---------------------------------------------------------------------------
@@ -565,7 +565,7 @@ def test_the_page_builds_without_raising(available, monkeypatch):
     """Build /parallels with the passage index present and absent. Any
     NameError/AttributeError in a build-time code path -- including handler
     invocations like the load-time on_passage_mode_change() -- fails here
-    the way it failed for the owner, instead of in production."""
+    the way it failed before, instead of in production."""
     import asyncio
 
     import web.pages.parallels as pp
@@ -606,7 +606,7 @@ def test_the_page_builds_without_raising(available, monkeypatch):
 
 
 # =========================================================================
-# Round 6 (Codex P2): the legacy fallback carries its identity, so the
+# The legacy fallback carries its identity, so the
 # mixed-pair rule in _same_parallels_search can verify instead of trusting
 # source_text.
 # =========================================================================
@@ -641,7 +641,7 @@ def test_the_clear_path_clears_the_stamp_with_the_rows():
 
 
 # =========================================================================
-# Round 7 (Codex P2): after a reload the controls sit at build-time
+# After a reload the controls sit at build-time
 # defaults, so the restore notice must not promise that a bare re-run
 # recovers the full list -- it states the original-settings condition.
 # =========================================================================
@@ -662,9 +662,9 @@ def test_the_restore_notice_states_its_condition():
 # =========================================================================
 
 _CONFIG_KEYS = (
-    # 'length' = the passage-length axis added 2026-08-24; it is part of the
+    # 'length' = the passage-length axis; it is part of the
     # search identity, so it must be stashed and fingerprinted like 'width'.
-    # 'depth' = the search-depth axis added the same day, same rule.
+    # 'depth' = the search-depth axis, same rule.
     'engine', 'width', 'length', 'depth',
     'chunk_size', 'mode', 'max_freq', 'deep_scan',
     'boundary_mode', 'boundary_delimiter', 'boundary_boost',
@@ -673,8 +673,8 @@ _CONFIG_KEYS = (
 )
 
 #: Identity inputs applied to p_state (not widgets) on restore -- the
-#: library scope, advanced filters and Sefaria selection (Codex P2 on
-#: PR #326). Their value expressions in the stash:
+#: library scope, advanced filters and Sefaria selection
+#: Their value expressions in the stash:
 #: _parallels_filters is itself passed to the fingerprint; the Sefaria
 #: refs are the restorable PROXY for the fingerprint's filter_text,
 #: captured at the same instant get_filter_text() is.
@@ -798,7 +798,7 @@ def test_the_lab_restore_clears_the_method_radio_first():
 
 
 # =========================================================================
-# PR #326 round 2: Codex P2 (identity inputs) + workflow findings W1-W4.
+# Identity inputs and workflow findings.
 # =========================================================================
 
 def test_delimiter_restore_is_engine_independent():
@@ -845,7 +845,7 @@ def _identity_state_source() -> str:
 
 
 def test_identity_state_covers_library_and_every_filter_field():
-    """Codex P2 on #326: these p_state inputs are identity inputs whose
+    """These p_state inputs are identity inputs whose
     independent persistence keeps the user's LATEST edits, not what the
     restored search used. The snapshot wins for them, as it already does
     for exclusions."""
@@ -938,7 +938,7 @@ def test_passage_length_is_part_of_the_search_identity():
 
 
 def test_letter_only_controls_leave_a_non_letter_search_identity_alone():
-    """Codex P2, 2026-08-24. Both letter-level selects keep their value while
+    """Both letter-level selects keep their value while
     hidden, so an unscoped capture let a chunk search's identity depend on a
     control the chunk engine never read -- and since the reload restore
     re-applies those selects only for engine == 'passage', the reloaded page
@@ -967,7 +967,7 @@ def test_the_pinned_defaults_are_the_ones_that_cost_no_stored_identity():
 
 
 # ---------------------------------------------------------------------------
-# The THIRD control axis: search depth (DEPTH_PROFILES, 2026-08-24). The
+# The THIRD control axis: search depth (DEPTH_PROFILES). The
 # engine's default budgets starve long queries -- <5% of a composition's
 # postings admitted, real witnesses crowded below the verify cap -- so depth
 # raises the three budgets together, as one named profile per step.
@@ -1010,7 +1010,7 @@ def test_search_depth_is_part_of_the_search_identity():
 
 
 def test_search_depth_is_pinned_for_non_letter_searches():
-    """Same rule as width/length (Codex P2, 2026-08-24): a control the
+    """Same rule as width/length: a control the
     engine never read is not part of that search's identity."""
     src = _read_source()
     scope_at = src.index("if captured_engine != 'passage':")
@@ -1027,7 +1027,7 @@ def test_search_depth_restores_with_the_other_letter_controls():
 
 
 def test_letter_options_live_in_the_options_pane_not_the_method_row():
-    """Owner feedback 2026-08-24: the letter-level controls belong in the
+    """The letter-level controls belong in the
     same pane as the chunk options they replace. The earlier shape put them
     in the method row and left the whole Options pane visible-but-disabled,
     so the options a letter-level search actually uses sat far away from the
@@ -1106,8 +1106,8 @@ def _method_help_values() -> dict:
 
 def test_each_method_has_its_own_description():
     """`ui.radio` renders ONE QOptionGroup, so a tooltip attached to it fires
-    for both options -- hovering "Chunk search" described letter-level search
-    (owner-reported 2026-08-25)."""
+    for both options -- hovering "Chunk search" described letter-level search.
+    """
     helps = _method_help_values()
     assert set(helps) == {'passage', 'chunk'}
     assert helps['passage'] != helps['chunk']
@@ -1162,8 +1162,8 @@ def test_the_description_updates_when_the_method_changes():
 def test_a_result_row_draws_exactly_one_expand_chevron():
     """QExpansionItem renders its own chevron and rotates it on open. The
     header slot added a SECOND one that nothing ever rotated, so expanding a
-    row turned one arrow and left the other pointing down (owner-reported
-    2026-08-25: each result showed two down arrows).
+    row turned one arrow and left the other pointing down
+    (each result showed two down arrows).
     """
     src = _read_source()
     for node in ast.walk(ast.parse(src)):
@@ -1208,8 +1208,8 @@ def test_the_text_column_cannot_push_the_options_pane_off_its_side():
     """A flex item's default `min-width: auto` lets a wide child set the
     column's minimum width. An 88-character help sentence in the method row
     did exactly that, and the row holding both columns wrapped -- the options
-    pane landed under the text instead of beside it (owner-reported
-    2026-08-25)."""
+    pane landed under the text instead of beside it.
+    """
     assert 'min-w-0' in _left_column_classes(), (
         'without min-w-0 any long child can push the options pane below'
     )
@@ -1385,9 +1385,8 @@ def test_the_frequency_label_does_not_promise_manuscripts():
     threshold of ten, and hits outside the selected filters count too, because
     manuscript restrictions and regex verification happen afterwards.
 
-    5cd2bb7e retired the "manuscripts" wording in docs/SEARCH_API.md and even
-    edited this string's Hebrew, but left the English label behind (Codex
-    review, PR #328).
+    A change retired the "manuscripts" wording in docs/SEARCH_API.md and even
+    edited this string's Hebrew, but left the English label behind.
     """
     label = _freq_help_label()
     assert 'manuscript' not in label.lower(), (

@@ -1,10 +1,10 @@
-"""Regressions for the two Codex findings in round 3 on PR #333 (2026-09-02).
+"""Regressions for two review findings.
 
-P2 `web/static/manuscript_viewer.js` — the REVERSE fallback: a page explicitly
+`web/static/manuscript_viewer.js` — the REVERSE fallback: a page explicitly
 showing NLI whose NLI image fails retries `/api/oxford_image/`. On success the
 footer kept crediting and linking NLI under a Bodleian image.
 
-P2 `web/api.py` — the breaker re-check between the IIIF attempt and the Rosetta
+`web/api.py` — the breaker re-check between the IIIF attempt and the Rosetta
 fallback could be tripped by the IIIF failure just recorded, skipping the healthy
 Rosetta host in exactly the IIIF-down/Rosetta-up case the fallback exists for.
 """

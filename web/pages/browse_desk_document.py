@@ -47,7 +47,7 @@ _TEXT_STYLE = (
     'overflow-wrap: break-word; word-break: break-word; color: var(--text-primary);'
 )
 
-# The first three rules are for every desk (owner, 2026-11-18: compact the headers and
+# The first three rules are for every desk (compact the headers and
 # toolbars); the rest is scoped to document mode. The rd-text-pane rule
 # holds the text to the pane's width: a Quasar scroll area lets its content grow as wide
 # as its widest child (a long attribution in the selector), which pushed the text's first

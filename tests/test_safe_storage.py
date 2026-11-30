@@ -1,6 +1,6 @@
 """Tests for the safe-storage helpers in ``web/safe_storage.py``.
 
-Codex review HIGH finding: the v7.11.0 ``browse_state`` hotfix wrapped the
+The v7.11.0 ``browse_state`` hotfix wrapped the
 pruned-session ``app.storage.user`` AssertionError in two places, but the
 same unprotected pattern remained at five other sites
 (search_state, search bootstrap, parallels bootstrap, browse export).

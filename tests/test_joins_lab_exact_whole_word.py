@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Web Joins Lab: a single-line Exact search is the website's whole-word Exact.
 
-2026-10-21 (owner decision, with the public API's 'exact'): the single-line
+As with the public API's 'exact', the single-line
 search sends its mode through ``web.pages.search_state.engine_mode``, so Exact
 reaches the engine as 'literal'. The Responsa-style branch keeps its own
 'exact' / 'variants' (its structured query is the Responsa engine's), and

@@ -1,5 +1,5 @@
 """The ``filters.criteria`` request shape of /api/search, /api/parallels and the
-MCP tools (PR 2 of docs/plans/CATALOGUE_CRITERIA_PLAN.md, §6.4).
+MCP tools.
 
 Built from the registry (shared/catalog_criteria.py), so a criterion added
 there is accepted here with no other change (rule 1). Pydantic checks the

@@ -1,8 +1,7 @@
 """Desktop native matching: engine-generated patterns match with stdlib re.
 
-docs/plans/DESKTOP_NATIVE_MATCHING_PLAN.md section 4, gates 1-4, 6, 8 and 9 (the
-timed regressions of gate 5 are in test_native_matching_timing.py, the gap
-limit of gate 10 in test_native_matching_gap.py). Routing is asserted with
+The timed regressions are in test_native_matching_timing.py, the gap
+limit in test_native_matching_gap.py. Routing is asserted with
 Mocks on the two engines' objects, never by a catastrophic input: a wrong route
 must fail an assertion, not hang the run.
 """
@@ -419,7 +418,7 @@ def test_build_regex_pattern_passes_parts_cost_and_the_shared_class(monkeypatch)
 
 
 def test_eight_thousand_siblings_get_a_small_cap():
-    # Codex's CJK case: 8,000 two-character forms branching at the root.
+    # The CJK case: 8,000 two-character forms branching at the root.
     forms = [chr(0x4E00 + i) + 'ב' for i in range(8000)]
     pattern = _engine(forms=lambda t: forms).build_regex_pattern([forms[0]], 'variants', 0)
     assert pattern._generated is True
@@ -431,7 +430,7 @@ def test_eight_thousand_siblings_get_a_small_cap():
 
 
 def test_the_nineteen_part_quote_subject_takes_the_regex_route():
-    # Codex's 2**parts case: '"' is both an inserter and a separator character,
+    # The 2**parts case: '"' is both an inserter and a separator character,
     # so each א" can be read inside a part or between two. Within the plain cap,
     # over the shared one (smaller by 2**17).
     forms = {'א': ['אא', 'א'], 'בב': ['בב']}

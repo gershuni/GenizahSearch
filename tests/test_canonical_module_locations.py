@@ -5,7 +5,7 @@
 ``_APP_SOURCE_FILES`` (root-level modules that carry no ``desktop/``/``shared/`` path segment to
 match on). That set is a list of names, not of locations, so nothing so far asserted that the
 file behind each name exists, is tracked, or is the real module rather than a compatibility
-stub. While the Round 1 moves were in flight the old path kept a four-line alias stub -- and a
+stub. While a move is in flight the old path can keep a four-line alias stub -- and a
 test that resolved the name through the import system would happily resolve the stub and pass.
 The stubs are gone now, but the check stays: it is what would catch one coming back.
 
@@ -42,7 +42,7 @@ CANONICAL: dict[str, str] = {
     "supabase_corrections_client.py": "desktop/supabase_corrections_client.py",
     "lists_sync.py": "shared/lists_sync.py",
     "filter_text_dialog.py": "desktop/filter_text_dialog.py",
-    "column_filter_dialog.py": "desktop/column_filter_dialog.py",  # moved 2026-09-19 (Stage 2 trial)
+    "column_filter_dialog.py": "desktop/column_filter_dialog.py",
     "list_filter_dialog.py": "desktop/list_filter_dialog.py",
     "genizah_translations.py": "shared/genizah_translations.py",
     "pgp_tag_translations.py": "shared/pgp_tag_translations.py",
@@ -51,7 +51,7 @@ CANONICAL: dict[str, str] = {
     "unified_variants.py": "shared/unified_variants.py",
 }
 
-# What an alias stub looks like (see the Round 1 plan, "Root alias stub"): it rebinds its own
+# What an alias stub looks like: it rebinds its own
 # entry in sys.modules to the real module. A canonical path must never be one of these.
 _STUB_MARKERS = ("sys.modules[__name__]",)
 

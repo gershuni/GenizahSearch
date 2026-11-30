@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-43 — PyInstaller packaging smoke for PyMuPDF.
+"""PyInstaller packaging smoke for PyMuPDF.
 
 Gated @pytest.mark.packaging. Runs in release CI only — NOT default
 ``pytest tests/`` runs (the marker is not in the default ``-m`` filter).
@@ -9,7 +9,7 @@ EXE raises ``ModuleNotFoundError: fitz._fitz`` at runtime. This test imports
 fitz and runs a Hebrew PDF extraction to prove the dependency is correctly
 bundled.
 
-TWO TIERS (HIGH-5 review fix):
+TWO TIERS:
 
 Tier 1 (always-on, no EXE required):
     Imports fitz in the current venv and runs the same Hebrew extraction call
@@ -20,18 +20,18 @@ Tier 2 (release-gated, EXE required):
     Subprocess-invokes ``dist/GenizahSearchPro/GenizahSearchPro.exe --self-test-pymupdf``
     and asserts ``returncode == 0`` AND ``b"PYMUPDF_OK"`` in stdout. This is the
     deployment-time signal — the ONLY tier that catches ``fitz._fitz``
-    packaged-binary collection failure that D-43 was designed to surface.
+    packaged-binary collection failure that this test exists to surface.
 
     SKIPS when the EXE is absent (dev environments, web CI) or OLDER than genizah_app.py (a
     stale build does not know the current self-test flags and would start the GUI) -- UNLESS
     ``GENIZAH_PACKAGING_SMOKE=1`` is set, in which case either is a FAILURE. Set the
-    flag after ``build_app.bat`` and before a release: from 2026-04 to 2026-09-18 this test
+    flag after ``build_app.bat`` and before a release: this test once
     looked for ``dist/GenizahSearchPro.exe`` (the COLLECT build writes
     ``dist/GenizahSearchPro/GenizahSearchPro.exe``), so it skipped on every machine that had
     just built the app and nobody noticed. The fail-not-skip flag is what makes that visible.
 
     ``test_packaged_exe_self_test_imports`` runs the EXE with ``--self-test-imports`` and
-    expects ``IMPORTS_OK`` (added 2026-09-19 with the first module move; the test skips only if
+    expects ``IMPORTS_OK`` (the test skips only if
     the flag ever disappears from genizah_app.py). ``GENIZAH_PACKAGING_EXE=<path>`` points both
     Tier-2 tests at a build made with ``--distpath`` elsewhere, so a scratch build never has to
     overwrite ``dist/``.
@@ -106,7 +106,7 @@ def hebrew_pdf_fixture():
     )
     if not path.exists():
         pytest.skip(
-            "D-44 Hebrew PDF fixture not available "
+            "Hebrew PDF fixture not available "
             "(tests/fixtures/local_indexer/hebrew_sample.pdf missing)"
         )
     return str(path)
@@ -121,11 +121,11 @@ def test_fitz_importable():
     import fitz  # noqa: PLC0415
 
     assert fitz.VersionBind, "fitz imported but VersionBind missing"
-    # D-43 contract: >= 1.24
+    # contract: >= 1.24
     parts = fitz.VersionBind.split(".")
     major, minor = int(parts[0]), int(parts[1])
     assert major > 1 or (major == 1 and minor >= 24), (
-        f"PyMuPDF version {fitz.VersionBind} is below the >=1.24 contract (D-43)"
+        f"PyMuPDF version {fitz.VersionBind} is below the >=1.24 contract"
     )
 
 
@@ -165,7 +165,7 @@ def test_spec_file_collects_pymupdf():
     """Affirmative check: GenizahSearchPro.spec calls collect_all('pymupdf').
 
     Tier 1: static contract — if someone removes the collect_all call the
-    packaged EXE will fail with fitz._fitz import error at runtime (D-43).
+    packaged EXE will fail with fitz._fitz import error at runtime.
     """
     spec_path = pathlib.Path(__file__).parent.parent / "GenizahSearchPro.spec"
     if not spec_path.exists():
@@ -174,15 +174,15 @@ def test_spec_file_collects_pymupdf():
     assert (
         "collect_all('pymupdf')" in content
         or 'collect_all("pymupdf")' in content
-    ), "GenizahSearchPro.spec missing collect_all('pymupdf') call — D-43 regression"
+    ), "GenizahSearchPro.spec missing collect_all('pymupdf') call — regression"
 
 
 # ---------------------------------------------------------------------------
-# Tier 2 — packaged-EXE subprocess smoke (HIGH-5 review fix)
+# Tier 2 — packaged-EXE subprocess smoke
 # ---------------------------------------------------------------------------
 
 def test_packaged_exe_self_test_pymupdf_subprocess():
-    """HIGH-5 review fix — Tier 2: subprocess-invoke the packaged EXE.
+    """Tier 2: subprocess-invoke the packaged EXE.
 
     Runs ``dist/GenizahSearchPro.exe --self-test-pymupdf`` and asserts:
       (a) returncode == 0
@@ -191,7 +191,7 @@ def test_packaged_exe_self_test_pymupdf_subprocess():
     This is the ONLY test that catches ``fitz._fitz`` packaged-binary
     collection failure — the Tier 1 venv tests pass even when PyInstaller
     fails to bundle the C-extension binary (because Tier 1 uses the venv
-    fitz, not the bundled one). D-43 was designed specifically to surface
+    fitz, not the bundled one). This test was designed specifically to surface
     this failure mode.
 
     Skips when the EXE is absent unless GENIZAH_PACKAGING_SMOKE=1 (then it fails). A release
@@ -207,19 +207,19 @@ def test_packaged_exe_self_test_pymupdf_subprocess():
         )
     except subprocess.TimeoutExpired:
         pytest.fail(
-            "HIGH-5: dist/GenizahSearchPro/GenizahSearchPro.exe --self-test-pymupdf timed out "
+            "dist/GenizahSearchPro/GenizahSearchPro.exe --self-test-pymupdf timed out "
             "after 30s — likely the CLI flag was not honored before the Qt "
             "event loop started (check the if __name__ == '__main__' block)"
         )
 
     assert result.returncode == 0, (
-        f"HIGH-5: packaged-EXE self-test returned {result.returncode}. "
+        f"packaged-EXE self-test returned {result.returncode}. "
         f"stdout={result.stdout!r} stderr={result.stderr!r}. "
-        "If stderr says the fixture is missing, the EXE predates the 2026-09-18 fix that lets the "
+        "If stderr says the fixture is missing, the EXE predates the fix that lets the "
         "self-test find tests/fixtures/ from the current directory: rebuild with build_app.bat."
     )
     assert b"PYMUPDF_OK" in result.stdout, (
-        f"HIGH-5: packaged-EXE self-test did not print PYMUPDF_OK marker. "
+        f"packaged-EXE self-test did not print PYMUPDF_OK marker. "
         f"stdout={result.stdout!r} stderr={result.stderr!r}"
     )
 

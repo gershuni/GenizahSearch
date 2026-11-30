@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 146 Task 1: PASSAGE_INDEX_DIR must inherit LAB_INDEX_DIR's portable /
+"""PASSAGE_INDEX_DIR must inherit LAB_INDEX_DIR's portable /
 AppData / legacy resolution -- it is derived from the same INDEX_DIR, not from
 its own environment variable, registry lookup, or eager directory creation.
 """

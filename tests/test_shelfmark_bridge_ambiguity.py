@@ -1,10 +1,10 @@
-"""Phase 84 Plan 02: ambiguity-policy unit tests for shared.shelfmark_bridge.
+"""Ambiguity-policy unit tests for shared.shelfmark_bridge.
 
-Codex HIGH #2: build_alias_index must EXCLUDE keys whose normalized form maps to
+build_alias_index must EXCLUDE keys whose normalized form maps to
 >1 distinct sys_id, and write them to a CSV report.
 
-Round 3 Codex MEDIUM: tests use the report_path parameter (added to build_alias_index
-in Plan 02 Round 3) so they do NOT mutate reports/cudl_alias_collisions.csv. This
+Tests use the report_path parameter of build_alias_index
+so they do NOT mutate reports/cudl_alias_collisions.csv. This
 keeps the working tree clean and preserves the real diagnostic artifact.
 """
 import csv
@@ -64,7 +64,7 @@ class TestAmbiguityExclusion:
         assert "tsq1" in _read_collisions_keys(report)
 
     def test_real_reports_dir_not_mutated(self, tmp_path):
-        """Round 3 Codex MEDIUM regression check — using report_path keeps
+        """Regression check: using report_path keeps
         reports/cudl_alias_collisions.csv unchanged across this test run."""
         real = Path(__file__).resolve().parent.parent / "reports" / "cudl_alias_collisions.csv"
         before = real.read_bytes() if real.exists() else None

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 REQ-5: mtime-cache incremental indexing.
+"""Mtime-cache incremental indexing.
 
 Tests:
 - test_second_scan_fast: second scan with no changes skips all extraction
@@ -39,7 +39,7 @@ def _make_indexer(tmp_path):
 
 @pytest.mark.slow
 def test_second_scan_fast(tmp_path):
-    """REQ-5: second scan with no modified files skips all extraction (cache hit).
+    """Second scan with no modified files skips all extraction (cache hit).
 
     PASS condition: second scan completes in <= 5% of first scan wall time
     OR <= 0.5s (whichever is greater — CI variance tolerance).
@@ -88,7 +88,7 @@ def test_second_scan_fast(tmp_path):
     # catches "the cache reports hits but the scan is still doing the work".
     #
     # The old budget was `max(first * 0.05, 0.5)` and it made this test a coin
-    # flip on GitHub's Windows runners. Measured 2026-08-20 on `a18518f3`:
+    # flip on GitHub's Windows runners. Measured 2026-08-20:
     # second scan 1.100s against a 0.500s budget, while the same suite took
     # 23m21s on windows versus 5m36s on ubuntu -- a ~4x slower box. It failed
     # CI on a commit that changed one SQL predicate and one comment, neither of
@@ -113,7 +113,7 @@ def test_second_scan_fast(tmp_path):
 
 
 def test_modified_file_reextract_only(tmp_path):
-    """REQ-5 + D-36: only the modified file is re-extracted; others stay cached."""
+    """Only the modified file is re-extracted; others stay cached."""
     folder, files = _make_test_folder(tmp_path, n_files=3)
     indexer, db_path, index_dir, lab_dir = _make_indexer(tmp_path)
 
@@ -158,7 +158,7 @@ def test_modified_file_reextract_only(tmp_path):
 
 
 def test_deleted_file_removed(tmp_path):
-    """REQ-5 + D-36: deleted file is removed from Tantivy index and SQLite cache."""
+    """Deleted file is removed from Tantivy index and SQLite cache."""
     folder, files = _make_test_folder(tmp_path, n_files=3)
     indexer, db_path, index_dir, lab_dir = _make_indexer(tmp_path)
 

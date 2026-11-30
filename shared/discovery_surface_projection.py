@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""The surface-facing contract for every Discovery read (Phase 136, plan 136-14).
+"""The surface-facing contract for every Discovery read
 
 Two things live here, and NOTHING else may re-implement either of them:
 
-1. **The status envelope** (D-13). Today's read wrappers collapse a query
+1. **The status envelope**. Today's read wrappers collapse a query
    timeout, an overload rejection, an absent sidecar and a genuine zero all to
    `[]`, so an outage renders as "this manuscript has no identifications" --
    which is exactly the shape the panel's hide-on-zero rule would then act on.
@@ -13,7 +13,7 @@ Two things live here, and NOTHING else may re-implement either of them:
 
 2. **The allowlist projection** (`surface_safe_*`). `serialize_banded_claim`
    ALWAYS emits `review_overlay`, and for a `human_confirmed` row that value is
-   the literal "Expert-reviewed" badge D-13f has decided not to show. A
+   the literal "Expert-reviewed" badge that is deliberately not shown. A
    renderer-level assertion cannot stop that string reaching an envelope, a
    JSON payload or an error message -- by then it has already left the service.
    So every row a surface receives is projected through an ALLOWLIST that names
@@ -38,7 +38,7 @@ import re
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 # ---------------------------------------------------------------------------
-# D-13: the closed status vocabulary. FOUR values, pairwise distinct.
+# The closed status vocabulary. FOUR values, pairwise distinct.
 # ---------------------------------------------------------------------------
 
 STATUS_OK = "ok"
@@ -59,16 +59,16 @@ OUTAGE_STATUSES: frozenset = frozenset({
 
 
 # ---------------------------------------------------------------------------
-# The forbidden set (D-06 / D-13f / T-136-14-09).
+# The forbidden set.
 # ---------------------------------------------------------------------------
 
 #: Exact keys that may NEVER reach a surface, in a row, an envelope, a JSON
 #: payload or an error path.
 FORBIDDEN_SURFACE_FIELDS: frozenset = frozenset({
-    # D-13f: the review overlay is the "Expert-reviewed" badge itself.
+    # The review overlay is the "Expert-reviewed" badge itself.
     "review_overlay",
     "review_badge",
-    # D-06: no precision value, and no by-source breakdown, on ANY surface.
+    # No precision value, and no by-source breakdown, on ANY surface.
     "precision",
     "precision_copy",
     "precision_pct",
@@ -76,7 +76,7 @@ FORBIDDEN_SURFACE_FIELDS: frozenset = frozenset({
     "numerator",
     "denominator",
     "draw_size",
-    # D-06: no confidence interval.
+    # No confidence interval.
     "ci_low",
     "ci_high",
     "confidence_interval",
@@ -108,7 +108,7 @@ def is_forbidden_surface_field(key: Any) -> bool:
 # The allowlists -- one per surface row kind.
 # ---------------------------------------------------------------------------
 
-#: PANEL-01/02: one identification row on the browse panel. Every field the
+#: One identification row on the browse panel. Every field the
 #: panel renders, delivered by ONE query (a per-row follow-up would multiply
 #: browse-enrichment latency by the row count).
 SURFACE_CLAIM_FIELDS: Tuple[str, ...] = (
@@ -117,7 +117,7 @@ SURFACE_CLAIM_FIELDS: Tuple[str, ...] = (
     "sys_id",
     "claim_id",
     "evidence_id",
-    # the identified work (D-13a: the DISPLAY work's title wins)
+    # the identified work (the DISPLAY work's title wins)
     "work_id",
     "canonical_work_id",
     "display_work_id",
@@ -129,25 +129,23 @@ SURFACE_CLAIM_FIELDS: Tuple[str, ...] = (
     # tooltip -- A-2). `band_label` comes from `serialize_banded_claim`, never
     # from a hardcoded string in a query module.
     #
-    # ⟨CHANGED 2026-08-12 -- C-track steps 3b then 3d⟩ ONE relation field, as on
+    # ONE relation field, as on
     # `SURFACE_FINDING_FIELDS`. Contract 1's matrix output for this row, capped
     # at member grain (spec 3.2); EVERY display read takes it -- the chip, the
     # headline, the filter code, and the gate on whether a coverage percentage
     # may be shown.
     #
-    # Step 3b kept the stored `relation_kind` here alongside it, for one stated
-    # reason: `_anchor_identity` turned it into the expansion query's
-    # `anchor_claim_type`. Step 3d retired that consumer -- the anchor now
-    # travels as its CAPPED rendered relation, because that is what the pane's
-    # anchor chip shows and what `relations_differ` compares -- so the stored
-    # value has no reader on this surface and is gone. A field with no consumer
-    # is a field a renderer eventually prints.
+    # The stored `relation_kind` is not kept here: the anchor travels as its
+    # CAPPED rendered relation, because that is what the pane's anchor chip
+    # shows and what `relations_differ` compares, so the stored value has no
+    # reader on this surface. A field with no consumer is a field a renderer
+    # eventually prints.
     "rendered_relation",
     "evidence_source",
     "confidence_band",
     "band_label",
     "band_rank",
-    # coverage (D-08a: direct family only; `coverage_status` is the VALIDITY
+    # coverage (direct family only; `coverage_status` is the VALIDITY
     # axis, so an absent value is never misread as zero coverage)
     "coverage_ppm",
     "coverage_status",
@@ -167,7 +165,7 @@ SURFACE_CLAIM_FIELDS: Tuple[str, ...] = (
     "span_start",
     "span_end",
     "n_spans",
-    # D-13g: WHY this row is on the surface, and the coverage note it carries
+    # WHY this row is on the surface, and the coverage note it carries
     "eligibility_basis",
     "restored_by_human_confirmation",
     "low_coverage_marker",
@@ -179,7 +177,7 @@ SURFACE_CLAIM_FIELDS: Tuple[str, ...] = (
     "default_eligible",
 )
 
-#: D-13h: "Elsewhere in this manuscript" NAMES the works. One row per distinct
+#: "Elsewhere in this manuscript" NAMES the works. One row per distinct
 #: canonical work identified anywhere in the manuscript.
 SURFACE_WORK_SUMMARY_FIELDS: Tuple[str, ...] = (
     "canonical_work_id",
@@ -192,7 +190,7 @@ SURFACE_WORK_SUMMARY_FIELDS: Tuple[str, ...] = (
     "best_band_rank",
     "gated",
     "main_pool",
-    #: ⟨CHANGED 2026-08-12 -- C-track step 3c⟩ Was `relation_kind`, computed in
+    #: Was `relation_kind`, computed in
     #: SQL as the strongest raw `claim_type` over the work's claims here. It is
     #: now the strongest MATRIX OUTPUT over its identifications (matrix spec
     #: §3.1's last bullet), and INSTEAD OF rather than alongside: unlike the
@@ -201,11 +199,11 @@ SURFACE_WORK_SUMMARY_FIELDS: Tuple[str, ...] = (
     "rendered_relation",
 )
 
-#: D-11/D-11a: an unevaluated candidate alignment. One row per DISTINCT
+#: An unevaluated candidate alignment. One row per DISTINCT
 #: opposite page -- never one per evidence row and never one per directed pair.
 SURFACE_RELATED_PAGE_FIELDS: Tuple[str, ...] = (
     "related_page_id",
-    # The manuscript this page belongs to, NAMED (2026-08-05). The row used to
+    # The manuscript this page belongs to, NAMED. The row used to
     # carry the composite `related_page_id` alone, and the panel rendered it, so
     # a scholarly surface showed an internal identifier where a shelfmark
     # belongs. `display_missing` is what lets the surface say the name could not
@@ -217,7 +215,7 @@ SURFACE_RELATED_PAGE_FIELDS: Tuple[str, ...] = (
     #: The volume that folio number belongs to. Required for the row's LINK, not
     #: for its label: folio numbering is PER VOLUME, so `page=3` with no volume
     #: addresses a different page in each one. The row rendered exactly that
-    #: half-address until 2026-08-08.
+    #: half-address.
     "volume_ie",
     "display_missing",
     "evidence_id",
@@ -247,7 +245,7 @@ SURFACE_FINDING_FIELDS: Tuple[str, ...] = (
     "best_band_rank",
     "page_count",
     "max_coverage_ppm",
-    #: ⟨CHANGED 2026-08-12 -- C-track⟩ Was `relation_kind` (the stored
+    #: Was `relation_kind` (the stored
     #: `claim_type`-shaped column). This surface now carries Contract 1's matrix
     #: output instead, and carries it INSTEAD OF rather than alongside, because
     #: `web/components/findings_rows.py` reads the relation for two purposes --
@@ -261,7 +259,7 @@ SURFACE_FINDING_FIELDS: Tuple[str, ...] = (
     "locus_label",
     "novelty_status",
     "novelty_offered",
-    #: Ruling F: does this row disagree with a catalogue identification?
+    #: Does this row disagree with a catalogue identification?
     #:
     #: A BOOLEAN, computed in SQL, and deliberately NOT left to a renderer to
     #: derive from `novelty_status`. On the two GROUPED units `novelty_status`
@@ -275,8 +273,7 @@ SURFACE_FINDING_FIELDS: Tuple[str, ...] = (
     "manuscript_count",
     "multi_work_annotation",
     #: WHERE THE MATCH IS: the first matched folio's `/browse` address, as its
-    #: TWO components and never as the composite page id they came from (owner
-    #: report, 2026-08-08).
+    #: TWO components and never as the composite page id they came from.
     #:
     #: The composite `{sys_id}_{ie_id}_P{n:06d}_{fl_id}` is deliberately NOT
     #: allowlisted. `get_related_pages_enveloped` already carries the scar from
@@ -297,18 +294,18 @@ SURFACE_FINDING_FIELDS: Tuple[str, ...] = (
     "first_match_volume_ie",
 )
 
-#: PANEL-02 (plan 136-21): ONE row of the "Other manuscripts matching <work>"
+#: ONE row of the "Other manuscripts matching <work>"
 #: expansion. A PAIR row, not a claim row -- it describes the relationship
 #: between the ANCHOR the reader is looking at and ANOTHER carrier they are not.
 #:
 #: What it deliberately does NOT name, and why:
 #:   * `review_overlay` -- `serialize_banded_claim` always emits it, and the
-#:     import-time guard below would reject it anyway (D-13f).
+#:     import-time guard below would reject it anyway.
 #:   * `measurement_status` / `ci_low` -- the band-label inputs; they exist only
-#:     inside the service (D-06).
+#:     inside the service.
 #:   * `unit_key` / `rn` / `_total_rows` -- internal query discriminators.
 #:   * the CARRIER's RAW `evidence_source` / `confidence_band`, and the ANCHOR's.
-#:     DATA-01 says the surface displays the WEAKER of the two bands; handing it
+#:     The surface displays the WEAKER of the two bands; handing it
 #:     both raw pairs would invite a renderer to re-derive that comparison, and a
 #:     second comparator is exactly how the displayed band drifts from the
 #:     filtered one. The RESOLVED pair (plus its rank and its label) is the only
@@ -335,7 +332,7 @@ SURFACE_EXPANSION_FIELDS: Tuple[str, ...] = (
     "library_code",
     "shelfmark_display",
     "display_missing",
-    # ⟨CHANGED 2026-08-12 -- C-track step 3d⟩ Both sides' RENDERED relations,
+    # Both sides' RENDERED relations,
     # each capped at member grain (matrix spec §3.2), REPLACING the stored
     # `claim_type` / `anchor_claim_type` pair this row used to carry.
     #
@@ -350,23 +347,23 @@ SURFACE_EXPANSION_FIELDS: Tuple[str, ...] = (
     "rendered_relation",
     "anchor_rendered_relation",
     "relations_differ",
-    # the RESOLVED band presentation (DATA-01: the WEAKER of the pair)
+    # the RESOLVED band presentation (the WEAKER of the pair)
     "displayed_evidence_source",
     "displayed_confidence_band",
     "band_label",
     "band_rank",
 )
 
-#: Ruling U (plan 136-22): ONE contribution-shade row of the launch statistics.
+#: ONE contribution-shade row of the launch statistics.
 #:
 #: Three fields and no fourth. What it deliberately does NOT name, and why:
 #:   * a PERCENTAGE, a SHARE or a RATIO of any kind. "The finding aids did not
 #:     already have it" is a claim about the AIDS, not about the match. A single
 #:     ratio here would turn a provenance statement into a quality statement,
-#:     which is exactly what ruling U constraint 3 forbids -- and the forbidden
+#:     which is exactly what the surface rules forbid -- and the forbidden
 #:     substrings below would not catch `contribution_share` on their own.
 #:   * a `precision` or a `rank`. The shades are not ordered by quality; their
-#:     frozen order is the order the ruling itself lists them in.
+#:     frozen order is the order the vocabulary lists them in.
 #:
 #: `shade` is the STORED novelty vocabulary value (`fills_gap` /
 #: `refines_granularity` / `container_predicts`) and is NEVER rendered raw --
@@ -410,11 +407,11 @@ SURFACE_LOCUS_UNIT_FIELDS: Tuple[str, ...] = (
 #:     Bible work -- the re-projected stream itself, and the corpus it belongs to,
 #:     never exist in this table by construction; see the Architecture note in
 #:     the owning plan.
-#:   * `align_score` (2026-08-13, second thought the same day): the sidecar
+#:   * `align_score`: the sidecar
 #:     COLUMN stays -- the offline verifier and the bake's own QA read it --
 #:     but no renderer consumes it, and "a field with no consumer is a field a
 #:     renderer eventually prints" applies with force to a number that would
-#:     read as a per-row confidence figure (D-06/D-24). Concretely, its
+#:     read as a per-row confidence figure Concretely, its
 #:     `score` token also collides with the honesty gate's rate-shaped key
 #:     scan, which would reject every correct excerpt envelope.
 SURFACE_EXCERPT_FIELDS: Tuple[str, ...] = (
@@ -438,7 +435,7 @@ SURFACE_EXCERPT_FIELDS: Tuple[str, ...] = (
     "attribution",
     "n_spans",
     "text_layer",
-    # round 2 (2026-08-13): word-level parallel-highlight intervals, decoded
+    # Word-level parallel-highlight intervals, decoded
     # by the service to lists of [start, end) char pairs into the span pieces
     # (None = not computed -> whole-span fallback), and the JA brace-markup
     # flag ('ja_braces' | None) the renderer keys the {...} transform on.
@@ -502,17 +499,17 @@ def _project(row: Mapping[str, Any], fields: Sequence[str]) -> Dict[str, Any]:
 
 
 def surface_safe_claim(row: Mapping[str, Any]) -> Dict[str, Any]:
-    """The panel row a surface may receive (PANEL-01/02)."""
+    """The panel row a surface may receive"""
     return _project(row, SURFACE_CLAIM_FIELDS)
 
 
 def surface_safe_work_summary(row: Mapping[str, Any]) -> Dict[str, Any]:
-    """One "elsewhere in this manuscript" work row (D-13h)."""
+    """One "elsewhere in this manuscript" work row"""
     return _project(row, SURFACE_WORK_SUMMARY_FIELDS)
 
 
 def surface_safe_related_page(row: Mapping[str, Any]) -> Dict[str, Any]:
-    """One unevaluated candidate alignment (D-11a)."""
+    """One unevaluated candidate alignment"""
     return _project(row, SURFACE_RELATED_PAGE_FIELDS)
 
 
@@ -522,12 +519,12 @@ def surface_safe_finding(row: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def surface_safe_expansion(row: Mapping[str, Any]) -> Dict[str, Any]:
-    """One "Other manuscripts matching <work>" expansion row (PANEL-02)."""
+    """One "Other manuscripts matching <work>" expansion row"""
     return _project(row, SURFACE_EXPANSION_FIELDS)
 
 
 def surface_safe_launch_shade(row: Mapping[str, Any]) -> Dict[str, Any]:
-    """One launch contribution-shade row (ruling U, plan 136-22)."""
+    """One launch contribution-shade row"""
     return _project(row, SURFACE_LAUNCH_SHADE_FIELDS)
 
 
@@ -562,7 +559,7 @@ _BADGE_VALUE_MARKERS: tuple = (
 
 #: Rendered rate/interval shapes, which may not reach a reader under ANY key.
 #:
-#: Codex code review 2A finding 7 kept this open: recursive KEY checking plus the
+#: Recursive KEY checking plus the
 #: two badge strings still let a percentage or an accuracy value ride under an
 #: innocuous key -- `{"label": "matches 91% of the time"}`, `{"note": "[0.88,
 #: 0.94]"}`. Those are exactly the surfaces the no-precision rule exists for.
@@ -581,7 +578,7 @@ _PERCENT_RE = re.compile(r"\d\s*%")
 #: a rate word four characters away. Every findings envelope containing one of
 #: the 39 real `T-S F1(n).n` shelfmarks therefore raised, and because the check
 #: guards the WHOLE envelope the reader lost the ENTIRE page rather than a row
-#: (owner report, 2026-08-07: `item.shelfmark_display`; 51 identifications
+#: (`item.shelfmark_display`; 51 identifications
 #: across 37 manuscripts).
 #:
 #: So: require an explicit integer part, OR a bare `.NN` that is not preceded by
@@ -601,7 +598,7 @@ _DECIMAL = r"(?:\d+\.\d+|(?<![\w)])\.\d+)"
 #: Spelled through `_DECIMAL` for ONE spelling of "how a decimal is written" in
 #: this module, so a future tightening cannot be applied to the rate rule and
 #: forgotten here. That is hygiene, and it is worth stating plainly that it is
-#: NOT a fix: a Codex review (2026-08-07) read the shared `\d*\.\d+` as the same
+#: NOT a fix: a review read the shared `\d*\.\d+` as the same
 #: optional-integer-part defect and offered `MS Heb c.57 (.2, .3)` as a shelfmark
 #: it would wrongly reject. That string is STILL rejected here, and deliberately
 #: so on both counts --
@@ -687,8 +684,7 @@ def _assert_surface_safe(items: Iterable[Any], meta: Mapping[str, Any]) -> None:
     * **Forbidden KEYS, recursively.** The original check looked only at
       top-level keys, so a forbidden field one level down inside a nested
       mapping or a list of sub-rows was invisible while the docstring claimed
-      hand-built envelopes "cannot carry" it (Codex code review 2026-08-03,
-      finding 7).
+      hand-built envelopes "cannot carry" it.
 
     * **Badge VALUES, in both languages.** A review badge under an *allowed*
       key -- `{"label": "Expert-reviewed ✓"}` -- passed every key-based check
@@ -761,7 +757,7 @@ def make_envelope(
         count.
       - `meta` carries per-query facts (which bucket, whether the count is
         approximate, whether the page scope resolved) -- never a number that
-        D-06 forbids.
+        is forbidden.
     """
     if status not in SURFACE_STATUSES:
         raise ValueError(
@@ -810,6 +806,6 @@ def busy_envelope(meta: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
 def is_outage(envelope: Mapping[str, Any]) -> bool:
     """True when the envelope reports an outage rather than a genuine result.
 
-    The panel's hide-on-zero rule (D-13) reads THIS, never `not items`.
+    The panel's hide-on-zero rule reads THIS, never `not items`.
     """
     return envelope.get("status") in OUTAGE_STATUSES

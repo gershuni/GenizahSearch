@@ -6,7 +6,7 @@ the runner is now the advertised way to run this suite: if it can print "All
 chunks passed." over a run that executed nothing, every other gate in the repo
 is reporting through a broken speaker.
 
-Two of the paths tested here were real. Codex found both on PR #337:
+Two of the paths tested here were real:
 
   1. `tests/e2e/` was excluded unconditionally, on the stated grounds that CI
      ran it in a dedicated job. There is no e2e job in ci.yml -- the main
@@ -168,7 +168,7 @@ def test_a_normal_run_is_green():
 
 
 def test_a_chunk_that_collected_nothing_at_all_fails_the_run():
-    """Codex finding 2, and the exact shape it named.
+    """The exact shape of a chunk that collected nothing.
 
     Chunk 2 exited 5 having accounted for no tests whatsoever. Before the fix
     this `continue`d past both the count check and the non-zero-exit check, so
@@ -265,7 +265,7 @@ def test_a_nonzero_exit_fails_even_with_a_healthy_looking_summary():
 # ---------------------------------------------------------------------------
 
 def test_the_e2e_directory_is_in_the_default_selection():
-    """Codex finding 1, pinned so the exclusion cannot come back.
+    """Pinned so the exclusion cannot come back.
 
     It was excluded on the stated grounds that CI ran it separately. It does
     not: there is no e2e job in ci.yml, and `not e2e` is not in the marker
@@ -315,7 +315,7 @@ def test_a_directory_is_only_skipped_when_the_markers_really_deselect_it():
 
 def test_a_custom_marker_expression_cannot_silently_drop_a_whole_directory(
         probe_says_selected):
-    """Codex finding 3, and it was a live false green.
+    """This was a live false green.
 
     `-m "not gui"` is advertised in the runner's own docstring, and it selects
     632 tests under tests/render_smoke/ and tests/atlas_bake/. `_test_files`
@@ -466,7 +466,7 @@ def test_no_chunk_exceeds_the_file_cap_that_made_the_run_finish():
 
 def test_a_cp1252_console_shows_a_hebrew_failure_instead_of_crashing():
     """The Windows CI console is cp1252: printing a failing chunk's Hebrew output
-    raised UnicodeEncodeError and hid the failing test's name (PR #428)."""
+    raised UnicodeEncodeError and hid the failing test's name."""
     import io
     raw = io.BytesIO()
     console = io.TextIOWrapper(raw, encoding="cp1252")
@@ -476,7 +476,7 @@ def test_a_cp1252_console_shows_a_hebrew_failure_instead_of_crashing():
     assert b"FAILED tests/test_x.py::test_y" in raw.getvalue()
 
 
-# --- the lanes' temp files (2026-10-22: a full run left ~18 GB under %TEMP%) ---
+# --- the lanes' temp files (a full run left ~18 GB under %TEMP%) ---
 
 def _run_main(monkeypatch, tmp_path, rc, summary, files=("tests/test_a.py",),
               seen=None):
@@ -531,7 +531,7 @@ def test_a_failing_run_keeps_its_temp_files_for_inspection(monkeypatch, tmp_path
         runner.FINISHED_MARKER, "left_by_test_a.txt"]
 
 
-# 2026-11-11: a failed run kept EVERY chunk's folder (~17.5 GB) for a day. With 11
+# A failed run kept EVERY chunk's folder (~17.5 GB) for a day. With 11
 # tests failing on master every run failed, and four runs in one morning filled
 # drive C: -- the fifth broke with hundreds of tmp_path errors.
 
@@ -602,7 +602,7 @@ def test_a_run_folder_goes_whole_with_a_long_path_and_a_read_only_file(tmp_path)
 
 def test_a_failed_run_removes_earlier_finished_runs_and_no_live_one(monkeypatch, tmp_path):
     """Only the latest failure is kept, and a run still going is never touched
-    (2026-09-20: runs deleting each other's live files gave 133 errors)."""
+    (runs deleting each other's live files gave 133 errors)."""
     parent = os.path.join(str(tmp_path), runner.LANES_DIR_NAME)
     now = int(time.time())
     earlier_failed = os.path.join(parent, "run-%d-1111" % (now - 3600))
@@ -659,8 +659,8 @@ def test_a_chunk_keeps_exactly_its_failing_and_erroring_tests_tmp_paths(tmp_path
     teardown has no tmp_path left when the chunk ends, even one holding a path over 260
     characters and a read-only file; a test that failed, or whose fixture failed in
     setup or teardown, keeps its own. pytest's built-in
-    `tmp_path_retention_policy=failed` lost the setup and teardown errors' folders
-    (Codex on PR #7)."""
+    `tmp_path_retention_policy=failed` lost the setup and teardown errors' folders.
+    """
     test_file = tmp_path / "test_outcomes.py"
     test_file.write_text(
         "import pytest\n"
@@ -738,13 +738,13 @@ def test_a_chunk_keeps_exactly_its_failing_and_erroring_tests_tmp_paths(tmp_path
     ("\\\\.\\device", "\\\\.\\device"),
 ])
 def test_the_extended_length_form_of_a_windows_path(path, extended):
-    """A UNC temp folder needs `\\\\?\\UNC\\`, not `\\\\?\\` before the path (Codex on PR #7)."""
+    """A UNC temp folder needs `\\\\?\\UNC\\`, not `\\\\?\\` before the path."""
     assert runner._extended_length(path) == extended
 
 
 def test_a_run_leaves_a_concurrent_run_alone_and_sweeps_day_old_ones(monkeypatch, tmp_path):
     """Two runs at once used to delete each other's live tmp_path folders (133
-    errors, 2026-09-20): every run began by wiping the one shared folder."""
+    errors): every run began by wiping the one shared folder."""
     parent = os.path.join(str(tmp_path), runner.LANES_DIR_NAME)
     now = int(time.time())
     live = os.path.join(parent, "run-%d-4242" % now, "lane0", "c1")

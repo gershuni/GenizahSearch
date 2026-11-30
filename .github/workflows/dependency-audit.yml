@@ -5,7 +5,7 @@ name: dependency audit
 # anyone looked.
 # - A PR that changes a requirements file: the versions it pins must be clean.
 # - Every Monday, in the public repository (its minutes are free): a new advisory against an
-#   unchanged pin fails the run, and GitHub mails the owner.
+#   unchanged pin fails the run, and GitHub mails the repository owner.
 # A workflow of its own, not a step in ci.yml's lint-and-docs: that one gates publishing, and
 # an advisory published overnight must not stop an unrelated change.
 #

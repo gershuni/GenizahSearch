@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """What the search box says in each search mode: a short lead and an example query.
 
-The owner's design (2026-11-18): the lead, in small letters, says what to type in the mode
+The lead, in small letters, says what to type in the mode
 chosen; the box's grey placeholder holds only an example, drawn at random from the mode's
 examples each time the page opens or the mode changes, so a reader who sees the box many times
 a day meets a different one (and in Responsa and Regex mode, a different operator). On the
@@ -33,7 +33,7 @@ LEAD_CATALOG = 'Type a term to search the catalog data'
 LEAD_SHELFMARK = 'Type a string to search the shelfmarks'
 EXAMPLE_TEMPLATE = 'For example: {query}'
 
-# The examples the owner approved on 2026-11-18. Each found results on the local data that day
+# The approved examples. Each found results on the local data when it was chosen
 # (pages: Exact / Variants Basic / Fuzzy; manuscripts for Title and Catalog), and none took more
 # than ~30 s; slower or near-empty candidates were left out.
 TEXT_EXAMPLES = (

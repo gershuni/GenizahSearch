@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Phase 97.3 R97.3-A (D-12 + D-19) — prior_status cache + invalidation ordering.
+"""prior_status cache + invalidation ordering.
 
 Pins the new ``_prior_status_cache`` on ``MyLibraryTab`` and the
 "invalidate-then-refresh" ordering required to make the post-scan tree
-reflect the latest DB state (Codex Critique #2 v7.14 blocker).
+reflect the latest DB state.
 
   Test 1  test_prior_status_cache_initialised_in_init
   Test 2  test_cache_cleared_before_refresh_folder_list_ui_on_finished
   Test 3  test_cache_invalidated_on_reset
   Test 4  test_populate_does_not_issue_db_query
   Test 5  test_cache_cleared_before_refresh_in_cancel_finished_drain
-          (Codex Critique #3 MEDIUM site 6 — _on_cancel_finished_drain)
+          (_on_cancel_finished_drain)
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import sys
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -90,12 +90,12 @@ def _seed_local_file(tab, folder_path, canonical, status="ok", pages=1, sys_id_s
 # ---------------------------------------------------------------------------
 
 def test_prior_status_cache_initialised_in_init(tmp_path, monkeypatch):
-    """D-12: MyLibraryTab.__init__ initialises _prior_status_cache to a dict."""
+    """MyLibraryTab.__init__ initialises _prior_status_cache to a dict."""
     tab = _make_tab(tmp_path, monkeypatch)
     try:
         assert hasattr(tab, "_prior_status_cache")
         assert isinstance(tab._prior_status_cache, dict), (
-            "D-12: _prior_status_cache must be a dict"
+            "_prior_status_cache must be a dict"
         )
     finally:
         _close_tab(tab)
@@ -106,7 +106,7 @@ def test_prior_status_cache_initialised_in_init(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_cache_cleared_before_refresh_folder_list_ui_on_finished(tmp_path, monkeypatch):
-    """Codex Critique #2 v7.14 blocker: cache must be reloaded BEFORE
+    """Cache must be reloaded BEFORE
     _refresh_folder_list_ui (which calls populate_for_folder, which reads
     the cache). Late clearing leaves stale prior_status visible.
     """
@@ -170,7 +170,7 @@ def test_cache_cleared_before_refresh_folder_list_ui_on_finished(tmp_path, monke
         folder_cache = cache_at_refresh.get(cache_key, {})
         file_entry = folder_cache.get(canonical, {})
         assert file_entry.get("status") == "cancelled", (
-            f"D-12/D-19 v7.14 blocker: cache was NOT reloaded BEFORE "
+            f"cache was NOT reloaded BEFORE "
             f"_refresh_folder_list_ui. captured cache={folder_cache!r}; "
             f"expected status='cancelled' for canonical={canonical}"
         )
@@ -183,7 +183,7 @@ def test_cache_cleared_before_refresh_folder_list_ui_on_finished(tmp_path, monke
 # ---------------------------------------------------------------------------
 
 def test_cache_invalidated_on_reset(tmp_path, monkeypatch):
-    """D-12: _perform_reset clears the cache (and reloads empty since DB is empty)."""
+    """_perform_reset clears the cache (and reloads empty since DB is empty)."""
     tab = _make_tab(tmp_path, monkeypatch)
     try:
         folder = tmp_path / "corpus"
@@ -212,7 +212,7 @@ def test_cache_invalidated_on_reset(tmp_path, monkeypatch):
 
         # After reset, the cache should be empty (no folders → no entries).
         assert tab._prior_status_cache == {}, (
-            f"D-12: _perform_reset must clear the cache; "
+            f"_perform_reset must clear the cache; "
             f"got {tab._prior_status_cache!r}"
         )
     finally:
@@ -220,7 +220,7 @@ def test_cache_invalidated_on_reset(tmp_path, monkeypatch):
 
 
 def test_reset_tells_the_window_my_library_changed(tmp_path, monkeypatch):
-    """PR #399 review (Codex): a reset changes My Library like a scan or a
+    """A reset changes My Library like a scan or a
     folder removal, so the window must re-check its letter-level index and
     say it is out of date. A reset that failed reports nothing."""
     from shared.local_indexer import LocalIndexerError
@@ -256,7 +256,7 @@ def test_reset_tells_the_window_my_library_changed(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_populate_does_not_issue_db_query(tmp_path, monkeypatch):
-    """D-12: with cache populated, populate_for_folder uses the cache; the
+    """With cache populated, populate_for_folder uses the cache; the
     indexer's get_file_status_for_folder is NOT called.
     """
     tab = _make_tab(tmp_path, monkeypatch)
@@ -294,7 +294,7 @@ def test_populate_does_not_issue_db_query(tmp_path, monkeypatch):
             _t.sleep(0.01)
 
         assert calls == [], (
-            f"D-12: populate_for_folder must use the cache; "
+            f"populate_for_folder must use the cache; "
             f"get_file_status_for_folder was called {len(calls)} times: {calls}"
         )
     finally:
@@ -302,11 +302,11 @@ def test_populate_does_not_issue_db_query(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Test 5 — Codex Critique #3 MEDIUM site 6: cancel-drain ordering
+# Test 5 — cancel-drain ordering
 # ---------------------------------------------------------------------------
 
 def test_cache_cleared_before_refresh_in_cancel_finished_drain(tmp_path, monkeypatch):
-    """Codex Critique #3 MEDIUM site 6: _on_cancel_finished_drain calls
+    """_on_cancel_finished_drain calls
     _refresh_folder_list_ui at the end of its body — the cache invalidation
     must happen BEFORE that call or the post-cancel tree shows stale status.
     """
@@ -347,7 +347,7 @@ def test_cache_cleared_before_refresh_in_cancel_finished_drain(tmp_path, monkeyp
         folder_cache = cache_at_refresh.get(folder_canon, {})
         file_entry = folder_cache.get(canonical, {})
         assert file_entry.get("status") == "cancelled", (
-            f"Codex Critique #3 site 6: _on_cancel_finished_drain must "
+            f"_on_cancel_finished_drain must "
             f"invalidate the cache BEFORE _refresh_folder_list_ui; "
             f"captured cache={folder_cache!r}; expected status='cancelled'"
         )

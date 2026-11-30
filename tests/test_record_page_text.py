@@ -489,7 +489,7 @@ TEXT_BLOCK_RULE = '.text bdi{display:block;width:fit-content;max-width:100%}'
 def test_the_text_block_sits_under_its_heading_and_reads_in_its_own_direction(pool):
     """The text's <bdi> is a block as wide as its longest line: it finds its own direction
     (a Hebrew text right-aligned, an English translation left-aligned) and stays under its
-    heading on a wide screen, instead of the column's far edge (owner, 2026-11-28; checked in
+    heading on a wide screen, instead of the column's far edge (checked in
     a browser: on 1000 px, the block starts where the heading does, its lines aligned right)."""
     with _client(pool) as client:
         html = client.get(page_path(fx.SYS, fx.P1)).text

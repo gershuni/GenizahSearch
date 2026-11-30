@@ -8,8 +8,8 @@ visitor's request stalled for as long. It must run in a worker thread, after
 Phase A, with the visitor's own client (resolved on the loop: in a worker the
 visitor's storage is unreadable and the write would silently go out anonymous),
 and two writes for one account must not interleave, from one tab or several
-(Codex 2026-10-21: two tabs left duplicate rows). A write that waited is
-dropped if the browser has switched account meanwhile (Codex 2026-10-21: it
+(two tabs left duplicate rows). A write that waited is
+dropped if the browser has switched account meanwhile (it
 landed in the new account's history).
 
 The tests wait on events, not on fixed sleeps: a write scheduled (the page's
@@ -246,7 +246,7 @@ def test_a_waiting_write_is_dropped_after_an_account_switch(recents):
 
 
 def test_a_load_overtaken_by_a_newer_one_records_nothing(recents, monkeypatch):
-    """Codex on #423: a load that passed its last generation check and was then
+    """A load that passed its last generation check and was then
     overtaken while awaiting the title lookup still scheduled its page, after
     the newer load's -- so the superseded folio became the most recent."""
     import shared.translation_service as translation_service

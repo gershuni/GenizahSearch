@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Lane's *Arabic-English Lexicon* on /browse, RENDERED (phase B of
-docs/plans/ARABIC_DICTIONARY_LAYER_PLAN.md; D12: in its own tab of the dictionary panel).
+"""Lane's *Arabic-English Lexicon* on /browse, RENDERED (in its own tab of
+the dictionary panel).
 
 web/components/blau_panel.py calls ``render_lane`` in Lane's tab of the dictionary popover
 (``render_lane_empty`` when Lane has no reading for the word), with what ``shared.arabic_service``

@@ -2,8 +2,8 @@
 
 FIST files such a record under source 600 ("Books") with the book's TitleId as its SubId. The
 sidecar used to keep only the category, so the record page, the catalogue dialogs and the
-"Catalog Records (N)" counts said "Books". These tests pin the name the owner approved on
-2026-11-28 (surnames, title, volume, year), its use by the export, and the fixer that renames an
+"Catalog Records (N)" counts said "Books". These tests pin the name
+(surnames, title, volume, year), its use by the export, and the fixer that renames an
 existing 5.1.0 file to 5.1.1.
 """
 from __future__ import annotations
@@ -349,7 +349,7 @@ def test_the_fixer_refuses_a_file_that_is_not_5_1(tmp_path, version):
 
 def test_the_fixer_refuses_when_fist_names_too_few_of_the_books(tmp_path):
     """A wrong or outdated FIST.db resolves almost nothing: the file must not become a 5.1.1
-    that looks complete (Codex, PR #171)."""
+    that looks complete."""
     from scripts import fix_fjms_source_names as fx
 
     db = tmp_path / "copy.db"
@@ -392,7 +392,7 @@ def test_the_fixer_needs_both_files(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# The Hebrew names of Cambridge's sources name Cambridge (owner, 2026-11-28)
+# The Hebrew names of Cambridge's sources name Cambridge
 # ---------------------------------------------------------------------------
 
 DASH = "–"   # the en dash the sidecar's label holds

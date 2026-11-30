@@ -1,21 +1,21 @@
 # -*- coding: utf-8 -*-
-"""Phase 96-09 iteration 7 regression tests.
+"""Regression tests.
 
 Covers:
-  P1.1 — Restore timing race: notify_session_restored() exists and is called
+  - Restore timing race: notify_session_restored() exists and is called
           by _restore_session (not a 300ms timer) so opt-outs are loaded first.
-  P1.2 — Duplicate basename: local_indexer emits canonical filepath; tree
+  - Duplicate basename: local_indexer emits canonical filepath; tree
           update_file_status does O(1) dict lookup, not basename scan.
-  P1.3 — ResultDialog _htmlify escapes HTML before applying bold markers.
-  P1.4 — browse_load clears current_browse_sid at entry before resolution.
-  F1   — Search history entry captures corpus_scope; restore applies it.
-  F2   — Session save/restore round-trips local_browse_sys_id + _p_num.
+  - ResultDialog _htmlify escapes HTML before applying bold markers.
+  - browse_load clears current_browse_sid at entry before resolution.
+  - Search history entry captures corpus_scope; restore applies it.
+  - Session save/restore round-trips local_browse_sys_id + _p_num.
 """
 import pytest
 
 
 # ---------------------------------------------------------------------------
-# P1.1 — notify_session_restored exists and replaces QTimer pattern
+# notify_session_restored exists and replaces QTimer pattern
 # ---------------------------------------------------------------------------
 
 def test_notify_session_restored_method_exists():
@@ -32,7 +32,7 @@ def test_notify_session_restored_method_exists():
 
 def test_refresh_folder_list_ui_no_singleshot_300():
     """_refresh_folder_list_ui must NOT schedule _auto_select_first_folder via
-    QTimer.singleShot after Phase 96 fix-7.  The caller (notify_session_restored)
+    QTimer.singleShot.  The caller (notify_session_restored)
     is responsible for triggering the auto-select."""
     import ast
     try:
@@ -58,7 +58,7 @@ def test_refresh_folder_list_ui_no_singleshot_300():
 
 
 # ---------------------------------------------------------------------------
-# P1.2 — canonical filepath keying
+# canonical filepath keying
 # ---------------------------------------------------------------------------
 
 def test_local_indexer_emits_canonical_not_basename():
@@ -77,11 +77,11 @@ def test_local_indexer_emits_canonical_not_basename():
     assert 'os.path.basename(filepath)' not in source or \
         '_canonical_filepath' in source, (
         "local_indexer still emits os.path.basename(filepath) without "
-        "_canonical_filepath — P1.2 fix may be missing"
+        "_canonical_filepath — fix may be missing"
     )
     # The canonical fix must be present
     assert '_canonical_filepath' in source, (
-        "_canonical_filepath not found in local_indexer — P1.2 fix missing"
+        "_canonical_filepath not found in local_indexer — fix missing"
     )
 
 
@@ -104,14 +104,14 @@ def test_update_file_status_direct_lookup():
             # Must use .get(filepath) direct lookup
             assert '_leaf_by_path.get(' in body_src, (
                 "update_file_status does not use _leaf_by_path.get() for "
-                "direct canonical lookup — P1.2 fix missing"
+                "direct canonical lookup — fix missing"
             )
             return
     pytest.fail("update_file_status not found in my_library_tab.py")
 
 
 # ---------------------------------------------------------------------------
-# P1.3 — ResultDialog _htmlify escapes HTML
+# ResultDialog _htmlify escapes HTML
 #
 # We cannot instantiate ResultDialog without a Qt runtime, so we extract
 # the _htmlify method body as a standalone function via AST + exec.
@@ -186,7 +186,7 @@ def test_htmlify_newlines_become_br():
 
 
 # ---------------------------------------------------------------------------
-# P1.4 — browse_load clears current_browse_sid at entry
+# browse_load clears current_browse_sid at entry
 # ---------------------------------------------------------------------------
 
 def test_browse_load_clears_sid_before_resolution():
@@ -334,7 +334,7 @@ def test_restore_session_restores_local_browse():
                 "_restore_session does not restore LOCAL browse state"
             )
             assert 'notify_session_restored' in body_src, (
-                "_restore_session does not call notify_session_restored() — P1.1 fix missing"
+                "_restore_session does not call notify_session_restored() — fix missing"
             )
             return
     pytest.fail("_restore_session not found in genizah_app.py")

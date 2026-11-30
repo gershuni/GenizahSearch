@@ -22,7 +22,7 @@ from web.translations import tr, get_language
 from web.state import state
 from web.safe_storage import safe_user_pop
 
-# Phase 98 D-21: shared NLI circuit breaker for puzzle folio resolution.
+# Shared NLI circuit breaker for puzzle folio resolution.
 from shared.cudl_identity import RESOLVER_REVISION as CUDL_RESOLVER_REVISION
 from shared.nli_circuit_breaker import (
     is_open as _nli_circuit_is_open,
@@ -34,7 +34,7 @@ from shared.nli_circuit_breaker import (
 
 logger = logging.getLogger(__name__)
 
-#: Fragments one confirm of the shelf picker adds to the canvas (handoff DX13, as DX5's
+#: Fragments one confirm of the shelf picker adds to the canvas (as the
 #: Reading Desk): each is a folio lookup and an image; the rest stay chosen for the next.
 #: Seconds a confirm waits for the canvas to say each image drew (``puzzle-add-result``); one it
 #: has not answered for by then was sent, and counts as added.
@@ -2531,14 +2531,14 @@ def _resolve_folios(sys_id: str, suffix: int = 1) -> list:
         logger.warning(f"_resolve_folios enrich_metadata for {sys_id}: {e}")
 
     # NLI path: try IIIF manifest for NLI-hosted manuscripts
-    # Phase 98 D-21: guarded by shared NLI circuit breaker; bounded timeout.
+    # Guarded by shared NLI circuit breaker; bounded timeout.
     # When the breaker is OPEN we skip the NLI fetch entirely and fall through
     # to the images_ext fallback below (still a useful downstream path).
     if not _nli_circuit_is_open():
         try:
             url = f"https://iiif.nli.org.il/IIIFv21/DOCID/PNX_MANUSCRIPTS{sys_id}-{int(suffix or 1)}/manifest"
             headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
-            # Phase 98 D-21: env-driven (connect, read) tuple — 5s default for JSON manifest.
+            # Env-driven (connect, read) tuple — 5s default for JSON manifest.
             # NLI_IIIF_READ_TIMEOUT (not NLI_IMAGE_READ_TIMEOUT) because the response is JSON.
             # Each redirect hop is checked against the library hosts: the FL ids
             # found here name the images the puzzle loads and caches.
@@ -2566,14 +2566,14 @@ def _resolve_folios(sys_id: str, suffix: int = 1) -> list:
                         {'fl_id': fid, 'label': f'{(i // 2) + 1}{"r" if i % 2 == 0 else "v"}'}
                         for i, fid in enumerate(fl_ids)
                     ]
-                # 200 but no fl_ids -> fall through to images_ext fallback (D-07: no breaker increment)
+                # 200 but no fl_ids -> fall through to images_ext fallback (no breaker increment)
             elif resp.status_code == 429:
                 _nli_record_failure(failure_type='429', path='puzzle_resolve_folios')
                 logger.warning(f"NLI manifest 429 for {sys_id}")
             elif 500 <= resp.status_code < 600:
                 _nli_record_failure(failure_type='5xx', path='puzzle_resolve_folios')
                 logger.warning(f"NLI manifest {resp.status_code} for {sys_id}")
-            # 404 / other -> fall through to images_ext fallback (D-07: no breaker increment)
+            # 404 / other -> fall through to images_ext fallback (no breaker increment)
         except RedirectNotFollowed as e:
             # A redirect off the library hosts: handled as a 404 (no breaker increment).
             logger.warning(f"NLI manifest redirect not followed for {sys_id}: {e}")
@@ -2586,7 +2586,7 @@ def _resolve_folios(sys_id: str, suffix: int = 1) -> list:
         except Exception as e:
             # Catch-all for JSON decode / data structure errors. These are code-level
             # issues (malformed NLI response, schema drift), NOT upstream outages —
-            # do NOT trip the breaker (T-98-04-06 mitigation).
+            # do NOT trip the breaker.
             logger.error(f"NLI manifest parse failed for {sys_id}: {e}")
     # else: breaker open -> skip NLI fetch entirely, fall through to images_ext fallback
 
@@ -3817,8 +3817,8 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
 
         # ── Toolbar Row 1: Add fragments + actions ──
         with ui.row().classes('puzzle-toolbar items-center gap-1'):
-            # Back to the page the Puzzle was opened from (owner, 2026-11-23: from the Reading Desk, and
-            # from any other way in, there was only the browser's back). Shown once the browser says the
+            # Back to the page the Puzzle was opened from (e.g. the Reading Desk; from
+            # any other way in there is only the browser's back). Shown once the browser says the
             # reader came from another page of this site (_BACK_SHOWN_JS).
             back_btn = ui.button(
                 icon='arrow_forward' if get_language() == 'he' else 'arrow_back'
@@ -3886,14 +3886,14 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                 'dense flat dark color=primary round size=sm'
             ).tooltip(tr('Add fragment'))
 
-            # Pick from the shelf (shelf tree picker, PR 5 and its multiple choice): several
-            # fragments at once, up to 30 on the canvas (owner, 2026-11-21: limited when ticking;
+            # Pick from the shelf (shelf tree picker, with multiple choice): several
+            # fragments at once, up to 30 on the canvas (limited when ticking;
             # shared/shelfmark_tree_limits.py; the rest stay chosen), bound to the canvas as it is
             # when the picker is opened, as the typed box and the lists are. Each goes through the
             # add the typed box uses.
             def _canvas_fragments() -> int:
                 # the fragments on the canvas and on their way to it, each once: two folios of one
-                # manuscript are two fragments (Codex on #82)
+                # manuscript are two fragments
                 return len(set(puzzle_meta) | set(pending_fragment_meta))
 
             def _puzzle_limit():
@@ -3921,13 +3921,13 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                         if not still_wanted():
                             break  # another document was opened meanwhile: the rest stay chosen
                         if not limit.take([entry['sys_id']]):
-                            # the canvas filled meanwhile (another confirm; Codex on #82): the rest stay
+                            # the canvas filled meanwhile (another confirm): the rest stay
                             over = over or limit.refusal(frozenset(), {entry['sys_id']})
                             break
 
                         def wanted_with_room(sid=entry['sys_id']):
                             # asked again after the folio lookup, with no wait before the fragment is
-                            # recorded: a typed add may have filled the canvas meanwhile (Codex on #82)
+                            # recorded: a typed add may have filled the canvas meanwhile
                             return still_wanted() and bool(limit.take([sid]))
                         try:
                             key = await _add_fragment_by_sys_id(
@@ -3983,7 +3983,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
 
                 # Built here, on the loop, for both reads below: in a run.io_bound
                 # worker there is no request, so get_user_client() would be
-                # anonymous and the owner-only lists and items would come back empty.
+                # anonymous and the user's private lists and items would come back empty.
                 client = get_user_client()
                 lists = await run.io_bound(lambda: get_user_lists(user_id, client=client))
                 if not lists:
@@ -4303,7 +4303,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
 
             ui.separator().props('vertical').style('height: 20px')
 
-            # Folio navigation (CANV-07)
+            # Folio navigation
             folio_label_display = ui.label('').classes('text-grey-3 text-caption').style(
                 'min-width: 24px; text-align: center;'
             )
@@ -4833,7 +4833,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             return
 
         # Signed in: the drafts this browser saved while signed out move into
-        # the account (owner ruling 2026-09-29), so a draft left open in this
+        # the account, so a draft left open in this
         # tab is still the visitor's own after signing in.
         try:
             to_move = _saved_joins.browser_drafts_to_move()
@@ -5194,7 +5194,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
 
         asyncio.ensure_future(_after_delay(1.5, auto_add))
 
-    # ── Phase-120 ACT-02: consume puzzle_staging bulk handoff from Joins Lab ──
+    # ── Consume puzzle_staging bulk handoff from Joins Lab ──
     # POP + VALIDATE synchronously on the event loop (one-shot — safe_user_pop
     # reads + deletes atomically; the page body runs on the event loop so storage
     # context is available; NEVER pop inside a run.io_bound closure — Pitfall 4).
@@ -5279,7 +5279,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             # place, free. Every one handed over is tried in its order while
             # there is room (one without an image leaves its place to the
             # next); when the canvas looks full, the images still loading are
-            # waited for first (one that fails frees its place; Codex on #88),
+            # waited for first (one that fails frees its place),
             # and then only a manuscript already on it is looked up (its
             # fragment may be the one there).
             def _on_canvas():

@@ -1,6 +1,6 @@
-"""SEED-023 Part A — homepage corpus stats (web/stats_service.py).
+"""Homepage corpus stats (web/stats_service.py).
 
-The five headline numbers are hardcoded constants (decision 2026-06-24); computing
+The five headline numbers are hardcoded constants; computing
 them live caused a partial-load race. These tests pin the constants and verify the
 live-regeneration path still matches for the DB-deterministic metrics.
 """
@@ -42,7 +42,7 @@ def test_all_keys_present_and_positive():
 def test_renamed_key_scholarly_transcriptions():
     s = ss.get_corpus_stats()
     assert "scholarly_transcriptions" in s
-    assert "scholarly_editions" not in s  # renamed per UAT
+    assert "scholarly_editions" not in s  # renamed
 
 
 def test_returns_a_copy_not_the_shared_dict():
@@ -59,7 +59,7 @@ def test_returns_a_copy_not_the_shared_dict():
         and os.path.exists("nli_data/nli_crossref.db")
         and os.path.exists("pgp_data/pgp.db")
         # FGP is optional/gitignored, but scholarly_transcriptions (27,424) is defined
-        # as PGP ∪ FGP — without it the count is PGP-only and would fail (Codex #307).
+        # as PGP ∪ FGP — without it the count is PGP-only and would fail.
         and os.path.exists("fgp_data/fgp_transcriptions.db")
     ),
     reason="sidecar DBs absent (incl. optional FGP, required for the editions union)",
@@ -77,6 +77,6 @@ def test_live_db_metrics_match_constants():
 )
 def test_manuscripts_count_works_headless():
     """compute_live_stats() must yield the real manuscripts count from a plain shell
-    (no loaded web.state) via the libraries.csv fallback — not 0 (Codex #307)."""
+    (no loaded web.state) via the libraries.csv fallback — not 0."""
     assert ss._count_manuscripts_from_csv() == _EXPECTED["manuscripts"]
     assert ss._count_manuscripts() == _EXPECTED["manuscripts"]

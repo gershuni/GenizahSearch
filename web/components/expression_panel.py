@@ -31,7 +31,7 @@ COMPONENTS_CLASS = 'expr-components'
 #: ``FriedmanLookup.context``), above the word's own answer.
 CONTEXT_CLASS = 'expr-context'
 
-#: The expression search's strings (owner-approved for Friedman's tab, 2026-11-08; Blau's reuses them).
+#: The expression search's strings (Friedman's tab; Blau's reuses them).
 NOTHING_TOGETHER = 'The words were not found together in the dictionary.'
 GAP_LABEL = 'words allowed between'
 MATCHED_LABEL = 'Matched words'

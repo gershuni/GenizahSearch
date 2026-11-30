@@ -1,4 +1,4 @@
-"""migrations/profiles_no_email_username.sql (2026-10-21) lives in SQL the app
+"""migrations/profiles_no_email_username.sql lives in SQL the app
 never runs, so nothing else would notice if it drifted. These checks pin what
 a later edit is most likely to break: the new-user trigger never copies the
 email address and pins its search_path, supabase_setup.sql does not either, the
@@ -41,8 +41,8 @@ def test_the_trigger_never_copies_the_email_and_pins_its_search_path():
     assert "'signup_profile'" in fn and "'provider'" in fn
 
 
-# supabase_setup.sql now carries the trigger of migrations/profiles_public_aliases.sql
-# (2026-10-24): tests/test_profiles_public_aliases_sql.py pins that they match.
+# supabase_setup.sql now carries the trigger of migrations/profiles_public_aliases.sql;
+# tests/test_profiles_public_aliases_sql.py pins that they match.
 def test_supabase_setup_still_never_copies_the_email():
     assert "new.email" not in _handle_new_user(_sql(SETUP)).lower()
 
@@ -56,7 +56,7 @@ def test_the_migration_is_a_dry_run_unless_switched():
 
 
 def test_sign_ups_wait_until_the_new_trigger_and_the_scan_are_committed():
-    """Codex round 3 (P1): a sign-up running the old trigger during the file
+    """A sign-up running the old trigger during the file
     could commit an email username after the scan. The lock comes before the
     function is replaced and before the scan, and lasts to the commit."""
     sql = _without_comments(_sql(MIGRATION)).lower()

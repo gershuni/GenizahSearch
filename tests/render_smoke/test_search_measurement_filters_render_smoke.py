@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""/search with the catalogue criteria (PR 1b of
-docs/plans/CATALOGUE_CRITERIA_PLAN.md), on the real page in a NiceGUI User
+"""/search with the catalogue criteria, on the real page in a NiceGUI User
 simulation with the FJMS singleton pointed at a small sidecar file.
 
 * The "Manuscript features" button replaced the date range, the script lists
@@ -253,7 +252,7 @@ def test_post_search_measurements_filter_the_shown_rows_as_the_panel(tmp_path, m
 
 
 def test_the_hebrew_history_menu_loads_its_labels_off_the_loop(tmp_path, monkeypatch):
-    """GitHub Codex on PR 1b: the menu is drawn on the event loop, so its
+    """The menu is drawn on the event loop, so its
     chips read the value labels from the cache only (the English value at
     first); the labels load off the loop and the menu is drawn again."""
     svc = FjmsService(db_path=build_criteria_sidecar(tmp_path / 's.db'))

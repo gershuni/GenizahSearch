@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """FIST catalog/book credit builders degrade gracefully on lean schema variants.
 
-Codex PR #309 (P2): ``build_catalog_map`` ran a hardcoded
+``build_catalog_map`` ran a hardcoded
 ``SELECT ... Publisher, YearOfPublishing FROM CODE_Catalog``. Those columns
 exist in the full FIST.db but NOT in every FIST schema variant (the synthetic
 test fixture omits them). Because the builder runs unconditionally at startup,

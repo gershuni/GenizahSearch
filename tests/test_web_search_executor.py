@@ -3,7 +3,7 @@
 
 Covers:
   - isinstance(WebSearchExecutor(), SearchExecutor) (runtime @runtime_checkable check)
-  - inspect.signature compatibility with the Protocol for all four methods (LOW-7)
+  - inspect.signature compatibility with the Protocol for all four methods
   - Graceful fallback to []/None/('','')/'' when the engine raises
   - Graceful fallback when execute_search returns None (the `or []` guard)
   - Happy-path keyword-arg passthrough (corpus_scope, text_position, responsa_options)
@@ -106,7 +106,7 @@ class _RecordingMetaMgr:
 
 
 class TestProtocolCompliance:
-    """isinstance + inspect.signature compliance (LOW-7)."""
+    """isinstance + inspect.signature compliance."""
 
     def test_isinstance_satisfies_protocol(self):
         """WebSearchExecutor() satisfies the @runtime_checkable SearchExecutor Protocol."""
@@ -116,7 +116,7 @@ class TestProtocolCompliance:
         )
 
     def test_execute_search_signature_matches_protocol(self):
-        """execute_search parameter names must match the Protocol (LOW-7)."""
+        """execute_search parameter names must match the Protocol."""
         adapter_sig = inspect.signature(WebSearchExecutor.execute_search)
         protocol_sig = inspect.signature(SearchExecutor.execute_search)
 
@@ -133,7 +133,7 @@ class TestProtocolCompliance:
         )
 
     def test_get_browse_page_signature_matches_protocol(self):
-        """get_browse_page parameter names must match the Protocol (LOW-7)."""
+        """get_browse_page parameter names must match the Protocol."""
         adapter_sig = inspect.signature(WebSearchExecutor.get_browse_page)
         protocol_sig = inspect.signature(SearchExecutor.get_browse_page)
 
@@ -150,7 +150,7 @@ class TestProtocolCompliance:
         )
 
     def test_get_meta_for_id_signature_matches_protocol(self):
-        """get_meta_for_id parameter names must match the Protocol (LOW-7)."""
+        """get_meta_for_id parameter names must match the Protocol."""
         adapter_sig = inspect.signature(WebSearchExecutor.get_meta_for_id)
         protocol_sig = inspect.signature(SearchExecutor.get_meta_for_id)
 
@@ -167,7 +167,7 @@ class TestProtocolCompliance:
         )
 
     def test_get_library_for_id_signature_matches_protocol(self):
-        """get_library_for_id parameter names must match the Protocol (LOW-7)."""
+        """get_library_for_id parameter names must match the Protocol."""
         adapter_sig = inspect.signature(WebSearchExecutor.get_library_for_id)
         protocol_sig = inspect.signature(SearchExecutor.get_library_for_id)
 

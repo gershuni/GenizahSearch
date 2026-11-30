@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 C-06 — Disk-headroom indicator tests (Wave D).
+"""Disk-headroom indicator tests.
 
-T-D-1: warning fires when (free - 2 × index_size) < 1 GB.
-T-D-1: no warning when there is sufficient headroom.
+Warning fires when (free - 2 × index_size) < 1 GB.
+No warning when there is sufficient headroom.
 
-Tests are RED until Phase 97 Wave D GREEN implementation lands in
+The indicator lives in
 desktop/my_library_tab.py (_update_disk_indicator + _disk_label).
 """
 from __future__ import annotations
@@ -36,7 +36,7 @@ pytestmark = [
 ),
     # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI
     # run segfaults after thousands of NiceGUI/asyncio tests
-    # share the process (2026-08-21).
+    # share the process.
     pytest.mark.gui,
 ]
 
@@ -57,8 +57,8 @@ def _make_mock_indexer():
         "pending_deletes_recovered": 0,
         "pending_inserts_recovered": 0,
     }
-    m.start_recovery_probe.return_value = []  # Phase 97 R-01 — no interrupted runs
-    m.estimate_index_size.return_value = 0     # Phase 97 C-06 — no index yet
+    m.start_recovery_probe.return_value = []  # No interrupted runs
+    m.estimate_index_size.return_value = 0     # No index yet
     return m
 
 
@@ -89,7 +89,7 @@ def _make_tab(mock_idx):
 
 
 # ---------------------------------------------------------------------------
-# T-D-1a: warning fires when headroom < 1 GB
+# Warning fires when headroom < 1 GB
 # ---------------------------------------------------------------------------
 
 def test_warning_below_threshold():
@@ -127,7 +127,7 @@ def test_warning_below_threshold():
 
 
 # ---------------------------------------------------------------------------
-# T-D-1b: no warning when there is sufficient headroom
+# No warning when there is sufficient headroom
 # ---------------------------------------------------------------------------
 
 def test_no_warning_above_threshold():

@@ -22,7 +22,7 @@ put the unit whose own name IS the expression first, then the units whose name (
 holds the words in order, then the rest, contiguous before gapped, and show an expression made of
 function words only (אללה עליה, מן X) among the rest only where its words stand together: such
 places were a false suggestion in 65% of the strangers' quotations they were found in (the review
-of Friedman's candidate, 2026-11-08).
+of Friedman's candidate).
 """
 from __future__ import annotations
 
@@ -213,9 +213,9 @@ def ordered_match(tokens: Any, query: Any, gap: int) -> Optional[tuple[int, ...]
     """The tightest ordered match of ``query`` in ``tokens`` with at most ``gap`` printed words
     between each consecutive pair: the indices of the matched tokens, or None. Of two matches
     the one spanning fewer printed words wins, wherever each stands (a contiguous occurrence
-    after a gapped one is the match: Codex, round 5 of #487), and of equal spans the earlier,
+    after a gapped one is the match), and of equal spans the earlier,
     word by word: with the words repeated (a b b a, query a b a) the first b is the match, not
-    the second (Codex, round 6), so the word marked is the earliest that fits.
+    the second), so the word marked is the earliest that fits.
 
     ``tokens``: keys in printed order, or (position, key) pairs when a printed word carries
     several keys (its alternatives), sorted by position. ``query``: one key per typed word, or
@@ -234,7 +234,7 @@ def ordered_match(tokens: Any, query: Any, gap: int) -> Optional[tuple[int, ...]
     # start are all kept until the window drops them: the one ending earlier gives the same
     # span and the earlier word. A printed position is read whole, every key of it, before its
     # new paths join and prune: a path restarting at the word must not take the earlier path
-    # away from the word's other keys (Codex, round 7 of #487: בהא בהא, query בהא ב).
+    # away from the word's other keys (the case: בהא בהא, query בהא ב).
     states: dict[int, list[tuple[int, ...]]] = {}
     best: Optional[tuple[int, ...]] = None
     tightest = len(query) - 1   # the span of a contiguous occurrence: nothing beats it
@@ -436,7 +436,7 @@ class ExpressionPlace:
     quotation: Any = None                   # the dictionary's own quotation record (None for a name)
     #: The matched words' positions in the order the search read them, when that is not the
     #: printed order (a Friedman head's bracketed notes come last): the span and the gaps are
-    #: the search's, the marks the page's (Codex, round 8 of #487). () when the orders agree.
+    #: the search's, the marks the page's. () when the orders agree.
     search_positions: tuple[int, ...] = ()
 
     @property

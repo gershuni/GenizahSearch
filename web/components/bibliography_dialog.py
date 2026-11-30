@@ -49,7 +49,7 @@ def create_fjms_bibliography_dialog(
                     ui.label(f'\u2014 {shelfmark}').classes('text-sm opacity-80')
 
             with ui.row().classes('items-center gap-2'):
-                # Phase 85 D-06: synthetic sys_ids hide the KTIV link
+                # Synthetic sys_ids hide the KTIV link
                 if sys_id and not is_synthetic_sys_id(sys_id):
                     ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{sys_id}"
                     ui.link(tr('Open in KTIV'), ktiv_url, new_tab=True).classes(
@@ -283,7 +283,7 @@ def create_nli_bibliography_dialog(
                     ui.label(f'\u2014 {shelfmark}').classes('text-sm opacity-80')
 
             with ui.row().classes('items-center gap-2'):
-                # Phase 85 D-06: synthetic sys_ids hide the KTIV link.
+                # Synthetic sys_ids hide the KTIV link.
                 # (This dialog should never even open for synthetic since
                 # marc_bib is empty per browse_enrichment.py:503 guard;
                 # kept as defense-in-depth.)

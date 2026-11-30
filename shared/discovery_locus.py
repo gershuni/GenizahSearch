@@ -641,7 +641,7 @@ def strip_work_title_prefix(labels: Sequence[str],
     locus shows the work title immediately beside it, so a reader gets the title
     twice -- and once per RUN, because a fragment witnessing nine passages renders
     as `ארבעה טורים, חושן משפט קנג–קנה; ארבעה טורים, חושן משפט קנז; ...`, where the
-    citation is what the repetition buries (owner report, 2026-08-19). 83 of the
+    citation is what the repetition buries. 83 of the
     679 locus works carry the shape and 3,433 identifications render it; 44 of
     those works have been live since the REF4 append, so this is not a V4.2
     regression -- it is the first time the shape landed on a work prominent enough
@@ -756,7 +756,7 @@ def shorten_range_tail(head: str, tail: str) -> str:
     and `יד ע"א–יד ע"ב` to `יד ע"א–ע"ב`.
 
     A WORD BOUNDARY HERE INCLUDES `/`, because a hierarchical address states its
-    levels with one: `בראשית/יד–בראשית/טו` (owner report, 2026-08-19) repeats a level
+    levels with one: `בראשית/יד–בראשית/טו` repeats a level
     the reader has already read, exactly as a repeated `עמ'` would. Splitting on
     whitespace alone left it whole.
 

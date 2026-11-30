@@ -1,6 +1,6 @@
 """Oxford image credit (licence form, no CC label) + readable highlights in dark mode.
 
-2026-09-02 (debug/oxford-fgp-image-mismatch, owner UAT on the web): the image
+The image
 footer read "Bodleian Libraries, University of Oxford · CC BY-NC 4.0" while the
 Genizah Fragments licence is NOT Creative Commons and asks for
 "Image provided by [owner]" with a link to the site; and the search-hit
@@ -62,7 +62,7 @@ class TestCreditFollowsDisplayedSource:
     def test_js_fallback_switches_the_credit_to_nli(self):
         js = _read("web/static/manuscript_viewer.js")
         assert "function switchImageCredit(source)" in js
-        # manifest + proxy fallbacks; a library image marked data-credit-fallback="nli" too (2026-11-11)
+        # manifest + proxy fallbacks; a library image marked data-credit-fallback="nli" too
         assert js.count("if (isOxford || img.dataset.creditFallback === 'nli') switchImageCredit('nli');") == 2
 
 

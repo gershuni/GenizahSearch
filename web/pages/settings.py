@@ -17,9 +17,9 @@ logger = logging.getLogger(__name__)
 def create_settings_page():
     """Create the Settings page."""
 
-    # 2026-05-12 Codex 3rd-pass HIGH: route page-render storage reads through
+    # Route page-render storage reads through
     # safe_user_get so a prune_user_storage race doesn't 500 /settings.
-    # Phase 87 FOUND-02: writes also routed through safe_user_set.
+    # Writes also go through safe_user_set.
     from web.safe_storage import safe_user_get as _safe_get, safe_user_set as _safe_set
     from web import variant_preferences
 
@@ -314,7 +314,7 @@ def create_settings_page():
                                 ui.badge(tr('Not loaded'), color='gray')
                         except Exception:
                             ui.badge(tr('Not loaded'), color='gray')  # Visual similarity lookup failed; continue
-                        # The server route /api/visual_similarity_db was removed on 2026-09-25; any future download needs a new, rate-limited delivery path (SEED-005), so do not re-enable this as is.
+                        # The server route /api/visual_similarity_db was removed; any future download needs a new, rate-limited delivery path, so do not re-enable this as is.
                         # VS DB download deferred — nginx proxy_max_temp_file_size blocks 1.3GB response
                         # ui.button(
                         #     tr('Download full visual similarity database'), icon='download',

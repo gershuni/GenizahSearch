@@ -5,7 +5,7 @@ Pinned here by driving the real dialog through the client's own events:
 1. Choosing a domain narrows the suggestions. The Sort / Library / Domain
    selects used raw 'update:model-value' listeners whose handlers read
    ``e.value``; GenericEventArguments has none, so every change raised and the
-   list was never re-filtered (found 2026-10-18 from a researcher's report).
+   list was never re-filtered.
 2. The Thumbnails view shows one low-resolution image per filtered suggestion,
    from the same proxy URL the Joins Lab grid uses.
 3. The List / Thumbnails choice is remembered for the visitor's next window.
@@ -381,8 +381,8 @@ def test_the_hebrew_ui_shows_hebrew_domain_names():
 
 
 def test_the_thumbnail_size_resizes_the_grid_and_is_remembered():
-    """Small / Medium / Large set the grid's column width and the image height
-    (owner, 2026-10-19), only in the grid view, and stay for the next window."""
+    """Small / Medium / Large set the grid's column width and the image height,
+    only in the grid view, and stay for the next window."""
     async def driver(user):
         await user.open(PAGE)
         [size_toggle] = _marked(user, 'vs-thumb-size')

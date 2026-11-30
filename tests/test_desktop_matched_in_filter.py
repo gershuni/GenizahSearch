@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The "Matched in" result filter (the owner, 2026-11-29): the Search tab's combo over which
+"""The "Matched in" result filter: the Search tab's combo over which
 kind of text a result matched in (shared/editions_search.py's MATCH_KINDS), beside the other
 post-search result filters (printed, LOCAL, domains). Its effect on the kept results is
 desktop/result_view.py's job (tests/test_result_view.py, tests/test_result_view_window.py);
@@ -48,7 +48,7 @@ class _Search:
 
 
 def _grouped_row():
-    """A result grouped by page (editions plan 3.4): offers_matched_in reads its 'members'."""
+    """A result grouped by page: offers_matched_in reads its 'members'."""
     return {"uid": "p1", "members": [{"edition": None}], "sources": ["automatic"]}
 
 
@@ -107,7 +107,7 @@ def test_restoring_shows_the_control_when_the_restored_results_offer_it():
     assert not s.matched_in_combo.isHidden()
 
 
-# --- counts in the combo items (the owner, 2026-11-29) --------------------------------------
+# --- counts in the combo items --------------------------------------
 
 def _row(uid, sources):
     """A result grouped by page with the given 'sources' (shared.editions_search.matched_in

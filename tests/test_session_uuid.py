@@ -1,6 +1,6 @@
-"""Tests for Phase 87 FOUND-01: per-session UUID minting.
+"""Tests for per-session UUID minting.
 
-Success criterion (ROADMAP Phase 87 SC1): a second concurrent browser session
+Success criterion: a second concurrent browser session
 never receives the same _session_uuid as the first session across 100 simulated
 independent requests.
 
@@ -8,13 +8,11 @@ Uses the same mock pattern as tests/test_safe_storage.py — patch
 'web.safe_storage.app' (the module-level import) and set mock_app.storage.user
 to a per-iteration dict (= per-session simulation).
 
-Revision tests (M5 from 87-REVIEWS.md): the original 5 tests did not exercise
-the validation regex on read. New tests 6-9 cover uppercase hex (reject),
+The validation regex on read is exercised by tests 6-9: uppercase hex (reject),
 non-string stored values (reject), malformed length (reject), and
 AssertionError-during-write (ensure_session_uuid returns False).
 
-Iteration 3 revision (Fix 1 in 87-REVIEWS.md — Codex B1-residual): test 10
-(test_every_ui_page_handler_mints_uuid) is a route-coverage regression guard
+Test 10 (test_every_ui_page_handler_mints_uuid) is a route-coverage regression guard
 that parses web/main.py and enforces that every @ui.page handler either calls
 create_layout() (which calls ensure_session_uuid()) or calls
 ensure_session_uuid() directly. The exempt route /privacy-extension is a pure
@@ -30,7 +28,7 @@ PRUNED_SESSION_MSG = (
 
 
 def test_session_uuid_unique_across_100_sessions():
-    """FOUND-01 SC1: 100 simulated sessions each get a unique UUID."""
+    """100 simulated sessions each get a unique UUID."""
     uuids_seen = set()
     for i in range(100):
         storage = {}  # Fresh "session" per iteration
@@ -46,7 +44,7 @@ def test_session_uuid_unique_across_100_sessions():
 
 
 def test_session_uuid_stable_within_session():
-    """FOUND-01: Calling get_session_uuid() twice returns the same UUID."""
+    """Calling get_session_uuid() twice returns the same UUID."""
     storage = {}
     with patch('web.safe_storage.app') as mock_app:
         mock_app.storage.user = storage
@@ -58,7 +56,7 @@ def test_session_uuid_stable_within_session():
 
 
 def test_session_uuid_survives_token_refresh():
-    """FOUND-01: Mutating auth_session does NOT change _session_uuid."""
+    """Mutating auth_session does NOT change _session_uuid."""
     storage = {'auth_session': {'access_token': 'tok-A'}}
     with patch('web.safe_storage.app') as mock_app:
         mock_app.storage.user = storage
@@ -100,7 +98,7 @@ def test_ensure_session_uuid_idempotent():
 # M5 revision tests — strict UUID validation on read.
 # Each test simulates a poisoned storage value and asserts that get_session_uuid
 # rejects it (regenerates a fresh UUID) rather than returning the poisoned value.
-# Per the threat model T-87-02, a malicious user with write access to their own
+# A malicious user with write access to their own
 # session storage could otherwise force a known UUID for cache-key collision.
 # ---------------------------------------------------------------------------
 
@@ -159,7 +157,7 @@ def test_ensure_session_uuid_returns_false_on_assertion():
 
 
 # ---------------------------------------------------------------------------
-# B1-residual fix (Codex round 2): route-coverage regression guard.
+# Route-coverage regression guard.
 # Asserts that every @ui.page handler in web/main.py either calls create_layout()
 # (which calls ensure_session_uuid()) OR calls ensure_session_uuid() directly.
 # This test prevents future regressions where a new @ui.page that touches
@@ -216,10 +214,10 @@ def test_every_ui_page_handler_mints_uuid():
 
 
 def test_create_layout_mints_session_uuid():
-    """B1 (87-REVIEWS.md): web/main.py:create_layout() must call ensure_session_uuid().
+    """web/main.py:create_layout() must call ensure_session_uuid().
 
-    This test verifies the BOOTSTRAP WIRING — that the function created in Plan 02
-    Task 1 is actually IMPORTED and CALLED from the page bootstrap path. The test
+    This test verifies the BOOTSTRAP WIRING — that the function is
+    actually IMPORTED and CALLED from the page bootstrap path. The test
     cannot exercise create_layout() directly (it requires a NiceGUI runtime), but
     it CAN verify that web.main imports ensure_session_uuid AND that calling it
     has the expected storage side effect.

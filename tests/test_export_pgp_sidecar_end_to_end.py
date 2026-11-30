@@ -3,10 +3,10 @@
 
 Why this file exists, separately from tests/test_export_pgp_sidecar_integrity.py:
 
-An independent review (gpt-6-astra, 2026-09-22) took a copy of the exporter, removed all
-four ``assert_no_dropped_columns`` calls, removed the carry-forward and its validation
-from ``main()``, and replaced every exported ``doc_relation`` value with ``None`` --
-**and all twelve tests still passed.** They tested the helper functions; nothing tested
+A copy of the exporter with all four ``assert_no_dropped_columns`` calls removed,
+the carry-forward and its validation removed from ``main()``, and every exported
+``doc_relation`` value replaced with ``None`` passed all the helper tests: they
+tested the helper functions; nothing tested
 that the export CALLS them. The mutation harness missed it for the same reason: it broke
 helper bodies, which the helper tests do cover, so it never tried deleting a call site.
 
@@ -193,7 +193,7 @@ def test_a_new_supabase_column_actually_stops_the_export(exporter, tmp_path):
     "table", ["document_sources", "document_footnotes", "document_fragments"]
 )
 def test_every_table_is_guarded_not_just_documents(exporter, tmp_path, table):
-    """Round 2 of the same review: removing only the source/footnote/fragment guard calls
+    """Removing only the source/footnote/fragment guard calls
     still passed all 24 tests, because only `documents` was exercised. Four call sites
     need four tests."""
     fake = FakeSupabase()
@@ -208,7 +208,7 @@ def test_every_table_is_guarded_not_just_documents(exporter, tmp_path, table):
 
 
 def test_fragment_page_info_survives_the_export(exporter, tmp_path):
-    """Also round 2: forcing exported page_info to None passed every test. It decides
+    """Forcing exported page_info to None passed every test. It decides
     WHICH document a two-sided fragment resolves to (shared/document_service.py) and
     which page's text renders (shared/browse_service.py), so losing it is not cosmetic."""
     assert exporter.build_sidecar(FakeSupabase(), tmp_path, "https://fake") == 0

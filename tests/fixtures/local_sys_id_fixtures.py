@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 LOCAL sys_id test fixtures.
+"""LOCAL sys_id test fixtures.
 
-Mirrors tests/fixtures/synthetic_fixtures.py shape. Per CONTEXT D-19:
+Mirrors tests/fixtures/synthetic_fixtures.py shape. The scheme:
 LOCAL sys_id = 97 + machine_id(8 decimal digits) + content_hash(8 decimal digits) = 18 digits.
 """
 from __future__ import annotations
@@ -19,10 +19,10 @@ LOCAL_GOLDEN_CASES = [
 LOCAL_REAL_ALMA_NEGATIVE_CASES = [
     "990025143260205171",  # real Alma NLI 205171 suffix
     "991234560205171000",  # real Alma generic
-    "990012345601234567",  # 99-prefix synthetic (Phase 85 SYNTH-06)
+    "990012345601234567",  # 99-prefix synthetic
 ]
 
-# 99-prefix synthetic sys_ids (Phase 85) — MUST NOT classify as LOCAL.
+# 99-prefix synthetic sys_ids — MUST NOT classify as LOCAL.
 LOCAL_SYNTHETIC_99_NEGATIVE_CASES = [
     "990001234560000000",
     "990025143260000000",
@@ -40,7 +40,7 @@ LOCAL_NEGATIVE_CASES = [
     "97 0012345601234567",       # contains space
 ]
 
-# D-19 normalization negatives: integer overflow attempts (modulo missing).
+# Normalization negatives: integer overflow attempts (modulo missing).
 # If sys_id derivation forgets `% 10**8`, the machine_id slot can be 9-10
 # digits and total length blows past 18.
 D_19_NORMALIZATION_NEGATIVES = [

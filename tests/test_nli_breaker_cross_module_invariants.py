@@ -1,16 +1,15 @@
-"""Phase 98 Plan 06 — cross-module invariants spanning all 4 modified files.
+"""Cross-module invariants spanning all 4 modified files.
 
-These tests are higher-level than the per-plan test files; they guard the
-PHASE-LEVEL invariants:
+These tests are higher-level than the per-module test files; they guard the
+invariants that span them:
 
   1. Total call-site coverage: every NLI fetch in the codebase is breaker-guarded
   2. Path-string registry: each call site uses a unique, documented path= literal
-  3. No residual hardcoded timeouts (15s / 10s / 30s) for NLI hosts (AST-aware
-     per Codex REVIEWS Issue 4)
-  4. D-02 single-shared-state: failure in web/api.py visible in genizah_core.py
-  5. RESEARCH Pitfall 5: legacy class-attribute breaker has zero references repo-wide
+  3. No residual hardcoded timeouts (15s / 10s / 30s) for NLI hosts (AST-aware)
+  4. Single-shared-state: failure in web/api.py visible in genizah_core.py
+  5. The legacy class-attribute breaker has zero references repo-wide
 
-State isolation via autouse fixture in tests/conftest.py (Plan 02).
+State isolation via autouse fixture in tests/conftest.py.
 """
 
 import ast
@@ -21,11 +20,11 @@ import pytest
 import shared.nli_circuit_breaker as br
 
 
-# The files Phase 98 Wave 3 wired the NLI breaker into. genizah_core.py's
+# The files the NLI breaker is wired into. genizah_core.py's
 # MetadataManager NLI call sites (and their path= literals) relocated to
-# shared/metadata_manager.py in Phase 124 (god-file decomposition); the module
+# shared/metadata_manager.py (god-file decomposition); the module
 # is added here so the call-site coverage and path-string audits still see them
-# (GUARD-03 source-scan retarget). genizah_core.py stays in the list — it keeps
+# (source-scan retarget). genizah_core.py stays in the list — it keeps
 # the re-exported breaker import aliases the import-consistency tests assert.
 PHASE_98_MODIFIED_FILES = [
     'web/api.py',
@@ -35,19 +34,19 @@ PHASE_98_MODIFIED_FILES = [
     'shared/metadata_manager.py',
 ]
 
-# The expected path= literals across all call sites (per Plans 98-03/04/05)
+# The expected path= literals across all call sites
 EXPECTED_PATHS = {
-    'fetch_fl_ids_from_nli',          # web/api.py — Plan 98-03
-    'nli_image',                       # web/api.py — Plan 98-03
-    '_fetch_nli_image_bytes',          # web/api.py — Plan 98-03
-    'proxy_image',                     # web/api.py — Plan 98-03
-    'puzzle_fetch_iiif_image',         # shared/puzzle_image_service.py — Plan 98-04
-    'puzzle_fetch_direct_url',         # shared/puzzle_image_service.py — Plan 98-04
-    'puzzle_resolve_folios',           # web/pages/puzzle.py — Plan 98-04
-    'fetch_iiif_manifest',             # shared/metadata_manager.py — Plan 98-05 (moved from genizah_core.py in Phase 124)
-    'fetch_marc_data',                 # shared/metadata_manager.py — Plan 98-05 (moved from genizah_core.py in Phase 124)
-    '_fetch_single_worker',            # shared/metadata_manager.py — Plan 98-05 (moved from genizah_core.py in Phase 124)
-    '_fetch_fl_ids',                   # shared/metadata_manager.py — Plan 98-05 (moved from genizah_core.py in Phase 124)
+    'fetch_fl_ids_from_nli',          # web/api.py
+    'nli_image',                       # web/api.py
+    '_fetch_nli_image_bytes',          # web/api.py
+    'proxy_image',                     # web/api.py
+    'puzzle_fetch_iiif_image',         # shared/puzzle_image_service.py
+    'puzzle_fetch_direct_url',         # shared/puzzle_image_service.py
+    'puzzle_resolve_folios',           # web/pages/puzzle.py
+    'fetch_iiif_manifest',             # shared/metadata_manager.py (moved from genizah_core.py)
+    'fetch_marc_data',                 # shared/metadata_manager.py (moved from genizah_core.py)
+    '_fetch_single_worker',            # shared/metadata_manager.py (moved from genizah_core.py)
+    '_fetch_fl_ids',                   # shared/metadata_manager.py (moved from genizah_core.py)
 }
 
 
@@ -72,7 +71,7 @@ class TestPhaseLevelCallSiteCoverage:
             per_file[p] = count
             total += count
         assert total >= 10, (
-            f'Phase 98 coverage gap: expected >= 10 breaker checks across the 4 files, '
+            f'coverage gap: expected >= 10 breaker checks across the 4 files, '
             f'got {total}. Per-file: {per_file}'
         )
 
@@ -90,12 +89,12 @@ class TestPhaseLevelCallSiteCoverage:
 
 
 # -----------------------------------------------------------------------------
-# Test class 2 — AST-aware NLI timeout audit (Codex REVIEWS Issue 4)
+# Test class 2 — AST-aware NLI timeout audit
 # -----------------------------------------------------------------------------
 class TestNoResidualHardcodedNliTimeouts:
     """All NLI fetch sites use env-driven (connect, read) tuples.
 
-    Codex REVIEWS Issue 4: tests are AST-aware, NOT raw greps. Previous versions
+    Tests are AST-aware, NOT raw greps. Previous versions
     false-failed on legitimate non-NLI timeout=15/30 calls (web/api.py:
     Cambridge/Manchester image endpoints; genizah_core.py: Future.result(timeout=15)
     which is a concurrent-future wait, NOT a requests call).
@@ -210,7 +209,7 @@ class TestNoResidualHardcodedNliTimeouts:
         for fp in PHASE_98_MODIFIED_FILES:
             all_violations.extend(self._nli_call_violations(fp))
         assert not all_violations, (
-            'Codex REVIEWS Issue 4 — AST-aware NLI timeout audit violations:\n  '
+            'AST-aware NLI timeout audit violations:\n  '
             + '\n  '.join(msg for _, msg in all_violations)
         )
 
@@ -227,22 +226,22 @@ class TestNoResidualHardcodedNliTimeouts:
         )
 
     def test_nli_semaphore_timeout_default_dropped(self):
-        """D-10: NLI_SEMAPHORE_TIMEOUT default is '1', not '20'."""
+        """NLI_SEMAPHORE_TIMEOUT default is '1', not '20'."""
         src = _read_src('web/api.py')
         assert "NLI_SEMAPHORE_TIMEOUT', '1'" in src
         assert "NLI_SEMAPHORE_TIMEOUT', '20'" not in src
 
 
 # -----------------------------------------------------------------------------
-# Test class 3 — D-02 single shared state across modules
+# Test class 3 — single shared state across modules
 # -----------------------------------------------------------------------------
 class TestSharedStateAcrossModules:
-    """D-02 invariant: a failure recorded from one module is visible from another."""
+    """Invariant: a failure recorded from one module is visible from another."""
 
     def test_failure_in_web_api_visible_in_genizah_core(self):
         """Tripping the breaker via web.api alias affects genizah_core.py alias.
 
-        This proves the single shared module-level state (D-02): regardless of
+        This proves the single shared module-level state: regardless of
         which module's alias `record_failure` is called through, the underlying
         `_consecutive_failures` and `_open_until` counters live in
         `shared.nli_circuit_breaker` and are observable through ANY consumer's
@@ -255,7 +254,7 @@ class TestSharedStateAcrossModules:
             web_api._nli_record_failure(failure_type='timeout', path='cross_module_test')
         # Observe via genizah_core alias
         assert gc_is_open(), (
-            'D-02 violation: breaker state is NOT shared across modules'
+            'violation: breaker state is NOT shared across modules'
         )
 
     def test_success_in_genizah_core_resets_state_seen_from_web_api(self):
@@ -270,7 +269,7 @@ class TestSharedStateAcrossModules:
         gc_success(path='cross_module_test')
         # Observe reset via web/api alias
         assert not web_api._nli_circuit_is_open(), (
-            'D-02 violation: record_success in one module did not reset shared state'
+            'violation: record_success in one module did not reset shared state'
         )
 
     def test_puzzle_module_breaker_aliases_are_same_object(self):
@@ -283,10 +282,10 @@ class TestSharedStateAcrossModules:
 
 
 # -----------------------------------------------------------------------------
-# Test class 4 — RESEARCH Pitfall 5: legacy class-attribute breaker fully absent
+# Test class 4 — legacy class-attribute breaker fully absent
 # -----------------------------------------------------------------------------
 class TestLegacyBreakerFullyRemoved:
-    """RESEARCH Pitfall 5 — legacy class-attribute breaker absent across the 4 files."""
+    """Legacy class-attribute breaker absent across the 4 files."""
 
     def test_no_self_dot_nli_circuit_is_open_anywhere(self):
         """The legacy `self._nli_circuit_is_open()` pattern is absent from production code."""
@@ -294,14 +293,14 @@ class TestLegacyBreakerFullyRemoved:
             src = _read_src(p)
             assert 'self._nli_circuit_is_open(' not in src, (
                 f'{p}: legacy self._nli_circuit_is_open() call detected — '
-                'RESEARCH Pitfall 5 violation'
+                'legacy breaker violation'
             )
             assert 'cls._nli_circuit_is_open(' not in src, (
                 f'{p}: legacy cls._nli_circuit_is_open() call detected'
             )
 
     def test_metadata_manager_class_no_longer_has_breaker_attributes(self):
-        """Class-attribute breaker removed from MetadataManager per Plan 98-05."""
+        """Class-attribute breaker removed from MetadataManager."""
         from genizah_core import MetadataManager
         for attr in (
             '_nli_circuit_is_open',
@@ -314,7 +313,7 @@ class TestLegacyBreakerFullyRemoved:
         ):
             assert not hasattr(MetadataManager, attr), (
                 f'MetadataManager still has legacy attribute {attr!r} — '
-                'RESEARCH Pitfall 5 violation'
+                'legacy breaker violation'
             )
 
 
@@ -340,7 +339,7 @@ class TestBreakerImportConsistency:
             )
 
     def test_no_web_imports_in_shared_modules(self):
-        """shared/* modules must not depend on web/* (Option (a) per RESEARCH)."""
+        """shared/* modules must not depend on web/*."""
         for p in ('shared/nli_circuit_breaker.py', 'shared/posthog_server.py'):
             src = _read_src(p)
             # Reject `from web.` and `import web.` but allow leading whitespace

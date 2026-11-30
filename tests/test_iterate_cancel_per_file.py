@@ -1,11 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Phase 97.1 — verify _iterate_supported_files honors cancel_check per file.
+"""Verify _iterate_supported_files honors cancel_check per file.
 
 Regression for: prior implementation checked cancel_check only at directory
 boundaries. For a single flat directory with hundreds of files, the cancel
 flag went unread until that directory was fully iterated — cancel latency
 exceeded the UI thread's 5 s `wait()` budget on real-world Dropbox trees.
-Debug session: phase 97 freeze (WinError 3).
 """
 import os
 
@@ -59,7 +58,7 @@ def test_iterate_supported_files_cancels_within_5_yields(tmp_path):
         ):
             seen += 1
             # If the inner cancel check is missing, this loop runs to 200.
-            # With FIX-2b, it must stop at cancel_after + a small margin.
+            # With the fix, it must stop at cancel_after + a small margin.
             if seen > cancel_after + 2:
                 break
 

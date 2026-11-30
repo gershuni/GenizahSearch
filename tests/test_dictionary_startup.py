@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """web/main.py::open_blau_sidecar_on_startup opens EVERY dictionary sidecar at startup, each off
 the event loop: Blau's, the Arabic (Lane) one and Friedman's, all shown in Blau's panel. Otherwise
-the first /browse render would run a sidecar's quick_check and table loads on the loop (Codex on #480)."""
+the first /browse render would run a sidecar's quick_check and table loads on the loop."""
 from __future__ import annotations
 
 import asyncio

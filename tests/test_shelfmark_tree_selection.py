@@ -2,7 +2,7 @@
 """The picker's multiple-choice state (shared/shelfmark_tree_selection.py) and the service calls it
 stands on (``members_under``, ``leaves_under``), on the fixture tree of tests/shelfmark_tree_fixture.py.
 
-Plan §10.13 (D11, D12), handoff DX3-DX5: a whole volume is one chip; unticking inside it lowers its
+A whole volume is one chip; unticking inside it lowers its
 count; a manuscript is chosen and counted once however it is reached; a selection resolves to the
 picker's contract in the order chosen and never to a LOCAL id; it is kept as versioned JSON and
 survives a broken or stale value; a partial application keeps the rest.
@@ -213,7 +213,7 @@ def test_a_selection_round_trips_through_json(svc):
 
 @pytest.mark.parametrize("bad", [None, [], "x", {}, {"format": FORMAT, "version": VERSION + 1, "chips": []},
                                  {"format": "other", "version": VERSION},
-                                 # chips that are not a list (Codex, PR #70): a TypeError until then
+                                 # chips that are not a list raised a TypeError
                                  {"format": FORMAT, "version": VERSION, "chips": 5},
                                  {"format": FORMAT, "version": VERSION, "chips": True},
                                  {"format": FORMAT, "version": VERSION, "chips": "node"},

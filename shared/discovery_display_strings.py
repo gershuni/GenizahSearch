@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The ONE bilingual display vocabulary both discovery surfaces render
-(Phase 136, plan 136-10, PANEL-01 / PANEL-02 / NOVEL-01).
+"""The ONE bilingual display vocabulary both discovery surfaces render.
 
 The browse-page discovery panel and the corpus-wide findings page are built
 by two separate plan tracks. Every claim-level word a reader sees on EITHER
@@ -10,14 +9,13 @@ string sits in one auditable place. That last point is not theoretical: the
 findings sketch broke its own prohibited-wording rule in HAND-WRITTEN PROSE,
 not in data (`.claude/skills/sketch-findings-genizahsearch/references/
 findings-page.md`, "What to Avoid" -- the caveat's first draft used one of
-the three relation words D-21 prohibits, inside a NEGATION, and the suite
+the three prohibited relation words, inside a NEGATION, and the suite
 caught it because a grep-based CI guard cannot see negation).
 
 Note that this file's own prose obeys the same rule: the three prohibited
 words are NEVER spelled out here, not even to explain the rule they belong
 to, because a phrase sitting in a docstring is one careless copy away from a
-surface. They are enumerated in exactly one place -- `136-CONTEXT.md` D-21 --
-and enforced from exactly one place --
+surface. They are enumerated and enforced in exactly one place --
 `tests/render_smoke/discovery_honesty_gate.py`.
 
 WHERE A STRING LIVES
@@ -49,21 +47,21 @@ them.
 
 THE FOUR HONESTY RULES EVERY STRING HERE OBEYS
 ----------------------------------------------
-1. **No precision percentage and no confidence interval, ever** (D-06 /
-   D-06a). The ONE permitted percentage is matched-letter page coverage on
-   a DIRECT-family row (D-08a / D-21), and it renders only in its qualified
+1. **No precision percentage and no confidence interval, ever**.
+   The ONE permitted percentage is matched-letter page coverage on
+   a DIRECT-family row, and it renders only in its qualified
    form.
-2. **None of the three relation words D-21 prohibits**, in any form,
-   including negated. The owner's reason: nobody can be sure that tier_a is the
+2. **None of the three prohibited relation words**, in any form,
+   including negated. The reason: nobody can be sure that tier_a is the
    same work and the lower tiers are parallels; the tiers are heuristics. The
-   words themselves are listed in `136-CONTEXT.md` D-21 and enforced by the
+   words themselves are listed in and enforced by the
    shared honesty gate; they are not repeated here.
 3. **No stored vocabulary key ever reaches markup.** `claim_type` values
    are this module's INPUT domain; they are never part of its OUTPUT. The
    relation filter travels as the short codes `dw` / `qw` / `st` precisely
    so a grep-based invariant over rendered HTML stays clean
    (`discovery-panel-layout.md`, "What to Avoid").
-4. **No human-review badge string is defined here at all** (D-13f). The
+4. **No human-review badge string is defined here at all**. The
    badge is dropped until the provenance of the 121 human-confirmed rows is
    established, and the safest way to keep it off a surface is for the
    string not to exist. The review-status helper in
@@ -108,13 +106,13 @@ def _pick(table: Mapping[str, str], lang: str) -> str:
     return table[_lang_key(lang)]
 
 
-# U+05BE HEBREW PUNCTUATION MAQAF. D-21 fixes the Hebrew section headers'
+# U+05BE HEBREW PUNCTUATION MAQAF. The Hebrew section headers'
 # hyphen at this codepoint specifically. Written as an escape and composed
 # in, so a copy/paste through a tool that normalizes punctuation cannot
 # silently substitute an ASCII hyphen or a Unicode dash.
 _MAQAF = "־"
 
-# U+00B7 MIDDLE DOT -- D-21's row separator ("Matches <work> - 68% of page").
+# U+00B7 MIDDLE DOT -- the row separator ("Matches <work> - 68% of page").
 _DOT = "·"
 
 
@@ -123,9 +121,8 @@ _DOT = "·"
 # (`ids.RENDERED_RELATIONS`), not the stored `claim_type` vocabulary; its
 # display labels are the only thing that leaves.
 #
-# ⟨AMENDED 2026-08-12 -- C-track, owner ruling 2026-08-11 for a softer
-# register; `docs/specs/discovery-relation-matrix-v1.md` §1 is the frozen
-# table these strings come from⟩
+# The register is deliberately soft; `docs/specs/discovery-relation-matrix-v1.md` §1 is the frozen
+# table these strings come from.
 #
 # Two changes, one of which is a correction rather than a rewording:
 #
@@ -153,7 +150,7 @@ _DOT = "·"
 # there, it would silently drop the chip from every fail-closed row.
 #
 # `work_quotes_page` is DELIBERATELY ABSENT. Assigning its reader strings is an
-# owner item deferred until a validated direction signal ships (§1), and the
+# decision deferred until a validated direction signal ships (§1), and the
 # matrix provably never emits it in v1 (asserted in
 # `tests/test_discovery_relation_matrix.py`). Absence therefore means "this
 # cannot reach a reader", and the raise is the proof rather than a gap.
@@ -202,17 +199,17 @@ def relation_tooltip(evidence_source: str, confidence_band: str, lang: str = "en
 
 
 # ---------------------------------------------------------------------------
-# Row headline (D-21 match framing) + the matched-letter coverage qualifier.
+# Row headline (match framing) + the matched-letter coverage qualifier.
 # ---------------------------------------------------------------------------
 
-# D-21's owner-selected row strings. The coverage clause is APPENDED to the
+# The row strings. The coverage clause is APPENDED to the
 # direct-family form; `{work_title}` and `{pct}` are the only substitutions.
 _ROW_DIRECT: Dict[str, str] = {
     "en": "Matches {work_title}",
     "he": "התאמה ל{work_title}",
 }
 
-# ⟨AMENDED 2026-08-12 -- C-track⟩ Was "Partial match with {work_title}" /
+# Was "Partial match with {work_title}" /
 # "התאמה חלקית ל{work_title}". Retired for the same reason as the chip: the row
 # means the page includes a quotation OF the work, which is not a partial
 # version of matching it. Left unchanged, this headline would have contradicted
@@ -222,11 +219,11 @@ _ROW_PARTIAL: Dict[str, str] = {
     "he": "כולל ציטוט מ{work_title}",
 }
 
-# ⟨ADDED 2026-08-12 -- C-track⟩ The fail-closed row. Deliberately asserts
+# The fail-closed row. Deliberately asserts
 # NOTHING: the work title alone, with no relation verb. The chip beside it
 # already says "Needs review", so repeating that here would both duplicate the
-# chip and dress an absence of knowledge up as a finding. A0b ratifies the
-# wording (matrix spec 5a.1); the semantics -- no assertion -- are fixed by
+# chip and dress an absence of knowledge up as a finding. The matrix spec (5a.1)
+# fixes the wording; the semantics -- no assertion -- are fixed by
 # section 2's missing-input rule and are not a wording choice.
 _ROW_UNCERTAIN: Dict[str, str] = {
     "en": "{work_title}",
@@ -238,7 +235,7 @@ _ROW_SHARED: Dict[str, str] = {
     "he": "חולק טקסט עם {work_title}",
 }
 
-# D-21 verbatim ("68% of page" / "68% מהדף") with the matched-letter
+# Verbatim ("68% of page" / "68% מהדף") with the matched-letter
 # qualifier appended immediately after it. BOTH parts are load-bearing:
 # "of page" / "מהדף" is the anchor the shared honesty gate recognises as the
 # ONE legitimate percentage on a discovery surface, and the parenthetical
@@ -285,7 +282,7 @@ def row_headline(
       shared-text row never carries a percentage, because the figure has no
       honest meaning there.
     - `evidence_source`, when supplied, must not be `propagated`. Coverage
-      is a DIRECT-family measurement (D-08a / Codex F-08: the metric was
+      is a DIRECT-family measurement (the metric was
       mis-described and is simply absent for propagated rows), and a
       propagated row can still carry `claim_type='direct_witness'` --
       5,604 `not_evaluated` claims do -- so the relation kind alone is not
@@ -306,7 +303,7 @@ def row_headline(
         # ValueError and omits the coverage figure, which happens to be the
         # right outcome -- but reached through an exception, so nothing said so
         # and nothing tested it. `work_quotes_page` still raises: it has no
-        # owner-assigned strings and the matrix provably never emits it.
+        # assigned strings and the matrix provably never emits it.
         template = _ROW_UNCERTAIN
     else:
         raise ValueError(
@@ -345,7 +342,7 @@ def low_coverage_note(lang: str = "en") -> str:
     """The optional note under a row whose match covers little of the page.
     It reports the EVIDENCE, never a verdict: a short liturgical passage may
     be exactly the correct identification for a prayer book (the honest
-    counter-argument the owner accepted at gate 1, D-13c)."""
+    counter-argument)."""
     return _pick(_LOW_COVERAGE_NOTE, lang)
 
 
@@ -357,7 +354,7 @@ _GRANULARITY_SUBLINE: Dict[str, str] = {
 
 def granularity_subline(other_work_title: str, lang: str = "en") -> str:
     """The optional sub-line under a row whose identical-span group
-    collapsed two catalogued granularities of the SAME work (D-13d's
+    collapsed two catalogued granularities of the SAME work (the
     author-gated rule -- e.g. a Torah commentary and its per-book variant,
     same author, prefix-shared title). A display-time collapse, not a data
     fix, so the collapsed sibling stays visible as context rather than
@@ -372,7 +369,7 @@ def locus_subline(locus_label: str, lang: str = "en", *, cue: bool = True) -> st
     on a row it says "this line belongs to the title above it", which is a
     relationship a spreadsheet already states in its column header. Carried
     into a cell it is noise that also breaks sorting and copy-paste, and it
-    reached every locus cell of the first export (owner report, 2026-08-20).
+    reached every locus cell of an export.
 
     A parameter rather than "the export reads `locus_label` itself": one
     function still owns what a locus looks like, so a later change to the
@@ -404,18 +401,18 @@ _NOT_AN_IDENTIFICATION_NOTE: Dict[str, str] = {
 
 
 def not_an_identification_note(lang: str = "en") -> str:
-    """The italic qualifier the middle disclosure bucket carries. D-13e
+    """The italic qualifier the middle disclosure bucket carries. The panel
     keeps that bucket as a distinct third level and requires it be
     "explicitly never presented as an identification"."""
     return _pick(_NOT_AN_IDENTIFICATION_NOTE, lang)
 
 
 # ---------------------------------------------------------------------------
-# Section headers (D-21, with the Hebrew maqaf at U+05BE).
+# Section headers (with the Hebrew maqaf at U+05BE).
 # ---------------------------------------------------------------------------
 
 SECTION_ON_THIS_PAGE = "on_this_page"
-#: Renamed 2026-08-13 (owner ruling), from `elsewhere_in_manuscript`. The pane
+#: Renamed from `elsewhere_in_manuscript`. The pane
 #: this heads lists ALL works found anywhere in the manuscript, including
 #: works whose pages include the OPEN folio -- so "elsewhere" asserted
 #: something false on every one of those chips, not just imprecisely: it told
@@ -472,9 +469,9 @@ _THIS_PAGE_MARKER: Dict[str, str] = {
 
 def this_page_marker(lang: str = "en") -> str:
     """The reader-aid marker on a manuscript-pane work chip whose pages
-    include the OPEN folio (owner ruling, 2026-08-13).
+    include the OPEN folio.
 
-    NEUTRAL, no quality claim (D-24): it names a page-membership fact --
+    NEUTRAL, no quality claim: it names a page-membership fact --
     this work's pages include the one on screen -- and nothing about the
     strength, correctness or precedence of any identification. The pane
     lists every work found anywhere in the manuscript, this page's own
@@ -485,13 +482,13 @@ def this_page_marker(lang: str = "en") -> str:
 
 
 # ---------------------------------------------------------------------------
-# Disclosure toggles. D-13e ratified THREE levels for the panel: (1)
+# Disclosure toggles. THREE levels were ratified for the panel: (1)
 # identifications, default visible; (2) "Also shares text with", collapsed;
-# (3) "Show more possible matches". Ruling F added a FOURTH, orthogonal
+# (3) "Show more possible matches". A FOURTH, orthogonal
 # opt-in -- catalogue-divergent rows, hidden by default behind an explicitly
 # warned toggle -- which the panel model built as a fourth LEVEL.
 #
-# The owner's 2026-08-13 ruling collapsed the panel to TWO levels and RETIRED
+# The panel has since collapsed to TWO levels and RETIRED
 # the fourth as a level: `TOGGLE_DIVERGENCE` (the toggle that opened it) and
 # `_TOGGLE_DIVERGENCE` (its label text) are deleted below, because
 # `shared/discovery_panel_model.py` was their only consumer outside tests and
@@ -510,27 +507,26 @@ _TOGGLE_ALSO_SHARES_TEXT: Dict[str, str] = {
     "he": "חולק טקסט גם עם",
 }
 
-# Ruling F (136-GATE1-DECISIONS.md section F). Divergent rows are neither
+# Divergent rows are neither
 # auto-hidden by policy nor silently trusted: the SYSTEM never treats the
 # catalogue's reading as a verdict, it only surfaces the non-correspondence
 # and lets the reader decide. The wording below therefore states THAT the two
 # do not correspond and says explicitly that neither side has been adjudicated
 # -- it must never assert which side is right.
 #
-# "DO NOT CORRESPOND", NEVER "DISAGREE" / "CONFLICT" (owner ruling,
-# 2026-08-06). A disagreement implies parties, and parties imply that one of
-# them is mistaken -- which is precisely the adjudication ruling F says nobody
-# has performed. The owner authored the Hebrew (`חוסר התאמה עם הקטלוג`, "lack
+# "DO NOT CORRESPOND", NEVER "DISAGREE" / "CONFLICT". A disagreement
+# implies parties, and parties imply that one of
+# them is mistaken -- which is precisely the adjudication nobody
+# has performed. The Hebrew was written first (`חוסר התאמה עם הקטלוג`, "lack
 # of correspondence with the catalogue") for the findings-page selector and the
 # ENGLISH follows it rather than the reverse.
 #
-# These strings had been left on the older "disagree"/"conflict" vocabulary
-# after the selector was renamed, so one screen carried two vocabularies for
+# These strings must not fall back on the older "disagree"/"conflict" vocabulary,
+# or one screen would carry two vocabularies for
 # one fact -- a reader filtered on "do not correspond" and got rows labelled
-# "Disagrees" (found by external review, 2026-08-06). Both surfaces read this
+# "Disagrees". Both surfaces read this
 # module, so the panel and the findings page change together. This rule
-# outlived the panel's own divergence TOGGLE (retired 2026-08-13, see above):
-# it governs the WORDING, and `divergence_chip`'s row marker still carries it.
+# governs the WORDING, and `divergence_chip`'s row marker carries it.
 _DIVERGENCE_WARNING: Dict[str, str] = {
     "en": (
         "These findings do not correspond to an existing catalogue "
@@ -549,7 +545,7 @@ def disclosure_toggle(toggle_key: str, lang: str = "en") -> str:
 
     `TOGGLE_MORE_MATCHES` DELEGATES to
     `shared.discovery_band_labels.SHOW_MORE_TOGGLE` -- that string is
-    already the D-11 shared constant and is not retyped here."""
+    already the shared constant and is not retyped here."""
     if toggle_key == TOGGLE_MORE_MATCHES:
         return _pick(_SHOW_MORE_TOGGLE, lang)
     if toggle_key == TOGGLE_ALSO_SHARES_TEXT:
@@ -563,14 +559,14 @@ def disclosure_toggle(toggle_key: str, lang: str = "en") -> str:
 
 
 def divergence_warning(lang: str = "en") -> str:
-    """The warning ruling F requires beside a divergence control. It records
+    """The warning required beside a divergence control. It records
     the non-correspondence and explicitly declines to adjudicate it.
 
     The PANEL's own divergence control (and the level it warned about) was
-    retired by the owner's 2026-08-13 ruling -- see the comment above
+    retired -- see the comment above
     `TOGGLE_ALSO_SHARES_TEXT`. This function is unchanged and still serves the
     findings page's own divergence selector, which is a SEPARATE control this
-    ruling does not touch."""
+    change does not touch."""
     return _pick(_DIVERGENCE_WARNING, lang)
 
 
@@ -580,17 +576,17 @@ def divergence_warning(lang: str = "en") -> str:
 # BOTH facts on its face: that the two do not correspond, and that neither
 # side has been adjudicated.
 #
-# The second half is not decoration. `divergence_correctness` -- ruling L's
+# The second half is not decoration. `divergence_correctness` -- the
 # human-only column -- is NULL on every shipped row, so no adjudication
 # exists; a marker naming only the non-correspondence would leave a reader free
-# to supply the missing half themselves, and the owner's own reading of real
+# to supply the missing half themselves, and a reading of real
 # cases is that BOTH directions occur. The wording therefore never says which
 # side is right, in either language.
 #
 # "Does not correspond", never "Disagrees" -- see the "DO NOT CORRESPOND"
 # comment above `_DIVERGENCE_WARNING` for the full reasoning. This chip is the
-# string a reader meets MOST often (~23.6% of rows carry it), and since the
-# owner's 2026-08-13 ruling it is ALSO the panel's only surviving divergence
+# string a reader meets MOST often (~23.6% of rows carry it), and it is
+# ALSO the panel's only surviving divergence
 # marker (the panel's level-level warning and toggle are gone; the browse
 # panel now emits this same chip per row, from
 # `shared/discovery_panel_model.py`).
@@ -605,13 +601,13 @@ def divergence_chip(lang: str = "en") -> str:
 
     NEUTRAL BY CONSTRUCTION: it is one string with no variants, so there is
     nothing here to colour-code by kind and no tier for a renderer to key a
-    treatment on (D-24). It names a relationship between two records; it makes
+    treatment on. It names a relationship between two records; it makes
     no claim about the match's quality and carries no figure of any kind."""
     return _pick(_DIVERGENCE_CHIP, lang)
 
 
 # ---------------------------------------------------------------------------
-# Related pages (D-11a). These are NOT work identifications: they are
+# Related pages. These are NOT work identifications: they are
 # unevaluated candidate alignments between this page and pages of other
 # manuscripts, and the label must say so on its face.
 # ---------------------------------------------------------------------------
@@ -671,19 +667,19 @@ def rule_sentence(lang: str = "en") -> str:
 
 
 def recall_disclaimer(lang: str = "en") -> str:
-    """The D-12 recall disclaimer, straight from
+    """The recall disclaimer, straight from
     `shared.discovery_band_labels.RECALL_DISCLAIMER`."""
     return _pick(_RECALL_DISCLAIMER, lang)
 
 
 # ---------------------------------------------------------------------------
-# Novelty candidacy wording (NOVEL-01, as amended; findings-page.md
+# Novelty candidacy wording (findings-page.md
 # "Novelty is a prominent switch"). Reproduced verbatim from the ratified
 # wording table.
 #
 # The line deliberately NOT crossed is "new discovery" / "likely new find":
 # that stacks two unearned claims -- that the match is CORRECT and that it
-# is NEW -- on a row with no human review until Phase 137. A wrong match
+# is NEW -- on a row with no human review. A wrong match
 # that no catalogue records is not a discovery. "Candidates for new finds"
 # asserts only candidacy, which is what the data supports.
 #
@@ -822,16 +818,16 @@ def matches_filter_codes(relation_kind: str, codes: Iterable[str]) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Text-vs-text excerpt disclosure (excerpt-v1, 2026-08-13). Claim vocabulary
+# Text-vs-text excerpt disclosure (excerpt-v1). Claim vocabulary
 # for the findings row's "Compare texts" panes. Match-framing register only
-# (same ruling as the relation chips); the work pane's absence copy names an
+# (as for the relation chips); the work pane's absence copy names an
 # availability fact and never hints at WHY an edition is undisplayable.
 # ---------------------------------------------------------------------------
 
 _EXCERPT_STRINGS: Dict[str, Dict[str, str]] = {
     "toggle": {"en": "View text match", "he": "הצגת התאמת הטקסט"},
     # The SAME control while the panes are open — a toggle whose label never
-    # changes reads as a second action (owner report, 2026-08-13).
+    # changes reads as a second action.
     "toggle_hide": {"en": "Hide text match", "he": "הסתרת התאמת הטקסט"},
     "frag_label": {"en": "Manuscript passage", "he": "קטע כתב היד"},
     # Appended to frag_label for the automated layer only (text_layer='htr');
@@ -884,7 +880,7 @@ def excerpt_strings(lang: str = "en") -> Dict[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# Service-state copy (D-13/D-14 envelope). An outage is a visible temporary
+# Service-state copy. An outage is a visible temporary
 # state with a retry -- never an empty section, which is indistinguishable
 # from "this manuscript has no computed identifications" and would quietly
 # under-report the corpus.
@@ -939,7 +935,7 @@ def retry_label(lang: str = "en") -> str:
 
 
 # ---------------------------------------------------------------------------
-# Curated display titles (owner ruling R, 2026-08-03)
+# Curated display titles
 #
 # A DISPLAY-time override, deliberately not a data change. The reference text a
 # row matched against really is the named work; what is wrong is the impression
@@ -951,14 +947,14 @@ def retry_label(lang: str = "en") -> str:
 # First entry, and the reason the mechanism exists: `משנה תורה, ספר אהבה` is the
 # 10th most-claimed work in the corpus at 6,437 claim pairs (448 of them on the
 # candidates surface), because Sefer Ahava CONTAINS the order of prayers -- so
-# liturgy is drawn to it. The owner's ruling: most of these pages are liturgy,
+# liturgy is drawn to it. Most of these pages are liturgy,
 # and the honest label names both possibilities rather than asserting the
-# halakhic work or hiding the row (ruling N already settled that these rows
+# halakhic work or hiding the row (these rows
 # SHIP: an imprecise claim that points a reader at "this is prayer" beats the
 # silence these fragments otherwise have).
 #
-# This is the first instance of the deferred ~2,670-work title curation. Keep
-# entries rare and owner-ruled; this is not a place to fix data quality.
+# This is the first instance of the ~2,670-work title curation. Keep
+# entries rare and deliberate; this is not a place to fix data quality.
 # ---------------------------------------------------------------------------
 
 CURATED_WORK_TITLES: Dict[str, Dict[str, str]] = {
@@ -970,7 +966,7 @@ CURATED_WORK_TITLES: Dict[str, Dict[str, str]] = {
 
 
 def display_work_title(work_id: str, neutral_title: str, lang: str = "en") -> str:
-    """The title a READER sees for a work, applying any owner-ruled curated
+    """The title a READER sees for a work, applying any curated
     override and otherwise passing the recorded title through unchanged.
 
     Every surface that renders a work title must route through this -- a

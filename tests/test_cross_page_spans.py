@@ -7,7 +7,7 @@ after it). Real-index gate (2026-09-30, HEAD vs working engine, uncapped, 10
 phrases): every cross-page row of the old path kept, 23 -> 97 cross-page rows
 (the old path gave only each manuscript's FIRST match).
 
-The window is counted in words, not characters (2026-10-01): a fixed character
+The window is counted in words, not characters: a fixed character
 window lost a crossing after a long run of dots or lacuna brackets at a page edge.
 """
 import random
@@ -110,7 +110,7 @@ def test_no_breaks_no_spans(eng):
 
 @pytest.mark.parametrize("gap", [0, 1])
 def test_a_long_non_word_run_at_a_page_end_does_not_hide_a_crossing(eng, gap):
-    # Codex review 2026-10-01: 100 dots after the first word put it outside the
+    # 100 dots after the first word put it outside the
     # old 79-character window. 333 V0.8 pages end with a non-word run over 60.
     pages = [f"{X} {T1}" + "." * 100, f"{T2} {X}", f"{X}"]
     _content, texts = _spans(eng, pages, gap=gap)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 smoke-fix (item 2): corpus_scope routing regression tests.
+"""corpus_scope routing regression tests.
 
 Asserts:
   - corpus_scope='genizah' → LOCAL _query_local_index is NOT called.
@@ -96,7 +96,7 @@ def test_corpus_scope_local_returns_local_hits_only():
 # ---------------------------------------------------------------------------
 # corpus_scope='all' — LOCAL index IS consulted (regression guard)
 # ---------------------------------------------------------------------------
-# NOTE on defaults (Phase 95-08 UX reorder):
+# NOTE on defaults:
 #   - SearchEngine.execute_search API default: corpus_scope='all'  (backward compat)
 #   - Desktop UI default (GenizahGUI._search_corpus_scope): 'genizah'
 # These are intentionally different: engine API must remain stable for tests/callers;
@@ -108,7 +108,7 @@ def test_corpus_scope_all_calls_local_query():
     and reaches the LOCAL merge block.
 
     Note: the engine API parameter default is 'all' (backward compat).
-    The desktop UI default was changed to 'genizah' in Phase 95-08.
+    The desktop UI default is 'genizah'.
     """
     engine, mock_searcher, _mock_local = _make_engine_with_mocks()
 

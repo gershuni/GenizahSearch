@@ -1,15 +1,14 @@
 """Search-within keeps hits that come from whole-manuscript (system) and Oxford-part docs.
 
 End-to-end through ``SearchEngine.execute_search`` on a tiny main-schema index.
-Before 2026-09-30 every aggregate hit was dropped under ``restrict_sys_ids``:
+An aggregate hit used to be dropped under ``restrict_sys_ids``:
 its uid is ``sys:``/``part:`` and was compared against PAGE uids. So a phrase
 running across a page break was never found within results. Separately, an
 Oxford part carries only its first page's header, so the <=500-manuscript query
 filter excluded a part whose match lies in another manuscript.
 
 Each case runs with the restriction below 500 manuscripts (Tantivy-level
-filter) and above it (per-document check only). Plan:
-docs/plans/SEARCH_UNCAPPED_STREAMING_PLAN.md, stage 0c / gate G2c.
+filter) and above it (per-document check only).
 """
 import gc
 import json
@@ -135,8 +134,8 @@ PART_PHRASE = f"{B1} {B2}"
 
 def test_unrestricted_baseline(run):
     assert run(SYS_PHRASE) == ["p1"]            # mapped to the page the match starts on
-    # q1 from its own page doc; q2 is the part's match across the q2|q3 break. Before
-    # 2026-09-30 an aggregate gave only its FIRST match (q1 again), so the cross-page
+    # q1 from its own page doc; q2 is the part's match across the q2|q3 break. An aggregate used to give
+    # only its FIRST match (q1 again), so the cross-page
     # q2 was found only under search-within.
     assert run(PART_PHRASE) == ["q1", "q2"]
 

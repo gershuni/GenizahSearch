@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Browse's one shelf button with a switch (DX16): the picker Browse opens has "Open more than one"
+"""Browse's one shelf button with a switch: the picker Browse opens has "Open more than one"
 in its header; on, the same open dialog is the multiple-choice picker where it is (the Reading
 Desk's kept choice), off again the single choice there. Its confirm: a desk open -> added to it; a
 manuscript shown -> a desk started with it; nothing shown -> the first opens in Browse and the rest
@@ -232,7 +232,7 @@ def test_the_single_choice_hosts_have_no_switch(svc, monkeypatch):
     finally:
         dialog.reject()
         dialog.deleteLater()
-    # Go to has Browse's picker, switch and all (round 4): tests/test_shelf_picker_desktop_round4.py
+    # Go to has Browse's picker, switch and all: tests/test_shelf_picker_desktop_round4.py
 
 
 # -- Browse's call site and its confirm -------------------------------------------------------------
@@ -289,7 +289,7 @@ def test_browse_opens_the_picker_with_the_switch_and_the_desk_s_kept_choice(app,
     assert seen["switch_label"] == "Open more than one" and seen["purpose"] == "reading_desk"
     assert seen["store"] is host._shelf_selections                          # the desk button's choice
     assert seen["on_confirm"] == host._browse_open_several_from_shelf       # the call site
-    # owner, 2026-11-22: the confirm says "Open" ("פתח"), not "Open them in the Reading Desk"
+    # The confirm says "Open" ("פתח"), not "Open them in the Reading Desk"
     assert seen["confirm_label"] == "Open" and seen["start"] == "vol:100"
 
 

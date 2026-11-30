@@ -7,7 +7,7 @@ Interactive, `setColumnHidden` is cleared, and `QTreeView` re-derives
 False for `comp_tree`, so the header became UNCLICKABLE. Signals connected to
 the outgoing header die with it.
 
-Until 2026-09-03 the composition tree was configured BEFORE `setHeader`, so all
+The composition tree was once configured BEFORE `setHeader`, so all
 of that was silently thrown away: Printed/Src sat at 100 px instead of 55/60,
 System ID / MS Context / Printed / Src could not be dragged, the Witnesses
 column started visible, and `on_comp_header_clicked` never fired at all.
@@ -30,7 +30,7 @@ from genizah_app import GenizahGUI
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed
 # non-GUI run segfaults after thousands of NiceGUI/asyncio tests share the
-# process (2026-08-21).
+# process.
 
 
 _APP = QApplication.instance() or QApplication([])
@@ -72,7 +72,7 @@ class _CompHeaderHarness:
             filter_callback=lambda _idx: None,
         )
         if configure_before_setheader:
-            # The pre-2026-09-03 ordering, kept so the tests below are proven
+            # The old ordering, kept so the tests below are proven
             # able to fail rather than merely passing.
             self._configure_comp_tree_header()
             self.comp_tree.setHeader(header)
@@ -103,7 +103,7 @@ def broken_harness():
 
 
 # --------------------------------------------------------------------------
-# Every column is user-resizable (owner request, 2026-09-03)
+# Every column is user-resizable
 # --------------------------------------------------------------------------
 
 def test_every_composition_column_is_user_resizable(harness):
@@ -119,7 +119,7 @@ def test_every_composition_column_is_user_resizable(harness):
 
 
 def test_previously_locked_columns_are_the_ones_that_changed(harness):
-    """The four the owner named: System ID, MS Context, Printed, Src."""
+    """The four columns: System ID, MS Context, Printed, Src."""
     header = harness.comp_tree.header()
     for col in (harness.comp_col_sysid, harness.comp_col_ms_context,
                 harness.comp_col_printed, harness.comp_col_src):

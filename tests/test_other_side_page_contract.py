@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""BLD-02 RED/GREEN stubs — web page contract for resolve_other_side_pages +
+"""Web page contract for resolve_other_side_pages +
 fake-executor apply_cross_side integration.
 
 Part 1 (tests resolve_other_side_pages directly) — all GREEN NOW: these exercise
-existing shared core (shared/joins_lab.py:283-303) with no Phase-118 symbols needed.
+existing shared core (shared/joins_lab.py:283-303) with no extra symbols needed.
 
 Part 2 (fake-executor apply_cross_side integration) — also GREEN NOW: exercises
 existing shared/joins_lab.py:344-463 (apply_cross_side) with a fake executor.
@@ -12,7 +12,7 @@ Proves:
   - total_pages=0 → treated as None (graceful metadata-only degradation)
   - volume_ie is forwarded to get_browse_page when provided
 
-The web caller (Plan 04) must feed p_num/volume_ie/total_pages=0→None into this
+The web caller must feed p_num/volume_ie/total_pages=0→None into this
 path. These tests anchor that contract.
 """
 
@@ -233,8 +233,8 @@ def test_cross_side_volume_ie_forwarded():
     # We verify that the executor RECEIVES volume_ie when called from within apply_cross_side.
     # Note: shared/joins_lab.py apply_cross_side calls get_browse_page(sid, 1) without volume_ie
     # (it uses whatever the executor exposes). The web executor (WebSearchExecutor) must
-    # handle volume_ie in its get_browse_page signature — this is the BLD-02 contract test.
-    # This test documents the expected call signature for Plan 04's implementation.
+    # handle volume_ie in its get_browse_page signature — this is the contract test.
+    # This test documents the expected call signature for the web caller's implementation.
 
     # For now: the shared core calls get_browse_page(sid, p_num) — the executor
     # must accept volume_ie as a kwarg and forward it. Verify the executor API accepts it.

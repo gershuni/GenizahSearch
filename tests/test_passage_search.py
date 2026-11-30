@@ -97,11 +97,10 @@ def test_presets_are_registered_and_default_is_standard_40():
     assert get_preset('flat-25') is FLAT_25
     assert set(PRESETS) == {'standard-40', 'standard-40-noisy', 'wide-40', 'wider-40',
                             # widest-40: the web GUI's operating point
-                            # (owner ruling 2026-08-23, two graded GUI case
+                            # (two graded GUI case
                             # studies -- see shared/passage_policy.py)
                             'widest-40',
-                            # max-40: the GUI's "Maximal" step (owner,
-                            # 2026-08-23, Birkat Hamazon session)
+                            # max-40: the GUI's "Maximal" step
                             'max-40',
                             # short-28: the measured point on the SECOND
                             # axis -- passage length (spec section 8.1)
@@ -338,7 +337,7 @@ def test_no_cap_admits_the_same_grams_as_an_effectively_unlimited_cap(
 
 # ---------------------------------------------------------------------------
 # Policy identity across schema growth. The seven presets that predate the
-# 2026-08-24 fields keep the ids their ledger measurements were recorded
+# newer fields keep the ids their ledger measurements were recorded
 # under (shared/retrieval_eval.py keys on policy_id); pinned so a future
 # field addition cannot silently orphan them again.
 # ---------------------------------------------------------------------------
@@ -553,7 +552,7 @@ def test_compose_long_keeps_the_normal_pair_and_adds_the_floor():
 
 
 def test_a_zero_floor_keeps_every_existing_policy_id():
-    """min_record_letters joined the schema 2026-11-11: at 0 it must stay out
+    """min_record_letters was added to the schema later: at 0 it must stay out
     of the hash, or every measured policy_id (and every ledger row keyed on
     one) would move."""
     assert (PassagePolicy(name='x').policy_id

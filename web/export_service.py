@@ -54,19 +54,19 @@ from shared_export_utils import (
     remove_highlight_markers as remove_highlight_markers,  # re-exported for tests
     make_safe_filename,
     encode_filename_for_header as encode_filename_for_header,  # re-exported for web.api
-    # Phase 94 Wave 3 (MUST-FIX 94-03-B): contains_any_term + extract_search_terms
+    # contains_any_term + extract_search_terms
     # are no longer used inside export_search_results_excel (replaced by
     # build_rich_snippet_cell), but stay imported for backward-compat re-export
     # to test_export_service.py and any external callers.
     contains_any_term as contains_any_term,
     extract_search_terms as extract_search_terms,
-    # Smoke round 6 (2026-05-21): Image/Page column emits ints for pure-
+    # Image/Page column emits ints for pure-
     # numeric values so Excel no longer flags "Number stored as text".
     coerce_img_page_cell,
 )
 
 
-# Smoke round 3 (2026-05-21): map raw mode keys persisted in the session
+# Map raw mode keys persisted in the session
 # payload (lowercase like 'exact' / 'variants_extended' / 'pgp_tags') to a
 # human-readable label localized via tr(). Mirrors desktop's
 # ``self.mode_combo.currentText()`` which is already a Qt-tr'd string at
@@ -97,7 +97,7 @@ def _localize_search_mode(raw_mode: Optional[str], lang: str = 'en') -> Optional
     Looks up directly in :data:`genizah_translations.TRANSLATIONS` keyed by the
     English label (e.g. ``'Exact'``) when ``lang == 'he'`` — avoids relying on
     ``web.translations.tr()`` which reads a module-global current-language that
-    is unreliable under the Phase 87/92 multitenant architecture.
+    is unreliable under the multitenant architecture.
 
     Returns the original string unchanged when the key is unknown so the
     credits sheet still surfaces *something* useful (e.g. a future mode key
@@ -172,8 +172,8 @@ def with_excerpts(rows: List[Any]) -> List[Any]:
     ``excerpt``. The stored rows keep no text (web/export_state.py), so every excerpt came
     out empty; the text is read again as the spreadsheet reads it -- a scholarly
     transcription's from its edition by version, never the page's automatic text; the
-    automatic transcription's from the index by uid -- and cut to the excerpt's length
-    (Codex review of PR #18). A row that kept its text, or whose text cannot be read, is
+    automatic transcription's from the index by uid -- and cut to the excerpt's length.
+    A row that kept its text, or whose text cannot be read, is
     unchanged."""
     out = []
     for row in rows:
@@ -188,7 +188,7 @@ def with_excerpts(rows: List[Any]) -> List[Any]:
 def _image_url_cell(result: Dict[str, Any], sys_id: str, library_code: str, img_page: Any) -> str:
     """The Image URL cell: the row's folio, or empty for a scholarly transcription's hit whose
     page could not be identified -- its blank page number would otherwise link the first
-    folio (Codex review of PR #18)."""
+    folio."""
     if result.get('page_identified') is False:
         return ''
     from shared.export_dossier import build_image_url_for_row
@@ -240,7 +240,7 @@ def _resolve_result_full_text(result: Dict[str, Any]) -> str:
 def _resolve_result_display(result: Dict[str, Any], meta_mgr) -> tuple:
     """Return (shelfmark, title, library_code, library_name) for an export row.
 
-    SEED-002 fixup (2026-05-19) — tier order updated after Codex review:
+    Tier order:
 
       Tier 1: row's ``display`` dict (non-empty) -> verbatim. Preserves
               back-compat for legacy live rows before export_state compaction.
@@ -352,7 +352,7 @@ def set_paragraph_rtl(paragraph):
     This used to align right and then append `w:bidi`. Word reads a
     right-to-left paragraph aligned "right" as flush LEFT, so every Hebrew
     paragraph of every website Word export sat on the left margin (rendered
-    through Word, 2026-10-17)."""
+    through Word)."""
     _set_paragraph_rtl(paragraph, align_latin_right=False)
 
 
@@ -466,8 +466,7 @@ def add_word_source_credits(
     one, for no gain.
 
     Used ONLY by `export_browse_word`, which does export the manuscript's own
-    transcription text -- the owner's condition for fixing this at all
-    (2026-09-04: fix the Word export too if it carries the manuscript text).
+    transcription text, so the credit applies to it.
 
     The citation comes from `shared/transcription_credits`, the same decision
     the printed sheet and the "How to cite" chip take, so an exported document
@@ -498,9 +497,9 @@ def add_word_source_credits(
     # sentence above already contains.
     #
     # This used to print them all, on the reasoning that the sentence
-    # abbreviated to "et al." and a document has room for the full list. Since
-    # 2026-09-05 the sentence carries the complete seventeen names (owner's
-    # ruling), so printing the rows unfiltered put the same author list twice on
+    # abbreviated to "et al." and a document has room for the full list. Now
+    # the sentence carries the complete seventeen names, so printing the
+    # rows unfiltered put the same author list twice on
     # one page, back to back -- which is the "too much duplicacy" the citation
     # was collapsed into one sentence to fix in the first place.
     #
@@ -675,16 +674,15 @@ class ExportService:
         results: List[Dict[str, Any]],
         search_query: str = "",
         *,
-        # Phase 94 EXPORT-META-06 — enrichment signals from session payload.
+        # Enrichment signals from the session payload.
         transcription_sys_ids: Optional[set] = None,
         printed_ids: Optional[set] = None,
         result_domains: Optional[Dict[str, List[str]]] = None,
-        # Phase 94 EXPORT-META-05/D-04 — UI lang for conditional sheet RTL.
-        # Content is always English per D-04; lang ONLY controls view direction.
+        # UI lang for conditional sheet RTL.
+        # Content is always English; lang ONLY controls view direction.
         lang: str = 'en',
         # The search reached its limit or was stopped: the count is "N+".
         result_count_capped: bool = False,
-        # Smoke verification round 2 (2026-05-21):
         # search-metadata + domain-name-map kwargs for the new 4th sheet
         # ("Credits and Info") and Hebrew domain substitution on the main
         # sheet. ``search_mode`` / ``search_gap`` mirror desktop's
@@ -698,31 +696,31 @@ class ExportService:
         """
         Export search results to a 4-sheet Excel workbook.
 
-        Phase 94 EXPORT-META Wave 3 + smoke verification round 2 (2026-05-21):
+        Produces a 4-sheet workbook consisting of:
         produces a 4-sheet workbook consisting of:
 
-        1. **Search Results** (default-active per D-03) — unified 12-column
-           main sheet per D-01. Sheet was renamed from ``"Genizah Results"``
-           to ``"Search Results"`` in smoke verification round 2 (2026-05-21):
+        1. **Search Results** (default-active) — unified 12-column
+           main sheet. Sheet was renamed from ``"Genizah Results"``
+           to ``"Search Results"``:
            ['System ID', 'Library', 'Shelfmark', 'Title', 'Image/Page',
             'Source', 'Snippet', 'Full Text', 'Has PGP', 'Is Printed',
             'Domains', 'IIIF Manifest'].
-           Snippet column uses rich-text rendering per D-14 via
+           Snippet column uses rich-text rendering via
            ``shared_export_utils.build_rich_snippet_cell``.
-           IIIF Manifest column is DEFERRED per D-13 (header present, cells
+           IIIF Manifest column is DEFERRED (header present, cells
            empty). Per-page IIIF resolution would require per-row plumbing
            not warranted for this phase; the sys_id-scoped Library Viewer
            URL on the Manuscripts sub-sheet provides reachability instead.
 
         2. **Manuscripts** (dossier sub-sheet) — one row per UNIQUE sys_id
            via :func:`shared.export_dossier.build_manuscript_row` (14 columns).
-           First-occurrence dedupe per D-12.
+           First-occurrence dedupe.
 
         3. **Bibliography** (sub-sheet) — one row per FJMS bib entry via
            :func:`shared.export_dossier.build_bibliography_rows` (8 columns).
            Zero rows when sys_id has no bib entries.
 
-        4. **Credits and Info** (smoke verification round 2, 2026-05-21) —
+        4. **Credits and Info** —
            dedicated sheet holding the canonical Stoekl Ben Ezra citation
            chain + per-export search metadata (Query / Mode / Gap / date+time
            / result count) + a hyperlink to GenizahSearch.com via
@@ -731,15 +729,14 @@ class ExportService:
            (``add_excel_credits(ws_main)`` is no longer called on the
            xlsx-multi-sheet path).
 
-        Conditional RTL per D-04: ``lang == 'he'`` -> all 4 sheets RTL;
+        Conditional RTL: ``lang == 'he'`` -> all 4 sheets RTL;
         otherwise LTR. Sheet name is ``"Search Results"`` (English) /
-        ``"תוצאות חיפוש"`` (Hebrew) per smoke verification round 2
-        (2026-05-21); previously ``"Genizah Results"`` / ``"תוצאות גניזה"``.
-        Cross-app parity with desktop Wave 4 preserved via shared
+        ``"תוצאות חיפוש"`` (Hebrew).
+        Previously ``"Genizah Results"`` / ``"תוצאות גניזה"``.
+        Cross-app parity with desktop preserved via shared
         :func:`shared.export_dossier.sheet_titles`.
 
-        Library name on all sheets is hard-pinned English per D-04 / Pattern
-        1.8 / Shared Pattern F — routes through
+        Library name on all sheets is hard-pinned English — routes through
         ``genizah_core.get_library_display(code, short=False, lang='en')``
         directly, bypassing the UI-lang-aware instance method
         :meth:`get_library_display`.
@@ -748,11 +745,11 @@ class ExportService:
             results: search result list (live or compacted).
             search_query: original query string (used for filename only).
             transcription_sys_ids: set of sys_ids with PGP transcription —
-                Has PGP column renders 'Yes' / empty per row (D-06).
+                Has PGP column renders 'Yes' / empty per row.
             printed_ids: set of sys_ids known to be printed — Is Printed
-                column renders 'Yes' / empty per row (D-06).
+                column renders 'Yes' / empty per row.
             result_domains: ``{sys_id: [domain_str, ...]}`` mapping;
-                Domains column renders pipe-joined string per D-05.
+                Domains column renders pipe-joined string.
             lang: UI language ('he' or 'en'). Controls sheet view direction
                 only; content stays English regardless.
 
@@ -778,24 +775,24 @@ class ExportService:
         _trans_set = set(transcription_sys_ids or [])
         _printed_set = set(printed_ids or [])
         _domains_map = dict(result_domains or {})
-        # Smoke verification round 2 (2026-05-21): qualified-EN-name -> HE
+        # Qualified-EN-name -> HE
         # display-name map for Hebrew Domains-column substitution. Built at
         # search time in web/pages/search.py:_process_domain_data and
         # persisted into the export payload (web/export_state.py).
         _domain_name_map = dict(domain_name_map or {})
 
-        # MUST-FIX 94-03-B: the legacy ``extract`` term-binding pattern is
+        # The legacy ``extract`` term-binding pattern is
         # REMOVED from the restructured function body. The new Snippet column
-        # uses ``build_rich_snippet_cell`` (Wave 1) which operates on the
+        # uses ``build_rich_snippet_cell`` which operates on the
         # snippet's ``*``-markers directly, not on a pre-extracted terms list.
         # Leaving the binding in place would trigger Ruff F841 (unused-
         # variable). The term-extractor helper itself stays defined and
         # re-exported in ``shared_export_utils`` for other callers.
 
-        # --- Build the meta_resolver callable (Codex SHOULD-FIX 8) ---
+        # --- Build the meta_resolver callable ---
         # Maps sys_id -> {shelfmark, title, library_code, library_name};
-        # library_name is hard-pinned English per D-04 / Pattern 1.8 / Shared
-        # Pattern F. NEVER routes through self.get_library_display (which
+        # library_name is hard-pinned English. NEVER routes through
+        # self.get_library_display (which
         # consults UI lang) on the dossier path.
         meta_mgr = self.meta_mgr
 
@@ -815,7 +812,7 @@ class ExportService:
             except Exception:
                 lib_code = ''
             try:
-                # D-04 REVISED (2026-05-20): library_name follows ``lang``.
+                # library_name follows ``lang``.
                 # Hebrew UI -> Hebrew library name (with English fallback inside
                 # get_library_display) via LIBRARY_CODES_HE; English UI -> English.
                 lib_name = (
@@ -823,7 +820,7 @@ class ExportService:
                     if lib_code else ''
                 )
             except Exception:
-                lib_name = lib_code  # Graceful fallback to code (MUST-FIX 94-01-B).
+                lib_name = lib_code  # Graceful fallback to code.
             return {
                 'shelfmark': shelf,
                 'title': title,
@@ -832,15 +829,14 @@ class ExportService:
             }
 
         # --- Workbook + 3 sheets ---
-        # D-04 REVISED (2026-05-20): sheet titles are localized via sheet_titles(lang).
-        # MUST-FIX 94-03-E (English-locked sheet name) is SUPERSEDED by this
-        # bilingual revision; the cross-parity test still passes because it
+        # Sheet titles are localized via sheet_titles(lang).
+        # The cross-parity test still passes because it
         # builds both workbooks with the SAME lang (default 'en').
         _titles = sheet_titles(lang)
         wb, ws_main = create_excel_workbook(_titles['main'], rtl_sheet=rtl)
         ws_manu = wb.create_sheet(title=_titles['manuscripts'])
         ws_bib = wb.create_sheet(title=_titles['bibliography'])
-        # Smoke verification round 2 (2026-05-21): 4th sheet for credits +
+        # 4th sheet for credits +
         # search metadata. The inline ``add_excel_credits(ws_main)`` call
         # that previously appended a Credits block at the bottom of the
         # main sheet is REMOVED below in this commit.
@@ -849,7 +845,7 @@ class ExportService:
         ws_bib.sheet_view.rightToLeft = rtl
         ws_credits.sheet_view.rightToLeft = rtl
 
-        # --- Main sheet: unified 12-column order per D-01, bilingual headers ---
+        # --- Main sheet: unified 12-column order, bilingual headers ---
         main_headers = main_header_row(lang)
         style_excel_header(ws_main, main_headers)
         set_excel_column_widths(ws_main, {
@@ -863,7 +859,7 @@ class ExportService:
         center_align = get_cell_alignment('center')
 
         for res in results:
-            # SEED-002 fixup: rehydrate display fields from uid via meta_mgr
+            # Rehydrate display fields from uid via meta_mgr
             # if the row is compacted (no display dict). Legacy rows with a
             # non-empty display dict are returned verbatim by the helper.
             shelfmark_live, title_live, _library_code, library_name_live = (
@@ -873,7 +869,7 @@ class ExportService:
             display_dict = res.get('display') if isinstance(res.get('display'), dict) else {}
             display_dict = display_dict or {}
 
-            # Resolve sys_id for the "System ID" column. SEED-002 fixup tier
+            # Resolve sys_id for the "System ID" column. Tier
             # order matches _resolve_result_display.
             sys_id_for_cell = display_dict.get('id') or ''
             if not sys_id_for_cell:
@@ -895,7 +891,7 @@ class ExportService:
                 except Exception:
                     sys_id_for_cell = ''
 
-            # D-04 REVISED (2026-05-20): library_name follows ``lang``.
+            # library_name follows ``lang``.
             # When lang == 'he' the row shows the Hebrew library name (via
             # LIBRARY_CODES_HE in get_library_display); when lang == 'en' the
             # English name. `library_name_live` from `_resolve_result_display`
@@ -923,7 +919,7 @@ class ExportService:
                     library_name_live if isinstance(library_name_live, str) else ''
                 )
 
-            # MUST-FIX 94-03-A: Image/Page + Source survive compaction via
+            # Image/Page + Source survive compaction via
             # _SEARCH_ROW_ALLOWLIST extension + _compact_search_result_row
             # synthesis (web/export_state.py). Bounded fallback: live rows
             # expose display.img/display.source; compacted rows expose
@@ -932,7 +928,7 @@ class ExportService:
             source_label = (_sources_cell(res, lang) or display_dict.get('source')
                             or res.get('source') or '')
 
-            # MUST-FIX 94-03-D: snippet read after compaction.
+            # Snippet read after compaction.
             # _SEARCH_ROW_ALLOWLIST keeps only 'snippet' (which already
             # carries the *...* markers from genizah_core.highlight());
             # 'raw_file_hl' is STRIPPED during compaction so the legacy
@@ -942,11 +938,11 @@ class ExportService:
             snippet_raw = res.get('snippet') or ''
             full_text = clean_text_single_line(_resolve_result_full_text(res))[:32000]
 
-            # D-01 / D-05 / D-06 — new appended columns.
+            # New appended columns.
             has_pgp_cell = 'Yes' if (sys_id_for_cell and sys_id_for_cell in _trans_set) else ''
             is_printed_cell = 'Yes' if (sys_id_for_cell and sys_id_for_cell in _printed_set) else ''
             domains_list = _domains_map.get(sys_id_for_cell, []) or []
-            # Smoke verification round 2 (2026-05-21): Hebrew domain
+            # Hebrew domain
             # substitution. When lang=='he' and a domain_name_map is supplied,
             # substitute English domain names with their Hebrew display
             # forms. Unknown names pass through unchanged so synthetic /
@@ -954,7 +950,7 @@ class ExportService:
             if lang == 'he' and _domain_name_map:
                 domains_list = [_domain_name_map.get(d, d) for d in domains_list]
             domains_cell = '|'.join(d for d in domains_list if d)
-            # Phase 94.1 (2026-05-21): D-13 LIFTED. The previously-deferred
+            # The previously-deferred
             # 12th column is renamed 'Image URL' / 'כתובת תמונה' and now
             # carries a per-folio proxy URL (https://genizahsearch.com/api/
             # nli_image_by_sysid/{sys_id}?page=N or /api/oxford_image/...
@@ -967,7 +963,7 @@ class ExportService:
                 sanitize_text_for_excel(library_name),
                 sanitize_text_for_excel(shelfmark_live),
                 sanitize_text_for_excel(title_live),
-                # Smoke round 6 (2026-05-21): pure-numeric Image/Page values
+                # Pure-numeric Image/Page values
                 # become int so Excel doesn't flag "Number stored as text".
                 coerce_img_page_cell(img_page),
                 sanitize_text_for_excel(source_label),
@@ -981,13 +977,13 @@ class ExportService:
             ws_main.append(row_cells)
             current_row = ws_main.max_row
 
-            # Snippet column (col 7) gets rich-text rendering per D-14.
+            # Snippet column (col 7) gets rich-text rendering.
             ws_main.cell(
                 row=current_row, column=7,
                 value=build_rich_snippet_cell(snippet_raw, sanitize_text_for_excel),
             )
 
-            # Phase 94.1: image-URL cell is clickable when non-empty.
+            # Image-URL cell is clickable when non-empty.
             apply_main_row_image_url_hyperlink(ws_main, current_row, image_url_cell)
 
             # Per-cell alignment (existing pattern).
@@ -1004,13 +1000,13 @@ class ExportService:
             ws_main.cell(row=current_row, column=11).alignment = ltr_align  # Domains
             ws_main.cell(row=current_row, column=12).alignment = ltr_align  # Image URL
 
-        # Smoke verification round 2 (2026-05-21): inline ``add_excel_credits``
+        # Inline ``add_excel_credits``
         # call removed. Credits + per-export search metadata now live on the
         # dedicated 4th sheet ("Credits and Info") built below; the main
         # sheet no longer carries a Credits block at the bottom.
 
-        # --- Manuscripts sub-sheet (D-02 / D-03 / D-12) ---
-        # Dedupe sys_ids in first-occurrence order per D-12.
+        # --- Manuscripts sub-sheet ---
+        # Dedupe sys_ids in first-occurrence order.
         seen = set()
         unique_sys_ids = []
         for r in results:
@@ -1020,7 +1016,7 @@ class ExportService:
                 seen.add(sid)
                 unique_sys_ids.append(sid)
 
-        # D-04 REVISED (2026-05-20): bilingual headers via manuscript_header_row(lang).
+        # Bilingual headers via manuscript_header_row(lang).
         style_excel_header(ws_manu, manuscript_header_row(lang))
         set_excel_column_widths(ws_manu, {
             'A': 18, 'B': 22, 'C': 25, 'D': 35, 'E': 30, 'F': 60,
@@ -1028,7 +1024,7 @@ class ExportService:
             'M': 30, 'N': 35,
         })
         for sid in unique_sys_ids:
-            # Phase 95 D-45: web defense-in-depth — skip LOCAL sys_ids.
+            # Web defense-in-depth — skip LOCAL sys_ids.
             row = build_manuscript_row(sid, _meta_resolver, lang=lang, skip_local=True)
             if row is None:
                 continue
@@ -1036,34 +1032,34 @@ class ExportService:
                 sanitize_text_for_excel(v) if isinstance(v, str) else v
                 for v in row
             ])
-            # Smoke round 4 (2026-05-21): make the 3 URL columns clickable
+            # Make the 3 URL columns clickable
             # (PGP URL / Library Viewer URL / GenizahSearch URL). Pass the
             # RAW row values — the hyperlink target must be the unsanitized
             # URL, while the cell display value (already appended above) is
             # the sanitized form.
             apply_manuscript_row_hyperlinks(ws_manu, ws_manu.max_row, row)
 
-        # --- Bibliography sub-sheet (D-02 / D-03) ---
-        # D-04 REVISED (2026-05-20): bilingual headers via bibliography_header_row(lang).
+        # --- Bibliography sub-sheet ---
+        # Bilingual headers via bibliography_header_row(lang).
         style_excel_header(ws_bib, bibliography_header_row(lang))
         set_excel_column_widths(ws_bib, {
             'A': 18, 'B': 22, 'C': 25, 'D': 40, 'E': 30, 'F': 12, 'G': 14, 'H': 20,
         })
         for sid in unique_sys_ids:
-            # Phase 95 D-45: web defense-in-depth — skip LOCAL sys_ids.
+            # Web defense-in-depth — skip LOCAL sys_ids.
             for row in build_bibliography_rows(sid, _meta_resolver, lang=lang, skip_local=True):
                 ws_bib.append([
                     sanitize_text_for_excel(v) if isinstance(v, str) else v
                     for v in row
                 ])
 
-        # --- Credits and Info sheet (smoke verification round 2, 2026-05-21) ---
+        # --- Credits and Info sheet ---
         # Holds the canonical Stoekl Ben Ezra citation block + per-export
         # search metadata (Query / Mode / Gap / date+time / result count) +
         # a GenizahSearch.com hyperlink. Web does NOT surface a Lab Mode
         # toggle, so ``lab_mode_on`` is omitted (the builder skips the row
         # entirely on None — see :func:`build_credits_info_sheet`).
-        # Smoke round 3 (2026-05-21): translate raw mode keys ('exact',
+        # Translate raw mode keys ('exact',
         # 'variants', etc.) to localized labels via ``tr()`` so Hebrew UI
         # exports show 'מדויק' instead of 'exact' (parity with desktop's
         # ``mode_combo.currentText()``).
@@ -1082,7 +1078,7 @@ class ExportService:
             result_count_capped=result_count_capped,
         )
 
-        # --- Default-active sheet per D-03 ---
+        # --- Default-active sheet ---
         wb.active = wb.index(ws_main)
 
         filename = make_safe_filename(search_query) + ".xlsx"
@@ -1107,7 +1103,7 @@ class ExportService:
         doc.add_heading(title_text, 0)
 
         for i, res in enumerate(results):
-            # SEED-002: rehydrate display fields from uid via meta_mgr when
+            # Rehydrate display fields from uid via meta_mgr when
             # the row is compacted; legacy rows pass through unchanged.
             shelf, title, _library_code, library_name = _resolve_result_display(
                 res, self.meta_mgr
@@ -1130,7 +1126,7 @@ class ExportService:
             if res.get('snippet'):
                 add_highlighted_hebrew_paragraph(doc, res['snippet'])
 
-            # System ID: SEED-002 fixup tier order matches the Excel path:
+            # System ID: tier order matches the Excel path:
             #   1. legacy display.id  2. row.sys_id  3. raw_header regex
             #   4. parse_full_id_components(uid) (legacy)
             legacy_display = res.get('display') if isinstance(res.get('display'), dict) else {}
@@ -1248,8 +1244,8 @@ class ExportService:
         if not main_results and not filtered_results:
             raise ValueError("No parallels results to export")
 
-        # Owner ruling 2026-08-23: keep the `*` highlight markers and render
-        # them as red+bold runs -- the same D-14 helper the search export
+        # Keep the `*` highlight markers and render
+        # them as red+bold runs -- the same helper the search export
         # and desktop's composition dossier already use. Stripped plain,
         # Source Context and Manuscript Match are near-identical for short
         # source texts and the sheet carries no match signal.
@@ -1276,7 +1272,7 @@ class ExportService:
 
         def add_results(results: List[Dict], start_idx: int, is_filtered: bool) -> int:
             for idx, item in enumerate(results, start_idx):
-                # SEED-002: tier-3 raw_header fallback inside the helper
+                # Tier-3 raw_header fallback inside the helper
                 # handles legacy fixtures; tier-2 uid path handles
                 # post-Task-1 compacted rows that may still carry raw_header.
                 shelfmark, title, _library_code, library_name = _resolve_result_display(
@@ -1406,7 +1402,7 @@ class ExportService:
                 doc.add_heading(section_title, 1)
 
             for idx, item in enumerate(results, start_idx):
-                # SEED-002: use the shared rehydration helper (uid -> sys_id
+                # Use the shared rehydration helper (uid -> sys_id
                 # for compacted rows; raw_header -> sys_id for legacy rows).
                 shelfmark, title, _library_code, library_name = _resolve_result_display(
                     item, self.meta_mgr
@@ -1526,7 +1522,7 @@ class ExportService:
             else:
                 add_hebrew_paragraph(doc, browse_data['text'])
 
-        # Source-aware credit (2026-09-04). NOT `add_word_credits`, which is
+        # Source-aware credit. NOT `add_word_credits`, which is
         # unconditionally MiDRASH and in English -- see `add_word_source_credits`.
         #
         # `version_info` is None for a Full Manuscript View export by design:

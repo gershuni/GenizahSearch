@@ -95,7 +95,7 @@ def test_duplicate_rows_in_a_dump_refuse_to_guess(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# --strict holdout mode (Codex C3: "not encoded as a fail-closed decision")
+# --strict holdout mode
 # ---------------------------------------------------------------------------
 
 

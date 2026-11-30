@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Phase 111 Plan 02 — Property allowlist + event registry tests (PRIV-02/06).
+"""Property allowlist + event registry tests.
 
 Covers:
 - _validate_props(): unknown key dropping, forbidden env prop blocking
-- track(): event name validation (PRIV-06), $identify rejection (REVIEWS MEDIUM)
+- track(): event name validation, $identify rejection
 - DesktopEvent: static enum invariant (all values start with desktop_ or $)
 - track() with consent True: base props presence, non-raise guarantee
 
@@ -89,7 +89,7 @@ def test_forbidden_env_props_blocked():
 
 
 # ---------------------------------------------------------------------------
-# track(): event name validation (PRIV-06)
+# track(): event name validation
 # ---------------------------------------------------------------------------
 
 def test_unknown_event_name_rejected(monkeypatch):
@@ -97,13 +97,13 @@ def test_unknown_event_name_rejected(monkeypatch):
     import desktop.telemetry as tel
     tel.set_consent(True)
     tel.track('arbitrary_not_a_registered_event')
-    assert ph._event_queue.empty(), "Unknown event name must be rejected (PRIV-06)"
+    assert ph._event_queue.empty(), "Unknown event name must be rejected"
 
 
 def test_track_rejects_identify_event(monkeypatch):
     """track($identify) and track(DesktopEvent.IDENTIFY) must enqueue nothing.
 
-    Only identify() may emit the $identify protocol event (REVIEWS MEDIUM).
+    Only identify() may emit the $identify protocol event.
     """
     import desktop.telemetry as tel
     tel.set_consent(True)
@@ -124,7 +124,7 @@ def test_track_rejects_identify_event(monkeypatch):
 def test_all_events_have_desktop_prefix():
     """Every DesktopEvent member value must start with 'desktop_' or '$'.
 
-    Static enum iteration (PRIV-06 enforcement).
+    Static enum iteration.
     """
     for member in DesktopEvent:
         assert member.value.startswith('desktop_') or member.value.startswith('$'), (

@@ -1,4 +1,4 @@
-"""Phase 118 UAT follow-ups:
+"""Joins Lab behaviours:
   - a page-level "New Search" button (restart_alt) clears the query + results
     while keeping the anchor (parity with /search);
   - the builder handle exposes reset() that returns it to one empty line / Exact

@@ -122,8 +122,8 @@ def build_work_options(lang: str, domain=None, author=None) -> dict:
     return options
 
 
-# The catalogue criteria a "Search only in..." search runs with (PR 1b of
-# docs/plans/CATALOGUE_CRITERIA_PLAN.md): one value, ``state.filter_criteria``,
+# The catalogue criteria a "Search only in..." search runs with:
+# one value, ``state.filter_criteria``,
 # stored under '{prefix}_filter_criteria'. The keys below are what it replaced.
 LEGACY_DATE_KEYS = ('filter_date_from', 'filter_date_to')
 LEGACY_SCRIPT_KEYS = ('filter_script_styles', 'filter_script_places')
@@ -141,7 +141,7 @@ def saved_criteria_of(filters: dict) -> dict:
     """The criteria a saved filter dict (a history entry, a run, an incoming
     handoff) carries: its 'criteria'; a dict saved before the criteria
     existed (no 'criteria' at all, not even empty) has its old date range
-    read in as the period of copy instead (D18). Old measurement keys are
+    read in as the period of copy instead. Old measurement keys are
     not read (R2)."""
     from shared.catalog_criteria import clean_criteria, period_from_dates
     filters = filters if isinstance(filters, dict) else {}
@@ -193,7 +193,7 @@ def retire_old_saved_filters(storage_prefix: str, reset=None, run_key=None) -> b
     shown is what runs: the search runs again. Called at page open, before
     the saved rows are read. ``run_key``: the saved run whose
     ``pre_search_filters`` may hold them too (a search whose filters were
-    cleared afterwards keeps its rows and its run; Codex round 2 on PR 1b).
+    cleared afterwards keeps its rows and its run).
     True when something was retired."""
     from web.safe_storage import safe_user_get as _sg
     pfx = storage_prefix
@@ -330,7 +330,7 @@ def load_history_labels_then(history, lang, redraw) -> None:
     """A history menu is drawn on the event loop, where build_filter_summary
     reads the criteria's Hebrew value labels from the cache only. When the
     entries need labels not loaded yet, load them off the loop, then call
-    ``redraw()`` once (GitHub Codex on PR 1b: a cold cache stalled every
+    ``redraw()`` once (a cold cache stalled every
     visitor while the menu opened). A label that cannot be read stays English."""
     keys = _history_labels_missing(history, lang)
     if not keys:
@@ -366,7 +366,7 @@ def has_active_filters(state) -> bool:
 def persist_value(key, value):
     """Save to storage if session persistence is enabled.
 
-    2026-05-12 Codex 3rd-pass CRITICAL fix: routed through safe_user_get /
+    Routed through safe_user_get /
     safe_user_set because this is also called during bootstrap from
     consume_incoming_filters (browse → search/parallels handoff), so a
     pruned-session race could 500 the page on the WRITE path too —
@@ -384,7 +384,7 @@ def persist_value(key, value):
 def load_filter_state(state, storage_prefix: str) -> list:
     """Restore filter state from session storage.
 
-    2026-05-12: routed through ``safe_user_get`` because this is called
+    Routed through ``safe_user_get`` because this is called
     from search/parallels page bootstrap. A prune_user_storage race here
     would otherwise return 500 instead of falling back to defaults.
 
@@ -400,7 +400,7 @@ def load_filter_state(state, storage_prefix: str) -> list:
         one notice when the list is non-empty.
 
     A session saved before the criteria keeps its date range as the period
-    of copy (D18); its measurement filters were retired before this runs
+    of copy; its measurement filters were retired before this runs
     (``retire_old_saved_filters``, R2).
     """
     from web.safe_storage import safe_user_get as _sg
@@ -424,7 +424,7 @@ def load_filter_state(state, storage_prefix: str) -> list:
     state.filter_text_any = _ftany if _ftany is not None else []
     _ftn = _sg(f'{pfx}_filter_text_not')
     state.filter_text_not = _ftn if _ftn is not None else []
-    # Catalogue criteria; a session from before them: its dates (D18).
+    # Catalogue criteria; a session from before them: its dates.
     saved = {'criteria': _sg(f'{pfx}_filter_criteria', None),
              'date_from': _sg(f'{pfx}_filter_date_from', None),
              'date_to': _sg(f'{pfx}_filter_date_to', None)}
@@ -444,8 +444,7 @@ def load_filter_state(state, storage_prefix: str) -> list:
 
 
 def corpus_universe():
-    """The corpus list for get_filter_sys_ids (D17 of
-    docs/plans/CATALOGUE_CRITERIA_PLAN.md: uncatalogued manuscripts pass
+    """The corpus list for get_filter_sys_ids (uncatalogued manuscripts pass
     filters that only exclude), as a callable the service calls only when
     it needs it, or None before the app state has a metadata manager."""
     from web.state import state as _app_state
@@ -510,29 +509,29 @@ def consume_incoming_filters(state, storage_prefix: str, require_from_browse: bo
     criteria = restore_saved_criteria(incoming)
     state.filter_criteria = criteria
     persist_value(f'{pfx}_filter_criteria', criteria)
-    # GAP-F (2026-06-28): thread library selection from catalog browse to /search.
-    # DMF (T-130-02-06 / HIGH-1): browse->search handoff stamps mode='show_only' and
+    # Thread library selection from catalog browse to /search.
+    # The browse->search handoff stamps mode='show_only' and
     # persists the new {'mode','codes'} dict shape (NOT a bare list).  Without the mode
-    # stamp, Plan 01's library_mode='hide' default would silently mis-interpret the
+    # stamp, the library_mode='hide' default would silently mis-interpret the
     # Show-only intent as a Hide-set after the handoff.
     # Persist key is the FLAT literal 'search_library_filter' (NOT {pfx}_filter_*) because
     # search.py loads it via _safe_get('search_library_filter', None).
     # setattr (live this render) + persist (durable for the next fresh render) are BOTH
     # required for the persist→reload lifecycle.
     # Only persist 'search_library_filter' when storage_prefix == 'search'.
-    # The parallels page has its own 'parallels_library_filter' key (Phase 131);
+    # The parallels page has its own 'parallels_library_filter' key;
     # writing 'search_library_filter' during a parallels handoff would silently
     # infect a subsequent fresh /search render.
     if incoming.get('library_filter') and storage_prefix == 'search':
-        # HIGH-1: sanitize incoming codes against the canonical set; exclude 'LOCAL'
+        # Sanitize incoming codes against the canonical set; exclude 'LOCAL'
         # (desktop-only library code that must never appear as a web filter option).
-        # Codex code-review (R2): route through the shared sanitizer so a malformed
+        # Route through the shared sanitizer so a malformed
         # incoming value (non-list scalar, dict items, etc.) cannot raise TypeError at
         # this entry point — same hardening as search.py's restore path.
         from shared.browse_map_utils import sanitize_library_codes
         _lf_raw = incoming.get('library_filter')
-        # Task 1 (131-04): accept both the new dict {mode, codes} shape and the legacy
-        # bare-list shape for backward compatibility (Codex R1 HIGH #3 + MED #7).
+        # Accept both the new dict {mode, codes} shape and the legacy
+        # bare-list shape for backward compatibility.
         if isinstance(_lf_raw, dict):
             # New dict shape from catalog handoff: read mode + codes, validate mode.
             _lib_mode = _lf_raw.get('mode', 'hide')
@@ -542,17 +541,17 @@ def consume_incoming_filters(state, storage_prefix: str, require_from_browse: bo
             # Legacy bare-list shape: always interpret as Show-only allowlist (backward compat).
             _lib_codes = sanitize_library_codes(_lf_raw)
             _lib_mode = 'show_only'
-        # WR-03: only apply when sanitized codes are non-empty (or hide-with-codes).
+        # Only apply when sanitized codes are non-empty (or hide-with-codes).
         # If all incoming codes were LOCAL/invalid, leave state as neutral (hide/[]).
         if _lib_codes:
             state.library_filter = _lib_codes
             state.library_mode = _lib_mode
-            # Persist as {'mode','codes'} dict shape (D-09) so the restore path reads
+            # Persist as {'mode','codes'} dict shape so the restore path reads
             # it back correctly with the correct mode (not just Show-only).
             persist_value('search_library_filter', {'mode': _lib_mode, 'codes': _lib_codes})
         # else: all codes sanitized away — leave state as neutral (hide/[]); no persist needed.
     # Clear incoming_filters from storage after consuming.
-    # 2026-05-12 Codex 3rd-pass CRITICAL: safe_user_pop so prune races don't 500.
+    # safe_user_pop so prune races don't 500.
     from web.safe_storage import safe_user_pop
     safe_user_pop('incoming_filters', None)
     return True

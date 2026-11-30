@@ -191,7 +191,7 @@ def test_typed_prefix_selects_its_preset_then_search_keeps_it(prefix, start_pres
     assert host.query_input.text() == ''
     assert host.mode_combo.currentIndex() == 1  # Variants
     assert host._get_current_variant_pairs_count() == expected
-    # GitHub review (Codex on #386, round 4): typing the prefix only selects the
+    # Typing the prefix only selects the
     # level shown; the shared VariantManager, which a search may be running on, is
     # set when the next search starts.
     assert host.var_mgr.get_variant_level() == start_preset
@@ -204,7 +204,7 @@ def test_typed_prefix_selects_its_preset_then_search_keeps_it(prefix, start_pres
 
 
 def test_a_preset_click_and_a_refused_start_leave_the_running_search_alone():
-    """GitHub review (Codex on #386, round 4): a level chosen while a search runs
+    """A level chosen while a search runs
     (a preset button, or a prefix) is applied by the next search, only once the
     previous one has stopped; a start refused because it will not stop changes
     nothing that search reads."""
@@ -239,7 +239,7 @@ def test_responsa_runs_with_basics_changes():
     assert host.lab_engine.settings.variant_max_changes == 1
 
 
-# --- The spin box shows the x1-x3 the next search runs with (2026-10-06) ------------
+# --- The spin box shows the x1-x3 the next search runs with ------------
 # It changes with the level. Three ways of changing the level, or the table, left it
 # showing another level's value: the Composition slider (it moves the search slider
 # with signals blocked), saving Search Settings, and startup (the box is built with
@@ -296,7 +296,7 @@ def test_startup_shows_the_saved_value_of_the_shown_level(monkeypatch, tmp_path)
     assert host.spin_max_changes.value() == 3, 'the spin box shows the default x2'
 
 
-# --- A damaged saved table falls back to the single value saved before (2026-10-06) --
+# --- A damaged saved table falls back to the single value saved before --
 # As on the website (web/variant_preferences.py::max_changes_table): a table that is
 # not a dict is no table, so the old single value seeds Extended and Maximum.
 
@@ -523,7 +523,7 @@ def _comp_summary(monkeypatch, result):
         _prime_comp_local_filepath_cache=lambda _rows: None,
         comp_chunks_processed=1, comp_chunks_total=3, comp_progress=_Bar(),   # progress last said chunk 1
         _notify_search_complete=lambda *a, **k: None,
-        _show_comp_chunk_notice=lambda _result: None,   # short-text notices (#13)
+        _show_comp_chunk_notice=lambda _result: None,   # short-text notices
         _emit_comp_search_telemetry=telemetry)
     # Composition Search conditions: borrowed, not stubbed; with no compound
     # result they add nothing to the summary.
@@ -559,7 +559,7 @@ def test_a_complete_composition_says_completed(monkeypatch):
     assert shown.startswith('Completed in') and action == 'completed'
 
 
-# --- GitHub review (Codex on #386, 2026-10-07): composition writes nothing shared ---
+# --- Composition writes nothing shared ---
 
 def _composition_window(monkeypatch, mode_idx):
     """The real run_composition on a mock window, with the real settings, variant
@@ -586,7 +586,7 @@ def _composition_window(monkeypatch, mode_idx):
     w.comp_corpus_scope_combo.currentData.return_value = 'genizah'
     w.btn_lab_mode_toggle_comp.isChecked.return_value = False
     w._comp_method.return_value = 'chunk'
-    w._pre_search_filters_blocked.return_value = False   # no filter lookup pending (#17)
+    w._pre_search_filters_blocked.return_value = False   # no filter lookup pending
     thread = MagicMock()
     monkeypatch.setattr(genizah_app, 'CompositionThread', thread)
     return w, settings, shared, thread
@@ -611,7 +611,7 @@ def test_a_composition_runs_on_its_own_settings_and_writes_nothing_shared(monkey
 
 
 def test_the_count_preview_counts_on_its_own_and_writes_nothing_shared():
-    """GitHub review (Codex on #386, round 3): the variant-count preview, run as the
+    """The variant-count preview, run as the
     user types or changes the level, wrote the shown level's x into the shared
     settings and reset the shared VariantManager -- under a search still running
     on them. It now counts on a VariantManager of its own."""

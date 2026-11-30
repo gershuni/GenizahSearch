@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Phase 102 -- reproducible fixture builder for PDF extraction E2E tests.
+"""Reproducible fixture builder for PDF extraction E2E tests.
 
 Generates three fixture PDFs into tests/fixtures/local_indexer/:
 
-  1. letter_spaced_hebrew.pdf  (F-D/F-E/F-F/D-06 fixture)
+  1. letter_spaced_hebrew.pdf
      Hebrew text for end-to-end RTL extraction quality testing.
 
      **RTL layout convention:** each Hebrew word is inserted as the REVERSED
@@ -13,28 +13,28 @@ Generates three fixture PDFs into tests/fixtures/local_indexer/:
      (descending center-x) then recovers the correct logical Unicode order.
 
      Each word is a single ``insert_text`` call (one PDF text object / span)
-     so the LTR-damage guard (D-03, 0.70 threshold) sees the SAME token count
+     so the LTR-damage guard (0.70 threshold) sees the SAME token count
      from both the rawdict and blocks extraction paths (ratio ~1.0).
 
      Failure modes exercised:
-       - F-D: single-letter Hebrew token ratio = 0.0 after full pipeline.
-       - F-E: "מלחמת" present in extracted text (correct RTL word order).
-       - F-F: "אבן תיכון" present (words in wrong emission order, reorder fixes).
-       - D-06 FINAL: "שָׁלוֹם" (vocalized) stripped to consonantal "שלום";
+       - Single-letter Hebrew token ratio = 0.0 after full pipeline.
+       - "מלחמת" present in extracted text (correct RTL word order).
+       - "אבן תיכון" present (words in wrong emission order, reorder fixes).
+       - "שָׁלוֹם" (vocalized) stripped to consonantal "שלום";
               un-vocalized query "שלום" must match the indexed page.
 
   2. ltr_latin_noregress.pdf  (LTR/Latin no-regression pin)
      Clean Latin text ("Northwest Semitic Dictionary" + paragraph) that the
-     pre-Phase-102 blocks path handled well.  The Phase 102 rawdict pipeline
+     earlier blocks path handled well.  The rawdict pipeline
      must not regress: phrase present un-scrambled, token count >= 95%.
 
-  3. corrupt_encoding_sample.pdf  (F-G / D-F16 fixture)
+  3. corrupt_encoding_sample.pdf
      A PDF whose content stream contains C1 control bytes (0x81-0x9F);
      PyMuPDF extracts them verbatim (no ToUnicode mapping in Helvetica).
      _detect_corrupt_encoding() returns True (garbage_ratio > 5%) and the
      file-level >=50% corrupt-page decision yields status='corrupt_encoding'.
 
-Provenance (Codex LOW-11): committing the builder alongside the binary PDFs
+Provenance: committing the builder alongside the binary PDFs
 allows regeneration after a PyMuPDF upgrade changes output.
 
 Usage::
@@ -116,7 +116,7 @@ def _insert_rtl_word(
 # 1. letter_spaced_hebrew.pdf
 # ---------------------------------------------------------------------------
 def build_letter_spaced_hebrew(dest: str) -> None:
-    """Build the letter-spaced Hebrew fixture (F-D/F-E/F-F/D-06).
+    """Build the letter-spaced Hebrew fixture.
 
     See module docstring for the design rationale.
     """
@@ -141,7 +141,7 @@ def build_letter_spaced_hebrew(dest: str) -> None:
 
     # -------------------------------------------------------------------------
     # Line 2: Latin anchor text (LTR -- not de-spaced by RTL pipeline).
-    # Keeps rawdict/blocks token ratio close to 1.0 so the D-03 guard does
+    # Keeps rawdict/blocks token ratio close to 1.0 so the LTR-damage guard does
     # not fall back to blocks (which would undo any RTL reorder benefit).
     # -------------------------------------------------------------------------
     page.insert_text(
@@ -170,7 +170,7 @@ def build_letter_spaced_hebrew(dest: str) -> None:
     _insert_rtl_word(page, "אבן", 270, y3, font_path, fs, fa)    # high x (wrong visual)
 
     # -------------------------------------------------------------------------
-    # Line 4 (D-06 FINAL): vocalized "שָׁלוֹם" for nikud-strip E2E test.
+    # Line 4: vocalized "שָׁלוֹם" for nikud-strip E2E test.
     # Inserted reversed (as NFC[::-1]) for correct RTL physical layout.
     # _order_unit_text_rtl recovers "שָׁלוֹם" (logical order with nikud).
     # _write_page_doc applies strip_nikud -> "שלום" stored in Tantivy content.
@@ -224,7 +224,7 @@ def build_ltr_latin_noregress(dest: str) -> None:
 # 3. corrupt_encoding_sample.pdf
 # ---------------------------------------------------------------------------
 def build_corrupt_encoding_sample(dest: str) -> None:
-    """Generate a PDF with C1-control garbage text (F-G / D-F16 fixture).
+    """Generate a PDF with C1-control garbage text.
 
     Technique:
       1. Create a PDF with a real content stream xref (via insert_text anchor).

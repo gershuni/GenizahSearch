@@ -37,7 +37,7 @@ from web.citation_chip import browse_page_citation, retrieved_today, set_page_ci
 
 logger = logging.getLogger(__name__)
 
-#: Manuscripts one confirm of the shelf picker adds to the Reading Desk (handoff DX5): each loads
+#: Manuscripts one confirm of the shelf picker adds to the Reading Desk: each loads
 #: a whole manuscript; the rest stay chosen for the next.
 
 
@@ -51,7 +51,7 @@ def _merge_fgp_sources(sys_id: str, pgp_sources):
     """Append FGP transcription sources (when enabled) to a PGP source list.
 
     Used by the reading-desk fetch sites so FGP appears as a distinct, selectable
-    source in the per-fragment chooser (FGP-05). Degrades to the PGP list on any
+    source in the per-fragment chooser. Degrades to the PGP list on any
     error or when the flag/DB is off.
     """
     sources = list(pgp_sources or [])
@@ -65,14 +65,14 @@ def _merge_fgp_sources(sys_id: str, pgp_sources):
     return sources
 
 
-# Phase 117 Plan 03: promoted to web/components/typography.py (ANC-03).
+# Promoted to web/components/typography.py.
 # Re-export the old private name so existing call sites and tests keep working unchanged.
 from web.components.typography import render_line_numbered_html as _render_line_numbered_html
 from web.clipboard import copy_on_click, copy_text_to_clipboard
 from web.components.text_size import current as text_size_now, head_style as text_size_head
 from web.components.text_size import scaled as scaled_text, text_size_buttons
 
-# Phase 117 Plan 03: per-provider image-URL resolution extracted to web/components/image_resolution.py.
+# Per-provider image-URL resolution extracted to web/components/image_resolution.py.
 from web.components.image_resolution import apply_cached_external_images, katz_place, preview_url, resolve_image_url
 from web.puzzle_add_link import puzzle_add_param
 
@@ -803,8 +803,8 @@ VIEWER_STYLES = '''
     '__DESK_PLACE_JS_VERSION__', _viewer_js_version('reading_desk_place.js'))
 
 
-# BrowseState and _crossref_cache imported from web.pages.browse_state (Phase 73, Plan 01)
-# BrowsePageRefs imported from web.pages.browse_enrichment (Phase 73, Plan 01)
+# BrowseState and _crossref_cache imported from web.pages.browse_state
+# BrowsePageRefs imported from web.pages.browse_enrichment
 
 
 def _document_transcription_html(full_text: str) -> str:
@@ -839,7 +839,7 @@ def _parallels_page_text(state, enrichment_refs) -> str:
     chooser shows (``handle_version_change`` writes its text beside its info, the pair the
     Word export reads), or the automatic transcription when none was chosen. A translation
     sends the page's own text (shared/edition_target.py::parallels_text). In edit mode the
-    editor's text is on screen, whatever version was chosen before (Codex review of #33)."""
+    editor's text is on screen, whatever version was chosen before."""
     from shared.edition_target import parallels_text
     if getattr(state, 'edit_mode', False):
         return parallels_text(state.current_page.text, getattr(state, 'edit_text', None))
@@ -856,7 +856,7 @@ def _open_in_new_tab(btn, target):
     These buttons used to call ``ui.run_javascript('window.open(...)')`` from the server:
     the tab opened only after a round trip to the server, and a browser blocks a
     ``window.open`` that comes that long after the click (about a second in Firefox and
-    Safari, five in Chrome) -- the "NLI / CUDL button does nothing" of 2026-11-11.
+    Safari, five in Chrome) -- the "NLI / CUDL button does nothing" report.
     """
     if isinstance(target, _JsClick):
         btn.on('click', js_handler=str(target))
@@ -905,7 +905,7 @@ def _source_chip(label: str, on_click, style: str, tooltip: str, *, opens_extern
     only: the library's name is what tells the chips apart.
     """
     # No Quasar colour (color=None): its `.text-primary` is `!important` and beat the chip's own `color`, so the
-    # chip shown (white on its library's colour) was the site's green on blue, unreadable (owner, 2026-11-23).
+    # chip shown (white on its library's colour) was the site's green on blue, unreadable.
     btn = ui.button(label, on_click=None if opens_external else on_click, color=None).props(
         'flat dense size=sm no-caps'
     ).classes('text-xs px-2 py-0').style(style).tooltip(tooltip)
@@ -939,7 +939,7 @@ def _external_link(text: str, url: str):
 
 class _BrowseHeading(SemanticHeading):
     """The green card's heading: the library and the shelfmark, each in a span of its own, so a phone
-    shows the shelfmark alone (owner, 2026-11-23: the card was 310px tall at 375px); ``.text`` stays
+    shows the shelfmark alone (the card was 310px tall at 375px); ``.text`` stays
     the whole line, as the screen reader and every wider screen have it."""
 
     def __init__(self, library: str, shelfmark: str, classes: str = '', style: str = ''):
@@ -954,7 +954,7 @@ class _BrowseHeading(SemanticHeading):
 
 
 def _menu_entry(text: str, icon: str, *, on_click=None, href: str = '', js: str = '', classes: str = ''):
-    """One line of a ⋮ menu (owner, 2026-11-23: on a phone the page's controls are in a menu): its
+    """One line of a ⋮ menu (on a phone the page's controls are in a menu): its
     icon and its words. ``href`` opens a page in a new tab (a link, in the browser: no round trip,
     so no popup blocker); ``js`` runs in the browser (it clicks a control the phone does not show)."""
     item = ui.menu_item(on_click=on_click).classes(f'browse-menu-item {classes}'.strip())
@@ -971,7 +971,7 @@ def _menu_entry(text: str, icon: str, *, on_click=None, href: str = '', js: str 
 
 def _header_more_menu(page, state, on_shelf, meta_label: str, star_icon: str, *, ktiv_url, on_parallels, on_metadata,
                       on_list, on_place):
-    """The green card's ⋮, a phone's only (owner, 2026-11-23): the card's links and buttons and the place
+    """The green card's ⋮, a phone's only: the card's links and buttons and the place
     on the shelf, which the phone does not show (the card is the shelfmark and the title alone there).
     A wider screen has them all on the card; Add to Puzzle is on the page's toolbar."""
     phone = 'browse-phone-only'
@@ -1004,7 +1004,7 @@ def _header_more_menu(page, state, on_shelf, meta_label: str, star_icon: str, *,
                 _menu_entry(text, 'shelves', on_click=lambda: on_place(last), classes=phone)
 
 
-#: The library viewers' names as the green card's button shows them (owner, 2026-11-23: short on the
+#: The library viewers' names as the green card's button shows them (short on the
 #: card; the whole name in its tooltip and in the phone's menu).
 _SHORT_LIBRARY_LABELS = {'Cambridge Digital Library': 'CUDL'}
 
@@ -1068,7 +1068,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     search hit -- that edition, chosen on the folio the link arrived for, its match marked
     on its own characters (web/pages/browse_editions.py).
 
-    embedded=True (R2-1 discovery-review iframe): renders a bare viewer — the
+    embedded=True (discovery-review iframe): renders a bare viewer — the
     page-title h1 and shelfmark-search card are hidden, and browse-position
     snapshot restore/persist is disabled so an embedded candidate never stomps a
     normal /browse tab's remembered position (browse_state.py:120 tab-stomping).
@@ -1076,13 +1076,13 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     state = BrowseState()
     refs = BrowsePageRefs(open_discovery_panel_requested=bool(open_computed))
 
-    # The Blau dictionary companion (docs/plans/BLAU_DICTIONARY_PLAN.md §6.2):
+    # The Blau dictionary companion:
     # decided ONCE per page build, fail-closed. The service is available only
     # when the sidecar passed every check at open and the kill switch is on;
     # without it the page carries no script, no popover and no marked pane,
     # and is byte-for-byte what it was before.
     blau_service = get_blau_service()
-    # Lane's Lexicon (docs/plans/ARABIC_DICTIONARY_LAYER_PLAN.md phase B, D12): its own tab in the
+    # Lane's Lexicon: its own tab in the
     # same panel. The panel, the switch and the script are on the page when EITHER dictionary is
     # served; each lookup asks each service again (the kill switches are read live), and a
     # dictionary not served then has no tab.
@@ -1162,7 +1162,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
         The chip lives in `create_layout`, which runs BEFORE this page body, so
         it already exists by the time we call this. It defaults to the SITE
-        citation (what most readers want, per the owner); this ADDS the
+        citation (what most readers want); this ADDS the
         folio-specific one above it.
 
         Wrapped, and never fatal: a citation is the least important thing on
@@ -1189,7 +1189,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 set_page_citation(None)
                 return
             _sm = page.shelfmark or ''
-            # kept for the text's "Copy text", which copies it under the text (owner, 2026-11-23)
+            # kept for the text's "Copy text", which copies it under the text
             page_citation['value'] = browse_page_citation(
                 version_info,
                 lang=get_language(),
@@ -1240,11 +1240,11 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     def _search_scope_phrase(page):
         """The search phrase, but ONLY on the folio the deep link arrived for.
 
-        `highlight_terms` drives the SEED-033 `must_contain` override. Clearing it
+        `highlight_terms` drives the `must_contain` override. Clearing it
         on a manuscript change is not enough: paging within the SAME manuscript kept
         it, so on a structurally unalignable manuscript -- where whole-document FGP
         sources are offered on every folio -- a later folio could default to the
-        edition containing the PREVIOUS folio's hit (Codex P2, 2026-09-02).
+        edition containing the PREVIOUS folio's hit.
 
         The first folio rendered after arriving with `?highlight=` claims the phrase;
         every other folio gets None. The yellow marks are unaffected: they are a
@@ -1254,7 +1254,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             return None
         # volume_ie belongs in the key: multi-volume manuscripts restart p_num in
         # each volume and the volume selector loads page 1, so (sys_id, p_num) alone
-        # matches another volume's page 1 (Codex P2, 2026-09-02).
+        # matches another volume's page 1.
         current = (getattr(page, 'sys_id', None),
                    getattr(page, 'volume_ie', None) or state.volume_ie,
                    getattr(page, 'p_num', None))
@@ -1267,10 +1267,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         """Drop the search-scoped phrase once the reader leaves the matched MS.
 
         `highlight_terms` arrives from `/browse?highlight=` and drives BOTH the
-        yellow marks and the SEED-033 `must_contain` default-source override. It
+        yellow marks and the `must_contain` default-source override. It
         used to survive shelfmark and adjacent-manuscript navigation, so a later
         manuscript could default to whichever transcription happened to contain the
-        previous manuscript's hit (Codex P2, 2026-09-02). `_update_browser_url`
+        previous manuscript's hit. `_update_browser_url`
         already drops it from the URL; this drops it from the state that is read.
         """
         if new_sys_id and state.sys_id and new_sys_id != state.sys_id:
@@ -1310,7 +1310,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         if state.edition_target and on_target_folio(state, page):
             # A scholarly transcription's hit stays in the address on the folio it arrived for,
             # so a reload opens the same edition with the same mark; on any other folio it is
-            # left out, or a reload there would claim it (Codex review of PR #18).
+            # left out, or a reload there would claim it.
             params['version'] = state.edition_target['version']
             span = state.edition_target.get('span')
             if span:
@@ -1320,7 +1320,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         if catalogue_search and catalogue_found['sys_id'] == state.sys_id:
             # Opened from a catalogue search's result: the search stays in the address while its
             # manuscript is shown, so a reload or a copied link shows the panel again; another
-            # manuscript's address leaves it out (Codex review of PR #51).
+            # manuscript's address leaves it out.
             from web.components.catalog_found import address_params
             params.update(address_params(catalogue_search))
         params.update(trail_kept)  # the bar to the search's other results, while it is shown
@@ -1555,7 +1555,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             _volume_ie = state.volume_ie
 
             def _fetch_page():
-                # Phase 86: synthetic sys_ids have no transcription pages in
+                # Synthetic sys_ids have no transcription pages in
                 # Tantivy — Tantivy returns a single stub row with total_pages=0
                 # which blocks Next/Prev navigation (direction=+1 can't advance
                 # past page 1). Force the metadata-only fallback so the
@@ -1619,13 +1619,13 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 if not await _ensure_shelf_place(page.sys_id, my_gen):
                     return  # Superseded by newer load
 
-                # Save position to storage for persistence (Phase 74: via helper).
-                # R2-1 embed: skip — an embedded candidate must not overwrite a
+                # Save position to storage for persistence (via helper).
+                # embed: skip — an embedded candidate must not overwrite a
                 # normal /browse tab's remembered position (shared cookie).
                 if not embedded:
                     persist_browse_snapshot(state, page)
 
-                # Phase 85 D-06: expose synthetic-row flag to client-side JS
+                # Expose synthetic-row flag to client-side JS
                 # (web/static/manuscript_viewer.js gates NLI manifest fetch +
                 # NLI image proxy fallback on this flag).
                 _is_synth_js = 'true' if is_synthetic_sys_id(page.sys_id) else 'false'
@@ -1652,7 +1652,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     _recent = (state.sys_id, page.fl_id, GlobalAuthState.get_user_id())
             else:
                 # No Tantivy page — try metadata-only fallback from csv_bank.
-                # Phase 86: derive requested p_num from explicit p_num OR from
+                # Derive requested p_num from explicit p_num OR from
                 # current_page + direction (Next/Prev buttons send direction=±1).
                 _fallback_sys = state.sys_id
                 if p_num is not None:
@@ -1678,7 +1678,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     if not await _ensure_shelf_place(meta_page.sys_id, my_gen):
                         return  # Superseded by newer load
                     _update_browser_url()
-                    # Phase 85 D-06: expose synthetic-row flag to client-side JS
+                    # Expose synthetic-row flag to client-side JS
                     _is_synth_js = 'true' if is_synthetic_sys_id(meta_page.sys_id) else 'false'
                     _run_page_javascript(f'window.GENIZAH_IS_SYNTHETIC = {_is_synth_js};')
                 else:
@@ -1828,7 +1828,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         await load_page(p_num=1)  # Load first page of new manuscript
 
     async def navigate_shelfmark(direction: int):
-        """Next/previous manuscript: on the shelf (the shelf tree, shelf tree picker plan D6) when
+        """Next/previous manuscript: on the shelf (the shelf tree) when
         the manuscript has a place there; otherwise in the transcription file's order, as before."""
         if not state.sys_id:
             return
@@ -1911,7 +1911,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 prev_leaf, next_leaf = tree.neighbours(place.leaf.id)
                 # A place other than the manuscript's first is the reader's choice (a pick, a
                 # step along a catalogue list): the address keeps it, so a reload or a shared
-                # link opens at it again (Codex pre-flight of the web host PR).
+                # link opens at it again.
                 first = shelf_place_of(tree, sys_id) if placement_id else place
                 return {'crumbs': [(n.id, shelf_display_name(n, lang)) for n in shelf_crumbs(place)],
                         'leaf': place.leaf, 'position': shelf_position(tree, place.leaf),
@@ -1940,7 +1940,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
     def open_shelf_picker_at(start: Optional[str]):
         """Pick from the shelf; the chosen manuscript opens here. The picker's switch "Open more
-        than one" (handoff DX16, off at every opening) turns the same dialog into the multiple
+        than one" (off at every opening) turns the same dialog into the multiple
         choice, which opens what is ticked in the Reading Desk (``_browse_open_chosen``), and back."""
         tree = shelf_tree_service()
         if tree is None:
@@ -1950,8 +1950,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             shelf_info['want'] = (selection['sys_id'], selection['placement_id'])
             await _open_other_manuscript(selection['sys_id'])
         opened_on = state.reading_desk_entries if state.view_joined else None
-        # A click selects, Open opens; Add to List and Add to Puzzle beside it, in both modes (DX21,
-        # DX22). A tick is limited by the choice alone: the desk's room is applied when "Open them in
+        # A click selects, Open opens; Add to List and Add to Puzzle beside it, in both modes.
+        # A tick is limited by the choice alone: the desk's room is applied when "Open them in
         # the Reading Desk" is pressed (_desk_add_chosen), the list's and the Puzzle's at theirs.
         open_shelf_picker(_page_client.layout, tree, _picked, start=start, purpose='reading_desk',
                           on_confirm=lambda entries, _label: _browse_open_chosen(entries, opened_on),
@@ -1968,11 +1968,11 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
     def _choice_limit():
         """Browse's picker: what may be ticked at all (30 manuscripts, 1,000 pages as the desk draws
-        them), whatever the desk holds (handoff, round 3): each of its buttons applies its own room."""
+        them), whatever the desk holds: each of its buttons applies its own room."""
         return limit_for('reading_desk', pages_of=desk_pages_function(service.page_count))
 
     def _desk_limit():
-        """The Reading Desk's limit when ticking and when adding (owner, 2026-11-21): 30 manuscripts
+        """The Reading Desk's limit when ticking and when adding: 30 manuscripts
         and 1,000 pages, counting what the desk holds; pages as the desk draws them."""
         return limit_for('reading_desk', pages_of=desk_pages_function(service.page_count),
                          base_ids=_desk_base_ids)
@@ -2067,7 +2067,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         state.reading_desk_entries = entries
         state.reading_desk_selected_sources = dict(selected_sources or {})
         # This desk, built, takes the place of one left to come back to: not before (a desk that failed to
-        # open leaves the kept one), and never in an embedded viewer, which keeps none (Codex #109).
+        # open leaves the kept one), and never in an embedded viewer, which keeps none.
         if not embedded:
             forget_desk_to_return(state)
         _persist_reading_desk_state()
@@ -2083,15 +2083,15 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         state.joined_pgpid = None
         state.reading_desk_entries = []
         state.reading_desk_selected_sources = {}
-        # Clear persisted reading desk state (Phase 74: via helper).
+        # Clear persisted reading desk state (via helper).
         # keep_position=True preserves the user's last single-page position;
-        # pre-refactor this path only cleared the desk (Codex 74-CODEX-REVIEW2 #2).
+        # pre-refactor this path only cleared the desk.
         clear_browse_snapshot(keep_position=True)
         update_content()
 
     def add_to_puzzle():
-        """Add to Puzzle (Phase 49): this page to the Fragment Puzzle. On the toolbar beside Print (owner,
-        2026-11-23; it was on the green card, which most readers do not need it on)."""
+        """Add to Puzzle: this page to the Fragment Puzzle. On the toolbar beside Print (it was on
+        the green card, which most readers do not need it on)."""
         # By its place, never by the locator's FL id, which NLI no longer knows (web/puzzle_add_link.py).
         page = state.current_page
         param = puzzle_add_param(state.sys_id, page.p_num if page else None, page.volume_suffix if page else 1)
@@ -2177,19 +2177,19 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         return True
 
     async def _desk_add_chosen(entries: list, opened_on) -> list:
-        """The shelf picker's "Add them all to the Reading Desk" (plan §10.13, handoff DX5).
+        """The shelf picker's "Add them all to the Reading Desk".
 
         Each manuscript goes through ``_add_sys_id_to_reading_desk``, as one typed in the box: the
         pages are loaded off the loop for the whole batch, then added, saved and drawn once. What
-        fits the desk's limit (``_desk_limit``: 30 manuscripts and 1,000 pages with what it holds;
-        owner, 2026-11-21) is added, in the order chosen; one on the desk already counts as taken
+        fits the desk's limit (``_desk_limit``: 30 manuscripts and 1,000 pages with what it holds)
+        is added, in the order chosen; one on the desk already counts as taken
         (the desk holds it once), and one that fails to load leaves its room to the next. Answers
         the ids taken; the rest stay chosen. ``opened_on``: the
         desk that was open when the picker was (None: none was, and this starts one with the
         manuscript shown, as "Add to Reading Desk" does: a desk is drawn around a page, so none is
         started without one); left or replaced meanwhile, nothing is taken. A desk is begun only for
         something that fits: with none (the manuscript shown is already past the pages), none is
-        begun and the reader is told the limit (Codex on #82)."""
+        begun and the reader is told the limit."""
         if opened_on is not None and (not state.view_joined or state.reading_desk_entries is not opened_on):
             return []
         if not state.view_joined and (not state.sys_id or not state.current_page):
@@ -2224,7 +2224,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
         def _load():
             """In the order chosen while each fits with those loaded before it: one that fails to
-            load is left chosen and the next takes its room (Codex on #88), up to the first that
+            load is left chosen and the next takes its room, up to the first that
             does not fit, which says which limit."""
             loaded, out = [], None
             for e in new:
@@ -2242,7 +2242,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         loaded, over = await run.io_bound(_load)
         if not state.view_joined or state.reading_desk_entries is not desk:
             return []                           # the desk was left or replaced while loading
-        # Counted again as the desk is now, with no wait before the adds (Codex on #82): another
+        # Counted again as the desk is now, with no wait before the adds: another
         # confirm may have filled it while these loaded; what no longer fits stays ticked.
         room = set(limit.take([e['sys_id'] for e, _entry in loaded]))
         if len(room) < len(loaded) and over is None:
@@ -2272,7 +2272,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         return lambda entries, _label: _desk_add_chosen(entries, opened_on)
 
     def _persist_reading_desk_state():
-        """Save reading desk state via Phase 74 snapshot helper.
+        """Save reading desk state via the snapshot helper.
 
         Thin shim preserved so existing call sites do not need updating.
         page=state.current_page carries shelfmark/p_num for browse_position.
@@ -2333,8 +2333,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             return
 
         # Navigate to parallels page with text as URL parameter, cut to the length a link can
-        # carry: a whole edition or manuscript made an address the server refused (Codex
-        # review of #33).
+        # carry: a whole edition or manuscript made an address the server refused.
         try:
             from shared.edition_target import parallels_url
             ui.navigate.to(parallels_url(text_content))
@@ -2363,7 +2362,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
         # Prepare export data
         #
-        # The last six keys are for the SOURCE-AWARE credit (2026-09-04). The
+        # The last six keys are for the SOURCE-AWARE credit. The
         # docx used to print an unconditional English MiDRASH citation whatever
         # transcription the reader exported, which is wrong the moment they are
         # looking at a Princeton or Friedberg edition.
@@ -2483,7 +2482,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             fl_id=fl_id
         )
 
-    # The zoom buttons (2026-11-03). A click is handled in the browser: the
+    # The zoom buttons. A click is handled in the browser: the
     # button's js_handler calls the viewer, which applies the transform at
     # once and reports the level through the `browse_zoom` event (`_zoom_changed`
     # below). No Python click handler, so a click costs no round-trip -- PostHog
@@ -2566,7 +2565,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
     def _rotation_slider(key: str, width_class: str):
         """The free-rotation slider and its angle, for one image-adjustment row
-        (2026-11-18: it was a toolbar slider shown only from 1440px, so a laptop
+        (it was a toolbar slider shown only from 1440px, so a laptop
         or phone had the 90° buttons alone)."""
         ui.icon('crop_rotate').classes('text-white text-sm').tooltip(tr('Rotation'))
         slider = ui.slider(
@@ -2587,7 +2586,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         """The image alone, full screen (F; Esc leaves). The state is the page's
         and the card is drawn with it: Prev/Next rebuild the page, and a class
         set only in the browser went with the old card, so the next folio
-        opened out of full screen (2026-11-19)."""
+        opened out of full screen."""
         card = image_card['el']
         if card is None or card.is_deleted:
             state.image_fullscreen = False
@@ -2883,14 +2882,14 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         content_container.clear()
 
         with content_container:
-            # The desk left for one of its fragments, to go back to (owner, 2026-11-23: a click on a shelfmark
+            # The desk left for one of its fragments, to go back to (a click on a shelfmark
             # in the desk left no way back). It comes back as it was left, around the page on screen. First, so
-            # a shelfmark that found nothing (the error and the welcome below) still has it (Codex #109). Never in
-            # an embedded viewer: it neither reads nor restores the reader's Browse state (Codex #109).
+            # a shelfmark that found nothing (the error and the welcome below) still has it. Never in
+            # an embedded viewer: it neither reads nor restores the reader's Browse state.
             _desk_left = desk_to_return(state) if not (state.view_joined or embedded) else None
             if _desk_left:
                 async def _back_to_desk():
-                    # Read, not taken: the desk forgets it once it is built again (Codex #109). One that does
+                    # Read, not taken: the desk forgets it once it is built again. One that does
                     # not come back leaves the page as it was, the desk still kept and its way back too.
                     # In the page's own context: this button is drawn away on the way (ui calls in its
                     # context raise once it is gone).
@@ -2905,7 +2904,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             return
                         if state.current_page is None:
                             # No page to draw the desk around (the shelfmark clicked found nothing): its
-                            # first fragment's, as a blank /browse with a saved desk (Codex #109).
+                            # first fragment's, as a blank /browse with a saved desk.
                             first = next((e.get('sys_id') for e in state.reading_desk_entries
                                           if e.get('sys_id')), None)
                             if first:
@@ -2914,7 +2913,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 await load_page(p_num=1, _ux_nav=True)
                                 if state.current_page is None:
                                     # No page came either: the desk is kept again, and its way back (the
-                                    # desk had forgotten it when it was rebuilt; Codex #109).
+                                    # desk had forgotten it when it was rebuilt).
                                     keep_desk_to_return(state)
                                     exit_joined_view()
                                     ui.notify(tr('The choice could not be applied. It is kept; try again.'),
@@ -3014,8 +3013,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 _overlay_title = state.title_translation.get('english_title') or state.title_translation.get('hebrew_title') or page.title
                         if _overlay_title:
                             # The whole title, cut to the line by the CSS ("..."), its tooltip the whole
-                            # of it; a tap shows it all on a phone, which has no tooltip (owner,
-                            # 2026-11-23). It was cut at five words, whatever the room.
+                            # of it; a tap shows it all on a phone, which has no tooltip.
+                            # It was cut at five words, whatever the room.
                             _ol_dir = 'rtl-text hebrew-text' if not (state.title_translation and get_language() != 'he' and state.title_translation.get('english_title')) else ''
                             _ol_has_toggle = state.title_translation and _overlay_title != page.title
                             with ui.row().classes('items-center gap-0 no-wrap browse-header-titlebox'):
@@ -3025,7 +3024,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     'color: #ffffff !important; opacity: 0.95;'
                                 ).on('click', js_handler=_TITLE_TAP_JS)
                                 # The whole title on hover, in a box of bounded size (a long title's filled the
-                                # page: owner, 2026-11-23); ONE tooltip, its text set by the toggle below (each
+                                # page); ONE tooltip, its text set by the toggle below (each
                                 # `.tooltip()` call adds another).
                                 _ol_tip = ui.tooltip(_overlay_title).classes('browse-header-title-tip')
                                 _ol_tip.props['target'] = f'#{_ol_lbl.html_id}'
@@ -3053,7 +3052,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                                       _ol_st, _ol_dir)
                                     )
 
-                        # Ktiv link — Phase 85 D-06: hidden for synthetic sys_ids (no NLI Alma record)
+                        # Ktiv link — hidden for synthetic sys_ids (no NLI Alma record)
                         if not is_synthetic_sys_id(page.sys_id):
                             ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{page.sys_id}"
                             with ui.link(target=ktiv_url, new_tab=True).classes(
@@ -3097,7 +3096,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     ui.label(_SHORT_LIBRARY_LABELS.get(lib_info.get('label') or '', _lib_name)).classes(
                                         'text-sm font-semibold').style('color: #ffffff !important;')
 
-                        # Search for Parallels button: short on the card (owner, 2026-11-23), the whole name
+                        # Search for Parallels button: short on the card, the whole name
                         # in its tooltip; its name is its words
                         ui.button(
                             tr('Parallels Search'),
@@ -3111,8 +3110,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         # Metadata button. One label for the text, the aria-label
                         # and the tooltip: the aria-label replaces the text for a
                         # screen reader, so a fixed "Show Metadata" named the
-                        # opposite action while the panel was open (Codex on #434).
-                        # The card says "Metadata" (owner, 2026-11-23); the name says the action.
+                        # opposite action while the panel was open.
+                        # The card says "Metadata"; the name says the action.
                         _meta_label = tr('Hide Metadata') if show_metadata['value'] else tr('Show Metadata')
                         ui.button(
                             tr('Metadata'),
@@ -3145,12 +3144,12 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     setTimeout(() => t.remove(), 2000);
                                 });
                             ''')
-                        # Copy the shelfmark, then share (owner, 2026-11-23: handy on a phone above all): both in
+                        # Copy the shelfmark, then share (handy on a phone above all): both in
                         # sight on every width, beside ⋮ on a phone.
                         _copy_sm = page.shelfmark or page.sys_id or ''
                         if _copy_sm:
                             # through the site's copy (web/clipboard.py): exact, "copied" only when the browser
-                            # says so, and written in the click itself, which a phone's browser asks (Codex #115)
+                            # says so, and written in the click itself, which a phone's browser asks
                             copy_on_click(ui.button(icon='content_copy').props(
                                 f'flat round dense aria-label="{tr("Copy shelfmark")}" data-testid="browse-copy-shelfmark"'
                             ).style('color: #ffffff !important;').tooltip(tr('Copy shelfmark')).classes(
@@ -3161,7 +3160,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         ).props(f'flat round dense aria-label="{tr("Copy Link")}"').style(
                             'color: #ffffff !important;').tooltip(tr('Copy Link')).classes('browse-header-tool')
 
-                        # ⋮, a phone's (owner, 2026-11-23): every control above, the green card being the
+                        # ⋮, a phone's: every control above, the green card being the
                         # shelfmark and the title alone there.
                         _header_more_menu(
                             page, state, _on_shelf, _meta_label, star_icon,
@@ -3178,9 +3177,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         icon='skip_previous' if is_rtl() else 'skip_next',
                         on_click=lambda: navigate_shelfmark(1)
                     ).props('flat round aria-label="Next manuscript" data-action="next-manuscript" data-ux="browse_page"').style('color: white !important;').tooltip(_next_tip)
-                plain_record_link(page.sys_id)  # the manuscript's plain record, small in the card's corner (AI traffic PR 3a)
+                plain_record_link(page.sys_id)  # the manuscript's plain record, small in the card's corner
 
-                # The place on the shelf (shelf tree picker plan §3.4): each level opens the picker there.
+                # The place on the shelf: each level opens the picker there.
                 if _on_shelf is not None and _on_shelf['crumbs']:
                     with ui.element('nav').props(f'aria-label="{tr("Place on the shelf")}" data-testid="shelf-place"').classes(
                             'w-full flex flex-wrap items-center justify-center gap-1 text-sm mt-1 browse-shelf-place'):
@@ -3356,7 +3355,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     # Changed to H3 (or small title)
                     h3(tr('External link'), classes='text-xs font-bold mb-2', style='color: var(--text-secondary);')
                     with ui.row().classes('gap-2 flex-wrap'):
-                        # NLI Ktiv — Phase 85 D-06: hidden for synthetic sys_ids
+                        # NLI Ktiv — hidden for synthetic sys_ids
                         if not is_synthetic_sys_id(page.sys_id):
                             ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{page.sys_id}"
                             _external_link('NLI Ktiv', ktiv_url)
@@ -3451,7 +3450,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         if description:
                             with ui.column().classes('gap-1 mb-2'):
                                 ui.label(tr('Description')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                                # Phase 46: Show translated description when toggle is on
+                                # Show translated description when toggle is on
                                 # Class A wrapper collapsed — safe_user_get absorbs prune-race AssertionError.
                                 _show_trans_browse = safe_user_get('show_translations', False)
                                 _pgpid_browse = state.pgp_metadata.get('pgpid')
@@ -3631,7 +3630,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         f'/catalog-browse?domain={quote(dom["domain"])}'
                                     ).classes('text-sm').style('color: var(--primary-600);')
 
-                    # === Phase 33: Catalog Cross-References ===
+                    # === Catalog Cross-References ===
                     cat_refs = fjms_data.get('catalog_refs')
                     if cat_refs:
                         ui.separator().classes('my-2')
@@ -3646,7 +3645,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 display = f"{acronym} #{cat_entry}" if cat_entry else acronym
                                 ui.label(display).classes('text-sm').style('color: var(--text-primary);')
 
-                    # === Phase 33: Scholarly Source Names ===
+                    # === Scholarly Source Names ===
                     source_names = fjms_data.get('source_names')
                     if source_names:
                         with ui.column().classes('gap-1 mb-2 mt-2'):
@@ -3655,7 +3654,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 for sn in source_names:
                                     ui.label(sn).classes('text-sm').style('color: var(--text-primary);')
 
-                    # === Phase 33: Collection & Storage ===
+                    # === Collection & Storage ===
                     if _collection_storage:
                         coll = _collection_storage.get('collection_name', '')
                         box = _collection_storage.get('ob_box', '')
@@ -3817,7 +3816,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                             if not img_src:
                                                                 img_src = f'/api/oxford_image/{frag_sid}?page={pg_idx}'
                                                         elif is_synthetic_sys_id(frag_sid):
-                                                            # Phase 85 D-06: synthetic sys_ids have no NLI image source
+                                                            # Synthetic sys_ids have no NLI image source
                                                             # — image_url stays empty so the <img> shows blank/error placeholder
                                                             img_src = ''
                                                         else:
@@ -3916,7 +3915,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             icon='description',
                             on_click=export_browse_data
                         ).props('flat dense color=green')
-                        # Print / Save as PDF (owner, 2026-09-04).
+                        # Print / Save as PDF.
                         #
                         # `window.print()`, not a server-side renderer: the
                         # browser's own print dialog already offers "Save as
@@ -4031,7 +4030,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 if doc_page.full_header:
                                     ui.label(doc_page.full_header).classes('text-xs font-mono').style('color: var(--text-tertiary);')
 
-                            # Page text — Phase 999.4 Plan 01 FMV extension (post-smoke-check):
+                            # Page text — Full Manuscript View extension:
                             # Route Full Manuscript View through `_render_line_numbered_html`
                             # so each page gets its own gutter restarting at 1. The toggle
                             # state is the same `ui.show_line_numbers` storage key the
@@ -4093,11 +4092,11 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                 async def rd_navigate_to_fragment(target_sm):
                     """Exit reading desk and navigate to a specific fragment. The desk is kept to come back
-                    to: Browse offers "Back to the Reading Desk" (owner, 2026-11-23)."""
+                    to: Browse offers "Back to the Reading Desk"."""
                     if not embedded:  # an embedded viewer keeps nothing of the reader's Browse state
                         keep_desk_to_return(state)
                     exit_joined_view()
-                    # To the top, where the way back is, above the manuscript's card (owner, 2026-11-23: on a
+                    # To the top, where the way back is, above the manuscript's card (on a
                     # phone the page stayed scrolled where the desk had been, the button out of sight above).
                     # Through the page: the name clicked was in the desk just drawn away, and ui.run_javascript
                     # in its context raised, which stopped the search.
@@ -4125,7 +4124,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     if moved is None:
                         return
                     # The image on show, one at a time, stays on show: kept by its key, since the
-                    # one shown when none was chosen is found by position (Codex CLI, #83).
+                    # one shown when none was chosen is found by position.
                     shown = shown_text_image(
                         state.reading_desk_entries, state.reading_desk_selected_sources,
                         document_text=rd_view is not None, current_shelfmark=page.shelfmark or '',
@@ -4369,7 +4368,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     tr('The change could not be saved. Check your connection and try again.'),
                                     type='warning')
 
-                        # a phone: their icons, each named (browse-icon-collapse; owner, 2026-11-23)
+                        # a phone: their icons, each named (browse-icon-collapse)
                         with ui.row().classes('items-center gap-2'):
                             if WEB_PUZZLE_ENABLED and len(state.reading_desk_entries) > 1:
                                 ui.button(
@@ -4412,7 +4411,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             on_click=rd_toolbar_add
                         ).props(f'dense color=green aria-label="{tr("Add")}"').classes('browse-icon-collapse')
 
-                        # Pick from the shelf (shelf tree picker, PR 5 and its multiple choice):
+                        # Pick from the shelf (shelf tree picker and its multiple choice):
                         # several at once, each through the box's add, to the desk that was open
                         # when the picker was (_desk_add_chosen). What is ticked is kept until added.
                         rd_shelf_btn = shelf_pick_button(on_open=_desk_shelf_handler, start=_shelf_start, multi=True,
@@ -4446,7 +4445,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 # no image of it.
                 rd_library_for = app_state.meta_mgr.get_library_for_id if getattr(app_state, 'meta_mgr', None) else None
                 rd_text = {}  # 'draw': redraws the text side alone (set below)
-                # A phone: Image | Text, one pane at a time (owner, 2026-11-23). The switch moves a class
+                # A phone: Image | Text, one pane at a time. The switch moves a class
                 # on the panels, nothing is drawn again; the choice is kept with the desk's others.
                 rd_phone = {'panels': None}
 
@@ -4509,7 +4508,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         rd_shown_page = rd_shown['page_index'] if rd_shown else None
                         rd_text_card.clear()
                         with rd_text_card:
-                            # The texts' head: their title (by fragment) and A- A+ (owner, 2026-11-23)
+                            # The texts' head: their title (by fragment) and A- A+
                             with ui.row().classes('w-full items-center no-wrap px-2 rd-text-head').style('gap: 4px;'):
                                 if rd_view is None:
                                     ui.label(tr('Transcriptions')).classes('text-sm font-semibold').style(
@@ -4575,7 +4574,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                 scholar = src.get('source_scholar', 'Unknown')
                                                 lang = src.get('language', '')
                                                 # FGP is a distinct provider — label it as such
-                                                # so it never reads as a PGP edition (FGP-07).
+                                                # so it never reads as a PGP edition.
                                                 if source_provider(src) == 'fgp':
                                                     if source_relation_kind(src) == 'translation':
                                                         label = f"FGP {lang} {tr('Translation')}".replace('  ', ' ').strip()
@@ -4596,7 +4595,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                 source_options[key] = label
                                                 source_map[key] = src
                                             # FGP entries that read alike are numbered, as in
-                                            # the version menu (owner, 2026-10-27).
+                                            # the version menu.
                                             _fgp_keys = [k for k, s in source_map.items() if source_provider(s) == 'fgp']
                                             for k, numbered in zip(_fgp_keys, number_repeated_labels(
                                                     [source_options[k] for k in _fgp_keys])):
@@ -4665,7 +4664,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                                         # numbering does not map to the fragment's
                                                                         # recto/verso, so show the full content once
                                                                         # (under the first page) — never side-split or
-                                                                        # hidden on a later page (round-2 contract).
+                                                                        # hidden on a later page.
                                                                         section_text = content if pg_key == min(t_containers) else ''
                                                                     else:
                                                                         section_text = '\n\n'.join(section_texts) if section_texts else content
@@ -4747,7 +4746,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                                 if initial_is_fgp:
                                                     # FGP: full content shown once (navigable per-image
                                                     # list; its image numbering does not map to the
-                                                    # fragment's recto/verso, so no side split — round-2).
+                                                    # fragment's recto/verso, so no side split).
                                                     display_text = initial_source.get('content', '') if pg_idx == (rd_shown_page or 0) else ''
                                                     if initial_is_ltr:
                                                         text_dir = 'ltr'
@@ -4955,7 +4954,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     is_oxford = is_oxford_manuscript(page.shelfmark, page.library_code)
 
 
-                # Phase 117 Plan 03: image-URL resolution delegated to the shared helper
+                # Image-URL resolution delegated to the shared helper
                 # (web/components/image_resolution.py) so anchor pane + Compare can reuse it.
                 # The _has_*_images flags and active_source auto-default logic live in
                 # resolve_image_url; browse reads them back from the returned dict.
@@ -5001,7 +5000,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 _folio_images = page.folio_images or []
                 _effective_count = _src_info.get('image_count', 0) or page.total_pages
                 _is_single_page = _effective_count <= 1 and page.total_pages <= 1
-                # Phase 85 D-06: synthetic sys_ids have no NLI Alma record —
+                # Synthetic sys_ids have no NLI Alma record —
                 # _has_nli forced False so the NLI source chip + viewer deep-link
                 # button never render. Cambridge / Manchester / JTS chips still
                 # appear when their respective images are available.
@@ -5019,7 +5018,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 _is_jts_active = state.active_source == 'jts' and _has_jts_images
                 _is_katz_active = state.active_source == 'katz' and _has_katz_image
                 # A library's image (Katz's, and Cambridge's, JTS's, Manchester's: their credit is the library
-                # alone) that the browser replaces with NLI's on error takes NLI's credit with it (Codex on #116).
+                # alone) that the browser replaces with NLI's on error takes NLI's credit with it.
                 _fallback_attrs = ('data-credit-fallback="nli"'
                                    if _is_katz_active or _img_result.get('active_source') in ('cambridge', 'jts', 'manchester')
                                    else '')
@@ -5033,7 +5032,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     the page and its enrichment are already here, so it is drawn again
                     from them. It used to reload both (load_page): the page dimmed, then
                     every enrichment source was asked again and the whole page rebuilt a
-                    second time, seconds later (2026-11-11)."""
+                    second time, seconds later."""
                     state.active_source = source
                     state.source_user_override = True
                     if state.current_page is not None and not state.is_loading:
@@ -5085,7 +5084,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 else:
                                     ui.label(f"{tr('Page')} {page.p_num}").classes('text-sm font-bold')
 
-                            # (The "V0.8" badge that stood here is gone (owner, 2026-11-23): it named the
+                            # (The "V0.8" badge that stood here is gone: it named the
                             # automatic transcription's model even while an edition was on screen; the
                             # version chooser at the head of the text names what is shown.)
 
@@ -5285,7 +5284,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     on_change=handle_folio_select
                                 ).classes('w-20').props('dense outlined')
                             elif page.total_pages:
-                                # The page by its number, from a list (owner, 2026-11-23): the box and its
+                                # The page by its number, from a list: the box and its
                                 # Go button folded on a phone to "1 ← 7 /", an arrow read as forward.
                                 async def handle_page_pick(e):
                                     try:
@@ -5327,10 +5326,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 'text-green-700' if not next_disabled else 'text-gray-300'
                             ).tooltip(f'{tr("Next Page")} ({"←" if is_rtl() else "→"})')
 
-                            # Its words at every width (owner, 2026-11-23): its icon alone said nothing on
+                            # Its words at every width: its icon alone said nothing on
                             # a phone. A phone drops the icon instead (browse-icon-wide).
                             _view_all_label = tr('One page') if state.view_all else tr('All pages')
-                            # with the phone's ⋮ (put in below): it never takes a line alone (owner, 2026-11-23)
+                            # with the phone's ⋮ (put in below): it never takes a line alone
                             _tools_tail = ui.row().classes('items-center no-wrap browse-tools-tail').style('gap: 4px;')
                             with _tools_tail:
                                 ui.button(
@@ -5348,8 +5347,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             # panel -- and that panel is COLLAPSED by default
                             # (`show_metadata` starts False), so the reader had
                             # to click "Show Metadata" before the button existed
-                            # at all. The owner reported it as missing, which it
-                            # effectively was.
+                            # at all.
                             #
                             # Worth recording how that shipped: printing was
                             # verified by driving `window.print()` directly to a
@@ -5389,22 +5387,22 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 if not state.view_all:
                                     print_pending['value'] = False
 
-                            # A phone: this toolbar's buttons from here on are in its ⋮ (owner,
-                            # 2026-11-23), each entry clicking the hidden button (data-tool) or doing
+                            # A phone: this toolbar's buttons from here on are in its ⋮,
+                            # each entry clicking the hidden button (data-tool) or doing
                             # the same itself; on a wider screen there is room for them all.
                             # The page's print, its edit and its comment are on the text's version line when the
-                            # page has one (owner, 2026-11-23); here, the print alone, for a page without.
+                            # page has one; here, the print alone, for a page without.
                             _tools_by_text = page_has_reading_view(page)
                             # The text's line is drawn in view mode only: while the page is edited its print
-                            # stays here, every page's print with it (Codex on #115).
+                            # stays here, every page's print with it.
                             _print_on_toolbar = not _tools_by_text or state.edit_mode or state.edit_loading
                             _all_label = tr('Print all manuscript pages')
                             if page.total_pages and page.total_pages > 1:
                                 _all_label = f'{_all_label} ({page.total_pages})'
 
                             def _print_button(classes: str = '') -> None:
-                                """Print, a menu on the button itself (owner's choice, 2026-09-04): this page's image
-                                and text, its image, its text (owner, 2026-11-23: "this page" printed both, and
+                                """Print, a menu on the button itself: this page's image
+                                and text, its image, its text ("this page" printed both, and
                                 "all pages" their text alone); every page's text."""
                                 with ui.button(icon='print').props(
                                     f'flat round dense aria-label="{tr("Print / Save as PDF")}" data-testid="browse-print"'
@@ -5418,7 +5416,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         # printed was the editor: unsaved draft text with no shelfmark and no
                                         # credit on the sheet. The image alone only where the page shows one; the
                                         # text alone only where it has one to read (not a catalogue-only record,
-                                        # whose sheet would be "No text available": Codex on #115).
+                                        # whose sheet would be "No text available").
                                         _no_single = state.view_all or state.edit_mode or state.edit_loading
                                         for _label, _part, _off in ((tr('Print this page image and text'), '', False),
                                                                     (tr('Print this page image'), 'image', not has_image),
@@ -5453,7 +5451,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     'text-green-700 browse-wide-only').tooltip(tr('Toggle Image'))
 
                             # Edit, Comment, Notes, and Joins buttons -- also on a page without an
-                            # automatic transcription (its text is then empty; owner, 2026-10-27)
+                            # automatic transcription (its text is then empty)
                             if page_has_reading_view(page):
                                 from web.components import create_comment_button, create_version_selector, create_notes_button, create_joins_button
 
@@ -5467,7 +5465,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     await search_shelfmark()
 
                                 # Custom Edit Button
-                                # Phase 85 SYNTH-06 / D-10 — corrections-write deferred for
+                                # Corrections-write deferred for
                                 # synthetic rows (page_number semantics undefined for
                                 # image-less FJMS-only inventories). UI hide is
                                 # defense-in-depth; backend reject at corrections_client.py
@@ -5488,7 +5486,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     enrichment_refs['navigate_to_shelfmark'] = navigate_to_shelfmark
                                     if state.enrichment_loaded:
                                         pgpid_for_joins = state.pgp_metadata.get('pgpid') if state.pgp_metadata else None
-                                        # FND-05 (D-19): build Lab deep link; append volume_ie for multi-IE
+                                        # Build Lab deep link; append volume_ie for multi-IE
                                         _joins_lab_url = f'/joins-lab?sys_id={page.sys_id}'
                                         if page.volume_ie:
                                             _joins_lab_url += f'&volume_ie={page.volume_ie}'
@@ -5503,7 +5501,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                             )
 
                             # Computed-identifications entry control placeholder
-                            # (Phase 136, plan 136-17, PANEL-01) -- the FIFTH
+                            # The FIFTH
                             # enrichment placeholder, beside Joins in this same
                             # second toolbar row, filled by
                             # update_enrichment_sections() once Phase B
@@ -5522,20 +5520,20 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 'text-green-700 browse-wide-only'
                             ).tooltip(tr('Add to Reading Desk'))
 
-                            # Add to Puzzle, beside Print and the others (owner, 2026-11-23)
+                            # Add to Puzzle, beside Print and the others
                             if WEB_PUZZLE_ENABLED:
                                 ui.button(icon='extension', on_click=add_to_puzzle).props(
                                     f'flat dense aria-label="{tr("Add to Puzzle")}"').classes(
                                     'text-green-700 browse-wide-only').tooltip(tr('Add to Puzzle'))
 
-                            # The phone's ⋮ for the buttons above (owner, 2026-11-23), beside All pages.
+                            # The phone's ⋮ for the buttons above, beside All pages.
                             with _tools_tail, ui.button(icon='more_vert').props(
                                 f'flat round dense aria-label="{tr("More actions")}" data-testid="browse-tools-more"'
                             ).classes('text-green-700 print-hide browse-phone-only').tooltip(tr('More actions')):
                                 with ui.menu().classes('browse-more-menu'):
                                     if _print_on_toolbar:   # else by the text, with its edit and comment
                                         # the wide menu's entries that apply: image and text, the image alone
-                                        # where there is one, the text alone where there is one (Codex on #115)
+                                        # where there is one, the text alone where there is one
                                         _phone_prints = [(tr('Print this page image and text'), '')]
                                         if has_image:
                                             _phone_prints.append((tr('Print this page image'), 'image'))
@@ -5575,10 +5573,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 if image_toggle_btn:
                     image_toggle_btn.on('click', toggle_image_panel)
 
-                # Discovery connections panel body (Phase 136, plan 136-17).
+                # Discovery connections panel body.
                 #
                 # FULL WIDTH, DIRECTLY BELOW THE TOOLBAR that carries its entry
-                # button (owner, 2026-08-07). It sat beneath the two viewer panes
+                # button. It sat beneath the two viewer panes
                 # until then, which put it a 60vh scroll away from the control
                 # that opens it: the reader clicked, nothing visibly happened,
                 # and the panel they had asked for was off-screen. Adjacency to
@@ -5606,7 +5604,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     # refresh -- left both the toolbar control and the panel body
                     # as empty divs. The panel had not failed and the reader had
                     # not closed it: it was silently unbuilt, with no way back
-                    # short of a page reload (owner report, 2026-08-07).
+                    # short of a page reload.
                     #
                     # Placed HERE, after BOTH placeholders exist, because the
                     # refill fills both -- the entry control is created further
@@ -5617,7 +5615,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     # -- a second gate here could only drift from it.
                     update_discovery_panel_section(state, refs)
 
-                # The dictionary popover (plan §6.2). ONE element per content
+                # The dictionary popover. ONE element per content
                 # build, fixed-positioned by the click script beside the word
                 # (a sheet at the foot of a phone), so where it sits in the
                 # tree does not matter; here, beside the other full-width
@@ -5704,8 +5702,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 ).props('flat round size=sm text-color=white').tooltip(tr('Reset Image'))
 
                             # The slider row above is folded behind this one
-                            # button in the tools row at every width (owner's
-                            # mockups, 2026-10-22).
+                            # button in the tools row at every width.
                             with _image_tools_row:
                                 ui.button(
                                     icon='tune',
@@ -5730,9 +5727,9 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     _full_url = safe_img_url
                                     # Not in full screen: the 400 px preview showed at its own
                                     # size, small in the middle of the screen, before the full
-                                    # image filled it -- on every page turn (2026-11-20).
+                                    # image filled it -- on every page turn.
                                     # Every library route that takes a width has one, not only
-                                    # NLI's (2026-11-22): a Cambridge page showed nothing until
+                                    # NLI's: a Cambridge page showed nothing until
                                     # its 2000-px image came, 3-4 s from CUDL.
                                     if not state.image_fullscreen:
                                         _thumb_url = preview_url(safe_img_url) or safe_img_url
@@ -5768,7 +5765,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                             # this inline background is not `!important`.
                             if page.attribution or page.attribution_nli:
                                 # The first draw knows no credit but NLI's default (the catalogue's comes with
-                                # Phase B): kept out of sight, its room kept (owner, 2026-11-23: NLI's credit
+                                # Phase B): kept out of sight, its room kept (NLI's credit
                                 # showed, then the library's). From memory, the library's image and its credit.
                                 _credit_pending = not state.enrichment_loaded and not _any_ext_images
                                 with ui.row().classes('w-full items-center justify-center gap-2 py-2 browse-image-credit'
@@ -5791,13 +5788,12 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     # Oxford label too, not only in the data attribute
                                     # a later fallback reads -- the licence's
                                     # "[object] ... Image provided by [owner]" form is
-                                    # what should be on screen from the start
-                                    # (Codex P2, 2026-09-02).
+                                    # what should be on screen from the start.
                                     # NLI's own credit under NLI's image wherever the manuscript's credit is another
                                     # source's: Oxford, Katz, and any page with another library's images (Cambridge
-                                    # images found misaligned leave NLI's on screen: Codex on #116).
+                                    # images found misaligned leave NLI's on screen).
                                     # NLI's image is shown too where the Cambridge proxy stands it in for a page CUDL
-                                    # lacks (resolve_image_url's nli_stand_in; Codex on #116).
+                                    # lacks (resolve_image_url's nli_stand_in).
                                     _nli_shown = _is_nli_active or bool(_img_result.get('nli_stand_in'))
                                     credit_text = (
                                         _credit_nli_text if (_nli_shown and (page.is_oxford or page.external_provider == 'katz'
@@ -5808,7 +5804,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     # not just the manuscript's native source. If the user
                                     # switched to NLI on an Oxford manuscript, the credit
                                     # should link to NLI/Ktiv, not to Bodleian.
-                                    # Phase 85 D-06: synthetic sys_ids skip NLI URL construction
+                                    # Synthetic sys_ids skip NLI URL construction
                                     # entirely; credit_link falls through to the cambridge/oxford/etc.
                                     # branches if applicable, or stays empty for the no-image case.
                                     if is_synthetic_sys_id(page.sys_id):
@@ -5918,7 +5914,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         else:
                             # === VIEW MODE ===
 
-                            # Print-only masthead (owner, 2026-09-04).
+                            # Print-only masthead.
                             #
                             # `.print-only` is display:none on screen and block
                             # under @media print, so this costs the reader
@@ -6034,7 +6030,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                             for _line in credit.citation_lines
                                         )
                                     # the transcription's credit goes with its text: not on an image printed
-                                    # alone (owner, 2026-11-23); the site's line stays on every sheet
+                                    # alone; the site's line stays on every sheet
                                     _rows = ['<div class="browse-print-text-credit">' + ''.join(_text_rows) + '</div>']
                                     _rows.extend(
                                         f'<div style="margin-top: 3px;">'
@@ -6051,7 +6047,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                                 _render_print_credit()
 
-                            # The head of the text (owner, 2026-11-23): the version chooser, the line
+                            # The head of the text: the version chooser, the line
                             # numbers, A- A+ and the dictionary switch, above the text. The row sat under
                             # it: below the fold at 1280x800, after the whole text on a phone. Filled below.
                             version_row = None
@@ -6060,24 +6056,24 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                             # Text content container
                             text_container = ui.column().classes('w-full h-full browse-print-text-body')
-                            # The reader's switch (owner, 2026-11-04: the page
+                            # The reader's switch (the page
                             # never guesses the text's language). Marked, the
                             # pane's words are looked up; unmarked, a click on
                             # a word does nothing.
                             blau_lookup_on = dictionaries.mark_pane(text_container)
                             current_text = {'value': page.text}
                             # The text's HTML element while a text is shown: a new text or the line numbers
-                            # change its content in place (owner, 2026-11-23: the line numbers' button made
+                            # change its content in place (the line numbers' button made
                             # the window jump up). Drawn again from nothing, the pane was empty for a moment:
                             # the page lost its height (845px measured at 375px) and the browser pulled a
                             # short page's scroll up to its new end.
                             text_view = {'html': None}
 
                             def _text_html(text: str) -> str:
-                                # D-07: line numbers ON by default; coerced to bool to defend against type drift.
+                                # Line numbers ON by default; coerced to bool to defend against type drift.
                                 show_ln = bool(safe_user_get('ui.show_line_numbers', True))
                                 # The edition's exact mark, on the folio its link arrived
-                                # for only (Codex review of PR #18).
+                                # for only.
                                 highlight_html = (mark_html(text, state.exact_mark['mark'],
                                                             state.exact_mark['occurrence'])
                                                   if state.exact_mark and on_target_folio(state, page)
@@ -6093,7 +6089,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 )
 
                             def render_text_content(text: str):
-                                """Render text content with optional highlighting + optional line-number gutter (Phase 999.4)."""
+                                """Render text content with optional highlighting + optional line-number gutter."""
                                 shown = text_view['html']
                                 if text and shown is not None and not shown.is_deleted:
                                     shown.set_content(_text_html(text))
@@ -6111,7 +6107,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                 text_container.update()
 
                             def _toggle_line_numbers():
-                                """D-08: persist toggle via safe_storage chokepoint, then re-render."""
+                                """Persist toggle via safe_storage chokepoint, then re-render."""
                                 current = bool(safe_user_get('ui.show_line_numbers', True))
                                 safe_user_set('ui.show_line_numbers', not current)
                                 render_text_content(current_text['value'])
@@ -6164,12 +6160,12 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                             # Version selector placeholder (populated by enrichment Phase B). A page without
                             # an automatic transcription gets it too, with empty text, so an edition of the
-                            # page shows by the usual rule (owner, 2026-10-27).
+                            # page shows by the usual rule.
                             if version_row is not None:
                                 enrichment_refs['version_container'] = version_row
                                 enrichment_refs['version_change_handler'] = handle_version_change
 
-                                # Phase 999.4 — line-number toggle (D-07, D-08).
+                                # Line-number toggle.
                                 # Always visible when text is present, regardless of enrichment state.
                                 with version_row:
                                     ui.button(
@@ -6182,10 +6178,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         # (web/components/dictionary_lookup.py).
                                         dictionaries.switch(text_container, blau_popover, blau_lookup_on)
 
-                                    # The text's tools by the text (owner, 2026-11-23): copy it, with the citation
+                                    # The text's tools by the text: copy it, with the citation
                                     # "How to cite" gives this page; print; edit; send a comment.
                                     async def _copy_text():
-                                        # "Text copied" only once the browser says it is (web/clipboard.py; Codex #115)
+                                        # "Text copied" only once the browser says it is (web/clipboard.py)
                                         text = current_text['value'] or ''
                                         cite = page_citation['value'].as_text() if page_citation['value'] else ''
                                         await copy_text_to_clipboard('\n\n'.join(part for part in (text, cite) if part),
@@ -6220,7 +6216,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                             pgp_transcription=state.pgp_transcription,
                                             all_sources=state.all_sources,
                                             full_original_text=getattr(state, 'fgp_full_htr_text', None),
-                                            # SEED-033 Option A: the search-scoped
+                                            # The search-scoped
                                             # phrase from the `/browse?highlight=`
                                             # deep link, when this page was reached
                                             # from a search hit.
@@ -6325,7 +6321,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                         _fs_oxford = html_module.escape(page.bodleian_links.get('current', ''), quote=True)
                                         _fs_full = safe_img_url
                                         _fs_thumb = preview_url(safe_img_url) or safe_img_url
-                                        # what handleImageError says if no source's image loads, in the reader's language (Codex on #116)
+                                        # what handleImageError says if no source's image loads, in the reader's language
                                         _fs_said = (f'data-oxford-direct-label="{html_module.escape(tr("Open in Bodleian Libraries"), quote=True)}" '
                                                     f'data-unavailable-label="{html_module.escape(tr("Image not available"), quote=True)}"')
                                         img_html = f'<img src="{_fs_thumb}" data-full-src="{_fs_full}" data-oxford-direct="{_fs_oxford}" data-volume-suffix="{int(page.volume_suffix or 1)}" {_fallback_attrs} {_fs_said} class="zoomable-image" id="fs-zoomable-image" style="transform: translate(0px, 0px) rotate({state.rotation}deg) scale({state.zoom_level}); cursor: grab;" data-zoom-seq="{int(state.zoom_seq)}" draggable="false" onerror="handleImageError(this, \'{safe_sys_id}\', {_fallback_page_idx}, {is_oxford_js}, \'fsEditViewer\')" />'
@@ -6505,7 +6501,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                     on_click=do_search
                 ).props(f'color=green aria-label="{tr("Go")}"').classes('px-6 browse-icon-collapse')
 
-                # Pick from the shelf (shelf tree picker plan §3.4): only when the shelf tree is served.
+                # Pick from the shelf: only when the shelf tree is served.
                 if shelf_tree_service() is not None:
                     ui.button(
                         tr('Pick from the shelf'),
@@ -6513,16 +6509,16 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         on_click=lambda: open_shelf_picker_at(_shelf_start()),
                     ).props(f'outline color=green no-caps aria-label="{tr("Pick from the shelf")}" data-testid="shelf-picker-open"').classes('browse-icon-collapse')
                     # Several at once for the Reading Desk: the picker's own switch "Open more than
-                    # one" (handoff DX16), not a second button.
+                    # one", not a second button.
 
             # Error notice area (below search bar)
             search_error_container = ui.row().classes('w-full mt-2 items-center')
             slider_refs['search_error_container'] = search_error_container
 
         if embedded and _search_card is not None:
-            _search_card.set_visibility(False)  # R2-1 embed: hide the search card in the iframe
+            _search_card.set_visibility(False)  # embed: hide the search card in the iframe
 
-        # Service status warning (never on paper: owner, 2026-11-23)
+        # Service status warning (never on paper)
         if not service.is_ready:
             with ui.card().classes('w-full p-4 bg-yellow-50 border border-yellow-300 mb-4 print-hide browse-service-warning'):
                 with ui.row().classes('items-center gap-2'):
@@ -6550,19 +6546,19 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         # liveness before rebuilding UI on a torn-down client.
         refs.content_container = content_container
 
-        # Phase 74 (D-17): precedence logic extracted to resolve_browse_bootstrap.
+        # Precedence logic extracted to resolve_browse_bootstrap.
         # asyncio.ensure_future calls remain here because create_browse_page() still
         # requires deferred init - the UI container must mount (update_content spinner)
         # before load_page() begins async work. Pure scheduling stays with this caller;
         # precedence logic is unit-tested separately.
         if embedded:
-            saved_position, saved_reading_desk = None, None  # R2-1 embed: no snapshot restore
+            saved_position, saved_reading_desk = None, None  # embed: no snapshot restore
         else:
             saved_position, saved_reading_desk = restore_browse_snapshot(state)
         bootstrap = resolve_browse_bootstrap(
             initial_fl_id=initial_fl_id_value,
             initial_sys_id=initial_sys_id,
-            initial_page=initial_page or 1,        # normalize Optional[int] -> int (Codex #8)
+            initial_page=initial_page or 1,        # normalize Optional[int] -> int
             pending_shelfmark=_pending_shelfmark,
             saved_reading_desk=saved_reading_desk,
             saved_position=saved_position,
@@ -6582,7 +6578,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                 # ("Loading 2 manuscripts...", "... added") need one. Without it the first of them
                 # raised, after the first manuscript had opened and a desk of it alone was begun:
                 # several from the home page or the header opened one, and Browse later restored a
-                # desk of one (owner, 2026-11-23).
+                # desk of one.
                 with _page_client.layout:
                     await _browse_open_chosen(handed, None)
 
@@ -6599,9 +6595,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             asyncio.ensure_future(load_page(fl_id=bootstrap['fl_id'], p_num=bootstrap['p_num'], _ux_nav=True))
         elif action == 'sys_id':
             if bootstrap['clear_desk']:
-                # Stale desk - use snapshot helper, not direct pop (Codex HIGH #9).
-                # keep_position=True: pre-refactor this path only dropped reading_desk_state
-                # (Codex 74-CODEX-REVIEW2 #2).
+                # Stale desk - use snapshot helper, not direct pop.
+                # keep_position=True: pre-refactor this path only dropped reading_desk_state.
                 clear_browse_snapshot(keep_position=True)
             state.is_loading = True
             update_content()
@@ -6609,7 +6604,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             asyncio.ensure_future(load_page(p_num=bootstrap['p_num'], _ux_nav=True))
         elif action == 'restore_desk':
             # Reuses the existing local _restore_reading_desk_state() helper.
-            # NOTE (Codex MEDIUM #5): _restore_reading_desk_state is responsible for
+            # NOTE: _restore_reading_desk_state is responsible for
             # fully-populated page/source hydration - restore_browse_snapshot only
             # returned the minimal dict for precedence resolution.
             _restore_reading_desk_state()
@@ -6639,10 +6634,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
             # Cat-2: bootstrap deferred init.
             asyncio.ensure_future(search_shelfmark())
         elif action == 'restore_position':
-            # PRESERVE live side effects from pre-refactor block (Codex HIGH #6).
+            # PRESERVE live side effects from pre-refactor block.
             state.sys_id = bootstrap['sys_id']
             state.shelfmark_query = bootstrap.get('shelfmark') or ''
-            # Restore volume_ie with validation (D-12: invalid falls back to None).
+            # Restore volume_ie with validation (invalid falls back to None).
             restored_vie = bootstrap.get('volume_ie')
             if restored_vie:
                 from genizah_core import get_volumes_for_sys_id
@@ -6663,7 +6658,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         # right. F and 0 by the physical key too, so they work on a Hebrew
         # layout (F types כ there). Never with Ctrl/Alt/Cmd: Ctrl+F is the browser's
         # find and Ctrl++ its zoom, and they used to toggle full screen and zoom
-        # the image as well (2026-11-05).
+        # the image as well.
         ui.add_body_html('''
         <script>
             document.addEventListener('keydown', function(e) {

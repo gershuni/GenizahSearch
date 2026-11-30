@@ -6,10 +6,9 @@ FilterCountWorker must emit ``failed(reason)`` -- never ``finished(set())``
 filters)", and an unrestricted search). The pre-search filter dialog must
 show that error with OK disabled; must drop a saved manuscript feature
 (catalogue criterion) only when the open file is KNOWN unable to answer it
-(a 5.0.0 file and the criteria of the 5.1.0 tables, rule 9 of
-docs/plans/CATALOGUE_CRITERIA_PLAN.md), and say so; and -- when the
+(a 5.0.0 file and the criteria of the 5.1.0 tables), and say so; and -- when the
 catalog's support is NOT KNOWN -- must keep saved values and keep OK
-disabled until the lookup runs or the user clears them (K-16, K-17). The
+disabled until the lookup runs or the user clears them. The
 worker uses the service singleton or GENIZAH_FJMS_DB_PATH, pointed at a
 small real sidecar.
 """

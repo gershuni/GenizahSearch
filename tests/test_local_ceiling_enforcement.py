@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 REQ-10 + D-26 + D-41 + W8: pre-scan ceiling enforcement.
+"""Pre-scan ceiling enforcement.
 
 Covers:
   - Single-folder Add Folder ceiling (file_count > 5000 OR bytes > 2 GB)
-  - W8 RESOLVED: multi-folder AGGREGATE ceiling for Refresh
+  - Multi-folder AGGREGATE ceiling for Refresh
   - Unavailable folders excluded from Refresh aggregate
 """
 from __future__ import annotations
@@ -28,7 +28,7 @@ pytestmark = [
 ),
     # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI
     # run segfaults after thousands of NiceGUI/asyncio tests
-    # share the process (2026-08-21).
+    # share the process.
     pytest.mark.gui,
 ]
 
@@ -58,7 +58,7 @@ def _make_mock_indexer(folders=None, prescan_single=None, prescan_all=None):
         "pending_deletes_recovered": 0,
         "pending_inserts_recovered": 0,
     }
-    # Phase 97 R-01: MyLibraryTab.__init__ calls start_recovery_probe() and, if it
+    # MyLibraryTab.__init__ calls start_recovery_probe() and, if it
     # returns a non-empty list, shows a MODAL recovery dialog (mb.exec()) that
     # blocks forever headless. A bare MagicMock returns a truthy auto-mock, so this
     # MUST be stubbed to [] — otherwise every tab-construction test hangs.
@@ -87,7 +87,7 @@ def _make_tab(mock_idx):
 # ---------------------------------------------------------------------------
 
 def test_prescan_warning_above_5000_files():
-    """REQ-10 + D-26: Add Folder path shows dialog when prescan exceeds the file ceiling.
+    """Add Folder path shows dialog when prescan exceeds the file ceiling.
 
     Ceiling is _MAX_FILES_CEILING = 50,000 (raised from the original 5,000).
     """
@@ -112,7 +112,7 @@ def test_prescan_warning_above_5000_files():
 
 
 def test_prescan_warning_above_2gb():
-    """REQ-10 + D-41: Add Folder path shows dialog when prescan exceeds the byte ceiling.
+    """Add Folder path shows dialog when prescan exceeds the byte ceiling.
 
     Ceiling is _MAX_BYTES_CEILING = 50 GiB (raised from the original 2 GB).
     """
@@ -137,7 +137,7 @@ def test_prescan_warning_above_2gb():
 
 
 def test_no_dialog_below_ceiling_single_folder():
-    """D-26: no dialog shown when prescan is under both thresholds (single folder)."""
+    """No dialog shown when prescan is under both thresholds (single folder)."""
     mock_idx = _make_mock_indexer(prescan_single=(100, 100_000_000))
     tab = _make_tab(mock_idx)
 
@@ -151,7 +151,7 @@ def test_no_dialog_below_ceiling_single_folder():
 
 
 def test_user_confirms_proceeds():
-    """D-26: when user clicks Yes on ceiling dialog, scan proceeds (returns True).
+    """When user clicks Yes on ceiling dialog, scan proceeds (returns True).
 
     Values must exceed _MAX_FILES_CEILING (50,000) so the dialog actually fires.
     """
@@ -169,11 +169,11 @@ def test_user_confirms_proceeds():
 
 
 # ---------------------------------------------------------------------------
-# W8: multi-folder AGGREGATE ceiling (Refresh path)
+# Multi-folder AGGREGATE ceiling (Refresh path)
 # ---------------------------------------------------------------------------
 
 def test_refresh_aggregates_prescan_across_all_folders():
-    """W8: Refresh uses prescan_count_all() which aggregates across folders.
+    """Refresh uses prescan_count_all() which aggregates across folders.
 
     Sub-test A: aggregate (3000 files, 1.5 GB) is under threshold → no dialog.
     Sub-test B: aggregate (60,000 files, 2.5 GB) is over threshold → dialog shown.
@@ -228,7 +228,7 @@ def test_refresh_aggregates_prescan_across_all_folders():
 
 
 def test_refresh_aggregate_excludes_unavailable_folders():
-    """W8: aggregate ceiling for Refresh excludes unavailable folders (D-40).
+    """Aggregate ceiling for Refresh excludes unavailable folders.
 
     3 folders: 2 available (status='active'), 1 unavailable.
     prescan_count() should only be called for the 2 available folders.
@@ -274,7 +274,7 @@ def test_refresh_aggregate_excludes_unavailable_folders():
 
 
 def test_aggregate_both_thresholds_checked():
-    """W8: aggregate ceiling triggers on file_count > 50,000 even if bytes are small."""
+    """Aggregate ceiling triggers on file_count > 50,000 even if bytes are small."""
     folders_1 = [
         {"folder_id": 1, "path": "/f1", "added_at": 0.0,
          "last_scanned_at": 0.0, "status": "active"},
@@ -302,7 +302,7 @@ def test_aggregate_both_thresholds_checked():
 
 
 def test_aggregate_bytes_threshold_triggers():
-    """W8: aggregate ceiling triggers on total_bytes > 50 GiB even if count is small."""
+    """Aggregate ceiling triggers on total_bytes > 50 GiB even if count is small."""
     folders_1 = [
         {"folder_id": 1, "path": "/f1", "added_at": 0.0,
          "last_scanned_at": 0.0, "status": "active"},

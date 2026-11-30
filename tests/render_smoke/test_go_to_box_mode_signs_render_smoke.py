@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: the search-mode signs in the go-to boxes, on the real pages (2026-11-18).
+"""Render-smoke: the search-mode signs in the go-to boxes, on the real pages.
 
 The /search box takes a sign and a space before a query to choose its mode (``$ שלום`` is
 a Title search). The homepage box and the header box now do too: Enter opens
@@ -86,7 +86,7 @@ def _drive_box(page, marker, served_at, monkeypatch):
         with patch(served_at, return_value=True):
             await _enter_each(user, box, [CATALOG])
         # R is a sign only before Hebrew or Arabic: R 15 (a shelfmark) is routed as before,
-        # ready index or not (Codex review of PR #52).
+        # ready index or not.
         await _enter_each(user, box, [('R 15', '/browse?shelfmark=R%2015')])
         catalogue.ready = False
         await _enter_each(user, box, [('R 15', '/search?q=R%2015')])
@@ -202,5 +202,5 @@ def test_with_the_slider_a_level_sign_opens_spelling_variants_at_that_level():
     _run(go)
     assert engine.calls[0] == {'query': WORD, 'mode': 'variants'}
     assert settings and settings[-1]['variant_pairs_count'] == 70, settings
-    # The page's own: the visitor's saved level is not changed (Codex review of PR #52).
+    # The page's own: the visitor's saved level is not changed.
     assert 'search_preset' not in saved, saved

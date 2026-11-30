@@ -1,4 +1,4 @@
-"""The release's one-time "New" highlight on /search (owner, 2026-11-18).
+"""The release's one-time "New" highlight on /search.
 
 As letter-level search and the dictionaries switch were announced: the control itself is
 highlighted and its label says it is new, no badge beside it.
@@ -9,7 +9,7 @@ highlighted and its label says it is new, no badge beside it.
 * The Fuzzy search switch in Title mode, until this reader first uses Title's Fuzzy search:
   highlighted, reading "New! Fuzzy search".
 
-Each is shown one time (owner, 2026-11-18): spent for later visits as soon as it shows, and gone
+Each is shown one time: spent for later visits as soon as it shows, and gone
 from the page when the reader chooses a mode, works the switch or uses the feature. Nothing to
 dismiss (the desktop does the same, ``GenizahGUI._update_new_feature_marks``). Kept per reader through the
 ``safe_storage`` chokepoint, as the dictionaries switch keeps its own
@@ -28,7 +28,7 @@ KEYS = (CATALOG_SEARCH_USED_KEY, TITLE_FUZZY_USED_KEY)
 #: The labels while new (the house form: "New! Letter-level search", "New! Judeo-Arabic dictionaries!").
 NEW_CATALOG_LABEL = 'New! Catalog'
 NEW_FUZZY_LABEL = 'New! Fuzzy search'
-#: What the Catalog item searches (the owner's wording, 2026-11-18): its tooltip, and the mode
+#: What the Catalog item searches: its tooltip, and the mode
 #: list's while it is new. The desktop's is GenizahGUI.CATALOG_MODE_TIP.
 CATALOG_MODE_TIP = 'Search the catalogue information'
 
@@ -53,7 +53,7 @@ def mark_used_by_run(run) -> None:
     """A run the page shows again (rows restored, or a run rejoined) is a search this reader ran:
     a Catalog run spends the Catalog's "New", a Title run with Fuzzy search the switch's, as
     running it did. Without this, a reader whose last search was a Catalog one before the marks
-    came would see its mode highlighted as new over its own results (Codex review of PR #55)."""
+    came would see its mode highlighted as new over its own results."""
     from web.search_bootstrap import is_catalog_run
     if not isinstance(run, dict):
         return
@@ -70,7 +70,7 @@ def _script_string(text: str) -> str:
 
 def option_slot(new_label: str, plain_label: str, tip: str) -> str:
     """The mode list's option slot: Quasar's own item. The Catalog item, under either label, has
-    *tip* as its tooltip (what it searches, the owner's wording); NEW_OPTION_CLASS marks it while
+    *tip* as its tooltip (what it searches); NEW_OPTION_CLASS marks it while
     it reads *new_label*, so once its label is plain again, no item is highlighted."""
     new_q, plain_q = _script_string(new_label), _script_string(plain_label)
     return ('<q-item v-bind="props.itemProps" '

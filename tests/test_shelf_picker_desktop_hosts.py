@@ -3,10 +3,10 @@
 Reading Desk, the Puzzle, the Join Workbench's cold-start anchor, the Joins dialog's fragment B and
 Share a Discovery's references, through desktop/widgets/shelf_pick_button.py.
 
-Pinned (handoff "Every host PR"; plan §6, §10.4): each button is there only while the shelf tree is
+Pinned: each button is there only while the shelf tree is
 served (a button built before the tree opened appears when it does); a pick reaches the method the
 host's typed path ends in, with what the typed path gives it for that manuscript; a LOCAL ``97``
-pick reaches nothing. And the three things the Codex pre-flight found on the way: an Oxford Part
+pick reaches nothing. And three more things: an Oxford Part
 folio picked in Browse while the Reading Desk is open goes to the desk; the Puzzle's cached folio
 keeps its external image; the Joins dialog keeps the record chosen from a list (text, then id).
 
@@ -211,7 +211,7 @@ class _Browse:
 
 
 def test_an_oxford_part_folio_picked_while_the_desk_is_open_goes_to_the_desk(monkeypatch):
-    # Codex pre-flight: browse_load sent a Part's folio to the Part view before its desk branch.
+    # browse_load sent a Part's folio to the Part view before its desk branch.
     import genizah_app as app
     monkeypatch.setattr(app, "sync_marks_legend_button", lambda *_a: None)
     open_desk = _Browse(app, desk_open=True)
@@ -325,7 +325,7 @@ def test_the_joins_dialog_keeps_the_record_picked_for_fragment_b(monkeypatch):
     dialog, made = _joins_dialog(monkeypatch)
     try:
         assert not dialog.btn_frag_b_shelf.isHidden()
-        # the multiple-choice mode since DX15 (a join holds any number of fragments); one ticked is
+        # the multiple-choice mode (a join holds any number of fragments); one ticked is
         # this single path (tests/test_shelf_picker_desktop_joins_several.py has the several)
         asked = []
 
@@ -346,7 +346,7 @@ def test_the_joins_dialog_keeps_the_record_picked_for_fragment_b(monkeypatch):
 
 
 def test_the_joins_dialog_list_pick_keeps_its_record_too(monkeypatch):
-    # Codex pre-flight: the list's pick set the id, then the text, which forgot the id.
+    # The list's pick set the id, then the text, which forgot the id.
     _served(monkeypatch, None)
     dialog, _made = _joins_dialog(monkeypatch)
     try:
@@ -403,7 +403,7 @@ def test_the_desk_s_picker_opens_at_the_manuscript_shown_unless_something_was_ty
 
 
 def test_a_picked_fragment_b_of_the_same_shelfmark_is_another_record(monkeypatch):
-    # Codex on #72: the shelfmark-equality check refused two records sharing a shelfmark.
+    # The shelfmark-equality check refused two records sharing a shelfmark.
     _served(monkeypatch)
     dialog, made = _joins_dialog(monkeypatch)
     try:
@@ -422,7 +422,7 @@ def test_a_picked_fragment_b_of_the_same_shelfmark_is_another_record(monkeypatch
 
 
 def test_share_a_discovery_sends_its_first_reference_s_record(monkeypatch):
-    # Codex on #72: the first reference's record id was kept in the list but never sent.
+    # The first reference's record id was kept in the list but never sent.
     from desktop import corrections_ui
     sent = []
 

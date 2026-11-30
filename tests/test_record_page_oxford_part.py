@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """The record page says what an Oxford leaf belongs to, and gives every record's numbers in
-the printed catalogues (2026-11-29).
+the printed catalogues.
 
 At the Bodleian each leaf of a volume has its own shelfmark, and the catalogue describes a
 text that runs over several leaves once, as a part of the volume. A leaf's record named

@@ -405,8 +405,7 @@ def extract_formula(pattern: str, *, stripped: bool, anchors: bool = True):
     # below comes from stdlib's parser, so any pattern the two engines may read
     # differently gets no prefilter: all documents are candidates.
     # Engine-generated patterns (compile_generated) may match with re in process
-    # too, but they never reach this function
-    # (docs/plans/DESKTOP_NATIVE_MATCHING_PLAN.md).
+    # too, but they never reach this function.
     if _set_syntax_diverges(pattern):
         return TRUE   # e.g. 'ש[a[:alpha:]]ום': a POSIX class in regex, a literal '[' in re
     try:

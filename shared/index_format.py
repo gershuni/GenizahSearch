@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The main index's format marker (Responsa plan §6.1, "Index format marker").
+"""The main index's format marker.
 
 ``tantivy_db/index_format.json`` is written LAST by ``Indexer.create_index``, after the
 main and seam indexes are committed, so its presence says the build finished:
@@ -60,7 +60,7 @@ def write_index_format(db_path, *, reversed_field, seams):
 
 
 def read_index_format(db_path):
-    """The main marker, or None (no marker: an index from before Phase 2, or a broken one)."""
+    """The main marker, or None (no marker: an index from before the marker existed, or a broken one)."""
     data = _read_json(os.path.join(db_path, INDEX_FORMAT_FILE))
     if not data or not isinstance(data.get('format'), int):
         return None

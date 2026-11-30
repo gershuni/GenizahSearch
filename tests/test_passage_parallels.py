@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 145: PassageSearcher (shared/passage_parallels.py) row contract, plus
+"""PassageSearcher (shared/passage_parallels.py) row contract, plus
 fixes from the post-implementation adversarial review + real-data smoke test.
 
 Sections, matching the review findings:
@@ -186,9 +186,9 @@ def test_row_contract_keys_and_types(searcher, synthetic_corpus):
     # via .get()) are unaffected by its presence.
     assert set(result.keys()) == {
         'main', 'filtered', 'dropped_text_lookup_failures',
-        # PR #324 round 3, both additive for the same reason:
+        # both additive for the same reason:
         'duplicate_photography_demoted', 'query_report',
-        # PR #324 round 5: the group-cap flag, previously discarded.
+        # the group-cap flag, previously discarded.
         'truncated_to_200',
     }
     assert result['filtered'] == []
@@ -764,7 +764,7 @@ def test_fetch_parallels_results_executor_kwarg_is_honored():
 
 def test_fetch_parallels_results_omitted_executor_uses_default_pool():
     """Omitting `executor` (the chunk path's call shape, unchanged) does NOT
-    dispatch on any named pool -- preserves pre-Phase-145 behavior exactly."""
+    dispatch on any named pool -- preserves the earlier behavior exactly."""
     import threading
     from unittest.mock import MagicMock
 
@@ -837,7 +837,7 @@ def test_passage_available_false_when_flag_off_even_with_real_index(synthetic_co
 
 
 def test_load_passage_state_flag_off_never_touches_the_filesystem(tmp_path, monkeypatch):
-    """Codex review finding #14: the flag must be checked FIRST, before
+    """The flag must be checked FIRST, before
     anything else runs. open_index() memory-maps multi-GB files and reads
     real bytes during its own validation -- unconditionally calling it
     (with only a LATER, separate passage_available() check ANDing the flag
@@ -885,7 +885,7 @@ def test_load_passage_state_flag_off_never_touches_the_filesystem(tmp_path, monk
 
 
 # ---------------------------------------------------------------------------
-# PR #324 round 3, P1 pair: the discarded QueryReport, and the never-invoked
+# The discarded QueryReport, and the never-invoked
 # duplicate-photography hygiene.
 # ---------------------------------------------------------------------------
 
@@ -978,7 +978,7 @@ def test_duplicate_photography_is_demoted_not_deleted(dup_corpus):
 
 @pytest.fixture(scope='module')
 def reel_corpus(tmp_path_factory):
-    """One page, photographed twice (the RNL reel case, 2026-10-17):
+    """One page, photographed twice (the RNL reel case):
 
       reel1..reel3 -- the page on a microfilm reel that is attached to three
                       box records: three sys_ids, ONE image set, IE88000000.
@@ -1095,12 +1095,12 @@ def test_shared_image_sets_are_read_from_the_rows():
 
 
 # ---------------------------------------------------------------------------
-# Owner ruling 2026-08-23: the web GUI searches at widest-40 (ds=1.8).
+# The web GUI searches at widest-40 (ds=1.8).
 # ---------------------------------------------------------------------------
 
 def test_the_web_surface_searches_at_widest_40(synthetic_corpus, monkeypatch):
-    """Decided on two live GUI case studies graded row-by-row by the owner:
-    the default (standard-40) surfaced 13 of his 28 verified manuscripts on
+    """Decided on two live GUI case studies graded row-by-row:
+    the default (standard-40) surfaced 13 of the 28 verified manuscripts on
     the Yom Shabbaton query; widest-40 (density_scale 1.8) surfaced 26 -- and
     2.0 is the measured cliff. The web surface must opt in EXPLICITLY while
     DEFAULT_POLICY stays standard-40 for evaluation tooling, so this pins the
@@ -1123,7 +1123,7 @@ def test_the_web_surface_searches_at_widest_40(synthetic_corpus, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# PR #324 round 5, P1 pair: restriction must precede the caps, and the
+# Restriction must precede the caps, and the
 # group-cap truncation flag must survive to the caller.
 # ---------------------------------------------------------------------------
 
@@ -1213,7 +1213,7 @@ def test_service_ORs_the_searcher_truncation_flag():
 
 
 def test_the_web_width_control_reaches_the_policy(synthetic_corpus, monkeypatch):
-    """Owner ruling 2026-08-23 (letter-level controls): the page's Match-width
+    """The page's Match-width
     select passes a preset name into get_passage_searcher; an unknown name
     must raise, never silently fall back to a different width."""
     import web.passage_assets as pa
@@ -1232,7 +1232,7 @@ def test_the_web_width_control_reaches_the_policy(synthetic_corpus, monkeypatch)
 def test_the_web_depth_control_reaches_the_policy(synthetic_corpus, monkeypatch):
     """The page's Search-depth select passes a depth profile into
     get_passage_searcher; the budgets must actually move (a depth control
-    the engine never read would be the exact defect Codex flagged for the
+    the engine never read would be the same defect found in the
     other letter controls), and an unknown name must raise."""
     import web.passage_assets as pa
 
@@ -1251,7 +1251,7 @@ def test_the_web_depth_control_reaches_the_policy(synthetic_corpus, monkeypatch)
 
 
 # ---------------------------------------------------------------------------
-# Owner ruling 2026-08-23 (Birkat Hamazon session): the page path is UNCAPPED.
+# The page path is UNCAPPED.
 # Display batching pages it; the export layer bounds it. The engine's group
 # cap hid 299 of 497 found manuscripts from both surfaces.
 # ---------------------------------------------------------------------------
@@ -1287,7 +1287,7 @@ def test_page_requests_the_uncapped_searcher(synthetic_corpus, monkeypatch):
     """The page passes render_cap=0; the API path keeps the searcher default
     (200-group envelope contract). Both pinned, because a future refactor
     that drops the page's kwarg silently reinstates the hidden-manuscripts
-    behaviour the owner measured and ruled out."""
+    behaviour that was measured and ruled out."""
     import web.passage_assets as pa
 
     idx, originals, _motif = synthetic_corpus
@@ -1402,7 +1402,7 @@ def test_capped_a_split_filter_can_double_the_rendered_rows(
 
     This is the case the previous version of this test missed -- its fixture
     never reached a cap, so it "pinned" an invariant that does not hold where
-    a cap applies (Codex review, PR #328). The module docstring has now been
+    a cap applies. The module docstring has now been
     wrong about this in both directions; the point of the test is that it can
     no longer be wrong in either.
     """
@@ -1424,7 +1424,7 @@ def test_capped_a_split_filter_can_double_the_rendered_rows(
 
 
 # ---------------------------------------------------------------------------
-# PR #329 review round 4: a witness supplied twice is one witness.
+# A witness supplied twice is one witness.
 # ---------------------------------------------------------------------------
 
 class _DupeFetcher:

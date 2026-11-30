@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-40 / Phase 97 D-NEW-2: unreachable folder behavior at app startup.
+"""Unreachable folder behavior at app startup.
 
 When os.path.isdir(folder.path) is False at auto-rescan:
-- folders.status updated to 'unreachable' (Phase 97 D-NEW-2 errno-discriminated
-  reachability check; superseded the Phase 95 'unavailable' label for a missing
+- folders.status updated to 'unreachable' (errno-discriminated
+  reachability check; replaced the 'unavailable' label for a missing
   folder — ENOENT now maps to 'unreachable')
 - Existing local_files rows are PRESERVED (not deleted)
 - Existing Tantivy docs remain searchable
@@ -17,7 +17,7 @@ from shared.local_indexer import LocalIndexer
 
 
 def test_unavailable_folder_marked_status_unavailable(tmp_path):
-    """D-40: when os.path.isdir(folder.path) is False at auto-rescan, the folder
+    """When os.path.isdir(folder.path) is False at auto-rescan, the folder
     row is updated to status='unavailable'. Existing Tantivy docs are NOT deleted.
     Previously-indexed files remain as local_files rows (not purged).
     """
@@ -61,7 +61,7 @@ def test_unavailable_folder_marked_status_unavailable(tmp_path):
     finally:
         indexer2.close()
 
-    # Check folders.status = 'unreachable' (Phase 97 D-NEW-2: ENOENT -> 'unreachable')
+    # Check folders.status = 'unreachable' (ENOENT -> 'unreachable')
     conn = sqlite3.connect(db_path)
     folder_row = conn.execute("SELECT status FROM folders WHERE path LIKE ?", (f"%my_docs%",)).fetchone()
     assert folder_row is not None, "Folder row should exist in folders table"
@@ -69,7 +69,7 @@ def test_unavailable_folder_marked_status_unavailable(tmp_path):
         f"Expected folder status='unreachable', got '{folder_row[0]}'"
     )
 
-    # local_files rows must be PRESERVED (D-40: do not purge on unavailability)
+    # local_files rows must be PRESERVED (do not purge on unavailability)
     file_rows_after = conn.execute("SELECT COUNT(*) FROM local_files").fetchone()[0]
     assert file_rows_after == 2, (
         f"Expected 2 local_files rows PRESERVED after unavailability, got {file_rows_after}"

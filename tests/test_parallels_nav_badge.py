@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The /parallels sidebar entry carries no "New! Fast search feature" badge.
 
-The badge (added 2026-08-25) was removed at the owner's request, 2026-10-08.
+The badge was removed.
 Read from the AST of web/main.py rather than by importing it: `create_layout`
 has NiceGUI page side effects, and the assertion is about one nav tuple.
 """

@@ -116,7 +116,7 @@ def test_browse_buttons_follow_the_page_and_the_document(monkeypatch):
 
 @pytest.mark.gui
 def test_viewer_link_keeps_the_volume_after_crossing_into_another_manuscript(viewer, monkeypatch):
-    """Codex, #362: navigating into another manuscript resets current_volume_ie,
+    """Navigating into another manuscript resets current_volume_ie,
     but the page number still counts within one volume -- the link must name the
     page's own volume, read from its header, when the manuscript has several."""
     import genizah_core
@@ -132,7 +132,7 @@ def test_viewer_link_keeps_the_volume_after_crossing_into_another_manuscript(vie
 
 
 def test_every_change_of_the_browse_document_resyncs_its_buttons():
-    """Codex, #362: opening a My Library document by one of the local paths changed
+    """Opening a My Library document by one of the local paths changed
     current_browse_sid without re-syncing, so the website buttons (and Cite) stayed
     enabled for a file that is not on the website. Every assignment after __init__
     is now followed by the sync."""
@@ -147,7 +147,7 @@ def test_every_change_of_the_browse_document_resyncs_its_buttons():
 
 
 def test_main_window_floor_never_exceeds_the_screen():
-    """Codex, #362: 1920x1080 at 300% is about 640x360 logical px."""
+    """1920x1080 at 300% is about 640x360 logical px."""
     from PyQt6.QtCore import QRect
     import genizah_app
     scr = SimpleNamespace(availableGeometry=lambda: QRect(0, 0, 640, 330))
@@ -160,7 +160,7 @@ def test_main_window_floor_never_exceeds_the_screen():
 
 @pytest.mark.gui
 def test_compact_mode_keeps_both_website_actions(viewer):
-    """Codex, #362: compact mode hides the header, which holds both buttons."""
+    """Compact mode hides the header, which holds both buttons."""
     from PyQt6.QtWidgets import QApplication
     viewer.current_sys_id, viewer.current_p_num, viewer.current_volume_ie = SID, 3, None
     viewer._toggle_compact_mode(True)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""What's New in every version since 9.0.0, in English and Hebrew (owner, 2026-11-05).
+"""What's New in every version since 9.0.0, in English and Hebrew.
 
 One list feeds four surfaces: the website's ``/whats-new`` page, its
 ``GET /api/whats-new`` (the desktop update notice reads it, so an installed copy
@@ -37,7 +37,7 @@ CATEGORY_LABELS = {
 APPS = ('web', 'desktop')
 #: The labels a surface shows beside an item that is not in both apps.
 APP_LABELS = {'web': 'Website', 'desktop': 'Desktop app'}
-#: The history starts here (owner, 2026-11-05).
+#: The history starts here.
 FIRST_VERSION = '9.0.0'
 
 _VERSION_RE = re.compile(r'^\s*[vV]?(\d+)\.(\d+)\.(\d+)\s*$')
@@ -72,7 +72,7 @@ def releases(app: Optional[str] = None) -> list[dict]:
 
     An entry newer than the running app's own version is left out: a release's entry is
     written with its texts, before the bump, and a deploy in between must not announce a
-    version that does not exist yet (Codex, PR #482). On the website that is the server's
+    version that does not exist yet. On the website that is the server's
     version, so the desktop update notes reach as far as the deployed site."""
     if app is not None and app not in APPS:
         raise ValueError(f'not an app: {app!r}')

@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """Behavior + regression-fixture test suite for `shared/discovery_grouping.py`
-(Phase 136, plan 136-07, Task 2: `collapse_canonical` / `lead_attribution` /
+(`collapse_canonical` / `lead_attribution` /
 `separate_granularity`).
 
 Fabrication discipline (matches the rest of this suite): every
 page_id/evidence_id value below is a synthetic fixture placeholder. The ONE
-exception, per this plan's own instruction, is the "two-Rashi-titles"
+exception is the "two-Rashi-titles"
 regression fixture -- it deliberately reuses the REAL sys_id/work_id/
-canonical_work_id/title/span values recorded in `136-GATE1-EVIDENCE.md`
+canonical_work_id/title/span values recorded for that case
 because that worked example is the whole reason `separate_granularity`
 exists; these are already-published, safe-to-show catalogue/work metadata
 (titles + authors), never non-public reference text.
@@ -35,7 +35,7 @@ MODULE_PATH = REPO_ROOT / "shared" / "discovery_grouping.py"
 
 
 # ---------------------------------------------------------------------------
-# D-13a: collapse_canonical.
+# collapse_canonical.
 # ---------------------------------------------------------------------------
 
 def test_collapse_same_canonical_work_id_uses_canonical_title():
@@ -68,7 +68,7 @@ def test_collapse_no_anchor_present_picks_lexicographically_smallest_work_id():
 def test_collapse_changes_derived_count():
     """A collapse changes every derived count: pre-collapse and
     post-collapse counts differ on a fixture built at the observed shape
-    (D-13a: 921 row-pairs corpus-wide collapse from 2 rows to 1)."""
+    (921 row-pairs corpus-wide collapse from 2 rows to 1)."""
     rows = [
         {"work_id": "w000190", "canonical_work_id": "w001382", "title": "Source title"},
         {"work_id": "w001382", "canonical_work_id": "w001382", "title": "Sefaria title (canonical)"},
@@ -82,7 +82,7 @@ def test_collapse_changes_derived_count():
 
 
 # ---------------------------------------------------------------------------
-# D-13b: lead_attribution.
+# lead_attribution.
 # ---------------------------------------------------------------------------
 
 def _evidence_row(evidence_id, evidence_source, confidence_band, **extra):
@@ -98,7 +98,7 @@ def _evidence_row(evidence_id, evidence_source, confidence_band, **extra):
 def test_lead_attribution_deterministic_and_ties_broken_by_evidence_id():
     """Given several claims on byte-identical offsets, lead attribution is
     deterministic, and ties beyond band rank are broken by the ratified
-    secondary key -- ascending lexicographic evidence_id (D-13b: "band rank
+    secondary key -- ascending lexicographic evidence_id ("band rank
     alone leaves 1,542 of 1,553 identical-span groups (99.3%) still
     tied")."""
     # All three rows share the SAME band (tier_a) -- a tie band rank cannot
@@ -144,7 +144,7 @@ def test_lead_attribution_is_shuffle_invariant():
 
 
 # ---------------------------------------------------------------------------
-# D-13d: separate_granularity + works_related_by_title.
+# separate_granularity + works_related_by_title.
 # ---------------------------------------------------------------------------
 
 def test_same_work_granularity_collapses_and_stays_identification():
@@ -167,7 +167,7 @@ def test_same_work_granularity_collapses_and_stays_identification():
 def test_generic_shared_text_leaves_identifications_bucket():
     """An identical-span group whose works are genuinely different is
     classified as generic shared text and leaves the identifications
-    bucket (D-13d's original prayer-book/Tur Orach Chaim/Yalkut Shimoni
+    bucket (the original prayer-book/Tur Orach Chaim/Yalkut Shimoni
     example -- no shared author, no shared title family)."""
     work_a = {
         "canonical_work_id": "w300",
@@ -214,7 +214,7 @@ def test_undecidable_group_maps_conservatively_to_generic():
 def test_works_related_by_title_requires_non_null_matching_author():
     """works_related_by_title returns False whenever either author is
     missing or the two authors differ -- author-gating is load-bearing
-    (D-13d: "it is what stops the rule over-collapsing large generic-title
+    ("it is what stops the rule over-collapsing large generic-title
     clusters such as 'Responsa of the Geonim'")."""
     shared_title_a = {"canonical_work_id": "w1", "author": None, "neutral_title": "Responsa of the Geonim"}
     shared_title_b = {"canonical_work_id": "w2", "author": None, "neutral_title": "Responsa of the Geonim"}
@@ -236,8 +236,8 @@ def test_normalize_title_and_titles_share_prefix_helpers():
 
 
 # ---------------------------------------------------------------------------
-# The named worked-case regression fixture (136-GATE1-EVIDENCE.md, "D-13d --
-# the granularity separation rule (KNOWN FLAW)"): T-S Misc. 12.31.14,
+# The named worked-case regression fixture (the granularity separation rule):
+# T-S Misc. 12.31.14,
 # sys_id 990051079570205171, span 0-962. Real work ids/titles/author values
 # -- already-published catalogue metadata, safe to show.
 # ---------------------------------------------------------------------------

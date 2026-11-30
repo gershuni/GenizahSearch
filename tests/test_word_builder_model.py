@@ -6,7 +6,7 @@ Asserts the COMPOSED query string produced by:
   -> compose(side_query)
   -> query_str
 
-The new lines_state shape (per plan 118-06):
+The new lines_state shape:
   [
     {
       'words': [

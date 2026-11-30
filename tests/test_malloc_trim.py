@@ -1,4 +1,4 @@
-"""Tests for web/malloc_trim.py (2026-07-08 web-memory Tier-2).
+"""Tests for web/malloc_trim.py.
 
 The trim loop is exercised through injected trim/rss callables — no real
 libc dependency, so the suite runs identically on Windows CI.
@@ -67,7 +67,7 @@ class TestStartGuards:
             trimmer.stop()
 
     def test_restart_after_stop_spawns_fresh_thread(self, monkeypatch):
-        # Codex code-review MEDIUM: start() must not report success on a dead
+        # start() must not report success on a dead
         # thread — after stop(), a new start() spawns a fresh live loop.
         monkeypatch.setattr('web.malloc_trim.sys.platform', 'linux')
         trimmer = MallocTrimmer(
@@ -181,7 +181,7 @@ class TestStartupHelper:
         assert stats['disabled_reason'] == 'interval_zero'
 
     def test_helper_singleton_survives_concurrent_callers(self, monkeypatch):
-        # Codex code-review MEDIUM: unlocked check-then-set raced — N threads
+        # Unlocked check-then-set raced — N threads
         # hitting the helper simultaneously must all get the SAME instance.
         import web.malloc_trim as mt
 

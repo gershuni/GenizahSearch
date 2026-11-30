@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The shelf picker's shared part of round 4 (2026-11-22): the details pane's text box and its
+"""The shelf picker's shared part: the details pane's text box and its
 labelled fields, the scholarly transcriptions by the editions rule, and the signs on the rows. On
 the fixture tree of tests/shelfmark_tree_fixture.py."""
 from __future__ import annotations
@@ -32,8 +32,8 @@ def svc(tmp_path):
 
 
 def test_a_page_that_does_not_read_is_shown_as_it_is():
-    # The owner: "the text can be shown as is, fully (which will solve ... text not showing at all
-    # when no 'normal' text)". A small fragment's two short lines, nothing that "reads": shown.
+    # The text can be shown as is, fully (so a page is not blank when there is no "normal" text)
+    # A small fragment's two short lines, nothing that "reads": shown.
     got = read_pages(["", "  שורה\r\nשנייה  \n"], pages=2)
     assert got["text_pages"] == 1
     assert got["text"] == [{"page": 2, "text": "שורה\nשנייה"}]
@@ -97,7 +97,7 @@ def test_item_details_reads_every_page_once(svc):
     assert got["text_pages"] is None and got["text"] == []
 
 
-def test_the_fields_in_the_owners_order():
+def test_the_fields_in_the_chosen_order():
     details = {"pages": 12, "text_pages": 10, "catalogue": 0, "bibliography": 5,
                "transcriptions": ["fgp", "pgp"], "comments": 2, "date": "1150", "subjects": ["Letters", "Law"]}
     assert field_lines(details, tr) == [

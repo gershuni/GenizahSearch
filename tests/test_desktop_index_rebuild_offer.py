@@ -1,5 +1,4 @@
-"""The desktop's offer to rebuild an index of an earlier format (Responsa plan §6.1, "What the
-desktop tells a user on an old index"; Phase 3 gives a rebuild something to bring).
+"""The desktop's offer to rebuild an index of an earlier format.
 
 Once per index, after startup: "Rebuild now" opens the existing rebuild (its own confirmation
 follows); "Later" is remembered for that index, so a rebuilt or replaced index is a new
@@ -97,7 +96,7 @@ def test_the_offer_waits_while_another_window_waits_on_the_user(home):
 
 @pytest.mark.parametrize('problem', ['unreadable', 'busy'])
 def test_a_config_that_cannot_be_read_means_no_offer(home, problem):
-    # Codex round 5 on PR #443: the config reader answers {} for a config.pkl it cannot
+    # The config reader answers {} for a config.pkl it cannot
     # read, never an exception, so that {} read as "no Later" and the offer was shown.
     (home.parent / "config.pkl").write_bytes(b"not a pickle")
     w = _window()
@@ -110,7 +109,7 @@ def test_a_config_that_cannot_be_read_means_no_offer(home, problem):
 
 
 # --- the third answer, "Rebuild when I exit", and the close path that runs it ---------------
-# (the PR after #443: the offer names three outcomes; the build runs beside the live index.)
+# (the offer names three outcomes; the build runs beside the live index.)
 
 from pathlib import Path  # noqa: E402
 
@@ -288,7 +287,7 @@ def test_cancel_in_the_exit_window_asks_the_build_to_stop_and_keeps_the_index(at
     assert w.ithread.cancelled
     assert dlg.labelText() == "Cancelling... the index you have is kept."
     # QProgressDialog hid itself on Cancel; the window comes back, without the button,
-    # and keeps saying so through the ticks until the build has stopped (Codex round 2).
+    # and keeps saying so through the ticks until the build has stopped.
     QApplication.instance().processEvents()
     assert dlg.isVisible() and dlg.findChild(QPushButton) is None
     w._index_build['clock'].started -= 120
@@ -297,7 +296,7 @@ def test_cancel_in_the_exit_window_asks_the_build_to_stop_and_keeps_the_index(at
 
 
 def test_cancel_while_the_install_waits_for_a_search_discards_the_staged_build(at_exit, english):
-    # Codex round 2 on PR #446: the thread had finished and _install_staged_index was
+    # The thread had finished and _install_staged_index was
     # retrying behind a running search; Cancel requested nothing and the retry swapped.
     w = at_exit
     w._defer_close_for_index_rebuild(_Event())

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""The web shelf picker, round 5 (a reader sifting through the shelf, 2026-11-25), on test pages like
-round 4's and its fixture tree:
+"""The web shelf picker (a reader sifting through the shelf), on test pages like
+the details-pane tests' and its fixture tree:
 
 * the header's button hides the details pane on a wide screen (a class on the main area; a phone folds
   the pane its own way) and shows it again, the choice kept per reader;
@@ -21,8 +21,8 @@ from shared.shelfmark_tree_service import ShelfmarkTreeService
 from tests.render_smoke.test_search_url_open_dispatch import _app, _connect, _get_page, _run
 from tests.shelfmark_tree_fixture import SYS, build_fixture
 
-# round 4's pages and stand-ins, this module's own (a page is registered once, by the module that holds
-# the dictionaries it reads: importing round 4's would register its pages again over these)
+# this module's own pages and stand-ins (a page is registered once, by the module that holds
+# the dictionaries it reads: importing the details-pane tests' would register its pages again over these)
 PICKED: list = []
 SERVICE: dict = {}
 CONFIRMED: list = []
@@ -231,7 +231,7 @@ def test_previous_and_next_walk_the_manuscript_s_images(tmp_path, monkeypatch):
     monkeypatch.setattr(picker, '_page_src', lambda sys_id, shelfmark, page, width: f'/img/{sys_id}/{page}')
     scripts = []
     # every script through the element's client: ui.run_javascript has no page in the background task
-    # that draws the arrows (it raised there, in the owner's console)
+    # that draws the arrows (it raised there, in the console)
     monkeypatch.setattr(picker, '_run_js', lambda element, code: scripts.append((element.client is not None, code)))
     monkeypatch.setattr(picker.ui, 'run_javascript', lambda *a, **k: scripts.append((False, 'ui.run_javascript')))
     svc = _setup(tmp_path)

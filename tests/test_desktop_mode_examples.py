@@ -2,7 +2,7 @@
 """The desktop's query box follows the mode: an example inside, the lead atop its tooltip.
 
 desktop/catalog_search.py::show_mode_examples on a real QComboBox and QLineEdit, as
-GenizahGUI.create_search_tab connects them (owner, 2026-11-18); the table itself is
+GenizahGUI.create_search_tab connects them; the table itself is
 tests/test_search_mode_examples.py."""
 from __future__ import annotations
 

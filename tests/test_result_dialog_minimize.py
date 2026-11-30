@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""ResultDialog is an INDEPENDENT, non-modal top-level window (2026-09-17).
+"""ResultDialog is an INDEPENDENT, non-modal top-level window.
 
-Debug session resultdialog-minimize-app. Report: "minimizing ResultDialog
+Report: "minimizing ResultDialog
 minimizes the app itself." Measured on the live desktop (PyQt6 6.10, nine
 parent/modality combinations, WM_SYSCOMMAND/SC_MINIMIZE sent to the dialog):
 the main window NEVER goes iconic. What happened instead: the dialog was an
@@ -239,7 +239,7 @@ def test_helper_shows_the_dialog_and_holds_the_reference(host):
     assert dlg.shown and dlg.raised and dlg.activated
     # Fitted to the host's screen, centred on the host's centre (600, 500), and
     # fitted again once shown (real frame). A bare move() here put the title bar
-    # above a short screen (user report, 2026-09-24).
+    # above a short screen.
     assert dlg.fits == [((600, 500), 'host-screen'), (None, None)]
     assert dlg.moved_to is None
 
@@ -267,7 +267,7 @@ def test_a_stale_finished_does_not_drop_the_current_viewer(host):
 
 
 def test_shutdown_closes_the_open_viewer(host):
-    """Codex (PR #343): an unparented viewer does not close with the main
+    """An unparented viewer does not close with the main
     window; left open it keeps the process alive and points at a torn-down
     host."""
     dlg = host._show_result_dialog(['a'], 0)
@@ -288,7 +288,7 @@ def test_main_window_close_event_closes_the_viewer_before_shutdown_state():
 
 
 def test_opened_from_inside_a_modal_dialog_the_viewer_runs_modally(host):
-    """Codex (PR #343): the corrections / discoveries / my-comments dialogs
+    """The corrections / discoveries / my-comments dialogs
     call on_view_result from inside their own exec(). A non-modal viewer
     would be blocked behind that loop, so there it runs modally, as the
     old nested exec() did, and control returns to the source dialog."""
@@ -301,7 +301,7 @@ def test_opened_from_inside_a_modal_dialog_the_viewer_runs_modally(host):
 
 
 def test_nesting_leaves_the_open_viewer_alone(host):
-    """Codex (PR #343, round 3): ResultDialog.view_corrections parents its
+    """ResultDialog.view_corrections parents its
     corrections dialog to the viewer. Closing that viewer from inside the
     corrections dialog's own callback would delete the caller mid-stack, so
     from a modal source the open viewer is kept and the new one nests."""
@@ -322,7 +322,7 @@ def test_opened_from_the_main_window_the_viewer_is_free_standing(host):
 
 
 # ---------------------------------------------------------------------------
-# 4. Worker teardown on EVERY termination path (Codex CLI review, PR #343).
+# 4. Worker teardown on EVERY termination path.
 # ---------------------------------------------------------------------------
 
 class _Worker:

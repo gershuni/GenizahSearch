@@ -1,6 +1,6 @@
-"""Catalogue-form shelfmarks on the real corpus (plan gates 3, 4 and the gate-5 drift check).
+"""Catalogue-form shelfmarks on the real corpus (the real-corpus gates and the drift check).
 
-docs/plans/CATALOGUE_SHELFMARK_FORMS_PLAN.md. libraries.csv is tracked, so these run
+libraries.csv is tracked, so these run
 in CI. They skip only when the corpus is absent (< 100,000 rows); any other failure
 fails. The CUDL collision report goes to a temporary directory and the per-user NLI
 cache is not used (tests/shelfmark_corpus.py).
@@ -45,14 +45,14 @@ GOLDEN = {
     'Mosseri, Jacques, Ms. IV.366': (['990053835860205171'], 1, 'direct'),     # the unit, not its parts
     'Mosseri, Jacques, Ms. III 27O': (['990053835020205171'], 1, 'direct'),
     'Mosseri, Jacques, Ms. III 270': NONE,                                     # zero is not letter O
-    # A named library is never dropped (Codex round 1, HIGH 2).
+    # A named library is never dropped.
     'Cambridge University Library, Ms. F 002': NONE,
     'The British Library, Ms. F 002': NONE,
     'British Library, Ms. F 002': NONE,
     'CUL F 002': NONE,
     'Ms. F 002': (['990053942440205171'], 1, 'direct'),
     'F 001': (['990053864050205171', '990053942430205171'], 2, 'direct'),      # never one silently
-    # Zeros stripped before normalizing (Codex round 1, HIGH 1).
+    # Zeros stripped before normalizing.
     'The National Library of Israel, Ms. Heb. 577.10.06=04': (['990025438040205171'], 1, 'direct'),
     'the national library of israel, Ms. Heb. 0577.010.01=04': (['990025437890205171'], 1, 'direct'),
     # Words between the library and "Ms." defeat today's exact step, so only the rebuilt
@@ -60,13 +60,13 @@ GOLDEN = {
     'The National Library of Israel Jerusalem Ms. Heb. 577.10.06=04': (['990025438040205171'], 1, 'direct'),
     # A record reached only through its stored long form (no short variant to match).
     'Cambridge University Library, Ms. T-S 12.661': (['990051339130205171'], 1, 'direct'),
-    # Same-library records are kept (Codex round 2, HIGH 1).
+    # Same-library records are kept.
     'Library of the Hungarian Academy of Sciences, Ms. 06': (['990001004110205171', '990001261670205171'], 2, 'direct'),
     'Library of the Hungarian Academy of Sciences, Ms. 037':
         (['990001962920205171', '990000951170205171', '990001261890205171'], 3, 'direct'),
-    # The numeric check (Codex round 2, LOW 5): not "EVR II A 72, 1".
+    # The numeric check: not "EVR II A 72, 1".
     'The National Library of Russia, Ms. EVR II A 0721': (['990001442050205171'], 1, 'direct'),
-    # Authoritative library codes only (Codex rounds 3-4).
+    # Authoritative library codes only.
     'Sassoon, David Solomon, Ms. T-S K 08.026': NONE,
     'Vernadsky National Library of Ukraine, Ms. T-S K 08.026': NONE,
     'State Library of Berlin, Ms. or. qu. 0943': (['990001756390205171', '990001756460205171'], 2, 'direct'),
@@ -78,9 +78,9 @@ GOLDEN = {
     # Today's answer for the unpadded input (a stub stores the short form).
     # ... and, since the library-prefix rule's whole-input key, also the full record that stores
     # `The Bodleian Libraries, University of Oxford Arch. O.d. 8.28` (MS. Heb. d. 32/28), as the
-    # unpadded form now offers both (docs/plans/SHELFMARK_PREFIX_SCOPE_PLAN.md).
+    # unpadded form now offers both.
     'The Bodleian Libraries, University of Oxford Arch. O.d. 08.028': (['990053385720205171', '990053403010205171'], 2, 'direct'),
-    # A library prefix keeps its library (docs/plans/SHELFMARK_PREFIX_SCOPE_PLAN.md; was NONE:
+    # A library prefix keeps its library (was NONE:
     # code Gaster holds no record): the BL stub that stores `GASTER 967.3` and the full BL record
     # that stores `Gaster, Moses Collection Ms. 967.3` (Or. 10783.3), as for `GASTER 1201.17`.
     'GASTER 0967.03': (['990053535600205171', '990053541520205171'], 2, 'direct'),
@@ -225,8 +225,8 @@ def test_adversarial_catalogue_forms(mm, tables, request):
         part = cases[start:start + chunk]
         queries = list(dict.fromkeys(q for _, q, _ in part))
         everything = mm.resolve_catalog_forms(queries, limit=10 ** 9)
-        # The population is the inputs T1 did NOT answer exactly before its prefix rule
-        # (docs/plans/SHELFMARK_PREFIX_SCOPE_PLAN.md): an input that rule now answers exactly
+        # The population is the inputs T1 did NOT answer exactly before its prefix rule.
+        # An input that rule now answers exactly
         # is judged by that answer, so it cannot leave the gate and lower the floors' meaning.
         before_rule = cs.t1_exact_entries(queries, tables, mm.csv_bank, scoped=False)
         padded = [q for q in queries if cs.zs(q) != q and not before_rule[q]]

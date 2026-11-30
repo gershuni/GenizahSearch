@@ -1,6 +1,5 @@
 """shared/catalog_numbers.py: the catalogue's free-text line and column counts
-(ruling D7) and copy-date spans (ruling D18) of
-docs/plans/CATALOGUE_CRITERIA_PLAN.md."""
+and copy-date spans."""
 import json
 import re
 import sqlite3

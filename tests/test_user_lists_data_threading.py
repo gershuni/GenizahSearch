@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 92.2 D-FANOUT-01 behavioral tests for data=None kwarg on
+"""Behavioral tests for data=None kwarg on
 UserListsManager.get_list_display_color() and get_lists_by_project().
 
 6 tests covering:

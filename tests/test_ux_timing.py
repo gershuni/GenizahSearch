@@ -88,7 +88,7 @@ def test_head_html_loads_the_browser_side(measuring, monkeypatch):
     config = json.loads(re.search(r'window\.GS_UX=(\{.*?\});</script>', html).group(1))
     from shared.config import Config
     # A search may run to the website's limit before its first rows; the
-    # browser must keep its start that long (Codex 2026-10-21, P2).
+    # browser must keep its start that long.
     assert config == {'rate': 0.25, 'v': 2,
                       'wait': {'search_results': (Config.WEB_SEARCH_TIME_LIMIT + 30) * 1000}}
     assert re.search(r'src="/static/js/ux_timing\.js\?v=[0-9a-f]{10}" defer', html)
@@ -142,7 +142,7 @@ def test_every_trigger_names_a_registered_workflow():
 
 
 def test_every_quick_view_opener_marks_its_start():
-    """Codex on #423: excluded-result rows, the expanded thumbnail and tag cards
+    """Excluded-result rows, the expanded thumbnail and tag cards
     opened Quick View with no ``data-ux`` marker, so the browser recorded no start
     and those opens were never measured. Every element whose click handler calls
     open_advanced_dialog must carry ``data-ux=result_quick_view``."""
@@ -182,7 +182,7 @@ def test_ux_ignored_sends_one_call_and_never_raises(measuring):
 
 def test_a_search_turned_away_while_one_runs_tells_the_browser():
     """execute_search ignores a submit while a search runs; the browser had
-    already marked that Enter as the start (Codex 2026-10-21, P2)."""
+    already marked that Enter as the start."""
     source = (WEB / 'pages' / 'search.py').read_text(encoding='utf-8')
     execute = [node for node in ast.walk(ast.parse(source))
                if isinstance(node, ast.AsyncFunctionDef) and node.name == 'execute_search']
@@ -254,7 +254,7 @@ process.stdout.write(JSON.stringify(out));
 
 @pytest.mark.skipif(shutil.which('node') is None, reason='node is not installed')
 def test_browser_side_measures_from_the_action_the_server_is_working_on(tmp_path):
-    """Codex 2026-10-21 (two P2s): a second Enter during a search must not
+    """A second Enter during a search must not
     restart the clock, and a search slower than 60 s must still be measured."""
     harness = tmp_path / 'harness.js'
     harness.write_text(_NODE_HARNESS, encoding='utf-8')
@@ -267,7 +267,7 @@ def test_browser_side_measures_from_the_action_the_server_is_working_on(tmp_path
         # Turned away twice in a row: still the first Enter.
         [[0, 'enter', S], [4000, 'enter', S], [4001, 'ignored', S],
          [6000, 'enter', S], [6001, 'ignored', S], [8000, 'done', S]],
-        # Two extra Enters before either refusal arrives (Codex round 2).
+        # Two extra Enters before either refusal arrives.
         [[0, 'enter', S], [4000, 'enter', S], [4100, 'enter', S],
          [4200, 'ignored', S], [4300, 'ignored', S], [10000, 'done', S]],
         # A turned-away submit with nothing before it measures nothing.
@@ -275,12 +275,12 @@ def test_browser_side_measures_from_the_action_the_server_is_working_on(tmp_path
         # First rows after 70 s: kept for a search, dropped for a page turn.
         [[0, 'enter', S], [70000, 'done', S]],
         [[0, 'click', 'browse_page'], [70000, 'done', 'browse_page']],
-        # A held key: more extra Enters than the browser keeps (Codex round 3). That
+        # A held key: more extra Enters than the browser keeps. That
         # search goes unmeasured rather than timed from a later Enter; the next is timed.
         ([[0, 'enter', S]] + [[1000 + i, 'enter', S] for i in range(205)]
          + [[3000 + i, 'ignored', S] for i in range(205)]
          + [[10000, 'done', S], [12000, 'enter', S], [13000, 'done', S]]),
-        # PostHog starts after the search finished (Codex on #423): sent once it is up.
+        # PostHog starts after the search finished: sent once it is up.
         {'ph': 'late', 'steps': [[0, 'enter', S], [1000, 'done', S], [1800, 'ph_ready', S]]},
         # PostHog never starts: nothing sent, nothing thrown, the retries stop.
         {'ph': 'late', 'steps': [[0, 'enter', S], [1000, 'done', S]]},

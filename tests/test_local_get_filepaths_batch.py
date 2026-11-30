@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v7.16 BUG-6: LocalIndexer.get_filepaths() batch lookup.
+"""LocalIndexer.get_filepaths() batch lookup.
 
 Replaces N per-row get_filepath() SQLite round-trips on the UI thread (the cause
 of the ~10s LOCAL-search freeze) with ONE IN(...) query. Pure (no Qt) so it runs
@@ -67,7 +67,7 @@ def test_get_filepaths_handles_large_id_list(tmp_path):
 
 
 def test_get_folder_filepaths(tmp_path):
-    """v7.16 BUG-5: per-folder file enumeration for the folder opt-out checkbox."""
+    """Per-folder file enumeration for the folder opt-out checkbox."""
     ix = _make_indexer_with_files(tmp_path, ["a.txt", "b.txt", "c.txt"])
     try:
         folder = str(tmp_path / "lib")

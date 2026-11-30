@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Static integration guards for the FGP transcription chooser wiring (FGP-05/06/07).
+Static integration guards for the FGP transcription chooser wiring.
 
 The web (NiceGUI) and desktop (PyQt6) UI modules can't be imported in CI without
 their heavy GUI deps, so — following the project's existing static-guard pattern
@@ -79,7 +79,7 @@ class TestWebChooserWiring:
         assert "_merge_fgp_sources" in src
         assert "FGP Transcription" in src          # distinct dropdown label
         assert "folio_label" in src                # per-image rows distinguished (1r, 1v…)
-        # Round-2 contract: FGP is a full-content navigable list, never side-split
+        # FGP is a full-content navigable list, never side-split
         # onto the fragment's recto/verso (which hid rows on the non-matching page).
         assert "get_fgp_section_for_page" not in src
 
@@ -141,7 +141,7 @@ class TestDesktopChooserWiring:
         assert "'fgp_edition', 'fgp_translation', None" in src
 
     def test_initial_worker_starts_after_page_combo_repopulated(self):
-        # Codex HIGH: the initial PGP/FGP worker reads the displayed folio from the
+        # The initial PGP/FGP worker reads the displayed folio from the
         # page combo, so browse_load_page() (which repopulates that combo for the
         # new manuscript) MUST run before the worker is constructed — otherwise the
         # worker captures the previous/empty combo and resolves the wrong folio.
@@ -152,7 +152,7 @@ class TestDesktopChooserWiring:
         assert i_load < i_worker, "browse_load_page() must precede PGPSourceWorker(...)"
 
     def test_fgp_only_manuscripts_refresh_on_page_change(self):
-        # Codex HIGH: page-change refresh must NOT bail when there is no PGP
+        # Page-change refresh must NOT bail when there is no PGP
         # document — FGP-only manuscripts still need FGP re-aligned to the new
         # folio. The freezing early-return must be gone and a worker still started.
         body = _method_body(_read("genizah_app.py"), "_browse_refresh_pgp_for_page")

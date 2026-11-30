@@ -1,26 +1,25 @@
-"""Phase 89 D-10 + REVIEWS R7/R8 — static AST scanner for deleted lists-cache plumbing.
+"""Static AST scanner for deleted lists-cache plumbing.
 
 Walks web/ AND tests/ looking for re-introductions of the names deleted
-from web/state.py:AppState and web/user_lists.py:UserListsManager in
-Phase 89:
+from web/state.py:AppState and web/user_lists.py:UserListsManager:
 
-  - ``_user_lists_mgr``        (AppState field — singleton — LISTS-01)   [BROAD scope]
-  - ``_cache_entry``           (UserListsManager field — 10s TTL — LISTS-03)   [NARROW scope per R7]
-  - ``_cache_ttl``             (UserListsManager field — 10s TTL — LISTS-03)   [NARROW scope per R7]
-  - ``init_user_lists_mgr``    (AppState method — bootstrap helper) [FunctionDef + Call site per R8]
+  - ``_user_lists_mgr``        (AppState field — singleton)   [BROAD scope]
+  - ``_cache_entry``           (UserListsManager field — 10s TTL)   [NARROW scope]
+  - ``_cache_ttl``             (UserListsManager field — 10s TTL)   [NARROW scope]
+  - ``init_user_lists_mgr``    (AppState method — bootstrap helper) [FunctionDef + Call site]
 
 Catches:
   1. Attribute access:  state._user_lists_mgr, self._user_lists_mgr,
                         mgr._cache_entry, mgr._cache_ttl (NARROW: only inside
-                        web/user_lists.py + web/state.py per R7 unless qualified
+                        web/user_lists.py + web/state.py unless qualified
                         by an aliased state binding).
-                        Plus aliased state imports per Phase 88 Refinement 5
+                        Plus aliased state imports
                         (from web.state import state as s -> s._user_lists_mgr).
   2. setattr / getattr / hasattr calls: hasattr(state, '_user_lists_mgr')
                         and the corresponding setattr/getattr forms.
   3. FunctionDef nodes named ``init_user_lists_mgr`` (catches restoration
                         via class-body method definition).
-  4. Call nodes shaped `<state-alias>.init_user_lists_mgr(...)` (R8 — catches
+  4. Call nodes shaped `<state-alias>.init_user_lists_mgr(...)` (catches
                         restoration of the caller without re-adding method body,
                         and the converse where the method is restored without
                         the call).
@@ -29,25 +28,23 @@ This is the STATIC guard. The companion RUNTIME guard
 (tests/test_no_user_lists_mgr_field.py) asserts AttributeError on direct
 instance access.
 
-Per Phase 89 D-10 (Codex review of CONTEXT.md proposed scope) + R7/R8:
-  - Scan both web/ and tests/ — Phase 88 pattern.
-  - Track aliased state imports per Phase 88 Refinement 5.
+Scope:
+  - Scan both web/ and tests/.
+  - Track aliased state imports.
   - Include `self.<deleted_name>` access (not just `state.<deleted_name>`)
     because AppState has no __setattr__ guard, so the most likely
     regression form is someone re-adding `self._user_lists_mgr = ...`
     directly inside AppState.init().
-  - R7 narrow scope: `_cache_entry` / `_cache_ttl` flagged ANYWHERE inside
+  - Narrow scope: `_cache_entry` / `_cache_ttl` flagged ANYWHERE inside
     web/user_lists.py + web/state.py (the only legitimate owners), but
     OUTSIDE those two files only flagged when qualified by an aliased
     state binding — prevents future false-positives if unrelated utilities
     use these private names.
-  - R8 Call-node: also catches `state.init_user_lists_mgr()` / aliased
+  - Call-node: also catches `state.init_user_lists_mgr()` / aliased
     forms — not just FunctionDef restoration.
   - Seed traps are PARSED AST snippets (ast.parse()), not raw string
     literals — proves the scanner finds positives, not just false-
     negatives.
-
-Decision rationale: phase 89, D-10 and review items R7/R8.
 """
 import ast
 from pathlib import Path
@@ -58,14 +55,14 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCAN_DIRS = [REPO_ROOT / 'web', REPO_ROOT / 'tests']
 
-# Names deleted in Phase 89.
+# Names deleted from AppState / UserListsManager.
 # _user_lists_mgr is BROAD scope (flagged anywhere it appears qualified by
 # a state alias or `self`, or via setattr/getattr/hasattr).
 DELETED_BROAD_NAMES = frozenset({
     '_user_lists_mgr',
 })
 
-# _cache_entry + _cache_ttl are NARROW scope per R7:
+# _cache_entry + _cache_ttl are NARROW scope:
 # - Inside web/user_lists.py + web/state.py: flagged ANYWHERE (unrestricted
 #   attribute name catch). These are the only legitimate owners.
 # - Outside those files: flagged ONLY when qualified by a state alias
@@ -79,7 +76,7 @@ DELETED_NARROW_NAMES = frozenset({
 # in error messages).
 DELETED_LISTS_NAMES = DELETED_BROAD_NAMES | DELETED_NARROW_NAMES
 
-# FunctionDef name disallowed (D-10 explicit requirement — catches
+# FunctionDef name disallowed (catches
 # restoration of the bootstrap helper method even if its caller is removed).
 DELETED_FUNCTION_NAMES = frozenset({
     'init_user_lists_mgr',
@@ -87,7 +84,7 @@ DELETED_FUNCTION_NAMES = frozenset({
 
 # State bindings — extends per-file with aliased imports.
 STATE_BINDING_NAMES = frozenset({'state', 'app_state', 'self'})
-# 'self' is added for Phase 89 specifically — D-10 explicit requirement:
+# 'self' is added deliberately:
 # catch `self._user_lists_mgr = ...` inside AppState.init() restoration.
 
 # Files exempt from scanning (test scanner files themselves — they contain
@@ -98,7 +95,7 @@ EXEMPT_FILES = frozenset({
 })
 
 # Files where _cache_entry / _cache_ttl are flagged on ANY attribute access
-# (not just state-qualified). Per R7 narrow scope.
+# (not just state-qualified). Narrow scope.
 NARROW_SCOPE_OWNING_FILES = frozenset({
     'web/user_lists.py',
     'web/state.py',
@@ -107,18 +104,18 @@ NARROW_SCOPE_OWNING_FILES = frozenset({
 
 class _DeletedListsAccessVisitor(ast.NodeVisitor):
     """Visit Import/Attribute/Call/FunctionDef nodes to catch references to
-    Phase-89-deleted lists-cache plumbing.
+    deleted lists-cache plumbing.
 
-    Mirrors Phase 88's _DeletedStateAccessVisitor shape with additions:
-      1. 'self' is added to default bindings (D-10 — catches restoration
+    Mirrors the deleted-state visitor's shape with additions:
+      1. 'self' is added to default bindings (catches restoration
          inside AppState class body).
       2. FunctionDef visiting (catches `def init_user_lists_mgr(self): ...`).
-      3. hasattr() is added to the call set (Phase 88 only checked
+      3. hasattr() is added to the call set (the older scanner only checked
          setattr/getattr).
-      4. R7: `_cache_entry`/`_cache_ttl` unrestricted-attribute catch is
+      4. `_cache_entry`/`_cache_ttl` unrestricted-attribute catch is
          scoped to `is_narrow_owning_file` (only fires inside
          web/user_lists.py + web/state.py).
-      5. R8: Call-node visitor catches `<state-alias>.init_user_lists_mgr(...)`.
+      5. Call-node visitor catches `<state-alias>.init_user_lists_mgr(...)`.
     """
 
     _DEFAULT_BINDINGS = frozenset({'state', 'app_state', 'self'})
@@ -155,7 +152,7 @@ class _DeletedListsAccessVisitor(ast.NodeVisitor):
             and node.attr in DELETED_LISTS_NAMES
         ):
             self._record(node)
-        # R7 NARROW scope: unrestricted catch for _cache_entry/_cache_ttl
+        # NARROW scope: unrestricted catch for _cache_entry/_cache_ttl
         # ONLY inside web/user_lists.py + web/state.py.
         elif (
             self.is_narrow_owning_file
@@ -183,7 +180,7 @@ class _DeletedListsAccessVisitor(ast.NodeVisitor):
                     and arg1.value in DELETED_LISTS_NAMES
                 ):
                     self._record(node)
-        # R8: <state-alias>.init_user_lists_mgr(...) call site.
+        # <state-alias>.init_user_lists_mgr(...) call site.
         if isinstance(node.func, ast.Attribute):
             if node.func.attr in DELETED_FUNCTION_NAMES:
                 inner = node.func.value
@@ -196,7 +193,7 @@ class _DeletedListsAccessVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_FunctionDef(self, node: ast.FunctionDef):
-        # D-10 explicit: catch `def init_user_lists_mgr(self): ...` restoration.
+        # Catch `def init_user_lists_mgr(self): ...` restoration.
         if node.name in DELETED_FUNCTION_NAMES:
             self._record(node)
         self.generic_visit(node)
@@ -224,7 +221,7 @@ def _scan_file(path: Path, source: str) -> list[tuple[int, str]]:
 
 
 def test_scanner_detects_synthetic_attribute_access():
-    """Seed trap: 4+ deliberately-bad patterns (parsed as AST snippets per D-10).
+    """Seed trap: 4+ deliberately-bad patterns (parsed as AST snippets).
 
     Synthetic source is parsed as if it were inside `web/user_lists.py`
     (is_narrow_owning_file=True) so the cache-field attribute violations fire.
@@ -254,7 +251,7 @@ def test_scanner_detects_synthetic_attribute_access():
 def test_scanner_catches_setattr_getattr_hasattr():
     """Seed trap: setattr/getattr/hasattr against deleted names must be caught.
 
-    Phase 88's scanner caught setattr/getattr; Phase 89 D-10 extends with
+    The older scanner caught setattr/getattr; this one extends with
     hasattr because tests/test_no_appstate_export_fields.py used hasattr
     for runtime assertions — a regression PR might use the same form.
     """
@@ -278,7 +275,7 @@ def test_scanner_catches_setattr_getattr_hasattr():
 
 def test_scanner_catches_init_user_lists_mgr_functiondef():
     """Seed trap: a re-introduction of `def init_user_lists_mgr(self): ...`
-    as a method definition must be caught (D-10 explicit requirement).
+    as a method definition must be caught.
 
     Catches the regression form where someone restores the method but
     the call-site at web/main.py:1508 stays absent — pure code-revival
@@ -303,7 +300,7 @@ def test_scanner_catches_init_user_lists_mgr_functiondef():
 
 
 def test_scanner_catches_init_user_lists_mgr_call_site():
-    """R8 seed trap: a re-introduction of `state.init_user_lists_mgr()` as
+    """Seed trap: a re-introduction of `state.init_user_lists_mgr()` as
     a call site must be caught — catches the converse regression where the
     method is restored without the FunctionDef (e.g., monkeypatched in)
     OR where the call is restored without the method (immediate AttributeError
@@ -329,7 +326,7 @@ def test_scanner_catches_init_user_lists_mgr_call_site():
 
 
 def test_scanner_narrow_scope_for_cache_entry_outside_owning_files():
-    """R7 narrow scope: `_cache_entry`/`_cache_ttl` ONLY fire on unrestricted
+    """Narrow scope: `_cache_entry`/`_cache_ttl` ONLY fire on unrestricted
     attribute access inside web/user_lists.py + web/state.py.
 
     Outside those two files, an unrelated `mgr._cache_entry = ...` (where
@@ -358,13 +355,13 @@ def test_scanner_narrow_scope_for_cache_entry_outside_owning_files():
     # `self._cache_entry` IS flagged in the unrelated class body because
     # 'self' is in _DEFAULT_BINDINGS. This is acceptable — `self` as a
     # binding suggests this code might be inside an AppState/UserListsManager
-    # subclass anyway. The R7 narrow scope is specifically about non-state
+    # subclass anyway. The narrow scope is specifically about non-state
     # bindings (`mgr.<>`).
     non_self_violations = [
         v for v in outside_visitor.violations if 'self.' not in v[1]
     ]
     assert non_self_violations == [], (
-        f"R7 narrow scope violated: outside the owning files, `mgr._cache_entry` "
+        f"Narrow scope violated: outside the owning files, `mgr._cache_entry` "
         f"should NOT be flagged (only flagged via self.<> or state-alias.<>): "
         f"{non_self_violations}"
     )
@@ -373,14 +370,14 @@ def test_scanner_narrow_scope_for_cache_entry_outside_owning_files():
     inside_visitor = _DeletedListsAccessVisitor(synthetic_unrelated, is_narrow_owning_file=True)
     inside_visitor.visit(tree)
     assert len(inside_visitor.violations) >= 2, (
-        f"R7 narrow-scope failure: inside web/user_lists.py + web/state.py, "
+        f"Narrow-scope failure: inside web/user_lists.py + web/state.py, "
         f"`mgr._cache_entry` and `mgr._cache_ttl` MUST be flagged, got: "
         f"{inside_visitor.violations}"
     )
 
 
 def test_exempt_files_are_skipped_in_production_scan():
-    """R7 EXEMPT_FILES exemption-verification.
+    """EXEMPT_FILES exemption-verification.
 
     The production scan iterates `SCAN_DIRS` and skips paths in EXEMPT_FILES.
     This test (a) asserts EXEMPT_FILES contains the two scanner-companion
@@ -421,7 +418,7 @@ def test_exempt_files_are_skipped_in_production_scan():
 
     for exempt in EXEMPT_FILES:
         assert exempt not in call_log, (
-            f"R7 exemption failure: {exempt} was scanned despite EXEMPT_FILES "
+            f"Exemption failure: {exempt} was scanned despite EXEMPT_FILES "
             f"membership. Call log: {[c for c in call_log if 'test_no_' in c]}"
         )
 
@@ -448,10 +445,9 @@ def test_scanner_ignores_strings_and_comments():
 
 def test_no_deleted_lists_references_in_web_and_tests():
     """Production guard: no Python file under web/ or tests/ references any
-    of the Phase-89-deleted names via the forms enumerated in D-10/R7/R8.
+    of the deleted names via the forms enumerated above.
 
-    This is the permanent CI lint. If it fails after a future PR has shipped
-    Phase 89, that PR is restoring deleted plumbing.
+    This is the permanent CI lint. If it fails, a PR is restoring deleted plumbing.
     """
     violations = []
     for scan_dir in SCAN_DIRS:

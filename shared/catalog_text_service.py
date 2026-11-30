@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Read-only search of the catalogue text sidecar (``catalog_data/catalog_text.db``).
 
-Plan: docs/plans/CATALOGUE_TEXT_SEARCH_PLAN.md (§4.3, §4.5). scripts/build_catalog_text_sidecar.py
+scripts/build_catalog_text_sidecar.py
 builds the file and scripts/verify_catalog_text_sidecar.py gates it. This module only reads it.
 
 Fail-closed, like shared/arabic_service.py. The service is READY only when the file is where a
@@ -14,16 +14,16 @@ empty result. ``is_available()`` is readiness AND the ``CATALOG_TEXT_SEARCH_ENAB
 (default OFF until the file is on the server, decision 0004). Nothing here raises into a page.
 ``PRAGMA quick_check`` is the gate's job, not startup's: on a 700 MB file it costs seconds.
 
-A search answers one hit per manuscript, ranked (plan §4.3, owner D3):
+A search answers one hit per manuscript, ranked:
 
 1. manuscripts found by the words as typed come before those found only through a Hebrew prefix
    (כתובה before הכתובה), and, with ``near_spellings``, those before the ones found only through a
-   near spelling (כתבה, saadya; plan §4.7, ``shared/near_spellings.py``);
+   near spelling (כתבה, saadya; ``shared/near_spellings.py``);
 2. within each group, by the manuscript's best record: FTS5 bm25, with a title worth more than a
    description and a description more than a full catalogue entry (``COLUMN_WEIGHTS``), and an
    automatic translation worth less than an original (``AUTOMATIC_FACTOR``).
 
-``include_translations=False`` leaves the automatic translations out (D2's switch). The count is
+``include_translations=False`` leaves the automatic translations out. The count is
 exact: every matching manuscript is ranked, and ``limit`` only bounds what is returned.
 
 A near spelling counts only when the file holds it: each candidate is looked up in the FTS5
@@ -77,7 +77,7 @@ MATCHES_LIMIT = 30
 MAX_NEAR_WORDS = 4
 #: Words whose near spellings in the file are remembered (small tuples, not the candidates).
 NEAR_CACHE_SIZE = 2048
-#: The inputs whose drift is reported at startup (plan §4.6): this file's ``meta`` key and a label.
+#: The inputs whose drift is reported at startup: this file's ``meta`` key and a label.
 #: PGP's schema version rarely changes with a refresh, its upstream commit always does.
 DRIFT_KEYS = (
     ("input_fjms_version", "FJMS sidecar version"),
@@ -88,7 +88,7 @@ DRIFT_KEYS = (
 def catalog_text_enabled(default: bool = False) -> bool:
     """The ``CATALOG_TEXT_SEARCH_ENABLED`` flag, read on every call. Unset, it is *default*:
     OFF for the website (decision 0004: the file goes up before the flag), ON for the desktop
-    app, whose installer carries the file (plan D5; desktop/catalog_search.py)."""
+    app, whose installer carries the file (desktop/catalog_search.py)."""
     value = os.environ.get("CATALOG_TEXT_SEARCH_ENABLED")
     if value is None:
         return default
@@ -524,7 +524,7 @@ def installed_inputs() -> dict[str, Optional[str]]:
 
 def open_and_check() -> CatalogTextService:
     """Open the process-wide service and log why it is not served, or how its inputs drifted from
-    the installed sidecars (plan §4.6). For a startup hook, off the event loop. Never raises."""
+    the installed sidecars. For a startup hook, off the event loop. Never raises."""
     service = get_catalog_text_service()
     if not service.is_ready():
         logger.warning("Catalogue text search not served: %s", service.unavailable_reason)

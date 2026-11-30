@@ -1,10 +1,10 @@
-"""Phase 98 Plan 04 — integration tests for puzzle NLI breaker wiring.
+"""Integration tests for puzzle NLI breaker wiring.
 
-Covers D-19 (shared/puzzle_image_service.py::_fetch_iiif_image),
-D-20 (shared/puzzle_image_service.py::_fetch_direct_url host-conditional),
-D-21 (web/pages/puzzle.py::_resolve_folios NLI manifest fetch).
+Covers shared/puzzle_image_service.py::_fetch_iiif_image,
+shared/puzzle_image_service.py::_fetch_direct_url (host-conditional),
+web/pages/puzzle.py::_resolve_folios (NLI manifest fetch).
 
-The autouse fixture from tests/conftest.py (Plan 02 Wave 2) resets breaker state
+The autouse fixture from tests/conftest.py resets breaker state
 before AND after each test, so module-level state in shared.nli_circuit_breaker
 does not bleed between tests.
 """
@@ -37,10 +37,10 @@ def _make_puzzle_service(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# D-19: _fetch_iiif_image — unconditional NLI guard
+# _fetch_iiif_image — unconditional NLI guard
 # ---------------------------------------------------------------------------
 class TestFetchIiifImageBreakerGuard:
-    """D-19: _fetch_iiif_image always targets NLI; unconditional breaker guard."""
+    """_fetch_iiif_image always targets NLI; unconditional breaker guard."""
 
     def test_short_circuits_when_breaker_open(self, tmp_path):
         svc = _make_puzzle_service(tmp_path)
@@ -59,7 +59,7 @@ class TestFetchIiifImageBreakerGuard:
             result = svc._fetch_iiif_image('12345', 600)
 
         assert result is None
-        assert get_calls['n'] == 0, 'D-19 violation: requests.get called while breaker open'
+        assert get_calls['n'] == 0, 'violation: requests.get called while breaker open'
 
     def test_success_resets_breaker_counter(self, tmp_path):
         svc = _make_puzzle_service(tmp_path)
@@ -75,7 +75,7 @@ class TestFetchIiifImageBreakerGuard:
 
         assert result == b'x' * 500
         snap = br._state_snapshot()
-        assert snap['consecutive_failures'] == 0, 'D-08: success should reset counter'
+        assert snap['consecutive_failures'] == 0, 'success should reset counter'
 
     def test_timeout_records_typed_failure(self, tmp_path):
         svc = _make_puzzle_service(tmp_path)
@@ -143,15 +143,15 @@ class TestFetchIiifImageBreakerGuard:
 
         timeout = captured['kwargs'].get('timeout')
         assert timeout == (br.NLI_CONNECT_TIMEOUT, br.NLI_IMAGE_READ_TIMEOUT), (
-            f'D-19 violation: timeout is {timeout!r}, expected the env-driven tuple'
+            f'violation: timeout is {timeout!r}, expected the env-driven tuple'
         )
 
 
 # ---------------------------------------------------------------------------
-# D-20: _fetch_direct_url — host-conditional breaker scoping
+# _fetch_direct_url — host-conditional breaker scoping
 # ---------------------------------------------------------------------------
 class TestFetchDirectUrlHostConditional:
-    """D-20: _fetch_direct_url breaker scoping by host. The critical invariant:
+    """_fetch_direct_url breaker scoping by host. The critical invariant:
     Cambridge/Manchester/Oxford failures must NOT trip the NLI breaker.
     """
 
@@ -193,7 +193,7 @@ class TestFetchDirectUrlHostConditional:
     def test_cambridge_host_unaffected_by_breaker(self, tmp_path):
         """Non-NLI hosts proceed even when the NLI breaker is open.
 
-        This is the CORE D-20 invariant: a Cambridge failure must NOT cause the
+        This is the CORE invariant: a Cambridge failure must NOT cause the
         NLI breaker to short-circuit a subsequent Cambridge request.
         """
         svc = _make_puzzle_service(tmp_path)
@@ -274,9 +274,9 @@ class TestFetchDirectUrlHostConditional:
         assert snap['consecutive_failures'] == 1, 'NLI host timeout should trip breaker'
 
     def test_cambridge_host_does_NOT_record_failure_on_timeout(self, tmp_path):
-        """CRITICAL D-20 invariant: Cambridge failures must NOT touch the NLI breaker.
+        """CRITICAL invariant: Cambridge failures must NOT touch the NLI breaker.
 
-        This is the test that pins the host-conditional scope of D-20. If this test
+        This is the test that pins the host-conditional scope. If this test
         fails, a Cambridge outage would incorrectly degrade the user experience for
         NLI manuscripts (and vice-versa).
         """
@@ -339,11 +339,11 @@ class TestFetchDirectUrlHostConditional:
 
         timeout = captured['kwargs'].get('timeout')
         assert timeout == (br.NLI_CONNECT_TIMEOUT, br.NLI_IMAGE_READ_TIMEOUT), (
-            f'D-20 NLI host violation: timeout is {timeout!r}, expected env tuple'
+            f'NLI host violation: timeout is {timeout!r}, expected env tuple'
         )
 
     def test_malformed_url_does_NOT_trip_breaker(self, tmp_path):
-        """T-98-04-05 mitigation: urlparse on malformed URL yields empty netloc,
+        """Urlparse on malformed URL yields empty netloc,
         which is NOT in the NLI hosts tuple, so the breaker is skipped."""
         svc = _make_puzzle_service(tmp_path)
         captured = {'kwargs': None}
@@ -363,10 +363,10 @@ class TestFetchDirectUrlHostConditional:
 
 
 # ---------------------------------------------------------------------------
-# Static source audits — pin the D-19, D-20, D-21 wiring at the source level.
+# Static source audits — pin the wiring at the source level.
 # ---------------------------------------------------------------------------
 class TestStaticSourceAudits:
-    """Source-level invariants for D-19, D-20, D-21."""
+    """Source-level invariants for the breaker wiring."""
 
     def _read(self, path):
         return pathlib.Path(path).read_text(encoding='utf-8')
@@ -376,10 +376,10 @@ class TestStaticSourceAudits:
         assert 'from shared.nli_circuit_breaker import' in src
 
     def test_puzzle_service_no_timeout_30_in_nli_method(self):
-        """D-19: _fetch_iiif_image must NOT use hardcoded timeout=30 IN CODE.
+        """_fetch_iiif_image must NOT use hardcoded timeout=30 IN CODE.
 
         Substring 'timeout=30' may appear in DOCSTRING / COMMENT text (e.g. the
-        D-19 docstring itself says 'replaces hard-coded 30s'). The invariant is
+        its docstring itself says 'replaces hard-coded 30s'). The invariant is
         about the actual call-site code form: `timeout=30` followed by `)`, `,`,
         or whitespace (NOT followed by `.0` or a digit, which would be a
         different timeout value entirely). Regex catches the precise form.
@@ -395,15 +395,15 @@ class TestStaticSourceAudits:
         bad = re.compile(r'timeout=30(?![\d.])')
         matches = bad.findall(body)
         assert not matches, (
-            f'D-19 violation: _fetch_iiif_image still has hardcoded timeout=30 in code; '
+            f'violation: _fetch_iiif_image still has hardcoded timeout=30 in code; '
             f'matches: {matches}'
         )
         assert 'timeout=(NLI_CONNECT_TIMEOUT, NLI_IMAGE_READ_TIMEOUT)' in body, (
-            'D-19 violation: _fetch_iiif_image missing env-driven timeout tuple'
+            'violation: _fetch_iiif_image missing env-driven timeout tuple'
         )
 
     def test_puzzle_service_timeout_30_only_for_non_nli(self):
-        """D-20: timeout=30 (in code form) may remain ONLY once — the non-NLI
+        """timeout=30 (in code form) may remain ONLY once — the non-NLI
         branch of _fetch_direct_url's ternary fallback. Substring mentions in
         docstrings or comments do not count.
         """
@@ -417,12 +417,12 @@ class TestStaticSourceAudits:
         )
 
     def test_puzzle_service_is_nli_host_present(self):
-        """D-20: _fetch_direct_url uses is_nli_host computation."""
+        """_fetch_direct_url uses is_nli_host computation."""
         src = self._read('shared/puzzle_image_service.py')
-        assert 'is_nli_host' in src, 'D-20: is_nli_host scoping variable missing'
+        assert 'is_nli_host' in src, 'is_nli_host scoping variable missing'
 
     def test_puzzle_service_nli_host_tuple_listed(self):
-        """D-20: both iiif.nli.org.il and rosetta.nli.org.il are in the host tuple."""
+        """Both iiif.nli.org.il and rosetta.nli.org.il are in the host tuple."""
         src = self._read('shared/puzzle_image_service.py')
         assert 'iiif.nli.org.il' in src
         assert 'rosetta.nli.org.il' in src
@@ -440,17 +440,14 @@ class TestStaticSourceAudits:
         assert 'from shared.nli_circuit_breaker import' in src
 
     def test_puzzle_page_no_int_timeout_15_for_http(self):
-        """D-21: web/pages/puzzle.py NLI manifest fetch no longer uses timeout=15.
+        """web/pages/puzzle.py NLI manifest fetch no longer uses timeout=15.
 
         NOTE: There are unrelated `timeout=15.0` calls in `ui.run_javascript(...)`
-        for client-side JS execution (NiceGUI-internal, NOT HTTP). The D-21 target
+        for client-side JS execution (NiceGUI-internal, NOT HTTP). The target
         was the bare-int `timeout=15` on the NLI manifest HTTP request. We assert
         on the precise terminator forms that occurred at the original call site:
         `timeout=15)` or `timeout=15,` or `timeout=15\\n` — i.e. int-15 followed
         by close-paren, comma, or whitespace, NOT by a decimal point.
-
-        See SUMMARY.md `Deviations` for the Rule 1 deviation note explaining why
-        the plan's literal substring test was tightened here.
         """
         src = self._read('web/pages/puzzle.py')
         # Substring 'timeout=15' is followed by '.' in 'timeout=15.0' (JS call,
@@ -463,30 +460,30 @@ class TestStaticSourceAudits:
         for pat in bad_patterns:
             matches = pat.findall(src)
             assert not matches, (
-                f'D-21 violation: pattern {pat.pattern!r} still present in web/pages/puzzle.py'
+                f'violation: pattern {pat.pattern!r} still present in web/pages/puzzle.py'
             )
 
     def test_puzzle_page_uses_iiif_read_timeout(self):
-        """D-21: web/pages/puzzle.py manifest fetch uses NLI_IIIF_READ_TIMEOUT (JSON, not image)."""
+        """web/pages/puzzle.py manifest fetch uses NLI_IIIF_READ_TIMEOUT (JSON, not image)."""
         src = self._read('web/pages/puzzle.py')
         assert 'NLI_IIIF_READ_TIMEOUT' in src
         # Coarse heuristic: the timeout tuple form
         assert 'timeout=(NLI_CONNECT_TIMEOUT, NLI_IIIF_READ_TIMEOUT)' in src
 
     def test_puzzle_page_resolve_folios_records_success(self):
-        """D-21: the NLI manifest success path records via the breaker."""
+        """The NLI manifest success path records via the breaker."""
         src = self._read('web/pages/puzzle.py')
         assert "_nli_record_success(path='puzzle_resolve_folios')" in src
 
     def test_puzzle_page_resolve_folios_records_failures(self):
-        """D-21: typed failures (timeout/connection_error/5xx/429) all wired."""
+        """Typed failures (timeout/connection_error/5xx/429) all wired."""
         src = self._read('web/pages/puzzle.py')
         for failure_type in ('timeout', 'connection_error', '5xx', '429'):
             needle = f"_nli_record_failure(failure_type='{failure_type}', path='puzzle_resolve_folios')"
-            assert needle in src, f'D-21 missing failure-type wiring: {failure_type}'
+            assert needle in src, f'missing failure-type wiring: {failure_type}'
 
     def test_three_puzzle_call_sites_have_breaker_check(self):
-        """D-13: each of the 3 puzzle call sites checks is_open()."""
+        """Each of the 3 puzzle call sites checks is_open()."""
         svc_src = self._read('shared/puzzle_image_service.py')
         page_src = self._read('web/pages/puzzle.py')
         assert svc_src.count('_nli_circuit_is_open()') >= 2, (

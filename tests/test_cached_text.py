@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 R-03: zstd cached_text compression/decompression round-trip tests."""
+"""Zstd cached_text compression/decompression round-trip tests."""
 from __future__ import annotations
 
 

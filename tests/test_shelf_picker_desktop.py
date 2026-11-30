@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The desktop "Pick from the shelf" (shelf tree picker PR 3): the dialog
+"""The desktop "Pick from the shelf": the dialog
 (desktop/widgets/shelfmark_tree_picker.py) and its hosts in genizah_app.py and the Go to box.
 
 On the fixture tree of tests/shelfmark_tree_fixture.py, the lessons the web picker's render smoke
@@ -9,13 +9,13 @@ column above their volume; a slower, older filter or click never replaces a newe
 its box while its list is drawn again; two filters typed together both draw; the keyboard opens a
 level and picks; library names wrap, never cut; Hebrew names in Hebrew; 3, 2 or 1 shelfmark columns.
 
-The call sites (handoff "Every host PR"): a pick reaches browse_load through the path a typed system
+The call sites: a pick reaches browse_load through the path a typed system
 number takes in Go to; Go to's own button does the same; the flag on and the file missing hide the
 button and the place on the shelf; LOCAL ids never get a place; previous / next and page crossing
 follow the Oxford Part, then the shelf, then the file order.
 
 The language is pinned and the four profile variables point at scratch folders: the developer's
-desktop profile (Hebrew on the owner's machine) is never read.
+desktop profile (Hebrew on a developer's machine) is never read.
 """
 from __future__ import annotations
 
@@ -193,7 +193,7 @@ def test_a_known_shelfmark_is_found_from_a_column_above_its_volume(svc):
         dialog.set_filter(column.key, "2.4")
         assert _wait(lambda: _settled(dialog) and any("leaf" in r for r in column.rows))
         row = next(i for i, r in enumerate(column.rows) if "leaf" in r and r["leaf"].sys_id == SYS["as2"][3])
-        _click_row(column, row)                                # a click chooses it (DX21) ...
+        _click_row(column, row)                                # a click chooses it ...
         assert dialog.selection() is None and dialog._chosen_leaf.sys_id == SYS["as2"][3]
         dialog.act_button.click()                              # ... the button takes it
         assert dialog.selection()["sys_id"] == SYS["as2"][3]
@@ -258,7 +258,7 @@ def test_the_last_click_wins_over_a_slower_earlier_one(svc, monkeypatch):
 
 
 def test_a_row_drawn_before_a_newer_click_keeps_its_own_path(svc, monkeypatch):
-    # Codex pre-flight: a row still on screen from library A, clicked after library B, opens A's level.
+    # A row still on screen from library A, clicked after library B, opens A's level.
     real = picker.load_view
 
     def slow(service, path, *rest):
@@ -279,7 +279,7 @@ def test_a_row_drawn_before_a_newer_click_keeps_its_own_path(svc, monkeypatch):
 
 
 def test_a_double_click_is_one_click_and_a_later_click_still_counts(svc):
-    # Codex pre-flight: the second press of a double click lands on the list its first click has
+    # The second press of a double click lands on the list its first click has
     # drawn meanwhile; it must open nothing there. A distinct later click is not dropped.
     dialog = _open(svc)
     try:
@@ -335,7 +335,7 @@ def test_two_filters_typed_together_both_draw_their_lists(svc):
 
 
 def test_a_filter_typed_just_before_a_click_is_kept(svc):
-    # Codex pre-flight: the text is the list's filter at once; only its load waits for the pause.
+    # The text is the list's filter at once; only its load waits for the pause.
     dialog = _open(svc, start="lib:1")
     try:
         column = next(c for c in _columns(dialog) if c.key == "n:lib:1")
@@ -359,7 +359,7 @@ def test_the_keyboard_opens_a_level_and_picks(svc):
         grid = dialog.leaf_panel.grid
         assert dialog.focusWidget() is grid
         grid.setCurrentRow(1)
-        QTest.keyClick(grid, Qt.Key.Key_Space)                 # Space chooses (DX21) ...
+        QTest.keyClick(grid, Qt.Key.Key_Space)                 # Space chooses ...
         assert dialog.selection() is None and dialog._chosen_leaf.sys_id == SYS["stras"][1]
         QTest.keyClick(grid, Qt.Key.Key_Return)                # ... Enter is the button
         assert dialog.selection()["sys_id"] == SYS["stras"][1]
@@ -513,7 +513,7 @@ class _Host:
                "_browse_rd_base_ids", "_browse_rd_images_drawn", "_shelf_library_code",
                "_shelf_title", "_shelf_page_count", "_shelf_page_texts", "_shelf_choice_limit", "_shelf_open_actions", "_shelf_picker_options",
                "_shelf_outcome", "_shelf_add_to_list", "_shelf_add_to_puzzle",
-               # navigate_manuscript asks it since the Browse prefetch (#98): None here, as the
+               # navigate_manuscript asks it since the Browse prefetch: None here, as the
                # stand-in meta_mgr has no enriched_recently.
                "_browse_fresh_meta")
 
@@ -958,7 +958,7 @@ def _long_column_scrolled_to_row_250(dialog):
     def wrapped():
         return table.rowHeight(0) > table.fontMetrics().height() + picker._RowDelegate.PAD
 
-    # Waits for the outcome, not fixed sleeps: on a slow runner (public CI, Ubuntu, 2026-11-22)
+    # Waits for the outcome, not fixed sleeps: on a slow runner (public CI, Ubuntu)
     # the rows' timer fired in the last pass of a 0.3 s sleep, and the scroll back to the
     # chosen row, posted for the next turn, had not run yet when the test looked.
     assert _wait(chosen_in_sight, timeout=5)
@@ -991,7 +991,7 @@ def test_the_chosen_row_stays_in_sight_when_the_rows_are_measured_again(svc):
 def test_the_chosen_row_comes_back_also_when_the_scroll_range_is_taken_in_after_the_scroll_back(svc, monkeypatch):
     # Linux's order, on every platform. The table takes the rows' new heights into its scroll range
     # in a timer of its own; on Linux Qt runs the picker's posted scroll back before that timer
-    # (public CI, 2026-11-22), so the scroll back meets the old range and the list stays where it
+    # (public CI), so the scroll back meets the old range and the list stays where it
     # was. Here the scroll back runs at once, before the range: its change must bring the row back.
     dialog = _open(svc)
     try:

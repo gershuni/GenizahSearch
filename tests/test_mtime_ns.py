@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 Wave B — D-NEW-8 mtime_ns incremental cache tests.
+"""mtime_ns incremental cache tests.
 
 Tests:
 - test_cache_hit_uses_mtime_ns: mtime_ns change forces re-extraction (no longer
   a cache hit after os.utime(path, ns=(atime_ns, mtime_ns+1))).
 - test_legacy_null_mtime_ns_forces_remiss: processed_files row with mtime_ns=NULL
-  (Phase 95 legacy) is NOT treated as a cache hit; forced re-extraction occurs and
+  (legacy) is NOT treated as a cache hit; forced re-extraction occurs and
   mtime_ns is populated after the scan.
 """
 from __future__ import annotations
@@ -29,7 +29,7 @@ def _make_indexer(tmp_path):
 
 
 def test_cache_hit_uses_mtime_ns(tmp_path):
-    """D-NEW-8: changing mtime by 1 nanosecond forces re-extraction (not a cache hit).
+    """Changing mtime by 1 nanosecond forces re-extraction (not a cache hit).
 
     This tests that the cache-hit check uses st_mtime_ns (integer) instead of
     the old float mtime with 0.01s tolerance. At sub-microsecond precision
@@ -80,11 +80,11 @@ def test_cache_hit_uses_mtime_ns(tmp_path):
     stat_after = os.stat(fpath)
     # Verify the filesystem actually recorded a different mtime_ns.
     # If the filesystem cannot represent the new value (e.g. FAT32 with 2s resolution),
-    # the test skips — we can only test the D-NEW-8 logic on a capable filesystem.
+    # the test skips — we can only test this logic on a capable filesystem.
     if stat_after.st_mtime_ns == stat_before.st_mtime_ns:
         pytest.skip(
             "Filesystem cannot represent sub-second mtime precision — "
-            "D-NEW-8 mtime_ns test requires NTFS/ext4/APFS"
+            "mtime_ns test requires NTFS/ext4/APFS"
         )
 
     # Third scan — mtime_ns changed, so the file must be re-extracted
@@ -121,15 +121,15 @@ def test_cache_hit_uses_mtime_ns(tmp_path):
 
 
 def test_legacy_null_mtime_ns_forces_remiss(tmp_path):
-    """D-NEW-8: processed_files row with mtime_ns=NULL (Phase 95 legacy) forces cache miss.
+    """processed_files row with mtime_ns=NULL (legacy) forces cache miss.
 
-    Phase 95 rows have mtime_ns=NULL. On first Phase 97 scan, those rows must
+    Legacy rows have mtime_ns=NULL. On the first scan, those rows must
     NOT be treated as cache hits — the NULL means we have no nanosecond baseline.
     The scan should re-extract and populate mtime_ns.
 
     Flow:
     1. Create a .txt file and first-scan it (establishes committed row).
-    2. Manually NULL-out the mtime_ns in processed_files (simulating Phase 95 legacy row).
+    2. Manually NULL-out the mtime_ns in processed_files (simulating a legacy row).
     3. Second scan -> file must NOT be skipped (NULL != current mtime_ns).
     4. Verify mtime_ns is now populated after the scan.
     """
@@ -148,8 +148,8 @@ def test_legacy_null_mtime_ns_forces_remiss(tmp_path):
 
     assert result1["indexed"] >= 1, f"Expected at least 1 indexed on first scan, got {result1}"
 
-    # Simulate Phase 95 legacy: NULL out mtime_ns (the column exists from the
-    # Wave A 1->2 migration, but Phase 95 runs never populated it).
+    # Simulate a legacy row: NULL out mtime_ns (the column exists from the
+    # 1->2 migration, but older runs never populated it).
     conn = sqlite3.connect(db_path)
     conn.execute(
         "UPDATE processed_files SET mtime_ns = NULL WHERE filepath LIKE ?",
@@ -192,6 +192,6 @@ def test_legacy_null_mtime_ns_forces_remiss(tmp_path):
     conn.close()
     assert row is not None, "processed_files row not found after second scan"
     assert row[0] is not None, (
-        "mtime_ns should be populated after Phase 97 scan fills in the legacy NULL"
+        "mtime_ns should be populated after the scan fills in the legacy NULL"
     )
     assert isinstance(row[0], int), f"mtime_ns should be an integer, got {type(row[0])}"

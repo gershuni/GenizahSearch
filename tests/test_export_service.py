@@ -242,9 +242,9 @@ class TestExportService:
     def mock_meta_mgr(self):
         """Create a mock MetadataManager.
 
-        Phase 94 Wave 3: also configures ``get_library_for_id`` because the
-        restructured ``export_search_results_excel`` calls it to resolve the
-        English-only Library column (D-04 / Shared Pattern F).
+        Also configures ``get_library_for_id`` because the
+        ``export_search_results_excel`` calls it to resolve the
+        English-only Library column.
         """
         mgr = MagicMock()
         mgr.get_meta_for_id.return_value = ("T-S 12.345", "Test Title")
@@ -327,7 +327,7 @@ class TestExportService:
     def test_export_search_results_excel(self, export_service, sample_search_results):
         """Should export search results to valid Excel file.
 
-        Phase 94 Wave 3 unified layout: cols are
+        Unified layout: cols are
         [System ID, Library, Shelfmark, Title, Image/Page, Source, Snippet,
          Full Text, Has PGP, Is Printed, Domains, Image URL].
         """
@@ -342,11 +342,10 @@ class TestExportService:
         # Verify Excel content
         stream = io.BytesIO(content)
         wb = openpyxl.load_workbook(stream)
-        # Default-active sheet is "Search Results" per D-03 (renamed from
-        # "Genizah Results" in smoke verification round 2 on 2026-05-21).
+        # Default-active sheet is "Search Results".
         ws = wb['Search Results']
 
-        # Check headers (unified 12-column order per D-01).
+        # Check headers (unified 12-column order).
         assert ws.cell(row=1, column=1).value == "System ID"
         assert ws.cell(row=1, column=3).value == "Shelfmark"
         # Check data row — Shelfmark is now column 3.
@@ -375,13 +374,13 @@ class TestExportService:
         content, _filename = export_service.export_search_results_excel(compact_results, "query")
 
         wb = openpyxl.load_workbook(io.BytesIO(content))
-        # Phase 94 Wave 3: Full Text column moved from 7 to 8 in unified layout.
+        # Full Text is column 8 in the unified layout.
         ws = wb['Search Results']
         assert ws.cell(row=2, column=8).value == "Rehydrated full text"
         searcher.get_full_text_by_id.assert_called_once_with('uid-1')
 
     def test_excel_export_rehydrates_display_from_production_uid(self, export_service):
-        """SEED-002 fixup: production text-search rows have uid='IE..._P..._FL...'
+        """Production text-search rows have uid='IE..._P..._FL...'
         with NO sys_id digits. After compaction the resolver must use the
         top-level ``sys_id`` field (synthesized by the compactor from
         display.id / raw_header) to look up shelfmark/title via meta_mgr."""
@@ -401,7 +400,7 @@ class TestExportService:
         content, _filename = export_service.export_search_results_excel(compact_results, "query")
 
         wb = openpyxl.load_workbook(io.BytesIO(content))
-        # Phase 94 Wave 3 unified layout: col 1 = System ID, 3 = Shelfmark, 4 = Title.
+        # Unified layout: col 1 = System ID, 3 = Shelfmark, 4 = Title.
         ws = wb['Search Results']
         assert ws.cell(row=2, column=1).value == '99001234567890'
         assert ws.cell(row=2, column=3).value == 'T-S 12.345'
@@ -410,13 +409,13 @@ class TestExportService:
         export_service.meta_mgr.get_meta_for_id.assert_any_call('99001234567890')
 
     def test_excel_export_id_prefix_fallback_when_meta_empty(self, export_service):
-        """SEED-002 fixup: when the sys_id resolves but meta_mgr returns an
+        """When the sys_id resolves but meta_mgr returns an
         EMPTY shelfmark (rare -- typically a synthetic row whose
         libraries.csv entry got mangled, OR a csv_bank entry written with
         empty shelfmark), the shelfmark falls back to ``ID: {sys_id}``.
-        Mirrors MetadataManager.get_display_data at genizah_core.py:4925
+        Mirrors MetadataManager.get_display_data
         (``shelf or f'ID: {sys_id}'``), restoring JSON byte-equivalence
-        with the legacy path (Codex Issue 4)."""
+        with the legacy path."""
         # NOTE: meta_mgr.get_meta_for_id returns ('Unknown', '') for missing
         # ids in production (genizah_core.py:3473-3505). 'Unknown' is truthy,
         # so it passes through verbatim. The ID: fallback fires only when
@@ -435,13 +434,13 @@ class TestExportService:
         content, _filename = export_service.export_search_results_excel(compact_results, "q")
 
         wb = openpyxl.load_workbook(io.BytesIO(content))
-        # Phase 94 Wave 3 unified layout: Shelfmark is column 3.
+        # Unified layout: Shelfmark is column 3.
         ws = wb['Search Results']
         # Shelfmark cell shows the "ID: ..." fallback (matches get_display_data).
         assert ws.cell(row=2, column=3).value == 'ID: 99001234567890'
 
     def test_excel_export_resolves_metadata_only_row_post_compaction(self, export_service):
-        """SEED-002 fixup regression: metadata-only rows (Title/Shelfmark mode)
+        """Regression: metadata-only rows (Title/Shelfmark mode)
         have uid='' AND raw_header='' AND no display dict post-compaction --
         ONLY the synthesized ``sys_id`` carries identity. Without the fixup
         these rows collapsed to 'Unknown' in every export."""
@@ -451,7 +450,7 @@ class TestExportService:
         compact_results = [{
             'uid': '',
             'raw_header': '',
-            'sys_id': '99800000000000123',  # Phase 85 18-digit synthetic
+            'sys_id': '99800000000000123',  # 18-digit synthetic
             'sort_score': 0.0,
             'snippet': '',
             'match_terms': [],
@@ -459,14 +458,14 @@ class TestExportService:
         content, _filename = export_service.export_search_results_excel(compact_results, "q")
 
         wb = openpyxl.load_workbook(io.BytesIO(content))
-        # Phase 94 Wave 3 unified layout: col 1 = System ID, 3 = Shelfmark, 4 = Title.
+        # Unified layout: col 1 = System ID, 3 = Shelfmark, 4 = Title.
         ws = wb['Search Results']
         assert ws.cell(row=2, column=1).value == '99800000000000123'
         assert ws.cell(row=2, column=3).value == 'T-S NS 329.96'
         assert ws.cell(row=2, column=4).value == 'Synthetic'
 
     def test_excel_export_graceful_degradation_on_unknown_uid(self, export_service):
-        """SEED-002: when neither sys_id nor raw_header nor uid yields a usable
+        """When neither sys_id nor raw_header nor uid yields a usable
         sys_id, the export must fall back to 'Unknown' (not crash, not produce
         a MagicMock-coerced string)."""
         # Critical: explicitly configure ALL mock returns. Without this,
@@ -486,13 +485,13 @@ class TestExportService:
         content, _filename = export_service.export_search_results_excel(compact_results, "query")
 
         wb = openpyxl.load_workbook(io.BytesIO(content))
-        # Phase 94 Wave 3 unified layout: Shelfmark is column 3.
+        # Unified layout: Shelfmark is column 3.
         ws = wb['Search Results']
         # Must be the literal string 'Unknown', not a MagicMock repr.
         assert ws.cell(row=2, column=3).value == 'Unknown'
 
     def test_excel_output_equivalent_legacy_vs_compacted(self, export_service):
-        """SEED-002 fixup: a legacy row (with display dict) and a compacted
+        """A legacy row (with display dict) and a compacted
         row (production uid + synthesized sys_id) that resolve to the same
         sys_id must produce identical Excel cell values for Shelfmark,
         Library code, and Title."""
@@ -528,7 +527,7 @@ class TestExportService:
 
         legacy_wb = openpyxl.load_workbook(io.BytesIO(legacy_content))
         compact_wb = openpyxl.load_workbook(io.BytesIO(compact_content))
-        # Phase 94 Wave 3: explicit sheet name; unified 4-column identity prefix.
+        # Explicit sheet name; unified 4-column identity prefix.
         legacy_ws = legacy_wb['Search Results']
         compact_ws = compact_wb['Search Results']
 
@@ -607,8 +606,8 @@ class TestExportService:
 
     def test_export_parallels_excel_marked_spans_are_rich_text(
             self, export_service, sample_parallels_results):
-        """Owner ruling 2026-08-23: the `*` markers must become red+bold
-        runs (build_rich_snippet_cell, the D-14 helper), not be stripped --
+        """The `*` markers must become red+bold
+        runs (build_rich_snippet_cell, the rich-cell helper), not be stripped --
         stripped, Source Context and Manuscript Match are near-identical
         plain text for short source texts."""
         from io import BytesIO
@@ -795,7 +794,7 @@ class TestEdgeCases:
     def test_hebrew_text_in_excel(self):
         """Hebrew text should be properly exported to Excel.
 
-        Phase 94 Wave 3 unified layout: Shelfmark is column 3.
+        Unified layout: Shelfmark is column 3.
         """
         svc = ExportService()
         results = [{
@@ -821,7 +820,7 @@ class TestEdgeCases:
     def test_very_long_text_in_excel(self):
         """Very long text should be truncated.
 
-        Phase 94 Wave 3 unified layout: Full Text is column 8.
+        Unified layout: Full Text is column 8.
         """
         svc = ExportService()
         long_text = "A" * 50000  # Exceeds Excel cell limit

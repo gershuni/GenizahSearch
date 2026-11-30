@@ -1,18 +1,12 @@
 """
-Phase 77 — Serializer & JSON Export tests.
+Serializer & JSON Export tests.
 
-Wave 0: these tests are RED until Plan 03 creates shared/search_serializer.py.
-Plan 02 lands first to extend lab_composition_search with chunk_hits (D-13 Path A).
-
-Test contract derived from the phase 77 records: requirements EXPORT-01..04,
-decisions D-01..D-14, the per-task validation map and research pitfalls 1-7.
-
-Plan 01 deviations from CONTEXT.md (locked in 77-01-PLAN.md <plan_locked_decisions>):
-  - D-01: emit `domains: list[str]` instead of singular `domain` (forward-compatible)
-  - D-08: image URL is server-relative `/api/nli_image_by_sysid/{sys_id}?page={p_num-1}`
-  - D-12: chunk_index is 0-based
-  - D-13: Path A — core extension to track chunk_hits per uid
-  - EXPORT-04: filename uniqueness uses millisecond resolution; test runs without sleep.
+Contract notes:
+  - `domains: list[str]` is emitted instead of a singular `domain` (forward-compatible)
+  - image URL is server-relative `/api/nli_image_by_sysid/{sys_id}?page={p_num-1}`
+  - chunk_index is 0-based
+  - the core tracks chunk_hits per uid
+  - filename uniqueness uses millisecond resolution; the test runs without sleep.
 """
 
 import pytest
@@ -79,7 +73,7 @@ def sample_search_results():
                 'title': 'כתב יד עברי',
                 'id': '9912345678901234',
                 'library_code': 'CUL',
-                'img': '7',  # NOTE: page number, not URL (RESEARCH §Pitfall 1)
+                'img': '7',  # NOTE: page number, not URL
             },
             'raw_header': 'header_9912345678901234_IE99_P7',
             'snippet': 'This is a *highlighted* snippet with *foo*',
@@ -132,9 +126,9 @@ def sample_search_results():
 
 @pytest.fixture
 def oxford_only_hit():
-    """HIGH-07 fixture: Oxford-only hit with sys_id + p_num but library_code='Oxford'.
+    """Fixture: Oxford-only hit with sys_id + p_num but library_code='Oxford'.
 
-    Plan 03 _build_image_url() must emit `null` here even though both sys_id and
+    _build_image_url() must emit `null` here even though both sys_id and
     p_num are populated, because the manuscript provider is non-NLI.
     """
     return {
@@ -155,7 +149,7 @@ def oxford_only_hit():
 
 @pytest.fixture
 def sample_parallels_results():
-    """Two manuscripts × multiple chunk hits → exercises D-13 grouping.
+    """Two manuscripts × multiple chunk hits → exercises grouping.
 
     Path A assumption: each item carries `chunk_hits: [(i, chunk_text, score, ms_snip)]`.
     sys_id 9911111111111111 has 3 chunk hits across 2 uids → 1 result, matches len 3.
@@ -198,7 +192,7 @@ def sample_parallels_results():
 
 @pytest.fixture
 def sample_parallels_filtered():
-    """Single filtered/high-frequency hit — must end up in `filtered: []` not `results: []` per D-11."""
+    """Single filtered/high-frequency hit — must end up in `filtered: []` not `results: []`."""
     return [
         {
             'uid': 'uid_filt',
@@ -213,7 +207,7 @@ def sample_parallels_filtered():
 
 @pytest.fixture
 def metadata_only_hit():
-    """Single-result fixture for D-04 metadata-only locator nulls test."""
+    """Single-result fixture for the metadata-only locator nulls test."""
     return {
         'uid': '',
         'display': {
@@ -238,7 +232,7 @@ def _disable_fjms(monkeypatch):
     so domains == [] and dating == None for all items. Production behavior
     is exercised in the manual smoke check; unit tests assert the no-fjms path.
 
-    HIGH-05 note: do NOT assert .close() is called. The serializer must NOT close
+    Note: do NOT assert .close() is called. The serializer must NOT close
     the FJMS singleton — close is reserved for reset_fjms_service() (sidecar swap).
     """
     try:
@@ -259,19 +253,19 @@ def _disable_fjms(monkeypatch):
 
 
 # -----------------------------------------------------------------------------
-# Tests — RED until Plan 03 (search_serializer module) lands
+# Tests
 # -----------------------------------------------------------------------------
 
 class TestSchemaConstant:
     def test_schema_version_constant(self):
-        """D-10: SCHEMA_VERSION = 1 is exported."""
+        """SCHEMA_VERSION = 1 is exported."""
         from shared.search_serializer import SCHEMA_VERSION
         assert SCHEMA_VERSION == 1
 
 
 class TestSearchEnvelope:
     def test_search_envelope_shape(self, mock_meta_mgr, sample_search_results):
-        """EXPORT-01 / D-05: envelope has all required keys."""
+        """Envelope has all required keys."""
         from shared.search_serializer import serialize_search_payload
         payload = serialize_search_payload(
             sample_search_results, meta_mgr=mock_meta_mgr,
@@ -286,7 +280,7 @@ class TestSearchEnvelope:
             f"Missing keys: {required - payload.keys()}"
 
     def test_warnings_always_present(self, mock_meta_mgr, sample_search_results):
-        """D-07: warnings is always a list, even on clean queries."""
+        """The warnings field is always a list, even on clean queries."""
         from shared.search_serializer import serialize_search_payload
         payload = serialize_search_payload(
             sample_search_results, meta_mgr=mock_meta_mgr,
@@ -296,7 +290,7 @@ class TestSearchEnvelope:
         assert payload['warnings'] == []
 
     def test_source_field_tags_search(self, mock_meta_mgr, sample_search_results):
-        """D-09: source = 'search' for serialize_search_payload."""
+        """source = 'search' for serialize_search_payload."""
         from shared.search_serializer import serialize_search_payload
         payload = serialize_search_payload(
             sample_search_results, meta_mgr=mock_meta_mgr, query="x", mode="text",
@@ -304,7 +298,7 @@ class TestSearchEnvelope:
         assert payload['source'] == 'search'
 
     def test_empty_results_envelope(self, mock_meta_mgr):
-        """D-05: empty results produce a well-formed envelope."""
+        """Empty results produce a well-formed envelope."""
         from shared.search_serializer import serialize_search_payload
         payload = serialize_search_payload(
             [], meta_mgr=mock_meta_mgr, query="", mode="text",
@@ -317,7 +311,7 @@ class TestSearchEnvelope:
 
 class TestPerItemShape:
     def test_locator_always_both_present(self, mock_meta_mgr, sample_search_results):
-        """D-04: every item has BOTH `uid` (string) and `locator` (dict)."""
+        """Every item has BOTH `uid` (string) and `locator` (dict)."""
         from shared.search_serializer import serialize_search_payload
         payload = serialize_search_payload(
             sample_search_results, meta_mgr=mock_meta_mgr, query="x", mode="text",
@@ -328,8 +322,8 @@ class TestPerItemShape:
             assert 'locator' in item, "locator key must always exist"
             assert isinstance(item['locator'], dict), "locator is always a dict"
 
-    def test_locator_phase79_shape(self, mock_meta_mgr, sample_search_results):
-        """Locator dict has exactly the keys Phase 79 /api/browse will accept."""
+    def test_locator_shape(self, mock_meta_mgr, sample_search_results):
+        """Locator dict has exactly the keys /api/browse will accept."""
         from shared.search_serializer import serialize_search_payload
         payload = serialize_search_payload(
             sample_search_results, meta_mgr=mock_meta_mgr, query="x", mode="text",
@@ -341,7 +335,7 @@ class TestPerItemShape:
                 assert v is None or isinstance(v, str)
 
     def test_metadata_only_hit_shape(self, mock_meta_mgr, metadata_only_hit):
-        """D-04: metadata-only hits have uid='', sys_id populated, volume_ie/p_num null."""
+        """Metadata-only hits have uid='', sys_id populated, volume_ie/p_num null."""
         from shared.search_serializer import serialize_search_payload
         payload = serialize_search_payload(
             [metadata_only_hit], meta_mgr=mock_meta_mgr, query="x", mode="Title",
@@ -354,7 +348,7 @@ class TestPerItemShape:
         assert item['locator']['p_num'] is None
 
     def test_snippet_stripped_match_terms_extracted(self, mock_meta_mgr, sample_search_results):
-        """D-03: snippet has *term* stripped; match_terms exposes the extracted set deduped in order."""
+        """Snippet has *term* stripped; match_terms exposes the extracted set deduped in order."""
         from shared.search_serializer import serialize_search_payload
         payload = serialize_search_payload(
             sample_search_results, meta_mgr=mock_meta_mgr, query="foo", mode="text",
@@ -365,7 +359,7 @@ class TestPerItemShape:
         assert item['match_terms'] == ['foo', 'bar', 'baz']
 
     def test_no_full_text_field_in_item(self, mock_meta_mgr, sample_search_results):
-        """D-02: no full_text field; excerpt is full_text[:500]."""
+        """No full_text field; excerpt is full_text[:500]."""
         from shared.search_serializer import serialize_search_payload
         payload = serialize_search_payload(
             sample_search_results, meta_mgr=mock_meta_mgr, query="x", mode="text",
@@ -386,7 +380,7 @@ class TestPerItemShape:
         assert item['score'] == 0.8731
 
     def test_image_url_is_relative_or_null(self, mock_meta_mgr, sample_search_results):
-        """Plan 01 lock: image URL is server-relative `/api/nli_image_by_sysid/...?page=N` or null."""
+        """Image URL is server-relative `/api/nli_image_by_sysid/...?page=N` or null."""
         from shared.search_serializer import serialize_search_payload
         payload = serialize_search_payload(
             sample_search_results, meta_mgr=mock_meta_mgr, query="x", mode="text",
@@ -399,9 +393,9 @@ class TestPerItemShape:
             assert '?page=' in url
 
     def test_image_url_null_for_oxford_only(self, mock_meta_mgr, oxford_only_hit):
-        """HIGH-07: Oxford-only hits get image_url=null even when sys_id+p_num populated.
+        """Oxford-only hits get image_url=null even when sys_id+p_num populated.
 
-        CONTEXT.md locked decision: emit null for non-NLI providers. Plan 03 must
+        Emit null for non-NLI providers. The serializer must
         consult the library_code (or equivalent provider-check) before emitting.
         """
         from shared.search_serializer import serialize_search_payload
@@ -413,7 +407,7 @@ class TestPerItemShape:
             f"Oxford-only hit must have image_url=null; got {item['image_url']}"
 
     def test_domains_is_a_list(self, mock_meta_mgr, sample_search_results):
-        """Plan 01 lock (deviation from D-01): emit `domains: list[str]`, not singular `domain`."""
+        """Emit `domains: list[str]`, not singular `domain`."""
         from shared.search_serializer import serialize_search_payload
         payload = serialize_search_payload(
             sample_search_results, meta_mgr=mock_meta_mgr, query="x", mode="text",
@@ -427,7 +421,7 @@ class TestPerItemShape:
 
 class TestParallelsEnvelope:
     def test_parallels_envelope_shape(self, mock_meta_mgr, sample_parallels_results):
-        """EXPORT-02 / D-09: parallels envelope tagged with source='parallels'."""
+        """Parallels envelope tagged with source='parallels'."""
         from shared.search_serializer import serialize_parallels_payload
         payload = serialize_parallels_payload(
             sample_parallels_results, [], meta_mgr=mock_meta_mgr,
@@ -437,12 +431,12 @@ class TestParallelsEnvelope:
         assert payload['source_text'] == 'hello world'
         assert payload['chunk_size'] == 5
         assert payload['mode'] == 'exact'
-        assert 'filtered' in payload  # D-11
+        assert 'filtered' in payload
 
     def test_parallels_filtered_separation(
         self, mock_meta_mgr, sample_parallels_results, sample_parallels_filtered
     ):
-        """D-11: results and filtered are separate top-level arrays."""
+        """Results and filtered are separate top-level arrays."""
         from shared.search_serializer import serialize_parallels_payload
         payload = serialize_parallels_payload(
             sample_parallels_results, sample_parallels_filtered,
@@ -458,7 +452,7 @@ class TestParallelsEnvelope:
         assert main_ids.isdisjoint(filt_ids)
 
     def test_parallels_groups_by_manuscript(self, mock_meta_mgr, sample_parallels_results):
-        """D-13: one result per manuscript, with matches[] array."""
+        """One result per manuscript, with matches[] array."""
         from shared.search_serializer import serialize_parallels_payload
         payload = serialize_parallels_payload(
             sample_parallels_results, [], meta_mgr=mock_meta_mgr,
@@ -469,17 +463,17 @@ class TestParallelsEnvelope:
             r for r in payload['results'] if r['locator']['sys_id'] == '9911111111111111'
         )
         assert len(result_99_11['matches']) == 3
-        # Each match has the D-13 shape
+        # Each match has this shape
         for m in result_99_11['matches']:
             assert set(m.keys()) >= {
                 'chunk_index', 'source_chunk_text', 'manuscript_snippet', 'score'
             }
-        # chunk_indices are 0-based per Plan 01 lock
+        # chunk_indices are 0-based
         chunk_idxs = sorted(m['chunk_index'] for m in result_99_11['matches'])
         assert chunk_idxs == [0, 2, 4]
 
     def test_parallels_populates_snippet_excerpt_match_terms_from_text(self, mock_meta_mgr):
-        """Plan 02 fixup: parallels items use 'text' (with *term* markers), not
+        """Parallels items use 'text' (with *term* markers), not
         'snippet'. _to_parallels_envelope_item now maps text -> synth['snippet']
         before _serialize_item runs, so snippet (stripped) + match_terms
         (extracted) + excerpt (from full_text or text) populate properly.
@@ -601,7 +595,7 @@ class TestParallelsEnvelope:
     def test_parallels_chunk_hits_int_falls_back_to_path_b(self, mock_meta_mgr):
         """Regression: forward-compat guard. If a future caller passes a parallels
         item with chunk_hits as an int (older standard-mode shape, before the
-        Phase 77 chunk_count rename in search_composition_logic), the serializer
+        chunk_count rename in search_composition_logic), the serializer
         must not iterate the int — degrade gracefully to Path B single-match.
         """
         from shared.search_serializer import serialize_parallels_payload
@@ -637,7 +631,7 @@ class TestParallelsEnvelope:
         assert result['matches'][0]['manuscript_snippet'] == 'manuscript snippet'
 
     def test_parallels_score_aggregate_is_sum(self, mock_meta_mgr, sample_parallels_results):
-        """Plan 01 lock: manuscript-level score is SUM (matches existing UI per-card score)."""
+        """Manuscript-level score is SUM (matches existing UI per-card score)."""
         from shared.search_serializer import serialize_parallels_payload
         payload = serialize_parallels_payload(
             sample_parallels_results, [], meta_mgr=mock_meta_mgr,
@@ -652,19 +646,19 @@ class TestParallelsEnvelope:
 
 class TestSingleSourceOfTruth:
     def test_serializers_share_serialize_item(self):
-        """EXPORT-03 structural: only one _serialize_item exists; no shadow helpers."""
+        """Structural: only one _serialize_item exists; no shadow helpers."""
         from shared import search_serializer as ss
         names = [n for n in dir(ss) if n.startswith('_serialize')]
         assert '_serialize_item' in names
         assert '_serialize_search_item' not in names, \
-            "EXPORT-03 violation: separate search-specific serializer found"
+            "violation: separate search-specific serializer found"
         assert '_serialize_parallels_item' not in names, \
-            "EXPORT-03 violation: separate parallels-specific serializer found"
+            "violation: separate parallels-specific serializer found"
 
     def test_search_and_parallels_share_item_shape(
         self, mock_meta_mgr, sample_search_results, sample_parallels_results
     ):
-        """EXPORT-03 behavioral: all keys emitted by search items appear on parallels items
+        """Behavioral: all keys emitted by search items appear on parallels items
         (parallels items add `matches` on top)."""
         from shared.search_serializer import (
             serialize_search_payload, serialize_parallels_payload,
@@ -685,20 +679,20 @@ class TestSingleSourceOfTruth:
 
 class TestFilenameUniqueness:
     def test_filename_uniqueness_consecutive(self):
-        """EXPORT-04 / HIGH-06: two consecutive calls (no sleep) produce DISTINCT filenames.
+        """Two consecutive calls (no sleep) produce DISTINCT filenames.
 
-        Plan 03 implements millisecond resolution OR a monotonic counter OR a random
-        suffix — the unit test asserts the property without sleeping. The prior
-        revision used a one-second wait to dodge a second-resolution collision; that
-        was hiding the bug. See 77-REVIEWS.md HIGH-06.
+        The implementation uses millisecond resolution OR a monotonic counter OR a random
+        suffix — the unit test asserts the property without sleeping.
+        A one-second wait would dodge a second-resolution collision and hide
+        the bug.
         """
         from shared.search_serializer import build_search_filename
         f1 = build_search_filename()
         f2 = build_search_filename()
-        assert f1 != f2, f"EXPORT-04 violation: {f1} == {f2}"
+        assert f1 != f2, f"violation: {f1} == {f2}"
 
     def test_filename_format(self):
-        """EXPORT-04: filename starts with `genizah-search-` and ends with `.json`."""
+        """Filename starts with `genizah-search-` and ends with `.json`."""
         from shared.search_serializer import build_search_filename
         f = build_search_filename()
         assert f.startswith('genizah-search-')
@@ -709,19 +703,19 @@ class TestFilenameUniqueness:
 
 
 # ============================================================================
-# Phase 81A Plan 04 Task 2 — request_echo round-trip cases
+# request_echo round-trip cases
 # ============================================================================
 
 class TestRequestEchoRoundTrip:
-    """81A Plan 02 wired `request_echo` keyword-only kwargs into both serializers.
-    These tests pin the contract: omit -> no `request` key (Phase 77 download
+    """Both serializers take `request_echo` keyword-only kwargs.
+    These tests pin the contract: omit -> no `request` key (download
     back-compat); supply -> embedded verbatim under `envelope['request']`.
-    Search and parallels echo dicts have intentionally different keysets per
-    D-07 (parallels keeps `mode` field name, no `responsa_options`).
+    Search and parallels echo dicts have intentionally different keysets:
+    (parallels keeps `mode` field name, no `responsa_options`).
     """
 
     def test_serialize_search_payload_omits_request_block_when_no_echo(self, mock_meta_mgr):
-        """81A back-compat: Phase 77 download path doesn't pass request_echo,
+        """Back-compat: the download path doesn't pass request_echo,
         so the envelope must NOT contain a `request` key."""
         from shared.search_serializer import serialize_search_payload
         env = serialize_search_payload(
@@ -754,9 +748,9 @@ class TestRequestEchoRoundTrip:
         }
 
     def test_serialize_search_payload_responsa_cascade_divergence(self, mock_meta_mgr):
-        """81A AC6 — Responsa cascade case: requested ja=True, effective ja=False
+        """Responsa cascade case: requested ja=True, effective ja=False
         is preserved verbatim by the serializer (cascade detection is upstream).
-        D-04: search_mode itself is never downgraded; only the responsa_options
+        search_mode itself is never downgraded; only the responsa_options
         flags diverge between input and effective."""
         from shared.search_serializer import serialize_search_payload
         echo = {
@@ -774,11 +768,11 @@ class TestRequestEchoRoundTrip:
         )
         assert env['request']['responsa_options']['ja'] is True
         assert env['request']['responsa_options_effective']['ja'] is False
-        # D-04 — search_mode is identical to the input (never downgraded).
+        # search_mode is identical to the input (never downgraded).
         assert env['request']['search_mode'] == 'responsa'
 
     def test_serialize_parallels_payload_omits_request_block_when_no_echo(self, mock_meta_mgr):
-        """81A back-compat: Phase 77 parallels download path leaves request_echo
+        """Back-compat: the parallels download path leaves request_echo
         as default None; no `request` key in the envelope."""
         from shared.search_serializer import serialize_parallels_payload
         env = serialize_parallels_payload(
@@ -787,7 +781,7 @@ class TestRequestEchoRoundTrip:
         assert 'request' not in env
 
     def test_serialize_parallels_payload_embeds_request_echo_verbatim(self, mock_meta_mgr):
-        """81A D-07: parallels echo retains `mode` field name (NOT `search_mode`)
+        """Parallels echo retains `mode` field name (NOT `search_mode`)
         and does NOT carry `responsa_options` (parallels never used Responsa).
         Exactly 6 keys: mode, chunk_size, max_freq, boundary_options,
         limit_effective, filters."""
@@ -815,18 +809,18 @@ class TestRequestEchoRoundTrip:
 
 
 # ============================================================================
-# Phase 85 — REVIEWS-MODE 2026-05-08 (SYNTH-06)
+# is_synthetic
 # Append-only addition: do NOT modify or remove any pre-existing test.
-# Preserves the 818-line baseline at mtime 2026-05-04.
+# Preserves the 818-line baseline (see TestPhase85ExistingFilePreserved).
 # ============================================================================
 
 
 class TestPhase85IsSynthetic:
-    """Phase 85 SYNTH-06 public-API serializer tests.
+    """Public-API serializer tests.
 
     Verifies the additive is_synthetic field on /api/search and /api/browse
     envelopes (parallels response items inherit it via shared serializer).
-    Top-level placement (NOT nested under locator) per A3.
+    Top-level placement (NOT nested under locator).
     """
 
     SYNTHETIC_ID = "990001234560000000"
@@ -900,7 +894,7 @@ class TestPhase85IsSynthetic:
         )
         assert 'is_synthetic' in env, "Field missing from browse envelope"
         assert env['is_synthetic'] is True
-        # Codex HIGH (A3): top-level, NOT nested under locator
+        # Top-level, NOT nested under locator
         assert 'is_synthetic' not in env.get('locator', {})
 
     def test_browse_envelope_carries_field_real_alma(self):
@@ -922,7 +916,7 @@ class TestPhase85IsSynthetic:
         assert env['is_synthetic'] is False
 
     def test_schema_version_unchanged(self):
-        """Phase 83 stability commitment: additive field → SCHEMA_VERSION stays 1."""
+        """Stability commitment: additive field → SCHEMA_VERSION stays 1."""
         from shared.search_serializer import SCHEMA_VERSION
         assert SCHEMA_VERSION == 1
 
@@ -936,7 +930,7 @@ class TestPhase85IsSynthetic:
         assert sig.parameters['is_synthetic'].default is None
 
     def test_parallels_handler_does_not_set_is_synthetic(self):
-        """REVIEWS-MODE Codex HIGH: /api/parallels takes `text` not `sys_id`,
+        """/api/parallels takes `text` not `sys_id`,
         so captured_state['is_synthetic'] is intentionally NOT set.
 
         Verify by source-scan that parallels_endpoint does NOT contain a line
@@ -959,8 +953,8 @@ class TestPhase85IsSynthetic:
             body,
         )
         assert not bad, (
-            "REVIEWS-MODE violation: parallels_endpoint contains broken "
-            "is_synthetic plumbing. Per Codex HIGH, /api/parallels takes `text` "
+            "violation: parallels_endpoint contains broken "
+            "is_synthetic plumbing. /api/parallels takes `text` "
             "not `sys_id`; captured_state['is_synthetic'] should be left None."
         )
         # Verify the explanatory comment is present.
@@ -974,7 +968,7 @@ class TestPhase85IsSynthetic:
         )
 
     def test_search_handler_sets_is_synthetic(self):
-        """REVIEWS-MODE: _search_body / search_endpoint computes captured_state['is_synthetic']
+        """_search_body / search_endpoint computes captured_state['is_synthetic']
         from response items (any synthetic present)."""
         with open('web/search_api.py', 'r', encoding='utf-8') as f:
             src = f.read()
@@ -994,7 +988,7 @@ class TestPhase85IsSynthetic:
         )
 
     def test_browse_handler_sets_is_synthetic(self):
-        """REVIEWS-MODE: browse_endpoint computes captured_state['is_synthetic'] from sys_id."""
+        """browse_endpoint computes captured_state['is_synthetic'] from sys_id."""
         with open('web/search_api.py', 'r', encoding='utf-8') as f:
             src = f.read()
         import re
@@ -1015,20 +1009,20 @@ class TestPhase85IsSynthetic:
 
 
 class TestPhase85ExistingFilePreserved:
-    """REVIEWS-MODE Codex HIGH guard: pre-existing 818-line baseline preserved."""
+    """Guard: the pre-existing 818-line baseline is preserved."""
 
     def test_minimum_line_count(self):
-        """File should have GROWN from 818 (baseline mtime 2026-05-04), not shrunk."""
+        """File should have GROWN from 818, not shrunk."""
         with open('tests/test_search_serializer.py', 'r', encoding='utf-8') as f:
             lines = f.readlines()
         assert len(lines) > 818, (
-            f"REVIEWS-MODE Codex HIGH violation: tests/test_search_serializer.py "
+            f"violation: tests/test_search_serializer.py "
             f"has {len(lines)} lines; pre-existing baseline was 818. "
-            f"Phase 85 should APPEND, not recreate."
+            f"Edits should APPEND, not recreate."
         )
 
     def test_pre_existing_classes_present(self):
-        """The 7 pre-existing test classes (verified 2026-05-08) must still be importable."""
+        """The 7 pre-existing test classes must still be importable."""
         from tests import test_search_serializer as mod
         for cls_name in (
             'TestSchemaConstant', 'TestSearchEnvelope', 'TestPerItemShape',
@@ -1036,24 +1030,24 @@ class TestPhase85ExistingFilePreserved:
             'TestFilenameUniqueness', 'TestRequestEchoRoundTrip',
         ):
             assert hasattr(mod, cls_name), (
-                f"REVIEWS-MODE Codex HIGH violation: pre-existing class "
-                f"{cls_name} missing — Phase 85 must APPEND only."
+                f"violation: pre-existing class "
+                f"{cls_name} missing — edits must APPEND only."
             )
 
 
 class TestSerializeItemEnrichmentFlags:
-    """Phase 94 EXPORT-META-07: has_pgp / is_printed per-item additive bools.
+    """has_pgp / is_printed per-item additive bools.
 
     Tests:
       1-2: has_pgp True/False per set membership
-      3:   flags OMITTED when both kwargs are None (MUST-FIX 94-02-B opt-in /
-           D-11 public API stability for /api/search)
-      4:   flags ALWAYS boolean when either kwarg provided (D-06)
+      3:   flags OMITTED when both kwargs are None (opt-in /
+           public API stability for /api/search)
+      4:   flags ALWAYS boolean when either kwarg provided
       5:   empty sys_id with kwargs provided yields False (not None)
       6:   serialize_search_payload threads kwargs through
       7:   schema_version stays 1
-      8:   result_domains kwarg short-circuits FJMS (MUST-FIX 94-02-A)
-      9:   _extract_sys_id_for_batch covers compacted rows (MUST-FIX 94-02-A)
+      8:   result_domains kwarg short-circuits FJMS
+      9:   _extract_sys_id_for_batch covers compacted rows
     """
 
     def _make_result(self, sys_id='99001234567890'):
@@ -1090,7 +1084,7 @@ class TestSerializeItemEnrichmentFlags:
         assert item['has_pgp'] is False
 
     def test_flags_omitted_when_kwargs_none(self):
-        # MUST-FIX 94-02-B -- preserve public /api/search shape per D-11.
+        # Preserve public /api/search shape.
         # When NEITHER set kwarg is provided, the per-item dict does
         # NOT contain has_pgp / is_printed keys at all.
         from shared.search_serializer import _serialize_item
@@ -1099,14 +1093,14 @@ class TestSerializeItemEnrichmentFlags:
             meta_mgr=None, domain_batch={}, catalog_batch={},
         )
         assert 'has_pgp' not in item, (
-            f"D-11 violation: has_pgp leaked into /api/search shape: {list(item.keys())}"
+            f"violation: has_pgp leaked into /api/search shape: {list(item.keys())}"
         )
         assert 'is_printed' not in item, (
-            f"D-11 violation: is_printed leaked: {list(item.keys())}"
+            f"violation: is_printed leaked: {list(item.keys())}"
         )
 
     def test_flags_always_boolean_when_either_kwarg_provided(self):
-        # MUST-FIX 94-02-B -- D-06 contract: when caller opts in, BOTH keys
+        # Contract: when caller opts in, BOTH keys
         # are emitted as bool. Even providing only transcription_sys_ids
         # causes is_printed to also be emitted (consistency).
         from shared.search_serializer import _serialize_item
@@ -1121,8 +1115,8 @@ class TestSerializeItemEnrichmentFlags:
         assert isinstance(item['is_printed'], bool)
 
     def test_empty_sys_id_with_kwargs_provided(self):
-        # MUST-FIX 94-02-B -- when caller opts in but sys_id is empty,
-        # both flags are False (NEVER None -- D-06).
+        # When caller opts in but sys_id is empty,
+        # both flags are False (NEVER None).
         from shared.search_serializer import _serialize_item
         # Empty sys_id (no display.id, no raw_header)
         empty_result = {
@@ -1177,7 +1171,7 @@ class TestSerializeItemEnrichmentFlags:
         assert envelope['schema_version'] == 1
 
     def test_result_domains_kwarg_short_circuits_fjms(self, monkeypatch):
-        # MUST-FIX 94-02-A -- when result_domains provided, per-item domains
+        # When result_domains provided, per-item domains
         # come from the dict (sys_id -> list); no FJMS round-trip.
         from shared import search_serializer
 
@@ -1203,7 +1197,7 @@ class TestSerializeItemEnrichmentFlags:
         assert 'Bible' in flat and 'Letter' in flat
 
     def test_extract_sys_id_for_batch_covers_compacted_rows(self):
-        # MUST-FIX 94-02-A -- the shared helper covers all 4 fallback paths.
+        # The shared helper covers all 4 fallback paths.
         from shared.search_serializer import _extract_sys_id_for_batch
         # Path 1: top-level sys_id
         assert _extract_sys_id_for_batch({'sys_id': 'A'}) == 'A'
@@ -1225,7 +1219,7 @@ class TestSerializeItemEnrichmentFlags:
         assert _extract_sys_id_for_batch({}) == ''
 
     def test_serialize_search_payload_batch_builder_covers_compacted_rows(self, monkeypatch):
-        # MUST-FIX 94-02-A -- the batch sys_id builder MUST use the shared
+        # The batch sys_id builder MUST use the shared
         # helper so compacted rows (no display dict) still reach FJMS.
         from shared import search_serializer
         captured: list[str] = []
@@ -1253,14 +1247,14 @@ class TestSerializeItemEnrichmentFlags:
         )
         assert 'A' in captured, f"Live row sys_id missing from batch: {captured}"
         assert 'B' in captured, (
-            f"MUST-FIX 94-02-A violation: compacted row sys_id missing from "
+            f"violation: compacted row sys_id missing from "
             f"FJMS batch -- the batch builder did not use the shared resolver. "
             f"Captured: {captured}"
         )
 
 
 # ---------------------------------------------------------------------------
-# PR #329 review round 1: `sort='best_match'`.
+# `sort='best_match'`.
 # ---------------------------------------------------------------------------
 
 
@@ -1281,7 +1275,7 @@ def test_best_match_orders_by_the_strongest_contributor_not_the_winner():
 
     The fixture is built so the two orders DISAGREE: group B's rendered
     winner scores less than A's, while a witness that did not win the rank
-    scored higher on B than anything did on A. RED against
+    scored higher on B than anything did on A. It fails against
     `max(it['score'])`.
     """
     from shared.search_serializer import _sort_parallels_groups
@@ -1306,7 +1300,7 @@ def test_best_match_still_works_where_no_row_was_ever_fused():
     witness. Without the fallback every such group tied at 0.0 and the sort
     silently became a no-op.
 
-    RED if the fallback in `group_stats` is removed.
+    Fails if the fallback in `group_stats` is removed.
     """
     from shared.search_serializer import _sort_parallels_groups
     a = _bm_group('9911111111111111', [{'score': 40.0}])

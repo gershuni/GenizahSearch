@@ -1,4 +1,4 @@
-"""Phase 84 Plan 05: integration regression guard for shelfmark_bridge."""
+"""Integration regression guard for shelfmark_bridge."""
 import csv
 import hashlib
 import inspect
@@ -22,7 +22,7 @@ def alias_index_built():
     """Construct MetadataManager AND explicitly call _load_csv_bank() so csv_bank is
     populated and the alias index is built.
 
-    Round 3 Codex HIGH #3: MetadataManager.__init__ does NOT auto-load csv_bank.
+    MetadataManager.__init__ does NOT auto-load csv_bank.
     Heavy cache normally loads in a background thread via start_background_loading().
     Tests cannot rely on that timing — call _load_csv_bank() directly here so the
     integration tests run against a populated csv_bank and a built alias index.
@@ -30,10 +30,10 @@ def alias_index_built():
     from genizah_core import MetadataManager
     try:
         mm = MetadataManager()
-        mm._load_csv_bank()  # explicit — see Round 3 Codex HIGH #3
+        mm._load_csv_bank()  # explicit
         if len(mm.csv_bank) < 100000:
             pytest.skip(f"csv_bank only loaded {len(mm.csv_bank)} rows; libraries.csv may be missing")
-        # _load_csv_bank calls build_alias_index internally (Plan 04 wiring).
+        # _load_csv_bank calls build_alias_index internally.
         # If the alias index is still empty, build it explicitly.
         from shared.shelfmark_bridge import build_alias_index, _CUDL_ALIAS_INDEX
         if not _CUDL_ALIAS_INDEX:
@@ -72,7 +72,7 @@ def test_cudl_must_resolve(row, alias_index_built):
 
 
 class TestCanonicalNormalizerUnchanged:
-    """D-09.3 + Codex suggestion #12 — assert function source AND outputs are unchanged."""
+    """Assert function source AND outputs are unchanged."""
 
     @pytest.fixture(scope="class")
     def snapshot(self):
@@ -85,7 +85,7 @@ class TestCanonicalNormalizerUnchanged:
         src = inspect.getsource(normalize_shelfmark)
         current = hashlib.sha256(src.encode("utf-8")).hexdigest()
         assert current == snapshot["source_sha256"], (
-            "normalize_shelfmark() source has changed. D-02 violated. "
+            "normalize_shelfmark() source has changed. The canonical normalizer must not change. "
             "If this change was intentional, regenerate the snapshot via "
             "running python scripts/build_cudl_fixture.py and re-capturing the hash, "
             "then confirm with the user."
@@ -101,12 +101,12 @@ class TestCanonicalNormalizerUnchanged:
     def test_output_unchanged(self, snapshot, case):
         expected = snapshot["cases"][case]
         assert normalize_shelfmark(case) == expected, (
-            f"normalize_shelfmark({case!r}) output changed. D-02 violated."
+            f"normalize_shelfmark({case!r}) output changed. (the canonical normalizer must not change)."
         )
 
 
 class TestScanDiffBaselineStillResolves:
-    """Codex HIGH #1 + Round 3 Codex HIGH #5 — every previously-resolved CUDL
+    """Every previously-resolved CUDL
     shelfmark STILL resolves to the SAME manifest URL under the new bridge runtime.
     """
 
@@ -138,7 +138,7 @@ class TestScanDiffBaselineStillResolves:
         return NliCrossrefService(db_path=db_path)
 
     def test_baseline_shelfmarks_still_resolve_to_same_url(self, baseline, alias_index_built, nli_svc):
-        """Round 3 Codex HIGH #5: assert URL EQUALITY, not non-None.
+        """Assert URL EQUALITY, not non-None.
 
         Previous version: `if not url: failures.append(...)` — accepted any non-None
         result, so a wrong-routing regression where the bridge returns a DIFFERENT
@@ -147,7 +147,7 @@ class TestScanDiffBaselineStillResolves:
 
         Schema: original_shelfmark, pre_phase_lookup_key, manifest_url.
 
-        Codex HIGH #5 + Gemini LOW: NO sampling. The full baseline must pass.
+        NO sampling. The full baseline must pass.
         """
         failures = []
         for row in baseline:  # FULL baseline, no slice
@@ -160,13 +160,13 @@ class TestScanDiffBaselineStillResolves:
             f"{len(failures)}/{len(baseline)} baseline shelfmarks regressed "
             f"(missing OR mis-routed). Examples: {failures[:5]}. "
             "The new bridge runtime must return the SAME manifest URL for every "
-            "shelfmark that was resolvable pre-phase. URL equality is required to "
-            "defend against silent misrouting (Round 3 Codex HIGH #5)."
+            "shelfmark that was resolvable before the bridge. URL equality is required to "
+            "defend against silent misrouting."
         )
 
 
 class TestImageSourceInfoBridgeFallback:
-    """Phase 84 follow-up, under the 2026-10-29 Cambridge decision (shared/cudl_identity.py).
+    """Under the Cambridge decision (shared/cudl_identity.py).
 
     These CUDL-form classmarks (Mosseri label, slash + leading zero, Or. J) once missed the
     availability probe, hiding the Cambridge button and images. The probe is gone:
@@ -210,13 +210,13 @@ class TestImageSourceInfoBridgeFallback:
 
 
 class TestResolveSystemBridgeExactMatch:
-    """Phase 84 follow-up: resolve_system_by_shelfmark must promote bridge-resolved
+    """resolve_system_by_shelfmark must promote bridge-resolved
     sys_ids to exact-match status so that user queries in canonical/NLI form
     (e.g. 'T-S F 8.2') resolve directly to libraries.csv rows stored only in CUDL
     classmark form (e.g. 'Ms. T-S F 8/002' — norm 'tsf8.002', no leading-zero
     collapse in legacy normalize_shelfmark).
 
-    Pre-fix symptom (UAT Test 1 sub-issue 1b): typing 'T-S F 8.2' returned a
+    Pre-fix symptom: typing 'T-S F 8.2' returned a
     multi-suggestion picker with prefix substring matches (T-S F 8.20, 8.21,
     8.22) but did NOT include the user's intended row 990026242400205171.
 

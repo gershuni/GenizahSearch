@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Drift-guard + data-driven + word-gate + SC#1-inseparability + CI-fail-closed
-D-18 + display-deduplicated-population test suite for
-`shared/discovery_band_labels.py` + the new `band_precision` /
-`get_band_claim_counts` readers on `shared/discovery_service.py`
-(Phase 135, plan 135-01, Task 3).
+"""Drift-guard + data-driven + word-gate + band-inseparability + CI-fail-closed
+default-eligibility + display-deduplicated-population test suite for
+`shared/discovery_band_labels.py` + the `band_precision` /
+`get_band_claim_counts` readers on `shared/discovery_service.py`.
 
 Fabrication discipline (matches the rest of this suite): every
 page_id/sys_id/work_id/evidence_id value below is a synthetic fixture
@@ -84,7 +83,7 @@ def _service_for(db_path) -> DiscoveryService:
 
 
 # ---------------------------------------------------------------------------
-# BAND-01: totality / no-orphan drift guard over the frozen enum.
+# Totality / no-orphan drift guard over the frozen enum.
 # ---------------------------------------------------------------------------
 
 def test_every_frozen_band_has_a_label():
@@ -163,7 +162,7 @@ def test_word_gate_rendered_output():
 
 
 # ---------------------------------------------------------------------------
-# BAND-02/CERT-02: precision copy -- CI omission / fail-closed-on-partial /
+# Precision copy -- CI omission / fail-closed-on-partial /
 # no-bare-number / data-driven.
 # ---------------------------------------------------------------------------
 
@@ -228,13 +227,13 @@ def test_numerator_denominator_labels_distinct_from_population():
 # data-driven.
 # ---------------------------------------------------------------------------
 
-def test_precision_reader_tolerates_missing_135_05_columns(tmp_path):
-    """A LEGACY asset -- one built before the 135-05 registry columns existed --
+def test_precision_reader_tolerates_missing_registry_columns(tmp_path):
+    """A LEGACY asset -- one built before the registry columns existed --
     must still read cleanly.
 
-    ⟨AMENDED 2026-08-03, plan 136-12⟩ This used to assert the condition against
+    This used to assert the condition against
     the committed golden fixture, which happened to lack `measurement_status`
-    only because it had never been regenerated. 136-12 refreshes the golden, so
+    only because it had never been regenerated. The golden has since been refreshed, so
     the legacy shape is now CONSTRUCTED here rather than borrowed from a stale
     file: a fixture's staleness is not a contract, and a test that depends on
     it silently stops testing anything the moment the fixture is rebuilt."""
@@ -260,7 +259,7 @@ def test_precision_reader_tolerates_missing_135_05_columns(tmp_path):
 
 def test_precision_reader_reads_the_current_fixtures_registry_columns():
     """The other half of the pair: the CURRENT golden fixture does carry the
-    135-05 registry columns, so the reader surfaces them."""
+    registry columns, so the reader surfaces them."""
     row = _service_for(FIXTURE_DB).get_band_precision("track1_direct", "tier_a")
     assert row is not None
     assert "measurement_status" in row
@@ -296,7 +295,7 @@ def test_is_default_eligible_fails_closed_on_ci():
 def test_band_measurement_status_data_driven(tmp_path):
     db_path = _copy_fixture(tmp_path)
     conn = _connect_rw(db_path)
-    # 136-12: `measurement_status` has existed in `create_schema` since 135-05;
+    # `measurement_status` is part of `create_schema`;
     # the ALTER TABLE that used to be here only worked because the committed
     # golden fixture predated that column. It is now present by construction.
     conn.execute(
@@ -332,7 +331,7 @@ def test_band_measurement_status_data_driven(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# SC#1: serialize_banded_claim band-inseparability.
+# serialize_banded_claim band-inseparability.
 # ---------------------------------------------------------------------------
 
 def test_serialize_banded_claim_requires_band():
@@ -355,7 +354,7 @@ def test_serialize_banded_claim_requires_band():
         }
         result = serialize_banded_claim(row, "en")
         for key in ("band_label", "review_overlay", "measurement_status", "default_eligible"):
-            assert key in result, f"serialized claim for {(source, band)} is missing {key!r} -- SC#1 violated"
+            assert key in result, f"serialized claim for {(source, band)} is missing {key!r} -- band inseparability violated"
 
 
 def test_serialize_banded_claim_defaults_routing_status_conservatively():
@@ -384,7 +383,7 @@ def test_serialize_banded_claim_human_confirmed_always_eligible():
 
 
 # ---------------------------------------------------------------------------
-# D-18 default-eligibility predicate table.
+# Default-eligibility predicate table.
 # ---------------------------------------------------------------------------
 
 def test_is_default_eligible_d18():
@@ -407,7 +406,7 @@ def test_is_default_eligible_d18():
 
 
 # ---------------------------------------------------------------------------
-# get_band_precision / get_band_precision_collection reads (Task 1).
+# get_band_precision / get_band_precision_collection reads.
 # ---------------------------------------------------------------------------
 
 def test_get_band_precision_reads_known_row():
@@ -436,7 +435,6 @@ def test_get_band_precision_collection_reads_the_measured_collection_number():
 
 # ---------------------------------------------------------------------------
 # get_band_claim_counts: display-deduplicated SHIPPED CLAIM population
-# (Codex #B1/#9).
 # ---------------------------------------------------------------------------
 
 def test_get_band_claim_counts_on_fixture_is_display_deduplicated():
@@ -459,7 +457,7 @@ def test_band_claim_counts_display_deduplicated(tmp_path):
 
     # The naive (undeduplicated) evidence-row count is ALREADY larger than
     # the display-deduplicated claim count on the unmodified fixture --
-    # proves the dedup is load-bearing (Codex #B1/#9).
+    # proves the dedup is load-bearing.
     assert naive_before > deduped_before_total
 
     claim_id, display_evidence_id = conn.execute(
@@ -511,7 +509,7 @@ def test_band_claim_counts_display_deduplicated(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# D-11 / D-12 exact-string constants.
+# Exact-string constants.
 # ---------------------------------------------------------------------------
 
 def test_toggle_wording_matches_d11():

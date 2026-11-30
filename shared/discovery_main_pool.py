@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 """The main-pool bucket rule -- ONE shared, pure predicate for every discovery
-surface (Phase 136, plan 136-07, PANEL-01/PANEL-02).
+surface.
 
 Contract source: the main-pool rule in the sketch-findings notes, kept in the
 private repository ("The rule", the four-gate table + measured catch counts
 10,302 / 5,620 / 3,714 / 8,721, the `human_confirmed` override, and the
 "Wording and internal state" reason-code list), ratified and extended by
-owner ruling A (D-13b/D-13c/D-13d/D-13e) and the schema's
+the schema's
 `main_pool_reason` closed vocabulary
-(`docs/specs/discovery-sidecar-schema-v1.md`, Amendment 2026-08-02 (B)).
+(`docs/specs/discovery-sidecar-schema-v1.md`).
 
 Unit is the IDENTIFICATION (manuscript x canonical work) -- every one of an
 identification's page-claims travels together (main-pool-rule.md, "The
@@ -30,7 +30,7 @@ signal can promote it back to main.
 section warning that a normalized Levenshtein edit-distance field on
 `discovery_evidence` is NOT page coverage):** feeding that OTHER numeric
 match-quality field in as coverage previously demoted ~100% of witnesses
-(the sidecar build script, kept in the private repository; the 135-07 field-name-collision fix).
+(the sidecar build script, kept in the private repository).
 This module never reads that field at all (its own literal name is kept out
 of this file's text entirely, so a static "must never appear" scan of this
 module stays trivially enforceable); the real coverage inputs
@@ -40,9 +40,9 @@ already computed against `page_norm_letters`.
 Gate 2 (the screening-band exclusion) delegates to
 `shared.discovery_band_labels.is_default_eligible` rather than picking its
 own band allowlist -- gate 2 IS §4's screening-band exclusion, not a
-re-derivation of band quality (136-07-PLAN.md's own key_links contract).
+re-derivation of band quality.
 
-**One wording for the rule (Task 3, PANEL-01/PANEL-02).** `main_pool_sentence`
+**One wording for the rule.** `main_pool_sentence`
 and `bucket_label` below are the ONLY place the two-bucket rule and its
 bucket names are worded -- so the methods page (`web/pages/help.py`), the
 panel and the corpus-wide findings page can never paraphrase the rule three
@@ -71,7 +71,7 @@ from shared.discovery_band_labels import is_default_eligible
 # ---------------------------------------------------------------------------
 # The closed `main_pool_reason` vocabulary. MUST equal, as a set, the
 # `main_pool_reason` CHECK constraint in
-# docs/specs/discovery-sidecar-schema-v1.md's Amendment 2026-08-02 (B) --
+# docs/specs/discovery-sidecar-schema-v1.md --
 # `tests/test_discovery_main_pool.py` asserts this equality so a vocabulary
 # drift between this module and the schema doc is a red suite, never a
 # silent mismatch between the asset and the surfaces that read it.
@@ -99,25 +99,20 @@ MAIN_POOL_REASONS = frozenset({
 
 # ---------------------------------------------------------------------------
 # Named, cited thresholds. Each constant states, in its own comment, whether
-# the owner's ruling treats it as LOCKED or PROVISIONAL -- per
-# 136-GATE1-DECISIONS.md's own "Provisional-value / omission audit" section,
-# which explicitly distinguishes the two for these exact two numbers.
+# it is LOCKED or PROVISIONAL.
 # ---------------------------------------------------------------------------
 
-# RATIFIED / LOCKED. 136-GATE1-DECISIONS.md § A "D-13c": "KEEP 150 matched
-# letters. Unchanged from the reviewed value. On record: 6,558 direct (4.5%)
+# RATIFIED / LOCKED: keep 150 matched letters. On record: 6,558 direct (4.5%)
 # and 6,497 propagated (15.9%) fall below it, of which 8,457 short direct
-# rows remain part of a Main identification via multi-folio agreement."
+# rows remain part of a Main identification via multi-folio agreement.
 # Unit: matched Hebrew base letters (U+05D0-05EA), space-free, after NFC.
 SHORT_EVIDENCE_THRESHOLD_MATCHED_LETTERS = 150
 
-# PROVISIONAL, NOT ratified. 136-GATE1-DECISIONS.md's own "Provisional-value
-# / omission audit" section states this explicitly: the owner's five gate-1
-# rulings (D-13b/c/d/e + the novelty domain-rows ruling) did NOT include this
-# value; main-pool-rule.md's own reviewers said "Do not freeze the
-# thresholds on these numbers... before 0.8 becomes a constant", and that
-# ~300-case stratified hand review was "NOT authorized" by this record. This
-# constant "must not be silently treated as ratified" (verbatim) until a
+# PROVISIONAL, NOT ratified: the decisions behind the rest of the rule did
+# NOT include this value; main-pool-rule.md's reviewers said "Do not freeze the
+# thresholds on these numbers... before 0.8 becomes a constant", and a
+# ~300-case stratified hand review has not been authorized. This
+# constant must not be silently treated as ratified until a
 # future gate rules on it explicitly.
 COVERAGE_FLOOR = 0.8
 
@@ -149,7 +144,7 @@ class Identification:
       claims alone are NOT a same-work claim).
     - `any_human_confirmed` -- True iff ANY claim's evidence carries
       `adjudication_status == 'human_confirmed'`, ACROSS THE WHOLE
-      identification (not just its best-band evidence) -- D-13g: a
+      identification (not just its best-band evidence) -- a
       low-band row can carry the human-confirmed status the winning row
       lacks.
     - `best_evidence_source` / `best_confidence_band` /
@@ -193,8 +188,8 @@ def main_pool_decision(identification: Any) -> Tuple[bool, str]:
     promote an identification a prior gate rejected):
 
     0. `any_human_confirmed` -> main, `main_human_confirmed`. Evaluated
-       BEFORE every gate below, including when routing demoted the row
-       (D-13g) -- this is the ONE unconditional override.
+       BEFORE every gate below, including when routing demoted the row --
+       this is the ONE unconditional override.
     1. Gate 1 -- no `direct_witness` claim anywhere in the identification
        (only quotes / shared wording) -> not-main, `shared_wording`.
     2. Gate 2 -- the identification's best evidence fails
@@ -207,13 +202,13 @@ def main_pool_decision(identification: Any) -> Tuple[bool, str]:
        to survive this gate. (An identification with no per-page data at
        all is a caller data error -> not-main, `missing_signal`.)
     4. Multi-folio route -- >=2 distinct matched pages -> main,
-       `main_multifolio` (D-13c's short-evidence floor never applies here:
+       `main_multifolio` (the short-evidence floor never applies here:
        "UNLESS the identification it belongs to already qualifies as MAIN
        via multi_folio_agreement").
     5. Single-page route -- missing length/coverage data -> not-main,
        `missing_signal`; else `max_matched_letters <
        SHORT_EVIDENCE_THRESHOLD_MATCHED_LETTERS` -> not-main,
-       `insufficient_length` (D-13c); else `max_coverage < COVERAGE_FLOOR`
+       `insufficient_length`; else `max_coverage < COVERAGE_FLOOR`
        -> not-main, `low_coverage`; else -> main, `main_full_coverage`.
     """
     if _field(identification, "any_human_confirmed", False):
@@ -255,7 +250,7 @@ def main_pool_decision(identification: Any) -> Tuple[bool, str]:
 
 
 # ---------------------------------------------------------------------------
-# Task 3 (PANEL-01/PANEL-02): "One wording for the rule." `main_pool_sentence`
+# "One wording for the rule." `main_pool_sentence`
 # and `bucket_label` are the SOLE place the two-bucket rule and its bucket
 # names are worded, in EN and HE, so the methods page (`web/pages/help.py`),
 # the panel and the corpus-wide findings page can never each phrase the rule
@@ -290,7 +285,7 @@ def main_pool_sentence(lang: str = "en") -> str:
     or HE (unknown `lang` defaults to EN, matching
     `shared.discovery_band_labels.band_label`'s own convention). Contains no
     percentage and none of the prohibited relation words ("copy of",
-    "quotes", "witness of") -- D-06/D-21's no-numbers, no-overclaiming
+    "quotes", "witness of") -- the no-numbers, no-overclaiming
     posture. This exact string is pinned byte-for-byte against
     `web/pages/help.py`'s `MAIN_POOL_SENTENCE` constant by a test that reads
     (never imports) that module's source."""
@@ -299,7 +294,7 @@ def main_pool_sentence(lang: str = "en") -> str:
 
 
 # The two bilingual bucket names (main-pool-rule.md, "Wording and internal
-# state": "Bucket names follow the owner: main pool / more matches"). Kept
+# state": "main pool / more matches"). Kept
 # as a private table so `bucket_label` is the ONLY way to read them --
 # nothing outside this module names a bucket directly.
 _BUCKET_LABEL_MAIN: Mapping[str, str] = {

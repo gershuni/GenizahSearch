@@ -1,42 +1,42 @@
 # -*- coding: utf-8 -*-
-"""Phase 80 Plan 04 -- Test surface for POST /api/parallels.
+"""Test surface for POST /api/parallels.
 
-Mirrors Phase 79's tests/test_browse_api.py fixture pattern (TestClient against
+Mirrors tests/test_browse_api.py fixture pattern (TestClient against
 a bare FastAPI app, per-test fresh idempotency marker, mock searcher + meta_mgr
 for fast tests).
 
-Coverage scope (CONTEXT D-10 + review action items):
+Coverage scope:
   - Happy paths (6+): mode={exact,variants,fuzzy} x boundary_mode={full,boundary,combined}
-  - Locator (3): item.locator presence; mocked round-trip; REAL round-trip (SC-4 / D-08, env-gated)
+  - Locator (3): item.locator presence; mocked round-trip; REAL round-trip (env-gated)
   - Validation (10): missing/empty/oversize text, chunk_size bounds, mode/boundary_mode enums,
     extra fields, malformed JSON, unknown filter key
   - Cap boundary validation (3): text at exactly COMPOSITION_LENGTH_CAP passes (boundary inclusive);
     text at COMPOSITION_LENGTH_CAP+1 rejects; whitespace-prefixed text that strips to within cap
     passes (verifies .strip() before length check)
-  - Filtered key always present D-04 (3 sample modes per SC-2)
+  - Filtered key always present (3 sample modes)
   - max_freq behavior (2)
-  - Hardening parity (5): mode gate, rate limit + Retry-After, three-bucket independence (D-05),
+  - Hardening parity (5): mode gate, rate limit + Retry-After, three-bucket independence,
     error envelope shape, statelessness
-  - Group cap D-07 (3): > 200 groups -> truncated warning + results capped; <= 200 -> no warning;
+  - Group cap (3): > 200 groups -> truncated warning + results capped; <= 200 -> no warning;
     filtered_results > 200 rows -> NOT capped (v7.10 explicit decision)
   - Empty results (1)
   - Statelessness (1)
   - @wrap_endpoint reuse (1)
   - ParallelsRequest unit (2)
 
-D-05 enforcement (separate rate-limit bucket): test_parallels_rate_limit_independence
-extends Phase 79's two-bucket pattern to three buckets -- burst on /api/parallels
+Separate rate-limit bucket: test_parallels_rate_limit_independence
+extends the two-bucket pattern to three buckets -- burst on /api/parallels
 exhausts ONLY the parallels bucket; /api/search AND /api/browse buckets remain
 healthy. Verifies _rate_limiter is not _browse_rate_limiter is not _parallels_rate_limiter.
 
-D-08 / SC-4 (locator round-trip): test_parallels_locator_round_trip_real does
+Locator round-trip: test_parallels_locator_round_trip_real does
 real HTTP POST /api/parallels -> GET /api/browse against the production corpus.
 It takes the `real_web_state` fixture (tests/real_index.py), which skips where
 there is no index, so locked-in tests do NOT depend on the corpus.
 
 filtered_results uncapped (v7.10 decision): test_parallels_filtered_results_uncapped
 asserts that when the searcher returns > 200 filtered rows, the envelope filtered[]
-length matches the mock count -- NOT capped at 200. This makes the Plan 02 v7.10
+length matches the mock count -- NOT capped at 200. This makes the v7.10
 decision explicit and prevents future silent regressions.
 """
 
@@ -106,7 +106,7 @@ def _reset_heavy_semaphore():
 
 @pytest.fixture(autouse=True)
 def _reset_passage_semaphore():
-    """Phase 145: same hygiene as _reset_heavy_semaphore, for the passage
+    """Same hygiene as _reset_heavy_semaphore, for the passage
     budget's semaphore + its own ThreadPoolExecutor."""
     from web.search_api import _PassageSemaphoreState, DEFAULT_PASSAGE_CONCURRENCY
     _PassageSemaphoreState.reset(DEFAULT_PASSAGE_CONCURRENCY)
@@ -115,7 +115,7 @@ def _reset_passage_semaphore():
 
 
 def _make_main_row(uid='IE99_P3_FL12345', sys_id='99001', score=5.0, chunk_index=0):
-    """Build one search_composition_logic row matching the post-Plan-77-05 shape."""
+    """Build one search_composition_logic row matching the current shape."""
     return {
         'uid': uid,
         'raw_header': f'h_{sys_id}_{uid}',
@@ -190,7 +190,7 @@ def test_parallels_request_default_values():
     assert req.max_freq is None
     assert req.boundary_mode == 'full'
     assert req.filters is None
-    # Phase 145: default 'chunk' keeps every existing caller byte-compatible.
+    # Default 'chunk' keeps every existing caller byte-compatible.
     assert req.method == 'chunk'
 
 
@@ -216,7 +216,7 @@ def test_parallels_happy_path_per_mode(client, mock_searcher, clean_env, mode):
     assert body['mode'] == mode
     assert body['count'] >= 0
     assert 'results' in body
-    assert 'filtered' in body  # D-04
+    assert 'filtered' in body
 
 
 @pytest.mark.parametrize('configured, expected', [(None, 110.0), ('150', 150.0)])
@@ -260,8 +260,8 @@ def test_documented_parallels_examples_match_a_real_response(
     endpoint does not return.
 
     The Quick Start example advertised top-level `sys_id` and `matched_chunks`
-    instead of `locator` and `matches` until 2026-09-08; the REFERENCE example
-    outlived that repair still showing `aggregate_score`, which is an internal
+    instead of `locator` and `matches`. The REFERENCE example
+    also showed `aggregate_score`, which is an internal
     group sort key consumed into `sort_score` and never serialized under that
     name, plus the same phantom `fl_id` locator key as `/api/search`.
     """
@@ -304,7 +304,7 @@ def test_parallels_locator_round_trip_serializer_unit(client, mock_searcher, cle
     """Round-trip with mocked GET /api/browse target -- proves locator extracted
     from /api/parallels can be assembled into a /api/browse query string.
     The actual /api/browse handler is short-circuited by mocking
-    WebDataService.get_browse_page (Phase 79 pattern).
+    WebDataService.get_browse_page.
     """
     from web.services import get_service, BrowsePage
     svc = get_service()
@@ -335,7 +335,7 @@ def test_parallels_locator_round_trip_serializer_unit(client, mock_searcher, cle
 
 
 def _browse_page_recorder(monkeypatch, *, uid, sys_id, volume_ie, p_num, fl_id):
-    """Short-circuit /api/browse's page fetch (Phase 79 pattern) with one page; returns
+    """Short-circuit /api/browse's page fetch with one page; returns
     the list of requests it was given: ('fl', fl_id, sys_id) or ('page', sys_id, p_num,
     volume_ie)."""
     from web.services import get_service, BrowsePage
@@ -416,7 +416,7 @@ def test_parallels_aggregate_row_without_a_match_page_has_no_uid(
 
 
 def test_parallels_locator_round_trip_real(real_web_state, bare_app, clean_env):
-    """SC-4 / D-08 PRIMARY locator round-trip test against real Tantivy index +
+    """PRIMARY locator round-trip test against real Tantivy index +
     sidecars. Uses a short composition with high probability of matches.
     `real_web_state` loads them into web.state and skips where there is no index
     (CI); with them loaded, a failed search or no result is a failure, not a skip.
@@ -449,9 +449,9 @@ def test_parallels_locator_round_trip_real(real_web_state, bare_app, clean_env):
         r2 = c.get(url)
         # The search and the browse read the same index here, so the locator must open:
         # a 400 is a uid browse refuses, a 404 an unusable locator, a 504 an unavailable
-        # browse, a 500 the SC-4 regression.
+        # browse, a 500 a regression.
         assert r2.status_code == 200, (
-            f'SC-4 round trip: GET /api/browse returned {r2.status_code} '
+            f'round trip: GET /api/browse returned {r2.status_code} '
             f'body={r2.text[:200]!r} for url={url}'
         )
 
@@ -575,12 +575,12 @@ def test_parallels_unknown_filter_key(client, mock_searcher, clean_env):
 
 
 # ---------------------------------------------------------------------------
-# Filtered key always present D-04 (3 modes for SC-2)
+# Filtered key always present (3 modes)
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize('mode', ['exact', 'variants', 'fuzzy'])
 def test_parallels_filtered_key_always_emitted(client, mock_searcher, clean_env, mode):
-    """SC-2: filtered key is present across at least three sample compositions
+    """The filtered key is present across at least three sample compositions
     (here: three modes). Even when max_freq=None and no filtered hits, the key
     is `filtered: []`, never absent or null.
     """
@@ -636,8 +636,8 @@ def test_parallels_max_freq_below_one_is_rejected(client, mock_searcher,
     (shared/search_engine.py::search_composition_logic), so any value under 1
     is true for every chunk that matches anything: the whole result set is
     diverted out of `results` and the caller gets an empty envelope with a
-    200. Until 2026-08-24 the field's own description and docs/SEARCH_API.md
-    called it a "0.0-1.0 ratio" and the documented example was 0.05 -- i.e.
+    200. The field's own description and docs/SEARCH_API.md
+    once called it a "0.0-1.0 ratio" and the documented example was 0.05 -- i.e.
     following the documentation produced no results, silently. The `ge=1`
     bound turns that into a loud 400.
 
@@ -724,7 +724,7 @@ def test_parallels_rate_limit_returns_429_with_retry_after(
 
 
 def test_parallels_rate_limit_independence(bare_app, mock_searcher, monkeypatch):
-    """D-05: third bucket independent from /api/search and /api/browse buckets.
+    """Third bucket independent from /api/search and /api/browse buckets.
 
     Burst /api/parallels until 429; verify /api/search AND /api/browse still
     succeed. Verifies _rate_limiter is not _browse_rate_limiter is not
@@ -771,7 +771,7 @@ def test_parallels_rate_limit_independence(bare_app, mock_searcher, monkeypatch)
         r = c.post('/api/search', json={'query': 'x', 'search_mode': 'exact'})
     assert r.status_code != 429, (
         f'search bucket was incorrectly exhausted by parallels traffic '
-        f'(D-05 regression); got status {r.status_code}'
+        f'(regression); got status {r.status_code}'
     )
 
     # BROWSE bucket independent.
@@ -779,7 +779,7 @@ def test_parallels_rate_limit_independence(bare_app, mock_searcher, monkeypatch)
         r3 = c2.get('/api/browse?sys_id=99001&p_num=3')
     assert r3.status_code != 429, (
         f'browse bucket was incorrectly exhausted by parallels traffic '
-        f'(D-05 regression); got status {r3.status_code}'
+        f'(regression); got status {r3.status_code}'
     )
 
 
@@ -795,7 +795,7 @@ def test_parallels_error_envelope_shape(client, mock_searcher, clean_env):
 
 
 # ---------------------------------------------------------------------------
-# Group cap D-07 (2) + filtered_results uncapped (1)
+# Group cap (2) + filtered_results uncapped (1)
 # ---------------------------------------------------------------------------
 
 def test_parallels_group_cap_emits_warning_at_201_groups(
@@ -849,10 +849,10 @@ def test_parallels_filtered_results_uncapped(client, mock_searcher, clean_env):
 
     When the searcher returns > 200 filtered rows (simulated with 250 rows),
     the envelope filtered[] length must match the mock's filtered count -- NOT
-    capped at 200. This makes the Plan 02 decision explicit: main_results is
+    capped at 200. This makes the decision explicit: main_results is
     capped, filtered_results is passed through uncapped.
 
-    Rationale (from Plan 02 module docstring): filtered_results is driven by
+    Rationale: filtered_results is driven by
     the user's max_freq threshold and is typically small; capping adds complexity
     for a rare edge case; v7.11 may add if load testing warrants.
     """
@@ -874,7 +874,7 @@ def test_parallels_filtered_results_uncapped(client, mock_searcher, clean_env):
     r = client.post('/api/parallels', json={
         # 1 = the strictest LEGAL value: max_freq is a document count, so
         # this means "a chunk matching more than one document is too common".
-        # Was 0.001 until 2026-08-24, written against a docstring that wrongly
+        # Not 0.001: that was written against a docstring that wrongly
         # called the field a 0.0-1.0 ratio; the searcher is mocked here, so
         # the value only has to be well-formed.
         'text': 'hello world', 'mode': 'exact', 'max_freq': 1,
@@ -887,7 +887,7 @@ def test_parallels_filtered_results_uncapped(client, mock_searcher, clean_env):
         f'filtered_results should be uncapped in v7.10 '
         f'(expected {len(filtered_rows)}, got {actual_filtered_len}). '
         f'If this fails, a cap was silently added to filtered_results -- '
-        f'see Plan 02 module docstring for the explicit v7.10 decision.'
+        f'see the module docstring for the explicit v7.10 decision.'
     )
 
     assert 'truncated_to_200' not in (body.get('warnings') or [])
@@ -1003,7 +1003,7 @@ def test_parallels_heavy_concurrency_fast_fail(monkeypatch):
 
 
 def test_parallels_heavy_slot_held_until_task_completes(bare_app, mock_searcher, clean_env, monkeypatch):
-    """REGRESSION (Codex HIGH, parallels parity): a /api/parallels request that
+    """REGRESSION (parallels parity): a /api/parallels request that
     times out must hold its heavy slot until the composition task ACTUALLY
     finishes — not release it when asyncio.wait returns. A concurrent parallels
     request in that window must get 503; the slot frees only after the task
@@ -1073,7 +1073,7 @@ def test_parallels_heavy_slot_held_until_task_completes(bare_app, mock_searcher,
 # ---------------------------------------------------------------------------
 
 def test_parallels_endpoint_uses_wrap_endpoint_decorator():
-    """R-PR-03 precedent inherited: parallels_endpoint is decorated with
+    """parallels_endpoint is decorated with
     @wrap_endpoint(endpoint_name='parallels') and the handler body has no
     hand-rolled try/except/finally / capture_api_event boilerplate.
     """
@@ -1102,21 +1102,21 @@ def test_parallels_endpoint_uses_wrap_endpoint_decorator():
     # before scanning for hand-rolled boilerplate.
     body_no_doc = re.sub(r'""".*?"""', '', body, count=1, flags=re.S)
     assert 'capture_api_event' not in body_no_doc, \
-        'R-PR-03 precedent: capture_api_event must not appear in parallels_endpoint body'
+        'capture_api_event must not appear in parallels_endpoint body'
     assert 't0 = time.monotonic()' not in body_no_doc, \
-        'R-PR-03 precedent: t0 monotonic clock setup must not appear in handler body'
+        't0 monotonic clock setup must not appear in handler body'
 
 
 # ---------------------------------------------------------------------------
-# Phase 81A Plan 04 Task 3 — request echo presence (AC8 / D-07)
+# Request echo presence
 # ---------------------------------------------------------------------------
 
 def test_parallels_envelope_contains_request_echo(client, mock_searcher, clean_env):
-    """81A AC8 / D-07 — /api/parallels envelope gains a `request` echo block.
-    Field name is `mode` (NOT `search_mode`) per D-07; no `responsa_options`
+    """/api/parallels envelope gains a `request` echo block.
+    Field name is `mode` (NOT `search_mode`); no `responsa_options`
     (parallels never used Responsa); no `gap` (ParallelsRequest has no gap).
     Exactly 7 keys: mode, chunk_size, max_freq, boundary_options,
-    limit_effective, filters, method (method added Phase 145)."""
+    limit_effective, filters, method."""
     payload = {'text': 'hello world', 'mode': 'exact'}
     resp = client.post('/api/parallels', json=payload)
     assert resp.status_code == 200, resp.text
@@ -1127,18 +1127,18 @@ def test_parallels_envelope_contains_request_echo(client, mock_searcher, clean_e
         'mode', 'chunk_size', 'max_freq', 'boundary_options',
         'limit_effective', 'filters', 'method',
     }, echo
-    # D-07: parallels keeps `mode`, not `search_mode`.
+    # Parallels keeps `mode`, not `search_mode`.
     assert 'search_mode' not in echo
     assert 'responsa_options' not in echo
     # Echo's `mode` matches what the client sent.
     assert echo['mode'] == 'exact'
-    # Phase 145: `method` defaults to 'chunk' when the client omits it --
-    # the pre-Phase-145 request shape stays byte-compatible.
+    # `method` defaults to 'chunk' when the client omits it --
+    # the older request shape stays byte-compatible.
     assert echo['method'] == 'chunk'
 
 
 # ---------------------------------------------------------------------------
-# Phase 145 — method='passage' validation (scope restriction + availability)
+# method='passage' validation (scope restriction + availability)
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize('method', ['chunk', 'passage'])
@@ -1184,7 +1184,7 @@ def _post_parallels(client, payload, background):
 @pytest.mark.parametrize('background', [False, True])
 def test_a_partial_parallels_result_says_more_may_exist(client, mock_searcher, clean_env, monkeypatch,
                                                         method, background):
-    """Review round 2 (2026-10-07), finding 2: a composition search the website's
+    """A composition search the website's
     time limit stopped (a background job's worker) returns what it had found,
     marked partial. The response answered 200 with no warning, so a caller took
     the rows for every parallel there is: it now carries results_cut_off."""
@@ -1357,7 +1357,7 @@ def test_parallels_method_passage_happy_path_routes_to_passage_searcher(
 
 
 # ---------------------------------------------------------------------------
-# Codex review finding #13 -- passage mode must not silently ignore
+# Passage mode must not silently ignore
 # chunk_size/mode/max_freq, and the envelope must echo the EFFECTIVE
 # (passage) policy instead of the ignored chunk knobs.
 # ---------------------------------------------------------------------------
@@ -1394,7 +1394,7 @@ def test_parallels_method_passage_rejects_every_variant_level(
 @pytest.mark.parametrize('mode', ['variants_extended', 'variants_maximum'])
 @pytest.mark.parametrize('background', [False, True])
 def test_chunk_search_offers_no_higher_variant_level(client, mock_searcher, clean_env, mode, background):
-    """Held (2026-10-11): on the real index chunk search at Extended found nothing within
+    """On the real index chunk search at Extended found nothing within
     the worker time limit and Maximum's workers were stopped by force."""
     with client:
         if background:
@@ -1519,10 +1519,10 @@ def test_parallels_method_passage_default_chunk_knobs_are_not_rejected(
 def test_parallels_method_passage_echo_nulls_ignored_chunk_knobs(
     client, mock_searcher, clean_env, monkeypatch,
 ):
-    """Finding #13(b): the response envelope must not echo chunk_size/mode/
+    """The response envelope must not echo chunk_size/mode/
     max_freq/boundary_options as though they were applied -- they are
-    nulled for method='passage', both at the top level (Phase 77 fields)
-    and inside the `request` echo block (Phase 81A)."""
+    nulled for method='passage', both at the top level
+    and inside the `request` echo block."""
     monkeypatch.setattr('web.passage_assets.passage_available', lambda: True)
     monkeypatch.setattr(
         'web.passage_assets.get_passage_searcher',
@@ -1533,10 +1533,10 @@ def test_parallels_method_passage_echo_nulls_ignored_chunk_knobs(
     assert r.status_code == 200, r.text
     body = r.json()
 
-    # Top-level Phase 77 fields.
+    # Top-level fields.
     assert body['chunk_size'] is None
     # shared/search_serializer.py::serialize_parallels_payload has its OWN
-    # pre-existing `mode or 'exact'` fallback (predates Phase 145 and is out
+    # pre-existing `mode or 'exact'` fallback (it is out
     # of scope to change here -- web/api.py's export path also depends on
     # it), so a null mode floors to 'exact' at the TOP level specifically.
     # This happens to coincide with the only mode value method='passage' can
@@ -1548,7 +1548,7 @@ def test_parallels_method_passage_echo_nulls_ignored_chunk_knobs(
     assert body['max_freq'] is None
     assert body['boundary_options'] is None
 
-    # The `request` echo block -- the authoritative Phase 81A source, with
+    # The `request` echo block -- the authoritative source, with
     # no such legacy fallback.
     echo = body['request']
     assert echo['chunk_size'] is None
@@ -1581,7 +1581,7 @@ def test_parallels_method_chunk_echo_has_no_passage_policy_key(
 
 
 # ---------------------------------------------------------------------------
-# Codex review finding #15 -- web/pages/parallels.py must route passage
+# web/pages/parallels.py must route passage
 # searches through the SAME bounded execution budget POST /api/parallels
 # uses (run_through_passage_budget / run_passage_search), never NiceGUI's
 # generic, unbounded run.io_bound.
@@ -1642,7 +1642,7 @@ def test_run_through_passage_budget_busy_when_semaphore_exhausted(monkeypatch):
                 await run_through_passage_budget(_factory)
             assert exc_info.value.code == 'passage_search_busy'
             assert exc_info.value.http_status == 503
-            # Adversarial review round 2: a rejected caller must not have
+            # A rejected caller must not have
             # created -- let alone dispatched -- any work. Before the factory
             # signature, run_passage_search called run_in_executor BEFORE
             # admission, so a 503'd request still occupied a pool worker and
@@ -1659,7 +1659,7 @@ def test_run_through_passage_budget_busy_when_semaphore_exhausted(monkeypatch):
 
 
 def test_a_busy_rejection_never_reaches_the_worker(monkeypatch):
-    """THE regression test for the adversarial-review-round-2 defect.
+    """THE regression test for this defect.
 
     `run_passage_search` used to call `loop.run_in_executor(...)` BEFORE
     `run_through_passage_budget` acquired the semaphore. `run_in_executor`
@@ -1715,7 +1715,7 @@ def test_a_busy_rejection_never_reaches_the_worker(monkeypatch):
 
 def test_budget_refuses_an_already_built_awaitable(monkeypatch):
     """The factory contract is enforced, not merely documented: passing the
-    pre-round-2 shape (an awaitable) must fail loudly BEFORE a slot is
+    previous shape (an awaitable) must fail loudly BEFORE a slot is
     acquired, so it can never strand a permit or silently re-open the hole.
     """
     import asyncio
@@ -1765,7 +1765,7 @@ def test_run_through_passage_budget_times_out(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# PR #324 round 3: the QueryReport and hygiene counts must reach the envelope.
+# The QueryReport and hygiene counts must reach the envelope.
 # ---------------------------------------------------------------------------
 
 def test_passage_truncation_and_dup_counts_reach_the_envelope(
@@ -1773,7 +1773,7 @@ def test_passage_truncation_and_dup_counts_reach_the_envelope(
 ):
     """A capped passage search, and one that demoted duplicate photography,
     must SAY so in warnings -- and the full report must ride the request echo
-    for evaluation consumers. Until round 3 the searcher discarded the report
+    for evaluation consumers. The searcher once discarded the report
     entirely, so a truncated search looked complete."""
     monkeypatch.setattr('web.passage_assets.passage_available', lambda: True)
     monkeypatch.setattr(

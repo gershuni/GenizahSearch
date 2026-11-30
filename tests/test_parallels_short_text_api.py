@@ -145,7 +145,7 @@ def test_full_length_text_response_shape_is_unchanged(client, clean_env, real_en
     assert len(real_engine.build_tantivy_query.call_args_list) == 4
 
 
-# GitHub review (Codex on #387, round 2): filters that match nothing answer without
+# Filters that match nothing answer without
 # searching; the text's warnings must still be there, the same as a search gives.
 
 _NOTICE_CODES = {'text_shorter_than_chunk_size', 'text_too_short', 'chunk_size_raised',

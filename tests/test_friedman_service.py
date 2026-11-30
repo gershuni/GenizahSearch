@@ -246,19 +246,19 @@ def test_ordered_match_over_keyed_alternatives():
     assert fs.ordered_match(items, [{"ואללה", "אללה"}, {"אחרז"}], 0) is None
     assert fs.ordered_match(items, [{"אללה"}, {"אללה"}, {"אללה"}], 5) is None, "two keys of one word are one occurrence"
     assert fs.ordered_match(["a", "b"], ["b"], 0) == (1,) and fs.ordered_match([], ["a"], 0) is None
-    # The tightest occurrence wins wherever it stands (Codex, round 5 of #487); of equal spans the earlier.
+    # The tightest occurrence wins wherever it stands; of equal spans the earlier.
     assert fs.ordered_match(list("axbab"), ["a", "b"], 1) == (3, 4), "a contiguous occurrence after a gapped one"
     assert fs.ordered_match(list("axbaxb"), ["a", "b"], 1) == (0, 2)
     assert fs.ordered_match(list("axxbaxb"), ["a", "b"], 2) == (4, 6), "a narrower gap after a wider one"
     assert fs.ordered_match(list("abxcabc"), ["a", "b", "c"], 1) == (4, 5, 6)
     assert fs.ordered_match([(0, "a"), (1, "x"), (2, "b"), (3, "a"), (3, "c"), (4, "b")], [{"a"}, {"b"}], 1) == (3, 5)
-    # Of equal spans the earlier word by word: with the words repeated the first b is the match
-    # (Codex, round 6 of #487), yet a later b is still taken where the earlier cannot reach.
+    # Of equal spans the earlier word by word: with the words repeated the first b is the match,
+    # yet a later b is still taken where the earlier cannot reach.
     assert fs.ordered_match(list("abba"), ["a", "b", "a"], 1) == (0, 1, 3)
     assert fs.ordered_match(list("abbxa"), ["a", "b", "a"], 1) == (0, 2, 4), "the second b reaches the last a; the first does not"
     assert fs.ordered_match([(0, "a"), (1, "b"), (2, "xb"), (2, "b"), (3, "a")], [{"a"}, {"b"}, {"a"}], 1) == (0, 1, 4),         "the first b as itself, not the second through an alternative"
     # A word whose own key restarts the query must not take the earlier path away from its
-    # other keys: בהא בהא is בהא then ב (the second word's peeled preposition) (Codex, round 7).
+    # other keys: בהא בהא is בהא then ב (the second word's peeled preposition).
     both = [(pos, key) for pos, key, _ in fs.scope_keys("בהא בהא")]
     assert [(p, k) for p, k in both if not k.startswith("~")] == [(0, "בהא"), (0, "ב"), (1, "בהא"), (1, "ב")]
     assert tuple(both[i][0] for i in fs.ordered_match(both, [{"בהא"}, {"ב"}], 0)) == (0, 1)
@@ -274,7 +274,7 @@ def test_a_note_inside_the_head_is_not_among_its_words(sidecar):
     place = next(p for p in hit.places if p.scope == fs.SCOPE_HEAD)
     assert place.words == ("מא", "(ולא", "רק", "לא)", "בד", "ממא") and place.positions == (0, 4, 5), "shown in the printed order; the note widened no gap"
     assert place.search_positions == (0, 1, 2) and place.span == 2 and place.contiguous, \
-        "the span and the gaps are the search's: the note's words come after the head's (Codex, round 8)"
+        "the span and the gaps are the search's: the note's words come after the head's"
     quotation_place = next(p for h in service.expression("לא אבד", 0).hits for p in h.places if p.scope == fs.SCOPE_QUOTATION)
     assert quotation_place.search_positions == () and quotation_place.span == 1, "a quotation's orders agree"
     assert fs.head_scope_map("מא (ולא רק לא) בד ממא") == (0, 4, 5, 1, 2, 3) and fs.head_scope_map("קצר") == (0,)
@@ -310,7 +310,7 @@ def test_expression_hits_come_in_tiers_and_function_words_only_stand_together(tm
     assert fs._is_function_word(fs.word_keys("ואללה")) and fs._is_function_word(fs.word_keys("עליהם")) and not fs._is_function_word(fs.word_keys("כטה"))
     together = service.expression("לא מן", 1)
     assert [(h.unit.id, h.places[0].positions, h.places[0].contiguous) for h in together.hits] == [("f000010", (4, 5), True)], \
-        "a stranger's quotation holding the function words apart and then together is shown by the latter (Codex, round 5)"
+        "a stranger's quotation holding the function words apart and then together is shown by the latter"
     service.close()
 
 
@@ -464,7 +464,7 @@ def test_friedman_borrows_the_entries_of_the_roots_blau_and_lane_give(stems):
 
 
 def test_the_verb_form_index_is_built_once_from_the_listed_pairs(stems, monkeypatch):
-    """PR 2 (plan 4.3): the book's pairs, three-letter roots only, every form they may be written as."""
+    """The book's pairs, three-letter roots only, every form they may be written as."""
     index = stems.verb_form_index()
     assert [(p.entry_id, p.unit_id, p.stem) for p in index["אסתדלו"]] == [("f000101", "f000105", 10)]
     assert stems.verb_form_index() is index, "built once"
@@ -588,7 +588,7 @@ def test_the_stems_fail_closed(stems, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Matches found by verb form (the plan's PR 3, sections 4.4 and 6.1): after the word's own matches,
+# Matches found by verb form: after the word's own matches,
 # the entries whose listed stems have the word among their generated forms; only the kinds the switch
 # names (FRIEDMAN_VERB_FORM_KINDS), none by default. Synthetic units, no dictionary text.
 # ---------------------------------------------------------------------------

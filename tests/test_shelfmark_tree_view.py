@@ -47,7 +47,7 @@ def test_start_at_a_manuscript_a_placement_a_node_and_a_prefix(svc):
     s = start_at(svc, leaf.id)
     assert s.leaf == leaf and s.path[-1] == leaf.node_id
     assert start_at(svc, "col:12").path == ("lib:1", "col:12")
-    # a library of one collection opens at that collection, as a click on it does (PR review)
+    # A library of one collection opens at that collection, as a click on it does
     assert start_at(svc, "lib:2").path == ("lib:2", "col:20")
     assert start_at(svc, "T-S AS 2.4").path == ("lib:1", "col:10", "vol:100")
     assert start_at(svc, "").path == () and start_at(svc, "nothing here").path == ()
@@ -92,7 +92,7 @@ def test_the_website_serves_the_tree_only_when_switched_on_and_opened(svc, monke
 
 
 def test_a_placement_asked_for_is_spent_once_another_manuscript_is_opened():
-    # PR review: a pick of A, then B opened before A's place was read, left A's request waiting;
+    # A pick of A, then B opened before A's place was read, left A's request waiting;
     # a later, ordinary search for A then opened the old placement
     from shared.shelfmark_tree_view import placement_request_is_spent
     assert placement_request_is_spent(("A", "inv:1:A"), "B")
@@ -102,7 +102,7 @@ def test_a_placement_asked_for_is_spent_once_another_manuscript_is_opened():
 
 
 def test_a_step_from_a_manuscript_whose_place_is_not_read_yet_follows_the_shelf(svc):
-    # PR review: a second Previous / Next while the first was still opening its manuscript fell
+    # A second Previous / Next while the first was still opening its manuscript fell
     # back to the transcription file's order
     from shared.shelfmark_tree_view import step_from
     two = svc.path_of(SYS["two_places"])                    # on T-S AS 2.3 and on T-S NS 5.3
@@ -117,7 +117,7 @@ def test_a_step_from_a_manuscript_whose_place_is_not_read_yet_follows_the_shelf(
 
 
 def test_a_library_name_is_never_cut():
-    # PR review: a row's name is cut after two lines, but not in the libraries' column: a long
+    # A row's name is cut after two lines, but not in the libraries' column: a long
     # institution name wraps whole (a phone has no tooltip to show the rest)
     import re
 
@@ -128,7 +128,7 @@ def test_a_library_name_is_never_cut():
 
 
 def test_the_picker_follows_the_site_theme():
-    # owner, 2026-11-20: in the dark theme the lists stayed white. Every theme colour the picker uses
+    # in the dark theme the lists stayed white. Every theme colour the picker uses
     # is one the site's dark theme sets (an unknown name falls back to its light default).
     import re
     from pathlib import Path
@@ -143,7 +143,7 @@ def test_the_picker_follows_the_site_theme():
 
 
 def test_a_position_counts_the_list_it_is_shown_in(svc):
-    # PR review: "T-S AS" holds its volumes and two shelfmarks of its own, shown as their own list:
+    # "T-S AS" holds its volumes and two shelfmarks of its own, shown as their own list:
     # "1 of 2", "2 of 2", not counted after the volumes' shelfmarks ("16 of 17")
     node = svc.node("col:10")
     assert node.child_nodes and node.direct_leaves == 2
@@ -153,7 +153,7 @@ def test_a_position_counts_the_list_it_is_shown_in(svc):
 
 
 def test_the_picker_shows_one_level_at_a_time_before_its_columns_overflow():
-    # PR review: between 700 and 900px the columns' least widths did not fit the card and the
+    # Between 700 and 900px the columns' least widths did not fit the card and the
     # shelfmarks were cut off; the breakpoint covers the widest least layout, from the CSS itself
     import re
 
@@ -171,7 +171,7 @@ def test_the_picker_shows_one_level_at_a_time_before_its_columns_overflow():
 
 
 def test_the_picker_columns_are_shared_and_pure(svc):
-    # PR 3a: both apps draw the columns shared.shelfmark_tree_columns computes; it imports no UI
+    # Both apps draw the columns shared.shelfmark_tree_columns computes; it imports no UI
     # toolkit and no app, so the desktop widget cannot fork the web dialog's behaviour.
     import ast
     import pathlib

@@ -159,7 +159,7 @@ class TestBuildRegexResponsa:
         return lambda text: (m.group(0) if (m := result.search(text)) else None)
 
     def test_suffix_wildcard(self):
-        """Suffix wildcard: any letters after the term, inside the word (Phase 3: no
+        """Suffix wildcard: any letters after the term, inside the word (no
         longer \\S*, which took digits and punctuation too)."""
         found = self._star('suffix', ['shalom'])
         assert found('a shalomot b') == 'shalomot'
@@ -167,8 +167,8 @@ class TestBuildRegexResponsa:
         assert found('a shalom1 b') is None
 
     def test_prefix_wildcard(self):
-        """Prefix wildcard *X: any letters before the term inside one word, none included
-        (Phase 3); never a digit (Phase 1's \\S* took one)."""
+        """Prefix wildcard *X: any letters before the term inside one word, none included;
+        never a digit (the old \\S* took one)."""
         found = self._star('prefix', ['neder'])
         assert found('x haneder y') == 'haneder'
         assert found('x neder y') == 'neder'
@@ -469,7 +469,7 @@ class TestResponsaSignNeedsASpace:
     after it, as Help says ("type R followed by a space"). Without the space it is the
     first letter of a word: ``Rashi`` is a search for Rashi (a Latin-script query, which
     the website sends to the catalogue), not a Responsa search for ``ashi``. The symbol
-    signs still need no space (2026-11-18)."""
+    signs still need no space."""
 
     @pytest.mark.parametrize('query', [
         'Rashi', 'Rabbi', 'Responsa Maimonides', 'RAMBAM', 'R. Isaac', 'Rשלום',

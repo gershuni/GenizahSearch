@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: Blau's dictionary on /browse (docs/plans/BLAU_DICTIONARY_PLAN.md §6.2).
+"""Render-smoke: Blau's dictionary on /browse.
 
 Drives the real ``/browse`` over a stubbed browse service (harness: test_browse_button_icons_render_smoke.py)
 and a stubbed dictionary service, and fires the events the click script (web/static/js/blau_lookup.js) would
 dispatch on the popover. Pinned: a served dictionary gives the page the popover (hidden) and the reader's
-switch, OFF by default (owner, 2026-11-04: the page never guesses the text's language) -- no marked pane, no
+switch, OFF by default (the page never guesses the text's language) -- no marked pane, no
 hint; the switch marks the pane and shows the hint and the "type a word" button, and the choice holds on the
 next page; the switch is the letters עع with a label, which says "New!" until the visitor first turns it on
-(owner, 2026-11-04), and PostHog counts the switch, the lookups and the tabs, never the word; a lookup draws one card per entry with its senses, the matched one marked, the example entries,
+and PostHog counts the switch, the lookups and the tabs, never the word; a lookup draws one card per entry with its senses, the matched one marked, the example entries,
 the site links, the close control and the credit line -- the site's Hebrew line in both UI languages, the English
 rendering beside it only in the English UI -- and shows the popover, with the word in the box at its top; the
 box looks up what is typed; the close hides it; an empty answer says what the dictionary covers and what was looked for; a result without a credit
 line is not shown; a service that is not available leaves the page without any of it; a payload without a word
-asks the dictionary nothing. With Lane's Lexicon served too, each dictionary has its own tab (owner, 2026-11-04;
-plan D12): a new word opens on the first tab that has an answer (no tab is remembered), an
+asks the dictionary nothing. With Lane's Lexicon served too, each dictionary has its own tab:
+a new word opens on the first tab that has an answer (no tab is remembered), an
 action inside a tab stays on it, and a tab chosen opens at its top; a tab with nothing is greyed; Lane alone
 gives the page the panel without a tab row. A card shows its first senses and the rest in place on a click.
 """
@@ -220,7 +220,7 @@ async def _turn_on(user):
 
 
 def _switch_tip(user) -> list[str]:
-    """The switch's tooltip, line by line: what pressing it does, then the M key (2026-11-05)."""
+    """The switch's tooltip, line by line: what pressing it does, then the M key."""
     [tip] = [e for e in _all_elements(user) if isinstance(e, ui.tooltip) and blau_panel.TIP_CLASS in e.classes]
     return [e.text for e in tip.descendants() if isinstance(e, ui.label)]
 
@@ -276,8 +276,8 @@ def test_the_reader_s_choice_holds_on_the_next_page():
     _run(driver, _dictionary(), lang='en')
 
 
-def test_the_switch_says_new_in_the_owner_s_hebrew_until_it_is_first_turned_on():
-    """Owner, 2026-11-04: the feature was too hidden. Until the visitor first turns the dictionaries
+def test_the_switch_says_new_in_hebrew_until_it_is_first_turned_on():
+    """The feature was too hidden. Until the visitor first turns the dictionaries
     on, the switch is highlighted and its label says "חדש! מילונים לערבית־יהודית!" (with the maqaf),
     on every page; once turned on, it is the plain label for good, turned off or not."""
     async def driver(user):
@@ -299,7 +299,7 @@ def test_the_switch_says_new_in_the_owner_s_hebrew_until_it_is_first_turned_on()
 
 
 def test_the_switch_the_lookups_and_the_tabs_are_counted_without_the_word():
-    """PostHog (owner, 2026-11-04): is the switch found, and used? The switch says whether it was new;
+    """PostHog: is the switch found, and used? The switch says whether it was new;
     a lookup says how it was asked and which dictionary had something; a tab says which the reader
     chose. The word itself is never sent."""
     dictionary, lane = _dictionary(), _lane()
@@ -582,7 +582,7 @@ def test_a_card_found_by_verb_form_says_so_with_the_form_the_root_and_the_stem(l
 
 
 def test_a_slow_earlier_lookup_does_not_overwrite_the_newer_word():
-    # Codex on #473: the reader clicks a second word while the first lookup runs.
+    # The reader clicks a second word while the first lookup runs.
     dictionary = _slow_dictionary('slow')
 
     async def driver(user):
@@ -685,10 +685,10 @@ async def _look_up(user, word, lane, calls):
 
 
 def test_lane_has_its_own_tab_beside_blau_s_with_the_perseus_line():
-    """D12 (owner, 2026-11-04): Lane in a tab, not under Blau's cards. Lane's tab holds the readings as
+    """Lane in a tab, not under Blau's cards. Lane's tab holds the readings as
     chips (the commonest first, marked), the root card with Lane's entries, the matched one marked, each
-    linked to its entry on the source site, the rest counted and linked, and the Perseus line verbatim
-    (D3); Blau's tab holds Blau's cards and credit. Both have an answer: the panel opens on Blau's."""
+    linked to its entry on the source site, the rest counted and linked, and the Perseus line verbatim;
+    Blau's tab holds Blau's cards and credit. Both have an answer: the panel opens on Blau's."""
     dictionary, lane = _dictionary(), _lane()
 
     async def driver(user):

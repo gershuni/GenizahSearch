@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 REQ-2: LOCAL sys_id namespace guarantees.
+"""LOCAL sys_id namespace guarantees.
 
 Tests:
-  - is_local_sys_id golden / negative cases (REQ-2)
-  - Namespace disjoint from synthetic-99 (MEDIUM-3 review fix: full libraries.csv scan)
-  - _machine_id / _content_hash always exactly 8 decimal digits (D-19)
-  - generate_local_sys_id format (D-18 / D-19)
+  - is_local_sys_id golden / negative cases
+  - Namespace disjoint from synthetic-99 (full libraries.csv scan)
+  - _machine_id / _content_hash always exactly 8 decimal digits
+  - generate_local_sys_id format
   - TestNoIntCoercion AST lint (mirrors test_synthetic_sys_id.py::TestNoIntCoercion)
 """
 from __future__ import annotations
@@ -73,10 +73,10 @@ class TestNamespaceDisjoint:
         )
 
     def test_full_libraries_csv_no_local(self):
-        """SPEC REQ-2 acceptance: is_local_sys_id is False for EVERY sys_id in libraries.csv.
+        """is_local_sys_id is False for EVERY sys_id in libraries.csv.
 
-        MEDIUM-3 review fix (2026-05-21): the previous version capped iteration at
-        1,000 rows for runtime savings. SPEC REQ-2 explicitly requires the scan of
+        The scan must cover the whole file: an earlier version capped iteration at
+        1,000 rows for runtime savings, but the contract requires the scan of
         every row in libraries.csv (255K rows). The cap is removed; the full file
         is scanned. Runtime cost: ~0.5-1.5s on a modern machine -- acceptable for a
         locked acceptance criterion. This is a one-time check at test time, NOT a
@@ -101,9 +101,9 @@ class TestNamespaceDisjoint:
                     if len(offenders) > 50:
                         # Bail early if the helper is fundamentally broken.
                         break
-        # MEDIUM-3: the scan covered the FULL file, not a 1,000-row prefix.
+        # The scan covered the FULL file, not a 1,000-row prefix.
         assert row_count > 200_000, (
-            f"libraries.csv only had {row_count} rows scanned; SPEC REQ-2 requires "
+            f"libraries.csv only had {row_count} rows scanned; the contract requires "
             f"~255K rows. Test may be reading the wrong file or hitting an early termination."
         )
         assert not offenders, (
@@ -159,7 +159,7 @@ class TestGenerateLocalSysId:
 
 
 class TestNoIntCoercion:
-    """D-19 drift guard: repo-grep that fails CI if any first-party Python file
+    """Drift guard: repo-grep that fails CI if any first-party Python file
     contains ``int(sys_id)``, ``int(local_id)`` or analogous coercion patterns
     OUTSIDE the helper module itself.
 
@@ -236,7 +236,7 @@ class TestNoIntCoercion:
                 if m:
                     violations.append(f"{rel}:{ln}: {line.strip()[:160]}")
         assert not violations, (
-            "D-19 VIOLATION: bare int(local_id) / int(sys_id) coercion found outside the helper module.\n"
+            "VIOLATION: bare int(local_id) / int(sys_id) coercion found outside the helper module.\n"
             "Use is_local_sys_id() from shared.local_sys_id instead.\n"
             "Violations:\n  " + "\n  ".join(violations[:20])
         )

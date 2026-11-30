@@ -1,11 +1,11 @@
-"""Tests for browse snapshot helpers (Phase 74 + 74-CODEX-REVIEW2 fixes)."""
+"""Tests for browse snapshot helpers."""
 from unittest.mock import MagicMock, patch
 
 
 def test_missing_stamp_adopts_legacy_payload():
-    """Pre-Phase-74 snapshots (no version stamp) are adopted, not wiped.
+    """Older snapshots (no version stamp) are adopted, not wiped.
 
-    Regression guard for Codex 74-CODEX-REVIEW2.md #1: returning users'
+    Regression guard: returning users'
     browse_position / reading_desk_state must survive the first post-upgrade
     load rather than being silently cleared.
     """
@@ -50,7 +50,7 @@ def test_stale_version_wipes_snapshot():
 def test_clear_snapshot_keep_position_preserves_position():
     """clear_browse_snapshot(keep_position=True) drops only reading_desk_state.
 
-    Regression guard for Codex 74-CODEX-REVIEW2.md #2: exiting joined view /
+    Regression guard: exiting joined view /
     clearing stale desk on explicit ?sys_id= navigation must not wipe the
     user's last single-page position.
     """
@@ -120,7 +120,7 @@ def test_persist_round_trip():
 def test_restore_tolerates_user_storage_assertion():
     """Snapshot restore must not 500 when NiceGUI session storage was pruned.
 
-    Production crash 2026-05-12: prune_user_storage (10s scheduler) races with
+    Production crash: prune_user_storage (10s scheduler) races with
     a fresh /browse handler. NiceGUI raises
     `AssertionError: user storage for {uuid} should be created before
     accessing it` from storage.py:121. restore_browse_snapshot must catch and

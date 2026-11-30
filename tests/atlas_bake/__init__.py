@@ -1,4 +1,4 @@
-# atlas_bake package — Phase 133 (Visual Atlas Preview, ATLAS-01) bake
+# atlas_bake package -- bake
 # invariant tests for scripts/build_atlas_asset.py.
 #
 # Requires the pinned bake-time deps in requirements-atlas-bake.txt

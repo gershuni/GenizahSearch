@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Phase 116 Plan 02 — synchronous self-test send path + CLI wiring tests (SC#3).
+"""Synchronous self-test send path + CLI wiring tests.
 
-Covers the new Phase 116 self-test surface:
+Covers the self-test surface:
   - shared.posthog_server.send_selftest_event_sync() — synchronous, return-valued
-    SSL/delivery probe (REVIEWS HIGH #1): ONE requests.post, returns
+    SSL/delivery probe: ONE requests.post, returns
     'SSL_OK' (HTTP 2xx) / 'SSL_FAIL ...' (any exception or non-2xx) / 'NO_KEY'
     (no phc_ key — returns WITHOUT any network call).
   - genizah_app.py __main__ `--telemetry-selftest` / `--telemetry-selftest-offline`
@@ -14,7 +14,7 @@ Covers the new Phase 116 self-test surface:
 Design contract:
 - The helper NEVER raises, NEVER touches _event_queue / _dropped_events / the daemon.
 - The drop counter is NOT a delivery signal; SSL_OK is a real HTTP-2xx confirmation.
-- This file is part of the v8.1.0 milestone-exit regression gate (116-VERIFICATION.md).
+- This file is part of the v8.1.0 milestone-exit regression gate.
 """
 
 import queue
@@ -84,7 +84,7 @@ class TestSendSelftestEventSync:
 
     def test_phx_env_key_returns_no_key_without_network(self, monkeypatch):
         """A stray POSTHOG_API_KEY=phx_ (personal key) must NOT be POSTed: a non-phc_
-        token resolves to NO_KEY without any network call (Codex 116 review HIGH —
+        token resolves to NO_KEY without any network call (
         the doc contract says NO_KEY == no phc_ key)."""
         monkeypatch.setenv('POSTHOG_API_KEY', 'phx_secret_personal_key')
         monkeypatch.setattr('shared.posthog_server.requests.post', _explode)
@@ -176,7 +176,7 @@ class TestTelemetrySelftestCliBlock:
 
         Bounded by the start of the next block (the --self-test-pymupdf guard) or
         QApplication construction — whichever comes first — so the slice includes
-        the block's `finally` clause (WR-02: a fixed +N window truncated the tail,
+        the block's `finally` clause (a fixed +N window truncated the tail,
         which is exactly where a set_consent / drop-counter regression would hide).
         """
         guard = src.index('if "--telemetry-selftest" in sys.argv')
@@ -203,5 +203,5 @@ class TestTelemetrySelftestCliBlock:
         assert 'send_selftest_event_sync' in block
         assert 'get_dropped_event_count' not in block, (
             'SSL_OK / exit-0 must be driven by the synchronous helper, '
-            'NOT the queue-saturation drop counter (REVIEWS HIGH #1)'
+            'NOT the queue-saturation drop counter'
         )

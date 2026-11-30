@@ -204,7 +204,7 @@ class ZoomableScrollArea(QGraphicsView):
     def _sync_scene_rect(self):
         """The view scrolls over the image alone. The scene's own rect only grows (every image
         and message it ever held), so a fitted image landed off centre, and a page's preview
-        and its sharp image at different places: the image seemed to jump (2026-11-22)."""
+        and its sharp image at different places: the image seemed to jump."""
         if self._pixmap and not self._pixmap.isNull() and not sip.isdeleted(self._pixmap_item):
             self.setSceneRect(self._pixmap_item.sceneBoundingRect())
 
@@ -663,7 +663,7 @@ def default_source(meta, images_ext, images_nli, external_provider):
 
 def detect_external_provider(meta):
     """The library of ``meta``'s external images (cambridge, oxford, manchester, jts, katz)."""
-    # Check explicit provider from enrich_metadata (set by Plan 03 for Manchester/JTS)
+    # Check explicit provider from enrich_metadata (set for Manchester/JTS)
     if meta.get('external_provider'):
         return meta['external_provider']
 
@@ -716,19 +716,19 @@ class ManuscriptViewerWidget(QWidget):
         self.active_list = []
         self.current_idx = 0
         # Defined here, not first assigned in load_images: the attribution helper
-        # reads it on the very first load (Codex P1, 2026-09-02) -- an unset
+        # reads it on the very first load -- an unset
         # attribute raised AttributeError before any image could appear.
         self.current_source = None
         # Last index the reader was on in each source, so switching away and back
         # RETURNS there instead of being re-derived by proportional scaling
-        # (Codex P1: NLI index 1 of 2 scaled to image 163 of Oxford's 164).
+        # (NLI index 1 of 2 scaled to image 163 of Oxford's 164).
         self._last_idx_by_source = {}
         # (source, index) the LAST source switch landed on. While the reader has not
         # navigated away from it, switching back may restore the remembered index;
-        # any navigation invalidates it (Codex P2, 2026-09-02).
+        # any navigation invalidates it.
         self._last_switch_landed_at = None
         # folio_num each source was last showing, so the return path can go back
-        # to that folio rather than a proportional guess (Codex P2, 2026-09-02).
+        # to that folio rather than a proportional guess.
         self._last_folio_by_source = {}
         self._nli_fallback_active = False  # 260421-aln: True when auto-flipped to NLI for a past-CUDL page
         # 260907: the Bodleian URL that last failed (offered as a link in the
@@ -805,15 +805,15 @@ class ManuscriptViewerWidget(QWidget):
 
         self.btn_external = LibraryLinkButton("🔗 ")
 
-        # KTIV / NLI Viewer button (Phase 31)
+        # KTIV / NLI Viewer button
         self.btn_ktiv = QPushButton(f"\U0001f517 {tr('Ktiv')}")
         self.btn_ktiv.setToolTip(tr("View on Ktiv"))
         self.btn_ktiv.setVisible(False)
         self.btn_ktiv.clicked.connect(self._open_ktiv_viewer)
         self._ktiv_sys_id = None
 
-        # One overflow row instead of a sideways-scrolling strip (owner,
-        # 2026-09-24): when the pane is narrow the labelled buttons shrink to
+        # One overflow row instead of a sideways-scrolling strip.
+        # When the pane is narrow the labelled buttons shrink to
         # their icons first, then the least used move into "More" (the
         # rotation slider, which a menu cannot hold, simply leaves the row;
         # the 90-degree buttons stay). Zoom, fullscreen and the adjustments
@@ -842,7 +842,7 @@ class ManuscriptViewerWidget(QWidget):
 
         # Shows or hides the brightness / contrast / gamma row below. On a short
         # screen that row costs image height the reader needs more
-        # (set_adjustments_visible; owner screenshots at 300%, 2026-09-24).
+        # (set_adjustments_visible; seen at 300%).
         self.btn_adjust = QPushButton("⚙")
         self.btn_adjust.setToolTip(tr("Image adjustments"))
         self.btn_adjust.setAccessibleName(tr("Image adjustments"))
@@ -950,7 +950,7 @@ class ManuscriptViewerWidget(QWidget):
         self.lbl_attribution.setStyleSheet("font-size: 10px; color: #7f8c8d; background: transparent; margin: 0px;")
         # Its line is kept when it is hidden: Browse empties the viewer between two
         # manuscripts, and the image grew by that line and shrank back, refitted twice
-        # (2026-11-22: the image seemed to jump on arrival).
+        # (the image seemed to jump on arrival).
         _attr_policy = self.lbl_attribution.sizePolicy()
         _attr_policy.setRetainSizeWhenHidden(True)
         self.lbl_attribution.setSizePolicy(_attr_policy)
@@ -1004,11 +1004,11 @@ class ManuscriptViewerWidget(QWidget):
         """Index to show in ``new_list`` after switching to ``new_source``.
 
         An immediate switch BACK returns to the image just left, so the round trip
-        is reversible (Codex P1: the proportional branch is not invertible -- NLI
+        is reversible (the proportional branch is not invertible -- NLI
         index 1 of 2 mapped to Oxford image 163 of 164 rather than the folio just
         left). But the remembered index is only valid while the reader has not
         moved: once they page within the current source, the destination must be
-        derived from the image ACTUALLY on screen (Codex P2, 2026-09-02) -- otherwise
+        derived from the image ACTUALLY on screen -- otherwise
         switching back jumps to a stale folio, and aligned lists lose their place.
         """
         # Penn's two lists were joined on the NLI scan ID, even if the
@@ -1032,7 +1032,7 @@ class ManuscriptViewerWidget(QWidget):
         Not the same question as "is the NLI list active": when CUDL has no canvas
         for a page, `_resolve_cambridge_page_or_fallback` appends a synthetic entry
         marked ``is_nli_fallback`` to ``images_ext``, so the external list can be
-        active while an NLI URL is displayed (Codex P2, 2026-09-02). Decide from the
+        active while an NLI URL is displayed. Decide from the
         ACTIVE ENTRY first, then from the containing list.
         """
         try:
@@ -1062,12 +1062,12 @@ class ManuscriptViewerWidget(QWidget):
         else:
             attr = getattr(self, '_attr_ext', '')
         if not getattr(self, 'active_list', None):
-            attr = ''  # no image, no credit for one (owner, 2026-11-23)
+            attr = ''  # no image, no credit for one
         self.lbl_attribution.setText(attr)
         self.lbl_attribution.setVisible(bool(attr))
 
     def _show_no_image(self):
-        """Say "No Image", and take the credit away: there is no image to credit (owner, 2026-11-23)."""
+        """Say "No Image", and take the credit away: there is no image to credit."""
         self.scroll_area.set_status_message(tr("No Image"))
         self.lbl_attribution.setVisible(False)
 
@@ -1107,8 +1107,8 @@ class ManuscriptViewerWidget(QWidget):
         # Attribution. Two credits are kept -- the manuscript's primary image
         # source and NLI's own manifest credit -- so the label can follow the
         # image actually on screen. A fallback or a manual switch to NLI must not
-        # leave the Bodleian/CUDL credit under an NLI image (Codex P2, 2026-09-02).
-        # By the server the image came from (owner, 2026-11-23; the rule in
+        # leave the Bodleian/CUDL credit under an NLI image.
+        # By the server the image came from (the rule in
         # shared/metadata_manager.py, the web's too): Cambridge's and JTS's own
         # images their library alone, NLI's the catalogue's credit (the library and Ktiv).
         import genizah_core
@@ -1118,7 +1118,7 @@ class ManuscriptViewerWidget(QWidget):
                           or meta.get('attribution') or '')
         self._attr_nli = nli_image_credit(meta)
         # NOT applied here: `current_source` is only decided further down, so the
-        # label is set right after that (Codex P1) -- applying it now would read a
+        # label is set right after that -- applying it now would read a
         # stale source from the previous manuscript.
         self._last_idx_by_source = {}
         self._last_switch_landed_at = None
@@ -1219,8 +1219,8 @@ class ManuscriptViewerWidget(QWidget):
         # Oxford has its own links in the image pane, including when the toolbar overflows.
         self.btn_external.set_record({} if meta.get('oxford_part_metadata') else meta, provider=self.external_provider)
 
-        # KTIV button: show when NLI FGP images available (Phase 31)
-        # Phase 85 D-06: synthetic sys_ids never show the KTIV button
+        # KTIV button: show when NLI FGP images available
+        # Synthetic sys_ids never show the KTIV button
         # (no NLI Alma record exists for them).
         image_source_info = meta.get('image_source_info', {})
         if image_source_info.get('nli_fgp'):
@@ -1361,7 +1361,7 @@ class ManuscriptViewerWidget(QWidget):
     def preview_url_for(base_url):
         """The 400-px preview of a page: any IIIF image service (NLI, Cambridge, JTS,
         Manchester, Penn); None for a plain image file (an Oxford .jpg brings its own
-        ``thumb_url``). Cambridge pages had no preview before 2026-11-22: the reader waited
+        ``thumb_url``). Cambridge pages used to have no preview: the reader waited
         for the 2000-px image, about 3 s from CUDL."""
         if not base_url or base_url.endswith('.jpg') or '/full/' in base_url:
             return None
@@ -1424,7 +1424,7 @@ class ManuscriptViewerWidget(QWidget):
 
         # The page on screen, or on its way, asked for again: Browse does so when it renders
         # the page text after load_images. Starting it over hid the image ("Loading...") and
-        # its preview, and began the download again (2026-11-22).
+        # its preview, and began the download again.
         url = self.active_list[index].get('url')
         if url and index == self.current_idx and url == self._wanted_page_url:
             return
@@ -1436,7 +1436,7 @@ class ManuscriptViewerWidget(QWidget):
 
         # The credit is per-IMAGE, not per-list: `images_ext` may hold a synthetic
         # NLI entry, and genizah_app's CUDL-coverage switches assign `current_source`
-        # then call set_page directly (Codex P2, 2026-09-02).
+        # then call set_page directly.
         self._apply_attribution_for_source()
 
         # A page decoded in memory is drawn now, with no debounce and no thread.
@@ -1473,7 +1473,7 @@ class ManuscriptViewerWidget(QWidget):
             return
 
         # Check for thumbnail URL (Oxford images have this); any IIIF library has a
-        # 400-px preview (preview_url_for), not only NLI's since 2026-11-22.
+        # 400-px preview (preview_url_for), not only NLI's.
         thumb_url = img_data.get('thumb_url', '') or self.preview_url_for(base_url)
 
         # Retire previous loader safely (stays alive in _inflight_threads until finished)
@@ -1645,7 +1645,7 @@ class ManuscriptViewerWidget(QWidget):
             self._retire_transient_notice()
         pix = QPixmap.fromImage(image)
         self.scroll_area.set_image(pix)
-        # An image, its credit (again, after a page that had none); none, none (owner, 2026-11-23)
+        # An image, its credit (again, after a page that had none); none, none
         if pix.isNull():
             self.lbl_attribution.setVisible(False)
         else:
@@ -1685,7 +1685,7 @@ class ManuscriptViewerWidget(QWidget):
 
     def _open_ktiv_viewer(self):
         """Open the NLI KTIV manuscript viewer at the current page."""
-        # Phase 85 D-06: defense-in-depth — synthetic sys_ids never reach
+        # Defense-in-depth — synthetic sys_ids never reach
         # KTIV (button is hidden in load_images), but guard the URL builder too.
         if self._ktiv_sys_id and not is_synthetic_sys_id(self._ktiv_sys_id):
             # Use docid query param (not hash fragment) -- hash-based URLs fail on direct navigation

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Web composition for the Discovery Data Spine (Phase 134, DATA-06).
+"""Web composition for the Discovery Data Spine.
 
 Wires a module-level ``shared.discovery_service.DiscoveryService`` instance
 to the LIVE ``web.discovery_assets.discovery_available`` callable and the
@@ -9,11 +9,11 @@ module BEFORE ``load_discovery_state()`` has run still resolves correctly
 once the sidecar loads (import-before-load safe; the service's own lazy
 ``_get_conn()`` means no DB is ever opened at import time either).
 
-NO route/page/nav is added in this phase (134-06) -- Phase 135+ surfaces
+NO route/page/nav is added here -- UI surfaces
 will call the thin async pass-throughs below from an actual UI. Every
 pass-through fails OPEN to an empty/None result (never lets an uncaught
 ``DiscoveryUnavailable`` escape) whenever discovery is unavailable or a
-query times out -- T-134-failopen.
+query times out.
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ async def excerpts_available() -> bool:
 async def get_claims_for_page(
     page_id: str, *, page: int = 1, page_size: Optional[int] = None
 ) -> List[Dict[str, Any]]:
-    """PANEL-01/02 pass-through: the manuscript's banded claims on this
+    """Pass-through: the manuscript's banded claims on this
     page. Fails open to ``[]`` when discovery is unavailable or a query
     times out."""
     if not discovery_available():
@@ -127,7 +127,7 @@ async def get_claims_for_page_enveloped(
     page_id: str, *, page: int = 1, page_size: Optional[int] = None,
     include_review: bool = False, lang: str = "en",
 ) -> Dict[str, Any]:
-    """PANEL-01/02, the ENVELOPED shape (D-13, plan 136-14).
+    """The banded claims on a page, the ENVELOPED shape.
 
     Prefer this over `get_claims_for_page` above on any surface that decides
     whether to RENDER: the list-returning wrapper collapses a timeout, an
@@ -167,7 +167,7 @@ async def get_manuscript_page_ids(
     `resolved=False` means the manuscript's pages could not be resolved -- NOT
     that the manuscript has no identifications. Querying the empty page set and
     rendering a zero would present a resolution failure as a fact about the
-    manuscript (T-136-14-11).
+    manuscript.
     """
     if not discovery_available():
         return unavailable_envelope(meta={"reason": "sidecar_not_serving"})
@@ -196,7 +196,7 @@ async def get_manuscript_works_enveloped(
     page_ids: Iterable[str], *, page: int = 1, page_size: Optional[int] = None,
     lang: str = "en",
 ) -> Dict[str, Any]:
-    """D-13h: "Elsewhere in this manuscript", as NAMED works."""
+    """"Elsewhere in this manuscript", as NAMED works."""
     if not discovery_available():
         return unavailable_envelope(meta={"reason": "sidecar_not_serving"})
     try:
@@ -211,7 +211,7 @@ async def get_manuscript_works_enveloped(
 async def get_related_page_count_enveloped(
     page_id: str, *, include_review: bool = False,
 ) -> Dict[str, Any]:
-    """D-11/D-11a: the header count -- DISTINCT opposite pages, deduplicated,
+    """The header count -- DISTINCT opposite pages, deduplicated,
     with no rows (the rows come only behind the toggle)."""
     if not discovery_available():
         return unavailable_envelope(meta={"reason": "sidecar_not_serving"})
@@ -228,7 +228,7 @@ async def get_related_pages_enveloped(
     page_id: str, *, page: int = 1, page_size: Optional[int] = None,
     include_review: bool = False,
 ) -> Dict[str, Any]:
-    """D-11: the rows behind the toggle, one per DISTINCT opposite page."""
+    """The rows behind the toggle, one per DISTINCT opposite page."""
     if not discovery_available():
         return unavailable_envelope(meta={"reason": "sidecar_not_serving"})
     try:
@@ -267,7 +267,7 @@ async def get_findings_enveloped(
     before calling.
 
     `divergence` defaults to `DIVERGENCE_HIDDEN` HERE as well as in the service,
-    so a caller that has never heard of ruling F gets the ruling's posture rather
+    so a caller that has never heard of the divergence rule gets its posture rather
     than its opposite. A surface that wants the divergent rows must ask for them,
     by name, on every call -- and the three modes are exclude / no-filter / only,
     because the axis is a FILTER and a boolean could only ever widen.
@@ -302,7 +302,7 @@ async def collect_findings_for_export(
     suppressed: Optional[Iterable[str]] = None,
     sys_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """EXPORT-01: the WHOLE filtered set, for the xlsx download (phase 136.2).
+    """The WHOLE filtered set, for the xlsx download.
 
     The composition-module wrapper for `collect_findings_for_export_async`,
     written here rather than letting the route reach `_service` directly, for
@@ -312,8 +312,8 @@ async def collect_findings_for_export(
     to re-implement both and would eventually get one of them wrong.
 
     `divergence` defaults to `DIVERGENCE_SHOWN` here, NOT to the module's usual
-    `DIVERGENCE_HIDDEN`. That is not a relaxation of ruling F: the findings page
-    itself pins this axis to `SHOWN` unconditionally and expresses ruling F's
+    `DIVERGENCE_HIDDEN`. That is not a relaxation of the divergence rule: the findings page
+    itself pins this axis to `SHOWN` unconditionally and expresses that rule's
     rows through `novelty` instead, so an export defaulting to `HIDDEN` would
     silently subtract rows the reader can see on the page it is exporting -- and
     a downloaded file that quietly holds fewer rows than the screen is the
@@ -342,12 +342,12 @@ async def collect_and_build_export(build_fn, *, build_kwargs=None, **collect_kwa
       of rows and then zips them, which is seconds of CPU. The first version
       awaited the collector correctly and then called the builder INLINE on the
       event loop of a single-uvicorn-worker server, stalling every concurrent
-      request outside any budget at all (round 1, finding H).
+      request outside any budget at all.
     * Moving the build to its own `_run_off_loop` call fixed that but created a
       second, independent reservation: a request whose walk had already finished
       could be refused at build re-entry if newer walks had taken both slots,
-      and one request could occupy up to TWO full export timeouts (round 2,
-      finding 1). A request that has already paid for a slot should not have to
+      and one request could occupy up to TWO full export timeouts.
+      A request that has already paid for a slot should not have to
       win it again to finish.
 
     So both halves run in ONE sync callable inside ONE executor crossing. The
@@ -358,7 +358,7 @@ async def collect_and_build_export(build_fn, *, build_kwargs=None, **collect_kwa
     (`None` on every non-`ok` status). An envelope rather than a `(envelope,
     content)` tuple deliberately: every other public read in this module returns
     the four-key shape, and `tests/test_discovery_assets_audience.py` proves the
-    VIS-01 refusal by CALLING each of them and asking whether a row escaped. A
+    audience refusal by CALLING each of them and asking whether a row escaped. A
     tuple would have made this the one read that proof could not judge -- and
     the audience boundary is not a good place to be the exception.
     """
@@ -425,7 +425,7 @@ async def suppressed_identification_ids() -> Tuple[str, ...]:
     without that, two identical requests could produce two different cache keys
     and the cache would silently never hit.
 
-    FAILS OPEN to an empty tuple, which means "hide nothing". Owner-confirmed: a
+    FAILS OPEN to an empty tuple, which means "hide nothing". A
     Supabase outage must leave the findings page fully readable rather than blank.
     The reader logs the failure at WARNING so it is not silent.
     """
@@ -450,8 +450,8 @@ def cached_suppressed_identification_ids() -> Optional[Tuple[str, ...]]:
     either concurrency budget. Everything else here goes through
     `bounded_io_bound` for exactly the reason this does not.
 
-    Added for the findings page's per-refresh coherence check (Codex review,
-    2026-08-07, HIGH): a row hidden by another admin must stop being shown on a
+    Added for the findings page's per-refresh coherence check: a row hidden by
+    another admin must stop being shown on a
     page that is already open, and the obvious fix -- calling
     `suppressed_identification_ids` on every refresh -- put a Supabase round trip
     on the critical path of every filter change and page turn. Two guards caught
@@ -485,7 +485,7 @@ async def suppress_identification(identification_id: str) -> bool:
     caught this when the write was written on the page.
 
     THE CLIENT IS BUILT HERE, ON THE LOOP, AND PASSED IN -- and that is a fix for
-    a real defect this shipped with (owner report, 2026-08-07: *"new row violates
+    a real defect this shipped with (the error was *"new row violates
     row-level security policy"*). The write runs in a thread-pool worker, where
     `app.storage.user` raises "can only be used within a UI context";
     `safe_user_get` catches that and returns `{}`, so `get_user_client()` finds no
@@ -509,7 +509,7 @@ async def suppress_identification(identification_id: str) -> bool:
     page's Supabase draw fixed regardless of how many admins are clicking.
 
     Returns False on ANY failure rather than raising, so the caller can tell the
-    admin the hide did not take -- a silent failure here would let the owner
+    admin the hide did not take -- a silent failure here would let an admin
     believe an embarrassing row is gone when it is not.
     """
     if not identification_id:
@@ -534,8 +534,8 @@ async def suppress_identification(identification_id: str) -> bool:
 
 
 async def get_launch_stats_enveloped() -> Dict[str, Any]:
-    """Ruling U's launch statistics: the main-pool contribution total, its three
-    shades, and the context figures beside them (plan 136-22).
+    """The launch statistics: the main-pool contribution total, its three
+    shades, and the context figures beside them.
 
     THE ONLY SUPPORTED WAY TO OBTAIN ANY OF THESE NUMBERS. Every figure is
     computed from the artifact being served at request time, on the single basis
@@ -583,7 +583,7 @@ async def get_findings_facets_enveloped(
 
     Takes `divergence` AND `unit` for the same reason the row query does: a
     count beside an option has to describe the set that option produces. The
-    default result set excludes ruling F's divergent rows, and the reader's row
+    default result set excludes the divergent rows, and the reader's row
     unit decides whether a "row" is an identification, a manuscript or a work --
     so a cascade fixed at one grain reports a population the result bar beside it
     does not."""
@@ -603,7 +603,7 @@ async def get_findings_facets_enveloped(
 async def get_pages_related_to_page(
     page_id: str, *, page: int = 1, page_size: Optional[int] = None
 ) -> List[Dict[str, Any]]:
-    """PANEL-02 pass-through: shared_text alignments touching this page."""
+    """Pass-through: shared_text alignments touching this page."""
     if not discovery_available():
         return []
     try:
@@ -618,7 +618,7 @@ async def get_pages_related_to_page(
 async def get_evidence(
     claim_id: str, *, page: int = 1, page_size: Optional[int] = None
 ) -> List[Dict[str, Any]]:
-    """PANEL-03 pass-through: every evidence row for a claim, for on-demand
+    """Pass-through: every evidence row for a claim, for on-demand
     expansion."""
     if not discovery_available():
         return []
@@ -631,7 +631,7 @@ async def get_evidence(
 
 async def get_excerpt_enveloped(identification_id: str) -> Dict[str, Any]:
     """The text-vs-text excerpt for one identification, the ENVELOPED shape
-    (D-13, `PLAN-textvtext-excerpts.md`) -- `{status, items, total, meta}`.
+    `{status, items, total, meta}`.
 
     ENVELOPED end-to-end, deliberately NOT a legacy list pass-through: this
     read is brand new, so unlike `get_evidence`/`get_work_witnesses` above it
@@ -667,7 +667,7 @@ async def get_work_witnesses(
     page_size: Optional[int] = None,
     anchor_sys_id: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
-    """DATA-10 unit x work projection pass-through: witnesses of
+    """Unit x work projection pass-through: witnesses of
     ``work_id``, one row per physical-MS witness_unit at its highest member
     band, the anchor's own unit excluded, same-unit members suppressed."""
     if not discovery_available():
@@ -697,8 +697,8 @@ async def get_work_expansion_enveloped(
     anchor_confidence_band: Optional[str] = None,
     lang: str = "en",
 ) -> Dict[str, Any]:
-    """PANEL-02 "Other manuscripts matching <work>", the ENVELOPED shape
-    (D-13, plan 136-21) -- `{status, items, total, meta}`.
+    """"Other manuscripts matching <work>", the ENVELOPED shape
+    `{status, items, total, meta}`.
 
     Prefer this over `get_work_witnesses` above on any surface that decides
     whether to RENDER, and on any surface that shows a COUNT. The list-returning
@@ -736,18 +736,18 @@ async def get_work_expansion_enveloped(
 
 
 # ---------------------------------------------------------------------------
-# BAND-05 methods-page readers (Phase 135, plan 135-02). The SUPPORTED public
+# Methods-page readers. The SUPPORTED public
 # wrappers the /help "Confidence Bands & Methods" section reads its per-band
 # numbers through -- all fail OPEN (None / {}) exactly like the pass-throughs
 # above, so a flag-ON / sidecar-absent (or query-timeout) window renders the
-# section's placeholders rather than crashing the Help page (T-135-02-03).
+# section's placeholders rather than crashing the Help page.
 # ---------------------------------------------------------------------------
 
 
 async def get_band_precision(
     evidence_source: Optional[str], confidence_band: Optional[str]
 ) -> Optional[Dict[str, Any]]:
-    """BAND-02 pass-through: the ``scope='band'`` ``band_precision`` row for a
+    """Pass-through: the ``scope='band'`` ``band_precision`` row for a
     (evidence_source, confidence_band) pair, or None when
     absent/unavailable."""
     if not discovery_available():
@@ -778,8 +778,8 @@ async def get_band_precision_collection(
 
 
 async def get_band_claim_counts() -> Dict[Tuple[str, str], int]:
-    """Codex #9/#B1: the version-aware, SHIPPED, DISPLAY-DEDUPLICATED per-
-    (evidence_source, confidence_band) CLAIM-count population -- the BAND-05
+    """The version-aware, SHIPPED, DISPLAY-DEDUPLICATED per-
+    (evidence_source, confidence_band) CLAIM-count population -- the
     "population" source (each claim counted ONCE via its single
     display_evidence_id, never raw evidence rows, never
     ``band_precision.denominator``). ``{}`` when unavailable."""
@@ -818,11 +818,11 @@ async def get_all_band_precision() -> Dict[Any, Optional[Dict[str, Any]]]:
 
 
 def discovery_methods_noindex() -> bool:
-    """Codex #18: the dedicated pre-release SEO predicate for the /help methods
+    """The dedicated pre-release SEO predicate for the /help methods
     section. Returns True (noindex the page) ONLY while discovery is available
-    AND the Phase-139 REL-01 gate has NOT flipped
+    AND the public-release gate has NOT flipped
     (``DISCOVERY_PUBLIC_RELEASED`` False) -- so the pre-release methods copy is
-    hidden from crawlers, then FLIPS to indexed at REL-01, never noindexed
+    hidden from crawlers, then FLIPS to indexed at release, never noindexed
     forever. When discovery is unavailable the section is absent, so there is
     nothing to noindex and this returns False (no gratuitous de-index)."""
     return discovery_available() and not DISCOVERY_PUBLIC_RELEASED

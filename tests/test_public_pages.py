@@ -1,4 +1,4 @@
-"""Public pages for the AI-directory listings (docs/plans/MCP_SERVER_PLAN.md, build 7)."""
+"""Public pages for the AI-directory listings."""
 from __future__ import annotations
 
 import html
@@ -48,8 +48,8 @@ def _words_from_html(text):
     return html.unescape(re.sub(r'<[^>]+>', ' ', text)).split()
 
 
-def test_the_published_terms_are_exactly_the_owner_approved_text(client):
-    # The owner edited integrations/mcp/TERMS_DRAFT.md on 2026-10-10; the page must carry
+def test_the_published_terms_are_exactly_the_approved_text(client):
+    # integrations/mcp/TERMS_DRAFT.md is the source; the page must carry
     # that text, without the draft banner above the title or the review notes below '---'.
     draft = (ROOT / 'integrations' / 'mcp' / 'TERMS_DRAFT.md').read_text(encoding='utf-8')
     approved = draft[draft.index('# Terms of Use'):draft.index('\n---')]
@@ -69,7 +69,7 @@ def test_the_privacy_policy_discloses_the_mcp_usage_record(client):
 
 
 def test_the_privacy_policy_discloses_that_server_logs_can_hold_search_text(client):
-    # Codex (build 7-8 reviews): search text reaches several logs -- the rotated
+    # Search text reaches several logs -- the rotated
     # application files, the console log (an uncapped derived pattern at WARNING), worker
     # output, exception messages -- whose retention is a server setting. The policy says so
     # in general terms and must not promise a size bound or describe "every search".

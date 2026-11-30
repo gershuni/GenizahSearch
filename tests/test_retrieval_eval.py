@@ -104,7 +104,7 @@ def test_strata_summaries_split_the_population():
 def test_holdout_is_write_once_per_method_and_policy(tmp_path):
     led = EvalLedger(str(tmp_path / 'l.jsonl'))
     summary = {'recall@50': 0.9, 'recall@50_ci': [0.85, 0.95], 'n': 100}
-    # Holdout scorings must reserve first (Codex #1) -- reservation is part
+    # Holdout scorings must reserve first -- reservation is part
     # of the write-once discipline, not an optional extra.
     led.reserve(method='passage', policy_id='pp1-a', split=SPLIT_HOLDOUT,
                 query_set='fgp')

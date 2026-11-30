@@ -139,7 +139,7 @@ def mark_pattern_hits(text, pattern_str):
     footnote marker, say -- would otherwise pair up with an inserted marker
     and bold the wrong span, or strand a stray asterisk in the render. This
     is the rule ``shared/search_engine.mark_word_highlights`` already
-    follows (Codex round 6 on PR #325, for the same reason in xlsx export);
+    follows, for the same reason as in the xlsx export;
     ``.replace`` is length-preserving, so nothing downstream shifts.
 
     Returns ``text`` unchanged -- literal asterisks and all -- when there is
@@ -167,7 +167,7 @@ def text_has_pattern_markers(text, pattern_str):
     asterisk of its own would be mistaken for marked text and skipped,
     losing the highlight entirely. A marker pair whose CONTENT the search
     pattern matches end-to-end is our own work; anything else is source
-    text (Codex P2, PR #334).
+    text.
     """
     if not text or not pattern_str:
         return False
@@ -188,7 +188,7 @@ def text_lines_to_html(text):
     whatever a reader typed into a correction. ``*`` has no HTML meaning, so
     the search-hit markers survive for ``markers_to_bold_html`` afterwards.
     ``ResultDialog._htmlify`` already did this; the Browse paths and the PGP/FGP
-    paths did not (found 2026-10-26).
+    paths did not.
     """
     if not text:
         return text
@@ -204,8 +204,7 @@ def markers_to_bold_html(html_text, color='red'):
     ``אמר\\s*\\n?\\s*רבי`` -- only pairs up once the newline is a ``<br>``.
 
     Mirrors ``ResultDialog._htmlify`` step 3 exactly; the desktop Browse tab
-    had no equivalent at all, so its search hits rendered as literal asterisks
-    (found 2026-09-03).
+    had no equivalent at all, so its search hits rendered as literal asterisks.
     """
     if not html_text:
         return html_text
@@ -258,7 +257,7 @@ def apply_find_highlight(text_browser, query):
 
 class FindNavigator(QWidget):
     """The way through the matches of a "Find in text" box (asked for by a
-    reader, 2026-11-17: in a large manuscript the marked matches are pages
+    reader: in a large manuscript the marked matches are pages
     apart): a count ("3/12"), the match it is on in orange, and the arrows --
     the buttons, Enter / Shift+Enter and F3 / Shift+F3 in the box.
 
@@ -555,15 +554,14 @@ def map_matching_image_index(old_list, old_idx, new_list, anchor_folio=None):
     #    per-part list carries only FL labels, so leaving it has no side or folio
     #    signal of its own and the proportional branch below would map NLI index 0
     #    to Oxford image 0 instead of folio 27a. With the anchor we return to that
-    #    folio and use the current index only to choose recto/verso
-    #    (Codex P2, 2026-09-02).
+    #    folio and use the current index only to choose recto/verso.
     # Restricted to the case it exists for: a TWO-image source list whose entries
     # carry no folio of their own (NLI's per-part FL-only list). There the two
     # entries are the recto and verso of ONE folio, so the destination folio is the
     # anchor and the current index only picks the side. When the old list does carry
     # position information -- both sides exposing whole-codex lists, say -- the
     # reader's current position is the better signal and the anchor would drag them
-    # back to the folio they left (Codex P2, 2026-09-02).
+    # back to the folio they left.
     _old_has_position = any(im.get('folio_num') is not None for im in old_list)
     if anchor_folio is not None and len(old_list) == 2 and not _old_has_position:
         if side is None:

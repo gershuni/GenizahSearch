@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Phase 999.4 Plan 02 — Headless Qt tests for the desktop line-number gutter.
-
-Covers decisions D-04, D-07, D-09, D-10, D-11 of phase 999.4 (line numbering).
+"""Headless Qt tests for the desktop line-number gutter.
 
 The helper `apply_line_numbered_text(widget, html_or_text, *, source_text, is_html)`
 lives in `desktop/widgets/line_number_text_edit.py`. It attaches a sibling
 LineNumberArea QWidget to the body widget — Qt's text cursor cannot extend out
-of its own QTextDocument into a sibling, which is what makes the D-04
+of its own QTextDocument into a sibling, which is what makes the
 copy-paste invariant structurally trivial.
 
 These tests skip cleanly when PyQt6 is unavailable (e.g. minimal CI env).
@@ -19,7 +17,7 @@ import sys
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 pytest.importorskip("PyQt6.QtWidgets")
 
@@ -74,7 +72,7 @@ def _stub_config(monkeypatch):
     """Stub load_app_config / save_app_config so tests do not touch disk.
 
     Tests that need different config values use monkeypatch.setattr directly.
-    Default: line numbers ON (mirrors D-07 default).
+    Default: line numbers ON (mirrors the web default).
     """
     state: dict = {"show_line_numbers": True}
 
@@ -115,7 +113,7 @@ def test_line_number_area_attaches_to_qtextedit(textedit):
 
 
 def test_line_number_area_line_count_matches_split(textedit):
-    """Test 2 (D-10): line count == len(source_text.split('\\n')), including blanks."""
+    """Test 2: line count == len(source_text.split('\\n')), including blanks."""
     # 4-line text
     apply_line_numbered_text(
         textedit, "html", source_text="a\nb\nc\nd", is_html=False
@@ -140,7 +138,7 @@ def test_line_number_area_line_count_matches_split(textedit):
     )
     assert textedit._line_number_area._line_count == 0
 
-    # trailing newline: "a\nb\n".split('\n') == ['a','b',''] -> 3 lines (D-10)
+    # trailing newline: "a\nb\n".split('\n') == ['a','b',''] -> 3 lines
     apply_line_numbered_text(
         textedit, "html", source_text="a\nb\n", is_html=False
     )
@@ -148,12 +146,12 @@ def test_line_number_area_line_count_matches_split(textedit):
 
 
 def test_per_page_mode_resets_counter_at_each_page(textedit, qapp):
-    """Regression (2026-05-18 smoke check) for the Full Manuscript / Reading
+    """Regression for the Full Manuscript / Reading
     Desk surface: with `pages=[p1, p2, p3]`, the painter assigns numbering
     that RESTARTS at 1 for each matched content block. Separator/title
     blocks get no numbers.
 
-    The web Plan 01 Full Manuscript View has per-page restart; desktop must
+    The web Full Manuscript View has per-page restart; desktop must
     match for parity. Without this, an all-pages render numbers continuously
     (and incorrectly numbers the page-title separator rows).
     """
@@ -198,7 +196,7 @@ def test_per_page_mode_resets_counter_at_each_page(textedit, qapp):
 
 
 def test_paints_one_position_per_source_line_for_br_separated_html(textedit, qapp):
-    """Regression (smoke-check finding 2026-05-18): when the body widget
+    """Regression: when the body widget
     receives HTML with `<br>` separators inside a single block (the form
     genizah_app.py's transcription renders use), the gutter must paint one
     number per source line — NOT just one.
@@ -239,7 +237,7 @@ def test_paints_one_position_per_source_line_for_br_separated_html(textedit, qap
 
 
 def test_clipboard_isolation_invariant(textedit):
-    """Test 3 (D-04): toPlainText() of the body returns NO gutter digits.
+    """Test 3: toPlainText() of the body returns NO gutter digits.
 
     The LineNumberArea is a SIBLING QWidget — not part of QTextDocument —
     so Qt's text cursor cannot reach it. Ctrl+A inside the body produces a
@@ -257,12 +255,12 @@ def test_clipboard_isolation_invariant(textedit):
     # Gutter digits 1..3 must NOT appear in the body text
     for n in ("1", "2", "3"):
         assert n not in body, (
-            f"gutter digit {n!r} leaked into body text — D-04 invariant violated"
+            f"gutter digit {n!r} leaked into body text — invariant violated"
         )
 
 
 def test_toggle_hides_gutter(textedit, _stub_config):
-    """Test 4 (D-09): toggling show_line_numbers config hides/shows the gutter.
+    """Test 4: toggling show_line_numbers config hides/shows the gutter.
 
     We use ``isVisibleTo(parent)`` (which checks intrinsic visibility), not
     ``isVisible()`` (which additionally requires ancestor visibility — tests
@@ -296,7 +294,7 @@ def test_toggle_hides_gutter(textedit, _stub_config):
 
 
 def test_config_persistence_default_true(textedit, monkeypatch):
-    """Test 5 (D-07): default ON when 'show_line_numbers' key is absent."""
+    """Test 5: default ON when 'show_line_numbers' key is absent."""
 
     def _empty_load():
         return {}
@@ -305,7 +303,7 @@ def test_config_persistence_default_true(textedit, monkeypatch):
         "desktop.widgets.line_number_text_edit.load_app_config", _empty_load
     )
     assert is_line_numbers_enabled() is True, (
-        "default must be True per D-07 when config is empty"
+        "default must be True when config is empty"
     )
 
     def _explicit_false():
@@ -345,14 +343,14 @@ def test_apply_to_qtextbrowser_too(textbrowser):
     assert area is not None
     assert isinstance(area, LineNumberArea)
     assert area._line_count == 3
-    # Same D-04 invariant must hold on QTextBrowser too
+    # Same invariant must hold on QTextBrowser too
     body = textbrowser.toPlainText()
     for digit in ("1", "2", "3"):
         assert digit not in body
 
 
 def test_recompute_on_repeated_call(textedit):
-    """Test 7 (D-11): repeated apply updates the SAME gutter — no duplicate instances."""
+    """Test 7: repeated apply updates the SAME gutter — no duplicate instances."""
     apply_line_numbered_text(
         textedit, "html", source_text="a\nb", is_html=False
     )
@@ -368,7 +366,7 @@ def test_recompute_on_repeated_call(textedit):
     )
     assert second_area._line_count == 4
 
-    # Numbering restarts at 1 per call (D-11) — the count is the COUNT
+    # Numbering restarts at 1 per call — the count is the COUNT
     # for this render; no cumulative state across calls.
     apply_line_numbered_text(
         textedit, "html", source_text="single", is_html=False
@@ -420,7 +418,7 @@ def test_ltr_layout_gutter_on_left(textedit):
 
 @pytest.mark.parametrize("dark", [False, True])
 def test_the_gutter_is_drawn_in_the_text_areas_theme(dark):
-    """The gutter was the light one on every theme: a pale strip beside dark text (UAT of #120)."""
+    """The gutter was the light one on every theme: a pale strip beside dark text."""
     from PyQt6.QtGui import QColor, QPalette
 
     import desktop.widgets.line_number_text_edit as lnte

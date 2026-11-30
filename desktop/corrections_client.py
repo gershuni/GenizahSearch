@@ -12,13 +12,12 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-# Phase 85 SYNTH-06 / D-10 — corrections-write deferral. Synthetic-row
-# corrections are gated at this REAL write entry point (REVIEWS-MODE
-# iteration 1 B1: corrections_client.py:582 CorrectionsClient.create_correction)
-# because page_number semantics are undefined for image-less synthetic rows.
+# Synthetic-row corrections are gated at the real write entry point
+# (CorrectionsClient.create_correction) because page_number semantics are
+# undefined for image-less synthetic rows.
 # UI hide on web + desktop is defense-in-depth; this is the load-bearing gate.
 from shared.synthetic_sys_id import is_synthetic_sys_id
-# Phase 95 REQ-9 — LOCAL sys_ids never reach the corrections cloud surface.
+# LOCAL sys_ids never reach the corrections cloud surface.
 from shared.local_sys_id import is_local_sys_id
 
 logger = logging.getLogger(__name__)
@@ -196,8 +195,8 @@ class FeedItem:
     join_source: Optional[str] = None
 
 
-# Who wrote a correction, and what to call the signed-in account. Since
-# 2026-10-21 profiles.username is what the person typed at an email sign-up,
+# Who wrote a correction, and what to call the signed-in account.
+# profiles.username is what the person typed at an email sign-up,
 # else empty (every Google sign-up, and the accounts whose username was their
 # email address), and a cached desktop sign-in can still hold the old one. So
 # an author is recognised by account id, never by username. Both clients'
@@ -656,16 +655,15 @@ class CorrectionsClient:
         Returns:
             Tuple of (Correction or None, message)
         """
-        # Phase 85 SYNTH-06 / D-10 — REVIEWS-MODE iteration 1 B1 gate.
         # Reject synthetic sys_ids at the WRITE entry point. Page_number
-        # semantics are undefined for image-less synthetic rows; Phase 87
-        # will define them. Match the existing return tuple shape.
+        # semantics are undefined for image-less synthetic rows. Match the
+        # existing return tuple shape.
         if is_synthetic_sys_id(document_id):
             return (
                 None,
                 "synthetic_corrections_disabled: corrections cannot be added to synthetic sys_ids",
             )
-        # Phase 95 REQ-9 — LOCAL sys_ids never reach the corrections cloud surface.
+        # LOCAL sys_ids never reach the corrections cloud surface.
         if is_local_sys_id(document_id):
             return (
                 None,
@@ -1637,7 +1635,7 @@ class CorrectionsClient:
 # Singleton instance for easy access
 _client_instance: Optional[CorrectionsClient] = None
 
-# Flag to enable Supabase-based client (Phase 5 migration)
+# Flag to enable Supabase-based client
 USE_SUPABASE_CLIENT = True
 
 

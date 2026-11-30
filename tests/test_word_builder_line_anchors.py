@@ -1,4 +1,4 @@
-"""Phase 118 UAT follow-up: line-start ⊢ / line-end ⊣ anchors are mutually
+"""Line-start ⊢ / line-end ⊣ anchors are mutually
 exclusive toggles, and either can be cleared (both off allowed).
 
 The UI shows them as selected (filled) buttons; this locks the underlying

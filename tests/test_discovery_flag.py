@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Flag-off clean-hide proof for the Discovery Data Spine (Phase 134,
-plan 134-05, Task 3, DATA-07).
+"""Flag-off clean-hide proof for the Discovery Data Spine.
 
 Mirrors ``tests/test_atlas_flag_gating.py``'s flag-off / asset-not-ready
 clean-hide tests: even with a fully READY sidecar loaded, ``DISCOVERY_ENABLED``
@@ -43,9 +42,9 @@ def _restore_state():
 
 
 def test_flag_off_hides(tmp_path, monkeypatch):
-    """DATA-07: with the flag OFF, discovery_available() is False EVEN WHEN
+    """With the flag OFF, discovery_available() is False EVEN WHEN
     the sidecar loaded successfully -- flag AND readiness, never flag alone."""
-    # Post-136-20 the readiness contract requires the Amendment 2026-08-02
+    # The readiness contract requires the Amendment 2026-08-02
     # shape, so the ready state is built from an UPGRADED copy of the golden
     # (pre-rebuild) fixture.
     materialize_sidecar(tmp_path)
@@ -100,6 +99,6 @@ def test_main_calls_load_discovery_state_at_module_level():
 
 
 def test_no_discovery_route_or_nav_added():
-    """NO discovery UI/route/nav ships in Phase 134 (134-CONTEXT.md scope)."""
+    """NO discovery UI/route/nav ships with the data spine."""
     assert "/discovery" not in MAIN_SRC
     assert "discovery-data" not in MAIN_SRC  # no /discovery-data/* route prefix (mirrors /atlas-data/*)

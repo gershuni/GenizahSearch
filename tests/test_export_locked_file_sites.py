@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Every desktop export, saving over a file Word or Excel holds open
-(owner, 2026-10-17): the user is asked, and Try again / Save under another
+"""Every desktop export, saving over a file Word or Excel holds open: the user is asked, and Try again / Save under another
 name / Cancel do what they say. Before, each export showed a raw English
 "Failed to save DOCX: [Errno 13] Permission denied" inside the Hebrew UI.
 
@@ -159,7 +158,7 @@ def test_search_export_saves_under_another_name(window, monkeypatch, tmp_path, l
 # --- the CSV bytes are what they were -------------------------------------------
 #
 # CSV and text exports are now built in an io.StringIO and written by
-# save_export. Codex (PR #397) asked whether the buffer normalizes csv.writer's
+# save_export. The buffer does not normalize csv.writer's
 # CRLF record endings to LF; a write to StringIO translates nothing, and these
 # read the exported bytes to keep it that way.
 

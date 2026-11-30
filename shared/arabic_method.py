@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 """The Arabic layer's method: rank a Judeo-Arabic word's Arabic readings by the word count, and
 find the root of a reading. One copy, used by the served lookup (``shared/arabic_service.py``)
-and by the gate that measures it (``scripts/measure_arabic_readings.py``), so the numbers in
-docs/plans/ARABIC_DICTIONARY_LAYER_PLAN.md (sections 4-6, 7.1) are the numbers of what is served.
+and by the gate that measures it (``scripts/measure_arabic_readings.py``), so the gate's
+numbers are the numbers of what is served.
 
 Methods (plan section 4): v1 strips affixes; v2 adds the silent plural alif and, when no reading
 is attested whole, ranks by the stem; v3 finds the root through Lane's headwords first; v4 (the
 served method) answers a closed-class word (prepositions with pronouns, demonstratives,
 particles) from the closed-class table first. Moved verbatim from the measuring script
-(2026-11-04): the gate's numbers on the built file are unchanged.
+(the gate's numbers on the built file are unchanged).
 
 Stdlib only; no I/O.
 """

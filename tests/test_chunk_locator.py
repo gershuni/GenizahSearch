@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 D-NEW-5: chunk_locator strings per format.
+"""chunk_locator strings per format.
 
 Tests verify that each extractor call site passes the correct chunk_locator
 string to _write_page_doc, and that the locators follow the documented patterns:
@@ -33,7 +33,7 @@ def _write_txt_file(path: Path, content: str) -> None:
 # ---------------------------------------------------------------------------
 
 def test_pdf_locator_format(tmp_path):
-    """D-NEW-5: PDF extractor call site passes chunk_locator='p. N' for each page."""
+    """PDF extractor call site passes chunk_locator='p. N' for each page."""
     from shared.local_indexer import LocalIndexer
 
     index_dir = str(tmp_path / "idx")
@@ -130,7 +130,7 @@ startxref
 # ---------------------------------------------------------------------------
 
 def test_docx_locator_format(tmp_path):
-    """D-NEW-5: DOCX extractor passes chunk_locator='paragraphs N-M' for each chunk."""
+    """DOCX extractor passes chunk_locator='paragraphs N-M' for each chunk."""
     try:
         import docx
     except ImportError:
@@ -190,7 +190,7 @@ def test_docx_locator_format(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_html_semantic_locator_format(tmp_path):
-    """D-NEW-5 / Wave C contract: HTML semantic chunk under 'פרק א' yields locator '§ פרק א'.
+    """HTML semantic chunk under 'פרק א' yields locator '§ פרק א'.
 
     Semantic mode triggers when len(headings) >= 3 AND avg paragraphs-per-heading >= 5.
     Test uses 3 headings x 5 paragraphs each = avg 5 (at boundary for trigger).
@@ -236,7 +236,7 @@ def test_html_semantic_locator_format(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_html_fallback_locator_format(tmp_path):
-    """D-NEW-5 / Wave C contract: HTML fallback (no headings) yields '¶ N-M' locators."""
+    """HTML fallback (no headings) yields '¶ N-M' locators."""
     from shared.local_indexer import extract_html_pages
 
     # HTML with no h1/h2 headings -> fallback paragraph chunking
@@ -273,7 +273,7 @@ def test_html_fallback_locator_format(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_xlsx_locator_format(tmp_path):
-    """D-NEW-5 / Wave C contract: XLSX Synopsis sheet rows 1-500 yields 'Synopsis!R1:R500'."""
+    """XLSX Synopsis sheet rows 1-500 yields 'Synopsis!R1:R500'."""
     try:
         import openpyxl
     except ImportError:
@@ -305,7 +305,7 @@ def test_xlsx_locator_format(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_csv_locator_format(tmp_path):
-    """D-NEW-5 / Wave C contract: CSV rows 201-400 yields locator 'rows 201-400'."""
+    """CSV rows 201-400 yields locator 'rows 201-400'."""
     from shared.local_indexer import extract_csv_pages
 
     csv_path = tmp_path / "test_rows.csv"

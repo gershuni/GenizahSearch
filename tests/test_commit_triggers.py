@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 Wave B — C-02 _CommitTriggers tests.
+"""_CommitTriggers tests.
 
 Tests:
 - test_commit_fires_on_bytes_threshold: 200 MB source bytes triggers commit

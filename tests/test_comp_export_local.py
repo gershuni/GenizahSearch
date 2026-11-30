@@ -1,34 +1,34 @@
 # -*- coding: utf-8 -*-
-"""Phase 110 Wave-0 scaffold — LOCAL-aware composition export (EXP-F3).
+"""LOCAL-aware composition export.
 
-Pins the contract Plan 04 will implement on `export_comp_report`: a LOCAL "My
+Pins the contract of `export_comp_report`: a LOCAL "My
 Library" composition hit must export with the LOCAL column shape
 (filename / parent folder / full filepath / page / matched-text) rather than the
 Genizah manuscript columns, across all four formats (xlsx / csv / txt / docx),
 WITHOUT a private LOCAL `97…` id ever reaching the NLI metadata prefetch.
 
-The export primitives are tested via MODULE-LEVEL helpers Plan 04 adds to
-`shared/export_dossier.py` (C1 — importable + unit-testable, NOT closures inside
+The export primitives are tested via MODULE-LEVEL helpers in
+`shared/export_dossier.py` (importable + unit-testable, NOT closures inside
 `export_comp_report`):
     _build_local_comp_row(...)        -> 5-cell list (thin wrapper over build_local_document_row)
     _partition_comp_export_rows(...)  -> (genizah_items, local_rows)
 
-These do not yet exist at Wave 0, so each test imports them INSIDE its body and
-is marked `xfail(strict=False)` — collection always succeeds (the file imports
-cleanly), the bodies go green at Wave 4 when Plan 04 lands the helpers.
+Each test imports the helpers INSIDE its body, so
+collection always succeeds (the file imports
+cleanly).
 
 LOCAL detection uses `is_local_sys_id(item.get('sys_id',''))` (NOT a nested
-display-source lookup) — composition grouped items carry NO `display` dict
-(RESEARCH Pitfall 2). Fixtures use a REALISTIC 18-digit `97…` numeric sys_id
+display-source lookup) — composition grouped items carry NO `display` dict.
+Fixtures use a REALISTIC 18-digit `97…` numeric sys_id
 (`970012345601234567`) so `is_local_sys_id()` is genuinely exercised, NOT a
-`LOCAL_…` literal that would never match the real discriminator (Round-2 #6).
+`LOCAL_…` literal that would never match the real discriminator.
 
 Requirements covered:
-  - EXP-F3: LOCAL hit -> LOCAL columns; all four formats LOCAL-aware; Genizah-only
+  - LOCAL hit -> LOCAL columns; all four formats LOCAL-aware; Genizah-only
     export STRUCTURALLY unchanged (partition leaves Genizah rows identical + empty
-    LOCAL set — C5, asserted structurally NOT byte-for-byte because xlsx/docx are
+    LOCAL set — asserted structurally NOT byte-for-byte because xlsx/docx are
     ZIP containers with non-deterministic timestamps/ordering).
-  - EXP-F3 / D-12 (Round-2 #1 / T-110-07): a LOCAL-only composition export filters
+  - a LOCAL-only composition export filters
     `97…` ids out of the NLI prefetch so `_fetch_metadata_with_dialog` never fires
     for private LOCAL ids.
 """
@@ -38,7 +38,7 @@ from shared.local_sys_id import is_local_sys_id
 from shared.export_dossier import local_documents_header_row
 
 
-# A realistic 18-digit '97'-prefixed LOCAL sys_id (Round-2 #6 — exercises the
+# A realistic 18-digit '97'-prefixed LOCAL sys_id (exercises the
 # real is_local_sys_id discriminator, not a LOCAL_… placeholder).
 LOCAL_SYS_ID = "970012345601234567"
 LOCAL_SYS_ID_2 = "970077777701234567"
@@ -47,7 +47,7 @@ GENIZAH_SYS_ID = "990025143260205171"
 
 
 def _fake_local_item():
-    """A grouped LOCAL composition item (NO 'display' dict — RESEARCH Pitfall 2)."""
+    """A grouped LOCAL composition item (NO 'display' dict)."""
     return {
         "type": "manuscript",
         "sys_id": LOCAL_SYS_ID,
@@ -81,18 +81,18 @@ def _fake_genizah_item(sys_id=GENIZAH_SYS_ID):
 
 
 def _is_local(item):
-    """LOCAL detector mirroring Plan 04: src_lbl OR the real 97… sys_id."""
+    """LOCAL detector mirroring the export: src_lbl OR the real 97… sys_id."""
     return item.get("src_lbl") == "LOCAL" or is_local_sys_id(item.get("sys_id", ""))
 
 
 # ---------------------------------------------------------------------------
-# EXP-F3 — LOCAL row shape via the module-level helper (C1)
+# — LOCAL row shape via the module-level helper (C1)
 # ---------------------------------------------------------------------------
 
 def test_xlsx_local_row_shape():
-    """EXP-F3: a LOCAL composition hit builds a 5-cell row
+    """a LOCAL composition hit builds a 5-cell row
     [filename, parent_folder, full_filepath, page, matched_text_raw] via the
-    Plan-04 module-level helper, in the column order of
+    module-level helper, in the column order of
     local_documents_header_row('en'), and the matched-text cell retains the
     source `*`-highlighting."""
     from shared.export_dossier import _build_local_comp_row
@@ -121,7 +121,7 @@ def test_xlsx_local_row_shape():
 
 
 def test_all_formats_local_aware():
-    """EXP-F3: the partition helper splits grouped comp items into the Genizah
+    """the partition helper splits grouped comp items into the Genizah
     set (untouched) and the LOCAL 5-cell row set, so each of xlsx/csv/txt/docx
     can emit a LOCAL-aware path when a LOCAL item is present."""
     from shared.export_dossier import _build_local_comp_row, _partition_comp_export_rows
@@ -149,14 +149,14 @@ def test_all_formats_local_aware():
 
 
 def test_genizah_only_export_unchanged():
-    """EXP-F3 STRUCTURAL parity (C5): a Genizah-only export partitions to an
+    """STRUCTURAL parity (C5): a Genizah-only export partitions to an
     EMPTY LOCAL set and leaves the Genizah items IDENTICAL (same objects, same
     order). This proves the LOCAL plumbing cannot alter the Genizah path.
 
     Genizah-only export parity is asserted STRUCTURALLY (the partition leaves
     Genizah items untouched + empty LOCAL set) rather than byte-for-byte, because
     xlsx/docx are ZIP containers with non-deterministic timestamps/ordering (C5).
-    csv/txt are deterministic text so the higher-level Plan-04 verify may add a
+    csv/txt are deterministic text so the higher-level verify may add a
     byte check there if cheap."""
     from shared.export_dossier import _partition_comp_export_rows
 
@@ -175,21 +175,21 @@ def test_genizah_only_export_unchanged():
 
 
 def test_local_only_export_no_metadata_fetch():
-    """Round-2 #1 / EXP-F3 / D-12 / T-110-07: a LOCAL-only composition export must
+    """A LOCAL-only composition export must
     NOT fire the NLI metadata prefetch (which would start a ShelfmarkLoaderThread
     for a private LOCAL `97…` id). PURE-TEST (no live network) — exercises the
-    metadata-prefetch FILTERING logic Plan 04 adds before
+    metadata-prefetch FILTERING logic added before
     `_fetch_metadata_with_dialog`, NOT the Qt dialog.
 
-    Plan 04 builds `genizah_ids = [uid for uid in unique_ids if not
+    The export builds `genizah_ids = [uid for uid in unique_ids if not
     is_local_sys_id(uid)]` and only fetches `missing` from `genizah_ids`. For an
     all-LOCAL id list, genizah_ids == [] -> missing is empty ->
     _fetch_metadata_with_dialog is never called. For a mixed list, the LOCAL ids
     are filtered out so only the Genizah id is fetched.
 
-    Prefer the Plan-04 module-level helper if it exposes one; otherwise assert the
+    Prefer the module-level helper if it exposes one; otherwise assert the
     equivalent comprehension invariant directly."""
-    # If Plan 04 exposes a named filter helper, use it; else fall back to the
+    # If a named filter helper exists, use it; else fall back to the
     # inline comprehension that mirrors export_comp_report's filter.
     try:
         from shared.export_dossier import filter_genizah_ids_for_metadata as _filter

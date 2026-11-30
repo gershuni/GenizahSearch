@@ -1,10 +1,9 @@
 # -*- coding: utf-8 -*-
 """The honesty contract for `shared/discovery_display_strings.py`
-(Phase 136, plan 136-10, PANEL-01/PANEL-02/NOVEL-01).
 
 Two kinds of test live here.
 
-**Seven behaviour tests** pin the individual guarantees the plan names: the
+**Seven behaviour tests** pin the individual guarantees: the
 match-framing relation chips, the tooltip delegation, the qualified
 matched-letter coverage on a direct-family row, the absence of any
 percentage on a propagated row, the four novelty candidacy strings, the
@@ -15,7 +14,7 @@ section headers.
 BOTH languages over a table of representative inputs, and runs every
 returned string through the SHARED
 ``tests/render_smoke/discovery_honesty_gate.py::assert_discovery_honesty``
-gate -- the same one implementation the Phase-136 render-smoke suites use,
+gate -- the same one implementation the discovery render-smoke suites use,
 never a second copy of the rule. A per-function assertion list rots the
 moment somebody adds a function; the sweep plus its companion
 "registry covers every public callable" test cannot.
@@ -53,7 +52,7 @@ MODULE_PATH = REPO_ROOT / "shared" / "discovery_display_strings.py"
 
 LANGS = ("en", "he")
 
-MAQAF = "־"  # HEBREW PUNCTUATION MAQAF -- D-21's Hebrew section headers
+MAQAF = "־"  # HEBREW PUNCTUATION MAQAF -- the Hebrew section headers
 
 # The stored relation vocabulary. Read from the frozen enum module rather
 # than re-typed here, so a schema rename cannot leave this suite asserting
@@ -94,7 +93,7 @@ def gate_string(value: str, lang: str, *, where: str = "") -> None:
 
 SWEEP_INPUTS = {
     # Curated titles must clear the same honesty gate as any other reader-facing
-    # string: both a curated work and an uncurated pass-through (ruling R).
+    # string: both a curated work and an uncurated pass-through (the curation).
     "display_work_title": [
         {"work_id": "w000176", "neutral_title": "משנה תורה, ספר אהבה"},
         {"work_id": "w000164", "neutral_title": "סדר עולם רבה"},
@@ -203,7 +202,7 @@ def flatten_strings(value):
 # ---------------------------------------------------------------------------
 
 def test_relation_chip_returns_match_framing_and_never_a_stored_key():
-    """The softer register (owner ruling 2026-08-11), pinned pair by pair
+    """The softer register, pinned pair by pair
     against `docs/specs/discovery-relation-matrix-v1.md` §1."""
     assert ds.relation_chip(ids.RENDERED_RELATION_DIRECT_WITNESS, "en") == (
         "Matches this work")
@@ -257,8 +256,8 @@ def test_the_quotation_chip_avoids_the_wording_the_honesty_gate_prohibits():
 
 
 def test_work_quotes_page_has_no_strings_and_raises():
-    """Deliberate absence, per §1: assigning its reader strings is an owner item
-    deferred until a validated direction signal ships, and the matrix provably
+    """Deliberate absence, per §1: assigning its reader strings is deferred
+    until a validated direction signal ships, and the matrix provably
     never emits it in v1. The raise IS the proof that it cannot reach a reader;
     adding a placeholder label here would quietly remove that proof."""
     for lang in LANGS:
@@ -302,7 +301,7 @@ def test_row_headline_direct_family_carries_qualified_matched_letter_coverage():
     )
     assert en.startswith("Matches " + WORK_EN)
     assert "68%" in en
-    # The gate's own permitted-coverage anchor, and the plan's matched-letter
+    # The gate's own permitted-coverage anchor, and the matched-letter
     # qualifier, must BOTH sit next to the percentage.
     after = en.split("68%", 1)[1]
     assert after.lstrip().startswith("of page")
@@ -370,7 +369,7 @@ def test_the_headline_and_the_chip_never_disagree_on_a_row():
 
 
 def test_work_quotes_page_still_raises_in_the_headline_too():
-    """Same reasoning as the chip: no owner-assigned strings, provably never
+    """Same reasoning as the chip: no assigned strings, provably never
     emitted, so the raise is the proof rather than a gap."""
     for lang in LANGS:
         with pytest.raises(ValueError):
@@ -378,7 +377,7 @@ def test_work_quotes_page_still_raises_in_the_headline_too():
 
 
 # ---------------------------------------------------------------------------
-# Behaviour test 4 -- a propagated row never carries a percentage (D-08a).
+# Behaviour test 4 -- a propagated row never carries a percentage.
 # ---------------------------------------------------------------------------
 
 def test_propagated_row_headline_contains_no_percentage():
@@ -390,7 +389,7 @@ def test_propagated_row_headline_contains_no_percentage():
             )
             assert "%" not in headline, (
                 "a propagated-family row must carry no coverage percentage at all "
-                "(D-08a: coverage is direct-family only); got {!r}".format(headline)
+                "(coverage is direct-family only); got {!r}".format(headline)
             )
 
 
@@ -415,7 +414,7 @@ def test_novelty_strings_are_the_four_candidacy_strings_under_the_hedge():
     assert he["toggle"] == "מועמדים לממצאים חדשים"
     assert he["badge"] == "מועמד לממצא חדש"
 
-    # The two lines D-23b / findings-page.md keep prohibited, in either
+    # The two lines that findings-page.md keeps prohibited, in either
     # language, including inside the help text.
     prohibited = ("new discovery", "likely new find", "unknown to scholarship")
     for lang in LANGS:
@@ -474,7 +473,7 @@ def test_hebrew_section_headers_use_the_u05be_maqaf():
 
     for header in (other, pages, in_manuscript):
         assert MAQAF in header, (
-            "D-21 fixes the Hebrew maqaf at U+05BE; {!r} carries none".format(header)
+            "The Hebrew maqaf is fixed at U+05BE; {!r} carries none".format(header)
         )
         # A plain ASCII hyphen or a Unicode dash is the failure mode this
         # assertion exists to catch.
@@ -501,9 +500,8 @@ def test_hebrew_section_headers_use_the_u05be_maqaf():
 
 
 # ---------------------------------------------------------------------------
-# Behaviour test 8 -- the manuscript-pane "on this page" marker (owner ruling,
-# 2026-08-13). Bilingual, and NEUTRAL: a page-membership fact, no quality
-# claim (D-24).
+# Behaviour test 8 -- the manuscript-pane "on this page" marker. Bilingual,
+# and NEUTRAL: a page-membership fact, no quality claim.
 # ---------------------------------------------------------------------------
 
 def test_this_page_marker_is_bilingual_and_neutral():
@@ -583,7 +581,7 @@ def test_sweep_gate_rejects_a_seeded_review_badge_and_interval():
 # ---------------------------------------------------------------------------
 
 def test_module_defines_no_human_review_badge_string():
-    """D-13f: the badge is dropped until the provenance of the 121
+    """The badge is dropped until the provenance of the 121
     human-confirmed rows is established, and the safest way to keep it off a
     surface is for the string not to exist."""
     source = MODULE_PATH.read_text(encoding="utf-8")
@@ -635,7 +633,7 @@ def test_module_never_imports_web():
 
 
 def test_module_carries_the_key_links_the_plan_pins():
-    """136-10's own key_links contract: this module reaches
+    """This module reaches
     `shared/discovery_band_labels.py` for tooltips and `bucket_label` for
     bucket names, and never re-derives either."""
     source = MODULE_PATH.read_text(encoding="utf-8")
@@ -644,7 +642,7 @@ def test_module_carries_the_key_links_the_plan_pins():
 
 
 def test_no_display_string_contains_a_prohibited_relation_word():
-    """The D-21 word gate, applied to the module SOURCE as well as to its
+    """The word gate, applied to the module SOURCE as well as to its
     output -- a phrase sitting in a docstring or a disabled branch is one
     edit away from a surface."""
     source = MODULE_PATH.read_text(encoding="utf-8")
@@ -662,8 +660,8 @@ def test_no_display_string_contains_a_prohibited_relation_word():
 
 
 # ---------------------------------------------------------------------------
-# Task 2 -- the tr() / display-strings split. Named so the plan's
-# `-k "translation or i18n"` verification selects them.
+# The tr() / display-strings split. Named so
+# `-k "translation or i18n"` selects them.
 # ---------------------------------------------------------------------------
 
 DISCOVERY_TR_KEYS = (
@@ -797,9 +795,8 @@ def test_translations_split_is_documented_in_a_comment():
 
 
 # ---------------------------------------------------------------------------
-# Task 3 -- the shared discovery CSS block. Guarded here because this plan
-# owns exactly one test file and the block serves BOTH surfaces, so neither
-# surface plan can be the one that pins it.
+# The shared discovery CSS block. Guarded here because it serves BOTH
+# surfaces, so neither surface can be the one that pins it.
 # ---------------------------------------------------------------------------
 
 CSS_PATH = REPO_ROOT / "web" / "static" / "common.css"
@@ -812,7 +809,7 @@ def discovery_css_block() -> str:
 
     This used to slice from the opening marker to END OF FILE, which was
     accurate only while discovery happened to be the last thing in the
-    stylesheet. On 2026-09-04 site-wide rules (dismiss buttons, the What's New
+    stylesheet. Later, site-wide rules (dismiss buttons, the What's New
     header control, the print stylesheet) were appended below it, and every one
     of them was attributed to the discovery block -- so
     `test_discovery_css_block_is_scoped_and_carries_the_required_treatments`
@@ -865,7 +862,7 @@ def test_no_confidence_chip_rule_exists_anywhere_in_the_stylesheet():
 
 def test_relation_chip_css_is_not_keyed_on_a_relation_kind():
     """Colour-coding the chip by relation kind reintroduces per-tier
-    confidence styling through the back door (D-24)."""
+    confidence styling through the back door."""
     block = discovery_css_block()
     for kind in STORED_RELATION_KEYS:
         assert kind not in block, (
@@ -916,7 +913,7 @@ def test_discovery_css_block_is_scoped_and_carries_the_required_treatments():
 
 
 # ---------------------------------------------------------------------------
-# Curated display titles (owner ruling R)
+# Curated display titles
 # ---------------------------------------------------------------------------
 
 from shared.discovery_display_strings import (  # noqa: E402
@@ -936,7 +933,7 @@ def test_uncurated_work_passes_its_recorded_title_through_unchanged():
 
 
 def test_curated_title_names_both_possibilities_never_asserts_one():
-    # Ruling R's whole point: the label must not assert the halakhic work, and
+    # The curation's whole point: the label must not assert the halakhic work, and
     # must not drop it either -- a reader has to see both readings.
     for lang in ("he", "en"):
         t = display_work_title("w000176", "x", lang)

@@ -1,4 +1,4 @@
-"""SEED-022 desktop — PGPBadgeWorker emits BOTH badge sets.
+"""Desktop — PGPBadgeWorker emits BOTH badge sets.
 
 The worker now feeds two results-table columns:
   * the unchanged green "PGP" badge  (link presence -> get_sys_ids_with_transcriptions)
@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import QApplication
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 _app = QApplication.instance() or QApplication([])
 

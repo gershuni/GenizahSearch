@@ -1,9 +1,9 @@
-"""D-Q1 redesign: the segmented search-type selector.
+"""The segmented search-type selector.
 
 Responsa-style (default) is the structured builder with a Variants toggle; the
 Exact/Variants/Fuzzy/Regex types collapse to a single free-text line that runs
-the STANDARD search path (so Fuzzy is real edit-distance and Regex a real regex,
-fixing CR HIGH-7). build_query() returns a unified descriptor the page consumes.
+the STANDARD search path (so Fuzzy is real edit-distance and Regex a real regex).
+build_query() returns a unified descriptor the page consumes.
 """
 
 from __future__ import annotations

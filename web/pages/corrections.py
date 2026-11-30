@@ -127,7 +127,7 @@ def _save_comment_action(comment_id: int, content: str, dialog) -> None:
 async def fetch_leaderboard_users(limit: int = 20) -> List[Dict]:
     """Top contributors with their approved-correction counts, fetched OFF the event loop.
 
-    PERF (2026-07-30): this replaces a sequential in-render fanout -- one
+    PERF: this replaces a sequential in-render fanout -- one
     profiles query followed by up to `limit` `get_user_corrections_count`
     queries, all executed synchronously ON the event loop while the page was
     being constructed. uvicorn runs a SINGLE worker, so that stalled every
@@ -374,7 +374,7 @@ async def create_corrections_page():
                     if corrections_raw is None:
                         return  # app shutting down mid-flight
                     if client_gone(content_container):
-                        return  # SEED-008: navigated away while fetching
+                        return  # navigated away while fetching
                     render_edits(corrections_raw)
                 except RuntimeError as e:
                     logger.debug("edits render skipped (client gone): %s", e)
@@ -631,7 +631,7 @@ async def create_corrections_page():
                     if comments_raw is None:
                         return  # app shutting down mid-flight
                     if client_gone(content_container):
-                        return  # SEED-008: navigated away while fetching
+                        return  # navigated away while fetching
                     render_comments(comments_raw)
                 except RuntimeError as e:
                     logger.debug("comments render skipped (client gone): %s", e)
@@ -898,7 +898,7 @@ async def create_corrections_page():
                     if users is None:
                         return  # app shutting down mid-flight
                     if client_gone(leaderboard_container):
-                        return  # SEED-008: navigated away while fetching
+                        return  # navigated away while fetching
                     render_leaderboard(users)
                 except RuntimeError as e:
                     logger.debug("leaderboard render skipped (client gone): %s", e)

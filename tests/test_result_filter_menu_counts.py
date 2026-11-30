@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Counts in the result filters' menus (the owner, 2026-11-29): the Prints, PGP, Scholarly
+"""Counts in the result filters' menus: the Prints, PGP, Scholarly
 transcriptions and "Matched in" filters each show, beside every option but "All", how many
 results it would leave -- as the Domains and library filters already do beside their own
 options (web/pages/search.py::_open_domain_filter_dialog / _compute_library_facets). The base
@@ -106,7 +106,7 @@ def _menu_item_texts(button):
 
 
 def test_the_prints_menu_shows_its_count(server, monkeypatch):  # noqa: F811
-    """Every option but All shows how many results it would leave (owner, 2026-11-29): one of
+    """Every option but All shows how many results it would leave: one of
     the three rows (ED) is printed. collect_fjms_enrichment (web/pages/search.py) reads the
     singleton FjmsService through get_fjms_service(), re-imported fresh on every call, so
     patching its bound methods reaches it without a real sidecar -- every method this page's

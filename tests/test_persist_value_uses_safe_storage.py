@@ -1,8 +1,7 @@
-"""Phase 91 AUTHW-06 -- retention guard for filter_panel.py:persist_value
-safe-wrap (originally landed in commit cca23db3 / 2026-05-12 Codex 3rd-pass
-CRITICAL fix). Prevents a future refactor from un-doing the safe-wrap.
+"""Retention guard for filter_panel.py:persist_value
+safe-wrap. Prevents a future refactor from un-doing the safe-wrap.
 
-Per Codex M5: grep is enough for the *raw* app.storage.user lint (which
+Grep is enough for the *raw* app.storage.user lint (which
 tests/test_no_raw_storage_access.py covers at file scope). persist_value's
 contract is *function-local* -- the function body must (a) import from
 web.safe_storage, (b) gate on safe_user_get('session_persistence_enabled',
@@ -14,9 +13,9 @@ Test count (6 total):
     T-1: test_persist_value_imports_safe_storage_helpers (imports check)
     T-2: test_persist_value_reads_persistence_flag (flag-read check)
     T-3: test_persist_value_writes_via_safe_user_set (STRICT write check
-         per Revision SHOULD-6 -- verifies args[0]/args[1] are Name refs
+         verifies args[0]/args[1] are Name refs
          to persist_value's own parameters, not arbitrary string constants)
-  1 BEHAVIORAL test (Revision MUST-5 / Codex MEDIUM catch in 91-REVIEWS.md):
+  1 BEHAVIORAL test:
     T-Beh: test_persist_value_respects_session_persistence_flag
            (monkeypatches safe_storage backend; asserts False suppresses
            write and True allows it)
@@ -24,7 +23,7 @@ Test count (6 total):
     T-Trap-Pass: passing snippet exercises all 3 AST positives
     T-Trap-Fail: failing snippet trips raw-subscript check
 
-WHY BOTH AST + BEHAVIORAL (Revision MUST-5):
+WHY BOTH AST + BEHAVIORAL:
   AST assertions are SHAPE-ONLY. A regression could pass them while
   behavior is broken -- e.g., persist_value could call
   safe_user_get('session_persistence_enabled', True) and IGNORE the
@@ -33,7 +32,7 @@ WHY BOTH AST + BEHAVIORAL (Revision MUST-5):
   T-Beh closes this gap by EXERCISING the function and verifying the
   conditional actually conditions.
 
-WHY STRICT AST args CHECK (Revision SHOULD-6):
+WHY STRICT AST args CHECK:
   Without strict args check, a regression could pass T-3 by inserting
   ANY safe_user_set call -- e.g., `safe_user_set('unrelated_key', None)`
   followed by raw `app.storage.user[k] = v`. The strict check requires
@@ -45,21 +44,16 @@ IMPORT-ALIASING IS INTENTIONALLY UNHANDLED:
   If a future refactor does `from web.safe_storage import safe_user_set
   as safe_set`, the AST test FAILS by design -- not because the code is
   wrong, but because the refactor would need to also update this test.
-  Documented per Gemini concern in 91-REVIEWS.md. The Phase 87 file-scope
+  The file-scope
   scanner (tests/test_no_raw_storage_access.py) handles aliased imports
   for the raw-access lint; this test deliberately scopes to the literal
   name 'safe_user_set' for tight contract enforcement.
 
-Mirrors Phase 88 D-07 (test_no_deleted_state_references.py) seed-trap idiom
-and Phase 90 D-15 (test_no_set_session_outside_oauth.py) AST-Call shape.
+Mirrors the seed-trap idiom of test_no_deleted_state_references.py
+and the AST-Call shape of test_no_set_session_outside_oauth.py.
 
-Test discipline (Phase 89 D-09 / Phase 90 D-13; NEW-M3 round-2 cross-AI catch):
+Test discipline:
 this is a STRICT single-test-file atomic commit. No production code touched.
-No documentation touched. Closeout docs updates (STATE.md / ROADMAP.md /
-CLAUDE.md / OPEN_ISSUES.md flips to "Phase 91 Complete") live in Plan 91-03,
-not here. If this test produces a false positive in some future refactor,
-revert this commit in isolation without affecting Plan 91-01's migration
-commit or Plan 91-03's closeout commit.
 """
 import ast
 from pathlib import Path
@@ -73,7 +67,7 @@ TARGET_FILE = REPO_ROOT / 'web' / 'components' / 'filter_panel.py'
 def _find_function_def(tree, name):
     """Return the first ast.FunctionDef whose .name == `name`, or None.
 
-    Mirrors Phase 88's _scan_file pattern (test_no_deleted_state_references.py:
+    Mirrors the _scan_file pattern (test_no_deleted_state_references.py:
     151-155) but scoped to one named function instead of file-wide walk.
     Handles both sync (FunctionDef) and async (AsyncFunctionDef) variants
     even though persist_value is sync today -- defensive for future refactor.
@@ -108,17 +102,17 @@ def _get_param_names(fn):
     """Return the tuple of parameter names from a FunctionDef.
 
     For `def persist_value(key, value):` returns ('key', 'value').
-    Used by the STRICT safe_user_set args check (Revision SHOULD-6).
+    Used by the STRICT safe_user_set args check.
     """
     return tuple(arg.arg for arg in fn.args.args)
 
 
 # ===========================================================================
-# Production-code AST assertions (3) -- D-09 core contract
+# Production-code AST assertions (3) -- core contract
 # ===========================================================================
 
 def test_persist_value_imports_safe_storage_helpers():
-    """AUTHW-06 T-1: persist_value must import safe_user_get + safe_user_set."""
+    """T-1: persist_value must import safe_user_get + safe_user_set."""
     tree = ast.parse(TARGET_FILE.read_text(encoding='utf-8'))
     fn = _find_function_def(tree, 'persist_value')
     assert fn is not None, "persist_value() function disappeared from filter_panel.py"
@@ -127,7 +121,7 @@ def test_persist_value_imports_safe_storage_helpers():
                if isinstance(n, ast.ImportFrom) and n.module == 'web.safe_storage']
     assert imports, (
         "persist_value() must import from web.safe_storage "
-        "(AUTHW-06 retention -- commit cca23db3 safe-wrap)"
+        "(safe-wrap retention)"
     )
     imported_names = {alias.name for imp in imports for alias in imp.names}
     assert 'safe_user_get' in imported_names, (
@@ -139,7 +133,7 @@ def test_persist_value_imports_safe_storage_helpers():
 
 
 def test_persist_value_reads_persistence_flag():
-    """AUTHW-06 T-2: persist_value must gate on session_persistence_enabled.
+    """T-2: persist_value must gate on session_persistence_enabled.
 
     The original safe-wrap (commit cca23db3) had two parts: (a) route through
     safe_storage helpers, (b) check session_persistence_enabled before writing.
@@ -159,15 +153,15 @@ def test_persist_value_reads_persistence_flag():
              and n.args[0].value == 'session_persistence_enabled']
     assert calls, (
         "persist_value() must read 'session_persistence_enabled' "
-        "via safe_user_get to gate persistence (AUTHW-06 retention)"
+        "via safe_user_get to gate persistence (safe-wrap retention)"
     )
 
 
 def test_persist_value_writes_via_safe_user_set():
-    """AUTHW-06 T-3 (STRICT per Revision SHOULD-6): persist_value must NOT use raw
+    """T-3 (STRICT): persist_value must NOT use raw
     app.storage.user[...] = ... AND must call safe_user_set(<first_param>, <second_param>)
     -- not just any safe_user_set call. The STRICT args check forecloses the
-    Codex-flagged edge case where someone could trick the test with
+    edge case where someone could trick the test with
     `safe_user_set('unrelated_key', None)` plus a raw write.
     """
     tree = ast.parse(TARGET_FILE.read_text(encoding='utf-8'))
@@ -179,9 +173,9 @@ def test_persist_value_writes_via_safe_user_set():
                   and any(_is_app_storage_user_subscript(t) for t in n.targets)]
     assert not raw_writes, (
         "persist_value() reintroduced raw app.storage.user[...] = ...; "
-        "must use safe_user_set (AUTHW-06 retention -- commit cca23db3)"
+        "must use safe_user_set (safe-wrap retention)"
     )
-    # Positive STRICT (Revision SHOULD-6): safe_user_set called with the
+    # Positive STRICT: safe_user_set called with the
     # function's first parameter as args[0] AND second parameter as args[1].
     param_names = _get_param_names(fn)
     assert len(param_names) >= 2, (
@@ -199,9 +193,9 @@ def test_persist_value_writes_via_safe_user_set():
     ]
     assert matching_calls, (
         f"persist_value() must call safe_user_set({first_param}, {second_param}) -- "
-        f"passing its own parameters through. Revision SHOULD-6 STRICT check: "
+        f"passing its own parameters through. STRICT check: "
         f"safe_user_set with arbitrary string constants or wrong arg ordering "
-        f"does NOT satisfy the AUTHW-06 contract."
+        f"does NOT satisfy the contract."
     )
     # Documentation hint: import-aliasing (e.g., `safe_user_set as safe_set`)
     # is intentionally NOT handled. A refactor changing the imported alias
@@ -209,11 +203,11 @@ def test_persist_value_writes_via_safe_user_set():
 
 
 # ===========================================================================
-# Behavioral test (Revision MUST-5 -- Codex MEDIUM catch)
+# Behavioral test
 # ===========================================================================
 
 def test_persist_value_respects_session_persistence_flag(monkeypatch):
-    """AUTHW-06 T-Beh (Revision MUST-5): behavioral test that closes the
+    """T-Beh: behavioral test that closes the
     AST shape-only gap. Calls the LIVE persist_value with monkeypatched
     safe_storage backend; verifies that session_persistence_enabled=False
     suppresses the write while True allows it.
@@ -224,7 +218,7 @@ def test_persist_value_respects_session_persistence_flag(monkeypatch):
     result, then unconditionally call safe_user_set(key, value). The AST
     assertions would not notice; T-Beh would.
 
-    Uses the Phase 87 B3 monkeypatch idiom: setattr the bound name
+    Uses this monkeypatch idiom: setattr the bound name
     'web.safe_storage.app' to a SimpleNamespace whose storage.user is
     a plain dict pre-populated with the flag value. safe_user_get and
     safe_user_set both go through that dict via app.storage.user.get/[__setitem__].
@@ -240,7 +234,7 @@ def test_persist_value_respects_session_persistence_flag(monkeypatch):
     persist_value('test_key_off', 'test_value_off')
     assert 'test_key_off' not in storage_false, (
         f"persist_value wrote 'test_key_off' despite session_persistence_enabled=False; "
-        f"AUTHW-06 contract violated. Final storage: {storage_false}"
+        f"contract violated. Final storage: {storage_false}"
     )
 
     # --- Case 2: flag=True should allow the write ----------------------
@@ -252,7 +246,7 @@ def test_persist_value_respects_session_persistence_flag(monkeypatch):
     persist_value('test_key_on', 'test_value_on')
     assert storage_true.get('test_key_on') == 'test_value_on', (
         f"persist_value did NOT write 'test_key_on' despite "
-        f"session_persistence_enabled=True; AUTHW-06 contract violated. "
+        f"session_persistence_enabled=True; contract violated. "
         f"Final storage: {storage_true}"
     )
 
@@ -261,9 +255,9 @@ def test_persist_value_respects_session_persistence_flag(monkeypatch):
 # Seed-trap snippets (2) -- sanity for the AST scanner logic itself
 # ===========================================================================
 
-# These snippets live as parsed in-test strings (Phase 88 D-07 idiom -- see
+# These snippets live as parsed in-test strings (see
 # tests/test_no_deleted_state_references.py:158-197 for the same pattern).
-# Phase 90 D-15 uses the same pattern in tests/test_no_set_session_outside_oauth.py.
+# The same pattern is used in tests/test_no_set_session_outside_oauth.py.
 
 _PASSING_SNIPPET = (
     "def persist_value(key, value):\n"
@@ -285,7 +279,7 @@ def test_seed_trap_passing_snippet_passes_all_three_ast_checks():
     Without this sanity, an over-eager production assertion could silently
     pass against the production file but be wrong on edge cases. Exercising
     the same checker logic against a known-good snippet validates the logic
-    -- including the Revision SHOULD-6 STRICT args check.
+    -- including the STRICT args check.
     """
     tree = ast.parse(_PASSING_SNIPPET)
     fn = _find_function_def(tree, 'persist_value')
@@ -304,7 +298,7 @@ def test_seed_trap_passing_snippet_passes_all_three_ast_checks():
                   and isinstance(n.args[0], ast.Constant)
                   and n.args[0].value == 'session_persistence_enabled']
     assert flag_calls
-    # Write check STRICT (mirrors T-3 logic per Revision SHOULD-6).
+    # Write check STRICT (mirrors T-3 logic).
     raw_writes = [n for n in ast.walk(fn)
                   if isinstance(n, ast.Assign)
                   and any(_is_app_storage_user_subscript(t) for t in n.targets)]

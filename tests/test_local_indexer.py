@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 REQ-1 + REQ-4: local_indexer extraction quality tests.
+"""local_indexer extraction quality tests.
 
 Covers:
-- D-44: PyMuPDF Hebrew fixture extraction quality
-- D-02: RTL helpers ported as dead code
-- REQ-1: supported file types (.pdf, .docx, .txt) + unsupported extension
-- MEDIUM-2: TXT encoding policy (utf-8-sig strict + cp1255 fallback + encoding_error)
+- PyMuPDF Hebrew fixture extraction quality
+- RTL helpers ported as dead code
+- Supported file types (.pdf, .docx, .txt) + unsupported extension
+- TXT encoding policy (utf-8-sig strict + cp1255 fallback + encoding_error)
 """
 import os
 import shutil
@@ -31,11 +31,11 @@ HEBREW_EXPECTED = os.path.join(FIXTURES_DIR, "hebrew_sample.expected.txt")
 
 
 # ---------------------------------------------------------------------------
-# D-44: PyMuPDF Hebrew fixture quality
+# PyMuPDF Hebrew fixture quality
 # ---------------------------------------------------------------------------
 
 def test_pymupdf_hebrew_extraction_quality():
-    """D-44 / D-02 Codex revision: real PyMuPDF Hebrew fixture quality check.
+    """Real PyMuPDF Hebrew fixture quality check.
     Asserts get_text('blocks') returns expected paragraph text + correct reading order.
     Fixture: tests/fixtures/local_indexer/hebrew_sample.pdf + .expected.txt
 
@@ -88,11 +88,11 @@ def test_pymupdf_hebrew_extraction_quality():
 
 
 # ---------------------------------------------------------------------------
-# D-02: RTL helpers ported as dead code
+# RTL helpers ported as dead code
 # ---------------------------------------------------------------------------
 
 def test_rtl_helpers_ported():
-    """D-02: _fix_rtl_line, _fix_rtl_page, _join_fragmented_lines ported from
+    """_fix_rtl_line, _fix_rtl_page, _join_fragmented_lines ported from
     seewald_addition/genizah_make_index.py:67-105 as dead-code safety net.
     Tests that the helpers are callable and produce expected output.
     """
@@ -133,13 +133,13 @@ def test_rtl_helpers_ported():
 
 
 # ---------------------------------------------------------------------------
-# REQ-1: supported file types
+# Supported file types
 # ---------------------------------------------------------------------------
 
 def test_supported_file_types_docx_pdf_txt(tmp_path, local_indexer_fixtures_dir):
-    """REQ-1: indexer accepts .docx, .pdf, .txt; an unsupported extension gets status='unsupported'.
+    """Indexer accepts .docx, .pdf, .txt; an unsupported extension gets status='unsupported'.
 
-    NB: .html/.xlsx/.csv became SUPPORTED in Phase 97.3 (R97.3-N), so this test
+    NB: .html/.xlsx/.csv are SUPPORTED, so this test
     uses .rtf as the genuinely-unsupported example.
     """
     index_dir = str(tmp_path / "idx")
@@ -192,9 +192,9 @@ def test_supported_file_types_docx_pdf_txt(tmp_path, local_indexer_fixtures_dir)
 
 
 def test_unsupported_extension_status(tmp_path, local_indexer_fixtures_dir):
-    """D-05 / REQ-1: unsupported extension (e.g. .rtf) gets status='unsupported'.
+    """Unsupported extension (e.g. .rtf) gets status='unsupported'.
 
-    NB: .html/.xlsx/.csv became SUPPORTED in Phase 97.3 (R97.3-N); use .rtf here.
+    NB: .html/.xlsx/.csv are SUPPORTED; use .rtf here.
     """
     index_dir = str(tmp_path / "idx")
     lab_dir = str(tmp_path / "lab")
@@ -225,11 +225,11 @@ def test_unsupported_extension_status(tmp_path, local_indexer_fixtures_dir):
 
 
 # ---------------------------------------------------------------------------
-# MEDIUM-2: TXT encoding policy
+# TXT encoding policy
 # ---------------------------------------------------------------------------
 
 def test_txt_utf8_sig_strict(local_indexer_fixtures_dir):
-    """MEDIUM-2: UTF-8-sig file with Hebrew BOM decodes successfully on first attempt;
+    """UTF-8-sig file with Hebrew BOM decodes successfully on first attempt;
     NO replacement characters in indexed content.
     """
     fpath = os.path.join(local_indexer_fixtures_dir, "utf8sig_sample.txt")
@@ -246,7 +246,7 @@ def test_txt_utf8_sig_strict(local_indexer_fixtures_dir):
 
 
 def test_txt_cp1255_fallback(local_indexer_fixtures_dir):
-    """MEDIUM-2: cp1255-encoded Hebrew file triggers second-attempt fallback;
+    """cp1255-encoded Hebrew file triggers second-attempt fallback;
     indexed content matches the round-tripped expected text; NO replacement chars.
     """
     fpath = os.path.join(local_indexer_fixtures_dir, "cp1255_sample.txt")
@@ -264,7 +264,7 @@ def test_txt_cp1255_fallback(local_indexer_fixtures_dir):
 
 
 def test_txt_undecodable_marked_encoding_error(tmp_path, local_indexer_fixtures_dir):
-    """MEDIUM-2: A file that fails both utf-8-sig and cp1255 gets extraction_status='encoding_error'.
+    """A file that fails both utf-8-sig and cp1255 gets extraction_status='encoding_error'.
     NO local_pages rows emitted. NO Tantivy docs added. error_msg contains both error messages.
     """
     bad_fpath = os.path.join(local_indexer_fixtures_dir, "bad_encoding.txt")
@@ -312,7 +312,7 @@ def test_txt_undecodable_marked_encoding_error(tmp_path, local_indexer_fixtures_
 
 
 def test_txt_no_replacement_chars_indexed(tmp_path, local_indexer_fixtures_dir):
-    """MEDIUM-2 negative regression: U+FFFD must NOT appear in any indexed content.
+    """Negative regression: U+FFFD must NOT appear in any indexed content.
     Scan stored content field across all LOCAL Tantivy docs and assert no replacement char.
     """
     index_dir = str(tmp_path / "idx")
@@ -346,7 +346,7 @@ def test_txt_no_replacement_chars_indexed(tmp_path, local_indexer_fixtures_dir):
     from shared.search_tokenizer import register_search_tokenizers
     schema = build_local_schema()
     idx = tantivy.Index(schema, path=index_dir)
-    register_search_tokenizers(idx)  # SEED-006: content uses the hebword tokenizer
+    register_search_tokenizers(idx)  # content uses the hebword tokenizer
     searcher = idx.searcher()
 
     # Search for all docs (broad query)
@@ -363,11 +363,11 @@ def test_txt_no_replacement_chars_indexed(tmp_path, local_indexer_fixtures_dir):
 
 
 # ---------------------------------------------------------------------------
-# WR-01: file_id baked into Tantivy full_header on FIRST index (not 0)
+# file_id baked into Tantivy full_header on FIRST index (not 0)
 # ---------------------------------------------------------------------------
 
 def test_file_id_populated_on_first_index(tmp_path, local_indexer_fixtures_dir):
-    """WR-01: newly-indexed files must get a real file_id (non-zero) in their
+    """Newly-indexed files must get a real file_id (non-zero) in their
     Tantivy full_header field. Previously file_id was 0 on first index because
     the local_files row was inserted only AFTER page extraction completed.
     Fix: _index_one_file now pre-INSERTs a placeholder row before extraction.
@@ -398,7 +398,7 @@ def test_file_id_populated_on_first_index(tmp_path, local_indexer_fixtures_dir):
         assert row is not None, "local_files row missing for indexed file"
         file_id = row["file_id"]
         sys_id = row["sys_id"]
-        assert file_id > 0, f"WR-01: file_id must be > 0 on first index, got {file_id}"
+        assert file_id > 0, f"file_id must be > 0 on first index, got {file_id}"
     finally:
         indexer.close()
 
@@ -408,7 +408,7 @@ def test_file_id_populated_on_first_index(tmp_path, local_indexer_fixtures_dir):
     from shared.search_tokenizer import register_search_tokenizers
     schema = build_local_schema()
     idx = tantivy.Index(schema, path=index_dir)
-    register_search_tokenizers(idx)  # SEED-006: content uses the hebword tokenizer
+    register_search_tokenizers(idx)  # content uses the hebword tokenizer
     searcher = idx.searcher()
     query = idx.parse_query("Sample WR-01", ["content"])
     results = searcher.search(query, 10)
@@ -422,17 +422,17 @@ def test_file_id_populated_on_first_index(tmp_path, local_indexer_fixtures_dir):
             continue
         header_str = str(full_header)
         # Header format: {sys_id}_LOCAL_P{n}_F{file_id:04d}
-        # WR-01 invariant: F suffix must NOT be 0000 (previous fallback value).
+        # Invariant: F suffix must NOT be 0000 (previous fallback value).
         import re as _re
         m = _re.search(r"_F(\d+)$", header_str)
         if m:
             f_suffix = int(m.group(1))
             assert f_suffix > 0, (
-                f"WR-01: full_header has F0000 sentinel — file_id was not "
+                f"full_header has F0000 sentinel — file_id was not "
                 f"populated when _write_page_doc ran. header={header_str!r}"
             )
             assert f_suffix == file_id, (
-                f"WR-01: full_header F-suffix ({f_suffix}) must match "
+                f"full_header F-suffix ({f_suffix}) must match "
                 f"local_files.file_id ({file_id}). header={header_str!r}"
             )
             found_real_file_id = True
@@ -440,18 +440,15 @@ def test_file_id_populated_on_first_index(tmp_path, local_indexer_fixtures_dir):
 
 
 # ---------------------------------------------------------------------------
-# Phase 101 D-04 ROLLED BACK 2026-05-28 post-UAT — extractor-version
-# auto-flip-on-init removed (weaponized startup_recovery() Pass B on real
-# libraries with many PDFs, froze app launch). Tests for that mechanism
-# (test_extractor_version_bumps_only_committed_pdfs +
-#  test_extractor_version_fresh_install_writes_marker) were deleted along
-# with the production code. RTL fix in extract_pdf_pages is unaffected;
-# existing libraries need manual Reset + re-scan to pick it up.
+# Extractor-version auto-flip-on-init is deliberately absent (it weaponized
+# startup_recovery() Pass B on real libraries with many PDFs and froze app launch).
+# The RTL fix in extract_pdf_pages is unaffected; existing libraries need a
+# manual Reset + re-scan to pick it up.
 # ---------------------------------------------------------------------------
 
 
 # ---------------------------------------------------------------------------
-# 2026-05-28 — Re-index All button (manual D-04 successor).
+# Re-index All button.
 # Backs the My Library "Re-index All" UI button. Flips only 'committed' rows
 # to 'pending' so the next scan_all() re-extracts them via the background
 # worker (no startup_recovery freeze). Other statuses left untouched.

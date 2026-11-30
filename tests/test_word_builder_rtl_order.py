@@ -1,4 +1,4 @@
-"""Phase 118 UAT follow-up: the words row reads RIGHT-TO-LEFT.
+"""The words row reads RIGHT-TO-LEFT.
 
 The Genizah corpus is Hebrew, so within a line the FIRST word must sit rightmost
 and each '+ Add word' must appear to its LEFT (Hebrew reading order) — in every UI

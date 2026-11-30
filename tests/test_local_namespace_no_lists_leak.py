@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 REQ-9 + D-30 Codex P0: LOCAL sys_ids must not trigger cloud client
+"""LOCAL sys_ids must not trigger cloud client
 calls in lists_sync.ListsCloudSync.sync_item_to_cloud / sync_list_to_cloud.
 
 The gate MUST be at the TOP of each function, BEFORE _get_client() is called.
-HIGH-2 review fix: sys_id derivation runs OUTSIDE any `if item_data:` branch
+sys_id derivation runs OUTSIDE any `if item_data:` branch
 so a LOCAL item_id with missing item_data is ALSO gated.
 """
 import logging
@@ -46,11 +46,11 @@ SYNTH_SYS_ID = '990001234560000000'
 
 
 # ---------------------------------------------------------------------------
-# Task 1a: sync_item_to_cloud — LOCAL item_data present
+# sync_item_to_cloud — LOCAL item_data present
 # ---------------------------------------------------------------------------
 
 def test_sync_item_to_cloud_zero_get_client_calls_for_local(caplog):
-    """REQ-9 + D-30 Codex P0 (item_data present): mock _get_client and
+    """(item_data present): mock _get_client and
     sync_list_to_cloud; pass a LOCAL sys_id; assert _get_client.call_count == 0.
     """
     manager = _make_manager(
@@ -75,10 +75,10 @@ def test_sync_item_to_cloud_zero_get_client_calls_for_local(caplog):
 
     assert result is False, "Expected False for LOCAL sys_id"
     assert mock_get_client.call_count == 0, (
-        "Codex P0 gate FAILED: _get_client() was called for a LOCAL sys_id"
+        "Gate FAILED: _get_client() was called for a LOCAL sys_id"
     )
     assert mock_sync_list.call_count == 0, (
-        "Codex P0 gate FAILED: sync_list_to_cloud() was called for a LOCAL sys_id"
+        "Gate FAILED: sync_list_to_cloud() was called for a LOCAL sys_id"
     )
     assert 'local-only item, not synced' in caplog.text, (
         "Expected INFO log 'local-only item, not synced' not found"
@@ -86,11 +86,11 @@ def test_sync_item_to_cloud_zero_get_client_calls_for_local(caplog):
 
 
 # ---------------------------------------------------------------------------
-# Task 1b: sync_item_to_cloud — LOCAL item_id, missing item_data (HIGH-2)
+# sync_item_to_cloud — LOCAL item_id, missing item_data
 # ---------------------------------------------------------------------------
 
 def test_sync_item_to_cloud_local_item_id_missing_data(caplog):
-    """HIGH-2 review fix (load-bearing): when item_data is None AND item_id
+    """Load-bearing: when item_data is None AND item_id
     itself is a LOCAL sys_id, the function MUST gate BEFORE any cloud touch.
     """
     # Empty items dict — no item_data in memory
@@ -108,11 +108,11 @@ def test_sync_item_to_cloud_local_item_id_missing_data(caplog):
 
     assert result is False, "Expected False for LOCAL item_id with missing item_data"
     assert mock_get_client.call_count == 0, (
-        "HIGH-2 gate FAILED: _get_client() was called when item_data was None "
+        "Gate FAILED: _get_client() was called when item_data was None "
         "and item_id was LOCAL"
     )
     assert mock_sync_list.call_count == 0, (
-        "HIGH-2 gate FAILED: sync_list_to_cloud() was called when item_data was None "
+        "Gate FAILED: sync_list_to_cloud() was called when item_data was None "
         "and item_id was LOCAL"
     )
     assert 'local-only item, not synced' in caplog.text, (
@@ -121,11 +121,11 @@ def test_sync_item_to_cloud_local_item_id_missing_data(caplog):
 
 
 # ---------------------------------------------------------------------------
-# Task 1c: sync_item_to_cloud — missing item_data, non-LOCAL item_id (HIGH-2 regression)
+# sync_item_to_cloud — missing item_data, non-LOCAL item_id (regression)
 # ---------------------------------------------------------------------------
 
 def test_sync_item_to_cloud_missing_item_data_non_local_item_id():
-    """HIGH-2 regression: non-LOCAL item_id with missing item_data should NOT
+    """Regression: non-LOCAL item_id with missing item_data should NOT
     be short-circuited by the LOCAL gate.  The function reaches is_sync_available()
     (and beyond) normally.
     """
@@ -152,7 +152,7 @@ def test_sync_item_to_cloud_missing_item_data_non_local_item_id():
 
 
 # ---------------------------------------------------------------------------
-# Task 1d: sync_item_to_cloud — synthetic sys_id unchanged (regression)
+# sync_item_to_cloud — synthetic sys_id unchanged (regression)
 # ---------------------------------------------------------------------------
 
 def test_sync_item_to_cloud_synthetic_unchanged():
@@ -188,11 +188,11 @@ def test_sync_item_to_cloud_synthetic_unchanged():
 
 
 # ---------------------------------------------------------------------------
-# Task 1e: sync_list_to_cloud — aborts if any item in the list is LOCAL
+# sync_list_to_cloud — aborts if any item in the list is LOCAL
 # ---------------------------------------------------------------------------
 
 def test_sync_list_to_cloud_aborts_if_any_item_local(caplog):
-    """REQ-9 D-30: sync_list_to_cloud aborts BEFORE _get_client if any item
+    """sync_list_to_cloud aborts BEFORE _get_client if any item
     belonging to the list has a LOCAL sys_id.
     """
     manager = _make_manager(
@@ -224,7 +224,7 @@ def test_sync_list_to_cloud_aborts_if_any_item_local(caplog):
 
     assert result is False, "Expected False when list contains LOCAL items"
     assert mock_get_client.call_count == 0, (
-        "D-30 gate FAILED: _get_client() was called when list contained LOCAL items"
+        "Gate FAILED: _get_client() was called when list contained LOCAL items"
     )
     assert 'list contains LOCAL items, not synced' in caplog.text, (
         "Expected INFO log 'list contains LOCAL items, not synced' not found"
@@ -232,7 +232,7 @@ def test_sync_list_to_cloud_aborts_if_any_item_local(caplog):
 
 
 # ---------------------------------------------------------------------------
-# Task 1f: sync_list_to_cloud — no LOCAL items, proceeds normally (regression)
+# sync_list_to_cloud — no LOCAL items, proceeds normally (regression)
 # ---------------------------------------------------------------------------
 
 def test_sync_list_to_cloud_no_local_items_proceeds():

@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-Unit tests for Phase 92.2 D-VER-01 instrumentation primitives.
+Unit tests for the lists perf instrumentation primitives.
 
 Tests 1-6: ContextVar-based counters in web/supabase_client.py
 Tests 7-9: ASGI middleware _ListsPerfRouteTimingMiddleware in web/main.py
 
-Reviews MUST-FIX 4: ContextVar per-task isolation (Test 6).
-Reviews Round-2 MEDIUM-1: ASGI middleware behavioral coverage (Tests 7-9).
-Gemini-MEDIUM: Use patch.object NOT direct mutation (safe under pytest -n auto).
+ContextVar per-task isolation (Test 6).
+ASGI middleware behavioral coverage (Tests 7-9).
+Use patch.object NOT direct mutation (safe under pytest -n auto).
 """
 
 import asyncio
@@ -143,8 +143,8 @@ def test_no_raw_storage_user_in_instrumentation_code():
         source = f.read()
 
     # Search for the instrumentation section only (between banner comments)
-    start_marker = '# ============= Phase 92.2 D-VER-01 instrumentation'
-    end_marker = '# ============= END Phase 92.2 D-VER-01 instrumentation'
+    start_marker = '# ============= Lists perf instrumentation'
+    end_marker = '# ============= END Lists perf instrumentation'
 
     start_idx = source.find(start_marker)
     assert start_idx != -1, f"Instrumentation section start marker not found in {filepath}"
@@ -158,7 +158,7 @@ def test_no_raw_storage_user_in_instrumentation_code():
         inst_section = source[start_idx:end_idx]
 
     assert 'app.storage.user' not in inst_section, (
-        "Instrumentation code must NOT access app.storage.user (Phase 87 invariant)"
+        "Instrumentation code must NOT access app.storage.user"
     )
 
 
@@ -169,7 +169,7 @@ def test_no_raw_storage_user_in_instrumentation_code():
 def test_contextvar_per_task_isolation():
     """ContextVars are per-task isolated. Two concurrent workers each see ONLY
     their own counter values — no cross-task contamination.
-    (Reviews MUST-FIX 4 + Gemini-MEDIUM test isolation)"""
+    """
     with patch.object(mod, '_INSTRUMENTATION_ENABLED', True):
         async def worker(ms):
             mod._inst_reset()
@@ -189,7 +189,6 @@ def test_contextvar_per_task_isolation():
 
 # ---------------------------------------------------------------------------
 # Tests 7-9: ASGI middleware _ListsPerfRouteTimingMiddleware behavioral
-# (Reviews Round-2 MEDIUM-1)
 # ---------------------------------------------------------------------------
 
 def _make_fake_asgi_app():
@@ -208,11 +207,11 @@ def _make_fake_receive():
 
 
 def test_asgi_middleware_lists_path_emits_log(capsys):
-    """Test 7 (Reviews Round-2 MEDIUM-1): /lists path + instrumentation enabled
+    """Test 7: /lists path + instrumentation enabled
     emits exactly ONE lists_perf_baseline= line on stdout with correct shape.
 
-    Phase 92.2-01 follow-up: emission moved from logging.getLogger(__name__) to
-    print(flush=True) because the project uses a dedicated 'genizah' logger
+    Emission goes via print(flush=True), not logging.getLogger(__name__),
+    because the project uses a dedicated 'genizah' logger
     chain with propagate=False, so root-logger-namespace records would be
     silently dropped during real captures."""
     from web.main import _ListsPerfRouteTimingMiddleware
@@ -254,14 +253,14 @@ def test_asgi_middleware_lists_path_emits_log(capsys):
     assert payload['request']['path'] == '/lists'
     assert payload['response']['status_code'] == 200
     assert payload['response']['body_flushed'] is True
-    # 12-hex-char request_id (Reviews Round-2 MEDIUM-3)
+    # 12-hex-char request_id
     assert 'request_id' in payload
     assert len(payload['request_id']) == 12
     assert all(c in '0123456789abcdef' for c in payload['request_id'])
 
 
 def test_asgi_middleware_non_lists_path_short_circuits(capsys):
-    """Test 8 (Reviews Round-2 MEDIUM-1): non-/lists path emits ZERO
+    """Test 8: non-/lists path emits ZERO
     lists_perf_baseline= stdout lines but still delegates to the app."""
     from web.main import _ListsPerfRouteTimingMiddleware
 
@@ -297,7 +296,7 @@ def test_asgi_middleware_non_lists_path_short_circuits(capsys):
 
 
 def test_asgi_middleware_instrumentation_disabled_short_circuits(capsys):
-    """Test 9 (Reviews Round-2 MEDIUM-1): /lists path but instrumentation
+    """Test 9: /lists path but instrumentation
     disabled -> ZERO lists_perf_baseline= stdout lines, app still called once."""
     from web.main import _ListsPerfRouteTimingMiddleware
 

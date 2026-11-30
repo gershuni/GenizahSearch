@@ -1,6 +1,6 @@
-"""FjmsService with catalogue criteria and the corpus universe (PR 1a of
-docs/plans/CATALOGUE_CRITERIA_PLAN.md): "Search only in..." lookups (D17),
-Catalog Browse over the corpus (D16, D22), fail-closed browse (rule 9), the
+"""FjmsService with catalogue criteria and the corpus universe:
+"Search only in..." lookups,
+Catalog Browse over the corpus, fail-closed browse, the
 version-aware data-file choice. Data: tests/criteria_sidecar.py."""
 import os
 import sqlite3
@@ -151,7 +151,7 @@ def test_cached_results_follow_the_corpus_contents(svc):
 
 
 class _OneHash(frozenset):
-    """Unequal sets that hash alike (Codex built a real 66-id pair)."""
+    """Unequal sets that hash alike."""
 
     def __hash__(self):
         return 1

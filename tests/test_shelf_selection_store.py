@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Where the website keeps a pending choice on the shelf (web/shelf_selection_store.py, D12) and
-how it is saved as a list (web/components/shelf_selection_lists.py); picker PR 4.
+"""Where the website keeps a pending choice on the shelf (web/shelf_selection_store.py) and
+how it is saved as a list (web/components/shelf_selection_lists.py).
 
 The store keys a choice by purpose and by the account it was made under, so one account never
 reads another's; it keeps chips only, clears an empty selection and reads a broken value as
@@ -137,7 +137,7 @@ def test_a_list_made_but_not_filled_is_reported_and_filled_on_the_retry(writes):
 
 
 def test_a_retry_after_a_lost_answer_puts_each_manuscript_in_once(monkeypatch):
-    # Codex on #73: the insert was made, its answer lost; the retry into the same list must not
+    # The insert was made, its answer lost; the retry into the same list must not
     # insert them again. Through the real run_lists_write, which takes the lost answer for a failure.
     import web.components.lists_write as runner
     from unittest.mock import MagicMock
@@ -183,13 +183,13 @@ def test_nothing_to_save_writes_nothing(writes):
 
 @pytest.mark.parametrize('chips', [5, True, 'x', {'kind': 'node', 'ref': 'vol:1'}])
 def test_a_broken_kept_value_of_the_right_version_reads_empty(storage, chips):
-    # Codex, PR #70: a kept value whose chips are not a list raised out of load_selection
+    # A kept value whose chips are not a list raised out of load_selection
     data, _user = storage
     data['shelf_selection:search_exclude:anon'] = {'format': 'shelf-selection', 'version': 1, 'chips': chips}
     assert len(store.load_selection('search_exclude', 'anon')) == 0
 
 def test_a_clear_the_storage_refused_is_reported(storage, monkeypatch):
-    # Codex, PR #70 round 3: an empty selection was "kept" (True) even when the storage refused to
+    # An empty selection was "kept" (True) even when the storage refused to
     # remove the old one, which then came back on reopen with no warning.
     data, _user = storage
     store.save_selection('search_exclude', 'anon', _one())

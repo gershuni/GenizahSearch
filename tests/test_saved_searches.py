@@ -1,5 +1,5 @@
 """Saved searches, the window's size, and the Composition Search tooltips
-(owner, 2026-10-25: searches can be saved with a star in the list, Composition
+(searches can be saved with a star in the list, Composition
 Search has usable tooltips, and the window keeps its size and position).
 
 Pinned here: a starred history entry is kept whatever its age -- the history

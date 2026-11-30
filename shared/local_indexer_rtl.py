@@ -1,24 +1,23 @@
 """Pure, fitz-free RTL text-reconstruction helpers for the LOCAL PDF extractor.
 
-Phase 102 (D-F13/D-F14). These helpers operate on already-parsed glyph-trace
-dicts (originating from PyMuPDF ``page.get_text("rawdict")`` in Plan 02) and
+These helpers operate on already-parsed glyph-trace
+dicts (originating from PyMuPDF ``page.get_text("rawdict")``) and
 contain NO ``import fitz`` / ``import pymupdf`` so they are independently
-unit-testable on committed glyph-trace JSON fixtures (Codex LOW-11).
+unit-testable on committed glyph-trace JSON fixtures.
 
-The unit a helper consumes is a RICHER glyph record (REVIEWS HIGH-4/HIGH-5)::
+The unit a helper consumes is a RICHER glyph record::
 
     {"c": "מ", "bbox": [x0, y0, x1, y1], "font": "...", "size": 11.0,
      "span_id": int,           # monotonic id of the originating rawdict span
      "original_order": int}    # index in ORIGINAL rawdict reading order (NOT x-sorted)
 
 bbox floats are PDF points; x increases left -> right. ``span_id`` and
-``original_order`` are annotated by Plan 02 while flattening spans. The de-space
-hysteresis uses span_id/font boundaries as mid-gap corroboration (HIGH-5), and
+``original_order`` are annotated while flattening spans. The de-space
+hysteresis uses span_id/font boundaries as mid-gap corroboration, and
 the reorder segments by ``original_order`` + center-x jumps (NOT a destructive
-global x-sort, which would reverse RTL letters / destroy the Meiri jump signal —
-HIGH-4).
+global x-sort, which would reverse RTL letters / destroy the Meiri jump signal).
 
-Pipeline (D-05): original glyphs -> de-space to word units (bbox unions, NO
+Pipeline: original glyphs -> de-space to word units (bbox unions, NO
 synthetic spaces) -> reorder units (RTL-gated) -> per-line string -> bracket fix
 -> punctuation normalize.
 """
@@ -29,7 +28,7 @@ import re
 import statistics
 import unicodedata
 
-# De-space threshold (2026-05-31 revision — edge-gap, NOT center-gap-vs-median).
+# De-space threshold (edge-gap, NOT center-gap-vs-median).
 # A word boundary is the inter-glyph WHITESPACE (edge-to-edge: next.x0 - prev.x1)
 # exceeding this fraction of the font size. The corpus is bimodal in edge-gap /
 # font-size space: intra-word + letter-spacing tracking clusters <= ~0.2*em,
@@ -40,7 +39,7 @@ import unicodedata
 # WIDTH with spacing, so wide letters (מ/ש/ה) were shattered off justified words
 # and the median drifted inside letter-spaced runs; edge-gap is width-invariant.
 #
-# PER-LINE OTSU VALLEY (2026-05-31, second iteration). A single global fraction
+# PER-LINE OTSU VALLEY. A single global fraction
 # cannot separate every book: word-spaces are ~0.3*em in tightly-set modern
 # books (Ravitzky), ~0.7*em in normal books, while letter-spaced HEADINGS track
 # letters at ~0.5*em — these overlap, so any fixed threshold either MERGES tight
@@ -59,7 +58,7 @@ _GAP_MIN_SPREAD = 0.12      # x font size — below this the line is one cluster
 _GAP_MIN_FRACTION = 0.12    # x font size — valley floor (intra noise never splits)
 _GAP_MAX_FRACTION = 1.10    # x font size — valley ceiling (big gaps always split)
 
-# Secondary boundary signal (2026-05-31 b): use a *clean* embedded space glyph as
+# Secondary boundary signal: use a *clean* embedded space glyph as
 # a word boundary when the Otsu edge-gap test can't see the word-space (zero-WIDTH
 # space glyphs in tightly-set headings/citations). Gated locally so letter-spacing
 # (a space between EVERY letter) is NOT mistaken for word-spaces. Kill-switch for
@@ -103,7 +102,7 @@ def _is_nikud(cp: int) -> bool:
     (treating the maqaf as a vowel mark corrupted ranges like ``סב־סג``) — and
     EXCLUDED the cantillation te'amim at 0x0591-0x05AF (``Mn``), which let
     accents pollute the gap math on vocalized/biblical text. ``Mn`` classifies
-    all of them correctly (2026-05-31 de-space revision).
+    all of them correctly.
     """
     return unicodedata.category(chr(cp)) == "Mn"
 
@@ -143,7 +142,7 @@ def _glyph_size(glyph: dict) -> float:
 
 
 # ---------------------------------------------------------------------------
-# D-02: baseline / font-size-derived line grouping (NOT a fixed y_tol=2.5).
+# Baseline / font-size-derived line grouping (NOT a fixed y_tol=2.5).
 # ---------------------------------------------------------------------------
 def group_lines_by_baseline(raw_lines: list[dict]) -> list[list[dict]]:
     """Group rawdict line dicts into visual rows by a baseline/font-size tol.
@@ -161,7 +160,7 @@ def group_lines_by_baseline(raw_lines: list[dict]) -> list[list[dict]]:
         return []
 
     # Global base-text size = median of NON-NIKUD glyph sizes across all lines.
-    # Tolerance is derived from this (D-02 — baseline from base glyphs only), so a
+    # Tolerance is derived from this (baseline from base glyphs only), so a
     # fitz-split nikud-only row merges back into its base line rather than the
     # tiny nikud size shrinking the tolerance.
     non_nikud_sizes = [
@@ -213,7 +212,7 @@ def group_lines_by_baseline(raw_lines: list[dict]) -> list[list[dict]]:
 
 
 # ---------------------------------------------------------------------------
-# D-04 / D-05 / M3: adaptive de-space -> word-unit bbox-unions.
+# Adaptive de-space -> word-unit bbox-unions.
 # ---------------------------------------------------------------------------
 def _word_gap_fraction(norm_gaps: list[float]) -> float:
     """Per-line word-boundary threshold as a fraction of the font size.
@@ -352,24 +351,24 @@ def _is_space_glyph(glyph: dict) -> bool:
 
 
 def despace_line_to_word_units(line_glyphs: list[dict]) -> list[dict]:
-    """Letter-spacing de-collapse -> word-unit bbox-unions (D-04/D-05/M3).
+    """Letter-spacing de-collapse -> word-unit bbox-unions.
 
     Consumes the richer glyph record. Does NOT sort glyphs by x up front (that
     destroys original_order and can reverse RTL letters). For an RTL line:
 
       1. nikud combining marks (Unicode ``Mn``) ride along inside their base's
          accumulating unit but are excluded from the gap math (a mark between
-         two consonants must not read as a boundary — D-04/D-06).
+         two consonants must not read as a boundary).
       2. the primary boundary signal is EDGE-TO-EDGE whitespace between
          consecutive base glyphs in ascending-x order (next.x0 - prev.x1), NOT
          center-to-center. Center distance conflated letter width with spacing
-         and shattered wide letters off justified words (2026-05-31 revision).
+         and shattered wide letters off justified words.
       3. word boundary when edge_gap > gap_fraction * font_size, where
          gap_fraction is the per-line Otsu valley of the normalized edge gaps
          (see _word_gap_fraction) — it adapts to each line's own intra/inter
          bimodal spacing.
       4. SECONDARY boundary signal = an embedded space GLYPH (U+0020) that is a
-         *clean* word-space (2026-05-31 b). Some PDFs encode the inter-word space
+         *clean* word-space. Some PDFs encode the inter-word space
          as a zero-WIDTH space glyph (the gap collapses to ~0 em, so the Otsu gap
          test in (3) cannot see it — e.g. tightly-set headings/citations where
          `פרנץ רוזנצווייג ושמואל` renders as one run). The space glyph IS reliable
@@ -386,8 +385,8 @@ def despace_line_to_word_units(line_glyphs: list[dict]) -> list[dict]:
 
     Units are returned sorted by ascending original_order (rawdict emission
     order) so the downstream reorder (reorder_word_units_rtl) can re-segment by
-    original_order + x-jumps. Synthetic zero-bbox space glyphs are NEVER created
-    (Codex HIGH-3 / D-05): pure-space glyphs are dropped from the unit text and
+    original_order + x-jumps. Synthetic zero-bbox space glyphs are NEVER created;
+    pure-space glyphs are dropped from the unit text and
     serve only as the corroborating boundary hint described in point 4.
     """
     text = "".join(_glyph_char(g) for g in line_glyphs)
@@ -511,7 +510,7 @@ def reorder_word_units_rtl(units: list[dict], line_text: str) -> list[dict]:
 
     Iterates units in ORIGINAL reading order (sorted by ``original_order`` — NOT
     by x), tracking center-x direction jumps; it does NOT do a destructive global
-    x-sort (HIGH-4). Reorders whole UNITS only — the intra-unit letter order was
+    x-sort. Reorders whole UNITS only — the intra-unit letter order was
     already fixed in de-space (M3).
 
       * LTR guard FIRST: ``rtl_ratio(line_text) <= 0.4`` -> return units unchanged.

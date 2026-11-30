@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 105 EXPUX-03: LOCAL-only exports omit the MiDRASH/Zenodo credit.
+"""LOCAL-only exports omit the MiDRASH/Zenodo credit.
 
 Unit-tests the module-level credit helpers in ``shared.export_dossier`` —
 no Qt / GenizahGUI instance required.

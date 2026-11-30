@@ -1,5 +1,5 @@
-"""Excluded words read the page the match is on (owner, 2026-10-21; decision 7 of
-docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md), in every mode: a Responsa `-word` and the
+"""Excluded words read the page the match is on,
+in every mode: a Responsa `-word` and the
 "Exclude Words" box of Exact, Variants and Fuzzy. The letters count anywhere inside a word,
 as before; what changed is where they are looked for -- never the rest of the manuscript.
 

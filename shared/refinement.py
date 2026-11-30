@@ -39,22 +39,22 @@ class RefinementStep:
     # The corpus the step searched. 'all' (execute_search's default) for steps saved
     # before 2026-10-04: replay never passed one, so that is what they replayed as.
     corpus_scope: str = 'all'
-    # The step's results may leave matches out (D8): its search reached the 50,000-
+    # The step's results may leave matches out: its search reached the 50,000-
     # candidate limit or was stopped, or a step before it did (it was restricted to an
     # incomplete set). Its count shows as "N+".
     result_count_capped: bool = False
     # Its search left matches across pages out by its own rule (a star query's crossings
-    # past the seams' window, or in more manuscripts than can be read in time; plan §7,
-    # Phase 3 point 8) and nothing else: reading every candidate leaves them out again,
+    # past the seams' window, or in more manuscripts than can be read in time)
+    # and nothing else: reading every candidate leaves them out again,
     # so it is not completed (_cannot_complete), only marked.
     result_partial: bool = False
     # The variant settings the step was searched with (the website records them, so a
     # replay searches exactly as the step first did; None = not recorded).
     variant_settings: Optional[dict] = None
-    # The texts the step read (editions plan §3.4, D1): 'all', 'editions' or 'automatic';
+    # The texts the step read: 'all', 'editions' or 'automatic';
     # None for a step saved before the source choice existed, replayed as today's search.
     sources: Optional[str] = None
-    # A catalogue search's switches (catalogue plan §4.7: include_translations,
+    # A catalogue search's switches (include_translations,
     # near_spellings), or a Title search's near_spellings; None for every other mode, and
     # for a step that predates them.
     catalog_options: Optional[dict] = None
@@ -125,7 +125,7 @@ def truncate_chain(chain: list[RefinementStep], index: int) -> list[RefinementSt
 def only_partial(cutoff) -> bool:
     """The search the *cutoff* signal is of left out only what reading every candidate
     cannot add (``_note_search_cutoff(partial=True)``, no candidate limit hit, not
-    stopped: a stop leaves candidates out too, Codex round 3 on PR #443)."""
+    stopped: a stop leaves candidates out too)."""
     cutoff = cutoff or {}
     return bool(cutoff.get('partial') and not cutoff.get('limited') and not cutoff.get('interrupted'))
 
@@ -133,8 +133,8 @@ def only_partial(cutoff) -> bool:
 def saved_cutoff(cutoff, rows: int, kept: int) -> dict:
     """The cut-off signal a saved session keeps with the first *kept* of *rows* rows:
     "+" when the search was cut off or stopped, or the snapshot drops rows; and whether
-    what it left out is only what completing cannot add (``partial``, Codex round 3 on PR
-    #442) -- rows the snapshot drops are a limit completing does read (``limited``)."""
+    what it left out is only what completing cannot add (``partial``)
+    -- rows the snapshot drops are a limit completing does read (``limited``)."""
     cutoff = cutoff or {}
     dropped = rows > kept
     saved = {'capped': bool(cutoff.get('capped')) or dropped,
@@ -150,7 +150,7 @@ def step_partial(cutoff, parent=None) -> bool:
     left out only what reading every candidate cannot add (``only_partial``); or it was
     searched within a step that is so (*parent*) and nothing of its own cut it -- its
     restriction stays incomplete whatever it reads, so running it again with every
-    candidate would give the same rows (Codex round 2 on PR #442). A step cut by its own
+    candidate would give the same rows. A step cut by its own
     candidate limit, or stopped, is not: running it again completes that part."""
     cutoff = cutoff or {}
     if only_partial(cutoff):
@@ -272,7 +272,7 @@ def steps_that_cannot_complete(chain: list[RefinementStep], upto: int | None = N
 def chain_needs_completion(chain: list[RefinementStep], upto: int | None = None) -> bool:
     """Whether a step of *chain* (of its first *upto* steps) left matches out, or its
     manuscripts are unknown, so search-within or the all-terms filter must complete it
-    first (D8)."""
+    first."""
     return any(s.result_count_capped or s._result_sys_ids is None for s in chain[:upto])
 
 
@@ -285,7 +285,7 @@ def complete_chain(
     *,
     searcher_for_step=None,
 ) -> dict:
-    """Complete every step of *chain* that left matches out (D8, 2026-10-04).
+    """Complete every step of *chain* that left matches out.
 
     Such a step is run again with ``ids_only=True`` -- every candidate, only page ids
     and manuscripts kept -- under the complete restriction of the steps before it, and
@@ -399,7 +399,7 @@ def compute_all_terms_filter(chain: list[RefinementStep]) -> set | None:
 def scope_signature(restrict_set: set | None) -> str:
     """Compute a stable signature for the current filter restrict set.
 
-    Used for stale-chain detection (D-16): both UIs store the signature
+    Used for stale-chain detection: both UIs store the signature
     at chain creation time and compare when filters change.
 
     Returns 'none' for None, or a hash string for a set.

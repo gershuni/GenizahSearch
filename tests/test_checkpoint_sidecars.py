@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 146 Task 2d: checkpoint_sidecars.py must exit non-zero when a
+"""checkpoint_sidecars.py must exit non-zero when a
 sidecar with a NON-EMPTY WAL fails to checkpoint.
 
 The old script caught every sqlite3.Error, printed SKIPPED and always

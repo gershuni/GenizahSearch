@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
-"""The desktop exports write the text of the page a row shows (OPEN_ISSUES P2
-"Desktop Excel export: 'Full Text' holds the whole manuscript, and line breaks
-are deleted", 2026-10-21).
+"""The desktop exports write the text of the page a row shows.
 
 A row found through a whole-manuscript or part doc
 (search_engine._aggregate_result_row) carries that doc's whole text in
 'full_text', while its 'uid' is the page it is shown as. The Excel Full Text
-column wrote the whole manuscript, cut at 32,000 characters (on the owner's
+column wrote the whole manuscript, cut at 32,000 characters (on a
 `*כהנים *גדולים` export, 132 of 405 cells did not hold the match); the DOCX
 and TXT exports centred their context on the term's first occurrence in the
 whole manuscript, which can be on another page. The website reads the page

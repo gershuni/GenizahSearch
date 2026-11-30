@@ -293,7 +293,7 @@ def _bind_batch_slots(host, delivered):
 
 @pytest.mark.parametrize("passage", [True, False], ids=["letter-level", "chunk"])
 def test_new_during_a_scan_clears_at_once_and_drops_what_it_delivers(session_file, monkeypatch, passage):
-    """GS-14, PR 5 (owner D7): New no longer waits for the witness in flight, nor refuses
+    """New no longer waits for the witness in flight, nor refuses
     a single letter-level scan. The tab clears at once, the scan is held until it ends
     (a letter-level one tagged, so a close still waits for it), and whatever it delivers
     later is dropped."""
@@ -349,7 +349,7 @@ def test_stop_during_a_witness_batch_still_shows_what_it_found(session_file, mon
 
 @pytest.mark.parametrize("method", ["run_composition", "start_grouping"])
 def test_progress_from_a_discarded_run_is_dropped_too(method):
-    """Codex F2 on the PR 5 plan: a late progress from the run New discarded moved the
+    """A late progress from the run New discarded moved the
     next run's bar, counts and ETA. Both progress connections carry the New guard."""
     progress = [slot for sig, slot in _connects(method) if sig == "progress_signal"]
     assert progress and all(slot.startswith("_comp_live(") for slot in progress), progress

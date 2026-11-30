@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Phase 102-02: rawdict-based PDF extraction tests.
+"""Rawdict-based PDF extraction tests.
 
 Tests for:
-  - _detect_corrupt_encoding (D-07 conservative codepoint-garbage detector)
-  - _detect_multicolumn_suspected (D-09 cheap bimodal x-distribution detector)
-  - extract_pdf_pages (Task 2 — rawdict primary path, per-block grouping, NIKUD-BEARING yield)
+  - _detect_corrupt_encoding (conservative codepoint-garbage detector)
+  - _detect_multicolumn_suspected (cheap bimodal x-distribution detector)
+  - extract_pdf_pages (rawdict primary path, per-block grouping, NIKUD-BEARING yield)
 """
 import os
 
@@ -32,11 +32,11 @@ def _import_extractor():
 
 
 # ---------------------------------------------------------------------------
-# Task 1: _detect_corrupt_encoding tests
+# _detect_corrupt_encoding tests
 # ---------------------------------------------------------------------------
 
 class TestDetectCorruptEncoding:
-    """D-07 conservative corrupt-encoding detector tests."""
+    """Conservative corrupt-encoding detector tests."""
 
     def test_clean_hebrew_paragraph_returns_false(self):
         """A normal Hebrew paragraph with no garbage codepoints is NOT corrupt."""
@@ -56,7 +56,7 @@ class TestDetectCorruptEncoding:
         )
 
     def test_arabic_paragraph_returns_false_allowlisted(self):
-        """Arabic text must NOT be flagged (Arabic is allowlisted, D-07)."""
+        """Arabic text must NOT be flagged (Arabic is allowlisted)."""
         detect, _ = _import_detectors()
         # Realistic Arabic paragraph well over 100 chars.
         text = (
@@ -159,11 +159,11 @@ class TestDetectCorruptEncoding:
 
 
 # ---------------------------------------------------------------------------
-# Task 1: _detect_multicolumn_suspected tests
+# _detect_multicolumn_suspected tests
 # ---------------------------------------------------------------------------
 
 class TestDetectMulticolumnSuspected:
-    """D-09 cheap bimodal x-distribution detector tests."""
+    """Cheap bimodal x-distribution detector tests."""
 
     def test_single_column_returns_false(self):
         """Lines all starting at similar x positions = single column = False."""
@@ -227,17 +227,17 @@ class TestDetectMulticolumnSuspected:
 
 
 # ---------------------------------------------------------------------------
-# Task 2: extract_pdf_pages rawdict-primary tests (added incrementally in Task 2)
+# extract_pdf_pages rawdict-primary tests
 # ---------------------------------------------------------------------------
-# These tests are added by Task 2 of Plan 102-02. They test the full
-# extract_pdf_pages rewrite on real PDF fixtures and glyph-trace data.
-# Tests for the frozen 3-tuple contract, per-block "\n\n" separation (M2),
-# detect-before-write page_flags (HIGH-2), nikud-bearing yield (D-06 FINAL),
+# These tests cover the full
+# extract_pdf_pages implementation on real PDF fixtures and glyph-trace data.
+# Tests for the frozen 3-tuple contract, per-block "\n\n" separation,
+# detect-before-write page_flags, nikud-bearing yield,
 # and LTR no-regression.
 # ---------------------------------------------------------------------------
 
 class TestExtractPdfPagesRawdictPrimary:
-    """Tests for the rawdict-primary extract_pdf_pages rewrite (Task 2)."""
+    """Tests for the rawdict-primary extract_pdf_pages rewrite."""
 
     def test_3tuple_contract_clean_pdf(self):
         """Frozen 3-tuple contract: iterate for page_num, text, title without error."""
@@ -266,7 +266,7 @@ class TestExtractPdfPagesRawdictPrimary:
         assert text.strip()
 
     def test_3tuple_contract_single_word_pdf(self):
-        """Frozen 3-tuple from single-word-per-line fixture (D-03 fallback case)."""
+        """Frozen 3-tuple from single-word-per-line fixture (fallback case)."""
         extract_pdf_pages = _import_extractor()
         if not os.path.exists(SINGLE_WORD_PDF):
             pytest.skip("single_word_per_line.pdf fixture not found")
@@ -302,7 +302,7 @@ class TestExtractPdfPagesRawdictPrimary:
         )
 
     def test_page_flags_populated_per_page(self):
-        """Detect-before-write contract (HIGH-2): page_flags populated per yielded page."""
+        """Detect-before-write contract: page_flags populated per yielded page."""
         extract_pdf_pages = _import_extractor()
         if not os.path.exists(CLEAN_PDF):
             pytest.skip("clean_sample.pdf fixture not found")
@@ -376,7 +376,7 @@ class TestExtractPdfPagesRawdictPrimary:
         def _fake_get_text(self, mode, *args, **kwargs):
             if mode == "rawdict":
                 return fake_rawdict
-            # For blocks fallback (D-03 guard), return something reasonable
+            # For blocks fallback (guard), return something reasonable
             if mode == "blocks":
                 return [
                     (50.0, 50.0, 300.0, 62.0, "שלום", 0, 0),
@@ -450,7 +450,7 @@ class TestExtractPdfPagesRawdictPrimary:
             )
 
     def test_nikud_bearing_yield_hebrew_fixture(self):
-        """D-06 FINAL: extract_pdf_pages must yield NIKUD-BEARING text (no strip here).
+        """extract_pdf_pages must yield NIKUD-BEARING text (no strip here).
 
         If the hebrew_rtl_fixture.pdf contains vocalized text, the yielded
         text must still contain at least one nikud codepoint (U+05B0-U+05C7).
@@ -474,8 +474,8 @@ class TestExtractPdfPagesRawdictPrimary:
             )
         # If we found nikud, assert it was NOT stripped (it should still be there).
         assert nikud_in_text, (
-            "D-06 FINAL violated: extract_pdf_pages stripped nikud before yielding. "
-            "The strip must happen in _write_page_doc (Plan 03), NOT here."
+            "Nikud was stripped by extract_pdf_pages before yielding. "
+            "The strip must happen in _write_page_doc, NOT here."
         )
 
     def test_hebrew_pdf_yields_non_empty_text(self):
@@ -516,7 +516,7 @@ class TestExtractPdfPagesRawdictPrimary:
 
 
 # ---------------------------------------------------------------------------
-# _ltr_damage_guard — RTL trust regression (2026-05-31)
+# _ltr_damage_guard — RTL trust regression
 # ---------------------------------------------------------------------------
 class TestLtrDamageGuardRtlTrust:
     """Guard the fix where the edge-gap de-space (correctly merging letter-spaced

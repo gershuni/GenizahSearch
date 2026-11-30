@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The readers the plain record page uses have a strict form (AI traffic PR 3a, second Codex F1).
+"""The readers the plain record page uses have a strict form.
 
 Each one caught every error and answered empty, so an empty answer could not be told from a
 failed read, and "no date" would have been read into a failure. ``strict=True`` raises

@@ -4,8 +4,8 @@
 ``Indexer.create_index`` reports the corpus lines it has read (``progress_callback``) and
 then its later phases (``phase_callback``: aggregates, commit, seams, finish). The user
 is shown one bar and one "about N minutes left", so the phases are weighted into one
-fraction here. The weights are shares of a full-corpus build's wall time (the owner's
-laptop, 2026-10-23: about 22 minutes in all); they are an estimate's basis, not a
+fraction here. The weights are shares of a full-corpus build's wall time (a laptop,
+2026-10-23: about 22 minutes in all); they are an estimate's basis, not a
 measurement of this computer, which is why the estimate is "about".
 
 Qt-free: ``desktop/index_rebuild_bar.py`` renders what :class:`BuildClock` answers.

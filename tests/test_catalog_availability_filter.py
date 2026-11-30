@@ -1,4 +1,4 @@
-"""SEED-023 desktop parity — catalog 'Browse by Identification' availability filters.
+"""Desktop parity — catalog 'Browse by Identification' availability filters.
 
 The desktop catalog browse now mirrors the web's 3-state PGP + Scholarly
 Transcriptions filters. These pin the new desktop-side wiring:
@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import QApplication
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 _app = QApplication.instance() or QApplication([])
 
@@ -54,7 +54,7 @@ def test_get_catalog_filter_sets_unions_and_caches(monkeypatch):
 
 def test_reset_invalidates_cache_for_sidecar_update(monkeypatch):
     """A sidecar DB swap must drop the cached sets so the next filtered query
-    recomputes against the new data (Codex review fix)."""
+    recomputes against the new data."""
     import genizah_app
     import shared.document_service as ds
     import shared.fgp_service as fs

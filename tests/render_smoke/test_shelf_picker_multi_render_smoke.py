@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The web shelf picker's multiple-choice mode (plan §10.13, D11, D12; picker PR 4).
+"""The web shelf picker's multiple-choice mode.
 
 On a test page in a NiceGUI User simulation, with the fixture tree of
 tests/shelfmark_tree_fixture.py: shelfmarks and a whole volume are ticked; a whole volume is one
@@ -36,7 +36,7 @@ async def _on_confirm(entries, label):
 def _picker_page(start: str = ''):
     from web.components.shelfmark_tree_picker import open_shelf_picker
     container = ui.column()
-    # the node boxes, as the search's exclusions keep them (handoff DX23); the other hosts' pickers
+    # the node boxes, as the search's exclusions keep them; the other hosts' pickers
     # have none (tests/render_smoke/test_shelf_picker_round3_render_smoke.py)
     open_shelf_picker(container, SERVICE['svc'], start=start or None, mode='multi', purpose='test_multi',
                       on_confirm=_on_confirm, confirm_label='Use them', node_boxes=True)
@@ -187,7 +187,7 @@ def _picker_page_desk(start: str = ''):
 
 
 def test_the_reading_desks_choice_stays_ticked_until_cleared(tmp_path):
-    """Owner, 2026-11-23: "The picker should also remember the users choices until cleared". The Reading
+    """"The picker should also remember the users choices until cleared". The Reading
     Desk's choice stays ticked when the desk takes it (the dialog closes); the picker opened again shows it,
     and Clear empties it. Another host's choice still leaves when taken (the tests above)."""
     from web.components.shelfmark_tree_picker import KEEP_CHOSEN_PURPOSES
@@ -293,10 +293,10 @@ def test_the_single_choice_dialog_has_no_boxes(tmp_path):
     finally:
         svc.close()
     assert seen['boxes'] == []
-    assert seen['roles'] == {'option'}                                 # selected, not ticked (DX21)
+    assert seen['roles'] == {'option'}                                 # selected, not ticked
 
 
-# -- Codex review of PR 4, round 1 ----------------------------------------------------------------
+# -- Further cases ----------------------------------------------------------------
 
 LISTS: dict = {}
 
@@ -310,7 +310,7 @@ def _picker_page_lists(start: str = ''):
 
 
 def test_a_catalogue_list_of_a_chosen_volume_shows_ticked_as_its_click_reads_it(tmp_path):
-    # Codex P2: a box drawn empty by a guess from shelf positions, whose click then unticked the
+    # A box drawn empty by a guess from shelf positions, whose click then unticked the
     # manuscripts it holds. The catalogue's list of T-S NS 5 holds T-S NS 5.1-5.4.
     from tests.test_shelfmark_tree import _with_catalogue
     db, _libraries, _meta = _with_catalogue(tmp_path)
@@ -342,7 +342,7 @@ def test_a_catalogue_list_of_a_chosen_volume_shows_ticked_as_its_click_reads_it(
 
 
 def test_a_sign_in_while_the_choice_is_read_hands_the_host_nothing(tmp_path, monkeypatch):
-    # Codex P2: the account changed while the choice was resolved; the host still took it.
+    # The account changed while the choice was resolved; the host still took it.
     from web import shelf_selection_store as store
     from web.components import shelfmark_tree_picker as picker
     svc = _setup(tmp_path)
@@ -399,7 +399,7 @@ class _SlowLists:
 
 
 def test_save_as_a_list_once_per_click_and_a_retry_fills_its_own_list(tmp_path, monkeypatch):
-    # Codex P2: two quick clicks made two lists; a retry left behind by a closed dialog filled an
+    # Two quick clicks made two lists; a retry left behind by a closed dialog filled an
     # earlier list under another name.
     from web.auth_state import GlobalAuthState
     monkeypatch.setattr(GlobalAuthState, 'is_logged_in', classmethod(lambda cls: True))
@@ -458,7 +458,7 @@ def _all_buttons(user):
 
 
 def test_a_kept_choice_takes_the_trees_shelfmark_when_it_opens(tmp_path, monkeypatch):
-    # Codex P2: a rebuilt tree writes a shelfmark anew; the kept chip's old writing was handed on.
+    # A rebuilt tree writes a shelfmark anew; the kept chip's old writing was handed on.
     from shared.shelfmark_tree_selection import Chip, Selection
     from web import shelf_selection_store as store
     svc = _setup(tmp_path)
@@ -483,7 +483,7 @@ def test_a_kept_choice_takes_the_trees_shelfmark_when_it_opens(tmp_path, monkeyp
     assert seen['chips'] == [f'CUL {leaf.label}']                     # named with its library's code
     assert CONFIRMED[0][0] == [{'sys_id': leaf.sys_id, 'shelfmark': leaf.shelfmark, 'placement_id': leaf.id}]
 
-# -- Codex review of PR #70, round 1 ---------------------------------------------------------------
+# -- Further cases ---------------------------------------------------------------
 
 HOLD: dict = {}
 
@@ -503,7 +503,7 @@ def _picker_page_held(start: str = ''):
 
 
 def test_what_is_chosen_again_while_the_host_works_stays_chosen(tmp_path):
-    # Codex P2 (PR #70): sent a volume, then Clear and the same volume again before the host
+    # Sent a volume, then Clear and the same volume again before the host
     # answered; the host's "took everything" took the new choice too.
     svc = _setup(tmp_path)
     vol = svc.sys_ids_under('vol:101')
@@ -575,7 +575,7 @@ def test_what_is_not_touched_while_the_host_works_is_taken(tmp_path):
     assert seen['total'].startswith(f'{len(set(other) - set(vol))} '), seen['total']
 
 def test_the_host_answering_while_a_reselect_is_still_made_takes_nothing_of_it(tmp_path, monkeypatch):
-    # Codex P2 (PR #70, round 2): the host answered while the re-select's change was still being
+    # The host answered while the re-select's change was still being
     # made off the loop; the tracker was read and cleared without the lock, so the change could not
     # record what it chose and the host's answer took it out again.
     import threading
@@ -627,7 +627,7 @@ def test_the_host_answering_while_a_reselect_is_still_made_takes_nothing_of_it(t
 
 
 def test_select_all_keeps_the_sentence_direction_around_a_name(tmp_path):
-    # owner, 2026-11-21: "בחירת הכל ב־Schoeyen (26)" was not right to left. The name is isolated
+    # "בחירת הכל ב־Schoeyen (26)" was not right to left. The name is isolated
     # (FSI ... PDI), the count stays outside it, and the label takes the dialog's direction.
     svc = _setup(tmp_path)
     vol = svc.members_under('vol:100')
@@ -652,7 +652,7 @@ def test_select_all_keeps_the_sentence_direction_around_a_name(tmp_path):
     assert name and seen['dir'] is None
 
 
-# -- limits when ticking (owner, 2026-11-21; shared/shelfmark_tree_limits.py) ---------------------
+# -- limits when ticking (shared/shelfmark_tree_limits.py) ---------------------
 
 LIMIT: dict = {'limit': None}
 
@@ -812,7 +812,7 @@ def test_a_ticked_node_too_big_stays_removable(tmp_path, monkeypatch):
 
 
 def test_a_tick_is_asked_again_as_it_is_kept(tmp_path, monkeypatch):
-    # Codex on #82: the host filled while the tick was counted off the loop (a desk's confirm
+    # The host filled while the tick was counted off the loop (a desk's confirm
     # landing); asked again with no wait before the commit, the tick is not kept
     from shared.shelfmark_tree_limits import SelectionLimit
     svc = _setup(tmp_path)

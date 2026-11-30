@@ -1,7 +1,7 @@
 """Position search accepts a page whose FIRST occurrence misses the position but a later one meets it.
 
 End-to-end through ``SearchEngine.execute_search`` on a tiny main-schema index.
-Before 2026-09-30 only the first regex occurrence was validated, so e.g. a page
+Only the first regex occurrence used to be validated, so e.g. a page
 "שלום עליכם ואמר שלום" was dropped by an end-of-text search for שלום. The
 snippet must also mark the occurrence that met the position, not the first one.
 """
@@ -128,7 +128,7 @@ def test_line_break_end_accepts_a_later_occurrence(results_by_position):
     assert "lb_end_later" in rows
     assert "lb_end_never" not in rows
     # The highlight marks the occurrence that ends the text, not the first one
-    # (Codex review of PR #375: the row was built from a fresh first-match search).
+    # (the row was built from a fresh first-match search).
     snippet = rows["lb_end_later"].rstrip()
     assert snippet.endswith("*") and not snippet.startswith("*"), snippet
 

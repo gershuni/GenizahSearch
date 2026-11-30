@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import QMessageBox
 from genizah_core import tr
 
 #: The choice's values and labels (the website's: web/pages/search_editions.py), in the order
-#: the combo lists them (the owner, 2026-11-29): the two that read the translations
+#: the combo lists them: the two that read the translations
 #: (shared.editions_search.TRANSLATION_SOURCES) are shown only while ``translations_ready()``
 #: (visible_source_choices, refresh_sources_combo).
 SOURCE_CHOICES = (('all', "All"), ('editions', "Scholarly"),
@@ -31,10 +31,10 @@ SOURCE_CHOICES = (('all', "All"), ('editions', "Scholarly"),
 TRANSLATION_SOURCE_CHOICE_KEYS = frozenset({'editions_translations', 'translations'})
 
 #: ' · Search restricted to ...' for a run whose Transcriptions choice reads only some of the
-#: texts (the combo's own choice, or the owner's English-query question run with 'translations'
+#: texts (the combo's own choice, or the English-query question run with 'translations'
 #: for that search alone: should_ask_english_query_destination). Never for 'editions' or
-#: 'automatic' alone: the desktop named no such restriction before the translations, and the
-#: owner asked for these two only.
+#: 'automatic' alone: the desktop named no such restriction before the translations, and
+#: only these two are named.
 SOURCES_RESTRICTION_NOTES = {
     'editions_translations': "Search restricted to the scholarly transcriptions and their translations",
     'translations': "Search restricted to the translations (FGP and PGP)",
@@ -65,8 +65,8 @@ def sources_restriction_note(sources):
 
 
 def narrowed_sources_try_links(choice, translations_ready):
-    """'No matches with this choice of transcriptions. Try: <link> <link> ...' (the owner,
-    2026-11-29): a text search run with a Transcriptions choice other than All that found
+    """'No matches with this choice of transcriptions. Try: <link> <link> ...':
+    a text search run with a Transcriptions choice other than All that found
     nothing offers every other choice the combo offers now (visible_source_choices; All first,
     as that tuple orders them), each a link that re-runs the search with it (take_sources_link).
     '' for 'all' (nothing was narrowed) or an unrecognized value -- never for a choice the
@@ -82,8 +82,8 @@ def narrowed_sources_try_links(choice, translations_ready):
 
 
 def narrowed_combo_style(widget):
-    """The Transcriptions combo's stylesheet while its choice is not All (the owner,
-    2026-11-29): framed and tinted in the app's own primary colour, bold text -- the same effect
+    """The Transcriptions combo's stylesheet while its choice is not All:
+    framed and tinted in the app's own primary colour, bold text -- the same effect
     as the website's '.sources-narrowed' (web/static/common.css), with Qt's own palette instead
     of a hardcoded colour. QPalette.ColorRole.Highlight is this app's primary colour already
     (desktop/ui_widgets.py::CheckBoxHeader._draw_filter_icon draws an active filter with it the
@@ -204,8 +204,8 @@ def update_sources_visibility(window):
 
 
 def update_sources_narrowed_style(window):
-    """Frame and tint the combo while its choice is not All (narrowed_combo_style; the
-    owner, 2026-11-29), plain again on All. Called on every change -- the user's own, a
+    """Frame and tint the combo while its choice is not All (narrowed_combo_style),
+    plain again on All. Called on every change -- the user's own, a
     restore (restore_sources_choice), New (always 'all') -- never left stale."""
     combo = getattr(window, 'sources_combo', None)
     if combo is None:
@@ -233,7 +233,7 @@ def search_sources(window):
     return choice
 
 
-# -- An English query: the catalogue records or the translations? (the owner, 2026-11-29) --
+# -- An English query: the catalogue records or the translations? --
 
 def should_ask_english_query_destination(window, query):
     """Whether start_search should ask "the catalogue records or the translations?" for
@@ -254,7 +254,7 @@ def should_ask_english_query_destination(window, query):
 
 
 def ask_english_query_destination(window):
-    """The owner's question for an English query the catalogue and the translations could
+    """The question for an English query the catalogue and the translations could
     both answer (should_ask_english_query_destination): 'catalog', 'translations', or None
     when the reader cancelled."""
     box = QMessageBox(window)
@@ -300,7 +300,7 @@ def route_english_query(window, query, catalog_mode_index):
     return True
 
 
-# -- A narrowed choice that found nothing offers the others (the owner, 2026-11-29) ---------
+# -- A narrowed choice that found nothing offers the others ---------
 
 def offer_narrowed_sources(window):
     """_offer_layout_suggestion's first step: a run with a Transcriptions choice other than
@@ -316,8 +316,8 @@ def offer_narrowed_sources(window):
 
 def with_narrowed_sources_prefix(window, html_text):
     """*html_text* (a "Did you mean" / catalogue-count offer) after the narrowed-Transcriptions
-    offer, when this run had one (offer_narrowed_sources sets it): both show together
-    (2026-11-29), the catalogue offer kept beside the other choices."""
+    offer, when this run had one (offer_narrowed_sources sets it): both show together,
+    the catalogue offer kept beside the other choices."""
     prefix = getattr(window, '_narrowed_sources_prefix', '')
     return f"{prefix}<br>{html_text}" if prefix else html_text
 

@@ -1,10 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Phase 109 — VS adapter (JWB-12a), shelfmark fallback (review #5), grey-out logic (JWB-12g),
-D-14a parity (review #3), page=None four-actions safety (review #7), network-page-lazy (review #4).
+"""VS adapter, shelfmark fallback, grey-out logic,
+parity, page=None four-actions safety, network-page-lazy.
 
-Plan 01 tests: pure shim + grey-out data-layer predicate.
-Plan 02 tests: test_load_visual_candidates_parity (D-14a), test_page_none_actions_do_not_crash
-               (review #7), test_thumbnail_path_is_page_scoped (review #4/D-09 AMENDMENT).
+Pure shim + grey-out data-layer predicate tests, then test_load_visual_candidates_parity,
+test_page_none_actions_do_not_crash and test_thumbnail_path_is_page_scoped.
 """
 import sqlite3
 
@@ -32,7 +31,7 @@ def tmp_vs_db(tmp_path):
 
 
 def test_vs_adapter_maps_fields():
-    """JWB-12a: VS dict -> normalize_candidate produces correct Candidate fields."""
+    """VS dict -> normalize_candidate produces correct Candidate fields."""
     row = {"alma_id": "990001234500205171", "svm_score": 14.7, "rank": 1}
     c = normalize_candidate(_normalize_vs_row(row))
     assert c.sys_id == "990001234500205171"
@@ -43,34 +42,34 @@ def test_vs_adapter_maps_fields():
 
 
 def test_vs_adapter_shelfmark_fallback():
-    """Review #5: shim must never produce an empty shelfmark — cards render blank otherwise."""
+    """Shim must never produce an empty shelfmark — cards render blank otherwise."""
     row = {"alma_id": "990007654300205171", "svm_score": 9.1, "rank": 3}
     c = normalize_candidate(_normalize_vs_row(row))
-    assert c.shelfmark, "VS shim must never produce an empty shelfmark (review #5 — cards render blank)"
+    assert c.shelfmark, "VS shim must never produce an empty shelfmark (cards render blank)"
     assert c.shelfmark == "990007654300205171"   # fallback == str(alma_id) when no metadata
 
 
 def test_visual_source_greyed_when_no_vs(tmp_vs_db):
-    """JWB-12g: anchor absent from VS DB -> has_suggestions False -> empty candidate list."""
+    """Anchor absent from VS DB -> has_suggestions False -> empty candidate list."""
     svc = VisualSimilarityService(db_path=tmp_vs_db, thread_safe=False)
     assert svc.has_suggestions("100") is True
-    assert svc.has_suggestions("999999") is False   # anchor absent -> grey out Visual (D-08)
+    assert svc.has_suggestions("999999") is False   # anchor absent -> grey out Visual
     # When has_suggestions is False, the VS load contract is: produce []
     raw = svc.get_suggestions("999999", 200)
     assert [normalize_candidate(_normalize_vs_row(r)) for r in raw] == []
 
 
 # ---------------------------------------------------------------------------
-# Plan 02 tests
+# Candidate loading tests
 # ---------------------------------------------------------------------------
 
 
 def test_load_visual_candidates_parity(tmp_vs_db):
-    """D-14a: the Workbench Visual source returns the SAME sys_id set as get_suggestions."""
+    """The Workbench Visual source returns the SAME sys_id set as get_suggestions."""
     from desktop.join_workbench import JoinCandidatePane
     svc = VisualSimilarityService(db_path=tmp_vs_db, thread_safe=False)
 
-    class _StubMeta:  # supplies csv_bank for the batch shelfmark enrichment (review #5)
+    class _StubMeta:  # supplies csv_bank for the batch shelfmark enrichment
         csv_bank = {}
 
     class _StubWB:
@@ -81,13 +80,13 @@ def test_load_visual_candidates_parity(tmp_vs_db):
     stub = type("S", (), {"wb": _StubWB()})()
     cands = JoinCandidatePane._load_visual_candidates(stub, "100", service=svc)
     expected = {r["alma_id"] for r in svc.get_suggestions("100", 200)}
-    assert {c.sys_id for c in cands} == expected      # SAME sys_id set — D-14a
+    assert {c.sys_id for c in cands} == expected      # SAME sys_id set
     assert all(c.via_vs for c in cands)
-    assert all(c.shelfmark for c in cands)            # review #5: never blank (fallback)
+    assert all(c.shelfmark for c in cands)            # never blank (fallback)
 
 
 def test_page_none_actions_do_not_crash():
-    """Review #7 / D-16: the four-action dispatch must not crash on a page=None VS Candidate.
+    """The four-action dispatch must not crash on a page=None VS Candidate.
 
     candidate_to_result_dict (Browse seam) and the add-to-list img derivation both derive a
     page from c.page=None; assert they tolerate None without raising and produce safe values.
@@ -105,7 +104,7 @@ def test_page_none_actions_do_not_crash():
 
 
 def test_thumbnail_path_is_page_scoped():
-    """Review #4 / D-09 AMENDMENT: the network/thumbnail path (ThumbResolver) receives only the
+    """The network/thumbnail path (ThumbResolver) receives only the
     visible page (<=_PER_PAGE), NOT the full <=200 set. Cheap local enrichment stays batched-full.
     """
     from desktop.join_workbench import _PER_PAGE
@@ -115,17 +114,17 @@ def test_thumbnail_path_is_page_scoped():
     page = 0
     start = page * _PER_PAGE
     page_slice = big[start:start + _PER_PAGE]
-    assert len(page_slice) == _PER_PAGE        # exactly one page (<=20), never all 80 (review #4)
+    assert len(page_slice) == _PER_PAGE        # exactly one page (<=20), never all 80
     assert _PER_PAGE <= 20
 
 
 # ---------------------------------------------------------------------------
-# Plan 05 tests — Task 1: toggle + boolean state machine + guarded pending
+# Toggle + boolean state machine + guarded pending
 # ---------------------------------------------------------------------------
 
 
 def test_no_source_radios_in_build_ui():
-    """Task 1 RED: the 3 radios are gone; a single checkable VS toggle is present (G-04)."""
+    """The 3 radios are gone; a single checkable VS toggle is present."""
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
     # Radio widget names MUST be absent after the replacement
@@ -139,7 +138,7 @@ def test_no_source_radios_in_build_ui():
 
 
 def test_ensure_vs_load_keyed_to_anchor():
-    """Task 1 RED: _ensure_vs_loaded_for_anchor is idempotent per anchor sid (HIGH-1 + HIGH-2)."""
+    """_ensure_vs_loaded_for_anchor is idempotent per anchor sid."""
     load_calls = []
 
     class _StubWB:
@@ -172,7 +171,7 @@ def test_ensure_vs_load_keyed_to_anchor():
 
 
 def test_set_source_keeps_pending_when_not_applied():
-    """Task 1 RED: BLOCKER A — set_source('visual') keeps _pending_vs when apply_source returns False."""
+    """set_source('visual') keeps _pending_vs when apply_source returns False."""
     from desktop.join_workbench import JoinWorkbenchWindow
 
     class _FalsePaneStub:
@@ -195,7 +194,7 @@ def test_set_source_keeps_pending_when_not_applied():
     stub_win = type("W", (), {"_candidate_pane": false_pane})()
     JoinWorkbenchWindow.set_source(stub_win, "visual")
     assert false_pane._pending_vs is True, (
-        "BLOCKER A: _pending_vs was cleared even though apply_source returned False. "
+        "_pending_vs was cleared even though apply_source returned False. "
         "The request is swallowed — set_anchor can never re-apply it."
     )
 
@@ -209,7 +208,7 @@ def test_set_source_keeps_pending_when_not_applied():
 
 
 # ---------------------------------------------------------------------------
-# Plan 05 tests — Task 2: intersection assemble + empty-state + re-anchor
+# Intersection assemble + empty-state + re-anchor
 # ---------------------------------------------------------------------------
 
 
@@ -248,7 +247,7 @@ def _make_candidate(sys_id, via_text=False, via_vs=False, vs_rank=None):
 
 
 def test_intersection_is_both_only():
-    """Task 2 RED: intersection (toggle ON + term) returns only candidates in BOTH sets (G-04)."""
+    """Intersection (toggle ON + term) returns only candidates in BOTH sets."""
     from shared.joins_lab import merge_candidates
 
     # T1: text-only, T2: in both sets, V3: VS-only
@@ -266,7 +265,7 @@ def test_intersection_is_both_only():
 
 
 def test_toggle_on_empty_box_is_pure_vs():
-    """Task 2 RED: toggle ON + no term -> pure VS (merge_candidates([], vs))."""
+    """Toggle ON + no term -> pure VS (merge_candidates([], vs))."""
     from shared.joins_lab import merge_candidates
 
     v1 = _make_candidate("V1", via_vs=True, vs_rank=1)
@@ -280,7 +279,7 @@ def test_toggle_on_empty_box_is_pure_vs():
 
 
 def test_toggle_off_keeps_vs_badge_on_text_match():
-    """Task 2 RED: toggle OFF -> text candidates that are also VS look-alikes retain via_vs badge (G-04 bullet 4)."""
+    """Toggle OFF -> text candidates that are also VS look-alikes retain via_vs badge."""
     from shared.joins_lab import merge_candidates
 
     # T2 is a text candidate; v2 has the same sys_id -> merge_candidates marks T2 via_vs=True
@@ -299,7 +298,7 @@ def test_toggle_off_keeps_vs_badge_on_text_match():
 
 
 def test_empty_intersection_renders_empty_not_spinner():
-    """Task 2 RED: disjoint text/VS sets -> intersection is [] (no perpetual spinner: G-03)."""
+    """Disjoint text/VS sets -> intersection is [] (no perpetual spinner)."""
     from shared.joins_lab import merge_candidates
 
     t1 = _make_candidate("T1", via_text=True)
@@ -314,26 +313,26 @@ def test_empty_intersection_renders_empty_not_spinner():
     # (never a spinner). Assert the else branch is present in the source.
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
-    assert "# G-03:" in src or "G-03" in src, (
-        "G-03 anti-spinner comment not found in _start_enrich's empty-results branch"
+    assert "never a perpetual spinner" in src, (
+        "Anti-spinner comment not found in _start_enrich's empty-results branch"
     )
 
 
 def test_empty_intersection_status_message():
-    """Task 2 RED: _maybe_assemble + apply_filters sets tr('No look-alikes match this search') on empty intersection (MEDIUM-1)."""
+    """_maybe_assemble + apply_filters sets tr('No look-alikes match this search') on empty intersection."""
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
     assert 'tr("No look-alikes match this search")' in src, (
-        "MEDIUM-1: tr('No look-alikes match this search') not found in apply_filters — "
+        "tr('No look-alikes match this search') not found in apply_filters — "
         "empty-intersection empty-state message missing"
     )
     assert "_empty_intersection" in src, (
-        "MEDIUM-1: _empty_intersection flag not found — drives the empty-state branch in apply_filters"
+        "_empty_intersection flag not found — drives the empty-state branch in apply_filters"
     )
 
 
 def test_set_anchor_invalidates_candidate_state():
-    """Task 2 RED: HIGH-2 + NEW-HIGH — set_anchor clears pane data AND invokes render_results (BLOCKER B)."""
+    """set_anchor clears pane data AND invokes render_results."""
     from desktop.join_workbench import JoinWorkbenchWindow
 
     render_calls = []
@@ -399,22 +398,22 @@ def test_set_anchor_invalidates_candidate_state():
     assert pane.results == [], "set_anchor must reset pane.results to []"
     assert win.filtered == [], "set_anchor must reset wb.filtered to []"
 
-    # render_results MUST be invoked (clears old card widgets — BLOCKER B / NEW-HIGH)
+    # render_results MUST be invoked (clears old card widgets)
     assert len(render_calls) == 1, (
         f"set_anchor must call pane.render_results() exactly once to clear stale card widgets, "
         f"got {len(render_calls)} calls"
     )
-    # Codex P1 on #359: an other-side search still running belongs to the OLD anchor.
+    # An other-side search still running belongs to the OLD anchor.
     assert retire_calls == [1], "set_anchor must retire the pane's cross-side worker"
 
 
 # ---------------------------------------------------------------------------
-# Plan 05 tests — Task 3: VS card text (G-02, page-lazy)
+# VS card text (page-lazy)
 # ---------------------------------------------------------------------------
 
 
 def test_vs_card_carries_full_text():
-    """Task 3 RED: VS candidate cards fetch transcription text via page-lazy browse (G-02).
+    """VS candidate cards fetch transcription text via page-lazy browse.
 
     Structural test: CandidateCard has a load_vs_text() method, and _render_grid_page
     calls card.load_vs_text() for each page card (page-lazy, not wholesale).
@@ -424,33 +423,33 @@ def test_vs_card_carries_full_text():
 
     # CandidateCard must have a load_vs_text method
     assert "def load_vs_text(self):" in src, (
-        "G-02: CandidateCard.load_vs_text() method not found in desktop/join_workbench.py"
+        "CandidateCard.load_vs_text() method not found in desktop/join_workbench.py"
     )
 
     # _render_grid_page must call card.load_vs_text() (page-lazy — only for the current page)
     assert "card.load_vs_text()" in src, (
-        "G-02: card.load_vs_text() not called in _render_grid_page — page-lazy VS text fetch missing"
+        "card.load_vs_text() not called in _render_grid_page — page-lazy VS text fetch missing"
     )
 
     # The fetch uses get_browse_page (via _PageTextWorker) — not a direct NLI call
     assert "get_browse_page" in src, (
-        "G-02: get_browse_page not found — VS card text should reuse the _PageTextWorker path"
+        "get_browse_page not found — VS card text should reuse the _PageTextWorker path"
     )
 
     # done handler MUST always set the snippet (never stuck on 'loading…')
     # Check: the done handler calls self.snip.setHtml (resolves even when txt is empty)
     assert "snip.setHtml" in src, (
-        "G-02: snip.setHtml not found in load_vs_text done handler — snippet might get stuck on 'loading…'"
+        "snip.setHtml not found in load_vs_text done handler — snippet might get stuck on 'loading…'"
     )
 
 
 # ---------------------------------------------------------------------------
-# Plan 06 tests — Task 1: pick_callback capability + 'Select as partner'
+# pick_callback capability + 'Select as partner'
 # ---------------------------------------------------------------------------
 
 
 def test_invoke_pick_forwards_sysid_shelfmark():
-    """Plan 06 Task 1: _invoke_pick(callback, c) calls callback(c.sys_id, c.shelfmark) and returns True.
+    """_invoke_pick(callback, c) calls callback(c.sys_id, c.shelfmark) and returns True.
     Returns False without calling callback when callback is None (Qt-free / module-level helper).
     """
     from desktop.join_workbench import _invoke_pick, _normalize_vs_row
@@ -480,7 +479,7 @@ def test_invoke_pick_forwards_sysid_shelfmark():
 
 
 def test_set_pick_callback_rerenders():
-    """Plan 06 Task 1 — HIGH-4 belt-and-braces: set_pick_callback and clear_pick_callback each
+    """belt-and-braces: set_pick_callback and clear_pick_callback each
     call _rerender_candidate_cards(), which invokes pane.render_results() so a callback set/cleared
     after the first render immediately refreshes pick buttons on visible cards. (Qt-free stub test.)
     """
@@ -505,61 +504,61 @@ def test_set_pick_callback_rerenders():
     JoinWorkbenchWindow.set_pick_callback(win, cb)
     assert win._pick_callback is cb, "set_pick_callback must store the callback"
     assert len(render_calls) == 1, (
-        "HIGH-4: set_pick_callback must call _rerender_candidate_cards() -> render_results()"
+        "set_pick_callback must call _rerender_candidate_cards() -> render_results()"
     )
 
     # clear_pick_callback must clear the callback AND trigger a re-render
     JoinWorkbenchWindow.clear_pick_callback(win)
     assert win._pick_callback is None, "clear_pick_callback must set _pick_callback to None"
     assert len(render_calls) == 2, (
-        "HIGH-4: clear_pick_callback must call _rerender_candidate_cards() -> render_results()"
+        "clear_pick_callback must call _rerender_candidate_cards() -> render_results()"
     )
 
 
 # ---------------------------------------------------------------------------
-# Plan 09 tests — Task 1: eye badge replaces ★both/⊙VS#rank (G-06/G-09)
+# Eye badge replaces ★both/⊙VS#rank
 # ---------------------------------------------------------------------------
 
 
 def test_eye_badge_replaces_star_and_vs():
-    """G-06/G-09: static source scan confirms ★both/⊙VS#rank removed and eye 👁 + tooltip added."""
+    """Static source scan confirms ★both/⊙VS#rank removed and eye 👁 + tooltip added."""
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
 
     # Old TR-wrapped badge literals must be gone
     assert 'tr("  ★ both")' not in src, (
-        "G-06: tr('  ★ both') still present — ★both badge not removed"
+        "tr('  ★ both') still present — ★both badge not removed"
     )
     assert 'tr("  ⊙ VS")' not in src, (
-        "G-06: tr('  ⊙ VS') still present — ⊙VS badge not removed"
+        "tr('  ⊙ VS') still present — ⊙VS badge not removed"
     )
 
-    # VS rank append must be gone (G-09)
+    # VS rank append must be gone
     assert 'f"#{c.vs_rank}"' not in src, (
-        "G-09: f'#{c.vs_rank}' rank append still present — vs_rank display not removed"
+        "f'#{c.vs_rank}' rank append still present — vs_rank display not removed"
     )
     assert '#{c.vs_rank}' not in src, (
-        "G-09: #{c.vs_rank} rank append still present — vs_rank display not removed"
+        "#{c.vs_rank} rank append still present — vs_rank display not removed"
     )
 
     # Eye glyph must be present in the badge path
     assert "👁" in src, (
-        "G-06: eye glyph 👁 not found in desktop/join_workbench.py — eye badge not added"
+        "Eye glyph 👁 not found in desktop/join_workbench.py — eye badge not added"
     )
 
-    # The eye tooltip must route through tr("visual similarity") (pre-seeded by Plan 08)
+    # The eye tooltip must route through tr("visual similarity")
     assert 'tr("visual similarity")' in src, (
-        "G-06.2: tr('visual similarity') tooltip call not found — eye badge tooltip missing"
+        "tr('visual similarity') tooltip call not found — eye badge tooltip missing"
     )
 
     # setToolTip must use tr("visual similarity")
     assert 'setToolTip(tr("visual similarity"))' in src, (
-        "G-06.2: setToolTip(tr('visual similarity')) not found — eye badge tooltip not wired"
+        "setToolTip(tr('visual similarity')) not found — eye badge tooltip not wired"
     )
 
 
 def test_eye_badge_precedence_after_self_otherside():
-    """G-06.4: branch order within the badge block: is_anchor_self BEFORE via_other_side BEFORE via_vs (eye).
+    """Branch order within the badge block: is_anchor_self BEFORE via_other_side BEFORE via_vs (eye).
 
     Searches within the CandidateCard badge block only (anchored on 'Shelfmark + provenance badge'
     comment) to avoid false matches from other uses of these field names elsewhere in the file.
@@ -585,51 +584,51 @@ def test_eye_badge_precedence_after_self_otherside():
     assert offset_eye != -1, "elif c.via_vs: not found in badge block"
 
     assert offset_self < offset_other, (
-        "G-06.4 precedence violated: is_anchor_self branch must appear BEFORE via_other_side branch"
+        "is_anchor_self branch must appear BEFORE via_other_side branch"
     )
     assert offset_other < offset_eye, (
-        "G-06.4 precedence violated: via_other_side branch must appear BEFORE elif c.via_vs: (eye) branch"
+        "via_other_side branch must appear BEFORE elif c.via_vs: (eye) branch"
     )
 
 
 # ---------------------------------------------------------------------------
-# Plan 09 tests — Task 2: eye-prefix toggle + :checked stylesheet (G-06.3 + G-12.1)
+# eye-prefix toggle + :checked stylesheet
 # ---------------------------------------------------------------------------
 
 
 def test_toggle_eye_and_checked_style():
-    """G-06.3/G-12.1: static scan - toggle label has eye 👁 prefix + QPushButton:checked border rule."""
+    """Static scan - toggle label has eye 👁 prefix + QPushButton:checked border rule."""
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
 
     # The toggle label must contain the eye glyph and still call tr("Visual Similarity")
     assert '"👁 " + tr("Visual Similarity")' in src or "'👁 ' + tr('Visual Similarity')" in src, (
-        "G-06.3: btn_vs_toggle label must be '\"👁 \" + tr(\"Visual Similarity\")' — eye prefix not found"
+        "btn_vs_toggle label must be '\"👁 \" + tr(\"Visual Similarity\")' — eye prefix not found"
     )
     assert 'tr("Visual Similarity")' in src, (
-        "G-06.3: tr('Visual Similarity') call must still be present in the toggle label"
+        "tr('Visual Similarity') call must still be present in the toggle label"
     )
 
-    # QPushButton:checked stylesheet rule with a border declaration must exist (G-12.1)
+    # QPushButton:checked stylesheet rule with a border declaration must exist
     assert "QPushButton:checked" in src, (
-        "G-12.1: QPushButton:checked stylesheet rule not found — ON state not explicitly styled"
+        "QPushButton:checked stylesheet rule not found — ON state not explicitly styled"
     )
     assert "border" in src[src.find("QPushButton:checked"):src.find("QPushButton:checked") + 200], (
-        "G-12.1: no 'border' declaration found in the QPushButton:checked rule — "
+        "No 'border' declaration found in the QPushButton:checked rule — "
         "ON state must have an explicit heavier/darker border"
     )
 
 
 # ---------------------------------------------------------------------------
-# Plan 10 tests — G-07: VS buttons removed, Find-Joins buttons survive
+# VS buttons removed, Find-Joins buttons survive
 # ---------------------------------------------------------------------------
 
 
 def test_browse_resultdialog_vs_buttons_removed():
-    """G-07: Static source scan asserts both VS buttons are gone and both Find-Joins buttons survive.
+    """Static source scan asserts both VS buttons are gone and both Find-Joins buttons survive.
 
-    btn_b_visual_sim must be absent from genizah_app.py (removed in Plan 10 Task 1).
-    btn_rd_visual_sim must be absent from desktop/result_dialog.py (removed in Plan 10 Task 2).
+    btn_b_visual_sim must be absent from genizah_app.py.
+    btn_rd_visual_sim must be absent from desktop/result_dialog.py.
     btn_b_find_joins must still be present in genizah_app.py (untouched).
     btn_rd_find_joins must still be present in desktop/result_dialog.py (untouched).
     """
@@ -640,28 +639,28 @@ def test_browse_resultdialog_vs_buttons_removed():
 
     # VS buttons must be gone
     assert "btn_b_visual_sim" not in app_src, (
-        "G-07: btn_b_visual_sim still present in genizah_app.py — Browse VS button not removed"
+        "btn_b_visual_sim still present in genizah_app.py — Browse VS button not removed"
     )
     assert "btn_rd_visual_sim" not in rd_src, (
-        "G-07: btn_rd_visual_sim still present in desktop/result_dialog.py — ResultDialog VS button not removed"
+        "btn_rd_visual_sim still present in desktop/result_dialog.py — ResultDialog VS button not removed"
     )
 
     # Find-Joins buttons must survive
     assert "btn_b_find_joins" in app_src, (
-        "G-07: btn_b_find_joins missing from genizah_app.py — Find Joins button incorrectly removed"
+        "btn_b_find_joins missing from genizah_app.py — Find Joins button incorrectly removed"
     )
     assert "btn_rd_find_joins" in rd_src, (
-        "G-07: btn_rd_find_joins missing from desktop/result_dialog.py — Find Joins button incorrectly removed"
+        "btn_rd_find_joins missing from desktop/result_dialog.py — Find Joins button incorrectly removed"
     )
 
 
 # ---------------------------------------------------------------------------
-# Plan 11 tests — Task 1: idempotent triage toggle (G-10.1)
+# Idempotent triage toggle
 # ---------------------------------------------------------------------------
 
 
 def test_triage_second_click_clears():
-    """G-10.1: Clicking the same triage state twice clears it; a different state sets it.
+    """Clicking the same triage state twice clears it; a different state sets it.
 
     Tests mark() unbound on a stub self — no Qt construction needed.
     """
@@ -687,24 +686,24 @@ def test_triage_second_click_clears():
     # Second click on "yes" (same state) CLEARS it
     JoinWorkbenchWindow.mark(win, "SYS-A", "yes")
     assert "SYS-A" not in win.triage, (
-        "G-10.1: Second mark('yes') on same sys_id must pop it (idempotent clear)"
+        "Second mark('yes') on same sys_id must pop it (idempotent clear)"
     )
 
     # Click "yes" then "no" — sets to "no" (different state, does NOT clear)
     JoinWorkbenchWindow.mark(win, "SYS-A", "yes")
     JoinWorkbenchWindow.mark(win, "SYS-A", "no")
     assert win.triage.get("SYS-A") == "no", (
-        "G-10.1: mark('yes') then mark('no') must leave triage as 'no'"
+        "mark('yes') then mark('no') must leave triage as 'no'"
     )
 
 
 # ---------------------------------------------------------------------------
-# Plan 11 tests — Task 2: merged folio+triage row (G-11.1)
+# Merged folio+triage row
 # ---------------------------------------------------------------------------
 
 
 def test_folio_and_triage_share_one_row():
-    """G-11.1: Folio nav and triage buttons share ONE row — no standalone folio_row = QHBoxLayout().
+    """Folio nav and triage buttons share ONE row — no standalone folio_row = QHBoxLayout().
 
     Static source scan. Authoritative dynamic check: test_join_workbench_construct.py (builds real card).
     """
@@ -713,71 +712,71 @@ def test_folio_and_triage_share_one_row():
 
     # The old separate folio_row = QHBoxLayout() must be gone (folio widgets are now in the combined row)
     assert "folio_row = QHBoxLayout()" not in src, (
-        "G-11.1: folio_row = QHBoxLayout() still present — folio nav not merged into triage row"
+        "folio_row = QHBoxLayout() still present — folio nav not merged into triage row"
     )
 
     # The folio prev/next buttons must still be referenced (they are added to the combined row)
     assert "self._folio_prev_btn" in src, (
-        "G-11.1: self._folio_prev_btn not found — folio nav lost in merge"
+        "self._folio_prev_btn not found — folio nav lost in merge"
     )
     assert "self._folio_next_btn" in src, (
-        "G-11.1: self._folio_next_btn not found — folio nav lost in merge"
+        "self._folio_next_btn not found — folio nav lost in merge"
     )
     assert "self._folio_lbl" in src, (
-        "G-11.1: self._folio_lbl not found — folio label lost in merge"
+        "self._folio_lbl not found — folio label lost in merge"
     )
 
     # The combined row must add folio widgets before addStretch (folio LEFT, triage RIGHT)
     # Find the combined row block. The folio prev btn must appear before addStretch in it.
     combined_marker = "# 5. Combined folio-nav + triage row"
     assert combined_marker in src, (
-        f"G-11.1: '{combined_marker}' comment not found — combined row not implemented"
+        f"'{combined_marker}' comment not found — combined row not implemented"
     )
 
 
 # ---------------------------------------------------------------------------
-# Plan 11 tests — Task 3: VS hint line + combined empty-intersection message (G-13)
+# VS hint line + combined empty-intersection message
 # ---------------------------------------------------------------------------
 
 
 def test_vs_hint_and_combined_empty_strings_present():
-    """G-13: Static source scan — apply_filters references both the hint key and the combined-empty key.
+    """Static source scan — apply_filters references both the hint key and the combined-empty key.
 
     Both tr() keys must be present in the source so the i18n guard and behavioural contract hold.
     """
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
 
-    # G-13.1: the hint label must be constructed with the "Turn off" key
+    # The hint label must be constructed with the "Turn off" key
     assert 'tr("Turn off Visual Similarity to see more results")' in src, (
-        "G-13.1: tr('Turn off Visual Similarity to see more results') not found — "
+        "tr('Turn off Visual Similarity to see more results') not found — "
         "VS hint line not added to the pane"
     )
 
-    # G-13.3: the combined empty-intersection message must be present in apply_filters
+    # The combined empty-intersection message must be present in apply_filters
     assert 'tr("No look-alikes match this search — turn off Visual Similarity to see all results")' in src, (
-        "G-13.3: combined empty-intersection tr() key not found — "
+        "Combined empty-intersection tr() key not found — "
         "'No look-alikes match this search — turn off Visual Similarity to see all results' missing"
     )
 
-    # G-13: self.vs_hint must exist (the QLabel constructed in __init__)
+    # self.vs_hint must exist (the QLabel constructed in __init__)
     assert "self.vs_hint" in src, (
-        "G-13: self.vs_hint not found — hint QLabel not added to the pane"
+        "self.vs_hint not found — hint QLabel not added to the pane"
     )
 
     # The hint visibility must be driven by _vs_on (hidden when toggle OFF)
     assert "vs_hint.setVisible" in src, (
-        "G-13: vs_hint.setVisible not found — hint visibility not toggled based on _vs_on"
+        "vs_hint.setVisible not found — hint visibility not toggled based on _vs_on"
     )
 
 
 # ---------------------------------------------------------------------------
-# Plan 12 tests — Task 1: JoinsDialog VS button rerouted PLAIN + closes (G-08)
+# JoinsDialog VS button rerouted PLAIN + closes
 # ---------------------------------------------------------------------------
 
 
 def test_joinsdialog_opens_plain_and_closes():
-    """G-08: _show_vs_picker opens the Workbench PLAIN (no pick_callback, no source='visual')
+    """_show_vs_picker opens the Workbench PLAIN (no pick_callback, no source='visual')
     then closes the JoinsDialog (self.close()).
 
     Static source scan of corrections_ui.py — keeps test headless (no Qt construction).
@@ -797,32 +796,32 @@ def test_joinsdialog_opens_plain_and_closes():
     assert next_def != -1, "Could not find end of _show_vs_picker method"
     method_body = src[method_start:next_def]
 
-    # G-08: must NOT have pick_callback= in the call (no pick-back wiring)
+    # Must NOT have pick_callback= in the call (no pick-back wiring)
     assert "pick_callback=" not in method_body, (
-        "G-08: _show_vs_picker still passes pick_callback= to open_joins_workbench — "
-        "pick-back must be removed (reverses G-05)"
+        "_show_vs_picker still passes pick_callback= to open_joins_workbench — "
+        "pick-back must be removed (reverses the earlier pick-back wiring)"
     )
 
-    # G-08: must NOT have source=\"visual\" in the call (plain open, toggle OFF)
+    # Must NOT have source=\"visual\" in the call (plain open, toggle OFF)
     assert 'source="visual"' not in method_body, (
-        "G-08: _show_vs_picker still passes source='visual' to open_joins_workbench — "
+        "_show_vs_picker still passes source='visual' to open_joins_workbench — "
         "plain open (toggle OFF) must not force visual source"
     )
 
-    # G-08: must call open_joins_workbench( — i.e., it still calls the function
+    # Must call open_joins_workbench( — i.e., it still calls the function
     assert "open_joins_workbench(" in method_body, (
-        "G-08: open_joins_workbench( not found in _show_vs_picker — method must still call it"
+        "open_joins_workbench( not found in _show_vs_picker — method must still call it"
     )
 
-    # G-08.2: must call self.close() to abandon the in-progress JoinsDialog
+    # Must call self.close() to abandon the in-progress JoinsDialog
     assert "self.close()" in method_body, (
-        "G-08.2: self.close() not found in _show_vs_picker — JoinsDialog must be closed "
+        "self.close() not found in _show_vs_picker — JoinsDialog must be closed "
         "after opening the Workbench so the user works in the Lab"
     )
 
 
 # ---------------------------------------------------------------------------
-# Round-4 UAT crash fix — _EnrichWorker QThread teardown (Windows 0xC0000409)
+# _EnrichWorker QThread teardown (Windows 0xC0000409)
 #
 # Repro: toggling Visual Similarity OFF right after a search re-entered _start_enrich
 # while the search's _EnrichWorker QThread was still running its in-flight SQL batch.
@@ -963,7 +962,7 @@ def test_start_enrich_routes_through_crash_safe_teardown():
 
 
 # ---------------------------------------------------------------------------
-# Round-4 UAT — eye badge in Compare + Table, and triage toggle works in Compare
+# Eye badge in Compare + Table, and triage toggle works in Compare
 # ---------------------------------------------------------------------------
 
 
@@ -975,7 +974,7 @@ def _badge_stub(**kw):
 
 
 def test_shelf_badge_eye_for_visual_lookalike():
-    """Round-4 #1/#3: a visual look-alike gets the single 👁 badge + 'visual similarity' tooltip."""
+    """A visual look-alike gets the single 👁 badge + 'visual similarity' tooltip."""
     from desktop.join_workbench import _candidate_shelf_badge
 
     text, tip = _candidate_shelf_badge(_badge_stub(via_vs=True))
@@ -986,7 +985,7 @@ def test_shelf_badge_eye_for_visual_lookalike():
 
 
 def test_shelf_badge_precedence_and_text_only_unbadged():
-    """G-06.4 precedence in the shared helper: anchor-self > other-side > visual; text-only plain."""
+    """Precedence in the shared helper: anchor-self > other-side > visual; text-only plain."""
     from desktop.join_workbench import _candidate_shelf_badge
 
     # text-only -> no badge, no tooltip
@@ -1003,7 +1002,7 @@ def test_shelf_badge_precedence_and_text_only_unbadged():
 
 
 def test_table_and_compare_render_eye_badge():
-    """Round-4 #1/#3: _render_table (table) and _fill_candidate (compare) route the shelf text
+    """_render_table (table) and _fill_candidate (compare) route the shelf text
     through _candidate_shelf_badge so the eye appears in BOTH surfaces, with a tooltip wired."""
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
@@ -1020,7 +1019,7 @@ def test_table_and_compare_render_eye_badge():
 
 
 def test_compare_mark_does_not_override_paint_restyle():
-    """Round-4 #2: CompareDialog._mark must let paint() restyle from the ACTUAL (toggled) triage —
+    """CompareDialog._mark must let paint() restyle from the ACTUAL (toggled) triage —
     it must NOT re-color the border with the clicked value, which left the border stuck after a
     second-click toggle-off ('triage doesn't work in compare')."""
     import types
@@ -1030,7 +1029,7 @@ def test_compare_mark_does_not_override_paint_restyle():
     triage = {}
 
     def fake_mark(sid, val):
-        # mirror wb.mark G-10 toggle semantics
+        # mirror wb.mark toggle semantics
         if triage.get(sid) == val:
             triage.pop(sid, None)
         else:
@@ -1055,12 +1054,12 @@ def test_compare_mark_does_not_override_paint_restyle():
 
 
 # ---------------------------------------------------------------------------
-# Round-4 UAT — Compare: zoom, page-scoped text, glyphs ✓/✗, wider nav buttons
+# Compare: zoom, page-scoped text, glyphs ✓/✗, wider nav buttons
 # ---------------------------------------------------------------------------
 
 
 def test_triage_glyphs_are_check_and_cross():
-    """Round-4 #4: triage buttons (card + compare) and the table glyph map use ✓ / ? / ✗."""
+    """Triage buttons (card + compare) and the table glyph map use ✓ / ? / ✗."""
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
 
@@ -1073,7 +1072,7 @@ def test_triage_glyphs_are_check_and_cross():
 
 
 def test_compare_nav_buttons_have_room_for_text():
-    """Round-4 #5: prev/next in compare are no longer a fixed 34px (which clipped the label)."""
+    """prev/next in compare are no longer a fixed 34px (which clipped the label)."""
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
 
@@ -1086,7 +1085,7 @@ def test_compare_nav_buttons_have_room_for_text():
 
 
 def test_compare_text_is_page_scoped_not_whole_manuscript():
-    """Round-4 #2/#3: both compare panes load the matched-PAGE transcription via
+    """Both compare panes load the matched-PAGE transcription via
     _load_pane_page_text; the candidate pane no longer dumps c.full_text (the whole MS)."""
     import pathlib
     src = (pathlib.Path(__file__).parent.parent / "desktop" / "join_workbench.py").read_text(encoding="utf-8")
@@ -1104,7 +1103,7 @@ def test_compare_text_is_page_scoped_not_whole_manuscript():
 
 
 def test_compare_zoom_is_client_side_scale_no_refetch():
-    """Round-4 #1: _pane_zoom scales the cached full pixmap client-side (mirrors _apply_zoom) and
+    """_pane_zoom scales the cached full pixmap client-side (mirrors _apply_zoom) and
     sizes the label for panning — it no longer re-fetches the image (which got downscaled away)."""
     import pathlib
     import types
@@ -1188,7 +1187,7 @@ def test_compare_nav_arrows_point_outward():
 
 
 def test_join_lab_window_reused_not_recreated_when_hidden():
-    """Regression: the Join Lab is a SINGLE reusable instance (D-02). Closing (hiding) then
+    """Regression: the Join Lab is a SINGLE reusable instance. Closing (hiding) then
     reopening must NOT rebuild a fresh empty window — that discarded the in-memory state
     (anchor/builders/triage) and then serialized the empty window at app exit, so the Join Lab
     state was 'not remembered' upon closing the window or across restart."""
@@ -1224,7 +1223,7 @@ def test_save_session_preserves_join_lab_when_window_absent():
 
 
 def test_compare_page_text_worker_teardown_is_crash_safe():
-    """WR-01 (same 0xC0000409 class as _EnrichWorker): CompareDialog must not let a _PageTextWorker
+    """Same 0xC0000409 class as _EnrichWorker: CompareDialog must not let a _PageTextWorker
     QThread be destroyed mid-run. It must reap finished workers, wait on running ones in a
     closeEvent, and open_compare must close the previous dialog before replacing it."""
     import pathlib

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""search_mode='catalog' on POST /api/search (catalogue plan §4.4): refused where it is not
+"""search_mode='catalog' on POST /api/search: refused where it is not
 served, its switches valid only with it, and its rows' catalogue fields in the response.
 The engine is a stub: the rows themselves are tests/test_catalog_text_rows.py's."""
 from __future__ import annotations
@@ -154,7 +154,7 @@ def test_invalid_combinations(client, stub, served, body):
     assert stub.calls == []
 
 
-# --- near_spellings with search_mode='title' (catalogue plan §4.7, PR 2b) ---------------------
+# --- near_spellings with search_mode='title' ---------------------
 
 def test_title_takes_near_spellings_where_the_catalogue_search_is_not_served(client, stub):
     """The title search reads the catalogue's titles, served everywhere: no catalog_unavailable."""

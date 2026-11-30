@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""The desktop shelf picker's quick look (owner, 2026-11-25): one shelfmark's picture filling the
+"""The desktop shelf picker's quick look: one shelfmark's picture filling the
 picker, sized to it, its pages and the list's shelfmarks behind the arrows, zoom and turn, and back to
 the list at the shelfmark looked at last.
 
-The real dialog on the fixture tree; the profile, the language and the hooks are round 4's.
+The real dialog on the fixture tree; the profile, the language and the hooks are those of tests/test_shelf_picker_desktop_round4.py.
 """
 from __future__ import annotations
 
@@ -259,7 +259,7 @@ def test_tab_and_ctrl_f_stay_with_it_and_the_hebrew_arrows_are_mirrored(svc, fet
 
 
 def test_past_the_list_s_end_it_goes_on_in_the_shelf_s_order_and_back_there(svc, fetched):
-    # owner, 2026-11-25: past the current group to the next item in the next group, and back
+    # Past the current group to the next item in the next group, and back
     dialog = _open(svc, start="vol:100")
     try:
         look = _look_from_list(dialog, SYS["as2"][0])

@@ -1,27 +1,24 @@
 # -*- coding: utf-8 -*-
-"""ANC-05 RED stubs — status='confirmed' query filter + cache-key isolation +
+"""status='confirmed' query filter + cache-key isolation +
 no cross-user cache poisoning.
 
-Module docstring / directive for Plan 02
-=========================================
-
-status='confirmed' IS the PRIMARY ANC-05 mechanism.
+status='confirmed' IS the PRIMARY mechanism.
 
 The fragment_joins.status column EXISTS in the live Supabase deployment:
-  - supabase_setup.sql:162 defines:
+  - supabase_setup.sql defines:
     status TEXT DEFAULT 'proposed' CHECK (status IN ('proposed','confirmed','rejected'))
-  - web/supabase_client.py:1574-1594: get_fragment_joins(..., status=None) already
+  - web/supabase_client.py: get_fragment_joins(..., status=None) already
     applies .eq('status', status) when status is truthy, and its docstring explicitly
     references status='confirmed'.
 
 RLS context: The joins policy is USING(true) (anyone can SELECT all rows). The DB
 does NOT enforce confirmed-only; the application-layer status='confirmed' filter IS
-the ANC-05 mechanism that realizes D-17 (a user's own 'proposed' joins are excluded
-from the process-global Lab known-joins group).
+the mechanism that excludes a user's own 'proposed' joins
+from the process-global Lab known-joins group.
 
 The :confirmed cache-key suffix prevents cross-cache poisoning: the Lab path writes
 a separate key so that a cached confirmed-only result never pollutes the browse-dialog
-cache (which shows all joins to the owner).
+cache (which shows all joins to its user).
 
 CONDITIONAL FALLBACK (only if live probe proves status column absent):
   Instead of passing status='confirmed', exclude source=='user' rows and rely on
@@ -34,8 +31,8 @@ These tests assert the OBSERVABLE contract:
   4. confirmed_only=False uses the unconfirmed cache key (no :confirmed suffix)
   5. No cross-user poisoning: unconfirmed cache hit is NOT served on the confirmed path
 
-All tests are RED until Plan 02 adds `confirmed_only: bool = False` to
-fetch_connected_fragments and wires the status='confirmed' filter + :confirmed cache key.
+fetch_connected_fragments takes `confirmed_only: bool = False` and wires the
+status='confirmed' filter + :confirmed cache key.
 """
 
 from web.components import joins_panel
@@ -66,7 +63,7 @@ def _no_op_monkeypatches(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# ANC-05 tests — all RED until Plan 02
+# Confirmed-only filter tests
 # ---------------------------------------------------------------------------
 
 
@@ -79,7 +76,7 @@ def test_confirmed_only_uses_separate_cache_key(monkeypatch):
     _clear_cache()
     _no_op_monkeypatches(monkeypatch)
 
-    # This call FAILS (RED): confirmed_only kwarg does not exist yet
+    # The confirmed_only kwarg restricts the fetch to confirmed joins
     fetch_connected_fragments(
         document_id='99X', pgpid=7, confirmed_only=True, force_refresh=True
     )
@@ -128,7 +125,7 @@ def test_confirmed_path_passes_status_confirmed_to_get_fragment_joins(monkeypatc
     """confirmed_only=True must invoke get_fragment_joins with status='confirmed'.
 
     The EXACT value 'confirmed' must be passed (not merely non-None) because this
-    is the primary ANC-05 mechanism — the DB column has CHECK (status IN
+    is the primary mechanism — the DB column has CHECK (status IN
     ('proposed','confirmed','rejected')) and any other value would return empty results.
     """
     _clear_cache()
@@ -152,7 +149,7 @@ def test_confirmed_path_passes_status_confirmed_to_get_fragment_joins(monkeypatc
         def get_join_group(self, sid): return []
     monkeypatch.setattr(fjms, 'get_fjms_service', lambda **kw: _FakeSvc())
 
-    # RED: confirmed_only kwarg does not exist yet
+    # The confirmed_only kwarg restricts the fetch to confirmed joins
     fetch_connected_fragments(
         document_id='99001', pgpid=None, confirmed_only=True, force_refresh=True
     )
@@ -170,7 +167,7 @@ def test_confirmed_path_passes_status_confirmed_to_get_fragment_joins(monkeypatc
 def test_default_path_passes_no_status_filter(monkeypatch):
     """confirmed_only=False (default) invokes get_fragment_joins WITHOUT a status filter.
 
-    The browse dialog must continue to show all joins to the owner (proposed + confirmed),
+    The browse dialog must continue to show all joins to the user (proposed + confirmed),
     so the default path must NOT pass status='confirmed'.
     """
     _clear_cache()
@@ -235,7 +232,7 @@ def test_no_cross_user_poisoning(monkeypatch):
     # Now mock get_fragment_joins to return empty (Lab confirmed path returns nothing new)
     _no_op_monkeypatches(monkeypatch)
 
-    # RED: confirmed_only kwarg does not exist yet
+    # The confirmed_only kwarg restricts the fetch to confirmed joins
     result = fetch_connected_fragments(
         document_id='99001', pgpid=0, confirmed_only=True, force_refresh=True
     )

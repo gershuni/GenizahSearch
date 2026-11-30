@@ -128,8 +128,7 @@ _RESPONSA = {"responsa_mode": True, "variants": False, "ja": False, "flex_spacin
 
 
 def test_a_responsa_search_previews_the_first_rows_of_its_final_list(engines, monkeypatch):
-    # 2026-11-25 (docs/open_issues.d/2026-11-24-responsa-common-word-searches-slow.md): a
-    # Responsa search for a common word showed nothing for half a minute. On an index whose
+    # A Responsa search for a common word showed nothing for half a minute. On an index whose
     # documents all carry a scope it keeps the first row of each page in the order found,
     # as the other modes do, so its first rows are known while it runs.
     monkeypatch.setattr(se, "_PREVIEW_AFTER_S", float("inf"))
@@ -143,7 +142,7 @@ def test_a_responsa_search_previews_the_first_rows_of_its_final_list(engines, mo
 @pytest.mark.parametrize("query", [f"{W} -{F}", "של*"], ids=["minus_word", "all_star"])
 def test_no_responsa_preview_where_rows_are_dropped_or_reordered_later(engines, monkeypatch, query):
     # A -word drops rows after the loop; an all-star query is ordered by its matches once
-    # every row is found (decision 2).
+    # every row is found.
     monkeypatch.setattr(se, "_PREVIEW_AFTER_S", 0.0)
     calls = []
     final = engines["many"].execute_search(query, "responsa", 0, responsa_options=_RESPONSA,
@@ -208,7 +207,7 @@ def test_page_docs_are_processed_before_whole_manuscript_docs(engines):
 
 
 def test_whole_manuscript_docs_are_read_when_page_hits_fill_the_limit(engines):
-    # Codex review of PR #375: the aggregate query got only the room the page hits
+    # The aggregate query got only the room the page hits
     # left, so a search whose page hits reached the limit lost every row that only
     # an aggregate gives (a phrase's page-break matches).
     with patch.object(Config, "SEARCH_LIMIT", 10):

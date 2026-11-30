@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""An image's credit follows the server it came from, in both apps (owner, 2026-11-23).
+"""An image's credit follows the server it came from, in both apps.
 
 * Cambridge's and JTS's own images (CUDL; JTS's through Princeton) name their library alone: Ktiv had no
   part in them. The cache's `attribution` is the catalogue's credit whenever there is one, and it names
@@ -64,7 +64,7 @@ def test_browse_takes_the_rule():
 
 
 def test_the_first_draws_credit_waits_for_phase_b():
-    """Owner, 2026-11-23: NLI's credit showed, then the library's. The first draw's (NLI's default) is out of
+    """NLI's credit showed, then the library's. The first draw's (NLI's default) is out of
     sight, its room kept, until Phase B draws the right one; seen after 8s if Phase B never does."""
     from web.pages import browse
     css = browse.VIEWER_STYLES
@@ -102,7 +102,7 @@ def test_the_desktop_viewer_credits_the_image_on_screen(monkeypatch, tmp_path):
         w.combo_source.setCurrentIndex(w.combo_source.findData('nli'))
         assert w.current_source == 'nli'
         assert w.lbl_attribution.text() == KTIV
-        # no image, no credit (owner, 2026-11-23): a failed image takes it away, the next image brings it back
+        # no image, no credit: a failed image takes it away, the next image brings it back
         w._on_image_load_failed(w._load_generation)
         assert w.lbl_attribution.isHidden()
         from PyQt6.QtGui import QColor, QImage
@@ -130,7 +130,7 @@ def test_the_desktop_viewer_credits_the_image_on_screen(monkeypatch, tmp_path):
     ('The National Library of Israel. "Ktiv" Project', 'The National Library of Israel. "Ktiv" Project'),
 ])
 def test_the_catalogue_credit_names_nli_once(catalogue, shown):
-    """Owner, 2026-11-23: NLI's catalogue names NLI twice in most of its credits; shown once, as Cambridge's."""
+    """NLI's catalogue names NLI twice in most of its credits; shown once, as Cambridge's."""
     assert nli_image_credit({'marc': {'attribution': catalogue}}) == shown
 
 
@@ -141,7 +141,7 @@ def test_quick_views_credit_goes_with_a_failed_image():
 
 
 def test_quick_view_takes_the_rule():
-    """Owner, 2026-11-23: Quick View showed the shelfmark as a JTS image's credit (a JTS manifest has no credit:
+    """Quick View showed the shelfmark as a JTS image's credit (a JTS manifest has no credit:
     its label stood there). It takes the shared rule: the library alone; NLI's image the catalogue's, NLI once."""
     from unittest.mock import patch
     from web.pages import search_results as sr

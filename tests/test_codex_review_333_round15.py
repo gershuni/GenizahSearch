@@ -1,6 +1,6 @@
-"""Regression for the Codex finding in round 15 on PR #333 (2026-09-03).
+"""Regression for a review finding.
 
-P2 `shared/metadata_manager.py::enrich_metadata` — `current_meta` IS the cached
+`shared/metadata_manager.py::enrich_metadata` — `current_meta` IS the cached
 dict (`self.nli_cache.get(system_id, {})`, mutated in place) and the method is
 re-run for already-cached manuscripts (`web/api.py`, `image_resolution.py`, the
 desktop join workbench). The unconditional

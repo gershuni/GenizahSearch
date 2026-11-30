@@ -1,18 +1,18 @@
 # -*- coding: utf-8 -*-
-"""Audit items #27 (a11y statement wording) + SEED-019 #28 (stale-index diagnostics).
+"""A11y statement wording + stale-index diagnostics.
 
-#27 — The accessibility statement (`web/pages/accessibility.py`) over-claimed
+The accessibility statement (`web/pages/accessibility.py`) over-claimed
 ("fully navigable", "clearly visible on ALL interactive elements", "have
 appropriate alternative text") and carried a stale "February 2025" date. The
-fix softens those absolute claims to match reality (after SEED-014's a11y work)
+fix softens those absolute claims to match reality
 and bumps the date. Because the page renders every string through the shared
 ``tr()`` dict, each reworded English string must also be re-keyed in
 ``genizah_translations.TRANSLATIONS`` or Hebrew users fall back to English.
 
-#28 — The SEED-006 ``content_search`` compat gate (`_index_has_field`) silently
+The ``content_search`` compat gate (`_index_has_field`) silently
 degrades Hebrew punctuation/diacritic retrieval against an index built before the
-field existed. SEED-006 M3 logged a one-shot WARNING for the GENIZAH index;
-SEED-019 #28 extends that visibility: a reusable message helper, a queryable
+field existed. A one-shot WARNING is logged for the GENIZAH index;
+This extends that visibility: a reusable message helper, a queryable
 ``SearchEngine.index_staleness_report()``, and LOCAL-side parity.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ import pathlib
 REPO_ROOT = pathlib.Path(__file__).parent.parent
 A11Y_PY = REPO_ROOT / "web" / "pages" / "accessibility.py"
 CORE_PY = REPO_ROOT / "genizah_core.py"
-# GUARD-03 retarget (Phase 125-04): SearchEngine moved to shared/search_engine.py
+# SearchEngine lives in shared/search_engine.py
 SEARCH_ENGINE_PY = REPO_ROOT / "shared" / "search_engine.py"
 
 
@@ -92,7 +92,7 @@ class TestFinding27AccessibilityStatement:
 
 
 # =========================================================================== #
-# SEED-019 #28 — content_search_staleness_messages (pure helper)
+# content_search_staleness_messages (pure helper)
 # =========================================================================== #
 
 
@@ -140,7 +140,7 @@ class TestStalenessMessages:
 
 
 # =========================================================================== #
-# SEED-019 #28 — SearchEngine.index_staleness_report (queryable verdict)
+# SearchEngine.index_staleness_report (queryable verdict)
 # =========================================================================== #
 
 
@@ -189,16 +189,16 @@ class TestIndexStalenessReport:
 
 
 # =========================================================================== #
-# SEED-019 #28 — wiring source guards
+# wiring source guards
 # =========================================================================== #
 
 
 class TestStalenessWiring:
     def test_reload_index_logs_via_shared_helper(self):
         src = _read(SEARCH_ENGINE_PY)
-        # The inline M3 warning text was replaced by the centralized helper.
+        # The inline warning text was replaced by the centralized helper.
         assert "content_search_staleness_messages(False, None)" in src
-        # The old bespoke wording is gone (kept the SEED-006 tag in a comment only).
+        # The old bespoke wording is gone.
         assert "retrieval fix is INERT until" not in src
 
     def test_local_open_sites_warn(self):
@@ -213,7 +213,7 @@ class TestStalenessWiring:
 
 
 class TestWarnIfLocalIndexStaleBehavior:
-    """Codex PR #314 follow-up: exercise the real logging branch (the source-string
+    """Exercise the real logging branch (the source-string
     guards above don't), incl. the 'missing/default attr must NOT warn' case that
     the ``is False`` guard protects."""
 

@@ -34,12 +34,12 @@ import asyncio
 
 logger = logging.getLogger(__name__)
 
-# Phase 92.2 D-FANOUT-01 + Reviews MUST-FIX 1: sentinel distinguishes
+# Sentinel distinguishes
 # 'caller did not pass counts' from 'counts intentionally None (legacy fallback)'.
 _COUNTS_UNSET = object()
 
 
-#: Manuscripts one confirm of the shelf picker adds to a list (D8): one insert, and a whole
+#: Manuscripts one confirm of the shelf picker adds to a list: one insert, and a whole
 #: collection can be thousands; the rest stay chosen for the next.
 LIST_ADD_MAX = 2000
 
@@ -88,7 +88,7 @@ def list_item_preview_page(page) -> int:
 def _load_list_item_counts() -> Optional[Dict[int, int]]:
     """Return batched item counts for logged-in users; None means legacy fallback.
 
-    Reviews MUST-FIX 1: None vs {} semantics are CRITICAL. None signals
+    None vs {} semantics are CRITICAL. None signals
     'RPC failed or anonymous — caller MUST trigger per-list legacy fetch'.
     An empty dict means 'RPC succeeded with zero rows — a valid batched
     result for a user with no items'. Never return {} on failure.
@@ -107,10 +107,10 @@ def _load_list_item_counts() -> Optional[Dict[int, int]]:
 def _lists_task_probe(label: str, **fields) -> None:
     """Record asyncio task identity at lifecycle points.
 
-    Phase 92.2 / Reviews Codex-MEDIUM-1: emits lists_task_probe=<json> with
-    id(asyncio.current_task()) at 4 lifecycle points so Plan 92.2-02's
-    task-scope memo assumption is empirically verified by reading the JSON
-    log BEFORE the memo lands. Zero production cost when env var is off
+    Emits lists_task_probe=<json> with
+    id(asyncio.current_task()) at 4 lifecycle points so the
+    task-scope memo assumption can be verified by reading the JSON
+    log. Zero production cost when env var is off
     (short-circuits on first line).
     """
     import json as _json
@@ -247,7 +247,7 @@ def _render_anonymous_lists_page():
 def create_lists_page():
     """Create the personal lists management page."""
 
-    # Phase 92.2 / Reviews Codex-MEDIUM-1: probe lifecycle point 1
+    # Probe lifecycle point 1
     _lists_task_probe('initial_page_render')
 
     # State
@@ -273,7 +273,7 @@ def create_lists_page():
     def refresh_ui(lists_mgr=None, data=None, counts=_COUNTS_UNSET):
         """Trigger a full UI refresh, threading lists_mgr + data + counts through.
 
-        Phase 92.2 Reviews Codex-HIGH 1: accepts and threads the capture triple so
+        Accepts and threads the capture triple so
         callers that already hold data/counts avoid re-fetching.
         """
         page_state.refresh_trigger += 1
@@ -288,7 +288,7 @@ def create_lists_page():
 
     async def async_refresh_ui():
         """Async refresh — consumes the data returned by refresh_data() and threads
-        it forward (Reviews Codex-HIGH 2: avoids double-fetch on the warm path).
+        it forward (avoids double-fetch on the warm path).
         """
         lists_mgr = state.lists_mgr
         data = None
@@ -308,7 +308,7 @@ def create_lists_page():
 
     def _schedule_async_refresh(reason: str):
         """Schedule an async_refresh_ui() task, emitting task-probe log at lifecycle
-        points 2 and 3 (Reviews Codex-MEDIUM-1: verify NiceGUI task-per-callback)."""
+        points 2 and 3 (verifies NiceGUI task-per-callback)."""
         _lists_task_probe('asyncio.create_task(async_refresh_ui())', reason=reason)
         task = asyncio.create_task(async_refresh_ui())
         _lists_task_probe('async_refresh_task_created', reason=reason, created_task_id=id(task))
@@ -562,17 +562,16 @@ def create_lists_page():
     def render_lists_sidebar(lists_mgr=None, data=None, counts=_COUNTS_UNSET):
         """Render the left sidebar with project tree.
 
-        Phase 92.2 D-FANOUT-01 + Reviews Codex-HIGH 1: capture lists_mgr +
-        data + counts ONCE; thread through create_project_tree. Reviews
-        MUST-FIX 1: counts may be None (legacy fallback) or a (possibly empty)
+        Capture lists_mgr +
+        data + counts ONCE; thread through create_project_tree.
+        counts may be None (legacy fallback) or a (possibly empty)
         dict; _COUNTS_UNSET means 'caller did not provide — default-fetch'.
 
-        Reviews Round-2 HIGH-1 pre-merge: this version PRESERVES Plan 01 Task 2b's
-        _t_render_start / try / finally instrumentation harness AND Plan 01
-        Task 2c's _schedule_async_refresh task-probe wiring.
-        Reviews Round-2 MEDIUM-3: emits request_id in the decomposition log line.
+        Keeps the _t_render_start / try / finally instrumentation harness and
+        the _schedule_async_refresh task-probe wiring, and emits request_id in
+        the decomposition log line.
         """
-        # Capture lists_mgr ONCE — factory property per Phase 89 D-03/D-04.
+        # Capture lists_mgr ONCE — factory property.
         lists_mgr = state.lists_mgr if lists_mgr is None else lists_mgr
 
         from web.supabase_client import _INSTRUMENTATION_ENABLED, _inst_snapshot, _inst_request_id
@@ -624,7 +623,7 @@ def create_lists_page():
                     _json.dumps({
                         'phase': '92.2',
                         'event': 'lists_sidebar_decomposition',
-                        'request_id': _inst_request_id.get(),  # Reviews Round-2 MEDIUM-3
+                        'request_id': _inst_request_id.get(),
                         'sidebar_render_ms': sidebar_ms,
                         'decomposition': {
                             'L': L,
@@ -645,10 +644,10 @@ def create_lists_page():
     def select_list(list_id: str, lists_mgr=None, data=None, counts=None):
         """Select a list to view its contents.
 
-        Reviews Codex-HIGH 1: accepts and threads lists_mgr + data + counts so
-        list-click latency drops alongside sidebar latency (Hillel reported BOTH slow).
+        Accepts and threads lists_mgr + data + counts so
+        list-click latency drops alongside sidebar latency.
         """
-        # Phase 92.2 / Reviews Codex-MEDIUM-1: probe lifecycle point 4
+        # Probe lifecycle point 4
         _lists_task_probe('list_select_callback', list_id=list_id)
         page_state.selected_list_id = list_id
         render_list_content(lists_mgr=lists_mgr, data=data, counts=counts)
@@ -664,9 +663,8 @@ def create_lists_page():
     def render_list_content(lists_mgr=None, data=None, counts=None):
         """Render the selected list's content.
 
-        Reviews Codex-HIGH 1: accepts and threads lists_mgr + data + counts.
-        Hillel reported BOTH /lists load AND list-click slow; this function
-        is the list-click hot path. Capture lists_mgr ONCE at entry; use
+        Accepts and threads lists_mgr + data + counts.
+        This function is the list-click hot path. Capture lists_mgr ONCE at entry; use
         threaded data for color/items; use threaded counts for expected_count.
         """
         list_content_container.clear()
@@ -679,7 +677,7 @@ def create_lists_page():
                     ui.label(tr('Select a list to view its contents')).classes('text-xl mt-4').style('color: var(--text-muted);')
                 return
 
-            # Capture lists_mgr ONCE — factory property per Phase 89 D-03/D-04
+            # Capture lists_mgr ONCE — factory property
             lists_mgr = state.lists_mgr if lists_mgr is None else lists_mgr
             if not lists_mgr:
                 ui.label(tr('Lists manager not available')).classes('text-red-500')
@@ -726,7 +724,7 @@ def create_lists_page():
 
                 # Export button
                 with ui.row().classes('gap-2'):
-                    # Add from the shelf (D8, plan §10.13): several at once, into the list shown.
+                    # Add from the shelf: several at once, into the list shown.
                     # Not on the recent list, which the site fills by itself.
                     if not (hasattr(lists_mgr, '_is_recent_list') and lists_mgr._is_recent_list(list_id)):
                         _from_shelf = shelf_pick_button(
@@ -847,8 +845,8 @@ def create_lists_page():
                                     on_click=lambda url=list_item_browse_url(sys_id, page): ui.navigate.to(url)
                                 ).props('flat round dense').tooltip(tr('Browse'))
 
-                                # Open in Joins Lab button (Phase 120 D-19)
-                                # Inserted BETWEEN Browse and Add-to-Puzzle (UI-SPEC §11).
+                                # Open in Joins Lab button,
+                                # BETWEEN Browse and Add-to-Puzzle.
                                 # icon=link reads as "open the joins/link workbench".
                                 # Always enabled — Joins Lab requires no login for anonymous browsing.
                                 ui.button(
@@ -861,7 +859,7 @@ def create_lists_page():
                                 ).tooltip(tr('Open in Joins Lab'))
 
                                 if WEB_PUZZLE_ENABLED:
-                                    # Add to Puzzle button (Phase 49)
+                                    # Add to Puzzle button
                                     ui.button(
                                         icon='extension',
                                         on_click=lambda sid=sys_id: ui.navigate.to(f'/puzzle?add={sid}')
@@ -963,7 +961,7 @@ def create_lists_page():
 
     def _shelf_add_to_list(list_id: str, lists_mgr):
         """For one opening of the shelf picker on a list: its confirm adds what is chosen to that
-        list (D8), at most LIST_ADD_MAX at a time. One already in the list counts as taken (the
+        list, at most LIST_ADD_MAX at a time. One already in the list counts as taken (the
         list would otherwise hold it twice: ``list_items`` has no unique key). Answers the ids
         taken; the rest, and everything when the write fails, stay chosen."""
         async def _take(entries, _label):
@@ -1045,7 +1043,7 @@ def create_lists_page():
                 # Show sync status
                 ui.icon('cloud_done', size='sm').classes('text-green-600').tooltip(tr('Lists auto-sync between this site and the desktop app'))
 
-                # Phase 92.2 / Reviews Codex-MEDIUM-1: probe lifecycle point 3
+                # Probe lifecycle point 3
                 async def _refresh_button_click():
                     _lists_task_probe('refresh_button_click')
                     await async_refresh_ui()

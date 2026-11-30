@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The composition snippet marker contract.
 
-PR #325 workflow review: the parallels xlsx export now renders ``*...*`` as
+The parallels xlsx export renders ``*...*`` as
 red+bold runs, which turns a literal ``*`` in manuscript text from a cosmetic
 oddity into a rendering bug -- one stray marker restyles the rest of the cell.
 The chunk/composition builder was the only highlighter in search_engine.py not
@@ -51,7 +51,7 @@ def test_empty_content_yields_empty_string():
 
 
 # =========================================================================
-# mark_word_highlights: the chunk-path SOURCE-context builder (round 6).
+# mark_word_highlights: the chunk-path SOURCE-context builder.
 # Same extraction rationale as the fragment builder above: the only caller
 # runs inside a full Tantivy composition search.
 # =========================================================================

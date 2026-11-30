@@ -3,8 +3,8 @@
 
 Word and Excel lock the file they have open, and saving over it raises
 `PermissionError`. Every export showed that as a raw English error inside the
-Hebrew interface ("Failed to save DOCX: [Errno 13] Permission denied: ...";
-owner, 2026-10-17). Every desktop export now writes through `save_export`,
+Hebrew interface ("Failed to save DOCX: [Errno 13] Permission denied: ...").
+Every desktop export now writes through `save_export`,
 which asks: Retry (after closing the file), Save under another name, or
 Cancel.
 

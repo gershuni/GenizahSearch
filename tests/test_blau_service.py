@@ -300,7 +300,7 @@ def test_a_proclitic_is_peeled_and_the_headword_under_a_sub_entry_found(service)
 
 
 def test_two_candidates_that_reach_the_same_entry_are_two_cards_in_candidate_order(tmp_path):
-    # Codex on #473: a card is one scope reached by one candidate, never a merge.
+    # A card is one scope reached by one candidate, never a merge.
     data = dictionary()
     data["בלג (بلغ)"]["stems"][0]["forms"][0]["segments"].append(_ja("ובלג", "variant_ja"))
     svc = BlauService(str(_build(tmp_path, data)))
@@ -460,7 +460,7 @@ def test_a_lookup_never_raises(service, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Two-word entry names and the dot above (owner, 2026-11-04: דלך reached only
+# Two-word entry names and the dot above (e.g. דלך reached only
 # دلك "to polish", never ذلك, whose entry is named "ד̇לך ו")
 # ---------------------------------------------------------------------------
 
@@ -911,7 +911,7 @@ def test_a_borrowed_card_the_word_fits_no_stem_of_shows_the_nouns_first(tmp_path
     root = (BorrowedRoot("חרף", BORROW_LANE, "حرف"),)
     plural = svc.borrow(svc.lookup("אלחרוף"), root)
     assert _cards(plural) == [("blau-e-000160", 0, ["blau-f-000161", "blau-f-000162"])] and not plural.cards[0].borrowed, (
-        "since 2026-11-14 the plural reaches its noun by itself (shared.blau_normalize.plural_analyses)")
+        "the plural reaches its noun by itself (shared.blau_normalize.plural_analyses)")
     noun = svc.borrow(svc.lookup("אלחרפיה"), root)   # no plural's pattern: the borrowed root, nouns first
     assert _cards(noun) == [("blau-e-000160", 0, ["blau-f-000161", "blau-f-000162", "blau-f-000160"])]
     verb = svc.borrow(svc.lookup("תחריף"), root)
@@ -925,7 +925,7 @@ def test_a_borrowed_card_the_word_fits_no_stem_of_shows_the_nouns_first(tmp_path
 def test_blau_s_own_cards_put_the_entry_another_dictionary_names_first(tmp_path):
     """ויכון: יכון printed under two entries, one kind of hit each, so the book's
     order put the first first. Lane names כון: its card comes first. (The reported case was כ̇לו, which
-    prints יכון only in a phrase; such a hit is no card since 2026-11-12. Here both carry the root.)"""
+    prints יכון only in a phrase; such a hit is no card. Here both carry the root.)"""
     data = dictionary()
     for rid, name, arabic, gloss in (("blau-e-000130", "כנן", "كنن", "to hide"), ("blau-e-000131", "כון", "كون", "to be")):
         data[f"{name} ({arabic})"] = _root(f"{name} ({arabic})", rid, [name], [arabic], stems=[{
@@ -962,7 +962,7 @@ def test_a_word_printed_beside_an_entry_s_verb_is_no_card_of_that_entry(tmp_path
 
 def test_the_entry_another_dictionary_names_comes_first_whichever_key_reached_it(tmp_path):
     """ואלקול: with the conjunction peeled, אלקול is a variant printed under another
-    entry (the reported one was טלע, which prints it beside its verb: no card since 2026-11-12; here קלל,
+    entry (the reported one was טלע, which prints it beside its verb: no card; here קלל,
     whose root it carries); with the article peeled too, קול is the entry קול. The key order put the
     other first; Friedman and Lane both name קול, and its card now comes first. Named by none, the
     key order stays."""

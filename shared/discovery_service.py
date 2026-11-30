@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""The single async, read-only ``DiscoveryService`` chokepoint (Phase 134,
-DATA-06) through which all web access to the ``discovery.db`` sidecar flows.
+"""The single async, read-only ``DiscoveryService`` chokepoint
+through which all web access to the ``discovery.db`` sidecar flows.
 
 Modeled on the established ``shared/*_service.py`` sidecar-service shape
 (``shared/fjms_service.py``: module-level sidecar open + graceful-absent
@@ -15,13 +15,13 @@ takes one of the two; there is no unbounded dispatch.
 Key invariants (134-06 must_haves):
   - ``__init__`` takes INJECTED LAZY providers (``path_provider``,
     ``availability_callable``, ``sidecar_version_provider``) and stores them
-    WITHOUT touching the DB (F15) -- importing a module that constructs a
+    WITHOUT touching the DB -- importing a module that constructs a
     ``DiscoveryService`` at import time (``web/discovery.py``) before the
     sidecar loader has run must never bind a stale/empty path.
   - The ``ThreadLocalConnection`` is built LAZILY on the first AVAILABLE
     call, and RECREATED whenever the resolved path or sidecar version
     changes -- the PRIOR ``ThreadLocalConnection`` pool is ``.close()``d
-    first so no per-thread handle is ever leaked (R8).
+    first so no per-thread handle is ever leaked.
   - Every sync read method follows the fjms_service graceful-absent shape:
     unavailable or any exception -> return ``[]``/``None``, NEVER raise.
   - Every async wrapper dispatches its sync method via
@@ -46,8 +46,8 @@ Key invariants (134-06 must_haves):
   - The browse-enrichment reads (``get_claims_for_page`` /
     ``get_pages_related_to_page``) are wrapped in a small bounded LRU keyed
     INCLUDING the sidecar version, so a version swap never serves stale
-    cached rows (F15).
-  - ``get_work_witnesses`` implements the DATA-10 unit x work projection: a
+    cached rows.
+  - ``get_work_witnesses`` implements the unit x work projection: a
     physical-MS witness_unit is shown ONCE at its highest member band; the
     enabled-band filter acts on that DISPLAYED band BEFORE pagination; the
     anchor's own unit is excluded; same-unit members are suppressed from the
@@ -59,7 +59,7 @@ All timeout/concurrency/LRU/page-size defaults are read from
 re-read PER CALL (never baked in at import time) so they can be tuned in
 production without a restart.
 
-THE LAUNCH STATISTICS (owner ruling U, plan 136-22) -- EVERY BASIS, IN SQL
+THE LAUNCH STATISTICS -- EVERY BASIS, IN SQL
 ------------------------------------------------------------------------
 ``get_launch_stats_enveloped`` returns the release's headline contribution
 figure and its three shades. "Fragments" and "pages" are ambiguous across at
@@ -95,12 +95,12 @@ envelope key                     the query it is
                                  discovery_identification`` -- **no
                                  ``main_pool`` predicate and no
                                  ``novelty_status`` predicate.** The all-in-all
-                                 figure the headline ledes with (owner ruling,
-                                 2026-08-05). It is NOT ``all_bucket_total``,
+                                 figure the headline ledes with.
+                                 It is NOT ``all_bucket_total``,
                                  which is shade filtered and a different
                                  population; substituting one for the other is
-                                 the mixed-basis defect ruling U was issued
-                                 over. It is its own ``COUNT(*)`` rather than a
+                                 a mixed-basis figure.
+                                 It is its own ``COUNT(*)`` rather than a
                                  sum of the two pool keys below: the identity
                                  holds today because ``main_pool`` partitions
                                  the table, and a UI that added two separately
@@ -130,8 +130,8 @@ envelope key                     the query it is
                                  which is a third population nothing here
                                  reports.
 ``meta.all_bucket_total``        the same as ``total`` with the ``main_pool``
-                                 predicate DROPPED. Ruling U constraint 1
-                                 permits a page to show this only if it says
+                                 predicate DROPPED. A page may show this
+                                 only if it says
                                  so in words -- so it lives under its own
                                  named key and is NEVER merged into ``total``.
 ``meta.all_bucket_manuscript_count``  ditto for the manuscript count
@@ -161,19 +161,19 @@ the finding aids -- while ``main_pool_total`` counts every main-pool
 identification whatever its novelty shade, including the shades that are not a
 contribution at all. Substituting one for the other, or summing them, or
 pairing ``main_pool_total`` with ``main_pool_manuscript_count`` (which IS shade
-filtered), reproduces exactly the mixed-basis defect ruling U was issued over:
+filtered), reproduces exactly the mixed-basis defect:
 a figure built by adding counts taken on different bases. The same applies to
 the pair ``main_pool_total`` / ``main_pool_total_manuscript_count``, which is
 internally consistent and must be used together.
 
-``meta.more_pool_total`` exists because the OWNER RULED (2026-08-05) that the
+``meta.more_pool_total`` exists because it was decided that the
 second pool's size may be shown. It was deliberately withheld until then: a
-number advertising that pool is an owner ruling rather than a reader's
-convenience. What the ruling does NOT touch is the prohibition it sits beside
--- the owner's QUALITY assessment of that pool must never become a percentage,
+number advertising that pool is a deliberate decision rather than a reader's
+convenience. What this does NOT touch is the prohibition it sits beside
+-- the QUALITY assessment of that pool must never become a percentage,
 a score, an interval or any number at all, on this surface or any other. A
 count of what is IN a pool is a different kind of fact from a judgement about
-it, and this key is only ever the first. Ruling T is likewise untouched: the
+it, and this key is only ever the first. Likewise the
 BUCKET CONTROL still carries no count, and a test asserts no digit appears in
 its subtree.
 
@@ -267,10 +267,10 @@ _DEFAULT_MAX_CONCURRENT_QUERIES = 4
 #: not guaranteed, so a heavy read could time out while its own semaphore still
 #: had capacity -- reproducible with a two-worker default executor. A budget is
 #: only a budget when a slot guarantees a worker, so each class's semaphore
-#: capacity IS its executor's `max_workers` (code review round 13, finding 2).
+#: capacity IS its executor's `max_workers`.
 _DEFAULT_MAX_CONCURRENT_BROWSE_QUERIES = 24
-#: The EXPORT-path bound (EXPORT-03, phase 136.2), the third and smallest
-#: budget. An export is uncapped in ROWS by owner decision, so it is bounded in
+#: The EXPORT-path bound, the third and smallest
+#: budget. An export is uncapped in ROWS by design, so it is bounded in
 #: CONCURRENCY instead: one request walks the whole filtered set, and two of
 #: them at once must not be able to occupy the workers the browse path needs.
 #: Deliberately NOT folded into the heavy budget -- an export holds its slot for
@@ -286,22 +286,22 @@ _DEFAULT_EXPORT_TIMEOUT = 300.0
 #: CLAMPED at `_EXPORT_EXCERPT_CHUNK_MAX`, because the knob is an env var and a
 #: configured 1,000 would build a statement with 1,000 bind variables against a
 #: 999 limit -- a misconfiguration that turns the whole export into an error
-#: rather than a slower query (Codex review, finding C).
+#: rather than a slower query.
 _DEFAULT_EXPORT_EXCERPT_CHUNK = 500
 _EXPORT_EXCERPT_CHUNK_MAX = 900
 _DEFAULT_BROWSE_LRU_MAX_ENTRIES = 5000
 _DEFAULT_PAGE_SIZE_DEFAULT = 50
 _DEFAULT_PAGE_SIZE_MAX = 200
 
-# M3: the frozen ABSOLUTE row-per-page ceiling (docs/specs/discovery-budgets.md
-# SS3: "hard ceiling; never overridable above this"). DISCOVERY_PAGE_SIZE_MAX
+# The frozen ABSOLUTE row-per-page ceiling (docs/specs/discovery-budgets.md
+# "hard ceiling; never overridable above this"). DISCOVERY_PAGE_SIZE_MAX
 # may only ever TIGHTEN this value, never raise it -- see _clamp_page_size.
 _ABSOLUTE_PAGE_SIZE_CEILING = 200
 
-# H1: there is NO pre-grouping raw-claim cap here (a previous
+# There is NO pre-grouping raw-claim cap here (a previous
 # _MAX_RAW_CLAIMS_PER_WORK=5000 / _MAX_UNIT_MEMBER_ROWS=200_000 pair silently
 # dropped units on any work with more claims than that -- get_work_witnesses
-# now performs the whole DATA-10 unit x work projection IN SQL, so
+# now performs the whole unit x work projection IN SQL, so
 # LIMIT/OFFSET paginates over UNITS post-grouping, never over a truncated
 # pre-grouping raw-claim scan; see get_work_witnesses below).
 
@@ -327,7 +327,7 @@ def _get_int_env(name: str, default: int) -> int:
 
 
 def _get_positive_int_env(name: str, default: int) -> int:
-    """Like ``_get_int_env``, but coerces to >= 1 (M3) -- a non-positive or
+    """Like ``_get_int_env``, but coerces to >= 1 -- a non-positive or
     unparsable env value falls back to ``default`` rather than propagating
     into ``asyncio.Semaphore(n)`` (which raises ValueError for n < 0 and
     means "always locked" for n == 0, either of which would silently break
@@ -337,7 +337,7 @@ def _get_positive_int_env(name: str, default: int) -> int:
 
 
 def _get_positive_float_env(name: str, default: float) -> float:
-    """Like ``_get_float_env``, but coerces to > 0 (M3) -- a non-positive
+    """Like ``_get_float_env``, but coerces to > 0 -- a non-positive
     timeout would make ``asyncio.wait(..., timeout=X)`` return immediately
     on every call, permanently overloading the service from a single bad
     env var; falls back to ``default`` instead."""
@@ -382,7 +382,7 @@ def _parse_json_field(value: Optional[str]) -> Any:
 # web/discovery_assets.py (see its own enum-vocab spot-check comment).
 # ---------------------------------------------------------------------------
 
-# v1-read-compat window (Codex #8): the strongest track1_direct band is listed
+# v1-read-compat window: the strongest track1_direct band is listed
 # under BOTH the v2 key `high_confidence_algorithmic` AND the v1 key
 # `expert_verified` at the same (top) rank position, so the band-rank lattice
 # ranks whichever key the currently-loaded asset carries. A built v2 asset
@@ -466,7 +466,7 @@ def _browse_address_from_page_id(page_id: Any) -> Tuple[Optional[int], Optional[
     """`(folio, volume)` for a page id -- BOTH or NEITHER, never one of the two.
 
     ATOMICITY IS ENFORCED HERE, IN THE SERVICE, and not left to each consumer to
-    re-derive (Codex review, 2026-08-08). The two parsers accept different
+    re-derive. The two parsers accept different
     things: `_page_number_from_page_id` matches a bare `_P<n>_` anywhere, while
     `_volume_ie_from_page_id` requires the full `_IE<n>_P<n>_` run. So an id
     carrying a folio and no volume -- `9900_P000007_FL1` -- parses to
@@ -506,7 +506,7 @@ def _representative_browse_address(page_id: Any) -> Dict[str, Any]:
 _PAGE_ID_PREFIX_SENTINEL = "`"
 
 #: The FIRST matched folio of every identification carried by a set of
-#: manuscripts, in ONE query (plan: owner report, 2026-08-08).
+#: manuscripts, in ONE query.
 #:
 #: WHY THIS EXISTS. The findings row's preview opened `/browse` at the
 #: manuscript's FIRST page rather than at a page the match was found on, and a
@@ -533,7 +533,7 @@ _PAGE_ID_PREFIX_SENTINEL = "`"
 #: id first, then by the zero-padded `P{n:06d}` (which orders numerically as
 #: text), then by folio id.
 #:
-#: WHAT THAT IS AND IS NOT (Codex review, 2026-08-08). Within one volume it is
+#: WHAT THAT IS AND IS NOT. Within one volume it is
 #: exactly "the earliest matched folio", and 52,593 of the artifact's 53,581
 #: identifications live in one volume. ACROSS volumes it is NOT an authoritative
 #: order and must not be described as one: inventory-entry ids run 7, 8 and 9
@@ -590,10 +590,10 @@ _FIRST_MATCH_PAGE_SQL = """
 
 
 def _build_band_rank_case_sql() -> str:
-    """Build the frozen band-rank lattice as a SQL CASE expression (H1) --
+    """Build the frozen band-rank lattice as a SQL CASE expression --
     ``_BAND_RANK_ORDER`` is a frozen module-level constant (never user
     input), so building SQL via string formatting here is safe. Used to
-    perform the DATA-10 unit x work projection's "highest member band"
+    perform the unit x work projection's "highest member band"
     selection IN SQL (a ``ROW_NUMBER() OVER (PARTITION BY unit_key ...)``
     window-function query) instead of in Python, so ``LIMIT``/``OFFSET``
     can paginate over UNITS post-grouping rather than a pre-grouping
@@ -612,7 +612,7 @@ _BAND_RANK_CASE_SQL = _build_band_rank_case_sql()
 
 
 # ---------------------------------------------------------------------------
-# D-13g: the default-surface routing predicate.
+# The default-surface routing predicate.
 #
 # The bug this replaces: the page query filtered `routing_status = 'shipped'`
 # in SQL, while `shared/discovery_band_labels.py::is_default_eligible` returns
@@ -633,38 +633,38 @@ _BAND_RANK_CASE_SQL = _build_band_rank_case_sql()
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
-# ONE eligibility clause builder (Codex pre-flight finding 3).
+# ONE eligibility clause builder.
 #
 # Four read paths decided eligibility independently and disagreed three ways:
-# the claims query applied D-13g above; the three shared_text (related-pages)
-# queries hardcoded `routing_status = 'shipped'`, which is the pre-D-13g
+# the claims query applied the rule above; the three shared_text (related-pages)
+# queries hardcoded `routing_status = 'shipped'`, which is the earlier
 # predicate; and the work-expansion CTE applied NO routing predicate at all.
 # Three spellings of "which rows may a reader see" is how one of them ends up
 # wrong without anybody editing it.
 #
-# MEASURED on the served asset (`discovery-v3-PUBLIC`, 2026-08-12) before any
+# MEASURED on the served asset (`discovery-v3-PUBLIC`) before any
 # behaviour changed, because the two disagreements are not the same size:
 #
 #   * shared_text: 28,684 rows, 28,673 shipped, and ZERO human_confirmed. So
-#     moving those three sites onto the D-13g rule restores nothing today --
+#     moving those three sites onto the shared rule restores nothing today --
 #     it is a consistency fix whose visible effect is nil, which is exactly
 #     why it is safe to make now.
 #   * expansion CTE: 222,972 rows admitted today, 142,254 eligible under
-#     D-13g -- 80,718 rows (36%) are review_only DISPLAY evidence
+#     the shared rule -- 80,718 rows (36%) are review_only DISPLAY evidence
 #     (65,719 gen2_parallel_surface / 14,213 gen2_router_not_shipped /
 #     786 later_shared_text). At the pane's real grain that is 88,337 ->
 #     48,701 (work, unit) pairs, 589 of 613 works changing and 58 panes
 #     emptying, with 39,636 pairs reachable ONLY through a review_only row.
-#     That is an owner decision about what the pane CLAIMS, not a cleanup, so
+#     That is a decision about what the pane CLAIMS, not a cleanup, so
 #     the CTE takes an explicit mode that DEFAULTS to today's behaviour and
-#     changes nothing until ruled.
+#     changes nothing until decided.
 # ---------------------------------------------------------------------------
 
-#: D-13g: shipped OR human-confirmed. The rule the build materializes into
+#: Shipped OR human-confirmed. The rule the build materializes into
 #: `discovery_identification.eligibility_basis`, so a read path using it agrees
 #: with the table it joins against.
 ELIGIBILITY_DEFAULT = "default"
-#: The pre-D-13g predicate. Kept nameable because a caller may legitimately
+#: The earlier predicate. Kept nameable because a caller may legitimately
 #: want it, never because it is the default.
 ELIGIBILITY_SHIPPED_ONLY = "shipped_only"
 #: No routing predicate -- admits review_only. What `include_review=True` means,
@@ -717,7 +717,7 @@ _MAX_MANUSCRIPT_PAGE_IDS = 500
 
 
 # ---------------------------------------------------------------------------
-# 136-14 Task 3: the corpus-wide findings query ("Computed Identifications").
+# The corpus-wide findings query ("Computed Identifications").
 #
 # THREE row units, ONE implementation. Serving them from one parameterised
 # builder is not tidiness -- it is the only way filter, sort and count
@@ -752,7 +752,7 @@ FINDINGS_SORT_MATCHED_TEXT = "matched_text"
 
 #: The three offered sorts. `novelty` is deliberately absent: absence from a
 #: finding aid is not evidence a match is correct, and ordering by it would
-#: imply otherwise (D-15a / D-24). Novelty filters and may group; it never
+#: imply otherwise Novelty filters and may group; it never
 #: orders.
 FINDINGS_SORTS: frozenset = frozenset({
     FINDINGS_SORT_BAND_RANK, FINDINGS_SORT_PAGE_COUNT, FINDINGS_SORT_MATCHED_TEXT,
@@ -769,7 +769,7 @@ def findings_novelty_offered(unit: str) -> bool:
     show. This predicate gates the DISPLAYED value (`novelty_status` on the
     projection, the row's badge, and `meta['novelty_offered']`).
 
-    IT NO LONGER GATES THE FILTER (owner ruling, 2026-08-06). Those were two
+    IT NO LONGER GATES THE FILTER. Those were two
     different questions under one name: "what is this row's verdict" is
     undefined on a grouped row, while "does this row have at least one such
     identification under it" is well defined on every unit and is what a reader
@@ -779,13 +779,13 @@ def findings_novelty_offered(unit: str) -> bool:
     measurement.
 
     The `ValueError` this predicate used to guard was real -- a live switch over
-    a refusing builder was an unhandled failure on a live page (round 15,
-    finding 1). It is gone because the refusal is gone, not because the guard was
+    a refusing builder was an unhandled failure on a live page.
+    It is gone because the refusal is gone, not because the guard was
     relaxed: there is no longer an unanswerable combination to protect against.
     """
     return unit != FINDINGS_UNIT_WORK
 
-#: Ruling F's hidden-by-default shades, as a DETERMINISTICALLY ORDERED tuple.
+#: The hidden-by-default shades, as a DETERMINISTICALLY ORDERED tuple.
 #:
 #: DERIVED, never restated. `shared.discovery_novelty.is_hidden_by_default` is
 #: the policy; this filters the canonical shade ORDER through it, so the SQL
@@ -796,7 +796,7 @@ def findings_novelty_offered(unit: str) -> bool:
 #: frozenset, because a set's iteration order is not stable across processes
 #: and a query's bound parameters must be reproducible.
 #:
-#: Ruling F's own rationale (`136-GATE1-DECISIONS.md` section F): these rows
+#: The rationale: these rows
 #: are neither auto-hidden by policy nor silently trusted. The SYSTEM never
 #: treats the catalogue's disagreement as a verdict; it surfaces the
 #: disagreement behind an explicit, warned opt-in and lets the reader decide.
@@ -805,24 +805,24 @@ DIVERGENCE_SHADE_ORDER: Tuple[str, ...] = tuple(
 )
 
 # ---------------------------------------------------------------------------
-# The divergence axis is THREE-STATE, not a boolean (owner, 2026-08-05).
+# The divergence axis is THREE-STATE, not a boolean.
 #
-# It shipped as `include_divergent: bool` and the owner read the control as
+# It shipped as `include_divergent: bool` and the control read as
 # broken: the ON state is purely ADDITIVE (24,480 main-pool rows become 27,709),
 # so every non-divergent row stays and the top of a list sorted by pages matched
 # is byte-identical before and after. A reader who asks to see the
 # disagreements is shown a mixed set in which they are 12% of the rows.
 #
-# A boolean cannot express the state that answers the owner's actual question --
+# A boolean cannot express the state that answers the actual question --
 # a view of the 3,229 alone -- so the axis takes the shape this project already ships
-# for exactly this problem: the three-state PGP filter (Phase 93, mirroring
+# for exactly this problem: the three-state PGP filter (mirroring
 # `printed_filter`), whose three states are exclude / no-filter / only.
 #
-# `HIDDEN` is the default, and that is ruling F: divergent rows are ABSENT from
-# the default render. `SHOWN` is the no-filter state -- it exists because ruling
-# F says the SYSTEM never adjudicates and the READER decides, and a reader who
+# `HIDDEN` is the default, and that is deliberate: divergent rows are ABSENT from
+# the default render. `SHOWN` is the no-filter state -- it exists because
+# the SYSTEM never adjudicates and the READER decides, and a reader who
 # cannot see the complete pool has had the exclusion enforced on them rather
-# than offered. `ONLY` is the access path the owner asked for.
+# than offered. `ONLY` is the access path for a reader who wants them.
 # ---------------------------------------------------------------------------
 
 DIVERGENCE_HIDDEN = "hidden"
@@ -837,7 +837,7 @@ DIVERGENCE_MODES: Tuple[str, ...] = (
 
 
 # ---------------------------------------------------------------------------
-# THE FOUR-STATE NOVELTY SELECTOR (owner ruling, 2026-08-06).
+# THE FOUR-STATE NOVELTY SELECTOR.
 #
 # ONE control where the page previously had two, and the reason is the column:
 # `novelty_status` holds ONE value per identification, and `fills_gap` (a
@@ -1019,7 +1019,7 @@ _FINDINGS_UNIT_SELECT: Dict[str, str] = {
 #: used to live and which now imports it. Two consumers need the same table and
 #: they are on opposite sides of the layering guard: the page opens a grouped
 #: row onto its children with it, and the EXPORT flattens the same grouping
-#: with it (owner report, 2026-08-21). A copy in `shared/` beside a copy in
+#: with it. A copy in `shared/` beside a copy in
 #: `web/` is the shape that drifts, and the drift would be silent -- an export
 #: grouping on a column the page no longer expands on still produces a
 #: plausible file.
@@ -1054,7 +1054,7 @@ _FINDINGS_UNIT_TIEBREAK: Dict[str, str] = {
 }
 
 # Sorts as FIXED SQL fragments over the shared output aliases -- a closed enum
-# mapped to a constant, never user text interpolated into SQL (T-136-14-04).
+# mapped to a constant, never user text interpolated into SQL.
 # `max_coverage_ppm IS NULL` first puts unmeasurable rows LAST rather than
 # treating a missing measurement as a zero.
 _FINDINGS_QUALITY_ORDER = (
@@ -1086,7 +1086,7 @@ _FINDINGS_FROM = """
 """
 
 # ---------------------------------------------------------------------------
-# The facet cascade's COUNT, per row unit (§3.6).
+# The facet cascade's COUNT, per row unit.
 #
 # Each expression counts the same thing the row query's GROUP BY produces, so
 # the number beside an option is the number of ROWS selecting that option
@@ -1116,10 +1116,10 @@ _DOMAIN_PARENT_SQL = (
 ).format(key=_DOMAIN_KEY_SQL)
 
 # ---------------------------------------------------------------------------
-# Ruling U (plan 136-22): the launch statistics.
+# The launch statistics.
 # ---------------------------------------------------------------------------
 
-#: The THREE contribution shades, in the frozen order ruling U lists them.
+#: The THREE contribution shades, in the frozen order.
 #:
 #: Defined ONCE, here, and never retyped at a call site: a shade added to the
 #: novelty vocabulary later must not silently join the contribution total, and a
@@ -1130,7 +1130,7 @@ LAUNCH_CONTRIBUTION_SHADES: Tuple[str, ...] = (
     "container_predicts",
 )
 
-#: The single basis every launch figure is computed on (ruling U constraint 1).
+#: The single basis every launch figure is computed on.
 LAUNCH_BASIS: str = "main_pool"
 
 
@@ -1188,7 +1188,7 @@ def _build_launch_manuscript_sql(*, main_pool_only: bool) -> Tuple[str, List[Any
     """Distinct CONTRIBUTING manuscripts, on the same basis as the total above.
 
     Not derivable by summing the per-shade manuscript counts: one manuscript can
-    contribute under two shades, so the sum over-counts. Ruling U's "over 6,755
+    contribute under two shades, so the sum over-counts. The headline "over 6,755
     manuscripts" is this number, never that sum.
     """
     placeholders = ",".join("?" * len(LAUNCH_CONTRIBUTION_SHADES))
@@ -1221,7 +1221,7 @@ def _like_prefix(value: str) -> str:
 #: builder RAISES here instead, naming the cap.
 #:
 #: 200 is deliberately far below 999 and far above any plausible use. This exists
-#: to hide the handful of rows an owner finds embarrassing before a beta; a
+#: to hide the handful of rows a reviewer finds embarrassing before a beta; a
 #: suppression list approaching 200 is evidence that the BAKE is wrong, and the
 #: fix then is the main-pool rule or the evidence, never a longer denylist. The
 #: raise is the signal that the tool is being used as a substitute for the fix.
@@ -1250,15 +1250,15 @@ def _build_findings_filter(
 
     Filters compose as AND; an empty filter set returns the whole current
     bucket. Every VALUE is bound -- the only interpolation is placeholder
-    punctuation (T-136-14-04).
+    punctuation.
 
-    `divergence` is ruling F's axis, and it is applied HERE -- in SQL,
+    `divergence` is an axis, and it is applied HERE -- in SQL,
     on the same predicate the count and the facet cascade are built from --
     rather than by dropping rows out of a fetched page. Post-filtering a page
     would leave `total`, the pager and every facet count describing a
     population the reader is not being shown, which is a lie the reader cannot
     see. The DEFAULT is `False`: divergent rows are ABSENT from the default
-    render (ruling F's "hidden by default", stronger than decision E's earlier
+    render ("hidden by default", stronger than the earlier
     "excluded from the candidate toggle but shown normally").
     """
     if bucket not in FINDINGS_BUCKETS:
@@ -1305,7 +1305,7 @@ def _build_findings_filter(
 
     novelty_list = list(novelty) if novelty else []
     if novelty_list:
-        # OFFERED ON EVERY UNIT (owner ruling, 2026-08-06), and the change is a
+        # OFFERED ON EVERY UNIT, and the change is a
         # SEPARATION of two questions this predicate used to conflate:
         #
         #   1. "What is this row's novelty verdict?" -- undefined on a grouped
@@ -1327,7 +1327,7 @@ def _build_findings_filter(
         #
         # The raise it replaces was a real guard against a real failure -- a page
         # that let a reader hold candidacy AND the per-work unit drove this
-        # builder into an unhandled `ValueError` (round 15, finding 1). What made
+        # builder into an unhandled `ValueError`. What made
         # that a failure was the CONTRADICTION between a live control and a
         # refusing builder, not the combination itself. With the combination
         # answerable, there is nothing left to refuse, and the coupling the page
@@ -1420,7 +1420,7 @@ def _build_findings_filter(
         )
         params.extend(range_params)
 
-    # THE MANUSCRIPT AXIS (owner report, 2026-08-07: One Row Per Manuscript
+    # THE MANUSCRIPT AXIS (One Row Per Manuscript
     # showed no computed identifications at all).
     #
     # This axis was DELIBERATELY absent, and its absence was load-bearing at the
@@ -1432,7 +1432,7 @@ def _build_findings_filter(
     # Withholding the affordance was the safe half of that trade.
     #
     # The cost of the safe half was that the per-manuscript unit had no way to show
-    # its own identifications, which is what the owner hit: a reader who groups by
+    # its own identifications, which is the problem: a reader who groups by
     # manuscript sees a shelfmark and a work count and can go no further. So the
     # axis is added HERE, in the one shared predicate, which is what makes the
     # expansion honest -- the children come from the same read at the leaf grain
@@ -1445,8 +1445,8 @@ def _build_findings_filter(
         where.append("di.sys_id = ?")
         params.append(str(sys_id))
 
-    # ADMIN SUPPRESSION (owner ruling, 2026-08-06): a list of identification ids
-    # the owner has hidden, so a clearly-wrong row can come off the live beta
+    # ADMIN SUPPRESSION: a list of identification ids
+    # an admin has hidden, so a clearly-wrong row can come off the live beta
     # without a re-bake. The artifact is content-hash verified and refuses to
     # serve if a single byte changes, so suppression CANNOT live in it; the ids
     # come from Supabase and are passed IN by `web/discovery.py`. This module
@@ -1454,7 +1454,7 @@ def _build_findings_filter(
     # does not.
     #
     # IN THE PREDICATE, not applied to a fetched page, and that is the whole
-    # reason this is here rather than in the renderer. The owner ruled that the
+    # reason this is here rather than in the renderer. The rule is that the
     # counts follow the suppression, which this gets for free: `total`, the pager
     # and every facet count are built from THIS predicate, so they all drop by
     # exactly what was hidden. Post-filtering a page would leave all three
@@ -1464,9 +1464,9 @@ def _build_findings_filter(
     # a correctness defect").
     #
     # The LAUNCH HEADLINE figures deliberately do NOT move: they are corpus
-    # figures on ruling U's fixed basis, read by a separate query, and a corpus
+    # figures on a fixed basis, read by a separate query, and a corpus
     # figure that tracked an admin's hide list would stop being a corpus figure.
-    # Owner confirmed. The result bar is what reports what the reader is seeing.
+    # The result bar is what reports what the reader is seeing.
     #
     # `NOT IN` IS SOUND HERE, and it needs saying because the sibling divergence
     # clause above carries a long warning about exactly this shape:
@@ -1547,7 +1547,7 @@ def _build_findings_query(
     Returns `(sql, params)`. Every user-supplied VALUE is bound; the only
     interpolated fragments come from closed enums mapped to fixed constants
     above, so the large filter/sort/unit combination space cannot reach SQL as
-    text (T-136-14-04).
+    text.
 
     `count_only` builds the bounded-count form used when an exact count is
     capped; otherwise the row query carries `COUNT(*) OVER ()`, which SQLite
@@ -1602,7 +1602,7 @@ def _build_findings_query(
 
 
 def _build_manuscript_works_sql(n_page_ids: int) -> str:
-    """The D-13h manuscript-scope query, as SQL, for `n_page_ids` bound
+    """The manuscript-scope query, as SQL, for `n_page_ids` bound
     parameters.
 
     A module-level builder rather than an inline f-string so a test can run
@@ -1611,7 +1611,7 @@ def _build_manuscript_works_sql(n_page_ids: int) -> str:
 
     Only the placeholder COUNT is interpolated; every value is bound.
 
-    ⟨CHANGED 2026-08-12 -- C-track step 3c⟩ The relation this pane reports is the
+    The relation this pane reports is the
     strongest MATRIX OUTPUT over the works's identifications here, not the
     strongest raw `claim_type` over its claims. Two consequences worth naming:
 
@@ -1621,10 +1621,10 @@ def _build_manuscript_works_sql(n_page_ids: int) -> str:
       half an ordering is a query module that will eventually disagree with the
       module holding the other half.
     * `di` is LEFT-joined, so a claim with no published identification ranks
-      last and the row reads `uncertain` -- matrix spec §3.2a, and the same
+      last and the row reads `uncertain` -- see the relation matrix, and the same
       answer the claim rows give.
 
-    Strongest-member is CORRECT at this grain and only at this grain (§3.1): the
+    Strongest-member is CORRECT at this grain and only at this grain: the
     row is one canonical work in ONE manuscript, which is the identification
     grain, and a manuscript that witnesses the work on any page IS a witness.
     """
@@ -1655,7 +1655,7 @@ def _build_manuscript_works_sql(n_page_ids: int) -> str:
         LIMIT ? OFFSET ?
     """
 
-# The per-work "ranked" CTE body (H1): every witness claim's display
+# The per-work "ranked" CTE body: every witness claim's display
 # evidence for `work_id`, its physical-MS unit_key (a real unit_id, or a
 # `sys:<sys_id>` singleton discriminator -- unit_id values are always
 # 64-hex-char sha256 digests so they can never collide with the "sys:"
@@ -1664,7 +1664,7 @@ def _build_manuscript_works_sql(n_page_ids: int) -> str:
 # member-sys_ids follow-up query below, so the two queries can never drift
 # out of sync with each other.
 #
-# 136-21: `manuscript_display` is LEFT-joined here (mirroring `_FINDINGS_FROM`)
+# `manuscript_display` is LEFT-joined here (mirroring `_FINDINGS_FROM`)
 # so every expansion row can NAME the manuscript it points at. LEFT, not inner:
 # a carrier absent from `manuscript_display` must still appear -- flagged --
 # rather than vanishing from a list whose whole purpose is completeness. Joining
@@ -1684,14 +1684,14 @@ def _build_work_witnesses_ranked_cte_sql(
     `eligibility` DEFAULTS to `ELIGIBILITY_ALL`, which is what this CTE has
     always done: it applies no routing predicate, so a claim whose DISPLAY
     evidence is `review_only` appears on the expansion pane. That is the
-    default here rather than the D-13g rule for one reason -- switching it is a
+    default here rather than the shared rule for one reason -- switching it is a
     decision about what the pane claims, and the decision has not been made.
     The parameter exists so the divergence is explicit, tested, and one argument
     away from resolved, instead of an absent predicate nobody can see.
 
-    ⟨CHANGED 2026-08-12 -- C-track step 3d⟩ The CTE now carries each claim's
+    The CTE now carries each claim's
     IDENTIFICATION-grain matrix output (`identification_rendered_relation`), so
-    both presenters can cap the pane's rendered relation per matrix-spec §3.2.
+    both presenters can cap the pane's rendered relation per the relation matrix.
     Two joins, and the shape is deliberate: `works` by primary key, then
     `discovery_identification` on the pair its `UNIQUE (sys_id,
     canonical_work_id)` constraint already indexes.
@@ -1709,8 +1709,8 @@ def _build_work_witnesses_ranked_cte_sql(
     2.0 s. EXPLAIN confirms the identification join is an index SEARCH, not a
     scan. Re-measure if that budget ever tightens.
 
-    Measured cost of the eligibility change, so the ruling has numbers (served
-    asset, 2026-08-12): 80,718 of 222,972 CTE rows are review_only display evidence;
+    Measured cost of the eligibility change, so the decision has numbers (served
+    asset): 80,718 of 222,972 CTE rows are review_only display evidence;
     at the pane's real (work, unit) grain that is 88,337 -> 48,701, with 589 of
     613 works changing, 58 panes emptying, and 39,636 pairs reachable ONLY
     through a review_only row. Both curated Yalkut works lose ~84% of their
@@ -1750,7 +1750,7 @@ _WORK_WITNESSES_RANKED_CTE_SQL = _build_work_witnesses_ranked_cte_sql()
 
 
 # ---------------------------------------------------------------------------
-# 136-21 / PANEL-02: the anchor side of the expansion.
+# The anchor side of the expansion.
 #
 # The anchor's identity is ALL THREE OR NONE. With three independent optionals,
 # "anchor arguments were supplied" is ambiguous for the six partial
@@ -1761,17 +1761,17 @@ _WORK_WITNESSES_RANKED_CTE_SQL = _build_work_witnesses_ranked_cte_sql()
 # produce a rank.
 # ---------------------------------------------------------------------------
 
-#: ⟨CHANGED 2026-08-12 -- C-track step 3d⟩ The anchor's STORED claim type is REPLACED by
+#: The anchor's STORED claim type is REPLACED by
 #: `anchor_rendered_relation`, not joined by it: the tuple stays three wide.
 #: After this step nothing on this surface needs the anchor's STORED claim type
 #: -- the chip renders the anchor's capped matrix relation and
 #: `relations_differ` compares the two RENDERED values -- and an anchor field
 #: with no consumer is a field a renderer eventually prints, which is the exact
-#: defect step 3d exists to remove.
+#: defect this removes.
 #:
 #: The anchor arrives ALREADY capped. Its origin is the panel model's own claim
-#: row, whose `rendered_relation` step 3b capped against its identification, so
-#: capping it again here would be a second implementation of §3.2.
+#: row, whose `rendered_relation` is already capped against its identification, so
+#: capping it again here would be a second implementation of that cap.
 _ANCHOR_IDENTITY_FIELDS: Tuple[str, ...] = (
     "anchor_rendered_relation", "anchor_evidence_source", "anchor_confidence_band",
 )
@@ -1808,7 +1808,7 @@ def _resolve_displayed_band(
     anchor_evidence_source: Optional[str],
     anchor_confidence_band: Optional[str],
 ) -> Tuple[Optional[str], Optional[str], int]:
-    """DATA-01: the WEAKER of the two claims' bands -- `(evidence_source,
+    """The WEAKER of the two claims' bands -- `(evidence_source,
     confidence_band, band_rank)` of whichever side ranks weaker.
 
     `_band_rank` is the ONLY comparator (lower is stronger, so the weaker side
@@ -1826,19 +1826,19 @@ def _resolve_displayed_band(
 
 
 # ---------------------------------------------------------------------------
-# 136-21: the ONE `ranked -> unit_best -> filtered` pipeline. BOTH the row
+# The ONE `ranked -> unit_best -> filtered` pipeline. BOTH the row
 # query and the count query are built from this single fragment.
 #
 # Sharing only the raw CTE would not be enough: unit-best selection and band
-# filtering are separate SQL BELOW it, and under this plan the FILTERING stage
+# filtering are separate SQL BELOW it, and the FILTERING stage
 # itself changes shape depending on whether an anchor was supplied. A
 # separately-written count is exactly how a total drifts from the list it
 # labels, and that drift is invisible until someone counts by hand.
 # ---------------------------------------------------------------------------
 
-#: The deterministic ordering, unchanged from the pre-136-21 query: band_rank
-#: (the CARRIER's own, never the resolved one -- ordering is not part of this
-#: plan's change) plus stable secondary tie-breakers.
+#: The deterministic ordering: band_rank
+#: (the CARRIER's own, never the resolved one -- the anchor does not change
+#: the order) plus stable secondary tie-breakers.
 _WORK_EXPANSION_ORDER_BY = "band_rank ASC, sys_id ASC, page_id ASC, claim_id ASC"
 
 #: Every column the row query returns. Named explicitly so a new CTE column
@@ -1869,11 +1869,11 @@ def _build_work_expansion_pipeline(
         Filtering on the other carrier's band while displaying the weaker one
         would put a screening-band row above the disclosure line whenever the
         anchor happened to be the weak side.
-      * anchor absent -> the pre-136-21 behaviour, unchanged: the filter acts
+      * anchor absent -> the filter acts
         on the other carrier's own band.
 
     The `PARTITION BY work_id, unit_key` is behaviour-identical to the
-    pre-136-21 `PARTITION BY unit_key` on the per-work form (work_id is a
+    plain `PARTITION BY unit_key` on the per-work form (work_id is a
     constant there); naming it makes the SAME fragment correct for the
     corpus-wide probe form, where a unit_key can legitimately recur across
     works.
@@ -1962,7 +1962,7 @@ def build_work_expansion_count_sql(**pipeline_kwargs: Any) -> Tuple[str, List[An
 
 
 # ---------------------------------------------------------------------------
-# Pure, DB-free DATA-10 unit x work projection helper. Kept as the reference
+# Pure, DB-free unit x work projection helper. Kept as the reference
 # implementation of the SAME grouping/highest-band/anchor-exclusion/
 # same-unit-suppression/pagination rules the SQL projection in
 # get_work_witnesses() below implements directly in the database -- used
@@ -2005,11 +2005,11 @@ def _project_work_witnesses(
         anchor_sys_id: when given, the unit containing this sys_id
             (merged or singleton) is excluded entirely from the result.
         anchor_rendered_relation, anchor_evidence_source, anchor_confidence_band:
-            the ANCHOR side's own identity (136-21) -- ALL THREE OR NONE
+            the ANCHOR side's own identity -- ALL THREE OR NONE
             (see ``_validate_anchor_identity``). When supplied, the displayed
-            band becomes the WEAKER of the pair (DATA-01) and the
+            band becomes the WEAKER of the pair and the
             ``enabled_bands`` filter acts on THAT resolved band rather than
-            on the other carrier's; when absent, the pre-136-21 behaviour is
+            on the other carrier's; when absent, the earlier behaviour is
             unchanged.
         page, page_size: 1-indexed pagination applied AFTER filtering.
 
@@ -2023,9 +2023,9 @@ def _project_work_witnesses(
         the unit -- the surface a caller uses to retrieve suppressed
         member claims on expansion, via ``get_claims_for_page`` +
         ``witness_unit_members``; there is no ``supporting_page_ids``
-        column, G4/R5), plus the 136-21 fields: both sides' RENDERED relations
+        column), plus the anchor fields: both sides' RENDERED relations
         (``rendered_relation`` / ``anchor_rendered_relation``, each capped per
-        matrix-spec §3.2) with ``relations_differ`` over that pair, the stored
+        the relation matrix) with ``relations_differ`` over that pair, the stored
         ``claim_type`` for the carrier (internal only -- the surface allowlist
         drops it), the resolved displayed
         pair (``displayed_evidence_source`` / ``displayed_confidence_band`` /
@@ -2065,7 +2065,7 @@ def _project_work_witnesses(
         if anchor_unit_key is not None and unit_key == anchor_unit_key:
             continue  # exclude the anchor's own unit entirely
 
-        # MED (Codex R2): band_rank + sys_id alone is NOT a total order --
+        # band_rank + sys_id alone is NOT a total order --
         # a unit/sys_id can carry >=2 same-band page claims (2,829 tied
         # units observed in the cited real-corpus large work), leaving the
         # representative dependent on unspecified scan/insertion order.
@@ -2097,10 +2097,10 @@ def _project_work_witnesses(
         library_code = best_row.get("library_code") or None
         shelfmark_display = best_row.get("shelfmark_display") or None
         claim_type = best_row["claim_type"]
-        # C-track step 3d: what this row may SAY about the representative --
-        # its own stored claim type capped by its identification's matrix output
-        # (§3.2), and `uncertain` when there is no identification to cap against
-        # (§3.2a). Computed here as well as in the SQL presenter because this is
+        # What this row may SAY about the representative --
+        # its own stored claim type capped by its identification's matrix output,
+        # and `uncertain` when there is no identification to cap against.
+        # Computed here as well as in the SQL presenter because this is
         # the REFERENCE implementation the mirror test compares against; both
         # call the one matrix function rather than restating the rule.
         rendered_relation = cap_member_relation(
@@ -2124,7 +2124,7 @@ def _project_work_witnesses(
             "anchor_rendered_relation": anchor_rendered_relation,
             "anchor_evidence_source": anchor_evidence_source,
             "anchor_confidence_band": anchor_confidence_band,
-            # C-track step 3d: computed over the two RENDERED relations, not the
+            # Computed over the two RENDERED relations, not the
             # two stored claim types. The marker exists to tell the renderer
             # whether to draw the anchor's chip beside the carrier's, so it has
             # to compare the values those chips SHOW. On stored values it would
@@ -2175,10 +2175,10 @@ def _present_expansion_row(
     `review_overlay` and the measurement inputs are dropped here and dropped
     again by `surface_safe_expansion`. `band_precision` is deliberately NOT
     joined into the query: its `precision`/`ci_low`/`ci_high` columns would then
-    sit on every returned row, one careless caller away from a D-06 violation.
+    sit on every returned row, one careless caller away from a violation.
 
     `adjudication_status` is the CARRIER's own, and is passed only because the
-    serializer REFUSES to emit a bandless presentation without it (SC#1) -- that
+    serializer REFUSES to emit a bandless presentation without it -- that
     refusal is the property this call is here for. Nothing derived from it
     (`review_overlay`, `default_eligible`) leaves this function.
     """
@@ -2199,7 +2199,7 @@ def _present_expansion_row(
     library_code = row["library_code"] or None
     shelfmark_display = row["shelfmark_display"] or None
     claim_type = row["claim_type"]
-    # C-track step 3d: see the identical call in `_project_work_witnesses` --
+    # See the identical call in `_project_work_witnesses` --
     # the two producers MIRROR each other and a test compares every key, so the
     # cap is computed the same way in both, through the one matrix function.
     rendered_relation = cap_member_relation(
@@ -2210,7 +2210,7 @@ def _present_expansion_row(
         "representative_sys_id": row["sys_id"],
         "representative_page_id": row["page_id"],
         "representative_claim_id": row["claim_id"],
-        # WHERE THIS CARRIER'S MATCH IS (owner request, 2026-08-08). The row
+        # WHERE THIS CARRIER'S MATCH IS. The row
         # already ranked its representative claim; `page_id` is that claim's
         # folio, so the shelfmark link can land on the page the row is about
         # instead of on the manuscript's first page.
@@ -2260,7 +2260,7 @@ class DiscoveryService:
     """The one async read-only chokepoint over ``discovery.db``.
 
     Constructed with LAZY injected providers -- NOTHING is read from disk
-    until the first available call (F15). Safe to construct at MODULE
+    until the first available call. Safe to construct at MODULE
     import time (as ``web/discovery.py`` does) even before the sidecar
     loader has run.
     """
@@ -2275,21 +2275,21 @@ class DiscoveryService:
         self._availability_callable = availability_callable
         self._sidecar_version_provider = sidecar_version_provider
 
-        # Lazy connection state (F15) -- deliberately NOT built here.
+        # Lazy connection state -- deliberately NOT built here.
         self._conn: Optional[ThreadLocalConnection] = None
         self._last_path: Optional[str] = None
         self._last_version: Optional[str] = None
         self._conn_lock = threading.Lock()
 
-        # Browse-enrichment LRU (version-keyed, F15).
+        # Browse-enrichment LRU (version-keyed).
         self._browse_lru: "OrderedDict[tuple, Any]" = OrderedDict()
         self._browse_lru_lock = threading.Lock()
 
-        # 136-14: the `scope='band'` measurement lookup, cached per
+        # The `scope='band'` measurement lookup, cached per
         # (path, version) -- see _band_measurements().
         self._band_measurement_cache: Optional[Tuple[tuple, Dict]] = None
 
-        # 136-22 / ruling U: the launch statistics, cached per (path, version).
+        # The launch statistics, cached per (path, version).
         # The PATH is in the key on purpose and this is not hypothetical -- the
         # pre-rebuild asset, the private rebuild and the public projection ALL
         # THREE report `sidecar_version = 'discovery-v1-real'` while the two
@@ -2329,7 +2329,7 @@ class DiscoveryService:
         self._browse_sem = asyncio.Semaphore(browse_capacity)
         self._browse_capacity = browse_capacity
 
-        # The EXPORT-path bound (phase 136.2). Third budget class, same shape.
+        # The EXPORT-path bound. Third budget class, same shape.
         export_capacity = _get_positive_int_env(
             "DISCOVERY_MAX_CONCURRENT_EXPORT_QUERIES",
             _DEFAULT_MAX_CONCURRENT_EXPORT_QUERIES,
@@ -2343,7 +2343,7 @@ class DiscoveryService:
         # SAME default `run_in_executor` pool, which this repository never
         # configures and whose width is not guaranteed, so 24 browse jobs could
         # occupy or queue ahead of every worker and a heavy read could time out
-        # while its own semaphore still had capacity (round 13, finding 2).
+        # while its own semaphore still had capacity.
         # Because `max_workers` EQUALS the semaphore capacity, holding a slot
         # now guarantees a worker for that class -- and the timed-out-thread
         # case stays consistent, since the slot is held until the future
@@ -2359,7 +2359,7 @@ class DiscoveryService:
             self, _shutdown_executors, self._executors)
 
     # ------------------------------------------------------------------
-    # Lazy connection management (F15 / R8)
+    # Lazy connection management
     # ------------------------------------------------------------------
 
     def _get_conn(self) -> Optional[ThreadLocalConnection]:
@@ -2474,7 +2474,7 @@ class DiscoveryService:
 
     @staticmethod
     def _clamp_page_size(page_size: Any) -> int:
-        # M3: DISCOVERY_PAGE_SIZE_MAX can only TIGHTEN the frozen absolute
+        # DISCOVERY_PAGE_SIZE_MAX can only TIGHTEN the frozen absolute
         # ceiling, never raise it -- a misconfigured env var (0, negative,
         # or > _ABSOLUTE_PAGE_SIZE_CEILING) falls back to the ceiling itself
         # rather than being trusted as-is.
@@ -2526,7 +2526,7 @@ class DiscoveryService:
         EITHER half missing reads False: a marker written before its table, or
         a table copied without its meta row, is a partially-baked asset and
         must gate exactly like an asset with neither -- "old-asset/new-code:
-        toggle hidden" (the owning plan) depends on this being conjunctive.
+        toggle hidden" depends on this being conjunctive.
 
         Cached per `(path, version)`, mirroring `_band_measurements` /
         `_launch_stats_cache` -- and for the SAME reason those two cache that
@@ -2570,7 +2570,7 @@ class DiscoveryService:
     def get_band_precision(
         self, evidence_source: Optional[str], confidence_band: Optional[str]
     ) -> Optional[Dict[str, Any]]:
-        """BAND-02: the matching ``scope='band'`` ``band_precision`` row, or
+        """The matching ``scope='band'`` ``band_precision`` row, or
         None when absent/unavailable (never raises -- mirrors ``get_version``
         exactly).
 
@@ -2629,13 +2629,13 @@ class DiscoveryService:
             return None
 
     def get_band_claim_counts(self) -> Dict[Tuple[str, str], int]:
-        """Codex #9/#B1: the version-aware, SHIPPED, DISPLAY-DEDUPLICATED
+        """The version-aware, SHIPPED, DISPLAY-DEDUPLICATED
         per-(evidence_source, confidence_band) CLAIM-count population --
         each ``discovery_claim`` counted ONCE via its single
         ``display_evidence_id`` (per the build frame spec kept in the private
         repository), NOT raw ``discovery_evidence`` rows (a claim owning >1 evidence row, e.g.
         the witness + shared_text collision, must not inflate the count).
-        ``{}`` on unavailable/error (never raises). This is the BAND-05
+        ``{}`` on unavailable/error (never raises). This is the
         "population" source -- reflects whatever sidecar asset is currently
         loaded (v1 pre-bake, v2 post-deploy), never ``band_precision.
         denominator`` (the graded-sample size, a different number)."""
@@ -2666,11 +2666,11 @@ class DiscoveryService:
         self, page_id: str, page: int = 1, page_size: Optional[int] = None,
         include_review: bool = False,
     ) -> List[Dict[str, Any]]:
-        """PANEL-01/02: the manuscript's banded claims on this page, each at
+        """The manuscript's banded claims on this page, each at
         its display_evidence_id-selected band.
 
         Defaults to the DEFAULT-SURFACE population, which is NOT "shipped
-        only" -- see ``_CLAIMS_DEFAULT_ROUTING_CLAUSE`` and D-13g. Review-only
+        only" -- see ``_CLAIMS_DEFAULT_ROUTING_CLAUSE`` and the eligibility rule. Review-only
         rows still PERSIST in the sidecar (queryable) -- they are only hidden
         from this default read surface, never deleted
         (docs/specs/discovery-sidecar-schema-v1.md SS7); ``include_review=True``
@@ -2690,7 +2690,7 @@ class DiscoveryService:
         return rows
 
     # ------------------------------------------------------------------
-    # 136-14 Task 1: the panel's ONE query.
+    # The panel's ONE query.
     # ------------------------------------------------------------------
 
     def _query_claims_for_page(
@@ -2704,7 +2704,7 @@ class DiscoveryService:
         ``COUNT(*) OVER ()`` is what makes the total free: SQLite evaluates a
         window function over the whole result set BEFORE ``LIMIT``, so the
         panel gets its "N identifications" header without a second query and
-        without a per-row follow-up (T-136-14-03).
+        without a per-row follow-up.
 
         The identification join is a LEFT join deliberately. Its eligibility
         rule (`shipped` OR `human_confirmed`) matches this query's own default
@@ -2722,7 +2722,7 @@ class DiscoveryService:
         row the surface must annotate. And it is more portable: that column is
         not yet in the schema contract's authorized column list (a dated
         amendment is owed), so a contract-shaped artifact may not carry it at
-        all. Three closed values: ``shipped``, ``human_confirmed`` (D-13g's
+        all. Three closed values: ``shipped``, ``human_confirmed`` (the eligibility rule's
         restore) and ``review_opt_in`` (present only because the caller passed
         ``include_review``).
 
@@ -2732,7 +2732,7 @@ class DiscoveryService:
         into `unavailable`. Swallowing it here produced a real false zero --
         against a PRE-REBUILD asset (no ``discovery_identification`` table) the
         enveloped call reported `ok` with a total of 0, i.e. exactly the
-        "this manuscript has nothing" reading D-13 exists to prevent, on a
+        "this manuscript has nothing" reading the envelope exists to prevent, on a
         surface whose rule is to hide itself on a zero.
 
         The identity join is on ``display_work_id``, NEVER ``canonical_work_id``:
@@ -2818,7 +2818,7 @@ class DiscoveryService:
         Read ONCE per version rather than joined into the page query on
         purpose: `band_precision` carries `precision`/`ci_low`/`ci_high`, and a
         join would put those columns on every raw row the service returns --
-        one careless caller away from a D-06 violation. Here they exist only
+        one careless caller away from a violation. Here they exist only
         inside this module, are consumed by `serialize_banded_claim`, and are
         dropped by `surface_safe_claim` before anything leaves.
         """
@@ -2881,21 +2881,17 @@ class DiscoveryService:
             "title_missing": not bool(title),
             "author": row.get("display_author") if display_title else row.get("author"),
             "genre": row.get("display_genre") if display_title else row.get("genre"),
-            # C-track step 3b, narrowed by 3d: what this row may SAY, as against
+            # What this row may SAY, as against
             # the stored `claim_type` the build recorded. ONE field, because every
-            # display read -- chip, headline, filter code, D-08a's percentage
+            # display read -- chip, headline, filter code, the percentage
             # gate -- goes through it.
             #
-            # Step 3b also emitted the stored value as `relation_kind`, for one
-            # consumer: `_anchor_identity` turned it into the expansion query's
-            # `anchor_claim_type`. Step 3d retired that consumer (the anchor now
-            # travels already capped) and dropped the field from
-            # `SURFACE_CLAIM_FIELDS`, but left this line building it -- a value
-            # the projection then silently discarded. Removed: a producer writing
-            # a field nothing consumes is the same hazard as an allowlist
+            # The stored value is not emitted as `relation_kind`: the anchor now
+            # travels already capped, so nothing consumes it, and a producer
+            # writing a field nothing consumes is the same hazard as an allowlist
             # carrying one, one layer earlier.
             #
-            # Capped per matrix-spec §3.2 -- a page-level row never out-asserts
+            # Capped by the relation matrix -- a page-level row never out-asserts
             # the identification it belongs to.
             "rendered_relation": cap_member_relation(
                 row.get("claim_type"), row.get("identification_rendered_relation")),
@@ -2909,7 +2905,7 @@ class DiscoveryService:
         self, page_id: str, page: int = 1, page_size: Optional[int] = None,
         include_review: bool = False, lang: str = "en",
     ) -> Dict[str, Any]:
-        """The SYNC enveloped shape of `get_claims_for_page` (D-13).
+        """The SYNC enveloped shape of `get_claims_for_page`.
 
         Two shapes, ONE implementation. This sync callable exists because the
         panel crosses into `run.io_bound` with an explicit client, and an async
@@ -2918,7 +2914,7 @@ class DiscoveryService:
         the loop. Both go through this method -- never two query paths.
 
         A failed query returns `unavailable`, never `ok` with an empty list: an
-        outage that renders as a genuine zero is the exact defect D-13 exists to
+        outage that renders as a genuine zero is the exact defect the envelope exists to
         prevent (the panel hides itself on a SUCCESSFUL zero).
         """
         if not self.is_available():
@@ -2938,14 +2934,14 @@ class DiscoveryService:
         )
 
     # ------------------------------------------------------------------
-    # 136-14 Task 2: manuscript scope that NAMES the works (D-13h).
+    # Manuscript scope that NAMES the works.
     # ------------------------------------------------------------------
 
     def get_manuscript_works_enveloped(
         self, page_ids: Iterable[str], page: int = 1, page_size: Optional[int] = None,
         lang: str = "en",
     ) -> Dict[str, Any]:
-        """"Elsewhere in this manuscript", as NAMED works (D-13h).
+        """"Elsewhere in this manuscript", as NAMED works.
 
         One row per DISTINCT canonical work identified anywhere in the given
         page set, each carrying its page count, its strongest band rank, its
@@ -2965,7 +2961,7 @@ class DiscoveryService:
 
         `page_ids` empty is reported as `page_scope_resolved=False` rather than
         as an ordinary zero, so a manuscript whose pages could not be resolved
-        never renders as "no identifications" (T-136-14-11).
+        never renders as "no identifications".
         """
         page_id_list = [p for p in (page_ids or []) if p]
         if not self.is_available():
@@ -3002,7 +2998,7 @@ class DiscoveryService:
                 "title_missing": not bool(title),
                 "gated": not bool(row.get("any_main_pool")),
                 "main_pool": bool(row.get("any_main_pool")),
-                # C-track step 3c: the rank comes back from SQL, the vocabulary
+                # The rank comes back from SQL, the vocabulary
                 # from the matrix module. The pane never sees a rank.
                 "rendered_relation": relation_from_rank(row.get("_relation_rank")),
             }))
@@ -3010,21 +3006,21 @@ class DiscoveryService:
                              meta={"page_scope_resolved": True, "lang": lang})
 
     # ------------------------------------------------------------------
-    # 136-14 Task 2: the related-page count (D-11a) and its rows (D-11).
+    # The related-page count and its rows.
     # ------------------------------------------------------------------
 
     def get_related_page_count_enveloped(
         self, page_id: str, include_review: bool = False,
     ) -> Dict[str, Any]:
         """The header figure: DISTINCT opposite pages for this anchor,
-        deduplicated (D-11a).
+        deduplicated.
 
         NOT evidence rows and NOT directed pairs -- the three populations are
         genuinely different (40,968 shipped shared-text evidence rows / 37,397
         directed page pairs / 30,539 unordered), and an earlier published
         figure conflated them. Returns the count with NO rows: the panel shows
         the header and count by default and fetches the rows only behind the
-        toggle (D-11).
+        toggle.
         """
         if not self.is_available():
             return unavailable_envelope(meta={"reason": "sidecar_not_serving"})
@@ -3134,8 +3130,8 @@ class DiscoveryService:
             surface_safe_related_page({
                 **row,
                 "page_number": _page_number_from_page_id(row.get("related_page_id")),
-                # THE VOLUME THAT FOLIO NUMBER BELONGS TO (owner request,
-                # 2026-08-08). This row already linked with `&page=<n>` and NO
+                # THE VOLUME THAT FOLIO NUMBER BELONGS TO.
+                # This row already linked with `&page=<n>` and NO
                 # volume, which for a multi-volume manuscript is not an
                 # approximate address but a different page in each volume --
                 # `/browse` resolves a bare `page` against whichever volume it
@@ -3160,7 +3156,7 @@ class DiscoveryService:
                              meta={"unit": "distinct_opposite_pages"})
 
     # ------------------------------------------------------------------
-    # 136-14 Task 3: the corpus-wide findings query and its facet cascade.
+    # The corpus-wide findings query and its facet cascade.
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -3268,7 +3264,7 @@ class DiscoveryService:
         """The corpus-wide findings query, in whichever of the three offered
         units the reader selected.
 
-        The default result set is the MAIN POOL with ruling F's catalogue-
+        The default result set is the MAIN POOL with the catalogue-
         divergent rows EXCLUDED, and the envelope's meta says so on both counts
         (`bucket`, `divergence`) -- the surface narrows the corpus view
         visibly, never silently.
@@ -3354,8 +3350,8 @@ class DiscoveryService:
             logger.error("DiscoveryService.get_findings error (unit=%s): %s", unit, e)
             return unavailable_envelope(meta={"reason": "query_failed"})
 
-        # WHERE THE MATCH ACTUALLY IS, on the leaf unit only (owner report,
-        # 2026-08-08). Resolved for the rows THIS PAGE returned and no others --
+        # WHERE THE MATCH ACTUALLY IS, on the leaf unit only.
+        # Resolved for the rows THIS PAGE returned and no others --
         # after `LIMIT`, so the cost is bounded by the page size and not by the
         # filtered set, which can be tens of thousands of rows.
         #
@@ -3391,7 +3387,7 @@ class DiscoveryService:
                 "main_pool": bool(row.get("main_pool")),
                 "novelty_offered": novelty_offered,
                 "novelty_status": row.get("novelty_status") if novelty_offered else None,
-                # Ruling F's marker, on EVERY unit -- deliberately NOT gated on
+                # The marker, on EVERY unit -- deliberately NOT gated on
                 # `novelty_offered`. That flag answers "does a single novelty
                 # verdict mean anything on this row", which is false for a work
                 # row; whether the row disagrees with a catalogue is a
@@ -3416,7 +3412,7 @@ class DiscoveryService:
             #: stored machine vocabulary in a reader-facing envelope), and the
             #: only question a surface asks of it is this yes/no. `meta`
             #: `['divergence']` above can no longer answer it: the page pins that
-            #: axis to `shown` unconditionally now and expresses ruling F's rows
+            #: axis to `shown` unconditionally now and expresses the catalogue-divergent rows
             #: through `novelty` instead, so it would report "included" on every
             #: render regardless of what the reader chose.
             "divergent_included": (
@@ -3452,7 +3448,7 @@ class DiscoveryService:
         swap (the pre-rebuild asset, the private rebuild and the public
         projection all three report `discovery-v1-real` locally)". An export
         that compared only the version would therefore accept exactly the swap
-        it was written to detect (Codex review round 3, finding 5) -- so it
+        it was written to detect -- so it
         compares the PAIR, which is the same key `_band_measurements` and
         `_launch_stats_cache` already use for the same reason.
         """
@@ -3508,8 +3504,8 @@ class DiscoveryService:
             # size. The reported total is deliberately NOT used as a stopping
             # condition.
             #
-            # It was, and that was a false-complete generator (Codex review,
-            # finding B): an under-reported total whose value happened to land
+            # It was, and that was a false-complete generator:
+            # an under-reported total whose value happened to land
             # on a full-page boundary stopped the loop early AND then satisfied
             # `len(items) == total`, so the workbook declared itself complete
             # having never asked whether more rows existed. Stopping on EOF
@@ -3527,8 +3523,8 @@ class DiscoveryService:
             #: approximate, `total` is a CEILING the counter stopped at,
             #: not a measurement -- deriving the guard from it stops the
             #: walk a few pages past the cap and returns an `ok` envelope
-            #: for a file the reader asked to be whole (Codex review of
-            #: PR #322, P1). The stopping condition above already drops
+            #: for a file the reader asked to be whole (an earlier
+            #: review). The stopping condition above already drops
             #: it for exactly this reason; the guard was left behind,
             #: which made this code contradict its own comment. Falls
             #: back to the flat no-total ceiling, which is still a
@@ -3561,14 +3557,14 @@ class DiscoveryService:
     ) -> Dict[str, Any]:
         """EVERY row matching the filters, plus its excerpt, in ONE envelope.
 
-        EXPORT-01's "one data path, not two": this walks `get_findings_enveloped`
+        The export's "one data path, not two": this walks `get_findings_enveloped`
         page by page rather than issuing its own SQL. The export therefore cannot
         return a row the page would not, cannot order them differently, and
         cannot acquire a column the surface projection withholds -- because it
         is reading through the same method, the same projection and the same
         predicate the reader is looking at.
 
-        UNCAPPED IN ROWS by owner decision (2026-08-20), and bounded everywhere
+        UNCAPPED IN ROWS by design, and bounded everywhere
         else instead: one export slot for the whole walk (see `_SLOT_EXPORT`),
         one timeout for the whole build, and a chunked excerpt read rather than
         one query per row.
@@ -3591,7 +3587,7 @@ class DiscoveryService:
         # supports re-pointing and the service reconnects whenever the path or
         # version changes, so a deploy landing mid-export could hand the second
         # half of the walk a different artifact from the first. Recorded before
-        # the walk and re-checked after (Codex review, finding A).
+        # the walk and re-checked after.
         identity_before = self._export_artifact_identity()
         filters = dict(
             bucket=bucket, novelty=novelty, divergence=divergence,
@@ -3608,7 +3604,7 @@ class DiscoveryService:
         # relation. On the PAGE that is complete, because the row carries an
         # EXPANDER. A spreadsheet has none, so the file was a title and two
         # counts -- of no use, with no manuscript id and no text, since
-        # nothing expands (owner report, 2026-08-21).
+        # nothing expands.
         #
         # The expander's own contract is that "the children come from the same
         # read at the leaf grain with this key pinned". So the export walks the
@@ -3663,7 +3659,7 @@ class DiscoveryService:
             # the About sheet is not enough for an endpoint whose contract
             # is the whole filtered set: a reader who does not open that
             # sheet cannot tell a truncated download from a small one
-            # (Codex review of PR #323). The GROUP walk's guard is NOT
+            # The GROUP walk's guard is NOT
             # this -- there every leaf is present and only the ordering is
             # uncertified, which is a presentation degradation and stays
             # disclosed rather than fatal.
@@ -3717,7 +3713,7 @@ class DiscoveryService:
         # sidecar and `is_available()` will happily reconnect to a newly loaded
         # artifact, so checking only before it left a window where old finding
         # rows could be married to new excerpt text and stamped with the new
-        # version (Codex review round 2, finding 5).
+        # version.
         if self._export_artifact_identity() != identity_before:
             logger.error(
                 "DiscoveryService export walk saw the sidecar artifact change "
@@ -3759,8 +3755,8 @@ class DiscoveryService:
             #: walk cannot be checked against a number that was never a count,
             #: and claiming completeness there would be the assertion this key
             #: exists to avoid making.
-            #: ORDER MATTERS, and it was wrong first time round (Codex
-            #: review round 2, finding 3). A tripped guard means the walk was
+            #: ORDER MATTERS, and it was once wrong.
+            #: A tripped guard means the walk was
             #: KNOWINGLY cut short, which is a harder fact than "the total was
             #: a cap so completeness is unverifiable" -- so `False` outranks
             #: `None`. With the cap branch first, a guard-tripped export
@@ -3786,7 +3782,7 @@ class DiscoveryService:
         # (`_walk_nodes`) is RECURSIVE, so a nested mapping IS inspected against
         # `FORBIDDEN_SURFACE_FIELDS` -- an earlier draft attached the excerpt
         # afterwards on the stated belief that it could not be, which was simply
-        # false (Codex review, finding D). Attaching first costs nothing and
+        # false. Attaching first costs nothing and
         # buys the nested rows the same check every flat row gets, on top of the
         # `surface_safe_excerpt` projection they already carry.
         #
@@ -3826,7 +3822,7 @@ class DiscoveryService:
         the default result set excludes, and every number beside every option
         would overstate what selecting it returns.
 
-        `unit` IS PART OF THE COUNT (§3.6), not only of the row query. The
+        `unit` IS PART OF THE COUNT, not only of the row query. The
         counts were fixed at the identification grain while the result set
         honoured the reader's `unit`, so on "one row per manuscript" or "one row
         per work" a domain reading `(7,000)` sat beside a result bar reporting a
@@ -3857,8 +3853,8 @@ class DiscoveryService:
             divergence=divergence,
             domain=None if level == "domain" else domain,
             author=author if level == "work" else None,
-            # THE SUPPRESSION REACHES THE FACET COUNTS TOO (owner ruling,
-            # 2026-08-06: the counts follow the hide list). Threading it here is
+            # THE SUPPRESSION REACHES THE FACET COUNTS TOO:
+            # the counts follow the hide list. Threading it here is
             # not optional for the same reason `divergence` is not: a cascade
             # built without it would count rows the result set beside it does not
             # show, and `_node_text`'s promise is that a number beside an option
@@ -3972,7 +3968,7 @@ class DiscoveryService:
             "DISCOVERY_QUERY_TIMEOUT_FINDINGS", _DEFAULT_QUERY_TIMEOUT_FINDINGS)
 
     # ------------------------------------------------------------------
-    # Ruling U (plan 136-22): the launch statistics, read from the ARTIFACT.
+    # The launch statistics, read from the ARTIFACT.
     # ------------------------------------------------------------------
 
     def _query_launch_contribution(self, conn, *, main_pool_only: bool):
@@ -4011,9 +4007,9 @@ class DiscoveryService:
         }
 
     def get_launch_stats_enveloped(self) -> Dict[str, Any]:
-        """Ruling U's launch statistics, computed from the LOADED artifact.
+        """The launch statistics, computed from the LOADED artifact.
 
-        `items` is one row per contribution shade in the frozen ruling order,
+        `items` is one row per contribution shade in the frozen order,
         each carrying its identification count and its distinct-manuscript
         count; `total` is their sum; `meta` carries the basis, the provenance
         and the context figures. See the module docstring for every basis in SQL
@@ -4032,19 +4028,18 @@ class DiscoveryService:
         unfiltered partner of `main_pool_total`, and is NOT
         `main_pool_manuscript_count`, which is shade filtered. Substituting one
         for the other, summing them, or pairing a figure from one basis with a
-        figure from the other reproduces exactly the mixed-basis defect ruling U
-        was issued over.
+        figure from the other reproduces exactly the mixed-basis defect.
 
         `meta['more_pool_total']` is the SECOND pool's size -- `COUNT(*) WHERE
-        main_pool = 0`, no shade predicate -- added on the owner's 2026-08-05
-        ruling that the pool's size may be shown. It is a SIZE and never a
+        main_pool = 0`, no shade predicate -- added so
+        the pool's size may be shown. It is a SIZE and never a
         quality figure: the prohibition on the second pool's assessment ever
         becoming a percentage, a score or an interval is untouched, and so is
-        ruling T's rule that the bucket CONTROL carries no count.
+        the rule that the bucket CONTROL carries no count.
 
         `meta['identification_total']`, `meta['work_total']` and
         `meta['corpus_manuscript_count']` are the headline's three
-        UNCONDITIONAL figures (owner ruling, 2026-08-05): `COUNT(*)`,
+        UNCONDITIONAL figures: `COUNT(*)`,
         `COUNT(DISTINCT display_work_id)` and `COUNT(DISTINCT sys_id)` over the
         identification table, no `main_pool` predicate and no `novelty_status`
         predicate on any of them. Because they share ONE basis they may be read
@@ -4094,18 +4089,18 @@ class DiscoveryService:
             ).fetchone()
             main_pool_total = int(unconditional["identifications"])
             main_pool_total_manuscripts = int(unconditional["manuscripts"])
-            # The SECOND pool's size (owner ruling, 2026-08-05). Its own
+            # The SECOND pool's size. Its own
             # statement on its own stated basis -- `main_pool = 0`, no shade
             # predicate -- rather than a subtraction from a corpus total: a
             # figure derived by arithmetic over two other figures is exactly the
-            # mixed-basis shape ruling U was issued over, and it would be wrong
+            # mixed-basis shape, and it would be wrong
             # the moment either operand's basis moved.
             more_pool_total = int(conn.execute(
                 "SELECT COUNT(*) AS n FROM discovery_identification "
                 "WHERE main_pool = 0"
             ).fetchone()["n"])
-            # THE ALL-IN-ALL figure the headline ledes with (owner ruling,
-            # 2026-08-05). Its own COUNT(*), not `main_pool_total +
+            # THE ALL-IN-ALL figure the headline ledes with.
+            # Its own COUNT(*), not `main_pool_total +
             # more_pool_total`: the identity holds only while `main_pool`
             # partitions the table, and a figure assembled by adding two
             # separately-derived numbers goes wrong the first time either
@@ -4175,12 +4170,12 @@ class DiscoveryService:
         self, page_id: str, page: int = 1, page_size: Optional[int] = None,
         include_review: bool = False,
     ) -> List[Dict[str, Any]]:
-        """PANEL-02: shared_text alignments touching this page, from EITHER
+        """Shared_text alignments touching this page, from EITHER
         side (a_page_id or other_page_id) -- both columns are indexed.
 
-        L1 fix: review_only rows (e.g. the family-router
+        review_only rows (e.g. the family-router
         tafsir_targum/with_arabic co-citation collections) are excluded unless
-        ``include_review=True``. Since Codex finding 3 the default is D-13g
+        ``include_review=True``. The default is the shared eligibility rule
         eligibility (shipped OR human-confirmed) rather than shipped-only, so
         this query agrees with the claims query and with
         `discovery_identification.eligibility_basis`. Measured no-op on the
@@ -4221,7 +4216,7 @@ class DiscoveryService:
     def get_evidence(
         self, claim_id: str, page: int = 1, page_size: Optional[int] = None
     ) -> List[Dict[str, Any]]:
-        """PANEL-03: every evidence row for a claim (offsets + text_layer +
+        """Every evidence row for a claim (offsets + text_layer +
         per-side snapshot hash), for on-demand expansion."""
         if not self.is_available():
             return []
@@ -4324,10 +4319,10 @@ class DiscoveryService:
         `_query_excerpt_for_identification`, which reads exactly one.
 
         BATCHED for the reason `_first_match_pages` documents, only sharper:
-        the findings export is uncapped in rows by owner decision, so over the
+        the findings export is uncapped in rows by design, so over the
         main pool a per-row read is 9,523 serialized SQLite round trips inside
         ONE request on a server with a SINGLE uvicorn worker. This is the same
-        shape the citation-range P1 fix landed on -- a correlated `EXISTS`
+        shape the citation-range fix landed on -- a correlated `EXISTS`
         rewritten as an uncorrelated `IN (SELECT ...)`, 10,478 ms -> 97 ms
         measured on production (`4f6e31f4`).
 
@@ -4350,7 +4345,7 @@ class DiscoveryService:
         # these identifications has an excerpt", and the caller would build a
         # workbook whose text columns are silently empty for every row -- a
         # short file in the one dimension the About sheet does not count
-        # (Codex review, finding C). The `{}`-on-everything contract lives in
+        #. The `{}`-on-everything contract lives in
         # `get_excerpts_for_identifications`, which is not what the export uses.
         if not self.is_available():
             raise DiscoveryUnavailable("sidecar not serving")
@@ -4413,8 +4408,8 @@ class DiscoveryService:
         failure path, including "no such table" on an older asset -- never
         raises. Prefer `get_excerpt_enveloped`/`get_excerpt_enveloped_async`
         on any surface that must tell an outage apart from a genuine "no
-        excerpt for this identification" (D-13); this shape exists for parity
-        with the other PANEL-03-adjacent reads and is not itself
+        excerpt for this identification"; this shape exists for parity
+        with the other adjacent reads and is not itself
         surface-facing.
         """
         try:
@@ -4429,7 +4424,7 @@ class DiscoveryService:
             return []
 
     def get_excerpt_enveloped(self, identification_id: str) -> Dict[str, Any]:
-        """The text-vs-text excerpt in the CLOSED four-key envelope (D-13):
+        """The text-vs-text excerpt in the CLOSED four-key envelope:
         `{status, items, total, meta}` -- mirrors `get_work_expansion_enveloped`
         exactly.
 
@@ -4467,7 +4462,7 @@ class DiscoveryService:
         anchor_confidence_band: Optional[str] = None,
         lang: str = "en",
     ) -> List[Dict[str, Any]]:
-        """DATA-10 unit x work projection: witnesses of ``work_id``, one row
+        """Unit x work projection: witnesses of ``work_id``, one row
         per physical-MS witness_unit at its highest member band, the
         enabled-band filter applied on the DISPLAYED band BEFORE pagination,
         the anchor's own unit excluded, same-unit members suppressed.
@@ -4480,12 +4475,12 @@ class DiscoveryService:
         ENVELOPED shape maps that raise to a named outage instead of an
         ok-with-zero.
 
-        136-21 additions, all opt-in through the anchor triple:
+        Anchor additions, all opt-in through the anchor triple:
           * ``anchor_rendered_relation`` / ``anchor_evidence_source`` /
             ``anchor_confidence_band`` -- ALL THREE OR NONE. Every existing call
             site keeps working unchanged (all three default to None).
           * every row carries both sides' RENDERED relation (capped per
-            matrix-spec §3.2), ``relations_differ`` computed over that pair,
+            the relation matrix), ``relations_differ`` computed over that pair,
             the RESOLVED weaker ``displayed_*`` pair with its ``band_label``,
             and the carrier's ``library_code`` / ``shelfmark_display`` /
             ``display_missing``.
@@ -4496,14 +4491,14 @@ class DiscoveryService:
         sees -- rather than on the other carrier's. When it is absent, filtering
         is exactly as before. See ``_build_work_expansion_pipeline``.
 
-        H1 (unchanged): the grouping / highest-member-band selection / anchor
+        The grouping / highest-member-band selection / anchor
         exclusion / band filtering / deterministic ordering ALL run IN SQL, so
         ``LIMIT``/``OFFSET`` paginate over UNITS post-grouping, never over a
         pre-grouping raw-claim cap. ``_project_work_witnesses`` remains the
         pure-Python reference implementation of these SAME rules.
         """
         # Validated OUTSIDE the try: a partial anchor set is a caller bug, and
-        # swallowing it into `[]` is precisely the silence this plan removes.
+        # swallowing it into `[]` is precisely the silence this check removes.
         _validate_anchor_identity(
             anchor_rendered_relation, anchor_evidence_source, anchor_confidence_band)
         try:
@@ -4636,12 +4631,12 @@ class DiscoveryService:
         anchor_confidence_band: Optional[str] = None,
         lang: str = "en",
     ) -> Dict[str, Any]:
-        """PANEL-02's expansion in the CLOSED four-key envelope (D-13):
+        """The expansion in the CLOSED four-key envelope:
         `{status, items, total, meta}`.
 
         A failed query returns `unavailable` with a named reason, NEVER `ok`
         with zero items -- an outage that renders as "no other manuscript
-        carries this work" is the exact false-zero class 136-14 found on a real
+        carries this work" is the exact false-zero class found on a real
         asset.
 
         `total` is the COUNT QUERY's exact result, never `len(items)`: a bounded
@@ -4703,7 +4698,7 @@ class DiscoveryService:
     #   browse -- everything else, which is the per-page connections-panel path.
     #             `DISCOVERY_MAX_CONCURRENT_BROWSE_QUERIES`, default 24.
     #
-    # Until code review round 12 the browse path took NO slot: `heavy` defaults
+    # The browse path used to take NO slot: `heavy` defaults
     # to False and no browse caller passed it, so "bounded concurrency" was a
     # documented property the code did not have. The consequence was not merely
     # cosmetic -- `run_in_executor` threads are NOT cancellable, so a timed-out
@@ -4808,7 +4803,7 @@ class DiscoveryService:
         # EVERY crossing takes a slot; only WHICH budget depends on `heavy`.
         # There is no third branch and no `bounded=False` escape, deliberately:
         # an opt-in bound is a bound whose next caller forgets it, which is
-        # exactly how the browse path came to have none (round 12, finding 4).
+        # exactly how the browse path came to have none.
         # `slot` NAMES a budget explicitly; `heavy` keeps its original
         # two-way meaning for every existing caller. Still no unbounded
         # branch and still no `bounded=False` escape -- a third CLASS is not
@@ -4822,7 +4817,7 @@ class DiscoveryService:
             # This class's OWN executor, never the shared default one. Two
             # budgets over one pool are two names for one budget: browse work
             # could occupy or queue ahead of every worker and starve a heavy
-            # read that still held capacity (round 13, finding 2).
+            # read that still held capacity.
             fut = loop.run_in_executor(self._executor_for(kind), sync_fn, *args)
             if _release is not None:
                 # Ownership of the release callable transfers to the
@@ -4857,14 +4852,14 @@ class DiscoveryService:
         return _get_positive_float_env("DISCOVERY_QUERY_TIMEOUT_WORK", _DEFAULT_QUERY_TIMEOUT_WORK)
 
     # ------------------------------------------------------------------
-    # Browse-enrichment version-keyed LRU (F15) -- wraps the cheap,
+    # Browse-enrichment version-keyed LRU -- wraps the cheap,
     # non-heavy per-page reads (get_claims_for_page / get_pages_related_to_page).
     # ------------------------------------------------------------------
 
     async def _browse_cached_call(self, cache_name: str, sync_fn: Callable, args: tuple):
         max_entries = _get_int_env("DISCOVERY_BROWSE_LRU_MAX_ENTRIES", _DEFAULT_BROWSE_LRU_MAX_ENTRIES)
         if max_entries <= 0:
-            # M3: a non-positive size means "disable caching" (bounded to
+            # A non-positive size means "disable caching" (bounded to
             # zero), NEVER "unbounded" -- also proactively clears any
             # entries cached under a previously-valid size so a live env
             # flip to <=0 frees memory immediately rather than merely
@@ -4939,7 +4934,7 @@ class DiscoveryService:
             # A distinct cache_name (rather than appending include_review to
             # the sync call's positional args) keeps the DEFAULT call shape
             # unchanged -- callers/tests that monkeypatch get_claims_for_page
-            # with a 3-positional-arg fake keep working (L1).
+            # with a 3-positional-arg fake keep working.
             return await self._browse_cached_call(
                 "claims_for_page_include_review",
                 lambda p, pg, ps: self.get_claims_for_page(p, pg, ps, include_review=True),
@@ -4964,7 +4959,7 @@ class DiscoveryService:
         )
 
     # ------------------------------------------------------------------
-    # 136-14: the enveloped async shapes. ONE exception->status mapping,
+    # The enveloped async shapes. ONE exception->status mapping,
     # shared by every enveloped read, so the four states cannot be
     # classified differently on two surfaces.
     # ------------------------------------------------------------------
@@ -4978,14 +4973,14 @@ class DiscoveryService:
         modes into the closed status vocabulary.
 
         The three outage statuses come from three genuinely different places
-        and must stay distinguishable (T-136-01): the availability predicate
+        and must stay distinguishable: the availability predicate
         returning False is `unavailable` (handled inside the sync callable),
         `DiscoveryUnavailable` from the timeout path is `timeout`, and the
         bounded-concurrency rejection is `busy`.
 
         `busy` is reachable on EVERY read, `cache_name` ones included: the
         cached path still dispatches through `_run_off_loop` on a MISS, and
-        `_run_off_loop` now takes a slot unconditionally. Before round 12 the
+        `_run_off_loop` now takes a slot unconditionally. Before, the
         `heavy` flag was the only thing that took one, so `busy` was a status
         this branch could classify but no browse read could ever produce.
 
@@ -5098,7 +5093,7 @@ class DiscoveryService:
         )
 
     async def get_launch_stats_enveloped_async(self) -> Dict[str, Any]:
-        """The async shape of `get_launch_stats_enveloped` (ruling U).
+        """The async shape of `get_launch_stats_enveloped`.
 
         Deliberately passes NO `cache_name`, and passes `_findings_timeout()`
         EXPLICITLY. Both matter, and both read like free optimisations foregone:
@@ -5194,7 +5189,7 @@ class DiscoveryService:
 
         `web/discovery.py` has one blocking read that is NOT a sidecar query --
         the browse-map page-ID accessor the manuscript scope is served by
-        (D-09) -- and it must run under the SAME rules as every sidecar read:
+        -- and it must run under the SAME rules as every sidecar read:
         `run_in_executor` + `asyncio.wait` (never `wait_for`, because executor
         threads are not cancellable), under the browse budget. Exposed here
         rather than duplicated there, so there is one implementation of the

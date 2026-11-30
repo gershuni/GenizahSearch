@@ -1,4 +1,4 @@
-"""The Responsa word compiler (shared/responsa_match.py), unit by unit: plan §8 gate 2.
+"""The Responsa word compiler (shared/responsa_match.py), unit by unit.
 
 Every expectation is written by hand. Each pattern is run on both regex runtimes the app
 uses: stdlib ``re`` (the production workers) and the ``regex`` module (the desktop and the
@@ -80,15 +80,15 @@ def test_a_bare_star_is_refused(query):
 
 @pytest.mark.parametrize('query', ['כ*נים', 'כ*נים*', 'כ*ה*נ*ים*', '(כ*ן/לוי)', 'א(ב/ג)*ד', '#כ*נים',
                                    '-כ*נים', '%כ*ן'])
-def test_the_shapes_phase_1_refused_are_searched(query):
-    # Phase 3 lifted Phase 1's refusals for a star inside a word or at its end (plan §7).
+def test_the_shapes_once_refused_are_searched(query):
+    # A star inside a word or at its end is searched, not refused.
     _compiled(query)
 
 
 @pytest.mark.parametrize('query', ['*כ*נים', '*כ*ה*נ*ים*', '(*נים/לוי)'])
 def test_a_leading_star_is_searched_with_another_star_too(query):
-    # Phase 3's second PR lifted the last of Phase 1's refusals: only a word of stars alone
-    # is refused (decision 4).
+    # Only a word of stars alone
+    # is refused.
     _compiled(query)
 
 
@@ -99,7 +99,7 @@ def test_the_refusal_covers_line_groups():
 
 
 def test_both_end_stars_are_searched_as_typed_not_as_hash_both_sides():
-    # Phase 1 rewrote *X* as #X#; a true star is searched as typed (§8; the dedicated test
+    # *X* is searched as typed, not rewritten as #X# (the dedicated test
     # is in tests/test_responsa_stars.py).
     c = _compiled('*כהנ*')
     assert c.warning is None
@@ -128,7 +128,7 @@ def test_hash_applies_to_every_word_of_an_or_group():
 @pytest.mark.parametrize('runtime', RUNTIMES)
 def test_a_short_form_that_prefixes_a_longer_one_is_matched(runtime):
     # #כהנ#: כהני (suffix י) begins כהנים (suffix ים). One prefix tree for both
-    # lengths would end כהני only where no form goes on (Codex 6.1).
+    # lengths would end כהני only where no form goes on.
     assert accepted('#כהנ#', 'שם כהני העם', runtime) == 'כהני'
     assert accepted('#כהנ#', 'שם כהנים העם', runtime) == 'כהנים'
     assert accepted('#כהנ#', 'שם והכהניהם העם', runtime) == 'והכהניהם'
@@ -290,7 +290,7 @@ def test_the_token_only_boundaries_are_maqaf_and_sof_pasuq():
     assert 'َ' not in _T_CONTENT_SEARCH
 
 
-# --- Where the pattern places a word (Codex review of PR #432) -----------------------------
+# --- Where the pattern places a word -----------------------------
 # ו""""שמעון: a word glued to a letter through more quotes than the start lookbehinds read.
 # The fast check takes it and accept rejects it; the row's acceptable occurrence must still
 # be found, through compile_check on both runtimes.
@@ -350,7 +350,7 @@ def test_the_exact_pattern_waits_for_a_rejection():
     assert rx._exact is not None
 
 
-# --- The guard: inline alternation and its refusal (Codex review of PR #432) -------------
+# --- The guard: inline alternation and its refusal -------------
 
 def test_an_inline_alternation_stops_at_the_limit():
     with pytest.raises(_OverLimit):
@@ -390,7 +390,7 @@ def test_the_variant_step_stops_at_what_is_left_of_the_limit(monkeypatch):
 
 def test_a_query_of_too_many_words_is_refused_before_it_compiles():
     # 300 two-letter words fit the 1,000-character query cap and the term limit, and each
-    # carries its edge classes: megabytes of pattern (Codex review of PR #432).
+    # carries its edge classes: megabytes of pattern.
     letters = 'אבגדהוזחטיכלמנסעפצקרשת'
     words = [letters[i % 22] + letters[i // 22 % 22] for i in range(300)]
     for query, opts in ((' '.join(words), {}),
@@ -410,8 +410,8 @@ def test_a_query_of_too_many_words_is_refused_before_it_compiles():
 
 def test_a_form_too_long_for_the_tolerant_lookup_is_refused():
     # Past tantivy-fst's size limit the tolerant lookup of a form cannot be built, and the
-    # bare term alone misses its bracketed spellings: refused, not zero rows (Codex review
-    # of PR #432). The cap sits below the limit on both fields the lookup reads.
+    # bare term alone misses its bracketed spellings: refused, not zero rows.
+    # The cap sits below the limit on both fields the lookup reads.
     from shared.config import Config
     from shared.indexer import build_main_schema
     from shared.responsa_match import _T_CONTENT, _T_CONTENT_SEARCH, tolerant_queries
@@ -437,7 +437,7 @@ def test_a_query_over_the_guard_is_refused_with_its_code():
         assert '5000' in str(info.value)
 
 
-# --- Page rows win de-duplication, V0.8 and V0.7 (plan §5.4; Codex review of PR #432) ----
+# --- Page rows win de-duplication, V0.8 and V0.7 ----
 
 @pytest.mark.parametrize('source', ['V0.8', 'V0.7'])
 @pytest.mark.parametrize('page_first', [True, False])

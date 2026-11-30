@@ -296,7 +296,7 @@ class PausableSearchMixin:
 
 
 def _last_search_cutoff():
-    """The cut-off signal of the search just run on this thread (D8); none from a
+    """The cut-off signal of the search just run on this thread; none from a
     searcher that is not the real engine (a test double)."""
     try:
         from shared.search_engine import consume_last_search_cutoff
@@ -335,7 +335,7 @@ class SearchThread(PausableSearchMixin, QThread):
     results_signal = pyqtSignal(object)
     progress_signal = pyqtSignal(int, int)
     error_signal = pyqtSignal(str)
-    # Phase 115: performance signal — (elapsed_ms: float, result_count: int)
+    # Performance signal — (elapsed_ms: float, result_count: int)
     # (float, int) is distinct from progress_signal's (int, int) — no confusion possible.
     perf_signal = pyqtSignal(float, int)
     # (run_id, pause_epoch) — see PausableSearchMixin and _PauseCtx in genizah_app.
@@ -349,7 +349,7 @@ class SearchThread(PausableSearchMixin, QThread):
     # carries the complete list.
     preview_signal = pyqtSignal(list)
     # Whether the result leaves matches out ({'capped', 'interrupted'}), emitted just
-    # before results_signal (D8: the count shows "N+").
+    # before results_signal (the count shows "N+").
     cutoff_signal = pyqtSignal(dict)
     # The Responsa guard's downgrade of this run (a message, or None), emitted just
     # before results_signal: with no rows there is no first row to carry it.
@@ -365,8 +365,8 @@ class SearchThread(PausableSearchMixin, QThread):
         self.responsa_options = responsa_options
         self.restrict_sys_ids = restrict_sys_ids
         self.text_position = text_position
-        self.corpus_scope = corpus_scope  # Phase 95 smoke-fix: 'all'|'genizah'|'local'
-        # Editions plan D1: 'all' / 'editions' / 'automatic'; None is today's search and
+        self.corpus_scope = corpus_scope  # 'all'|'genizah'|'local'
+        # 'all' / 'editions' / 'automatic'; None is today's search and
         # is not passed on (a searcher that is not the real engine takes no `sources`).
         self.sources = sources
         # A catalogue search's switches (mode 'Catalog'); None for every other mode, and
@@ -376,7 +376,7 @@ class SearchThread(PausableSearchMixin, QThread):
 
     def run(self):
         _prevent_sleep()
-        t0 = time.perf_counter()  # Phase 115: must be first line (Pitfall 2); perf_counter for sub-ms resolution on Windows
+        t0 = time.perf_counter()  # must be first line; perf_counter for sub-ms resolution on Windows
         try:
             def cb(curr, total):
                 # Checkpoint BEFORE emitting: a parked worker must publish no
@@ -412,8 +412,8 @@ class SearchThread(PausableSearchMixin, QThread):
             self.downgrade_signal.emit(_last_responsa_downgrade())
             self.editions_signal.emit(_last_editions_unavailable())
             self.results_signal.emit(results)
-            # Phase 115: emit perf signal — ONLY on success path (D-08 / Pitfall 3)
-            # Phase 115 D-08 says perf is emitted for COMPLETED runs only, but the
+            # Emit the perf signal only on the success path.
+            # Perf is emitted for COMPLETED runs only, but the
             # core swallows InterruptedError and returns partial results normally,
             # so this line was reached for cancelled runs too. cancel_flag is the
             # only reliable signal that the run was abandoned.
@@ -421,7 +421,7 @@ class SearchThread(PausableSearchMixin, QThread):
                 self.perf_signal.emit(
                     (time.perf_counter() - t0 - self.pause_gate.total_paused_s) * 1000.0, len(results))
         except InterruptedError:
-            # Cancelled — do NOT emit perf_signal (Pitfall 3 / D-08 "completed runs only")
+            # Cancelled — do NOT emit perf_signal (completed runs only)
             self.cutoff_signal.emit({'capped': False, 'interrupted': True})
             self.results_signal.emit([])
         except Exception as e: self.error_signal.emit(str(e))
@@ -484,7 +484,7 @@ class LabSearchThread(PausableSearchMixin, QThread):
     progress_signal = pyqtSignal(int, int) # Not fully utilized yet but good for future
     status_signal = pyqtSignal(str)
     error_signal = pyqtSignal(str)
-    # Phase 115: performance signal — (elapsed_ms: float, result_count: int)
+    # Performance signal — (elapsed_ms: float, result_count: int)
     perf_signal = pyqtSignal(float, int)
     # (run_id, pause_epoch) — see PausableSearchMixin and _PauseCtx in genizah_app.
     pause_ack_signal = pyqtSignal(int, int)
@@ -498,7 +498,7 @@ class LabSearchThread(PausableSearchMixin, QThread):
         self.mode = mode
         self.deep_scan = deep_scan
         self.scan_limit = scan_limit
-        # Phase 110 (UAT bug #2): corpus selector — 'genizah'|'local'|'all'.
+        # Corpus selector — 'genizah'|'local'|'all'.
         # Default 'genizah' so existing callers keep Genizah-only behavior.
         self.corpus_scope = corpus_scope
         # This class had NO cancel_flag until now, so stop_search's
@@ -508,7 +508,7 @@ class LabSearchThread(PausableSearchMixin, QThread):
 
     def run(self):
         _prevent_sleep()
-        t0 = time.perf_counter()  # Phase 115: must be first line (Pitfall 2); perf_counter for sub-ms resolution on Windows
+        t0 = time.perf_counter()  # must be first line; perf_counter for sub-ms resolution on Windows
         try:
             # Helper to handle different callback signatures
             def cb(arg1, arg2=None):
@@ -530,8 +530,8 @@ class LabSearchThread(PausableSearchMixin, QThread):
                 corpus_scope=self.corpus_scope
             )
             self.results_signal.emit(results)
-            # Phase 115: emit perf signal — ONLY on success path (D-08 / Pitfall 3)
-            # Phase 115 D-08 says perf is emitted for COMPLETED runs only, but the
+            # Emit the perf signal only on the success path.
+            # Perf is emitted for COMPLETED runs only, but the
             # core swallows InterruptedError and returns partial results normally,
             # so this line was reached for cancelled runs too. cancel_flag is the
             # only reliable signal that the run was abandoned.
@@ -558,7 +558,7 @@ class CompositionThread(PausableSearchMixin, QThread):
     status_signal = pyqtSignal(str)
     scan_finished_signal = pyqtSignal(object) # Changed from list to object to support dict return
     error_signal = pyqtSignal(str)
-    # Phase 115: performance signal — (elapsed_ms: float, result_count: int)
+    # Performance signal — (elapsed_ms: float, result_count: int)
     perf_signal = pyqtSignal(float, int)
     # (run_id, pause_epoch) — see PausableSearchMixin and _PauseCtx in genizah_app.
     pause_ack_signal = pyqtSignal(int, int)
@@ -577,9 +577,9 @@ class CompositionThread(PausableSearchMixin, QThread):
         self.threshold = threshold
         self._init_pause_support(run_id)
         self.restrict_sys_ids = restrict_sys_ids
-        # Phase 110 (COMP-LOC-01): corpus selector — 'genizah'|'local'|'all'.
+        # Corpus selector — 'genizah'|'local'|'all'.
         # Default 'genizah' (NOT SearchThread's 'all') so existing callers keep
-        # today's Genizah-only behavior (D-13 non-regression).
+        # today's Genizah-only behavior.
         self.corpus_scope = corpus_scope
         # Boundary search parameters
         self.boundary_mode = boundary_mode
@@ -590,7 +590,7 @@ class CompositionThread(PausableSearchMixin, QThread):
 
     def run(self):
         _prevent_sleep()
-        t0 = time.perf_counter()  # Phase 115: must be first line (Pitfall 2); perf_counter for sub-ms resolution on Windows
+        t0 = time.perf_counter()  # must be first line; perf_counter for sub-ms resolution on Windows
         try:
             self.status_signal.emit("Scanning chunks...")
             def cb(curr, total):
@@ -614,13 +614,13 @@ class CompositionThread(PausableSearchMixin, QThread):
                     corpus_scope=self.corpus_scope
                 )
             self.scan_finished_signal.emit(result)
-            # Phase 115: emit perf signal — ONLY on success path (D-08 / Pitfall 3)
-            # Count = len(main)+len(filtered) to match on_comp_scan_finished at genizah_app.py:23157
+            # Emit the perf signal only on the success path.
+            # Count = len(main)+len(filtered) to match on_comp_scan_finished
             _rc = (
                 (len(result.get('main', [])) + len(result.get('filtered', [])))
                 if isinstance(result, dict) else len(result)
             )
-            # Phase 115 D-08 says perf is emitted for COMPLETED runs only, but the
+            # Perf is emitted for COMPLETED runs only, but the
             # core swallows InterruptedError and returns partial results normally,
             # so this line was reached for cancelled runs too. cancel_flag is the
             # only reliable signal that the run was abandoned.
@@ -638,7 +638,7 @@ class MultiWitnessCompositionThread(PausableSearchMixin, QThread):
     """Search N witnesses of one work, one at a time, and rank-fuse them.
 
     A sibling of `CompositionThread` rather than a mode of it. That class is
-    byte-unchanged since Phase 146 and 97 tests pin the fact; more to the
+    byte-unchanged and 97 tests pin the fact; more to the
     point, the two do genuinely different things -- one call versus a loop
     whose whole reason for existing is the boundary BETWEEN the calls.
 
@@ -647,8 +647,7 @@ class MultiWitnessCompositionThread(PausableSearchMixin, QThread):
     call, and the public API uses it. On the desktop that would be a single
     uninterruptible call -- twenty-five witnesses at Deepest is about eight
     minutes with a dead Stop button. Looping puts a real checkpoint between
-    witnesses, which is what makes Stop work here at all (owner ruling
-    2026-08-27, revising the 2026-08-25 ruling that a batch is waited out).
+    witnesses, which is what makes Stop work here at all.
 
     Two things this thread must get right that no single search has to:
 
@@ -803,7 +802,7 @@ class MultiWitnessCompositionThread(PausableSearchMixin, QThread):
                 # against the NEW generation. On the last witness there is no
                 # next iteration to catch it, and its rows would be fused
                 # with pinned-generation rows and published as one result
-                # set (Codex review P1, 2026-08-27).
+                # set.
                 #
                 # Before recording the rows, so a void batch never reaches
                 # `state.rows` at all.
@@ -840,8 +839,7 @@ class MultiWitnessCompositionThread(PausableSearchMixin, QThread):
             # was never searched, yet a later witness's hits were published
             # as the answer to it. Nothing on screen could reveal that.
             #
-            # Cancellation is NOT an exception to this, though it was until
-            # review round 9. The reasoning that carved one out -- Stop
+            # Cancellation is NOT an exception to this. The reasoning that would carve one out -- Stop
             # promises the results found so far are kept -- confused
             # completeness with validity. Stop keeps what THIS search found,
             # and a search whose seed never ran found nothing for the query
@@ -891,7 +889,7 @@ class CompoundCompositionThread(PausableSearchMixin, QThread):
     """A letter-level Composition Search with CONDITIONS: the main text (one
     or several witnesses, fused as today), then every version of every
     condition, each searched exhaustively over the pages it applies to, then
-    the judgement (docs/plans/COMPOSITION_CONDITIONS_PLAN.md).
+    the judgement.
 
     Built like `MultiWitnessCompositionThread`, with three differences the
     plan requires:
@@ -1036,8 +1034,7 @@ class CompoundCompositionThread(PausableSearchMixin, QThread):
 
             keys = [cq.parse_page_key(r.get('raw_header')) for r in main + filt]
 
-            # Protection for the must_not "own text" rule (owner, 2026-10-14,
-            # docs/plans/COMPOSITION_CONDITIONS_PLAN.md section 12): the main
+            # Protection for the must_not "own text" rule: the main
             # text AS TYPED (the seed -- never a witness), searched once per
             # DISTINCT scope among the must_not conditions, over the SAME
             # pages/sys_ids that condition is searched over
@@ -1154,7 +1151,7 @@ class CompoundCompositionThread(PausableSearchMixin, QThread):
                     versions.append(vs)
                     tag = {'condition': ci, 'label': cond.label,
                            'requirement': cond.requirement, 'where': cond.where}
-                    # DECISIVE records only (owner, 2026-10-14): for a
+                    # DECISIVE records only: for a
                     # must_not condition `vs.hit_record_ids` is already the
                     # "own text" subset the rule counted -- a page the
                     # quoting text matched but that was correctly judged NOT
@@ -1260,7 +1257,7 @@ class LabCompositionThread(PausableSearchMixin, QThread):
     status_signal = pyqtSignal(str)
     scan_finished_signal = pyqtSignal(object)
     error_signal = pyqtSignal(str)
-    # Phase 115: performance signal — (elapsed_ms: float, result_count: int)
+    # Performance signal — (elapsed_ms: float, result_count: int)
     perf_signal = pyqtSignal(float, int)
     # (run_id, pause_epoch) — see PausableSearchMixin and _PauseCtx in genizah_app.
     pause_ack_signal = pyqtSignal(int, int)
@@ -1279,8 +1276,8 @@ class LabCompositionThread(PausableSearchMixin, QThread):
         self.deep_scan = deep_scan
         self.scan_limit = scan_limit
         self._init_pause_support(run_id)
-        # Phase 110 (COMP-LOC-01): corpus selector — 'genizah'|'local'|'all'.
-        # Default 'genizah' so existing callers keep Genizah-only behavior (D-13).
+        # Corpus selector — 'genizah'|'local'|'all'.
+        # Default 'genizah' so existing callers keep Genizah-only behavior.
         self.corpus_scope = corpus_scope
         # Boundary search parameters
         self.boundary_mode = boundary_mode
@@ -1291,7 +1288,7 @@ class LabCompositionThread(PausableSearchMixin, QThread):
 
     def run(self):
         _prevent_sleep()
-        t0 = time.perf_counter()  # Phase 115: must be first line (Pitfall 2); perf_counter for sub-ms resolution on Windows
+        t0 = time.perf_counter()  # must be first line; perf_counter for sub-ms resolution on Windows
         try:
             self.status_signal.emit("Lab Mode: Broad-to-Narrow Scan...")
 
@@ -1321,13 +1318,13 @@ class LabCompositionThread(PausableSearchMixin, QThread):
                 corpus_scope=self.corpus_scope
             )
             self.scan_finished_signal.emit(result)
-            # Phase 115: emit perf signal — ONLY on success path (D-08 / Pitfall 3)
-            # Count = len(main)+len(filtered) to match on_comp_scan_finished at genizah_app.py:23157
+            # Emit the perf signal only on the success path.
+            # Count = len(main)+len(filtered) to match on_comp_scan_finished
             _rc = (
                 (len(result.get('main', [])) + len(result.get('filtered', [])))
                 if isinstance(result, dict) else len(result)
             )
-            # Phase 115 D-08 says perf is emitted for COMPLETED runs only, but the
+            # Perf is emitted for COMPLETED runs only, but the
             # core swallows InterruptedError and returns partial results normally,
             # so this line was reached for cancelled runs too. cancel_flag is the
             # only reliable signal that the run was abandoned.
@@ -1514,7 +1511,7 @@ class ExternalResourceThread(QThread):
 def few_shot_data_dir() -> str:
     """Absolute path of the repository's ``data/`` directory, which holds the few-shot prompts.
 
-    This module lived at the repository root until 2026-09-20, when it moved into ``desktop/``;
+    This module lives in ``desktop/``;
     the path therefore climbs TWO levels, not one. It is a named function so
     ``tests/test_stage2_move_invariants.py`` can assert where it lands without running a
     translation. (The frozen build bundles no ``data/`` at all -- a separate tracker row that no
@@ -1766,7 +1763,7 @@ class PGPSourceWorker(QThread):
             )
 
             # Get all sources (editions + translations) for this fragment, then
-            # merge FGP transcriptions as additional, distinct sources (FGP-06).
+            # merge FGP transcriptions as additional, distinct sources.
             # get_fgp_sources_for_fragment returns [] when the flag is off / DB absent.
             all_sources = get_all_sources_for_fragment(self.sys_id) or []
             all_sources = all_sources + (get_fgp_sources_for_fragment(self.sys_id) or [])
@@ -1795,7 +1792,7 @@ class PGPSourceWorker(QThread):
 
 
 class PGPBadgeWorker(QThread):
-    """Batch check badge sets for the results table (SEED-022).
+    """Batch check badge sets for the results table.
 
     Emits TWO sets AND a url map:
       * pgp_link_ids  -- sys_ids present in PGP (document_fragments link presence;
@@ -1824,7 +1821,7 @@ class PGPBadgeWorker(QThread):
         self.sys_ids = sys_ids
 
     def run(self):
-        # Isolate the two queries (Codex #304 review): a failure in the new manual
+        # Isolate the two queries: a failure in the new manual
         # enrichment must NOT clear the unchanged green PGP badges (and vice versa).
         pgp_link_ids: set = set()
         manual_ids: set = set()
@@ -1917,7 +1914,7 @@ class ReadingDeskWorker(QThread):
     """
     # The results, (sys_id, sources, pgp_doc) each. Not named `finished`: that shadowed
     # QThread.finished, so _keep_until_finished let a worker go when its results were sent, before
-    # its thread had ended (Codex, the desktop several-at-once hosts).
+    # its thread had ended.
     sources_ready = pyqtSignal(list)
     error = pyqtSignal(str)
 
@@ -1936,7 +1933,7 @@ class ReadingDeskWorker(QThread):
             for sys_id in self.sys_ids:
                 try:
                     sources = get_all_sources_for_fragment(sys_id) or []
-                    # Merge FGP as additional, distinct sources (FGP-06; [] when off).
+                    # Merge FGP as additional, distinct sources ([] when off).
                     sources = sources + (get_fgp_sources_for_fragment(sys_id) or [])
                     pgp_doc = get_document_for_fragment(sys_id)
                     results.append((sys_id, sources, pgp_doc or {}))
@@ -2133,8 +2130,7 @@ class ShelfmarkResolveThread(QThread):
     """Run ``MetadataManager.resolve_system_by_shelfmark`` off the UI thread.
 
     Used where a dialog falls back to the shared resolver after its own quick lookup
-    missed (the Puzzle's add box, the Joins dialog's fragment B; catalogue-shelfmark
-    plan, docs/plans/CATALOGUE_SHELFMARK_FORMS_PLAN.md). The first lookup of a session
+    missed (the Puzzle's add box, the Joins dialog's fragment B). The first lookup of a session
     builds the shelfmark index, which takes seconds. ``resolved`` carries the
     resolver's result dict unchanged.
     """
@@ -2317,10 +2313,10 @@ class FilterCountWorker(QThread):
     def __init__(self, filters: dict, parent=None, *, meta_mgr=None, universe=None):
         super().__init__(parent)
         self.filters = filters
-        # The corpus list (a callable, MetadataManager.corpus_sys_ids) for D17:
+        # The corpus list (a callable, MetadataManager.corpus_sys_ids):
         # given alone, it does not turn on the library recompute below.
         self._universe = universe
-        # FINDING 2 (129-07): optional meta_mgr for library restriction recompute.
+        # Optional meta_mgr for library restriction recompute.
         # When provided, the worker intersects filters['library'] into the result
         # set so chip-removal does not silently drop the library restriction.
         # Defaults to None (no-op) so the pre-existing dialogs_filter.py caller
@@ -2343,7 +2339,7 @@ class FilterCountWorker(QThread):
                 text_any=self.filters.get('text_any') or None,
                 text_not=self.filters.get('text_not') or None,
                 # Manuscript features (catalogue criteria): the period of copy,
-                # script, measurements ... (docs/plans/CATALOGUE_CRITERIA_PLAN.md).
+                # script, measurements ...
                 # The older date and measurement keys are read into them, or
                 # dropped, when saved filters are restored (migrate_saved_filters).
                 criteria=self.filters.get('criteria') or None,
@@ -2366,17 +2362,17 @@ class FilterCountWorker(QThread):
                 kwargs['domains_exclude'] = _domains
                 kwargs['authors_exclude'] = _authors
                 kwargs['works_exclude'] = _works
-            # D17: uncatalogued manuscripts pass filters that only exclude; the
+            # Uncatalogued manuscripts pass filters that only exclude; the
             # corpus list is read only when that applies.
             result = fjms.get_filter_sys_ids(
                 universe=(self._universe if self._universe is not None
                           else getattr(self._meta_mgr, 'corpus_sys_ids', None)),
                 **kwargs)
-            # FINDING 2 (129-07): intersect library restriction into the recomputed set.
+            # Intersect library restriction into the recomputed set.
             # Runs on this worker QThread (off the UI thread) — correct for an O(255K)
             # csv_bank scan. No-op when meta_mgr is None or no 'library' key present.
-            # WR-02 fix: skip the intersect when resolution is empty (fail-open), consistent
-            # with fjms_service.get_browse_results:2274-2285 and the two search-within sites.
+            # Skip the intersect when resolution is empty (fail-open), consistent
+            # with fjms_service.get_browse_results and the two search-within sites.
             if self.filters.get('library') and self._meta_mgr is not None:
                 from shared.fjms_service import resolve_library_sys_ids
                 import logging as _log
@@ -2488,7 +2484,7 @@ class CriteriaCountWorker(QThread):
 
 
 class CriteriaMatchWorker(QThread):
-    """Which of a set of results' manuscripts the Manuscript features keep (D20:
+    """Which of a set of results' manuscripts the Manuscript features keep (
     the results are the universe), off the UI thread --
     FjmsService.match_result_criteria scans the sidecar's criteria tables. The
     Joins Lab filters its candidates by it.

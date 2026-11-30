@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Phase 96-09 iteration 10 regression tests.
+"""Regression tests for restoring the last session at startup.
 
-Root cause (fix-10):
+Root cause:
   _restoring_session was only set to True INSIDE _restore_session(), not at
   __init__ time.  Any background event (rescan completion triggering
   populate_for_folder, debounce timer, or the direct _save_session() call
-  added in iter-9 to _on_corpus_scope_changed) that fired during the 200ms
+  added to _on_corpus_scope_changed) that fired during the 200ms
   startup window between __init__ and the QTimer.singleShot(200, …) could
   call _save_session() with empty last_results, overwriting the valid on-disk
   session.  On the next startup, load_session_state() would return the

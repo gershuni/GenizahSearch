@@ -48,7 +48,7 @@ def _make_result(sys_id: str, page: int = 1, **extra) -> dict:
 
 
 class TestIiifFull:
-    """Unit tests for iiif_full() — IIIF full-resolution URL builder (D-05)."""
+    """Unit tests for iiif_full() — IIIF full-resolution URL builder."""
 
     def test_iiif_full(self):
         """NLI base URL → appends /full/2000,/0/default.jpg."""
@@ -89,7 +89,7 @@ class TestIiifFull:
 
 
 class TestBadgeForSource:
-    """Unit tests for badge_for_source() — source-provenance badge (D-09).
+    """Unit tests for badge_for_source() — source-provenance badge.
 
     Labels for 'user' and 'community' are resolved via tr() at CALL TIME
     (must-fix #9) — the test asserts the call-time result, not a frozen value.
@@ -348,7 +348,7 @@ class TestMetaBrief:
 
 
 class TestClampZoom:
-    """Unit tests for _clamp_zoom() — zoom bounds enforcement (Task 1, Plan 02)."""
+    """Unit tests for _clamp_zoom() — zoom bounds enforcement."""
 
     def test_clamp_zoom_max(self):
         """Values above 4.0 are clamped to 4.0."""
@@ -382,7 +382,7 @@ class TestClampZoom:
 
 
 class TestImageUrlForIdx:
-    """Unit tests for _image_url_for_idx() — index-based image URL builder (Task 1, Plan 02)."""
+    """Unit tests for _image_url_for_idx() — index-based image URL builder."""
 
     def test_nli_base_url_appends_iiif_path(self):
         """NLI FL base URL → appends /full/2000,/0/default.jpg."""
@@ -421,7 +421,7 @@ class TestImageUrlForIdx:
 
 
 class TestNormalizeJoinSource:
-    """Unit tests for normalize_join_source() — source string normalization (Task 2, Plan 02)."""
+    """Unit tests for normalize_join_source() — source string normalization."""
 
     def test_explicit_source_string(self):
         assert normalize_join_source({"source": "user"}) == "user"
@@ -446,7 +446,7 @@ class TestNormalizeJoinSource:
 
 
 class TestBuildKnownJoinRows:
-    """Unit tests for build_known_join_rows() — four-source merge + per-member rows (Task 2, Plan 02)."""
+    """Unit tests for build_known_join_rows() — four-source merge + per-member rows."""
 
     def test_empty_all_sources_returns_empty(self):
         """No joins from any source → empty list."""
@@ -512,7 +512,7 @@ class TestBuildKnownJoinRows:
 
 
 class TestPuzzleAddTargets:
-    """puzzle_add_targets() — anchor auto-add + dedup (UAT follow-up)."""
+    """puzzle_add_targets() — anchor auto-add + dedup."""
 
     def test_anchor_always_first_and_present(self):
         assert puzzle_add_targets("ANCH", ["M1", "M2"]) == ["ANCH", "M1", "M2"]

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Keyboard in the desktop Search tab's search bar, driven with real key events.
 
-Owner, v10.0.0 (Hebrew): Tab went query -> search type -> Search, skipping the Gap
+Tab went query -> search type -> Search, skipping the Gap
 field (and Focus Search) that sit between them, and Enter in the Gap field did
 nothing. Qt's default Tab order is the order widgets got their parent, and both were
 inserted into row 1 after its other widgets (desktop/widgets/tab_order.py).
@@ -66,7 +66,7 @@ def _tab_through(panel, start, presses):
 
 
 def _row1_stops(w):
-    """Row 1's controls in the order the owner reads them."""
+    """Row 1's controls in the order they are read."""
     return [w.query_input, w.mode_combo, w.gap_input, w.btn_pre_search_filters,
             w.btn_search, w.btn_search_pause, w.corpus_scope_combo, w.sources_combo, w.btn_reset_search]
 

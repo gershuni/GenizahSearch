@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Admin suppression of individual computed identifications (owner ruling,
-2026-08-06).
+"""Admin suppression of individual computed identifications
 
 The mechanism: a Supabase list of identification ids, an admin-only ✕ that adds
 one, and a filter that drops them from the findings query.
@@ -8,18 +7,18 @@ one, and a filter that drops them from the findings query.
 WHAT THESE TESTS ARE FOR, stated as the properties rather than as the code, because
 each one is a way the feature could look like it works and not:
 
-1. THE COUNTS FOLLOW. The owner ruled that a suppressed row leaves the totals as
+1. THE COUNTS FOLLOW. A suppressed row leaves the totals as
    well as the list. That is only true because the id set reaches the SQL
    predicate; a renderer-side filter would leave `total`, the pager and every
    facet count describing rows nobody can see.
-2. THE HEADLINE DOES NOT. The launch figures are corpus figures on ruling U's
-   fixed basis, read by a separate query. Owner-confirmed. A future "make the
+2. THE HEADLINE DOES NOT. The launch figures are corpus figures on a
+   fixed basis, read by a separate query. A future "make the
    numbers consistent" change would break the basis, so it is pinned.
 3. IT FAILS OPEN. A Supabase outage must leave the page fully readable.
 4. THE ✕ IS ADMIN-ONLY, and its ABSENCE for everyone else is the assertion --
    an absent button renders no text, so no text scan can see it.
 5. THE CAP RAISES rather than truncating. A silently truncated hide list would
-   show rows the owner believes are hidden.
+   show rows believed to be hidden.
 """
 
 from __future__ import annotations
@@ -90,7 +89,7 @@ def test_a_repeated_id_is_deduplicated_and_the_order_is_stable():
 
 
 def test_over_cap_RAISES_rather_than_silently_truncating():
-    """A truncated hide list shows rows the owner believes are hidden.
+    """A truncated hide list shows rows believed to be hidden.
 
     The cap is also a real SQLite limit (999 bound parameters, shared with every
     other value in the statement), so the alternative to raising here is an opaque
@@ -160,14 +159,14 @@ def _live_artifact():
     """The served artifact, or None. Read-only, never modified.
 
     Also refuses an artifact whose SCHEMA predates the columns the queries under
-    test select. Existence was the only check until 2026-08-12, and once the
-    C-track read paths began selecting `di.rendered_relation` unconditionally, a
+    test select. Existence was once the only check, and when the
+    read paths began selecting `di.rendered_relation` unconditionally, a
     checkout serving a pre-batch artifact got `sqlite3.OperationalError: no such
     column` raised from inside a test body -- a red suite that says nothing about
     the code and everything about which file happens to sit in
     `discovery_data/live`.
 
-    The same treatment the real-artifact expansion probe got in step 3d: check
+    The same treatment the real-artifact expansion probe got: check
     for the COLUMN, not merely the tables, and skip with a reason that NAMES the
     staleness instead of raising. A pre-batch artifact is refused by the runtime
     loader too (`web/discovery_assets.py::_REQUIRED_COLUMNS`), so skipping here
@@ -201,7 +200,7 @@ def _live_artifact():
 
 
 def test_suppressing_rows_reduces_the_TOTAL_by_exactly_that_many():
-    """THE OWNER'S RULING, measured end to end on the real artifact.
+    """THE RULING, measured end to end on the real artifact.
 
     This is the assertion the whole design turns on: the count query is built
     from the same predicate as the rows, so hiding N rows drops the reported total
@@ -260,7 +259,7 @@ def test_a_suppressed_row_is_absent_from_the_ROWS_as_well_as_the_count():
 
 
 # ===========================================================================
-# THE RLS HANDOFF (Codex review, 2026-08-07, LOW-4).
+# THE RLS HANDOFF.
 #
 # The write shipped broken and every test above still passed, because they all
 # exercise the SQL PREDICATE and none of them exercises how the write reaches
@@ -323,7 +322,7 @@ def test_the_write_receives_the_client_the_LOOP_built_not_one_the_worker_makes()
         "client degrades to anonymous, which RLS refuses")
     assert seen["client"] is sentinel, (
         "the worker did not receive the client the loop built (got "
-        f"{seen['client']!r}) -- this is the RLS refusal the owner reported")
+        f"{seen['client']!r}) -- this is the RLS refusal")
     assert seen["id"] == "abc123"
 
     # And the parameter genuinely exists to be passed, rather than being absorbed
@@ -372,7 +371,7 @@ def test_a_write_with_no_client_is_REFUSED_rather_than_falling_back():
 
 
 # ===========================================================================
-# CROSS-PAGE COHERENCE + THE FAIL-OPEN TRAP (Codex review, 2026-08-07, HIGH).
+# CROSS-PAGE COHERENCE + THE FAIL-OPEN TRAP.
 #
 # Two defects, one root cause: the page treated its hide list as a fact resolved
 # once at load. (a) A row hidden by ANOTHER admin stayed visible on an already-open
@@ -436,7 +435,7 @@ def test_the_cache_peek_never_fetches_and_distinguishes_empty_from_unknown():
 
 
 def test_the_cache_CONVERGES_after_expiry_via_the_rewarm_predicate():
-    """THE finding Codex's re-review caught: a peek alone never converges.
+    """A peek alone never converges.
 
     `cached_ids` never fetches, and the cache is warmed only by a page load and by a
     local write -- so once an entry expires, a long-open page's peek returns `None`
@@ -542,8 +541,8 @@ def test_a_failed_reread_after_a_successful_write_never_UNHIDES_anything():
     with nothing -- immediately after a click whose purpose was to hide one more row.
 
     DRIVEN THROUGH `_render_row`'s ACTUAL HANDLER. Two earlier revisions of this test
-    recomputed the page's union expression in test code, which Codex's third pass
-    correctly called tautological: it would pass against the direct-assignment bug,
+    recomputed the page's union expression in test code, which is
+    tautological: it would pass against the direct-assignment bug,
     because the assertion never touched the production rule. This one extracts the
     real `on_suppress` closure the page builds and calls it.
     """
@@ -617,7 +616,7 @@ def test_a_failed_reread_after_a_successful_write_never_UNHIDES_anything():
 
 
 # ===========================================================================
-# THE MANUSCRIPT FILTER AXIS (owner report, 2026-08-07: One Row Per Manuscript
+# THE MANUSCRIPT FILTER AXIS (One Row Per Manuscript
 # showed no computed identifications at all).
 #
 # The per-manuscript unit had no expansion because the shared predicate had no

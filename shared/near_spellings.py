@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Near spellings of a catalogue word: the "near spellings" option of the catalogue search
-(docs/plans/CATALOGUE_TEXT_SEARCH_PLAN.md §4.7).
+"""Near spellings of a catalogue word: the "near spellings" option of the catalogue search.
 
 The rule depends on the word's script, because catalogue spellings differ differently in each
-(measured on the real file, 2026-11-18, plan §4.7):
+(measured on the real file):
 
 - **Hebrew: plene and defective spelling**, one ו or י added or dropped inside the word: the
   Responsa search's ``%word`` (``shared/responsa.py::expand_plene_defective``), so the two

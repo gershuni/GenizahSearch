@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """Real-Qt lifetime tests for the unparented Manuscript Viewer (PR #343).
 
-Since 2026-09-17 ResultDialog has no Qt parent and its host deleteLater()s it
+ResultDialog has no Qt parent and its host deleteLater()s it
 right after `finished`. Esc, reject(), accept() and done() emit `finished`
 WITHOUT a closeEvent, so the worker teardown must run from `finished` too, and
-before the host's deletion handler. Codex's review probe showed the failure
+before the host's deletion handler. A probe showed the failure
 mode with the old closeEvent-only teardown: a late manuscript-image callback
 raised "wrapped C/C++ object of type QSlider has been deleted".
 

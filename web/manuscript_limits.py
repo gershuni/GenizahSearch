@@ -4,8 +4,8 @@
 The details route (``/api/chatgpt/manuscript-details``, web/chatgpt_details.py, which MCP
 also reaches) and the plain record page (``/manuscript``, web/record_page.py) give out the
 same catalogue records. So they spend the same counters, per caller address
-(``_resolve_rate_limit_key``): a 30-a-minute limiter and a daily budget (owner decision D3,
-2026-11-27: 2,000 a day, ``MANUSCRIPT_DETAILS_DAILY_LIMIT``). Without that the page would be a
+(``_resolve_rate_limit_key``): a 30-a-minute limiter and a daily budget (2,000 a day,
+``MANUSCRIPT_DETAILS_DAILY_LIMIT``). Without that the page would be a
 second way to copy the catalogue.
 
 ``charge`` spends them once per request: the minute limiter first, so a request refused for
@@ -28,7 +28,7 @@ DETAILS_MINUTE_LIMIT_DEFAULT = 30
 def make_details_daily_budget():
     """Per-address trailing-24 h budget for the manuscript details, apart from the search budget.
 
-    Owner decision D3 (2026-11-27): one client fetched 54,044 details in 14 days under the
+    One client fetched 54,044 details in 14 days under the
     30-a-minute limiter. MCP calls reach the details handler with the visitor's address
     (web/mcp_server.py), so they count here too; MCP initialize and tools/list never reach it.
     """

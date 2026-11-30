@@ -13,7 +13,6 @@ That is not hypothetical. When the fuzzy/parallels ceilings dropped 300 -> 110
 file still said 300. Anyone following it would have restored the exact bug the
 change removed -- and, because the bundled skill client now stops at 130 s,
 would have got a client-side socket timeout rather than the server envelope.
-Found by the Codex review of PR #336.
 
 So the numbers are asserted against the code, one by one. A new SEARCH_API_*
 default worth documenting should be added to both places and listed here.

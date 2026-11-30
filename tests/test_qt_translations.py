@@ -1,4 +1,4 @@
-"""Qt's own Hebrew strings (owner hand test, 2026-10-17): in the Hebrew UI,
+"""Qt's own Hebrew strings: in the Hebrew UI,
 the Yes / No of a static `QMessageBox.question(...)` read English. Qt draws
 those buttons, so `tr()` never sees them; `desktop.qt_translations` installs
 Qt's Hebrew file at startup instead."""

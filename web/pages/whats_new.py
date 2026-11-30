@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""``/whats-new``: What's New in every version since 9.0.0 (owner, 2026-11-05).
+"""``/whats-new``: What's New in every version since 9.0.0.
 
 The entries are ``shared/whats_new_history.py``'s, newest first, in the
 visitor's language; each release shows its new features, improvements and

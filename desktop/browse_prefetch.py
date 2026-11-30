@@ -81,7 +81,7 @@ class BrowsePrefetcher(QObject):
         ``keep`` (a sys_id or several: the manuscript now being opened, whose downloads the
         viewer waits for, and its own neighbours). A loader dropped before its answer came
         throws the download away, and a reader walking the shelf found the manuscript after
-        next fetched again (2026-11-22)."""
+        next fetched again."""
         self._timer.stop()
         self._queue = []
         self._anchor = None
@@ -103,7 +103,7 @@ class BrowsePrefetcher(QObject):
     def pending_enrichment(self, sid: str):
         """The metadata thread still preparing ``sid``, or None. Browse opening ``sid`` meanwhile
         listens to it (its ``finished_signal``) instead of starting a second one, which would
-        race it for the cache entry (Codex on #98)."""
+        race it for the cache entry."""
         job = self._job
         if job is None or job['sid'] != sid or job['urls'] is not None:
             return None

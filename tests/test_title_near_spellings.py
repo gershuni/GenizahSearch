@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Near spellings in Title mode (catalogue plan §4.7, PR 2b).
+"""Near spellings in Title mode.
 
 With the option, each word of a Title query is found on its own, anywhere in the title and in
 any order, as typed or as one of its near spellings (shared/near_spellings.py: Hebrew plene and
@@ -137,7 +137,7 @@ def test_the_latin_words_follow_a_growing_catalogue():
 
 def test_a_latin_spelling_a_newly_fetched_nli_title_holds_is_found():
     """The Latin words are read again when the NLI cache changes, not only when the catalogue
-    grows: search_by_meta scans the NLI titles as they are now (Codex review of PR #49)."""
+    grows: search_by_meta scans the NLI titles as they are now."""
     from shared.metadata_manager import _BoundedLRUCache
     mm = _manager({'L3': TITLES['L3']})
     mm.nli_cache = _BoundedLRUCache(data={'N1': {'shelfmark': '', 'title': 'Commentary'}})
@@ -152,7 +152,7 @@ def test_a_latin_spelling_a_newly_fetched_nli_title_holds_is_found():
 
 def test_a_plain_dict_nli_cache_is_read_every_time():
     """A dict counts no writes, and its size misses a title replaced in place: its words are
-    read again for every search (Codex review of PR #49, round 3)."""
+    read again for every search."""
     mm = _manager({'L3': TITLES['L3']})
     mm.nli_cache = {'N1': {'shelfmark': '', 'title': 'Commentary'}}
     assert _near(mm, 'saadia') == ['L3']
@@ -357,7 +357,7 @@ def test_the_desktop_step_records_the_option():
 
 @pytest.mark.gui
 def test_the_desktop_shows_the_catalogues_switch_in_title_mode_without_translations(monkeypatch):
-    """One Fuzzy search switch, as on the website: the catalogue's (PR 3), shown in Title mode
+    """One Fuzzy search switch, as on the website: the catalogue's, shown in Title mode
     too, without the translations switch, its tooltip saying the words are found in any order."""
     from PyQt6.QtWidgets import QApplication, QCheckBox, QWidget
     import genizah_app

@@ -1,7 +1,6 @@
-"""Chip text and the post-search matcher of the catalogue criteria (PR 1b of
-docs/plans/CATALOGUE_CRITERIA_PLAN.md, used by the web and the desktop):
-``criteria_chips`` / ``FjmsService.criteria_chips`` (§6.3) and
-``FjmsService.match_result_criteria`` (D20: the post-search filters mean
+"""Chip text and the post-search matcher of the catalogue criteria (used by the web and the desktop):
+``criteria_chips`` / ``FjmsService.criteria_chips`` and
+``FjmsService.match_result_criteria`` (the post-search filters mean
 what the panel means). Data: tests/criteria_sidecar.py."""
 import os
 import sys

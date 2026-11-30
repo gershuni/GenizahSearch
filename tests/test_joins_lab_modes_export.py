@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SEED-024 — desktop Joins-Lab search-mode parity + candidate xlsx export.
+"""Desktop Joins-Lab search-mode parity + candidate xlsx export.
 
 Headless, QApplication-free coverage of the two module-level pure helpers
 (``core_mode_for_join_mode`` mode mapping + ``build_candidate_export_rows`` row
@@ -179,7 +179,7 @@ def test_do_search_uses_mode_aware_core_mode():
 
 
 # --------------------------------------------------------------------------- #
-# SEED-024 follow-up — filename normalization + Stop-search + label/colour
+# Filename normalization + Stop-search + label/colour
 # --------------------------------------------------------------------------- #
 
 

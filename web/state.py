@@ -22,8 +22,8 @@ class AppState:
         # never reads or writes it (improvement sweep C2).
         self._local_lists_mgr: Optional[ListsManager] = None
 
-        # Per-user export state migrated to web.export_state (Phase 88, 2026-05-13).
-        # User lists per-access factory migrated to lists_mgr @property (Phase 89, 2026-05-15).
+        # Per-user export state lives in web.export_state.
+        # User lists per-access factory is the lists_mgr @property.
 
     @property
     def lists_mgr(self):
@@ -33,15 +33,13 @@ class AppState:
         web/components/comment_dialog.py:93, web/pages/lists.py:218 use
         ``if not state.lists_mgr:`` to detect the pre-bootstrap window).
 
-        Phase 89 (D-01, D-02): every access constructs a new UserListsManager.
-        Safe because UserListsManager is stateless post-Phase 89 (no per-instance
+        Every access constructs a new UserListsManager.
+        Safe because UserListsManager is stateless (no per-instance
         cache fields — see web/user_lists.py docstring). The per-ACCESS lifecycle
-        satisfies LISTS-02 in effect: no state crosses request boundaries because
-        no state exists. Plan 89-02 (2026-05-15) atomically deleted the
-        dead-code AppState field, the bootstrap helper method, and the caller
-        at web/main.py:1508 alongside the Phase 88 survivor-test update at
-        tests/test_no_appstate_export_fields.py:67 (D-09 plan-boundary
-        discipline; R10 5-file atomic-commit verification).
+        means no state crosses request boundaries because
+        no state exists. The dead-code AppState field, the bootstrap helper
+        method and its caller were deleted together with the update to
+        tests/test_no_appstate_export_fields.py.
         """
         if self._local_lists_mgr is None:
             return None  # Pre-bootstrap None-guard contract — DO NOT remove.
@@ -58,7 +56,7 @@ class AppState:
 
         The factory property at ``lists_mgr`` wraps ``_local_lists_mgr``
         + ``meta_mgr`` into a fresh ``UserListsManager`` on each access
-        (Phase 89 D-01). Setting ``state.lists_mgr = ListsManager(...)``
+        Setting ``state.lists_mgr = ListsManager(...)``
         from web/main.py's engine bootstrap stores it; the factory then
         produces the wrapper on demand. The wrapper ignores the stored
         manager: it is one store shared by every visitor (sweep C2).

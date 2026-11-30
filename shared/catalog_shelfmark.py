@@ -1,6 +1,6 @@
 """Catalogue-form shelfmarks: the fallback behind ``MetadataManager.resolve_system_by_shelfmark``.
 
-Plan: ``docs/plans/CATALOGUE_SHELFMARK_FORMS_PLAN.md`` (rev. 5). Users paste shelfmarks
+Users paste shelfmarks
 as the NLI catalogue writes them -- ``Cambridge University Library, Ms. T-S K 08.026``,
 ``Mosseri, Jacques, Ms. VIII.402`` -- which today's resolver ("T1") cannot match: the
 numbers are zero-padded, the institution is written out, and Mosseri units are stored
@@ -29,7 +29,7 @@ Library codes come only from ``LIBRARY_CODES`` (a name or first-word match), nev
 how often a head appears: three Sassoon variants stored under ``CUL`` must not admit
 every Cambridge record.
 
-T1 itself keeps a library its prefix names (``docs/plans/SHELFMARK_PREFIX_SCOPE_PLAN.md``):
+T1 itself keeps a library its prefix names:
 ``prefix_codes`` says which codes a removed prefix names and ``named_library_exact`` turns
 T1's exact candidates into that library's records plus the records that store the whole
 input. ``MetadataManager.resolve_system_by_shelfmark`` and the restated T1 below both call

@@ -1,4 +1,4 @@
-"""Phase 118 UAT follow-ups on the word builder:
+"""Word builder behaviour:
   - modifier symbols beneath a word box are REMOVED when the modifier is unchecked
     (read the checkbox's synced .value; an uncheck must clear the symbol);
   - a lone word gets a WIDE box with the explanatory placeholder;

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Render-smoke: Quick View on a page without an automatic transcription.
 
-Browse was fixed on 2026-10-27 (84e42e93, docs/plans/EDITIONS_WITHOUT_AUTOMATIC_TEXT_PLAN.md): such a page takes
+In Browse, such a page takes
 its automatic text as empty, so the version chooser is built and an FGP or PGP edition of the page shows by the
 usual default rule. Quick View (``open_advanced_dialog`` in web/pages/search_results.py) built its chooser, and its
 Edit, Comment and Joins buttons, only when the page had an automatic text. A reader reaches such a page there by
@@ -332,7 +332,7 @@ def test_a_page_with_no_text_and_no_edition_says_so_not_the_hits_snippet():
 
 
 def test_a_slow_count_does_not_hold_the_dialog_up():
-    # Codex on #454: a count that needs the NLI manifest must not leave the dialog blank until it comes.
+    # A count that needs the NLI manifest must not leave the dialog blank until it comes.
     async def driver(user):
         await user.open(f'{PAGE}?case=slow')
         await _wait_until(lambda: 'Page 1' in _labels(user), timeout=2.5)
@@ -346,7 +346,7 @@ def test_a_slow_count_does_not_hold_the_dialog_up():
 
 
 def test_a_late_count_does_not_render_over_the_next_result():
-    # Codex on #454: Next result selects it before its page arrives; the first result's late count must not render
+    # Next result selects it before its page arrives; the first result's late count must not render
     # the second result over the first one's page.
     SLOW_COUNT_DONE.clear()
     SLOW_FETCH_DONE.clear()
@@ -368,7 +368,7 @@ def test_a_late_count_does_not_render_over_the_next_result():
 
 
 def test_a_load_overtaken_by_the_next_result_does_not_render_over_it():
-    # Codex on #454: result 1 waits (within PAGE_COUNT_WAIT_S) for its count; the reader moves to result 2, which
+    # Result 1 waits (within PAGE_COUNT_WAIT_S) for its count; the reader moves to result 2, which
     # renders first. Result 1's load must then stop, not render result 1 under result 2's header.
     MEDIUM_COUNT_DONE.clear()
 

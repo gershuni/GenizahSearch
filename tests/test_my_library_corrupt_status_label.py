@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 102 D-08 surface 4 — corrupt_encoding tree label + red color.
+"""corrupt_encoding tree label + red color.
 
 Tests that the My Library file tree shows 'Corrupt encoding' (bilingual) in red
 for files with status='corrupt_encoding' at all three surface points:
@@ -33,7 +33,7 @@ pytestmark = [
 ),
     # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI
     # run segfaults after thousands of NiceGUI/asyncio tests
-    # share the process (2026-08-21).
+    # share the process.
     pytest.mark.gui,
 ]
 

@@ -7,8 +7,7 @@ those numbers as the reason `deep` and `deepest` exist. But `--baseline` and
 `--candidate` name a WIDTH preset only, and the depth profiles reach a policy
 solely through `compose()`, which the script never called. So the tool committed
 to make a finding reproducible could not reproduce it: `--candidate-depth deep`
-did not exist and `--candidate deep` was rejected by argparse (Codex review of
-PR #328, confirmed by running it).
+did not exist and `--candidate deep` was rejected by argparse.
 
 These tests drive the real argparse (via `--help` and an invalid choice, both of
 which exit before the index is opened) and the real `compose()`. They do not run
@@ -185,7 +184,7 @@ def test_the_csv_records_the_composed_policy_not_the_width_argument():
     """It wrote `args.baseline` / `args.candidate`, the raw WIDTH names. That
     was unambiguous until width, length and depth became three axes: two runs
     at different depths now write identical provenance and their archives
-    cannot be told apart (Codex review of PR #328)."""
+    cannot be told apart."""
     row = _csv_row_source()
     assert 'base_p.name' in row and 'cand_p.name' in row
     assert 'args.baseline' not in row and 'args.candidate' not in row, (

@@ -1,6 +1,6 @@
 """Regression: the /joins-lab page must CONSTRUCT without raising.
 
-Phase 118 hotfix. `create_joins_lab_page()` called a non-existent `.add()` method
+`create_joins_lab_page()` once called a non-existent `.add()` method
 on NiceGUI `Column` elements at two sites:
 
     builder_area.add(anchor_builder['container'])          # joins_lab.py:378 (old)
@@ -12,7 +12,7 @@ the entire page on initial render with::
 
     AttributeError: 'Column' object has no attribute 'add'
 
-The other Phase-118 tests only exercised pure helpers and mocked the `ui.*`
+The other tests only exercised pure helpers and mocked the `ui.*`
 factories — a ``MagicMock`` silently accepts ``.add()``, so the crash slipped past
 unit tests, the code review, AND the verifier (none rendered the real page).
 

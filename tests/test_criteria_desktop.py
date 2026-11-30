@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Desktop surfaces of the catalogue criteria (PR 1c of
-docs/plans/CATALOGUE_CRITERIA_PLAN.md, §6.3-§6.4): the Catalog tab (button,
+"""Desktop surfaces of the catalogue criteria: the Catalog tab (button,
 chips, workers, hand-off, the domain tree's "No catalogue record" entry),
 "Search only in..." and the main window (chips, chip removal, history
-summary, saved-filter migration), and the post-search filters (D20).
+summary, saved-filter migration), and the post-search filters.
 
 Each test drives the real GenizahGUI methods (call sites, not only helpers)
 on a window built without __init__, over a small real sidecar
@@ -105,7 +104,7 @@ def test_the_tab_has_the_button_and_a_tree_that_cannot_collapse(svc):
 
 
 def test_both_catalog_workers_apply_the_criteria_over_the_corpus(svc):
-    """D16/D22: catalogued first, then the uncatalogued, each in sys_id order;
+    """Catalogued first, then the uncatalogued, each in sys_id order;
     the library counts honour the criteria too."""
     result = _run(genizah_app._CatalogRefreshWorker(
         None, None, None, None, 0, 50, refresh_authors=False, refresh_works=False,
@@ -146,7 +145,7 @@ def test_the_tab_refresh_passes_a_copy_of_its_criteria(svc, monkeypatch):
 
 
 def test_only_the_latest_catalog_refresh_paints(svc, monkeypatch):
-    """Codex, PR 1c round 1: an earlier refresh answering after a later one
+    """An earlier refresh answering after a later one
     must not show its rows under the later chips."""
     callbacks = []
 
@@ -178,7 +177,7 @@ def test_only_the_latest_catalog_refresh_paints(svc, monkeypatch):
 
 
 def test_a_superseded_refresh_leaves_its_author_and_work_lists_to_the_next(svc, monkeypatch):
-    """Codex, PR 1c round 2: a domain click asks for new author/work lists; a
+    """A domain click asks for new author/work lists; a
     text term added before it answers supersedes it, and must ask for them too."""
     made = []
 
@@ -223,7 +222,7 @@ def _handoff_window(criteria):
 
 
 def test_the_hand_off_scope_is_computed_off_the_ui_thread(svc, monkeypatch):
-    """GitHub Codex on #458 (and PR 1c round 1): the criteria scan the sidecar
+    """The criteria scan the sidecar
     and the corpus list may still be loading -- in a worker; nothing changes
     until it answers."""
     import threading
@@ -274,7 +273,7 @@ HIDE_NOTICE = "Library Hide filter not applied to search/composition"
     ('hide', {'_catalog_library_mode': 'show_only'}, {B, C, D, E, F}, HIDE_NOTICE),
 ])
 def test_the_hand_off_keeps_the_library_choice_of_its_click(svc, at_click, edit, scope, notice):
-    """GitHub Codex on #458: the tab stays editable while the hand-off's
+    """The tab stays editable while the hand-off's
     worker runs; its answer is installed with the library selection and mode
     of the click -- the ones its filters (and so its chip) carry -- not the
     tab's state when it arrives."""
@@ -294,7 +293,7 @@ def test_the_hand_off_keeps_the_library_choice_of_its_click(svc, at_click, edit,
 
 
 def test_a_history_row_names_an_old_date_range_as_the_period(svc):
-    """Codex, PR 1c round 1: the row says what selecting it runs (D18)."""
+    """The row says what selecting it runs."""
     from PyQt6.QtWidgets import QMenu
     from test_saved_searches import _Host
     host = _Host()
@@ -324,7 +323,7 @@ def test_the_library_counts_get_the_criteria(svc, monkeypatch):
 
 
 def test_search_in_these_results_carries_the_criteria_and_their_scope(svc, monkeypatch, sync_handoff):
-    """A browse list hands its criteria on unchanged (§6.3); the scope is the
+    """A browse list hands its criteria on unchanged; the scope is the
     same set, uncatalogued manuscripts included (they have no region)."""
     warned = []
     monkeypatch.setattr(genizah_app.QMessageBox, 'warning', staticmethod(lambda *a, **k: warned.append(a)))
@@ -513,7 +512,7 @@ def _hebrew(monkeypatch):
 
 
 def test_a_chip_never_reads_the_sidecar_on_the_ui_thread(svc, monkeypatch):
-    """1b's 8bb36b78 (GitHub Codex on PR 1b): on a cold cache a Hebrew chip's
+    """On a cold cache a Hebrew chip's
     labels were a sidecar query on the UI thread; it shows the English value
     until the labels are loaded off it, then the catalogue's Hebrew."""
     _hebrew(monkeypatch)
@@ -579,7 +578,7 @@ def test_a_truncated_summary_keeps_its_brackets_balanced(svc):
         assert len(s) <= max_len and brackets_balanced(s), (max_len, s)
 
 
-# -- saved filters, as they run today (§6.4) --------------------------------------
+# -- saved filters, as they run today --------------------------------------
 
 def test_saved_dates_become_the_period_and_old_measurements_are_dropped():
     saved = {'include_mode': False, 'domains': ['Bible'], 'date_from': 1000, 'date_to': 1100,
@@ -605,7 +604,7 @@ def test_saved_dates_become_the_period_and_old_measurements_are_dropped():
                                      "_restore_comp_search_from_state"])
 def test_a_history_entry_with_the_old_bounds_reruns_instead_of_showing_its_snapshot(
         svc, monkeypatch, restore):
-    """R2: a legacy snapshot found under the old measurement bounds is not shown."""
+    """A legacy snapshot found under the old measurement bounds is not shown."""
     from PyQt6.QtWidgets import QLineEdit, QPlainTextEdit
     monkeypatch.setattr(genizah_app, 'FilterCountWorker', _IdleWorker)
     shown = []
@@ -632,7 +631,7 @@ def test_a_history_entry_with_the_old_bounds_reruns_instead_of_showing_its_snaps
     assert restored == {'include_mode': True, 'domains': ['Bible']}
 
 
-# -- post-search filters (D20) -----------------------------------------------------
+# -- post-search filters -----------------------------------------------------
 
 @pytest.fixture
 def sync_post(monkeypatch):
@@ -644,7 +643,7 @@ def sync_post(monkeypatch):
 
 
 def test_post_search_filters_keep_what_the_window_counts(svc, sync_post):
-    """D20: the main window's post-search set is the same answer the window's
+    """The main window's post-search set is the same answer the window's
     own total gives over the results, by the panel's rules."""
     from desktop.gui_threads import CriteriaCountWorker
     criteria = {'width': {'min': 11}, 'lines': {'min': 20, 'max': 25, 'not_recorded': True}}
@@ -723,7 +722,7 @@ def test_the_post_search_button_opens_the_panel_on_its_sections(svc, monkeypatch
 
 
 def test_post_search_matching_runs_off_the_ui_thread(svc, monkeypatch):
-    """GitHub Codex on #458: match_result_criteria scans the sidecar (about
+    """match_result_criteria scans the sidecar (about
     half a second on the real file) and ran on the UI thread after every
     search. The rows show until the worker answers."""
     import threading

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Search tab: a zero-result search in LOCAL scope offers the Genizah corpus.
 
-Owner request (2026-09-17): users pick "Local" in the corpus-scope combo by
+Users pick "Local" in the corpus-scope combo by
 accident, search, find nothing, and conclude the manuscript is not there.
 After a LOCAL-scope run with no results a strip above the empty results
 table says the search looked only at their local files and offers the same
@@ -121,7 +121,7 @@ def test_zero_results_in_genizah_or_all_scope_shows_nothing():
 
 
 def test_a_cancelled_local_search_shows_nothing():
-    """Codex (PR #343): a cancelled run is incomplete -- 'Partial results' --
+    """A cancelled run is incomplete -- 'Partial results' --
     so 'nothing in your local files' would be a guess."""
     h = _Host('local')
     assert h._update_local_scope_strip(0, cancelled=True) is False
@@ -198,7 +198,7 @@ def test_zero_result_branch_of_on_search_finished_evaluates_the_hint():
 
 
 def test_reset_ui_hides_the_hint_so_the_new_button_clears_it():
-    """Codex (PR #343): New runs _reset_search, which never re-searches or
+    """New runs _reset_search, which never re-searches or
     changes scope, so the strip from the previous run stayed. reset_ui is
     the funnel every exit path reaches, _reset_search included."""
     assert 'self._set_local_scope_strip_visible(False)' in inspect.getsource(APP.reset_ui)
@@ -215,7 +215,7 @@ def test_tag_search_results_hide_the_hint():
 
 
 def test_tag_search_launch_hides_the_hint():
-    """Codex CLI (PR #343): hiding only when tag RESULTS arrive left the old
+    """Hiding only when tag RESULTS arrive left the old
     strip actionable for the whole tag search."""
     src = inspect.getsource(APP._execute_tag_search)
     assert 'self._set_local_scope_strip_visible(False)' in src
@@ -257,7 +257,7 @@ def _has_unconditional(fn, fragment):
     """True only if a SIMPLE statement (assignment or bare call) at the top level
     of the method body contains the fragment. ast.unparse() of an `if` or `try`
     includes its nested body, so matching every top-level statement would let
-    a hide moved under `if not tag:` still count (Codex, PR #343 round 3)."""
+    a hide moved under `if not tag:` still count."""
     import ast
     import textwrap
     tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
@@ -267,7 +267,7 @@ def _has_unconditional(fn, fragment):
 
 
 def test_the_hide_and_block_statements_are_unconditional():
-    """Codex CLI (PR #343, round 2): each of these survived as a 'guarded by the
+    """Each of these survived as a 'guarded by the
     wrong condition' mutation because the tests only checked source membership.
     They must be direct statements of the method body, not nested in an if."""
     assert _has_unconditional(APP._reset_search, '_local_scope_hint_blocked = True')
@@ -332,7 +332,7 @@ def _lightness(hex_color):
 
 
 def test_both_themes_use_an_orange_background_with_readable_text():
-    """Owner (2026-09-17): brighter, light orange, in light AND dark mode."""
+    """Brighter, light orange, in light AND dark mode."""
     for dark in (False, True):
         c = APP._local_scope_strip_colors(dark)
         assert 20 <= _hue(c['bg']) <= 45, (dark, c['bg'])          # orange

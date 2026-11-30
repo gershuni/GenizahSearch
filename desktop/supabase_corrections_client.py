@@ -5,8 +5,6 @@ Supabase-based Corrections Client for Desktop App
 This module provides a drop-in replacement for corrections_client.py that uses
 Supabase directly instead of the REST API backend. It maintains the same interface
 for backward compatibility.
-
-Part of Phase 5: Desktop App Supabase Migration
 """
 import json
 import logging
@@ -61,10 +59,9 @@ logger = logging.getLogger(__name__)
 # points do not need their own .env parser.
 from shared.supabase_provider import SUPABASE_URL, SUPABASE_ANON_KEY
 
-# Phase 85 SYNTH-06 / D-10 — corrections-write deferral. Synthetic-row
-# corrections are gated at this REAL write entry point (REVIEWS-MODE
-# iteration 1 B1: supabase_corrections_client.py:768
-# SupabaseCorrectionsClient.create_correction) BEFORE the
+# Corrections-write deferral. Synthetic-row
+# corrections are gated at this REAL write entry point
+# (SupabaseCorrectionsClient.create_correction) BEFORE the
 # client.table('corrections').insert call. UI hide on web + desktop is
 # defense-in-depth; this is the load-bearing gate.
 from shared.synthetic_sys_id import is_synthetic_sys_id
@@ -952,10 +949,10 @@ class SupabaseCorrectionsClient:
         ie_id: str = None
     ) -> Tuple[Optional[Correction], str]:
         """Create a new correction."""
-        # Phase 85 SYNTH-06 / D-10 — REVIEWS-MODE iteration 1 B1 gate.
+        # Gate for synthetic rows.
         # Reject synthetic sys_ids BEFORE the client.table('corrections').insert
         # call below. Page_number semantics are undefined for image-less
-        # synthetic rows; Phase 87 will define them. Match the existing
+        # synthetic rows. Match the existing
         # Tuple[Optional[Correction], str] return shape.
         if is_synthetic_sys_id(document_id):
             return (
@@ -1247,7 +1244,7 @@ class SupabaseCorrectionsClient:
             # never round-tripped on read (`_parse_comment` reads `scope` back
             # into `comment_type`), so it had no working persistence.
             # Mirror web's behavior: derive `scope` from page_number presence.
-            # Persisting the category proper is a Phase 87 follow-up (add a
+            # Persisting the category proper is a follow-up (add a
             # `category` TEXT CHECK column to the comments table).
             data = {
                 'author_id': self.current_user._uuid,

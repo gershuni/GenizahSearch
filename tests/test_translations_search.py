@@ -123,7 +123,7 @@ def test_the_five_choices():
         assert normalize_sources(value.upper()) == value
     assert [reads_main(s) for s in SOURCES] == [True, False, False, False, True]
     assert relations_for("editions") == ("edition",)
-    assert relations_for("all") == ("edition", "translation")      # the owner, 2026-11-29
+    assert relations_for("all") == ("edition", "translation")
     assert relations_for("editions_translations") == ("edition", "translation")
     assert relations_for("translations") == ("translation",)
     assert relations_for("automatic") == ()
@@ -158,7 +158,7 @@ def test_scholarly_reads_no_translation(world, query, mode, kw):
 
 @pytest.mark.parametrize("query, mode, kw", UNCHANGED, ids=[f"{m}:{q}:{sorted(k)}" for q, m, k in UNCHANGED])
 def test_all_holds_what_it_held_and_the_translations(world, query, mode, kw):
-    """"All" reads the translations too (the owner, 2026-11-29): every text it found from the
+    """"All" reads the translations too: every text it found from the
     editions alone is still found, now with whatever the translations add."""
     def texts(rows):
         return {(m["uid"], (m.get("edition") or {}).get("relation")) for r in rows for m in r["members"]}
@@ -398,7 +398,7 @@ def test_a_translation_is_no_scholarly_transcription_for_the_filter():
     assert _found_in_shown_edition(old_record, include_fgp=True)
 
 
-# --- the "Matched in" filter (the owner, 2026-11-29) -----------------------------------------
+# --- the "Matched in" filter -----------------------------------------
 
 def test_matched_in_reads_every_member_of_a_result(world):
     from shared.editions_search import matched_in, matched_kinds, offers_matched_in

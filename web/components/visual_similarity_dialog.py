@@ -39,13 +39,13 @@ _PREVIEW_IMAGE_WIDTH = 600
 # The visitor's last choice between the list and the thumbnail grid.
 _VIEW_STORAGE_KEY = 'vs_dialog_view'
 
-# Thumbnail size in the grid (owner, 2026-10-19): the grid column's minimum width
+# Thumbnail size in the grid: the grid column's minimum width
 # and the image height, in px. Thumbnails are fetched 300 px wide, so Large still
 # needs no bigger image. Remembered per visitor, like the view.
 _THUMB_SIZE_STORAGE_KEY = 'vs_dialog_thumb_size'
 _THUMB_SIZES = {'s': 170, 'm': 230, 'l': 300}
 
-# The Original pane, normal and enlarged (owner): its width and its image's
+# The Original pane, normal and enlarged: its width and its image's
 # maximum height. Enlarged trades thumbnails per row for a bigger original;
 # min(..., 45vw) keeps it from swallowing a narrow screen.
 _ORIGINAL_LARGE_STORAGE_KEY = 'vs_dialog_original_large'

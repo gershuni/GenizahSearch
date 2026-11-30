@@ -145,8 +145,8 @@ async def create_profile_page():
                         return
 
                     try:
-                        # Phase 90 D-02: GoTrue's update_user requires a local
-                        # session (gotrue_client.py:690), which AUTHC-02
+                        # GoTrue's update_user requires a local
+                        # session (gotrue_client.py:690), which the auth design
                         # forbids. Use the dedicated REST helper which PUTs
                         # /auth/v1/user with the full 4-header tetrad.
                         from web.supabase_client import change_password as supabase_change_password

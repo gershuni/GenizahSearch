@@ -1,6 +1,6 @@
 """Composition results: the flat-view filtered marker, and the xlsx Report View columns.
 
-Both reported by the owner on 2026-09-24:
+Both reported as defects:
 
 * With "Sort by shelfmark only" on, every group is merged into one "All Results"
   list, so a row the Filter Text routed to the Filtered group looked exactly like a
@@ -301,7 +301,7 @@ def test_xlsx_every_sheet_puts_each_value_under_its_own_header(tmp_path, monkeyp
     # Two manuscripts on both the Raw Data and the Report View sheet.
     assert checked >= 4, checked
 
-    # Report View heads each manuscript's rows with "<shelfmark> | <title>" (Codex, #361).
+    # Report View heads each manuscript's rows with "<shelfmark> | <title>".
     report = next(ws for ws in wb.worksheets if ws.title == "Report View")
     first_cells = {str(r[0].value) for r in report.iter_rows() if r[0].value}
     assert "T-S 12.34 | Title one" in first_cells, sorted(first_cells)
@@ -309,7 +309,7 @@ def test_xlsx_every_sheet_puts_each_value_under_its_own_header(tmp_path, monkeyp
 
 
 # --------------------------------------------------------------------------------------
-# Composition Search conditions in exports (docs/plans/COMPOSITION_CONDITIONS_PLAN.md):
+# Composition Search conditions in exports:
 # the two groups, the Conditions column, and the DISPATCHED text.
 # --------------------------------------------------------------------------------------
 

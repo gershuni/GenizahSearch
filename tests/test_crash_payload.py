@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Phase 113 Plan 02 — CRASH-04 payload key allowlist + frame-walk tests.
+"""Crash payload key allowlist + frame-walk tests.
 
-Covers: D-07 (frame-walk, no format_exception, no str(exc)), REVIEWS MEDIUM-9
-(robust in-app frame classification by resolved source root, generic basenames
-excluded), REVIEWS PASS2 (venv/site-packages frames classified as external).
+Covers: frame-walk (no format_exception, no str(exc)), robust in-app frame
+classification by resolved source root (generic basenames excluded), and
+venv/site-packages frames classified as external.
 
-No `qtbot` parameter is used anywhere in this file (repo is pytest-qt-FREE;
-REVIEWS MEDIUM-6).
+No `qtbot` parameter is used anywhere in this file (repo is pytest-qt-FREE).
 """
 
 from __future__ import annotations
@@ -53,17 +52,17 @@ def _make_tb_in_file(filepath: str, exc_type=ValueError) -> object:
 
 
 # ---------------------------------------------------------------------------
-# CRASH-04 — payload key allowlist enforcement
+# Payload key allowlist enforcement
 # ---------------------------------------------------------------------------
 def test_payload_keys_allowlisted():
-    """CRASH-04: all _make_crash_props keys are in _ALLOWED_PROPS."""
+    """All _make_crash_props keys are in _ALLOWED_PROPS."""
     props = tel._make_crash_props(ValueError, None, is_background=False)
     for key in props:
         assert key in tel._ALLOWED_PROPS, f"Key {key!r} not in _ALLOWED_PROPS"
 
 
 def test_payload_has_exactly_five_keys():
-    """CRASH-04: _make_crash_props returns exactly the five specified keys."""
+    """_make_crash_props returns exactly the five specified keys."""
     props = tel._make_crash_props(ValueError, None, is_background=False)
     expected = {'exc_type', 'exc_module', 'exc_lineno', 'error_fingerprint', 'is_background_thread'}
     assert set(props.keys()) == expected, (
@@ -72,7 +71,7 @@ def test_payload_has_exactly_five_keys():
 
 
 def test_no_forbidden_keys_in_payload():
-    """CRASH-04: 'traceback_scrubbed', 'thread_name', 'message' never appear."""
+    """'traceback_scrubbed', 'thread_name', 'message' never appear."""
     props = tel._make_crash_props(ValueError, None, is_background=False)
     assert 'traceback_scrubbed' not in props
     assert 'thread_name' not in props
@@ -80,31 +79,31 @@ def test_no_forbidden_keys_in_payload():
 
 
 def test_allowlist_reconciled_traceback_scrubbed_removed():
-    """CRASH-04 D-07: 'traceback_scrubbed' is NOT in _ALLOWED_PROPS (removed)."""
+    """'traceback_scrubbed' is NOT in _ALLOWED_PROPS (removed)."""
     assert 'traceback_scrubbed' not in tel._ALLOWED_PROPS, (
-        "'traceback_scrubbed' must be removed from _ALLOWED_PROPS (D-07)"
+        "'traceback_scrubbed' must be removed from _ALLOWED_PROPS"
     )
 
 
 def test_allowlist_reconciled_thread_name_removed():
-    """CRASH-04 D-07: 'thread_name' is NOT in _ALLOWED_PROPS (removed)."""
+    """'thread_name' is NOT in _ALLOWED_PROPS (removed)."""
     assert 'thread_name' not in tel._ALLOWED_PROPS, (
-        "'thread_name' must be removed from _ALLOWED_PROPS (D-07)"
+        "'thread_name' must be removed from _ALLOWED_PROPS"
     )
 
 
 def test_allowlist_reconciled_new_keys_present():
-    """CRASH-04 D-07: error_fingerprint, is_background_thread, fatal_error ARE in _ALLOWED_PROPS."""
+    """error_fingerprint, is_background_thread, fatal_error ARE in _ALLOWED_PROPS."""
     assert 'error_fingerprint' in tel._ALLOWED_PROPS, "'error_fingerprint' missing from _ALLOWED_PROPS"
     assert 'is_background_thread' in tel._ALLOWED_PROPS, "'is_background_thread' missing from _ALLOWED_PROPS"
     assert 'fatal_error' in tel._ALLOWED_PROPS, "'fatal_error' missing from _ALLOWED_PROPS"
 
 
 # ---------------------------------------------------------------------------
-# CRASH-04 D-07 — no path in crash props + in-app vs external
+# No path in crash props + in-app vs external
 # ---------------------------------------------------------------------------
 def test_no_path_in_crash_props():
-    """CRASH-04: no file path leaks into crash props.
+    """No file path leaks into crash props.
 
     Gets a real traceback from a file under the desktop/ source root.
     The exc_module should contain ONLY a basename (no directory separators).
@@ -140,7 +139,7 @@ def test_no_path_in_crash_props():
 
 
 def test_external_module_fallback(tmp_path):
-    """CRASH-04 D-07: a traceback from outside app source roots → error_module='external'."""
+    """A traceback from outside app source roots → error_module='external'."""
     # Create a temp file that is definitely outside the app roots
     ext_file = tmp_path / 'not_an_app_module.py'
     ext_file.write_text("raise ValueError('external')\n")
@@ -155,7 +154,7 @@ def test_external_module_fallback(tmp_path):
 
 
 def test_in_app_frame_gives_basename(tmp_path):
-    """CRASH-04 D-07: a traceback from a desktop/ file → exc_module is the basename."""
+    """A traceback from a desktop/ file → exc_module is the basename."""
     # Simulate an in-app frame by using a file under desktop/
     desktop_dir = os.path.dirname(os.path.abspath(tel.__file__))
     fake_app_file = os.path.join(desktop_dir, 'fake_app_module.py')
@@ -173,10 +172,10 @@ def test_in_app_frame_gives_basename(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# REVIEWS MEDIUM-9 — generic basename exclusion
+# Generic basename exclusion
 # ---------------------------------------------------------------------------
 def test_generic_basename_not_in_app(tmp_path):
-    """REVIEWS MEDIUM-9: __init__.py under an app root is NOT classified as in-app.
+    """__init__.py under an app root is NOT classified as in-app.
 
     A file named '__init__.py' sitting under desktop/ would be a generic name
     and must not be used as the in-app classifier (it appears in many packages).
@@ -197,7 +196,7 @@ def test_generic_basename_not_in_app(tmp_path):
 
 
 def test_generic_basename_main_not_in_app(tmp_path):
-    """REVIEWS MEDIUM-9: __main__.py under an app root is NOT classified as in-app."""
+    """__main__.py under an app root is NOT classified as in-app."""
     desktop_dir = os.path.dirname(os.path.abspath(tel.__file__))
     main_file = os.path.join(desktop_dir, '__main__.py')
 
@@ -212,10 +211,10 @@ def test_generic_basename_main_not_in_app(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# REVIEWS PASS2 — venv/site-packages frames classified as external
+# venv/site-packages frames classified as external
 # ---------------------------------------------------------------------------
 def test_venv_frame_external(tmp_path):
-    """REVIEWS PASS2 / MEDIUM-9: a frame under venv/Lib/site-packages is 'external'.
+    """A frame under venv/Lib/site-packages is 'external'.
 
     Even though such a path might sit under the repo root, the _EXCLUDED_PATH_SEGMENTS
     check must force it to 'external'.
@@ -235,7 +234,7 @@ def test_venv_frame_external(tmp_path):
 
 
 def test_site_packages_frame_external(tmp_path):
-    """REVIEWS PASS2: a frame with 'site-packages' in its path is 'external'."""
+    """A frame with 'site-packages' in its path is 'external'."""
     sp_path = str(tmp_path / 'site-packages' / 'somelib' / 'somemod.py')
 
     tb = _make_tb_in_file(sp_path)
@@ -333,7 +332,7 @@ def test_frozen_root_level_module_in_app():
 
 
 # ---------------------------------------------------------------------------
-# D-07 cross-platform basename — a frozen build's co_filename carries the BUILD
+# Cross-platform basename — a frozen build's co_filename carries the BUILD
 # host's separators (Windows '\\'), but the classifier may run on a POSIX host
 # (Linux CI / dev). os.path.basename is host-dependent and would NOT split a
 # Windows path on POSIX, leaking the FULL path into exc_module + the fingerprint.
@@ -352,7 +351,7 @@ def test_windows_style_inapp_path_yields_clean_basename():
     assert module_val == 'puzzle.py', (
         f"Windows-style in-app path should reduce to 'puzzle.py', got {module_val!r}"
     )
-    # D-07: no path separator of either flavour may survive into exc_module...
+    # No path separator of either flavour may survive into exc_module...
     assert '/' not in module_val and '\\' not in module_val, (
         f"exc_module leaked a separator: {module_val!r}"
     )
@@ -366,7 +365,7 @@ def test_windows_style_inapp_path_yields_clean_basename():
 def test_emit_crash_direct_windows_path_no_separator_leak(monkeypatch):
     """Full _emit_crash_direct path: a Windows-style in-app frame must reach
     send_crash_event_direct with a separator-free exc_module + fingerprint
-    (post-scrub), on any host OS (D-07)."""
+    (post-scrub), on any host OS."""
     win_path = 'C:\\ci\\build\\genizahsearch\\shared\\puzzle_service.py'
     tb = _make_tb_in_file(win_path)
     assert tb is not None
@@ -390,10 +389,10 @@ def test_emit_crash_direct_windows_path_no_separator_leak(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# CRASH-04 — static: no str(exc) and no format_exception in emit/make_crash paths
+# Static: no str(exc) and no format_exception in emit/make_crash paths
 # ---------------------------------------------------------------------------
 def test_no_str_exc_in_emit_crash():
-    """CRASH-04: str(exc_value) is never read in _emit_crash_direct or _make_crash_props.
+    """str(exc_value) is never read in _emit_crash_direct or _make_crash_props.
 
     Static/AST check — parses the source of both functions and verifies that
     neither calls str() on the exception value, nor calls format_exception.
@@ -416,30 +415,30 @@ def test_no_str_exc_in_emit_crash():
 
         assert 'format_exception' not in code_text, (
             f"{func_name} contains 'format_exception' — "
-            "full traceback string must never be materialized (D-07)"
+            "full traceback string must never be materialized"
         )
         # 'str(exc' or 'str(e' patterns — check for str( applied to exc variable
         # We check that 'str(' is not followed by patterns that look like exception variables.
         # The simplest check: assert 'str(exc' not in code_text (the exc_type and exc_tb
         # params are exc_type and exc_tb; the exc value is never passed to these functions).
         assert 'str(exc' not in code_text, (
-            f"{func_name} calls str(exc...) — exception message must never be read (D-07)"
+            f"{func_name} calls str(exc...) — exception message must never be read"
         )
 
 
 # ---------------------------------------------------------------------------
-# CR-01 regression — full _emit_crash_direct path must NOT scrub the trusted
+# Regression — full _emit_crash_direct path must NOT scrub the trusted
 # crash keys (exc_module / error_fingerprint).
 #
 # The generic value scrubber's bare-filename branch (\S+\.[A-Za-z]\w{0,7}\b)
 # matches any "*.py" basename and would redact it to [REDACTED], collapsing
 # every in-app crash to fingerprint "[REDACTED]:<lineno>" and destroying crash
-# grouping (D-07 — the phase deliverable). Every other payload assertion checks
+# grouping. Every other payload assertion checks
 # _make_crash_props OUTPUT (pre-scrub); this test captures what actually reaches
 # send_crash_event_direct (post-scrub), which is where the defect lived.
 # ---------------------------------------------------------------------------
 def test_emit_crash_direct_preserves_inapp_module_and_fingerprint(monkeypatch):
-    """CR-01: scrubbed crash payload keeps the in-app basename + fingerprint intact."""
+    """Scrubbed crash payload keeps the in-app basename + fingerprint intact."""
     desktop_dir = os.path.dirname(os.path.abspath(tel.__file__))
     fake_app_file = os.path.join(desktop_dir, 'fake_app_module.py')
 

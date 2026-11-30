@@ -1,18 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Phase 94 EXPORT-META Wave 3: xlsx structure tests.
+"""xlsx structure tests.
 
 Tests `web.export_service.ExportService.export_search_results_excel`. The
-workbook layout was finalized in smoke verification round 2 (2026-05-21) as
+workbook layout is
 a 4-sheet workbook: Search Results + Manuscripts + Bibliography +
-Credits and Info. Consumes `shared.export_dossier` (Wave 1) and the session
-payload kwargs threaded through `web.api.export_excel` (Wave 2).
+Credits and Info. Consumes `shared.export_dossier` and the session
+payload kwargs threaded through `web.api.export_excel`.
 
 Test fixture strategy:
   - `_FakeMetaMgr` provides `get_meta_for_id` / `get_library_for_id` /
     `parse_full_id_components` returning predictable shapes.
-  - The Wave 1 dossier helpers are monkeypatched at
-    `shared.export_dossier.<name>` so tests don't depend on real sidecars
-    (matches MUST-FIX 94-01-A pattern from Wave 1).
+  - The dossier helpers are monkeypatched at
+    `shared.export_dossier.<name>` so tests don't depend on real sidecars.
   - Loaded workbook is parsed back via `openpyxl.load_workbook(BytesIO(...),
     rich_text=True)` for rich-text assertions on the Snippet column.
 """
@@ -62,7 +61,7 @@ def _make_result(sys_id, snippet='foo *bar* baz', img='1r', source='ms'):
 
 @pytest.fixture
 def stub_dossier(monkeypatch):
-    """Monkeypatch the Wave 1 helpers to return predictable shapes."""
+    """Monkeypatch the dossier helpers to return predictable shapes."""
     from shared import export_dossier
     monkeypatch.setattr(export_dossier, 'pgp_subset_for_sys_id', lambda s, **kw: {
         'pgp_url': f'https://pgp.example/{s}',
@@ -109,7 +108,7 @@ def _load_wb(content):
 
 
 def test_workbook_has_four_sheets_in_order(export_service, stub_dossier):
-    """Smoke verification round 2 (2026-05-21): workbook now has 4 sheets in
+    """The workbook has 4 sheets in
     expected order: Search Results / Manuscripts / Bibliography /
     Credits and Info. First sheet is still default-active."""
     results = [_make_result('99001234567890')]
@@ -120,7 +119,7 @@ def test_workbook_has_four_sheets_in_order(export_service, stub_dossier):
 
 
 def test_main_sheet_has_12_headers_in_unified_order(export_service, stub_dossier):
-    """Test 3: main sheet has the unified 12-column order per D-01."""
+    """Test 3: main sheet has the unified 12-column order."""
     results = [_make_result('99001234567890')]
     content, _ = export_service.export_search_results_excel(results, 'q')
     wb = _load_wb(content)
@@ -134,7 +133,7 @@ def test_main_sheet_has_12_headers_in_unified_order(export_service, stub_dossier
 
 
 def test_has_pgp_yes_or_empty(export_service, stub_dossier):
-    """Test 4: Has PGP = 'Yes' when sys_id in set, '' otherwise (D-06)."""
+    """Test 4: Has PGP = 'Yes' when sys_id in set, '' otherwise."""
     results = [_make_result('A'), _make_result('B')]
     content, _ = export_service.export_search_results_excel(
         results, 'q', transcription_sys_ids={'A'},
@@ -147,7 +146,7 @@ def test_has_pgp_yes_or_empty(export_service, stub_dossier):
 
 
 def test_is_printed_yes_or_empty(export_service, stub_dossier):
-    """Test 5: Is Printed = 'Yes' when sys_id in set, '' otherwise (D-06)."""
+    """Test 5: Is Printed = 'Yes' when sys_id in set, '' otherwise."""
     results = [_make_result('A'), _make_result('B')]
     content, _ = export_service.export_search_results_excel(
         results, 'q', printed_ids={'B'},
@@ -160,7 +159,7 @@ def test_is_printed_yes_or_empty(export_service, stub_dossier):
 
 
 def test_domains_pipe_joined(export_service, stub_dossier):
-    """Test 6: Domains rendered as pipe-joined with NO spaces (D-05)."""
+    """Test 6: Domains rendered as pipe-joined with NO spaces."""
     results = [_make_result('A')]
     content, _ = export_service.export_search_results_excel(
         results, 'q', result_domains={'A': ['Bible', 'Letter', 'Legal']},
@@ -171,10 +170,9 @@ def test_domains_pipe_joined(export_service, stub_dossier):
     assert ws.cell(2, 11).value == 'Bible|Letter|Legal'
 
 
-def test_image_url_populated_in_phase_94_1(export_service, stub_dossier):
-    """Test 7: Phase 94.1 LIFTED D-13. Column 12 ('Image URL') now holds
+def test_image_url_populated(export_service, stub_dossier):
+    """Test 7: Column 12 ('Image URL') now holds
     a per-folio proxy URL (https://genizahsearch.com/api/.../page=N).
-    Renamed from 'Image URL' on 2026-05-21.
     """
     results = [_make_result('A')]
     content, _ = export_service.export_search_results_excel(results, 'q')
@@ -202,7 +200,7 @@ def test_manuscripts_sheet_headers(export_service, stub_dossier):
 
 def test_manuscripts_dedupes_by_sys_id(export_service, stub_dossier):
     """Test 9: Manuscripts sheet has 1 row per unique sys_id; first-occurrence
-    order per D-12."""
+    order."""
     # 3 results with sys_ids A, A, B -> Manuscripts has 2 data rows.
     results = [_make_result('A'), _make_result('A'), _make_result('B')]
     content, _ = export_service.export_search_results_excel(results, 'q')
@@ -237,9 +235,9 @@ def test_bibliography_zero_rows_when_no_entries(export_service, stub_dossier):
 
 
 def test_conditional_rtl_he(export_service, stub_dossier):
-    """Test 12a: lang='he' -> all 3 sheets RTL. D-04 REVISED (2026-05-20):
-    sheet titles are now bilingual ('תוצאות חיפוש', 'כתבי יד', 'ביבליוגרפיה').
-    Main sheet renamed 'תוצאות גניזה' -> 'תוצאות חיפוש' on 2026-05-21."""
+    """Test 12a: lang='he' -> all 3 sheets RTL.
+    Sheet titles are bilingual ('תוצאות חיפוש', 'כתבי יד', 'ביבליוגרפיה').
+    Main sheet renamed 'תוצאות גניזה' -> 'תוצאות חיפוש' in the workbook."""
     from shared.export_dossier import sheet_titles
     results = [_make_result('A')]
     content, _ = export_service.export_search_results_excel(results, 'q', lang='he')
@@ -260,7 +258,7 @@ def test_conditional_rtl_en(export_service, stub_dossier):
 
 
 def test_rich_snippet_with_marker(export_service, stub_dossier):
-    """Test 13a: snippet with '*...*' renders as CellRichText (D-14)."""
+    """Test 13a: snippet with '*...*' renders as CellRichText."""
     from openpyxl.cell.rich_text import CellRichText
     results = [_make_result('A', snippet='foo *bar* baz')]
     content, _ = export_service.export_search_results_excel(results, 'q')
@@ -307,10 +305,9 @@ def test_filename_and_return_shape(export_service, stub_dossier):
 
 
 def test_hebrew_library_name_in_he_lang(export_service, stub_dossier):
-    """D-04 REVISED (2026-05-20): lang='he' -> Hebrew library name on the main sheet.
+    """lang='he' -> Hebrew library name on the main sheet.
 
-    Pre-reversal test asserted English library name regardless of lang. After
-    the 2026-05-20 reversal of D-04, the library cell follows ``lang``: Hebrew
+    The library cell follows ``lang``: Hebrew
     UI -> Hebrew library name (with English/code fallback inside
     get_library_display). For CUL the Hebrew name is 'ספריית האוניברסיטה של קיימברידג''
     per genizah_translations.LIBRARY_CODES_HE.
@@ -334,7 +331,7 @@ def test_hebrew_library_name_in_he_lang(export_service, stub_dossier):
 
 
 def test_image_page_and_source_columns_populated(export_service, stub_dossier):
-    """MUST-FIX 94-03-A live path: Image/Page (col 5) and Source (col 6) cells
+    """Live path: Image/Page (col 5) and Source (col 6) cells
     are non-empty for live (uncompacted) rows with display.img / display.source.
     """
     results = [_make_result('A', img='2v', source='pgp')]
@@ -346,9 +343,9 @@ def test_image_page_and_source_columns_populated(export_service, stub_dossier):
 
 
 def test_he_lang_produces_hebrew_sheet_titles_and_headers(export_service, stub_dossier):
-    """D-04 REVISED (2026-05-20): lang='he' yields Hebrew sheet titles AND
+    """lang='he' yields Hebrew sheet titles AND
     Hebrew header rows on all 4 sheets. Pin canonical strings explicitly.
-    Smoke verification round 2 (2026-05-21): 'credits_info' is now a 4th
+    'credits_info' is the 4th
     sheet alongside main / manuscripts / bibliography."""
     from shared.export_dossier import sheet_titles, main_header_row, manuscript_header_row, bibliography_header_row
     results = [_make_result('99001234567890')]
@@ -375,14 +372,14 @@ def test_he_lang_produces_hebrew_sheet_titles_and_headers(export_service, stub_d
     expected_bib = bibliography_header_row('he')
     actual_bib = [ws_bib.cell(1, c).value for c in range(1, 9)]
     assert actual_bib == expected_bib, f"Hebrew bib headers mismatch: {actual_bib}"
-    # Credits and Info sheet (smoke round 2): title text matches Hebrew.
+    # Credits and Info sheet: title text matches Hebrew.
     ws_credits = wb[he_titles['credits_info']]
     assert ws_credits.cell(1, 1).value == he_titles['credits_info']
 
 
 def test_en_lang_produces_english_sheet_titles_and_headers(export_service, stub_dossier):
     """Symmetric back-compat: lang='en' yields English titles/headers.
-    Smoke verification round 2 (2026-05-21): 4-sheet expectation."""
+    4-sheet expectation."""
     from shared.export_dossier import main_header_row, manuscript_header_row, bibliography_header_row
     results = [_make_result('99001234567890')]
     content, _ = export_service.export_search_results_excel(results, 'q', lang='en')
@@ -394,7 +391,7 @@ def test_en_lang_produces_english_sheet_titles_and_headers(export_service, stub_
 
 
 def test_image_page_and_source_columns_compacted_row(export_service, stub_dossier):
-    """MUST-FIX 94-03-A compacted path: when called with a row that has only
+    """Compacted path: when called with a row that has only
     top-level img/source (display dict already dropped, as happens for rows
     that have round-tripped through web/export_state.py compaction), the
     Image/Page + Source cells are still populated."""
@@ -405,8 +402,8 @@ def test_image_page_and_source_columns_compacted_row(export_service, stub_dossie
         'snippet': 'snippet',
         'sort_score': 0.9,
         'raw_header': '',
-        'img': '3r',  # MUST-FIX 94-03-A: top-level (post-compaction).
-        'source': 'doc',  # MUST-FIX 94-03-A: top-level (post-compaction).
+        'img': '3r',  # top-level (post-compaction).
+        'source': 'doc',  # top-level (post-compaction).
     }]
     content, _ = export_service.export_search_results_excel(results, 'q')
     wb = _load_wb(content)

@@ -112,7 +112,7 @@ class FjmsBibliographyDialog(QDialog):
 
         # Bottom row
         bottom_row = QHBoxLayout()
-        # Phase 85 D-06: synthetic sys_ids hide the KTIV button (no NLI Alma record)
+        # Synthetic sys_ids hide the KTIV button (no NLI Alma record)
         if sys_id and not is_synthetic_sys_id(sys_id):
             ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{sys_id}"
             btn_ktiv = QPushButton(tr('Open in KTIV'))
@@ -1288,7 +1288,7 @@ class NliBibliographyDialog(QDialog):
 
         # Bottom row
         bottom_row = QHBoxLayout()
-        # Phase 85 D-06: synthetic sys_ids hide the KTIV button (no NLI Alma record)
+        # Synthetic sys_ids hide the KTIV button (no NLI Alma record)
         if sys_id and not is_synthetic_sys_id(sys_id):
             ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{sys_id}"
             btn_ktiv = QPushButton(tr('Open in KTIV'))

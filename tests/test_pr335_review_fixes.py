@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The six defects the PR #335 Codex review found, each pinned so it cannot return.
+"""Six defects found in review, each pinned so it cannot return.
 
 All six were real, and unlike the earlier local review round -- which found only
 weak tests -- these were production defects. Two of them are the INVERSE of the
@@ -305,7 +305,7 @@ def test_a_corpus_document_still_gets_one():
 
 
 # ---------------------------------------------------------------------------
-# The citation bar offered "this page" on every tab (owner, 2026-09-05)
+# The citation bar offered "this page" on every tab
 # ---------------------------------------------------------------------------
 
 class _BrowseTab:
@@ -372,7 +372,7 @@ def _browse_citation():
 
 
 def test_no_page_citation_while_another_tab_is_on_screen():
-    """THE DEFECT the owner reported.
+    """THE DEFECT reported.
 
     The bar spans the whole window and `current_browse_sid` stays set after the
     reader leaves Browse, so on the Search tab "Citation for this page" copied a
@@ -518,7 +518,7 @@ def test_the_chip_registry_is_cleaned_up_on_disconnect():
 
 
 # ---------------------------------------------------------------------------
-# Reviews 2-4: seven more, all verified real
+# Seven more defects, all verified real
 # ---------------------------------------------------------------------------
 
 def test_a_metadata_only_record_gets_no_citation():
@@ -533,11 +533,11 @@ def test_a_metadata_only_record_gets_no_citation():
     guard = "if not (page.text or '').strip() and not shown_edition:"
     assert guard in body, (
         'a page with no transcription still produces a page citation')
-    # (since 2026-11-23 the citation is kept for "Copy text" before it is set: page_citation['value'])
+    # (the citation is kept for "Copy text" before it is set: page_citation['value'])
     assert body.index(guard) < body.index(
         'browse_page_citation('), (
         'the empty-text check runs after the citation is built')
-    # Since 2026-10-27 a page without an automatic text cites the edition shown on it -- and only an edition or
+    # A page without an automatic text cites the edition shown on it -- and only an edition or
     # the reader's approved version: the automatic text's own source never lifts the guard.
     shown = body.split('shown_edition = ', 1)[1].split('\n', 1)[0]
     assert "in ('fgp', 'pgp', 'translation', 'user')" in shown, shown
@@ -596,7 +596,7 @@ def test_print_this_page_is_disabled_where_it_would_lie():
     text are built by the VIEW branch only, so what printed was the editor --
     unsaved draft text with no shelfmark and no attribution on the sheet."""
     code = _code_only(BROWSE)
-    # since 2026-11-23 "this page" is three entries (image and text, image, text), each disabled alike
+    # "this page" is three entries (image and text, image, text), each disabled alike
     assert '_no_single = state.view_all or state.edit_mode or state.edit_loading' in code
     assert "if _no_single or _off:" in code
     assert "_entry.props('disable')" in code, (

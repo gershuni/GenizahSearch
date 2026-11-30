@@ -204,8 +204,7 @@ TRANSLATIONS = {
     "Load Text File": "טען קובץ טקסט",
     "Exclude Manuscripts": "החרג כתבי יד",
     "Enter system IDs or shelfmarks to exclude (one per line). Matching values are filled automatically.": "הכנס מספרי מערכת או מספרי מדף להחרגה (אחד בשורה). הערכים המקבילים ימולאו אוטומטית.",
-    # Exclude from the shelf on the desktop (shelf tree picker PR 4; 2026-11-20, awaiting the owner's
-    # approval); the rest are the web's keys of PR 4
+    # Exclude from the shelf on the desktop; the rest are the web's keys
     "The list could not be saved.": "לא ניתן היה לשמור את הרשימה.",
     "System IDs": "מספרי מערכת",
     "Shelfmarks": "מספרי מדף",
@@ -257,7 +256,7 @@ TRANSLATIONS = {
     "Filtered by Text ({})": "סונן לפי טקסט ({})",
     "Filtered ({})": "מסוננים ({})",
     "Filtered by Text (Manuscripts)": "סונן לפי טקסט (כתבי יד)",
-    # Phase 110 (EXP-F3 / 5b): LOCAL-only composition export terminology. Selected
+    # LOCAL-only composition export terminology. Selected
     # only when EVERY exported comp item is a LOCAL "My Library" document — the
     # Genizah/mixed exports keep the "...Manuscripts" labels above.
     "Documents Found": "מסמכים שנמצאו",
@@ -406,10 +405,10 @@ TRANSLATIONS = {
     # citations, because a reader who worked across many manuscripts wants the
     # site and a reader on a folio wants the folio -- same split as the web chip.
     "Citation for this page": "ציטוט לדף זה",
-    # The Browse toolbar's own cite button (owner, 2026-09-05): the page
+    # The Browse toolbar's own cite button: the page
     # citation lives on the surface that HAS a page, not on the window-wide bar.
     "Cite this page": "צטט דף זה",
-    # v9.2.0 What's New (owner-approved wording, 2026-09-06). The desktop bar
+    # v9.2.0 What's New. The desktop bar
     # and dialog are read in Hebrew by Hebrew users; `tr()` falls back to the
     # KEY, so a missing entry here is silent English rather than an error.
     "New: a \"Cite this page\" button, prominent PGP links, and fixes to composition search and Oxford image links":
@@ -1110,11 +1109,11 @@ TRANSLATIONS = {
     "Login with Google": "התחבר עם Google",
     "Sign up with Google": "הרשם עם Google",
     "For desktop app login, set a password in your profile after signing up.": "לכניסה מתוכנת המחשב, הגדר סיסמה בפרופיל לאחר ההרשמה.",
-    # Web sign-up with email confirmation (2026-10-21): the Register answer, and the two sign-in errors people hit.
+    # Web sign-up with email confirmation: the Register answer, and the two sign-in errors people hit.
     'Check your inbox at {email} (and the spam folder). A new account gets a confirmation link: open it, then sign in here. If this address already has an account, sign in, or use "Forgot password?".': 'בדוק את תיבת הדואר של {email} (וגם את תיקיית הספאם). לחשבון חדש נשלח קישור אישור: פתח אותו ואז התחבר כאן. אם כבר יש חשבון בכתובת הזו, התחבר, או השתמש ב"שכחת סיסמה?".',
     "Your email address is not confirmed yet. Open the confirmation link we sent you (check the spam folder too), then sign in.": "כתובת האימייל שלך עדיין לא אושרה. פתח את קישור האישור ששלחנו אליך (בדוק גם בתיקיית הספאם) ואז התחבר.",
     'Wrong email or password. If you signed up with Google, use "Login with Google". To set a new password, use "Forgot password?".': 'אימייל או סיסמה שגויים. אם נרשמת דרך Google, השתמש ב"התחבר עם Google". להגדרת סיסמה חדשה, השתמש ב"שכחת סיסמה?".',
-    # Sign-in dead ends (2026-11-03): resend the confirmation mail.
+    # Sign-in dead ends: resend the confirmation mail.
     "Resend confirmation email": "שלח שוב דוא\"ל אישור",
     "If that address is registered, a new confirmation email is on its way.": "אם הכתובת הזו רשומה, דוא\"ל אישור חדש בדרך אליה.",
     "Please wait a minute before sending another.": "נא להמתין דקה לפני שליחה נוספת.",
@@ -1514,8 +1513,7 @@ TRANSLATIONS = {
     "Navigate through manuscript pages": "נווט בין דפי כתב היד",
     "Enter search terms": "הזן מילות חיפוש",
     "Enter Hebrew text to search": "הזן טקסט עברי לחיפוש",
-    # The search box's lead in each mode, and its example (owner's wording, 2026-11-18;
-    # shared/search_mode_examples.py).
+    # The search box's lead in each mode, and its example (shared/search_mode_examples.py).
     "Type a term to search": "הקלידו מונח לחיפוש",
     "Type words with operators for an advanced search": "הקלידו מילים עם אופרטורים לחיפוש מתקדם",
     "Type a term to search the titles": "הקלידו מונח לחיפוש בכותרות",
@@ -1523,16 +1521,14 @@ TRANSLATIONS = {
     "Type a string to search the shelfmarks": "הקלידו מחרוזת לחיפוש במספרי המדף",
     "For example: {query}": "לדוגמה: {query}",
     "Search manuscripts...": "חיפוש בכתבי יד...",
-    # Replaces "Search manuscripts..." on the homepage hero box (owner,
-    # 2026-09-04). Both the English and the Hebrew read as "search FOR a
+    # Replaces "Search manuscripts..." on the homepage hero box. Both the English and the Hebrew read as "search FOR a
     # manuscript", so readers typed shelfmarks into a full-text box. The old key
     # stays registered because tests/e2e/conftest.py still builds a stub page
-    # with that placeholder. Since 2026-10-19 the box also opens a shelfmark or
+    # with that placeholder. The box also opens a shelfmark or
     # sys_id (routing in web/home_query.py), so the placeholder names all three
     # inputs -- in few enough words to fit the box on a 360px phone (measured).
     "Text, shelfmark or system ID": "טקסט, מספר מדף או מספר מערכת",
     # The header's go-to box (web/main.py::render_header_center), on every page.
-    # Hebrew: the owner's words; English approved by the owner (both 2026-11-04).
     "Search text or go to a shelfmark...": "חפשו טקסט או עברו למספר מדף...",
     "Search mode": "מצב חיפוש",
     "results found": "תוצאות נמצאו",
@@ -1555,12 +1551,12 @@ TRANSLATIONS = {
     "Export Word": "יצא Word",
     "Print / Save as PDF": "הדפסה / שמירה כ-PDF",
     "Print this page": "הדפסת הדף הנוכחי",
-    # the print menu by the text (owner's wording, 2026-11-23)
+    # the print menu by the text
     "Print this page image and text": "הדפסת תמונה וטקסט של הדף הנוכחי",
     "Print this page image": "הדפסת תמונת הדף הנוכחי",
     "Print this page text": "הדפסת טקסט הדף הנוכחי",
     "Copy shelfmark": "העתק מספר מדף",
-    # The "How to cite" chip that replaced the citation footer (2026-09-04).
+    # The "How to cite" chip that replaced the citation footer.
     # The citations themselves are assembled bilingually in
     # shared/transcription_credits.py, which shared/ code cannot get from tr().
     "How to cite": "כיצד לצטט",
@@ -1570,7 +1566,7 @@ TRANSLATIONS = {
     "Download JSON": "הורד JSON",
     "Advanced Filters": "סינונים מתקדמים",
     "Search only in...": "חפש רק ב...",
-    # /search box input (2026-11-03): a shelfmark typed into the box runs in Shelfmark
+    # /search box input: a shelfmark typed into the box runs in Shelfmark
     # mode and says so; a Latin query that spells Hebrew on the Hebrew keyboard layout
     # is offered under "0 Results" (shared/search_box_input.py, shared/keyboard_layout.py).
     "Searched as a shelfmark.": "החיפוש נערך כמספר מדף.",
@@ -2092,15 +2088,15 @@ TRANSLATIONS = {
 
     # --- PGP Transcription ---
     "Has PGP info": "יש מידע PGP",
-    # SEED-022: source-agnostic "has manual transcription" indicator tooltip.
+    # source-agnostic "has manual transcription" indicator tooltip.
     "scholarly transcription/translation available": "תעתיק/תרגום מדעי זמין",
-    # SEED-022: desktop results-table column header for the above (concise).
+    # desktop results-table column header for the above (concise).
     "Edition": "מהדורה",
-    # SEED-023: homepage corpus-stats band labels ("Manuscripts"/"Images" already exist).
+    # homepage corpus-stats band labels ("Manuscripts"/"Images" already exist).
     "Catalog entries": "רשומות קטלוג",
     "Scholarly transcriptions": "תעתיקים מדעיים",
     "Automatic transcriptions": "תעתיקים אוטומטיים",
-    # Editions search on the website (editions plan section 3.4, PR 3b)
+    # Editions search on the website
     "The scholarly transcriptions index must be rebuilt": "יש לבנות מחדש את אינדקס התעתיקים המדעיים",
     "Changed since it was built": "השתנו מאז שנבנה",
     "the FGP sidecar": "קובץ התעתיקים של FGP",
@@ -2126,8 +2122,8 @@ TRANSLATIONS = {
     "Search restricted to the scholarly transcriptions (FGP and PGP)": "החיפוש מוגבל לתעתיקים המדעיים (FGP ו-PGP)",
     "Search restricted to the automatic transcriptions": "החיפוש מוגבל לתעתיקים האוטומטיים",
     "Search all transcriptions": "חפש בכל התעתיקים",
-    # The translations (FGP and PGP) in the text search: the selector's two more options (the
-    # owner's wording, 2026-11-29), its tip, the notices, the count line and the prompt an
+    # The translations (FGP and PGP) in the text search: the selector's two more options,
+    # its tip, the notices, the count line and the prompt an
     # English query gets.
     "Scholarly and translations": "מדעיים ותרגומים",
     "Translations only": "תרגומים בלבד",
@@ -2140,11 +2136,11 @@ TRANSLATIONS = {
     "Search the catalogue records": "חפשו ברשומות הקטלוג",
     "Search the translations": "חפשו בתרגומים",
     "Search the translations instead": "חפשו בתרגומים במקום זאת",
-    # The "Matched in" result filter (owner, 2026-11-29): its tag reuses "Matched in" and the
+    # The "Matched in" result filter: its tag reuses "Matched in" and the
     # names of the kinds of text ("Automatic transcription", "Scholarly transcription", "Translation").
     "Show only the results that matched in this kind of text": "הצגת התוצאות שנמצאה בהן התאמה בסוג טקסט זה בלבד",
-    # A search with a Transcriptions choice other than All that found nothing (owner,
-    # 2026-11-29): the other choices offered, by their own names, beside the catalogue offer.
+    # A search with a Transcriptions choice other than All that found nothing:
+    # the other choices offered, by their own names, beside the catalogue offer.
     "No matches with this choice of transcriptions.": "אין התאמות בבחירת התעתיקים הזו.",
     "Try:": "נסו:",
     "The scholarly transcription has changed since the search; the manuscript is shown":"התעתיק המדעי השתנה מאז החיפוש; מוצג כתב היד",
@@ -2279,7 +2275,7 @@ TRANSLATIONS = {
     "Add notes about this join...": "הוסף הערות על צירוף זה...",
     "Please enter a shelfmark": "אנא הזן מספר מדף",
     "Join created": "הצירוף נוצר",
-    # A join from several fragments picked on the shelf (shelf tree picker, DX15)
+    # A join from several fragments picked on the shelf
     "Add them to the join": "הוסף אותם לצירוף",
     "A join takes at most {n} fragments at a time": "לכל היותר {n} קטעים בצירוף אחד בכל פעם",
     "{n} joins created": "{n} צירופים נוצרו",
@@ -2382,11 +2378,11 @@ TRANSLATIONS = {
     # --- Search Mode ---
     "Searching...": "מחפש...",
     "Searching": "מחפש",
-    # Web search page, rows shown while the search still runs (2026-10-05).
+    # Web search page, rows shown while the search still runs.
     "Still searching. The first results:": "החיפוש עדיין נמשך. התוצאות הראשונות:",
     "Max frequency": "תדירות מקסימלית",
     "Filter common phrases (lower = stricter)": "סנן ביטויים נפוצים (נמוך = מחמיר יותר)",
-    # Replaced 2026-08-25: the old wording said "manuscripts", but the engine
+    # The old wording said "manuscripts", but the engine
     # counts PAGE HITS inside a top-50 retrieval, and 50 or above never fires.
     # Kept as a key so an already-open page still renders Hebrew.
     "Skip phrases matching more than this many pages (lower = stricter; 50 or above turns it off)":
@@ -2493,7 +2489,7 @@ TRANSLATIONS = {
     "End of text": "סוף טקסט",
     "Line starts": "תחילת שורה",
     "Line ends": "סוף שורה",
-    # --- Phase 118 Joins Lab builder collapsed-summary bar (WR-04) ---
+    # --- Joins Lab builder collapsed-summary bar ---
     "{n} line": "שורה אחת",
     "{n} lines": "{n} שורות",
     "Text Position: {pos}": "מיקום בטקסט: {pos}",
@@ -2507,7 +2503,7 @@ TRANSLATIONS = {
     "Plene/defective spelling tooltip": "כתיב מלא/חסר (ו/י)",
     "Negation tooltip": "שלילה — הוצא מילה זו",
 
-    # --- Phase 118-06 word-box builder — symbol table + UI labels (BLD-03) ---
+    # --- Word-box builder — symbol table + UI labels ---
     # Modifier labels (shown in per-word modifier menus)
     "Prefix": "קידומת",
     "Suffix": "סיומת",
@@ -2539,7 +2535,7 @@ TRANSLATIONS = {
     "Fuzzy search is slower and uses more server resources.":
         "חיפוש מקורב איטי יותר ועמוס יותר על השרת.",
     "↕ gap": "↕ מרווח",
-    # New Search (reset) button + mode/syntax info popup (Phase 118 UAT)
+    # New Search (reset) button + mode/syntax info popup
     "New Search — clear the query and results (keeps the anchor)":
         "חיפוש חדש — ניקוי השאילתה והתוצאות (העוגן נשמר)",
     "About search modes & syntax": "אודות מצבי החיפוש והתחביר",
@@ -2561,7 +2557,7 @@ TRANSLATIONS = {
         "ניתן להקליד אופרטורים של חיפוש בסגנון פרויקט השו״ת ישירות בתיבת מילה (רווח = רצף, א/ב = חלופות); "
         "תפריט גלגל השיניים מוסיף את הסימנים #, %, *, −.",
 
-    # --- Joins Lab page + search-type selector — full HE i18n sweep (Phase 118) ---
+    # --- Joins Lab page + search-type selector — full HE i18n sweep ---
     "Responsa-style": "בסגנון השו״ת",
     "Search type": "סוג חיפוש",
     "Search types": "סוגי חיפוש",
@@ -2599,7 +2595,7 @@ TRANSLATIONS = {
     "Combine mode": "אופן השילוב",
     "Narrow (AND)": "צמצום (AND)",
     "Widen (OR)": "הרחבה (OR)",
-    # Lists / sign-in (D-06 / D-17 / D-19 — Phase 120)
+    # Lists / sign-in
     "Choose from my lists": "בחירה מהרשימות שלי",
     "Sign in to access your saved research lists": "התחברו כדי לגשת לרשימות המחקר השמורות שלכם",
     "Sign in to access your saved research lists.": "התחברו כדי לגשת לרשימות המחקר השמורות שלכם.",
@@ -2608,7 +2604,7 @@ TRANSLATIONS = {
     "Full list picker is available in the next phase. Go to /lists to pick a fragment, "
     "then return here.":
         "בורר הרשימות המלא יהיה זמין בשלב הבא. עברו אל /lists כדי לבחור קטע, ואז חזרו לכאן.",
-    # D-17: choose-from-lists picker (Phase 120)
+    # Choose-from-lists picker
     "Choose a List": "בחרו רשימה",
     "Filter lists…": "סינון רשימות…",
     "Back to lists": "חזרה לרשימות",
@@ -2616,7 +2612,7 @@ TRANSLATIONS = {
     "No lists found.": "לא נמצאו רשימות.",
     "No fragments in this list.": "אין קטעים ברשימה זו.",
     "No matches.": "אין התאמות.",
-    # D-19: Open in Joins Lab button on /lists (Phase 120)
+    # Open in Joins Lab button on /lists
     "Open in Joins Lab": "פתח במעבדת הצירופים",
     # Validation / status / error toasts
     "Enter at least one search line to run": "יש להזין לפחות שורת חיפוש אחת",
@@ -2656,11 +2652,11 @@ TRANSLATIONS = {
     "Go to Joins Lab to find more joins": "עברו למעבדת הצירופים לאיתור צירופים נוספים",
     "Find more joins": "איתור צירופים נוספים",
 
-    # --- Refused star shapes and short star words (shared/responsa_match.py, Responsa Phase 3) ---
+    # --- Refused star shapes and short star words (shared/responsa_match.py) ---
     "Showing {} of {} results (searching {} expanded terms + {} patterns)":
         "מציג {} מתוך {} תוצאות (מחפש {} ביטויים מורחבים + {} תבניות)",
     "patterns": "תבניות",
-    # --- Matches across pages not searched (shared/search_engine.py, Responsa Phase 3) ---
+    # --- Matches across pages not searched (shared/search_engine.py) ---
     "Matches across a page break with more than {k} words on one side of it "
     "were not searched (a query with *).":
         "התאמות שעוברות מעמוד לעמוד ובהן יותר מ-{k} מילים בצד אחד של המעבר "
@@ -2858,7 +2854,7 @@ TRANSLATIONS = {
     "col_S": "ר",
     "col_I": "מ",
 
-    # --- Phase 54: Measurements Dialog ---
+    # --- Measurements Dialog ---
     "Measurements": "מידות",
     "No measurement data available": "אין נתוני מידות זמינים",
     "Catalog Dimensions": "מידות קטלוג",
@@ -2885,7 +2881,7 @@ TRANSLATIONS = {
     "total": "סה״כ",
     "with text": "עם טקסט",
     "blank": "ריק",
-    # Phase 54: Measurement filter labels
+    # Measurement filter labels
     "Material (measured)": "חומר",
     "Density": "צפיפות",
     "Min": "מינ'",
@@ -2900,7 +2896,7 @@ TRANSLATIONS = {
     "Height (cm)": 'גובה (ס"מ)',
     "Line Height (mm)": 'גובה שורה (מ"מ)',
 
-    # --- Phase 33: Metadata Enrichment ---
+    # --- Metadata Enrichment ---
     "Bibliography References": "הפניות ביבליוגרפיות",
     "Catalog References": "הפניות קטלוגיות",
     "Scholarly Sources": "מקורות מדעיים",
@@ -2994,7 +2990,7 @@ TRANSLATIONS = {
     "Must contain at least ONE term": "חייב להכיל לפחות מונח אחד",
     "Must NOT contain the term": "לא יכיל את המונח",
 
-    # --- Phase 42: Search UX & Composition Polish ---
+    # --- Search UX & Composition Polish ---
     # Timer / progress
     "Search completed in": "החיפוש הושלם בתוך",
     "chunks": "מקטעים",
@@ -3012,14 +3008,14 @@ TRANSLATIONS = {
     "Showing all": "מציג הכל",
     "Hiding printed": "מסתיר דפוסים",
     "Only printed": "דפוסים בלבד",
-    # Library filter (SEED-026 / Phase 130-02 DMF dual-mode)
+    # Library filter (dual-mode)
     # Single consistent base label in neutral state; active states use Showing/Hiding.
     "Filter by library": "סינון לפי ספרייה",
     "Filter results by library": "סינון התוצאות לפי ספרייה",
-    # Phase 130-02 DMF: dual-mode dialog labels and button states.
-    # Added 2026-06-30 — EN key + HE value so Hebrew UI does not fall back to English.
+    # Dual-mode dialog labels and button states.
+    # EN key + HE value so Hebrew UI does not fall back to English.
     "Hiding": "מסתיר",
-    # Phase 130 UAT: pluralized library/libraries noun on filter button (EN+HE).
+    # Pluralized library/libraries noun on filter button (EN+HE).
     # Format templates — call .format(shown=N, total=M) or .format(n=N) after tr().
     # Keys ARE the English template text (tr() in 'en' mode returns the key itself).
     # HE word-order for hide: singular is noun-then-number (ספרייה {n}), plural is number-then-noun.
@@ -3030,7 +3026,7 @@ TRANSLATIONS = {
     "Show only selected": "הצג רק נבחרות",
     "Hide selected": "הסתר נבחרות",
     "Search libraries...": "חיפוש ספריות...",
-    # Codex MEDIUM (2026-06-29): catalog→parallels handoff drops library (parallels can't scope by it)
+    # Catalog→parallels handoff drops library (parallels can't scope by it)
     "Library filter is not applied to parallel search": "מסנן הספרייה אינו חל על חיפוש מקבילות",
     "Library filter": "מסנן ספרייה",
     # Both capitalisations, deliberately. The dialog's "show the rest of the
@@ -3044,10 +3040,10 @@ TRANSLATIONS = {
     "All libraries": "כל הספריות",
     "All Libraries": "כל הספריות",
     "Libraries": "ספריות",
-    # SEED-026 GAP-C dialog (title-case dialog header + FINDING-1 hint)
+    # Dialog (title-case dialog header + hint)
     "Filter by Library": "סינון לפי ספרייה",
     "Select at least one library, or check all to clear the filter": "יש לבחור לפחות ספרייה אחת, או לסמן הכל כדי לבטל את הסינון",
-    # PGP filter (Phase 93)
+    # PGP filter
     "Filter PGP": "סנן PGP",
     "Has PGP": "PGP בלבד",
     "No PGP": "ללא PGP",
@@ -3062,7 +3058,7 @@ TRANSLATIONS = {
     "Without prints": "ללא דפוסים",
     "Show every result again: clear the result filters": "הצג שוב את כל התוצאות: נקה את סינוני התוצאות",
     "Filter by whether the result's page has a scholarly transcription": "סינון לפי קיומו של תעתיק מדעי לעמוד התוצאה",
-    # Catalog browse availability filters (SEED-023)
+    # Catalog browse availability filters
     "Filter by availability": "סינון לפי זמינות",
     "Filter Scholarly Transcriptions": "סנן לפי תעתיק מדעי",
     "Has Scholarly Transcription": "יש תעתיק מדעי",
@@ -3080,14 +3076,14 @@ TRANSLATIONS = {
     "Nothing to export: every result in the table is hidden by a filter or an exclusion.":
         "אין מה לייצא: כל התוצאות בטבלה מוסתרות בסינון או בהחרגה.",
     "Load more results ({} not loaded)": "טען תוצאות נוספות ({} לא נטענו)",
-    # Desktop-specific Phase 42 strings
+    # Desktop-specific strings
     "Min chunks: ": "מינ' מקטעים: ",
     "Minimum chunk matches per manuscript": "מינימום התאמות מקטע לכתב יד",
     "Printed material (not handwritten manuscript)": "חומר דפוס (לא כתב יד)",
-    # Excluded section reason sub-headers (Phase 42 R3)
+    # Excluded section reason sub-headers
     "Found in source text": "נמצא בטקסט המקור",
     "High frequency": "תדירות גבוהה",
-    # Session persistence (Phase 43)
+    # Session persistence
     "Session Persistence": "שמירת מצב",
     "Control how search state is saved between sessions": "שליטה באופן שמירת מצב החיפוש בין מפגשים",
     "Save search state between sessions": "שמור מצב חיפוש בין מפגשים",
@@ -3131,7 +3127,7 @@ TRANSLATIONS = {
     "Yes": "כן",
     "No": "לא",
 
-    # Phase 44 - Notification & Copy
+    # Notification & Copy
     "Desktop Notifications": "התראות שולחן עבודה",
     "Flash taskbar when search completes while app is in background": "הבהב בשורת המשימות כשחיפוש מסתיים בזמן שהאפליקציה ברקע",
     "Copy Shelfmark": "העתק מספר מדף",
@@ -3139,7 +3135,7 @@ TRANSLATIONS = {
     "Copy Result": "העתק תוצאה",
     "Copy Library": "העתק ספרייה",
 
-    # Phase 45 - Filtered Search Context
+    # Filtered Search Context
     # Filter panel strings
     "Date from": "מתאריך",
     "Date to": "עד תאריך",
@@ -3180,7 +3176,7 @@ TRANSLATIONS = {
     "exclude": "ללא",
     "Work": "חיבור",
 
-    # Phase 46 - Dicta Translation Integration
+    # Dicta Translation Integration
     "Show translations": "הצג תרגומים",
     "Hide translations": "הסתר תרגומים",
     "Don't show translations": "אל תציג תרגומים",
@@ -3193,12 +3189,12 @@ TRANSLATIONS = {
     "Translations ON": "תרגומים מופעלים",
     "Translations OFF": "תרגומים כבויים",
 
-    # Phase 999.4 - Line-number gutter
+    # Line-number gutter
     "Toggle line numbers": "הצג/הסתר מספרי שורות",
     "# Lines": "# שורות",
     "Show translated descriptions when available": "הצג תיאורים מתורגמים כאשר זמינים",
 
-    # Phase 46-06 - Extended field translations
+    # Extended field translations
     "Abstract": "תקציר",
     "Condition": "מצב",
     "Provenance": "מקור",
@@ -3207,7 +3203,7 @@ TRANSLATIONS = {
     "Decoration": "עיטור",
     "Translating...": "מתרגם...",
 
-    # Phase 46 - Translation QA & User Safety
+    # Translation QA & User Safety
     "Machine-generated translation": "תרגום ממוחשב",
     "Translations are machine-generated scholarly aids and may contain errors. Always verify against the original text.": "התרגומים הם כלי עזר ממוחשבים ועלולים להכיל שגיאות. יש לאמת תמיד מול הטקסט המקורי.",
     "Report translation issue": "דווח על בעיה בתרגום",
@@ -3231,7 +3227,7 @@ TRANSLATIONS = {
     "Bib FJMS": "ביבל׳ פרידברג",
     "Bib Ktiv": "ביבל׳ כתיב",
     "Toggle translations": "הפעל/כבה תרגומים",
-    # Puzzle canvas (Phase 48)
+    # Puzzle canvas
     "Fragment Puzzle": "פאזל קטעים",
     "Enter shelfmark...": "הכנס מספר מדף...",
     "Fragments on canvas": "קטעים על הקנבס",
@@ -3344,7 +3340,7 @@ TRANSLATIONS = {
     "Draft (1000 px)": "טיוטה (1000 פיקסלים)",
     "Standard (2000 px)": "רגיל (2000 פיקסלים)",
     "Full (3000 px)": "מלא (3000 פיקסלים)",
-    # Phase 52: Community Publishing
+    # Community Publishing
     "Publish to Community": "פרסם לקהילה",
     "This will make your puzzle join visible to all users.": "פעולה זו תהפוך את צירוף הפאזל שלך לנראה לכל המשתמשים.",
     "Publish": "פרסם",
@@ -3397,7 +3393,7 @@ TRANSLATIONS = {
     "Puzzle join hidden": "צירוף הפאזל הוסתר",
     "Failed to hide: {}": "ההסתרה נכשלה: {}",
     "Hide (admin)": "הסתר (מנהל)",
-    # Phase 52 — missing puzzle/community translations
+    # Missing puzzle/community translations
     "Save current work?": "לשמור עבודה נוכחית?",
     "Save current puzzle before loading?": "לשמור פאזל נוכחי לפני טעינה?",
     "Save current puzzle before starting new?": "לשמור פאזל נוכחי לפני התחלת חדש?",
@@ -3489,7 +3485,7 @@ TRANSLATIONS = {
     "Image adjustment controls — brightness, contrast, gamma & invert on all image viewers. Better reading of difficult manuscripts.": "בקרות התאמת תמונה — בהירות, ניגודיות, גמא והיפוך צבעים בכל מציגי התמונות. קריאה טובה יותר של כתבי יד קשים.",
     "Manuscript measurements — physical dimensions, margins, line counts & material now visible via Measurements button in browse. Plus 400K bibliography duplicates removed.": "מידות כתבי יד — מידות פיזיות, שוליים, מספר שורות וחומר זמינים כעת בלחצן מידות בעיון. בנוסף הוסרו 400 אלף כפילויות ביבליוגרפיות.",
     "Search within results — progressively narrow your search by restricting follow-up queries to manuscripts from your current result set.": "חיפוש בתוך תוצאות — צמצום הדרגתי של תוצאות חיפוש על ידי הגבלת שאילתות המשך לכתבי היד שנמצאו.",
-    # Phase 55: Search within results
+    # Search within results
     "Search within": "חפש בתוך",
     "Searching within": "מחפש בתוך",
     "manuscripts": "כתבי יד",
@@ -3515,7 +3511,7 @@ TRANSLATIONS = {
     '"Only results with all terms" filter — a checkbox that shows only pages from manuscripts that appeared in all search steps.': 'מסנן "רק תוצאות עם כל המונחים" — תיבת סימון המציגה רק דפים מכתבי יד שהופיעו בכל שלבי החיפוש.',
     'All chain terms highlighted — text snippets highlight terms from all refinement steps, not just the last one.': 'הדגשת כל מונחי השרשרת — קטעי טקסט מדגישים מונחים מכל שלבי הצמצום, לא רק מהאחרון.',
 
-    # --- Phase 56: Exclude Known Manuscripts ---
+    # --- Exclude Known Manuscripts ---
     'Exclude manuscripts': 'החרג כתבי יד',
     'Exclude known manuscripts': 'החרג כתבי יד מוכרים',
     'From List': 'מרשימה',
@@ -3593,7 +3589,7 @@ TRANSLATIONS = {
     'Resolution report — before applying exclusions, see per-row status: found, not found, or duplicate.': 'דו"ח איתור — לפני ההחרגה, צפו בסטטוס לכל שורה: נמצא, לא נמצא, כפול.',
     'WYSIWYG export — Excel, CSV, and Word exports include only visible (non-excluded) manuscripts.': 'ייצוא WYSIWYG — ייצוא לאקסל, CSV או Word כולל רק כתבי יד גלויים.',
     'items': 'פריטים',
-    # Phase 57: Visual Similarity translations
+    # Visual Similarity translations
     'Visual Similarity': 'דמיון חזותי',
     'No visual similarity suggestions': 'אין הצעות דמיון חזותי',
     'No visual similarity suggestions are available for this manuscript.': 'אין הצעות דמיון חזותי זמינות עבור כתב יד זה.',
@@ -3628,7 +3624,7 @@ TRANSLATIONS = {
     'No visual suggestions found for this manuscript.': 'לא נמצאו הצעות דמיון חזותי לכתב יד זה.',
     'Add as Join': 'הוסף כצירוף',
     'Pick from visual suggestions': 'בחר מהצעות דמיון חזותי',
-    # Phase 57: Visual Similarity dialog enrichment (web)
+    # Visual Similarity dialog enrichment (web)
     'Original manuscript': 'כתב יד מקורי',
     'Show details': 'הצג פרטים',
     'No image available': 'אין תמונה זמינה',
@@ -3636,10 +3632,10 @@ TRANSLATIONS = {
     'Show more': 'הצג עוד',
     'remaining': 'נותרו',
     'from visual similarity': 'מדמיון חזותי',
-    # Phase 999.1 (FOLIO-01): tooltip for the per-card image-number chip after the shelfmark
+    # Tooltip for the per-card image-number chip after the shelfmark
     'Image number': 'מספר תמונה',
 
-    # Phase 95 — MyLibraryTab UI strings (Bug 2 fix)
+    # MyLibraryTab UI strings
     "My Library": "הספרייה שלי",
     "Indexed folders:": "תיקיות באינדקס:",
     "File status:": "סטטוס קבצים:",
@@ -3682,20 +3678,20 @@ TRANSLATIONS = {
     "Open the containing folder and select this file": "פתח את התיקייה המכילה ובחר את הקובץ",
     "Open the containing folder and select this file (LOCAL documents only)": "פתח את התיקייה המכילה ובחר את הקובץ (מסמכים מקומיים בלבד)",
     "Last scan: {} new files indexed, {} up to date": "סריקה אחרונה: {} קבצים חדשים אונדקסו, {} מעודכנים",
-    # Phase 96 D-F1 — opt-out tree widget UI strings
+    # Opt-out tree widget UI strings
     "File status & opt-outs:": "סטטוס קבצים ואפשרויות ביטול:",
     "Folder contents": "תכולת תיקייה",
-    # v7.16 BUG-5 — per-folder opt-out checkbox in the My Library folders list
+    # Per-folder opt-out checkbox in the My Library folders list
     "Uncheck to exclude this whole folder from search": "בטלו את הסימון כדי להחריג את כל התיקייה מהחיפוש",
-    # Phase 97.2 R97.2-E — Reset My Library bilingual strings (registered
+    # Reset My Library bilingual strings (registered
     # for tr() callers; the confirm dialog body uses inline EN/HE branching
     # per CURRENT_LANG since the QLineEdit accepts both literal tokens).
     "Reset My Library": "אפס את הספרייה המקומית",
     "Stop or resolve the active scan first": "עצור או פתור את הסריקה הפעילה תחילה",
     "Delete all LOCAL index data and start fresh": "מחק את כל המידע של הספרייה המקומית והתחל מחדש",
-    # 2026-05-28 — "Re-index All" forces re-extraction of every committed file
+    # "Re-index All" forces re-extraction of every committed file
     # to pick up extractor improvements (e.g. RTL word-order + intra-block
-    # newline collapse fixes shipped in Phase 101). Goes through the normal
+    # newline collapse fixes). Goes through the normal
     # background worker so it stays cancellable and progress-tracked.
     "Re-index All": "אנדקס מחדש הכל",
     "Re-extract all indexed files? This may take a while on large libraries.": "לאנדקס מחדש את כל הקבצים? פעולה זו עלולה לקחת זמן רב בספריות גדולות.",
@@ -3704,7 +3700,7 @@ TRANSLATIONS = {
     "Force re-extraction of every indexed file": "כפה אינדוקס מחדש של כל הקבצים",
 }
 
-# === Tier-3 i18n coverage (added 2026-06-01, pre-release i18n audit) ===
+# === Tier-3 i18n coverage ===
 # Strings previously absent from TRANSLATIONS so Hebrew users saw English (and a
 # few where English users saw Hebrew). Added via .update() to avoid editing the
 # 2,700-key literal above. See docs/OPEN_ISSUES.md "Pre-existing i18n coverage gaps".
@@ -3775,7 +3771,7 @@ TRANSLATIONS.update({
     "Add to Desk": "הוסף לשולחן",
     "Add to Reading Desk": "הוסף לשולחן העיון",
     "Add them all to the Reading Desk": "הוסף את כולם לשולחן העיון",
-    # Browse's shelf picker, its switch for several at once (handoff DX16)
+    # Browse's shelf picker, its switch for several at once
     "Open more than one": "פתיחת כמה כתבי יד",
     "Open them in the Reading Desk": "פתח אותם בשולחן העיון",
     "Several to the Reading Desk": "כמה לשולחן העיון",
@@ -4190,7 +4186,7 @@ LIBRARY_CODES_HE = {
     'Goldsmith': 'מוזיאון גולדסמית',
     'SOS': 'החברה האורתודוקסית הנפרדת',
     'MotB': 'מוזיאון התנ״ך',
-    # Phase 53: New codes for FIST gap records
+    # New codes for FIST gap records
     'Solomon': 'אוסף שלמה הלברשטם',
     'Reinach': 'אוסף ריינך',
     'Vatican': 'ספריית הוותיקן',
@@ -4198,14 +4194,14 @@ LIBRARY_CODES_HE = {
     'CentralArch': 'הארכיון המרכזי לתולדות העם היהודי',
     'JCMainz': 'הקהילה היהודית של מיינץ',
     'Corwin': 'אוסף קורווין',
-    # Phase 95 D-13 — My Library namespace (LOCAL sys_ids start with 97).
+    # My Library namespace (LOCAL sys_ids start with 97).
     'LOCAL': 'הספרייה שלי',
 }
 
-# === Phase 107 — Join Workbench i18n (CLOSED set for Plans 01/02/03) ===
+# === Join Workbench i18n ===
 # 11 NEW keys. "Add as Join" is REUSED (already at genizah_translations.py:3226) — NOT in this block.
 TRANSLATIONS.update({
-    # --- UI labels (Plan 01 helpers + Plan 02 window + Plan 03 entry points) ---
+    # --- UI labels ---
     "Find joins":       "מצא צירופים",
     "Joins Lab":        "מעבדת צירופים",
     "ANCHOR":           "עוגן",
@@ -4214,17 +4210,17 @@ TRANSLATIONS.update({
     "Known join":       "צירוף ידוע",
     "Open fragment":    "פתח קטע",
     "Enter shelfmark…": "הזן מספר מדף…",
-    # --- helper / panel strings introduced by Plan 02 (bootstrapped HERE, used there) ---
-    "img":              "תמונה",                       # meta_brief image-count unit (Plan 02 Task 1)
-    "Could not load joins. Click to retry.": "לא ניתן לטעון צירופים. לחץ לניסיון חוזר.",  # known-joins retry affordance (Plan 02 Task 3, REC-2)
-    "No manuscript found for '{}'": "לא נמצא כתב יד עבור '{}'",  # cold-start no-match (Plan 02 Task 3)
-    # --- Phase 107 UAT follow-up (left-pane joins panel + puzzle multi-add) ---
+    # --- helper / panel strings (bootstrapped HERE, used there) ---
+    "img":              "תמונה",                       # meta_brief image-count unit
+    "Could not load joins. Click to retry.": "לא ניתן לטעון צירופים. לחץ לניסיון חוזר.",  # known-joins retry affordance
+    "No manuscript found for '{}'": "לא נמצא כתב יד עבור '{}'",  # cold-start no-match
+    # --- Left-pane joins panel + puzzle multi-add) ---
     "Add selected to puzzle": "הוסף נבחרים לפאזל",
     "Joins context":          "הקשר הצירופים",
     "No lists available":     "אין רשימות זמינות",
 })
 
-# === Phase 108-02 — JoinQueryBuilder i18n (Plan 02 builder widget) ===
+# === JoinQueryBuilder i18n (builder widget) ===
 # All new tr() keys introduced by JoinQueryBuilder in desktop/join_workbench.py.
 TRANSLATIONS.update({
     # --- Row controls ---
@@ -4254,14 +4250,14 @@ TRANSLATIONS.update({
     "Expand spelling variants (responsa variant expansion)":
         "הרחב וריאנטים כתיביים (הרחבת וריאנטים של פרויקט השו\"ת)",
 
-    # --- New global Search options button + dialog (Phase 108 redesign) ---
+    # --- New global Search options button + dialog ---
     "Search options ▾":     "אפשרויות חיפוש ▾",
     "Global search options (variants, Judeo-Arabic, flex spacing, bidirectional)":
         "אפשרויות חיפוש גלובליות (וריאנטים, ערבית-יהודית, רווח גמיש, דו-כיווני)",
     "Search options":        "אפשרויות חיפוש",
     "Expand spelling variants": "הרחב וריאנטים כתיביים",
 
-    # --- Per-row ⚙ line options dialog (Phase 108 redesign) ---
+    # --- Per-row ⚙ line options dialog ---
     "Line options":          "אפשרויות שורה",
     "Line options (modifiers, starts/ends line)":
         "אפשרויות שורה (מאפיינים, התחלת/סיום שורה)",
@@ -4283,7 +4279,7 @@ TRANSLATIONS.update({
     "Wildcard-prefix can't apply to an OR group — use it on a single-word line":
         "ג'וקר-תחילי לא חל על קבוצת OR — השתמש בו על שורה עם מילה אחת",
 
-    # --- Page-position control (anchor side, RR-5) ---
+    # --- Page-position control (anchor side) ---
     "page: anywhere":        "עמוד: בכל מקום",
     "page: start of text":   "עמוד: תחילת הטקסט",
     "page: end of text":     "עמוד: סוף הטקסט",
@@ -4304,7 +4300,7 @@ TRANSLATIONS.update({
     "word…":                 "מילה…",
 })
 
-# === Phase 108-03 — JoinCandidatePane / CandidateCard i18n (Plan 03 candidate surface) ===
+# === JoinCandidatePane / CandidateCard i18n (candidate surface) ===
 # All new tr() keys introduced by workers, pane, and cards in desktop/join_workbench.py.
 TRANSLATIONS.update({
     # --- Image/thumb states ---
@@ -4327,7 +4323,7 @@ TRANSLATIONS.update({
     "  ⇄ other side":   "  ⇄ צד שני",   # ⇄ צד שני
 
     # --- CandidateCard dimension/material labels ---
-    "⚠ size mismatch":  "⚠ אי-התאמת גודל",  # same words as the website (owner, 2026-10-18)
+    "⚠ size mismatch":  "⚠ אי-התאמת גודל",  # same words as the website
     "Size may not match anchor":
         "ייתכן שהגודל אינו תואם לעוגן",
 
@@ -4336,7 +4332,7 @@ TRANSLATIONS.update({
     "Puzzle":                "פאזל",             # פאזל
     "List":                  "רשימה",       # רשימה
     "Add as Join":           "הוסף כצירוף",  # הוסף כצירוף
-    # Icon-only button tooltips (Phase 108 redesign)
+    # Icon-only button tooltips
     "Add to Puzzle (with anchor)":  "הוסף לפאזל (עם עוגן)",
     "Add to list":                  "הוסף לרשימה",
     "Select this candidate":        "בחר מועמד זה",
@@ -4348,7 +4344,7 @@ TRANSLATIONS.update({
     # --- Other-side collapsible ---
     "Also constrain the OTHER side of the leaf (adjacent image p+/-1):":
         "הגבל גם את הצד השני (תמונה סמוכה p±1):",
-    # Relabeled in Phase 108 redesign (adapted_decision 11)
+    # Relabeled
     "search also on the other side of the leaf (p ±1)":
         "חפש גם בצד השני של הדף (p ±1)",
     "AND narrows: only candidates whose adjacent page ALSO matches. OR widens: include adjacent pages as extra candidates.":
@@ -4402,7 +4398,7 @@ TRANSLATIONS.update({
     "Prev →":           "→ קודם",
     "← Next":           "הבא ←",
 
-    # --- Self-match readout (D-15 — kept for backward compat) ---
+    # --- Self-match readout (kept for backward compat) ---
     "⚓ anchor matches this query ✓  ·  ":
         "⚓ העוגן תואם שאילתה זו ✓  ·  ",
     "⚓ anchor does NOT match this query ✗  ·  ":
@@ -4417,13 +4413,13 @@ TRANSLATIONS.update({
     "Source":                "מקור",
     "Page":                  "עמוד",
 
-    # --- Phase 108 redesign: anchor pane icon-only tooltips (adapted_decision 14) ---
+    # --- Anchor pane icon-only tooltips ---
     "Browse this fragment":  "עיין בקטע זה",
     "Add anchor to a Puzzle": "הוסף עוגן לפאזל",
     "Add anchor to a list":  "הוסף עוגן לרשימה",
     "Start a join from this anchor": "התחל צירוף מעוגן זה",
 
-    # --- Phase 108 redesign: results toolbar + Filter dialog + bulk bar ---
+    # --- Results toolbar + Filter dialog + bulk bar ---
     "Browse results ▶":      "◀ עיין בתוצאות",
     "Open Browse results compare window":
         "פתח חלון השוואה לעיון בתוצאות",
@@ -4439,7 +4435,7 @@ TRANSLATIONS.update({
     "min":                   "מינ",
     "max":                   "מקס",
     # The note under "Filter by width (cm)": the filter also hides every fragment with
-    # no width, even at the full 0-200 range (wording chosen by the owner, 2026-10-27)
+    # no width, even at the full 0-200 range
     "With this on, fragments with no recorded width are hidden too.":
         "כשהסינון פעיל, מוסתרים גם קטעים שאין להם רוחב רשום.",
     "Reset":                 "איפוס",
@@ -4461,11 +4457,11 @@ TRANSLATIONS.update({
         "TODO: פעולת השוואה (תוכנן בשלב 104)",
 })
 
-# === Phase 108-04 — CompareDialog i18n (Plan 04 two-pane compare) ===
+# === CompareDialog i18n (two-pane compare) ===
 # All new tr() keys introduced by CompareDialog in desktop/join_workbench.py.
 TRANSLATIONS.update({
-    # --- Navigation buttons (Feature 7: RTL-correct glyphs) ---
-    # Round-4 UAT: buttons are forced LTR so the stored string renders verbatim. Per Hillel:
+    # --- Navigation buttons (RTL-correct glyphs) ---
+    # Buttons are forced LTR so the stored string renders verbatim:
     # prev (right) = "<הקודם" (arrow before word); next (left) = "הבא>" (arrow after the word).
     "prev >":                     "<הקודם",
     "Previous candidate":         "מועמד קודם",
@@ -4494,7 +4490,7 @@ TRANSLATIONS.update({
     "candidate":                  "מועמד",
 })
 
-# === Phase 108 Polish Round 2 — new tr() keys ===
+# === Polish — new tr() keys ===
 TRANSLATIONS.update({
     # --- Feature 3: per-card folio browse ---
     "Previous folio":             "עמוד קודם",
@@ -4515,10 +4511,10 @@ TRANSLATIONS.update({
     "Joins Lab":                  "מעבדת צירופים",  # already exists, safe duplicate
 })
 
-# === Phase 108 Polish Round 3 — new tr() keys ===
+# === Polish (continued) — new tr() keys ===
 TRANSLATIONS.update({
-    # --- Feature 6: Latin-free combine combo + tooltip (already inserted above inline) ---
-    # (keys added inline into the round-2 block to avoid duplication)
+    # --- Latin-free combine combo + tooltip (already inserted above inline) ---
+    # (keys added inline in the block above to avoid duplication)
 
     # --- Feature 3: compare pane zoom + dims label (new keys) ---
     # "Zoom in" and "Zoom out" already exist in TRANSLATIONS (line ~1761)
@@ -4537,7 +4533,7 @@ TRANSLATIONS.update({
     # Placeholder — keep block non-empty for future additions
 })
 
-# === Phase 109 — Visual-Similarity source wiring ===
+# === Visual-Similarity source wiring ===
 TRANSLATIONS.update({
     # Provenance badges appended to CandidateCard shelf text (note leading 2 spaces).
     # Review #6: NO "  ✎ text" badge — text-only candidates render UNBADGED (CONTEXT ✎text RESOLVED).
@@ -4552,7 +4548,7 @@ TRANSLATIONS.update({
     "VS rank": "דירוג דמיון",
 })
 
-# === Phase 109 gap-closure (G-04 toggle + G-05 pick) ===
+# === Toggle + pick ===
 TRANSLATIONS.update({
     # G-04: the single "Visual Similarity" toggle tooltip (the LABEL key "Visual Similarity"
     # already exists at line 3194 -> "דמיון חזותי"; do NOT re-add it).
@@ -4565,7 +4561,7 @@ TRANSLATIONS.update({
     "Pick a partner in the Join Lab": "בחר שותף במעבדת הצירופים",
 })
 
-# === Phase 109 gap-closure round 3 (G-06 eye badge / G-13 hint+empty / G-08 link tooltip) ===
+# === Eye badge / hint+empty / link tooltip ===
 TRANSLATIONS.update({
     # G-06.2: tooltip on the single eye 👁 badge (replaces ★both / ⊙VS badges) AND on the
     # eye-prefixed toggle. Reuse חזותי (NOT חיצוני).
@@ -4583,20 +4579,20 @@ TRANSLATIONS.update({
     "find joins in joins lab": "מצא צירופים במעבדת הצירופים",
 })
 
-# === Phase 119-07: A2 Grid/Table toggle + F-VSavail VS-unavailable affordance ===
+# === Grid/Table toggle + VS-unavailable affordance ===
 TRANSLATIONS.update({
-    # A2: view mode toggle button labels (current state shows the OTHER mode as the action)
+    # View mode toggle button labels (current state shows the OTHER mode as the action)
     "Table": "טבלה",
     "Grid": "רשת",
     "Switch between Grid and Table view": "החלף בין תצוגת רשת לתצוגת טבלה",
     # F-VSavail: VS service unavailable (distinct from 'no data for this fragment')
     "Visual similarity unavailable": "דמיון חזותי אינו זמין",
-    # A1/A3/A4 strings (Compare anchor + VS metadata)
+    # Strings for the Compare anchor and the visual-similarity metadata
     "No visual similarity data for this fragment": "אין נתוני דמיון חזותי עבור קטע זה",
 })
 
-# === Phase 119-09: R2-1 — missing Hebrew translations for Compare modal ===
-# Closes the live-UAT defect: under the Hebrew UI these strings leaked in English.
+# === Missing Hebrew translations for Compare modal ===
+# Under the Hebrew UI these strings would leak in English.
 # "Yes"→כן / "No"→לא / "Compare"→השווה / "Mark yes/maybe/no" / "View in Browse" /
 # "Filter candidates" are already present — DO NOT re-add.
 TRANSLATIONS.update({
@@ -4616,12 +4612,12 @@ TRANSLATIONS.update({
     "Page N of M":      "עמוד N מתוך M",
 })
 
-# === Phase 120-03: PST-01/02/03 — restore indicator + Clear/Reset control ===
+# === Restore indicator + Clear/Reset control ===
 TRANSLATIONS.update({
     # --- Restore indicator (joins_lab.py _bootstrap_anchor restore path) ---
     "Restoring your search…":    "משחזר את החיפוש שלך…",
     "(from last session)":             "(מהפעם הקודמת)",
-    # --- Image sizes in Visual Similarity and the Joins Lab (2026-10-19, PR 3) ---
+    # --- Image sizes in Visual Similarity and the Joins Lab ---
     "Small":                           "קטן",
     "Medium":                          "בינוני",
     "Large":                           "גדול",
@@ -4629,10 +4625,10 @@ TRANSLATIONS.update({
     "Thumbnail size":                  "גודל התמונות הממוזערות",
     "Larger or smaller original":      "הגדלה או הקטנה של המקור",
     "Card size":                       "גודל הכרטיסים",
-    # --- Joins Lab toolbar: Library and Domain out of the Filter dialog (2026-10-19) ---
+    # --- Joins Lab toolbar: Library and Domain out of the Filter dialog ---
     "More filters…":                   "סינונים נוספים…",
     "No candidates match these filters.": "אין מועמדים שמתאימים לסינון הזה.",
-    # --- Joins Lab shared link (2026-10-19, PR 2 of JOINS_LAB_VS_IMPROVEMENTS_PLAN) ---
+    # --- Joins Lab shared link ---
     "(from a shared link)":            "(מקישור ששותף)",
     "Copy a link that opens this screen": "העתקת קישור שפותח את המסך הזה",
     "Include my marks":                "כולל הסימונים שלי",
@@ -4657,12 +4653,12 @@ TRANSLATIONS.update({
     "Clear everything":                "נקה הכל",
 })
 
-# === Phase 120-04: ACT-01/D-02/D-03 — Add-as-Join, remove-join, selection substrate ===
+# === Add-as-Join, remove-join, selection substrate ===
 TRANSLATIONS.update({
-    # --- Known-joins empty state (D-02: proposed joins shown in Lab) ---
+    # --- Known-joins empty state (proposed joins shown in Lab) ---
     "Community-proposed joins are shown":
                                        "מוצגים חיבורים שהוצעו על ידי הקהילה",
-    # --- Add-as-Join (ACT-01) ---
+    # --- Add-as-Join ---
     "Add as Join":                     "הוסף כצירוף",
     "Sign in to add this join to the community record":
                                        "התחבר להוספת החיבור לרשומת הקהילה",
@@ -4670,7 +4666,7 @@ TRANSLATIONS.update({
                                        "לא ניתן להוסיף את החיבור. בדוק את החיבור לאינטרנט.",
     "This records a scholarly claim that {a} and {b} physically join. It will be immediately visible to all users.":
                                        "האם אתה מעוניין לפרסם לכלל המשתמשים כי {a} ו-{b} מצטרפים?",
-    # --- Remove-join (D-03) ---
+    # --- Remove-join ---
     "Remove this join (only your own joins can be removed)":
                                        "הסר חיבור זה (ניתן להסיר רק חיבורים שלך)",
     "Remove Join":                     "הסר חיבור",
@@ -4681,7 +4677,7 @@ TRANSLATIONS.update({
                                        "להסיר את החיבור בין {a} ל-{b}? לא ניתן לבטל פעולה זו.",
 })
 
-# === Phase 120-05: ACT-02 — Bulk Add-to-Puzzle (anchor + selected candidates) ===
+# === Bulk Add-to-Puzzle (anchor + selected candidates) ===
 TRANSLATIONS.update({
     # --- Bulk Add-to-Puzzle button (bulk action bar) ---
     "Add to Puzzle":                    "הוסף לפאזל",
@@ -4691,7 +4687,7 @@ TRANSLATIONS.update({
                                         "רק 20 המועמדים הנבחרים הראשונים יתווספו לפאזל.",
 })
 
-# === Phase 120-06: ACT-03 — Add-to-List (login-gated) + Export (CSV/XLSX) ===
+# === Add-to-List (login-gated) + Export (CSV/XLSX) ===
 TRANSLATIONS.update({
     # --- Add-to-List bulk bar button (TABLE view only — selection-scoped) ---
     "Add to List":                          "הוסף לרשימה",
@@ -4736,31 +4732,31 @@ TRANSLATIONS.update({
     "Image URL":                            "כתובת תמונה",
 })
 
-# === Round-5 (PST): selection bulk-action toolbar (next to Export) ===
+# === Selection bulk-action toolbar (next to Export) ===
 TRANSLATIONS.update({
     # Count label — "N" is replaced with the live selected count at runtime.
     "N selected":                           "נבחרו N",
     "Clear selection":                      "נקה בחירה",
 })
 
-# === Phase 120-07: D-07 Set-as-Anchor + D-08 Browse-in-Compare + D-09 Info buttons ===
+# === Set-as-Anchor + Browse-in-Compare + Info buttons ===
 TRANSLATIONS.update({
-    # --- D-07: Set-as-Anchor button on candidate cards ---
+    # --- Set-as-Anchor button on candidate cards ---
     "Set as Anchor":
         "הגדר כעוגן",
     "Pivot the workbench: make this fragment the new anchor":
         "הפוך קטע זה לעוגן החדש",
-    # --- D-08: Browse-in-Compare per-pane open buttons ---
+    # --- Browse-in-Compare per-pane open buttons ---
     "Open anchor in Browse (new tab)":
         "פתח עוגן בדפדפן (לשונית חדשה)",
     "Open candidate in Browse (new tab)":
         "פתח מועמד בדפדפן (לשונית חדשה)",
-    # --- Phone (2026-10-23): the Compare "Show text" toggle, the Lab's anchor strip ---
+    # --- Phone: the Compare "Show text" toggle, the Lab's anchor strip ---
     "Show text":
         "הצג טקסט",
     "Back to the anchor":
         "חזרה לעוגן",
-    # --- D-09: Compare pane info buttons ---
+    # --- Compare pane info buttons ---
     "FJMS Catalog":
         "קטלוג FJMS",
     "View FJMS catalog data for this fragment":
@@ -4775,9 +4771,9 @@ TRANSLATIONS.update({
         "אין נתוני PGP עבור קטע זה",
 })
 
-# === Phase 121: Joins Lab i18n gap closure (FND-07) ===
+# === Joins Lab i18n gap closure ===
 TRANSLATIONS.update({
-    # --- ACT-02 anchor guard (joins_lab.py:1853, 1887) ---
+    # --- Anchor guard ---
     "No anchor loaded":
         "לא נטען עוגן",
     # --- Bulk action guard (joins_lab.py:1936) ---
@@ -4828,8 +4824,8 @@ TRANSLATIONS.update({
         "דומה חזותית",
 })
 
-# --- SEED-014 a11y/RTL audit (PR #300): web search-results + filter-panel
-#     strings that were leaking English to Hebrew users (Codex REQUEST-CHANGES #3) ---
+# --- a11y/RTL audit: web search-results + filter-panel
+#     strings that were leaking English to Hebrew users ---
 TRANSLATIONS.update({
     # web/components/visual_similarity_dialog.py — restriction-clear control
     "Clear visual similarity restriction":
@@ -4882,7 +4878,7 @@ TRANSLATIONS.update({
 })
 
 
-# SEED-024 — desktop Joins-Lab search-mode parity + candidate xlsx export.
+# Desktop Joins-Lab search-mode parity + candidate xlsx export.
 TRANSLATIONS.update({
     "Search terms for the joining fragment…":
         "מילות חיפוש עבור הקטע המצורף…",
@@ -4902,14 +4898,14 @@ TRANSLATIONS.update({
         "נשמר:",
     "candidates":
         "מועמדים",
-    # SEED-024 follow-up — Stop-search (parity with the main desktop search).
+    # Stop-search (parity with the main desktop search).
     "Stopping…":
         "עוצר…",
     "Search stopped.":
         "החיפוש הופסק.",
 })
 
-# === SEED-030: FGP default demotion via coverage ratio ===
+# === FGP default demotion via coverage ratio ===
 TRANSLATIONS.update({
     # Version-menu hint on an FGP edition demoted below V0.8 for low folio
     # coverage (a partial/selected excerpt). Phrased against the V0.8 baseline,
@@ -4918,19 +4914,19 @@ TRANSLATIONS.update({
         "קצר מ-V0.8",
 })
 
-# === Generic NLI image credit (2026-09-02) ===
+# === Generic NLI image credit ===
 TRANSLATIONS.update({
     "From the collections of the National Library of Israel":
         "מאוספי הספרייה הלאומית",
 })
 
-# === Oxford Genizah Fragments licence credit (2026-09-02) ===
+# === Oxford Genizah Fragments licence credit ===
 TRANSLATIONS.update({
     "Image provided by the Bodleian Libraries, University of Oxford":
         "התמונה באדיבות ספריות הבודליאנה, אוניברסיטת אוקספורד",
 })
 
-# === SEED-033 Option A: search-scoped source selection ===
+# === Search-scoped source selection ===
 TRANSLATIONS.update({
     # Shown (web: as a tooltip on the version indicator; desktop: as a tooltip
     # on the version combo) when the reading-view default was chosen because
@@ -4940,7 +4936,7 @@ TRANSLATIONS.update({
         "מוצגת הגרסה שמכילה את החיפוש שלך",
 })
 
-# === v8.5.0 What's New — Smarter Default Transcription (SEED-030) ===
+# === v8.5.0 What's New — Smarter Default Transcription ===
 TRANSLATIONS.update({
     # Web What's New banner
     "New: when an FGP transcription covers only a small part of the folio, the reading view now shows the fuller MiDRASH transcription by default — the FGP text is still available in the version menu.":
@@ -4959,7 +4955,7 @@ TRANSLATIONS.update({
         "חל בחיפוש, בעיון ובתצוגות הקריאה.",
 })
 
-# === SEED-031 — Telemetry re-ask consent bar (quick-260714-k56) ===
+# === Telemetry re-ask consent bar ===
 TRANSLATIONS.update({
     # Non-modal re-invite bar (desktop/update_ui.py::TelemetryConsentBar)
     "Help improve Dicta Genizah Search Pro? You can share anonymous usage data — never your searches or your library.":
@@ -4972,9 +4968,9 @@ TRANSLATIONS.update({
         "אל תשאל שוב",
 })
 
-# === Discovery Review deck (SEED-029 / Road 2 — same-work discovery review) ===
+# === Discovery Review deck (same-work discovery review) ===
 # English is the source/key; Hebrew pulled from here by the deck builder and by
-# the future in-app R2-2 component via tr(). Reuses existing keys where present
+# the future in-app component via tr(). Reuses existing keys where present
 # (Author, Score, Bibliography, All, Sort, Discovery, Mishnah, Loading..., Next,
 # Suggestion, Continuation, Citation, Tosefta, Judeo-Arabic).
 TRANSLATIONS.update({
@@ -5053,10 +5049,10 @@ TRANSLATIONS.update({
     "Free note (autosaved)": "הערה חופשית (נשמר אוטומטית)",
 })
 
-# === Connections Atlas / Visual Atlas Preview (Phase 133, ATLAS-01) ===
-# English is the source/key; every NEW string this phase introduces gets a real
-# Hebrew value here so web/pages/atlas.py chrome (133-03), the renderer
-# interactions (133-04), and the homepage teaser (133-05) can tr() them without
+# === Connections Atlas / Visual Atlas Preview ===
+# English is the source/key; every new string gets a real
+# Hebrew value here so web/pages/atlas.py chrome, the renderer
+# interactions, and the homepage teaser can tr() them without
 # English leaking under HE. Reuses existing keys where present (Title,
 # Shelfmark, Domain, Library, Home). No claim-bearing source strings — this is our own
 # claim-free UI copy.
@@ -5071,7 +5067,7 @@ TRANSLATIONS.update({
         "המיקומים והאשכולות מחושבים אלגוריתמית מתוך חיבורים טקסטואליים — "
         "הקִרבה משקפת דמיון טקסטואלי, לא מקור פיזי משותף.",
     "Loading the atlas…": "טוען את האטלס…",
-    # interactions (133-04, D-08)
+    # interactions
     "Search by title or shelfmark…": "חיפוש לפי כותרת או סימן מדף…",
     "Color by domain": "צביעה לפי תחום",
     "Color by library": "צביעה לפי ספרייה",
@@ -5089,32 +5085,32 @@ TRANSLATIONS.update({
     "a claim-free, algorithmically laid-out overview.":
         "מפת תצוגה מקדימה של חיבורים טקסטואליים בגניזת קהיר — "
         "סקירה אלגוריתמית, ללא טענות זיהוי.",
-    # === Post-launch corrections (2026-07-21 owner feedback) ===
+    # === Post-launch corrections ===
     # Rename: sidebar uses the short name, the page title/announcement the full.
     "The Genizah Atlas": "אטלס הגניזה",
     "The Visual Genizah Atlas": "אטלס הגניזה החזותי",
     "Explore the Genizah Atlas": "סיור באטלס הגניזה",
-    # === Computed Identifications announcement (Phase 136) — homepage banner ===
+    # === Computed Identifications announcement — homepage banner ===
     # MATCH-framing, never assertion-framing: "may be the same work as", not
     # "is". No precision figure, no interval, no count — the surface shows
     # candidates for a reader to judge, and the wording must not promise more.
     "Explore Computed Identifications": "עיון בזיהויים המחושבים",
-    # The point of the surface, in the owner's words: many computed
+    # The point of the surface, many computed
     # identifications OF KNOWN WORKS, so a reader can go looking for NEW
     # TEXTUAL WITNESSES ("עדי נוסח") of a work they study. Still match-framed
     # ("matched", "judge each match").
     #
-    # NOW CARRIES A COUNT (owner, 2026-08-07). `{count}` is the number of
+    # CARRIES A COUNT. `{count}` is the number of
     # DISTINCT WORKS -- `meta.work_total`, the same figure the findings page
-    # headline shows, computed at request time and a literal NOWHERE (ruling U:
-    # a committed launch figure fails the repo-wide scan).
+    # headline shows, computed at request time and a literal NOWHERE: a committed
+    # launch figure fails the repo-wide scan.
     #
     # A count of works is a SIZE, not a rate: it says how much was matched, never
     # how often the matching is right. Checked against the honesty gate's
     # accuracy detector, which passes it in both languages.
     #
-    # "אלגוריתם ממוחשב" over the owner's dictated "ממחושב" -- the standard form
-    # of the word; the owner's is a typo for the same term, not a variant.
+    # "אלגוריתם ממוחשב" over the dictated "ממחושב" -- the standard form
+    # of the word; the dictated form is a typo for the same term, not a variant.
     "Software has matched Genizah fragments to {count} works we already know. Use "
     "it to look for new witnesses to a text you study — and judge each match "
     "yourself.":
@@ -5127,7 +5123,7 @@ TRANSLATIONS.update({
     "look for new witnesses to a text you study — and judge each match yourself.":
         "אלגוריתם ממוחשב התאים קטעי גניזה לחיבורים מוכרים. השתמשו בו כדי לחפש עדי "
         "נוסח חדשים לחיבור שאתם חוקרים — ושפטו כל התאמה בעצמכם.",
-    # elaborated intro / how-to (2026-07-21) — two paragraphs; replaces the old one-liner.
+    # elaborated intro / how-to — two paragraphs; replaces the old one-liner.
     "A graphical view of textual connections between manuscripts across the Genizah. Manuscripts containing similar text are grouped together into clusters, and connections between manuscripts are marked with a thin line. Alongside the clusters and manuscripts, catalogue information from the National Library and the Friedberg Genizah Project is shown. You can zoom in and out, focus on a particular cluster, and open a preview of a specific manuscript to read it. For the best experience on a phone, tap Full screen — there you can pan and zoom the map freely; a larger screen simply shows more of it at once.": "תצוגה גרפית של קשרים טקסטואליים בין כתבי יד ברחבי הגניזה. כתבי יד המכילים טקסט דומה מקובצים יחד לאשכולות. קשרים בין כתבי יד מסומנים בקו דק. לצד הקבוצות וכתבי היד מובא המידע הקטלוגי מהספרייה הלאומית ומפרויקט הגניזה של פרידברג. ניתן להתמקד או להתרחק, לעיין בקבוצה מסוימת, לפתוח בתצוגה מקדימה כתב יד מסוים ולעיין בו. לחוויה הטובה ביותר בטלפון, לחצו על 'מסך מלא' — שם ניתן להזיז את המפה ולהתמקד בה בחופשיות; מסך גדול יותר פשוט מציג יותר ממנה בבת אחת.",
     "Use the atlas to get an overall sense of the structure of the Genizah corpus and the connections within it, and to discover new, previously unknown connections. For example, if within a cluster of linguistics manuscripts you find a manuscript identified as 'Biblical fragments,' this manuscript too may be a work of linguistics.": 'השתמשו באטלס כדי להתרשם כללית ממבנה קורפוס הגניזה ומן הקשרים בתוכו, וכן למציאת קשרים חדשים ולא ידועים. לדוגמה, אם מצאתם בקבוצה המכילה כתבי יד של בלשנות כתב יד המזוהה כ"קטעי מקרא", ייתכן שגם כתב יד זה הוא חיבור בבלשנות.',
     # new renderer controls (#3 fullscreen, #4 domain-label toggle)
@@ -5139,7 +5135,7 @@ TRANSLATIONS.update({
     # (an ?embed=1 iframe) instead of leaving the atlas.
     "Manuscript viewer": "מציג כתב היד",
     "Open full browse ↗": "פתח בעיון מלא ↗",
-    # mobile/narrow focus controls (2026-07-21) — Back exits the cluster; Titles
+    # mobile/narrow focus controls — Back exits the cluster; Titles
     # toggles the member-list sheet (auto-hidden on narrow so it never blocks).
     "Back to map": "חזרה למפה",
     "Titles": "כותרות",
@@ -5183,9 +5179,9 @@ TRANSLATIONS.update({
 })
 
 # ===========================================================================
-# Discovery surfaces — PAGE CHROME ONLY (Phase 136, plan 136-10)
+# Discovery surfaces — PAGE CHROME ONLY
 #
-# THE SPLIT, stated once so it is not re-litigated per plan:
+# THE SPLIT, stated once:
 #
 #   * `tr()` (this file) owns PAGE CHROME — the nav label, the page title and
 #     meta description, the panel's entry-control label, the mode-strip
@@ -5201,10 +5197,10 @@ TRANSLATIONS.update({
 # `tests/test_discovery_display_strings.py::test_no_translation_key_duplicates_a_display_string`
 # fails if one is ever defined in both.
 #
-# Naming note (findings-page.md § "Design Decisions"): the nav label survived
+# Naming note: the nav label survived
 # a three-way constraint. "Discoveries" is already taken by the pre-existing
 # Community page at `/discoveries`; a bare "Identifications" collides with the
-# existing "Browse by Identification" entry; and D-23b bars "new", so
+# existing "Browse by Identification" entry; and the wording rules bar "new", so
 # "New Findings" is out. Do NOT add a "Discoveries" entry and do NOT reuse
 # the existing one.
 # ===========================================================================
@@ -5215,8 +5211,8 @@ TRANSLATIONS.update({
     #
     # The toast reads: New Features! <intro> * <atlas> * <computed identifications>.
     # The atlas and identification NAMES are already registered further down and in
-    # the atlas block, so only the introduction needs an entry. The Hebrew is the
-    # owner's own wording (2026-08-16) and is deliberately DESCRIPTIVE rather than
+    # the atlas block, so only the introduction needs an entry. The Hebrew is
+    # deliberately DESCRIPTIVE rather than
     # the nav label "Start Here" / "התחילו כאן": a What's New line has to say what
     # the new thing IS to a reader who has never seen it, and "Start Here" does not.
     "An introduction to the Genizah and this site": "דף היכרות עם הגניזה ואתר הגניזה",
@@ -5228,7 +5224,7 @@ TRANSLATIONS.update({
         "זיהויים מחושבים ברחבי קורפוס גניזת קהיר, שהופקו בהתאמת טקסט. "
         "כל שורה היא התאמה אלגוריתמית, לא זיהוי שנבדק.",
     # --- The browse-panel entry control (sentence case — the panel title
-    #     stays "Computed identifications" per D-21) ---
+    #     stays "Computed identifications") ---
     "Computed identifications": "זיהויים מחושבים",
     # The SAME control on a folio whose own total is a true zero while the
     # manuscript-level read came back non-empty. It carries no number: the only
@@ -5243,7 +5239,7 @@ TRANSLATIONS.update({
     "Screening leads": "כיווני סינון",
     "My saved": "השמורים שלי",
     # The inert mode tabs are badged "Coming soon", never with a plan number:
-    # "Phase 137"/"Phase 138" was internal planning vocabulary on a reader-facing
+    # a plan number would be internal planning vocabulary on a reader-facing
     # surface. Those two keys are deliberately gone rather than left orphaned.
     "Coming soon": "בקרוב",
     # --- "Show as": the row unit is a reader choice, not a design pick ---
@@ -5251,8 +5247,8 @@ TRANSLATIONS.update({
     "One row per identification": "שורה לכל זיהוי",
     "One row per manuscript": "שורה לכל כתב יד",
     "One row per work": "שורה לכל חיבור",
-    # --- Sort options. Novelty is deliberately NOT one of them (D-15a/D-24:
-    #     absence from a finding aid is not evidence a match is correct) ---
+    # --- Sort options. Novelty is deliberately NOT one of them (absence from a
+    #     finding aid is not evidence a match is correct) ---
     "Strongest first": "החזקים תחילה",
     "Pages matched": "דפים שהותאמו",
     "Matched text": "טקסט שהותאם",
@@ -5271,7 +5267,7 @@ TRANSLATIONS.update({
         "הדף יחזור ברגע שהנתונים יהיו מוכנים.",
 })
 
-# --- Guided welcome launchpad (2026-08-12) ---
+# --- Guided welcome launchpad ---
 TRANSLATIONS.update({
     "Start Here": "התחילו כאן",
     "Not sure what to search? Start here": "לא יודעים מה לחפש? התחילו כאן",
@@ -5327,49 +5323,44 @@ TRANSLATIONS.update({
 })
 
 
-# === Web parallels — Phase 145 passage matching (PR #324 round 4) ===
-# The Phase-145 strings were never translated (an i18n leak found while
+# === Web parallels — passage matching ===
+# These strings were never translated (an i18n leak found while
 # wiring the GUI truncation notice); Hebrew users saw English notifies.
 TRANSLATIONS.update({
 })
 
 
-# === Web parallels — letter-level search rename + controls (owner, 2026-08-23) ===
+# === Web parallels — letter-level search rename + controls ===
 TRANSLATIONS.update({
     "Letter-level parallels search — faster and more precise":
         "חיפוש מקבילות ברמת האות - חיפוש מהיר ומדויק יותר",
     "Get the most from the parallels search by entering several textual witnesses":
         "מצו את חיפוש המקבילות בעזרת הזנת כמה עדי נוסח לחיפוש",
-    # v9.1.0 desktop What's New bar (2026-08-28). My draft ended
-    # "-- and letter-level search is now the default"; the owner cut that
-    # clause. The release changes the default without advertising it.
+    # v9.1.0 desktop What's New bar. It does not say that letter-level search is now
+    # the default: the release changes the default without advertising it.
     "New in Composition Search! Search using several witnesses of the same work":
         "חדש בחיפוש חיבורים! חיפוש באמצעות כמה עדי נוסח של אותו טקסט",
     "New! Letter-level search":
         "חדש! חיפוש ברמת האות",
     "Chunk search (slower)":
         "חיפוש מקטעים (איטי יותר)",
-    # This tooltip has been trimmed twice, both times because it named as
-    # a DIFFERENCE between the two engines something both of them do.
-    # First nikkud and line breaks (2026-08-25: the chunk engine strips
-    # nikkud per token at tokenization, and both treat a newline as an
-    # ordinary separator). Then tolerance of spelling and transcription
-    # differences (2026-08-26, owner review: chunk search's Variants and
-    # Fuzzy modes do that job). What is left is what actually differs --
-    # speed, and how much of the result list is worth reading. Both older
-    # keys were deleted rather than kept for open pages: nothing
-    # referenced them, and a rejected claim left in the table is one a
+    # This tooltip names only what actually differs between the two engines --
+    # speed, and how much of the result list is worth reading. It does not claim
+    # as a DIFFERENCE something both of them do: nikkud and line breaks (the chunk
+    # engine strips nikkud per token at tokenization, and both treat a newline as
+    # an ordinary separator), or tolerance of spelling and transcription
+    # differences (chunk search's Variants and Fuzzy modes do that job). Older
+    # keys making those claims were deleted rather than kept for open pages:
+    # nothing referenced them, and a rejected claim left in the table is one a
     # future surface can copy back out of it.
-    # v9.1.0 desktop What's New dialog (2026-08-28). ONE bullet: the owner
-    # cut the measurement, the new-default and the Stop bullets from my
-    # draft. The two v9.0.0 bullets this replaces are deleted rather than
-    # kept -- one of them asserted "Chunk search stays the default", which
-    # this release makes false, and a false claim left in the table is one a
-    # future surface can copy back out of it.
+    # v9.1.0 desktop What's New dialog. ONE bullet. The two v9.0.0 bullets it
+    # replaces are deleted rather than kept -- one of them asserted "Chunk search
+    # stays the default", which this release makes false, and a false claim left
+    # in the table is one a future surface can copy back out of it.
     "Several witnesses of one work: letter-level search can now be given more than one copy of the text you are looking for. Paste them one at a time, load a whole file split on blank lines, or promote manuscripts straight from your own results. Each is searched on its own and the results are merged into one list.":
         "כמה עדי נוסח של יצירה אחת: אפשר לתת לחיפוש ברמת האות יותר מעותק אחד של הטקסט שאתם מחפשים. הדביקו אותם אחד אחד, טענו קובץ שלם המחולק בשורות ריקות, או קדמו כתבי יד ישירות מתוך התוצאות שלכם. כל אחד נבדק בנפרד והתוצאות מתמזגות לרשימה אחת.",
-    # Second bullet added 2026-08-28 (owner "yes"): the viewer fixes folded
-    # into 9.1.0 before its tag -- letter-level highlighting, and the
+    # Second bullet: the viewer fixes folded into 9.1.0 before its tag --
+    # letter-level highlighting, and the
     # manuscript-level nav. The button names inside it match the tr() entries
     # the buttons themselves use.
     "The manuscript viewer now highlights letter-level matches in the page text — they used to open unmarked — and new Prev / Next Manuscript buttons skip the remaining pages of a manuscript you have already read.":
@@ -5422,7 +5413,7 @@ TRANSLATIONS.update({
         "החיפוש ברמת האות נכשל.",
     "Letter-level search checked the {n} best-evidenced candidates of {m}.":
         "החיפוש ברמת האות בדק את {n} המועמדים המבוססים ביותר מתוך {m}.",
-    # Round 7 (Codex P2): the promise is conditional on the ORIGINAL
+    # The promise is conditional on the ORIGINAL
     # settings -- after a reload the controls are at defaults, and an
     # unconditional "run it again" would run a different search.
     "Restored {shown} of {total} results from the last search — to see the full list, run the search again with its original settings.":
@@ -5432,7 +5423,7 @@ TRANSLATIONS.update({
     # --- Multi-witness letter-level search ---------------------------------
     # One work survives in many manuscripts and no single witness of it
     # retrieves every other. "עדים" is the standard textual-criticism
-    # term the owner uses for manuscript witnesses of a work.
+    # term for manuscript witnesses of a work.
     "Witnesses": "עדים",
     "Add other copies of this work to search with. Each is searched on its own and the results are merged.":
         "הוסף עותקים נוספים של החיבור לחפש איתם. כל אחד נבדק בנפרד והתוצאות ממוזגות.",
@@ -5499,8 +5490,8 @@ TRANSLATIONS.update({
 })
 
 
-# --- Phase 146: desktop letter-level (passage) search ---------------
-# Hebrew approved by the owner 2026-08-26. Strings the WEB already has
+# --- Desktop letter-level (passage) search ---------------
+# Strings the WEB already has
 # are deliberately absent: both surfaces call tr() against this one
 # table, so the desktop reuses the web's exact English and inherits
 # its Hebrew (see tests/test_desktop_passage_gate.py, which fails if
@@ -5584,7 +5575,7 @@ TRANSLATIONS.update({
     # than promising an instant stop and then taking twenty seconds.
     'Stopping after the current witness finishes. Results found so far are kept.':
         'העצירה תתבצע בסיום חיפוש העד הנוכחי. התוצאות שנמצאו עד כה נשמרות.',
-    # Loading witnesses from disk: the owner's witness sets are files,
+    # Loading witnesses from disk: witness sets are files,
     # not clipboard contents -- seventeen rites in one file, or a
     # transcription per file.
     'Load from files...':
@@ -5661,8 +5652,7 @@ TRANSLATIONS.update({
 })
 
 
-# v9.4.0 desktop What's New bar and dialog (2026-09-28). Hebrew: the owner's
-# own for the bar; the dialog bullets drafted for the release and approved.
+# v9.4.0 desktop What's New bar and dialog (2026-09-28).
 TRANSLATIONS.update({
     "New: improvements to personal list sync, and more":
         "חדש: שיפורים בסנכרון רשימות אישיות ועוד.",
@@ -5675,8 +5665,7 @@ TRANSLATIONS.update({
 })
 
 # v9.5.0 desktop What's New bar and dialog, and the web What's New entry
-# (2026-10-04). Hebrew: the owner's own for the desktop bar; the rest drafted for
-# the release and approved.
+# (2026-10-04).
 TRANSLATIONS.update({
     "New: much faster search, and more comprehensive results, also in searches with many results":
         "חדש: חיפוש מהיר בהרבה, ותוצאות מקיפות יותר גם בחיפושים מרובי תוצאות",
@@ -5693,7 +5682,7 @@ TRANSLATIONS.update({
 })
 
 # v9.6.1 desktop What's New bar and dialog, and the web What's New entry
-# (2026-10-11). Drafted for the release and approved.
+# (2026-10-11).
 TRANSLATIONS.update({
     "New: Extended and Maximum variant searches are much faster":
         "חדש: חיפוש בווריאנטים מורחבים ומרביים מהיר בהרבה",
@@ -5711,8 +5700,8 @@ TRANSLATIONS.update({
         "חדש: שאלו את הגניזה ב־ ChatGPT – ה־GPT של GenizahSearch, סקיל מחקר לעוזרי AI אחרים וה־API הציבורי, הכול מעמוד כלי ה־AI.",
 })
 
-# Web What's New banner: the AI listings launch (docs/plans/AI_LISTINGS_LAUNCH_PLAN.md,
-# web/main.py AI_LAUNCH_WHATS_NEW), one entry per combination of live listings.
+# Web What's New banner: the AI listings launch (web/main.py AI_LAUNCH_WHATS_NEW),
+# one entry per combination of live listings.
 TRANSLATIONS.update({
     "New: GenizahSearch in ChatGPT and Claude - ask about the manuscripts in your own words, from the AI tools page.":
         "חדש: GenizahSearch ב־ChatGPT וב־Claude – שאלו על כתבי היד במילים שלכם, מעמוד כלי ה־AI.",
@@ -5723,7 +5712,7 @@ TRANSLATIONS.update({
 })
 
 # Composition Manuscript Viewer: result category, the frozen result-list filter strip,
-# and the way back to the list (user letter, Tishrei 5787 -- A4/A5).
+# and the way back to the list.
 TRANSLATIONS.update({
     "Main results group": "תוצאות ראשיות",
     "Appendix group": "נספח",
@@ -5742,7 +5731,7 @@ TRANSLATIONS.update({
 })
 
 # Composition flat view ("Sort by shelfmark only"): the per-row marker that replaces
-# the Filtered/Excluded groups the flat list does not have (2026-09-24).
+# the Filtered/Excluded groups the flat list does not have.
 TRANSLATIONS.update({
     "{} filtered": "{} מסוננות",
     "{} excluded": "{} מוחרגות",
@@ -5751,7 +5740,7 @@ TRANSLATIONS.update({
     "Excluded from the results by you": "הוחרגה על ידך מן התוצאות",
 })
 
-# Desktop layout for low-resolution / high-zoom screens (2026-09-24): overflow
+# Desktop layout for low-resolution / high-zoom screens: overflow
 # menus, the Manuscript Viewer's reading views and image controls.
 TRANSLATIONS.update({
     "More": "עוד",
@@ -5761,7 +5750,7 @@ TRANSLATIONS.update({
     "Image adjustments": "כוונון תמונה",
     "{} matching pages": "{} עמודים תואמים",
     "All sections": "כל הלשוניות",
-    # The menu layouts (desktop/widgets/side_nav.py, 2026-10-24): ☰, the
+    # The menu layouts (desktop/widgets/side_nav.py): ☰, the
     # Settings choice between them, and the account menu.
     "Menu": "תפריט",
     "Collapse menu": "כיווץ התפריט",
@@ -5781,7 +5770,7 @@ TRANSLATIONS.update({
         "מילים בעברית או בערבית נשלחות לחיפוש.",
     "For example T-S 12.123": "למשל T-S 12.123",
     "Recent manuscripts": "כתבי יד אחרונים",
-    # The keyboard shortcuts card (Ctrl+/, 2026-10-30; desktop/shortcuts_dialog.py).
+    # The keyboard shortcuts card (Ctrl+/; desktop/shortcuts_dialog.py).
     "Open a section, with the cursor in its results (Search, Composition Search) or its search box":
         "פתיחת לשונית, עם הסמן בתוצאות שלה (חפש, חיפוש חיבורים) או בתיבת החיפוש שלה",
     "In a text box, such as Find, Ctrl with the arrows moves the cursor word by word, as usual.":
@@ -5799,7 +5788,7 @@ TRANSLATIONS.update({
     "Help, at the section in front": "עזרה, בפרק של הלשונית הפתוחה",
     "This list": "הרשימה הזו",
     # Its sections, and the keys of the result lists, Browse and the Manuscript
-    # Viewer (owner, 2026-10-30).
+    # Viewer.
     "In the whole window": "בכל החלון",
     "In a list of results": "ברשימת תוצאות",
     "Tick or untick the result (Search)": "סימון התוצאה או ביטול הסימון (חפש)",
@@ -5815,11 +5804,11 @@ TRANSLATIONS.update({
     "Close the window": "סגירת החלון",
     "Next result": "התוצאה הבאה",
     "Previous result": "התוצאה הקודמת",
-    # Find in text: the arrows through the matches (2026-11-17).
+    # Find in text: the arrows through the matches.
     "Next match": "ההתאמה הבאה",
     "Previous match": "ההתאמה הקודמת",
     "In the Find box: the next / previous match": "בתיבת החיפוש בטקסט: ההתאמה הבאה / הקודמת",
-    # Saved searches: the star in the search history menus (2026-10-25).
+    # Saved searches: the star in the search history menus.
     "Saved searches": "חיפושים שמורים",
     "Clear history (saved searches stay)": "ניקוי ההיסטוריה (החיפושים השמורים נשארים)",
     "Remove from saved searches": "הסרה מהחיפושים השמורים",
@@ -5852,7 +5841,7 @@ TRANSLATIONS.update({
     "Larger text": "הגדלת הטקסט",
 })
 
-# Composition Search tooltips in plain words (owner, 2026-10-25).
+# Composition Search tooltips in plain words.
 TRANSLATIONS.update({
     "Your text is searched in runs of this many words. Fewer words find more, "
     "including chance matches; more words find fewer, surer ones. "
@@ -5929,8 +5918,7 @@ TRANSLATIONS.update({
         "חיפוש נוסף שבו התוצאות הטובות ביותר משמשות עדים נוספים, ממוזגות לרשימה אחת.",
 })
 
-# Startup tips (desktop/startup_tips.py, 2026-10-25). The Hebrew of each tip is
-# the owner's own, from the review sheet (startup_tips_review, round 4); **bold**
+# Startup tips (desktop/startup_tips.py). **bold**
 # marks a name on screen, as Hebrew has no capitals to mark one.
 TRANSLATIONS.update({
     "Show me": "הראה לי",
@@ -5957,9 +5945,9 @@ TRANSLATIONS.update({
     # web/components/new_mark.py).
     "New! Catalog": "חדש! קטלוג",
     "New! Fuzzy search": "חדש! חיפוש מקורב",
-    # The Catalog item's tooltip, and the list's while it is new (the owner's wording, 2026-11-18).
+    # The Catalog item's tooltip, and the list's while it is new.
     "Search the catalogue information": "חיפוש במידע קטלוגי",
-    # The catalogue search and Title's Fuzzy search (approved 2026-11-18).
+    # The catalogue search and Title's Fuzzy search.
     "**Catalog** mode searches what the catalogues say about each manuscript: the FJMS catalogue, PGP's descriptions and the library titles, in Hebrew and English. Type % and a space to switch to it.":
         "סוג החיפוש **קטלוג** מחפש במה שכתוב על כל כתב יד בקטלוגים: קטלוג FJMS, התיאורים של PGP וכותרות הספריות, בעברית ובאנגלית. הקלידו % ורווח כדי לעבור אליו.",
     "Opened a manuscript from a **Catalog** search? **Found in the catalogue records** shows each record your words were found in, whole, with the words marked.":
@@ -6068,7 +6056,7 @@ TRANSLATIONS.update({
         "הכפתור 📖 שבשורת התוצאה פותח את כל כתב היד בלשונית **עיון לפי מספר מדף**; לחיצה כפולה על התוצאה פותחת את חלון הצפייה באותו עמוד.",
 })
 
-# The word gap limit (owner, 2026-10-12): at most 10 in Exact, Variants and Fuzzy;
+# The word gap limit: at most 10 in Exact, Variants and Fuzzy;
 # Responsa and Regex have none. The Search press, and a saved step that is not run again.
 TRANSLATIONS.update({
     "In Exact, Variants and Fuzzy searches the word gap is at most {limit}; "
@@ -6083,14 +6071,14 @@ TRANSLATIONS.update({
         "החיפוש השמור \"{query}\" משתמש במרווח של {gap} מילים. בחיפוש מדויק, "
         "וריאנטים ומקורב המרווח הוא לכל היותר {limit}, ולכן השלב הזה לא הורץ שוב. "
         "המרווח שלו לא שונה.",
-    # v9.6.2 What's New (desktop bar and dialog; owner-approved 2026-10-12).
+    # v9.6.2 What's New (desktop bar and dialog).
     "New: Extended and Maximum searches run many times faster":
         "חדש: חיפושי וריאנטים מורחב ומרבי רצים מהר פי כמה",
     "Extended and Maximum searches are many times faster: for the patterns the app builds itself, each page is now checked with Python's own fast matcher, with the same results. Stop answers at once.":
         "חיפושי וריאנטים מורחב ומרבי מהירים פי כמה: בתבניות שהתוכנה בונה בעצמה, כל עמוד נבדק עכשיו במנוע המהיר של פייתון, עם אותן תוצאות. עצירה נענית מיד.",
     "The word gap (words allowed between the search words) is at most 10 in Exact, Variants and Fuzzy searches; Responsa-style and Regex searches have no limit.":
         "המרווח בין המילים (כמה מילים מותרות בין מילות החיפוש) הוא לכל היותר 10 בחיפוש מדויק, וריאנטים ומקורב; בחיפוש בסגנון פרויקט השו\"ת ובביטוי רגולרי אין מגבלה.",
-    # re's own repeat ceiling, in every mode (Codex review of PR #395).
+    # re's own repeat ceiling, in every mode.
     "The word gap {gap} is too large; the most a search can take is {limit}.":
         "המרווח {gap} גדול מדי; המרב שחיפוש יכול לקבל הוא {limit}.",
     "The saved search \"{query}\" uses a word gap of {gap}, which is too "
@@ -6100,8 +6088,7 @@ TRANSLATIONS.update({
         "(המרב הוא {limit}), ולכן השלב הזה לא הורץ שוב. המרווח שלו לא שונה.",
 })
 
-# Composition Search conditions (docs/plans/COMPOSITION_CONDITIONS_PLAN.md).
-# Wording approved by the owner (2026-10-18).
+# Composition Search conditions.
 TRANSLATIONS.update({
     "Conditions": "תנאים",
     "Conditions work only with letter-level search. Switch the method to "
@@ -6128,8 +6115,7 @@ TRANSLATIONS.update({
         "כ\"לא נבדקו עד הסוף\".",
 })
 
-# Composition Search conditions, step 4 (strip, dialog, result groups).
-# Wording approved by the owner (2026-10-18).
+# Composition Search conditions (strip, dialog, result groups).
 TRANSLATIONS.update({
     'More conditions': 'תנאים נוספים',
     '+ Add condition': '+ הוסף תנאי',
@@ -6195,17 +6181,15 @@ TRANSLATIONS.update({
     'Not fully checked': 'לא נבדקו עד הסוף',
 })
 
-# Composition Search conditions, code review round 1.
+# Composition Search conditions, review fixes.
 TRANSLATIONS.update({
     'Version {}': 'נוסח {}',
     'Conditions changed. Search again to apply them.': 'התנאים השתנו. חפש שוב כדי להחיל אותם.',
     '(image {} could not be searched)': '(לא ניתן היה לחפש בתמונה {})',
 })
 
-# Composition Search conditions: the "Filter texts" menu (owner decision
-# 2026-10-14), replacing the old "Filter Text" button and the conditions
+# Composition Search conditions: the "Filter texts" menu, replacing the old "Filter Text" button and the conditions
 # strip's own "+ Add condition" with three fixed-requirement entry points.
-# Wording approved by the owner (2026-10-18).
 TRANSLATIONS.update({
     'Filter texts': 'סנן טקסטים',
     'Quoted texts...': 'מקורות מצוטטים...',
@@ -6220,10 +6204,9 @@ TRANSLATIONS.update({
         'למשל: הצג רק תוצאות שבתמונה סמוכה (לפניה או אחריה) מופיע טקסט מסוים',
 })
 
-# "Own text" (owner, 2026-10-14): the must_not help line restates the new
+# "Own text": the must_not help line restates the new
 # rule, and the OLD key above ('For "must not appear", give the passages...')
 # is left in place, unreferenced, rather than removed or changed.
-# Wording approved by the owner (2026-10-18).
 TRANSLATIONS.update({
     "Paste the quoting work's passage as it is. A page is removed only "
     "where the quoting work has on it one unbroken stretch of at least "
@@ -6232,11 +6215,10 @@ TRANSLATIONS.update({
     'Checking your own text ({}/{})': 'בודק את הטקסט שלך ({}/{})',
 })
 
-# Quoting texts dialog (owner decision 2026-10-15): looks like the
+# Quoting texts dialog: looks like the
 # Quoted texts dialog and reuses its Sefaria library browser under
 # "Load from Sefaria...". Reuses the existing "Add Custom Text",
 # "Load from files...", "Remove", "OK" and "Cancel" keys.
-# Wording approved by the owner (2026-10-18).
 TRANSLATIONS.update({
     "Quoting texts": "חיבורים מצטטים",
     "Load from Sefaria...": "טען מספריא...",
@@ -6256,7 +6238,7 @@ TRANSLATIONS.update({
         'טען או הדבק את הקטע מהחיבור המצטט שעוסק בטקסט הראשי שלך (למשל רי"ף ברכות 1a-2b), ולא את כל הספר. עמוד יוסר רק אם יש בו רצף אחד של 40 אותיות לפחות מהחיבור המצטט שאינן גם בטקסט הראשי שלך.',
 })
 
-# Letter-level search for My Library (desktop/passage_local.py). Wording approved by the owner (2026-10-18).
+# Letter-level search for My Library (desktop/passage_local.py).
 TRANSLATIONS.update({
     'Build / Rebuild Letter-Level Index for My Library':
         'בנייה / בנייה מחדש של אינדקס לחיפוש ברמת האות בספרייה המקומית',
@@ -6351,8 +6333,7 @@ TRANSLATIONS.update({
         'הוסף תיקיות לספרייה המקומית ובנה להן אינדקס תחילה.',
     'the My Library letter-level index is busy':
         'האינדקס לחיפוש ברמת האות בספרייה המקומית עסוק',
-    # Conditions are Genizah-only (2026-10-16). Wording approved by the
-    # owner (2026-10-18).
+    # Conditions are Genizah-only.
     'Conditions work only when the corpus is Genizah. Switch the corpus to '
     'Genizah, or remove the conditions.':
         'תנאים פועלים רק כשהקורפוס הוא גניזה. החלף את הקורפוס לגניזה, '
@@ -6363,7 +6344,7 @@ TRANSLATIONS.update({
         'מודד את הספרייה המקומית לקראת בניית האינדקס לחיפוש ברמת האות...',
 })
 
-# Help consistency pass (owner, 2026-10-18): the desktop Composition
+# Help consistency pass: the desktop Composition
 # history menu names the tab, and the notice HelpDialog shows when Help.html
 # cannot be loaded (the old built-in help texts were removed).
 TRANSLATIONS.update({
@@ -6375,19 +6356,18 @@ TRANSLATIONS.update({
         "התקן מחדש את התוכנה, או קרא את העזרה באתר <a href='https://genizahsearch.com/help'>genizahsearch.com/help</a>.",
 })
 
-# Web Joins Lab: the Triage state filter choice that had no Hebrew (2026-10-18).
+# Web Joins Lab: the Triage state filter choice that had no Hebrew.
 TRANSLATIONS.update({
     'Not triaged': 'לא מוין',
 })
 
-# Web visual-similarity window: the List / Thumbnails view switch (2026-10-18).
+# Web visual-similarity window: the List / Thumbnails view switch.
 TRANSLATIONS.update({
     'Thumbnails': 'תמונות ממוזערות',
 })
 
 # v9.7.0 desktop What's New bar and dialog, and the web What's New entry
-# (2026-10-18). Drafted for the release and approved; the bar, the second
-# bullet and the web entry are the owner's own Hebrew.
+# (2026-10-18).
 TRANSLATIONS.update({
     "New: more text filter options in Composition Search, and letter-level search in My Library":
         'חדש: אפשרויות סינון טקסטים חדשות בחיפוש חיבורים, וחיפוש ברמת האות בספרייה המקומית',
@@ -6402,8 +6382,7 @@ TRANSLATIONS.update({
 })
 
 # v9.8.0 desktop What's New bar and dialog, and the web What's New entry
-# (2026-10-19). Drafted for the release and approved; the web entry opens with
-# the owner's own Hebrew.
+# (2026-10-19).
 TRANSLATIONS.update({
     "New in the Joins Lab: sort and filter by library and domain, card sizes, and a fuller Compare window":
         'חדש במעבדת הצירופים: מיון וסינון לפי ספרייה ותחום, גודל כרטיסים וחלון השוואה מלא יותר',
@@ -6418,8 +6397,7 @@ TRANSLATIONS.update({
 })
 
 # v9.9.0 desktop What's New bar and dialog, and the two web What's New entries
-# (2026-10-23). The Hebrew is the owner's own (the web Responsa line, the three
-# dialog bullets); the English keys follow it.
+# (2026-10-23).
 TRANSLATIONS.update({
     'Better wildcard search in Responsa style (the * operator): the site now finds fuller results':
         'שיפור בחיפוש רצף תווים בסגנון פרויקט השו"ת (שימוש באופרטור *) - האתר מוצא כעת תוצאות מלאות יותר',
@@ -6435,8 +6413,7 @@ TRANSLATIONS.update({
         'שיפור בממשק החיפוש: המילים המודגשות בתוצאות החיפוש ממורכזות כעת בעמודת הקטע.',
 })
 
-# v9.10.0 desktop What's New bar and dialog (2026-10-25). The Hebrew of the
-# dialog bullets is the owner's own; the English keys follow it.
+# v9.10.0 desktop What's New bar and dialog (2026-10-25).
 TRANSLATIONS.update({
     'New: a side menu as an option, Go to (Ctrl+G), saved searches, and larger text in the result lists':
         'חדש: אפשרות לתפריט צד, מעבר מהיר לכתב יד (Ctrl+G), חיפושים שמורים והגדלת הטקסט ברשימות התוצאות',
@@ -6453,7 +6430,6 @@ TRANSLATIONS.update({
 })
 
 # v9.11.0 desktop What's New bar and dialog, and the web What's New entry (2026-10-28).
-# The Hebrew is the owner's own; the English keys follow it.
 TRANSLATIONS.update({
     'New: about 14,600 more Friedberg Genizah Project transcriptions, and cleaner text in about 27,800 more':
         'חדש: כ-14,600 העתקות נוספות של פרויקט פרידברג, וטקסט נקי יותר בכ-27,800 העתקות',
@@ -6471,7 +6447,7 @@ TRANSLATIONS.update({
         'חדש: כ-14,600 העתקות נוספות של פרויקט פרידברג, וטקסט נקי יותר בכ-27,800 העתקות.',
 })
 
-# v9.11.1 web What's New entry and desktop What's New bullet (2026-10-30), the owner's own Hebrew.
+# v9.11.1 web What's New entry and desktop What's New bullet (2026-10-30).
 TRANSLATIONS.update({
     'New: corrected and added links to the Cambridge Digital Library (CUDL)':
         "חדש: תיקון והוספה של קישורים לספרייה הדיגיטלית של קיימברידג' (CUDL)",
@@ -6479,7 +6455,7 @@ TRANSLATIONS.update({
         "תיקון והוספה של קישורים לספרייה הדיגיטלית של קיימברידג' (CUDL).",
 })
 
-# v9.12.0 desktop What's New bar and dialog (2026-10-30), approved with the release texts.
+# v9.12.0 desktop What's New bar and dialog (2026-10-30).
 # The left-to-right marks after "Ctrl+/" and "A−" keep the "/" and "−" beside their keys.
 TRANSLATIONS.update({
     'New: keyboard shortcuts, and the cursor waits in the search box from the moment the program opens':
@@ -6488,7 +6464,7 @@ TRANSLATIONS.update({
         'הסמן נמצא בתיבת החיפוש מרגע פתיחת התוכנה, כך שאפשר להקליד חיפוש מיד.',
     'When a search finds results, the cursor moves to the results: Space ticks a result, Enter opens it, and Ctrl+Enter or Ctrl+B opens it in Browse; Ctrl+F or Ctrl+E brings you back to the search box.':
         'כשחיפוש מוצא תוצאות, הסמן עובר לרשימת התוצאות: מקש הרווח מסמן תוצאה, Enter פותח אותה, ו-Ctrl+Enter או Ctrl+B פותחים אותה בעיון לפי מספר מדף; Ctrl+F או Ctrl+E מחזירים לתיבת החיפוש.',
-    # Mirrored in Hebrew (owner, 2026-10-30): there Ctrl+Left goes to the next result.
+    # Mirrored in Hebrew: there Ctrl+Left goes to the next result.
     'In the Manuscript Viewer, Ctrl+Right and Ctrl+Left move to the next and previous result, Ctrl+PgDown and Ctrl+PgUp to the next and previous image, and Ctrl+B opens it in Browse.':
         'בחלון "צפייה בכתב יד", Ctrl+חץ שמאלה ו-Ctrl+חץ ימינה עוברים לתוצאה הבאה ולקודמת, Ctrl+PgDown ו-Ctrl+PgUp לתמונה הבאה ולקודמת, ו-Ctrl+B פותח אותה בעיון לפי מספר מדף.',
     'Ctrl+1 to Ctrl+7 open the tabs: in Search and Composition Search the cursor goes to the results when there are any, otherwise to the search box; Ctrl+R goes to the results list; Ctrl+O opens Go to, like Ctrl+G.':
@@ -6497,9 +6473,9 @@ TRANSLATIONS.update({
         'כל המקשים בכרטיס אחד: Ctrl+/‎, הכפתור ⌨ ליד A−‎, או "קיצורי מקלדת" בתפריט ☰.',
 })
 
-# Catalogue criteria, PR 1c (2026-11-01): the desktop's own strings for the
+# Catalogue criteria: the desktop's own strings for the
 # Manuscript features window (desktop/dialogs_filter.py::CriteriaDialog). The
-# strings it shares with the web panel are PR 1b's block, after the PR 1a one.
+# strings it shares with the web panel are in the web panel's block below.
 TRANSLATIONS.update({
     "This catalogue data file is too old for this criterion: it needs version 5.1.0 or later.":
         "קובץ נתוני הקטלוג ישן מדי למאפיין זה: נדרשת גרסה 5.1.0 ומעלה.",
@@ -6514,7 +6490,7 @@ TRANSLATIONS.update({
         "כתבי יד שאין להם רשומה בקטלוג FJMS: הם מוצגים אחרי כתבי היד המקוטלגים.",
 })
 
-# Catalogue criteria, PR 1a (2026-11-01): Catalog Browse lists the whole corpus,
+# Catalogue criteria: Catalog Browse lists the whole corpus,
 # and a failed browse query is an error, not "no manuscripts match".
 TRANSLATIONS.update({
     "No catalogue record": "אין רשומה בקטלוג",
@@ -6522,7 +6498,7 @@ TRANSLATIONS.update({
         "לא ניתן היה להציג את רשימת כתבי היד. נסו שוב בעוד רגע.",
 })
 
-# Catalogue criteria, PR 1b (web, 2026-11-01): the "Manuscript features"
+# Catalogue criteria, web: the "Manuscript features"
 # button, its chips and panel (web/components/criteria_panel.py), on Catalog
 # Browse, /search and /parallels.
 TRANSLATIONS.update({
@@ -6567,7 +6543,7 @@ TRANSLATIONS.update({
         "לא ניתן היה להחיל את מאפייני כתב היד על התוצאות האלה.",
 })
 
-# Phone layout (2026-10-22): the search toolbar's phone menu, the browse image
+# Phone layout: the search toolbar's phone menu, the browse image
 # panel's slider toggle, and the catalog-browse sidebar toggle.
 TRANSLATIONS.update({
     "More actions": "פעולות נוספות",
@@ -6575,8 +6551,7 @@ TRANSLATIONS.update({
     "Comfortable rows": "שורות מרווחות",
 })
 
-# v11.5.0 desktop What's New bar and dialog (2026-11-29), approved with the release texts
-# (the bar and the first two bullets are the owner's own Hebrew).
+# v11.5.0 desktop What's New bar and dialog (2026-11-29).
 TRANSLATIONS.update({
     "New: search the translations of Genizah fragments by the Friedberg Genizah Project and the Princeton Geniza Project too":
         "חדש: חיפוש גם בתרגומי קטעי הגניזה של פרויקט הגניזה של פרידברג ושל פרויקט הגניזה של פרינסטון",
@@ -6592,7 +6567,7 @@ TRANSLATIONS.update({
         "התוכנה בונה מחדש את אינדקס התעתיקים המדעיים בעצמה אחרי העדכון; התרגומים נמצאים בחיפוש כשהבנייה מסתיימת.",
 })
 
-# v11.4.0 desktop What's New bar and dialog (2026-11-26), approved with the release texts.
+# v11.4.0 desktop What's New bar and dialog (2026-11-26).
 TRANSLATIONS.update({
     "Version 11.4.0: PGP data updated, export in the background, and filters over all the results":
         "גרסה 11.4.0: נתוני PGP מעודכנים, ייצוא ברקע וסינון על כל התוצאות",
@@ -6608,9 +6583,7 @@ TRANSLATIONS.update({
         "בתוצאות לפי תגית PGP, קטעי מסמך מצורף מופיעים יחד, וכל אחד מסומן במסמך ובמקומו בו.",
 })
 
-# v11.2.0 web What's New entry and desktop What's New bar and dialog (2026-11-25), approved
-# with the release texts (the web line's last sentence and the search bullet are the owner's
-# own Hebrew).
+# v11.2.0 web What's New entry and desktop What's New bar and dialog (2026-11-25).
 TRANSLATIONS.update({
     "New: Quick look in Pick from the shelf - press Q on a shelfmark to see its image filling the window, and move along the shelf with the arrows. Press W to open Pick from the shelf!":
         "חדש: מבט מהיר בבחירה מהמדף – הקישו Q על מספר מדף כדי לראות את התמונה שלו על כל החלון, ועברו לאורך המדף בעזרת החיצים. לחצו על W כדי לפתוח את הבחירה מהמדף!",
@@ -6624,9 +6597,7 @@ TRANSLATIONS.update({
         'חיפוש מהיר יותר: גם בחיפוש הכולל את התעתיקים המדעיים וגם בחיפוש בסגנון פרויקט השו"ת, החיפוש מתבצע מהר יותר והתוצאות הראשונות מופיעות מיד כשהן מתקבלות.',
 })
 
-# v11.0.0 web What's New entry and desktop What's New bar and dialog (2026-11-22),
-# approved with the release texts (the web line, the bar and the faster-browsing bullet are
-# the owner's own Hebrew).
+# v11.0.0 web What's New entry and desktop What's New bar and dialog (2026-11-22).
 TRANSLATIONS.update({
     "New: Pick from the shelf - choose manuscripts by library and collection, preview them, and open one or several together.":
         "חדש: בחירה מהמדף - בחרו כתבי יד לפי ספריות ואוספים, ראו תצוגה מקדימה שלהם ופתחו אחד או כמה ביחד.",
@@ -6650,8 +6621,7 @@ TRANSLATIONS.update({
         'עוד חדש: תמונות ממרכז כ"ץ, וקישורים לכל דף, חלק וכרך בספרייה הבודליאנית.',
 })
 
-# v10.1.0 web What's New entry and desktop What's New bar and dialog (2026-11-18),
-# approved with the release texts (the web line's Hebrew is the owner's).
+# v10.1.0 web What's New entry and desktop What's New bar and dialog (2026-11-18).
 TRANSLATIONS.update({
     "New: search the catalogue information about the manuscripts. Choose Catalog search, or type % and a space.":
         'חדש: חפשו במידע הקטלוגי על כתבי היד. בחרו בחיפוש "קטלוג" או הקלידו % ורווח',
@@ -6667,8 +6637,7 @@ TRANSLATIONS.update({
         'תיקונים: חיפוש כותרת מוצא כעת ראשי תיבות (רי"ד), וחיפוש שמתחיל ב-R (כמו Rashi) כבר לא נחשב לחיפוש שו"ת.',
 })
 
-# v10.0.0 web What's New entries and desktop What's New bar and dialog (2026-11-17),
-# approved with the release texts (the Hebrew is the owner's).
+# v10.0.0 web What's New entries and desktop What's New bar and dialog (2026-11-17).
 TRANSLATIONS.update({
     "New: search the scholarly transcriptions (FGP and PGP) together with the automatic ones. You can choose to search all the transcriptions, only the scholarly ones, or only the automatic ones.":
         "חדש: חיפוש בתעתיקים המדעיים (FGP ו-PGP) יחד עם התעתיקים האוטומטיים. ניתן לבחור לחפש בכל התעתיקים, רק בתעתיקים המדעיים, או רק בתעתיקים האוטומטיים.",
@@ -6690,8 +6659,7 @@ TRANSLATIONS.update({
         "התוכנה שומרת על החיבור לחשבון גם אחרי עדכון גרסה או הפעלה מחדש.",
 })
 
-# v9.16.0 web What's New entry and desktop What's New bar and dialog (2026-11-15),
-# approved with the release texts.
+# v9.16.0 web What's New entry and desktop What's New bar and dialog (2026-11-15).
 TRANSLATIONS.update({
     'New: "Only long passages" in letter-level parallels search, to keep only manuscripts whose match covers a long passage of your text':
         'חדש: "רק קטעים ארוכים" בחיפוש מקבילות ברמת האות, כדי להשאיר רק כתבי יד שההתאמה בהם מכסה קטע ארוך מהטקסט שלכם',
@@ -6700,15 +6668,14 @@ TRANSLATIONS.update({
     'Letter-level Composition Search has a third Passage length choice, "Only long passages": it keeps only manuscripts whose match covers at least 120 letters of your text (half of it, if your text is shorter). It helps at Very wide and Maximal, where the list grows long.':
         'בחיפוש חיבורים ברמת האות יש אפשרות שלישית ב"אורך הקטע": "רק קטעים ארוכים" משאירה רק כתבי יד שההתאמה בהם מכסה 120 אותיות לפחות מהטקסט שלכם (או מחציתו, אם הוא קצר יותר). היא מועילה ב"רחב מאוד" וב"מרבי", שבהם הרשימה מתארכת.',
 })
-# v9.14.0 web What's New entry (2026-11-05), approved with the release texts.
+# v9.14.0 web What's New entry (2026-11-05).
 TRANSLATIONS.update({
     "New: Judeo-Arabic dictionaries! On the manuscript page, press the dictionaries button (עع) at the bottom of the text pane; clicking a word then shows its entry in Blau's dictionary and in Lane's Lexicon":
         'חדש: מילונים לערבית־יהודית! בעיון בכתבי יד תוכלו ללחוץ על כפתור המילונים (עع) בתחתית חלונית הטקסט. לחיצה על מילה תציג את ערכה במילון בלאו ובלקסיקון ליין',
     "New: Friedman's Judeo-Arabic dictionary, beside Blau's, and expression search: select several words on the manuscript page to find them together in both dictionaries":
         'חדש: מילון פרידמן לערבית־יהודית לצד מילון בלאו, וחיפוש ביטויים: בחרו כמה מילים בעיון בכתב היד כדי למצוא אותן יחד בשני המילונים',
 })
-# v9.13.0 web What's New entry and desktop What's New bar and dialog (2026-11-01),
-# approved with the release texts.
+# v9.13.0 web What's New entry and desktop What's New bar and dialog (2026-11-01).
 TRANSLATIONS.update({
     'New: find manuscripts by their features — script, region, period, vocalization, lines, size, material and more — with the Manuscript features button, on Browse by Identification and in Search only in...':
         'חדש: איתור כתבי יד לפי המאפיינים שלהם – כתב, אזור, תקופה, ניקוד, שורות, מידות, חומר ועוד – בכפתור "מאפייני כתב היד", בעיון לפי זיהוי וב"חפש רק ב..."',
@@ -6724,13 +6691,12 @@ TRANSLATIONS.update({
         'שורות, רוחב, גובה וחומר נלקחים מהקטלוג, מהמדידה או מאחד מהם; כשקובעים כמה ערכים נמדדים, כולם צריכים להתקיים באותו עמוד.',
     "The period of copy now uses each catalogue record's full range of dates, shown in the results (for example 944–1100), and the catalogue records of about 30,600 more manuscripts show their source.":
         'תקופת ההעתקה מתחשבת עכשיו בטווח התאריכים המלא של כל רשומת קטלוג, והתוצאות מציגות אותו (למשל 944–1100); ורשומות הקטלוג של עוד כ־30,600 כתבי יד מציגות את מקורן.',
-    # v9.13.1 (2026-11-03): the sixth bullet, approved with the release texts.
+    # v9.13.1 (2026-11-03): the sixth bullet.
     'The Joins Lab can filter its candidates by Manuscript features too: Filter ▾ > Manuscript features, where material and size are now chosen.':
         'גם במעבדת הצירופים אפשר לסנן את המועמדים לפי מאפייני כתב היד: סנן ▾ > מאפייני כתב היד, ושם נבחרים עכשיו גם החומר והמידות.',
 })
 
-# v9.13.0 startup tips for the Manuscript features (desktop/startup_tips.py),
-# approved 2026-11-02.
+# v9.13.0 startup tips for the Manuscript features (desktop/startup_tips.py).
 TRANSLATIONS.update({
     '**Focus Search** > **Manuscript features** searches only manuscripts of the kind you choose: script, region, period of copy, number of lines, size, material and more.':
         '**מקד חיפוש** > **מאפייני כתב היד** מחפש רק בכתבי יד מהסוג שתבחרו: כתב, אזור, תקופת העתקה, מספר שורות, מידות, חומר ועוד.',
@@ -6740,7 +6706,7 @@ TRANSLATIONS.update({
         'מחפשים צירופים? **מקד חיפוש** > **מאפייני כתב היד** יכול להשאיר רק כתבי יד באותו כתב ובמספר שורות ובגובה שורה קרובים לאלה של הקטע שלכם.',
 })
 
-# Manuscript features in the Joins Lab's filter dialogs, both apps (2026-11-02):
+# Manuscript features in the Joins Lab's filter dialogs, both apps:
 # web/components/candidate_grid.py, web/pages/joins_lab.py, desktop/join_workbench.py.
 TRANSLATIONS.update({
     "Features are checked per manuscript: every candidate page of a matching manuscript stays.":
@@ -6750,8 +6716,7 @@ TRANSLATIONS.update({
         "לא ניתן היה לקרוא את נתוני הקטלוג: המסננים שתלויים בהם לא הוחלו.",
 })
 
-# The Blau dictionary companion on /browse (web/components/blau_panel.py,
-# docs/plans/BLAU_DICTIONARY_PLAN.md §6.2, 2026-11-04). "Blau's dictionary" is
+# The Blau dictionary companion on /browse (web/components/blau_panel.py). "Blau's dictionary" is
 # the panel's title when Blau is the only dictionary served; the credit line
 # itself comes from the sidecar's meta.
 TRANSLATIONS.update({
@@ -6771,7 +6736,7 @@ TRANSLATIONS.update({
     "p.": "עמ׳",
 })
 
-# The reader's switch and the box (owner, 2026-11-04: the page does not guess
+# The reader's switch and the box (the page does not guess
 # the text's language; the reader turns the lookup on and can type a word).
 TRANSLATIONS.update({
     "Type a word to look up": "הקלדת מילה לחיפוש במילון",
@@ -6780,13 +6745,13 @@ TRANSLATIONS.update({
     "Look up": "חיפוש",
     "Type a Judeo-Arabic word in Hebrew letters, or an Arabic word.":
         "אפשר להקליד מילה ערבית־יהודית באותיות עבריות, או מילה ערבית.",
-    # The disclaimer on every panel: the Hebrew is the owner's own wording (2026-11-04).
+    # The disclaimer on every panel.
     "Blau's dictionary records mainly meanings particular to Judeo-Arabic. "
     "To look up verbs and inflected forms, type the root or the base form.":
         "מילון בלאו מתעד בעיקר הוראות ייחודיות בערבית-יהודית. "
         "כדי לחפש פעלים ונטיות יש להקליד את השורש או את צורת הבסיס.",
     "Nothing in the dictionary for this word.": "המילה לא נמצאה במילון.",
-    # Blau's and Friedman's empty answer since step B of the dictionary lookup plan;
+    # Blau's and Friedman's empty answer;
     # Lane's tab keeps the line above.
     "Not found as an entry or in the examples. A verb or an inflected form may be listed under its root: "
     "type the root.":
@@ -6794,8 +6759,7 @@ TRANSLATIONS.update({
     # A root typed with a stem its dictionary does not list under it ("דלל III"; the stem's numeral
     # goes in {stem}).
     "Stem {stem} is not listed under this root.": "בניין {stem} אינו מופיע תחת השורש הזה.",
-    # The digital edition's credit under the print credit (owner, 2026-11-04; the
-    # team named since 2026-11-24, the Hebrew in the owner's own words).
+    # The digital edition's credit under the print credit (the team is named).
     "The digital edition of the dictionary is courtesy of the MiDRASH project, "
     "funded by the European Union (ERC, MiDRASH, 101071829). Project team: from "
     "Bar-Ilan University, Dr. Vered Raziel Kretzmer, Dr. Elisha Rosensweig, "
@@ -6807,9 +6771,8 @@ TRANSLATIONS.update({
         "ד\"ר אליעזר באומגרטן, ד\"ר יואב פיליפס, פרופ' משה לביא.",
 })
 
-# The dictionary panel holds every dictionary, one tab each (owner, 2026-11-04; plan
-# docs/plans/ARABIC_DICTIONARY_LAYER_PLAN.md D12): its title, the tabs, the hint and the
-# switch name no one dictionary. Approved by the owner as worded, 2026-11-04.
+# The dictionary panel holds every dictionary, one tab each: its title, the tabs, the hint and the
+# switch name no one dictionary.
 TRANSLATIONS.update({
     "Dictionaries": "מילונים",
     "Blau": "בלאו",
@@ -6818,17 +6781,16 @@ TRANSLATIONS.update({
     "Turn on the dictionaries (Judeo-Arabic)": "הפעלת המילונים (ערבית־יהודית)",
     "Turn off the dictionaries": "כיבוי המילונים",
 })
-# The switch's label, from 640px: the owner's wording (2026-11-04), with the maqaf. "New!" until
+# The switch's label, from 640px, with the maqaf. "New!" until
 # the visitor first turns the dictionaries on (web/components/blau_panel.py::NEW_LABEL).
 TRANSLATIONS.update({
     "New! Judeo-Arabic dictionaries!": "חדש! מילונים לערבית־יהודית!",
     "Judeo-Arabic dictionaries": "מילונים לערבית־יהודית",
 })
-# Lane's Lexicon in its tab (web/components/lane_panel.py, phase B, 2026-11-04). Approved by the
-# owner as drafted, both source lines included, 2026-11-05. The Perseus credit
-# line itself is not translated: it is shown verbatim (D3).
+# Lane's Lexicon in its tab (web/components/lane_panel.py), both source lines included. The Perseus credit
+# line itself is not translated: it is shown verbatim.
 TRANSLATIONS.update({
-    "Lane's Arabic-English Lexicon": "הלקסיקון הערבי-אנגלי של ליין",  # the owner's wording, 2026-11-04
+    "Lane's Arabic-English Lexicon": "הלקסיקון הערבי-אנגלי של ליין",
     "Arabic readings, commonest first": "קריאות בערבית, הנפוצה תחילה",
     "Look up this reading": "חיפוש קריאה זו",
     "root": "שורש",
@@ -6841,9 +6803,7 @@ TRANSLATIONS.update({
     "Readings ranked by a word count of the OpenITI corpus.":
         "הקריאות מדורגות לפי ספירת מילים בקורפוס OpenITI.",
 })
-# Friedman's dictionary in its tab (web/components/friedman_panel.py; the private Friedman plan
-# step 3, 2026-11-07). The status line and "base form" are the owner's wording (2026-11-07); the rest
-# are drafts the owner has seen. The author's credit line is shown verbatim.
+# Friedman's dictionary in its tab (web/components/friedman_panel.py). The author's credit line is shown verbatim.
 TRANSLATIONS.update({
     "Friedman's dictionary": "מילון פרידמן",
     "Friedman": "פרידמן",
@@ -6861,7 +6821,7 @@ TRANSLATIONS.update({
     "more sub-entries and verb stems on the page": "ערכי משנה ובניינים נוספים בעמוד",
     "more quotations on the page": "מובאות נוספות בעמוד",
     "more units reached; narrow the word": "נמצאו ערכים נוספים; דייקו את המילה",
-    # The expression search (plan step 4, 2026-11-07). Approved by the owner as drafted, 2026-11-08.
+    # The expression search.
     "The words were not found together in the dictionary.": "המילים לא נמצאו יחד במילון.",
     "words allowed between": "מילים מותרות בין מילה למילה",
     "Matched words": "המילים שנמצאו",
@@ -6899,7 +6859,7 @@ TRANSLATIONS.update({
     "Possible root; the word itself was not matched": "שורש אפשרי; המילה עצמה לא אותרה",
 })
 # What's New in every version (shared/whats_new_history.py; web /whats-new, the desktop dialog and
-# update notice, 2026-11-05). Approved by the owner as drafted, 2026-11-05 (reviewed in the wordings docx).
+# update notice).
 TRANSLATIONS.update({
     "What's New in every version": "מה חדש בכל גרסה",
     "Every version since 9.0.0, newest first.": "כל הגרסאות מאז 9.0.0, מהחדשה לישנה.",
@@ -6916,11 +6876,11 @@ TRANSLATIONS.update({
     "The list of changes could not be loaded.": "לא ניתן היה לטעון את רשימת השינויים.",
     "Release notes on GitHub": "פרטי הגרסה ב-GitHub",
 })
-# Before 9.14.0 (owner, 2026-11-05): the dictionaries' M key, the one sign-in button, and the
-# card of keyboard shortcuts (web/keyboard_shortcuts.py). Approved by the owner, 2026-11-05.
-# After the owner's touchpad test (2026-11-05: D or M tapped, Alt + a click, Esc): the key hint,
-# approved word for word in the Help text; the phone chip's "Look up in the dictionary"; "or",
-# "then", "Close the dictionary". All approved by the owner, 2026-11-05.
+# Before 9.14.0: the dictionaries' M key, the one sign-in button, and the
+# card of keyboard shortcuts (web/keyboard_shortcuts.py).
+# The touchpad pass (D or M tapped, Alt + a click, Esc): the key hint,
+# worded word for word in the Help text; the phone chip's "Look up in the dictionary"; "or",
+# "then", "Close the dictionary".
 TRANSLATIONS.update({
     "Look up in the dictionary": "חיפוש במילון",
     "Press D or M, then click a word (or click it with Alt held); or select words and press D or M":
@@ -6941,7 +6901,7 @@ TRANSLATIONS.update({
     "Select words": "סימון מילים",
 })
 
-# The catalogue text search, web (catalogue plan §4.4, §4.7; to be approved with the PR):
+# The catalogue text search, web:
 # the mode's switches, the lines under the count, the source line on a catalogue result.
 TRANSLATIONS.update({
     'Fuzzy search: in Hebrew, a ו or י added or dropped (כתבה for כתובה); in Latin letters, one letter different in words of five letters or more, two in words of nine or more (Saadya for Saadia)':
@@ -6962,19 +6922,18 @@ TRANSLATIONS.update({
     "automatic translation": "תרגום אוטומטי",
 })
 
-# Fuzzy search (near spellings) in Title mode (catalogue plan §4.7, PR 2b; to be approved with the
-# PR): added after the switch's tooltip above, in Title mode only.
+# Fuzzy search (near spellings) in Title mode:
+# added after the switch's tooltip above, in Title mode only.
 TRANSLATIONS.update({
     "Each word anywhere in the title, in any order": "כל מילה בכל מקום בכותרת, בכל סדר",
 })
-# Where a catalogue search found a manuscript, in the views opened from its results
-# (approved 2026-11-18).
+# Where a catalogue search found a manuscript, in the views opened from its results.
 TRANSLATIONS.update({
     "Found in the catalogue records": "נמצא ברשומות הקטלוג",
     "{shown} of {count} matching records": "{shown} מתוך {count} רשומות תואמות",
 })
 
-# Pick from the shelf (shelf tree picker, PR 2; 2026-11-19, awaiting the owner's approval).
+# Pick from the shelf (shelf tree picker).
 TRANSLATIONS.update({
     "Pick from the shelf": "בחירה מהמדף",
     "Filter": "סינון",
@@ -6989,24 +6948,24 @@ TRANSLATIONS.update({
     "Shown inside {place}": "מוצג בתוך {place}",
     "Part: {part}": "חלק: {part}",
 })
-# Browse opened from a search result: the bar to the search's other results (2026-11-26).
+# Browse opened from a search result: the bar to the search's other results.
 TRANSLATIONS.update({
     "Search results": "תוצאות החיפוש",
     "Result {index} of {total}": "תוצאה {index} מתוך {total}",
     "Back to the search results": "חזרה לתוצאות החיפוש",
 })
-# The shelf picker's limits when ticking (owner, 2026-11-21; shared/shelfmark_tree_limits.py).
+# The shelf picker's limits when ticking (shared/shelfmark_tree_limits.py).
 TRANSLATIONS.update({
     "Up to {n} manuscripts here": "עד {n} כתבי יד כאן",
     "Up to {n} fragments here": "עד {n} קטעים כאן",
     "The Reading Desk holds up to {n} pages; these would make {total}": "שולחן העיון מכיל עד {n} עמודים; אלה יגיעו ל־{total}",
     "Too many to choose here (up to {n})": "יותר מדי לבחירה כאן (עד {n})",
 })
-# The Reading Desk loading several from the shelf (owner, 2026-11-21).
+# The Reading Desk loading several from the shelf.
 TRANSLATIONS.update({
     "Loading {n} manuscripts...": "טוען {n} כתבי יד...",
 })
-# Pick from the shelf, several at once (shelf tree picker, PR 4; 2026-11-20, awaiting the owner's approval).
+# Pick from the shelf, several at once (shelf tree picker).
 TRANSLATIONS.update({
     "Save as a list": "שמירה כרשימה",
     "+{n} more": "ועוד {n}",
@@ -7027,8 +6986,7 @@ TRANSLATIONS.update({
     "Choose whole volumes or single shelfmarks, library by library": "בחירת כרכים שלמים או סימני מדף בודדים, ספרייה אחר ספרייה",
 })
 # Several at once from the shelf on the desktop: the Reading Desk, the Puzzle and a list (shelf tree
-# picker, the desktop half of #71; the web's keys and Hebrew, word for word; 2026-11-20, awaiting
-# the owner's approval)
+# picker; the web's keys and Hebrew, word for word)
 TRANSLATIONS.update({
     "Add from the shelf": "הוספה מהמדף",
     "Add them to this list": "הוסף אותם לרשימה זו",
@@ -7040,30 +6998,29 @@ TRANSLATIONS.update({
     "{n} added to the Reading Desk": "{n} נוספו לשולחן העיון",
     "At most {n} are added at a time": "לכל היותר {n} נוספים בכל פעם",
 })
-# Browse's one shelf button (DX16): the switch in its picker's header to several, opened in the
-# Reading Desk (the web's keys and Hebrew, word for word; 2026-11-21, awaiting the owner's approval)
+# Browse's one shelf button: the switch in its picker's header to several, opened in the
+# Reading Desk (the web's keys and Hebrew, word for word)
 TRANSLATIONS.update({
     "Open more than one": "פתיחת כמה כתבי יד",
     "Open them in the Reading Desk": "פתח אותם בשולחן העיון",
 })
 # A join from the shelf, several fragments at once: the Joins dialog's fragment B (shelf tree
-# picker; a join holds any number of fragments; the web's keys and Hebrew, word for word;
-# 2026-11-21, awaiting the owner's approval)
+# picker; a join holds any number of fragments; the web's keys and Hebrew, word for word)
 TRANSLATIONS.update({
     "Add them to the join": "הוסף אותם לצירוף",
     "A join takes at most {n} fragments at a time": "לכל היותר {n} קטעים בצירוף אחד בכל פעם",
     "{n} joins created": "{n} צירופים נוצרו",
     "Not created: {}": "לא נוצרו: {}",
 })
-# The shelf picker, round 3 (2026-11-21): a click chooses and a button opens, whole
+# The shelf picker: a click chooses and a button opens, whole
 # nodes only by "Select all", and the pane that shows the shelfmark clicked last (both apps)
 TRANSLATIONS.update({
     "Tick shelfmarks to choose them.": "סמנו סימני מדף כדי לבחור אותם.",
     "Choose a shelfmark to see it here": "בחרו מספר מדף כדי לראות אותו כאן",
     "Other shelfmarks": "מספרי מדף נוספים",
 })
-# The shelf picker, round 4 (2026-11-22): the pane's labelled fields and its text box, the joins
-# and links blocks, and the signs on the rows (both apps; awaiting the owner's approval)
+# The shelf picker: the pane's labelled fields and its text box, the joins
+# and links blocks, and the signs on the rows (both apps)
 TRANSLATIONS.update({
     "With text": "עם טקסט",
     "Pages with text": "עמודים עם טקסט",
@@ -7072,11 +7029,11 @@ TRANSLATIONS.update({
     "Links": "קישורים",
     "Scholarly transcription": "תעתיק מדעי",
 })
-# The shelf picker, round 3, web: the Puzzle takes what fits its canvas from a hand-off
+# The shelf picker, web: the Puzzle takes what fits its canvas from a hand-off
 TRANSLATIONS.update({
     "The puzzle holds up to {n} fragments. Not added: {m}": "הפאזל מכיל עד {n} קטעים. לא נוספו: {m}",
 })
-# The shelf picker, round 4, web: the pane's text box, page by page, and a join's box
+# The shelf picker, web: the pane's text box, page by page, and a join's box
 TRANSLATIONS.update({
     "Choose {name}": "בחירת {name}",
 })
@@ -7092,19 +7049,19 @@ TRANSLATIONS.update({
         "חלק מתמונות הקטעים לא נטענו: {missing} מתוך {total}.",
 })
 
-# The shelf picker's views (2026-11-22): the shelfmarks as a list, a table or thumbnails (both apps)
+# The shelf picker's views: the shelfmarks as a list, a table or thumbnails (both apps)
 TRANSLATIONS.update({
     "Show as a list": "הצגה כרשימה",
     "Show as a table": "הצגה כטבלה",
     "Show as thumbnails": "הצגה בתמונות ממוזערות",
 })
-# Browse on a phone (2026-11-23): View All's words, which a phone now shows instead of its icon
-# alone (the owner's Hebrew, approved in the session)
+# Browse on a phone: View All's words, which a phone now shows instead of its icon
+# alone
 TRANSLATIONS.update({
     "All pages": "כל העמודים",
     "One page": "עמוד אחד",
 })
-# The shelf picker, round 5 (2026-11-25): the details pane hidden or shown, its joins all at once,
+# The shelf picker: the details pane hidden or shown, its joins all at once,
 # its pages, and the extra large thumbnails (both apps)
 TRANSLATIONS.update({
     "Show or hide the details pane": "הצגה או הסתרה של חלונית הפרטים",
@@ -7114,7 +7071,7 @@ TRANSLATIONS.update({
     "Previous image": "תמונה קודמת",
     "Next image": "תמונה הבאה",
 })
-# The shelf picker's quick look (2026-11-25): one shelfmark's picture filling the picker (both apps)
+# The shelf picker's quick look: one shelfmark's picture filling the picker (both apps)
 TRANSLATIONS.update({
     "Quick look": "מבט מהיר",
     "Previous shelfmark": "מספר המדף הקודם",

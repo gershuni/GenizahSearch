@@ -97,7 +97,7 @@ def test_english_is_found_in_the_translations(client):
 
 
 def test_all_reads_the_translations(client):
-    """The default, "All", reads the translations too (the owner, 2026-11-29)."""
+    """The default, "All", reads the translations too."""
     status, env = _search(client, query='שלום עליכם')
     assert status == 200 and env['request']['sources_effective'] == 'all'
     item = next(i for i in env['results'] if i['uid'] == P11)

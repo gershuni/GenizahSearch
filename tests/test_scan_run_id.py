@@ -1,16 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 U-02 — scan_run_id infrastructure: discard_run / keep_run + cache-hit lock.
+"""scan_run_id infrastructure: discard_run / keep_run + cache-hit lock.
 
 Tests:
-  T-E-2  test_discard_removes_all_four_row_sources — discard_run(run_B) removes
-         only run_B from Tantivy + local_pages + local_files + processed_files
-         while run_A rows survive.
-  T-E-3  test_no_run_id_on_skipped — cache-hit skip must NOT overwrite scan_run_id
-         (RESEARCH Issue #4 lock).
-  T-E-extra  test_keep_run_commits_and_preserves_audit — keep_run marks
-             scan_runs.status='completed'; SQL rows untouched.
-  T-E-extra  test_discard_handles_uncommitted_writer_state — writer.rollback()
-             is invoked (or fallback) when there are uncommitted docs.
+  test_discard_removes_all_four_row_sources — discard_run(run_B) removes
+    only run_B from Tantivy + local_pages + local_files + processed_files
+    while run_A rows survive.
+  test_no_run_id_on_skipped — cache-hit skip must NOT overwrite scan_run_id.
+  test_keep_run_commits_and_preserves_audit — keep_run marks
+    scan_runs.status='completed'; SQL rows untouched.
+  test_discard_handles_uncommitted_writer_state — writer.rollback()
+    is invoked (or fallback) when there are uncommitted docs.
 """
 import os
 import sqlite3
@@ -81,11 +80,11 @@ def _populate_sql_for_run(conn: sqlite3.Connection, run_id: str, sys_ids: list) 
 
 
 # ---------------------------------------------------------------------------
-# T-E-2: discard_run removes only run_B sources; run_A survives
+# discard_run removes only run_B sources; run_A survives
 # ---------------------------------------------------------------------------
 
 def test_discard_removes_all_four_row_sources(tmp_path):
-    """LD-7 four-source delete: Tantivy + local_pages + local_files + processed_files.
+    """Four-source delete: Tantivy + local_pages + local_files + processed_files.
 
     Setup:
       - 2 docs from run_A (committed to Tantivy + SQLite)
@@ -190,11 +189,11 @@ def test_discard_removes_all_four_row_sources(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# T-E-3: cache-hit skipped rows must NOT have scan_run_id overwritten
+# cache-hit skipped rows must NOT have scan_run_id overwritten
 # ---------------------------------------------------------------------------
 
 def test_no_run_id_on_skipped(tmp_path):
-    """RESEARCH Issue #4 lock: scan_all cache-hit skip does NOT overwrite scan_run_id.
+    """scan_all cache-hit skip does NOT overwrite scan_run_id.
 
     Setup: processed_files row with scan_run_id='PRIOR' + known mtime_ns + committed.
     Action: scan_all (sees file as cache-hit, same mtime_ns).
@@ -245,7 +244,7 @@ def test_no_run_id_on_skipped(tmp_path):
         ).fetchone()
         assert row is not None, "processed_files row gone after second scan"
         assert row[0] == prior_run_id, (
-            f"RESEARCH Issue #4 VIOLATED: scan_run_id was overwritten on cache-hit skip. "
+            f"VIOLATED: scan_run_id was overwritten on cache-hit skip. "
             f"Expected '{prior_run_id}', got '{row[0]}'. "
             "The cache-hit branch must NOT write scan_run_id."
         )
@@ -255,7 +254,7 @@ def test_no_run_id_on_skipped(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# T-E-extra: keep_run commits and preserves SQL rows
+# keep_run commits and preserves SQL rows
 # ---------------------------------------------------------------------------
 
 def test_keep_run_commits_and_preserves_audit(tmp_path):
@@ -304,7 +303,7 @@ def test_keep_run_commits_and_preserves_audit(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# T-E-extra: discard handles uncommitted writer state
+# discard handles uncommitted writer state
 # ---------------------------------------------------------------------------
 
 def test_discard_handles_uncommitted_writer_state(tmp_path):

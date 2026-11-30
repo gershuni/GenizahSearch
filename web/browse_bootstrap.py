@@ -18,8 +18,8 @@ def resolve_browse_bootstrap(
 
     Pure function: no storage reads, no NiceGUI calls, no async scheduling.
     The caller reads storage, passes the values here, then uses the returned
-    dict to dispatch the correct load_page() variant (Pitfall 3 - scheduling
-    stays with the caller so the Cat-2 deferred-init comment remains local
+    dict to dispatch the correct load_page() variant (scheduling
+    stays with the caller so the deferred-init comment remains local
     to create_browse_page()).
 
     Returned dict keys:
@@ -30,11 +30,11 @@ def resolve_browse_bootstrap(
         sys_id:       str | None
         shelfmark:    str | None  - for restore_position, the saved shelfmark;
                                     dispatch uses this to set state.shelfmark_query
-                                    (Codex HIGH #6 - preserves browse.py:4519 behavior)
+                                    (preserves the browse page's behavior)
         volume_ie:    str | None  - for restore_position, the saved volume_ie;
                                     dispatch validates it against get_volumes_for_sys_id
-                                    before assignment (Codex HIGH #6 - preserves
-                                    browse.py:4521-4527 behavior)
+                                    before assignment (preserves
+                                    the browse page's behavior)
         restore_desk: bool - true if caller should run its desk-restore flow
         clear_desk:   bool - true if caller should pop stale reading_desk_state
 
@@ -100,7 +100,7 @@ def resolve_browse_bootstrap(
         result['sys_id'] = saved_position['sys_id']
         result['p_num'] = int(saved_position.get('p_num', 1) or 1)
         result['shelfmark'] = saved_position.get('shelfmark')
-        result['volume_ie'] = saved_position.get('volume_ie')  # Codex HIGH #6
+        result['volume_ie'] = saved_position.get('volume_ie')
         return result
 
     # Branch 7: nothing to do.

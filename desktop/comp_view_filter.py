@@ -9,7 +9,7 @@ viewer, lazy appendix groups vanished whole under any filter (their only child w
 data-less placeholder), and rows instantiated by expanding a group were never
 filtered. Both surfaces now ask this module the same question about the same data.
 
-The contract (owner decision, 2026-09-23: the view splits by filter type):
+The contract (the view splits by filter type):
 
 * MANUSCRIPT-level filters keep or drop a manuscript together with all its pages:
   library, title and printed-column text; the 3-state printed filter; LOCAL
@@ -73,7 +73,7 @@ class FilterState:
     """Everything that decides eligibility, frozen at one moment.
 
     ``local_state`` is the EFFECTIVE state: the host passes 'all' when the LOCAL
-    filter is a no-op because no LOCAL hit exists (the D-10 P1 rule).
+    filter is a no-op because no LOCAL hit exists.
     """
     column_rules: Dict[str, dict] = field(default_factory=dict)
     printed_state: str = "all"            # 'all' | 'hide_printed' | 'only_printed'
@@ -163,7 +163,7 @@ def _shelfmark_pages(ms_item: dict, pages: list, rule: dict, host: FilterHost) -
     * "contains X": the manuscript cell matching keeps every page; otherwise the
       page rows whose own cell contains X are kept.
     * "does not contain X": X in the manuscript cell drops the manuscript; otherwise
-      each page row whose own cell contains X is dropped (Codex, #360).
+      each page row whose own cell contains X is dropped.
     """
     ms_cell = (host.ms_fields(ms_item) or {}).get("shelfmark", "")
 

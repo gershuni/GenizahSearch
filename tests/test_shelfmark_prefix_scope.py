@@ -1,7 +1,6 @@
 """A library prefix keeps its library, on a small synthetic corpus.
 
-docs/plans/SHELFMARK_PREFIX_SCOPE_PLAN.md. Each row below is a real corpus shape that the
-plan measured as a wrong or lost record; the real-data gates live in
+Each row below is a real corpus shape that was measured as a wrong or lost record; the real-data gates live in
 test_shelfmark_prefix_scope_real.py. The CUDL bridge is stubbed to "no hit" except where a
 test sets it (its alias index is process-global).
 """
@@ -209,10 +208,10 @@ def test_single_and_batch_and_resolver_agree(mm):
             assert ids(r) == ids(single) and r['selected_shelfmark'] == single['selected_shelfmark'], q
 
 
-# ---------------------------------------------------------------- Codex plan review, round 1
+# ---------------------------------------------------------------- Cache-only records
 
 def test_a_cache_only_record_is_not_dropped_by_the_named_library():
-    """Its library is unknown (no csv row), which is not "outside": it stays (finding 3)."""
+    """Its library is unknown (no csv row), which is not "outside": it stays."""
     mm = _manager({'CULX7': ('CUL', ['X 7'])})
     mm.nli_cache = {'CACHEX7': {'shelfmark': 'X 7', 'shelfmark_alt': 'Cambridge University Library Ms. X 7', 'title': ''}}
     assert sorted(ids(mm.resolve_system_by_shelfmark('CUL X 7'))) == ['CACHEX7', 'CULX7']
@@ -221,7 +220,7 @@ def test_a_cache_only_record_is_not_dropped_by_the_named_library():
 
 
 def test_collection_provenance_keeps_a_record_coded_elsewhere():
-    """The Schocken record stores `Sofer, David Ms. 111.12`: it is a Sofer record too (finding 4)."""
+    """The Schocken record stores `Sofer, David Ms. 111.12`: it is a Sofer record too."""
     mm = _manager({'SCHOCKEN': ('Schocken', ['Ms. 111.12', 'Sofer, David Ms. 111.12']),
                    'SOFER': ('Sofer', ['111/12']),
                    'OTHER': ('HAS', ['111.12'])})
@@ -230,14 +229,14 @@ def test_collection_provenance_keeps_a_record_coded_elsewhere():
 
 
 def test_a_padded_prefixed_input_keeps_both_records_its_unpadded_form_reaches(mm):
-    """T2 names the library of a record that stores the whole input, as T1 does (finding 2)."""
+    """T2 names the library of a record that stores the whole input, as T1 does."""
     got = mm.resolve_catalog_form('GASTER 01201.017')
     assert sorted(ids(got)) == ['BLFULL', 'BLSTUB'] and got['tier'] == 'direct'
     assert sorted(ids(mm.resolve_system_by_shelfmark('GASTER 01201.017'))) == ['BLFULL', 'BLSTUB']
 
 
 def test_nothing_left_after_the_prefix_finds_nothing_on_both_paths():
-    """A record stores `CUL`; `CUL .` leaves nothing to look up, so neither path answers (finding 9)."""
+    """A record stores `CUL`; `CUL .` leaves nothing to look up, so neither path answers."""
     mm = _manager({'CULWORD': ('CUL', ['CUL']), 'CUL5': ('CUL', ['T-S 5'])})
     assert cs.prefix_codes('CUL', '') == frozenset() and cs.prefix_codes('CUL .', '.') == frozenset()
     for query in ('CUL', 'CUL .', 'CUL -'):
@@ -246,7 +245,7 @@ def test_nothing_left_after_the_prefix_finds_nothing_on_both_paths():
 
 
 def test_the_bridge_never_changes_the_shelfmark_shown(monkeypatch):
-    """Today the bridge entry is added only for a record not matched already (finding 8)."""
+    """Today the bridge entry is added only for a record not matched already."""
     mm = _manager({'CULX': ('CUL', ['Ms. T-S 12.123', 'X1'])})          # csv shelfmark 'X1'
     monkeypatch.setattr(bridge, 'lookup_cudl', lambda text: {'sys_id': 'CULX'} if text == 'T-S 12.123' else None)
     for query in ('T-S 12.123', 'CUL T-S 12.123'):
@@ -255,11 +254,11 @@ def test_the_bridge_never_changes_the_shelfmark_shown(monkeypatch):
         assert mm.resolve_catalog_form(query)['selected_shelfmark'] == 'Ms. T-S 12.123', query
 
 
-# ---------------------------------------------------------------- Codex review, round 2
+# ---------------------------------------------------------------- The ms token in any case
 
 def test_the_ms_token_in_any_case_keeps_every_candidate_of_the_head():
     """A lowercase `ms.` once defeated the head split, so the whole-input key answered with the
-    long-form record alone (finding 1)."""
+    long-form record alone."""
     mm = _manager({'A': ('Mosseri', ['Mosseri, Jacques Ms. Ch 2']), 'B': ('Mosseri', ['Moss. Ch 2']),
                    'C': ('Mosseri', ['Mosseri, Jacques Ms. X 1']), 'D': ('Mosseri', ['Mosseri, Jacques Ms. X 2'])})
     for token in ('Ms.', 'MS.', 'ms.', 'mS.', 'MS'):
@@ -271,7 +270,7 @@ def test_the_ms_token_in_any_case_keeps_every_candidate_of_the_head():
 @pytest.mark.parametrize('provenance', ['Gaster, Moses Collection Ms. 01201.017',    # zero-padded
                                         'Gaster, Moses Collection ms. 1201.17'])     # lowercase ms.
 def test_provenance_reads_padded_and_lowercase_stored_forms(provenance):
-    """Otherwise the BL stub that stores `GASTER 1201.17` replaced the full record (finding 2)."""
+    """Otherwise the BL stub that stores `GASTER 1201.17` replaced the full record."""
     mm = _manager({'FULL': ('BL', ['Ms. 1201.17', provenance]), 'STUB': ('BL', ['GASTER 1201.17'])})
     assert sorted(ids(mm.resolve_system_by_shelfmark('GASTER 1201.17'))) == ['FULL', 'STUB']
     assert sorted(ids(mm.resolve_catalog_form('GASTER 1201.17'))) == ['FULL', 'STUB']
@@ -289,12 +288,12 @@ def test_prefix_rule_false_answers_as_before_the_rule(mm):
     assert before['P 45'] == now['P 45']
 
 
-# ---------------------------------------------------------------- Codex review, round 3
+# ---------------------------------------------------------------- Provenance from the NLI cache
 
 def test_provenance_also_reads_the_nli_cache_variants_of_a_csv_record():
     """The index holds a record's NLI-cache `shelfmark`/`shelfmark_alt`; provenance must read
     them too, or the Schocken record whose cached alternative is `Sofer, David Ms. 111.12`
-    vanished from `Sofer Ms. 111.12` (finding 1)."""
+    vanished from `Sofer Ms. 111.12`."""
     mm = _manager({'SCHOCKEN': ('Schocken', ['Ms. 111.12']), 'SOFER': ('Sofer', ['111/12']),
                    'OTHER': ('HAS', ['111.12'])})
     mm.nli_cache = {'SCHOCKEN': {'shelfmark': 'Ms. 111.12', 'shelfmark_alt': 'Sofer, David Ms. 111.12', 'title': ''}}
@@ -302,7 +301,7 @@ def test_provenance_also_reads_the_nli_cache_variants_of_a_csv_record():
     assert sorted(ids(mm.resolve_catalog_form('Sofer Ms. 111.12'))) == ['SCHOCKEN', 'SOFER']
 
 
-# ---------------------------------------------------------------- Codex review, round 4
+# ---------------------------------------------------------------- Late changes to the cache
 
 @pytest.mark.parametrize('late_change', ['evicted', 'not a string'])
 def test_provenance_lives_as_long_as_the_index_not_the_cache(late_change):
@@ -328,7 +327,7 @@ def test_a_bad_cached_value_never_reaches_provenance():
     assert mm._get_shelfmark_index().cached_variants == {'SCHOCKEN': ('Ms. 111.12',)}
 
 
-# ---------------------------------------------------------------- Codex review, round 5
+# ---------------------------------------------------------------- One frozen copy of the index
 
 def test_the_index_and_its_provenance_come_from_one_frozen_copy(monkeypatch):
     """The index's cache entries are built from the very snapshot it carries, and every lookup
@@ -354,7 +353,7 @@ def test_the_index_and_its_provenance_come_from_one_frozen_copy(monkeypatch):
     assert sorted(ids(mm.resolve_system_by_shelfmark('Sofer Ms. 111.12'))) == ['SCHOCKEN', 'SOFER']
 
 
-# ---------------------------------------------------------------- Codex review, round 6
+# ---------------------------------------------------------------- Every variant of a record
 
 @pytest.mark.parametrize('variants, cached', [
     (['Ms. 123', 'GASTER 12 3', 'GASTER 123'], None),
@@ -363,7 +362,7 @@ def test_the_index_and_its_provenance_come_from_one_frozen_copy(monkeypatch):
 ])
 def test_the_numeric_check_sees_every_variant_not_only_the_one_the_index_kept(variants, cached):
     """`GASTER 12 3` and `GASTER 123` share a normalized key, and the index keeps one of them;
-    the full record still stores `GASTER 123` (finding 1)."""
+    the full record still stores `GASTER 123`."""
     mm = _manager({'FULL': ('BL', variants), 'STUB': ('BL', ['GASTER 123'])})
     mm.nli_cache = {'FULL': cached} if cached else {}
     assert sorted(ids(mm.resolve_system_by_shelfmark('GASTER 123'))) == ['FULL', 'STUB']
@@ -378,7 +377,7 @@ def test_the_numeric_check_sees_every_variant_not_only_the_one_the_index_kept(va
 ])
 def test_the_whole_input_t2_key_sees_every_variant(variants, cached):
     """A padded input reaches T2's whole-input key; the record that also stores `GASTER 123`
-    behind `GASTER 12 3` must not depend on call-number order (PR #402, Codex)."""
+    behind `GASTER 12 3` must not depend on call-number order."""
     mm = _manager({'FULL': ('BL', variants or ['x']), 'STUB': ('BL', ['GASTER 123'])})
     mm.nli_cache = {'FULL': cached} if cached else {}
     got = mm.resolve_catalog_form('GASTER 0123')
@@ -389,7 +388,7 @@ def test_the_whole_input_t2_key_sees_every_variant(variants, cached):
 @pytest.mark.parametrize('variants', [['GASTER 12 3', 'GASTER 123'], ['GASTER 123', 'GASTER 12 3']])
 def test_a_whole_input_match_shows_the_variant_that_matched(variants):
     """The record-wide check accepts `GASTER 123`; the option must show it, not the `GASTER 12 3`
-    the index kept, in T1 and in T2 (PR #402, Codex round 2)."""
+    the index kept, in T1 and in T2."""
     mm = _manager({'FULL': ('BL', variants), 'HAS123': ('HAS', ['123'])})
     for resolve in (mm.resolve_system_by_shelfmark, mm.resolve_catalog_form):
         got = resolve('GASTER 123')                                  # T1: the whole input
@@ -403,12 +402,12 @@ def test_a_whole_input_match_shows_the_variant_that_matched(variants):
 @pytest.mark.parametrize('variants, shown', [
     (['12 3', '123', 'GASTER 123'], '123'),
     (['123', '12 3', 'GASTER 123'], '123'),
-    (['12 3', 'GASTER 123'], 'GASTER 123'),          # no key-shaped variant has (123,): round 4
+    (['12 3', 'GASTER 123'], 'GASTER 123'),          # no key-shaped variant has (123,)
 ])
 def test_a_key_hit_in_the_named_library_shows_a_variant_with_the_typed_integers(variants, shown):
     """`12 3` and `123` share a key and the index keeps one; the record is both a key hit and a
-    whole-input match, and the form shown must have the typed integers, never `12 3` (PR #402,
-    Codex rounds 3-4). The shortest form still wins when it has them (Manchester test above)."""
+    whole-input match, and the form shown must have the typed integers, never `12 3`.
+    The shortest form still wins when it has them (Manchester test above)."""
     mm = _manager({'GREC': ('Gaster', variants)})
     for resolve in (mm.resolve_system_by_shelfmark, mm.resolve_catalog_form):
         got = resolve('GASTER 123')
@@ -417,7 +416,7 @@ def test_a_key_hit_in_the_named_library_shows_a_variant_with_the_typed_integers(
 
 def test_a_bridge_form_without_the_integers_gives_way_to_the_whole_match(monkeypatch):
     """The key hit `T-S 12 3` gives way to the record's whole-input match; the bridge must not
-    bring the same record back under its canonical `T-S 12 3` (PR #402, Codex round 5)."""
+    bring the same record back under its canonical `T-S 12 3`."""
     mm = _manager({'CULR': ('CUL', ['T-S 12 3', 'CUL T-S 123'])})       # csv shelfmark 'T-S 12 3'
     monkeypatch.setattr(bridge, 'lookup_cudl', lambda text: {'sys_id': 'CULR'} if text == 'T-S 123' else None)
     for resolve in (mm.resolve_system_by_shelfmark, mm.resolve_catalog_form):
@@ -427,8 +426,7 @@ def test_a_bridge_form_without_the_integers_gives_way_to_the_whole_match(monkeyp
 
 def test_the_whole_input_key_reaches_a_record_that_stores_the_padded_input():
     """Like every T2 key, `w` is zero-insensitive on both sides: a record that stores exactly
-    the typed padded text is offered (14 such inputs on the real corpus; PR #402, Codex round 2
-    asked to drop this and is declined)."""
+    the typed padded text is offered (14 such inputs on the real corpus)."""
     text = 'The Jewish Theological Seminary of America Acc. 04362'
     mm = _manager({'JTSACC': ('JTS', [text]), 'HAS4362': ('HAS', ['Acc. 4362'])})
     got = mm.resolve_catalog_form(text)
@@ -438,7 +436,7 @@ def test_the_whole_input_key_reaches_a_record_that_stores_the_padded_input():
 
 def test_no_dotless_rule_for_the_whole_input():
     """`GASTER 21 62` must not reach a record that stores `GASTER 21.62`, although both have the
-    integers (21, 62): that is the dotless rule, which the whole input does not use (finding 2)."""
+    integers (21, 62): that is the dotless rule, which the whole input does not use."""
     mm = _manager({'DOTTED': ('BL', ['GASTER 21.62']), 'OTHER': ('HAS', ['2162'])})
     assert ids(mm.resolve_system_by_shelfmark('GASTER 21 62')) == ['OTHER']      # today's answer
     assert ids(mm.resolve_catalog_form('GASTER 21 62')) == ['OTHER']

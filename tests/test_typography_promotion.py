@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Phase 117 Plan 03 — Tests for render_line_numbered_html in web/components/typography.py.
+Tests for render_line_numbered_html in web/components/typography.py.
 
 Verifies:
 - The public function is accessible from web.components.typography (promotion).
@@ -42,7 +42,7 @@ def test_show_line_numbers_true_emits_gutter():
 
 
 def test_show_line_numbers_true_gutter_has_user_select_none():
-    """The gutter span must have user-select: none (D-04 copy-paste invariant)."""
+    """The gutter span must have user-select: none (copy-paste invariant)."""
     out = render_line_numbered_html("line one\nline two", show_line_numbers=True)
     assert 'user-select: none' in out, (
         f"Gutter must have user-select: none; output: {out!r}"
@@ -66,7 +66,7 @@ def test_show_line_numbers_false_body_preserved():
 # ─── XSS safety ───────────────────────────────────────────────────────────────
 
 def test_xss_escaping_when_no_highlight_html():
-    """Raw text with <script> must be HTML-escaped (ANC-03 / T-117-08)."""
+    """Raw text with <script> must be HTML-escaped."""
     text = "<script>alert('x')</script>"
     out = render_line_numbered_html(text, show_line_numbers=True)
     assert '<script>' not in out.lower(), (

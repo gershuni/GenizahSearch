@@ -67,7 +67,7 @@ def test_another_teams_transcription_has_no_legend_button():
 
 
 def test_the_button_hides_when_the_automatic_transcription_is_reported():
-    """A search phrase only V0.8 contains puts V0.8 on screen (SEED-033 Option A),
+    """A search phrase only V0.8 contains puts V0.8 on screen,
     reported through `on_version_change` like any other choice."""
     shown, buttons = _legend_buttons([GENUZOT], TEXT + "\nמשפט ייחודי בלבד",
                                      must_contain="משפט ייחודי בלבד")

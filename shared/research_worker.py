@@ -175,7 +175,7 @@ def preload():
 def mark_warm(root, meta):
     """Say whether this spare worker loaded the catalogue ahead of its search: ``warm.ready``
     when it did, ``warm.failed`` when preload failed (run_query then loads it again, a cold
-    start a gate measuring warm searches must not take for warm: Codex review of PR #17)."""
+    start a gate measuring warm searches must not take for warm)."""
     (root / ('warm.ready' if meta is not None else 'warm.failed')).touch()
 
 
@@ -249,8 +249,8 @@ def main(directory, *, done=None):
         meta = preload()
         # Loaded: a gate measuring warm searches waits for this (verify_editions_search.py).
         # Only when the catalogue did load: a failed preload leaves run_query to load it
-        # again after the search arrives, a cold start the gate must not take for warm
-        # (Codex review of PR #17); it says so instead.
+        # again after the search arrives, a cold start the gate must not take for warm;
+        # it says so instead.
         mark_warm(root, meta)
         payload = wait_for_input(root)
     else:
@@ -274,7 +274,7 @@ def main(directory, *, done=None):
     leased = [Config.LOCAL_INDEX_DIR, Config.LOCAL_LAB_INDEX_DIR]
     if wants_editions(payload):
         # A read lease for this request on the editions generation: its promotion waits
-        # for the search to end (editions plan §3.7).
+        # for the search to end.
         from shared.editions_indexer import default_generation_dir
         leased.append(default_generation_dir())
     with index_leases(leased):
@@ -289,7 +289,7 @@ def main(directory, *, done=None):
 
 def wants_editions(payload):
     """Does this request read the editions (its source choice ``all`` or ``editions``)? The
-    web caller decided it may (the switch, and who is an editor: editions plan §3.6); an
+    web caller decided it may (the switch, and who is an editor); an
     off switch here still opens nothing."""
     if payload.get('kind') != 'search':
         return False
@@ -302,7 +302,7 @@ def wants_editions(payload):
     if payload.get('method') != 'execute_search':
         return False
     try:
-        # Read as execute_search reads it ("ALL", " editions "): Codex review of PR #16.
+        # Read as execute_search reads it ("ALL", " editions ").
         sources = normalize_sources((payload.get('arguments') or {}).get('sources'))
     except ValueError:
         return False          # execute_search refuses it with its own message

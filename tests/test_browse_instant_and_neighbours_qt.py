@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Browse shows a manuscript enriched in this session at once, and names the neighbours the
-prefetch prepares (2026-11-22).
+prefetch prepares.
 
 Measured in the desktop window before the change: a return to a manuscript seen a minute
 before took 0.8 s, most of it a metadata refresh (Cambridge's image list downloaded again);
@@ -203,7 +203,7 @@ def test_the_drawn_manuscript_starts_its_page_at_once_and_schedules_its_neighbou
 
 
 def test_opening_a_neighbour_being_prepared_takes_the_prefetch_s_answer(monkeypatch):
-    """Codex on #98: a second metadata fetch for a neighbour the prefetch is still preparing
+    """A second metadata fetch for a neighbour the prefetch is still preparing
     raced it for the cache entry. Browse listens to the prefetch's thread instead."""
     from PyQt6.QtCore import QObject, pyqtSignal
 
@@ -236,7 +236,7 @@ def _chain(order):
 
 
 def test_the_next_two_the_reader_s_way_are_prepared_then_the_one_behind(monkeypatch):
-    """Walking a Cambridge shelf, the one after next was not ready: about 2 s (2026-11-22)."""
+    """Walking a Cambridge shelf, the one after next was not ready: about 2 s."""
     w, *_ = _window(monkeypatch, _Meta())
     w._browse_shelf_step = _chain(['A', 'B', 'C', 'D', 'E'])
     assert w._browse_neighbour_sids('C') == ['D', 'E', 'B']
@@ -270,7 +270,7 @@ class _Resolved:
 def test_the_cambridge_resolver_gets_the_page_from_0(monkeypatch, page_num, page_idx):
     """Browse keeps the page from 1; the resolver and the NLI image URL count from 0. Page 1
     resolved to the second leaf side, which the page text's own choice replaced a moment later:
-    a second download, and the image shown, hidden and shown again (2026-11-22)."""
+    a second download, and the image shown, hidden and shown again."""
     import shared.nli_crossref_service as ncs
     import genizah_app
     meta = {'images_ext': [{'url': f'c{i}'} for i in range(6)]}
@@ -295,7 +295,7 @@ def test_the_cambridge_resolver_gets_the_page_from_0(monkeypatch, page_num, page
 def test_the_info_line_puts_the_title_on_its_own_line_in_both_places():
     """on_browse_enriched_loaded wrote "shelfmark | title" on one line, and browse_render_page,
     which it calls a moment later, the title on a second line: the image pane moved up and down
-    and the image with it (2026-11-22)."""
+    and the image with it."""
     import ast
     import inspect
     import textwrap

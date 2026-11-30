@@ -56,7 +56,7 @@ import requests
 
 from shared.background_removal import remove_background, DEFAULT_THRESHOLD
 
-# Phase 98 D-19 + D-20: shared NLI circuit breaker for puzzle IIIF fetches.
+# Shared NLI circuit breaker for puzzle IIIF fetches.
 from shared.nli_circuit_breaker import (
     is_open as _nli_circuit_is_open,
     record_failure as _nli_record_failure,
@@ -625,7 +625,7 @@ class PuzzleImageService:
         Constructs the full IIIF Image API URL if the given URL is a canvas base URL,
         or uses it directly if it already contains '/full/'.
 
-        Phase 98 D-20: NLI / Rosetta URLs are guarded by the shared circuit breaker
+        NLI / Rosetta URLs are guarded by the shared circuit breaker
         and use a bounded timeout. Non-NLI hosts (Cambridge, Manchester, Oxford, etc.)
         retain the existing 30s timeout — they have legitimate slower response times
         for large IIIF tiles and have not exhibited the threadpool-saturation pattern.
@@ -642,9 +642,9 @@ class PuzzleImageService:
             logger.warning(f"Direct IIIF fetch refused (unknown host) for {image_url[:80]}")
             return None
 
-        # Phase 98 D-20: host-conditional breaker scoping. urlparse is evaluated
+        # Host-conditional breaker scoping. urlparse is evaluated
         # AFTER URL construction so a caller cannot smuggle a different host past
-        # the check via the '/full/' short-circuit (T-98-04-03).
+        # the check via the '/full/' short-circuit.
         parsed = urlparse(url)
         is_nli_host = parsed.netloc in ('iiif.nli.org.il', 'rosetta.nli.org.il')
 
@@ -743,14 +743,14 @@ class PuzzleImageService:
         low-quality thumbnails that look bad in the puzzle. Better to return None
         and let the caller's fallback chain (extension, helper, proxy) handle it.
 
-        Phase 98 D-19: guarded by shared NLI circuit breaker; bounded timeout
+        Guarded by shared NLI circuit breaker; bounded timeout
         replaces hard-coded 30s.
         """
         digits = re.sub(r"\D", "", str(fl_id))
         if not digits:
             return None
 
-        # Phase 98 D-19: short-circuit if NLI is known-degraded.
+        # Short-circuit if NLI is known-degraded.
         if _nli_circuit_is_open():
             return None
 
@@ -761,7 +761,7 @@ class PuzzleImageService:
         }
 
         try:
-            # Phase 98 D-19: env-driven (connect, read) tuple replaces hard-coded timeout=30.
+            # Env-driven (connect, read) tuple replaces hard-coded timeout=30.
             # Under the web's rules each redirect hop is checked (_image_get).
             resp = _image_get(
                 url,

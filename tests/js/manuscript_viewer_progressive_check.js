@@ -1,4 +1,4 @@
-// The preview and the full image asked for together (2026-11-22), run by node against the
+// The preview and the full image asked for together, run by node against the
 // real web/static/manuscript_viewer.js with a small fake DOM. Driven by
 // tests/test_manuscript_viewer_js.py; exits non-zero on the first failure.
 //

@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 """scripts/update_doc_relation.py must refuse bad inputs and prove its own writes.
 
-Two Codex findings were filed against this step, and an independent audit refuted both
-"fixes" at HEAD d8079cfe with reproductions:
+Two defects are guarded here:
 
 * It read ``transcriptions_linked.csv`` with NO provenance check, so the stale or hand-edited
   derived file that ``import_pgp_full.py`` had just refused was accepted here and pushed to
@@ -226,7 +225,7 @@ def test_a_run_that_really_wrote_is_verified_and_passes(updater, tmp_path, monke
 
 
 def test_an_unmatched_document_is_still_fatal(updater, tmp_path, monkeypatch):
-    """Kept from round 3: load_doc_relations() collapses to one mapping per pgpid, so a
+    """load_doc_relations() collapses to one mapping per pgpid, so a
     no-match is a classification that was not applied, never a multi-fragment echo."""
     fx.build_tree(tmp_path)
     client = _FakeDocuments([])  # the document was never imported
@@ -238,7 +237,7 @@ def test_an_unmatched_document_is_still_fatal(updater, tmp_path, monkeypatch):
 
 
 def test_the_classifier_parses_exactly_the_bytes_it_verified(updater, tmp_path, monkeypatch):
-    """Codex review 9: the same verify-then-reopen window, in the classifier."""
+    """The same verify-then-reopen window, in the classifier."""
     fx.build_tree(tmp_path)
     stamp = json.loads(
         (tmp_path / "pgp_data" / "derived_provenance.json").read_text(encoding="utf-8")

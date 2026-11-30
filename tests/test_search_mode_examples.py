@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""What the search box says per mode: a lead and an example drawn from the mode's (owner, 2026-11-18).
+"""What the search box says per mode: a lead and an example drawn from the mode's.
 
 shared/search_mode_examples.py holds the table; the website's /search box is pinned on the real
 page in tests/render_smoke/test_search_mode_placeholder_render_smoke.py. Here: the table and its
@@ -52,7 +52,7 @@ def test_every_mode_of_both_apps_has_an_entry():
 
 
 @pytest.mark.parametrize('mode', sorted(EXPECTED_LEAD_HE))
-def test_each_mode_has_the_owners_hebrew_lead(mode):
+def test_each_mode_has_its_hebrew_lead(mode):
     assert mode_lead(mode, _he) == EXPECTED_LEAD_HE[mode]
 
 

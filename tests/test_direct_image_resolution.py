@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Tests for Phase 30: Direct image resolution from crossref sidecar."""
+"""Tests for direct image resolution from the crossref sidecar."""
 
 import pytest
 import sqlite3
 
 
 class TestLocalImageResolution:
-    """Tests for Phase 30: Direct image resolution from crossref sidecar."""
+    """Tests for direct image resolution from the crossref sidecar."""
 
     @pytest.fixture
     def mock_crossref_db(self, tmp_path):
@@ -38,7 +38,7 @@ class TestLocalImageResolution:
         conn.close()
         return db_path
 
-    # --- NLI FL ID resolution tests (IMG-01) ---
+    # --- NLI FL ID resolution tests ---
 
     def test_local_fl_ids_returned_in_page_order(self, mock_crossref_db):
         """FL IDs from crossref are returned ordered by ImageName (page sequence)."""
@@ -87,7 +87,7 @@ class TestLocalImageResolution:
         assert len(fgp_ids) == 0
         svc.close()
 
-    # --- Cambridge manifest resolution tests (IMG-02) ---
+    # --- Cambridge manifest resolution tests ---
 
     def test_cambridge_manifest_found_by_normalized_shelfmark(self, mock_crossref_db):
         """Cambridge manifest URL found via normalized shelfmark."""

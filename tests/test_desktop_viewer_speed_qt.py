@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The desktop viewer's faster pages (2026-11-22).
+"""The desktop viewer's faster pages.
 
 - Every IIIF library's page has a 400-px preview (Cambridge had none: the reader waited
   about 3 s for the 2000-px image), loaded through the cached loader; none when the sharp
@@ -114,7 +114,7 @@ def test_no_preview_when_an_nli_page_is_on_disk(viewer, tmp_path):
 
 @pytest.mark.parametrize("make", ["preview_sized_page", "unreadable"])
 def test_a_file_the_loader_would_refuse_does_not_suppress_the_preview(viewer, make):
-    """Codex on #98: a preview-sized FL*_v2.jpg (a file from before GS-66, a Rosetta thumbnail)
+    """A preview-sized FL*_v2.jpg (a file from before GS-66, a Rosetta thumbnail)
     or an unreadable file counted as on disk, so no preview started; the loader then refused
     the file and downloaded the page, and the pane stayed at "Loading..." meanwhile."""
     path = image_loader.cache_path_for(f"{NLI}/full/2000,/0/default.jpg")
@@ -174,7 +174,7 @@ def test_flush_starts_the_pending_page_now(viewer):
 
 def test_the_page_asked_for_again_is_not_started_over(viewer):
     """Browse asks for the page again when it renders the page text after load_images: that hid
-    the image or its preview ("Loading...") and began the download again (2026-11-22)."""
+    the image or its preview ("Loading...") and began the download again."""
     viewer.load_images(_cudl_meta())
     viewer.flush_pending_page()
     full = next(t for t in STARTED if '/full/2000,' in t.url)
@@ -211,7 +211,7 @@ def test_another_page_is_started(viewer):
 
 def test_a_fitted_image_is_centred_whatever_was_shown_before():
     """The scene's own rect only grows (every image and message it held): a fitted image landed
-    off centre, and a preview and its sharp image at different places (2026-11-22)."""
+    off centre, and a preview and its sharp image at different places."""
     from PyQt6.QtGui import QPixmap
     from PyQt6.QtTest import QTest
     sa = viewers.ZoomableScrollArea()

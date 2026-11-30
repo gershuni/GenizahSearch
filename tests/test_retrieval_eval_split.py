@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The tune/holdout split's group contract, and the holdout's write-once lock.
 
-Why these tests exist. An adversarial re-examination (2026-08-21) found that
+Why these tests exist. An adversarial re-examination found that
 hashing the bare query_id put sibling queries of one work -- identical positive
 sets -- on both sides of the tune/holdout boundary for 510 of the witness
 instrument's 573 works. The fix groups by the query_id prefix before '#'.
@@ -74,7 +74,7 @@ def test_split_queries_partitions_without_loss():
 def test_holdout_requires_reservation_then_is_write_once(tmp_path):
     path = str(tmp_path / 'ledger.jsonl')
     led = EvalLedger(path)
-    # Recording without a reservation is itself a violation (Codex #1: the
+    # Recording without a reservation is itself a violation (the
     # runner must reserve BEFORE any query is issued).
     with pytest.raises(HoldoutReuse):
         led.record(method='passage', policy_id='p1', split=SPLIT_HOLDOUT,
@@ -98,7 +98,7 @@ def test_holdout_requires_reservation_then_is_write_once(tmp_path):
 
 
 def test_holdout_key_includes_query_set(tmp_path):
-    # Codex #2: after the FGP holdout, the SAME configs must still be able to
+    # After the FGP holdout, the SAME configs must still be able to
     # run the witness holdout -- one shared ledger, two instruments.
     path = str(tmp_path / 'ledger.jsonl')
     led = EvalLedger(path)
@@ -118,7 +118,7 @@ def test_holdout_key_includes_query_set(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# PR #324 review, P1: a partially-written holdout reservation batch.
+# A partially-written holdout reservation batch.
 # ---------------------------------------------------------------------------
 
 def test_a_refused_batch_reserves_NOTHING(tmp_path):
@@ -180,7 +180,7 @@ def test_reserve_all_is_a_no_op_off_the_holdout_split(tmp_path):
 def test_force_can_reopen_a_spent_holdout_through_the_batch_path(tmp_path):
     """--force was unreachable: `reserve_all` rejected the key before
     `record(force=True)` ever ran, so the advertised override could not be
-    used through the runner at all (PR #324 review)."""
+    used through the runner at all."""
     from shared.retrieval_eval import EvalLedger, HoldoutReuse, SPLIT_HOLDOUT
 
     path = str(tmp_path / 'force.jsonl')

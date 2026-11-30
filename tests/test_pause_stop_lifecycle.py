@@ -85,7 +85,7 @@ def test_no_direct_cancel_flag_assignment_remains_anywhere():
 
 @pytest.mark.parametrize('method', ['stop_search', '_reset_search'])
 def test_search_stop_preserves_the_cancelled_flag_ordering(method):
-    """CR-114-02: _search_was_cancelled must be set BEFORE the cancel, so a
+    """_search_was_cancelled must be set BEFORE the cancel, so a
     cooperative on_search_finished sees it."""
     src = inspect.getsource(getattr(app.GenizahGUI, method))
     assert src.index('_search_was_cancelled = True') < src.index('search_run_of(self).')

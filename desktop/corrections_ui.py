@@ -4929,7 +4929,7 @@ class JoinsDialog(QDialog):
     def _show_vs_picker(self):
         """Opens the Join Workbench anchored on Fragment A as a normal (toggle-OFF) browse.
 
-        G-08 (Plan 12, REVERSES G-05): no pick-back to Fragment B — the user creates the join
+        No pick-back to Fragment B — the user creates the join
         from inside the Lab via 'Add as Join'. Opens the Workbench PLAIN (no source='visual',
         no pick_callback), then closes this JoinsDialog so the user works in the Lab.
         """
@@ -4948,11 +4948,11 @@ class JoinsDialog(QDialog):
                 "img": None,
             }
         }
-        parent_app.open_joins_workbench(res)   # G-08: plain open, toggle OFF, no pick-back
-        self.close()                            # G-08.2: abandon the in-progress JoinsDialog; user works in the Lab
+        parent_app.open_joins_workbench(res)   # plain open, toggle OFF, no pick-back
+        self.close()                            # abandon the in-progress JoinsDialog; user works in the Lab
 
     def _on_vs_pick(self, partner_sys_id, partner_shelfmark):
-        # G-08: caller removed (no pick-back); retained one cycle (D-11) — removable next cleanup.
+        # The caller was removed (no pick-back); this callback is unused and removable.
         """Callback when user picks a suggestion from VS dialog."""
         self._set_fragment_b(partner_shelfmark, partner_sys_id)
 

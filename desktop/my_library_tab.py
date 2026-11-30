@@ -1,25 +1,25 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 My Library desktop tab (REQ-7, REQ-8, REQ-10).
+"""My Library desktop tab.
 
 Provides MyLibraryTab(QWidget) — the 7th tab in GenizahGUI — and
 LocalIndexerWorker(QThread) that wraps shared/local_indexer.LocalIndexer.
 
 Key architecture decisions enforced here:
-  - D-24 Codex revision: cooperative cancel between files AND within files
+  - Cooperative cancel between files AND within files
     (between PDF pages / DOCX chunks); partial in-flight pages rolled back.
-  - D-25 Codex revision: QMutex gates all side-index mutations; concurrent
+  - QMutex gates all side-index mutations; concurrent
     Refresh/Add/Remove requests queue FIFO max depth 1.
-  - D-26 + D-41: pre-scan ceiling dialog shows BOTH file_count + total_bytes;
+  - Pre-scan ceiling dialog shows BOTH file_count + total_bytes;
     triggers on file_count > 5000 OR total_bytes > 2 GB.
-  - W8 RESOLVED: two distinct ceiling entry-points —
+  - Two distinct ceiling entry-points —
       _check_ceiling_single_folder()  — Add Folder (single folder only)
       _check_ceiling_refresh_aggregate() — Refresh (aggregate across ALL folders)
-  - HIGH-1 review fix: after every commit (Refresh finish, Remove, LAB rebuild,
+  - After every commit (Refresh finish, Remove, LAB rebuild,
     startup-recovery), calls self.search_engine.reload_local_indexes() so the
     live SearchEngine session picks up newly indexed/deleted files without restart.
-  - D-40: unavailable folders shown with warning colour (#f39c12) + tooltip;
+  - Unavailable folders shown with warning colour (#f39c12) + tooltip;
     previously-indexed files remain searchable; excluded from Refresh aggregate.
-  - D-15: folder list persisted in SQLite (portable); QSettings for UI prefs only.
+  - Folder list persisted in SQLite (portable); QSettings for UI prefs only.
 """
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QHeaderView,
     QAbstractItemView,
-    # Phase 97.2 R97.2-E — Reset My Library typed-confirm dialog
+    # Reset My Library typed-confirm dialog
     QDialog,
     QLineEdit,
     QApplication,
@@ -71,11 +71,11 @@ from genizah_core import Config, tr, CURRENT_LANG
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Constants (D-26 + D-41)
+# Constants
 # ---------------------------------------------------------------------------
-# Phase 97 C-01 — soft warning thresholds (was Phase 95 hard-stop at 5K/2GB).
-# Codex P0 sequencing: constant only lifted AFTER Wave A (R-03 cache + R-02
-# atomic rebuild + D-NEW-1 migration) and Wave B (C-05 oversized/zip-bomb) land.
+# Soft warning thresholds (the old hard stop was at 5K files / 2 GB).
+# They are this high because the prior-status cache, the atomic rebuild, the
+# migration and the oversized/zip-bomb skips are in place.
 _MAX_FILES_CEILING = 50_000
 _MAX_BYTES_CEILING = 50 * 1024 ** 3   # 50 GB
 
@@ -86,11 +86,11 @@ _COL_STATUS = 2
 
 
 # ---------------------------------------------------------------------------
-# Phase 96 D-F1 (D-09): rescan-preserves-opt-out-state helper
+# Rescan-preserves-opt-out-state helper
 # ---------------------------------------------------------------------------
 
 def _prune_optouts_to_disk(optouts: set, on_disk: set) -> set:
-    """Phase 96 D-F1 D-09: filter the opt-out set to entries still on disk.
+    """Filter the opt-out set to entries still on disk.
 
     Called after a rescan completes — drops entries for files that have
     been removed (or renamed) since the last scan. Surviving entries are
@@ -116,27 +116,26 @@ def _prune_optouts_to_disk(optouts: set, on_disk: set) -> set:
 
 
 # ---------------------------------------------------------------------------
-# Phase 96 D-F1 + Phase 96 polish (96-09 bug #1): unified file tree widget
+# Unified file tree widget
 # ---------------------------------------------------------------------------
 
 class _UnifiedFileTreeWidget(QTreeWidget):
-    """Phase 96 D-F1 + 96-09 UX redesign: single tree widget combining
+    """Single tree widget combining
     opt-out checkboxes and per-file status/pages columns.
 
-    Replaces the QSplitter[_OptoutTreeWidget | _status_table] layout shipped
-    in plan 96-06. Three columns:
+    Replaces the QSplitter[_OptoutTreeWidget | _status_table] layout. Three columns:
       - Col 0: Filename (with tri-state opt-out checkbox)
       - Col 1: Pages
       - Col 2: Status
 
     Tri-state folder checkboxes work identically to the old _OptoutTreeWidget.
-    The opt-out SET-DIFFERENCE/UNION algebra (Codex HIGH #1) is preserved.
+    The opt-out SET-DIFFERENCE/UNION algebra is preserved.
 
     Per-file status is updated via update_file_status(filename, pages, status)
     which is called from LocalIndexerWorker.file_finished signal handler
     (replacing the old _status_table.insertRow path).
 
-    Bug #2 fix (96-09): flush_pending() force-fires the debounce timer so
+    flush_pending() force-fires the debounce timer so
     that pending opt-out changes are committed before app.closeEvent saves
     the session. Called from GenizahGUI.closeEvent.
     """
@@ -148,7 +147,7 @@ class _UnifiedFileTreeWidget(QTreeWidget):
     def __init__(self, parent, app):
         super().__init__(parent)
         self._app = app
-        # v7.16 BUG-5: the owning MyLibraryTab, for the master opt-out checkbox sync.
+        # The owning MyLibraryTab, for the master opt-out checkbox sync.
         self._tab = parent
         self._suppress_signals = False
         # Track the set of paths CURRENTLY DISPLAYED in the tree (canonical
@@ -157,14 +156,14 @@ class _UnifiedFileTreeWidget(QTreeWidget):
         self._displayed_paths: set = set()
         # Map canonical filepath -> QTreeWidgetItem for O(1) status updates.
         self._leaf_by_path: dict = {}
-        # Phase 97.3 R97.3-A: async tree-worker state
+        # Async tree-worker state
         # Monotonic generation token — incremented on every populate_for_folder.
         # Workers stamp this at construction; stale batches/signals are dropped.
         self._tree_token: int = 0
         # Distinct from MyLibraryTab._worker (indexing). Lifetime: created on
         # populate_for_folder, finished.connect(deleteLater).
         self._tree_worker: Optional["FolderWalkWorker"] = None
-        # Phase 97.3 R97.3-A (Codex Critique #3 HIGH fix): retention list for
+        # Retention list for
         # canceled tree-workers. Setting self._tree_worker = None as the SOLE
         # Python reference to a still-running QThread is undefined behavior in
         # PyQt6 even with finished.connect(deleteLater). Retired workers stay
@@ -196,28 +195,28 @@ class _UnifiedFileTreeWidget(QTreeWidget):
         self.itemChanged.connect(self._on_item_changed)
 
     def populate_for_folder(self, folder_path: str, prior_status: dict = None):
-        """Phase 97.3 R97.3-A — async tree population off the UI thread.
+        """Async tree population off the UI thread.
 
-        Replaces the Phase 96 synchronous _populate_node recursion. Walks
+        Replaces a synchronous _populate_node recursion. Walks
         the filesystem in a FolderWalkWorker (QThread), drops unsupported
-        files BEFORE _canonical_filepath (D-02), and updates the tree
+        files BEFORE _canonical_filepath, and updates the tree
         incrementally via batch_emitted → _on_tree_batch slot.
 
-        Tree starts collapsed (D-04 — never expandAll). User expands subtrees
+        Tree starts collapsed (never expandAll). User expands subtrees
         manually.
 
         prior_status (optional): canonical_filepath -> {'pages': int, 'status': str}
         from the cached LocalIndexer state. When omitted, the MyLibraryTab's
-        _prior_status_cache (D-12) supplies values without a DB lookup on the
+        _prior_status_cache supplies values without a DB lookup on the
         click path.
         """
         import os
-        # D-03 + D-17: increment token FIRST so any in-flight stale batches
+        # Increment token FIRST so any in-flight stale batches
         # from a previous worker are dropped on arrival.
         self._tree_token += 1
         current_token = self._tree_token
 
-        # D-05: cancel any in-flight worker + clear the tree entirely (no
+        # Cancel any in-flight worker + clear the tree entirely (no
         # partial-results state machine).
         self._cancel_existing_tree_worker()
 
@@ -245,23 +244,23 @@ class _UnifiedFileTreeWidget(QTreeWidget):
             self._suppress_signals = False
 
         # Resolve prior_status: explicit kwarg > tab cache > empty dict
-        # (D-12 — never issue a fresh DB query on the click path).
+        # (never issue a fresh DB query on the click path).
         if prior_status is None:
             tab = getattr(self._app, "my_library_tab", None) or self._app
             cache = getattr(tab, "_prior_status_cache", None)
             prior_status = (cache or {}).get(folder_path, {}) if isinstance(cache, dict) else {}
         self._current_prior_status = prior_status or {}
 
-        # Launch the worker (D-01).
+        # Launch the worker.
         try:
             self._tree_worker = FolderWalkWorker([folder_path], token=current_token)
             self._tree_worker.batch_emitted.connect(self._on_tree_batch)
             self._tree_worker.finished_signal.connect(self._on_tree_finished)
             self._tree_worker.error_signal.connect(self._on_tree_error)
-            # D-18: cleanup Qt resources when the thread exits.
+            # Cleanup Qt resources when the thread exits.
             self._tree_worker.finished.connect(self._tree_worker.deleteLater)
             self._tree_worker.start()
-            # Phase 97.3 R97.3-A (Codex Critique #3 HIGH fix) — notify the tab
+            # Notify the tab
             # so it enables _btn_cancel for tree-population cancel.
             try:
                 tab = getattr(self._app, "my_library_tab", None) or self._app
@@ -274,11 +273,11 @@ class _UnifiedFileTreeWidget(QTreeWidget):
             self._tree_worker = None
 
     # ------------------------------------------------------------------
-    # Phase 97.3 R97.3-A — async tree-worker helpers
+    # Async tree-worker helpers
     # ------------------------------------------------------------------
 
     def _cancel_existing_tree_worker(self) -> None:
-        """D-05 + D-18 + Codex Critique #3 HIGH fix: cancel + RETAIN until finished.
+        """Cancel + RETAIN until finished.
 
         The prior draft set ``self._tree_worker = None`` immediately after
         ``.cancel()``, dropping the last Python reference to a still-running
@@ -342,7 +341,7 @@ class _UnifiedFileTreeWidget(QTreeWidget):
         """Translate stored status codes to display strings + color tag.
 
         Returns (pages_str, status_str, color_hex_or_None). Preserves the
-        bilingual EN/HE mapping from the pre-Phase-97.3 _populate_node body.
+        bilingual EN/HE mapping from the earlier _populate_node body.
         """
         pages_str = str(prior_pages) if prior_pages and prior_pages > 0 else ''
         if prior_st == 'ok':
@@ -370,7 +369,7 @@ class _UnifiedFileTreeWidget(QTreeWidget):
     def _on_tree_batch(self, batch: list, token: int) -> None:
         """Worker emitted a batch — apply to tree IF token matches current.
 
-        D-13 + D-17: stale batches are dropped. Each item is a 4-tuple
+        Stale batches are dropped. Each item is a 4-tuple
         (filepath, canonical, mtime_ns, size). Builds intermediate dir nodes
         on demand via _ensure_dir_node so the tree shape mirrors the
         filesystem.
@@ -419,7 +418,7 @@ class _UnifiedFileTreeWidget(QTreeWidget):
         # ONCE in _on_tree_finished. (Measured: 14.96s → 0.10s per population.)
 
     def _release_finished_worker(self, sender) -> None:
-        """Codex Critique #3 HIGH fix: pop the just-finished worker from the
+        """Pop the just-finished worker from the
         retention list AND clear ``_tree_worker`` if it's the current one.
 
         Called from ``_on_tree_finished`` / ``_on_tree_error`` for BOTH current
@@ -447,10 +446,9 @@ class _UnifiedFileTreeWidget(QTreeWidget):
         """Worker finished — release the handle.
 
         Token-guard: stale ``finished_signal`` from a superseded worker does NOT
-        mutate widget state, but it STILL releases the worker reference (D-17 +
-        Codex Critique #3 HIGH retention fix).
+        mutate widget state, but it STILL releases the worker reference.
         """
-        # D-04: do NOT call self.expandAll(). User expands manually.
+        # Do NOT call self.expandAll(). User expands manually.
         # Sync the per-folder opt-out checkboxes ONCE, now that population is
         # done (moved here from _on_tree_batch — see note there). Guard on the
         # token so a stale worker's finish doesn't trigger a redundant refresh.
@@ -491,7 +489,7 @@ class _UnifiedFileTreeWidget(QTreeWidget):
                             err: str = '') -> None:
         """Update Pages + Status for the leaf matching `filepath`.
 
-        Phase 96 fix-7 (Codex P1.2): `filepath` is now the CANONICAL filepath
+        `filepath` is now the CANONICAL filepath
         emitted by LocalIndexer._file_finished_cb (via _canonical_filepath),
         NOT a bare basename.  _leaf_by_path is keyed by canonical path, so the
         lookup is an O(1) dict hit — no linear basename scan.  Two folders
@@ -502,7 +500,7 @@ class _UnifiedFileTreeWidget(QTreeWidget):
         LocalIndexerWorker.file_finished signal handler).
         """
         # Translate status code to display string (mirrors old _status_table logic).
-        # Phase 97 C-05: reads from local_files.extraction_status (LD-9 UI source of truth).
+        # Reads from local_files.extraction_status (UI source of truth).
         display_status = status
         if status == "ok":
             display_status = tr("OK")
@@ -517,10 +515,10 @@ class _UnifiedFileTreeWidget(QTreeWidget):
         elif status == "unsupported":
             display_status = tr("Unsupported")
         elif status == "oversized":
-            # Phase 97 C-05 — file > 100 MB hard skip (LD-9)
+            # File > 100 MB hard skip
             display_status = "גדול מדי (>100 מ\"ב)" if CURRENT_LANG == 'he' else tr("Too large (>100 MB)")
         elif status == "zip_bomb_suspected":
-            # Phase 97 C-05 — zip-container uncompressed size > 500 MB (LD-9)
+            # Zip-container uncompressed size > 500 MB
             display_status = "ארכיון חשוד" if CURRENT_LANG == 'he' else tr("Suspicious archive")
 
         pages_str = str(pages) if pages > 0 else '-'
@@ -550,7 +548,7 @@ class _UnifiedFileTreeWidget(QTreeWidget):
                 for col in range(3):
                     leaf.setForeground(col, QColor('#e74c3c'))
             elif status in ('oversized', 'zip_bomb_suspected', 'cancelled'):
-                # Phase 97 C-05 — orange warning colour for size/zip-bomb skips (LD-9)
+                # Orange warning colour for size/zip-bomb skips
                 from PyQt6.QtGui import QColor
                 for col in range(3):
                     leaf.setForeground(col, QColor('#e67e22'))
@@ -558,7 +556,7 @@ class _UnifiedFileTreeWidget(QTreeWidget):
             self._suppress_signals = False
 
     def flush_pending(self):
-        """Phase 96 bug #2 fix: force-fire pending debounce if active.
+        """Force-fire pending debounce if active.
 
         Called from GenizahGUI.closeEvent BEFORE _save_session() so that
         opt-out changes made in the last 150 ms are committed to
@@ -573,7 +571,7 @@ class _UnifiedFileTreeWidget(QTreeWidget):
     def _on_item_changed(self, item, column):
         """User toggled a checkbox — cascade folders to leaves, then debounce.
 
-        v7.16 BUG-4: ``ItemIsAutoTristate`` propagates child→parent state but is
+        ``ItemIsAutoTristate`` propagates child→parent state but is
         NOT a reliable parent→child cascade. Unchecking a FOLDER therefore never
         reached its leaf items, so the opt-out set (built from leaf states in
         ``_collect_leaves_by_state``) stayed empty and folder unchecks did not
@@ -600,7 +598,7 @@ class _UnifiedFileTreeWidget(QTreeWidget):
         self._save_timer.start()
 
     def _set_descendant_leaves_check_state(self, node, state) -> None:
-        """Recursively set every descendant LEAF of *node* to *state* (BUG-4).
+        """Recursively set every descendant LEAF of *node* to *state*.
 
         Folder nodes derive their own state from children via ItemIsAutoTristate,
         so we only set leaves. Caller must guard with _suppress_signals to avoid
@@ -616,7 +614,7 @@ class _UnifiedFileTreeWidget(QTreeWidget):
     def _commit_changes(self):
         """Debounce fired — perform SET-DIFFERENCE/UNION update, persist, re-filter.
 
-        REVISION 2026-05-24 — Codex HIGH #1 closure (load-bearing):
+        Load-bearing:
         previously this method cleared the global set and rebuilt from the
         currently displayed tree only — that ERASED opt-outs in folders not
         currently visible. The new flow:
@@ -631,7 +629,7 @@ class _UnifiedFileTreeWidget(QTreeWidget):
 
         This makes "toggle folder B erases folder A's opt-outs" structurally
         impossible. Regression test: tests/test_local_optout_persistence.py
-        ::test_folder_a_optout_survives_folder_b_toggle (added by Plan 96-01).
+        ::test_folder_a_optout_survives_folder_b_toggle.
         """
         currently_unchecked: set = set()
         currently_checked: set = set()
@@ -664,7 +662,7 @@ class _UnifiedFileTreeWidget(QTreeWidget):
                 app._reapply_filters_for_optout_change()
         except Exception:
             pass
-        # v7.16 BUG-5: reflect the new aggregate in the master opt-out checkbox.
+        # Reflect the new aggregate in the master opt-out checkbox.
         try:
             if self._tab is not None and hasattr(self._tab, '_sync_master_optout_checkbox'):
                 self._tab._sync_master_optout_checkbox()
@@ -699,19 +697,19 @@ _OptoutTreeWidget = _UnifiedFileTreeWidget
 
 
 # ---------------------------------------------------------------------------
-# LocalIndexerWorker  (D-23 / D-24 / D-25)
+# LocalIndexerWorker
 # ---------------------------------------------------------------------------
 
 class LocalIndexerWorker(QThread):
     """Qt thread wrapper around LocalIndexer.scan_all().
 
-    D-23 signals:
+    Signals:
       progress_updated(current_index, total_files, current_filename)
       file_finished(filename, status, pages, error_msg)
       finished_signal(result_dict)
       error_signal(error_str)
 
-    D-24 Codex revision: cancel flag is checked between files AND the indexer's
+    The cancel flag is checked between files AND the indexer's
     cancel_check lambda threads the flag into PDF-page and DOCX-chunk loops so
     huge single files respond within one page/chunk, not only between files.
     """
@@ -720,29 +718,28 @@ class LocalIndexerWorker(QThread):
     file_finished = pyqtSignal(str, str, int, str)
     finished_signal = pyqtSignal(dict)
     error_signal = pyqtSignal(str)
-    # Phase 97.3 R97.3-E (D-07) — phase status text (bilingual).
+    # Phase status text (bilingual).
     status_updated = pyqtSignal(str)
 
     def __init__(
         self,
         indexer: LocalIndexer,
         operation_kind: str = 'incremental_add',
-        # initial_scan reserved for a future first-scan-detection pass
-        # (REVIEWS finding 10); not populated in v8.1.0.
+        # initial_scan reserved for a future first-scan-detection pass; not populated in v8.1.0.
     ) -> None:
         super().__init__()
         self._indexer = indexer
         self._cancel_requested = False
         self._elapsed_ms: float = 0.0          # populated in run(), read in UI-thread slot
-        self._operation_kind: str = operation_kind   # literal constant from caller (D-02)
+        self._operation_kind: str = operation_kind   # literal constant from caller
 
     def cancel(self) -> None:
-        """Set the cooperative cancel flag (D-24)."""
+        """Set the cooperative cancel flag."""
         self._cancel_requested = True
 
     def run(self) -> None:  # noqa: PLR0912
         try:
-            _t0 = time.monotonic()       # Phase 115: Pitfall 2 — must be first line (before any work)
+            _t0 = time.monotonic()       # Pitfall 2 — must be first line (before any work)
             # Wire up per-file progress callbacks into the indexer
             def _on_progress(current: int, total: int, filename: str) -> None:
                 self.progress_updated.emit(current, total, filename)
@@ -753,7 +750,7 @@ class LocalIndexerWorker(QThread):
             self._indexer._progress_cb = _on_progress
             self._indexer._file_finished_cb = _on_file_done
 
-            # Phase 97.3 R97.3-E (D-07): emit "Discovering files…" BEFORE scan_all
+            # Emit "Discovering files…" BEFORE scan_all
             # enters its enumeration loop. Emitting at the QThread wrapper layer
             # (not via an indexer callback) keeps scan_all untouched and ensures
             # the message shows immediately on worker start.
@@ -762,7 +759,7 @@ class LocalIndexerWorker(QThread):
             result = self._indexer.scan_all(
                 cancel_check=lambda: self._cancel_requested
             )
-            self._elapsed_ms = (time.monotonic() - _t0) * 1000.0   # Phase 115: store for UI-thread slot
+            self._elapsed_ms = (time.monotonic() - _t0) * 1000.0   # Store for UI-thread slot
             self.finished_signal.emit(result)
         except Exception as exc:  # noqa: BLE001
             logger.exception("LocalIndexerWorker: unhandled error")
@@ -784,7 +781,7 @@ class LabRebuildWorker(QThread):
     the tab reloads the searchers on the UI thread when it finishes.
     """
 
-    # Phase 115: (elapsed_ms, total_docs) — total_docs is 0 (unknown sentinel, D-02)
+    # (elapsed_ms, total_docs) — total_docs is 0 (unknown sentinel)
     finished_signal = pyqtSignal(float, int)
     error_signal = pyqtSignal(str)
 
@@ -795,11 +792,11 @@ class LabRebuildWorker(QThread):
         self._lab = lab_engine
 
     def run(self) -> None:
-        _t0 = time.monotonic()   # Phase 115: Pitfall 2 — timing starts before any work
+        _t0 = time.monotonic()   # Pitfall 2 — timing starts before any work
         try:
             self._search.rebuild_local_lab_index(self._indexer, lab_engine=self._lab)
             elapsed_ms = (time.monotonic() - _t0) * 1000.0
-            # No doc count from rebuild; 0 is the documented unknown sentinel (D-02).
+            # No doc count from rebuild; 0 is the documented unknown sentinel.
             # doc_count_bucket will be '0' — acceptable per the plan spec.
             self.finished_signal.emit(elapsed_ms, 0)
         except Exception as exc:  # noqa: BLE001
@@ -808,9 +805,9 @@ class LabRebuildWorker(QThread):
 
 
 class SchemaRebuildWorker(QThread):
-    """SEED-006 HIGH-5 — run a deferred LOCAL schema rebuild off the UI thread.
+    """Run a deferred LOCAL schema rebuild off the UI thread.
 
-    A schema-marker migration (e.g. the SEED-006 content->hebword + content_search
+    A schema-marker migration (e.g. the content->hebword + content_search
     change) makes LocalIndexer rebuild from cached_text. That rebuild used to run
     synchronously in LocalIndexer.__init__ on the UI thread, freezing the window on
     the first launch after the update. With ``defer_schema_rebuild=True`` __init__
@@ -842,11 +839,11 @@ class SchemaRebuildWorker(QThread):
 
 
 # ---------------------------------------------------------------------------
-# PrescanWorker (Phase 97 C-03 — folder walk off the UI thread)
+# PrescanWorker (folder walk off the UI thread)
 # ---------------------------------------------------------------------------
 
 class PrescanWorker(QThread):
-    """Phase 97 C-03 — runs LocalIndexer.prescan_count() off the UI thread.
+    """Runs LocalIndexer.prescan_count() off the UI thread.
 
     Emits finished_signal(file_count, total_bytes) on success, or
     error_signal(error_str) on failure.  The UI thread must NOT block waiting
@@ -883,31 +880,31 @@ class PrescanWorker(QThread):
 
 
 # ---------------------------------------------------------------------------
-# FolderWalkWorker (Phase 97 U-03 — filesystem walk off the UI thread)
+# FolderWalkWorker (filesystem walk off the UI thread)
 # ---------------------------------------------------------------------------
 
 class FolderWalkWorker(QThread):
-    """Phase 97 U-03 + Phase 97.3 R97.3-A — off-thread filesystem walk.
+    """Off-thread filesystem walk.
 
-    Phase 97.3 (D-01 + D-02 + D-17):
+    Behaviour:
       - Emits 4-tuple (filepath, canonical, mtime_ns, size) + token int.
       - Pre-filters by _SUPPORTED_EXTENSIONS imported from shared.local_indexer
-        (single source of truth — closes R97.3-N).
+        (single source of truth).
       - Drops unsupported files BEFORE os.stat() and BEFORE _canonical_filepath()
-        so unsupported subtrees pay zero Path.resolve tax (D-14 acceptance).
+        so unsupported subtrees pay zero Path.resolve tax.
       - All three signals (batch_emitted, finished_signal, error_signal) carry
         the token; UI slot drops payloads whose token != current widget token
-        (stale-worker guard — D-13 / D-17).
+        (stale-worker guard).
 
     CRITICAL: NO QWidget mutation in this thread (test_no_widget_mutation
     AST guard pins this invariant). Only pyqtSignal emissions.
 
-    Per-file failure policy (D-16): supported-file os.stat / canonicalization
+    Per-file failure policy: supported-file os.stat / canonicalization
     errors and inaccessible subdirs are caught and logged at WARNING; only
     _cancel_requested aborts the walk.
     """
 
-    # 4-tuple list + token int (D-01 + D-17)
+    # 4-tuple list + token int
     batch_emitted = pyqtSignal(list, int)        # list of (filepath, canonical, mtime_ns, size); token
     finished_signal = pyqtSignal(int, int, int)  # total_files, total_bytes, token
     error_signal = pyqtSignal(str, int)          # message; token
@@ -923,7 +920,7 @@ class FolderWalkWorker(QThread):
 
     @property
     def token(self) -> int:
-        """Generation token captured at construction (D-03 + D-17)."""
+        """Generation token captured at construction."""
         return self._token
 
     def cancel(self) -> None:
@@ -938,7 +935,7 @@ class FolderWalkWorker(QThread):
         """
         import os as _os
         import time as _time
-        # D-02: import canonicalizer lazily to keep test monkeypatching simple.
+        # Import canonicalizer lazily to keep test monkeypatching simple.
         from shared.local_sys_id import _canonical_filepath
 
         batch: list = []
@@ -947,7 +944,7 @@ class FolderWalkWorker(QThread):
         total_bytes = 0
         token = self._token
 
-        # Codex Critique #3 MEDIUM fix — D-16 skip+log+continue policy must
+        # The skip+log+continue policy must
         # cover scandir errors during os.walk too, not just per-file stat /
         # canonicalize errors. Without onerror=, os.walk silently swallows
         # PermissionError / OSError on inaccessible subdirs.
@@ -957,7 +954,7 @@ class FolderWalkWorker(QThread):
                 getattr(exc, "filename", "?"), exc,
             )
 
-        # D-15 Rule 2 deviation — Windows junctions (FILE_ATTRIBUTE_REPARSE_POINT)
+        # Windows junctions (FILE_ATTRIBUTE_REPARSE_POINT)
         # are NOT detected by os.path.islink() on Python 3.11, so the literal
         # `followlinks=False` keyword does not stop os.walk from recursing into
         # them. We must explicitly prune reparse-point dirs from `dirs` inside
@@ -980,14 +977,14 @@ class FolderWalkWorker(QThread):
             for folder in self._folder_paths:
                 if self._cancel_requested:
                     break
-                # D-15: followlinks=False prevents recursion into POSIX symlinks.
-                # D-16: onerror logs inaccessible subdirs at WARNING (don't abort).
+                # Followlinks=False prevents recursion into POSIX symlinks.
+                # Onerror logs inaccessible subdirs at WARNING (don't abort).
                 for root, dirs, files in _os.walk(
                     folder, followlinks=False, onerror=_walk_onerror,
                 ):
                     if self._cancel_requested:
                         break
-                    # D-15 — Prune Windows reparse-point (junction) dirs in place
+                    # Prune Windows reparse-point (junction) dirs in place
                     # so os.walk does not descend into them on the next iteration.
                     # In-place mutation of `dirs` is the documented os.walk hook.
                     pruned = [
@@ -1011,8 +1008,8 @@ class FolderWalkWorker(QThread):
                         # they never appear in the opt-out tree.
                         if is_office_temp_file(name):
                             continue
-                        # D-02: extension pre-filter — DROP before stat/canonical.
-                        # _SUPPORTED_EXTENSIONS is the DELIBERATE R97.3-N opt-out
+                        # Extension pre-filter — DROP before stat/canonical.
+                        # _SUPPORTED_EXTENSIONS is the DELIBERATE opt-out
                         # surface (single source of truth) and intentionally
                         # broader than the indexer's extraction set: it also lists
                         # .html/.xlsx/.csv. NOT all of these have an extraction
@@ -1020,7 +1017,7 @@ class FolderWalkWorker(QThread):
                         # do); rows for the others may show an empty/unsupported
                         # Status until extraction lands. This is expected — do NOT
                         # narrow this filter back to the old 3-extension literal
-                        # (that would revert R97.3-N). See WR-02 (Phase 97.3 review).
+                        # (that would drop the other extensions).
                         ext = _os.path.splitext(name)[1].lower()
                         if ext not in _SUPPORTED_EXTENSIONS:
                             continue
@@ -1028,7 +1025,7 @@ class FolderWalkWorker(QThread):
                         try:
                             stat = _os.stat(fp)
                         except OSError as exc:
-                            # D-16: skip + log + continue
+                            # Skip + log + continue
                             logger.warning(
                                 "FolderWalkWorker: stat failed for %s: %s", fp, exc
                             )
@@ -1036,7 +1033,7 @@ class FolderWalkWorker(QThread):
                         try:
                             canonical = _canonical_filepath(fp)
                         except (OSError, ValueError) as exc:
-                            # D-16: skip + log + continue
+                            # Skip + log + continue
                             logger.warning(
                                 "FolderWalkWorker: canonicalize failed for %s: %s",
                                 fp, exc,
@@ -1069,19 +1066,19 @@ class MyLibraryTab(QWidget):
     """My Library tab — 7th tab in GenizahGUI (Pitfall #4: NOT 6th).
 
     Manages multi-folder indexing of .docx / .pdf / .txt files into the LOCAL
-    Tantivy side-index, with QMutex serialization (D-25), cooperative
-    cancellation (D-24), ceiling dialogs (D-26/D-41 + W8), unavailable-folder
-    UI (D-40), and automatic reload_local_indexes() after every mutation (HIGH-1).
+    Tantivy side-index, with QMutex serialization, cooperative
+    cancellation, ceiling dialogs, unavailable-folder
+    UI, and automatic reload_local_indexes() after every mutation.
     """
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
 
-        # Phase 97 R-01: LOCAL search is gated until recovery probe resolves.
+        # LOCAL search is gated until recovery probe resolves.
         # Set False here; flipped True after _init_indexer + recovery probe below.
         self.is_searchable: bool = False
 
-        # HIGH-1: stash reference to the SearchEngine so the four reload call
+        # Stash reference to the SearchEngine so the four reload call
         # sites can call self.search_engine.reload_local_indexes().
         # The parent GenizahGUI exposes the searcher via self.searcher which is
         # assigned asynchronously in on_startup_finished().  We use a deferred
@@ -1090,30 +1087,30 @@ class MyLibraryTab(QWidget):
         # just built so no live session is querying it yet).
         self._parent_window = parent
 
-        # D-25: QMutex serialises all side-index mutations
+        # QMutex serialises all side-index mutations
         self._indexer_mutex = QMutex()
-        # FIFO queue max depth 1 (D-25 Codex revision): stores a callable
+        # FIFO queue max depth 1: stores a callable
         self._queued_action: Optional[callable] = None
 
         # Active worker (None when idle)
         self._worker: Optional[LocalIndexerWorker] = None
 
-        # SEED-006 HIGH-5: set True in _init_indexer when a LOCAL schema-marker
+        # Set True in _init_indexer when a LOCAL schema-marker
         # migration must be rebuilt; finish_deferred_schema_rebuild() (after
         # startup) clears it. Keeps the off-thread rebuild + is_searchable gate.
         self._awaiting_schema_rebuild: bool = False
         self._schema_rebuild_worker: Optional["SchemaRebuildWorker"] = None
 
-        # QSettings for non-portable UI prefs only (D-15)
+        # QSettings for non-portable UI prefs only
         self._settings = QSettings("Dicta", "GenizahSearchPro")
 
-        # Phase 97.3 R97.3-D (D-09): one-shot flag — set by _show_recovery_modal
+        # One-shot flag — set by _show_recovery_modal
         # Skip branch, read-and-cleared by _auto_rescan_on_startup on first call.
         # Initialised here BEFORE _build_ui / _init_indexer / recovery probe so
         # the attribute always exists even on init failure paths.
         self._skip_startup_rescan_once: bool = False
 
-        # Phase 97.3 R97.3-A (D-12) — in-memory prior_status cache so the
+        # In-memory prior_status cache so the
         # folder-click code path never issues a fresh local_files DB query.
         # Structure: {folder_path: {canonical_filepath: {"pages": int, "status": str}}}
         # Invalidated + reloaded BEFORE _refresh_folder_list_ui in worker
@@ -1126,8 +1123,8 @@ class MyLibraryTab(QWidget):
         # Initialise the indexer and run startup recovery
         self._init_indexer()
 
-        # Phase 97 R-01: run recovery probe after indexer init.
-        # SEED-006 HIGH-5: skip while a deferred schema rebuild is pending — the
+        # Run recovery probe after indexer init.
+        # Skip while a deferred schema rebuild is pending — the
         # index isn't ready and is_searchable must stay False until
         # finish_deferred_schema_rebuild() completes (which runs this same
         # recovery-probe + auto-rescan once the index is live).
@@ -1143,15 +1140,15 @@ class MyLibraryTab(QWidget):
             except Exception as exc:  # noqa: BLE001
                 logger.warning("MyLibraryTab: start_recovery_probe failed: %s", exc)
                 self.is_searchable = True  # fail-open so search still works
-            # D-25: silent background rescan at startup
+            # Silent background rescan at startup
             self._auto_rescan_on_startup()
         else:
             self.is_searchable = True  # no indexer = no gate needed
-            # D-25: silent background rescan at startup
+            # Silent background rescan at startup
             self._auto_rescan_on_startup()
 
-        # Phase 97.2 R97.2-E — initial Reset button state after recovery probe.
-        # Constructor-end call site #1 of 3 (REVIEWS Codex MEDIUM proactive).
+        # Initial Reset button state after recovery probe.
+        # Constructor-end call site #1 of 3.
         self._update_reset_button_state()
 
     # ------------------------------------------------------------------
@@ -1173,7 +1170,7 @@ class MyLibraryTab(QWidget):
         """Return parent window's LabEngine (self._parent_window.lab_engine).
 
         Returns None if parent is None or LAB engine not yet constructed.
-        CR-02: needed so we can call lab_engine.reload_local_lab_index() in
+        Needed so we can call lab_engine.reload_local_lab_index() in
         the same code paths that call search_engine.reload_local_indexes().
         """
         if self._parent_window is None:
@@ -1181,7 +1178,7 @@ class MyLibraryTab(QWidget):
         return getattr(self._parent_window, "lab_engine", None)
 
     def _reload_all_local_indexes(self) -> None:
-        """CR-02: reload BOTH SearchEngine and LabEngine LOCAL LAB searchers.
+        """Reload BOTH SearchEngine and LabEngine LOCAL LAB searchers.
 
         Wraps the previous self.search_engine.reload_local_indexes() pattern
         and adds the LAB-side reload so LAB-mode Composition Search also
@@ -1206,7 +1203,7 @@ class MyLibraryTab(QWidget):
                 )
 
     def _maybe_rebuild_lab_if_stale(self) -> bool:
-        """WR-08: D-38 weights-hash invalidation entry point.
+        """Weights-hash invalidation entry point.
 
         Inspects LabEngine._check_local_lab_freshness AFTER the LAB searcher
         is reopened. If the LAB index is present but stale (weights_hash
@@ -1282,8 +1279,8 @@ class MyLibraryTab(QWidget):
             logger.warning(
                 "MyLibraryTab._on_lab_rebuild_finished: reload failed: %s", exc
             )
-        # Phase 115 D-01/D-02: emit indexing-duration telemetry for LAB rebuild.
-        # operation_kind='lab_rebuild' is a literal constant (D-02/D-04).
+        # Emit indexing-duration telemetry for LAB rebuild.
+        # operation_kind='lab_rebuild' is a literal constant.
         try:
             from desktop import telemetry  # lazy import — telemetry is optional
             if telemetry.is_enabled():
@@ -1317,7 +1314,7 @@ class MyLibraryTab(QWidget):
         root.setSpacing(6)
 
         # ---- Section 1: folder list ----
-        # v7.16 BUG-5: each folder row carries its own opt-out checkbox
+        # Each folder row carries its own opt-out checkbox
         # ([ ] = excluded from search, [x] = included), so a whole folder can be
         # toggled in/out of search directly from this upper pane (set up in
         # _refresh_folder_list_ui; toggled via _on_folder_checkbox_changed).
@@ -1351,7 +1348,7 @@ class MyLibraryTab(QWidget):
         self._btn_cancel.clicked.connect(self._on_cancel_clicked)
         refresh_row.addWidget(self._btn_refresh)
         refresh_row.addWidget(self._btn_cancel)
-        # 2026-05-28 — Re-index All: force re-extraction of every committed
+        # Re-index All: force re-extraction of every committed
         # file. Goes through the normal background worker so progress + cancel
         # work the same as Refresh. Used to pick up extractor improvements
         # (RTL fix, intra-block newline collapse) without a full Reset.
@@ -1360,8 +1357,8 @@ class MyLibraryTab(QWidget):
         self._btn_reindex_all.clicked.connect(self._on_reindex_all_clicked)
         refresh_row.addWidget(self._btn_reindex_all)
         refresh_row.addStretch()
-        # Phase 97.2 R97.2-E — Reset My Library destructive action (right end).
-        # Button starts DISABLED (REVIEWS Codex MEDIUM proactive button state);
+        # Reset My Library destructive action (right end).
+        # Button starts DISABLED;
         # _update_reset_button_state() enables/disables based on
         # (a) self._worker.isRunning() AND (b) start_recovery_probe() result.
         self._btn_reset = QPushButton(tr("Reset My Library"))
@@ -1381,8 +1378,8 @@ class MyLibraryTab(QWidget):
         self._progress_bar.setVisible(False)
         root.addWidget(self._progress_bar)
 
-        # ---- Section 3: unified file tree (Phase 96 D-F1 + 96-09 UX redesign) ----
-        # 96-09 bug #1: replace QSplitter[_OptoutTreeWidget | _status_table] with ONE
+        # ---- Section 3: unified file tree ----
+        # Replace QSplitter[_OptoutTreeWidget | _status_table] with ONE
         # unified tree showing Filename (checkbox) | Pages | Status columns.
         root.addWidget(QLabel(tr("File status & opt-outs:")))
 
@@ -1393,12 +1390,12 @@ class MyLibraryTab(QWidget):
         self._optout_tree = self._unified_tree
         root.addWidget(self._unified_tree, stretch=2)
 
-        # Phase 96 D-F1: when the user picks a folder, repopulate the unified tree.
+        # When the user picks a folder, repopulate the unified tree.
         # PINNED: selected-path comes from Qt.ItemDataRole.UserRole on the QListWidgetItem
-        # (Phase 95 stashes the folder path string here when the folder is added to the list).
+        # (the folder path string is stashed here when the folder is added to the list).
         self._folder_list.currentItemChanged.connect(self._on_folder_selection_changed)
 
-        # ---- Section 4: disk indicator (Phase 97 C-06) ----
+        # ---- Section 4: disk indicator ----
         self._disk_label = QLabel(tr("Index size: — / — free"))
         self._disk_label.setStyleSheet("color: #888; font-size: 11px;")
         root.addWidget(self._disk_label)
@@ -1410,7 +1407,7 @@ class MyLibraryTab(QWidget):
         self._disk_timer.start()
 
     # ------------------------------------------------------------------
-    # v7.16 BUG-5: per-folder opt-out checkboxes in the folders list
+    # Per-folder opt-out checkboxes in the folders list
     # ------------------------------------------------------------------
 
     def _folder_optout_aggregate(self, folder_path: str):
@@ -1497,16 +1494,16 @@ class MyLibraryTab(QWidget):
             self._suppress_folder_check_signals = False
 
     def _sync_master_optout_checkbox(self) -> None:
-        """v7.16 BUG-5: tree commits call this to refresh the per-folder checkbox
+        """Tree commits call this to refresh the per-folder checkbox
         aggregates (kept under the old name so the tree's existing hook works)."""
         self._refresh_folder_checkbox_states()
 
     # ------------------------------------------------------------------
-    # Phase 97 C-06: disk indicator with merge headroom
+    # Disk indicator with merge headroom
     # ------------------------------------------------------------------
 
     def _update_disk_indicator(self) -> None:
-        """Phase 97 C-06 — live disk indicator with Tantivy merge-headroom warning.
+        """Live disk indicator with Tantivy merge-headroom warning.
 
         Warning fires when (free - 2 × index_size) < 1 GB.
         Wired to: showEvent, LocalIndexerWorker.finished_signal, QTimer (30s).
@@ -1528,18 +1525,18 @@ class MyLibraryTab(QWidget):
             logger.debug("_update_disk_indicator: %s", exc)
 
     def showEvent(self, event) -> None:  # noqa: N802
-        """Update disk indicator when tab becomes visible (Phase 97 C-06)."""
+        """Update disk indicator when tab becomes visible."""
         super().showEvent(event)
         self._update_disk_indicator()
 
     # ------------------------------------------------------------------
-    # Phase 96 D-F1: folder selection handler (tree repopulation)
+    # Folder selection handler (tree repopulation)
     # ------------------------------------------------------------------
 
     def _on_folder_selection_changed(self, current, previous):
-        """Phase 96 D-F1: repopulate the unified tree when the user selects a folder.
+        """Repopulate the unified tree when the user selects a folder.
 
-        PINNED (96-08-WIRING-NOTES.md §Plan 96-06 wiring):
+        PINNED:
           - selected-path extraction: item.data(Qt.ItemDataRole.UserRole)
           - DO NOT use item.text() — that is the display label, not the fs path.
         """
@@ -1556,8 +1553,8 @@ class MyLibraryTab(QWidget):
     # ------------------------------------------------------------------
 
     def _init_indexer(self) -> None:
-        """Instantiate LocalIndexer and run startup crash-recovery (D-21 + HIGH-3)."""
-        # SEED-006 P1: the LOCAL SQLite sidecar must live OUTSIDE the
+        """Instantiate LocalIndexer and run startup crash-recovery."""
+        # The LOCAL SQLite sidecar must live OUTSIDE the
         # atomically-swapped LocalIndex dir (a schema rebuild / reset renames
         # that dir wholesale — an in-dir DB locks the rename on Windows and is
         # orphaned/destroyed on POSIX). Migrate any legacy in-dir DB out, then
@@ -1569,7 +1566,7 @@ class MyLibraryTab(QWidget):
                 index_dir=Config.LOCAL_INDEX_DIR,
                 lab_index_dir=Config.LOCAL_LAB_INDEX_DIR,
                 db_path=db_path,
-                # SEED-006 HIGH-5: never rebuild a schema migration synchronously
+                # Never rebuild a schema migration synchronously
                 # here — __init__ runs on the UI thread. Defer it; the background
                 # StartupThread's SearchEngine rebuild is authoritative, and
                 # finish_deferred_schema_rebuild() (from on_startup_finished)
@@ -1581,7 +1578,7 @@ class MyLibraryTab(QWidget):
             self._indexer = None
             return
 
-        # SEED-006 HIGH-5: a schema-marker migration is pending. Do NOT run the
+        # A schema-marker migration is pending. Do NOT run the
         # synchronous recovery / reload / refresh now (the index isn't ready).
         # Keep LOCAL search gated; finish_deferred_schema_rebuild() (triggered
         # after startup completes) runs the off-thread rebuild + completes init.
@@ -1600,8 +1597,8 @@ class MyLibraryTab(QWidget):
         # is a handful of fast Tantivy deletes. Pass B (re-extract pending) is
         # DEFERRED to the background worker via reextract_pending=False: doing it
         # inline on the UI thread froze launch when a bulk "Re-index All" left a
-        # large pending backlog (same failure mode as the rolled-back Phase 101
-        # D-04 auto-flip). _auto_rescan_on_startup (called right after, in the
+        # large pending backlog (same failure mode as an earlier auto-flip).
+        # _auto_rescan_on_startup (called right after, in the
         # constructor) re-extracts those pending rows on the worker QThread —
         # cancellable + progress-tracked.
         try:
@@ -1617,13 +1614,13 @@ class MyLibraryTab(QWidget):
         except Exception as exc:  # noqa: BLE001
             logger.warning("MyLibraryTab: startup_recovery failed: %s", exc)
 
-        # HIGH-1 review fix: reload after recovery so any pending-delete
+        # Reload after recovery so any pending-delete
         # recoveries or pending-insert re-extracts are visible to the live
         # search session (the LOCAL searcher was opened in SearchEngine.__init__
         # BEFORE startup_recovery ran, so it has a stale snapshot).
         self._on_startup_recovery_completed()
 
-        # Phase 97.3 R97.3-A (D-12): populate prior_status cache at startup so
+        # Populate prior_status cache at startup so
         # the FIRST folder click already hits the cache, not the DB.
         self._invalidate_prior_status_cache()
 
@@ -1631,7 +1628,7 @@ class MyLibraryTab(QWidget):
         self._refresh_folder_list_ui()
 
     # ------------------------------------------------------------------
-    # SEED-006 HIGH-5 — deferred LOCAL schema rebuild (off the UI thread)
+    # Deferred LOCAL schema rebuild (off the UI thread)
     # ------------------------------------------------------------------
 
     def finish_deferred_schema_rebuild(self) -> None:
@@ -1655,7 +1652,7 @@ class MyLibraryTab(QWidget):
         worker.finished_signal.connect(self._on_schema_rebuild_finished)
         worker.error_signal.connect(self._on_schema_rebuild_error)
         worker.start()
-        # SEED-006 (Codex HIGH #2): reflect the in-flight rebuild on the Reset
+        # Reflect the in-flight rebuild on the Reset
         # button immediately (the click-time guards on Refresh/Re-index/Reset are
         # the load-bearing block; this is proactive visual feedback).
         try:
@@ -1703,20 +1700,20 @@ class MyLibraryTab(QWidget):
         self.is_searchable = True
         try:
             self._refresh_folder_list_ui()
-            # Codex HIGH #2 (re-review): re-enable Reset/etc. now the gate is clear.
+            # Re-enable Reset/etc. now the gate is clear.
             self._update_reset_button_state()
         except Exception:
             logger.exception("MyLibraryTab: refresh after schema-rebuild error failed")
 
     def _show_recovery_modal(self, running_runs: list) -> None:
-        """Phase 97 R-01 — 3-button Resume/Restart/Skip recovery modal.
+        """3-button Resume/Restart/Skip recovery modal.
 
         Displayed when start_recovery_probe() returns non-empty (a previous
         scan was interrupted by crash/power-loss).  Flips is_searchable=True
         in all branches so LOCAL search is unblocked after user decision.
 
-        Wave E (plan 97-05) will refine Resume/Restart to actually resume or
-        discard the interrupted run; for Wave A the gate-flip is load-bearing.
+        Resume/Restart may later be refined to actually resume or
+        discard the interrupted run; the gate-flip is load-bearing.
         """
         mb = QMessageBox(self)
         mb.setIcon(QMessageBox.Icon.Warning)
@@ -1742,11 +1739,11 @@ class MyLibraryTab(QWidget):
         # start_recovery_probe() returns all status='running' rows; resolving only
         # the first one left the rest 'running', so the modal reappeared on the
         # next launch (orphans accumulate from hard kills / crashes — e.g. the
-        # 2026-05-25 NLI-hang SIGKILL — and the clean-shutdown sweep had been dead
+        # NLI-hang SIGKILL — and the clean-shutdown sweep had been dead
         # code). Clearing them all here makes one decision a clean slate. The probe
         # runs before _auto_rescan_on_startup, so no live scan is in flight.
         if clicked is btn_restart:
-            # Phase 97 Wave E: discard_run() removes all four row sources (LD-7).
+            # discard_run() removes all four row sources.
             for run_id in running_runs:
                 try:
                     self._indexer.discard_run(run_id)
@@ -1764,9 +1761,9 @@ class MyLibraryTab(QWidget):
                     self._indexer._end_scan_run(run_id, "canceled")
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("_show_recovery_modal: _end_scan_run(skip) failed for %s: %s", run_id, exc)
-            # Phase 97.3 R97.3-D (D-09): suppress same-launch auto-rescan.
+            # Suppress same-launch auto-rescan.
             self._skip_startup_rescan_once = True
-            # Phase 97.3 R97.3-D (D-08): bilingual auto-fading status-bar message (5s).
+            # Bilingual auto-fading status-bar message (5s).
             try:
                 if self._parent_window is not None and hasattr(self._parent_window, "statusBar"):
                     self._parent_window.statusBar().showMessage(
@@ -1786,7 +1783,7 @@ class MyLibraryTab(QWidget):
         self.is_searchable = True
 
     def sweep_running_scan_runs(self) -> None:
-        """Phase 97 LD-6: clean-shutdown sweep — mark any still-running scan_runs
+        """Clean-shutdown sweep — mark any still-running scan_runs
         as completed so they don't trigger the recovery modal on next startup.
 
         MUST be called from GenizahGUI.closeEvent: MyLibraryTab is a child widget,
@@ -1815,16 +1812,16 @@ class MyLibraryTab(QWidget):
         super().closeEvent(event)
 
     def _auto_rescan_on_startup(self) -> None:
-        """D-25: silent background rescan; non-modal toast on completion.
+        """Silent background rescan; non-modal toast on completion.
 
-        Phase 97.3 R97.3-D (D-09): if the user clicked Skip on the recovery
+        If the user clicked Skip on the recovery
         modal earlier in this constructor sequence, the one-shot
         _skip_startup_rescan_once flag will be True. Consume the flag (so a
-        subsequent manual Refresh works normally) and return early. The D-08
+        subsequent manual Refresh works normally) and return early. The
         status message was already surfaced by the Skip branch — we do not
         repeat it here.
         """
-        # Phase 97.3 R97.3-D (D-09): consume one-shot flag.
+        # Consume one-shot flag.
         if getattr(self, "_skip_startup_rescan_once", False):
             self._skip_startup_rescan_once = False
             return
@@ -1844,11 +1841,11 @@ class MyLibraryTab(QWidget):
         toast_on_complete: bool = False,
         operation_kind: str = 'incremental_add',
     ) -> None:
-        """Acquire mutex and start LocalIndexerWorker; queue if mutex held (D-25)."""
+        """Acquire mutex and start LocalIndexerWorker; queue if mutex held."""
         if self._indexer is None:
             return
 
-        # SEED-006 (Codex HIGH #2, re-review): defense-in-depth chokepoint — never
+        # Defense-in-depth chokepoint — never
         # start a scan/index worker while the deferred schema rebuild is in flight
         # (it renames the same dirs / uses the same DB). User entry points show a
         # notice; this catches any other caller (e.g. a queued action).
@@ -1860,7 +1857,7 @@ class MyLibraryTab(QWidget):
 
         if not self._indexer_mutex.tryLock():
             # Mutex held — queue this action (collapse if already queued).
-            # Phase 115 REVIEWS finding 6: bind operation_kind as default arg so a
+            # Bind operation_kind as default arg so a
             # queued reindex_all is not silently re-tagged incremental_add when it runs.
             self._queued_action = lambda ok=operation_kind: self._start_worker(
                 toast_on_complete=toast_on_complete,
@@ -1874,12 +1871,12 @@ class MyLibraryTab(QWidget):
         self._btn_remove.setEnabled(False)
         self._btn_reindex_all.setEnabled(False)
         self._btn_cancel.setEnabled(True)
-        # Phase 97.3 R97.3-E (D-06): indeterminate "busy" mode during enumeration.
+        # Indeterminate "busy" mode during enumeration.
         # Reset to determinate (0, 100) on first progress_updated signal.
         self._progress_bar.setVisible(True)
         self._progress_bar.setRange(0, 0)   # busy mode
         self._progress_bar.setValue(0)
-        # Phase 97.3 R97.3-E (D-07): bilingual status via parent statusBar.
+        # Bilingual status via parent statusBar.
         try:
             if self._parent_window is not None and hasattr(self._parent_window, "statusBar"):
                 self._parent_window.statusBar().showMessage(
@@ -1887,32 +1884,32 @@ class MyLibraryTab(QWidget):
                 )
         except Exception as exc:  # noqa: BLE001
             logger.debug("Phase 97.3 D-07 status message failed: %s", exc)
-        # 96-09 bug #1: unified tree replaces _status_table; clear Pages/Status columns.
+        # The unified tree replaces _status_table; clear Pages/Status columns.
         if hasattr(self, '_unified_tree'):
             self._unified_tree.reset_for_scan()
 
         self._worker = LocalIndexerWorker(self._indexer, operation_kind=operation_kind)
         self._worker.progress_updated.connect(self._on_progress_updated)
         self._worker.file_finished.connect(self._on_file_finished)
-        # Phase 97.3 R97.3-E (D-07): forward worker phase text to status bar.
+        # Forward worker phase text to status bar.
         self._worker.status_updated.connect(self._on_worker_status_updated)
         self._worker.finished_signal.connect(
             lambda result: self._on_worker_finished(result, toast_on_complete)
         )
         self._worker.error_signal.connect(self._on_worker_error)
         self._worker.start()
-        # Phase 97.2 R97.2-E — Reset must be disabled while a scan runs.
+        # Reset must be disabled while a scan runs.
         self._update_reset_button_state()
 
     def _on_worker_finished(self, result: dict, toast: bool) -> None:
-        """Worker completed: unlock mutex, reload indexes, always show summary (HIGH-1 + D-25).
+        """Worker completed: unlock mutex, reload indexes, always show summary.
 
         B2 feedback fix: always show a summary status message after every Refresh
         (including the zero-work case where no files needed re-indexing).  The
         progress bar hits 100% momentarily before being hidden so the user can
         see completion even when the status table remains empty.
         """
-        # Phase 97.3 R97.3-E (D-21): reset range so a future scan does not
+        # Reset range so a future scan does not
         # inherit busy state.
         self._progress_bar.setRange(0, 100)
         # B2: briefly show 100% so the bar visually completes before disappearing
@@ -1923,7 +1920,7 @@ class MyLibraryTab(QWidget):
         self._btn_remove.setEnabled(True)
         self._btn_reindex_all.setEnabled(True)
         self._btn_cancel.setEnabled(False)
-        # Phase 115 REVIEWS finding 6: stash elapsed_ms and operation_kind from the
+        # Stash elapsed_ms and operation_kind from the
         # JUST-FINISHED worker into locals BEFORE self._worker = None.  The end-of-method
         # _queued_action() dispatch can re-enter _start_worker() and overwrite worker-level
         # state before we emit — reading from the worker's own attributes here ensures we
@@ -1931,20 +1928,20 @@ class MyLibraryTab(QWidget):
         _elapsed_ms = getattr(self._worker, '_elapsed_ms', 0.0)
         _operation_kind = getattr(self._worker, '_operation_kind', 'incremental_add')
         self._worker = None
-        # Phase 97.2 R97.2-E — re-enable Reset now that scan is done (subject
+        # Re-enable Reset now that scan is done (subject
         # to the start_recovery_probe re-check inside _update_reset_button_state).
         self._update_reset_button_state()
 
-        # HIGH-1 review fix: reload BEFORE toast so by the time the user
+        # Reload BEFORE toast so by the time the user
         # dismisses the toast, search already picks up the new content.
-        # CR-02: also reload LabEngine LOCAL LAB searcher so LAB-mode
+        # Also reload LabEngine LOCAL LAB searcher so LAB-mode
         # Composition Search sees newly indexed LOCAL files.
         self._reload_all_local_indexes()
 
-        # Phase 97 C-06: refresh disk indicator after indexing batch completes.
+        # Refresh disk indicator after indexing batch completes.
         self._update_disk_indicator()
 
-        # WR-08: if the LAB index is stale (D-38 weights_hash mismatch),
+        # If the LAB index is stale (weights_hash mismatch),
         # rebuild it now while we are already on the post-Refresh code
         # path. Defensive — never blocks normal Refresh flow.
         self._maybe_rebuild_lab_if_stale()
@@ -1955,7 +1952,7 @@ class MyLibraryTab(QWidget):
         # The letter-level index of My Library may now be out of date.
         self._notify_library_changed()
 
-        # Phase 97.3 R97.3-A (D-12, D-19): cache must be reloaded BEFORE
+        # Cache must be reloaded BEFORE
         # _refresh_folder_list_ui (which calls populate_for_folder).
         self._invalidate_prior_status_cache()
 
@@ -1984,9 +1981,9 @@ class MyLibraryTab(QWidget):
         if toast and indexed > 0:
             self._show_refresh_summary_label(indexed, skipped, errors)
 
-        # Phase 96 D-F1 D-09: drop opt-out entries for files no longer on disk.
-        # PINNED (96-08-WIRING-NOTES.md §Plan 96-06 wiring):
-        #   scan-complete callback = _on_worker_finished (Phase 95 actual name)
+        # Drop opt-out entries for files no longer on disk.
+        # PINNED:
+        #   scan-complete callback = _on_worker_finished
         #   indexer attribute on tab = self._indexer
         try:
             app = self._parent_window
@@ -2046,10 +2043,10 @@ class MyLibraryTab(QWidget):
             except Exception:
                 pass
 
-        # Phase 115 D-01/D-02: emit indexing-duration telemetry using the stashed locals.
+        # Emit indexing-duration telemetry using the stashed locals.
         # Placed AFTER all UI teardown (unblocks UI first) and BEFORE _queued_action dispatch
         # so the emit uses the just-finished run's context and is not interleaved with the
-        # queued worker re-entry (REVIEWS finding 6).
+        # queued worker re-entry.
         try:
             from desktop import telemetry  # lazy import — telemetry is optional
             if telemetry.is_enabled():
@@ -2092,7 +2089,7 @@ class MyLibraryTab(QWidget):
 
     def _on_worker_error(self, msg: str) -> None:
         """Worker raised an unhandled error."""
-        # Phase 97.3 R97.3-E (D-21): reset range so a future scan starts clean.
+        # Reset range so a future scan starts clean.
         self._progress_bar.setRange(0, 100)
         self._progress_bar.setVisible(False)
         self._btn_refresh.setEnabled(True)
@@ -2102,10 +2099,10 @@ class MyLibraryTab(QWidget):
         self._btn_cancel.setEnabled(False)
         self._worker = None
         self._indexer_mutex.unlock()
-        # Phase 97.2 R97.2-E — re-enable Reset after worker errored
+        # Re-enable Reset after worker errored
         # (start_recovery_probe will gate this if orphan rows persist).
         self._update_reset_button_state()
-        # Phase 97.3 R97.3-A (D-12): error path also invalidates the cache so
+        # Error path also invalidates the cache so
         # any subsequent folder click reflects the latest DB state.
         self._invalidate_prior_status_cache()
         QMessageBox.warning(
@@ -2120,7 +2117,7 @@ class MyLibraryTab(QWidget):
             action()
 
     # ------------------------------------------------------------------
-    # Phase 97.3 R97.3-A (Codex Critique #3 HIGH fix) — Cancel-button wiring
+    # Cancel-button wiring
     # for tree-population.
     # ------------------------------------------------------------------
 
@@ -2143,7 +2140,7 @@ class MyLibraryTab(QWidget):
 
         Called by ``_UnifiedFileTreeWidget._release_finished_worker``.
 
-        WR-01 (Phase 97.3 review) — a stale ``finished_signal`` from a
+        A stale ``finished_signal`` from a
         superseded tree-worker must NOT disable Cancel while a newer
         tree-worker (created during rapid folder-switching) is still walking
         the filesystem. Short-circuit on BOTH the scan worker (``self._worker``)
@@ -2165,11 +2162,11 @@ class MyLibraryTab(QWidget):
             pass
 
     # ------------------------------------------------------------------
-    # Phase 97.2 R97.2-E — Reset My Library destructive recovery action
+    # Reset My Library destructive recovery action
     # ------------------------------------------------------------------
 
     def _schema_rebuild_in_progress(self) -> bool:
-        """SEED-006 (Codex HIGH #2): True while the deferred LOCAL schema rebuild is
+        """True while the deferred LOCAL schema rebuild is
         pending or its background worker is still running.
 
         LOCAL-mutating actions (Reset / Refresh / Re-index) MUST be blocked during
@@ -2185,7 +2182,7 @@ class MyLibraryTab(QWidget):
         return w is not None and w.isRunning()
 
     def _warn_schema_rebuild_busy(self) -> None:
-        """Codex HIGH #2: inform the user a LOCAL action is blocked by the rebuild."""
+        """Inform the user a LOCAL action is blocked by the rebuild."""
         QMessageBox.information(
             self,
             tr("My Library"),
@@ -2195,7 +2192,7 @@ class MyLibraryTab(QWidget):
         )
 
     def _update_reset_button_state(self) -> None:
-        """Phase 97.3 R97.3-B (D-10) — single-condition guard.
+        """Single-condition guard.
 
         Enabled WHEN no worker is actively running. Disabled WHILE a worker
         runs. The start_recovery_probe() check was REMOVED — orphan
@@ -2212,7 +2209,7 @@ class MyLibraryTab(QWidget):
         """
         if not hasattr(self, "_btn_reset") or self._btn_reset is None:
             return
-        # SEED-006 (Codex HIGH #2): also block Reset while the deferred schema
+        # Also block Reset while the deferred schema
         # rebuild is in flight (it renames the same dirs / uses the same DB).
         worker_running = (
             (self._worker is not None and self._worker.isRunning())
@@ -2230,7 +2227,7 @@ class MyLibraryTab(QWidget):
             )
             return
         # Worker idle — enable with reassuring bilingual tooltip.
-        # Phase 97.2 invariant: source files and Genizah corpus are preserved.
+        # Invariant: source files and Genizah corpus are preserved.
         self._btn_reset.setEnabled(True)
         en_tip = (
             "Reset deletes LOCAL/LAB index data only. "
@@ -2243,7 +2240,7 @@ class MyLibraryTab(QWidget):
         self._btn_reset.setToolTip(en_tip + " / " + he_tip)
 
     def _on_reset_clicked(self) -> None:
-        """Phase 97.2 R97.2-E — re-check guards then open two-step confirm dialog.
+        """Re-check guards then open two-step confirm dialog.
 
         The button SHOULD already be disabled when guards fail (see
         _update_reset_button_state) — this on-click check is defense-in-depth
@@ -2268,7 +2265,7 @@ class MyLibraryTab(QWidget):
         self._show_reset_confirm_dialog()
 
     def _show_reset_confirm_dialog(self) -> None:
-        """Phase 97.2 D-04 — two-step typed confirm.
+        """Two-step typed confirm.
 
         Reset button enabled only when QLineEdit text is 'RESET' (EN) or
         'אפס' (HE). Both accepted regardless of CURRENT_LANG so a HE-locale
@@ -2336,9 +2333,9 @@ class MyLibraryTab(QWidget):
             self._perform_reset()
 
     def _perform_reset(self) -> None:
-        """Phase 97.2 R97.2-E — invoke reset_my_library with progress dialog.
+        """Invoke reset_my_library with progress dialog.
 
-        Runs on UI thread per CONTEXT D-05 cost table (sub-second total: the
+        Runs on UI thread (sub-second total: the
         rename-aside is atomic at the FS level; reinit __init__ takes
         10-100ms; deferred-GC INSERT is <1ms). The slow rmtree fallback
         path only fires if pending_dir_cleanup INSERT fails — at that point
@@ -2359,7 +2356,7 @@ class MyLibraryTab(QWidget):
         try:
             engine = self._parent_window.engine if self._parent_window and hasattr(self._parent_window, "engine") else None
             if engine is None:
-                # Fall back to the search_engine property (Phase 97 R-01 path).
+                # Fall back to the search_engine property.
                 engine = self.search_engine
             close_cb = engine.close_local_searcher if engine is not None else (lambda: None)
             reload_cb = engine.reload_local_indexes if engine is not None else (lambda: None)
@@ -2371,7 +2368,7 @@ class MyLibraryTab(QWidget):
                 self._show_status_message(ok_msg)
             else:
                 QMessageBox.information(self, title, ok_msg)
-            # Phase 97.3 R97.3-A (D-12): cache cleared on full reset.
+            # Cache cleared on full reset.
             try:
                 self._invalidate_prior_status_cache()
             except Exception:
@@ -2416,27 +2413,27 @@ class MyLibraryTab(QWidget):
             self._update_reset_button_state()
 
     # ------------------------------------------------------------------
-    # HIGH-1 reload call sites
+    # Reload call sites
     # ------------------------------------------------------------------
 
     def _on_startup_recovery_completed(self) -> None:
-        """HIGH-1 call site 4: called after startup_recovery() completes.
+        """Called after startup_recovery() completes.
 
         Reloads LOCAL indexes so any recovered pending-deletes or pending-inserts
         are visible to the live SearchEngine session.
-        CR-02: also reloads LabEngine LOCAL LAB searcher (REQ-6).
-        WR-08: also triggers a LAB rebuild if the on-disk index is stale
+        Also reloads LabEngine LOCAL LAB searcher.
+        Also triggers a LAB rebuild if the on-disk index is stale
         (e.g. user changed LAB weights between sessions).
         """
         self._reload_all_local_indexes()
         self._maybe_rebuild_lab_if_stale()
 
     def _on_rebuild_lab_completed(self) -> None:
-        """HIGH-1 call site 3: called after rebuild_local_lab_index() finishes.
+        """Called after rebuild_local_lab_index() finishes.
 
         Reloads LOCAL indexes (includes the LAB side-index) so the live session
         uses the freshly-built LAB fingerprints for Composition/Parallels.
-        CR-02: also reloads LabEngine LOCAL LAB searcher (REQ-6).
+        Also reloads LabEngine LOCAL LAB searcher.
         """
         self._reload_all_local_indexes()
 
@@ -2445,10 +2442,10 @@ class MyLibraryTab(QWidget):
     # ------------------------------------------------------------------
 
     def _on_add_folder_clicked(self) -> None:
-        """Open folder picker; run single-folder ceiling check; add + scan (D-16 + D-26)."""
+        """Open folder picker; run single-folder ceiling check; add + scan."""
         if self._indexer is None:
             return
-        if self._schema_rebuild_in_progress():  # Codex HIGH #2 (re-review)
+        if self._schema_rebuild_in_progress():
             self._warn_schema_rebuild_busy()
             return
         path = QFileDialog.getExistingDirectory(
@@ -2457,7 +2454,7 @@ class MyLibraryTab(QWidget):
         if not path:
             return
 
-        # W8 — single-folder ceiling check for Add Folder
+        # Single-folder ceiling check for Add Folder
         if not self._check_ceiling_single_folder(path):
             return
 
@@ -2479,7 +2476,7 @@ class MyLibraryTab(QWidget):
             )
             return
 
-        # Phase 97.3 R97.3-A (D-12): new folder added — reload cache so the
+        # New folder added — reload cache so the
         # next folder selection reads correct prior_status.
         self._invalidate_prior_status_cache()
         self._refresh_folder_list_ui()
@@ -2487,10 +2484,10 @@ class MyLibraryTab(QWidget):
         self._start_worker(toast_on_complete=False)
 
     def _on_remove_folder_clicked(self) -> None:
-        """Synchronous delete (D-20); then reload indexes (HIGH-1 call site 2)."""
+        """Synchronous delete; then reload indexes."""
         if self._indexer is None:
             return
-        if self._schema_rebuild_in_progress():  # Codex HIGH #2 (re-review)
+        if self._schema_rebuild_in_progress():
             self._warn_schema_rebuild_busy()
             return
         items = self._folder_list.selectedItems()
@@ -2526,12 +2523,12 @@ class MyLibraryTab(QWidget):
             )
             return
 
-        # HIGH-1 review fix: deleted LOCAL docs must disappear from live search
+        # Deleted LOCAL docs must disappear from live search
         # immediately, not only after app restart.
-        # CR-02: also reload LabEngine LOCAL LAB searcher (REQ-6).
+        # Also reload LabEngine LOCAL LAB searcher.
         self._reload_all_local_indexes()
 
-        # Phase 97.3 R97.3-A (D-12): folder removed — drop its cache entry.
+        # Folder removed — drop its cache entry.
         self._invalidate_prior_status_cache()
         self._refresh_folder_list_ui()
         self._notify_library_changed()
@@ -2540,7 +2537,7 @@ class MyLibraryTab(QWidget):
         """Tell the window that My Library's contents may have changed (a
         scan finished, or a folder was removed). The window re-checks its
         letter-level index of My Library and says so if it is out of date;
-        it never rebuilds it by itself (owner, 2026-10-16). Never raises."""
+        it never rebuilds it by itself. Never raises."""
         hook = getattr(self._parent_window, '_on_my_library_changed', None)
         if not callable(hook):
             return
@@ -2550,7 +2547,7 @@ class MyLibraryTab(QWidget):
             logger.exception("MyLibraryTab: library-changed notice failed")
 
     def _on_refresh_clicked(self) -> None:
-        """Aggregate ceiling check (W8) then start worker (D-25).
+        """Aggregate ceiling check then start worker.
 
         Bug-3 fix: wrapped in try/except so Qt never silently swallows an
         exception from _check_ceiling_refresh_aggregate (e.g. SQLite or OS
@@ -2560,10 +2557,10 @@ class MyLibraryTab(QWidget):
         """
         if self._indexer is None:
             return
-        if self._schema_rebuild_in_progress():  # Codex HIGH #2
+        if self._schema_rebuild_in_progress():
             self._warn_schema_rebuild_busy()
             return
-        # W8 — AGGREGATE ceiling check for Refresh
+        # AGGREGATE ceiling check for Refresh
         try:
             if not self._check_ceiling_refresh_aggregate():
                 return
@@ -2583,13 +2580,13 @@ class MyLibraryTab(QWidget):
         any Refresh.
 
         Critical: does NOT run synchronously and does NOT touch
-        startup_recovery — Phase 101 D-04 rollback established that flipping
+        startup_recovery — an earlier design showed that flipping
         12K rows on the UI thread freezes app launch for hours. Here the
         re-extraction happens on the worker QThread.
         """
         if self._indexer is None:
             return
-        if self._schema_rebuild_in_progress():  # Codex HIGH #2
+        if self._schema_rebuild_in_progress():
             self._warn_schema_rebuild_busy()
             return
         try:
@@ -2628,13 +2625,13 @@ class MyLibraryTab(QWidget):
         self._start_worker(toast_on_complete=False, operation_kind='reindex_all')
 
     def _on_cancel_clicked(self) -> None:
-        """Phase 97 U-02 — 3-button Cancel modal: Discard / Keep partial / Resume indexing.
+        """3-button Cancel modal: Discard / Keep partial / Resume indexing.
 
-        Replaces the old cooperative-cancel-only approach (D-24) with a discard/keep
+        Replaces the old cooperative-cancel-only approach with a discard/keep
         choice backed by discard_run() / keep_run() so the user can cleanly remove
-        partial-run data (LD-7) or preserve it for future resume.
+        partial-run data or preserve it for future resume.
 
-        Phase 97.1: non-blocking cancel. The prior implementation called
+        Non-blocking cancel. The prior implementation called
         ``self._worker.wait(5000)`` on the UI thread, freezing the window for up
         to 5 s when the scan was mid-``os.walk`` of a 100K-file tree. Worse, it
         then called ``discard_run`` unconditionally — racing the Tantivy writer
@@ -2642,7 +2639,7 @@ class MyLibraryTab(QWidget):
         discard/keep to the worker's ``finished_signal``, so by the time we
         touch the writer the scan thread has exited.
         """
-        # Phase 97.3 R97.3-A (Codex Critique #3 HIGH fix) — context-aware cancel.
+        # Context-aware cancel.
         # Priority: scan worker > tree-population worker > nothing.
         scan_running = self._worker is not None and self._worker.isRunning()
         tree_worker = getattr(self._unified_tree, "_tree_worker", None)
@@ -2655,7 +2652,7 @@ class MyLibraryTab(QWidget):
             # Tree-population only — simple cancel, no scan Discard/Keep modal.
             try:
                 self._unified_tree._cancel_existing_tree_worker()
-                # Clear the tree so user sees the cancel took effect (D-05 invariant).
+                # Clear the tree so user sees the cancel took effect.
                 self._unified_tree.clear()
                 self._unified_tree._displayed_paths = set()
                 self._unified_tree._leaf_by_path = {}
@@ -2725,18 +2722,18 @@ class MyLibraryTab(QWidget):
 
         # Hook the worker's existing finished_signal — the deferred slot
         # closes the progress dialog and runs discard_run/keep_run on the UI
-        # thread AFTER the scan thread has exited (FIX-3 invariant: no
+        # thread AFTER the scan thread has exited (no
         # cross-thread Tantivy writer race).
         self._worker.finished_signal.connect(self._on_cancel_finished_drain)
         self._worker.error_signal.connect(self._on_cancel_finished_drain_error)
 
     def _on_cancel_finished_drain(self, _result: dict) -> None:
-        """Phase 97.1 — runs after worker.finished_signal post-cancel.
+        """Runs after worker.finished_signal post-cancel.
 
         Tantivy writer is only safe to touch from the UI thread once the scan
         thread has exited; this slot is the rendezvous point.
         """
-        # Phase 97.3 R97.3-E (D-21): reset progress bar range so a future
+        # Reset progress bar range so a future
         # scan starts clean (otherwise the next scan inherits busy state if
         # cancel fired during enumeration phase).
         try:
@@ -2758,8 +2755,7 @@ class MyLibraryTab(QWidget):
                     logger.warning(
                         "_on_cancel_finished_drain: %s_run failed: %s", action, exc
                     )
-        # Phase 97.3 R97.3-A (D-12, Codex Critique #3 MEDIUM site 6):
-        # cancel-drain also repopulates the tree via _refresh_folder_list_ui,
+        # Cancel-drain also repopulates the tree via _refresh_folder_list_ui,
         # so prior_status cache must be reloaded first or the tree shows
         # pre-cancel status (now-stale).
         self._invalidate_prior_status_cache()
@@ -2767,7 +2763,7 @@ class MyLibraryTab(QWidget):
             self._refresh_folder_list_ui()
         except Exception:
             pass
-        # Phase 97.2 R97.2-E — discard_run/keep_run flips scan_runs.status off
+        # discard_run/keep_run flips scan_runs.status off
         # 'running', so the Reset button can now potentially re-enable.
         self._update_reset_button_state()
 
@@ -2790,10 +2786,10 @@ class MyLibraryTab(QWidget):
     ) -> None:
         """Update progress bar from worker signal.
 
-        Phase 97.3 R97.3-E (D-21): first progress signal flips the bar
+        First progress signal flips the bar
         from busy (0,0) to determinate (0,100).
         """
-        # D-21: ensure determinate mode on first progress update.
+        # Ensure determinate mode on first progress update.
         if self._progress_bar.maximum() == 0:
             self._progress_bar.setRange(0, 100)
             # Clear the "Discovering files…" status now that real progress runs.
@@ -2809,7 +2805,7 @@ class MyLibraryTab(QWidget):
             self._progress_bar.setValue(0)
 
     def _on_worker_status_updated(self, text: str) -> None:
-        """Phase 97.3 R97.3-E (D-07): route worker phase text to status bar."""
+        """Route worker phase text to status bar."""
         try:
             if self._parent_window is not None and hasattr(self._parent_window, "statusBar"):
                 self._parent_window.statusBar().showMessage(text, 0)
@@ -2819,15 +2815,15 @@ class MyLibraryTab(QWidget):
     def _on_file_finished(
         self, filepath: str, status: str, pages: int, err: str
     ) -> None:
-        """Update Pages + Status columns in the unified tree (D-22 two-stage UX).
+        """Update Pages + Status columns in the unified tree (two-stage UX).
 
-        Phase 96 fix-7 (Codex P1.2): `filepath` is now a canonical filepath
+        `filepath` is now a canonical filepath
         (emitted by LocalIndexer._file_finished_cb via _canonical_filepath),
         NOT a bare basename.  update_file_status does an O(1) dict lookup so
         two files with the same basename in different folders are updated
         independently.
 
-        D-22: the worker emits the final status directly after _finish_file
+        The worker emits the final status directly after _finish_file
         returns, so each leaf is updated once (no two-stage transition needed
         at the UI level — the simplified model is unchanged).
         """
@@ -2835,13 +2831,13 @@ class MyLibraryTab(QWidget):
             self._unified_tree.update_file_status(filepath, pages, status, err)
 
     # ------------------------------------------------------------------
-    # W8 Ceiling checks — TWO entry points
+    # Ceiling checks — TWO entry points
     # ------------------------------------------------------------------
 
     def _check_ceiling_single_folder(self, folder_path: str) -> bool:
-        """W8: SINGLE-folder ceiling check for Add Folder (D-26 + D-41).
+        """SINGLE-folder ceiling check for Add Folder.
 
-        Phase 97 C-03: pre-scan walk runs in PrescanWorker QThread so the UI
+        Pre-scan walk runs in PrescanWorker QThread so the UI
         stays responsive during the os.walk on large trees.  A QProgressDialog
         with Cancel button is shown while the worker runs.
 
@@ -2851,7 +2847,7 @@ class MyLibraryTab(QWidget):
         if self._indexer is None:
             return True
 
-        # Phase 97 C-03: run prescan in a worker thread; block UI event loop
+        # Run prescan in a worker thread; block UI event loop
         # via QProgressDialog (not a raw thread join) so the Cancel button works.
         result_holder: list = []   # [file_count, total_bytes] or [] on cancel/error
         error_holder: list = []    # [error_str] on worker error
@@ -2909,10 +2905,10 @@ class MyLibraryTab(QWidget):
         return True
 
     def _check_ceiling_refresh_aggregate(self) -> bool:
-        """W8: MULTI-FOLDER aggregate ceiling check for Refresh (D-16 + D-26 + D-41).
+        """MULTI-FOLDER aggregate ceiling check for Refresh.
 
         Iterates all registered + available folders; thresholds apply to the
-        AGGREGATE sum per D-16 multi-folder support. Unavailable folders (D-40)
+        AGGREGATE sum (multi-folder support). Unavailable folders
         are excluded from the sum.
         Returns True if scan should proceed, False if user cancelled.
         """
@@ -2920,7 +2916,7 @@ class MyLibraryTab(QWidget):
             return True
         total_files, total_bytes = self._indexer.prescan_count_all()
         if total_files > _MAX_FILES_CEILING or total_bytes > _MAX_BYTES_CEILING:
-            # Phase 97 D-NEW-2 / LD-9: skip-set includes Phase 95 'unavailable' + new 'unreachable'/'timeout'.
+            # Skip-set includes 'unavailable' + 'unreachable'/'timeout'.
             folder_count = sum(
                 1
                 for f in self._indexer.list_folders()
@@ -2939,7 +2935,7 @@ class MyLibraryTab(QWidget):
     def _show_ceiling_confirm_dialog(
         self, file_count: int, total_bytes: int, title: str, body: str
     ) -> bool:
-        """Shared modal dialog for ceiling confirmation (D-26 + D-41).
+        """Shared modal dialog for ceiling confirmation.
 
         Returns True if user confirmed Yes, False if Cancel.
         """
@@ -2963,15 +2959,15 @@ class MyLibraryTab(QWidget):
         return mb.exec() == QMessageBox.StandardButton.Yes
 
     # ------------------------------------------------------------------
-    # Folder list UI (D-40)
+    # Folder list UI
     # ------------------------------------------------------------------
 
     def _refresh_folder_list_ui(self) -> None:
-        """Clear and repopulate the folder QListWidget from SQLite state (D-40).
+        """Clear and repopulate the folder QListWidget from SQLite state.
 
-        D-40: unavailable folders shown with warning colour (#f39c12) + tooltip.
+        Unavailable folders shown with warning colour (#f39c12) + tooltip.
 
-        Phase 96 fix-7 (Codex P1.1): auto-select is NO LONGER scheduled here.
+        Auto-select is NO LONGER scheduled here.
         It is deferred until notify_session_restored() is called by GenizahGUI
         at the end of _restore_session(), guaranteeing opt-outs are loaded
         before populate_for_folder reads them.  Earlier fix-1/fix-2 relied on
@@ -2985,7 +2981,7 @@ class MyLibraryTab(QWidget):
             current.data(Qt.ItemDataRole.UserRole)
             if current is not None else None
         )
-        # v7.16 BUG-5: setting checkState below fires itemChanged — suppress so
+        # Setting checkState below fires itemChanged — suppress so
         # the per-folder opt-out handler does not re-enter during a UI refresh.
         self._suppress_folder_check_signals = True
         try:
@@ -2996,11 +2992,11 @@ class MyLibraryTab(QWidget):
                 status = folder.get("status", "active")
                 item = QListWidgetItem(path)
                 item.setData(Qt.ItemDataRole.UserRole, path)
-                # v7.16 BUG-5: per-folder opt-out checkbox ([x] included / [ ] excluded).
+                # Per-folder opt-out checkbox ([x] included / [ ] excluded).
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(self._folder_optout_aggregate(path))
                 item.setToolTip(tr("Uncheck to exclude this whole folder from search"))
-                # Phase 97 D-NEW-2 / LD-9: skip-set includes Phase 95 'unavailable' + new 'unreachable'/'timeout'.
+                # Skip-set includes 'unavailable' + 'unreachable'/'timeout'.
                 if status in ("unavailable", "unreachable", "timeout"):
                     item.setForeground(QColor("#f39c12"))
                     item.setToolTip(
@@ -3023,11 +3019,11 @@ class MyLibraryTab(QWidget):
                 self._unified_tree.populate_for_folder(previous_path)
 
     def _invalidate_prior_status_cache(self) -> None:
-        """Phase 97.3 R97.3-A (D-12, D-19) — clear cache, then reload from DB.
+        """Clear cache, then reload from DB.
 
         MUST be called BEFORE _refresh_folder_list_ui in the worker
-        finish/error/reset/folder-add/folder-remove code paths. Codex
-        Critique #2 v7.14 blocker: late clearing leaves stale prior_status
+        finish/error/reset/folder-add/folder-remove code paths. Late
+        clearing leaves stale prior_status
         visible in the post-scan tree because _refresh_folder_list_ui calls
         populate_for_folder() which reads the cache.
         """
@@ -3056,7 +3052,7 @@ class MyLibraryTab(QWidget):
         """Called by GenizahGUI._restore_session() (in its finally block) when
         session state — including _local_file_optouts — has been loaded.
 
-        Phase 96 fix-7 (Codex P1.1): replacing the fragile 300ms QTimer
+        Replacing the fragile 300ms QTimer
         with an explicit post-restore callback.  Now _auto_select_first_folder
         is guaranteed to run AFTER opt-outs are populated, regardless of how
         long on_startup_finished takes.
@@ -3099,7 +3095,7 @@ class MyLibraryTab(QWidget):
         return f"{n} B"
 
     def _show_status_message(self, msg: str) -> None:
-        """Display a non-modal toast using the parent status bar (D-25)."""
+        """Display a non-modal toast using the parent status bar."""
         if self._parent_window is not None:
             sb = getattr(self._parent_window, "statusBar", None)
             if callable(sb):

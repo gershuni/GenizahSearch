@@ -1,5 +1,5 @@
 """Responsa searches with a text position, and line-break queries with flex spacing
-(Codex review of PR #432). A small real index: tests/responsa_fixture.py.
+A small real index: tests/responsa_fixture.py.
 """
 import pytest
 

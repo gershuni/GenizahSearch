@@ -60,7 +60,7 @@ def test_the_script_and_the_page_agree_on_the_open_button_and_its_event():
 def test_the_script_writes_the_position_where_the_page_cannot_wipe_it():
     """The page shows the popover with `.style('display: flex;')`, which
     replaces the popover's inline style: a position written there is lost and
-    the panel opens at the fallback corner (seen in the browser, 2026-11-04).
+    the panel opens at the fallback corner (seen in the browser).
     The script writes the custom properties on <html>; they inherit."""
     place = JS[JS.index("function place("):JS.index("function dispatch(")]
     assert "document.documentElement.style" in place
@@ -87,7 +87,7 @@ def test_the_switch_is_off_until_the_reader_turns_it_on(monkeypatch):
 
 
 def test_the_switch_is_new_until_the_reader_first_turns_it_on(monkeypatch):
-    """Owner, 2026-11-04 (the feature was too hidden): highlighted, its label saying so, until
+    """Highlighted, its label saying so, until
     the visitor first turns the dictionaries on; a visitor whose lookup is already on has used it."""
     store = {}
     monkeypatch.setattr(blau_panel, "safe_user_get", lambda key, default=None: store.get(key, default))
@@ -171,7 +171,7 @@ def test_every_new_panel_string_has_its_hebrew():
 
 
 def test_the_page_s_hint_names_no_one_dictionary():
-    """Owner, 2026-11-04: the panel is not Blau's alone, so the hint beside the switch
+    """The panel is not Blau's alone, so the hint beside the switch
     does not say Blau."""
     from shared.genizah_translations import TRANSLATIONS
 
@@ -205,9 +205,9 @@ def test_a_lookup_opens_on_the_reader_s_tab_while_it_has_an_answer():
     assert blau_panel.pick_tab(["lane"], both, "blau") == "lane", "a choice of a tab not shown is ignored"
 
 
-def test_the_disclaimer_is_the_owner_s_hebrew():
-    """Owner, 2026-11-04: a disclaimer on every panel, in these words ("mainly", not
-    "only": owner, 2026-11-05)."""
+def test_the_disclaimer_is_the_approved_hebrew():
+    """A disclaimer on every panel, in these words ("mainly", not
+    "only")."""
     from shared.genizah_translations import TRANSLATIONS
 
     assert TRANSLATIONS[blau_panel.DISCLAIMER] == (
@@ -216,7 +216,7 @@ def test_the_disclaimer_is_the_owner_s_hebrew():
 
 
 def test_the_digital_edition_credits_midrash_in_both_languages():
-    """Owner, 2026-11-04: the MiDRASH project is credited
+    """The MiDRASH project is credited
     on every panel, linked to the site's about page, which names the team."""
     from shared.genizah_translations import TRANSLATIONS
 
@@ -230,7 +230,7 @@ def test_the_digital_edition_credits_midrash_in_both_languages():
 def test_enter_in_a_box_that_works_in_the_page_does_not_start_the_top_bar():
     """The site's top bar starts on Enter in any text box and is hidden only by a
     page load or a 15-second fallback; the dictionary box and the /search query
-    work in the page, so it ran on after every query (owner, 2026-11-04)."""
+    work in the page, so it ran on after every query."""
     main = (REPO / "web" / "main.py").read_text(encoding="utf-8")
     enter = main[main.index("// 2. Trigger on Enter key"):main.index("// 3. KEY FIX")]
     assert "closest('[data-no-loading-bar]')) return;" in enter
@@ -244,7 +244,7 @@ def test_the_script_s_word_characters_match_the_normalizer_s_word():
     """The class the script widens a click over, run as a Python regex (same
     syntax): Hebrew letters, combining marks and the quote family are word
     characters; the Hebrew punctuation between the marks is not -- a maqaf ends
-    a word for `normalize_ja` too (Codex on #473)."""
+    a word for `normalize_ja` too."""
     source = re.search(r"var WORD_CHAR = /(\[.*?\])/;", JS).group(1)
     word_char = re.compile(source)
     for ch in "אבת" + "ָׇּׁ̇" + "'\"׳״‘’":
@@ -297,7 +297,7 @@ def test_render_lookup_draws_nothing_without_a_credit_line():
 
 
 def test_the_look_up_key_works_wherever_a_dictionary_is_served():
-    """Owner, 2026-11-05: D or M tapped arms the next click, Alt + a click, selected words and
+    """D or M tapped arms the next click, Alt + a click, selected words and
     the key, with the switch on or off. Held M + a touchpad failed: Windows ignores the
     touchpad while a letter key is held, so the key is tapped, not held."""
     browse = (REPO / "web" / "components" / "dictionary_lookup.py").read_text(encoding="utf-8")
@@ -313,15 +313,15 @@ def test_the_look_up_key_works_wherever_a_dictionary_is_served():
     assert ("event.code === 'KeyD' || event.code === 'KeyM' || event.key === 'd' || event.key === 'D' ||\n"
             "      event.key === 'm' || event.key === 'M' || event.key === 'מ'") in JS
     # A tap arms the next click; a key still down is held. Held or tapped is told by the key's
-    # own down and up, not by auto-repeat: a click can come before the first repeat (Codex, PR
-    # #484), so a click while it is down marks it held, and only a held key disarms on release.
+    # own down and up, not by auto-repeat: a click can come before the first repeat,
+    # so a click while it is down marks it held, and only a held key disarms on release.
     assert "down = true;\n    if (event.repeat) {" in JS
     assert "held = false;\n    if (lookUpSelection(pop, true)) { arm(false); return; }" in JS
     assert ("if (!isLookupKey(event) || !down) return;\n    down = false;\n"
             "    if (held) arm(false);") in JS
     assert "if (down) { down = false; arm(false); }" in JS          # blur: its keyup never comes
     assert "var repeated" not in JS and "repeated = " not in JS
-    # ...used up by a click on the panel's or the switch's own controls too (Codex, PR #484):
+    # ...used up by a click on the panel's or the switch's own controls too:
     # the disarm comes before their early returns.
     click = JS[JS.index("document.addEventListener('click'"):]
     disarm = click.index("if (armed) { if (down) held = true; else arm(false); }")
@@ -334,7 +334,7 @@ def test_the_look_up_key_works_wherever_a_dictionary_is_served():
     assert "return el.closest(PANE) || (viaKey ? el.closest(KEY_PANE) : null);" in JS
     assert "var pane = target ? paneOf(target, viaKey) : null;" in JS
     # Never while typing (the panel's own box takes a D), never with Ctrl/Alt/Cmd, never under
-    # an open dialog or menu (Codex, PR #484): all checked before the key arms.
+    # an open dialog or menu: all checked before the key arms.
     keydown = JS[JS.index("document.addEventListener('keydown'"):JS.index("document.addEventListener('keyup'")]
     for guard in ("if (event.ctrlKey || event.altKey || event.metaKey || !isLookupKey(event)) return;",
                   "if (inABox(event.target) || inABox(document.activeElement)) return;",
@@ -378,7 +378,7 @@ def test_words_dragged_over_with_the_switch_on_are_looked_up_together():
 
 
 def test_a_phone_gets_a_look_up_chip_for_selected_words():
-    """No key on a phone (owner, 2026-11-05): words selected there show a chip that looks them
+    """No key on a phone: words selected there show a chip that looks them
     up, the switch on or off, labelled in the page's language."""
     from shared.genizah_translations import TRANSLATIONS
 
@@ -390,7 +390,7 @@ def test_a_phone_gets_a_look_up_chip_for_selected_words():
     assert "chip.addEventListener('pointerdown', function (e) { e.preventDefault(); });" in JS
     assert "e.stopPropagation();\n        var p = document.querySelector(POPOVER);\n        if (p && chipPick) lookUp(p, chipPick, 'chip');" in JS
     assert TRANSLATIONS[blau_panel.CHIP_LABEL].strip()
-    # Not again for the words the open panel shows (it came back under the panel, 2026-11-05).
+    # Not again for the words the open panel shows (it came back under the panel).
     assert "if (!picked || (picked.text === chipDone && shown(pop))) { hideChip(); return; }" in JS
 
 
@@ -433,7 +433,7 @@ def test_the_box_and_the_stem_beside_it_make_one_query():
     assert f".{blau_panel.PANEL_CLASS} .panel-head .stem-select {{" in CSS
     assert "stems=BLAU_TAB in tabs or FRIEDMAN_TAB in tabs" in PANEL_SRC, "no stem field where only Lane is served"
     # The field's list is drawn outside the popover; a choice there closed the panel (seen in the
-    # browser, 2026-11-11). The script and the field name the list alike, and the script returns
+    # browser). The script and the field name the list alike, and the script returns
     # on it before its "click elsewhere" close.
     assert "popup-content-class={STEM_MENU_CLASS}" in PANEL_SRC
     assert f"var STEM_MENU = '{blau_panel.STEM_MENU_CLASS}';" in JS

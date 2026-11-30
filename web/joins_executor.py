@@ -4,7 +4,7 @@
 Wraps ``state.searcher.execute_search`` / ``state.searcher.get_browse_page`` /
 ``state.meta_mgr.get_meta_for_id`` / ``state.meta_mgr.get_library_for_id`` directly — NOT
 through any HTTP endpoint. Using the HTTP search endpoint would drop ``text_position`` /
-``corpus_scope`` and cap modes (Codex BLOCKER 1); the engine is wired directly instead.
+``corpus_scope`` and cap modes; the engine is wired directly instead.
 
 Mirrors the desktop ``_DesktopSearchExecutor`` (``desktop/join_workbench.py:1473-1538``) as a
 thin passthrough. The web variant reads ``state`` at call time (no ``__init__`` wiring) because
@@ -13,8 +13,7 @@ the time request handlers run.
 
 IMPORTANT: All ``execute_search`` calls MUST be made inside ``run.io_bound(...)`` by the async
 caller (e.g. ``web/pages/joins_lab.py``) and NEVER directly on the NiceGUI event loop. The
-``tests/test_joins_lab_off_loop.py`` CI test statically enforces this (SC#3 / MEDIUM-4 from
-117-REVIEWS.md).
+``tests/test_joins_lab_off_loop.py`` CI test statically enforces this.
 """
 
 from shared.joins_lab import SearchExecutor  # noqa: F401 — referenced in docstring/isinstance
@@ -23,9 +22,9 @@ from web.state import state
 
 
 class WebSearchExecutor:
-    """Concrete adapter satisfying the Phase-106 SearchExecutor Protocol for the web app.
+    """Concrete adapter satisfying the SearchExecutor Protocol for the web app.
 
-    Thin passthrough — no per-app normalizer (Phase-106 D-01).
+    Thin passthrough — no per-app normalizer.
 
     It reads ``state.searcher`` and ``state.meta_mgr`` at each call site so that callers
     do not need to construct or inject the searcher — they just instantiate
@@ -56,11 +55,11 @@ class WebSearchExecutor:
     ) -> list:
         """Forward to state.searcher.execute_search; return [] on any failure.
 
-        NOTE on cooperative cancellation (Plan 04): the adapter does NOT handle
+        NOTE on cooperative cancellation: the adapter does NOT handle
         InterruptedError specially.  ``SearchEngine.execute_search`` CATCHES it
         internally (``genizah_core.py:9000``), aborts the scan loop early (freeing
         the ``run.io_bound`` worker), and RETURNS the partial deduped results gathered
-        so far (``genizah_core.py:9005/:9071``).  Plan 04 relies on its stale-generation
+        so far.  The page relies on its stale-generation
         guard (``_should_apply_results``) to DISCARD those partial results — not on this
         adapter re-raising.  Keep the plain ``except Exception: return []``.
         """
@@ -100,8 +99,8 @@ class WebSearchExecutor:
         ``uid``, ``p_num``, ``full_header``, ``text``, ``total_pages``,
         ``current_idx``, ``internal_index``, ``sys_id``, ``volume_ie``).
 
-        HIGH-1: Do NOT enrich this result with provider-aware image data here.
-        AnchorViewer (Plan 06) uses a SEPARATE rich resolver
+        Do NOT enrich this result with provider-aware image data here.
+        AnchorViewer uses a SEPARATE rich resolver
         (``web.services.service.get_browse_page()``) for images.  This method
         stays narrow.
         """

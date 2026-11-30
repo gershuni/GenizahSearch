@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""The desktop shelf picker's round 5 (a reader sifting through the shelf, 2026-11-25): the details
+"""The desktop shelf picker (a reader sifting through the shelf): the details
 pane hidden or shown (the choice kept), its joins ticked or cleared all at once, its image's other
 pages behind previous / next, and the extra large thumbnails asked for sharper.
 
-The real dialog on the fixture tree; the profile, the language and the hooks are round 4's.
+The real dialog on the fixture tree; the profile, the language and the hooks are those of tests/test_shelf_picker_desktop_round4.py.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ pytestmark = pytest.mark.gui
 
 @pytest.fixture(autouse=True)
 def _isolated_profile(tmp_path, monkeypatch):
-    """Round 4's: the profile in scratch folders, the language pinned, the picker's hooks off."""
+    """The profile in scratch folders, the language pinned, the picker's hooks off."""
     for var in ("USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA"):
         folder = tmp_path / "profile" / var
         folder.mkdir(parents=True)
@@ -198,7 +198,7 @@ def test_previous_and_next_walk_the_manuscript_s_images_the_next_fetched_ahead(s
 
 def test_the_pane_opens_on_the_list_s_first_image_whatever_the_thumbnail_is(svc, monkeypatch):
     # Seen in the app (T-S C2.13): the thumbnail is the catalogue record's first image, here the list's
-    # second; counted as the first, "next" showed the same picture again. Then (owner, 2026-11-25) the pane
+    # second; counted as the first, "next" showed the same picture again. Then the pane
     # opened on "Image 2": it goes to the list's first, the thumbnail shown until that comes
     sid, fetched = SYS["as2"][0], []
 
@@ -378,7 +378,7 @@ def test_the_gallery_at_extra_large_asks_again_for_a_picture_it_has_at_400(svc, 
         _close(dialog)
 
 
-# -- the keyboard (owner, 2026-11-25) --------------------------------------------------------------------
+# -- the keyboard --------------------------------------------------------------------
 
 def _key(widget, key, mods=Qt.KeyboardModifier.NoModifier):
     from PyQt6.QtTest import QTest
@@ -659,7 +659,7 @@ def test_the_picture_turns_a_quarter_keeps_its_turn_across_pages_and_not_across_
 
 
 def test_a_picture_under_way_when_the_tiles_grow_is_asked_again_sharper(svc, monkeypatch):
-    # Codex on #129: a tile loading at 400 when the size went to extra large was left out of the new queue
+    # A tile loading at 400 when the size went to extra large was left out of the new queue
     # (under way already) and kept its 400 picture until the next scroll
     import threading
     asked, release = [], threading.Event()

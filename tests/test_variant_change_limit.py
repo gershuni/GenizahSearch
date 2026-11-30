@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """x1-x3 ("Num Changes") is the real per-word limit of single-letter changes.
 
-Owner ruling 2026-09-28 (option A): in every variant level x1, x2 and x3 each
+In every variant level x1, x2 and x3 each
 mean what they say, kept per level (defaults x1 Basic, x2 Extended and Maximum);
 the single value saved before levels had their own seeds Extended and Maximum
 only. Raising the limit never pushes out a spelling a smaller one finds (the
@@ -118,7 +118,7 @@ def test_an_upgraded_desktop_profile_keeps_todays_basic(tmp_path, monkeypatch):
     assert lab_settings.LabSettings().variant_max_changes_by_preset == {'basic': 2, 'extended': 3, 'maximum': 1}
 
 
-# --- One canonical spelling order per word (external review, 2026-10-06) ---------------
+# --- One canonical spelling order per word ---------------
 # get_variants(limit=L) is the first L of one list per (word, mode, pairs, change
 # settings), whatever was asked before; x1's list starts x2's and x2's starts x3's; the
 # order does not depend on PYTHONHASHSEED; and variants_overflowed says exactly when

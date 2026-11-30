@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-46 — static AST guard: no web/pages/*.py iterates LIBRARY_CODES
+"""Static AST guard: no web/pages/*.py iterates LIBRARY_CODES
 without filtering out 'LOCAL'.
 
 Mirrors tests/test_pgp_filter_cascade.py AST scanner pattern; scans every web
 page module instead of a single file.
 
-Rationale: genizah_core.LIBRARY_CODES gains the 'LOCAL' entry in Phase 95
-(D-13). Any web page that builds a library-filter dropdown from LIBRARY_CODES
+Rationale: genizah_core.LIBRARY_CODES gains the 'LOCAL' entry
+Any web page that builds a library-filter dropdown from LIBRARY_CODES
 without skipping code == 'LOCAL' would expose 'My Library' as a web filter
-option — violating D-30 and the web-only out-of-scope boundary from the SPEC.
+option — which the web app must not offer (My Library is desktop-only).
 
 This guard makes such a regression fail CI instantly.
 """
@@ -65,7 +65,7 @@ def _iter_function_defs(tree):
 
 
 def test_no_web_page_iterates_library_codes_without_local_guard():
-    """D-46: every web/pages/*.py function that iterates LIBRARY_CODES must
+    """Every web/pages/*.py function that iterates LIBRARY_CODES must
     also contain a guard filtering out code == 'LOCAL'.
 
     Fails CI if a new library-filter consumer is added without the guard,
@@ -92,7 +92,7 @@ def test_no_web_page_iterates_library_codes_without_local_guard():
                     )
                 )
     assert not offenders, (
-        "Phase 95 D-46 violation — web/pages/*.py functions iterate "
+        "Web/pages/*.py functions iterate "
         "LIBRARY_CODES without a 'LOCAL' guard:\n"
         + "\n".join(
             f"  {f}:{lineno} in {name}()"

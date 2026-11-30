@@ -1,4 +1,4 @@
-"""Variants match whole words, through the same paths as Exact (owner, 2026-10-01).
+"""Variants match whole words, through the same paths as Exact.
 
 Finding שלום inside ושלום is not wanted there; Responsa mode is for that kind of search.
 So Variants retrieve every form the verifier accepts as a WHOLE token (not only the
@@ -173,7 +173,7 @@ def test_a_variant_phrase_across_a_page_break_is_found(engine):
 
 @pytest.mark.parametrize("query, uid", [("abc def", "l1"), ("טוב2 יום", "g1")])
 def test_a_variant_phrase_with_a_latin_or_digit_word_across_a_page_break_is_found(engine, query, uid):
-    # Codex review (PR #375): the crossing pre-check looked for the forms among the
+    # The crossing pre-check looked for the forms among the
     # window's runs of Hebrew letters only, which `abc` or `טוב2` never is.
     rows = _rows(engine, query)
     assert uid in rows and rows[uid].get("cross_page")

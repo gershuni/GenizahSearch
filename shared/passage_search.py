@@ -161,13 +161,13 @@ def _admit_grams(idx: PassageIndex, codes: np.ndarray, first_pos: np.ndarray,
         order = np.lexsort((first_pos, codes, dfs, band))
         chosen_mask = np.zeros(len(codes), dtype=bool)
         spent_band = np.zeros(n_bands, dtype=np.int64)
-        # Round 1: each band spends its own reserved share.
+        # First pass: each band spends its own reserved share.
         for i in order:
             b = int(band[i])
             if spent_band[b] + dfs[i] <= share:
                 chosen_mask[i] = True
                 spent_band[b] += int(dfs[i])
-        # Round 2: deterministic borrowing -- the pooled leftover is spent
+        # Second pass: deterministic borrowing -- the pooled leftover is spent
         # across ALL not-yet-admitted grams in the same global order.
         leftover = policy.posting_budget - int(spent_band.sum())
         for i in order:
@@ -246,7 +246,7 @@ def _candidates(idx: PassageIndex, codes: np.ndarray, qpos: np.ndarray,
 
     keep = distinct >= policy.min_anchors
 
-    # Record restriction BEFORE either cap is spent (PR #324 round 5). The
+    # Record restriction BEFORE either cap is spent. The
     # searcher used to filter restrict_sys_ids on the HITS, after
     # candidate_cap and verify_cap had already been consumed globally -- so
     # a library/work/date-filtered search on a common text could lose its
@@ -408,7 +408,7 @@ def search_passage(idx: PassageIndex, query_text: str,
     can be lost to admission, the one loss no report flag shows -- and each
     gram's postings are filtered to the mask before clustering. The candidate
     and verify caps still apply, and say so when they fire. It cannot be
-    combined with `record_allowed` (docs/plans/COMPOSITION_CONDITIONS_PLAN.md).
+    combined with `record_allowed`.
 
     `checkpoint`, when given, is called as `checkpoint(done, total)` before
     each candidate is verified -- verification is where a long query spends

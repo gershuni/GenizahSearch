@@ -290,8 +290,7 @@ def _escape(text: str) -> str:
 # ---------------------------------------------------------------------------
 
 class ReadingDeskImagePane(QWidget):
-    """The desk's image side, in one frame for its three views (the owner's layout,
-    2026-11-22):
+    """The desk's image side, in one frame for its three views:
 
         [image controls     ] [view switcher]
         [                   ] [list         ]

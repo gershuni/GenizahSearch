@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Guards & exception-hygiene regressions for the 2026-06-23 audit (SEED-013).
+"""Guards & exception-hygiene regressions.
 
 Covers:
   #12  GenizahGUI._local_filter_state_index — unknown restored state -> 0
@@ -151,7 +151,7 @@ def test_lab_composition_search_dedup_swallows_now_log():
     lab_composition_search must log (formerly bare `pass`). There are two — the
     main composition path and the LOCAL-LAB branch sibling.
 
-    GUARD-03 retarget (Phase 125-03): lab_composition_search moved to
+    lab_composition_search lives in
     shared/lab_engine.py — scan that file instead of genizah_core.py.
     """
     lab_engine_path = ROOT / "shared" / "lab_engine.py"
@@ -173,7 +173,7 @@ def test_lab_composition_search_local_lab_scan_logs_exc_info():
     """#7: the broad LOCAL-LAB scan handler logs WITH exc_info (logging-only;
     return shape unchanged — no degraded flag added by decision).
 
-    GUARD-03 retarget (Phase 125-03): lab_composition_search moved to
+    lab_composition_search lives in
     shared/lab_engine.py — scan that file instead of genizah_core.py.
     """
     lab_engine_path = ROOT / "shared" / "lab_engine.py"

@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Phase 97.1 — discard_run/keep_run must NOT run before worker.finished_signal.
+"""discard_run/keep_run must NOT run before worker.finished_signal.
 
-Prior to Phase 97.1, _on_cancel_clicked called wait(5000) then
+_on_cancel_clicked used to call wait(5000) then
 discard_run unconditionally — racing the Tantivy writer between the UI
 thread and a still-running scan thread.
 
 This is an AST/source-level regression: rather than depend on a live PyQt
 event loop (which is slow + flaky in CI), we statically verify that the
-fix-2a flow holds — discard_run/keep_run no longer appears synchronously
+cancel flow holds — discard_run/keep_run no longer appears synchronously
 inside _on_cancel_clicked, only inside the deferred finished-signal slot.
 
-Debug session: phase 97 freeze (WinError 3).
+Debug session: the freeze (WinError 3).
 """
 import ast
 import pathlib
@@ -50,12 +50,12 @@ def test_on_cancel_clicked_does_not_call_discard_run_synchronously():
     calls = _calls_in(handler)
 
     assert "discard_run" not in calls, (
-        "_on_cancel_clicked still calls discard_run directly — FIX-2a regressed. "
+        "_on_cancel_clicked still calls discard_run directly — regressed. "
         "discard_run must only be called from the deferred finished_signal slot "
         "(_on_cancel_finished_drain)."
     )
     assert "keep_run" not in calls, (
-        "_on_cancel_clicked still calls keep_run directly — FIX-2a regressed."
+        "_on_cancel_clicked still calls keep_run directly — regressed."
     )
 
 
@@ -70,7 +70,7 @@ def test_on_cancel_clicked_does_not_block_with_wait():
     # wait() is the specific UI-thread blocker we removed; isRunning() / cancel()
     # are still allowed.
     assert "wait" not in calls, (
-        "_on_cancel_clicked still calls worker.wait() — FIX-2a regressed. "
+        "_on_cancel_clicked still calls worker.wait() — regressed. "
         "The cancel flow must be non-blocking; deferred via finished_signal."
     )
 

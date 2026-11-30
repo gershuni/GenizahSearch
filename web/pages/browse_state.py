@@ -2,7 +2,7 @@
 """
 Browse State Classes and Helpers
 
-Extracted from web/pages/browse.py (Phase 73, Plan 01).
+Extracted from web/pages/browse.py.
 Contains BrowseState class and module-level _crossref_cache dict.
 
 This module has ZERO UI (nicegui.ui) dependencies -- it only holds state
@@ -21,7 +21,7 @@ from web.services import BrowsePage, DocumentPage
 logger = logging.getLogger(__name__)
 
 
-# The image zoom (2026-11-03). PostHog's 30 days to 2026-11-03 held 50 rage
+# The image zoom. PostHog's 30 days to 2026-11-03 held 50 rage
 # clicks by 19 readers on /browse's + button: each click added a linear 0.25
 # and went through a server round-trip. Now every step is multiplicative and
 # the browser applies it at once (web/static/manuscript_viewer.js carries the
@@ -57,7 +57,7 @@ def zoom_percent(level: float) -> int:
     return int(round(clamp_zoom(level) * 100))
 
 
-# Free rotation (2026-11-18). The slider runs from -180 to 180 so a small
+# Free rotation. The slider runs from -180 to 180 so a small
 # tilt either way sits beside the middle, where the page is upright; the 90°
 # buttons land in the same range (`normalize_rotation`).
 ROTATION_MIN = -180
@@ -89,8 +89,8 @@ def page_has_reading_view(page) -> bool:
     """Whether the reading view offers its versions, Edit, Comment, Notes and Joins for ``page``.
 
     A page without an automatic transcription gets them too, its automatic text taken as empty, so an FGP or PGP
-    edition of the page shows by the usual default rule (owner, 2026-10-27). Not a synthetic catalogue-only record:
-    there is no page to read or correct (corrections for those stay deferred, Phase 85 SYNTH-06)."""
+    edition of the page shows by the usual default rule. Not a synthetic catalogue-only record:
+    there is no page to read or correct (corrections for those stay deferred)."""
     return page is not None and (bool(page.text) or not is_synthetic_sys_id(page.sys_id))
 
 
@@ -113,9 +113,9 @@ class BrowseState:
         # browser, so a rebuilt page (Prev/Next, the arrow keys) stays in it.
         self.image_fullscreen: bool = False
         self.highlight_terms: Optional[str] = None
-        # (sys_id, p_num) the `?highlight=` phrase arrived for. The SEED-033
+        # (sys_id, p_num) the `?highlight=` phrase arrived for. The
         # `must_contain` override applies on that folio only; None until the
-        # first folio claims it (Codex P2, 2026-09-02).
+        # first folio claims it.
         self.highlight_scope: Optional[tuple] = None
         # A scholarly transcription's hit (?version=&span=, web/pages/browse_editions.py):
         # {'version', 'span', 'scope', 'resolved', 'stale', 'mark', 'occurrence', 'notified'};
@@ -153,7 +153,7 @@ class BrowseState:
         self.pgp_metadata: Optional[Dict[str, Any]] = None
         # Multi-source data (all editions and translations for this document)
         self.all_sources: Optional[List[Dict[str, Any]]] = None
-        # SEED-030: whole-manuscript HTR text for the FGP default-coverage check
+        # Whole-manuscript HTR text for the FGP default-coverage check
         # (populated only when a whole-document FGP edition is present).
         self.fgp_full_htr_text: Optional[str] = None
         # Joined fragments view mode
@@ -191,7 +191,7 @@ _crossref_cache: Dict[str, dict] = {}
 
 
 # ---------------------------------------------------------------------------
-# Phase 74: Browse snapshot helpers (D-07)
+# Browse snapshot helpers
 # ---------------------------------------------------------------------------
 
 _BROWSE_SNAPSHOT_VERSION = 1
@@ -202,9 +202,9 @@ def restore_browse_snapshot(state: 'BrowseState') -> tuple:
 
     Returns a tuple (saved_position, saved_reading_desk). The bootstrap caller
     feeds BOTH directly into resolve_browse_bootstrap() - this avoids a second
-    app.storage.user.get() in the bootstrap block (review-revision: Gemini #15).
+    app.storage.user.get() in the bootstrap block.
 
-    IMPORTANT - partial restore only (review-revision: Codex MEDIUM #5):
+    IMPORTANT - partial restore only:
     This helper does NOT replace the live `_restore_reading_desk_state()`
     function in browse.py. The saved `reading_desk_state` only stores
     minimal `{sys_id, shelfmark}` per entry; rebuilding fully-populated
@@ -216,13 +216,13 @@ def restore_browse_snapshot(state: 'BrowseState') -> tuple:
       (c) be the single-read-path so bootstrap does not double-read storage
     Caller then decides whether to invoke _restore_reading_desk_state().
 
-    Silently discards snapshot if version stamp is missing or stale (D-04).
-    Volume_ie validation is left to the caller (Pitfall 5) - it requires
+    Silently discards snapshot if version stamp is missing or stale.
+    Volume_ie validation is left to the caller - it requires
     querying get_volumes_for_sys_id() which is not in this module's deps.
 
-    NOTE (tab stomping limitation - Codex #14): version stamp prevents
+    NOTE (tab stomping limitation): version stamp prevents
     cross-VERSION corruption, not same-version Tab-B-overwrites-Tab-A.
-    True per-tab isolation is deferred (Codex W3 - future phase).
+    True per-tab isolation is not provided.
     """
     # NiceGUI raises AssertionError "user storage for {uuid} should be created
     # before accessing it" when the session was pruned mid-flight (10s
@@ -230,18 +230,18 @@ def restore_browse_snapshot(state: 'BrowseState') -> tuple:
     # safe_user_get helper centralizes that guard — it returns the default
     # value on AssertionError instead of bubbling a 500 to the user.
     #
-    # Phase 87 Plan 05 migration (M2): browse_position and reading_desk_state
+    # browse_position and reading_desk_state
     # are read INDEPENDENTLY via separate safe_user_get calls — one being
-    # absent must NOT short-circuit the other. M3 audit: all 4 raw access
+    # absent must NOT short-circuit the other. All 4 raw access
     # sites in this function had Class A try/except wrappers (caught only
     # storage prune AssertionError with default-fallback bodies); all 4
     # collapsed cleanly into safe_user_get / safe_user_set.
     stored_version = safe_user_get('browse_snapshot_schema_version', 0)
     if stored_version == 0:
-        # Pre-Phase-74 snapshots have no version stamp. Adopt the legacy payload
+        # Older snapshots have no version stamp. Adopt the legacy payload
         # once by stamping to the current version; otherwise returning users
         # would have their reading_desk_state / browse_position silently wiped
-        # on the first post-upgrade load (Codex review 74-CODEX-REVIEW2.md #1).
+        # on the first post-upgrade load.
         safe_user_set('browse_snapshot_schema_version', _BROWSE_SNAPSHOT_VERSION)
     elif stored_version != _BROWSE_SNAPSHOT_VERSION:
         clear_browse_snapshot()
@@ -275,12 +275,12 @@ def desk_data(state: 'BrowseState') -> dict:
     }
 
 
-# The desk left for one of its fragments (owner, 2026-11-23: a click on a shelfmark in the Reading Desk
+# The desk left for one of its fragments (a click on a shelfmark in the Reading Desk
 # opened it in Browse, and the desk was gone). Kept apart from ``reading_desk_state``, the desk on screen,
 # which every page drawn outside the desk drops; while it is kept, Browse offers "Back to the Reading Desk".
 # A desk opened or brought back takes its place (``forget_desk_to_return``). On the page (``state.desk_left``)
 # always; for the next visit too only while the reader keeps their state between sessions, as the desk
-# itself (``session_persistence_enabled``; Codex #109).
+# itself (``session_persistence_enabled``).
 DESK_LEFT_KEY = 'reading_desk_left'
 
 
@@ -324,7 +324,6 @@ def persist_browse_snapshot(state: 'BrowseState', page=None) -> None:
         page:  BrowsePage object (for shelfmark / p_num extraction). Optional:
                if None, only reading-desk half is persisted.
     """
-    # Phase 87 Plan 05 (M3 Fix 4 — Codex MEDIUM M3 residual):
     # The OUTER wrapper around session_persistence_enabled is Class A
     # (storage-only gate); collapses to safe_user_get which absorbs
     # AssertionError internally. The INNER wrapper around the multi-key
@@ -368,7 +367,7 @@ def clear_browse_snapshot(keep_position: bool = False) -> None:
             stale-desk clear on explicit ?sys_id= navigation). Default False
             preserves pre-refactor behavior for stale-version resets, which
             wipe everything including the stamp so a fresh session starts
-            clean (Codex review 74-CODEX-REVIEW2.md #2).
+            clean.
     """
     keys = ['reading_desk_state']
     if not keep_position:

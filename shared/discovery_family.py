@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""fam-v1 — the versioned five-way family assignment (schema Amendment
-2026-08-12 (S); CD schema batch).
+"""fam-v1 — the versioned five-way family assignment.
 
 ONE canonical recipe, deliberately shared by the lock emitter
 (``scripts/emit_population_lock.py``) and the release verifier's retention
@@ -16,10 +15,10 @@ Design constraints, in force:
   own meta (``population_lock_daf_overrides``) — never the locus tables, which
   are legitimately EMPTY between the schema batch and the D-track import. A
   family label that shifted with locus availability would turn the 22-work
-  skip fix into a phantom retention breach (Codex pre-flight finding 8).
+  skip fix into a phantom retention breach.
 - **The base rule is the A0c-frozen derivation** (``a0c_sample.py::family``),
   under which the sample was drawn and graded. Changing it re-labels graded
-  rows; that is a fam-v2, a new lock, and an A0b conversation — never an edit
+  rows; that is a fam-v2, a new lock, and a fresh decision — never an edit
   here.
 - **The daf stratum is measured, not derivable from genre.** The preflight's
   "daf (other)" family (1,026 main-pool rows) is exactly the works whose base

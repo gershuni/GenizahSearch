@@ -203,7 +203,7 @@ def compose_puzzle_export(fragments: List[PuzzleFragment],
     # Global resolution multiplier: scales canvas coords to export coords
     global_scale = export_size / float(CANVAS_IMAGE_WIDTH)
 
-    # Phase 1: Transform each fragment and compute placement coordinates
+    # Step 1: Transform each fragment and compute placement coordinates
     placed = []  # list of (paste_x, paste_y, rotated_img)
 
     total = len(fragments)
@@ -300,7 +300,7 @@ def compose_puzzle_export(fragments: List[PuzzleFragment],
     if not placed:
         return None
 
-    # Phase 2: Compute bounding box
+    # Step 2: Compute bounding box
     min_x = min(p[0] for p in placed)
     min_y = min(p[1] for p in placed)
     max_x = max(p[0] + p[2].width for p in placed)
@@ -314,13 +314,13 @@ def compose_puzzle_export(fragments: List[PuzzleFragment],
 
     canvas = Image.new('RGBA', (canvas_w, canvas_h), (0, 0, 0, 0))
 
-    # Phase 3: Paste fragments using alpha composite
+    # Step 3: Paste fragments using alpha composite
     for paste_x, paste_y, img in placed:
         x = int(round(paste_x - min_x))
         y = int(round(paste_y - min_y))
         canvas.alpha_composite(img, dest=(x, y))
 
-    # Phase 4: Auto-crop to content + margin
+    # Step 4: Auto-crop to content + margin
     bbox = canvas.getbbox()
     if bbox is None:
         return canvas

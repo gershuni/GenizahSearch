@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The plain record page spends the manuscript-details counters (owner decision D3).
+"""The plain record page spends the manuscript-details counters.
 
 One owner holds the 30-a-minute limiter and the daily budget (web/manuscript_limits.py);
 the details route and the record page are both handed them, so neither is a second door

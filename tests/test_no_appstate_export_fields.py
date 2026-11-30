@@ -1,15 +1,15 @@
-"""Phase 88 D-06 -- runtime attribute-absence regression test.
+"""Runtime attribute-absence regression test.
 
 Asserts the 10 per-user export-state fields deleted from web/state.py:AppState
-in Phase 88 cannot be accessed directly on an AppState instance.
+cannot be accessed directly on an AppState instance.
 
 This is the RUNTIME guard. The companion STATIC guard
 (tests/test_no_deleted_state_references.py) catches `state.last_results = ...`
 re-introductions at AST-scan time even when the dynamic attr would not yet
 have been read.
 
-Both tests are intentionally in Phase 88 -- they do not belong in Phase 92
-SWEEP-01 because SWEEP-01 audits raw `app.storage.user.get/pop/[]` access,
+Both tests are intentionally separate from the raw-storage audit, which audits raw
+`app.storage.user.get/pop/[]` access,
 which is a different class of regression.
 """
 import pytest
@@ -34,7 +34,7 @@ DELETED_FIELDS = [
 @pytest.mark.parametrize('field', DELETED_FIELDS)
 def test_appstate_does_not_have_deleted_field(field):
     """Direct attribute access on AppState() raises AttributeError for each
-    Phase-88-deleted per-user mirror field.
+    deleted per-user mirror field.
 
     The AppState class is a __new__-based singleton, so AppState() returns
     the cached instance. We test hasattr (not isinstance / getattr-with-default
@@ -49,16 +49,16 @@ def test_appstate_does_not_have_deleted_field(field):
     """
     instance = AppState()
     assert not hasattr(instance, field), (
-        f"AppState.{field} still exists. Phase 88 STATE-01 deleted this field; "
+        f"AppState.{field} still exists. This field was deleted; "
         f"it must not be re-added directly or dynamically. "
-        f"See phase 88 decision D-06."
+        f"It was removed deliberately."
     )
 
 
 def test_appstate_still_has_non_deleted_fields():
-    """Sanity check: surviving fields (Phase 88 left untouched) are still present.
+    """Sanity check: surviving fields (left untouched) are still present.
 
-    Confirms Task 1's deletion was surgical -- did not accidentally remove
+    Confirms the deletion was surgical -- did not accidentally remove
     non-export-state attributes.
     """
     instance = AppState()
@@ -68,6 +68,6 @@ def test_appstate_still_has_non_deleted_fields():
     ]
     for attr in survivors:
         assert hasattr(instance, attr), (
-            f"AppState.{attr} should still exist after Phase 88 deletion. "
-            f"Task 1 was supposed to be surgical."
+            f"AppState.{attr} should still exist after the deletion. "
+            f"The deletion was supposed to be surgical."
         )

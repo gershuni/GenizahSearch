@@ -1,4 +1,4 @@
-"""Phase 118 UAT follow-ups:
+"""Joins Lab behaviours:
   - Enter in a word box runs the search (parity with the Run Search button);
   - the collapsed bar shows the ACTUAL composed responsa query string(s), anchor
     side first then the other side after ' || ', each quoted.

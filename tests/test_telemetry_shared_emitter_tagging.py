@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""INFRA-F2 (Codex 2026-06-15 #2) — shared-queue events in the desktop process are tagged.
+"""Shared-queue events in the desktop process are tagged.
 
 `shared/nli_circuit_breaker.py` emits `nli_breaker_opened/closed` via
 `shared.posthog_server.enqueue_event`, bypassing `desktop/telemetry._emit`. While desktop
@@ -47,7 +47,7 @@ def test_hook_adds_platform_and_person_profile():
 
 
 def test_hook_is_fill_when_absent():
-    """An explicit value from desktop's own _emit path always wins (Phase 114 IDENT safe)."""
+    """An explicit value from desktop's own _emit path always wins."""
     out = tel._desktop_default_props_hook({
         'event': 'desktop_session_start',
         'distinct_id': 'd',

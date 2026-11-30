@@ -103,7 +103,7 @@ class PassagePolicy:
     # make (see `record_floor`). 0 = no floor, every historical policy. Unlike
     # min_span, which each verified WINDOW must clear and which the margin
     # makes nearly inert at 40, this is applied to the merged result, after
-    # verification. The 'long' passage-length profile sets it (2026-11-11).
+    # verification. The 'long' passage-length profile sets it.
     min_record_letters: int = 0
     schema_version: int = POLICY_SCHEMA_VERSION
 
@@ -140,13 +140,13 @@ class PassagePolicy:
         that actually behaves differently necessarily gets a new id.
         """
         d = asdict(self)
-        # verify_margin joined the schema on 2026-08-24; at its historical
+        # verify_margin: at its historical
         # value (30)
         # the query behaves exactly as before, so it enters the
         # hash only when moved off that value.
         if self.verify_margin == 30:
             del d['verify_margin']
-        # min_record_letters joined on 2026-11-11, same rule: at 0 the
+        # min_record_letters, same rule: at 0 the
         # query behaves exactly as before.
         if self.min_record_letters == 0:
             del d['min_record_letters']
@@ -206,10 +206,10 @@ FLAT_25_NOISY = PassagePolicy(name='flat-25-noisy', min_span=25,
 # noise) is measured by the delta grading deck, not assumed.
 WIDE_40 = PassagePolicy(name='wide-40', density_scale=1.3)
 
-# wider-40: density_scale 1.6, the operating point the owner's 2026-08-22
-# ruling opened up (a researcher is glad to receive 50 or even three hundred
+# wider-40: density_scale 1.6, an operating point that accepts
+# a longer list (a researcher is glad to receive 50 or even three hundred
 # fragments if one of them fits in the end). 1.3 had been
-# chosen at a knee defined by BURDEN doubling -- a cost that ruling removes.
+# chosen at a knee defined by BURDEN doubling -- a cost this choice removes.
 # Re-measured on 300 FGP tune queries: recall@200 0.820 -> 0.893, median
 # manuscripts 3 -> 8, latency still sub-second. Not pushed further because
 # recall@50 PEAKS at 1.8 and falls at 2.0 -- past that the target is buried by
@@ -217,11 +217,11 @@ WIDE_40 = PassagePolicy(name='wide-40', density_scale=1.3)
 # Its added results are NOT yet graded; that is what deck_delta_wider_v1 asks.
 WIDER_40 = PassagePolicy(name='wider-40', density_scale=1.6)
 
-# widest-40: density_scale 1.8, the web GUI's operating point (owner ruling,
-# 2026-08-23). Chosen on two live GUI case studies scored against the owner's
-# OWN row-by-row grading, both at PRODUCTION caps (verify_cap 3,000):
+# widest-40: density_scale 1.8, the web GUI's operating point. Chosen on two live
+# GUI case studies scored against manual row-by-row grading, both at PRODUCTION
+# caps (verify_cap 3,000):
 #
-#   Yom Shabbaton (28 owner-verified manuscripts, union of two incumbent
+#   Yom Shabbaton (28 verified manuscripts, union of two incumbent
 #   modes):  1.0 -> 13/28,  1.3 -> 18/28,  1.6 -> 24/28,  1.8 -> 26/28
 #   (one behind chunk-4's 27/28, at ~74% worst-case precision vs its 49%,
 #   in 0.6s vs minutes), plus 9 same-series candidates the incumbent never
@@ -234,11 +234,11 @@ WIDER_40 = PassagePolicy(name='wider-40', density_scale=1.6)
 # buried by its own noise. Not the library default: DEFAULT_POLICY stays
 # standard-40 so eval tooling keeps choosing explicitly; the web surface
 # opts in at web/passage_assets.py::get_passage_searcher. A user-facing
-# control for this knob is planned (Phase 146A).
+# control for this knob is planned.
 WIDEST_40 = PassagePolicy(name='widest-40', density_scale=1.8)
 
 # max-40: density_scale 2.0, the validation ceiling -- offered in the GUI as
-# "Maximal" at the owner's request (2026-08-23, the Birkat Hamazon session),
+# "Maximal" on request (the Birkat Hamazon session),
 # with the measured caveats attached rather than hidden: 2.0 is PAST the
 # recall@50 peak (ordering starts burying the target in its own noise:
 # 0.857 -> 0.853 on the corpus sweep, 265 manuscripts returned for 26
@@ -246,7 +246,7 @@ WIDEST_40 = PassagePolicy(name='widest-40', density_scale=1.8)
 # the request it changes nothing VISIBLE -- BH at 1.8 already found 497
 # manuscripts of which the 200-group display cap showed 198; 2.0 finds 586
 # and still shows 200. The real unlock for many-witness texts is paging
-# (Phase 146A). This step exists for narrow-ish queries where the tail
+# (planned). This step exists for narrow-ish queries where the tail
 # fits, and becomes fully useful the day paging lands.
 MAX_40 = PassagePolicy(name='max-40', density_scale=2.0)
 
@@ -277,7 +277,7 @@ MAX_40 = PassagePolicy(name='max-40', density_scale=2.0)
 # Score gives no cutoff inside the added rows: the five positives scored
 # 35/35/39/58/255 against noise spanning 31-55. The added tail needs eyes.
 #
-# 'long' (2026-11-11) goes the other way: the normal pair, plus a floor on
+# 'long' goes the other way: the normal pair, plus a floor on
 # each RECORD's matched letters, min(120, half the query) -- for wide searches
 # whose list has grown past reading (a user's request: "only long passages",
 # for "Very wide" and "Maximal"). It cannot be a raised min_span: min_span is
@@ -285,12 +285,12 @@ MAX_40 = PassagePolicy(name='max-40', density_scale=2.0)
 # reject the windows of a long match that verification happened to split.
 # Measured on the production index (702,466 records):
 #
-#   398 FGP queries (the owner-graded decks' queries; each query's own
-#   manuscript is a known true match, 152 rows carry an owner grade):
-#     widest-40      rows -45%, own manuscript lost 1/369, owner-good 7/151
-#     max-40         rows -49%, own manuscript lost 1/375, owner-good 8/152
-#     max-40+deep    rows -45%, own manuscript lost 1/375, owner-good 6/153
-#   A flat 150 lost 9% of own manuscripts and ~30% of owner-good rows; a flat
+#   398 FGP queries (the graded decks' queries; each query's own
+#   manuscript is a known true match, 152 rows carry a grade):
+#     widest-40      rows -45%, own manuscript lost 1/369, graded-good 7/151
+#     max-40         rows -49%, own manuscript lost 1/375, graded-good 8/152
+#     max-40+deep    rows -45%, own manuscript lost 1/375, graded-good 6/153
+#   A flat 150 lost 9% of own manuscripts and ~30% of graded-good rows; a flat
 #   120 lost them on queries under 300 letters -- hence the half-query cap.
 #   The removed rows are ungraded: "almost no known match lost", not "all
 #   noise removed".

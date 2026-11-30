@@ -1,6 +1,6 @@
 """The batched composition-tree loader must survive the tree being cleared.
 
-Owner UAT 2026-09-03, four identical tracebacks in one session:
+Four identical tracebacks in one session:
 
     File "genizah_app.py", line 26756, in _process_tree_batch
       self._add_manuscript_node(self._batch_parent, self._batch_queue[i])

@@ -1,4 +1,4 @@
-"""ColumnChooser: the results header's show/hide-columns menu (2026-09-24)."""
+"""ColumnChooser: the results header's show/hide-columns menu."""
 
 import os
 
@@ -100,7 +100,7 @@ def test_all_columns_fit_without_sideways_scrolling(rtl):
 def test_a_narrow_view_shrinks_the_other_columns_before_hiding_anything():
     t, f = _fit_table(450)
     assert _used(t) <= t.viewport().width()
-    # Fitting inside the view wins over the soft floors (Codex, #362); Qt's own
+    # Fitting inside the view wins over the soft floors; Qt's own
     # minimum section size is the hard one.
     floor = t.horizontalHeader().minimumSectionSize()
     assert all(t.columnWidth(c) >= floor for c in range(6))
@@ -180,7 +180,7 @@ def test_dragging_a_column_in_the_real_header_moves_the_edge_the_reader_drags(rt
 
 
 def test_even_the_floors_never_push_past_the_view():
-    """Codex, #362: 13 Search columns in an 800 px window -- the fixed columns,
+    """13 Search columns in an 800 px window -- the fixed columns,
     the 48 px floors and the 160 px snippet floor alone exceed the viewport, and
     the fitter used to hand out that width anyway, bringing the scrollbar back."""
     t = QTableWidget(5, 13)

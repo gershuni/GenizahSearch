@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Reusable PyQt6 widget subclasses (extracted from genizah_app.py, Phase 126 D1).
+"""Reusable PyQt6 widget subclasses (extracted from genizah_app.py).
 
 Provides four top-level widget subclasses moved verbatim out of the
 28K-line ``genizah_app.py`` god file:
@@ -8,15 +8,15 @@ Provides four top-level widget subclasses moved verbatim out of the
   - CheckBoxHeader(QHeaderView) — header with a master checkbox + filter/star glyphs
   - MatchCentredSnippet(QWidget) — a one-line RTL snippet cell, the *...* marks centred
   - ContextSnippet(MatchCentredSnippet) — the Composition tab's Context / MS Context cells
-    (replaced HiddenScrollArea, a QScrollArea, on 2026-10-23)
+    (replaced HiddenScrollArea, a QScrollArea)
   - ListsTreeWidget(QTreeWidget) — drag-reorderable lists sidebar tree
 
 ZERO behavior change vs. the originals. ``genizah_app.py`` re-exports these
-via a plain re-export import (MOVE-and-shim, mirroring genizah_core 122-125; the
-Phase-126 D1 ``# noqa: F401`` marker was retired in Phase 127 — the classes are
+via a plain re-export import (MOVE-and-shim, mirroring genizah_core; the
+``# noqa: F401`` marker is not needed — the classes are
 used internally so the import is no longer a bare re-export).
 
-GUARD-01: NO module-level ``import genizah_app`` — shared symbols come from the
+NO module-level ``import genizah_app`` — shared symbols come from the
 ``genizah_core`` facade only.
 """
 from __future__ import annotations
@@ -368,7 +368,7 @@ class MatchCentredSnippet(QWidget):
     match -- cut 60 characters from either side, so in the middle of the
     string -- only when the whole string was under twice the cell's width. In
     the app's font it seldom was: the match sat at the cell's right edge, cut,
-    or past it (owner, 2026-10-23).
+    or past it.
 
     The label is laid out at its natural width inside this clipping widget and
     slid so that the marked words (``*...*`` in the snippet, *mark_colour* in
@@ -483,7 +483,7 @@ class MatchCentredSnippet(QWidget):
             centred = round(w / 2 - centre)
             x = max(w - text_w, min(0, centred + self._slid))
             # Keep the slide at what is shown: wheeling on past an end must
-            # not bank turns the other way has to pay off first (Codex, PR #445).
+            # not bank turns the other way has to pay off first.
             self._slid = x - centred
         self._label.setGeometry(x, 0, text_w, area.height())
 
@@ -497,7 +497,7 @@ class ContextSnippet(MatchCentredSnippet):
     on the chunk the Context cell shows (*anchor_text*) when it is marked
     there.
 
-    Until 2026-10-23 this was HiddenScrollArea, a QScrollArea whose scrollbar
+    It replaces HiddenScrollArea, a QScrollArea whose scrollbar
     was set from the mark's share of the text's CHARACTERS, so the match stood
     near the middle only as the letters' widths allowed, and after a 10 ms
     timer per cell and per column resize. The mark is now centred by

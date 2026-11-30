@@ -1,28 +1,27 @@
-"""Phase 85 reusable test fixtures.
+"""Reusable test fixtures.
 
-Imported by tests in Plans 01-05. Adding a case here propagates verification
-to every plan's test suite.
+Imported by the synthetic-id tests. Adding a case here propagates verification
+to every suite that uses it.
 
 ILLUSTRATIVE ONLY: the inventory_id values below are TEMPLATES for testing
 the helper round-trip + format. They are NOT live data and MUST NOT be
 treated as authoritative InventoryIds for downstream code (libraries.csv
 generation, fjms_enrichment.db UNION). The real data sourcing happens at
-regen time in scripts/generate_synthetic_rows.py per 85-02-PLAN.md.
+regen time in scripts/generate_synthetic_rows.py.
 """
 from __future__ import annotations
 
-# Tier coverage per D-03: (1) CUDL+FJMS, (2) CUDL-only no-FJMS, (3) FJMS-only no-CUDL.
+# Tier coverage: (1) CUDL+FJMS, (2) CUDL-only no-FJMS, (3) FJMS-only no-CUDL.
 # inventory_id values are illustrative; actual InventoryIds come from FIST.db at
 # regen time. The fixture's job is helper correctness, not data correctness.
-# NOTE (plan-deviation, Rule 1 - Bug): The plan's must_haves listed
+# NOTE: an earlier draft listed
 # `(123456, "990001234560000000")` and `(329960, "990003299600000000")` as
 # encode pairs, but those sys_ids encode 1234560 and 3299600 respectively
 # under the locked `99 + InventoryId.zfill(10) + 000000` format (the
 # decode slice [2:12] of "990001234560000000" is "0001234560" = 1234560).
-# The plan's roundtrip invariant (decode(encode(n)) == n) is the
+# The roundtrip invariant (decode(encode(n)) == n) is the
 # load-bearing contract; the illustrative pair values were typos. We fix
-# the pairs to be internally consistent with zfill semantics. Documented
-# in 85-01-SUMMARY.md "Deviations from Plan".
+# the pairs to be internally consistent with zfill semantics.
 SYNTHETIC_GOLDEN_CASES = [
     # (inventory_id, synthetic_sys_id, tier, notes)
     (
@@ -38,9 +37,9 @@ SYNTHETIC_GOLDEN_CASES = [
         "edge-max-inv-id",
         "maximum 10-digit InventoryId",
     ),
-    # ILLUSTRATIVE ONLY — see 85-02-PLAN.md for real data sourcing.
+    # ILLUSTRATIVE ONLY.
     # The number 329960 is a placeholder loosely inspired by "T-S NS 329.96" but is
-    # NOT the real InventoryId for that shelfmark (Plan 02 resolves the real one
+    # NOT the real InventoryId for that shelfmark (the regen script resolves the real one
     # from FIST.db at regen time). Do not use this in production code.
     (
         329960,
@@ -51,7 +50,7 @@ SYNTHETIC_GOLDEN_CASES = [
 ]
 
 # Real Alma sys_ids from the codebase that MUST classify as NOT synthetic.
-# Source: search_serializer.py comment + STATE.md investigation summary.
+# Source: search_serializer.py comment.
 REAL_ALMA_NEGATIVE_CASES = [
     # (sys_id, library_code, notes)
     (
@@ -68,7 +67,7 @@ REAL_ALMA_NEGATIVE_CASES = [
     ("990052439490205171", "CUL", "real CUL Or. Alma row"),
 ]
 
-# Inputs that violate D-13 normalization contract — must classify False.
+# Inputs that violate the normalization contract — must classify False.
 D13_NORMALIZATION_NEGATIVES = [
     ("99-0001234560-000000", "dashes inside — non-digit chars rejected"),
     ("99 0001234560 000000", "spaces — non-digit chars rejected"),

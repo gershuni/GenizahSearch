@@ -7,12 +7,12 @@ of keys in alphabet order, each final form beside its letter; a key puts its
 character in at the cursor, in the browser (web/static/js/hebrew_keyboard.js), so
 a letter costs no round trip.
 
-The pilot's scope (owner, 2026-11-15, after a Codex design review):
+The pilot's scope:
 
 * the alphabet layout only. The Israeli layout is a second step if the numbers ask
   for it;
 * the /search box first; the homepage box and the header's go-to box followed
-  (owner, 2026-11-16), each with its own panel (``attach``), named by its field
+  each with its own panel (``attach``), named by its field
   (``FIELD``, ``HOME_FIELD``, ``HEADER_FIELD``), which is also how the script
   pairs a panel with its box: the header's box is on /search too;
 * no typing with the physical keys: a visitor who opened the panel for one letter
@@ -70,7 +70,7 @@ USED_EVENT = 'gs-hebrew-keyboard-used'
 #: element with this class nor records it in a session replay (it is rrweb's
 #: block class there). Without it each key click is an ``$autocapture`` event
 #: carrying the key's letter, and a replay shows which keys were pressed, so the
-#: typed query could be read back (Codex, PR #23).
+#: typed query could be read back.
 NO_CAPTURE_CLASS = 'ph-no-capture'
 
 POSTHOG_OPENED = 'hebrew_keyboard_opened'

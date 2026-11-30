@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""SEED-011 (125-01): Guard that per-chunk plans are built ONCE per chunk, not once
+"""Guard that per-chunk plans are built ONCE per chunk, not once
 per (chunk x index pass).
 
-Phase 125 Plan 01 — PREP-01 dedup contract:
+Dedup contract:
 
 ``search_composition_logic`` double-prep context:
   The Genizah loop and the LOCAL loop each need a query string and compiled
@@ -27,7 +27,7 @@ Phase 125 Plan 01 — PREP-01 dedup contract:
   the LOCAL-LAB loop.  After the dedup it is computed ONCE per qualifying chunk.
   ``text_to_fingerprint`` call count SHOULD drop from 2*N to N.
 
-Tests (RED before Task 2/3, GREEN after):
+Tests:
   test_search_composition_logic_shared_prep_once
   test_lab_composition_search_no_double_prep
 """
@@ -113,7 +113,7 @@ def _make_lab_engine():
 # ---------------------------------------------------------------------------
 
 class TestSearchCompositionSharedPrepOnce:
-    """SEED-011 Finding 1: per-chunk _ChunkPlan is built ONCE per chunk.
+    """Per-chunk _ChunkPlan is built ONCE per chunk.
 
     Implementation note: build_tantivy_query / build_regex_pattern are STILL
     called once per (chunk x flavor) — the LOCAL flavor applies diacritic folding
@@ -128,14 +128,13 @@ class TestSearchCompositionSharedPrepOnce:
 
         Strategy: patch genizah_core._ChunkPlan with a call-counting wrapper and
         verify the constructor is invoked exactly N times for N chunks.  If
-        _ChunkPlan does not exist yet (pre-Task-2) the test raises AttributeError
-        and fails — that is the correct RED state.
+        _ChunkPlan does not exist the test fails with AttributeError.
         """
         import genizah_core
 
-        # Verify _ChunkPlan exists — fails RED before Task 2 introduces it.
+        # Verify _ChunkPlan exists.
         assert hasattr(genizah_core, "_ChunkPlan"), (
-            "_ChunkPlan dataclass not found in genizah_core — Task 2 must add it"
+            "_ChunkPlan dataclass not found in genizah_core — it must exist"
         )
 
         engine = _make_search_engine()
@@ -152,7 +151,7 @@ class TestSearchCompositionSharedPrepOnce:
             construction_calls.append(1)
             return obj
 
-        # GUARD-03 retarget (Phase 125-04): _ChunkPlan moved to shared.search_engine
+        # _ChunkPlan lives in shared.search_engine
         with patch.object(_se, "_ChunkPlan", side_effect=counting_chunk_plan):
             engine.search_composition_logic(
                 full_text=source_text,
@@ -177,13 +176,11 @@ class TestSearchCompositionSharedPrepOnce:
         objects ONCE and that both the Genizah loop and the LOCAL loop consume
         those same objects (same identity — checked via the attribute values
         rather than object id, since mocks may copy attributes).
-
-        Fails RED before Task 2 because _ChunkPlan doesn't exist yet.
         """
         import genizah_core
 
         assert hasattr(genizah_core, "_ChunkPlan"), (
-            "_ChunkPlan dataclass not found in genizah_core — Task 2 must add it"
+            "_ChunkPlan dataclass not found in genizah_core — it must exist"
         )
 
         engine = _make_search_engine()
@@ -198,7 +195,7 @@ class TestSearchCompositionSharedPrepOnce:
             built_plans.append(obj)
             return obj
 
-        # GUARD-03 retarget (Phase 125-04): _ChunkPlan moved to shared.search_engine
+        # _ChunkPlan lives in shared.search_engine
         with patch.object(_se, "_ChunkPlan", side_effect=capturing_chunk_plan):
             engine.search_composition_logic(
                 full_text=source_text,
@@ -244,13 +241,13 @@ class TestSearchCompositionSharedPrepOnce:
         return len(calls)
 
     def test_scoped_run_skips_opposite_flavor_build(self):
-        """Codex Gate-2 regression: a SCOPED composition run builds ONLY its own
+        """Regression: a SCOPED composition run builds ONLY its own
         flavor's query/regex, not both.
 
         Base behavior: the Genizah-flavor build lived inside the
         ``corpus_scope != 'local'`` loop and the LOCAL-flavor build inside the
         ``corpus_scope != 'genizah'`` loop, so a scoped run (incl. the DEFAULT
-        ``corpus_scope='genizah'``) only ever built one flavor.  The SEED-011
+        ``corpus_scope='genizah'``) only ever built one flavor.  The
         pre-pass must preserve that: ``'all'`` builds 2*N (Genizah + LOCAL), while
         ``'genizah'`` and ``'local'`` each build exactly N.  A regression that
         builds both flavors unconditionally would make all three counts equal.
@@ -265,7 +262,7 @@ class TestSearchCompositionSharedPrepOnce:
             f"corpus_scope='genizah' must skip the N LOCAL-flavor builds "
             f"(all={all_calls}, genizah={genizah_calls}, expected diff {n_chunks}). "
             f"Equal counts mean the pre-pass builds the unused LOCAL flavor on the "
-            f"default scoped path (the Codex Gate-2 regression)."
+            f"default scoped path (the scoped-run regression)."
         )
         assert all_calls - local_calls == n_chunks, (
             f"corpus_scope='local' must skip the N Genizah-flavor builds "
@@ -278,7 +275,7 @@ class TestSearchCompositionSharedPrepOnce:
 # ---------------------------------------------------------------------------
 
 class TestLabCompositionSharedPrepOnce:
-    """SEED-011 Finding 2: text_to_fingerprint called N times (not 2*N) for N chunks.
+    """text_to_fingerprint called N times (not 2*N) for N chunks.
 
     The fingerprint prep is genuinely index-independent — fp_str / fp_list /
     needed_unique_fps / core_query are identical for the Genizah-LAB and LOCAL-LAB
@@ -289,13 +286,11 @@ class TestLabCompositionSharedPrepOnce:
     def test_lab_composition_search_no_double_prep(self):
         """text_to_fingerprint is called exactly N times (once per qualifying chunk),
         not 2*N (once per chunk per LAB index pass).
-
-        Fails RED before Task 3 introduces _LabChunkPlan.
         """
         import genizah_core
 
         assert hasattr(genizah_core, "_LabChunkPlan"), (
-            "_LabChunkPlan dataclass not found in genizah_core — Task 3 must add it"
+            "_LabChunkPlan dataclass not found in genizah_core — it must exist"
         )
 
         engine = _make_lab_engine()
@@ -343,7 +338,7 @@ class TestLabCompositionSharedPrepOnce:
         )
 
     def test_lab_prepass_skipped_when_no_index(self):
-        """Codex Gate-2 regression: with NO LAB index present (the common case —
+        """Regression: with NO LAB index present (the common case —
         Lab Mode is opt-in), the fingerprint pre-pass must be skipped entirely.
 
         Base computed text_to_fingerprint INSIDE each LAB loop, both of which are

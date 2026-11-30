@@ -43,7 +43,7 @@ Only the chooser's confident cases are located, and only in a manuscript with on
   or, in a two-page manuscript, sections labelled recto and verso;
 * a text with no image, side or located section of its own, in a manuscript of one page.
 
-Everything else is unlocated, and its hits stay results of their own (plan §3.4).
+Everything else is unlocated, and its hits stay results of their own.
 """
 from __future__ import annotations
 
@@ -457,7 +457,7 @@ def _sidecar_meta(path: str, table: str, keys: Sequence[str]) -> Dict[str, Any]:
 def input_stamp(fgp_db: str, pgp_db: str, browse_map_path: str, nli_db: Optional[str],
                 fingerprint: Callable[[Optional[str]], Optional[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """The inputs a generation is built from, as recorded in its meta: a change in any of
-    them is a reason to rebuild (plan §3.7). *fingerprint*: file_fingerprint, or one that
+    them is a reason to rebuild. *fingerprint*: file_fingerprint, or one that
     gives the same answer from a cache (the desktop's check at each start)."""
     fingerprint = fingerprint or file_fingerprint
     return {
@@ -491,7 +491,7 @@ def changed_inputs(recorded: Optional[Dict[str, Any]], installed: Dict[str, Any]
 def search_fold(text: str) -> str:
     """The folded form the editions index retrieves by: ``strip_search_diacritics`` (as the
     main index's ``content_search``) and, unlike the main index, the points too, since 1,764
-    editions are pointed (2026-11-15) and a query is not. The maqaf becomes a space first so
+    editions are pointed and a query is not. The maqaf becomes a space first so
     ``על־פי`` stays two words. Only derived, unstored fields use it: ``content`` keeps every
     mark, and the engine's check looks past marks."""
     from shared.text_normalize import strip_nikud, strip_search_diacritics
@@ -505,7 +505,7 @@ NLI_IMAGE_COLUMNS = ("NLI_AlmaId", "FGPImageNumberId", "FGPNumber", "ImageName",
 def check_nli_crossref(path: str) -> None:
     """Raise ValueError unless *path* is a readable NLI crossref with its image table and
     rows: the service swallows query errors and answers ``[]``, which would leave every FGP
-    per-image text unplaced without a word (Codex review of PR 1)."""
+    per-image text unplaced without a word."""
     try:
         con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
         try:
@@ -523,7 +523,7 @@ def check_nli_crossref(path: str) -> None:
 
 def position_fields(text: str, analyzer, fold: Callable[[str], str], head_words: int = 10) -> Dict[str, str]:
     """The head, tail and line fields of a search text, from its folded, tokenizer-split
-    words (plan §3.1): a folded query then finds a pointed or punctuated first or last word.
+    words: a folded query then finds a pointed or punctuated first or last word.
     Lines are numbered as the text's non-empty lines are, so ``L<n>:`` agrees with the
     content even where a line holds no word."""
     words_by_line = []
@@ -562,7 +562,7 @@ def build_generation(out_dir: str, *, fgp_db: str, pgp_db: str, browse_map_path:
 
     The meta records the inputs as they were **before** anything was read from them: an
     input replaced while the build reads (the desktop's sidecar update) then leaves the
-    generation stale against the new file, never stamped with it (Codex review of PR #25).
+    generation stale against the new file, never stamped with it.
     """
     import tantivy
 
@@ -739,8 +739,7 @@ def set_aside_generation(live_dir: str) -> bool:
 
 def promote_generation(new_dir: str, live_dir: str) -> None:
     """Replace *live_dir* with *new_dir*, keeping the old one as ``<live>.prev`` (an older
-    ``.prev`` is deleted first). Readers must have closed the live generation (plan §3.7);
-    PR 1 uses this for local builds only."""
+    ``.prev`` is deleted first). Readers must have closed the live generation."""
     prev = live_dir + ".prev"
     if os.path.exists(prev):
         shutil.rmtree(prev)

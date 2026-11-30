@@ -1,9 +1,6 @@
-"""Phase 83 Wave 0 — Content-presence tests for docs reframe (PUBLIC-01/03/05/06).
+"""Content-presence tests for the public API docs.
 
-These tests are RED until Plans 02, 04, and 05 land.
-
-2026-09-08 addition (external MCP-server incident, P1/P2/P3 fix): the tests below
-this point lock in the header/changelog/capabilities-endpoint/edge-timeout doc fixes
+The tests below this point lock in the header/changelog/capabilities-endpoint/edge-timeout doc fixes
 so they cannot silently rot back to the stale-header state that caused an external
 developer to conclude four real, live features did not exist.
 """
@@ -24,7 +21,7 @@ def _read(path: Path) -> str:
 def test_stability_statement_present():
     content = _read(SEARCH_API_MD)
     assert "We aim to keep this contract stable" in content, (
-        "Stability statement (D-02) not found in docs/SEARCH_API.md"
+        "Stability statement not found in docs/SEARCH_API.md"
     )
 
 
@@ -32,7 +29,7 @@ def test_no_internal_helper_banner():
     content = _read(SEARCH_API_MD)
     assert "Internal Helper" not in content, (
         "Old 'Internal Helper - No Stability Promise' banner still present in docs/SEARCH_API.md; "
-        "must be removed per D-06"
+        "must be removed"
     )
 
 
@@ -70,16 +67,16 @@ def test_skill_md_references_public_docs():
 
 
 # ---------------------------------------------------------------------------
-# 2026-09-08 — P1 (stale header) fix.
+# The header's Last updated date.
 # ---------------------------------------------------------------------------
 
-# The defect this guards was a header reading 2026-05-05 over a body edited
-# through August: the date going BACKWARDS, or standing still while the body
+# The defect this guards was a header reading an old date over a body edited
+# later: the date going BACKWARDS, or standing still while the body
 # moved. So that is what is asserted.
 #
 # It used to assert the literal string "Last updated: 2026-09-08", which pinned
 # the fix in place and then blocked it -- the next legitimate bump broke the
-# test. That happened for real: a squash merge on 2026-09-09 restamped the
+# test. That happened for real: a squash merge restamped the
 # file's commit date, scripts/check_docs.py (correctly) demanded the header
 # move, and moving it reddened this test on both CI platforms. A date literal
 # in an assertion about freshness is a contradiction; it can only ever go
@@ -93,7 +90,7 @@ def test_header_last_updated_is_current():
     assert match, (
         "docs/SEARCH_API.md header carries no parsable 'Last updated: "
         "YYYY-MM-DD' — it is what a reader uses to decide whether the body is "
-        "current, and its absence is the staleness this fix addressed (P1)."
+        "current, and its absence is the staleness this fix addressed."
     )
     stamped = datetime.strptime(match.group(1), "%Y-%m-%d").date()
     assert stamped >= _HEADER_FIX_DATE, (
@@ -102,7 +99,7 @@ def test_header_last_updated_is_current():
         "which an integrator read as 'the newer sections are aspirational'."
         % (stamped.isoformat(), _HEADER_FIX_DATE.isoformat())
     )
-    # A tomorrow-tolerance, not zero: CI runs in UTC and the owner does not.
+    # A tomorrow-tolerance, not zero: CI runs in UTC and a developer's machine does not.
     assert stamped <= date.today() + timedelta(days=1), (
         "docs/SEARCH_API.md header date %s is in the future. 'Last updated' "
         "records an edit that happened, not one that is planned."
@@ -116,12 +113,12 @@ def test_header_first_line_does_not_carry_stale_version_tag():
     assert "(v7.10)" not in first_line, (
         f"docs/SEARCH_API.md's first line still carries the stale '(v7.10)' tag "
         f"that made the passage/multi-witness sections read as older-than-the-doc "
-        f"and therefore aspirational (P1): {first_line!r}"
+        f"and therefore aspirational: {first_line!r}"
     )
 
 
 # ---------------------------------------------------------------------------
-# 2026-09-08 — P2/D3 (capabilities endpoint documented).
+# The capabilities endpoint is documented.
 # ---------------------------------------------------------------------------
 
 def test_capabilities_endpoint_section_present():
@@ -130,7 +127,7 @@ def test_capabilities_endpoint_section_present():
 
 
 # ---------------------------------------------------------------------------
-# 2026-09-08 — D1 (300s ceilings swept to 110s, historical mentions kept).
+# 300s ceilings swept to 110s, historical mentions kept.
 #
 # The naive form of this assertion ("no line mentions both 300 and
 # SEARCH_API_FUZZY_TIMEOUT / SEARCH_API_PARALLELS_TIMEOUT") is WRONG for this
@@ -180,19 +177,19 @@ def test_fuzzy_and_parallels_timeout_defaults_are_110_in_env_table():
 
 
 # ---------------------------------------------------------------------------
-# 2026-09-08 — P3 (edge proxy may return a non-JSON 5xx).
+# The edge proxy may return a non-JSON 5xx.
 # ---------------------------------------------------------------------------
 
 def test_warns_5xx_may_be_non_json():
     content = _read(SEARCH_API_MD)
     assert "may not be JSON" in content or "non-JSON" in content, (
         "docs/SEARCH_API.md no longer warns that a 5xx from the public "
-        "deployment's edge proxy can be a non-JSON body (P3)"
+        "deployment's edge proxy can be a non-JSON body"
     )
 
 
 # ---------------------------------------------------------------------------
-# 2026-09-08 — Changelog entry for the four previously-undocumented features.
+# Changelog entry for the four previously-undocumented features.
 # ---------------------------------------------------------------------------
 
 def test_changelog_records_the_four_previously_undocumented_features():

@@ -1,4 +1,4 @@
-"""MCP size budgets (docs/plans/MCP_SERVER_PLAN.md D9), build commit 4.
+"""MCP size budgets.
 
 The GPT's pages stay byte-identical; MCP pages are sized by their escaped form;
 job pages and details pages follow the caller's channel (details from a shared
@@ -256,7 +256,7 @@ def test_every_real_response_stays_under_the_bound(wire_host, body, mode, fits):
         assert error['code'] == 'mcp_response_too_large' and error['limit_bytes'] == MCP_RESPONSE_BYTES
 
 
-# --- exact GPT boundaries (Codex build review: the digests above never reach them) -----------
+# --- exact GPT boundaries (the digests above never reach them) -----------
 # Literal numbers on purpose: importing PAGE_BYTES would let a changed limit pass.
 
 def _one_row_payload(filler, field='shelfmark'):
@@ -346,7 +346,7 @@ def test_oversized_ids_and_names_are_refused_without_echo(wire_host, protocol, m
 
 @pytest.mark.parametrize('protocol', ['2025-11-25', MODERN])
 def test_a_body_over_64_kib_is_refused_without_echo(wire_host, protocol):
-    # Codex's case: a 100,001-character id made the reply exceed 100,000 bytes.
+    # A 100,001-character id made the reply exceed 100,000 bytes.
     host, _ = wire_host
     response = raw_post(host, json.dumps({'jsonrpc': '2.0', 'id': 'x' * 100_001, 'method': 'tools/list'}).encode(),
                         protocol)

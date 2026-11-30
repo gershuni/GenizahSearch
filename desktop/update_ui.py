@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Update-notification and progress UI classes (extracted from genizah_app.py, Phase 127).
+"""Update-notification and progress UI classes (extracted from genizah_app.py).
 
 Provides four PyQt6 widget / dialog subclasses moved verbatim out of the
 28K-line ``genizah_app.py`` god file:
@@ -13,7 +13,7 @@ ZERO behavior change vs. the originals. ``genizah_app.py`` re-exports these
 via a shim (MOVE-and-shim, mirroring genizah_core 122-125). The shim carries
 NO ``# noqa: F401`` because all four classes are instantiated by GenizahGUI.
 
-GUARD-01: NO module-level ``import genizah_app`` — symbols come from
+NO module-level ``import genizah_app`` — symbols come from
 ``genizah_core`` (tr / CURRENT_LANG), ``gui_threads`` (lazy), PyQt6.
 """
 from __future__ import annotations
@@ -40,7 +40,7 @@ class UpdateNotificationBar(QFrame):
 
     dismissed = pyqtSignal(str) # Emits version string on dismiss
     update_requested = pyqtSignal(str, str, str)  # version, html_url, installer_url
-    # "What's new?": what changed since this copy's version (2026-11-05).
+    # "What's new?": what changed since this copy's version.
     notes_requested = pyqtSignal(str, str, str)  # version, html_url, installer_url
 
     def __init__(self, parent=None):
@@ -110,8 +110,8 @@ class UpdateNotificationBar(QFrame):
 
 # The What's New CONTENT the bar and dialog describe -- not APP_VERSION. The bar
 # shows until this content has been dismissed, so a release with no desktop news
-# keeps the value and shows nothing to whoever already read it (9.6.0, owner
-# 2026-10-07: no desktop What's New). Change it together with the bar and dialog
+# keeps the value and shows nothing to whoever already read it.
+# Change it together with the bar and dialog
 # texts.
 WHATS_NEW_CONTENT_VERSION = "11.5.0"
 
@@ -163,14 +163,14 @@ class WhatsNewBar(QFrame):
 
     def show_whats_new(self, version: str):
         # Its OWN string, not the method selector's marker. They shared
-        # one while both said the same three words; the owner gave the
-        # banner a full sentence on 2026-08-26, and a sentence that long
+        # one while both said the same three words; the banner has a full
+        # sentence, and a sentence that long
         # inside a QComboBox item would be unreadable. Different text on
         # different surfaces is two entries, not one.
         #
-        # v9.1.0: the bar names the witnesses and stops there. My draft
-        # also announced letter-level search becoming the default; the
-        # owner cut that clause (2026-08-28). The release changes the
+        # v9.1.0: the bar names the witnesses and stops there. A draft
+        # also announced letter-level search becoming the default;
+        # that clause was cut. The release changes the
         # default without advertising it, which is a choice about noise,
         # not an oversight -- but note what it is NOT: the v9.0.0 text this
         # replaces said "Chunk search stays the default", and leaving that
@@ -180,40 +180,30 @@ class WhatsNewBar(QFrame):
         # credited MiDRASH for Princeton and Friedberg editions, which are what
         # the Browse tab shows by default -- so the bar says what it now does
         # rather than announcing a button alone.
-        # v9.2.1: the owner's own sentence (2026-09-17). The window change is the
+        # v9.2.1: the window change is the
         # one users notice on day one; everything else is "further improvements
         # and fixes", which is what the dialog is for.
-        # v9.3.0: the owner's own sentence (2026-09-24).
-        # v9.4.0: the owner's own sentence (2026-09-28); the dialog says the rest.
-        # v9.5.0: the owner's own Hebrew sentence (2026-10-04): speed first, and
+        # v9.3.0: the bar's sentence.
+        # v9.4.0: the bar's sentence; the dialog says the rest.
+        # v9.5.0: speed first, and
         # fuller results said plainly, with no before/after figures.
-        # v9.6.0: no desktop What's New (owner, 2026-10-07).
-        # v9.6.1: approved with the release texts (2026-10-11).
+        # v9.6.0: no desktop What's New.
+        # v9.6.1: the bar's sentence.
         # v9.6.2: faster again -- the matcher changed, not the pattern -- so the bar
-        # says so in one line; the dialog adds the word-gap limit (owner, 2026-10-12).
-        # v9.7.0: the owner's own Hebrew sentence (2026-10-18).
-        # v9.8.0: the Joins Lab only -- the desktop half of the release
-        # (approved with the release texts, 2026-10-19).
-        # v9.10.0: the four features a user can reach at once (approved with the
-        # release texts, 2026-10-25).
-        # v9.11.0: the FGP transcriptions from FGP's own files (approved with the
-        # release texts, 2026-10-28).
-        # v9.12.0: keyboard shortcuts and the cursor in the search box (approved
-        # with the release texts, 2026-10-30).
-        # v9.13.0: the Manuscript features (approved with the release texts, 2026-11-01).
-        # v9.16.0: "Only long passages" (approved with the release texts, 2026-11-15).
-        # v10.0.0: the scholarly transcriptions in the search (approved with the release
-        # texts, 2026-11-17).
-        # v10.1.0: the catalogue search and Title's Fuzzy search (approved with the release
-        # texts, 2026-11-18).
-        # v11.0.0: Pick from the shelf, in the owner's own Hebrew (approved with the release
-        # texts, 2026-11-22).
-        # v11.2.0: Quick look in Pick from the shelf (approved with the release texts,
-        # 2026-11-25).
-        # v11.4.0: the PGP refresh, the background export and the filters over every result
-        # (approved with the release texts, 2026-11-26).
-        # v11.5.0: the translations in the search, in the owner's own Hebrew (approved with
-        # the release texts, 2026-11-29).
+        # says so in one line; the dialog adds the word-gap limit.
+        # v9.7.0: the bar's sentence.
+        # v9.8.0: the Joins Lab only -- the desktop half of the release.
+        # v9.10.0: the four features a user can reach at once.
+        # v9.11.0: the FGP transcriptions from FGP's own files.
+        # v9.12.0: keyboard shortcuts and the cursor in the search box.
+        # v9.13.0: the Manuscript features.
+        # v9.16.0: "Only long passages".
+        # v10.0.0: the scholarly transcriptions in the search.
+        # v10.1.0: the catalogue search and Title's Fuzzy search.
+        # v11.0.0: Pick from the shelf.
+        # v11.2.0: Quick look in Pick from the shelf.
+        # v11.4.0: the PGP refresh, the background export and the filters over every result.
+        # v11.5.0: the translations in the search.
         self.lbl_msg.setText(tr("New: search the translations of Genizah fragments by the Friedberg Genizah Project and the Princeton Geniza Project too"))
         self.show()
 
@@ -226,7 +216,7 @@ class WhatsNewBar(QFrame):
 
 
 class TelemetryConsentBar(QFrame):
-    """Non-modal re-invite bar for telemetry consent (SEED-031).
+    """Non-modal re-invite bar for telemetry consent.
 
     Mirrors WhatsNewBar (QFrame, 40px, tr() strings, pyqtSignal slots,
     self.hide() in __init__) rather than adding a new blocking modal. Shown at
@@ -241,7 +231,7 @@ class TelemetryConsentBar(QFrame):
       dismissed           — user clicked "✕" (ignored this time; ask already counted).
 
     The copy is an honest invite with no pressure and no default action.
-    GUARD-01: NO module-level ``import genizah_app`` — tr()/CURRENT_LANG come
+    NO module-level ``import genizah_app`` — tr()/CURRENT_LANG come
     from genizah_core.
     """
 
@@ -347,37 +337,37 @@ class WhatsNewDialog(QDialog):
         layout.addWidget(title)
 
         is_heb = CURRENT_LANG == 'he'
-        # v9.13.0 (2026-11-01, approved with the release texts). Five bullets: the
+        # v9.13.0: five bullets: the
         # Manuscript features window, its lists and counts, where it opens and Browse by
         # Identification over the whole corpus, catalogue or measured sources, and the
         # period's full date range with the restored catalogue sources.
-        # v9.13.1 (2026-11-03, approved): a sixth, the features in the Joins Lab;
+        # v9.13.1: a sixth, the features in the Joins Lab;
         # WHATS_NEW_CONTENT_VERSION stays 9.13.0 (not shown again to its readers).
-        # v9.16.0 (2026-11-15, approved with the release texts): one bullet, "Only long
+        # v9.16.0: one bullet, "Only long
         # passages"; the 9.13.x bullets stay in "All versions".
-        # v10.0.0 (2026-11-17, approved with the release texts): five bullets, the
+        # v10.0.0: five bullets, the
         # scholarly transcriptions in the search, a result opening on its edition, Find
         # going from match to match, PGP editions of both sides, and the sign-in kept;
         # 9.16.0's stays in "All versions".
-        # v10.1.0 (2026-11-18, approved with the release texts): four bullets, the
+        # v10.1.0: four bullets, the
         # catalogue search, Fuzzy search, the catalogue offer on an empty search, and the
         # fixes ("Found in the catalogue records" left to the version history); 10.0.0's
         # stay in "All versions".
-        # v11.0.0 (2026-11-22, approved with the release texts): eight bullets, Pick from the
+        # v11.0.0: eight bullets, Pick from the
         # shelf, looking before opening, several at once, the shelf order on Browse, faster
-        # browsing (the owner's own Hebrew), the table and thumbnails, the new Reading Desk, and
+        # browsing, the table and thumbnails, the new Reading Desk, and
         # Katz and the Bodleian; no fixes (they are in the version history). 10.1.0's stay in
         # "All versions".
-        # v11.2.0 (2026-11-25, approved with the release texts; the search bullet is the
-        # owner's own Hebrew): three bullets, Quick look with its keys, the Details tab with
+        # v11.2.0:
+        # three bullets, Quick look with its keys, the Details tab with
         # the same keys, and faster search; the fixes are in the version history. 11.0.0's
         # stay in "All versions".
-        # v11.4.0 (2026-11-26, approved with the release texts): five bullets, the PGP refresh,
+        # v11.4.0: five bullets, the PGP refresh,
         # filters and Export over every result, Stop / New / Close, Focus Search per tab, and
         # the PGP join labels (released on the web in 11.3.0); the rest is in the version
         # history. 11.2.0's stay in "All versions".
-        # v11.5.0 (2026-11-29, approved with the release texts; the first two bullets are the
-        # owner's own Hebrew): five bullets, the translations in the search, a result found in a
+        # v11.5.0:
+        # five bullets, the translations in the search, a result found in a
         # translation, "Matched in", the counts in the filters, and the index the program rebuilds
         # after the update. 11.4.0's stay in "All versions".
         items = [
@@ -418,7 +408,7 @@ class WhatsNewDialog(QDialog):
         btn_ok.setStyleSheet("background-color: #10b981; color: white; font-weight: bold; border-radius: 4px; padding: 8px 24px; font-size: 14px;")
         btn_ok.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_ok.clicked.connect(self.accept)
-        # Every version's news (2026-11-05).
+        # Every version's news.
         self.btn_all_versions = QPushButton(tr("All versions"))
         self.btn_all_versions.setFlat(True)
         self.btn_all_versions.setCursor(Qt.CursorShape.PointingHandCursor)

@@ -56,7 +56,7 @@ def link_target(version: Optional[str], span: Optional[str], *, placed: bool = T
     """parse_target for this reader: None where the scholarly transcriptions are not served
     to them (EDITIONS_SEARCH_ENABLED=editors and not an editor, or the switch off) -- an
     editor's link opens the manuscript as usual, with no edition chosen or marked from the
-    editions index (Codex review of PR #18)."""
+    editions index."""
     from web.auth_state import GlobalAuthState
     from web.editions_assets import served_to
     if not served_to(GlobalAuthState.is_editor()):
@@ -92,7 +92,7 @@ def on_target_folio(state, page) -> bool:
 def claim_target(state, page) -> bool:
     """Claim the edition link for *page* if no folio has: called on the event loop when a
     folio's enrichment starts, so the arrival folio claims it before any worker runs and a
-    folio reached meanwhile cannot (Codex review of PR #18). Returns whether *page* owns it."""
+    folio reached meanwhile cannot. Returns whether *page* owns it."""
     return owns_target(state, page)
 
 
@@ -146,8 +146,7 @@ def target_mark_for(state, page, info) -> Optional[Dict[str, Any]]:
 def note_stale_edition(state) -> None:
     """Say once what the reader should know about the linked edition: that it has changed
     since the search (the manuscript shows as usual), or that the page of its match could
-    not be identified (it shows on the folio the manuscript opens on; Codex review of PR
-    #18)."""
+    not be identified (it shows on the folio the manuscript opens on)."""
     message = edition_target_notice(getattr(state, 'edition_target', None))
     if message:
         state.edition_target['notified'] = True
@@ -174,7 +173,7 @@ def resolve_mark(sys_id: str, version: str, span: Optional[Tuple[int, int]],
     """``{'stale': bool, 'mark': str or None, 'occurrence': int}``: the edition's own characters
     the search matched, and which occurrence of them in the edition it is. *fp*: what the
     span held when the search read it; a span that no longer holds it is stale, even where
-    the edition's version and its index agree (both rebuilt since; Codex review of PR #18).
+    the edition's version and its index agree (both rebuilt since).
     Blocking (a sidecar read and an index lookup): call it off the event loop. The rule is
     shared with the desktop (shared/edition_target.py::resolve_mark)."""
     from shared.edition_target import resolve_mark as _resolve_mark

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Routing of the go-to boxes (owner, 2026-10-19; changed 2026-11-04).
+"""Routing of the go-to boxes.
 
 ``web/home_query.py::home_query_target`` decides where the homepage box and the
 header box send what the visitor typed: a corpus sys_id opens that manuscript,
@@ -36,7 +36,7 @@ def test_a_blank_box_goes_nowhere(text):
 @pytest.mark.parametrize('sys_id', [
     '990053835020205171',            # NLI Alma id, libraries.csv row 1
     '  990053835020205171  ',        # pasted with spaces
-    '990000012345000000',            # Phase-85 synthetic (99 + InventoryId + 000000)
+    '990000012345000000',            # synthetic (99 + InventoryId + 000000)
 ])
 def test_a_corpus_sys_id_opens_that_manuscript(sys_id):
     assert _route(sys_id) == ('/browse', 'sys_id', sys_id.strip())
@@ -74,7 +74,7 @@ def test_hebrew_or_arabic_text_is_searched(text):
     'version 1.2',
 ])
 def test_latin_text_that_is_not_a_shelfmark_is_searched(text):
-    """It reached /browse as a shelfmark and found nothing before 2026-11-04."""
+    """Latin text that is not a shelfmark is searched, not browsed."""
     assert _route(text) == ('/search', 'q', text)
 
 
@@ -89,7 +89,7 @@ def test_latin_text_that_is_not_a_shelfmark_is_searched(text):
     'Halper 331',
     "T-S 10J9 (2)",
     'Cambridge University Library, Ms. T-S K 08.026',   # the NLI catalogue form
-    'Moss. IIIa,20',            # libraries.csv, sys_id 990053799030205171 (Codex on #476)
+    'Moss. IIIa,20',            # libraries.csv, sys_id 990053799030205171
 ])
 def test_a_shelfmark_is_looked_up_and_survives_the_url(shelfmark):
     assert _route(shelfmark) == ('/browse', 'shelfmark', shelfmark)
@@ -124,7 +124,7 @@ def test_only_hebrew_and_arabic_letters_count(text, expected):
     assert has_hebrew_or_arabic_letter(text) is expected
 
 
-# --- the catalogue lookup (Codex on #476) ------------------------------------
+# --- the catalogue lookup ------------------------------------
 
 class _Catalogue:
     def __init__(self, holds=()):
@@ -180,7 +180,7 @@ def test_the_page_lookup_searches_when_the_catalogue_fails(monkeypatch):
     assert catalogue_has_shelfmark('Mingana 9') is False
 
 
-# --- the search-mode signs (2026-11-18) ----------------------------------------
+# --- the search-mode signs ----------------------------------------
 # A sign and a space open /search in its mode, the sign removed: the /search box's own
 # signs (shared/search_mode_signs.py, tests/test_search_mode_signs.py).
 
@@ -247,7 +247,7 @@ def test_r_gives_way_to_text_of_an_r_shelfmarks_shape():
 @pytest.mark.parametrize('text, query', [
     ('R שלום', 'שלום'),
     ('R قال', 'قال'),
-    ('R 99 [3] 100', '99 [3] 100'),   # digits and a gap: a Responsa query (Codex review of PR #52)
+    ('R 99 [3] 100', '99 [3] 100'),   # digits and a gap: a Responsa query
     ('R 15 שבת', '15 שבת'),
     ('R abc', 'abc'),
 ])
@@ -273,7 +273,7 @@ def test_the_r_shape_covers_every_r_shelfmark_in_the_catalogue():
 
 def test_r_15_does_not_depend_on_the_shelfmark_index_being_ready():
     """Until its index is built the catalogue lookup says False (MetadataManager.has_shelfmark);
-    ``R 15`` must not become a Responsa search for ``15`` meanwhile (Codex review of PR #52)."""
+    ``R 15`` must not become a Responsa search for ``15`` meanwhile."""
     not_ready = _Catalogue()
     assert _route('R 15') == ('/search', 'q', 'R 15')
     assert home_query_target('R 15', not_ready) == '/search?q=R%2015'

@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
 """Line-number gutter for QTextEdit/QTextBrowser (desktop transcription panes).
 
-Phase 999.4 Plan 02. Mirrors the web pillar's `_render_line_numbered_html`
-helper from `web/pages/browse.py` (Plan 01) by exposing the same shared
-contract: one number per logical `\\n` line including blanks (D-10), 1-based,
-numbering restarts at 1 per `apply_line_numbered_text(...)` call (D-11).
+Mirrors the web pillar's `_render_line_numbered_html`
+helper from `web/pages/browse.py` by exposing the same shared
+contract: one number per logical `\\n` line including blanks, 1-based,
+numbering restarts at 1 per `apply_line_numbered_text(...)` call.
 
-Per Phase 999.4 D-04: the gutter is a SIBLING QWidget — not part of the
+The gutter is a SIBLING QWidget — not part of the
 body widget's QTextDocument — so a user's mouse-drag-selection inside the
 body cannot capture line-number digits. `widget.toPlainText()` after
 apply_line_numbered_text() returns body-only text with zero gutter digits.
 
-Persistence (D-09): toggle state stored in app config under key
+Persistence: toggle state stored in app config under key
 `show_line_numbers` via genizah_core.load_app_config / save_app_config.
-Default True (D-07). Shared with the Browse-tab toolbar toggle and the
+Default True. Shared with the Browse-tab toolbar toggle and the
 ResultDialog find-row toggle — toggling in one surface takes effect on the
 NEXT `apply_line_numbered_text(...)` call on the other surface.
 
@@ -52,14 +52,14 @@ def gutter_colors(palette):
 
 
 def is_line_numbers_enabled() -> bool:
-    """Return current toggle state from app config; default True per D-07."""
+    """Return current toggle state from app config; default True."""
     cfg = load_app_config() or {}
     val = cfg.get(_CONFIG_KEY, True)
     return bool(val)
 
 
 def set_line_numbers_enabled(enabled: bool) -> None:
-    """Persist toggle state to app config (D-09)."""
+    """Persist toggle state to app config."""
     save_app_config({_CONFIG_KEY: bool(enabled)})
 
 
@@ -81,7 +81,7 @@ class LineNumberArea(QWidget):
         if isinstance(body_widget, QAbstractScrollArea):
             body_widget.verticalScrollBar().valueChanged.connect(self.update)
         # Mouse events fall through to the body widget — the gutter is
-        # display-only (D-12: no click handlers in this phase).
+        # display-only (no click handlers).
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
     def set_line_count(self, n: int) -> None:
@@ -130,7 +130,7 @@ class LineNumberArea(QWidget):
 
         # We walk SOURCE-LINE segments (block.text() split by U+2028, Qt's
         # representation of `<br>`), NOT visual lines. This is the key
-        # invariant for the post-2026-05-18 smoke check: when the body
+        # invariant: when the body
         # widget word-wraps a long source line to multiple visual lines,
         # the wrapped continuations must NOT get their own number — they
         # share the number of the first visual line of that segment.
@@ -357,7 +357,7 @@ def apply_line_numbered_text(
         widget: QTextEdit or QTextBrowser body widget.
         rendered_html_or_text: body content to display. HTML if ``is_html``
             is True, else plain text.
-        source_text: raw pre-HTML text for line-counting (D-10). If None,
+        source_text: raw pre-HTML text for line-counting. If None,
             ``rendered_html_or_text`` is used (correct for plain-text mode).
             Ignored when ``pages`` is provided.
         pages: optional list of per-page raw text. When provided, the
@@ -368,7 +368,7 @@ def apply_line_numbered_text(
             restart.
         is_html: if True call ``widget.setHtml(...)``, else ``setPlainText(...)``.
 
-    Reads toggle state from app config; default True per D-07.
+    Reads toggle state from app config; default True.
     """
     # Step 1: write the body
     if is_html:
@@ -398,7 +398,7 @@ def apply_line_numbered_text(
             line_count = 0
         area.set_line_count(line_count)
 
-    # Step 3: apply visibility from config (D-07 default True)
+    # Step 3: apply visibility from config (default True)
     enabled = is_line_numbers_enabled()
     area.setVisible(enabled)
     _reposition_gutter(widget)

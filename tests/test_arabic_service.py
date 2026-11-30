@@ -312,7 +312,7 @@ def test_an_editors_switch_serves_editors_only_and_the_lookup_answers(sidecar, m
 
 def test_a_card_on_a_merged_root_is_titled_with_the_heading_of_its_entry():
     """Lane files بوع and بيع (سود and سيد, بقو and بقى) apart, under one root key; the two AI judges
-    of plan §5.4 marked يبيعه under بوع wrong. The card names the heading of the first matched
+    marked يبيعه under بوع wrong. The card names the heading of the first matched
     entry; else the heading with the most entries (the commoner sense); else the key's name. Not the
     word's letters: سيّد and جيّد carry a ي but are of سود and جود."""
     entries = [("e1", "سود"), ("e2", "سود"), ("e3", "سيد")]

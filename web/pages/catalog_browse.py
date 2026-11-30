@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 PAGE_SIZE = 50
 
 # The page's own address parameters; every other one is a criterion
-# (shared/catalog_criteria.py, ruling D8) or is reported as not understood.
+# (shared/catalog_criteria.py) or is reported as not understood.
 _PAGE_PARAMS = frozenset({'domain', 'author', 'work', 'page', 'text_all', 'text_any', 'text_not'})
 # Parameters that links from elsewhere add (analytics), never reported.
 _IGNORED_PARAM_PREFIXES = ('utm_', 'fbclid', 'gclid', 'ref', '_')
@@ -60,13 +60,13 @@ def criteria_to_query(criteria) -> list:
     return [f"{name}={quote(value, safe=',:!.')}"
             for name, value in criteria_to_params(criteria).items()]
 
-# ── SEED-023: corpus-wide PGP / scholarly-transcription membership sets ──────
+# ── Corpus-wide PGP / scholarly-transcription membership sets ──────
 # Static per process (refresh on restart after a data update). Computed once,
 # lazily, under a lock, then shared read-only across all users / requests so the
 # catalog filters can intersect them against the full result set before
 # pagination. Heavy DB reads — NEVER recompute per request.
 #
-# Both sets are published as ONE tuple sentinel (Codex #308 P2): a second worker
+# Both sets are published as ONE tuple sentinel: a second worker
 # must never observe ``pgp`` set while ``edition`` is still ``None`` (that would
 # silently drop an active Editions filter). A single-slot publish has no partial
 # window.
@@ -108,7 +108,7 @@ def _get_filter_sets():
 
 
 def _corpus_sys_ids(app_state):
-    """The corpus for Catalog Browse (D16), as a callable the service calls:
+    """The corpus for Catalog Browse, as a callable the service calls:
     MetadataManager.corpus_sys_ids waits for libraries.csv and raises
     FilterUnavailable rather than return part of it. None (no metadata
     manager yet) lists the catalogued manuscripts only, as before."""
@@ -157,22 +157,22 @@ def create_catalog_browse_page(
     current_text_not = {'value': _parse_csv(initial_text_not)}  # NOT terms
     current_page = {'value': (initial_page or 1)}
     # Catalogue criteria (shared/catalog_criteria.py): the "Manuscript
-    # features" panel, the period of copy among them (D18).
+    # features" panel, the period of copy among them.
     current_criteria = {'value': clean_criteria(initial_criteria, strict=False)[0]}
     sidebar_visible = {'value': True}
-    # SEED-023 availability filters — 3-state, persisted via safe_storage.
+    # Availability filters — 3-state, persisted via safe_storage.
     # Clamp persisted values to the known set so a stale/corrupted entry degrades
     # to 'all' instead of crashing or filtering unexpectedly.
     _pgp0 = safe_user_get('catalog_pgp_filter', 'all')
     _ed0 = safe_user_get('catalog_editions_filter', 'all')
     current_pgp_filter = {'value': _pgp0 if _pgp0 in ('all', 'has_pgp', 'no_pgp') else 'all'}
     current_editions_filter = {'value': _ed0 if _ed0 in ('all', 'has_edition', 'no_edition') else 'all'}
-    # SEED-026 / DMF-08 (131-04): library filter — dual-mode (Show-only / Hide).
+    # Library filter — dual-mode (Show-only / Hide).
     # Persisted as {'mode','codes'} dict; legacy plain-list migrates to Show-only.
-    # Three-branch D-06 migration matching search.py restore path.
+    # Three-branch migration matching search.py restore path.
     _lib_raw = safe_user_get('catalog_library_filter', [])
     if isinstance(_lib_raw, list):
-        # D-06 legacy migration: plain list -> Show-only (v8.3.0 plain-list values).
+        # Legacy migration: plain list -> Show-only (v8.3.0 plain-list values).
         _lib_codes0 = sanitize_library_codes(_lib_raw)
         if _lib_codes0:
             _cat_library_mode = 'show_only'
@@ -185,7 +185,7 @@ def create_catalog_browse_page(
         if _cat_library_mode not in ('show_only', 'hide'):
             _cat_library_mode = 'hide'
         _lib_codes0 = sanitize_library_codes(_lib_raw.get('codes'))
-        # Normalize show_only+empty to hide (Codex HIGH fix).
+        # Normalize show_only+empty to hide.
         if _cat_library_mode == 'show_only' and not _lib_codes0:
             _cat_library_mode = 'hide'
     else:
@@ -194,7 +194,7 @@ def create_catalog_browse_page(
         _lib_codes0 = []
     current_library_filter = {'value': _lib_codes0}
     current_library_mode = {'value': _cat_library_mode}
-    # True full-set facet counts (DMF-12): refreshed alongside fetch_results.
+    # True full-set facet counts: refreshed alongside fetch_results.
     # Always from fjms.get_browse_library_facets(...) — NEVER page-local counts.
     current_library_facets = {'value': {}}
 
@@ -358,13 +358,13 @@ def create_catalog_browse_page(
         """Blocking browse fetch (runs in io_bound). Resolves the corpus-wide
         PGP/edition sets (cached) and the selected-library sys_id set only when the
         respective filter is active.  All resolution runs here — off the async event
-        loop — so the count + pagination apply to the FULL filtered set (SEED-023 B3,
-        SEED-026)."""
+        loop — so the count + pagination apply to the FULL filtered set.
+        """
         pgp_ids = ed_ids = None
         if pgp_state in ('has_pgp', 'no_pgp') or ed_state in ('has_edition', 'no_edition'):
             pgp_ids, ed_ids = _get_filter_sets()
-        # SEED-026: resolve library codes → sys_id set inside io_bound (O(255K), Pitfall 2).
-        # Fail-open: empty selection passes None for both args (Pitfall 5 — never set()).
+        # Resolve library codes → sys_id set inside io_bound (O(255K)).
+        # Fail-open: empty selection passes None for both args (never set()).
         from web.state import state as _state
         lib_sys_ids = None
         if library_codes:
@@ -381,7 +381,7 @@ def create_catalog_browse_page(
             library_sys_ids=lib_sys_ids,
             library_mode=library_mode,
             criteria=criteria,
-            # D16: the whole corpus, the manuscripts with no catalogue record
+            # The whole corpus, the manuscripts with no catalogue record
             # after the catalogued ones. Waits for libraries.csv; raises
             # FilterUnavailable rather than list part of it.
             universe=_corpus_sys_ids(_state),
@@ -401,7 +401,7 @@ def create_catalog_browse_page(
             current_text_not['value'] or None,
             current_pgp_filter['value'],
             current_editions_filter['value'],
-            # SEED-026: pass a COPY of the current library selection (empty list = no filter).
+            # Pass a COPY of the current library selection (empty list = no filter).
             # Snapshot so chip removal mutating the list cannot race the io_bound resolver.
             list(current_library_filter['value']) or None,
             current_library_mode['value'],
@@ -414,9 +414,9 @@ def create_catalog_browse_page(
         domain, author, work,
         text_all, text_any, text_not, pgp_state, ed_state, criteria=None,
     ):
-        """Fetch TRUE full-set library facet counts (DMF-12). Runs in io_bound.
+        """Fetch TRUE full-set library facet counts. Runs in io_bound.
 
-        ALWAYS from fjms.get_browse_library_facets — NEVER page-local counts (Codex R3 F1).
+        ALWAYS from fjms.get_browse_library_facets — NEVER page-local counts.
         The library filter is intentionally excluded so ALL library options show their
         full-corpus counts (not the post-library-filter counts).
         Falls back to {} on any error; the dialog renders without counts in that case.
@@ -438,9 +438,9 @@ def create_catalog_browse_page(
                 editions_filter=(ed_state if ed_state in ('has_edition', 'no_edition') else None),
                 edition_sys_ids=(ed_ids if ed_state in ('has_edition', 'no_edition') else None),
                 # Pass the FULL-CORPUS callable (a bound method) — NOT a page-local dict.
-                # This ensures off-page libraries are counted correctly (Codex R3 F3, N5).
+                # This ensures off-page libraries are counted correctly.
                 # Guard: if meta_mgr is None (startup race before MetadataManager is ready),
-                # pass None so get_browse_library_facets returns {} gracefully (WR-05).
+                # pass None so get_browse_library_facets returns {} gracefully.
                 sys_id_to_library=(_state.meta_mgr.get_library_for_id
                                    if _state.meta_mgr else None),
                 criteria=criteria,
@@ -554,7 +554,7 @@ def create_catalog_browse_page(
         results = data.get('results', [])
         total = data.get('total', 0)
 
-        # DMF-12: Fetch TRUE full-set library facet counts alongside the results.
+        # Fetch TRUE full-set library facet counts alongside the results.
         # ALWAYS via fjms.get_browse_library_facets (the page's fjms instance method),
         # honoring the active non-library filters. Never a page-local fallback.
         try:
@@ -613,7 +613,7 @@ def create_catalog_browse_page(
             if r.get('catalogued') is False:
                 identification = tr("No catalogue record")
 
-            # The copy span over the records ('944–1100', D18); a row from
+            # The copy span over the records ('944–1100'); a row from
             # before the span existed keeps its start year.
             date_val = r['copy_span'] if 'copy_span' in r else r.get('copy_date', '')
 
@@ -622,7 +622,7 @@ def create_catalog_browse_page(
             if not textual_frame:
                 textual_frame = r.get('textual_frame_eng', '') or r.get('textual_frame_heb', '')
 
-            # Phase 46: Gap-fill empty fields from FJMS translations when toggle is on
+            # Gap-fill empty fields from FJMS translations when toggle is on
             # Class A wrapper collapsed — safe_user_get absorbs prune-race AssertionError.
             _show_cat_trans = safe_user_get('show_translations', False)
             _is_translated_title = False
@@ -908,7 +908,7 @@ def create_catalog_browse_page(
             current_pgp_filter['value'] != 'all',
             current_editions_filter['value'] != 'all',
             bool(current_criteria['value']),
-            # SEED-026 (smoke 2026-06-29): library filter has NO chip — its state
+            # Library filter has NO chip — its state
             # lives on the library filter button (red + "shown/total"), so it must
             # NOT force the chip bar to appear.
         ])
@@ -952,7 +952,7 @@ def create_catalog_browse_page(
                         color='green' if current_editions_filter['value'] == 'has_edition' else 'red',
                     )
 
-                # SEED-026 (smoke 2026-06-29): NO per-library chips — the library
+                # NO per-library chips — the library
                 # filter state is shown on the library filter button itself
                 # (red + "Filter Libraries (shown/total)"). See _update_library_filter_btn.
 
@@ -1071,7 +1071,7 @@ def create_catalog_browse_page(
         current_page['value'] = 1
         await refresh_results()
 
-    # ── Availability filters (PGP / Editions) — SEED-023 ───────────
+    # ── Availability filters (PGP / Editions) ───────────
     _PGP_STATES = ('all', 'has_pgp', 'no_pgp')
     _ED_STATES = ('all', 'has_edition', 'no_edition')
 
@@ -1115,7 +1115,7 @@ def create_catalog_browse_page(
 
     async def _toggle_pgp_filter():
         current_pgp_filter['value'] = _next_state(current_pgp_filter['value'], _PGP_STATES)
-        # safe_user_set absorbs the prune-race AssertionError (Phase 87 chokepoint).
+        # safe_user_set absorbs the prune-race AssertionError.
         safe_user_set('catalog_pgp_filter', current_pgp_filter['value'])
         _update_pgp_filter_btn()
         current_page['value'] = 1
@@ -1128,21 +1128,21 @@ def create_catalog_browse_page(
         current_page['value'] = 1
         await refresh_results()
 
-    # ── Library filter helpers — SEED-026 ─────────────────────────────────────
-    # GAP-E (2026-06-28): The ui.select(multiple=True) was replaced with a button +
+    # ── Library filter helpers ─────────────────────────────────────
+    # The ui.select(multiple=True) was replaced with a button +
     # checkbox dialog (_open_library_filter_dialog), mirroring the web-search domain dialog.
     # Inclusion model (locked): checked = include; all-checked ⇒ [] (show all);
     # strict subset ⇒ that subset; zero-checked ⇒ Apply guarded (FINDING 1).
 
     def _update_library_filter_btn():
-        """Sync the library filter button: 3-state label, count, and colour (DMF-08/DMF-12).
+        """Sync the library filter button: 3-state label, count, and colour.
 
         Three states keyed on current_library_mode + active-ness:
           Neutral:          tr('Filter by library') — outline primary.
           Show-only active: 'Showing {shown}/{total} library/libraries' — filled negative/red.
           Hide active:      'Hiding {n} library/libraries' — filled deep-orange.
 
-        Uses the REAL Phase-130 pluralized template keys (VERIFIED genizah_translations.py).
+        Uses the REAL pluralized template keys (VERIFIED genizah_translations.py).
         """
         btn = library_filter_btn_ref['ref']
         if not btn:
@@ -1152,7 +1152,7 @@ def create_catalog_browse_page(
 
         if mode == 'show_only' and codes:
             # Show-only active: total = selectable-universe (manuscripts present, no LOCAL).
-            # Matches parallels.py:1510 — must NOT use static LIBRARY_CODES (Codex R5).
+            # Matches parallels.py:1510 — must NOT use static LIBRARY_CODES.
             total = len([c for c in library_codes_with_manuscripts() if c != 'LOCAL'])
             shown = len(codes)
             _lib_btn_key = ('Showing {shown}/{total} library' if total == 1
@@ -1190,23 +1190,23 @@ def create_catalog_browse_page(
         return list(checked_codes)
 
     def _open_library_filter_dialog():
-        """Open dual-mode library filter dialog (131-04 / DMF-08/DMF-12 redesign).
+        """Open dual-mode library filter dialog.
 
         Dialog layout (mirrors web/pages/search.py _open_library_filter_dialog):
-          1. Mode toggle (Show-only | Hide) — D-03.
+          1. Mode toggle (Show-only | Hide).
           2. Text-search input filtering rows client-side.
           3. Count shortlist — ALWAYS true full-set facets from fjms.get_browse_library_facets
-             (NO page-local fallback; facet-query failure renders shortlist without counts — Codex R3 F1).
-          4. Sort affordance — count-desc / A-Z (DMF-12).
-          5. Expandable section — libraries with manuscripts not in shortlist, A-Z — DMF-13.
+             (NO page-local fallback; facet-query failure renders shortlist without counts).
+          4. Sort affordance — count-desc / A-Z.
+          5. Expandable section — libraries with manuscripts not in shortlist, A-Z.
           6. Select All / Select None / Apply / Cancel.
 
-        Mode semantics (D-01/D-02):
+        Mode semantics:
           - Show-only: keep results whose library_code IN checked set.
           - Hide: keep results whose library_code NOT IN checked set.
-          Empty Hide set = show all (applyable, D-08); empty Show-only = blocked.
+          Empty Hide set = show all (applyable); empty Show-only = blocked.
 
-        Show-all normalization (MEDIUM / D-05):
+        Show-all normalization:
           Show-only + all-universe-checked -> _library_apply_selection -> [] ->
           normalize to neutral Hide/[] before persisting.
         """
@@ -1219,7 +1219,7 @@ def create_catalog_browse_page(
         current_filter = set(current_library_filter['value'])
         current_mode = [current_library_mode['value']]  # mutable cell for toggle
 
-        # --- Build shortlist from TRUE full-set facets (DMF-12, Codex R3 F1) ---
+        # --- Build shortlist from TRUE full-set facets ---
         # ALWAYS from current_library_facets (fetched via fjms.get_browse_library_facets).
         # If the facet fetch failed the cell is {}: render shortlist without counts.
         facets = current_library_facets['value']
@@ -1229,7 +1229,7 @@ def create_catalog_browse_page(
         )
         shortlist_set = set(shortlist_codes)
 
-        # --- Build expand section: libraries with manuscripts, not in shortlist, LOCAL excluded (DMF-13) ---
+        # --- Build expand section: libraries with manuscripts, not in shortlist, LOCAL excluded ---
         _codes_with_mss = library_codes_with_manuscripts()
         expand_codes = sorted(
             [c for c in LIBRARY_CODES if c != 'LOCAL' and c not in shortlist_set
@@ -1257,7 +1257,7 @@ def create_catalog_browse_page(
             )
 
         # Shortlist rows (with counts when available; without on facet-query failure)
-        # GAP-131-09: always append the code in parens (both EN and HE UI) so users can
+        # Always append the code in parens (both EN and HE UI) so users can
         # search by 'CUL' regardless of the active language.
         shortlist_rows = []
         for code in shortlist_codes:
@@ -1271,7 +1271,7 @@ def create_catalog_browse_page(
             shortlist_rows.append(_make_cat_cb_row(code, label_with_count, is_checked, count))
 
         # Expand section rows (no count)
-        # GAP-131-09: always append the code in parens (both EN and HE UI).
+        # Always append the code in parens (both EN and HE UI).
         expand_rows = []
         for code in expand_codes:
             label = get_library_display(code, short=False, lang=_lang, with_code=True)
@@ -1300,7 +1300,7 @@ def create_catalog_browse_page(
             with ui.column().classes('w-full gap-2'):
                 ui.label(tr('Filter by Library')).classes('text-lg font-bold')
 
-                # Mode toggle (D-03): Show-only | Hide, initialized from current mode.
+                # Mode toggle: Show-only | Hide, initialized from current mode.
                 mode_options = {
                     'show_only': tr('Show only selected'),
                     'hide': tr('Hide selected'),
@@ -1312,7 +1312,7 @@ def create_catalog_browse_page(
 
                 def _on_mode_change(new_mode):
                     current_mode[0] = new_mode
-                    # D-04: flipping mode resets checked set + re-syncs Apply-enable.
+                    # Flipping mode resets checked set + re-syncs Apply-enable.
                     ui.run_javascript(f'catLibFilterSetMode("{container_id}", "{new_mode}")')
 
                 mode_toggle.on_value_change(lambda e: _on_mode_change(e.value))
@@ -1325,7 +1325,7 @@ def create_catalog_browse_page(
                     ),
                 ).props('dense clearable').classes('w-full')
 
-                # Sort affordance (DMF-12): count-desc / A-Z.
+                # Sort affordance: count-desc / A-Z.
                 with ui.row().classes('gap-1 items-center'):
                     ui.label(tr('Sort:')).classes('text-xs').style('color:#888')
                     ui.button(
@@ -1366,8 +1366,8 @@ def create_catalog_browse_page(
                                 f'catLibFilterGetChecked("{_cid}")', timeout=5.0
                             )
                             checked = list(checked_list) if checked_list else []
-                            # Sanitize JS-returned codes (T-131-04-01): drops non-str,
-                            # unknown codes, and 'LOCAL' (DMF-10 inline guard).
+                            # Sanitize JS-returned codes: drops non-str,
+                            # unknown codes, and 'LOCAL' (inline guard).
                             checked = sanitize_library_codes(checked)
                             committed_mode = current_mode[0]
 
@@ -1382,7 +1382,7 @@ def create_catalog_browse_page(
                                 # All-universe-checked -> _library_apply_selection -> [] -> normalize.
                                 new_filter = [c for c in _library_apply_selection(checked, _all)
                                               if c in LIBRARY_CODES and c != 'LOCAL']
-                                # Show-all normalization (D-05): show_only + empty = neutral hide/[].
+                                # Show-all normalization: show_only + empty = neutral hide/[].
                                 if not new_filter:
                                     current_library_mode['value'] = 'hide'
                                     current_library_filter['value'] = []
@@ -1390,11 +1390,11 @@ def create_catalog_browse_page(
                                     current_library_mode['value'] = 'show_only'
                                     current_library_filter['value'] = new_filter
                             else:
-                                # Hide mode: empty set allowed (= hide nothing = show all, D-08).
+                                # Hide mode: empty set allowed (= hide nothing = show all).
                                 current_library_mode['value'] = 'hide'
                                 current_library_filter['value'] = checked
 
-                            # Persist dict shape (D-09): NEVER a bare list (DMF-10).
+                            # Persist dict shape: NEVER a bare list.
                             safe_user_set('catalog_library_filter', {
                                 'mode': current_library_mode['value'],
                                 'codes': current_library_filter['value'],
@@ -1416,7 +1416,7 @@ def create_catalog_browse_page(
         # Initialize Apply disabled-state from current checked count + mode.
         ui.run_javascript(f'catLibFilterUpdateApply("{container_id}")')
 
-    # SEED-026 (smoke 2026-06-29): clear_library_code() was removed along with the
+    # clear_library_code() was removed along with the
     # per-library chips. The Apply dialog (Show-only/Hide toggle + Select All / Select None / Apply)
     # is now the sole way to change the catalog library filter; the button shows the state.
 
@@ -1477,8 +1477,8 @@ def create_catalog_browse_page(
             safe_user_set('catalog_editions_filter', 'all')
             _update_editions_filter_btn()
         elif filter_name == 'library':
-            # SEED-026/DMF-08 (131-04): clear library filter — reset to neutral hide/[].
-            # Persist dict shape (NEVER a bare list — D-09/DMF-10).
+            # Clear library filter — reset to neutral hide/[].
+            # Persist dict shape (NEVER a bare list).
             current_library_filter['value'] = []
             current_library_mode['value'] = 'hide'
             safe_user_set('catalog_library_filter', {'mode': 'hide', 'codes': []})
@@ -1506,7 +1506,7 @@ def create_catalog_browse_page(
             criteria_control['ref'].refresh()
         safe_user_set('catalog_pgp_filter', 'all')
         safe_user_set('catalog_editions_filter', 'all')
-        # DMF-08 (131-04): persist dict shape — NEVER a bare list (D-09/DMF-10).
+        # Persist dict shape — NEVER a bare list.
         safe_user_set('catalog_library_filter', {'mode': 'hide', 'codes': []})
         _update_pgp_filter_btn()
         _update_editions_filter_btn()
@@ -1542,7 +1542,7 @@ def create_catalog_browse_page(
     def _has_active_filters_excluding_library() -> bool:
         """Active filters that a TARGET page can actually apply, EXCLUDING library.
 
-        Codex MEDIUM (2026-06-29): web Parallels has no library scoping — it ignores
+        Web Parallels has no library scoping — it ignores
         library_filter entirely. So a library-ONLY selection must NOT enable the
         "Parallels in these results" button (it would silently produce unscoped
         parallels). Library still enables the Search button via _has_active_filters().
@@ -1561,8 +1561,8 @@ def create_catalog_browse_page(
         """Build incoming_filters dict from all active browse filters.
 
         include_library=False strips the library selection from the handoff — used for
-        the Parallels target, which cannot apply a library filter (Codex MEDIUM).
-        The criteria go unchanged to both targets (§6.3).
+        the Parallels target, which cannot apply a library filter.
+        The criteria go unchanged to both targets.
         """
         incoming = {}
         if current_domain['value']:
@@ -1581,9 +1581,9 @@ def create_catalog_browse_page(
             incoming['text_any'] = current_text_any['value']
         if current_text_not['value']:
             incoming['text_not'] = current_text_not['value']
-        # GAP-F / DMF-08 (131-04): carry library filter to /search with FULL {mode,codes} dict
-        # so a catalog Hide selection arrives at /search as Hide (Codex R1 HIGH #3).
-        # consume_incoming_filters() (filter_panel.py Task 1) accepts the dict shape.
+        # Carry library filter to /search with FULL {mode,codes} dict
+        # so a catalog Hide selection arrives at /search as Hide.
+        # consume_incoming_filters() (filter_panel.py) accepts the dict shape.
         # Parallels passes include_library=False so the library scope isn't silently dropped.
         if include_library and current_library_filter['value']:
             incoming['library_filter'] = {
@@ -1603,7 +1603,7 @@ def create_catalog_browse_page(
                 search_btn_ref['ref'].props(remove='disable')
             else:
                 search_btn_ref['ref'].props('disable')
-        # Codex MEDIUM (2026-06-29): Parallels can't apply a library filter, so a
+        # Parallels can't apply a library filter, so a
         # library-ONLY selection must not enable it (would yield unscoped parallels).
         parallels_active = _has_active_filters_excluding_library()
         if parallels_btn_ref['ref']:
@@ -1624,7 +1624,7 @@ def create_catalog_browse_page(
     def _parallels_in_results():
         """Navigate to parallels page with all active browse filters pre-populated.
 
-        Codex MEDIUM (2026-06-29): Parallels cannot apply a library filter — strip it
+        Parallels cannot apply a library filter — strip it
         from the handoff (include_library=False) so it is not silently dropped, and tell
         the user if they had a library selection that won't carry over.
         """
@@ -1643,7 +1643,7 @@ def create_catalog_browse_page(
 
     # BUG-B fix: catalog library filter JS helpers at page level (NOT inside ui.html).
     # ui.html() raises ValueError if a <script> tag is present; define once here instead.
-    # DMF-12 (131-04): extended with catLibFilterSetMode (D-04 reset), catLibFilterSearch
+    # Extended with catLibFilterSetMode (reset), catLibFilterSearch
     # (text filter), catLibFilterSort (count-desc / A-Z sort), and mode-aware Apply-enable.
     ui.add_head_html('''<script>
     // DMF (131-04) — mode-aware Apply enable:
@@ -1747,7 +1747,7 @@ def create_catalog_browse_page(
             # Narrow screens: the sidebar is hidden under 768px and this button
             # shows it (common.css `.catalog-sidebar`); wider screens never see
             # the button. Before this the 280px sidebar left the results about
-            # 60px wide on a phone (owner, 2026-10-22).
+            # 60px wide on a phone.
             ui.button(
                 tr('Filters'), icon='tune',
                 on_click=lambda: sidebar_ref['ref'].classes(toggle='is-open'),
@@ -1844,7 +1844,7 @@ def create_catalog_browse_page(
                             ui.label(
                                 f"{tr('Unclassified')} ({unclassified_count:,})"
                             ).classes('text-sm pl-2 py-1').style('color: var(--text-muted)')
-                        # The corpus manuscripts with no catalogue record (D16), so
+                        # The corpus manuscripts with no catalogue record, so
                         # that the tree adds up to the list's total; counted once
                         # the corpus list is loaded (_load_uncatalogued_count).
                         uncatalogued_label_ref['ref'] = ui.label('').classes(
@@ -1852,7 +1852,7 @@ def create_catalog_browse_page(
                             'catalog-uncatalogued-count')
                         uncatalogued_label_ref['ref'].set_visibility(False)
 
-                # Availability Filter Card (PGP / Editions) — SEED-023
+                # Availability Filter Card (PGP / Editions)
                 with ui.card().classes('w-full p-4 mt-2'):
                     ui.label(tr('Filter by availability')).classes(
                         'text-sm font-bold uppercase tracking-wide mb-2'
@@ -1876,13 +1876,13 @@ def create_catalog_browse_page(
                     _update_pgp_filter_btn()
                     _update_editions_filter_btn()
 
-                # Library Filter Card — SEED-026 (GAP-E: checkbox dialog replaces ui.select)
+                # Library Filter Card (checkbox dialog replaces ui.select)
                 with ui.card().classes('w-full p-4 mt-2'):
                     ui.label(tr('Filter by library')).classes(
                         'text-sm font-bold uppercase tracking-wide mb-2'
                     ).style('color: var(--text-secondary)')
-                    # D-01: EN/HE display; D-02: plain list, no per-library counts.
-                    # GAP-E: button opens a checkbox dialog (_open_library_filter_dialog)
+                    # EN/HE display; plain list, no per-library counts.
+                    # Button opens a checkbox dialog (_open_library_filter_dialog)
                     # instead of the old ui.select(multiple=True).  The dialog uses the
                     # same HTML+JS readback pattern as the web-search library dialog.
                     lib_btn = ui.button(
@@ -1924,7 +1924,7 @@ def create_catalog_browse_page(
                     work_select_ref['ref'] = work_sel
 
                 # Manuscript features: the period of copy, script, size and the
-                # rest of the catalogue criteria, in one panel (plan §6.3).
+                # rest of the catalogue criteria, in one panel.
                 with ui.card().classes('w-full p-4 mt-2').mark('catalog-criteria-card'):
                     criteria_control['ref'] = CriteriaControl(
                         get_criteria=lambda: current_criteria['value'],
@@ -1994,7 +1994,7 @@ def create_catalog_browse_page(
     # ── Initial data load ──────────────────────────────────────────
     # A parameter dropped as not understood still makes the address the
     # page's state: the saved session does not come back under its notice
-    # (GitHub Codex on PR 1b: ?columns=oops restored the saved criteria).
+    # (?columns=oops restored the saved criteria).
     _has_url_params = any([
         initial_domain, initial_author, initial_work,
         initial_text_all, initial_text_any, initial_text_not,
@@ -2040,7 +2040,7 @@ def create_catalog_browse_page(
             current_text_not['value'] = state['text_not']
             restored = True
         # Criteria; a session saved before them keeps its dates as the
-        # period of copy (D18). Its 'traits' (2.2) never shipped: not read.
+        # period of copy. Its 'traits' (2.2) never shipped: not read.
         criteria = clean_criteria(state.get('criteria'), strict=False)[0]
         if 'period' not in criteria:
             criteria.update(period_from_dates(state.get('date_from'), state.get('date_to'),
@@ -2054,7 +2054,7 @@ def create_catalog_browse_page(
         return restored
 
     def _uncatalogued_count_blocking():
-        """How many corpus manuscripts have no catalogue record (D16)."""
+        """How many corpus manuscripts have no catalogue record."""
         from web.state import state as _state
         corpus = _corpus_sys_ids(_state)
         if corpus is None:

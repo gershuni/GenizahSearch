@@ -138,7 +138,7 @@ def test_the_defaults_cover_a_partial_caller():
 
 # =========================================================================
 # _same_parallels_search: the identity DECISION the fingerprint feeds
-# (round 6 -- Codex P2: a mixed fingerprint/legacy pair must fail closed).
+# (a mixed fingerprint/legacy pair must fail closed).
 # =========================================================================
 from web.export_state import _same_parallels_search
 

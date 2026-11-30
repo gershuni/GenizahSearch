@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Phase 111 Plan 02 — Desktop telemetry chokepoint.
+"""Desktop telemetry chokepoint.
 
 SOLE gated path from desktop/ to PostHog. Every public callable checks
 is_enabled() first. If consent is absent or False, no event is enqueued.
 
 Design invariants:
-- NEVER raises into the caller (crash hooks depend on this — CRASH-05).
-- NEVER mutates os.environ (D-04).
-- NEVER sends email/name in identify (D-08).
-- NEVER includes exception message text in error payloads (CRASH-04).
-- Always uuid.uuid4() for install ID — never MAC-based UUID variants (CONSENT-05).
+- NEVER raises into the caller (crash hooks depend on this).
+- NEVER mutates os.environ.
+- NEVER sends email/name in identify.
+- NEVER includes exception message text in error payloads.
+- Always uuid.uuid4() for install ID — never MAC-based UUID variants.
 - UUID minted ONLY inside set_consent(True), never at import time.
 
 Public API:
@@ -22,9 +22,9 @@ Public API:
     identify(user_id)      -> None
     reset_identity()       -> None
     run_selftest()         -> None   (dev-only, consent-gated)
-    DesktopEvent           - fixed event-name enum (PRIV-06)
+    DesktopEvent           - fixed event-name enum
 
-Producers are wired in Phases 112-115. This phase ships ZERO user-facing
+Producers are wired elsewhere. This module ships ZERO user-facing
 events — the module is the chokepoint only.
 """
 
@@ -50,7 +50,7 @@ from shared.posthog_server import (
     set_delivery_blocked as _set_delivery_blocked,
     register_scrub_hook,
     _drain_and_discard,
-    send_crash_event_direct,  # Phase 113: module-top import (REVIEWS HIGH-2 — no in-hook import)
+    send_crash_event_direct,  # module-top import (no in-hook import)
 )
 
 logger = logging.getLogger(__name__)
@@ -62,7 +62,7 @@ _APP_VERSION: str = APP_VERSION
 
 # ---------------------------------------------------------------------------
 # OS constants — computed ONCE at import time (lock-free; no per-call syscall).
-# Used by _BASE_PROPS() to satisfy CRASH-04/SC#3/D-02 (OS in crash payloads).
+# Used by _BASE_PROPS() (OS in crash payloads).
 # These are module-level constants; _emit_crash_direct and _emit_native_crash
 # inherit OS props for free via their dict(_BASE_PROPS()) merge.
 # ---------------------------------------------------------------------------
@@ -70,11 +70,11 @@ _OS_FAMILY: str = platform.system() or 'unknown'   # e.g. 'Windows', 'Linux', 'D
 _OS_VERSION: str = platform.release() or 'unknown'  # e.g. '10', '11', '5.15.0-73-generic'
 
 # ---------------------------------------------------------------------------
-# Embedded publishable-key constant (D-03).
+# Embedded publishable-key constant.
 # Overridable via GENIZAH_TELEMETRY_KEY (all builds) or POSTHOG_API_KEY
 # (source/dev runs only) — see _wire_transport_config for the resolution order.
 # Desktop reuses the SHARED PostHog project (segmented by 'platform': 'desktop'),
-# NOT a separate project (INFRA-01 reversed 2026-06-15). The real phc_ ingestion
+# NOT a separate project. The real phc_ ingestion
 # key — the same publishable key the web app already exposes in client JS — is
 # baked into _TELEMETRY_KEY_DEFAULT at build/release time so the shipped .exe
 # sends without any env var.
@@ -83,7 +83,7 @@ _OS_VERSION: str = platform.release() or 'unknown'  # e.g. '10', '11', '5.15.0-7
 # It MUST stay distinct from _TELEMETRY_KEY_DEFAULT's real value: the "drop
 # locally" guard in _wire_transport_config compares against the sentinel, so
 # comparing against the mutable constant would null out the real key once it is
-# baked in (Codex 2026-06-15 #1 — release-blocker).
+# baked in.
 #
 # _TELEMETRY_KEY_DEFAULT is the SHARED project's publishable phc_ ingestion key —
 # the same key the web app exposes in client JS (web/main.py _posthog_key). It is
@@ -94,18 +94,18 @@ _UNFILLED_KEY_SENTINEL: str = '<embedded-placeholder>'
 _TELEMETRY_KEY_DEFAULT: str = 'phc_CGTsV72FpOzKDrosXvnSD2t3giKNkjirI2migZCe0j7'
 
 # ---------------------------------------------------------------------------
-# config.pkl key-name constants (define once, shared across Phases 111-116)
+# config.pkl key-name constants (define once, shared)
 # ---------------------------------------------------------------------------
 TELEMETRY_ENABLED_KEY    = 'telemetry_enabled'          # bool — absent = False
 TELEMETRY_INSTALL_ID_KEY = 'telemetry_install_id'       # str uuid4.hex; RETAINED on opt-out
-FIRST_RUN_SHOWN_KEY      = 'telemetry_first_run_shown'  # bool — Phase 112 writes
+FIRST_RUN_SHOWN_KEY      = 'telemetry_first_run_shown'  # bool
 CONSENT_TIMESTAMP_KEY    = 'telemetry_consent_ts'       # ISO-8601 str
 CONSENT_APP_VERSION_KEY  = 'telemetry_consent_version'  # str — app version at consent time
 CONSENT_UI_VERSION_KEY   = 'telemetry_consent_ui_ver'   # str e.g. "1"
 IDENTIFIED_USER_KEY      = 'telemetry_identified_user'  # str | None — current Supabase user.id
 
 # ---------------------------------------------------------------------------
-# Re-ask config-key constants (SEED-031 / quick-260714-k56)
+# Re-ask config-key constants
 # Consent-INDEPENDENT bookkeeping — these keys exist and update BEFORE opt-in
 # and must never themselves open a data path (T-k56-03). Gated exclusively by
 # should_reask_consent() below; the chokepoint / property allowlist / fixed
@@ -127,60 +127,60 @@ _enabled_lock = threading.Lock()
 _install_id: str | None = None
 _current_distinct_id: str | None = None
 _identified: bool = False
-_session_id: str = ''  # per-process session UUID (set by genizah_app at session start — WR-01)
+_session_id: str = ''  # per-process session UUID (set by genizah_app at session start)
 _state_lock = threading.Lock()  # guards _install_id, _current_distinct_id, _identified, _session_id
 
 # ---------------------------------------------------------------------------
-# Phase 113 crash-hook globals — read lock-free in the crash hook (D-05)
+# Crash-hook globals — read lock-free in the crash hook
 # All are plain module globals; CPython GIL ensures atomic bool/str reads.
 # ---------------------------------------------------------------------------
 _crash_distinct_id: str | None = None   # snapshot; written by set_consent/identity, read without lock
 _in_crash_hook: bool = False            # recursion guard; plain bool is GIL-safe for single-thread re-entrancy
 _hooks_installed: bool = False          # idempotency guard for install_exception_hooks()
-_faulthandler_handle = None             # kept open for whole process lifetime (D-03)
-_pending_native_crash: str | None = None  # held when prior native crash but consent not yet True (D-03)
-_last_reported_tb_id: int | None = None   # lock-free traceback dedup (D-08 / REVIEWS PASS2)
-_prior_excepthook = None                  # captured at install time; restored by _reset_for_tests (MEDIUM-8)
-_prior_threading_hook = None              # captured at install time; restored by _reset_for_tests (MEDIUM-8)
+_faulthandler_handle = None             # kept open for whole process lifetime
+_pending_native_crash: str | None = None  # held when prior native crash but consent not yet True
+_last_reported_tb_id: int | None = None   # lock-free traceback dedup
+_prior_excepthook = None                  # captured at install time; restored by _reset_for_tests
+_prior_threading_hook = None              # captured at install time; restored by _reset_for_tests
 
 
 # ---------------------------------------------------------------------------
-# DesktopEvent enum (PRIV-06 — fixed registry, no dynamic name construction)
+# DesktopEvent enum (fixed registry, no dynamic name construction)
 # ---------------------------------------------------------------------------
 class DesktopEvent(str, enum.Enum):
-    """Fixed registry of all permitted desktop event names (PRIV-06).
+    """Fixed registry of all permitted desktop event names.
 
     No event name may be dynamically constructed. Every event emitted by
-    the desktop app must be listed here. Phases 113-115 add new members
+    the desktop app must be listed here. New members are added
     via a controlled PR; no callsite may construct event names from
     user-visible strings.
 
     Convention: desktop_ prefix for all normal events; $ prefix for
     PostHog protocol events only (IDENTIFY).
     """
-    # Identity / protocol (Phase 111)
+    # Identity / protocol
     IDENTIFY       = '$identify'             # PostHog protocol event — ONLY via identify()
     IDENTITY_RESET = 'desktop_identity_reset'
 
-    # Crash (Phase 113)
+    # Crash
     CRASH          = 'desktop_crash'
-    PRIOR_CRASH    = 'desktop_prior_crash'   # CRASH-07 next-launch detection
+    PRIOR_CRASH    = 'desktop_prior_crash'   # next-launch detection
 
-    # Session / usage (Phase 114)
+    # Session / usage
     SESSION_START  = 'desktop_session_start'
     SESSION_END    = 'desktop_session_end'
     TAB_ACTIVATED  = 'desktop_tab_activated'
     SEARCH_EXECUTED = 'desktop_search_executed'
     FEATURE_OPENED = 'desktop_feature_opened'
 
-    # Active user (Phase 114)
+    # Active user
     ACTIVE_PING    = 'desktop_active_ping'
 
-    # Performance (Phase 115)
+    # Performance
     SESSION_PERF      = 'desktop_session_performance_summary'
     INDEXING_COMPLETE = 'desktop_indexing_complete'
 
-    # Self-test (D-06, dev only)
+    # Self-test (dev only)
     SELFTEST       = 'desktop_selftest'
 
 
@@ -188,7 +188,7 @@ class DesktopEvent(str, enum.Enum):
 _VALID_EVENT_VALUES: frozenset[str] = frozenset(e.value for e in DesktopEvent)
 
 # Events that track() must REFUSE — only their dedicated functions may emit them.
-# IDENTIFY: only identify() may emit $identify (REVIEWS MEDIUM + Pitfall 6)
+# IDENTIFY: only identify() may emit $identify
 # IDENTITY_RESET: only reset_identity() emits it — gate here for symmetry
 _TRACK_FORBIDDEN_EVENTS: frozenset[str] = frozenset({
     DesktopEvent.IDENTIFY.value,
@@ -199,11 +199,11 @@ _TRACK_FORBIDDEN_EVENTS: frozenset[str] = frozenset({
 })
 
 # ---------------------------------------------------------------------------
-# Structural scrubber + property allowlist (PRIV-01/02)
+# Structural scrubber + property allowlist
 # ---------------------------------------------------------------------------
 
 # Pre-compiled at module import time (performance: crash hooks must be fast)
-# F2/Codex review: the old `\S+` patterns stopped at the first space and had no
+# The old `\S+` patterns stopped at the first space and had no
 # UNC branch, so paths with spaces ("C:\Users\Jane Doe\Notes") were only
 # PARTIALLY redacted (the username/folder after the space leaked) and
 # "\\server\share\..." survived whole. A path TAIL now consumes single internal
@@ -211,7 +211,7 @@ _TRACK_FORBIDDEN_EVENTS: frozenset[str] = frozenset({
 # control char, or end-of-string. Over-redacting a little trailing prose after a
 # path is acceptable; leaking a username/folder is not. The alternation is
 # unambiguous (\S vs a single space) so there is no catastrophic backtracking,
-# and values are length-capped before this runs (WR-01).
+# and values are length-capped before this runs.
 _PATH_TAIL = r'(?:\S| (?! ))*'
 _PATH_RE = re.compile(
     r'[A-Za-z]:[\\/]' + _PATH_TAIL              # Windows drive: C:\Users\Jane Doe\...
@@ -223,14 +223,14 @@ _PATH_RE = re.compile(
 )
 
 # Hebrew Unicode ranges: Hebrew block (U+0590-U+05FF) + Hebrew Presentation Forms (U+FB1D-U+FB4F)
-# Broad coverage per Assumption A1 — defence-in-depth against query content leaking.
+# Broad coverage — defence-in-depth against query content leaking.
 _HEBREW_TEXT_RE = re.compile(
     r'[֐-׿יִ-ﭏ]',
     re.UNICODE,
 )
 
 # Exact banned key names (lowercased). Do NOT use broad substring matching —
-# REVIEWS MEDIUM: substring 'text' would drop allowlisted 'context';
+# substring 'text' would drop allowlisted 'context';
 # substring 'traceback' would drop allowlisted 'traceback_scrubbed'.
 # ALL bans below are EXACT key matches or narrow explicit token rules.
 _BANNED_KEYS: frozenset[str] = frozenset({
@@ -262,9 +262,9 @@ def _is_banned_key(key: str) -> bool:
 
 
 def _scrub_value(v: object) -> object:
-    """Recursively scrub a single value — applies to all nesting levels (CR-01).
+    """Recursively scrub a single value — applies to all nesting levels.
 
-    - str: cap length FIRST (WR-01 — prevents regex backtracking hang on crash path),
+    - str: cap length FIRST (prevents regex backtracking hang on crash path),
            then redact Windows/POSIX paths and bare filenames, then redact Hebrew text.
     - dict: drop banned keys, recursively scrub values.
     - list/tuple: recursively scrub each element (returned as list).
@@ -273,7 +273,7 @@ def _scrub_value(v: object) -> object:
     Pure function. Never raises.
     """
     if isinstance(v, str):
-        # WR-01: cap BEFORE running the regex so backtracking cost is bounded
+        # Cap BEFORE running the regex so backtracking cost is bounded
         v = v[:500]
         v = _PATH_RE.sub('[REDACTED]', v)
         if _HEBREW_TEXT_RE.search(v):
@@ -290,13 +290,13 @@ def _scrub_value(v: object) -> object:
 def _scrub_props(props: dict) -> dict:
     """Structural scrubber — drop banned keys, redact path/Hebrew values, cap length.
 
-    Pure function. Never raises. Primary privacy layer (PRIV-01).
+    Pure function. Never raises. Primary privacy layer.
     Called by _emit() before every enqueue_event() call.
 
     Key-ban uses exact/token matching (not broad substring) so the allowlisted
     'context' key SURVIVES even though it contains 'text' as a substring.
 
-    CR-01 fix: delegates to _scrub_value() which recurses into dict/list/tuple values,
+    Delegates to _scrub_value() which recurses into dict/list/tuple values,
     so nested PII in $set / $set_once payloads is also redacted at every nesting level.
     """
     out: dict = {}
@@ -307,7 +307,7 @@ def _scrub_props(props: dict) -> dict:
     return out
 
 
-# Property allowlist (PRIV-02) — only listed keys may leave the chokepoint.
+# Property allowlist — only listed keys may leave the chokepoint.
 _ALLOWED_PROPS: frozenset[str] = frozenset({
     # Identity / session
     'platform', 'app_version', 'os_family', 'os_version',
@@ -316,24 +316,24 @@ _ALLOWED_PROPS: frozenset[str] = frozenset({
     '$process_person_profile',
     # PostHog identity protocol
     '$anon_distinct_id', '$set', '$set_once',
-    # Usage (Phases 114+)
+    # Usage
     'tab_name', 'search_mode', 'corpus_scope',
     'result_count_bucket', 'duration_bucket_ms',
     'feature_name', 'dialog_name', 'action',
-    # Crash (Phase 113+)
+    # Crash
     'exc_type', 'exc_module', 'exc_lineno',
-    'error_fingerprint',    # "{exc_type}:{exc_module}:{exc_lineno}" (D-07)
-    'is_background_thread', # bool; True when emitted from threading.excepthook (D-07)
-    'fatal_error',          # fixed enum label for native crashes (D-02; desktop_prior_crash only)
-    # Perf (Phase 115+) — existing
+    'error_fingerprint',    # "{exc_type}:{exc_module}:{exc_lineno}"
+    'is_background_thread', # bool; True when emitted from threading.excepthook
+    'fatal_error',          # fixed enum label for native crashes (desktop_prior_crash only)
+    # Perf — existing
     'duration_ms', 'result_count', 'sample_n',
     # Context label (allowlisted explicitly — survives _scrub_props)
     'context',
-    # Phase 115 NEW additions:
-    'perf_summary',       # top-level container key for nested per-mode stats dict (D-07/KQ-8)
-    'operation_kind',     # indexing event: enum literal ('initial_scan' etc.) (D-02)
-    'doc_count_bucket',   # indexing event: coarse doc count bucket (D-02/KQ-6)
-    # Phase 146: which parallels method ran ('chunk' | 'passage'). A fixed
+    # Additions:
+    'perf_summary',       # top-level container key for nested per-mode stats dict
+    'operation_kind',     # indexing event: enum literal ('initial_scan' etc.)
+    'doc_count_bucket',   # indexing event: coarse doc count bucket
+    # Which parallels method ran ('chunk' | 'passage'). A fixed
     # two-value enum stamped at dispatch, never free text.
     'method',
 })
@@ -351,7 +351,7 @@ def _validate_props(props: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Context-code guard (F4 / Codex review)
+# Context-code guard
 # ---------------------------------------------------------------------------
 # 'context' is the ONE allowlisted free-text property, but _scrub_value only
 # redacts paths + Hebrew + length — so English / Judeo-Arabic / transliterated
@@ -365,7 +365,7 @@ _MAX_CONTEXT_LEN = 64
 _CONTEXT_RE = re.compile(r'[A-Za-z0-9]+(?:[._\-][A-Za-z0-9]+)*\Z')
 # Known file extensions. If a _CONTEXT_RE-shaped value's final dotted segment is a real
 # file extension (case-insensitive), the value is a FILENAME, not a code label, and must
-# collapse to 'unregistered' (PRIV-04: filenames must not ride through the lone allowlisted
+# collapse to 'unregistered' (filenames must not ride through the lone allowlisted
 # free-text key). A curated denylist — NOT a broad "any short dotted token" shape — because a
 # loose shape also collapses legitimate dotted code labels whose final segment is a
 # method-ish word ('search_tab.run', 'app.crash'), and the established
@@ -373,10 +373,10 @@ _CONTEXT_RE = re.compile(r'[A-Za-z0-9]+(?:[._\-][A-Za-z0-9]+)*\Z')
 # REQUIRES those dotted labels to survive verbatim. A pure label allowlist is not viable here:
 # `context` has ZERO production producers today (it is forward-looking defense-in-depth; grep
 # confirms no track_error()/track(context=) callsite outside this module), so there is no real
-# label set to enumerate. DEFENSE-IN-DEPTH POSTURE (Codex 116 review BLOCKER-1): this denylist is
+# label set to enumerate. DEFENSE-IN-DEPTH POSTURE: this denylist is
 # the LAST line, not the only one — the PRIMARY structural guard against dynamic user content
 # (real query text / real My-Library filenames are runtime values) reaching ANY telemetry arg is
-# the D-17 producer-layer AST guard tests/test_no_dynamic_telemetry_strings.py (forbids
+# the producer-layer AST guard tests/test_no_dynamic_telemetry_strings.py (forbids
 # text()/selectedFiles()/currentText()/... at telemetry callsites), plus the recursive
 # _scrub_value path-redactor on every key EXCEPT context. The residual (a hardcoded-literal
 # filename with an extension not listed below, passed on `context` by a future producer) is
@@ -410,7 +410,7 @@ def _safe_context(value: object) -> str:
     - is a str
     - is non-empty and at most _MAX_CONTEXT_LEN chars
     - matches _CONTEXT_RE (identifier-shape: letters/digits with . _ - separators)
-    - does NOT look like a filename (PRIV-04 hardening): if the value's final dotted
+    - does NOT look like a filename (hardening): if the value's final dotted
       segment is a known file extension (e.g. '.docx', '.pdf', '.txt', '.xlsx'), it is
       a filename and collapses to 'unregistered'. Legitimate dotted code labels whose
       final segment is a method-ish word ('search_tab.run', 'app.crash',
@@ -419,7 +419,7 @@ def _safe_context(value: object) -> str:
     if (isinstance(value, str)
             and 0 < len(value) <= _MAX_CONTEXT_LEN
             and _CONTEXT_RE.match(value)):
-        # PRIV-04: reject filename-shaped contexts so a bare filename like
+        # Reject filename-shaped contexts so a bare filename like
         # 'manuscript_notes.docx' cannot ride through the lone allowlisted free-text key.
         if '.' in value and value.rsplit('.', 1)[1].lower() in _CONTEXT_FILE_EXTENSIONS:
             return 'unregistered'
@@ -433,7 +433,7 @@ def _safe_context(value: object) -> str:
 def _BASE_PROPS() -> dict:
     """Return the platform + app_version + OS base properties added to every event.
 
-    RESEARCH A1 invariant (lock-free): reads ONLY module-level constants
+    Lock-free: reads ONLY module-level constants
     (_APP_VERSION, _OS_FAMILY, _OS_VERSION) — no _state_lock acquired.
     If identity state is ever added here, a _crash_base_props() reading only
     constants must replace it in the crash path (_emit_crash_direct).
@@ -447,7 +447,7 @@ def _BASE_PROPS() -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Shared-queue scrub hook (INFRA-F2 / Codex 2026-06-15 #2)
+# Shared-queue scrub hook
 # ---------------------------------------------------------------------------
 def _desktop_default_props_hook(payload: dict) -> 'dict | None':
     """Tag EVERY event leaving this desktop process via the shared queue.
@@ -461,7 +461,7 @@ def _desktop_default_props_hook(payload: dict) -> 'dict | None':
       - $process_person_profile=False   (infra/anon events create no person)
 
     Fill-when-absent ONLY: an explicit value set by desktop's own _emit() path always
-    wins, so identified usage events (Phase 114 IDENT) are unaffected. Runs before
+    wins, so identified usage events are unaffected. Runs before
     _event_queue.put_nowait (raw data never enters the queue). Never raises — on any
     error the payload is returned unchanged (defence-in-depth must not drop telemetry).
     """
@@ -478,7 +478,7 @@ def _desktop_default_props_hook(payload: dict) -> 'dict | None':
 
 
 # ---------------------------------------------------------------------------
-# Transport config wiring (REVIEWS HIGH-1)
+# Transport config wiring
 # ---------------------------------------------------------------------------
 def _apply_source_run_block() -> None:
     """Block every shared delivery path in a run from source (see GENIZAH_TELEMETRY_FORCE).
@@ -500,10 +500,10 @@ def _wire_transport_config() -> None:
     """Wire the desktop API key + host into the shared transport.
 
     Re-reads env vars on EVERY call (not cached at import time) so a key/host
-    set after import is still honored (REVIEWS-confirmation LOW — the claim
+    set after import is still honored (the claim
     "wired at import + on consent" is accurate because this function re-reads).
 
-    Does NOT mutate os.environ (D-04). Calls set_capture_api_key/set_capture_host
+    Does NOT mutate os.environ. Calls set_capture_api_key/set_capture_host
     which are the ONLY sanctioned paths to override the shared transport.
     Never raises.
     """
@@ -514,9 +514,8 @@ def _wire_transport_config() -> None:
         #   2. POSTHOG_API_KEY        — the SHARED project ingestion key (the same phc_
         #      key the web app uses). Honored ONLY in source/dev runs, NEVER in a
         #      frozen .exe: an end-user machine could carry a stray POSTHOG_API_KEY
-        #      pointing at a foreign project (Codex 2026-06-15 #3). Desktop reuses the
-        #      existing project, segmented by the 'platform': 'desktop' base prop
-        #      (INFRA-01 reversed 2026-06-15).
+        #      pointing at a foreign project. Desktop reuses the
+        #      existing project, segmented by the 'platform': 'desktop' base prop.
         #   3. _TELEMETRY_KEY_DEFAULT — embedded publishable key for the shipped binary.
         # Use ONLY a phc_ INGESTION key — never POSTHOG_PERSONAL_API_KEY (phx_,
         # account-level read/management scope; must never reach a distributable).
@@ -532,7 +531,7 @@ def _wire_transport_config() -> None:
         if key == _UNFILLED_KEY_SENTINEL:
             key = None
         # Accept only a phc_ project/ingestion token. Reject phx_ (personal key) and
-        # any other shape — never POST with a non-ingestion key (Codex 2026-06-15 #4).
+        # any other shape — never POST with a non-ingestion key.
         # Do not log key material.
         if key and not key.startswith('phc_'):
             logger.debug('telemetry: refusing non-phc_ capture key — not wiring')
@@ -545,7 +544,7 @@ def _wire_transport_config() -> None:
         _apply_source_run_block()
         set_capture_api_key(key)
         set_capture_host(host)
-        # INFRA-F2: while a real key is wired (consent on), tag every shared-queue
+        # While a real key is wired (consent on), tag every shared-queue
         # event (incl. shared-module emitters that bypass _emit) as platform=desktop.
         # Cleared when no key is wired so nothing tags events that won't be sent.
         register_scrub_hook(_desktop_default_props_hook if key else None)
@@ -560,7 +559,7 @@ def _load_consent_state() -> None:
     """Populate module-level cache from config.pkl. Called at import time.
 
     On first run config is empty; _enabled stays False and _install_id stays None.
-    Never raises — all exceptions are swallowed per CRASH-05 contract.
+    Never raises — all exceptions are swallowed.
     """
     global _enabled, _install_id, _current_distinct_id, _identified, _crash_distinct_id
     _apply_source_run_block()
@@ -575,7 +574,7 @@ def _load_consent_state() -> None:
             _identified = bool(identified_user)
             _current_distinct_id = identified_user or _install_id
             distinct_id = _current_distinct_id
-        # F1/Codex: wire the capture key ONLY on a consented launch (never at
+        # Wire the capture key ONLY on a consented launch (never at
         # import). The shared transport is intentionally ungated, so a key wired
         # before opt-in would let ungated emitters (e.g. the NLI circuit-breaker,
         # reachable from the desktop via genizah_core) POST without consent. The
@@ -584,7 +583,7 @@ def _load_consent_state() -> None:
             _wire_transport_config()
             if distinct_id:
                 set_default_distinct_id(distinct_id)
-                # REVIEWS HIGH-3: populate crash snapshot so a crash before any
+                # Populate crash snapshot so a crash before any
                 # set_consent() call on a persisted-consent launch emits with the
                 # correct identity (not 'system'). Plain assignment — no lock needed.
                 _crash_distinct_id = distinct_id
@@ -600,7 +599,7 @@ def is_enabled() -> bool:
     """Cached no-throw consent check.
 
     Returns False when telemetry_enabled key is absent from config.pkl.
-    MUST never raise — called from crash hooks in Phase 113 (CRASH-05).
+    MUST never raise — called from crash hooks.
     """
     try:
         with _enabled_lock:
@@ -624,16 +623,16 @@ def set_consent(enabled: bool) -> None:
     On opt-in:
         - Mints uuid4 install_id (only when absent — idempotent)
         - Writes consent audit fields (timestamp, app_version, ui_ver)
-        - Wires the transport key/host (REVIEWS HIGH-1)
+        - Wires the transport key/host
         - Sets the default distinct_id in the transport
-        - Populates _crash_distinct_id snapshot (Phase 113 D-05)
+        - Populates _crash_distinct_id snapshot
 
-    On opt-out (CONSENT-06):
+    On opt-out:
         - Sets telemetry_enabled=False
         - RETAINS telemetry_install_id (never deletes it)
-        - Clears IDENTIFIED_USER_KEY in config (WR-02 clean privacy boundary)
-        - Resets in-memory identity to anonymous (WR-02)
-        - Drains the in-memory queue (CONSENT-08)
+        - Clears IDENTIFIED_USER_KEY in config (clean privacy boundary)
+        - Resets in-memory identity to anonymous
+        - Drains the in-memory queue
         - Clears the default distinct_id from the transport
 
     Never raises.
@@ -666,17 +665,17 @@ def set_consent(enabled: bool) -> None:
             with _state_lock:
                 distinct_id = _current_distinct_id or _install_id
             set_default_distinct_id(distinct_id)
-            # Phase 113 D-05 / REVIEWS HIGH-3: populate crash distinct_id snapshot so
+            # Populate crash distinct_id snapshot so
             # the crash hook can read the identity without acquiring _state_lock.
             # Plain global write — no lock needed (GIL-atomic str assignment).
             _crash_distinct_id = distinct_id
-            # Phase 113 Plan 03 D-03: emit any pending native crash now that consent
+            # Emit any pending native crash now that consent
             # is True and _crash_distinct_id is populated. _emit_pending_native_crash
             # is exactly-once (clears _pending_native_crash before emitting). No-op
             # if no prior native crash was detected at startup.
             _emit_pending_native_crash()
         else:
-            # --- OPT-OUT (fail-closed; F5/Codex) ---
+            # --- OPT-OUT (fail-closed) ---
             # 1. Shut the gate and cut the transport IN MEMORY first, so a
             #    concurrent track() can no longer pass is_enabled() and the
             #    ungated shared transport (NLI breaker) can no longer POST —
@@ -684,28 +683,27 @@ def set_consent(enabled: bool) -> None:
             with _enabled_lock:
                 _enabled = False
             set_default_distinct_id(None)
-            set_capture_api_key(None)   # F1: revoke the key so ungated emitters stop
+            set_capture_api_key(None)   # Revoke the key so ungated emitters stop
             set_capture_host(None)
-            register_scrub_hook(None)   # INFRA-F2: drop the desktop tagging hook on opt-out
-            # 2. Discard anything already queued (CONSENT-08) — no POST.
+            register_scrub_hook(None)   # drop the desktop tagging hook on opt-out
+            # 2. Discard anything already queued — no POST.
             _drain_and_discard()
-            # 2b. Clear the in-memory perf accumulator (CONSENT-08 parity with queue drain).
-            # Prevents stale pre-opt-out window from being flushed on a later re-opt-in
-            # (REVIEWS finding 1 / T-115-PRIV-4).
+            # 2b. Clear the in-memory perf accumulator (parity with queue drain).
+            # Prevents stale pre-opt-out window from being flushed on a later re-opt-in.
             _clear_perf_accumulator()
-            # 3. Reset in-memory identity to anonymous (WR-02). _install_id is
-            #    RETAINED (CONSENT-06) but identity is wiped so re-opt-in is clean.
+            # 3. Reset in-memory identity to anonymous. _install_id is
+            #    RETAINED but identity is wiped so re-opt-in is clean.
             with _state_lock:
                 _identified = False
                 _current_distinct_id = _install_id
                 local_install_id_for_crash = _install_id
-            # Phase 113: on opt-out, reset crash snapshot to anonymous install_id
+            # On opt-out, reset crash snapshot to anonymous install_id
             # (mirrors the anonymous reset — no lock needed).
             _crash_distinct_id = local_install_id_for_crash
-            # 4. Persist the opt-out LAST. CONSENT-06: do NOT write
+            # 4. Persist the opt-out LAST. Do NOT write
             #    TELEMETRY_INSTALL_ID_KEY. save_app_config swallows write errors,
             #    so verify the flag actually landed — a failed opt-out that leaves
-            #    config enabled for the next launch must not be silent (F5).
+            #    config enabled for the next launch must not be silent.
             save_app_config({TELEMETRY_ENABLED_KEY: False, IDENTIFIED_USER_KEY: None})
             try:
                 persisted = bool(load_app_config().get(TELEMETRY_ENABLED_KEY, False))
@@ -722,7 +720,7 @@ def set_consent(enabled: bool) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Re-ask gate + bookkeeping (SEED-031 / quick-260714-k56)
+# Re-ask gate + bookkeeping
 #
 # Loosens the too-strict FIRST_RUN_SHOWN_KEY lock: a decliner is re-invited via
 # a throttled, NON-MODAL bar (desktop/update_ui.py::TelemetryConsentBar) instead
@@ -832,7 +830,7 @@ def _set_current_distinct_id(distinct_id: str, anonymous: bool) -> None:
         _current_distinct_id = distinct_id
         _identified = not anonymous
     set_default_distinct_id(distinct_id)
-    # Phase 113 D-05: mirror write to lock-free crash snapshot.
+    # Mirror write to lock-free crash snapshot.
     # Plain assignment — GIL-atomic, no lock needed.
     _crash_distinct_id = distinct_id
 
@@ -844,7 +842,7 @@ def _emit(event_value: str, props: dict, distinct_id: str | None = None) -> None
     """
     try:
         merged = dict(_BASE_PROPS())
-        # WR-04: read _identified AND _current_distinct_id in a SINGLE lock acquisition
+        # Read _identified AND _current_distinct_id in a SINGLE lock acquisition
         # so an identify/reset on another thread cannot mislabel an event
         # (e.g. identified=True paired with the old anonymous distinct_id).
         with _state_lock:
@@ -852,19 +850,19 @@ def _emit(event_value: str, props: dict, distinct_id: str | None = None) -> None
             effective_id = distinct_id or _current_distinct_id or 'system'
         merged['$process_person_profile'] = identified
         merged.update(props)
-        # IN-02: re-apply the computed $process_person_profile AFTER merged.update(props)
+        # Re-apply the computed $process_person_profile AFTER merged.update(props)
         # so a caller-supplied value cannot override it -- anonymous users must not
         # force person-profile processing via track() kwargs.
         merged['$process_person_profile'] = identified
         validated = _validate_props(merged)
         scrubbed = _scrub_props(validated)
-        # F4/Codex: 'context' is the lone allowlisted free-text key. _safe_context
+        # 'context' is the lone allowlisted free-text key. _safe_context
         # is its DEDICATED scrubber — it permits only an identifier-shaped code
         # and collapses anything else (prose, Hebrew, paths, over-long) to
         # 'unregistered'. Apply it AFTER _scrub_props, sourced from the pre-scrub
         # value, so a legitimate dotted code like 'search_tab.run' is not mangled
         # into [REDACTED] by the generic path/filename redactor. Covers
-        # track_error AND any track(..., context=) callsite in Phases 112-115.
+        # track_error AND any track(..., context=) callsite.
         if 'context' in validated:
             scrubbed['context'] = _safe_context(validated['context'])
         enqueue_event(event_value, scrubbed, distinct_id=effective_id)
@@ -880,9 +878,9 @@ def track(event: 'str | DesktopEvent', **props) -> None:
     """Gate-checked, scrubbed event emission for desktop events.
 
     Rejects:
-    - Events not in DesktopEvent enum (PRIV-06)
-    - Events in _TRACK_FORBIDDEN_EVENTS (e.g. $identify — REVIEWS MEDIUM)
-    - Calls when consent is False (CONSENT-01)
+    - Events not in DesktopEvent enum
+    - Events in _TRACK_FORBIDDEN_EVENTS (e.g. $identify)
+    - Calls when consent is False
 
     Never raises.
     """
@@ -893,16 +891,16 @@ def track(event: 'str | DesktopEvent', **props) -> None:
         if isinstance(event, DesktopEvent):
             event_value = event.value
         else:
-            # IN-03: str(event) on an arbitrary object could produce surprising values,
+            # str(event) on an arbitrary object could produce surprising values,
             # but the result is IMMEDIATELY re-validated against _VALID_EVENT_VALUES
-            # (the fixed DesktopEvent registry, PRIV-06). Only exact enum string values
-            # pass. Phase 113-115 authors must NOT bypass this check.
+            # (the fixed DesktopEvent registry). Only exact enum string values
+            # pass. Producers must NOT bypass this check.
             event_value = str(event)
-        # Reject if not a valid DesktopEvent value (PRIV-06)
+        # Reject if not a valid DesktopEvent value
         if event_value not in _VALID_EVENT_VALUES:
             logger.debug('telemetry: track() rejected unknown event %r', event_value)
             return
-        # Reject forbidden events (e.g. $identify — REVIEWS MEDIUM)
+        # Reject forbidden events (e.g. $identify)
         if event_value in _TRACK_FORBIDDEN_EVENTS:
             logger.debug('telemetry: track() rejected forbidden event %r', event_value)
             return
@@ -917,7 +915,7 @@ def track_performance(
     result_count: int | None = None,
     **extra,
 ) -> None:
-    """Gate-checked performance event. Phase 115 wires producers.
+    """Gate-checked performance event.
 
     Validates the event is a DesktopEvent (and not forbidden) and routes
     through _emit with duration_ms/result_count props. Never raises.
@@ -928,7 +926,7 @@ def track_performance(
         if isinstance(event, DesktopEvent):
             event_value = event.value
         else:
-            # IN-03: str() result is immediately re-validated against the fixed registry
+            # str() result is immediately re-validated against the fixed registry
             event_value = str(event)
         if event_value not in _VALID_EVENT_VALUES:
             logger.debug('telemetry: track_performance() rejected unknown event %r', event_value)
@@ -946,10 +944,10 @@ def track_performance(
 
 
 def track_error(context: str, exc: Exception) -> None:
-    """Gate-checked error event. Phase 113 wires producers.
+    """Gate-checked error event.
 
     Emits DesktopEvent.CRASH with context + exc_type ONLY.
-    NEVER includes exception message text (CRASH-04 — messages may contain
+    NEVER includes exception message text (messages may contain
     query text, file paths, or Hebrew content).
     Never raises.
     """
@@ -966,15 +964,15 @@ def track_error(context: str, exc: Exception) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Identity mechanism (IDENT-03/04)
+# Identity mechanism
 # ---------------------------------------------------------------------------
 
 def identify(user_id: str) -> None:
     """Emit $identify event to merge pre-login anonymous history with logged-in person.
 
     Sends ONLY: distinct_id=user_id, $anon_distinct_id=install_id, base props.
-    NEVER sends email or name (D-08 hard rule).
-    This is the SOLE sanctioned emitter of $identify (Pitfall 6 / REVIEWS MEDIUM).
+    NEVER sends email or name.
+    This is the SOLE sanctioned emitter of $identify.
     Consent-gated. Never raises.
     """
     try:
@@ -984,9 +982,9 @@ def identify(user_id: str) -> None:
         if not install_id:
             return  # no anon id to alias — do not emit
         props: dict = {
-            '$process_person_profile': True,   # D-09: identified events use profiles
+            '$process_person_profile': True,   # identified events use profiles
             '$anon_distinct_id': install_id,   # aliases the per-install uuid into the person
-            # NOTE: no email, no name — D-08 hard rule
+            # NOTE: no email, no name — hard rule
         }
         merged = dict(_BASE_PROPS())
         merged.update(props)
@@ -1023,7 +1021,7 @@ def reset_identity() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Dev-only self-test (D-06)
+# Dev-only self-test
 # ---------------------------------------------------------------------------
 
 def run_selftest() -> None:
@@ -1042,11 +1040,11 @@ def run_selftest() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Phase 113 crash-path helpers — lock-free consent + payload building (D-05/D-07)
+# Crash-path helpers — lock-free consent + payload building
 # ---------------------------------------------------------------------------
 
 def _is_enabled_nolock() -> bool:
-    """Lock-free consent read for crash hooks (D-05 / SC#4).
+    """Lock-free consent read for crash hooks.
 
     Reads _enabled directly (no lock). Safe: CPython GIL ensures a bool read is
     atomic. threading.excepthook runs on the FAILING thread — if that thread held
@@ -1057,7 +1055,7 @@ def _is_enabled_nolock() -> bool:
 
 
 # ---------------------------------------------------------------------------
-# In-app frame classifier for crash payload (D-07 / REVIEWS MEDIUM-9 + PASS2)
+# In-app frame classifier for crash payload
 #
 # Classification is by PATH SEGMENT of co_filename, NOT realpath equality.
 # Rationale (the frozen-build fix): a PyInstaller build bakes the BUILD host's
@@ -1068,7 +1066,7 @@ def _is_enabled_nolock() -> bool:
 # dir), so the old realpath-equality match classified EVERY shipped crash as
 # 'external' with a useless line number. Segment matching inspects only the
 # co_filename string, so it behaves identically from source and from the frozen
-# .exe — and we still transmit ONLY the basename, never a path (D-07 privacy).
+# .exe — and we still transmit ONLY the basename, never a path (privacy).
 #
 #   _APP_SOURCE_ROOTS:   in-app package directory NAMES. A frame is in-app if its
 #                        normalized co_filename contains '/<root>/' or begins
@@ -1077,7 +1075,7 @@ def _is_enabled_nolock() -> bool:
 #                        These live at the repo/bundle root with no '/desktop/'
 #                        or '/shared/' segment, so a segment match can't catch
 #                        them — they must be named explicitly. (A module moved under
-#                        desktop/ in Round 1 keeps its basename here: the segment match
+#                        desktop/ keeps its basename here: the segment match
 #                        catches it too, and frames from older builds still resolve.)
 #                        Only DISTINCTIVE
 #                        app-owned names are listed; generic names that collide
@@ -1111,7 +1109,7 @@ _GENERIC_BASENAMES: frozenset[str] = frozenset({'__init__.py', '__main__.py'})
 
 
 def _frame_basename(co_filename: str) -> str:
-    """Separator-agnostic basename for crash payloads (D-07 privacy).
+    """Separator-agnostic basename for crash payloads (privacy).
 
     os.path.basename is HOST-dependent: posixpath (Linux CI / a POSIX dev host)
     does NOT split a Windows backslash path, so os.path.basename of
@@ -1177,7 +1175,7 @@ def _make_crash_props(
     _EXCLUDED_PATH_SEGMENTS and _GENERIC_BASENAMES — see _is_in_app_frame).
     Falls back to the deepest frame with error_module='external'.
     Returns exactly five keys: exc_type, exc_module, exc_lineno, error_fingerprint,
-    is_background_thread. All five are in _ALLOWED_PROPS (D-07).
+    is_background_thread. All five are in _ALLOWED_PROPS.
     Never raises.
     """
     try:
@@ -1196,7 +1194,7 @@ def _make_crash_props(
         if in_app_frame is not None:
             # In-app frame found: transmit only the basename (never the full path).
             # _frame_basename (NOT os.path.basename) so a Windows-style co_filename
-            # is reduced to a basename even on a POSIX host (Linux CI) — D-07.
+            # is reduced to a basename even on a POSIX host (Linux CI).
             error_module = _frame_basename(in_app_frame.tb_frame.f_code.co_filename)
             error_line = in_app_frame.tb_lineno
         elif deepest_frame is not None:
@@ -1228,14 +1226,14 @@ def _emit_crash_direct(
     exc_tb,         # TracebackType | None
     is_background: bool,
 ) -> None:
-    """Lock-free crash emission (D-05, SC#4). Call ONLY from sys/threading excepthook.
+    """Lock-free crash emission. Call ONLY from sys/threading excepthook.
 
-    Uses module-top imported send_crash_event_direct (REVIEWS HIGH-2 — no in-
+    Uses module-top imported send_crash_event_direct (no in-
     function import, which could take the import lock on a failing thread).
     Reads consent via _is_enabled_nolock() (GIL-safe bool read, no lock).
     Reads distinct_id from _crash_distinct_id snapshot (plain global, no lock).
     Dedups duplicate reports for the same traceback via _last_reported_tb_id
-    (D-08 / REVIEWS PASS2 — lock-free id(exc_tb) guard).
+    (lock-free id(exc_tb) guard).
 
     NOTE: _BASE_PROPS() reads only module-level constants (verified: 'platform' +
     _APP_VERSION + _OS_FAMILY + _OS_VERSION). No _state_lock acquired.
@@ -1244,12 +1242,12 @@ def _emit_crash_direct(
     """
     global _in_crash_hook, _last_reported_tb_id
     if _in_crash_hook:
-        return  # recursion guard (D-05 — crash inside crash handler must not loop)
+        return  # recursion guard (crash inside crash handler must not loop)
     _in_crash_hook = True
     try:
         if not _is_enabled_nolock():
             return
-        # D-08 / REVIEWS PASS2: lock-free traceback-id dedup.
+        # Lock-free traceback-id dedup.
         # Slot/excepthook double-delivery for the same exception can fire the hook
         # twice with the same traceback object. Check id(exc_tb) to emit exactly once.
         if exc_tb is not None:
@@ -1263,17 +1261,17 @@ def _emit_crash_direct(
         merged.update(props)
         validated = _validate_props(merged)
         scrubbed = _scrub_props(validated)
-        # CR-01: exc_module / error_fingerprint are produced by trusted code.
+        # exc_module / error_fingerprint are produced by trusted code.
         # _make_crash_props emits ONLY a basename (never a path) and a fixed
         # "{exc_type}:{basename}:{lineno}" fingerprint. The generic value scrubber's
         # bare-filename branch would redact every "*.py" basename to [REDACTED],
         # collapsing all in-app crashes to "[REDACTED]:<lineno>" and destroying crash
-        # grouping (D-07 — the deliverable). Restore them from the pre-scrub payload,
+        # grouping (the deliverable). Restore them from the pre-scrub payload,
         # mirroring the 'context' carve-out in _emit().
         for _trusted_key in ('exc_module', 'error_fingerprint'):
             if _trusted_key in validated:
                 scrubbed[_trusted_key] = validated[_trusted_key]
-        # send_crash_event_direct imported at module top (REVIEWS HIGH-2)
+        # send_crash_event_direct imported at module top
         send_crash_event_direct(
             DesktopEvent.CRASH.value, scrubbed, distinct_id, timeout=0.5
         )
@@ -1284,12 +1282,12 @@ def _emit_crash_direct(
 
 
 # ---------------------------------------------------------------------------
-# Phase 113 Plan 03 — native crash detection helpers (D-02 / D-03)
+# Native crash detection helpers
 # ---------------------------------------------------------------------------
 
 # Fixed enum mapping from faulthandler first-line prefixes to safe labels.
-# D-02: raw dump text is NEVER transmitted — only these fixed enum values.
-# Verified prefixes from RESEARCH Q3 (lowercase — _classify_native_crash lowercases first).
+# Raw dump text is NEVER transmitted — only these fixed enum values.
+# Verified prefixes (lowercase — _classify_native_crash lowercases first).
 _NATIVE_CRASH_LABELS: dict[str, str] = {
     'windows fatal exception: access violation':    'access_violation',
     'windows fatal exception: stack overflow':      'stack_overflow',
@@ -1307,7 +1305,7 @@ def _classify_native_crash(text: str) -> str:
     """Map faulthandler dump first-line to a fixed enum label.
 
     Never returns raw text — only one of {segmentation_fault, access_violation,
-    abort, stack_overflow, unknown_native} (D-02). Anything unrecognized or
+    abort, stack_overflow, unknown_native}. Anything unrecognized or
     empty → 'unknown_native'.
     """
     if not text or not text.strip():
@@ -1329,11 +1327,11 @@ def _emit_native_crash(label: str) -> None:
         if not _is_enabled_nolock():
             return
         distinct_id: str = _crash_distinct_id or 'system'
-        props: dict = dict(_BASE_PROPS())           # includes os_family/os_version (CRASH-04)
-        props['fatal_error'] = label                # fixed enum label, never raw text (D-02)
+        props: dict = dict(_BASE_PROPS())           # includes os_family/os_version
+        props['fatal_error'] = label                # fixed enum label, never raw text
         validated = _validate_props(props)
         scrubbed = _scrub_props(validated)
-        # send_crash_event_direct imported at module top (REVIEWS HIGH-2)
+        # send_crash_event_direct imported at module top
         send_crash_event_direct(
             DesktopEvent.PRIOR_CRASH.value, scrubbed, distinct_id, timeout=0.5
         )
@@ -1358,7 +1356,7 @@ def _emit_pending_native_crash() -> None:
 
 
 def _setup_faulthandler() -> None:
-    """Read + classify previous faulthandler dump, then enable for this run. D-03.
+    """Read + classify previous faulthandler dump, then enable for this run.
 
     ORDERING INVARIANT: read BEFORE faulthandler.enable() — opening the file
     for write first would erase last-run evidence.
@@ -1368,13 +1366,13 @@ def _setup_faulthandler() -> None:
     STEP 3: (re)open the file 'w' for this run's handle, then enable
 
     The 'w' open in STEP 3 intentionally truncates the prior content. This is
-    CORRECT per CONTEXT D-03: the prior label is already captured in memory in
+    CORRECT: the prior label is already captured in memory in
     STEP 2 (or already emitted), and the pending label survives in-memory until
     set_consent(True) fires that session. No file-preservation path is needed
-    or added — pending is memory-only by design (REVIEWS PASS2).
+    or added — pending is memory-only by design.
 
     Best-effort: any exception silently drops faulthandler capture for this
-    run; startup is never blocked (CRASH-03).
+    run; startup is never blocked.
     """
     global _faulthandler_handle, _pending_native_crash
     try:
@@ -1409,7 +1407,7 @@ def _setup_faulthandler() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Phase 112/113 — install_exception_hooks (filled in Plan 03)
+# install_exception_hooks
 # ---------------------------------------------------------------------------
 
 def install_exception_hooks() -> None:
@@ -1423,20 +1421,20 @@ def install_exception_hooks() -> None:
 
     Captures the CURRENT sys.excepthook and threading.excepthook (not
     threading.__excepthook__) into the _prior_excepthook / _prior_threading_hook globals
-    so _reset_for_tests() can restore them (REVIEWS MEDIUM-7 / MEDIUM-8).
+    so _reset_for_tests() can restore them.
 
-    Registers an atexit flush INSIDE this function — desktop-side only (D-08). The
+    Registers an atexit flush INSIDE this function — desktop-side only. The
     web process imports shared.posthog_server (which has no atexit.register) and must
-    not trigger a desktop exit-flush on web server restart (T-113-08-WEBEXIT).
+    not trigger a desktop exit-flush on web server restart.
 
-    SC#5 / CRASH-06 reconciliation (REVIEWS HIGH-4 — option (a), direct-send supersedes):
+    Reconciliation (direct-send supersedes):
     The crash event is delivered by the lock-free send_crash_event_direct inside
     _emit_crash_direct BEFORE the hook returns — no hook-time _flush_before_exit call
     is needed or safe (_flush_before_exit takes _capture_config_lock via _resolve_api_key,
-    posthog_server.py:288, violating D-05's lock-free invariant for the crash path).
+    violating the lock-free invariant for the crash path).
     The atexit _atexit_flush (~1.5s, clean-exit only) covers QUEUED non-crash events on
-    a normal shutdown. This satisfies CRASH-06 ("crash event prioritized over full queue")
-    via the direct send, and SC#5 ("bounded flush before exit") via direct-send + atexit.
+    a normal shutdown. A crash event is prioritized over a full queue
+    via the direct send, and the flush before exit is bounded, via direct-send + atexit.
 
     Never raises.
     """
@@ -1445,13 +1443,13 @@ def install_exception_hooks() -> None:
     import threading as _threading
     try:
         if _hooks_installed:
-            return  # idempotency guard (D-08) — also prevents double atexit registration
+            return  # idempotency guard — also prevents double atexit registration
         _hooks_installed = True
 
         # Capture prior hooks BEFORE wrapping so _reset_for_tests can restore.
         # Called from genizah_app.py AFTER _setup_crash_handler(), so _prior_excepthook
         # captures the crash-log writer, not bare sys.__excepthook__.
-        # REVIEWS MEDIUM-7: capture the CURRENT threading.excepthook, NOT
+        # Capture the CURRENT threading.excepthook, NOT
         # threading.__excepthook__ — so an already-installed non-default hook is chained
         # exactly once and not skipped.
         _prior_excepthook = _sys.excepthook
@@ -1464,7 +1462,7 @@ def install_exception_hooks() -> None:
             # Telemetry step in try/except — a failure here MUST NOT suppress the chain
             # (SC#1). The prior hook is called UNCONDITIONALLY after the try/except.
             # Do NOT call _flush_before_exit here — it takes _capture_config_lock via
-            # _resolve_api_key (deadlock risk, REVIEWS HIGH-4 / D-05). The crash event
+            # _resolve_api_key (deadlock risk). The crash event
             # is already delivered by send_crash_event_direct inside _emit_crash_direct.
             try:
                 if exc_type is not KeyboardInterrupt and exc_type is not SystemExit:
@@ -1475,8 +1473,8 @@ def install_exception_hooks() -> None:
 
         _sys.excepthook = _telemetry_excepthook
 
-        # 2. threading.excepthook — covers worker threads (CRASH-02).
-        # Captures the CURRENT hook (REVIEWS MEDIUM-7) — an existing non-default hook
+        # 2. threading.excepthook — covers worker threads.
+        # Captures the CURRENT hook — an existing non-default hook
         # installed before telemetry (e.g. by a test or a prior framework) is chained
         # exactly once, not replaced by threading.__excepthook__.
         prior_thread_hook = _prior_threading_hook
@@ -1491,14 +1489,14 @@ def install_exception_hooks() -> None:
 
         _threading.excepthook = _telemetry_threading_hook
 
-        # 3. faulthandler — native C-extension crash detection (D-02 / D-03)
+        # 3. faulthandler — native C-extension crash detection
         _setup_faulthandler()
 
         # 4. atexit flush for clean exits — registered HERE, NOT in shared/posthog_server
-        # (D-08 — the web process imports posthog_server; registering there would fire
-        # on every web server restart, T-113-08-WEBEXIT).
+        # (the web process imports posthog_server; registering there would fire
+        # on every web server restart).
         # The _hooks_installed guard above ensures exactly-one registration across
-        # repeated install calls (REVIEWS MEDIUM-8, T-113-08-DUPATEXIT).
+        # repeated install calls.
         import atexit as _atexit
 
         def _atexit_flush():
@@ -1507,7 +1505,7 @@ def install_exception_hooks() -> None:
             This is the ONLY path that calls _flush_before_exit — it is safe on the
             clean-exit atexit path because _capture_config_lock is not held by any
             crash hook at process teardown time. The crash event itself is already
-            delivered by the lock-free send_crash_event_direct (REVIEWS HIGH-4).
+            delivered by the lock-free send_crash_event_direct.
             """
             try:
                 from shared.posthog_server import _flush_before_exit
@@ -1525,7 +1523,7 @@ def show_first_run_prompt(parent=None) -> None:
     """Display the first-run consent prompt. Never raises.
 
     Gates on FIRST_RUN_SHOWN_KEY so it shows at most once.  The dialog's
-    single done() finalizer (Plan 01) writes FIRST_RUN_SHOWN_KEY=True and
+    single done() finalizer writes FIRST_RUN_SHOWN_KEY=True and
     calls set_consent() on every exit path — this function only gates + shows.
 
     Args:
@@ -1535,7 +1533,7 @@ def show_first_run_prompt(parent=None) -> None:
     try:
         cfg = load_app_config()
         if cfg.get(FIRST_RUN_SHOWN_KEY, False):
-            return  # already shown — D-05 gate; never show twice
+            return  # already shown — gate; never show twice
         from desktop.consent_dialog import ConsentDialog  # lazy import — keeps Qt out of headless tests
         dlg = ConsentDialog(parent)
         dlg.exec()
@@ -1544,18 +1542,18 @@ def show_first_run_prompt(parent=None) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Test seam (excluded from PRIV-03 AST guard — internal test infrastructure)
+# Test seam (excluded from the AST guard — internal test infrastructure)
 # ---------------------------------------------------------------------------
 
 def _reset_for_tests() -> None:
     """Reset all module-level state to defaults. NOT for production use.
 
     Called by test fixtures (same convention as posthog_server._reset_for_tests).
-    Resets: _enabled, _install_id, _current_distinct_id, _identified (Phase 111);
+    Resets: _enabled, _install_id, _current_distinct_id, _identified;
     _crash_distinct_id, _in_crash_hook, _hooks_installed, _pending_native_crash,
-    _last_reported_tb_id (Phase 113).
+    _last_reported_tb_id.
 
-    REVIEWS MEDIUM-8: also restores sys.excepthook and threading.excepthook to
+    Also restores sys.excepthook and threading.excepthook to
     their pre-install values (if _prior_excepthook/_prior_threading_hook were
     captured by install_exception_hooks) so test suites don't accumulate hook
     wrappers across test functions.
@@ -1583,15 +1581,15 @@ def _reset_for_tests() -> None:
         _current_distinct_id = None
         _identified = False
         _session_id = ''
-    # Phase 113 globals (no locks — plain bool/str/int)
+    # Crash globals (no locks — plain bool/str/int)
     _crash_distinct_id = None
     _in_crash_hook = False
     _pending_native_crash = None
     _last_reported_tb_id = None
-    # Phase 115 perf-accumulator globals (no locks — UI-thread-only writes).
+    # Perf-accumulator globals (no locks — UI-thread-only writes).
     # Use _clear_perf_accumulator() as the single source of truth for zeroing all three.
     _clear_perf_accumulator()
-    # REVIEWS MEDIUM-8: restore sys.excepthook and threading.excepthook
+    # Restore sys.excepthook and threading.excepthook
     # to their pre-install state so hooks don't accumulate across test functions.
     if _prior_excepthook is not None:
         _sys.excepthook = _prior_excepthook
@@ -1604,7 +1602,7 @@ def _reset_for_tests() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Phase 115 — performance accumulator globals + helpers
+# Performance accumulator globals + helpers
 # ---------------------------------------------------------------------------
 # Written from UI thread only (Qt signal-slot guarantee). No lock needed.
 _perf_accumulator: dict = {}   # key: mode_str → {'durations_ms': [], 'result_counts': [], ...}
@@ -1612,10 +1610,10 @@ _perf_last_flush_time: float = 0.0   # time.monotonic() of last flush; 0.0 = nev
 _perf_sample_counter: int = 0        # incremented per accumulate_performance() call; sample_n gate
 
 def _clear_perf_accumulator() -> None:
-    """Zero the three performance-accumulator globals. Never raises (CONSENT-08 parity).
+    """Zero the three performance-accumulator globals. Never raises.
 
     Called from set_consent(False) alongside _drain_and_discard() to prevent stale
-    pre-opt-out window from being flushed on a later re-opt-in (REVIEWS finding 1).
+    pre-opt-out window from being flushed on a later re-opt-in.
     Also called from _reset_for_tests() as the single source of truth.
     """
     global _perf_accumulator, _perf_last_flush_time, _perf_sample_counter
@@ -1627,13 +1625,13 @@ def _clear_perf_accumulator() -> None:
         logger.debug('telemetry: _clear_perf_accumulator() silently failed', exc_info=True)
 
 
-# Fixed allowed sets for normalizer functions (REVIEWS finding 3).
-# Normalized mode values from Phase-114 D-05 search-mode map (genizah_app.py:17493-17496)
+# Fixed allowed sets for normalizer functions.
+# Normalized mode values from the search-mode map
 # + composition modes + lab mode. Any unknown → 'unknown' (never verbatim free-string).
 _PERF_ALLOWED_MODES: frozenset[str] = frozenset({
     'keyword', 'variants', 'responsa', 'fuzzy', 'regex', 'title', 'shelfmark', 'pgp_tags',
     'comp_exact', 'comp_variants', 'comp_fuzzy',
-    # WR-02: producers prepend 'lab_' to the base mode when the LAB toggle is on
+    # Producers prepend 'lab_' to the base mode when the LAB toggle is on
     # (genizah_app.py:17536 / :23031). All 11 lab_* combinations must be allowed or
     # they collapse to 'unknown' and lose per-mode attribution for LAB users.
     'lab_keyword', 'lab_variants', 'lab_responsa', 'lab_fuzzy', 'lab_regex',
@@ -1684,7 +1682,7 @@ def _normalize_flush_reason(v: object) -> str:
 
 
 def _perf_env_int(name: str, default: int, minimum: int) -> int:
-    """Validated env-int reader for perf knobs (REVIEWS finding 8).
+    """Validated env-int reader for perf knobs.
 
     Returns default when absent or non-numeric (int() raises).
     Clamps the parsed value UP to minimum if below it (sample_n<1 → 1).
@@ -1701,7 +1699,7 @@ def _perf_env_int(name: str, default: int, minimum: int) -> int:
 
 
 def _perf_env_float(name: str, default: float, minimum_exclusive: float) -> float:
-    """Validated env-float reader for perf knobs (REVIEWS finding 8).
+    """Validated env-float reader for perf knobs.
 
     Returns default when absent or non-numeric.
     Returns default when value <= minimum_exclusive (flush_interval <= 0 → default).
@@ -1746,11 +1744,11 @@ def accumulate_performance(
     try:
         if not is_enabled():
             return
-        # Normalize inputs FIRST — normalized values become accumulator keys (REVIEWS finding 3).
+        # Normalize inputs FIRST — normalized values become accumulator keys.
         # An out-of-set value becomes 'unknown' so no free-string can ever become a nested key.
         mode = _normalize_mode(mode)
         corpus_scope = _normalize_corpus(corpus_scope)
-        # Sampling gate (REVIEWS finding 8 — validated env reader, never bare int()).
+        # Sampling gate (validated env reader, never bare int()).
         global _perf_sample_counter
         _perf_sample_counter += 1
         sample_n = _perf_env_int('GENIZAH_PERF_SAMPLE_N', default=1, minimum=1)
@@ -1774,7 +1772,7 @@ def accumulate_performance(
 
 def set_session_id(session_id: str) -> None:
     """Record the per-process session UUID so the perf summary's session_id matches
-    session_start/session_end (WR-01). Called by genizah_app at session mint. Never raises.
+    session_start/session_end. Called by genizah_app at session mint. Never raises.
     """
     global _session_id
     try:
@@ -1785,11 +1783,11 @@ def set_session_id(session_id: str) -> None:
 
 
 def _flush_perf_summary(flush_reason: str = 'periodic') -> None:
-    """Build and emit desktop_session_performance_summary, then reset accumulator (D-06).
+    """Build and emit desktop_session_performance_summary, then reset accumulator.
 
     Called from genizah_app.py flush helpers (UI thread). Never raises.
     flush_reason: 'periodic' | 'close' | 'manual' — normalized, rides the 'action' key.
-    Attaches session_id (from _current_distinct_id or _install_id — REVIEWS finding 4).
+    Attaches session_id (from _current_distinct_id or _install_id).
     """
     try:
         if not is_enabled():
@@ -1803,7 +1801,7 @@ def _flush_perf_summary(flush_reason: str = 'periodic') -> None:
             counts = entry['result_counts']
             if not durs:
                 continue
-            # Coarse result-count bucket distribution (D-03 scheme — 0/1-9/10-99/100+).
+            # Coarse result-count bucket distribution (0/1-9/10-99/100+).
             # Inlined here to avoid importing genizah_app (circular import).
             # Canonical scheme: genizah_app._telemetry_result_bucket(); keep in sync.
             bucket_0 = bucket_1_9 = bucket_10_99 = bucket_100plus = 0
@@ -1835,7 +1833,7 @@ def _flush_perf_summary(flush_reason: str = 'periodic') -> None:
             _perf_accumulator.clear()
             return
         # Attach the per-process session_id so this summary joins to session_start /
-        # session_end (WR-01). Falls back to the distinct/install id if the session id
+        # session_end. Falls back to the distinct/install id if the session id
         # was never set (e.g. a flush before session mint, or in tests).
         try:
             with _state_lock:
@@ -1849,9 +1847,9 @@ def _flush_perf_summary(flush_reason: str = 'periodic') -> None:
             perf_summary=perf_summary,
             session_id=sid,
             sample_n=sample_n,
-            action=flush_reason,   # 'action' already allowlisted; reuse for flush_reason (KQ-8)
+            action=flush_reason,   # 'action' already allowlisted; reuse for flush_reason
         )
-        # D-06: reset so next window is independent (no double-count across flush intervals)
+        # Reset so next window is independent (no double-count across flush intervals)
         _perf_accumulator.clear()
         global _perf_last_flush_time
         _perf_last_flush_time = time.monotonic()
@@ -1860,7 +1858,7 @@ def _flush_perf_summary(flush_reason: str = 'periodic') -> None:
 
 
 def flush_perf_if_due(flush_interval_secs: float = 1800.0) -> None:
-    """Flush the perf accumulator only if enough time has elapsed (D-04/D-05 periodic).
+    """Flush the perf accumulator only if enough time has elapsed (periodic).
 
     Called from GenizahGUI._maybe_flush_perf_summary() on the UI thread.
     Default interval 1800s (30 min); override via GENIZAH_PERF_FLUSH_INTERVAL env var.
@@ -1879,7 +1877,7 @@ def flush_perf_if_due(flush_interval_secs: float = 1800.0) -> None:
 
 
 def flush_perf_unconditionally() -> None:
-    """Flush the perf accumulator regardless of elapsed time (D-09 close flush).
+    """Flush the perf accumulator regardless of elapsed time (close flush).
 
     Called from GenizahGUI.closeEvent() on the UI thread. Never raises.
     """
@@ -1892,7 +1890,7 @@ def flush_perf_unconditionally() -> None:
 # ---------------------------------------------------------------------------
 # Module initialization — load consent state (which wires the key IFF consented)
 # ---------------------------------------------------------------------------
-# F1/Codex: do NOT wire the capture key unconditionally at import. The shared
+# Do NOT wire the capture key unconditionally at import. The shared
 # transport is ungated, so a key present before opt-in would let ungated
 # emitters (NLI circuit-breaker) POST without consent. _load_consent_state()
 # wires the key only when the persisted consent flag is True.
@@ -1913,16 +1911,16 @@ __all__ = [
     'identify',
     'reset_identity',
     'run_selftest',
-    # Re-ask gate + bookkeeping (SEED-031)
+    # Re-ask gate + bookkeeping
     'should_reask_consent',
     'record_consent_ask',
     'set_never_ask',
-    # Phase 115 public perf API
+    # Public perf API
     'accumulate_performance',
     'flush_perf_if_due',
     'flush_perf_unconditionally',
     '_clear_perf_accumulator',
-    # Phase stubs
+    # Stubs
     'install_exception_hooks',
     'show_first_run_prompt',
     # Enum
@@ -1935,14 +1933,14 @@ __all__ = [
     'CONSENT_APP_VERSION_KEY',
     'CONSENT_UI_VERSION_KEY',
     'IDENTIFIED_USER_KEY',
-    # Re-ask config-key constants + policy (SEED-031)
+    # Re-ask config-key constants + policy
     'TELEMETRY_LAST_ASKED_VERSION_KEY',
     'TELEMETRY_LAST_ASKED_TS_KEY',
     'TELEMETRY_ASK_COUNT_KEY',
     'TELEMETRY_NEVER_ASK_KEY',
     'REASK_COOLDOWN_DAYS',
     'REASK_MAX_ASKS',
-    # Internal (test seam + helpers — excluded from PRIV-03)
+    # Internal (test seam + helpers)
     '_reset_for_tests',
     '_load_consent_state',
     '_wire_transport_config',
@@ -1954,7 +1952,7 @@ __all__ = [
     '_ALLOWED_PROPS',
     '_BANNED_KEYS',
     '_VALID_EVENT_VALUES',
-    # Phase 113 crash-path (test seam — internal)
+    # Crash-path (test seam — internal)
     '_is_enabled_nolock',
     '_make_crash_props',
     '_emit_crash_direct',
@@ -1965,7 +1963,7 @@ __all__ = [
     '_EXCLUDED_PATH_SEGMENTS',
     '_GENERIC_BASENAMES',
     '_TRACK_FORBIDDEN_EVENTS',
-    # Phase 113 Plan 03 — native crash helpers
+    # Native crash helpers
     '_NATIVE_CRASH_LABELS',
     '_classify_native_crash',
     '_emit_native_crash',
@@ -1975,13 +1973,13 @@ __all__ = [
 
 
 # ---------------------------------------------------------------------------
-# Dev self-test entry point (D-06)
+# Dev self-test entry point
 # ---------------------------------------------------------------------------
 if __name__ == '__main__':
     import sys
     if os.environ.get('GENIZAH_TELEMETRY_KEY'):
         print('telemetry: running self-test pipeline probe...')
-        # WR-03: do NOT persistently mutate real consent -- snapshot and restore
+        # Do NOT persistently mutate real consent -- snapshot and restore
         # so config.pkl is left untouched by a developer running the self-test.
         # In-memory _enabled toggle lets the probe run without writing to disk.
         prior_enabled = is_enabled()

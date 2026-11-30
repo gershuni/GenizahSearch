@@ -94,7 +94,7 @@ async def _search(a, srv, payloads):
 
 def test_unticking_one_row_of_a_full_selection_keeps_the_others(server, monkeypatch):  # noqa: F811
     """The select-all box follows the rows; that change is the page's, not the reader's, so it
-    must not clear the rest (Codex on #26)."""
+    must not clear the rest."""
     _answer_with_rows(server, monkeypatch, {'r1'})
     seen = {}
 
@@ -116,7 +116,7 @@ def test_unticking_one_row_of_a_full_selection_keeps_the_others(server, monkeypa
 
 def test_a_new_search_or_a_restored_entry_starts_with_nothing_selected(server, monkeypatch):  # noqa: F811
     """The selection is row positions, so the rows that replace a selected result set must not
-    inherit it: neither the counter, the bulk actions nor the rows' boxes (Codex on #26)."""
+    inherit it: neither the counter, the bulk actions nor the rows' boxes."""
     from tests.test_scholarly_transcription_filter import _row
     from tests.test_web_variant_settings_per_visitor import _restore_history, store
     earlier = 'ישן'
@@ -155,7 +155,7 @@ def test_with_a_filter_on_the_selection_names_the_rows_shown(server, monkeypatch
     """A filter hides the first result: ticking the first row shown selects that row, not the
     hidden one, for the counter, the export and the bulk copy; select-all takes the rows
     shown and keeps the filter on screen; with the filter off the hidden row shows unticked
-    (Codex on #26: positions in the full list named other results)."""
+    (positions in the full list named other results)."""
     import web.pages.search as search_page
     from tests.test_scholarly_transcription_filter import ED, NONE, TRANS, _choose, _count_line, _row
     from tests.test_web_variant_settings_per_visitor import _fire, stored
@@ -208,7 +208,7 @@ def test_with_a_filter_on_the_selection_names_the_rows_shown(server, monkeypatch
 def test_unticking_select_all_keeps_a_selected_row_a_filter_hides(server, monkeypatch):  # noqa: F811
     """Select all, then a filter hides one selected row: unticking select-all unticks the rows
     shown, and the hidden one shows ticked again once the filter is off -- the box acts on the
-    rows shown both ways (Codex on #30)."""
+    rows shown both ways."""
     from tests.test_scholarly_transcription_filter import _choose
     _answer_with_rows(server, monkeypatch, {'r1'})
     seen = {}

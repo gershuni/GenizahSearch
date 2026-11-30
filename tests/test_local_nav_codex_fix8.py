@@ -1,20 +1,20 @@
 # -*- coding: utf-8 -*-
-"""Phase 96-09 iteration 8 regression tests.
+"""Regression tests.
 
 Covers:
-  I1   — Session restore regression: notify_session_restored() is now called
+  - Session restore regression: notify_session_restored() is now called
           unconditionally in the finally block, not after try/except/finally.
           Verified for early-return paths (no-data, user-declined). A separate
           persistence regression now covers restore_mode='never' because
           lightweight preferences must still load there.
-  I1b  — Corpus scope (Genizah/Local/ALL) is restored BEFORE the has_data
+  - Corpus scope (Genizah/Local/ALL) is restored BEFORE the has_data
           gate so the combo shows the correct value even when there are no
           search results to display.
-  I2   — End-to-end opt-out persistence: save → close → restore cycle
+  - End-to-end opt-out persistence: save → close → restore cycle
           verified at the unit-test level without a Qt runtime.
-  I3a  — ResultDialog: Genizah-only buttons disabled for LOCAL hits in
+  - ResultDialog: Genizah-only buttons disabled for LOCAL hits in
           load_result_by_index.
-  I3b  — Browse panel: Genizah-only buttons disabled in _open_local_browse_page.
+  - Browse panel: Genizah-only buttons disabled in _open_local_browse_page.
 """
 import ast
 import pytest
@@ -42,7 +42,7 @@ def _parse_function(src: str, name: str):
 
 
 # ---------------------------------------------------------------------------
-# I1 — notify_session_restored always fires (finally-block placement)
+# notify_session_restored always fires (finally-block placement)
 # ---------------------------------------------------------------------------
 
 def test_notify_session_restored_in_finally_block():
@@ -105,7 +105,7 @@ def test_corpus_scope_restored_before_has_data_gate():
     """search_corpus_scope must be restored from session JSON BEFORE the
     has_data early-return so it applies even when there are no search results.
 
-    Post iter-9 refactor (Codex): the assignment lives in
+    The assignment lives in
     `_apply_persistent_session_preferences` helper, called from `_restore_session`
     BEFORE the has_data gate. Verify the call order.
     """
@@ -141,7 +141,7 @@ def test_corpus_scope_restored_before_has_data_gate():
 
 
 # ---------------------------------------------------------------------------
-# I2 — End-to-end opt-out persistence unit test (no Qt runtime needed)
+# End-to-end opt-out persistence unit test (no Qt runtime needed)
 # ---------------------------------------------------------------------------
 
 def _simulate_save_session(local_file_optouts, search_corpus_scope='genizah'):
@@ -252,14 +252,14 @@ def test_empty_optouts_roundtrip():
 
 
 # ---------------------------------------------------------------------------
-# I2 (structural) — _restore_session loads opt-outs before has_data gate
+# Structural: _restore_session loads opt-outs before has_data gate
 # ---------------------------------------------------------------------------
 
 def test_restore_session_loads_optouts_before_has_data():
     """_local_file_optouts must be assigned from state BEFORE the has_data
     early-return check so opt-outs survive even with no search results.
 
-    Post iter-9 refactor: the assignment lives in
+    The assignment lives in
     `_apply_persistent_session_preferences` helper; verify the helper is called
     before the has_data gate AND the helper assigns _local_file_optouts.
     """

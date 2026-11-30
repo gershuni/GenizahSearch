@@ -1,7 +1,6 @@
 """Image loader thread for desktop manuscript viewers.
 
-Since 2026-11-22 (faster Browse images, IMAGE_LOADING_SPEED_PLAN in the private
-repository) the loader also:
+The loader also:
 
 - keeps one disk file per size (``cache_path_for``): an NLI page at 2000 px stays
   ``FL<id>_v2.jpg``, any other width is ``FL<id>_w<width>.jpg`` (GS-66: a 400-px
@@ -28,8 +27,8 @@ from PyQt6.QtCore import QThread, pyqtSignal
 from PyQt6.QtGui import QImage, QImageReader
 
 from genizah_core import Config, MetadataManager, get_logger
-# SEED-015: wire desktop image fetches into the shared NLI circuit breaker and
-# the shared NLI host TLS policy (#1 + M2).
+# Wire desktop image fetches into the shared NLI circuit breaker and
+# the shared NLI host TLS policy.
 from shared.nli_circuit_breaker import (
     NLI_CONNECT_TIMEOUT,
     NLI_IMAGE_READ_TIMEOUT,
@@ -73,7 +72,7 @@ def is_on_disk(url):
     """True when the cache file of ``url`` is one the loader will show as it is: an image
     whose header reads, and not preview-sized under an NLI page's name (``_fits``). The
     viewer then skips the page's preview; a file the loader would refuse, and fetch again,
-    must not (Codex on #98: the pane stayed at "Loading..." with no preview). Reads the
+    must not (the pane stayed at "Loading..." with no preview). Reads the
     header only, on any thread."""
     path = cache_path_for(url)
     if not (path and os.path.exists(path) and os.path.getsize(path) > 0):
@@ -151,7 +150,7 @@ def _claim_download(path, take_over=False):
 
     A claim older than ``INFLIGHT_WAIT_SECONDS`` is taken over, and ``take_over`` takes it
     at once (a request that waited that long): a loader terminated at shutdown never
-    releases its claim (Codex on #98), which must not make every later request for that
+    releases its claim, which must not make every later request for that
     image wait."""
     now = time.monotonic()
     with _inflight_lock:
@@ -371,7 +370,7 @@ class ImageLoaderThread(QThread):
     def _download_bytes(self, target_url, headers):
         """Helper to download bytes safely.
 
-        SEED-015: NLI hosts are gated by the shared circuit breaker (fail fast
+        NLI hosts are gated by the shared circuit breaker (fail fast
         during an outage instead of waiting the full read timeout on every
         image) and feed it on failure. Non-NLI libraries (Cambridge/Oxford/JTS)
         are never counted toward the NLI breaker and keep full TLS verification.

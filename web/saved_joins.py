@@ -115,7 +115,7 @@ class SavedJoins:
 def browser_drafts_to_move() -> Optional[Tuple[str, str]]:
     """``(browser key, account key)`` when the current visitor is signed in:
     the drafts this browser saved while signed out ('b:' + its session uuid,
-    which survives sign-in) go to that account (owner ruling 2026-09-29).
+    which survives sign-in) go to that account.
     None when signed out or when either key cannot be told. Call from the
     page context, then pass the pair to ``move_browser_drafts`` in a worker.
     """

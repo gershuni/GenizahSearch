@@ -1,29 +1,29 @@
 # -*- coding: utf-8 -*-
 """
-Search Serializer for Phase 77 JSON exports + Phase 78+ /api/* responses.
+Search Serializer for JSON exports and /api/* responses.
 
 This module is the SINGLE SOURCE OF TRUTH for the "Claude-friendly JSON" payload
-shape. Two named functions share a private _serialize_item() per D-14 / EXPORT-03:
+shape. Two named functions share a private _serialize_item():
 
     serialize_search_payload(results, *, meta_mgr, query, mode, ...) -> dict
     serialize_parallels_payload(main, filtered, *, meta_mgr, source_text, ...) -> dict
 
-Both Phase 77 download handlers (web/api.py /api/export/json + /api/export/parallels/json)
-AND Phase 78 /api/search + Phase 80 /api/parallels import these functions; modifying
+Both download handlers (web/api.py /api/export/json + /api/export/parallels/json)
+AND /api/search + /api/parallels import these functions; modifying
 _serialize_item() updates download AND API in lockstep.
 
-Architecture decisions locked in 77-01-PLAN.md (deviations from 77-CONTEXT.md):
-    - `domains: list[str]` (plural, forward-compatible) instead of D-01 singular `domain`
+Architecture decisions:
+    - `domains: list[str]` (plural, forward-compatible) instead of a singular `domain`
     - Image URL is server-relative `/api/nli_image_by_sysid/{sys_id}?page={p_num-1}` or null
-      (CONTEXT.md D-08 was based on a misconception: display['img'] is a page number, NOT a URL)
+      (display['img'] is a page number, NOT a URL)
     - image_url is null where no image route answers (Oxford, Mosseri, unmeasured libraries)
-      and names the page's own volume -- see page_image_route below (2026-11-28)
+      and names the page's own volume -- see page_image_route below
     - chunk_index is 0-based (matches existing `for i, ...` loop in lab_composition_search)
-    - D-13 Path A: consume `chunk_hits` field that Plan 02 added to results_map[uid]
-    - HIGH-05: DO NOT call .close() on the FJMS service -- it is a module-level singleton at
+    - Parallels consume the `chunk_hits` field added to results_map[uid]
+    - DO NOT call .close() on the FJMS service -- it is a module-level singleton at
       shared/fjms_service.py:3160-3169; close is reserved for reset_fjms_service()
-    - HIGH-06: filename builders use MILLISECOND resolution so consecutive same-second
-      calls produce distinct filenames (EXPORT-04). Prior second-resolution scheme collided.
+    - filename builders use MILLISECOND resolution so consecutive same-second
+      calls produce distinct filenames. A second-resolution scheme collided.
 
 The serializer is read-only. It does not mutate inputs. It calls existing helpers:
     - shared_export_utils.remove_highlight_markers (strip *term* markers)
@@ -31,10 +31,10 @@ The serializer is read-only. It does not mutate inputs. It calls existing helper
     - shared.fjms_service for batch domain/catalog lookup (graceful when fjms unavailable)
     - genizah_core.get_library_display for library full names (graceful when import fails)
 
-Memory note (LOW-02): the parallels code path consumes `chunk_hits` populated by Plan 02
+Memory note: the parallels code path consumes `chunk_hits` populated
 in genizah_core. Each chunk_hit tuple includes a manuscript_snippet substring of the
 already-retained `content` string; per-result memory grows by O(hits x snippet_len) but
-is bounded by what's already in memory. No new pressure beyond Plan 02's STRIDE T-77.02-02.
+is bounded by what's already in memory.
 """
 
 from __future__ import annotations
@@ -45,19 +45,19 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-# Phase 85 D-14 (SYNTH-06): is_synthetic field is the single source of truth
+# The is_synthetic field is the single source of truth
 # for synthetic-vs-real classification on /api/search, /api/browse, and
 # /api/parallels response items. Skill consumers branch on this field for
 # browse-honesty annotations (see docs/SEARCH_API.md).
 from shared.synthetic_sys_id import is_synthetic_sys_id
-# Phase 95 REQ-9 defense-in-depth: filter LOCAL items from /api/* payloads.
+# Defense-in-depth: filter LOCAL items from /api/* payloads.
 from shared.local_sys_id import is_local_sys_id
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 
 logger = logging.getLogger(__name__)
 
 # Schema version -- bump if envelope/item shape changes incompatibly.
-# Phase 77 ships with version 1; Phase 78+ inherit unchanged.
+# Version 1 is current.
 SCHEMA_VERSION = 1
 
 
@@ -65,12 +65,12 @@ SCHEMA_VERSION = 1
 # A page's image address (/api/search image_url, /api/browse image.url)
 # -----------------------------------------------------------------------------
 #: The libraries whose pages NLI's route (/api/nli_image_by_sysid, by the page's place in its
-#: volume's current manifest) never answered on the live site, 2026-11-28: Oxford (0 of 3),
+#: volume's current manifest) never answered on the live site when measured: Oxford (0 of 3),
 #: Mosseri (0 of 4), Lehmann (0 of 4), Geneva (0 of 3) -- NLI's manifests list no image of
 #: theirs it serves. Every other library measured answered: CUL, JTS, RNL, BL, AIU, NLI, Katz,
 #: HAS, Strasbourg, Lutzki, RSL, Vienna, Columbia and InstFrance 3 of 3 (or more) each;
 #: HUC 1 of 4. tests/test_api_page_image_route.py.
-#: The API keeps NLI's route for a library not measured (the best-effort address R-PR-01
+#: The API keeps NLI's route for a library not measured (the best-effort address it
 #: promises); the plain record pages link only measured libraries
 #: (web/transcription_page.py::NLI_IMAGE_LIBRARIES, PR #166), since a reader follows the link.
 PAGE_IMAGE_NO_NLI_LIBRARIES = frozenset({'Oxford', 'Mosseri', 'Lehmann', 'Geneva'})
@@ -145,7 +145,7 @@ def _volume_of(sys_id, ie_id) -> tuple[int, Optional[int], bool]:
 
 
 # -----------------------------------------------------------------------------
-# Filename uniqueness counter (HIGH-06)
+# Filename uniqueness counter
 # -----------------------------------------------------------------------------
 # Module-level monotonic counter ensures consecutive same-millisecond calls also
 # produce distinct filenames (extreme edge case but covered). The counter is
@@ -157,7 +157,7 @@ _filename_counter = itertools.count()
 # Private helpers
 # -----------------------------------------------------------------------------
 
-# MUST-FIX 94-02-A -- Shared sys_id regex for batch resolution. CORPUS
+# Shared sys_id regex for batch resolution. CORPUS
 # namespace only: LOCAL rows are dropped by ``_is_local_item`` and must never
 # resolve here. See shared/sys_id_patterns.py for why this must not be
 # widened to 97 -- an unanchored 99-only pattern MIS-MATCHES inside a LOCAL
@@ -166,7 +166,7 @@ _SYS_ID_REGEX = CORPUS_SYS_ID_RE
 
 
 def _is_local_item(result: dict) -> bool:
-    """Return True if a result row is a LOCAL hit (REQ-9 defense-in-depth).
+    """Return True if a result row is a LOCAL hit (defense-in-depth).
 
     Web Tantivy has no LOCAL data today, but the helper is shared and a
     belt-and-suspenders gate avoids future regressions.
@@ -214,9 +214,9 @@ def _locating_header(result: dict) -> str:
 
 
 def _extract_sys_id_for_batch(result: dict, meta_mgr=None) -> str:
-    """MUST-FIX 94-02-A -- Shared sys_id resolution chain for batch lookups.
+    """Shared sys_id resolution chain for batch lookups.
 
-    Mirrors ``_serialize_item``'s SEED-002 fallback so the batch builder
+    Mirrors ``_serialize_item``'s fallback so the batch builder
     in ``serialize_search_payload`` resolves the same sys_id as the
     per-item serializer. Without this, compacted rows (post
     ``_compact_search_result_row`` -- display dict stripped) yield an
@@ -258,7 +258,7 @@ def _extract_sys_id_for_batch(result: dict, meta_mgr=None) -> str:
 
 
 def _extract_match_terms(snippet: Optional[str]) -> list[str]:
-    """D-03: Extract unique *term* markers in order of first appearance.
+    """Extract unique *term* markers in order of first appearance.
 
     Snippet 'foo *bar* baz *qux* *bar*' -> ['bar', 'qux'] (deduped, in-order).
     """
@@ -282,7 +282,7 @@ def _build_image_url(
 ) -> Optional[str]:
     """A search hit's ``image_url``: :func:`page_image_route` for its page, in the volume its
     locator's IE names. None for a metadata-only hit (no page) and where no route answers.
-    Until 2026-11-28 it ignored the volume and sent Manchester and Mosseri to NLI's route,
+    It follows the volume: Manchester and Mosseri are not sent to NLI's route,
     which answers neither."""
     if not sys_id or not p_num:
         return None
@@ -327,7 +327,7 @@ def _safe_fjms_lookups(sys_ids: list[str]) -> tuple[dict, dict]:
 
     Both empty when fjms.is_available() returns False.
 
-    HIGH-05: DO NOT call .close() on the returned service. shared/fjms_service.py:3160-3169
+    DO NOT call .close() on the returned service. shared/fjms_service.py:3160-3169
     returns a module-level singleton; closing it leaves subsequent callers (search
     enrichment, parallels enrichment, browse enrichment) with a closed connection.
     The serializer uses the service for the duration of the call but does not
@@ -353,7 +353,7 @@ def _safe_fjms_lookups(sys_ids: list[str]) -> tuple[dict, dict]:
                         catalog_batch[sid] = cat
                 except Exception:
                     pass  # Per-record failure is non-fatal; field falls back to None
-        # HIGH-05: DO NOT close -- singleton is shared system-wide.
+        # DO NOT close -- singleton is shared system-wide.
     except ImportError:
         # FJMS service not available; fields will be empty
         pass
@@ -366,26 +366,26 @@ def _serialize_item(
     meta_mgr: Any,
     domain_batch: dict[str, list[dict]],
     catalog_batch: dict[str, dict],
-    # Phase 94 EXPORT-META-07 -- additive per-item enrichment flags.
-    # MUST-FIX 94-02-B opt-in / D-11 public API stability: when BOTH
+    # Additive per-item enrichment flags.
+    # Opt-in, for public API stability: when BOTH
     # kwargs are None (public /api/search path), has_pgp and is_printed
     # are OMITTED from the returned dict entirely. When EITHER kwarg is
     # provided (export path), BOTH keys are ALWAYS boolean (never None,
-    # never missing) per CONTEXT D-06.
+    # never missing).
     transcription_sys_ids: Optional[set] = None,
     printed_sys_ids: Optional[set] = None,
 ) -> dict:
-    """Single source of truth for per-item shape (D-14 / EXPORT-03).
+    """Single source of truth for per-item shape.
 
     Used by serialize_search_payload directly and by serialize_parallels_payload
     via _to_parallels_envelope_item which wraps a synthetic result dict.
 
-    Per-item shape (D-01 modified, D-02, D-03, D-04):
+    Per-item shape:
         {uid, locator, score, shelfmark, title, library, domains, dating,
          snippet, excerpt, match_terms, image_url}
 
-    Phase 94 EXPORT-META-07: OPTIONAL per-item additive flags ``has_pgp``
-    and ``is_printed`` (always boolean per D-06) appear ONLY when at least
+    OPTIONAL per-item additive flags ``has_pgp``
+    and ``is_printed`` (always boolean) appear ONLY when at least
     one of ``transcription_sys_ids`` / ``printed_sys_ids`` is provided.
     """
     from shared_export_utils import remove_highlight_markers
@@ -393,7 +393,7 @@ def _serialize_item(
     display = result.get('display', {}) or {}
     sys_id_raw = display.get('id', '') or ''
 
-    # Locator from raw_header -- D-04 always-present, fields may be null. An aggregate
+    # Locator from raw_header -- always present, fields may be null. An aggregate
     # (sys:/part:) row: from the page its match starts on, the page `uid` names.
     raw_header = _locating_header(result)
     if raw_header and meta_mgr is not None:
@@ -405,7 +405,7 @@ def _serialize_item(
         parsed = {}
     final_sys_id = sys_id_raw or parsed.get('sys_id') or ''
 
-    # SEED-002 fixup (2026-05-19): rehydrate display fields from meta_mgr when
+    # Rehydrate display fields from meta_mgr when
     # the row carries the compact shape stored by web/export_state.py (no
     # display dict). Tier order matches web.export_service._resolve_result_display:
     #   Tier 2: result['sys_id'] (compactor-synthesized; the canonical path)
@@ -455,12 +455,12 @@ def _serialize_item(
             }
             final_sys_id = final_sys_id or _sid
 
-    # Snippet stripped + match_terms (D-03)
+    # Snippet stripped + match_terms
     snippet_raw = result.get('snippet', '') or ''
     snippet_clean = remove_highlight_markers(snippet_raw)
     match_terms = _extract_match_terms(snippet_raw)
 
-    # Excerpt slice (D-02 -- no full_text field)
+    # Excerpt slice (no full_text field)
     full_text = result.get('full_text', '') or result.get('full_text_excerpt', '') or ''
     excerpt = full_text[:500] if full_text else ''
 
@@ -468,7 +468,7 @@ def _serialize_item(
     library_code = display.get('library_code', '') or ''
     library_name = _safe_library_name(library_code)
 
-    # Domains (Plan 01 lock: plural list -- empty list when unknown)
+    # Domains (plural list -- empty list when unknown)
     domains: list[str] = []
     if final_sys_id:
         domain_records = domain_batch.get(final_sys_id) or []
@@ -489,11 +489,11 @@ def _serialize_item(
     except (ValueError, TypeError):
         score = 0.0
 
-    # Phase 94 EXPORT-META-07 / MUST-FIX 94-02-B -- additive boolean flags,
+    # Additive boolean flags,
     # schema_version stays 1. Opt-in semantics: when both kwargs are None
     # (public /api/search path), OMIT both keys entirely. When EITHER kwarg
     # is provided (export path), BOTH keys are ALWAYS boolean (never None,
-    # never missing) per D-06.
+    # never missing).
     _emit_enrichment_flags = (
         transcription_sys_ids is not None or printed_sys_ids is not None
     )
@@ -505,11 +505,11 @@ def _serialize_item(
             'volume_ie': parsed.get('ie_id'),
             'p_num': parsed.get('p_num'),
         },
-        # Phase 85 SYNTH-06 / D-14 — top-level (NOT nested under locator per A3)
-        # additive boolean flag: True iff sys_id is a Phase-85 synthetic 18-digit
+        # Top-level (NOT nested under locator)
+        # additive boolean flag: True iff sys_id is a synthetic 18-digit
         # "99 + InventoryId.zfill(10) + 000000" identifier. Skill consumers branch
         # on this for browse-honesty annotations (no NLI metadata for synthetic).
-        # Schema version stays 1 (additive change per Phase 83 stability commitment).
+        # Schema version stays 1 (additive change).
         'is_synthetic': is_synthetic_sys_id(final_sys_id),
         'score': score,
         'shelfmark': display.get('shelfmark', '') or '',
@@ -523,9 +523,9 @@ def _serialize_item(
         # The page's place in its own volume; null where no image route answers (page_image_route)
         'image_url': _build_image_url(final_sys_id, parsed.get('p_num'), library_code, parsed.get('ie_id')),
     }
-    # MUST-FIX 94-02-B: emit has_pgp/is_printed ONLY when caller opted in.
+    # Emit has_pgp/is_printed ONLY when caller opted in.
     # When the caller passes either set kwarg (the export path), BOTH keys
-    # are emitted as booleans per D-06. When neither is passed (the public
+    # are emitted as booleans. When neither is passed (the public
     # /api/search path), both keys are absent so the prior response shape
     # is unchanged.
     if _emit_enrichment_flags:
@@ -535,13 +535,13 @@ def _serialize_item(
         out['is_printed'] = bool(final_sys_id and final_sys_id in _printed_set)
     catalogue = result.get('catalogue')
     if catalogue:
-        # A catalogue text search's row (catalogue plan §4.4): where its words were found.
+        # A catalogue text search's row: where its words were found.
         out['catalogue_source'] = catalogue.get('source', '')
         out['catalogue_field'] = catalogue.get('field', '')
         out['automatic_translation'] = bool(catalogue.get('automatic'))
         out['near_spelling'] = bool(catalogue.get('near'))
     if 'members' in result:
-        # A search that read the scholarly editions (editions plan §3.5): one result per
+        # A search that read the scholarly editions: one result per
         # page. The fields above are the best member's; these say what else matched.
         out['sources'] = list(result.get('sources') or [])
         out['page_identified'] = bool(result.get('page_identified', True))
@@ -573,7 +573,7 @@ def public_edition(edition: Optional[dict]) -> Optional[dict]:
 
 
 def _serialize_member(member: dict, meta_mgr: Any) -> dict:
-    """One matching text of a result (editions plan §3.5): which source, its own snippet,
+    """One matching text of a result: which source, its own snippet,
     its locator, and its edition record (None for the automatic transcription)."""
     from shared_export_utils import remove_highlight_markers
     from shared.editions_search import source_label
@@ -602,7 +602,7 @@ def _utc_iso_now() -> str:
 
 
 # -----------------------------------------------------------------------------
-# Filename builders (EXPORT-04 -- HIGH-06 fix: millisecond resolution + counter)
+# Filename builders (millisecond resolution + counter)
 # -----------------------------------------------------------------------------
 
 def _filename_timestamp_with_ms() -> str:
@@ -613,7 +613,7 @@ def _filename_timestamp_with_ms() -> str:
     distinct filenames even if two calls land in the same millisecond -- extreme
     edge case but eliminates the failure mode entirely.
 
-    EXPORT-04 / HIGH-06: prior revision used second-resolution and would collide
+    A second-resolution timestamp would collide
     on fast consecutive clicks (`time.sleep(1.0)` was hiding the bug in tests).
     This scheme makes the unit test `test_filename_uniqueness_consecutive` pass
     without sleeping at all.
@@ -650,17 +650,17 @@ def serialize_search_payload(
     filters: Optional[dict] = None,
     warnings: Optional[list[str]] = None,
     total: Optional[int] = None,
-    # Phase 81A — when present, embedded verbatim under top-level `request`.
-    # Phase 77 download path leaves this None to preserve back-compat.
+    # When present, embedded verbatim under top-level `request`.
+    # The download path leaves this None to preserve back-compat.
     request_echo: Optional[dict] = None,
-    # Phase 94 EXPORT-META-07 -- enrichment flags propagated to each item
+    # Enrichment flags propagated to each item
     # via _serialize_item. When BOTH are None (public /api/search path),
-    # the additive has_pgp/is_printed keys are OMITTED per D-11 (MUST-FIX
-    # 94-02-B). When EITHER set is provided (export path), both keys are
-    # emitted as booleans per D-06.
+    # the additive has_pgp/is_printed keys are OMITTED.
+    # When EITHER set is provided (export path), both keys are
+    # emitted as booleans.
     transcription_sys_ids: Optional[set] = None,
     printed_sys_ids: Optional[set] = None,
-    # MUST-FIX 94-02-A -- when provided, per-item ``domains`` populated
+    # When provided, per-item ``domains`` populated
     # directly from this dict (sys_id -> List[str]) instead of doing a
     # fresh FJMS batch lookup. The session payload already has up-to-date
     # domains; this kwarg short-circuits the FJMS round-trip. When None,
@@ -669,23 +669,23 @@ def serialize_search_payload(
     # dropped).
     result_domains: Optional[dict] = None,
 ) -> dict:
-    """Phase 77 EXPORT-01/03. Same shape Phase 78 /api/search will inherit.
+    """Serialize search results. /api/search returns the same shape.
 
     Args:
         results: list of dicts as returned by SearchEngine.execute_search; each has
                  'display', 'snippet', 'full_text', 'sort_score', 'uid', 'raw_header'.
         meta_mgr: MetadataManager instance with parse_full_id_components(header).
-        query: clean query string echoed in envelope (D-06).
-        mode: search mode (text/Title/Shelfmark/Responsa) echoed (D-06).
-        gap: word-gap parameter echoed when present (D-06).
-        filters: page-level filter dict echoed (D-06).
-        warnings: cascade-downgrade or cap-truncation warnings (D-07; always emitted as []).
+        query: clean query string echoed in envelope.
+        mode: search mode (text/Title/Shelfmark/Responsa) echoed.
+        gap: word-gap parameter echoed when present.
+        filters: page-level filter dict echoed.
+        warnings: cascade-downgrade or cap-truncation warnings (always emitted as []).
         total: server-side total count when results is a paginated subset; defaults to len(results).
 
     Returns:
-        Envelope dict per D-05/06/07/09/10. JSON-serializable with json.dumps(ensure_ascii=False).
+        Envelope dict. JSON-serializable with json.dumps(ensure_ascii=False).
     """
-    # MUST-FIX 94-02-A -- short-circuit FJMS domain lookup when caller
+    # Short-circuit FJMS domain lookup when caller
     # supplied result_domains from the session payload. Skill consumers
     # of /api/search (no session) get the FJMS-batch behavior. The
     # _serialize_item consumer expects domain_batch in the shape
@@ -702,12 +702,12 @@ def serialize_search_payload(
         # FJMS does not have a catalog row.
         catalog_batch = {}
     else:
-        # MUST-FIX 94-02-A: use shared helper that survives compacted rows.
+        # Use the shared helper that survives compacted rows.
         sys_ids = [_extract_sys_id_for_batch(r, meta_mgr=meta_mgr) for r in results]
         sys_ids = [s for s in sys_ids if s]
         domain_batch, catalog_batch = _safe_fjms_lookups(sys_ids)
 
-    # Phase 95 REQ-9 defense-in-depth — drop LOCAL items before serializing.
+    # Defense-in-depth — drop LOCAL items before serializing.
     # Web Tantivy has no LOCAL data today, but the helper is shared and a
     # belt-and-suspenders gate avoids future regressions.
     results = [r for r in results if not _is_local_item(r)]
@@ -718,7 +718,7 @@ def serialize_search_payload(
             meta_mgr=meta_mgr,
             domain_batch=domain_batch,
             catalog_batch=catalog_batch,
-            # Phase 94 EXPORT-META-07 thread-through:
+            # Thread the enrichment flags through:
             transcription_sys_ids=transcription_sys_ids,
             printed_sys_ids=printed_sys_ids,
         )
@@ -738,28 +738,28 @@ def serialize_search_payload(
         'generated_at': _utc_iso_now(),
         'results': items,
     }
-    # Phase 81A — embed `request` echo block verbatim when supplied. None
-    # for the Phase 77 download path preserves the original envelope shape.
+    # Embed `request` echo block verbatim when supplied. None
+    # for the download path preserves the original envelope shape.
     if request_echo is not None:
         envelope['request'] = request_echo
     return envelope
 
 
 # -----------------------------------------------------------------------------
-# Phase 79: serialize_browse_payload (sibling serializer per D-26)
+# serialize_browse_payload (sibling serializer)
 # -----------------------------------------------------------------------------
 #
 # Same envelope conventions as serialize_search_payload (schema_version, source,
 # generated_at, locator, warnings always present). Different `source` value
 # ('browse' vs 'search') and a different shape (single page vs ranked list).
 #
-# R-PR-01 (D-14 reopened 2026-04-29): image.url is emitted UNCONDITIONALLY based
+# image.url is emitted UNCONDITIONALLY based
 # on library_code. The serializer NEVER probes upstream availability and NEVER
 # emits a probe-failure warning. Image URLs are best-effort; clients handle
 # proxy failures via image.sources[] alternates.
 #
-# R-PR-09: serialize_browse_payload's signature is keyword-only. The locator
-# block is built entirely from the resolved BrowsePage attributes; Plan 03's
+# serialize_browse_payload's signature is keyword-only. The locator
+# block is built entirely from the resolved BrowsePage attributes; the
 # normalized locator is the source of truth before this call.
 
 
@@ -806,7 +806,7 @@ def _build_pgp_subset(pgp: dict) -> dict:
 
 
 def _build_fjms_subset(fjms: dict) -> dict:
-    """R-07 stable shape (3 keys, D-08)."""
+    """Stable shape (3 keys)."""
     return {
         'source_names':           list(fjms.get('source_names') or []),
         'has_measurements':       bool(fjms.get('has_measurements')),
@@ -815,10 +815,10 @@ def _build_fjms_subset(fjms: dict) -> dict:
 
 
 def _build_nli_subset(nli: dict, page: Any) -> dict:
-    """R-07 stable shape (2 keys, D-09).
+    """Stable shape (2 keys).
 
     `physical_metadata` is a dict-or-None pre-shaped by shared/nli_crossref_service.
-    `folio` is built upstream in Plan 02's service layer ({fl_id, folio_label, thumb_url}).
+    `folio` is built upstream in the service layer ({fl_id, folio_label, thumb_url}).
     Both inner values may be None — but the outer metadata.nli object is non-empty.
     """
     return {
@@ -828,13 +828,13 @@ def _build_nli_subset(nli: dict, page: Any) -> dict:
 
 
 def _build_browse_image(page: Any) -> dict:
-    """Phase 79 D-13 image block. R-PR-01: NO upstream probe; NO probe-failure warning.
+    """Image block. NO upstream probe; NO probe-failure warning.
 
     image.url is :func:`page_image_route` for the page, in its own volume: null where no
     route was seen to answer (Oxford, Mosseri, libraries not measured, a Manchester
-    manuscript of several volumes, a volume the map does not list). Until 2026-11-28 it was
-    emitted for every page and named volume 1's image for a page in a later volume.
-    image.sources[] MAY be [] when no usable URL exists (R-06).
+    manuscript of several volumes, a volume the map does not list). It is not emitted
+    for every page: a page in a later volume never gets volume 1's image.
+    image.sources[] MAY be [] when no usable URL exists.
     Each source entry has keys: url, provider, role, kind, fl_id, folio_label.
     role ∈ {iiif_proxy, external_viewer, companion_folio}; kind ∈ {image, viewer}.
     """
@@ -867,7 +867,7 @@ def _build_browse_image(page: Any) -> dict:
             'fl_id': img.get('fl_id'),
             'folio_label': img.get('folio_label'),
         })
-    # External viewer (CUDL / Bodleian landing page) — kind=viewer per R-05.
+    # External viewer (CUDL / Bodleian landing page) — kind=viewer.
     viewer = getattr(page, 'library_viewer_url', None)
     if isinstance(viewer, dict) and viewer.get('url'):
         sources.append({
@@ -891,44 +891,44 @@ def serialize_browse_payload(
     warnings: Optional[list] = None,
     edition: Optional[dict] = None,
 ) -> dict:
-    """Phase 79 D-26 sibling serializer — same envelope conventions as serialize_search_payload.
+    """Sibling serializer — same envelope conventions as serialize_search_payload.
 
-    *edition* (editions plan §3.5, the request's ``version``): ``{'entry', 'resolved'}``
+    *edition* (the request's ``version``): ``{'entry', 'resolved'}``
     (web/editions_assets.py::edition_for_page). The text is then that edition's own,
     ``text_source`` 'fgp_edition' / 'pgp_edition', and the envelope adds ``edition``.
 
     The `page` argument MUST be a `web.services.BrowsePage` dataclass instance
-    (Plan 02 returns these from WebDataService.get_browse_page / _by_fl). The
+    (WebDataService.get_browse_page / _by_fl returns these). The
     serializer reads attributes directly; no dict duck-typing.
 
-    R-PR-01 (D-14 reopened): image.url is emitted unconditionally based on
+    image.url is emitted unconditionally based on
     library_code. NO availability probe. NO probe-failure warning emission.
     Clients handle proxy failures via image.sources[] alternates.
 
-    R-PR-09: signature is keyword-only with no requested-locator parameters.
+    The signature is keyword-only with no requested-locator parameters.
     The locator block is built entirely from the resolved page's attributes.
-    Plan 03's normalized locator is the source of truth before this call.
+    The normalized locator is the source of truth before this call.
 
     Args:
         page: BrowsePage dataclass instance (web.services.BrowsePage).
         pgp: PGP enrichment dict or None — None means PGP unavailable for this sys_id.
-            When dict, may contain 'page_section_text' for text-source override (D-10).
+            When dict, may contain 'page_section_text' for text-source override.
         fjms: FJMS catalog enrichment dict or None.
         nli: NLI crossref enrichment dict or None.
-        text_cap: char cap for the text field (D-11). Default 4000; Plan 03 may
-            override per-request via ?text_cap=N (clamped to [100, 10000]).
+        text_cap: char cap for the text field. Default 4000; a request may
+            override it via ?text_cap=N (clamped to [100, 10000]).
         warnings: caller-supplied warnings (e.g., enrichment_timeout, volume_ie_defaulted).
             transcription_truncated is appended internally on truncation.
 
     Returns:
-        Envelope dict per D-06 with keys: schema_version, source='browse',
+        Envelope dict with keys: schema_version, source='browse',
         generated_at, locator (uid/sys_id/volume_ie/p_num/fl_id), page_indexing,
         shelfmark, title, library, text, text_source, text_truncated, metadata
         (pgp/fjms/nli), image, warnings.
     """
     warnings_list = list(warnings) if warnings else []
 
-    # Locator (R-04: fl_id always echoed). Read from resolved BrowsePage.
+    # Locator (fl_id always echoed). Read from resolved BrowsePage.
     locator = {
         'uid':       getattr(page, 'uid', None) or None,
         'sys_id':    getattr(page, 'sys_id', None) or None,
@@ -937,7 +937,7 @@ def serialize_browse_payload(
         'fl_id':     getattr(page, 'fl_id', None),
     }
 
-    # Text + text_source (D-10). PGP page-scoped transcription wins; else snippet; else none.
+    # Text + text_source. PGP page-scoped transcription wins; else snippet; else none.
     raw_text = getattr(page, 'text', None) or ''
     edition_out = None
     if edition is not None:
@@ -973,14 +973,14 @@ def serialize_browse_payload(
             'message': f'transcription text truncated at {text_cap} chars',
         })
 
-    # Metadata groups (R-07: each is None or fully-populated; never {}).
+    # Metadata groups (each is None or fully-populated; never {}).
     metadata = {
         'pgp':  _build_pgp_subset(pgp)       if pgp  is not None else None,
         'fjms': _build_fjms_subset(fjms)     if fjms is not None else None,
         'nli':  _build_nli_subset(nli, page) if nli  is not None else None,
     }
 
-    # Image (D-12, D-13, D-14 REOPENED — best-effort URL, no probe).
+    # Image (best-effort URL, no probe).
     image = _build_browse_image(page)
 
     envelope = {
@@ -989,9 +989,9 @@ def serialize_browse_payload(
         'generated_at':    _utc_iso_now(),
         'locator':         locator,
         'page_indexing':   '1-based',
-        # Phase 85 SYNTH-06 / D-14 — top-level (NOT nested under locator per A3)
+        # Top-level (NOT nested under locator)
         # additive boolean flag matching the per-item flag on /api/search results.
-        # Schema version stays 1 (additive change per Phase 83 stability commitment).
+        # Schema version stays 1 (additive change).
         'is_synthetic':    is_synthetic_sys_id(getattr(page, 'sys_id', None)),
         'shelfmark':       getattr(page, 'shelfmark', None) or '',
         'title':           getattr(page, 'title', None) or '',
@@ -1017,7 +1017,7 @@ def serialize_browse_payload(
 
 def _group_parallels_by_sys_id(items: list[dict], *, meta_mgr: Any,
                                order_key: str = None) -> list[dict]:
-    """Group raw parallels items by sys_id derived from raw_header. D-13 grouping core.
+    """Group raw parallels items by sys_id derived from raw_header (the grouping core).
 
     Returns sorted-descending list of group dicts:
         {sys_id, representative, items: [...], aggregate_score: float}
@@ -1061,7 +1061,7 @@ def _group_parallels_by_sys_id(items: list[dict], *, meta_mgr: Any,
             'aggregate_score': 0.0,
         })
         grp['items'].append(item)
-        # Plan 01 lock: SUM aggregation across uids in same sys_id
+        # SUM aggregation across uids in same sys_id
         try:
             grp['aggregate_score'] += float(item.get('score', 0.0) or 0.0)
         except (ValueError, TypeError):
@@ -1129,7 +1129,7 @@ def _to_parallels_envelope_item(
     catalog_batch: dict,
     with_witness_fusion: bool = False,
 ) -> dict:
-    """Convert a sys_id group to a parallels envelope item with matches[]. D-13.
+    """Convert a sys_id group to a parallels envelope item with matches[].
 
     Wraps the shared _serialize_item by building a synthetic "result-like" dict
     from the representative item, then adds the parallels-specific `matches` array.
@@ -1186,9 +1186,9 @@ def _to_parallels_envelope_item(
         domain_batch=domain_batch,
         catalog_batch=catalog_batch,
     )
-    # Phase 94 EXPORT-META-07 / D-10: parallels envelope shape does NOT
-    # inherit search-side additive flags. With the opt-in / MUST-FIX
-    # 94-02-B semantics ``_serialize_item`` does not emit the keys when
+    # The parallels envelope shape does NOT
+    # inherit search-side additive flags. With the opt-in
+    # semantics ``_serialize_item`` does not emit the keys when
     # both kwargs are None (the path this function takes), so this strip
     # is defense-in-depth against future callers that opt in here. The
     # negative regression test tests/test_parallels_envelope_no_pgp_keys.py
@@ -1196,9 +1196,9 @@ def _to_parallels_envelope_item(
     item.pop('has_pgp', None)
     item.pop('is_printed', None)
 
-    # D-13 matches[] -- consume Plan 02's chunk_hits when it is a list of
+    # matches[] -- consume the chunk_hits when it is a list of
     # per-chunk tuples (lab_composition_search path). Two collision cases fall
-    # through to the Path B degenerate single-match:
+    # through to the degenerate single-match:
     #   1. chunk_hits is missing/empty (legacy callers, future producers).
     #   2. chunk_hits is an int -- search_composition_logic uses the same key
     #      name for a chunk-COUNT counter (genizah_core.py:7651, 7740, 7854).
@@ -1234,8 +1234,8 @@ def _to_parallels_envelope_item(
                     'score': round(float(ch_score or 0), 4),
                 })
         else:
-            # Path B fallback (degenerate single match) -- triggers for callers
-            # without Plan 02 attribution AND for the standard-mode int-counter
+            # Fallback (degenerate single match) -- triggers for callers
+            # without chunk_hits attribution AND for the standard-mode int-counter
             # collision described above.
             _push_match({
                 'chunk_index': None,
@@ -1287,8 +1287,8 @@ def serialize_parallels_payload(
     max_freq: Optional[float] = None,
     boundary_options: Optional[dict] = None,
     warnings: Optional[list[str]] = None,
-    # Phase 81A — when present, embedded verbatim under top-level `request`.
-    # Phase 77 download path leaves this None to preserve back-compat.
+    # When present, embedded verbatim under top-level `request`.
+    # The download path leaves this None to preserve back-compat.
     request_echo: Optional[dict] = None,
     # Multi-witness passage search. Both default to today's behaviour, so
     # every existing caller -- the whole chunk path included -- is unchanged.
@@ -1298,20 +1298,20 @@ def serialize_parallels_payload(
     sort: Optional[str] = None,
     with_witness_fusion: bool = False,
 ) -> dict:
-    """Phase 77 EXPORT-02/03. Same shape Phase 80 /api/parallels will inherit.
+    """Serialize parallels results. /api/parallels returns the same shape.
 
     Args:
         main_results: list of raw parallels result dicts (each has raw_header, score,
-                      source_ctx, text, optionally chunk_hits per Plan 02).
-        filtered_results: separate list of high-frequency / filtered hits per D-11.
+                      source_ctx, text, optionally chunk_hits).
+        filtered_results: separate list of high-frequency / filtered hits.
         meta_mgr: MetadataManager for parse_full_id_components and get_meta_for_id.
-        source_text: the input composition text echoed in envelope (D-06).
-        chunk_size, mode, max_freq, boundary_options: search parameters echoed (D-06).
-        warnings: any cascade-downgrade or restored-from-history warnings (D-07).
+        source_text: the input composition text echoed in envelope.
+        chunk_size, mode, max_freq, boundary_options: search parameters echoed.
+        warnings: any cascade-downgrade or restored-from-history warnings.
 
     Returns:
         Envelope dict with separate `results` (main, sorted desc by aggregate_score)
-        and `filtered` arrays per D-11. Each item has matches[] per D-13.
+        and `filtered` arrays. Each item has matches[].
     """
     filtered_results = filtered_results or []
 
@@ -1362,8 +1362,8 @@ def serialize_parallels_payload(
         'results': main_envelope,
         'filtered': filt_envelope,
     }
-    # Phase 81A — embed `request` echo block verbatim when supplied. None
-    # for the Phase 77 download path preserves the original envelope shape.
+    # Embed `request` echo block verbatim when supplied. None
+    # for the download path preserves the original envelope shape.
     if request_echo is not None:
         envelope['request'] = request_echo
     return envelope

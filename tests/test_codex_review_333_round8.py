@@ -1,16 +1,16 @@
-"""Regressions for the three Codex findings in round 8 on PR #333 (2026-09-02).
+"""Regressions for three review findings.
 
-P2 `web/api.py` — Rosetta answers 200 with a ~1615-byte "no image" placeholder
+`web/api.py` — Rosetta answers 200 with a ~1615-byte "no image" placeholder
 for an FL it cannot deliver. The `nli_image` route has rejected anything under
-2000 bytes since Phase 98; the new fallback accepted anything over 200, so it
+2000 bytes; the new fallback accepted anything over 200, so it
 cached and displayed the placeholder as the manuscript image. (Observed live on
 this very manuscript: one FL returns 1615 bytes, another 21734.)
 
-P2 `web/api.py` — a Rosetta 429/5xx recorded no breaker failure, so the loop
+`web/api.py` — a Rosetta 429/5xx recorded no breaker failure, so the loop
 could issue an IIIF *and* a Rosetta request for every cached FL id instead of
 opening the global breaker.
 
-P2 `web/pages/browse.py` — the initial Oxford label used `page.attribution`,
+`web/pages/browse.py` — the initial Oxford label used `page.attribution`,
 discarding the shelfmark-prefixed text built for the licence's
 "[object] … Image provided by [owner]" form; it appeared only if a fallback later
 switched back to Oxford.
@@ -119,7 +119,7 @@ class TestRosettaFailuresFeedTheBreaker:
         assert expected in recorded, f"Rosetta {status} must trip the breaker ({recorded})"
 
     def test_404_does_not_trip_it(self):
-        # D-07: 404 is the caller's business, not a breaker failure.
+        # 404 is the caller's business, not a breaker failure.
         got, recorded = _run("990000000000000051", _Resp(404, "text/html", b"nope"))
         assert got is None
         assert recorded == [] or "404" not in recorded
@@ -137,14 +137,14 @@ class TestInitialOxfordCreditIsComplete:
 
     def test_the_prefixed_text_is_still_what_the_attribute_carries(self):
         src = _read("web/pages/browse.py")
-        # set directly since 2026-11-23 (an escaped props string kept `&quot;` as text)
+        # set directly (an escaped props string kept `&quot;` as text)
         assert "_credit_label.props['data-credit-oxford'] = _credit_ox_text" in src
 
     def test_nli_active_still_wins(self):
         src = _read("web/pages/browse.py")
         i = src.index("credit_text = (")
         window = src[i:i + 400]
-        # #61 widened the Oxford test ("page.is_oxford or ..."): NLI still comes first; since 2026-11-23 "NLI
+        # #61 widened the Oxford test ("page.is_oxford or ..."): NLI still comes first; "NLI
         # shown" also counts the Cambridge proxy's NLI stand-in (_nli_shown)
         assert "_nli_shown and (page.is_oxford" in window
         assert "_nli_shown = _is_nli_active or bool(_img_result.get('nli_stand_in'))" in src

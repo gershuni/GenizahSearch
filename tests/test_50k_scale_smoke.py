@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 Wave E scale smoke test — 50K synthetic files.
+"""Scale smoke test — 50K synthetic files.
 
 Marked @pytest.mark.scale — excluded from the default test run.
 Enable with:  pytest tests/test_50k_scale_smoke.py --run-scale -x

@@ -1,4 +1,4 @@
-"""SideNav and the two menu layouts (owner, 2026-10-24).
+"""SideNav and the two menu layouts.
 
 Pinned here: the current section is highlighted and nothing is ever ticked (no
 checkable menu item); a relabelled entry keeps its icon; compact shows icons with
@@ -418,7 +418,7 @@ def test_the_tab_layouts_menu_has_sections_tools_settings_and_no_tick_boxes(wind
 
 
 def test_cancel_in_settings_restores_defaults_never_saved(monkeypatch):
-    """Codex review of PR #448: the menu layout, text size and tips are saved
+    """The menu layout, text size and tips are saved
     as they change; on a profile that never saved them, Cancel kept the change,
     since the snapshot lacked the key and save_app_config only merges."""
     import desktop.settings_dialogs as sd
@@ -437,7 +437,7 @@ def test_cancel_in_settings_restores_defaults_never_saved(monkeypatch):
 
 
 def test_the_side_menu_shows_the_way_back_to_tabs(window):
-    """Owner, 2026-10-25: the tab layout's menu had "Move the menu to the side"
+    """The tab layout's menu had "Move the menu to the side"
     and the side menu had no opposite in view."""
     w = window
     w.set_nav_layout("side")
@@ -476,7 +476,7 @@ def test_layout_proof_shortcuts_match_the_physical_key(monkeypatch):
     state["modal"] = QWidget()                 # a dialog is open: its keys are its own
     assert not press(0x47)
     state["modal"], state["popup"] = None, QWidget()    # a popup over the window, the
-    assert not press(0x47)                               # search history: its keys (Codex)
+    assert not press(0x47)                               # search history: its keys
     state["popup"], state["active"] = None, QWidget()   # another window in front
     assert not press(0x47)
     assert fired == ['G', ',']

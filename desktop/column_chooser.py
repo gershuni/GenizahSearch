@@ -2,8 +2,8 @@
 """Right-click a results header to choose which columns show; keep them inside the view.
 
 Why: at 300% zoom or on a small laptop the Search results spent a quarter of the
-row on System ID and the star column before the snippet began (owner
-screenshots, 2026-09-24). Hiding administrative columns gives the text room.
+row on System ID and the star column before the snippet began.
+Hiding administrative columns gives the text room.
 
 The choice is saved in the app config under ``config_key`` as a list of logical
 column indices, so it survives restarts and never changes what a column holds.
@@ -89,15 +89,15 @@ class ColumnChooser:
 class ColumnFitter(QObject):
     """Keep a view's columns inside its width, so no sideways scrolling is needed.
 
-    Owner, 2026-09-24: every column should be on screen without scrolling. The
+    Every column should be on screen without scrolling. The
     reading columns (``flex``: the snippet, the composition contexts) take what
     the other columns leave; when even their minimum does not fit, the other
     columns give way toward ``min_other``, in proportion to their width.
 
     Why not QHeaderView's Stretch mode: a Stretch section cannot be dragged, and
     dragging its neighbour resizes the stretch section instead -- the "I moved
-    it right and the other side moved" complaint (MS Context was Stretch until
-    2026-09-03). Here every column stays Interactive.
+    it right and the other side moved" complaint (MS Context used to be Stretch).
+    Here every column stays Interactive.
 
     Widening any other column by hand makes it the new wish for that column; a
     reading column resized by hand switches fitting off until ``refit()`` (the
@@ -216,7 +216,7 @@ class ColumnFitter(QObject):
         # Still wider than the view (the floors alone do not fit, e.g. 13 Search
         # columns in an 800 px window): scale every resizable column down toward
         # Qt's own minimum section size, so the total never exceeds the view --
-        # a floor must not hand out width that is not there (Codex, #362).
+        # a floor must not hand out width that is not there.
         self._bound_to(vw - 1, want, widths)
         self._busy = True
         try:

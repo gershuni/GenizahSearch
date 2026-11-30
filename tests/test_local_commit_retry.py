@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 Category 2 BLOCKER — Tantivy writer.commit() Windows os error 5 retry.
+"""Tantivy writer.commit() Windows os error 5 retry.
 
 Reproduces the user-reported indexing crash:
 

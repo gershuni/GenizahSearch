@@ -1,6 +1,6 @@
-"""Catalogue-form shelfmark fallback, on a small synthetic corpus (plan gates 5, 6, 7, 8).
+"""Catalogue-form shelfmark fallback, on a small synthetic corpus.
 
-docs/plans/CATALOGUE_SHELFMARK_FORMS_PLAN.md. Real-data gates live in
+Real-data gates live in
 test_catalog_shelfmark_real.py and test_shelfmark_resolve_baseline.py; this file
 pins the rules and the plumbing, so it is fast and runs everywhere.
 

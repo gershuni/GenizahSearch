@@ -1,6 +1,6 @@
 """The library image proxies set no session cookie and say how long to keep their bytes.
 
-PR 6 (a) of docs/plans/JOINS_LAB_VS_IMPROVEMENTS_PLAN.md: /api/nli_image,
+/api/nli_image,
 /api/nli_image_by_sysid, /api/cambridge_image, /api/manchester_image, /api/jts_image and
 /api/oxford_image answer from their path and query alone, so they bypass the session
 middleware (web/framework_patches.py ``_is_public_image_route``) and Cloudflare and

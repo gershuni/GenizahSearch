@@ -1,13 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Desktop Manuscript features window (desktop/dialogs_filter.py::CriteriaDialog),
-PR 1c of docs/plans/CATALOGUE_CRITERIA_PLAN.md (§6.3).
+"""Desktop Manuscript features window (desktop/dialogs_filter.py::CriteriaDialog).
 
 Sections in a list with their controls beside them; lists by count, then
 Unknown, Cannot be determined, Not recorded; the only / all-except toggle and
 the source choice; a filter box on long lists; the live total, with "of
 which N not recorded" for "all except" (rule 2); criteria a 5.0.0 file cannot
-answer disabled and dropped with a notice (rule 9); the post-search form
-(D20). The values and count workers run synchronously here.
+answer disabled and dropped with a notice (rule 9); the post-search form.
+The values and count workers run synchronously here.
 """
 import os
 import sys
@@ -112,7 +111,7 @@ def test_values_by_count_then_unknown_then_not_recorded(svc):
         assert _texts(dlg, 'region') == [
             'Oriental (1)', 'Spanish (1)', 'Yemenite (1)', 'Unknown (1)', 'Not recorded (3)']
         assert _texts(dlg, 'attributes') == ['Colophon (1)', 'Illustration (1)', 'Massorah (1)'], (
-            "Attributes list only what is present: no Unknown, no Not recorded (D5 follow-up)")
+            "Attributes list only what is present: no Unknown, no Not recorded")
     finally:
         dlg.deleteLater()
 
@@ -151,7 +150,7 @@ def test_the_live_total_is_the_service_answer_and_names_the_unrecorded(svc):
 
 
 def test_all_except_an_attribute_is_counted(svc):
-    """GitHub Codex on #458: Attributes have no "not recorded", so "all
+    """Attributes have no "not recorded", so "all
     except" has no "of which" -- and the count must not fail for it."""
     dlg = _open({'attributes': {'values': ['colophon'], 'mode': 'except'}})
     try:
@@ -161,7 +160,7 @@ def test_all_except_an_attribute_is_counted(svc):
 
 
 def test_the_values_worker_reads_the_chip_labels_off_the_ui_thread(svc, monkeypatch):
-    """GitHub Codex on #458: the chips' Hebrew labels (an unscoped read) were
+    """The chips' Hebrew labels (an unscoped read) were
     first read on the UI thread at Apply; the window's worker reads them."""
     read = []
     real = svc.criterion_value_labels
@@ -226,7 +225,7 @@ def test_a_5_0_0_file_disables_and_drops_what_needs_the_new_tables(monkeypatch, 
 
 
 def test_a_bound_is_a_number_or_nothing(svc):
-    """Codex, PR 1c round 1: a lone "." was accepted and then dropped the bound."""
+    """A lone "." was accepted and then dropped the bound."""
     from PyQt6.QtGui import QValidator
     dlg = _open()
     try:
@@ -246,7 +245,7 @@ def test_a_bound_is_a_number_or_nothing(svc):
 
 
 def test_the_century_buttons_set_their_centuries(svc):
-    """GitHub Codex on PR 1b: "16-19" set 1600-1999; the 16th century is the 1500s."""
+    """Buttons: "16-19" must not set 1600-1999; the 16th century is the 1500s."""
     from PyQt6.QtWidgets import QPushButton
     expected = {f"{c + 1}th": (c * 100, c * 100 + 99) for c in range(9, 15)}
     expected["16-19"] = (1500, 1899)
@@ -262,7 +261,7 @@ def test_the_century_buttons_set_their_centuries(svc):
 
 
 def test_support_not_known_drops_nothing(svc, monkeypatch):
-    """K-16: a file whose schema could not be read is not known to lack anything."""
+    """A file whose schema could not be read is not known to lack anything."""
     monkeypatch.setattr(svc, 'criteria_support', lambda: fjms_service.FILTER_SUPPORT_UNKNOWN)
     assert dialogs_filter.criteria_unavailable_keys(svc) == frozenset()
     monkeypatch.setattr(svc, 'criteria_support', lambda: fjms_service.FILTER_UNSUPPORTED)
@@ -286,7 +285,7 @@ def test_clear_section_and_clear_all(svc):
 
 
 def test_a_kept_special_value_keeps_the_special_order(svc):
-    """Codex, PR 1c round 2: a saved "Cannot be determined" the file does not
+    """A saved "Cannot be determined" the file does not
     offer goes between Unknown and Not recorded, not before Unknown."""
     dlg = _open({'region': {'values': ['Cannot be determined', 'Byzantine']}})
     try:
@@ -299,7 +298,7 @@ def test_a_kept_special_value_keeps_the_special_order(svc):
 
 
 def test_the_corpus_note_comes_back_after_clear_all(svc):
-    """Codex, PR 1c round 2: read once, it showed only until the first Clear All."""
+    """Read once, it showed only until the first Clear All."""
     dlg = _open({'region': {'values': ['Oriental']}})
     try:
         assert not dlg.note_label.isHidden()
@@ -398,7 +397,7 @@ def test_coverage_per_criterion(svc):
 
 
 def test_the_post_search_form_counts_within_the_results(svc):
-    """D20: three sections; "not recorded" and the total within the results;
+    """Three sections; "not recorded" and the total within the results;
     a criterion of another section passes through unchanged."""
     results = frozenset({A, B, C})
     saved = {'width': {'min': 11}, 'region': {'values': ['Spanish']}}

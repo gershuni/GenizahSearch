@@ -1,15 +1,15 @@
-"""Phase 85 SYNTH-05 FJMS sidecar export tests (REVIEWS-MODE 2026-05-08).
+"""FJMS sidecar export tests.
 
 Verifies the UNION-ALL injection in scripts/export_fist_enrichment.py:
   - Synthetic AlmaIds appear in all 12 AlmaId-keyed tables
   - No collision with real-Alma rows
   - shared/fjms_service.py service queries work transparently with synthetic AlmaIds
-  - Manifest-as-authority cross-plan invariant (Plan 02 -> Plan 03)
+  - Manifest-as-authority invariant (the export reads the manifest)
   - Table-specific invariants (catalog triple uniqueness; 1:N manifest membership)
   - FTS5 rebuild succeeds
   - Stale table names absent (regression guard)
 
-Per Phase 84 lesson (Round 3 Codex MEDIUM): NEVER mutate the real
+NEVER mutate the real
 fist_data/fjms_enrichment.db (1.6GB). Use tmp_path + in-memory FIST seed.
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ import pytest
 from shared.synthetic_sys_id import is_synthetic_sys_id
 
 
-# 12 AlmaId-keyed tables verified against scripts/export_fist_enrichment.py 2026-05-08.
+# 12 AlmaId-keyed tables verified against scripts/export_fist_enrichment.py.
 ALMA_KEYED_TABLES = [
     "domains", "joins", "catalog", "catalog_running_titles", "catalog_sizes",
     "catalog_fields", "catalog_free_desc", "catalog_full_texts",
@@ -52,7 +52,7 @@ def _seed_fist_schema(conn: sqlite3.Connection) -> None:
     Many queries JOIN against tables that we don't actually populate; the
     JOIN simply returns no rows for those tables. But the table must EXIST
     or the query raises sqlite3.OperationalError. Schema verified against
-    scripts/export_fist_enrichment.py 2026-05-08.
+    scripts/export_fist_enrichment.py.
     """
     conn.executescript("""
         -- Core tables (populated by fixtures below)
@@ -218,7 +218,7 @@ def fist_seed():
 
 @pytest.fixture
 def manifest_fixture(tmp_path):
-    """Fixture synthetic_manifest.json (Plan 02 output that Plan 03 reads).
+    """Fixture synthetic_manifest.json (the manifest the export reads).
 
     Lists InventoryIds 2 and 3 as the qualifying set (matches fist_seed).
     """
@@ -244,14 +244,12 @@ def manifest_fixture(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Tests — Wave 0 (run BEFORE Task 2 modifies the script): static-analysis
-# guards that operate on the source-text only. Other tests are XFAIL until
-# Task 2 wires the implementation.
+# Tests: static-analysis guards that operate on the source text only.
 # ---------------------------------------------------------------------------
 
 
 class TestParameterizedSqlOnly:
-    """T-85-02 mitigation: scan export_fist_enrichment.py for f-string SQL on dynamic values."""
+    """Scan export_fist_enrichment.py for f-string SQL on dynamic values."""
 
     def test_no_fstring_sql_with_dynamic_values(self):
         path = Path(__file__).resolve().parent.parent / "scripts" / "export_fist_enrichment.py"
@@ -265,7 +263,7 @@ class TestParameterizedSqlOnly:
 
 
 class TestStaleTableNamesAbsent:
-    """REVIEWS-MODE Codex HIGH: prior plan's stale table names must not appear as export targets."""
+    """Stale table names must not appear as export targets."""
 
     @pytest.mark.parametrize("stale", STALE_TABLE_NAMES)
     def test_stale_target_absent(self, stale):
@@ -280,20 +278,20 @@ class TestStaleTableNamesAbsent:
         for f in forbidden:
             assert f not in src, (
                 f"Stale table name {stale!r} reintroduced via {f!r} — "
-                f"REVIEWS-MODE Codex HIGH guard"
+                f"stale table name guard"
             )
 
 
 # ---------------------------------------------------------------------------
-# Tests — Wave 1 (run AFTER Task 2 modifies the script): exercise the UNION
-# ALL injection. These rely on Task 2 exposing:
+# Tests: exercise the UNION
+# ALL injection. These rely on the script exposing:
 #   - load_synthetic_manifest_into_temp_table(source, manifest_path)
 #   - export_<table>(source, target) for each AlmaId-keyed table
 # ---------------------------------------------------------------------------
 
 
 def _has_union_implementation() -> bool:
-    """Return True iff Task 2 has wired the manifest loader."""
+    """Return True iff the script has wired the manifest loader."""
     path = Path(__file__).resolve().parent.parent / "scripts" / "export_fist_enrichment.py"
     src = path.read_text(encoding="utf-8")
     return (
@@ -302,10 +300,10 @@ def _has_union_implementation() -> bool:
     )
 
 
-# Skip dynamic tests when Task 2 hasn't been completed yet (Wave-0 phase).
+# Skip dynamic tests when the script has not been wired yet.
 needs_task2 = pytest.mark.skipif(
     not _has_union_implementation(),
-    reason="Task 2 not yet wired — load_synthetic_manifest_into_temp_table absent",
+    reason="the script is not yet wired — load_synthetic_manifest_into_temp_table absent",
 )
 
 
@@ -392,12 +390,12 @@ class TestSyntheticAlmaInjection:
             real = {r[0] for r in target_conn.execute("SELECT AlmaId FROM catalog") if not is_synthetic_sys_id(r[0])}
             synthetic = {r[0] for r in target_conn.execute("SELECT AlmaId FROM catalog") if is_synthetic_sys_id(r[0])}
             assert real.isdisjoint(synthetic), \
-                f"D-01a violation: AlmaIds appear in both partitions: {real & synthetic}"
+                f"AlmaIds appear in both partitions: {real & synthetic}"
         finally:
             target_conn.close()
 
     def test_fjms_service_queries_synthetic_unchanged(self, fist_seed, manifest_fixture, tmp_path):
-        """D-01: shared/fjms_service.py must work transparently with synthetic AlmaIds."""
+        """shared/fjms_service.py must work transparently with synthetic AlmaIds."""
         from scripts import export_fist_enrichment as ef
         from shared.fjms_service import FjmsService
 
@@ -419,7 +417,7 @@ class TestSyntheticAlmaInjection:
             result = svc.get_catalog(synth_alma)
             assert result is not None, (
                 f"FjmsService.get_catalog returned None for synthetic AlmaId {synth_alma} — "
-                f"D-01 layered-not-extended invariant violated"
+                f"layered-not-extended invariant violated"
             )
         finally:
             # Ensure connection released so tmp_path cleanup works on Windows.
@@ -429,7 +427,7 @@ class TestSyntheticAlmaInjection:
 
 @needs_task2
 class TestManifestAuthority:
-    """REVIEWS-MODE: cross-plan invariant — Plan 03 reads Plan 02's manifest as the only InventoryId source."""
+    """Cross-plan invariant: the export reads the manifest as the only InventoryId source."""
 
     def test_manifest_is_authority(self, fist_seed, manifest_fixture, tmp_path):
         """Every synthetic AlmaId in fjms_enrichment.db corresponds to a manifest entry."""
@@ -458,8 +456,8 @@ class TestManifestAuthority:
             target_conn.close()
 
     def test_no_independent_qualifying_set_predicate(self):
-        """REVIEWS-MODE guard: scripts/export_fist_enrichment.py must NOT contain
-        an independent qualifying-set predicate that could diverge from Plan 02."""
+        """Guard: scripts/export_fist_enrichment.py must NOT contain
+        an independent qualifying-set predicate that could diverge from the manifest builder."""
         path = Path(__file__).resolve().parent.parent / "scripts" / "export_fist_enrichment.py"
         src = path.read_text(encoding="utf-8")
         # Forbidden: SQL that builds a qualifying set inline (the prior plan's pattern).
@@ -470,9 +468,9 @@ class TestManifestAuthority:
         for pattern in forbidden_patterns:
             matches = re.findall(pattern, src)
             assert not matches, (
-                f"REVIEWS-MODE violation: scripts/export_fist_enrichment.py contains "
+                f"scripts/export_fist_enrichment.py contains "
                 f"forbidden qualifying-set predicate matching {pattern!r}. "
-                f"Plan 03 must read manifest only — NOT compute its own qualifying set."
+                f"The export must read the manifest only — NOT compute its own qualifying set."
             )
 
 
@@ -494,7 +492,7 @@ def _canonical_table_rows(conn: sqlite3.Connection, table: str) -> list[tuple]:
 
 @needs_task2
 class TestStreamingUnionExports:
-    """REVIEWS-MODE: unioned source exports must stream; determinism is semantic."""
+    """Unioned source exports must stream; determinism is semantic."""
 
     def test_union_source_queries_do_not_force_sort(self):
         path = Path(__file__).resolve().parent.parent / "scripts" / "export_fist_enrichment.py"
@@ -538,7 +536,7 @@ class TestStreamingUnionExports:
 
 @needs_task2
 class TestCatalogTripleUniqueness:
-    """REVIEWS-MODE Codex HIGH: catalog 1:1 by (AlmaId, UnitCatalogRecId, SignatureId)."""
+    """Catalog 1:1 by (AlmaId, UnitCatalogRecId, SignatureId)."""
 
     def test_no_duplicate_triples_in_synthetic_block(self, fist_seed, manifest_fixture, tmp_path):
         from scripts import export_fist_enrichment as ef
@@ -569,7 +567,7 @@ class TestCatalogTripleUniqueness:
 
 @needs_task2
 class TestSyntheticAlmaInCatalogAtMinimum:
-    """REVIEWS-MODE Codex HIGH: every synthetic AlmaId in 1:N tables MUST appear in catalog.
+    """Every synthetic AlmaId in 1:N tables MUST appear in catalog.
 
     Smoke-level: warn (don't fail) on absence — synthetic AlmaIds that appear in
     1:N tables but not in catalog are legal but suspicious.
@@ -581,8 +579,8 @@ class TestSyntheticAlmaInCatalogAtMinimum:
         # synthetic AlmaIds. Smoke-test that the function exists.
         from scripts import export_fist_enrichment as ef
         assert hasattr(ef, "_validate_synthetic_export"), (
-            "Task 2 must expose _validate_synthetic_export(target) for post-export "
-            "table-specific invariants (Codex HIGH)."
+            "The script must expose _validate_synthetic_export(target) for post-export "
+            "table-specific invariants."
         )
 
 

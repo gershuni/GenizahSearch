@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""What's New in every version, on the desktop (owner, 2026-11-05).
+"""What's New in every version, on the desktop.
 
 Two uses of one dialog:
 
@@ -11,7 +11,7 @@ Two uses of one dialog:
   (``GET /api/whats-new?since=&upto=&app=desktop``) in ``ReleaseNotesThread``;
   if that fails the dialog says so and links the GitHub release page.
 
-GUARD-01: NO module-level ``import genizah_app`` -- tr / CURRENT_LANG come from
+NO module-level ``import genizah_app`` -- tr / CURRENT_LANG come from
 ``genizah_core``.
 """
 from __future__ import annotations
@@ -124,7 +124,7 @@ def fit_size(available: QSize) -> tuple[QSize, QSize]:
     """``(minimum, size)`` for a screen whose available area is ``available``: the preferred
     size shrunk to what the screen holds with the frame, the minimum never above that.
     1920x1080 at 300% leaves about 640x360 logical pixels; a fixed 520x480 minimum put
-    Update Now / Later below the screen's edge (Codex, PR #482)."""
+    Update Now / Later below the screen's edge."""
     room_w = max(available.width() - FRAME_ALLOWANCE.width(), 1)
     room_h = max(available.height() - FRAME_ALLOWANCE.height(), 1)
     minimum = QSize(min(SMALLEST_SIZE.width(), room_w), min(SMALLEST_SIZE.height(), room_h))

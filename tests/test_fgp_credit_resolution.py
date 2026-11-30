@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Team-credit resolution + DataSource parsing (Codex PR #309 review fixes).
+"""Team-credit resolution + DataSource parsing.
 
 P1 — overlapping team tokens (132 'חומר תיעודי' is a prefix of 131
 'חומר תיעודי מאוחר') must NOT cross-contaminate: a 132-prefix row whose

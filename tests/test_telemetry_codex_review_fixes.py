@@ -1,16 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Phase 111 — Codex external-review fixes (F1, F2, F4, F5).
+"""Telemetry hardening: consent wiring, path redaction, free-text context, opt-out ordering.
 
-Regression coverage for the gaps the plan-time threat model missed, surfaced by
-the Codex code review of phase 111:
+Regression coverage for gaps found in review:
 
-- F1  Import-time key wiring bypassed consent for the ungated shared transport.
+- Import-time key wiring bypassed consent for the ungated shared transport.
       Fix: the capture key is wired ONLY on a consented launch / opt-in and is
       revoked on opt-out — never unconditionally at import.
-- F2  _PATH_RE missed paths with spaces (partial redaction) and UNC paths.
-- F4  'context' was a free-text escape hatch through the allowlist; arbitrary
+- _PATH_RE missed paths with spaces (partial redaction) and UNC paths.
+- 'context' was a free-text escape hatch through the allowlist; arbitrary
       English/transliterated query text survived the scrubber.
-- F5  Opt-out persisted to disk BEFORE shutting the in-memory gate (race) and
+- Opt-out persisted to disk BEFORE shutting the in-memory gate (race) and
       swallowed write failures silently (fail-open across launches).
 
 Autouse fixture mirrors tests/test_telemetry_consent_gate.py.
@@ -59,11 +58,11 @@ def _reset_telemetry_state(monkeypatch):
 
 
 # ===========================================================================
-# F2 — path scrubber: spaces + UNC
+# Path scrubber: spaces + UNC
 # ===========================================================================
 
 def test_windows_path_with_spaces_fully_redacted():
-    """F2: a Windows path whose folders contain spaces must be FULLY redacted.
+    """A Windows path whose folders contain spaces must be FULLY redacted.
 
     The old `[A-Za-z]:\\\\\\S+` stopped at the first space, leaking the
     username/folder after it (e.g. '[REDACTED] Doe\\Research Notes').
@@ -76,7 +75,7 @@ def test_windows_path_with_spaces_fully_redacted():
 
 
 def test_unc_path_redacted():
-    """F2: UNC paths (\\\\server\\share\\...) were not matched at all before."""
+    """UNC paths (\\\\server\\share\\...) were not matched at all before."""
     from desktop.telemetry import _scrub_value
     out = _scrub_value(r'\\server\share\Jane Doe\notes')
     assert out == '[REDACTED]'
@@ -84,7 +83,7 @@ def test_unc_path_redacted():
 
 
 def test_posix_path_with_spaces_redacted():
-    """F2: POSIX paths with spaces must be fully redacted, not partially."""
+    """POSIX paths with spaces must be fully redacted, not partially."""
     from desktop.telemetry import _scrub_value
     out = _scrub_value('/home/jane/My Notes/secret')
     assert out == '[REDACTED]'
@@ -92,7 +91,7 @@ def test_posix_path_with_spaces_redacted():
 
 
 def test_prose_not_over_redacted():
-    """F2 guard: ordinary prose / dotted versions / 'and/or' must NOT be eaten.
+    """Guard: ordinary prose / dotted versions / 'and/or' must NOT be eaten.
 
     Over-redaction is acceptable but should not destroy clearly-non-path text,
     which would degrade telemetry signal for no privacy gain.
@@ -104,13 +103,13 @@ def test_prose_not_over_redacted():
 
 
 # ===========================================================================
-# F4 — 'context' is a code, not free text
+# 'context' is a code, not free text
 # ===========================================================================
 
 def test_safe_context_collapses_free_text():
-    """F4: free prose / Hebrew / empty / over-long context -> 'unregistered'."""
+    """Free prose / Hebrew / empty / over-long context -> 'unregistered'."""
     from desktop.telemetry import _safe_context
-    assert _safe_context('Maimonides rent letter') == 'unregistered'   # Codex's example
+    assert _safe_context('Maimonides rent letter') == 'unregistered'
     assert _safe_context('תשובות הרמב״ם') == 'unregistered'
     assert _safe_context('') == 'unregistered'
     assert _safe_context('x' * 80) == 'unregistered'
@@ -118,7 +117,7 @@ def test_safe_context_collapses_free_text():
 
 
 def test_safe_context_preserves_code_labels():
-    """F4: identifier-shaped machine codes pass through unchanged."""
+    """Identifier-shaped machine codes pass through unchanged."""
     from desktop.telemetry import _safe_context
     for code in ('search_tab.run_query', 'startup', 'export_xlsx', 'ui-init_1', 'app.crash'):
         assert _safe_context(code) == code
@@ -127,7 +126,7 @@ def test_safe_context_preserves_code_labels():
 
 
 def test_track_error_context_collapsed_end_to_end(monkeypatch):
-    """F4 integration: a free-text context passed to track_error never reaches
+    """Integration: a free-text context passed to track_error never reaches
     the transport as user prose, and the exception MESSAGE is never sent."""
     import desktop.telemetry as tel
     captured: dict = {}
@@ -143,7 +142,7 @@ def test_track_error_context_collapsed_end_to_end(monkeypatch):
     assert captured['event'] == tel.DesktopEvent.CRASH.value
     assert captured['props'].get('context') == 'unregistered'
     assert captured['props'].get('exc_type') == 'ValueError'
-    # CRASH-04: the exception message must never appear anywhere in the payload
+    # The exception message must never appear anywhere in the payload
     assert 'boom' not in str(captured['props'])
     assert 'secret query' not in str(captured['props'])
 
@@ -154,11 +153,11 @@ def test_track_error_context_collapsed_end_to_end(monkeypatch):
 
 
 # ===========================================================================
-# F1 — capture key wired ONLY when consented (never at import); revoked on opt-out
+# Capture key wired ONLY when consented (never at import); revoked on opt-out
 # ===========================================================================
 
 def test_key_not_wired_on_unconsented_launch(monkeypatch):
-    """F1: even with a key available in the env, a NON-consented launch must NOT
+    """Even with a key available in the env, a NON-consented launch must NOT
     wire it into the shared transport (the ungated NLI breaker would otherwise
     POST without opt-in)."""
     import desktop.telemetry as tel
@@ -176,7 +175,7 @@ def test_key_not_wired_on_unconsented_launch(monkeypatch):
 
 
 def test_key_wired_on_consented_launch(monkeypatch):
-    """F1: a consented launch (persisted telemetry_enabled=True) DOES wire the key."""
+    """A consented launch (persisted telemetry_enabled=True) DOES wire the key."""
     import desktop.telemetry as tel
     fake_config = {
         tel.TELEMETRY_ENABLED_KEY: True,
@@ -194,7 +193,7 @@ def test_key_wired_on_consented_launch(monkeypatch):
 
 
 def test_opt_out_revokes_transport_key(monkeypatch):
-    """F1: opt-out must revoke the capture key so ungated emitters stop POSTing."""
+    """Opt-out must revoke the capture key so ungated emitters stop POSTing."""
     import desktop.telemetry as tel
     monkeypatch.setenv('GENIZAH_TELEMETRY_KEY', 'phc_live_key')
 
@@ -206,11 +205,11 @@ def test_opt_out_revokes_transport_key(monkeypatch):
 
 
 # ===========================================================================
-# F5 — opt-out is fail-closed
+# Opt-out is fail-closed
 # ===========================================================================
 
 def test_opt_out_shuts_gate_before_persisting(monkeypatch):
-    """F5: in-memory consent must be False BEFORE the opt-out write happens, so a
+    """In-memory consent must be False BEFORE the opt-out write happens, so a
     concurrent track() in the persist window cannot pass the gate."""
     import desktop.telemetry as tel
     tel.set_consent(True)
@@ -233,7 +232,7 @@ def test_opt_out_shuts_gate_before_persisting(monkeypatch):
 
 
 def test_opt_out_failed_persist_is_not_silent(monkeypatch, caplog):
-    """F5: if the opt-out write does not land, the user is disabled in-memory for
+    """If the opt-out write does not land, the user is disabled in-memory for
     this session AND a warning is logged (not swallowed silently)."""
     import desktop.telemetry as tel
     tel.set_consent(True)

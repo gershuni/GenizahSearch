@@ -13,19 +13,19 @@ def test_the_margin_sign_and_a_double_encoding_are_decoded():
 
 
 def test_a_reference_to_a_control_character_stays_as_typed():
-    """Codex round 2: html.unescape drops `&#7` outright; rows 8299 and 19989, verbatim."""
+    """html.unescape drops `&#7` outright; rows 8299 and 19989, verbatim."""
     assert decode_stored_entities("/ 2$%8 ا&#7س &%$#ي") == "/ 2$%8 ا&#7س &%$#ي"
     assert decode_stored_entities("a&#0;b&#x1F;c") == "a&#0;b&#x1F;c"
 
 
 def test_an_entity_that_expands_to_two_characters_is_decoded():
-    """Codex round 3: the control-character guard also refused `&fjlig;` ("fj")."""
+    """The control-character guard also refused `&fjlig;` ("fj")."""
     assert decode_stored_entities("&fjlig;") == "fj"
     assert decode_stored_entities("&NotEqualTilde;") == "≂̸"
 
 
 def test_quick_view_decodes_by_the_same_rule():
-    """Codex round 2: Quick View's bare html.unescape also read row 26994's `&deg&`."""
+    """Quick View's bare html.unescape also read row 26994's `&deg&`."""
     from tests.test_quick_view_text_escaping import _load_function
     quick_view = _load_function("_fgp_text_for_display")
     row_26994 = "[.....]&deg&[...........];deg;"

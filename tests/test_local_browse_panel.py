@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 Category 3 — Browse panel support for LOCAL files.
+"""Browse panel support for LOCAL files.
 
 Smoke-level test (NOT a full GUI test) asserting that:
   1. genizah_app.GenizahGUI._open_local_browse exists and has the right shape.
@@ -54,33 +54,33 @@ def test_open_local_browse_renders_text():
     assert fn is not None
     fn_src = ast.get_source_segment(src, fn) or ""
     assert "apply_line_numbered_text" in fn_src, (
-        "Category 3: _open_local_browse must render text via "
+        "_open_local_browse must render text via "
         "apply_line_numbered_text — the previous stub called browse_load "
         "which does not handle LOCAL text"
     )
     # Must NOT go through browse_load (which is Genizah-only).
     assert "self.browse_load()" not in fn_src, (
-        "Category 3: _open_local_browse must bypass browse_load (Genizah-only path)"
+        "_open_local_browse must bypass browse_load (Genizah-only path)"
     )
 
 
 def test_open_local_browse_hides_image_pane():
-    """D-27: image pane must be hidden for LOCAL files."""
+    """Image pane must be hidden for LOCAL files."""
     src = _read_source("genizah_app.py")
     fn = _find_function(src, "_open_local_browse")
     fn_src = ast.get_source_segment(src, fn) or ""
     assert "_set_browse_image_pane_visible(False)" in fn_src, (
-        "D-27: _open_local_browse must hide the image pane"
+        "_open_local_browse must hide the image pane"
     )
 
 
 def test_open_local_browse_shows_open_file_button():
-    """D-28: Open File button must be shown when filepath available."""
+    """Open File button must be shown when filepath available."""
     src = _read_source("genizah_app.py")
     fn = _find_function(src, "_open_local_browse")
     fn_src = ast.get_source_segment(src, fn) or ""
     assert "browse_open_file_btn" in fn_src, (
-        "D-28: _open_local_browse must surface the Open File button"
+        "_open_local_browse must surface the Open File button"
     )
 
 
@@ -89,7 +89,7 @@ def test_get_local_full_text_helper_defined():
     src = _read_source("genizah_app.py")
     fn = _find_function(src, "_get_local_full_text_for_sys_id")
     assert fn is not None, (
-        "Category 3: _get_local_full_text_for_sys_id helper required so "
+        "_get_local_full_text_for_sys_id helper required so "
         "_open_local_browse can aggregate pages when the search hit's "
         "full_text field is empty"
     )
@@ -112,45 +112,45 @@ def test_get_local_full_text_returns_aggregated_pages():
 # ---------------------------------------------------------------------------
 
 def test_result_dialog_has_view_in_browse_button():
-    """NEW-1 (Phase 96): btn_rd_open_browse is REMOVED -- redundant with `עיין`.
+    """btn_rd_open_browse is REMOVED -- redundant with `עיין`.
 
     Stable regression guard: asserts the redundant button is absent.
     If a future PR re-adds btn_rd_open_browse, this test turns red.
     """
     src = _read_source("desktop/result_dialog.py")
     assert "btn_rd_open_browse" not in src, (
-        "NEW-1: btn_rd_open_browse must be removed (redundant with `עיין` Browse)"
+        "btn_rd_open_browse must be removed (redundant with `עיין` Browse)"
     )
 
 
 def test_result_dialog_has_open_in_browse_handler():
-    """NEW-1: _rd_open_in_browse handler is REMOVED.
+    """_rd_open_in_browse handler is REMOVED.
 
     Stable regression guard: asserts the handler is absent.
     """
     src = _read_source("desktop/result_dialog.py")
     fn = _find_function(src, "_rd_open_in_browse")
-    assert fn is None, "NEW-1: _rd_open_in_browse handler must be removed"
+    assert fn is None, "_rd_open_in_browse handler must be removed"
 
 
 def test_result_dialog_show_view_in_browse_for_local_only():
-    """NEW-1: btn_rd_open_browse visibility code is REMOVED entirely.
+    """btn_rd_open_browse visibility code is REMOVED entirely.
 
     Stable regression guard: asserts all setVisible calls for the removed
     button are absent from result_dialog.py.
     """
     src = _read_source("desktop/result_dialog.py")
     assert "btn_rd_open_browse.setVisible" not in src, (
-        "NEW-1: btn_rd_open_browse visibility setters must be removed"
+        "btn_rd_open_browse visibility setters must be removed"
     )
 
 
 # ---------------------------------------------------------------------------
-# Defense-in-depth (WR-03)
+# Defense-in-depth
 # ---------------------------------------------------------------------------
 
 def test_on_browse_open_file_clicked_has_extension_guard():
-    """WR-03: _on_browse_open_file_clicked must refuse non-LOCAL extensions."""
+    """_on_browse_open_file_clicked must refuse non-LOCAL extensions."""
     src = _read_source("genizah_app.py")
     fn = _find_function(src, "_on_browse_open_file_clicked")
     assert fn is not None
@@ -158,6 +158,6 @@ def test_on_browse_open_file_clicked_has_extension_guard():
     assert (
         ".docx" in fn_src and ".pdf" in fn_src and ".txt" in fn_src
     ), (
-        "WR-03: _on_browse_open_file_clicked must check ext in "
+        "_on_browse_open_file_clicked must check ext in "
         "{.docx, .pdf, .txt} before calling os.startfile"
     )

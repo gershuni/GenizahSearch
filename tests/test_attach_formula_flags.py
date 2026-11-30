@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The liturgy/formulary detector: classification rules + end-to-end attach.
 
-The pinned strings are the owner-graded cards that defined each rule -- if a
+The pinned strings are the graded cards that defined each rule -- if a
 regex edit stops catching one of them, the corresponding test goes red.
 """
 import json
@@ -16,7 +16,7 @@ import attach_formula_flags as aff  # noqa: E402
 
 
 def test_embedded_sections_from_the_graded_formula_cards():
-    # the five owner-graded formula cards' loci (v5 decks, 2026-08-30)
+    # the five graded formula cards' loci
     for locus in ("סדר תפלות כל השנה, נוסח הברכות האמצעיות",
                   "סדר רב עמרם גאון, ברכות השחר",
                   "השטרות (לרה\"ג), סימן ד - שטר אביזאריה",
@@ -27,7 +27,7 @@ def test_embedded_sections_from_the_graded_formula_cards():
 
 
 def test_halakha_about_prayer_does_not_fire():
-    # halakhic prose ABOUT prayer -- graded correct by the owner
+    # halakhic prose ABOUT prayer -- graded correct
     for locus in ("הלכות קריאת שמע, פרק ב, הלכה יב",
                   "הלכות תפילה ונשיאת כפים, פרק יג, הלכה ח"):
         assert aff.classify("Halakhic / Mishneh Torah and its Commentaries",
@@ -35,8 +35,8 @@ def test_halakha_about_prayer_does_not_fire():
     # ...but a nusach section inside a hilkhot header still fires
     assert aff.classify("Halakhic / X", "הלכות גירושין, נוסח הגט", None,
                         False) == "embedded_section"
-    # the Haggadah embedded in Mishneh Torah -- the gap the owner's question
-    # exposed (2026-08-30): 'נוסח ההגדה' was not in the keyword list
+    # the Haggadah embedded in Mishneh Torah -- a gap:
+    # 'נוסח ההגדה' was not in the keyword list
     assert aff.classify("Halakhic / Mishneh Torah and its Commentaries",
                         "הלכות חמץ ומצה, נוסח ההגדה", None,
                         False) == "embedded_section"

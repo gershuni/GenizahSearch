@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Search tab: a cut-off search that found nothing says "Partial results".
 
-A search whose candidate list was cut at the limit (the engine's cut-off signal,
-D8) and whose checked candidates held no match has not shown that nothing
+A search whose candidate list was cut at the limit (the engine's cut-off signal)
+and whose checked candidates held no match has not shown that nothing
 matches: a Regex pattern with no prefilter reads only the first 50,000 of
 ~2.2M pages. The status line must then say what a stopped run says,
 "No results found. (Partial results)", never a bare "No results found.".
@@ -147,7 +147,7 @@ def test_a_cut_off_search_within_results_with_no_match_says_partial(lang):
     assert complete.status_label.text == tr('0 results within current scope')
 
 
-# --- A downgraded Responsa query that matched nothing (Codex review of PR #433) -----
+# --- A downgraded Responsa query that matched nothing -----
 
 NOTE = "Spelling variants disabled"
 

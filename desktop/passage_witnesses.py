@@ -38,8 +38,8 @@ from shared.passage_fusion import (
 )
 from shared.passage_witness_source import WITNESS_CAP, WITNESS_SEED_ID
 
-# How many witnesses ONE desktop run may search. FLAT at every depth, by owner
-# ruling 2026-08-27, and deliberately unlike the web's 25/8/4 ladder.
+# How many witnesses ONE desktop run may search. FLAT at every depth,
+# and deliberately unlike the web's 25/8/4 ladder.
 #
 # The web scales its cap by depth because a witness there costs a slot of a
 # FOUR-slot pool shared with every other visitor and must finish inside a 30 s
@@ -54,8 +54,8 @@ from shared.passage_witness_source import WITNESS_CAP, WITNESS_SEED_ID
 DESKTOP_WITNESS_CAP = WITNESS_CAP
 
 # How many manuscripts a desktop letter-level search keeps: 0, NO limit, for
-# every run -- one text, several witnesses, with conditions, and All -- by
-# owner ruling 2026-10-17, as the web page has been since 2026-08-23. The 200
+# every run -- one text, several witnesses, with conditions, and All,
+# as the web page does. The 200
 # the searcher and `fuse_and_cap` default to is the public API's group cap. On
 # the desktop it cut 6 of 11 common texts and said nothing: Birkat Hamazon
 # found 867 manuscripts and kept 200, only 88 of them in Main once duplicate

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 Wave C — F-03 + F-05 CSV extraction tests.
+"""CSV extraction tests.
 
 Tests:
 - test_per_200_row_chunking: 500-row CSV -> 3 chunks with 'rows N-M' locators
@@ -135,7 +135,7 @@ def test_encoding_total_failure_raises(tmp_path):
 
 
 def test_utf16_bom_csv_decoded_not_cp1255_garbage(tmp_path):
-    """v7.16 BUG-3: a UTF-16 CSV (e.g. Excel 'Unicode Text' export) carries a BOM.
+    """A UTF-16 CSV (e.g. Excel 'Unicode Text' export) carries a BOM.
     cp1255 would decode its bytes without error into NUL-polluted garbage, masking
     the utf-16 fallback. The BOM must be detected first so the Hebrew survives."""
     from shared.local_indexer import extract_csv_pages

@@ -27,8 +27,7 @@ def _sources_column(user):
 @pytest.mark.usefixtures('server')
 def test_the_transcriptions_selector_hides_in_lab_mode(monkeypatch):
     """A Lab search never takes the choice, so the selector is not shown while Lab Mode is on --
-    switched by the reader or set in code, as a restored Lab run sets it (Codex review of
-    PR #18)."""
+    switched by the reader or set in code, as a restored Lab run sets it."""
     from nicegui import ui
 
     import web.editions_assets as editions_assets
@@ -61,11 +60,10 @@ def _sources_value(user):
 @pytest.mark.usefixtures('server')
 def test_a_fresh_address_always_opens_on_all_restored_rows_keep_their_own_choice(monkeypatch):
     """A fresh page -- here, a new search from the address, with no run of its own -- always
-    opens the Transcriptions selector on All (the owner, 2026-11-29), even with a narrowed
+    opens the Transcriptions selector on All, even with a narrowed
     choice remembered from an earlier visit (the remembered search_sources is never read at
     page load any more). A page that restores a RUN
-    (here, Back to one with its own rows) still shows that run's own choice, as before (Codex
-    reviews of PR #18)."""
+    (here, Back to one with its own rows) still shows that run's own choice, as before."""
     import web.editions_assets as editions_assets
     monkeypatch.setattr(editions_assets, 'served_to', lambda is_editor: True)
     last_run = {'query': 'ישן', 'mode': 'literal', 'page_mode': 'exact', 'gap': 0,
@@ -96,7 +94,7 @@ def test_a_fresh_address_always_opens_on_all_restored_rows_keep_their_own_choice
 def test_a_search_after_the_reader_lost_access_reads_the_automatic_texts(server, monkeypatch):  # noqa: F811
     """With EDITIONS_SEARCH_ENABLED=editors, an editor who signs out in another tab has lost the
     scholarly transcriptions: the page reads access again at each search, sends no source
-    choice and hides the selector (Codex review of PR #18)."""
+    choice and hides the selector."""
     import web.editions_assets as editions_assets
     from tests.test_web_variant_settings_per_visitor import FakeSearchEngine
 
@@ -141,7 +139,7 @@ def _notice_shown(user):
 
 @pytest.mark.usefixtures('server')
 def test_a_search_of_one_kind_says_so_and_offers_all(server, monkeypatch):  # noqa: F811
-    """Scholarly or Automatic alone (owner, 2026-11-18): the selector is framed while not on All,
+    """Scholarly or Automatic alone: the selector is framed while not on All,
     the results say which kind was searched, and the notice's button runs the same search in all
     of them, after which the notice is gone."""
     from nicegui import ui
@@ -178,8 +176,8 @@ def test_a_search_of_one_kind_says_so_and_offers_all(server, monkeypatch):  # no
             seen['text'] = [e.text for e in _notice(a).descendants() if isinstance(e, ui.label)]
             button = next(e for e in _notice(a).descendants() if isinstance(e, ui.button))
         seen['button'] = button.text
-        # The box edited since: the button still runs the search the notice describes (Codex
-        # on #50), in every transcription.
+        # The box edited since: the button still runs the search the notice describes
+        # in every transcription.
         box = _element(a, ui.input, lambda e: SEARCH_BOX in e.props)
         with a._client:
             box.value = 'משהו אחר'
@@ -208,7 +206,7 @@ def test_a_search_of_one_kind_says_so_and_offers_all(server, monkeypatch):  # no
 @pytest.mark.usefixtures('server')
 def test_search_all_reruns_the_shown_runs_level_changes_and_not_words(server, monkeypatch):  # noqa: F811
     """"Search all transcriptions" reruns the search the notice describes, whatever the
-    controls hold since (Codex on #50): its mode, variant level and Num Changes as recorded
+    controls hold since: its mode, variant level and Num Changes as recorded
     (not the visitor's stored preference, changed meanwhile), and its NOT words (not the
     box's new ones)."""
     from nicegui import ui
@@ -267,7 +265,7 @@ def test_search_all_reruns_the_shown_runs_level_changes_and_not_words(server, mo
 
 @pytest.mark.usefixtures('server')
 def test_search_all_reruns_the_shown_responsa_options(server, monkeypatch):  # noqa: F811
-    """A Responsa run's options go back with it, not the boxes as ticked since (Codex on #50)."""
+    """A Responsa run's options go back with it, not the boxes as ticked since."""
     from nicegui import ui
 
     import web.editions_assets as editions_assets

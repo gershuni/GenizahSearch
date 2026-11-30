@@ -4,7 +4,7 @@ On the website the engine writes its notes in English (the process's language, w
 API and MCP want), with the numbers already in them: "a query with * reached 5,252
 manuscripts, more than the 2,000 ...". The page used to look each note up as it was, so a
 filled-in note never matched its key and showed in English beside the Hebrew results line
-(owner, 2026-10-23, v9.9.0). `web.translations.tr_engine_message` recognises the templates
+(v9.9.0). `web.translations.tr_engine_message` recognises the templates
 and fills the visitor's language instead.
 """
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v7.16 BUG-4: folder-uncheck must cascade to leaf opt-out state.
+"""Folder-uncheck must cascade to leaf opt-out state.
 
 ItemIsAutoTristate propagates child->parent state but NOT reliably parent->child,
 so unchecking a FOLDER never reached its leaves and the opt-out set (built from
@@ -7,13 +7,13 @@ leaf states) stayed empty — folder unchecks did nothing to search results. The
 tests pin the explicit parent->child cascade in
 _UnifiedFileTreeWidget._on_item_changed + _set_descendant_leaves_check_state.
 
-This file is collect-ignored on CI (test_my_library_tab*.py, D-F15) because it
+This file is collect-ignored on CI (test_my_library_tab*.py) because it
 needs a real QApplication; run locally with `pytest tests/test_my_library_tab_optout_cascade.py`.
 """
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 pytest.importorskip("PyQt6.QtWidgets")
 from PyQt6.QtCore import Qt  # noqa: E402

@@ -1,6 +1,6 @@
-"""The corpus list and its callers (PR 1a of docs/plans/CATALOGUE_CRITERIA_PLAN.md):
-MetadataManager.corpus_sys_ids never hands over part of libraries.csv (rule 9),
-and the desktop Catalog tab's worker passes it on (D16) and reports a failed
+"""The corpus list and its callers:
+MetadataManager.corpus_sys_ids never hands over part of libraries.csv,
+and the desktop Catalog tab's worker passes it on and reports a failed
 list as an error, not as no results."""
 import threading
 from unittest.mock import MagicMock

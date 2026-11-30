@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tests for `scripts/build_grading_deck.py` (Codex hardening: "the deck's
-stated unit is wrong", "not artifact-pinned", "self-retrieval discarded").
+"""Tests for `scripts/build_grading_deck.py`: the deck's stated unit, artifact pinning, self-retrieval.
 
 Every fixture is FABRICATED: opaque query/record/sys ids, placeholder
 manifest/meta bytes -- never real research content or file paths.

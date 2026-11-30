@@ -1,4 +1,4 @@
-"""A cancelled batch_fetch_shelfmarks drops the requests still queued (Codex review of PR #376).
+"""A cancelled batch_fetch_shelfmarks drops the requests still queued.
 
 It submits every id to the shared executor up front; a cancel only stopped reading the
 results, so the queued requests still ran and were thrown away, while the desktop's next

@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Phase 96 D-F1: session-JSON round-trip + rescan-preservation tests.
+"""Session-JSON round-trip + rescan-preservation tests.
 
-Implementation plan: 96-04-PLAN.md (CONTEXT D-08 REVISED 2026-05-24 ->
-session JSON, NOT QSettings -- matches Phase 95 local_filter pattern).
+State lives in the session JSON, NOT QSettings -- matches the local_filter pattern.
 """
 import pytest
 import types
@@ -29,12 +28,12 @@ def _build_session_dict(local_file_optouts=None):
 
 
 def _restore_local_file_optouts(state_dict):
-    """Simulate Phase 96 96-04 restore logic — top-level key."""
+    """Simulate the restore logic — top-level key."""
     return state_dict.get('local_file_optouts', [])
 
 
 def test_session_json_roundtrip_preserves_optouts():
-    """D-F1: opt-out list round-trips through session-JSON pattern."""
+    """Opt-out list round-trips through session-JSON pattern."""
     paths = [
         r"c:\users\h\genizah\file1.pdf",
         r"c:\users\h\genizah\sub\file2.docx",
@@ -44,7 +43,7 @@ def test_session_json_roundtrip_preserves_optouts():
 
 
 def test_optout_list_default_empty_for_old_sessions():
-    """D-F1: pre-Phase-96 session files lack the key — restore returns []."""
+    """Older session files lack the key — restore returns []."""
     pre_phase_96 = {
         'version': 1,
         'regular_search': {'local_filter': 'all', 'results': []},
@@ -54,14 +53,12 @@ def test_optout_list_default_empty_for_old_sessions():
 
 
 def test_rescan_preserves_survivors_drops_removed():
-    """D-F1 D-09: after rescan, opt-out set for files still on disk is
+    """After rescan, opt-out set for files still on disk is
     preserved; entries for files no longer present are dropped.
 
-    NOTE: this test exercises the Phase 96 helper `_prune_optouts_to_disk`
-    shipped in plan 96-04 (closed 2026-05-24). Skip converted to direct
-    import per BLOCKER 5 audit in plan 96-09.
+    NOTE: this test exercises the helper `_prune_optouts_to_disk`
+    directly, without a skip guard.
     """
-    # Phase 96 D-F1 shipped in plan 96-04 (closed 2026-05-24).
     from desktop.my_library_tab import _prune_optouts_to_disk
     optouts = {
         r"c:\users\h\genizah\file1.pdf",
@@ -73,7 +70,7 @@ def test_rescan_preserves_survivors_drops_removed():
 
 
 def test_folder_a_optout_survives_folder_b_toggle():
-    """Phase 96 D-F1 -- Codex HIGH #1 regression guard (REVISION 2026-05-24).
+    """Regression guard: a folder A opt-out survives a folder B toggle.
 
     Simulates the cross-folder scenario:
       1. User opts out file `/folder_a/file.pdf` (added to global set).
@@ -89,10 +86,8 @@ def test_folder_a_optout_survives_folder_b_toggle():
       - This algebra-level test (catches conceptual regressions)
       - The AST guard in tests/test_local_filter_cascade.py (catches that
         _commit_changes() exists with no .clear() call)
-      - The acceptance criterion in 96-06-PLAN.md that greps the production
+      - A source check that greps the production
         body for absence of `.clear()` + presence of `difference_update`/`update`.
-
-    Implementation plan: 96-06-PLAN.md
     """
     # Initial global set (across folders A and B).
     global_optouts = {r"c:\users\h\folder_a\file.pdf"}  # folder A opt-out
@@ -114,7 +109,7 @@ def test_folder_a_optout_survives_folder_b_toggle():
 
     # Folder A's opt-out MUST still be present.
     assert r"c:\users\h\folder_a\file.pdf" in global_optouts, (
-        "Codex HIGH #1 regression: folder A opt-out was erased by folder B toggle. "
+        "Regression: folder A opt-out was erased by folder B toggle. "
         "_commit_changes() must use SET-DIFFERENCE/UNION (NOT clear+rebuild)."
     )
     # Folder B's newly-unchecked file is now in the set.
@@ -124,7 +119,7 @@ def test_folder_a_optout_survives_folder_b_toggle():
 
 
 def test_canonical_filepath_windows_variants():
-    """Phase 96 D-F1 -- Codex MEDIUM #9 closure (REVISION 2026-05-24).
+    """Windows path variants normalize to one canonical form.
 
     Asserts that `_canonical_filepath` from shared/local_sys_id.py
     normalizes Windows path variants (mixed case + forward/backward slashes)
@@ -135,8 +130,8 @@ def test_canonical_filepath_windows_variants():
     Skipped on non-Windows platforms because the case-folding behaviour is
     Windows-specific (Unix is case-preserving).
 
-    Implementation plan: 96-04-PLAN.md / 96-06-PLAN.md (both rely on
-    canonical form for set membership).
+    Both opt-out paths rely on the
+    canonical form for set membership.
     """
     import os
     import sys
@@ -166,7 +161,7 @@ def test_canonical_filepath_windows_variants():
         canon_4 = _canonical_filepath(real_path.lower())
 
         assert canon_1 == canon_2 == canon_3 == canon_4, (
-            f"Codex MEDIUM #9: _canonical_filepath did not normalize Windows variants.\n"
+            f"_canonical_filepath did not normalize Windows variants.\n"
             f"  as-stored: {canon_1}\n"
             f"  upper:     {canon_2}\n"
             f"  fwd-slash: {canon_3}\n"
@@ -217,7 +212,7 @@ def test_unified_tree_uncheck_close_reopen_roundtrip(tmp_path):
             pass
 
     def _wait_for_async_populate(tree, timeout_s=10.0):
-        """Phase 97.3: populate_for_folder is now async via FolderWalkWorker.
+        """populate_for_folder is now async via FolderWalkWorker.
 
         Spins QApplication.processEvents() until the worker exits and the
         finished slot drains (which sets tree._tree_worker = None).
@@ -235,7 +230,7 @@ def test_unified_tree_uncheck_close_reopen_roundtrip(tmp_path):
     parent1 = QWidget()
     tree1 = _UnifiedFileTreeWidget(parent1, app1)
     tree1.populate_for_folder(str(folder), prior_status={})
-    assert _wait_for_async_populate(tree1), "Phase 97.3 async worker should finish"
+    assert _wait_for_async_populate(tree1), "async worker should finish"
 
     leaf = tree1.topLevelItem(0).child(0)
     assert leaf.data(0, Qt.ItemDataRole.UserRole) == canonical
@@ -265,7 +260,7 @@ def test_unified_tree_uncheck_close_reopen_roundtrip(tmp_path):
     parent2 = QWidget()
     tree2 = _UnifiedFileTreeWidget(parent2, app2)
     tree2.populate_for_folder(str(folder), prior_status={})
-    assert _wait_for_async_populate(tree2), "Phase 97.3 async worker should finish"
+    assert _wait_for_async_populate(tree2), "async worker should finish"
 
     reopened_leaf = tree2.topLevelItem(0).child(0)
     assert reopened_leaf.data(0, Qt.ItemDataRole.UserRole) == canonical
@@ -276,7 +271,7 @@ def test_restore_mode_never_still_persists_optouts_and_corpus(monkeypatch):
     """User scenario: Restore State is set to Never, but lightweight
     preferences still have to survive close/reopen.
 
-    This is the path older Phase 96 tests skipped, and it is where both the
+    This is the path older tests skipped, and it is where both the
     corpus dropdown and opt-out persistence chain broke.
     """
     genizah_app = pytest.importorskip("genizah_app")

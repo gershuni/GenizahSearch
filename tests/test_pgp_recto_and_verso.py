@@ -69,7 +69,7 @@ class TestEditionShownOnBothPages:
 
     def test_headings_decide_a_page_its_sections_skip(self):
         # Sections only for canvas 1: page 2 is read from the headings, not shown
-        # whole (Codex P2 on PR #24).
+        # whole.
         one_canvas = [{"canvas_num": 1, "text": "recto body"}]
         assert _shown([_pgp(HEADINGS, sections=one_canvas)], 1) == ["recto body"]
         assert _shown([_pgp(HEADINGS, sections=one_canvas)], 2) == ["verso body"]

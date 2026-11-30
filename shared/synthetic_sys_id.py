@@ -1,31 +1,31 @@
 # -*- coding: utf-8 -*-
-"""Phase 85 synthetic sys_id helpers (SYNTH-01).
+"""Synthetic sys_id helpers.
 
 The 18-digit format ``99 + InventoryId-zfill(10) + 000000`` is the only
 publishable contract. All other code MUST consult these helpers; never
 hand-roll string slicing or int() conversions.
 
-Per D-01b: sys_ids are strings. Never int(). The 99 prefix preserves
+sys_ids are strings. Never int(). The 99 prefix preserves
 numeric round-trip but we don't permit numeric semantics. The helper
 internally calls ``str(s)`` for migration safety (existing call sites may
 have already coerced to int), but the contract is "string in, string
 out". The repo-grep lint test in tests/test_synthetic_sys_id.py is the
-affirmative D-01b enforcement: any new ``int(sys_id)`` outside this file
+affirmative enforcement: any new ``int(sys_id)`` outside this file
 fails CI.
 
-Per D-13: detection is consistent regardless of whether input has been
+Detection is consistent regardless of whether input has been
 digit-normalized by the codebase's
 ``"".join(ch for ch in str(s) if ch.isdigit())`` pattern (see
 ``genizah_core.py:3374``). All-digit input + length-18 + leading-99 +
 trailing-000000 is sufficient and DETERMINISTIC.
 
-Per D-01a: real Alma sys_ids using the NLI institution suffix ``205171``
+Real Alma sys_ids using the NLI institution suffix ``205171``
 (e.g. ``990025143260205171``) MUST NOT classify as synthetic. The
-``000000`` suffix is the discriminator. Plan 02 adds an export-time
-collision check using these helpers.
+``000000`` suffix is the discriminator. The export runs a collision
+check using these helpers.
 
-Format-only contract: this helper does NOT prove row existence. Plan 02
-and Plan 03 collision scans are the affirmative existence guards.
+Format-only contract: this helper does NOT prove row existence. The export's
+collision scans are the affirmative existence guards.
 
 Public API (consumed by Plans 02-05):
   is_synthetic_sys_id(s)              -> bool
@@ -43,15 +43,15 @@ _TOTAL_LENGTH = 2 + _INVENTORY_PAD + 6  # 18
 
 
 def is_synthetic_sys_id(s: object) -> bool:
-    """Return True iff ``s`` represents a Phase-85 synthetic sys_id.
+    """Return True iff ``s`` represents a synthetic sys_id.
 
-    Stable under digit-normalization (D-13): input may already have been
+    Stable under digit-normalization: input may already have been
     passed through ``"".join(ch for ch in str(s) if ch.isdigit())`` — this
     helper accepts the canonical all-digit form. Any input with non-digit
     characters returns False.
 
     The helper internally tolerates int via ``str(s)`` coercion for
-    migration safety, but the documented contract is string-only (D-01b);
+    migration safety, but the documented contract is string-only;
     new call sites MUST pass strings. The repo-grep lint test
     (``tests/test_synthetic_sys_id.py::TestNoIntCoercion``) enforces this
     affirmatively.
@@ -84,7 +84,7 @@ def encode_inventory_sys_id(inventory_id: int) -> str:
             10 digits (0 < inventory_id < 10**10).
 
     Returns:
-        18-character all-digit string. Never an int (D-01b).
+        18-character all-digit string. Never an int.
 
     Raises:
         ValueError: when inventory_id is non-positive, non-int, or >10-digit overflow.
@@ -134,6 +134,6 @@ def decode_inventory_id(sys_id: object) -> Optional[int]:
     """
     if not is_synthetic_sys_id(sys_id):
         return None
-    # Documented slice — the only int() coercion allowed in this codebase per
-    # D-01b. The TestNoIntCoercion repo-grep lint allowlists this file.
+    # Documented slice — the only int() coercion allowed in this codebase.
+    # The TestNoIntCoercion repo-grep lint allowlists this file.
     return int(str(sys_id)[2 : 2 + _INVENTORY_PAD])

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Behavior tests for the FGP-vs-HTR default-coverage policy (SEED-030).
+Behavior tests for the FGP-vs-HTR default-coverage policy.
 
 ``shared.fgp_service.choose_default_source`` decides whether an FGP edition may be
 the reading-view default for a folio, or must be demoted below the V0.8/HTR
@@ -151,7 +151,7 @@ class TestChooseDefaultSource:
         assert choose_default_source([row], _HTR)["eligible"] is True
 
 
-# ── Whole-document vs foliated baseline (SEED-030 follow-up) ───────────────────
+# ── Whole-document vs foliated baseline ───────────────────
 
 
 class TestWholeDocBaseline:
@@ -381,7 +381,7 @@ class TestTextMatchDemotion:
 
 
 class TestNumberRepeatedLabels:
-    """The chooser shows no text of a transcription (owner, 2026-10-27): entries that
+    """The chooser shows no text of a transcription: entries that
     would read alike (MS heb. g.2: ~10 "FGP Transcription") are numbered instead."""
 
     def test_a_label_that_repeats_is_numbered_in_order(self):
@@ -394,9 +394,8 @@ class TestNumberRepeatedLabels:
         assert number_repeated_labels([]) == []
 
 
-# ── SEED-033 Option A: search-scoped "must_contain" override ───────────────────
-# (planted as seed SEED-033,
-# ruled into this debug session 2026-09-02) A PGP edition wins UNCONDITIONALLY
+# ── Search-scoped "must_contain" override ───────────────────
+# A PGP edition wins UNCONDITIONALLY
 # today, even when it does not contain what the user actually searched for --
 # the reported case: pgpid 37732 (a 73-char Arabic address) beats the 491-char
 # V0.8 text of the SAME folio that DOES contain the searched phrase. When the
@@ -413,7 +412,7 @@ _PGP_37732 = _pgp_edition(
 # The REAL V0.8 text of the SAME folio (tantivy unique_id
 # IE61676826_P000002_FL61676829) -- DOES contain "עצים עליו למודה" (twice,
 # duplicated in the source -- a separate, already-documented data defect not
-# in scope here; see SEED-033's "Findings that are NOT this seed").
+# in scope here).
 _V08_HEBR18_FOLIO2 = (
     "]\n]\n][\n]\nל\n]\nל\n]\n]\n][\nנ\n]\nⲙ\n][\n]\n]\n]\n[\n][\n[\n\nול\nב\nב\nן\n]\n"
     "]ה[ מכולה וגלמון\nשמ[ בו רכון זול דנה אתור\nישרא הר צין תאכנה בנות\n]ום אם פי\n"
@@ -480,7 +479,7 @@ class TestMustContainOverride:
 
     def test_diacritic_and_whitespace_mismatch_still_matches(self):
         # strip_search_diacritics + nikud + whitespace normalization on BOTH
-        # sides (SEED-030 rule 1 / SEED-033 Option A spec).
+        # sides.
         pointed = _pgp_edition("שָׁלוֹם\nעוֹלָם", id=9)
         d = choose_default_source([pointed], "", must_contain="שלום   עולם")
         assert d["eligible"] is True and d["source"] is pointed
@@ -537,7 +536,7 @@ class TestWiring:
         assert "full_original_text" in src  # whole-MS baseline plumbed in
 
     def test_web_version_selector_honors_v08_must_contain_before_legacy_pgp_fallback(self):
-        # 2026-09-02 live check (Heid. Hebr. 18 fol. 1v, /browse?...&highlight=עצים עליו למודה):
+        # Live check (Heid. Hebr. 18 fol. 1v, /browse?...&highlight=עצים עליו למודה):
         # the shared policy returned provider='v08' (V0.8 contains the phrase) but the
         # renderer fell through to the legacy ``pgp_transcription`` block and re-applied
         # the Arabic PGP edition under a V0.8 badge. The v08 branch must re-render the
@@ -555,9 +554,9 @@ class TestWiring:
         src = _read("web/pages/search_results.py")
         assert "choose_default_source" in src
         assert "full_original_text" in src
-        # SEED-033 Option A: the inline reader passes the snippet's matched phrase
+        # The inline reader passes the snippet's matched phrase
         # and no longer hard-codes PGP-first ahead of the shared helper.
-        # round 11: the phrase now goes through the page-scoping helper
+        # The phrase goes through the page-scoping helper
         assert "must_contain=_hit_scope_phrase(snippet, adv_state, page)" in src
         assert "_snippet_match_phrase(" in src   # still the extractor underneath
         assert "_groups['pgp_editions'][0].get('content'" not in src
@@ -572,7 +571,7 @@ class TestWiring:
         assert "shorter than V0.8" in src
 
     def test_desktop_selector_methods_are_context_parametrized(self):
-        # Regression guard (Codex F3): the shared desktop selector helpers must
+        # Regression guard: the shared desktop selector helpers must
         # take sys_id/htr_text from the CALLER, never read self.browse_* — else
         # the ResultDialog would score against the Browse tab's manuscript.
         src = _read("genizah_app.py")
@@ -581,7 +580,7 @@ class TestWiring:
             "def _populate_pgp_combo(self, combo, sources, pgp_doc, htr_text=None, sys_id=None)",
         ):
             assert sig in src, sig
-        # SEED-033 Option A: the search-scoped override is a real parameter,
+        # The search-scoped override is a real parameter,
         # not bolted on via **kwargs.
         assert "must_contain=None)" in src
         # The ResultDialog threads its OWN context through.

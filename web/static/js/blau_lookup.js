@@ -1,5 +1,5 @@
 /* The Blau dictionary companion on /browse and in the search page's Quick View: the
- * click side (plan §6.2).
+ * click side.
  *
  * On a page where the dictionary is served, the page creates one element
  * `.gs-blau-popover` (web/components/dictionary_lookup.py; in Quick View inside
@@ -27,7 +27,7 @@
  *     is not marked, and a click on the page asks the server nothing.
  * The reader's switch (blau_panel.PREF_KEY) is the pane's attribute: the page
  * adds or removes it, and this script reads it on every click.
- * The look-up key (owner, 2026-11-05), the switch on or off, in a pane the page
+ * The look-up key, the switch on or off, in a pane the page
  * marks `data-blau-pane` wherever a dictionary is served:
  *   - D or M tapped arms the next click: it looks up the word under the pointer
  *     (`how: 'key'`); held with a mouse, every click while it is down. Alt + a
@@ -239,13 +239,13 @@
     return pop.style.display !== 'none';
   }
 
-  // The look-up key (owner, 2026-11-05): D or M. Tapped, it arms the NEXT click: that click
+  // The look-up key: D or M. Tapped, it arms the NEXT click: that click
   // looks up the word under it, and is used up wherever it lands. Held (with a mouse), every
   // click while it is down looks up, and letting it go disarms. Alt + a click does the same
   // without a letter: on a laptop Windows ignores the touchpad while a letter key is held
-  // (the pointer stops, taps are dropped -- the owner's report on M), but not for Alt.
+  // (the pointer stops, taps are dropped), but not for Alt.
   // Held or tapped is told by the key's own down and up, not by auto-repeat: a click can come
-  // before the first repeat (Codex, PR #484).
+  // before the first repeat.
   var armed = false;
   var down = false;                     // D or M is down now: its keydown seen, its keyup not yet
   var held = false;                     // ...and it auto-repeated, or a click came while it was down
@@ -262,7 +262,7 @@
   }
 
   // A dialog or menu above the page (the shortcuts card, a confirmation, the account menu):
-  // its keys are its own (Codex, PR #484). The dictionary panel is neither, and neither is the
+  // its keys are its own. The dictionary panel is neither, and neither is the
   // dialog the panel is in (the search page's Quick View): a menu always is, a dialog unless it
   // holds the panel. A second dialog over Quick View holds no panel, so it stands the script down.
   function overlayOpen(pop) {
@@ -324,7 +324,7 @@
     return true;
   }
 
-  // Phones (owner, 2026-11-05): no key, so words selected in the text (a long press) show a
+  // Phones: no key, so words selected in the text (a long press) show a
   // "Look up" chip under them, the switch on or off (`how: 'chip'`). Its label is the
   // page's, translated there (`data-blau-chip` on the pane).
   var CHIP = 'blau-chip';
@@ -386,7 +386,7 @@
     window.addEventListener('scroll', hideChip, true);
   }
 
-  // Esc closes the panel (owner, 2026-11-05), from its own box too, and disarms the key.
+  // Esc closes the panel, from its own box too, and disarms the key.
   // True when there was a panel or a marked word to close.
   function escape(pop, event) {
     var had = shown(pop) || document.querySelector('.' + HIT) !== null;
@@ -457,7 +457,7 @@
     var viaAlt = event.altKey && !event.ctrlKey && !event.metaKey;
     var viaKey = viaAlt || (armed && !event.ctrlKey && !event.metaKey);
     // A tapped key arms one click, wherever it lands: before the panel's and the switch's own
-    // clicks return, which use it up too (Codex, PR #484). A key still down is held: every click
+    // clicks return, which use it up too. A key still down is held: every click
     // while it is down looks up, and letting it go disarms.
     if (armed) { if (down) held = true; else arm(false); }
     if (pop.contains(event.target)) {       // the panel's own controls
@@ -466,7 +466,7 @@
       return;
     }
     // The verb-stem field's list is drawn outside the popover, at the end of <body>: a choice
-    // there is the panel's own control, not a click elsewhere (it closed the panel, 2026-11-11).
+    // there is the panel's own control, not a click elsewhere (it closed the panel).
     if (event.target && event.target.nodeType === 1 && (event.target.closest('.' + STEM_MENU) || event.target.closest('.dict-gap-menu'))) return;
     var target = event.target && event.target.nodeType === 1 ? event.target : event.target && event.target.parentElement;
     var opener = target ? target.closest('.' + OPEN) : null;

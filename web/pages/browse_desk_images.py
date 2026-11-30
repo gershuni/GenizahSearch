@@ -42,7 +42,7 @@ VIEW_JOIN = 'join'
 # Keys in ``state.reading_desk_selected_sources`` (beside the text side's; strings only).
 KEY_IMAGE_VIEW = '__image_view__'
 KEY_IMAGE_SHOWN = '__image_shown__'
-# On a phone the desk shows one pane at a time (owner, 2026-11-23): 'image' or 'text', the reader's.
+# On a phone the desk shows one pane at a time: 'image' or 'text', the reader's.
 KEY_PHONE_PANE = '__phone_pane__'
 PHONE_PANES = ('image', 'text')
 
@@ -436,7 +436,7 @@ IMAGES_CSS = '''
 }
 '''
 
-# The desk's Image | Text switch, in the browser at once (owner, 2026-11-23: "Text" sometimes threw the page
+# The desk's Image | Text switch, in the browser at once ("Text" used to throw the page
 # to its top). The pane shown takes the other's place at once, and the page keeps the switch where it was
 # on the screen, or brings it to the screen's top when the reader had scrolled past it into the pane: hiding
 # a pane taller than the other shortened the page, and the browser pulled its scroll up to the new end.
@@ -451,11 +451,11 @@ PANE_SWITCH_JS = '''(value) => {
 }'''
 
 # The page to its top after the drawing that comes with it: the desk left for one of its fragments, where
-# "Back to the Reading Desk" is, above the manuscript's card (owner, 2026-11-23: on a phone the page stayed
+# "Back to the Reading Desk" is, above the manuscript's card (on a phone the page stayed
 # scrolled where the desk had been, the button out of sight above).
 TO_THE_TOP_JS = "setTimeout(function () { window.scrollTo({top: 0, left: 0, behavior: 'instant'}); }, 50)"
 
-# A phone (owner, 2026-11-23): one pane at a time, full width, an Image | Text switch above them
+# A phone: one pane at a time, full width, an Image | Text switch above them
 # choosing which. Below 900px the two panes stood side by side at half the width each, about 170px
 # at 375px, and both images and texts were cut off. The visible pane takes the screen's height
 # less the switch; the desk's header and toolbar give their buttons' words up for their icons.

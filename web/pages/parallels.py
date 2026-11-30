@@ -45,7 +45,7 @@ def _get_fjms_for_criteria():
 from shared.sefaria_utils import (SEFARIA_SOURCES, clean_hebrew_text, get_sefaria_json, get_sefaria_library,
                                   read_sefaria_cache, write_sefaria_cache)
 
-# DMF-09/DMF-10/DMF-13: library filter imports
+# Library filter imports
 from shared.browse_map_utils import (
     LIBRARY_CODES, get_library_display, sanitize_library_codes,
     library_codes_with_manuscripts,
@@ -62,7 +62,7 @@ from shared.composition_windows import chunk_notice_message, is_warning as chunk
 # Module level, not closure level: the tab-snapshot restore runs during page
 # build, BEFORE the witness helpers are defined, and a constant it cannot see
 # is a NameError at build time -- the exact failure that once took the whole
-# page down (owner-reported 2026-08-23).
+# page down.
 from shared.passage_witness_source import (  # noqa: F401  (re-export)
     WITNESS_SEED_ID, WITNESS_CAP, WITNESS_SYS_ID_RE,
     witness_sys_id, restore_witness_entries, witnesses_needing_text,
@@ -117,11 +117,11 @@ def witnesses_over_dispatch_cap(pending, ctx, widget_depth: str = None):
 
 
 
-# Phase 145: passage-matching parallels search (fail-closed -- flag AND
+# Passage-matching parallels search (fail-closed -- flag AND
 # a loaded index; see web/passage_assets.py).
 from web.passage_assets import (passage_available, get_passage_searcher,
                                 passage_multi_witness_available)
-# Codex review finding #15: route the page's passage search through the
+# Route the page's passage search through the
 # SAME bounded execution budget POST /api/parallels uses -- one semaphore,
 # one dedicated ThreadPoolExecutor, one timeout ceiling, for BOTH surfaces.
 from web.research_jobs import ResearchJobError, run_research_call, with_request_settings
@@ -270,12 +270,12 @@ def create_parallels_page(initial_text: str = None):
             self.restrict_sys_ids: set = None
             self.excluded_manuscript_ids: set = set()   # Per-manuscript exclusions (NEW for web)
             self.auto_excluded_source_id: str = None    # Auto-excluded source manuscript
-            # Translation enrichment (Phase 46-07)
+            # Translation enrichment
             self.title_translations: dict = {}  # sys_id -> {hebrew_title, english_title, ...}
             self.translation_data: dict = {}  # sys_id -> {description_he, document_type_he}
-            # DMF-09: library filter for parallels page (Phase 131-05)
+            # Library filter for parallels page
             self.library_filter: list = []   # active library codes (for filter)
-            self.library_mode: str = 'hide'  # 'show_only' | 'hide' (D-05 default)
+            self.library_mode: str = 'hide'  # 'show_only' | 'hide' (default)
             # --- Multi-witness letter-level search --------------------------
             # One work survives in many manuscripts and no single witness of
             # it retrieves every other (17 Birkat Hamazon witnesses searched
@@ -312,7 +312,7 @@ def create_parallels_page(initial_text: str = None):
 
     p_state = ParallelsState()
 
-    # DMF-09: LOCAL helper for Show-only all-selected -> [] normalization (Codex N2).
+    # LOCAL helper for Show-only all-selected -> [] normalization.
     # Mirrors search.py's nested _library_apply_selection but defined here (NOT imported
     # from search.py — that function is a nested closure and is NOT module-level importable;
     # referencing it would NameError at runtime).
@@ -320,28 +320,28 @@ def create_parallels_page(initial_text: str = None):
         """Return [] when all codes checked (= show all / clear Show-only), else return the subset.
 
         Mirrors web/pages/search.py::_library_apply_selection (1670-1683).
-        Codex N2 contract: defined locally in parallels.py, NOT imported from search.py.
+        Defined locally in parallels.py, NOT imported from search.py.
         """
         if set(checked_codes) == set(all_codes):
             return []
         return list(checked_codes)
 
-    # DMF-09: dual-mode post-fetch filter for parallels results (Phase 131-05).
+    # Dual-mode post-fetch filter for parallels results.
     # Used for Hide mode (Show-only is scoped pre-query via restrict_sys_ids).
-    # Apply BEFORE the export+storage writes so exports + stored payloads are scoped (Codex MED #6).
+    # Apply BEFORE the export+storage writes so exports + stored payloads are scoped.
     def _apply_parallels_library_filter(results_list, mode, codes):
         """Dual-mode filter parallels results by selected library codes.
 
         Mirrors web/pages/search.py::_apply_library_filter (3830-3853).
         Show-only: keep rows where library_code IN codes.
         Hide: keep rows where library_code NOT IN codes.
-        Empty codes in either mode = show all (D-05/D-08).
+        Empty codes in either mode = show all.
 
         Library code resolution: tries row['library_code'] first, then
         row['display']['library_code'], then meta_mgr lookup via raw_header sys_id.
         (Show-only is scoped pre-query so this is mainly used for Hide.)
 
-        Round 6 (Codex P2): `mode` and `codes` are explicit parameters, not
+        `mode` and `codes` are explicit parameters, not
         p_state reads. The post-search caller passes its dispatch-time
         captures so rows are filtered by the same values they are
         fingerprinted with; the re-render caller passes the live selection
@@ -352,7 +352,7 @@ def create_parallels_page(initial_text: str = None):
         """
         codes = set(codes or ())
         if not codes:
-            return results_list  # empty codes = show all in either mode (D-05/D-08)
+            return results_list  # empty codes = show all in either mode
 
         def _get_lib_code(item):
             # Try direct fields first (fast path)
@@ -374,7 +374,7 @@ def create_parallels_page(initial_text: str = None):
             return ''
 
         if mode == 'show_only':
-            # DMF-10: LOCAL rows are not user-selectable; exclude them symmetrically so
+            # LOCAL rows are not user-selectable; exclude them symmetrically so
             # Show-only and Hide both treat LOCAL the same way (never in the filter set).
             return [r for r in results_list
                     if _get_lib_code(r) in codes and _get_lib_code(r) != 'LOCAL']
@@ -484,7 +484,7 @@ def create_parallels_page(initial_text: str = None):
                       type='info')
 
     # Restore per-manuscript exclusions from session.
-    # 2026-05-12: pruned-session AssertionError fix — safe_user_get returns
+    # safe_user_get returns
     # default on session-prune races so the page renders empty instead of 500.
     from web.safe_storage import safe_user_get as _safe_get
     _emi = _safe_get('parallels_excluded_manuscript_ids')
@@ -498,11 +498,11 @@ def create_parallels_page(initial_text: str = None):
     _pde = _safe_get('parallels_domain_exclusions')
     p_state.domain_exclusions = set(_pde) if _pde is not None else set()
 
-    # DMF-09: restore library filter mode + codes (key 'parallels_library_filter')
-    # Mirrors search.py:189-216 D-06 migration pattern.
+    # Restore library filter mode + codes (key 'parallels_library_filter')
+    # Mirrors the search.py migration pattern.
     _plib_raw = _safe_get('parallels_library_filter', None)
     if isinstance(_plib_raw, list):
-        # D-06 legacy migration: plain list -> Show-only (v8.3.0 values were inclusion-only lists).
+        # Legacy migration: plain list -> Show-only (v8.3.0 values were inclusion-only lists).
         _plib_codes = sanitize_library_codes(_plib_raw)
         if _plib_codes:
             p_state.library_mode = 'show_only'
@@ -514,7 +514,7 @@ def create_parallels_page(initial_text: str = None):
         _pm = _plib_raw.get('mode', 'hide')
         _plib_codes = sanitize_library_codes(_plib_raw.get('codes'))
         _pm = _pm if _pm in ('show_only', 'hide') else 'hide'
-        # Normalize invalid show_only+empty to neutral (Codex HIGH fix, mirrors search.py:206-210)
+        # Normalize invalid show_only+empty to neutral (mirrors search.py)
         if _pm == 'show_only' and not _plib_codes:
             _pm = 'hide'
         p_state.library_mode = _pm
@@ -532,7 +532,7 @@ def create_parallels_page(initial_text: str = None):
         The library scope and advanced filters are persisted independently
         the moment the user edits them -- so after run-search-A, edit a
         filter, reload, the page showed A's rows beside the NEWER filter
-        state, and a re-run was a different search (Codex P2 on PR #326).
+        state, and a re-run was a different search.
         The snapshot already wins for exclusions (just below); this makes
         it win for the remaining identity inputs. Browse-handoff filters
         keep priority: they are fresher intent than any snapshot.
@@ -610,8 +610,8 @@ def create_parallels_page(initial_text: str = None):
             _restore_witnesses_from_snapshot(_active_snapshot)
             p_state.domain_exclusions = set(_active_snapshot.get('domain_exclusions', []))
             p_state.excluded_manuscript_ids = set(_active_snapshot.get('excluded_manuscript_ids', []))
-            # Phase 88: per-session export payload is the sole writer path (singleton mirror removed).
-            # Per D-13 (Refinement 3 audit): thread snapshot's source_text into meta so export
+            # Per-session export payload is the sole writer path.
+            # Thread snapshot's source_text into meta so export
             # handlers can echo it in the envelope without falling back to a legacy storage key.
             _snapshot_source_text = _active_snapshot.get('source_text', '') or ''
             p_state.searched_source_text = _snapshot_source_text
@@ -620,8 +620,7 @@ def create_parallels_page(initial_text: str = None):
             if _snapshot_fp:
                 _snapshot_meta['search_fingerprint'] = _snapshot_fp
                 p_state.search_fingerprint = _snapshot_fp
-            # Display recovery (PR #325 round 2, adopting the reviewer's
-            # suggestion on its merits): the export payload persists up to
+            # Display recovery: the export payload persists up to
             # 5,000 rows of the SAME search and its rows ARE the display
             # shape (the page stores exactly these compacted rows as its
             # own state after every fresh search) -- so a reload recovers
@@ -632,7 +631,7 @@ def create_parallels_page(initial_text: str = None):
                 recover_richer_parallels_rows(
                     p_state.results, p_state.filtered_results,
                     meta=_snapshot_meta))
-            # PR #325 review (Codex P2): the display snapshot is 500 rows by
+            # The display snapshot is 500 rows by
             # design, but the FULL export payload (up to 5,000 rows) survives
             # the reload in app.storage.user. Overwriting it with the display
             # fallback silently capped every post-refresh export at 500 --
@@ -647,23 +646,19 @@ def create_parallels_page(initial_text: str = None):
             # And the DISPLAY truncation stops being silent: the snapshot
             # records the true totals, so a trimmed restore says what it
             # trimmed and how to get it back (a passage re-run is <1s).
-            # Filtered-aware (PR #325 round 2, Codex P2): a search whose
-            # FILTERED bucket lost its tail was announced as complete when
-            # only results_total was compared. Both buckets count, and the
-            # arithmetic lives in a unit-tested helper -- the first version
-            # sat inline in this closure, its "mutation proof" matched zero
-            # tests, and pytest's exit-5 masqueraded as red in the harness.
+            # Filtered-aware: a search whose
+            # FILTERED bucket lost its tail would be announced as complete if
+            # only results_total were compared. Both buckets count, and the
+            # arithmetic lives in a unit-tested helper.
             from web.export_state import parallels_restore_shortfall
             _restored_shown, _restored_total = parallels_restore_shortfall(
                 _active_snapshot, p_state.results, p_state.filtered_results)
             if _restored_total > _restored_shown:
                 ui.notify(
-                    # Round 7 (Codex P2): the controls sit at build-time
+                    # The controls sit at build-time
                     # defaults after a reload, so an UNCONDITIONAL "run
                     # the search again" would run a DIFFERENT search.
-                    # State the condition instead of promising. Whether a
-                    # reload should restore the configuration itself is
-                    # the owner decision filed in docs/OPEN_ISSUES.md.
+                    # State the condition instead of promising.
                     tr('Restored {shown} of {total} results from the last '
                        'search — to see the full list, run the search '
                        'again with its original settings.'
@@ -674,21 +669,21 @@ def create_parallels_page(initial_text: str = None):
         except Exception:
             pass  # Snapshot restore failed; page falls back to empty
     else:
-        # Phase 88: safe_user_get guards bootstrap reads (Codex HIGH, 2026-05-12).
+        # safe_user_get guards bootstrap reads.
         _legacy_results = _safe_get('parallels_results')
         if _legacy_results is not None:
             try:
                 p_state.results = _legacy_results or []
                 _legacy_filtered = _safe_get('parallels_filtered', []) or []
-                # Phase 88 D-13: fold the legacy parallels_source_text storage key into the
+                # Fold the legacy parallels_source_text storage key into the
                 # per-session export meta so the API export handlers read source_text from
-                # the canonical export payload (legacy fallback in api.py is deleted in 88-02).
+                # the canonical export payload.
                 # If the legacy session lost its source_text (storage cleared, partial state),
                 # we always populate meta with an explicit empty string so the export envelope
                 # carries a known shape — bucket (b) positive export with empty source_text.
                 _legacy_source_text = _safe_get('parallels_source_text', '') or ''
                 _bootstrap_meta = {'source_text': _legacy_source_text}
-                # Round 6: fallback rows written by stamped code carry their
+                # Fallback rows written by stamped code carry their
                 # search identity in a sibling key -- fold it in so
                 # _same_parallels_search can VERIFY same-search. Rows from
                 # before the stamp leave meta bare, and the mixed-pair rule
@@ -918,7 +913,7 @@ def create_parallels_page(initial_text: str = None):
                 # `min-w-0` is load-bearing, not decoration: a flex item's
                 # default `min-width: auto` lets a wide child set the column's
                 # minimum width, which pushed the `w-80` options pane below
-                # the text instead of beside it (owner-reported 2026-08-25).
+                # the text instead of beside it.
                 with ui.column().classes('flex-grow min-w-0 gap-4'):
                     # Changed to H2
                     h2(tr('Source text'), classes='text-xl font-bold', style='color: var(--text-primary);')
@@ -960,8 +955,8 @@ def create_parallels_page(initial_text: str = None):
                     # multi-witness there measured +2 positives of 74 with
                     # zero frontier gain at 4-6x the time.
                     with ui.column().classes('w-full gap-2') as witness_panel:
-                        # ONE collapsed line by default (owner, 2026-08-24:
-                        # the witnesses option is less prominent).
+                        # ONE collapsed line by default (the witnesses option
+                        # is less prominent).
                         # Most searches use a single text; an always-open
                         # block pushed the primary controls down the page for
                         # a feature they never touch.
@@ -1047,14 +1042,13 @@ def create_parallels_page(initial_text: str = None):
                     # the two radio options, which read as though it were a
                     # third one; it is a different BACKEND, mutually exclusive
                     # with both, and it now lives in the options pane with the
-                    # chunk settings it belongs to (owner, 2026-08-25).
+                    # chunk settings it belongs to.
                     with ui.row().classes('w-full items-center gap-4'):
-                        # Method selector (owner ruling 2026-08-23): letter-level
+                        # Method selector: letter-level
                         # search is the DEFAULT when available, chunk is the explicit
-                        # alternative -- a radio, no longer an opt-in checkbox. The flip
-                        # rests on the owner's own row-by-row grading of live GUI runs
-                        # (docs/specs/parallels-method-comparison.md, 2026-08-23
-                        # sections): precision 94%, recall parity with chunk-4 plus 7
+                        # alternative -- a radio, not an opt-in checkbox. The default
+                        # rests on row-by-row grading of live GUI runs:
+                        # precision 94%, recall parity with chunk-4 plus 7
                         # novel verified witnesses, ~0.6s vs minutes. Visible ONLY when
                         # passage_available() (flag AND a loaded index) -- a clean hide,
                         # value pinned to 'chunk', when the index is not deployed.
@@ -1077,7 +1071,7 @@ def create_parallels_page(initial_text: str = None):
                     # A live help line, NOT a tooltip: `ui.radio` renders one
                     # QOptionGroup, so a tooltip attached to it fires for BOTH
                     # options -- hovering "Chunk search" described letter-level
-                    # search (owner-reported 2026-08-25).
+                    # search.
                     #
                     # OUTSIDE the row above, mirroring `boundary_mode_help`:
                     # inside it, this sentence's min-content width propagated
@@ -1090,10 +1084,10 @@ def create_parallels_page(initial_text: str = None):
                         # The passage claim names speed and precision and
                         # stops. Everything trimmed from it described the two
                         # engines as differing where they do not: nikkud and
-                        # line breaks (2026-08-25 -- both strip nikkud, both
+                        # line breaks (both strip nikkud, both
                         # treat a newline as an ordinary separator), then
                         # tolerance of spelling and transcription differences
-                        # (2026-08-26, owner review -- chunk search's Variants
+                        # (chunk search's Variants
                         # and Fuzzy modes do that job).
                         'passage': tr(
                             'Faster, with fewer irrelevant results.'),
@@ -1265,7 +1259,7 @@ def create_parallels_page(initial_text: str = None):
                             freq_threshold_row.style('display: none;')
                             # Higher default for composition/lab mode
                             min_chunks_input.value = 3
-                            # Phase 145: Lab Mode and passage matching are two
+                            # Lab Mode and passage matching are two
                             # different backends -- mutually exclusive, like the
                             # incumbent-vs-Lab choice already is.
                             if _letter_level_selected():
@@ -1282,7 +1276,7 @@ def create_parallels_page(initial_text: str = None):
                             # Lower default for regular mode
                             min_chunks_input.value = 1
 
-                    # Phase 145: passage-matching toggle handler -- reciprocal
+                    # Passage-matching toggle handler -- reciprocal
                     # mutual exclusivity with Lab Mode.
                     def on_passage_mode_change():
                         if _letter_level_selected() and lab_mode.value:
@@ -1325,7 +1319,7 @@ def create_parallels_page(initial_text: str = None):
                             # unsupported value -- but a greyed-out control
                             # still reads as an option you might have, and
                             # letter-level search has no paragraph boundaries
-                            # to offer (owner, 2026-08-25).
+                            # to offer.
                             boundary_row.set_visibility(False)
                             boundary_mode_help.style('display: none;')
                             boundary_mode.value = 'full'
@@ -1339,7 +1333,7 @@ def create_parallels_page(initial_text: str = None):
                             # applied to mode_select just below.
                             update_boundary_ui()
                             boundary_mode.disable()
-                            # Codex review finding #13(c): chunk_size/mode/
+                            # chunk_size/mode/
                             # max_freq are likewise inert for passage (no
                             # sliding-window chunk, no morphological-variant
                             # matching, no per-chunk frequency signal) --
@@ -1355,7 +1349,7 @@ def create_parallels_page(initial_text: str = None):
                             mode_select.disable()
                             freq_threshold.value = 50
                             freq_threshold.disable()
-                            # Owner ruling 2026-08-23: "Min. chunk matches"
+                            # "Min. chunk matches"
                             # counts CHUNKS, which letter-level search does
                             # not have. Its nearest analogue (n_spans) counts
                             # merged match spans, where one long continuous
@@ -1398,7 +1392,7 @@ def create_parallels_page(initial_text: str = None):
                     h2(tr('Options'), classes='text-xl font-bold', style='color: var(--text-primary);')
 
                     # Letter-level options live HERE, in the same pane as the
-                    # chunk options they replace -- owner feedback 2026-08-24.
+                    # chunk options they replace.
                     # The earlier shape put them in the method row and left
                     # this whole pane visible-but-disabled, so the options a
                     # letter-level search actually uses sat far from the four
@@ -1425,7 +1419,7 @@ def create_parallels_page(initial_text: str = None):
                             'still match. Wider finds more noisy witnesses; the '
                             'strongest matches always rank first.'
                         ))
-                        # The SECOND axis (2026-08-24). Width and passage
+                        # The SECOND axis. Width and passage
                         # length are different questions -- "how corrupt a
                         # copy may be" vs "how short a shared passage counts"
                         # -- and the short profile is emphatically not a
@@ -1439,7 +1433,7 @@ def create_parallels_page(initial_text: str = None):
                             options={
                                 'normal': tr('Normal passages (default)'),
                                 'short': tr('Also short passages'),
-                                # 2026-11-11: a floor on each manuscript's
+                                # A floor on each manuscript's
                                 # matched letters, min(120, half the text)
                                 # (LENGTH_RECORD_FLOORS in
                                 # shared/passage_policy.py, with its numbers).
@@ -1459,7 +1453,7 @@ def create_parallels_page(initial_text: str = None):
                             'covers at least 120 letters of your text (half of '
                             'it, if your text is shorter).'
                         ))
-                        # The THIRD axis (2026-08-24): search depth. The
+                        # The THIRD axis: search depth. The
                         # engine's default budgets were tuned on short
                         # queries; a full composition carries ~10M postings
                         # of which the default budget admits under 5%, so
@@ -1546,8 +1540,8 @@ def create_parallels_page(initial_text: str = None):
                         current_preset['value'] = level_value
 
                     def save_max_changes():
-                        # Composition runs at Basic's x1-x3 at every level (owner ruling
-                        # K-20): this control is Basic's value, the search page's ? level.
+                        # Composition runs at Basic's x1-x3 at every level:
+                        # this control is Basic's value, the search page's ? level.
                         variant_preferences.set_max_changes('basic', int(max_changes_select.value))
                     max_changes_select.on('update:model-value', save_max_changes)
 
@@ -1585,15 +1579,12 @@ def create_parallels_page(initial_text: str = None):
                     # `len(hits) > max_freq` against `searcher.search(query,
                     # 50).hits`, a truncated top-50 of Tantivy documents, and a
                     # document is a page. Eleven pages of one manuscript trip a
-                    # threshold of ten. The label said "manuscripts" until
-                    # 2026-08-25; 5cd2bb7e had already retired that wording in
-                    # docs/SEARCH_API.md and even touched this string's Hebrew,
-                    # but left the English behind.
+                    # threshold of ten. The label says pages, not manuscripts.
                     #
                     # The 50-hit retrieval cap also means no value at or above
                     # 50 can ever fire -- and 50 is the DEFAULT, so the control
-                    # does nothing until it is dragged left. Measured in
-                    # 5cd2bb7e (identical results at 50/100/1000/100000). The
+                    # does nothing until it is dragged left. Measured
+                    # (identical results at 50/100/1000/100000). The
                     # range and default are deliberately unchanged here:
                     # narrowing to [10, 49] forces a new default, and that
                     # changes the results of every chunk search -- a product
@@ -1755,7 +1746,7 @@ def create_parallels_page(initial_text: str = None):
                     # on load. This call sits HERE -- after mode_select,
                     # chunk_size, freq_threshold and min_chunks_input -- an
                     # earlier call site crashed the whole page with NameError
-                    # at build time (owner-reported, 2026-08-23): the widgets
+                    # at build time: the widgets
                     # are created BELOW the selector block, and only a real
                     # render executes this path -- a source-text pin cannot.
                     _apply_restored_search_config()
@@ -2349,7 +2340,7 @@ def create_parallels_page(initial_text: str = None):
                         p_domain_filter_btn.text = f"{tr('Filter by domains')} ({n_excl} {tr('excluded')})"
                         p_domain_filter_btn.props('outline dense no-caps color=red')
 
-                    # DMF-09: library filter button (Phase 131-05)
+                    # Library filter button
                     # 3-state: neutral / Show-only (showing N/total) / Hide (hiding N)
                     # Hidden until results exist (like domain filter), then shown on results arrival.
                     parallels_library_filter_btn = ui.button(
@@ -3259,8 +3250,7 @@ def create_parallels_page(initial_text: str = None):
                     cap=MAX_WITNESS_CHARS), type='warning')
         if failed:
             # ONE line naming what failed, not N identical toasts saying
-            # nothing (fifteen of them was the owner's first experience of
-            # this feature).
+            # nothing.
             names = []
             for sid in failed[:5]:
                 try:
@@ -3560,10 +3550,10 @@ def create_parallels_page(initial_text: str = None):
     _refresh_witness_panel()
 
 
-    # === DMF-09: Parallels Library Filter Button + Dialog (Phase 131-05) ===
+    # === Parallels Library Filter Button + Dialog ===
 
     def _update_parallels_library_filter_btn():
-        """Sync the parallels library filter button: 3-state label and color (DMF D-07).
+        """Sync the parallels library filter button: 3-state label and color.
 
         Three states keyed on mode + active-ness:
           Neutral:      tr('Filter by library') — outline primary.
@@ -3571,7 +3561,7 @@ def create_parallels_page(initial_text: str = None):
           Hide active:  tr('Hiding {n} library'/'libraries') — filled deep-orange.
 
         total = selectable-universe count (library_codes_with_manuscripts minus LOCAL),
-        NOT a result-facet count — Codex R5 mandate.
+        NOT a result-facet count.
         """
         flt = p_state.library_filter
         mode = getattr(p_state, 'library_mode', 'hide')
@@ -3582,10 +3572,10 @@ def create_parallels_page(initial_text: str = None):
             parallels_library_filter_btn.props('outline dense no-caps color=primary')
         elif mode == 'show_only':
             # Show-only active: N of total selected
-            # total is the selectable-universe (NOT a result facet — Codex R5)
+            # total is the selectable-universe (NOT a result facet)
             total = len([c for c in library_codes_with_manuscripts() if c != 'LOCAL'])
             shown = len(flt)
-            # REAL Phase-130 pluralized keys (genizah_translations.py:2918-2921)
+            # REAL pluralized keys (see genizah_translations.py)
             _lib_btn_key = ('Showing {shown}/{total} library' if total == 1
                             else 'Showing {shown}/{total} libraries')
             parallels_library_filter_btn.text = tr(_lib_btn_key).format(shown=shown, total=total)
@@ -3599,10 +3589,10 @@ def create_parallels_page(initial_text: str = None):
             parallels_library_filter_btn.props('dense no-caps color=deep-orange')
 
     def _open_parallels_library_filter_dialog():
-        """Open dual-mode library filter dialog for /parallels (Phase 131-05 / DMF-09).
+        """Open dual-mode library filter dialog for /parallels.
 
         Dialog layout:
-          1. Mode toggle (Show-only | Hide) at TOP — D-03.
+          1. Mode toggle (Show-only | Hide) at TOP.
           2. Text-search input filtering the combined list client-side.
           3. Count shortlist — libraries present in current results, sorted by count desc.
           4. Expandable section — ALL canonical libraries not in shortlist, sorted A-Z. LOCAL excluded.
@@ -3610,7 +3600,7 @@ def create_parallels_page(initial_text: str = None):
 
         Persistence: safe_user_set('parallels_library_filter', {'mode': ..., 'codes': [...]}).
         Show-only normalizes all-selected -> [] via the LOCAL _parallels_apply_selection helper
-        (Codex N2: NOT search.py's nested _library_apply_selection).
+        (NOT search.py's nested _library_apply_selection).
         JS namespace: parLibFilter* (separate from search page's libFilter*).
         """
         import html as _html
@@ -3623,7 +3613,7 @@ def create_parallels_page(initial_text: str = None):
         current_filter = set(p_state.library_filter)
         current_mode = [getattr(p_state, 'library_mode', 'hide')]  # mutable cell
 
-        # Build shortlist: libraries present in current results, LOCAL excluded (DMF-10).
+        # Build shortlist: libraries present in current results, LOCAL excluded.
         # Derive from p_state.results via get_library_for_id (or display.library_code).
         def _get_result_lib(item):
             lc = item.get('display', {}).get('library_code', '')
@@ -3644,15 +3634,15 @@ def create_parallels_page(initial_text: str = None):
             if _get_result_lib(r) and _get_result_lib(r) != 'LOCAL'
         )
 
-        # Shortlist codes: libraries in results, LOCAL excluded (HIGH-2 / DMF-10)
+        # Shortlist codes: libraries in results, LOCAL excluded
         shortlist_codes = sorted(
             [c for c in facets if c in LIBRARY_CODES and c != 'LOCAL'],
             key=lambda c: -facets[c],
         )
         shortlist_set = set(shortlist_codes)
 
-        # Expand section: all canonical libraries not in shortlist, LOCAL excluded (DMF-10/DMF-13)
-        # Keep literal `c != 'LOCAL'` so the AST LOCAL guard passes (DMF-10).
+        # Expand section: all canonical libraries not in shortlist, LOCAL excluded
+        # Keep literal `c != 'LOCAL'` so the AST LOCAL guard passes.
         _codes_with_mss = library_codes_with_manuscripts()
         expand_codes = sorted(
             [c for c in LIBRARY_CODES if c != 'LOCAL' and c not in shortlist_set
@@ -3713,7 +3703,7 @@ def create_parallels_page(initial_text: str = None):
             with ui.column().classes('w-full gap-2'):
                 ui.label(tr('Filter by Library')).classes('text-lg font-bold')
 
-                # Mode toggle (D-03): Show-only | Hide
+                # Mode toggle: Show-only | Hide
                 mode_options = {
                     'show_only': tr('Show only selected'),
                     'hide': tr('Hide selected'),
@@ -3725,7 +3715,7 @@ def create_parallels_page(initial_text: str = None):
 
                 def _on_mode_change(new_mode):
                     current_mode[0] = new_mode
-                    # D-04: flipping mode resets checked set + re-syncs Apply-enable.
+                    # Flipping mode resets checked set + re-syncs Apply-enable.
                     ui.run_javascript(f'parLibFilterSetMode("{container_id}", "{new_mode}")')
 
                 mode_toggle.on_value_change(lambda e: _on_mode_change(e.value))
@@ -3744,7 +3734,7 @@ def create_parallels_page(initial_text: str = None):
                 # Buttons row
                 with ui.row().classes('w-full justify-between'):
                     _cid = container_id
-                    # WR-01: full selectable universe for show-all normalization
+                    # Full selectable universe for show-all normalization
                     _all_for_norm = shortlist_codes + expand_codes
 
                     with ui.row().classes('gap-1'):
@@ -3777,7 +3767,7 @@ def create_parallels_page(initial_text: str = None):
                                     )
                                     return
                                 # All-in-universe checked -> [] mapping (show-all for Show-only).
-                                # Uses LOCAL _parallels_apply_selection (Codex N2 — NOT search.py's nested fn).
+                                # Uses LOCAL _parallels_apply_selection (NOT search.py's nested fn).
                                 new_filter = _parallels_apply_selection(checked, _all_for_norm)
                                 # Show-all normalization: Show-only + empty codes = neutral Hide/[].
                                 if not new_filter:
@@ -3787,7 +3777,7 @@ def create_parallels_page(initial_text: str = None):
                                     p_state.library_mode = 'show_only'
                                     p_state.library_filter = new_filter
                             else:
-                                # Hide mode: empty set allowed (hide nothing = show all, D-08).
+                                # Hide mode: empty set allowed (hide nothing = show all).
                                 p_state.library_mode = 'hide'
                                 p_state.library_filter = checked
 
@@ -4501,11 +4491,10 @@ def create_parallels_page(initial_text: str = None):
             p_state.filtered_results = state_snapshot.get('filtered_results', [])
             p_state.domain_exclusions = set(state_snapshot.get('domain_exclusions', []))
 
-            # Phase 88: build per-session export payload from snapshot canonical fields
-            # (state_snapshot['source_text'] at line 2216, params dict at line 1834). Do NOT
+            # Build per-session export payload from snapshot canonical fields
+            # (state_snapshot['source_text'], params dict). Do NOT
             # reconstruct from result rows — that loses fidelity (params.chunk_size/mode/filters
-            # are not necessarily present on result rows). Historical context: 77-REVIEWS.md
-            # HIGH-03; singleton mirror removed.
+            # are not necessarily present on result rows).
             _parallels_search_meta = {
                 'source_text': state_snapshot.get('source_text', '') or '',
                 'chunk_size': params.get('chunk_size'),
@@ -4588,7 +4577,7 @@ def create_parallels_page(initial_text: str = None):
         results_header.text = tr('Results')
         # Reset summary label
         summary_label.text = ''
-        # Reset library filter state (DMF-09)
+        # Reset library filter state
         p_state.library_mode = 'hide'
         p_state.library_filter = []
         safe_user_set('parallels_library_filter', {'mode': 'hide', 'codes': []})
@@ -4615,7 +4604,7 @@ def create_parallels_page(initial_text: str = None):
         _refresh_witness_panel()
         _refresh_promotion_bar()
         _clear_active_snapshot()
-        # Phase 88: Clear per-session export payload — singleton mirror removed.
+        # Clear per-session export payload.
         from web.export_state import clear_parallels_export
         clear_parallels_export()
         ui.notify(tr('Composition reset'), type='info', timeout=2000)
@@ -4625,7 +4614,7 @@ def create_parallels_page(initial_text: str = None):
         if p_state.is_running:
             return
         # The criteria this search runs with, read once: its lookup, history
-        # entry, export and saved configuration say the same (Codex on PR 1b).
+        # entry, export and saved configuration say the same.
         _dispatch_criteria = copy.deepcopy(p_state.filter_criteria or {})
         _dispatch_had_filters = _has_active_filters()
 
@@ -4647,7 +4636,7 @@ def create_parallels_page(initial_text: str = None):
             return
 
         # Update variant level and max changes from UI before search.
-        # Round 5 (Codex P2): capture BOTH values here, at dispatch -- the
+        # Capture BOTH values here, at dispatch -- the
         # variant controls stay enabled during the await, and a fingerprint
         # reading the live widgets afterwards could describe an edited
         # configuration the engine never used, colliding with a tab that
@@ -4717,8 +4706,8 @@ def create_parallels_page(initial_text: str = None):
         #
         # A witness gathered under a DIFFERENT source text is marked stale
         # instead: witnesses belong to the work they were gathered for, and
-        # searching Antiochus witnesses against Birkat Hamazon (owner-
-        # reported) fuses one work's witnesses into another work's results.
+        # searching Antiochus witnesses against Birkat Hamazon
+        # fuses one work's witnesses into another work's results.
         # Not deleted -- that would throw away seventeen hand-pasted texts on
         # a typo edit; the panel offers both answers explicitly.
         p_state.witness_rows = {}
@@ -4743,7 +4732,7 @@ def create_parallels_page(initial_text: str = None):
             # the core emits BOTH (current:int, total:int) numeric progress AND a single
             # (message:str) text status (genizah_core._execute_batched_search, deep-scan
             # path). A two-required-args signature here crashed lab deep-scan searches
-            # with "missing 1 required positional argument: 'total'" (prod 2026-06-12).
+            # with "missing 1 required positional argument: 'total'".
             if p_state.is_cancelled:
                 raise InterruptedError("Search cancelled")
             if isinstance(arg1, str):
@@ -4762,21 +4751,21 @@ def create_parallels_page(initial_text: str = None):
 
         # Capture search mode settings in main thread
         captured_lab_mode = lab_mode.value
-        # Phase 145: re-check passage_available() here too (not just at widget
+        # Re-check passage_available() here too (not just at widget
         # build time) -- a request in flight when the passage index becomes
         # unavailable must degrade to "not selected", never crash run_search().
         captured_passage_mode = _letter_level_selected() and passage_available() and not captured_lab_mode
         captured_passage_width = passage_width.value or 'widest-40'
         captured_passage_length = passage_length.value or 'normal'
         captured_passage_depth = passage_depth.value or 'normal'
-        # Phase 145 finding #10 (adversarial review): computed ONCE here
+        # Computed ONCE here
         # rather than the 'lab'/'passage'/'chunk' ternary being written twice
         # (PostHog capture + composition-history params) below.
         captured_engine = 'lab' if captured_lab_mode else (
             'passage' if captured_passage_mode else 'chunk'
         )
         # A control the engine never READ is not part of that search's
-        # identity (Codex review, 2026-08-24). Both letter-level selects keep
+        # identity. Both letter-level selects keep
         # their value while hidden in chunk/Lab mode, so a chunk search run
         # after a letter-level one fingerprinted DIFFERENTLY from the same
         # chunk search run before it -- and _apply_restored_search_config
@@ -4888,7 +4877,7 @@ def create_parallels_page(initial_text: str = None):
                 _stop_before_running()
                 return
 
-        # DMF-09 HYBRID Show-only library pre-query intersect (Phase 131-05 / Codex R3 F4).
+        # HYBRID Show-only library pre-query intersect.
         # MUST be OUTSIDE / AFTER the `_has_active_filters()` block above — that gate is False
         # when ONLY a library filter is set, so gating the resolve inside it would make a
         # library-only Show-only never scope.  Must also run BEFORE the per-manuscript
@@ -4996,7 +4985,7 @@ def create_parallels_page(initial_text: str = None):
                 return {'worker_error': str(e)}
 
         def _run_passage_search_sync():
-            """PASSAGE MATCHING (Phase 145, beta): character-level engine,
+            """PASSAGE MATCHING (beta): character-level engine,
             tolerant of OCR noise / reflowed line breaks. Constructed fresh
             here (cheap -- no I/O, the index is already open) and never when
             the index is unavailable, per
@@ -5005,7 +4994,7 @@ def create_parallels_page(initial_text: str = None):
             Exceptions propagate through run_research_call so the page can
             report cancellation and worker failures on the UI coroutine.
             """
-            # render_cap=0 -> UNCAPPED (owner ruling 2026-08-23): the page's
+            # render_cap=0 -> UNCAPPED: the page's
             # own "Load more" batching (50 groups per click, strongest first)
             # is the pager, and set_parallels_export's 5,000-row bound is the
             # export ceiling -- so the engine's 200-group cap was hiding found
@@ -5091,7 +5080,7 @@ def create_parallels_page(initial_text: str = None):
             if is_partial and not was_cancelled and p_state.chunks_total:
                 p_state.chunks_processed = p_state.chunks_total
 
-            # PR #324 round 4: a capped passage search must say so HERE too.
+            # A capped passage search must say so HERE too.
             # The API path warns (`passage_results_truncated`), and this
             # direct page path was the one product caller still discarding
             # `query_report` -- so a GUI user could mistake capped results
@@ -5103,7 +5092,7 @@ def create_parallels_page(initial_text: str = None):
             _qrep = result_data.get('query_report') or {}
             if _qrep.get('candidates_truncated') or _qrep.get('verify_truncated'):
                 # Info, not warning, and it says what actually happened
-                # (owner ruling 2026-08-23). The first wording -- "results
+                # The first wording -- "results
                 # may be incomplete" -- fired on virtually every common-
                 # phrase query, and the Dror Yikra measurement showed a
                 # firing where uncapped verification of all 26,164
@@ -5119,8 +5108,8 @@ def create_parallels_page(initial_text: str = None):
                         m=f"{_qrep.get('candidates', 0):,}"),
                     type='info',
                 )
-            # PR #324 round 5: the searcher's group-cap flag used to be
-            # discarded entirely, so a >200-manuscript passage query looked
+            # The searcher's group-cap flag is surfaced too, so a
+            # >200-manuscript passage query does not look
             # complete. Same info-not-alarm register as above.
             if result_data.get('truncated_to_200'):
                 from shared.parallels_service import PARALLELS_GROUP_CAP
@@ -5148,15 +5137,14 @@ def create_parallels_page(initial_text: str = None):
             # then found rows published them under the wrong identity or not
             # at all. Every statement in here is empty-list-safe.
             try:
-                # Phase 88: build per-session export payload for /api/export/parallels/*
-                # (singleton mirror removed). Variable provenance (verified live in
-                # web/pages/parallels.py):
+                # Build per-session export payload for /api/export/parallels/*.
+                # Variable provenance (in web/pages/parallels.py):
                 #   captured_chunk_size      — int(chunk_size.value) or 5
                 #   captured_freq_threshold  — int(freq_threshold.value) or 50
                 #   captured_mode            — mode_select.value
                 #   text_input.value         — NiceGUI textarea, source text
-                # HIGH-02 fix (historical Phase 77): capture the active filter dict (same
-                # 10-key shape as the live snapshot at parallels.py:2202-2213) so envelope
+                # Capture the active filter dict (same
+                # 10-key shape as the live snapshot) so envelope
                 # replay matches what history-restore reconstructs.
                 _parallels_filters = {
                     'domains': list(getattr(p_state, 'filter_domains', None) or []),
@@ -5275,10 +5263,10 @@ def create_parallels_page(initial_text: str = None):
                     'mode': captured_mode,
                     'max_freq': float(captured_freq_threshold) if captured_freq_threshold is not None else None,
                     'filters': _parallels_filters,
-                    'boundary_options': None,  # Phase 77: not yet exposed as user-settable; placeholder for parity with /api/parallels API-02
+                    'boundary_options': None,  # not yet exposed as user-settable; placeholder for parity with /api/parallels
                     'warnings': [dict(n) for n in (result_data.get('composition_notices') or [])],
                 }
-                # DMF-09 HYBRID Hide post-fetch filter (Phase 131-05 / Codex MED #6).
+                # HYBRID Hide post-fetch filter.
                 # Applied BEFORE set_parallels_export / safe_user_set so exports + stored
                 # payloads are scoped.  Show-only is already scoped pre-query (restrict_sys_ids)
                 # so no post-fetch pass needed for Show-only.
@@ -5308,13 +5296,13 @@ def create_parallels_page(initial_text: str = None):
                 safe_user_set('parallels_results', _compact_result_rows(
                     main_results[:_PARALLELS_ACTIVE_USER_FALLBACK_LIMIT]
                 ))
-                # Round 6: stamp the fallback's identity beside it. The
+                # Stamp the fallback's identity beside it. The
                 # legacy bootstrap folds it into its meta, so the
                 # mixed-pair rule in _same_parallels_search can VERIFY
                 # same-search instead of trusting source_text.
                 safe_user_set('parallels_results_fingerprint',
                               _search_fingerprint)
-                # Workflow review W4: mirror the config beside the rows
+                # Mirror the config beside the rows
                 # and identity, so the legacy bootstrap restores controls
                 # too, not only in the tab that searched.
                 safe_user_set('parallels_search_config',
@@ -5340,7 +5328,7 @@ def create_parallels_page(initial_text: str = None):
                     'duration_seconds': round(total_elapsed, 1),
                     'is_partial': is_partial,
                     'mode': captured_mode,
-                    # Phase 145: which backend actually served this search --
+                    # Which backend actually served this search --
                     # 'lab' / 'passage' / 'chunk' (the pre-existing default).
                     'engine': captured_engine,
                 })
@@ -5358,7 +5346,7 @@ def create_parallels_page(initial_text: str = None):
                         params={
                             'chunk_size': int(chunk_size.value) if chunk_size.value else 5,
                             'mode': mode_select.value or 'exact',
-                            # Phase 145: record-only (history restore does not
+                            # Record-only (history restore does not
                             # re-select any engine toggle today -- lab_mode
                             # included -- so this is observability, not a
                             # restore contract).
@@ -5410,7 +5398,7 @@ def create_parallels_page(initial_text: str = None):
                     _par_show_trans = safe_user_get('show_translations', False)
 
                     def collect_parallels_translations(sys_ids, show_trans=False):
-                        """Batch-fetch title and PGP translations for parallels results (Phase 46-07)."""
+                        """Batch-fetch title and PGP translations for parallels results."""
                         try:
                             from shared.translation_service import TranslationService
                             svc = TranslationService(thread_safe=True)
@@ -5476,7 +5464,7 @@ def create_parallels_page(initial_text: str = None):
                 p_domain_filter_btn.set_visibility(p_state.has_domain_data)
                 _update_parallels_domain_filter_btn()
 
-                # DMF-09: show library filter button whenever there are results (Phase 131-05)
+                # Show library filter button whenever there are results
                 parallels_library_filter_btn.set_visibility(bool(main_results or filtered_results))
                 _update_parallels_library_filter_btn()
 
@@ -6271,8 +6259,8 @@ def create_parallels_page(initial_text: str = None):
                     # NO expand indicator here. QExpansionItem draws its own
                     # chevron at the end of the header and rotates it on open;
                     # this one was a SECOND arrow that never rotated, because
-                    # nothing ever changed its transform. Owner-reported
-                    # 2026-08-25: each result showed two down arrows.
+                    # nothing ever changed its transform (each result
+                    # showed two down arrows).
 
             # Expanded content (shown on click)
             with ui.column().classes('w-full p-4 gap-4').style('background: var(--bg-card);'):
@@ -6609,13 +6597,13 @@ def create_parallels_page(initial_text: str = None):
     # Async function to restore filter sources from persistent storage
     async def restore_filter_sources():
         """Restore filter sources from cache files (async to avoid blocking)."""
-        # Phase 87 migration (87-REVIEWS.md MEDIUM-2 from Codex round 4): deferred
+        # Deferred
         # callbacks may silently lose state on session prune (safe_storage helpers
         # absorb AssertionError). This is intentional — the alternative would crash
         # the asyncio event loop.
         stored_refs = safe_user_get('filter_sources_refs', [])
         stored_enabled = set(safe_user_get('filter_sources_enabled', []))
-        # Codex P2 (PR #326): the enabled set is an identity input (it
+        # The enabled set is an identity input (it
         # produces filter_text). When the restored search carries its own
         # selection, it wins over the per-user latest-edit -- the loaded
         # TEXTS still come from user storage; only the checkmarks move.

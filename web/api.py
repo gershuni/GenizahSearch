@@ -33,9 +33,7 @@ from web.crawler_visibility import (
     SEO_TOOL_ROBOTS_AGENTS,
 )
 
-# Phase 98 Plan 03: shared NLI circuit breaker + env-driven timeouts.
-# Replaces the class-attribute breaker that was in genizah_core.py:3940-3961
-# (removed in Plan 98-05).
+# Shared NLI circuit breaker + env-driven timeouts.
 from shared.nli_circuit_breaker import (
     is_open as _nli_circuit_is_open,
     record_failure as _nli_record_failure,
@@ -55,21 +53,21 @@ logger = logging.getLogger(__name__)
 NLI_CACHE_TTL = int(os.environ.get('NLI_CACHE_TTL', '300'))  # 5 minutes default
 NLI_FAIL_CACHE_TTL = 60  # negative-cache failures for 60s to avoid hammering NLI
 # Rosetta's "no image" placeholder is ~1615 bytes; a real thumbnail is larger.
-# The `nli_image` route has used 2000 since Phase 98 -- one constant for both now.
+# The `nli_image` route and the Rosetta fallback share this one constant.
 _ROSETTA_PLACEHOLDER_MAX_BYTES = 2000
 NLI_DISK_CACHE_TTL = int(os.environ.get('NLI_DISK_CACHE_TTL', str(30 * 24 * 60 * 60)))  # 30 days
 IMAGE_CACHE_TTL = int(os.environ.get('IMAGE_CACHE_TTL', '600'))  # 10 minutes default
 NLI_MAX_CONCURRENT_FETCHES = max(1, int(os.environ.get('NLI_MAX_CONCURRENT_FETCHES', '8')))
-# Phase 98 D-10: default dropped 20 → 1. Waiting >1s on a semaphore burns
+# Waiting more than 1s on a semaphore burns
 # Starlette threadpool workers doing nothing useful. Env override preserved
 # for emergencies.
 NLI_SEMAPHORE_TIMEOUT = int(os.environ.get('NLI_SEMAPHORE_TIMEOUT', '1'))
 IMAGE_CACHE_MAX_BYTES = max(0, int(os.environ.get('IMAGE_CACHE_MAX_BYTES', str(256 * 1024 * 1024))))
-# 2048 since 2026-10-19 (was 512): ~100 images per library could not hold one Visual
+# 2048 entries: ~100 images per library could not hold one Visual
 # Similarity grid. The byte cap is unchanged, so the memory ceiling is too.
 IMAGE_CACHE_MAX_ENTRIES = max(0, int(os.environ.get('IMAGE_CACHE_MAX_ENTRIES', '2048')))
 # Browser and Cloudflare lifetime of SUCCESSFUL image bytes from the library image proxies:
-# a week (owner, 2026-10-19; was a hard-coded 600). These routes set no session cookie
+# a week. These routes set no session cookie
 # (web/framework_patches.py _is_public_image_route), so the answer is the same for everyone.
 IMAGE_HTTP_MAX_AGE = max(0, int(os.environ.get('IMAGE_HTTP_MAX_AGE', '604800')))
 NLI_MEMORY_CACHE_MAX_ENTRIES = max(0, int(os.environ.get('NLI_MEMORY_CACHE_MAX_ENTRIES', '50000')))
@@ -84,13 +82,13 @@ PUZZLE_RATE_LIMIT_BUCKET_TTL = max(60, int(os.environ.get('PUZZLE_RATE_LIMIT_BUC
 # Concurrency cap for NLI IIIF fetches (prevents burst-flooding the upstream)
 _nli_semaphore = threading.Semaphore(NLI_MAX_CONCURRENT_FETCHES)
 
-# One manifest download per manuscript at a time (2026-11-22). Browse asks for a page's
+# One manifest download per manuscript at a time. Browse asks for a page's
 # preview and its full image together, so two requests for a manuscript nobody has
 # opened arrived at once and each downloaded its NLI manifest. The second now waits for
 # the first and reads its answer from the memory cache. Only requests for the same
 # manuscript wait, and at most FL_FETCH_WAIT seconds (a manifest's own connect + read
 # limits): past that one fetches for itself rather than hold a worker. A manuscript's
-# entry exists only while a request for it is here (Codex on #96: striped locks made
+# entry exists only while a request for it is here (striped locks made
 # unrelated manuscripts wait for each other, without a limit).
 FL_FETCH_WAIT = NLI_CONNECT_TIMEOUT + NLI_IIIF_READ_TIMEOUT
 _fl_fetch_guard = threading.Lock()
@@ -310,14 +308,14 @@ def _save_nli_persistent_cache(
     The one write into the FL-id store (web/nli_image_store.py), which the proxy
     reads when its 5-minute memory cache misses. Called with just the entries
     resolved now -- not a copy of the memory cache, which is what kept the old
-    JSON file at five minutes' worth (2026-10-21). Tests replace it with a no-op
+    JSON file at five minutes' worth. replace it with a no-op
     to keep their sys_ids out of the store.
     """
     return nli_image_store.fl_id_store_put(
         cache, cache_time, NLI_DISK_CACHE_TTL, path=cache_path, now=now,
     )
 
-# Phase 98 Plan 03 test seam: closure-encapsulated helpers (fetch_fl_ids_from_nli,
+# Test seam: closure-encapsulated helpers (fetch_fl_ids_from_nli,
 # _fetch_nli_image_bytes, etc.) live inside init_api_routes(). Tests need to
 # call them directly without going through TestClient. After init_api_routes()
 # runs, the seam below points at the registered closures. Production code never
@@ -346,7 +344,7 @@ def nli_fl_ids(sys_id: str, suffix: int = 1) -> list:
 #: NAVIGATION (the findings page starts one from its export control):
 #: nothing reports back to the server, and nothing reports back to the PAGE
 #: either, so the progress card the click raised had no event that could dismiss
-#: it and sat there after the file had landed (owner report, 2026-08-21).
+#: it and sat there after the file had landed.
 #:
 #: A cookie is the one signal that crosses from a download response to the
 #: document that asked for it. The page mints a token, passes it as `dl`, and
@@ -363,7 +361,7 @@ def nli_fl_ids(sys_id: str, suffix: int = 1) -> list:
 #: NEWLINE, so `dl=abcdef12%0A` satisfied an anchored pattern, put a
 #: newline into the cookie NAME and made `set_cookie` raise
 #: `CookieError` -- discarding a successful, expensive build as a 500
-#: (Codex review of PR #323). Matched with `fullmatch`, which has no
+#: Matched with `fullmatch`, which has no
 #: such affordance.
 _DL_TOKEN_RE = re.compile(r'[0-9a-f]{8,64}')
 
@@ -404,7 +402,7 @@ def init_api_routes(app_override=None):
                       module-level NiceGUI singleton ``app``. When a bare app
                       is passed (test fixtures), registers onto that instead -
                       keeps the NiceGUI singleton clean across multiple
-                      TestClient setups. See 77-REVIEWS.md HIGH-08.
+                      TestClient setups.
     """
     # NOTE: Backend database and routers removed - using Supabase now
     target_app = app_override if app_override is not None else app
@@ -423,7 +421,7 @@ def init_api_routes(app_override=None):
         # them here would prevent Google from ever reading the noindex directive.
         #
         # Each group is its agents, then its rules, with no empty line inside it and no
-        # leading "Allow: /" (2026-11-27): a parser that ends a group at an empty line never
+        # leading "Allow: /": a parser that ends a group at an empty line never
         # read the disallows, and one that takes the first matching rule (Python's) stopped
         # at "Allow: /". Anything not disallowed is allowed.
         def agents(names):
@@ -614,7 +612,7 @@ def init_api_routes(app_override=None):
         )
         return Response(content=xml, media_type="application/xml")
 
-    # Initialize NLI crossref service for local FL ID resolution (Phase 30)
+    # Initialize NLI crossref service for local FL ID resolution
     from shared.nli_crossref_service import get_nli_crossref_service
     nli_svc = get_nli_crossref_service(thread_safe=True)
     if nli_svc.is_available():
@@ -637,7 +635,7 @@ def init_api_routes(app_override=None):
     # Memory entries that came from the MARC fallback, which usually names only the
     # first image. They live NLI_CACHE_TTL as before and are never stored for 30 days
     # or used to keep a thumbnail: stored, a missing page was answered with another
-    # page's image for a month after NLI recovered (Codex on #427).
+    # page's image for a month after NLI recovered.
     _nli_partial_keys = set()
 
     def _prune_nli_memory_cache_locked(now: float) -> None:
@@ -743,7 +741,7 @@ def init_api_routes(app_override=None):
                 _prune_nli_memory_cache_locked(_time.time())
             return stored
 
-        # Phase 98 D-11: circuit check BEFORE semaphore acquisition. If NLI is
+        # Circuit check BEFORE semaphore acquisition. If NLI is
         # known-degraded, return [] immediately — do not even attempt to acquire
         # the semaphore (which itself blocks up to NLI_SEMAPHORE_TIMEOUT seconds).
         if _nli_circuit_is_open():
@@ -759,10 +757,10 @@ def init_api_routes(app_override=None):
                 logger.warning(f"NLI semaphore timeout for {cache_key} — too many concurrent fetches")
                 return []
             try:
-                # Phase 98 D-12: defensive re-check AFTER semaphore acquire. Another
+                # Defensive re-check AFTER semaphore acquire. Another
                 # thread may have tripped the breaker while we were waiting. The
                 # try/finally ensures the semaphore slot is released even on this
-                # short-circuit path (RESEARCH Pitfall 3 — semaphore leak).
+                # short-circuit path (no semaphore leak).
                 if _nli_circuit_is_open():
                     return []
                 return _fetch_fl_ids_network(system_id, suffix)
@@ -792,7 +790,7 @@ def init_api_routes(app_override=None):
         # Use IIIF manifest endpoint - this has ALL page images, unlike MARC which only has 1
         url = f"https://iiif.nli.org.il/IIIFv21/DOCID/PNX_MANUSCRIPTS{system_id}-{suffix}/manifest"
         try:
-            # Phase 98 D-14: env-driven (connect, read) tuple replaces hard-coded timeout=15.
+            # Env-driven (connect, read) timeout tuple.
             # Every redirect hop must stay on the library hosts.
             from shared.puzzle_image_service import get_with_checked_redirects
             resp = get_with_checked_redirects(
@@ -821,21 +819,21 @@ def init_api_routes(app_override=None):
                 if fl_ids:
                     _remember_fl_ids(cache_key, fl_ids)
                     logger.info(f"Resolved {len(fl_ids)} FL IDs for {cache_key} from network IIIF manifest")
-                    # Phase 98 D-06/D-08: real success — close the breaker.
+                    # Real success — close the breaker.
                     _nli_record_success(path='fetch_fl_ids_from_nli')
                     return fl_ids
                 # 200 with empty fl_ids → per-sys_id negative cache below; do NOT
-                # trip the breaker (D-07).
+                # trip the breaker.
             elif resp.status_code == 429:
-                # Phase 98 D-06: 429 (rate-limited) counts as a breaker failure.
+                # 429 (rate-limited) counts as a breaker failure.
                 _nli_record_failure(failure_type='429', path='fetch_fl_ids_from_nli')
                 logger.warning(f"NLI 429 for {cache_key}")
             elif 500 <= resp.status_code < 600:
-                # Phase 98 D-06: 5xx response is a breaker failure even though
-                # no exception was raised (RESEARCH Pitfall 7).
+                # A 5xx response is a breaker failure even though
+                # no exception was raised .
                 _nli_record_failure(failure_type='5xx', path='fetch_fl_ids_from_nli')
                 logger.warning(f"NLI {resp.status_code} for {cache_key}")
-            # 404 / other 4xx / non-200 with no fl_ids → negative cache only, no breaker (D-07).
+            # 404 / other 4xx / non-200 with no fl_ids → negative cache only, no breaker.
         except RedirectNotFollowed as e:
             # Not an NLI outage: no breaker failure.
             logger.warning(f"NLI manifest redirect not followed for {cache_key}: {e}")
@@ -845,14 +843,14 @@ def init_api_routes(app_override=None):
             _nli_record_failure(failure_type=failure_type, path='fetch_fl_ids_from_nli')
 
         # Fallback to MARC API (only has 1 FL ID typically) — only for suffix 1.
-        # Phase 98 Codex REVIEW Issue 3: re-check the breaker BEFORE attempting
+        # Re-check the breaker BEFORE attempting
         # MARC. The preceding IIIF failure may have just tripped the breaker;
         # without this recheck, the worst-case blocking budget doubles (IIIF
         # timeout + MARC timeout). Cheap (lock-protected int read).
         if suffix == 1 and not _nli_circuit_is_open():
             try:
                 marc_url = f"https://iiif.nli.org.il/IIIFv21/marc/bib/{system_id}"
-                # Phase 98 D-15: env-driven (connect, read) tuple replaces hard-coded timeout=10.
+                # Env-driven (connect, read) timeout tuple.
                 from shared.puzzle_image_service import get_with_checked_redirects
                 resp = get_with_checked_redirects(
                     marc_url,
@@ -871,7 +869,7 @@ def init_api_routes(app_override=None):
                     if unique_fl_ids:
                         _remember_fl_ids(cache_key, unique_fl_ids, complete=False)
                         logger.info(f"Cached {len(unique_fl_ids)} FL IDs from MARC for {system_id}")
-                        # Phase 98 D-06/D-08: MARC fallback succeeded.
+                        # MARC fallback succeeded.
                         _nli_record_success(path='fetch_fl_ids_from_nli')
                         return unique_fl_ids
                 elif resp.status_code == 429:
@@ -949,7 +947,7 @@ def init_api_routes(app_override=None):
         if not digits:
             return Response(content="Invalid FL ID", status_code=400)
 
-        # Phase 98 D-16: circuit check FIRST. If NLI is down, return 404 immediately.
+        # Circuit check first. If NLI is down, return 404 immediately.
         if _nli_circuit_is_open():
             return Response(content="Image not found", status_code=404)
 
@@ -961,7 +959,7 @@ def init_api_routes(app_override=None):
         # Try IIIF first (works for valid FL IDs, returns real images)
         iiif_url = f"https://iiif.nli.org.il/IIIFv21/FL{digits}/full/2000,/0/default.jpg"
         try:
-            # Phase 98 D-16: bounded image timeout; every redirect hop checked.
+            # Bounded image timeout; every redirect hop checked.
             from shared.puzzle_image_service import get_with_checked_redirects
             resp = get_with_checked_redirects(
                 iiif_url,
@@ -1001,15 +999,15 @@ def init_api_routes(app_override=None):
             _nli_record_failure(failure_type='connection_error', path='nli_image')
 
         # Fallback to Rosetta - but filter out the "no image" placeholder.
-        # Phase 98 Codex REVIEW Issue 3: re-check the breaker BEFORE Rosetta.
+        # Re-check the breaker BEFORE Rosetta.
         # IIIF may have just tripped the breaker; without this recheck we would
         # immediately burn another image-read timeout against Rosetta even
-        # though D-16 says to guard both. Cheap (lock-protected int read).
+        # though both must be guarded. Cheap (lock-protected int read).
         if _nli_circuit_is_open():
             return Response(content="Image not found", status_code=404)
         rosetta_url = f"https://rosetta.nli.org.il/delivery/DeliveryManagerServlet?dps_func=thumbnail&dps_pid=FL{digits}"
         try:
-            # Phase 98 D-16: bounded image timeout; every redirect hop checked.
+            # Bounded image timeout; every redirect hop checked.
             from shared.puzzle_image_service import get_with_checked_redirects
             resp = get_with_checked_redirects(
                 rosetta_url,
@@ -1066,7 +1064,7 @@ def init_api_routes(app_override=None):
         page has no FL id of its own, is right only until NLI answers again.
 
         A page that HAS an FL id of its own is never answered with another page's
-        image: when NLI does not deliver it, the answer is None. T-S 12.782 (2026-11-11)
+        image: when NLI does not deliver it, the answer is None. T-S 12.782
         showed its verso as 1r: the loop below had answered page 0 with page 1 during
         an NLI hiccup, and the browser and Cloudflare kept it for a week.
 
@@ -1096,7 +1094,7 @@ def init_api_routes(app_override=None):
         if stored is not None:
             return _answer(stored, 'image/jpeg', '', True)
 
-        # Phase 98 D-17: circuit check BEFORE the FL-id iteration loop. Without
+        # Circuit check BEFORE the FL-id iteration loop. Without
         # this guard, a 20-element fl_ids list would multiply per-call blocking
         # time by ~20 when NLI is down. Returning None now is preferable to
         # spending 20 * 5s = 100 seconds discovering NLI is unreachable.
@@ -1107,10 +1105,10 @@ def init_api_routes(app_override=None):
         if not fl_ids:
             return None
         # Whether the list is a manifest's, read with the list: after the image fetch a MARC
-        # list's marker may have been pruned with it, and its image would pass as kept
-        # (Codex review). Only THIS list is vouched for: a list no longer in memory is not,
+        # list's marker may have been pruned with it, and its image would pass as kept.
+        # Only THIS list is vouched for: a list no longer in memory is not,
         # nor one another request has since replaced (a MARC list answered here, a manifest
-        # list stored meanwhile -- Codex round 2). fetch_fl_ids_from_nli returns the very
+        # list stored meanwhile). fetch_fl_ids_from_nli returns the very
         # object it keeps, so identity tells the two apart.
         fl_key = f"{sys_id}:{suffix}" if suffix != 1 else sys_id
         with _nli_cache_lock:
@@ -1122,7 +1120,7 @@ def init_api_routes(app_override=None):
         }
 
         def _try_fl(fl_id):
-            # Phase 98 Codex REVIEW Issue 3: recheck breaker on EVERY iteration.
+            # Recheck the breaker on EVERY iteration.
             # The earlier breaker check at the top of _fetch_nli_image_bytes only
             # covers the initial entry. With a cached FL-id list (often 20+ entries),
             # the fallback loop below could iterate all FL IDs even after one
@@ -1134,7 +1132,7 @@ def init_api_routes(app_override=None):
                 RedirectNotFollowed, get_with_checked_redirects, is_allowed_image_url,
             )
             try:
-                # Phase 98 D-17: bounded image timeout. Each redirect hop is
+                # Bounded image timeout. Each redirect hop is
                 # checked against the library image hosts.
                 resp = get_with_checked_redirects(
                     iiif_url,
@@ -1151,7 +1149,7 @@ def init_api_routes(app_override=None):
                     _nli_record_failure(failure_type='429', path='_fetch_nli_image_bytes')
                 elif 500 <= resp.status_code < 600 and not nli_refused(resp):
                     _nli_record_failure(failure_type='5xx', path='_fetch_nli_image_bytes')
-            # Codex P2 (2026-09-02): record the IIIF failure and FALL THROUGH to
+            # Record the IIIF failure and FALL THROUGH to
             # Rosetta. Returning here meant an unreachable or TLS-failing IIIF host
             # produced no image at all, even with Rosetta healthy -- the exact
             # scenario the fallback below exists for. `SSLError` is a subclass of
@@ -1173,7 +1171,7 @@ def init_api_routes(app_override=None):
             # *stream* (attempt B on desktop) is skipped here on purpose: it is a
             # full-resolution TIFF a browser <img> cannot render, and it answered
             # 401 for these FL ids anyway. A small PNG beats "Image not available".
-            # NO breaker re-check here (Codex P2, 2026-09-02). `_try_fl` already
+            # NO breaker re-check here. `_try_fl` already
             # consulted the breaker on entry; the IIIF failure recorded moments ago
             # can be the one that trips it, and re-checking would then skip the
             # Rosetta host -- which is still healthy -- in exactly the
@@ -1191,8 +1189,7 @@ def init_api_routes(app_override=None):
                 # (verification disabled for those two hosts ONLY, warning
                 # suppressed inside the call). A bare verify=True can raise
                 # SSLError here -- swallowed as a connection failure -- in exactly
-                # the IIIF-down/Rosetta-up case this fallback exists for
-                # (Codex P1, 2026-09-02).
+                # the IIIF-down/Rosetta-up case this fallback exists for.
                 r2 = nli_image_get(
                     rosetta_thumb,
                     headers=headers,
@@ -1203,9 +1200,9 @@ def init_api_routes(app_override=None):
                 if r2.status_code == 200 and ct2.startswith('image/'):
                     # Rosetta answers 200 with a ~1615-byte "no image" placeholder for
                     # an FL it cannot deliver. The `nli_image` route has rejected
-                    # anything under this size since Phase 98; the fallback must too,
+                    # anything under this size ; the fallback must too,
                     # or it caches the placeholder and shows it as the manuscript
-                    # (Codex P2, 2026-09-02 -- observed live: one FL of MS heb. g.2/27
+                    # (observed live: one FL of MS heb. g.2/27
                     # returns exactly 1615 bytes while another returns 21734).
                     if len(r2.content) > _ROSETTA_PLACEHOLDER_MAX_BYTES:
                         _nli_record_success(path='_fetch_nli_image_bytes_rosetta_thumb')
@@ -1213,9 +1210,9 @@ def init_api_routes(app_override=None):
                         return (r2.content, ct2 or 'image/png', 'rosetta')
                     logger.info("Rosetta returned the no-image placeholder for FL%s (%d bytes)", fl_id, len(r2.content))
                 # A Rosetta 429/5xx is a breaker failure exactly as an IIIF one is
-                # (shared/nli_circuit_breaker.py D-06). Without this the loop could
+                # (shared/nli_circuit_breaker.py). Without this the loop could
                 # issue an IIIF *and* a Rosetta request for every cached FL id
-                # instead of opening the breaker. 404 does NOT trip it (D-07).
+                # instead of opening the breaker. 404 does NOT trip it.
                 elif r2.status_code == 429:
                     _nli_record_failure(failure_type='429', path='_fetch_nli_image_bytes_rosetta_thumb')
                 elif 500 <= r2.status_code < 600 and not nli_refused(r2):
@@ -1230,8 +1227,7 @@ def init_api_routes(app_override=None):
                 # TooManyRedirects (the wrapper caps redirects), ChunkedEncodingError,
                 # and the rest. Uncaught they escaped `_fetch_nli_image_bytes`, so
                 # /api/nli_image_by_sysid and the Oxford fallback answered 500 instead
-                # of moving to the next FL id or a normal not-found
-                # (Codex P2, 2026-09-02).
+                # of moving to the next FL id or a normal not-found.
                 _nli_record_failure(failure_type='request_error', path='_fetch_nli_image_bytes_rosetta_thumb')
             return None
 
@@ -1256,13 +1252,13 @@ def init_api_routes(app_override=None):
 
         return None
 
-    # Phase 98 Plan 03 test seam: expose closure-encapsulated NLI helpers so
+    # Test seam: expose closure-encapsulated NLI helpers so
     # tests/test_api_nli_breaker_integration.py can call them directly without
     # going through TestClient (and without monkey-patching the registered
     # FastAPI route). Production code never reads this dict.
     _api_test_seam['fetch_fl_ids_from_nli'] = fetch_fl_ids_from_nli
     _api_test_seam['_fetch_nli_image_bytes'] = _fetch_nli_image_bytes
-    # Audit SEED-021 #36: expose the image route so tests can assert the
+    # Expose the image route so tests can assert the
     # non-200/non-429/non-5xx status logging without going through TestClient.
     _api_test_seam['nli_image'] = nli_image
     # For nli_fl_ids() below: the page code's way to the same cached FL-id list.
@@ -1331,12 +1327,12 @@ def init_api_routes(app_override=None):
         decision from -- all from this one entry (shared/cudl_identity.py::
         fresh_external_entry), enriched first when cold or decided under older rules.
 
-        SEED-010: the provider image endpoints (cambridge/manchester/jts) used to
+        The provider image endpoints (cambridge/manchester/jts) used to
         404 whenever nli_cache was cold (e.g. a Joins-Lab grid thumbnail requested
         during an NLI outage before anything warmed the cache). enrich_metadata
         resolves CUDL/Manchester/JTS canvases from the LOCAL crossref sidecar (+
         non-NLI CUDL/LUNA/Figgy manifest fetches), so it populates images_ext even
-        when the NLI circuit breaker is OPEN. enrich_metadata is itself Phase-98-
+        when the NLI circuit breaker is OPEN. enrich_metadata is itself
         NLI-breaker-guarded, so its NLI sub-calls fast-fail during an outage rather
         than hang. Runs in the FastAPI route threadpool, never the NiceGUI loop.
         """
@@ -1409,7 +1405,7 @@ def init_api_routes(app_override=None):
                 resp_headers.update(headers_extra)
             return Response(content=content, media_type=content_type, headers=resp_headers)
 
-        # Look up Cambridge images from nli_cache (SEED-010: enrich-on-demand when cold).
+        # Look up Cambridge images from nli_cache (enriched on demand when cold).
         if not state.meta_mgr or not hasattr(state.meta_mgr, 'nli_cache'):
             return Response(content="Metadata not available", status_code=503)
 
@@ -1422,7 +1418,7 @@ def init_api_routes(app_override=None):
 
         if not images_ext:
             # No CUDL canvases for this manuscript — fall back to the NLI image
-            # (SEED-010: previously a hard 404, which broke CUL grid thumbnails when
+            # (a hard 404 here broke CUL grid thumbnails when
             # the cache was cold). _fetch_nli_image_bytes is breaker-guarded and
             # returns None when NLI itself is down → 404 → placeholder.
             got = _fetch_nli_image_bytes(sys_id, page, width=width, suffix=1, with_kept=True)
@@ -1488,10 +1484,10 @@ def init_api_routes(app_override=None):
                 fallback_to_nli = True
 
         if fallback_to_nli:
-            # KNOWN LIMITATION (documented in SUMMARY.md): suffix=1 is
+            # KNOWN LIMITATION: suffix=1 is
             # hardcoded here because the /api/cambridge_image endpoint
             # contract has no `suffix` query param (adding one is out of
-            # scope per CONTEXT.md). Multi-IE CUL shelfmarks (rare) may
+            # scope). Multi-IE CUL shelfmarks (rare) may
             # therefore receive the wrong volume's NLI image on the web
             # fallback path. Desktop does NOT have this limitation.
             got = _fetch_nli_image_bytes(sys_id, page, width=width, suffix=1, with_kept=True)
@@ -1569,7 +1565,7 @@ def init_api_routes(app_override=None):
             content, content_type = cached_entry
             return Response(content=content, media_type=content_type)
 
-        # Look up Manchester images from nli_cache (SEED-010: enrich-on-demand when cold).
+        # Look up Manchester images from nli_cache (enriched on demand when cold).
         if not state.meta_mgr or not hasattr(state.meta_mgr, 'nli_cache'):
             return Response(content="Metadata not available", status_code=503)
 
@@ -1627,7 +1623,7 @@ def init_api_routes(app_override=None):
             content, content_type = cached_entry
             return Response(content=content, media_type=content_type)
 
-        # Look up JTS images from nli_cache (SEED-010: enrich-on-demand when cold).
+        # Look up JTS images from nli_cache (enriched on demand when cold).
         if not state.meta_mgr or not hasattr(state.meta_mgr, 'nli_cache'):
             return Response(content="Metadata not available", status_code=503)
 
@@ -1987,7 +1983,7 @@ def init_api_routes(app_override=None):
             "is_oxford_shelfmark": shelfmark.lower().startswith('ms heb') or shelfmark.lower().startswith('ms. heb') if shelfmark else False,
         }
 
-    # === Puzzle Canvas API (Phase 49) ===
+    # === Puzzle Canvas API
 
     def _puzzle_image_response(image_bytes: bytes, browser_copy: bool) -> Response:
         """An image answer. A browser's own copy is never marked shareable."""
@@ -2353,7 +2349,7 @@ def init_api_routes(app_override=None):
                 ]
         return []
 
-    # === Puzzle Export (Phase 50) ===
+    # === Puzzle Export
     # Saved joins are read and written only by the Fragment Puzzle page,
     # through web/saved_joins.py (kept per visitor); there are no document
     # routes here.
@@ -2443,7 +2439,7 @@ def init_api_routes(app_override=None):
         except Exception:
             return Response(content="Invalid URL format", status_code=400)  # Request processing failed; return error response
 
-        # Phase 98 D-18: circuit check ONLY for NLI / Rosetta hosts. Cambridge,
+        # Circuit check ONLY for NLI / Rosetta hosts. Cambridge,
         # Manchester, Oxford etc. do not share the NLI failure mode.
         nli_hosts = ('iiif.nli.org.il', 'rosetta.nli.org.il')
         is_nli_host = parsed.netloc in nli_hosts
@@ -2457,7 +2453,7 @@ def init_api_routes(app_override=None):
         }
 
         try:
-            # Phase 98 D-18: bounded image timeout for NLI hosts; existing 15s
+            # Bounded image timeout for NLI hosts; existing 15s
             # retained for non-NLI hosts (Cambridge etc. have different latency
             # profiles and have not exhibited the threadpool-saturation pattern).
             timeout = (NLI_CONNECT_TIMEOUT, NLI_IMAGE_READ_TIMEOUT) if is_nli_host else 15
@@ -2580,11 +2576,11 @@ def init_api_routes(app_override=None):
     @target_app.get('/api/export/excel')
     def export_excel():
         """Export search results to Excel format using unified export service."""
-        # Reads per-session payload via web.export_state (Phase 88, 2026-05-13).
-        # Historical context: the pre-Phase-88 AppState mirror fields (deleted
-        # in STATE-01) leaked User A's query name into User B's xlsx filename
-        # across separate devices (2026-05-12 incident). Phase 88 removed the
-        # singleton mirrors entirely; export state is now per-session via
+        # Reads per-session payload via web.export_state.
+        # Why per-session: the old AppState mirror fields (since deleted)
+        # leaked User A's query name into User B's xlsx filename
+        # across separate devices. There are no
+        # singleton mirrors now; export state is per-session via
         # app.storage.user routed through web.safe_storage.
         from web.export_state import get_search_export
         payload = get_search_export()
@@ -2600,27 +2596,25 @@ def init_api_routes(app_override=None):
         else:
             _results = all_results
 
-        # Phase 94 EXPORT-META-06: enrichment signals from session payload.
-        # Wave 2 plumbed them into scope here; Wave 3 closes the kwarg pass
-        # below via the restructured export_search_results_excel signature.
+        # Enrichment signals from session payload.
         _transcription_sys_ids = set(payload.get('transcription_sys_ids') or [])
         _printed_ids = set(payload.get('printed_ids') or [])
         _result_domains = payload.get('result_domains') or {}
-        # Smoke verification round 2 (2026-05-21): credits-info-sheet
+        # Credits-info-sheet
         # metadata + Hebrew domain substitution. ``mode`` / ``gap`` came
-        # from set_search_export's existing kwargs; ``domain_name_map`` is
-        # the new kwarg added in this commit.
+        # from set_search_export's kwargs; ``domain_name_map`` is
+        # the Hebrew-domain substitution map.
         _search_mode = payload.get('mode')
         _search_gap = payload.get('gap')
         _domain_name_map = payload.get('domain_name_map') or {}
 
-        # Phase 94 EXPORT-META-05 / D-04: UI lang controls sheet view direction
+        # UI lang controls sheet view direction
         # (content stays English regardless).
-        # MUST-FIX 94-03-C: read the canonical per-user UI lang from the
+        # Read the canonical per-user UI lang from the
         # safe_storage chokepoint (web/main.py:832-834, 1001-1002) — NOT
         # from the module-global get_language() in the translations module,
         # which may not reflect the current per-request user state under
-        # the multitenant architecture (Phase 87-92 invariants).
+        # the multitenant architecture.
         # No saved choice: the browser's language, as the page itself uses
         # (web/main.py::_resolve_ui_language).
         from web.safe_storage import safe_user_get
@@ -2631,14 +2625,12 @@ def init_api_routes(app_override=None):
             export_svc = get_export_service(state.meta_mgr)
             content, filename = export_svc.export_search_results_excel(
                 _results, query,
-                # Phase 94 EXPORT-META Wave 3 kwarg activation:
                 transcription_sys_ids=_transcription_sys_ids,
                 printed_ids=_printed_ids,
                 result_domains=_result_domains,
                 lang=_ui_lang,
                 # A selection is counted as selected; a whole cut-off list says "N+".
                 result_count_capped=(not _sel and 'results-cut-off' in (payload.get('warnings') or [])),
-                # Smoke verification round 2 (2026-05-21):
                 search_mode=_search_mode,
                 search_gap=_search_gap,
                 domain_name_map=_domain_name_map,
@@ -2750,8 +2742,8 @@ def init_api_routes(app_override=None):
             # `unit`, `sort` and `bucket` raise inside the service and are caught
             # below, but `novelty` did not: it was split on commas and each piece
             # became its own SQL placeholder, so a caller could send an unbounded
-            # list of junk shades and have the predicate built from it (Codex
-            # review, finding G). A closed enum is checked here, at the edge.
+            # list of junk shades and have the predicate built from it.
+            # A closed enum is checked here, at the edge.
             if unit not in FINDINGS_UNITS:
                 return Response(f"unknown unit: {unit}", status_code=400)
             if sort not in FINDINGS_SORTS:
@@ -2766,7 +2758,7 @@ def init_api_routes(app_override=None):
             # DEDUPLICATED, and therefore bounded by the vocabulary itself. Checking
             # membership alone left the CARDINALITY open: repeating one valid shade
             # a thousand times built a thousand SQL placeholders and a thousand-item
-            # cell in the About sheet (Codex review round 2, finding 2). Order is
+            # cell in the About sheet. Order is
             # preserved so the same request always produces the same predicate.
             shades = tuple(dict.fromkeys(raw_shades)) or None
             ui_lang = 'he' if str(lang or 'en').lower().startswith('he') else 'en'
@@ -2859,7 +2851,7 @@ def init_api_routes(app_override=None):
         # The handshake was reached only on the paths that RETURN, so an
         # unexpected SQLite, projection or openpyxl error produced an
         # unstamped 500 and left the page waiting out its full timeout
-        # with the progress card up (Codex review of PR #322, P2). A
+        # with the progress card up. A
         # handshake that only fires on success has the same shape as the
         # spinner defect it was written to fix.
         try:
@@ -2915,7 +2907,7 @@ def init_api_routes(app_override=None):
         parallels_results = session_payload.get('results') or []
         filtered_results = session_payload.get('filtered') or []
         meta = session_payload.get('meta') or {}
-        # Phase 88 D-14: source_text reads exclusively from per-session meta.
+        # source_text reads exclusively from per-session meta.
         # Legacy app.storage.user key fallback removed; writer at parallels.py
         # populates meta['source_text'] on every completion path.
         source_text = meta.get('source_text') or ''
@@ -2949,7 +2941,7 @@ def init_api_routes(app_override=None):
         parallels_results = session_payload.get('results') or []
         filtered_results = session_payload.get('filtered') or []
         meta = session_payload.get('meta') or {}
-        # Phase 88 D-14: source_text reads exclusively from per-session meta.
+        # source_text reads exclusively from per-session meta.
         # Legacy app.storage.user key fallback removed.
         source_text = meta.get('source_text') or ''
 
@@ -3000,7 +2992,7 @@ def init_api_routes(app_override=None):
         else:
             _results = all_results
         # The stored rows keep no text: each excerpt is read again, an edition's from the
-        # edition, a page's from the index (Codex review of PR #18).
+        # edition, a page's from the index.
         from web.export_service import with_excerpts
         _results = with_excerpts(_results)
 
@@ -3013,13 +3005,13 @@ def init_api_routes(app_override=None):
                 gap=session_payload.get('gap'),
                 filters=session_payload.get('filters'),
                 warnings=session_payload.get('warnings') or [],
-                # Phase 94 EXPORT-META-07: pass enrichment sets so per-item
+                # Pass enrichment sets so per-item
                 # has_pgp / is_printed are populated correctly (opt-in path
-                # per MUST-FIX 94-02-B -- public /api/search at search_api.py
+                # -- public /api/search at search_api.py
                 # does NOT pass these, preserving its prior response shape).
                 transcription_sys_ids=set(session_payload.get('transcription_sys_ids') or []),
                 printed_sys_ids=set(session_payload.get('printed_ids') or []),
-                # MUST-FIX 94-02-A: short-circuit FJMS round-trip -- the
+                # Short-circuit FJMS round-trip -- the
                 # session payload already has up-to-date domains.
                 result_domains=session_payload.get('result_domains') or {},
             )
@@ -3057,7 +3049,7 @@ def init_api_routes(app_override=None):
         filtered_results = session_payload.get('filtered') or []
 
         # Empty-state check first - avoids touching storage when there's nothing
-        # to export. Per Phase 88 D-14, source_text reads exclusively from meta.
+        # to export. source_text reads exclusively from meta.
         if not parallels_results and not filtered_results:
             return Response("No parallels results to export", status_code=400)
 
@@ -3097,8 +3089,8 @@ def init_api_routes(app_override=None):
     @target_app.get('/api/export/browse/word')
     def export_browse_word():
         """Export current browse page to Word using unified export service."""
-        # 2026-05-12: routed through safe_user_get so prune_user_storage races
-        # don't surface as 500 (Codex review HIGH finding on the v7.11.0 fixes).
+        # Routed through safe_user_get so prune_user_storage races
+        # don't surface as 500.
         from web.safe_storage import safe_user_get
         browse_data = safe_user_get('browse_export_data')
         if not browse_data:

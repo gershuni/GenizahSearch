@@ -1,10 +1,10 @@
-"""CR HIGH-6 / HIGH-5: line-break (multi-line) Responsa queries.
+"""Line-break (multi-line) Responsa queries.
 
-HIGH-6: intra-line [N] word gaps used to be DROPPED in line-break mode, so
+Intra-line [N] word gaps used to be DROPPED in line-break mode, so
 'word1 [2] word2' searched adjacent words while the UI claimed a gap. They are
 now captured into LineGroup.word_gaps and honored by the line-break regex.
 
-HIGH-5: the whole-query Text Position 'line_start'/'line_end' is applied to the
+The whole-query Text Position 'line_start'/'line_end' is applied to the
 first/last group in _execute_line_break_search; the regex builder anchors those
 groups to the start/end of their line.
 """
@@ -21,7 +21,7 @@ def _expanded(groups):
 
 
 # ---------------------------------------------------------------------------
-# HIGH-6: word gaps parsed + honored
+# Word gaps parsed + honored
 # ---------------------------------------------------------------------------
 
 def test_parse_captures_intra_line_word_gaps():
@@ -56,7 +56,7 @@ def test_zero_gap_rejects_intervening_words():
 
 
 # ---------------------------------------------------------------------------
-# HIGH-5: line anchors honored in the line-break regex
+# Line anchors honored in the line-break regex
 # ---------------------------------------------------------------------------
 
 def test_line_end_anchor_requires_end_of_line():

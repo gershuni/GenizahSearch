@@ -192,7 +192,7 @@ def _icon_btn(text, w=None):
 
 
 def test_icons_before_menus():
-    """Owner, 2026-09-24: shrink labelled icon buttons to their icon first; only
+    """Shrink labelled icon buttons to their icon first; only
     then move anything into More."""
     host, row = _row(1000)
     bs = [row.add(_icon_btn(t)) for t in ("★ Alpha button", "☆ Beta button",
@@ -280,7 +280,7 @@ def test_a_group_folds_into_its_own_menu_only_when_needed():
 
 
 def test_a_lazily_filled_tool_button_menu_stays_a_submenu():
-    """Codex, #362: the viewer's Joins menu is empty until its aboutToShow fills
+    """The viewer's Joins menu is empty until its aboutToShow fills
     it; in More it must stay a submenu (with the button's own action too, for a
     split button) instead of becoming a plain click."""
     from PyQt6.QtWidgets import QMenu
@@ -302,7 +302,7 @@ def test_a_lazily_filled_tool_button_menu_stays_a_submenu():
 
 
 def test_a_dropped_label_alone_does_not_bring_an_empty_menu():
-    """Codex, #362: dropping only the "Export Results:" label showed an empty
+    """Dropping only the "Export Results:" label showed an empty
     Export menu, taking room from the format buttons."""
     host, row = _row(1000)
     lbl = QLabel("Export Results:")

@@ -578,7 +578,7 @@ class _Clickable:
 
 def test_copy_on_click_writes_in_the_click_and_toasts_the_answer(monkeypatch):
     """A text known when the button is drawn is written in the click itself (a phone's browser can refuse a
-    write after a round trip: Codex on #115); the toast follows the browser's answer, as copy_text_to_clipboard's."""
+    write after a round trip); the toast follows the browser's answer, as copy_text_to_clipboard's."""
     from types import SimpleNamespace
     from web import clipboard
 

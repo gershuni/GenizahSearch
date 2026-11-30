@@ -1,6 +1,6 @@
 """The web "Select Manuscript" picker for a shelfmark that matches several records.
 
-Catalogue-shelfmark plan (docs/plans/CATALOGUE_SHELFMARK_FORMS_PLAN.md), row K. The
+The
 reading desk, the Joins Lab load box and the Fragment Puzzle took the first match (or
 said "not found") when a shelfmark matched several records; they open this instead.
 The card list is the one ``browse.py::show_shelfmark_suggestions`` draws (library

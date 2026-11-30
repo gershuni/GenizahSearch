@@ -1,13 +1,10 @@
 """Multi-word Literal search retrieves candidates with adjacent-pair PHRASE queries.
 
-Before 2026-09-30 the candidate query was AND-of-terms: every document holding the
+An AND-of-terms candidate query retrieves every document holding the
 words anywhere, whole manuscripts included; the regex then discarded most of them
 (real index, אהרן כהן: 8,897 candidates, 252 verified, 8.7 s -> 0.7 s with phrases).
-Owner decision 2026-09-30: Literal matches exact words, in phrases too, so a pair
+Literal matches exact words, in phrases too, so a pair
 found only inside a longer word (לאהרן כהן) is not a match.
-
-The real-index gate for this change is the script described in
-docs/plans/SEARCH_UNCAPPED_STREAMING_PLAN.md (phrase path OFF vs ON, uncapped).
 """
 import gc
 import os
@@ -125,7 +122,7 @@ def test_pair_only_inside_a_longer_word_is_not_a_match(engine):
 def test_inside_word_near_bare_words_is_not_a_match(engine):
     # The pair phrase still returns the page (Tantivy's slop also allows reversed
     # order), but the only phrase on it is inside a longer word: the whole-word
-    # check rejects it (2026-10-01; was a known gap pinned here).
+    # check rejects it.
     assert "inside_near" not in _uids(engine, f"{AH} {KO}")
 
 
@@ -137,7 +134,7 @@ def test_gap_is_respected(engine):
 def test_three_words_exact(engine):
     got = _uids(engine, f"{BR} {AT} {YY}")
     assert "three" in got
-    assert "three_triple_yod" not in got                 # ייי is not יי (owner, 2026-09-30)
+    assert "three_triple_yod" not in got                 # ייי is not יי
 
 
 def test_phrase_path_not_used_for_variants_or_positions(engine):

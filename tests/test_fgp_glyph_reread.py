@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""GS-276 re-reading (plan docs/plans/FGP_PDF_GLYPH_REREAD_PLAN.md; rules FGP_TEXT_PIPELINE_RULES.md section 9):
+"""GS-276 re-reading (rules FGP_TEXT_PIPELINE_RULES.md section 9):
 the name registry, the presentation-form normalisation, the ToUnicode reader, the shape rule, the map policy, and
 the checks C2, C3 and C5 - each with a case built to fail."""
 import os
@@ -58,7 +58,7 @@ def test_typefaces_keeps_every_family_that_ties_in_any_order():
     assert g.typefaces([[], []]) == frozenset()
 
 
-# --- name rule and tie rule (owner, 2026-10-28) -----------------------------------------------------------------------
+# --- name rule and tie rule -----------------------------------------------------------------------
 
 def _certify(monkeypatch, glyphs, names):
     """certify_font over made-up outlines: ``glyphs`` = {code: (outline, [(reference file, code point)])}."""
@@ -287,7 +287,7 @@ def test_benchmark_is_every_replaced_pdf_row_with_a_word_text():
     assert [(b["id"], b["word_text"]) for b in bench] == [(1, "word text")]
 
 
-# --- number ranges (owner, 2026-10-27) ------------------------------------------------------------------------------
+# --- number ranges ------------------------------------------------------------------------------
 
 def _rd(rows, page_norms=None):
     rd = _reading(rows)
@@ -331,7 +331,7 @@ def test_reset_restores_the_paths_and_environment_of_import(tmp_path, monkeypatc
 
 
 def test_approved_exception_patterns():
-    # owner, 2026-10-28: a change of direction ships as a recorded exception; digits or Latin reordered stays held
+    # A change of direction ships as a recorded exception; digits or Latin reordered stays held
     assert "other characters moved: the row changed direction" in g.APPROVED_PATTERNS
     assert "other characters moved: digits or Latin reordered" not in g.APPROVED_PATTERNS
     assert not any(p.startswith("C3") or p.startswith("C1") for p in g.APPROVED_PATTERNS)

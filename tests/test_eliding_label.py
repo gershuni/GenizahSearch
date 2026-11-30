@@ -4,7 +4,7 @@
 WHY THIS WIDGET EXISTS. The desktop citation strip is one fixed 30px line, and
 a plain QLabel with word-wrap off does not elide -- it paints what fits and
 stops, with no "..." to say anything is missing. At the old ~197-character
-citation the strip was already at that edge; the owner's full 17-author list
+citation the strip was already at that edge; the full 17-author list
 takes it to ~428, so roughly half is lost at an ordinary window width including
 the DOI, which is the part of a citation a reader most needs.
 
@@ -125,7 +125,7 @@ def test_a_zero_width_label_shows_the_WHOLE_string_not_an_ellipsis():
     painted at least once at that width in a real window, and a bar that
     flashed "..." on start-up would look broken. The first version of this test
     checked only `full_text` and never read `text()`, so a branch returning a
-    bare ellipsis left it green -- Codex review, confirmed by mutation.
+    bare ellipsis left it green -- confirmed by mutation.
     """
     # Resized to zero EXPLICITLY. A freshly-constructed unparented QLabel is
     # 640px wide, not 0 -- Qt's default -- so "just constructed" does not reach

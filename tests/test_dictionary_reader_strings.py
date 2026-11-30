@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""What the dictionary panels show a reader is never an internal name or lookup key (2026-11-16):
+"""What the dictionary panels show a reader is never an internal name or lookup key:
 no match-details tooltip, keys with their final letters, and no match that needs both a
 spelling the word lacks and a form the entry lacks (ממלוך -> ממלכה̈)."""
 from __future__ import annotations
@@ -30,7 +30,7 @@ def test_both_lookups_never_add_such_matches():
 
 
 def test_no_match_details_tooltip():
-    """How a match was reached is not explained to the reader (owner, 2026-11-16): the internal steps
+    """How a match was reached is not explained to the reader: the internal steps
     are not a reliable account, and the results speak for themselves."""
     panel = (REPO / 'web' / 'components' / 'expression_panel.py').read_text(encoding='utf-8')
     body = panel.split('def render_match_details', 1)[1].split('\ndef ', 1)[0]

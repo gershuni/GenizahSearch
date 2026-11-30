@@ -1,12 +1,12 @@
-"""GUARD-04: no desktop/ module may import genizah_app at MODULE level.
+"""No desktop/ module may import genizah_app at MODULE level.
 
 The DESKTOP_MODULES registry covers all 19 desktop/*.py files (18 existing
-+ desktop/update_ui.py pre-registered for Phase 127 extraction).
+desktop/update_ui.py, pre-registered for its extraction).
 
 Only module-level (import-time) imports are scanned. Lazy imports inside
 function/method bodies are intentional and are NOT flagged (e.g.,
 desktop/join_workbench.py:4135 uses a lazy function-body import that
-must NOT be flagged — Pitfall 3).
+must NOT be flagged).
 
 The helper uses a scope-aware traversal: it descends top-level compound
 statements (If/Try/With/For/While/Match/ClassDef bodies) because those
@@ -24,9 +24,9 @@ import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# Registry: all desktop/*.py modules (18 existing + 1 pre-registered for Phase 127).
+# Registry: all desktop/*.py modules (including one that is pre-registered).
 # desktop/update_ui.py is pre-registered here so the guard auto-enforces the
-# moment Plan 02 creates the file — no test edit needed.
+# moment the file is created — no test edit needed.
 DESKTOP_MODULES = [
     "desktop/__init__.py",
     "desktop/browse_prefetch.py",
@@ -49,75 +49,75 @@ DESKTOP_MODULES = [
     "desktop/telemetry.py",
     "desktop/title_helpers.py",
     "desktop/ui_widgets.py",
-    "desktop/update_ui.py",   # Phase 127 (pre-registered; skip-until-exists guard)
-    "desktop/index_rebuild_bar.py",   # Index rebuild beside the live one (2026-10-23): the main-window line
+    "desktop/update_ui.py",   # pre-registered; skip-until-exists guard
+    "desktop/index_rebuild_bar.py",   # Index rebuild beside the live one: the main-window line
     "desktop/viewers.py",
     "desktop/vs_cache.py",
-    # Registered 2026-09-18 (repo-structure Round 1): these five had no guard before the
+    # Registered (repo-structure): these five had no guard before the
     # registry-completeness test below existed.
     "desktop/passage_lifecycle.py",
-    # Letter-level search for My Library (2026-10-16).
+    # Letter-level search for My Library.
     "desktop/passage_local.py",
     "desktop/passage_witnesses.py",
     "desktop/passage_workers.py",
     "desktop/widgets/__init__.py",
     "desktop/widgets/line_number_text_edit.py",
-    # Moved out of the repository root (repo-structure Round 1, Stage 2 trial, 2026-09-19).
+    # Moved out of the repository root (repo-structure, Stage 2 trial).
     "desktop/column_filter_dialog.py",
-    # Stage 2 batch 1 (2026-09-20): the desktop-only root modules.
+    # Stage 2 batch 1: the desktop-only root modules.
     "desktop/corrections_client.py",
     "desktop/corrections_ui.py",
     "desktop/filter_text_dialog.py",
     "desktop/gui_threads.py",
     "desktop/list_filter_dialog.py",
     "desktop/supabase_corrections_client.py",
-    # 2026-09-23 (user letter A4/A5): the Composition tree/viewer filter rule.
+    # The Composition tree/viewer filter rule.
     "desktop/comp_view_filter.py",
     "desktop/compound_ui.py",
-    # 2026-09-24: layout for low-resolution / high-zoom screens.
+    # layout for low-resolution / high-zoom screens.
     "desktop/column_chooser.py",
     "desktop/widgets/flow_layout.py",
     "desktop/widgets/overflow_row.py",
-    "desktop/widgets/tab_order.py",      # Tab in layout order, 2026-11-17
-    "desktop/widgets/filter_chip.py",   # removable filter chips, 2026-10-27
-    # 2026-10-24: the side menu, the optional second menu layout.
+    "desktop/widgets/tab_order.py",      # Tab in layout order
+    "desktop/widgets/filter_chip.py",   # removable filter chips
+    # the side menu, the optional second menu layout.
     "desktop/widgets/side_nav.py",
-    "desktop/widgets/shelfmark_tree_picker.py",  # Pick from the shelf (shelf tree picker PR 3), 2026-11-20
-    "desktop/widgets/shelf_pick_button.py",  # the hosts' "Pick from the shelf" button, 2026-11-20
-    "desktop/go_to_dialog.py",           # the Go to box (Ctrl+G), 2026-10-24
-    "desktop/shortcuts_dialog.py",       # the keyboard shortcuts card (Ctrl+/), 2026-10-30
-    "desktop/startup_tips.py",           # one tip at each start, 2026-10-25
-    "desktop/marks_legend.py",           # the Genuzot marks legend "?", 2026-10-27 (GS-274)
-    "desktop/version_history.py",        # What's New in every version + update notes, 2026-11-05
-    "desktop/search_scope.py",           # Focus Search, one scope per tab (GS-13), 2026-11-26
-    "desktop/search_run.py",             # the search worker's Stop / New / Close (GS-14), 2026-11-26
-    "desktop/result_view.py",            # filters, counts and export over the whole list (GS-9), 2026-11-26
-    "desktop/search_export.py",          # the Search export's snapshot, worker and order (GS-9), 2026-11-26
-    # 2026-09-25: one running copy per data folder.
+    "desktop/widgets/shelfmark_tree_picker.py",  # Pick from the shelf (shelf tree picker)
+    "desktop/widgets/shelf_pick_button.py",  # the hosts' "Pick from the shelf" button
+    "desktop/go_to_dialog.py",           # the Go to box (Ctrl+G)
+    "desktop/shortcuts_dialog.py",       # the keyboard shortcuts card (Ctrl+/)
+    "desktop/startup_tips.py",           # one tip at each start
+    "desktop/marks_legend.py",           # the Genuzot marks legend "?" (GS-274)
+    "desktop/version_history.py",        # What's New in every version + update notes
+    "desktop/search_scope.py",           # Focus Search, one scope per tab (GS-13)
+    "desktop/search_run.py",             # the search worker's Stop / New / Close (GS-14)
+    "desktop/result_view.py",            # filters, counts and export over the whole list (GS-9)
+    "desktop/search_export.py",          # the Search export's snapshot, worker and order (GS-9)
+    # one running copy per data folder.
     "desktop/single_instance.py",
-    "desktop/shelfmark_picker.py",      # catalogue-shelfmark plan, 2026-10-18
-    # 2026-09-27: the list syncs, one at a time, off the UI thread.
+    "desktop/shelfmark_picker.py",      # catalogue-shelfmark picker
+    # the list syncs, one at a time, off the UI thread.
     "desktop/lists_sync_runner.py",
     # The website-removal prompt of the list sync.
     "desktop/lists_web_removals_dialog.py",
-    # 2026-09-29: no running QThread is destroyed at exit.
+    # no running QThread is destroyed at exit.
     "desktop/qthread_exit.py",
-    # 2026-10-06: Joins Lab and refinement replays search with their own variant settings.
+    # Joins Lab and refinement replays search with their own variant settings.
     "desktop/variant_run_settings.py",
-    # 2026-10-15: the "Quoting texts..." dialog, kept out of compound_ui.py so
+    # the "Quoting texts..." dialog, kept out of compound_ui.py so
     # that pure-widgets module stays free of network code.
     "desktop/quoting_texts_dialog.py",
-    # 2026-10-17: Qt's own Hebrew strings (Yes / No / OK / Cancel buttons).
+    # Qt's own Hebrew strings (Yes / No / OK / Cancel buttons).
     "desktop/qt_translations.py",
-    # 2026-10-17: export saves that ask when the file is open in Word or Excel.
+    # export saves that ask when the file is open in Word or Excel.
     "desktop/export_save.py",
-    # 2026-11-16: the scholarly transcriptions' index, built and promoted in the background.
+    # the scholarly transcriptions' index, built and promoted in the background.
     "desktop/editions_index.py",
-    # 2026-11-16: a search hit opens on its scholarly transcription, its match marked.
+    # a search hit opens on its scholarly transcription, its match marked.
     "desktop/edition_view.py",
-    # 2026-11-18: the search mode combo's rows and the catalogue text search.
+    # the search mode combo's rows and the catalogue text search.
     "desktop/catalog_search.py",
-    # 2026-11-29: the Search tab's Transcriptions choice, and its "Matched in" filter and the
+    # the Search tab's Transcriptions choice, and its "Matched in" filter and the
     # Printed filter's counts, kept out of genizah_app.py (tests/test_size_ratchet.py).
     "desktop/search_sources.py",
     "desktop/result_filters.py",
@@ -229,31 +229,31 @@ def _has_module_level_genizah_app_import(source: str) -> list[int]:
 
 @pytest.mark.parametrize("rel_path", DESKTOP_MODULES)
 def test_no_module_level_genizah_app_import(rel_path):
-    """GUARD-04 strict: desktop/ module must not import genizah_app at module level.
+    """Strict: desktop/ module must not import genizah_app at module level.
 
     Modules that are pre-registered in DESKTOP_MODULES but not yet created
-    (e.g., desktop/update_ui.py registered in Phase 127 Wave 0 before it is
-    created in Wave 1) are skipped with a descriptive message.  Once the file
+    (e.g., desktop/update_ui.py registered before it is
+    created) are skipped with a descriptive message.  Once the file
     exists, the test automatically becomes enforcing with no code change needed.
     """
     path = REPO_ROOT / rel_path
     if not path.exists():
         pytest.skip(
-            f"{rel_path} not yet created (pre-registered in Phase 127 Wave 0); "
+            f"{rel_path} not yet created (pre-registered); "
             "this test will become enforcing automatically once the file exists."
         )
     source = path.read_text(encoding="utf-8")
     violations = _has_module_level_genizah_app_import(source)
     assert not violations, (
         f"{rel_path} imports genizah_app at module level on lines {violations}. "
-        "GUARD-04 violation: desktop/ modules must be import-cycle-free. "
+        "Violation: desktop/ modules must be import-cycle-free. "
         "Use lazy imports inside method bodies if genizah_app symbols are needed, "
         "or retarget to the shared/ module that owns the symbol."
     )
 
 
 def test_guard_catches_top_level_guarded_import():
-    """Codex HIGH #2: guard catches a top-level try:-guarded back-edge import.
+    """Guard catches a top-level try:-guarded back-edge import.
 
     A module-level try: from genizah_app import X is an import-time
     back-edge and MUST be flagged, even though it is nested inside a try block.
@@ -273,7 +273,7 @@ def test_guard_catches_top_level_guarded_import():
 
 
 def test_guard_ignores_lazy_function_body_import():
-    """Codex HIGH #2: guard does NOT flag a lazy import inside a function body.
+    """Guard does NOT flag a lazy import inside a function body.
 
     Function-body imports are evaluated lazily at call time, not at import
     time. These are intentional patterns (e.g., desktop/join_workbench.py:4135)
@@ -294,7 +294,7 @@ def test_guard_ignores_lazy_function_body_import():
 
 
 # ---------------------------------------------------------------------------
-# Registry completeness (repo-structure Round 1, 2026-09-18)
+# Registry completeness (repo-structure)
 #
 # DESKTOP_MODULES is a hand-maintained list, and a list protects only the modules somebody remembered to
 # add: five desktop/ files (the passage_* trio and widgets/) and 77 shared/ files had no guard

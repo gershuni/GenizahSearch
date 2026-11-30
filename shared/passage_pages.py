@@ -2,7 +2,7 @@
 
 A passage record is one transcribed page; its id is
 `{sys_id}_IE{n}_P{######}_FL{n}` (shared/passage_corpus.py). The composition
-conditions (docs/plans/COMPOSITION_CONDITIONS_PLAN.md) need the reverse
+conditions need the reverse
 direction -- "which records are the pages (sys_id, IE, P), or every page of
 these manuscripts?" -- to build the mask a condition is searched over
 (`shared.passage_search.search_passage(..., record_mask=)`).

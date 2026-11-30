@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The phone layout's hooks stay where its CSS expects them (owner, 2026-10-22).
+"""The phone layout's hooks stay where its CSS expects them.
 
 Below 640px the site is laid out by rules in ``web/static/common.css`` and in
 the /browse page's own style block, keyed to class names the page modules set
@@ -46,7 +46,7 @@ def test_the_header_row_does_not_wrap():
 
 
 def test_sign_in_is_one_named_icon_button_on_a_phone():
-    """One button (owner, 2026-11-05): its dialog has the Register tab."""
+    """One button: its dialog has the Register tab."""
     auth = _read('web/auth_state.py')
     pattern = (r"ui\.button\(tr\('Sign in'\), icon='login'.*?aria-label=\"\{tr\(\"Sign in or register\"\)\}\".*?"
                r"\.classes\('text-sm phone-icon-only'\)")
@@ -59,7 +59,7 @@ def test_sign_in_is_one_named_icon_button_on_a_phone():
 
 def test_the_sidebar_hides_its_labels_only_in_the_icon_rail():
     """Quasar's `q-mini-drawer-hide` is also hidden in the phone's overlay drawer, so the
-    labels vanished there (2026-11-05); the sidebar uses its own class, and the overlay
+    labels vanished there; the sidebar uses its own class, and the overlay
     drawer has no rail button."""
     main = _read('web/main.py')
     css = _read('web/static/common.css')
@@ -76,9 +76,9 @@ def test_the_search_form_folds_once_the_search_is_marked_running():
 
     Before `search_state.is_running = True`, a double-click or a repeated Enter
     suspended two calls at the same await with the guard still open, and both
-    searches ran over one result state (Codex on #434). Awaited, the fold first
+    searches ran over one result state. Awaited, the fold first
     waited for the page to connect: a search opened from its address started
-    only once the browser had loaded the page (ux_timing, 2026-10-28).
+    only once the browser had loaded the page (ux_timing).
     """
     search = _read('web/pages/search.py')
     body = search[search.index('    async def execute_search('):]
@@ -127,12 +127,12 @@ def test_the_viewer_handles_touch_pinch_and_drag():
     assert "{ passive: false }" in js, 'touch listeners must be able to preventDefault'
     assert 'this.state.scale > 1.01' in js, 'one finger must leave an unzoomed image to the page'
     # init() runs more than once per image: the handlers are bound once and
-    # moved off the previous element, never stacked (Codex on #434).
+    # moved off the previous element, never stacked.
     assert 'if (!this._touch) {' in js
     assert "this.el.addEventListener('touchstart', this._touch.start, { passive: false })" in js
     assert "this._touchEl.removeEventListener('touchstart', this._touch.start)" in js
     assert "addEventListener('touchstart', this.onTouchStart.bind(this)" not in js, 'a fresh bind per init stacks handlers'
-    # A pinch that drops to one finger hands over to a pan (Codex on #434).
+    # A pinch that drops to one finger hands over to a pan.
     end = js[js.index('onTouchEnd: function'):js.index('applyTransform: function')]
     assert 'e.touches.length === 1 && this.state.scale > 1.01' in end
     assert 'this.state.isDragging = true' in end
@@ -140,8 +140,8 @@ def test_the_viewer_handles_touch_pinch_and_drag():
 
 def test_the_filter_badge_counts_every_pre_search_filter_the_predicate_knows():
     """`_active_filter_count` (the badge) must name every filter `has_active_filters`
-    names, or a search can be filtered with a grey, badge-less button (Codex on
-    #434: measured materials were in the chips and not in the count)."""
+    names, or a search can be filtered with a grey, badge-less button (
+    measured materials were in the chips and not in the count)."""
     panel = _read('web/components/filter_panel.py')
     predicate = panel[panel.index('def has_active_filters('):panel.index('def persist_value(')]
     search = _read('web/pages/search.py')
@@ -158,8 +158,8 @@ def test_the_filter_badge_counts_every_pre_search_filter_the_predicate_knows():
 
 def test_every_fold_closes_the_filters_panel_and_the_panel_can_close_itself():
     """The "Search only in..." expansion is a sibling of the form with a hidden
-    header, so a fold that leaves it open leaves it with no close control
-    (Codex on #434). The server-side folds close it; the panel has its own
+    header, so a fold that leaves it open leaves it with no close control.
+    The server-side folds close it; the panel has its own
     close button for the fold the browser performs on scroll."""
     search = _read('web/pages/search.py')
     start = search.index('def _close_filters_panel(')
@@ -185,7 +185,7 @@ def test_the_search_toolbar_density_is_remembered_and_toggled_live():
 def test_joins_lab_stacks_its_anchor_pane_under_1024px():
     """The anchor pane is a 380px sticky column by inline style, so only an
     !important rule reaches it; under 1024px the stylesheet stacks it above
-    the work column (owner's screenshots, 2026-10-22: at 390px the builder
+    the work column (at 390px the builder
     had 10px and its controls lay across the pane). The Compare window's two
     panes stack on a phone the same way."""
     src = _read('web/pages/joins_lab.py')
@@ -202,7 +202,7 @@ def test_joins_lab_stacks_its_anchor_pane_under_1024px():
     assert '.joins-lab-anchor .anchor-transcription-panel { max-height: 45vh;' in rules
     assert '.anchor-controls-bar .zoom-level-label { display: none !important; }' in rules
     # The bar wraps when it must: at 320px its groups do not fit one row, and
-    # a no-wrap bar had its trailing buttons clipped (Codex on #439).
+    # a no-wrap bar had its trailing buttons clipped.
     bar = rules[rules.index('.anchor-controls-bar {'):]
     bar = bar[:bar.index('}')]
     assert 'nowrap' not in bar, bar
@@ -304,7 +304,7 @@ def test_browse_rules_name_every_class_the_page_sets_and_reach_the_inline_image_
     # The transcription pane is un-scrolled the way the print rules do it.
     assert 'contain: none !important;' in rules
     # From 1024px the green card is one line only when it fits: beside the
-    # 280px drawer a 1024px screen leaves 744px (Codex on #434), so the row
+    # 280px drawer a 1024px screen leaves 744px, so the row
     # may wrap and the title's box has a zero basis with a floor.
     laptop = page_css[page_css.index('@media (min-width: 1024px) {'):]
     laptop = laptop[:laptop.index('\n    }')]
@@ -326,7 +326,7 @@ def _media_block(css: str, prefix: str) -> str:
 def test_compare_shows_the_two_images_alone_on_a_phone():
     """Stacked, each Compare pane was a head, a 40vh image and the whole
     transcription, so the candidate's image sat several screens below the
-    anchor's (owner, 2026-10-23). Below 641px, and on a phone on its side, the
+    anchor's. Below 641px, and on a phone on its side, the
     panes show the two images alone with each head one row, until the header's
     "Show text" button toggles compare-text-shown on the panes row."""
     src = _read('web/components/compare_modal.py')
@@ -360,8 +360,8 @@ def test_compare_shows_the_two_images_alone_on_a_phone():
     assert ('max-height: calc(100vh - 200px) !important; '
             'max-height: calc(100dvh - 200px) !important;') in landscape
     # A 640x360 or 568x320 phone on its side matches the phone block too, which
-    # stacks the panes; this block puts them back beside each other (Codex on
-    # #444), and must come after the phone rule to win at equal specificity.
+    # stacks the panes; this block puts them back beside each other,
+    # and must come after the phone rule to win at equal specificity.
     assert '.compare-panes > .nicegui-column { flex: 1 1 0% !important; min-width: 0; }' in landscape
     assert css.index('.compare-panes > .nicegui-column { flex: 1 1 100% !important;') < css.index(
         '.compare-panes > .nicegui-column { flex: 1 1 0% !important;')
@@ -437,13 +437,13 @@ def _top_level(css: str) -> str:
 
 
 def test_the_header_search_box_narrows_then_folds_behind_a_button():
-    """The header's go-to box (2026-11-04): a field in the bar, or a search button that opens
+    """The header's go-to box: a field in the bar, or a search button that opens
     the field across the bar. It gave way at a fixed 1023px, and on a phone always, with room to
-    spare (owner, 2026-11-11); now the search group takes the bar's free space as a size
+    spare; now the search group takes the bar's free space as a size
     container, and the field shows while that is at least 150px, narrowing with it; with less,
     the button. The logo text gives its room to the box below 826px. Open, the GROUP covers the
     bar and the field fills it: a placed field would open inside the narrow group in browsers that
-    gave size containers layout containment (Codex, round 3). Measured, signed out, Hebrew and
+    gave size containers layout containment. Measured, signed out, Hebrew and
     English, 320-1920px: the field from 440px, at today's widths from 1024px, the button below
     440px; open, the field covers the whole bar; "/" opens or focuses it."""
     main = _read('web/main.py')
@@ -475,9 +475,9 @@ def test_the_header_search_box_narrows_then_folds_behind_a_button():
     assert '.app-header .header-search-toggle { min-width: 36px !important; padding: 4px !important; }' in _phone_rules(css)
     assert '.app-header > .header-search { min-width: 36px; }' in _phone_rules(css)
     assert '.app-header > .header-search.has-shelf { min-width: 76px; }' in _phone_rules(css)  # and the shelf button
-    # no server status dot on a phone (owner, 2026-11-23)
+    # no server status dot on a phone
     assert '.app-header .status-indicator { display: none !important; }' in _phone_rules(css)
-    # the theme button while the bar has room: hidden only under 370px (owner, 2026-11-23: missing at half width)
+    # the theme button while the bar has room: hidden only under 370px (missing at half width)
     assert '.theme-btn-header { display: none !important; }' not in _phone_rules(css)
     assert '.theme-btn-header { display: none !important; }' in _media_rules(css, '(max-width: 369.98px)')
     assert '.app-header > .nicegui-row:not(.header-search) { min-width: 0; }' in _phone_rules(css)
@@ -487,9 +487,9 @@ def test_the_header_search_box_narrows_then_folds_behind_a_button():
     # The Sign in label goes on a phone, its icon above: exact complements, no 640.5px gap.
     assert '.phone-icon-only .q-btn__content > .q-icon { display: none; }' in _media_rules(
         css, 'not all and (max-width: 640px)')
-    # 150px for the field; beside the shelf button, which left the field (owner, 2026-11-23), 50px more: its
-    # 34px and the row's 16px gap (Codex #107: 40px let the row overflow its group by 10px). Without the
-    # shelf tree there is no button and no room kept for it (Codex #107).
+    # 150px for the field; beside the shelf button, which left the field, 50px more: its
+    # 34px and the row's 16px gap (40px let the row overflow its group by 10px). Without the
+    # shelf tree there is no button and no room kept for it.
     alone = _media_rules(css, 'header-search (min-width: 150px)', at='@container')
     for rule in ('.header-search:not(.has-shelf) .header-search-toggle { display: none !important; }',
                  '.header-search:not(.has-shelf) .header-search-field { display: flex !important; }',
@@ -507,7 +507,7 @@ def test_the_header_search_box_narrows_then_folds_behind_a_button():
 
 
 def test_the_header_is_one_row_above_640px():
-    """Owner's screenshot, 2026-11-11: from 641px until the groups fit (about 700px; a browser
+    """From 641px until the groups fit (about 700px; a browser
     at 200% on a 1360px window is 680px wide) the three header groups were wrap rows, each
     wrapped inside itself, and the second lines hung over the page under the 64px bar.
 
@@ -516,8 +516,8 @@ def test_the_header_is_one_row_above_640px():
     its text onto a second line that its 28px cap -- the text's own height -- hides. The clip is
     the link's own: an element's overflow never cuts its own focus ring, and nothing around the
     link clips (a `display: contents` logo had no box to draw one). The block is the phone
-    block's exact complement, so no fractional width under zoom falls between them (Codex,
-    round 1). Measured after the change, 320-1920px wide and 350-1000px high, Hebrew and
+    block's exact complement, so no fractional width under zoom falls between them.
+    Measured after the change, 320-1920px wide and 350-1000px high, Hebrew and
     English: one row, nothing outside the bar, spacing unchanged where the text shows."""
     main = _read('web/main.py')
     for cls in ("with ui.row().classes('items-center gap-4 header-left') as section:",
@@ -531,7 +531,7 @@ def test_the_header_is_one_row_above_640px():
         assert cls in main, cls
     css = _read('web/static/common.css')
     assert '.header-logo-text {\n    flex-shrink: 0 !important;\n    white-space: nowrap !important;\n}' in css
-    # No header rule in the old 641px blocks, which miss fractional widths (Codex, round 2).
+    # No header rule in the old 641px blocks, which miss fractional widths.
     assert '.app-header' not in _media_rules(css, '(min-width: 641px)')
     rules = _media_rules(css, 'not all and (max-width: 640px)')
     assert '.app-header > .header-right { flex: none; flex-wrap: nowrap !important; }' in rules
@@ -550,15 +550,15 @@ def test_the_header_is_one_row_above_640px():
 
 def test_the_search_box_fits_the_card_on_a_phone():
     """The query column's 320px minimum (``min-w-80``) was wider than the card's
-    inside on a phone, so the box and the Hebrew keys under it ran off the card
-    (2026-11-15); below 640px it takes its own line at the card's width."""
+    inside on a phone, so the box and the Hebrew keys under it ran off the card;
+    below 640px it takes its own line at the card's width."""
     assert "ui.column().classes('flex-grow min-w-80 gap-1') as query_column" in _read('web/pages/search.py')
     rules = _phone_rules(_read('web/static/common.css'))
     assert '.search-main-row > .min-w-80 { min-width: 0 !important; flex-basis: 100%; }' in rules
 
 
 def test_the_result_filters_are_never_off_screen_and_start_their_own_line_on_a_phone():
-    """Owner, 2026-11-16: a reader must see that the list is filtered. Under 1024px the count,
+    """A reader must see that the list is filtered. Under 1024px the count,
     Reset filters and the chips wrap rather than scroll sideways; on a phone the chips start a
     line of their own (the break shows there only); a hidden chip takes no space anywhere."""
     css = _read('web/static/common.css')
@@ -583,11 +583,11 @@ def test_the_result_filters_are_never_off_screen_and_start_their_own_line_on_a_p
 def test_a_selection_does_not_crowd_the_count_on_a_phone():
     """Selecting results shows "N selected" and the two bulk actions; on a phone the bulk
     actions join the export icons in the corner, so the count leaves them room, and
-    "N selected" starts the chips' line instead of following the count (Codex on #26)."""
+    "N selected" starts the chips' line instead of following the count."""
     css = _read('web/static/common.css')
     phone = _media_rules(css, '(max-width: 640px)')
     # The corner holds the density toggle, Filter Results and Export (one button wider since
-    # 2026-11-18, when Filter Results left the menu), and the two bulk actions while selected.
+    # when Filter Results left the menu), and the two bulk actions while selected.
     assert '.results-count { max-width: calc(100% - 182px); }' in phone
     assert '.results-header.has-selection .results-count { max-width: calc(100% - 246px); }' in phone
     search = _read('web/pages/search.py')
@@ -599,7 +599,7 @@ def test_a_selection_does_not_crowd_the_count_on_a_phone():
 
 
 def test_the_filter_chips_are_compact_with_room_before_the_label():
-    """Owner, 2026-11-16: compact chips, the label not crowding the edge it starts from. Logical
+    """Compact chips, the label not crowding the edge it starts from. Logical
     sides, so the room is on the right in Hebrew and on the left in English; the rule is more
     specific than the narrow-screen 34px button height."""
     css = _read('web/static/common.css')
@@ -617,7 +617,7 @@ def test_the_filter_chips_are_compact_with_room_before_the_label():
 
 
 def test_on_off_buttons_follow_the_theme_when_off():
-    """Owner, 2026-11-18: Advanced Options, Search only in..., the row-density toggle and the
+    """Advanced Options, Search only in..., the row-density toggle and the
     criteria sections were Quasar's fixed grey while off, which reads as disabled on the dark
     theme (the filter chips had the same fix). Off carries no Quasar colour and takes the theme's
     secondary text colour; on is the primary colour."""
@@ -643,7 +643,7 @@ def test_on_off_buttons_follow_the_theme_when_off():
 
 
 def test_the_sidebar_pushes_from_900px_and_its_overlay_keeps_the_menu_button_in_sight():
-    """Owner, 2026-11-23: at two thirds of the screen (~1009px at 125%) the sidebar covered the text it could
+    """At two thirds of the screen (~1009px at 125%) the sidebar covered the text it could
     push aside; at half the screen its overlay covered even the button that opens and closes it."""
     main = _read('web/main.py')
     assert ".props('width=256 mini-width=64 breakpoint=899')" in main

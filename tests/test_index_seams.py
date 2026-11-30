@@ -1,4 +1,4 @@
-"""Seam documents (docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md §6.1): runs, part bridges,
+"""Seam documents: runs, part bridges,
 the K-word windows and their provenance.
 
 The claim the seams rest on: for a crossing match whose side is at most K words, the

@@ -196,7 +196,7 @@ def create_comment_dialog(
 
             with ui.row().classes('w-full gap-2'):
                 ui.button(tr('Add shelfmark reference'), icon='link', on_click=show_shelfmark_picker).props('flat dense size=sm')
-                # Pick from the shelf (shelf tree picker plan §3.5, PR 7): the same insertion as the
+                # Pick from the shelf: the same insertion as the
                 # Recent Activity and My Lists paths; absent when the shelf tree is not served.
                 shelf_pick_button(
                     lambda sel: insert_shelfmark_mention(comment_text, sel['shelfmark'], sel['sys_id']),

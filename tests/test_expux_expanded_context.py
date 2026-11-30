@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 105 EXPUX-04: full matched-passage context (capped + highlighted) in
+"""Full matched-passage context (capped + highlighted) in
 DOCX / TXT exports, with safe fallback to the ±60-char snippet.
 
 Covers the pure helper ``shared_export_utils.build_expanded_context`` plus the

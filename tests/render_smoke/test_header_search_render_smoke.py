@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: the go-to box in the site header (2026-11-04).
+"""Render-smoke: the go-to box in the site header.
 
 ``web/main.py::create_layout`` puts a box in the header on every page,
-``/`` and ``/search`` included (owner, 2026-11-04: it is how a reader jumps to
+``/`` and ``/search`` included (it is how a reader jumps to
 a manuscript from anywhere). Enter in it navigates to
 ``web/home_query.py::home_query_target``'s URL -- the homepage box's routing --
 so a shelfmark opens Browse and words, including Hebrew typed on the English
@@ -59,7 +59,7 @@ def test_enter_in_the_header_box_goes_where_the_input_belongs():
 def test_the_header_has_no_vertical_padding():
     """The 64px row fills the 64px header only with no padding above it: with the
     header's own 16px (``q-py-none`` lost to it) the row sat 16px low and the 40px
-    box hung over the page under the header (owner's screenshot, 2026-11-05)."""
+    box hung over the page under the header."""
     from tests.render_smoke.test_home_teaser_render_smoke import _all_elements
 
     async def driver(user):
@@ -85,7 +85,7 @@ def test_the_header_box_speaks_hebrew():
 
 
 def test_the_homepage_has_both_boxes():
-    """The hero box and the header box, each routing the same way (owner: the
+    """The hero box and the header box, each routing the same way (the
     header box stays on every page)."""
     async def driver(user):
         await user.open('/')
@@ -113,7 +113,7 @@ class _Catalogue:
 
 
 def test_a_shelfmark_only_the_catalogue_knows_opens_browse(monkeypatch):
-    """Codex on #476: ``Mingana 9`` is a libraries.csv shelfmark the rules call
+    """``Mingana 9`` is a libraries.csv shelfmark the rules call
     text; the box asks the catalogue before it searches, and asks nothing of
     words or Hebrew."""
     from web.state import state
@@ -156,7 +156,7 @@ def test_the_homepage_box_asks_the_catalogue_too(monkeypatch):
 
 
 def test_the_header_has_the_shelf_picker_beside_the_box(monkeypatch):
-    """Pick from the shelf beside the header's box (owner, 2026-11-21): the pick opens in Browse at
+    """Pick from the shelf beside the header's box: the pick opens in Browse at
     its place, as the home page's does; absent while the tree is not served."""
     from tests.render_smoke import test_shelf_pick_hosts_render_smoke as hosts
     from web.components import shelf_pick
@@ -168,7 +168,7 @@ def test_the_header_has_the_shelf_picker_beside_the_box(monkeypatch):
         await user.open('/about')
         [button] = hosts._by_testid(user, 'header-shelf-pick')
         assert button.props.get('aria-label') == 'Pick from the shelf'
-        # beside the field, not in it: a phone shows it beside the search button (owner, 2026-11-23)
+        # beside the field, not in it: a phone shows it beside the search button
         ancestors = [a.classes for a in button.ancestors()]
         assert not any('header-search-field' in c for c in ancestors)
         assert any('header-search' in c and 'has-shelf' in c for c in ancestors)  # its room kept (common.css)
@@ -193,7 +193,7 @@ def test_the_header_has_no_shelf_picker_without_the_tree(monkeypatch):
     async def driver(user):
         await user.open('/about')
         assert hosts._by_testid(user, 'header-shelf-pick') == []
-        # and no room kept for it beside the field (Codex #107)
+        # and no room kept for it beside the field
         groups = [e for e in user._client.elements.values() if 'header-search' in e.classes]
         assert groups and not any('has-shelf' in g.classes for g in groups)
 

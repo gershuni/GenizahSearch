@@ -1,6 +1,6 @@
 """Guard: no pytest process and no source run of the desktop reaches production PostHog.
 
-Found 2026-11-03: ~750 of a month's `nli_breaker_opened` events carried test
+About 750 of a month's `nli_breaker_opened` events carried test
 `triggering_path` values because the breaker tests ran on a machine whose .env
 holds the real POSTHOG_API_KEY. tests/conftest.py now blanks the key for the
 whole process; desktop/telemetry.py blocks delivery in a non-frozen run unless
@@ -78,7 +78,7 @@ def test_desktop_frozen_unchanged(monkeypatch, posts):
 
 
 def test_unconsented_source_launch_is_blocked(monkeypatch, posts, crash_telemetry_state):
-    """Codex P1: first run / opted out never reaches _wire_transport_config."""
+    """First run / opted out never reaches _wire_transport_config."""
     import desktop.telemetry as tel
     monkeypatch.setenv('POSTHOG_API_KEY', 'phc_devkey')
     monkeypatch.setattr(sys, 'frozen', False, raising=False)
@@ -100,7 +100,7 @@ def _run_module():
 
 
 def test_selftest_entry_point_fails_when_blocked():
-    """Codex P2: a blocked source-run self-test must not report success."""
+    """A blocked source-run self-test must not report success."""
     r = _run_module()
     assert r.returncode == 1
     assert 'GENIZAH_TELEMETRY_FORCE' in r.stderr

@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VIS-01 two-axis public/private visibility derivation (Phase 136, plan
-136-08, owner decision D-22, "Public/private projection (VIS-01)").
+"""Two-axis public/private visibility derivation.
 
 **Why two axes, not one.** The shipped schema *requires*
 `discovery_claim.source_corpus` to equal the identified work's
@@ -8,7 +7,7 @@
 by `check_source_corpus_consistency` in the sidecar-verify script kept in the
 private repository,
 SS319-332). That equality constraint means `works.source_corpus` is the ONLY
-corpus signal the shipped tables carry today -- and D-22 measured it
+corpus signal the shipped tables carry today -- and a measurement showed it
 insufficient as a general-purpose "is this safe to publish" proxy: the
 one id prefix maps to **656 non-public-identity works AND 235
 open (Sefaria) ones** in the live asset, so a corpus-keyed shortcut mislabels
@@ -41,14 +40,14 @@ closed `{public, private}` enum defined by
     assertion_visibility TEXT NOT NULL CHECK (assertion_visibility IN ('public','private')),
     identity_visibility  TEXT NOT NULL CHECK (identity_visibility  IN ('public','private')),
 
-**Reconciling the launch-scope statement.** VIS-01's own prose describes a
+**Reconciling the launch-scope statement.** The original launch-scope prose describes a
 corpus/family shortcut ("launch scope: Sefaria-direct matches [union] all
-MS-relationship/propagated claims") that is EXACTLY the proxy D-22 proves
-insufficient. `reconcile_launch_scope` computes both the VIS-01 shortcut's
+MS-relationship/propagated claims") that is EXACTLY the proxy the two-axis rule proves
+insufficient. `reconcile_launch_scope` computes both the launch-scope shortcut's
 count and the two-axis conjunction's count over the same row set and reports
 the symmetric difference broken down by (source_corpus, evidence_source) --
 it never resolves a disagreement in code. A real number belongs in front of
-plan 136-13's gate battery and the owner, not a silent narrowing or
+the gate battery and a reviewer, not a silent narrowing or
 widening of the public asset.
 
 Deliberately stdlib-only (no web-framework import), mirroring
@@ -111,11 +110,11 @@ def _corpus_code_to_visibility(raw_corpus: Any) -> str:
 
 
 def assertion_visibility(evidence_row: Optional[Mapping[str, Any]]) -> str:
-    """D-22's FIRST axis: the visibility of the DISPLAYED ASSERTION -- derived
+    """The FIRST axis: the visibility of the DISPLAYED ASSERTION -- derived
     from the raw origin of the SPECIFIC evidence occurrence, never from the
     identified work's corpus (`identity_visibility` below is the other,
     independent axis; `works.source_corpus` is proven an insufficient proxy
-    for THIS axis by D-22's own 656/235 measurement).
+    for THIS axis by the 656/235 measurement).
 
     `evidence_row` is expected to be a BUILD-TIME (pre-asset) row carrying
     the evidence occurrence's own raw corpus-origin value under the key
@@ -124,7 +123,7 @@ def assertion_visibility(evidence_row: Optional[Mapping[str, Any]]) -> str:
     discarded -- the shipped `discovery_evidence` table itself never stores
     a general assertion-origin column (the schema amendment's own text:
     "`discovery_evidence` carries only a family code ... `works.source_corpus`
-    IS exactly the proxy D-22 says is insufficient"). Once the PRIVATE asset
+    IS exactly the proxy it says is insufficient"). Once the PRIVATE asset
     is built, the build process writes the DERIVED `public`/`private` value
     onto `discovery_evidence.assertion_visibility` directly -- a later reader
     (e.g. the public-projection build script, kept in the private repository) reads that STORED column
@@ -141,10 +140,10 @@ def assertion_visibility(evidence_row: Optional[Mapping[str, Any]]) -> str:
 
 
 def identity_visibility(work_row: Optional[Mapping[str, Any]]) -> str:
-    """D-22's SECOND axis: the visibility of the DISPLAYED WORK's own
+    """The SECOND axis: the visibility of the DISPLAYED WORK's own
     identity -- derived from the work's `source_corpus` (the existing
     `works.source_corpus` column, SS1.1). This is the SAME
-    proxy D-22 proves insufficient for the assertion axis above, but it is
+    proxy shown to be insufficient for the assertion axis above, but it is
     exactly right for THIS axis: it answers "does this work's own neutral
     title/identity originate in an open or a non-public corpus", which is
     precisely what `works.source_corpus` records.
@@ -159,7 +158,7 @@ def identity_visibility(work_row: Optional[Mapping[str, Any]]) -> str:
 
 
 def is_public(assertion_vis: Optional[str], identity_vis: Optional[str]) -> bool:
-    """The ONE public-eligibility rule (D-22): the conjunction of BOTH axes.
+    """The ONE public-eligibility rule: the conjunction of BOTH axes.
 
     A row is public if and only if BOTH `assertion_vis` and `identity_vis`
     are EXACTLY the string `'public'`. Any other value on either axis
@@ -178,19 +177,19 @@ def is_public(assertion_vis: Optional[str], identity_vis: Optional[str]) -> bool
 
 
 # ---------------------------------------------------------------------------
-# Launch-scope reconciliation (VIS-01's own prose vs. the D-22 conjunction).
+# Launch-scope reconciliation (the launch-scope prose vs. the two-axis conjunction).
 # ---------------------------------------------------------------------------
 
 
 def _vis01_launch_scope_predicate(row: Mapping[str, Any]) -> bool:
-    """VIS-01's OWN launch-scope shortcut, reproduced LITERALLY as a
+    """The original launch-scope shortcut, reproduced LITERALLY as a
     predicate for reconciliation purposes ONLY -- this is NOT an eligibility
     rule (`is_public` is the only one), it is the legacy corpus/family
-    shortcut D-22 measures as insufficient, kept here so
+    shortcut measured as insufficient, kept here so
     `reconcile_launch_scope` can compare against it honestly rather than
     against a paraphrase.
 
-    VIS-01's requirement text: "launch scope: Sefaria-direct matches union
+    The requirement text: "launch scope: Sefaria-direct matches union
     all MS-relationship/propagated claims" -- i.e. a row counts under this
     shortcut when EITHER (a) it is a `track1_direct` row whose
     `source_corpus` is `sefaria`, OR (b) it is ANY `propagated` row,
@@ -210,12 +209,12 @@ def _vis01_launch_scope_predicate(row: Mapping[str, Any]) -> bool:
 
 
 def reconcile_launch_scope(rows: Iterable[Mapping[str, Any]]) -> Dict[str, Any]:
-    """Reconcile VIS-01's launch-scope shortcut against the D-22 two-axis
+    """Reconcile the launch-scope shortcut against the two-axis
     conjunction over the SAME row set, WITHOUT resolving any disagreement.
 
     Each `row` must carry:
     - `evidence_source` (`track1_direct` | `propagated`) and `source_corpus`
-      (the claim's/work's corpus code) -- consumed by the VIS-01
+      (the claim's/work's corpus code) -- consumed by the launch-scope
       shortcut predicate.
     - `assertion_source_corpus` -- the raw build-time evidence-occurrence
       origin consumed by `assertion_visibility`.
@@ -229,17 +228,17 @@ def reconcile_launch_scope(rows: Iterable[Mapping[str, Any]]) -> Dict[str, Any]:
 
     Returns a dict with:
     - `total_rows`
-    - `vis01_launch_scope_count` -- how many rows VIS-01's shortcut would
+    - `vis01_launch_scope_count` -- how many rows the launch-scope shortcut would
       include
-    - `conjunction_count` -- how many rows the D-22 conjunction includes
+    - `conjunction_count` -- how many rows the two-axis conjunction includes
     - `symmetric_difference_count` -- how many rows the two rules disagree on
     - `symmetric_difference_by_corpus_family` -- a
       `{(source_corpus, evidence_source): count}` breakdown of exactly the
-      disagreeing rows, per D-22's own "corpus x family" reference framing
+      disagreeing rows, per the "corpus x family" reference framing
 
     This function NEVER resolves a disagreement (it does not drop, keep, or
-    relabel a single row) -- it only counts and reports, so plan 136-13's
-    gate battery can put a real, measured number in front of the owner
+    relabel a single row) -- it only counts and reports, so the
+    gate battery can put a real, measured number in front of a reviewer
     instead of a projection silently narrowing or widening the public asset.
     """
     total_rows = 0

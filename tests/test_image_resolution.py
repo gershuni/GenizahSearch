@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Phase 117 Plan 03 — Tests for web/components/image_resolution.py.
+Tests for web/components/image_resolution.py.
 
 Covers:
 - resolve_image_url: all 5 providers, synthetic-sys_id guard, no-direct-NLI-IIIF,
@@ -47,11 +47,11 @@ def test_resolve_image_url_nli_returns_proxy_url():
 
 
 def test_resolve_image_url_nli_no_direct_iiif():
-    """NLI branch NEVER produces a URL containing iiif.nli.org.il (ANC-02 / HIGH-2)."""
+    """NLI branch NEVER produces a URL containing iiif.nli.org.il."""
     for p in range(1, 5):
         result = _nli_result(p_num=p)
         assert 'iiif.nli.org.il' not in result['img_url'], (
-            f"ANC-02 violated at p_num={p}: img_url={result['img_url']!r}"
+            f"Direct NLI IIIF URL at p_num={p}: img_url={result['img_url']!r}"
         )
 
 
@@ -186,10 +186,10 @@ def test_resolve_image_url_synthetic_with_cambridge_images():
     assert 'iiif.nli.org.il' not in result['img_url']
 
 
-# ─── Oxford direct-Bodleian exception (MEDIUM-5) ──────────────────────────────
+# ─── Oxford direct-Bodleian exception ──────────────────────────────
 
 def test_resolve_image_url_oxford_bodleian_derivable():
-    """Oxford with a Bodleian-derivable shelfmark → direct Bodleian URL (MEDIUM-5 exception)."""
+    """Oxford with a Bodleian-derivable shelfmark → direct Bodleian URL (exception)."""
     result = resolve_image_url(
         sys_id=REAL_SYS_ID,
         p_num=1,
@@ -235,7 +235,7 @@ def test_resolve_image_url_oxford_no_bodleian_shelfmark():
 # ─── No direct NLI IIIF across all branches ───────────────────────────────────
 
 def test_resolve_image_url_no_direct_nli_iiif_across_providers():
-    """ANC-02 / HIGH-2: no iiif.nli.org.il URL in any provider branch output."""
+    """No iiif.nli.org.il URL in any provider branch output."""
     cam_images = [{'url': 'cam-1'}]
     manch_images = [{'url': 'manch-1'}]
     jts_images = [{'url': 'jts-1'}]
@@ -256,7 +256,7 @@ def test_resolve_image_url_no_direct_nli_iiif_across_providers():
     for kwargs in cases:
         result = resolve_image_url(**kwargs)
         assert 'iiif.nli.org.il' not in result['img_url'], (
-            f"ANC-02 violated for active_source={kwargs.get('active_source')!r}: "
+            f"Direct NLI IIIF URL for active_source={kwargs.get('active_source')!r}: "
             f"img_url={result['img_url']!r}"
         )
 
@@ -334,13 +334,13 @@ def test_resolve_external_images_enrich_raises_degrades_to_empty():
     assert result['cambridge_alignment'] is None
 
 
-# ─── SEED-010: source-first resolution, breaker-aware, thumbnail surface, width ──
+# ─── Source-first resolution, breaker-aware, thumbnail surface, width ──
 
 _CAM_IMAGES = [{'url': 'https://cudl.lib.cam.ac.uk/iiif/1/canvas/1'}]
 
 
 class TestSeed010SourceFirst:
-    """SEED-010: active_source is decided BEFORE the URL is built (fixes the Oxford
+    """active_source is decided BEFORE the URL is built (fixes the Oxford
     ordering bug), Cambridge default is breaker-aware + thumbnail-aware, and the
     width param is appended to /api/* proxy URLs only."""
 
@@ -380,7 +380,7 @@ class TestSeed010SourceFirst:
         assert result['img_url'].startswith('/api/nli_image_by_sysid')
 
     def test_cambridge_misaligned_defaults_to_cudl_when_breaker_open(self):
-        """SEED-010: misaligned/no verdict BUT NLI down → default to CUDL anyway."""
+        """Misaligned/no verdict BUT NLI down → default to CUDL anyway."""
         result = resolve_image_url(
             sys_id=REAL_SYS_ID, p_num=1, is_oxford=False, shelfmark='T-S 12.1',
             cambridge_images=_CAM_IMAGES, external_provider='',
@@ -447,5 +447,5 @@ def test_penn_uses_the_current_scan_id_to_select_the_side():
         assert by_place['img_url'] == '/api/katz_image/990001664240205171?page=0&fl=262908051'
     chosen = resolve_image_url(**args, fl_id='262908052', active_source='nli', source_user_override=True)
     assert chosen['has_katz_image'] and chosen['active_source'] == 'nli'
-    # NLI's image of the same side, by its place (a cached scan id may be stale; Codex on #169)
+    # NLI's image of the same side, by its place (a cached scan id may be stale)
     assert chosen['img_url'] == '/api/nli_image_by_sysid/990001664240205171?page=1&_cb=1'

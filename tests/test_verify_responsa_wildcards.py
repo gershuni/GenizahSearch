@@ -1,9 +1,9 @@
-"""The Responsa ground-truth gate (scripts/verify_responsa_wildcards.py; plan §8 gate 1) run on a
+"""The Responsa ground-truth gate (scripts/verify_responsa_wildcards.py) run on a
 small corpus built by the real Indexer, as format 2 (seams) and as format 1, so its logic --
 the oracle's reading of the contract, its seam-aware crossing witnesses, the documented
 differences it lists by count -- is proven here, and the real-data run is the local session's.
 
-Each corpus page is written for a query of the Phase 1 and Phase 3 sets (the comments say
+Each corpus page is written for a query of the two query sets (the comments say
 which). The gate must pass on both formats, fail under each named mutation that touches what the
 corpus holds, and fail -- never skip -- when the index or the corpus file is missing.
 """
@@ -25,7 +25,7 @@ def sid(n):
 
 MANUSCRIPTS = {
     201: ["פתיחה מאמתי", "קורין סוף"],                  # מאמ* קור*: across the break
-    202: ["אמר כהנים גדולים עמדו"],                    # the Phase 1 pair and every star query, inside
+    202: ["אמר כהנים גדולים עמדו"],                    # the pair and every star query, inside
     203: ["כהנים גדול."],                              # כהנים גדול
     204: ["ספר תורה"],                                 # ספר
     205: ["כהנים גדולים בשורה\nעוד"],                  # |כהנים גדולים
@@ -93,7 +93,7 @@ def test_the_gate_compares_the_crossings_and_lists_the_known_kinds(indexes, tmp_
             'a crossing finite words did not reach (a whole-manuscript document gives its first match only)': 1}
     assert v['star-several']['crossing_matched'] == 4          # 206, 207, 209's and 214's p2 | p3
     # כהנ* [1] גדול*: 214's p1 runs over p2 into p3 (more than two pages, listed) and its
-    # p2's own crossing into p3 is still found (Codex review of PR #443); 207 and 209 too.
+    # p2's own crossing into p3 is still found; 207 and 209 too.
     assert v['star-gap']['crossing_matched'] == 3
     assert v['star-gap']['expected'] == {'a match over more than two pages (the oracle reads pairs)': 1}
     # Leading stars: 202, 205, 209's p1, 210 and 213 inside a page; 207, 209's and 214's

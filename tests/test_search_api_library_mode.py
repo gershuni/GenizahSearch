@@ -1,18 +1,18 @@
 # -*- coding: utf-8 -*-
-"""Phase 132 Plan 01+02 — regression guard for library_filter_mode (DMF-11).
+"""Regression guard for library_filter_mode.
 
 Tests cover BOTH /api/search AND /api/parallels since both share FiltersModel.
-All tests are GREEN (Plan 02 has shipped):
+The feature consists of:
   - FiltersModel.library_filter_mode field (Optional[Literal['include','exclude']])
   - resolve_library_complement_sys_ids helper in shared/fjms_service.py
   - _intersect_library_filter exclude branch in web/search_api.py
 
-DMF-11 requirements covered:
-  DMF-11-1: include mode (default) = today's behavior unchanged; omit == include
-  DMF-11-2: exclude + codes → complement; include vs exclude → disjoint sets;
-            parallels honors mode
-  DMF-11-3: invalid mode → 400 invalid_request; mode without library → noop
-  DMF-11:   resolve_library_complement_sys_ids helper correctness
+Behaviors covered:
+  - include mode (default) = today's behavior unchanged; omit == include
+  - exclude + codes → complement; include vs exclude → disjoint sets;
+    parallels honors mode
+  - invalid mode → 400 invalid_request; mode without library → noop
+  - resolve_library_complement_sys_ids helper correctness
 """
 
 from __future__ import annotations
@@ -142,11 +142,11 @@ def _post_parallels(client, **body):
 
 
 # ---------------------------------------------------------------------------
-# Task 1 Tests — endpoint-level dual-mode tests
+# Endpoint-level dual-mode tests
 # ---------------------------------------------------------------------------
 
 def test_include_mode_is_default_same_as_omitted(client, stub_searcher, clean_env, monkeypatch):
-    """DMF-11-1: posting library_filter_mode='include' yields the SAME resolved
+    """Posting library_filter_mode='include' yields the SAME resolved
     restrict set as omitting the field entirely — both routes through
     resolve_library_sys_ids, NOT the complement helper.
     """
@@ -193,9 +193,9 @@ def test_include_mode_is_default_same_as_omitted(client, stub_searcher, clean_en
 
 
 def test_omit_mode_equals_include(client, stub_searcher, clean_env, monkeypatch):
-    """DMF-11-1: omitting library_filter_mode behaves identically to 'include'.
+    """Omitting library_filter_mode behaves identically to 'include'.
 
-    BACKWARD-COMPAT PIN (Codex R1 HIGH): the request echo must contain NO
+    BACKWARD-COMPAT PIN: the request echo must contain NO
     'library_filter_mode' key when the field is omitted (default=None +
     model_dump(exclude_none=True) drops it). Explicitly posting 'include'
     MAY echo the key; omitting MUST NOT.
@@ -228,7 +228,7 @@ def test_omit_mode_equals_include(client, stub_searcher, clean_env, monkeypatch)
 
 
 def test_exclude_restricts_to_complement(client, stub_searcher, clean_env, monkeypatch):
-    """DMF-11-2: library_filter_mode='exclude' routes through
+    """library_filter_mode='exclude' routes through
     resolve_library_complement_sys_ids and the complement stub set scopes the search.
     """
     from shared import fjms_service as fjms_module
@@ -274,7 +274,7 @@ def test_exclude_restricts_to_complement(client, stub_searcher, clean_env, monke
 
 
 def test_include_vs_exclude_disjoint(client, stub_searcher, clean_env, monkeypatch):
-    """DMF-11-2: same library=['CUL'] under include vs exclude routes through
+    """Same library=['CUL'] under include vs exclude routes through
     different resolver helpers — include must call resolve_library_sys_ids and
     exclude must call resolve_library_complement_sys_ids, never the other.
 
@@ -356,7 +356,7 @@ def test_include_vs_exclude_disjoint(client, stub_searcher, clean_env, monkeypat
 
 
 def test_parallels_exclude_mode(client, stub_searcher, clean_env, monkeypatch):
-    """DMF-11-2: /api/parallels with library_filter_mode='exclude' honors the mode
+    """/api/parallels with library_filter_mode='exclude' honors the mode
     (parity with /api/search) — assert 200 + the complement path was taken.
     """
     from shared import fjms_service as fjms_module
@@ -397,7 +397,7 @@ def test_parallels_exclude_mode(client, stub_searcher, clean_env, monkeypatch):
 
 
 def test_invalid_mode_returns_400(client, stub_searcher, clean_env):
-    """DMF-11-3: library_filter_mode='sideways' on /api/search returns HTTP 400
+    """library_filter_mode='sideways' on /api/search returns HTTP 400
     with r.json()['error']['code'] == 'invalid_request' (Pydantic Literal rejection).
 
     Also asserts the same bad value 400s on /api/parallels.
@@ -420,7 +420,7 @@ def test_invalid_mode_returns_400(client, stub_searcher, clean_env):
 
 
 def test_mode_without_library_is_noop(client, stub_searcher, clean_env, monkeypatch):
-    """DMF-11-3: library_filter_mode='exclude' with NO filters.library (or empty list)
+    """library_filter_mode='exclude' with NO filters.library (or empty list)
     applies no filter: assert neither resolve helper is called and the search still 200s.
 
     The _intersect_library_filter short-circuits when `not libs`, so this is a noop.
@@ -459,11 +459,11 @@ def test_mode_without_library_is_noop(client, stub_searcher, clean_env, monkeypa
 
 
 # ---------------------------------------------------------------------------
-# Task 2 Tests — complement helper unit tests
+# Complement helper unit tests
 # ---------------------------------------------------------------------------
 
 def test_resolve_library_complement_sys_ids(monkeypatch):
-    """DMF-11: resolve_library_complement_sys_ids returns sys_ids whose library_code
+    """resolve_library_complement_sys_ids returns sys_ids whose library_code
     is NOT in the given set (exact complement of resolve_library_sys_ids).
 
     Contract:
@@ -532,7 +532,7 @@ def test_resolve_library_complement_sys_ids(monkeypatch):
 
 
 def test_intersect_helper_exclude_branch(monkeypatch):
-    """DMF-11: asyncio.run(_intersect_library_filter({'a','b','c'},
+    """asyncio.run(_intersect_library_filter({'a','b','c'},
     {'library':['CUL'], 'library_filter_mode':'exclude'}, object()))
     with complement stub returning {'b','c','d'} → result is {'b','c'}
     (intersection with existing restrict set).

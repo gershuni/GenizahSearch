@@ -223,7 +223,7 @@ def test_a_refused_save_is_said_and_not_asked_again_here(dialog):
 
 
 def test_an_account_switched_in_another_tab_gets_nothing_written(dialog):
-    """Codex (PR #447): the browser's storage is shared by its tabs."""
+    """The browser's storage is shared by its tabs."""
     dialog['signed_in'] = 'user-2'
     dialog['run']('save', typed='Ada Lovelace')
 
@@ -232,7 +232,7 @@ def test_an_account_switched_in_another_tab_gets_nothing_written(dialog):
 
 
 def test_an_account_switched_during_the_save_keeps_its_own_cache(dialog):
-    """Codex (PR #447): A's saved profile -- name and role -- must not land in B's cache."""
+    """A's saved profile -- name and role -- must not land in B's cache."""
     dialog['signs_in_during_save'] = 'user-2'
     dialog['run']('save', typed='Ada Lovelace')
 

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Several fragments of one join from the shelf: the desktop Joins dialog's fragment B
-(desktop/corrections_ui.py::JoinsDialog; shelf tree picker, handoff DX15 -- a join holds any number
+(desktop/corrections_ui.py::JoinsDialog; shelf tree picker -- a join holds any number
 of fragments, often ten, in rare cases twenty).
 
 Pinned: the dialog's shelf button opens the picker's multiple-choice mode (purpose ``join``, kept
@@ -203,7 +203,7 @@ def test_typing_forgets_the_several_and_a_list_typed_over_is_refused(monkeypatch
     joins.dialog.frag_b_input.setText("T-S AS 2.9")
     joins.dialog.create_new_join()
     assert [m["frag_b"] for m in joins.client.made] == ["T-S AS 2.9"]
-    # Codex on 6603ad4 (GitHub and CLI): a typed catalogue form holding "; " is not a list. Emptied,
+    # A typed catalogue form holding "; " is not a list. Emptied,
     # the box forgets the several; a form typed afresh is resolved as before.
     joins.dialog.frag_b_input.clear()
     joins.dialog.frag_b_input.setText("Catalogue Halper, Philadelphia 138; 142")
@@ -235,7 +235,7 @@ def test_a_catalogue_form_with_a_semicolon_is_typed_in_a_fresh_dialog(monkeypatc
 
 
 def test_a_form_pasted_over_several_is_typed_and_an_undo_takes_the_several_back(monkeypatch, joins):
-    # Codex CLI round 3 on b179725: pasting a catalogue form over several (no empty box between) was
+    # Pasting a catalogue form over several (no empty box between) was
     # refused; Delete then Undo brought "a; b" back without its records, to be joined as one.
     _confirming(monkeypatch, [_sel(SIDS[1], "T-S AS 2.2"), _sel(SIDS[2], "T-S AS 2.3")])
     joins.dialog.btn_frag_b_shelf.click()
@@ -319,7 +319,7 @@ def test_a_host_failure_on_one_leaves_the_others_to_be_made(monkeypatch, joins):
 
 
 def test_cancel_during_a_request_stops_before_the_next(monkeypatch, joins):
-    # Codex CLI round 1: Cancel clicked while a request waits is a queued click; checked before the
+    # Cancel clicked while a request waits is a queued click; checked before the
     # events were processed, one more join was made after it.
     from PyQt6.QtWidgets import QProgressDialog
     _confirming(monkeypatch, [_sel(SIDS[i], f"T-S AS 3.{i}") for i in range(3)])

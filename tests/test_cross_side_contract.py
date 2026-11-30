@@ -1,9 +1,9 @@
-"""CR HIGH-3 / HIGH-4: cross-side ('other side of the leaf') contract.
+"""Cross-side ('other side of the leaf') contract.
 
-HIGH-4: total_pages<=0 must be treated as UNKNOWN (None), not a hard cap of zero
+total_pages<=0 must be treated as UNKNOWN (None), not a hard cap of zero
         (which dropped EVERY OR neighbor); volume_ie must be forwarded to
         get_browse_page so multi-IE manuscripts resolve the right volume.
-HIGH-3: a progress_callback must reach the query-B execute_search so a superseded
+A progress_callback must reach the query-B execute_search so a superseded
         cross-side scan is cooperatively cancellable.
 
 Candidate.key stays a 2-tuple (sys_id, page) — volume_ie is additive, NOT in the
@@ -62,7 +62,7 @@ def test_key_stays_two_tuple_without_volume_ie():
 
 
 # ---------------------------------------------------------------------------
-# HIGH-4: total_pages<=0 + volume_ie forwarding
+# total_pages<=0 + volume_ie forwarding
 # ---------------------------------------------------------------------------
 
 def test_total_pages_zero_does_not_clamp_or_neighbors():
@@ -95,7 +95,7 @@ def test_volume_ie_forwarded_to_get_browse_page():
 
 
 # ---------------------------------------------------------------------------
-# HIGH-3: progress_callback forwarded to the query-B scan
+# progress_callback forwarded to the query-B scan
 # ---------------------------------------------------------------------------
 
 def test_progress_callback_forwarded_to_execute_search():

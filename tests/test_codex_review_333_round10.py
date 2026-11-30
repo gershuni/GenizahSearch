@@ -1,12 +1,12 @@
-"""Regressions for the two Codex findings in round 10 on PR #333 (2026-09-02).
+"""Regressions for two review findings.
 
-Both refine fixes made earlier in this PR.
+Both refine earlier fixes.
 
-P2 `desktop/viewers.py` — the remembered per-source index was returned
+`desktop/viewers.py` — the remembered per-source index was returned
 unconditionally, so after navigating within the destination source, switching back
 restored a stale index instead of mapping from the image on screen.
 
-P2 `web/pages/browse.py` — the search-scope key `(sys_id, p_num)` omits the
+`web/pages/browse.py` — the search-scope key `(sys_id, p_num)` omits the
 volume. Multi-volume manuscripts restart `p_num` per volume and the volume
 selector loads page 1, so another volume's page 1 matched the matched folio's key.
 """

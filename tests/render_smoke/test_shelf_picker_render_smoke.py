@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The web "Pick from the shelf" dialog renders and picks (shelf tree picker plan §3.3, PR 2).
+"""The web "Pick from the shelf" dialog renders and picks.
 
 On a test page in a NiceGUI User simulation, with the fixture tree of
 tests/shelfmark_tree_fixture.py: opened at a manuscript, the dialog shows the libraries, the
@@ -53,7 +53,7 @@ def _rows(user, attr):
 
 
 def _confirm_button(user):
-    """The foot's button: in the single choice it picks the selected shelfmark (handoff DX21)."""
+    """The foot's button: in the single choice it picks the selected shelfmark."""
     return next(e for e in _rows(user, 'data-testid') if e.props['data-testid'] == 'shelf-picker-confirm')
 
 
@@ -92,7 +92,7 @@ def test_the_picker_opens_at_a_manuscript_navigates_and_picks(tmp_path):
             seen['stras_leaves'] = sorted(e.props['data-sys-id'] for e in _rows(user, 'data-leaf'))
 
             # a shelfmark: a click selects it (shown chosen, nothing picked yet); the button picks it
-            # and the dialog closes (handoff DX21)
+            # and the dialog closes
             target = next(e for e in _rows(user, 'data-leaf') if e.props['data-sys-id'] == SYS['stras'][2])
             UserInteraction(user, {target}, None).click()
             assert await _until(lambda: target.props.get('aria-selected') == 'true')
@@ -121,7 +121,7 @@ def test_the_picker_opens_at_a_manuscript_navigates_and_picks(tmp_path):
 
 
 def test_the_switch_changes_the_mode_in_the_same_dialog_at_the_same_place(tmp_path):
-    # Browse's "Open more than one" (handoff DX16; owner: the dialog stays, it does not close and
+    # Browse's "Open more than one" (the dialog stays, it does not close and
     # open again): ticks and the confirm appear in place, and the single choice comes back
     db, _libraries, _meta = build_fixture(tmp_path)
     svc = ShelfmarkTreeService(str(db), thread_safe=True)   # the multiple choice counts off the loop
@@ -207,7 +207,7 @@ def test_the_switch_back_is_the_single_choice_again(tmp_path):
 
 
 def test_a_row_of_the_old_mode_does_nothing_while_the_new_one_is_drawn(tmp_path, monkeypatch):
-    # Codex on #77: switched on, a shelfmark drawn for the single choice and clicked before the
+    # Switched on, a shelfmark drawn for the single choice and clicked before the
     # redraw lands must not open it (and close the dialog); switched back, an old box must not tick
     import threading
     from web.components import shelfmark_tree_picker as picker
@@ -274,7 +274,7 @@ def test_a_row_of_the_old_mode_does_nothing_while_the_new_one_is_drawn(tmp_path,
 
 
 def test_the_confirm_clicked_as_the_switch_goes_off_hands_over_nothing(tmp_path):
-    # Codex CLI round 2 on #77: the footer is hidden on the next update; a click that arrives first
+    # The footer is hidden on the next update; a click that arrives first
     # must not hand the host what is ticked once the switch is off
     db, _libraries, _meta = build_fixture(tmp_path)
     svc = ShelfmarkTreeService(str(db), thread_safe=True)
@@ -308,7 +308,7 @@ def test_the_confirm_clicked_as_the_switch_goes_off_hands_over_nothing(tmp_path)
 
 
 def test_a_switch_while_the_picker_opens_keeps_its_place(tmp_path, monkeypatch):
-    # Codex on #77: flipped while the dialog is still finding where it opens, the multiple choice
+    # Flipped while the dialog is still finding where it opens, the multiple choice
     # opens there (not at the libraries, and nothing drawn first that the opening then replaces)
     import threading
     from web.components import shelfmark_tree_picker as picker
@@ -383,7 +383,7 @@ def test_a_phone_keeps_the_volumes_of_a_collection_that_also_holds_shelfmarks(tm
 
 
 def test_a_known_shelfmark_is_found_from_a_column_above_its_groups(tmp_path, monkeypatch):
-    # Owner, 2026-11-19: "the user who knows the shelfmark will find it easily". With T-S AS divided
+    # "the user who knows the shelfmark will find it easily". With T-S AS divided
     # into groups, its column's filter finds the volume and the shelfmarks below them.
     from scripts import build_shelfmark_tree as builder
     monkeypatch.setattr(builder, "PREFIX_GROUP_MIN", 1)
@@ -495,7 +495,7 @@ def test_the_last_click_wins_over_a_slower_earlier_one(tmp_path, monkeypatch):
 
 
 def test_the_keyboard_opens_a_level_and_picks(tmp_path):
-    # PR review: rows are divs with a role; Enter and Space must act like a click. A shelfmark (DX21):
+    # Rows are divs with a role; Enter and Space must act like a click. A shelfmark:
     # Space selects it, Enter on the selected one picks it.
     db, _libraries, _meta = build_fixture(tmp_path)
     svc = ShelfmarkTreeService(str(db))
@@ -541,7 +541,7 @@ def test_the_keyboard_reaches_the_breadcrumbs(tmp_path):
             await _connect(user)
             assert await _until(lambda: _rows(user, 'data-leaf'))
             with user.client:
-                # the breadcrumbs, not the details pane's links out (a new tab each, DX25)
+                # the breadcrumbs, not the details pane's links out (a new tab each)
                 crumbs = [e for e in user.client.elements.values()
                           if isinstance(e, ui.link) and 'data-link' not in e.props]
             seen['focusable'] = [e.props.get('tabindex') == '0' for e in crumbs]
@@ -558,7 +558,7 @@ def test_the_keyboard_reaches_the_breadcrumbs(tmp_path):
 
 
 def test_a_filter_keeps_its_box_while_its_list_is_drawn_again(tmp_path):
-    # Owner, 2026-11-20: after the second letter the box lost what was typed and the caret. A box
+    # After the second letter the box lost what was typed and the caret. A box
     # drawn again is a new element; only the list below it is drawn again now.
     db, _libraries, _meta = build_fixture(tmp_path)
     svc = ShelfmarkTreeService(str(db), thread_safe=True)

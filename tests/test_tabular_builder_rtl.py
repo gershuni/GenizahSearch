@@ -2,17 +2,15 @@
 """AST guard: TabularQueryBuilderDialog.__init__ must NOT set dialog-level
 RightToLeft layout direction.
 
-D-06/R-04: The dialog-level setLayoutDirection(RightToLeft) mirrors the
+The dialog-level setLayoutDirection(RightToLeft) mirrors the
 QHBoxLayout arrangement (checkboxes appear on wrong side) and clips labels.
 The fix removes that one directive; per-word QLineEdit RTL and preview label
 RTL must remain.
 
-Phase 126 D1 (GUARD-03, additive): TabularQueryBuilderDialog was MOVED from
-genizah_app.py to desktop/settings_dialogs.py (re-exported via a # noqa: F401
-shim). This guard now AST-scans BOTH candidate locations and asserts against
-whichever module actually defines the class (OR-location). Phase 127 intentionally
-LEFT this guard OR-location (resilient regardless of where the source lives) — only
-the EN privacy-disclosure test was hard-flipped to new-only; this guard stays as-is.
+TabularQueryBuilderDialog lives in desktop/settings_dialogs.py (re-exported from
+genizah_app.py via a # noqa: F401 shim). This guard AST-scans BOTH candidate locations and
+asserts against whichever module actually defines the class (OR-location), so it is
+resilient regardless of where the source lives.
 
 This guard runs without QApplication — pure AST analysis only.
 """
@@ -92,13 +90,13 @@ def _resolve_class_def(class_name: str):
 
 
 def test_tabular_builder_dialog_no_dialog_level_rtl():
-    """D-06: TabularQueryBuilderDialog.__init__ must not call
+    """TabularQueryBuilderDialog.__init__ must not call
     self.setLayoutDirection(RightToLeft) at the dialog level.
 
     Per-widget RTL (individual QLineEdit inputs and preview label) must remain —
     only the dialog-LEVEL directive is forbidden because it mirrors the chrome.
 
-    Phase 126 D1: accepts the class in EITHER genizah_app.py OR
+    Accepts the class in EITHER genizah_app.py OR
     desktop/settings_dialogs.py (OR-location, additive retarget).
     """
     target, class_node = _resolve_class_def("TabularQueryBuilderDialog")
@@ -116,7 +114,7 @@ def test_tabular_builder_dialog_no_dialog_level_rtl():
 
     offenders = _collect_dialog_level_rtl_calls(init_node)
     assert not offenders, (
-        "D-06 violation: TabularQueryBuilderDialog.__init__ contains "
+        "Violation: TabularQueryBuilderDialog.__init__ contains "
         f"dialog-level self.setLayoutDirection(RightToLeft) in {target} at line(s): "
         + ", ".join(str(ln) for ln in offenders)
         + "\n\nFix: remove the dialog-level directive; individual QLineEdit inputs "
@@ -128,11 +126,11 @@ def test_target_file_exists():
     """Guard against the host files being accidentally removed.
 
     Both the genizah_app.py shim host and the desktop/settings_dialogs.py
-    extraction target must exist (Phase 126 D1 OR-location).
+    extraction target must exist (OR-location).
     """
     missing = [str(t) for t in CANDIDATE_TARGETS if not t.exists()]
     assert not missing, (
-        "Phase 126 D1: BOTH the genizah_app.py shim host AND the "
+        "BOTH the genizah_app.py shim host AND the "
         "desktop/settings_dialogs.py extraction target must exist (move-and-shim). Missing: "
         + " | ".join(missing)
     )

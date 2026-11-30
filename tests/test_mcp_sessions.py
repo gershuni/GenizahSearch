@@ -1,6 +1,6 @@
-"""The public MCP endpoint never touches browser sessions (build commit 2).
+"""The public MCP endpoint never touches browser sessions.
 
-docs/plans/MCP_SERVER_PLAN.md section 8: no Set-Cookie and no NiceGUI user storage
+No Set-Cookie and no NiceGUI user storage
 on /mcp -- success, error or redirect, with or without an existing cookie -- while
 ordinary pages keep their sessions, and /mcp is never classed as a cacheable asset.
 Runs the real MCP route inside the two patched NiceGUI middleware classes.

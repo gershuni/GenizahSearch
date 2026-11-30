@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""NEW essential back-edge guard (Phase 134, 134-06, F6): the Discovery
+"""Essential back-edge guard: the Discovery
 service layer must never import web/nicegui/fastapi at module level.
 
 Unlike ``tests/test_no_back_edges_core.py`` -- which only bans module-level
@@ -135,7 +135,7 @@ def _find_banned_imports(source: str) -> list[int]:
 
 @pytest.mark.parametrize("rel_path", TARGET_MODULES)
 def test_no_module_level_web_nicegui_fastapi_import(rel_path):
-    """DATA-06/T-134-layer: shared/discovery_service.py and
+    """shared/discovery_service.py and
     shared/discovery_errors.py must never import web/nicegui/fastapi at
     module level (Import + ImportFrom + guarded top-level)."""
     path = REPO_ROOT / rel_path

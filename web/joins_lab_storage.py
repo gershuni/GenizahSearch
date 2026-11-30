@@ -2,20 +2,20 @@
 """Versioned safe_storage helpers for the ``joins_lab`` namespace.
 
 All Joins Lab per-user state is funnelled through this module — callers never
-touch NiceGUI storage directly; that raw access is forbidden by the Phase 87
+touch NiceGUI storage directly; that raw access is forbidden by the
 CI guard (``tests/test_no_raw_storage_access.py``, allowlist ``[]``).
 
-Schema (extended in Phase 120; same ``schema_version: 1`` as Phase 117):
+Schema (same ``schema_version: 1`` since the anchor-only shape):
 
 .. code-block:: python
 
     {
         'schema_version': 1,            # int; increment ONLY on breaking shape change
-        # Phase 117 (anchor identity):
+        # Anchor identity:
         'anchor_sys_id': str | None,
         'anchor_fl_id': str | None,
         'anchor_volume_ie': str | None,
-        # Phase 120 additions (additive, non-breaking):
+        # Additions (additive, non-breaking):
         # builder_rows is the builder's WORD-MODEL lines_state — each row is a LINE:
         #   {'words': [{'term', 'mods', 'gap_to_next_word'}], 'line_start',
         #    'line_end', 'gap_to_next_line'}.  (A legacy flat shape
@@ -37,7 +37,7 @@ Schema (extended in Phase 120; same ``schema_version: 1`` as Phase 117):
     }
 
 **Schema version note (STAYS AT 1):**
-Phase 120 only ADDS keys — they are non-breaking.  Old v1 blobs (anchor only)
+The later fields only ADD keys — they are non-breaking.  Old v1 blobs (anchor only)
 are missing the new keys; callers read them with ``.get(key, default)`` so they
 restore cleanly.  Do NOT bump to 2 — ``read_joins_lab_state()`` performs an
 exact-match version check and would DISCARD every existing user's anchor blob.
@@ -50,7 +50,7 @@ copied into the stored dict.  See CHANGELOG v7.16 for the 778 MB
 ``search_history.json`` incident that motivated this constraint.
 
 **puzzle_staging companion key:**
-:func:`clear_joins_lab_state` also pops the ``puzzle_staging`` key (D-16) so a
+:func:`clear_joins_lab_state` also pops the ``puzzle_staging`` key so a
 reset cannot leave stale cross-session staging state.
 """
 from __future__ import annotations
@@ -67,7 +67,7 @@ from web.safe_storage import safe_user_get, safe_user_set, safe_user_pop
 # ---------------------------------------------------------------------------
 
 _JOINS_LAB_KEY = 'joins_lab'
-_SCHEMA_VERSION = 1  # KEEP AT 1 — Phase 120 additions are non-breaking (see docstring)
+_SCHEMA_VERSION = 1  # KEEP AT 1 — the added keys are non-breaking (see docstring)
 
 _PUZZLE_STAGING_KEY = 'puzzle_staging'
 
@@ -91,7 +91,7 @@ _RESULTS_SNAPSHOT_VERSION = 1
 _MAX_SNAPSHOT_CANDIDATES = 300       # hard cap on either candidate list
 _SNAPSHOT_FULLTEXT_CAP = 500         # chars; truncate heavy transcription text
 
-# Size-cap constants (threat model T-120-blob)
+# Size-cap constants
 _MAX_BUILDER_ROWS = 20          # max lines per builder (matches UI widget max)
 _MAX_WORDS_PER_ROW = 50         # max words per line (generous; UI rarely exceeds a few)
 _MAX_TERM_CHARS = 200           # max chars per word term
@@ -261,16 +261,16 @@ def write_full_state(
     docstring for the 778 MB ``search_history.json`` incident reference.
     """
     # Build the payload explicitly — whitelist ONLY known schema keys.
-    # This is the primary blob-prevention mechanism (T-120-blob).
+    # This is the primary blob-prevention mechanism.
     payload: dict = {
         'schema_version': _SCHEMA_VERSION,  # MUST stay 1 (see module docstring)
 
-        # Phase 117 anchor identity fields
+        # Anchor identity fields
         'anchor_sys_id': str(anchor_sys_id) if anchor_sys_id is not None else None,
         'anchor_fl_id': anchor_fl_id,
         'anchor_volume_ie': anchor_volume_ie,
 
-        # Phase 120 additions — caps enforced below
+        # Additional fields — caps enforced below
         'builder_rows': _cap_rows(builder_rows),
         # builder_mode holds the UI SEARCH TYPE ('responsa'|'exact'|'variants'|
         # 'fuzzy'|'regex'), not the engine mode — see joins_lab._persist_state.
@@ -278,7 +278,7 @@ def write_full_state(
         'variants_on': bool(variants_on),
         # single-line-mode query text (Exact/Variants/Fuzzy/Regex) — NOT in the
         # word-model lines_state, so it must be persisted separately or it is lost
-        # on restore (round-5: "does not remember the search phrase").
+        # on restore (the search phrase would not be remembered).
         'single_text': (single_text[:_MAX_TERM_CHARS] if isinstance(single_text, str) else ''),
         'text_position': text_position if isinstance(text_position, str) else 'anywhere',
         'flex_spacing': bool(flex_spacing),
@@ -296,10 +296,10 @@ def write_full_state(
 
 
 def read_full_state() -> Optional[dict]:
-    """Return the stored ``joins_lab`` dict (including Phase-120 fields), or ``None``.
+    """Return the stored ``joins_lab`` dict (including the added fields), or ``None``.
 
     Delegates to :func:`read_joins_lab_state` for the schema-version gate.
-    Phase-120 keys absent in legacy v1 blobs can be read by callers with
+    Keys absent in legacy v1 blobs can be read by callers with
     ``.get(key, <default>)`` — they will simply be missing from the dict, not
     ``None`` at the top level.
 
@@ -315,8 +315,8 @@ def write_anchor(
 ) -> bool:
     """Persist the current anchor fragment identity to per-user storage.
 
-    Backward-compatible convenience wrapper (Phase 117).  Writes ONLY the
-    anchor identity fields; Phase-120 keys are absent in the blob (which is
+    Backward-compatible convenience wrapper.  Writes ONLY the
+    anchor identity fields; the other keys are absent in the blob (which is
     fine — :func:`read_full_state` callers use ``.get()`` to access them with
     defaults).
 
@@ -341,10 +341,10 @@ def write_anchor(
 
 
 def read_anchor() -> Optional[dict]:
-    """Convenience alias for the page restore path (D-13).
+    """Convenience alias for the page restore path.
 
     Returns the validated storage dict (or ``None``) — identical to
-    :func:`read_joins_lab_state`.  Phase 120 can call this to check for a
+    :func:`read_joins_lab_state`.  A caller can use this to check for a
     previously pinned anchor without knowing the internal schema details.
     """
     return read_joins_lab_state()
@@ -389,7 +389,7 @@ def stage_fragments_for_puzzle(sys_ids, source: str = PUZZLE_STAGING_SOURCE_JOIN
 def clear_joins_lab_state() -> None:
     """Remove the ``joins_lab`` key AND the ``puzzle_staging`` key from per-user storage.
 
-    Used by Phase 120's "Clear / Reset" action (D-16).  Wipes the joins_lab blob,
+    Used by the "Clear / Reset" action.  Wipes the joins_lab blob,
     the puzzle_staging key, AND the results snapshot so a reset cannot leave any
     stale cross-session state.
     """

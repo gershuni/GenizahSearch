@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tests for `scripts/score_grading_deck.py` (Codex hardening: tamper
+"""Tests for `scripts/score_grading_deck.py` (tamper
 evidence, duplicate/orphan/unknown-grade rejection, --min-graded, and a
 query-clustered bootstrap CI alongside the existing Wilson interval).
 

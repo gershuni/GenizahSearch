@@ -50,7 +50,7 @@ def localize_list_name(list_data: Dict) -> str:
     "General" would otherwise be mistranslated).
 
     This mirrors the desktop's GenizahGUI._get_list_display_name, which translates
-    when `is_system OR is_default`. W4 (2026-06-23): the web render sites only
+    when `is_system OR is_default`. The web render sites once only
     translated `is_system`, so the default "General" list leaked English under a
     Hebrew UI. Use this helper at EVERY web render site so the rule stays generic
     (all app-managed names), not hardcoded per string.
@@ -96,12 +96,11 @@ class UserListsManager:
                 reading it would show one visitor's lists to another (sweep C2).
             meta_mgr: Metadata manager for enriching items
 
-        Phase 89 (2026-05-14): The 10s TTL cache was removed. Each .data /
+        There is no TTL cache. Each .data /
         ._get_cached_data() call hits Supabase fresh. The factory-property
         at web/state.py:AppState.lists_mgr returns a new instance per access,
         so per-instance memoization would still be unsafe under UI callback
-        capture (web/components/add_to_list_dialog.py, project_tree.py); see
-        Phase 89 CONTEXT.md D-03/D-04.
+        capture (web/components/add_to_list_dialog.py, project_tree.py).
         """
         # C2 containment: never keep the shared store. No method reads
         # self.local_mgr any more; the attribute stays None for callers that
@@ -151,23 +150,21 @@ class UserListsManager:
 
     def _get_cached_data(self, *, client=None, user_id: Optional[str] = None,
                          is_authenticated: Optional[bool] = None) -> Dict:
-        """Fetch lists+projects data fresh from Supabase on every call (Phase 89).
+        """Fetch lists+projects data fresh from Supabase on every call.
 
-        Previously this method memoized the result in a (user_id, timestamp, data)
-        tuple for 10 seconds. Phase 89 removed that cache because (a) the
+        This method does not memoize its result, because (a) the
         factory-property at AppState.lists_mgr returns a new instance per
         access, so per-instance state cannot be trusted to survive between
         accesses, and (b) UI dialog callbacks capture managers into closures
         that outlive the request that constructed them — per-instance cache
-        in those captured managers would serve stale data indefinitely. See
-        Phase 89 CONTEXT.md D-03/D-04 for the full analysis.
+        in those captured managers would serve stale data indefinitely.
 
         Defensive: if is_logged_in() returns True but get_user_id() returns
         None (edge case during token rotation / partial auth state), return
         default data rather than calling Supabase with user_id=None which
-        would behave like an unfiltered query. See REVIEWS.md R2.
+        would behave like an unfiltered query.
 
-        The three keyword-only parameters (2026-10-21) make this read safe in a
+        The three keyword-only parameters make this read safe in a
         `run.io_bound` worker, exactly as on `get_items_in_list_sync`: a worker
         cannot read the visitor's storage, so the auth decision, the user id and
         the client are resolved on the loop (`_worker_context`) and passed in.
@@ -224,12 +221,12 @@ class UserListsManager:
         return data
 
     def invalidate_cache(self):
-        """Compatibility no-op — Phase 89 removed the cache.
+        """Compatibility no-op — there is no cache to invalidate.
 
         Internal mutation paths (create_list, update_list, add_item, etc.)
         still call this; the call is harmless. Public callers: none. The
         method is preserved (not deleted) to keep ~10 internal call sites
-        byte-unchanged at the Phase 89 boundary. See CONTEXT.md D-05.
+        unchanged.
         """
         pass
 
@@ -332,7 +329,7 @@ class UserListsManager:
             project_id: Optional project to add list to
 
         The Supabase round trips (the project colour read, the insert) run off
-        the event loop (2026-10-21); auth and the client are resolved here, on it.
+        the event loop; auth and the client are resolved here, on it.
         """
         authed, user_id, client = self._worker_context()
         if authed:
@@ -722,7 +719,7 @@ class UserListsManager:
                                user_id: Optional[str] = None) -> List[Dict]:
         """Synchronous version of get_items_in_list.
 
-        All three keyword-only parameters were added 2026-07-30 and default to
+        All three keyword-only parameters default to
         None = unchanged behaviour. Together they make this method safe to run in
         a `run.io_bound` worker thread; passing only `client` is NOT enough.
 
@@ -962,8 +959,8 @@ class UserListsManager:
         3. Standalone lists -> gold
 
         Args:
-            data: Optional pre-fetched data dict (Reviews Round-2 HIGH-2 Path A /
-                  CONTEXT.md D-FANOUT-01). When None, falls back to _get_cached_data().
+            data: Optional pre-fetched data dict.
+                  When None, falls back to _get_cached_data().
         """
         if data is None:
             data = self._get_cached_data() if self.is_authenticated else self._get_default_data()
@@ -989,8 +986,8 @@ class UserListsManager:
         Get lists organized by project.
 
         Args:
-            data: Optional pre-fetched data dict (Reviews Round-2 HIGH-2 Path A /
-                  CONTEXT.md D-FANOUT-01). When None, falls back to _get_cached_data().
+            data: Optional pre-fetched data dict.
+                  When None, falls back to _get_cached_data().
 
         Returns:
             Dict mapping project_id (or None for standalone) to list of lists
@@ -1058,16 +1055,16 @@ class UserListsManager:
     async def refresh_data(self) -> Dict:
         """Refresh and return data from the backing store.
 
-        Phase 92.2 Reviews Codex-HIGH 2: returns the fetched dict so callers
+        Returns the fetched dict so callers
         (notably async_refresh_ui in web/pages/lists.py) can thread it
         forward without re-fetching. Previously `-> None` and the caller
         had to do a separate `lists_mgr.data` access -- that triggered a
         second fetch on the warm path. Return-type drift is backwards-
         compatible because Python lets `None`-returning callers ignore
-        the return value; the only caller that consumes the new return
-        is the threaded async_refresh_ui added in Phase 92.2 Task 6 Part D.
-        Anonymous callers get the default skeleton (sweep C2). The two reads
-        run off the event loop (2026-10-21); no answer from the worker is the
+        the return value; the only caller that consumes the return
+        is the threaded async_refresh_ui.
+        Anonymous callers get the default skeleton. The two reads
+        run off the event loop; no answer from the worker is the
         default skeleton too, as it is for a failed read.
         """
         self.invalidate_cache()

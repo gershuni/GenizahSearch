@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The discovery connections panel, RENDERED (Phase 136, plan 136-17).
+"""The discovery connections panel, RENDERED.
 
 This module draws what `shared/discovery_panel_model.py` decided, and takes no
 display decision of its own. That split is the whole point: every honesty
@@ -11,26 +11,25 @@ WHAT THIS MODULE MAY NOT DO, stated as prohibitions because each one has a test:
 * No bucket, collapse, gating or ordering decision. `shared.discovery_grouping`
   and `shared.discovery_main_pool` already took them and the model already
   called them.
-* No band comparison and no band string built here. 136-21 resolves the WEAKER
+* No band comparison and no band string built here. The service resolves the WEAKER
   band of an expansion pair server-side and supplies its `band_label`; a second
   comparator is exactly how a displayed band drifts from the filtered one.
-* No raw `neutral_title` read. Ruling R routes every title through
+* No raw `neutral_title` read. Every title is routed through
   `display_work_title`; on `w000176` a raw read prints a halakhic work's name
-  over pages the owner ruled are mostly liturgy. The model routes what it
-  emits; the ONE title that could arrive here uncurated is on a 136-21
+  over pages that are mostly liturgy. The model routes what it
+  emits; the ONE title that could arrive here uncurated is on an
   expansion row, and `_expansion_work_title` routes that through the same
   function rather than formatting it.
 * No relation-keyed colour on any chip. Colour-coding by relation kind
-  reintroduces per-tier confidence styling through the back door, which is what
-  D-24 prohibits.
-* No catalogue description anywhere in the panel or its vicinity (D-13i). On a
+  reintroduces per-tier confidence styling through the back door, and is prohibited.
+* No catalogue description anywhere in the panel or its vicinity. On a
   composite shelfmark the browse header's catalogue line describes OTHER
   leaves, and read beside a page-level claim the two produce a false alarm: a
   manuscript catalogued as court records carried a verifiably correct
   commentary identification on one folio. This panel therefore renders NO
   catalogue-derived text at all, and `_MANUSCRIPT_PANE_SCOPE_NOTE` says in
   words that the pane describes THIS manuscript's computed identifications.
-* No CSS. Every class here is one plan 136-10 landed in
+* No CSS. Every class here is one that lives in
   `web/static/common.css`, scoped under `.gs-discovery`; the root element
   carries that class or none of it applies.
 
@@ -79,11 +78,11 @@ logger = logging.getLogger(__name__)
 #: assertion that searches the whole page can pass for the wrong reason.
 PANEL_ROOT_CLASS = 'discovery-panel'
 PANEL_ENTRY_CLASS = 'discovery-panel-entry'
-#: The launch HIGHLIGHT on the entry control (owner, 2026-08-07). The panel is a
+#: The launch HIGHLIGHT on the entry control. The panel is a
 #: new surface arriving on a toolbar that already carries seven other controls,
 #: all rendered `flat dense`; without this it is a button nobody has a reason to
 #: notice. Purely presentational -- it says the CONTROL is new, never anything
-#: about the quality of what is behind it (D-24: no confidence styling anywhere
+#: about the quality of what is behind it (no confidence styling anywhere
 #: on this surface).
 PANEL_ENTRY_NEW_CLASS = 'discovery-panel-entry-new'
 PANEL_ENTRY_NEW_BADGE_CLASS = 'discovery-panel-entry-new-badge'
@@ -93,7 +92,7 @@ PANEL_EXPANSION_CLASS = 'discovery-panel-expansion'
 PANEL_RELATED_CLASS = 'discovery-panel-related'
 PANEL_SERVICE_STATE_CLASS = 'discovery-panel-service-state'
 
-#: D-13i, implemented as OMISSION plus an explicit scope note. See the module
+#: Implemented as OMISSION plus an explicit scope note. See the module
 #: docstring for the false alarm this prevents.
 _MANUSCRIPT_PANE_SCOPE_NOTE = {
     'en': 'Computed for this manuscript only. No catalogue description is shown here.',
@@ -128,7 +127,7 @@ def _service_state_block(state: Mapping[str, Any], on_retry=None) -> None:
 
     EVERY call site passes `on_retry` -- pinned as an AST guard by
     `test_no_service_state_block_can_be_rendered_without_a_retry_handler`, so a
-    new outage branch cannot silently take the default. The round-12 defect was
+    new outage branch cannot silently take the default. The failure mode was
     exactly that: three of the four outage paths took it and left the reader an
     outage message with no way out.
 
@@ -144,7 +143,7 @@ def _service_state_block(state: Mapping[str, Any], on_retry=None) -> None:
 
 
 # ---------------------------------------------------------------------------
-# The entry control (D-13). Visibility is a FIELD on the model, never a
+# The entry control Visibility is a FIELD on the model, never a
 # render-time expression: hidden ONLY on a status of `ok` with a total of zero.
 # ---------------------------------------------------------------------------
 
@@ -168,7 +167,7 @@ def render_discovery_entry_control(model: PanelModel, *, on_toggle=None,
         if isinstance(count, int):
             label = f'{label} ({count})'
 
-    # THE LAUNCH HIGHLIGHT (owner, 2026-08-07). `highlight_new` is decided by the
+    # THE LAUNCH HIGHLIGHT. `highlight_new` is decided by the
     # CALLER, from the reader's own dismissal state -- this renderer never reads
     # storage and never decides that a reader is new.
     entry_classes = f'gs-discovery {PANEL_ENTRY_CLASS}'
@@ -177,7 +176,7 @@ def render_discovery_entry_control(model: PanelModel, *, on_toggle=None,
     with ui.element('span').classes(entry_classes):
         button = ui.button(label, icon='hub', on_click=on_toggle).props(
             'flat dense size=sm no-caps')
-        # Its words also as its tooltip and its name: Browse shows the icon alone (owner, 2026-11-23).
+        # Its words also as its tooltip and its name: Browse shows the icon alone.
         button.props['aria-label'] = label
         button.tooltip(label)
         if highlight_new:
@@ -282,7 +281,7 @@ def _render_expansion(row: Mapping[str, Any], lang: str,
 
 
 def _expansion_work_title(item: Mapping[str, Any], lang: str) -> Optional[str]:
-    """Ruling R for a row the MODEL did not curate.
+    """The display curation for a row the MODEL did not curate.
 
     `SURFACE_EXPANSION_FIELDS` carries no title today, so this normally returns
     None. If one is ever added, it goes through `display_work_title` here rather
@@ -351,7 +350,7 @@ def _render_expansion_envelope(
             sys_id = item.get('representative_sys_id')
             # THE FALLBACK NAME, resolved before the branch is chosen so the row
             # asks "can this be named at all?" rather than "did the artifact name
-            # it?" (owner report, 2026-08-07: three rows on one screen read
+            # it?" (three rows on one screen read
             # "Manuscript not in the display index" for manuscripts the rest of
             # the site names fine).
             #
@@ -377,8 +376,8 @@ def _render_expansion_envelope(
                 # be `ds.missing_title` -- "Title unavailable" -- which describes
                 # a missing WORK title, so three rows on w000069 told the reader
                 # a title was unavailable when the work was named in the heading
-                # directly above and it was the shelfmark that was missing (owner
-                # report, 2026-08-07). `_RELATED_ROW_COPY['display_missing']` is
+                # directly above and it was the shelfmark that was missing.
+                # `_RELATED_ROW_COPY['display_missing']` is
                 # the sibling renderer's already-correct wording for exactly this
                 # state, reused rather than re-worded.
                 ui.label(_RELATED_ROW_COPY['display_missing'][lang]).classes('dnote')
@@ -390,7 +389,7 @@ def _render_expansion_envelope(
                 # `_render_shelfmark`). These rows answer "what else carries this
                 # work", so the next thing a reader wants is that manuscript --
                 # and it was the one shelfmark in the panel they had to copy out
-                # and paste into the search box (owner report, 2026-08-07).
+                # and paste into the search box.
                 #
                 # `representative_sys_id` is the row's own ranked representative,
                 # already on `SURFACE_EXPANSION_FIELDS`; `member_sys_ids` may hold
@@ -398,10 +397,7 @@ def _render_expansion_envelope(
                 # would take the reader to a manuscript this row is not named
                 # after.
                 #
-                # IT NOW CARRIES THE FOLIO TOO (owner request, 2026-08-08). This
-                # comment used to end "No `page`: the expansion is per-CARRIER,
-                # and the representative page is not necessarily where the match
-                # sits" -- which was wrong. The row's representative IS the
+                # THE LINK CARRIES THE FOLIO TOO. The row's representative IS the
                 # carrier's best-ranked claim FOR THIS WORK, so its page is a
                 # page this work was matched on. It is not the ONLY one, which is
                 # why the service names the pair `representative_*` and no
@@ -456,7 +452,7 @@ def _render_identification_row(row: Mapping[str, Any], lang: str,
                                approved_reviews=()) -> None:
     with ui.element('div').classes(f'{PANEL_ROW_CLASS} row'):
         # 1. verb + work title, as PLAIN TEXT. `/work/{id}` does not exist until
-        #    Phase 136.1, and a dead link is worse than plain text.
+        #    that page exists, and a dead link is worse than plain text.
         ui.label(row.get('headline') or '').classes('font-semibold')
         if row.get('locus_subline'):
             ui.label(row['locus_subline']).classes('dnote locus_subline').props(
@@ -467,11 +463,11 @@ def _render_identification_row(row: Mapping[str, Any], lang: str,
         #    the chip's tooltip and never visible text.
         with ui.row().classes('items-center gap-2 side'):
             _neutral_chip(row.get('relation_chip') or '', row.get('band_tooltip'))
-            # owner ruling 2026-08-13, Ruling F amended: divergence is a
+            # Divergence is a
             # per-row marker, not a fourth disclosure level. Same element and
             # class treatment `findings_rows.py` uses for this exact marker
             # (`chip` + `ROW_DIVERGENCE_CLASS`), so the two surfaces match --
-            # NO tooltip and no per-kind colour (D-24): the model supplies one
+            # NO tooltip and no per-kind colour: the model supplies one
             # pre-localized string on `catalogue_divergent` rows and nothing
             # else to render.
             if row.get('catalogue_divergent'):
@@ -481,7 +477,7 @@ def _render_identification_row(row: Mapping[str, Any], lang: str,
                 ui.label(row['coverage_label']).classes('dnote')
             ui.label(str(row.get('bucket') or '')).classes('dnote')
 
-        # 3. the optional granularity sub-line (D-13d).
+        # 3. the optional granularity sub-line.
         if row.get('granularity_subline'):
             ui.label(row['granularity_subline']).classes('dnote')
 
@@ -512,7 +508,7 @@ def _render_identification_row(row: Mapping[str, Any], lang: str,
 
 
 # ---------------------------------------------------------------------------
-# The related-pages section (D-11/D-11a). Header and count by default; the ROWS
+# The related-pages section. Header and count by default; the ROWS
 # are the LAZY fifth read and are issued by this toggle, never with the panel.
 # ---------------------------------------------------------------------------
 
@@ -568,7 +564,7 @@ def _render_related_page_row(row: Mapping[str, Any], lang: str) -> None:
             # invent a second one"). `web/components/discovery_links.py` is now
             # that place, and all three discovery link sites go through it.
             #
-            # THE VOLUME IS THE FIX (owner request, 2026-08-08). This row already
+            # THE VOLUME IS THE FIX. This row already
             # added `&page=<n>` on its own, and that was a HALF ADDRESS: folio
             # numbering is per volume, so a bare `page` resolves against whichever
             # volume `/browse` opens, and on the 988 identifications that span
@@ -656,25 +652,24 @@ def _render_related_pages(section: Mapping[str, Any], lang: str, page_id: Option
 
 
 # ---------------------------------------------------------------------------
-# The manuscript pane (D-13h). NAMED works with their page counts -- a bare
+# The manuscript pane. NAMED works with their page counts -- a bare
 # count is what makes a single claim unjudgeable.
 # ---------------------------------------------------------------------------
 
 
 def _manuscript_work_chip(chip: Mapping[str, Any]) -> None:
     """One work in "elsewhere in this manuscript": its name, its page count, and
-    -- since C-track step 3c -- what it is CLAIMING.
+    -- what it is CLAIMING.
 
     The relation chip was computed by the model and thrown away here, so the
     pane named a dozen works while saying nothing about how any of them relates
-    to the manuscript; every one of them read as an identification. Owner ruled
-    2026-08-12 that it should show a relation.
+    to the manuscript; every one of them read as an identification. It now shows a relation.
 
     Rendered as a second neutral chip beside the work, which is the panel's OWN
     established pattern for exactly this shape (`_render_generic_group` below)
     rather than a new one invented here. It stays visually neutral for the same
     reason every other relation chip does: colour-coding by relation kind
-    reintroduces per-tier styling through the back door (D-24).
+    reintroduces per-tier styling through the back door.
 
     Absent rather than blank when the model emitted no chip -- an empty chip
     element beside a work would read as a relation the pane failed to load.
@@ -688,7 +683,7 @@ def _manuscript_work_chip(chip: Mapping[str, Any]) -> None:
     relation = chip.get('relation_chip')
     if relation:
         _neutral_chip(relation)
-    # Owner ruling 2026-08-13: a second, separate marker beside the chip --
+    # A second, separate marker beside the chip --
     # never folded into the same label the page-count uses -- so a reader
     # scanning the "In this manuscript" pane can tell which of these works
     # is also matched on the page they are already looking at. Same muted
@@ -825,11 +820,11 @@ def _render_level(level: Mapping[str, Any], lang: str, page_id: Optional[str],
         return
 
     # A collapsed level. `notid` is applied only where the model says the level
-    # is NOT identifications (D-13e), so the marking follows the model rather
+    # is NOT identifications, so the marking follows the model rather
     # than a guess made here.
     #
-    # owner ruling 2026-08-13: the fourth level (ruling F's divergence axis) is
-    # GONE -- divergence is now a per-row marker on the identification row
+    # There is no fourth level for divergence:
+    # divergence is a per-row marker on the identification row
     # itself (see `_render_identification_row`), not a level with its own
     # warning. There is exactly one collapsed level left ("more matches"), and
     # it no longer has a `warning` key to read.
@@ -841,7 +836,7 @@ def _render_level(level: Mapping[str, Any], lang: str, page_id: Optional[str],
         with ui.element('summary').classes('font-semibold'):
             ui.label(level.get('label') or '')
         with ui.element('div').classes('dbody'):
-            # ORDER (owner ruling 2026-08-13): the removed "also shares text"
+            # ORDER: the former "also shares text"
             # level's `note` / `generic_groups` / `related_pages` now live on
             # THIS level alongside its own `rows`, and the identification rows
             # come FIRST -- they are this level's primary content, not an

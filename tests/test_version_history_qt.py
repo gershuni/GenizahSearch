@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The desktop What's New in every version dialog and the update notes (2026-11-05).
+"""The desktop What's New in every version dialog and the update notes.
 
 Pinned: the history lists the bundled releases; in update mode the changes come from
 ``ReleaseNotesThread`` (stubbed here: no network), a failure says so and offers the
@@ -56,7 +56,7 @@ def fake_thread(monkeypatch):
 
 @pytest.mark.parametrize('w, h', [(640, 360), (1092, 580), (1920, 1040), (400, 250)])
 def test_the_dialog_fits_the_screen(w, h):
-    """Codex, PR #482: 1920x1080 at 300% leaves about 640x360; the dialog (and with it
+    """1920x1080 at 300% leaves about 640x360; the dialog (and with it
     Update Now / Later) must fit inside the frame allowance, the minimum never above it."""
     from PyQt6.QtCore import QSize
     minimum, size = vh.fit_size(QSize(w, h))

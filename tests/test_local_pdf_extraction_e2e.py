@@ -1,38 +1,37 @@
 # -*- coding: utf-8 -*-
-"""Phase 102 Plan 05 Task 2 -- end-to-end extraction/index/query tests.
+"""End-to-end extraction/index/query tests.
 
-Covers the full mandated matrix from 102-05-PLAN.md:
+Covers the full matrix:
 
-  F-D: test_letter_spaced_defragments
+  test_letter_spaced_defragments
        letter_spaced_hebrew.pdf extracts to multi-letter Hebrew tokens;
        single-letter token ratio < 0.15.
 
-  F-E: test_letter_spaced_reversed_reads_correctly
+  test_letter_spaced_reversed_reads_correctly
        "מלחמת" appears in extracted text after the RTL reorder pipeline.
 
-  F-F: test_rtl_running_header
+  test_rtl_running_header
        "אבן תיכון" present (words reordered correctly),
        "תיכון אבן" absent (wrong emission order corrected).
 
   LTR no-regression: test_ltr_no_regression
        ltr_latin_noregress.pdf: "Northwest Semitic Dictionary" present un-scrambled;
-       rawdict token count >= 95% of old blocks token count (D-03 guard band).
+       rawdict token count >= 95% of old blocks token count (guard band).
 
-  F-G / D-F16: test_corrupt_encoding_status
+  test_corrupt_encoding_status
        corrupt_encoding_sample.pdf: _extract_and_write_pdf returns
        status='corrupt_encoding' AND pages_written==0 (no garbage indexed,
-       HIGH-2 detect-before-write).
+       detect-before-write).
 
   Existing guard: test_single_word_per_line_guard_still_passes
        single_word_per_line.pdf still yields non-empty sensible text.
 
-  D-06 FINAL: test_nikud_strip_e2e
+  test_nikud_strip_e2e
        Vocalized PDF page indexed via LocalIndexer; un-vocalized (consonantal)
        Tantivy query matches; cached_text has NO nikud and EQUALS content
        (content == cached_text == stripped, NO divergence).
 
 See tests/scripts/build_phase102_fixtures.py for fixture provenance.
-See docs/OPEN_ISSUES.md D-F13/D-F14/D-F16/SEED-004 for tracker context.
 """
 from __future__ import annotations
 
@@ -138,11 +137,11 @@ def _pre_insert_pdf_rows(indexer, db_path: str, sys_id: str, folder: str, filena
 def test_letter_spaced_defragments():
     """F-D: letter_spaced_hebrew.pdf extracts to multi-letter Hebrew tokens.
 
-    The Phase 102 rawdict + de-space pipeline collapses individual Hebrew
+    The rawdict + de-space pipeline collapses individual Hebrew
     letter-tokens back into searchable words.  single-letter ratio MUST be
     < 0.15 (ideally 0.0 for the synthetic fixture).
 
-    This test pins the dominant PDF extraction bug found in Spike 001 (D-F13):
+    This test pins the dominant PDF extraction bug:
     whole books like אוצר הגאונים had 46% single-letter tokens before the fix.
     """
     if not os.path.exists(_LETTER_SPACED_PDF):
@@ -219,11 +218,11 @@ def test_rtl_running_header():
 # ---------------------------------------------------------------------------
 
 def test_ltr_no_regression():
-    """D-03 LTR no-regression pin: rawdict pipeline preserves 'Northwest Semitic Dictionary'.
+    """LTR no-regression pin: rawdict pipeline preserves 'Northwest Semitic Dictionary'.
 
     Requirements:
       1. Exact phrase "Northwest Semitic Dictionary" present and un-scrambled.
-      2. Rawdict token count >= 95% of old blocks token count (D-03 guard band).
+      2. Rawdict token count >= 95% of old blocks token count (guard band).
 
     The spike found Meiri's raw reorder HURTS Latin/LTR PDFs (NW Semitic
     Dictionary was worse after wholesale reorder).  The RTL-gated approach
@@ -258,18 +257,18 @@ def test_ltr_no_regression():
         assert count_ratio >= 0.95, (
             f"LTR no-regression: rawdict token count ({len(rawdict_tokens)}) "
             f"is only {count_ratio:.2%} of blocks ({len(blocks_tokens)}) -- "
-            f"rawdict DAMAGED the LTR content (D-03 guard band < 95%)."
+            f"rawdict DAMAGED the LTR content (guard band < 95%)."
         )
 
 
 # ---------------------------------------------------------------------------
-# F-G / D-F16: corrupt encoding status
+# Corrupt encoding status
 # ---------------------------------------------------------------------------
 
 def test_corrupt_encoding_status(tmp_path):
-    """F-G/D-F16: corrupt_encoding_sample.pdf yields status='corrupt_encoding', pages=0.
+    """corrupt_encoding_sample.pdf yields status='corrupt_encoding', pages=0.
 
-    HIGH-2 detect-before-write: _extract_and_write_pdf buffers all pages,
+    Detect-before-write: _extract_and_write_pdf buffers all pages,
     checks the >= 50% corrupt-page threshold, and returns BEFORE calling
     _write_page_doc -- so ZERO garbage pages reach the Tantivy index.
     """
@@ -300,7 +299,7 @@ def test_corrupt_encoding_status(tmp_path):
         )
         assert pages_written == 0, (
             f"F-G: Expected pages_written==0, got {pages_written}. "
-            f"HIGH-2 detect-before-write: no garbage must reach the index."
+            f"detect-before-write: no garbage must reach the index."
         )
 
         # Verify no local_pages rows were written (belt + suspenders)
@@ -311,7 +310,7 @@ def test_corrupt_encoding_status(tmp_path):
         conn.close()
         assert page_count == 0, (
             f"F-G: {page_count} local_pages rows were written for a corrupt file "
-            f"-- HIGH-2 detect-before-write FAILED."
+            f"-- detect-before-write FAILED."
         )
     finally:
         indexer.close()
@@ -322,15 +321,15 @@ def test_corrupt_encoding_status(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_single_word_per_line_guard_still_passes():
-    """Phase 96 D-F4 guard: single_word_per_line.pdf still extracts sensible text.
+    """Guard: single_word_per_line.pdf still extracts sensible text.
 
-    The Phase 102 rawdict primary path (with D-03 LTR-damage fallback to blocks)
+    The rawdict primary path (with LTR-damage fallback to blocks)
     must not regress this fixture.  It still yields non-empty text with a
     single-word-per-line ratio < 0.70 (not purely pathological).
     """
     if not os.path.exists(_SINGLE_WORD_PDF):
         pytest.fail(
-            "Phase 96 guard fixture missing: " + _SINGLE_WORD_PDF + "\n"
+            "Guard fixture missing: " + _SINGLE_WORD_PDF + "\n"
             "Run scripts/generate_single_word_fixture.py to regenerate."
         )
 
@@ -347,17 +346,17 @@ def test_single_word_per_line_guard_still_passes():
         single = sum(1 for ln in lines if len(ln.split()) <= 1)
         ratio = single / len(lines)
         assert ratio < 0.70, (
-            f"single_word_per_line.pdf still one-word-per-line after Phase 102 "
-            f"(ratio={ratio:.2f}) -- D-F4 guard regressed."
+            f"single_word_per_line.pdf still one-word-per-line "
+            f"(ratio={ratio:.2f}) -- guard regressed."
         )
 
 
 # ---------------------------------------------------------------------------
-# D-06 FINAL: nikud strip E2E (strip-once for ALL formats at _write_page_doc)
+# Nikud strip E2E (strip-once for ALL formats at _write_page_doc)
 # ---------------------------------------------------------------------------
 
 def test_nikud_strip_e2e(tmp_path):
-    """D-06 FINAL: un-vocalized query matches vocalized PDF page; no divergence.
+    """Un-vocalized query matches vocalized PDF page; no divergence.
 
     Process:
       1. Index letter_spaced_hebrew.pdf via a temp LocalIndexer (full pipeline).
@@ -368,7 +367,7 @@ def test_nikud_strip_e2e(tmp_path):
          _write_page_doc, not in the extractor.
       4. Assert (c): content == cached_text (NO divergence, NO nikud display field).
 
-    D-06 FINAL: strip-once for ALL formats at the single shared write site
+    Strip-once for ALL formats at the single shared write site
     (_write_page_doc). PDF text retains nikud through de-space/reorder glyph math;
     the strip is the value _write_page_doc persists, applied uniformly to all formats.
     """
@@ -407,7 +406,7 @@ def test_nikud_strip_e2e(tmp_path):
         count = results.count
 
         assert count > 0, (
-            f"D-06 FINAL: un-vocalized query '{search_term}' found 0 results in the LOCAL index. "
+            f"Un-vocalized query '{search_term}' found 0 results in the LOCAL index. "
             f"strip_nikud must be applied in _write_page_doc so a vocalized source (שָׁלוֹם) "
             f"is searchable by an un-vocalized query."
         )
@@ -422,7 +421,7 @@ def test_nikud_strip_e2e(tmp_path):
         ).fetchall()
 
         assert sys_id_rows, (
-            "D-06 FINAL: no local_pages rows found for letter_spaced_hebrew.pdf. "
+            "No local_pages rows found for letter_spaced_hebrew.pdf. "
             "Was scan_all() successful?"
         )
 
@@ -433,7 +432,7 @@ def test_nikud_strip_e2e(tmp_path):
             # (b) No nikud in cached_text (strip happened at _write_page_doc)
             nikud_found = _NIKUD_RE.search(cached_str)
             assert not nikud_found, (
-                f"D-06 FINAL: cached_text contains nikud codepoints for page "
+                f"cached_text contains nikud codepoints for page "
                 f"(sys_id={row['sys_id']!r}). "
                 f"The strip must happen at _write_page_doc for ALL formats. "
                 f"cached_text snippet: {cached_str[:100]!r}"
@@ -469,9 +468,9 @@ def test_nikud_strip_e2e(tmp_path):
             content_field = tantivy_doc.get_first("content")
 
             if content_field is not None:
-                # content == cached_text (D-06 FINAL no-divergence guarantee)
+                # content == cached_text (no-divergence guarantee)
                 assert content_field == cached_str, (
-                    f"D-06 FINAL: content != cached_text for page uid={uid!r}. "
+                    f"content != cached_text for page uid={uid!r}. "
                     f"There must be NO divergence between the two fields "
                     f"(both should be stripped, both should be equal). "
                     f"content: {content_field[:100]!r}, "

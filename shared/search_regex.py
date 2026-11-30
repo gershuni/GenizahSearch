@@ -9,7 +9,7 @@ Patterns the engine builds itself from escaped literals (compile_generated) may
 instead match with stdlib ``re``, which is ~60x faster on Extended/Maximum
 prefix trees but holds the GIL: only shapes whose cost per start position is
 bounded, under a subject cap derived from that cost, and never a user's own
-Regex. docs/plans/DESKTOP_NATIVE_MATCHING_PLAN.md has the rules and the review.
+Regex.
 """
 
 from contextlib import contextmanager
@@ -530,7 +530,7 @@ def compile(pattern, flags=0):
 def compile_generated(pattern, flags=0, *, cost_per_start_ns, parts=1, shared_chars=None):
     """Compile a pattern the ENGINE built from escaped literals, to match with
     stdlib re where that is safe -- about 60x faster than the regex module on
-    Extended/Maximum prefix trees (2026-10-12).
+    Extended/Maximum prefix trees.
 
     The caller vouches for the shape (see search_engine.build_regex_pattern:
     gap 0, word characters only, caseless, prefix trees, forms <= 64 chars) and

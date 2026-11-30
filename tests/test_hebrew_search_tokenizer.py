@@ -1,4 +1,4 @@
-"""SEED-006 — Hebrew search tokenizer + diacritic-fold retrieval.
+"""Hebrew search tokenizer + diacritic-fold retrieval.
 
 Two-stage fix for punctuation-/diacritic-attached words being unretrievable:
 
@@ -195,7 +195,7 @@ class TestHebwordTokenizer:
         assert self._analyze("L3:שלום") == ["L3", "שלום"]
 
     def test_pattern_has_no_literal_whitespace(self):
-        # HIGH-1 (codex): the pattern must not contain a literal space, or it
+        # The pattern must not contain a literal space, or it
         # would stop splitting on spaces.
         assert " " not in HEBWORD_TOKENIZER_PATTERN
         assert HEBWORD_TOKENIZER_NAME == "hebword"
@@ -292,7 +292,7 @@ class TestInvariantsGenizah:
         assert BRACKET_SAGAN in doc2["content"][0]
 
     def test_ranking_exact_above_fold(self, tmp_path):
-        # MEDIUM-7: the clean (exact) doc must rank above the dot-only fold match.
+        # The clean (exact) doc must rank above the dot-only fold match.
         ranked = _genizah_ranked(_build_index(tmp_path), TSAMAN_CLEAN)
         order = [uid for uid, _ in ranked]
         assert "clean" in order and "dot" in order
@@ -321,7 +321,7 @@ class TestInvariantsLocal:
 
 
 # ---------------------------------------------------------------------------
-# 6. Position regression (HIGH-4) — line_starts L{n}:word still works
+# 6. Position regression — line_starts L{n}:word still works
 # ---------------------------------------------------------------------------
 
 class TestPositionFieldsRegression:
@@ -350,7 +350,7 @@ class TestPositionFieldsRegression:
 
 class TestCompatGate:
     def _old_schema_index(self, tmp_path):
-        """An index WITHOUT a content_search field (pre-SEED-006 shape)."""
+        """An index WITHOUT a content_search field (the old shape)."""
         os.makedirs(str(tmp_path), exist_ok=True)
         b = tantivy.SchemaBuilder()
         b.add_text_field("unique_id", stored=True, tokenizer_name="raw")
@@ -443,7 +443,7 @@ class TestRealLocalQueryCallSite:
         # bare סגן; the regex backstop (literal '[') then drops the bare/
         # parenthesised סגן docs. The bracket doc itself is NOT retrievable on
         # LOCAL (its hebword token is '[סגן', and LOCAL does no bracket-variant
-        # expansion — a documented pre-existing limitation, unchanged by SEED-006).
+        # expansion — a documented pre-existing limitation, unchanged here).
         # What matters: NO false positives leak in.
         eng = self._engine(_build_index(tmp_path))
         hits = self._search(eng, BRACKET_SAGAN)
@@ -480,7 +480,7 @@ class TestAsciiQuoteAbbreviation:
         assert "rambam" in _genizah_retrieve(idx, RAMBAM_QUOTE)
 
     def test_mark_tolerant_filter_matches_stored_ascii_quote(self):
-        # SEED-006 (Codex HIGH #1): the prior tests cover only Tantivy retrieval
+        # The other tests cover only Tantivy retrieval
         # (via _genizah_retrieve/_local_retrieve), NOT the SECOND-PHASE regex
         # filter. A clean query (רמבם) builds a mark-tolerant pattern that is
         # matched against the STORED content (רמב"ם, ASCII quote intact). If the
@@ -544,7 +544,7 @@ class TestSchemaSourceGuards:
 
     def test_create_index_populates_content_search(self):
         # Page, whole-manuscript and seam documents take their folded field (and the
-        # reversed words, Responsa plan §6.1) from one helper.
+        # reversed words) from one helper.
         assert "self._search_fields(page_content)" in inspect.getsource(Indexer._write_documents)
         assert "self._search_fields(" in inspect.getsource(Indexer._add_continuous_document)
         src = inspect.getsource(Indexer._search_fields)
@@ -561,16 +561,16 @@ class TestSchemaSourceGuards:
 
     def test_main_word_search_gates_content_search_on_position(self):
         # The fallback must be disabled when text_position is set.
-        src = inspect.getsource(SearchEngine._execute_search_leg)   # execute_search's body (editions PR 2)
+        src = inspect.getsource(SearchEngine._execute_search_leg)   # execute_search's body
         assert "not text_position" in src and "_has_content_search" in src
 
     def test_local_composition_has_content_search_parity(self):
-        # M1: the Phase-110 LOCAL composition/parallels hook is the 4th retrieval
+        # The LOCAL composition/parallels hook is the 4th retrieval
         # site — it must also fan across content_search (gated) and fold the chunk.
         src = inspect.getsource(SearchEngine.search_composition_logic)
         assert '_local_fields_scl.append("content_search")' in src
-        # SEED-011 (125a) hoisted the LOCAL diacritic fold into the per-chunk pre-pass and
-        # renamed the iterated chunk var _chunk_scl -> chunk_pp. Behavior is identical: same
-        # `_local_has_content_search and mode != 'Regex'` gate (verified base-vs-HEAD), still
+        # The LOCAL diacritic fold runs in the per-chunk pre-pass (iterated chunk var chunk_pp):
+        # same
+        # `_local_has_content_search and mode != 'Regex'` gate, still
         # building the LOCAL query from the diacritic-folded chunk.
         assert "strip_search_diacritics(_w) for _w in chunk_pp" in src

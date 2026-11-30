@@ -1,13 +1,13 @@
-"""Regressions for the two Codex findings in round 13 on PR #333 (2026-09-02).
+"""Regressions for two review findings.
 
 Both are cases where the desktop credit could name the wrong library.
 
-P2 — `genizah_app.py::_switch_browse_viewer_to_nli_for_page` and
+`genizah_app.py::_switch_browse_viewer_to_nli_for_page` and
 `_restore_browse_viewer_to_ext` assign `current_source` and call `set_page`
 directly, never touching the attribution helper, so an NLI image kept the
 Cambridge credit and the restored CUDL image could keep the NLI one.
 
-P2 — when CUDL has no canvas for a page, a synthetic entry marked
+when CUDL has no canvas for a page, a synthetic entry marked
 `is_nli_fallback` is appended to `images_ext`, so the EXTERNAL list stays active
 while an NLI URL is displayed; deciding the credit from the list alone credited
 Cambridge for an NLI image.
@@ -90,7 +90,7 @@ class TestCreditFollowsTheActiveEntry:
         assert v._showing_nli_image() is False
         v._apply()
         assert v.text == CUDL
-        # no image at all, no credit (owner, 2026-11-23)
+        # no image at all, no credit
         v = _Viewer([], 3, "ext", attr_ext=CUDL, attr_nli=NLI)
         v._apply()
         assert v.text == "" and v.visible is False

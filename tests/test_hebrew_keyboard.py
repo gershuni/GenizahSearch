@@ -195,7 +195,7 @@ def test_backspace_takes_a_letter_with_its_marks(page):
 @pytest.mark.parametrize('punct', ['\u05BE', '\u05C0', '\u05C3', '\u05C6'])
 def test_backspace_takes_hebrew_punctuation_alone(page, punct):
     # Maqaf, paseq, sof pasuq and nun hafukha sit among the Hebrew points but
-    # are not marks: Delete takes them, not the letter before (Codex, PR #3).
+    # are not marks: Delete takes them, not the letter before.
     _reset(page, 'אב' + punct)
     page.click('[data-hk-action="backspace"]')
     assert _box(page) == 'אב'

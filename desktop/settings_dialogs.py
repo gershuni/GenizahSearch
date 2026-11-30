@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Top-level modal dialogs (extracted from genizah_app.py, Phase 126 D1).
+"""Top-level modal dialogs (extracted from genizah_app.py).
 
 Provides five modal QDialog subclasses moved verbatim out of the
 28K-line ``genizah_app.py`` god file:
@@ -8,17 +8,17 @@ Provides five modal QDialog subclasses moved verbatim out of the
   - SearchSettingsDialog(QDialog)     — variant search configuration
   - HelpDialog(QDialog)               — bundled Help.html viewer
   - TabularQueryBuilderDialog(QDialog)— visual Responsa-syntax composer
-  - SettingsDialog(QDialog)           — General + About tabs (D-07b telemetry strip)
+  - SettingsDialog(QDialog)           — General + About tabs (telemetry strip)
 
 ZERO behavior change vs. the originals. ``genizah_app.py`` re-exports these
-via a plain re-export import (MOVE-and-shim, mirroring genizah_core 122-125; the
-Phase-126 D1 ``# noqa: F401`` marker was retired in Phase 127 — the classes are
+via a plain re-export import (MOVE-and-shim, mirroring genizah_core; the
+``# noqa: F401`` marker is not needed — the classes are
 used internally so the import is no longer a bare re-export).
 
-GUARD-01: NO module-level ``import genizah_app`` — shared symbols come from the
+NO module-level ``import genizah_app`` — shared symbols come from the
 ``genizah_core`` facade only.
 
-D-07b (T-126D1-01): the SettingsDialog telemetry-consent snapshot strip
+The SettingsDialog telemetry-consent snapshot strip
 (``_TELEMETRY_SNAPSHOT_EXCLUDE`` / ``self._config_snapshot`` / ``_on_cancel``)
 is moved VERBATIM. It is load-bearing: ``save_app_config`` is additive-merge,
 so Cancel must NOT overwrite freshly-set consent keys.
@@ -1055,9 +1055,9 @@ class SettingsDialog(QDialog):
         outer.addWidget(self._tabs)
 
         # OK / Cancel buttons. The OK/Cancel click paths route through the thin
-        # GenizahGUI.apply_settings()/cancel_settings() API (DESK-01 / SP-4
-        # boundary) instead of reaching into GUI internals; the dialog still owns
-        # the D-07b config snapshot via _on_cancel.
+        # GenizahGUI.apply_settings()/cancel_settings() API
+        # instead of reaching into GUI internals; the dialog still owns
+        # the config snapshot via _on_cancel.
         btn_layout = QHBoxLayout()
         btn_layout.setContentsMargins(12, 4, 12, 12)
         btn_layout.addStretch()
@@ -1080,7 +1080,7 @@ class SettingsDialog(QDialog):
         at startup, and a snapshot from then made Cancel undo every setting
         changed since outside the dialog -- the menu layout chosen from ☰, the
         Translations button."""
-        # D-07b / T-112-CancelDesync: telemetry keys are stripped from the snapshot
+        # Telemetry keys are stripped from the snapshot
         # so that save_app_config(self._config_snapshot) in _on_cancel cannot
         # overwrite them. save_app_config is additive-merge (genizah_core.py:2882-2890:
         # cfg.update(new_data) — keys absent from new_data are left untouched),
@@ -1102,8 +1102,7 @@ class SettingsDialog(QDialog):
         }
         # Settings this dialog writes at once that may never have been saved:
         # Cancel puts their defaults back. save_app_config only merges, so a
-        # key absent from the snapshot kept the value chosen in the dialog
-        # (Codex review of PR #448, 2026-10-25).
+        # key absent from the snapshot kept the value chosen in the dialog.
         from desktop import startup_tips  # noqa: PLC0415
         for key, default in self._CANCEL_DEFAULTS + ((startup_tips.TIPS_OFF_KEY, False),
                                                      (startup_tips.TIPS_ALL_KEY, False)):
@@ -1143,7 +1142,7 @@ class SettingsDialog(QDialog):
         layout.addLayout(_pref_row(tr("שפה:") if CURRENT_LANG == 'he' else "Language:", self.combo_language))
         layout.addSpacing(4)
 
-        # Menu layout (2026-10-24): the tab bar, or the side menu. Applied at once.
+        # Menu layout: the tab bar, or the side menu. Applied at once.
         self.combo_nav_layout = QComboBox()
         self.combo_nav_layout.addItems([tr("Tabs at the top"), tr("Side menu")])
         self.combo_nav_layout.setCurrentIndex(
@@ -1154,7 +1153,7 @@ class SettingsDialog(QDialog):
         layout.addLayout(_pref_row(tr("Menu:"), self.combo_nav_layout))
         layout.addSpacing(4)
 
-        # Text size of the result lists (2026-10-24). Applied at once.
+        # Text size of the result lists. Applied at once.
         self.combo_results_text = QComboBox()
         self.combo_results_text.addItems([tr("Normal"), tr("Large"), tr("Larger"), tr("Largest")])
         self.combo_results_text.setCurrentIndex(
@@ -1168,14 +1167,14 @@ class SettingsDialog(QDialog):
         layout.addLayout(_pref_row(tr("Text size in result lists:"), self.combo_results_text))
         layout.addSpacing(4)
 
-        # Startup tips (desktop/startup_tips.py, 2026-10-25): the strip's own
+        # Startup tips (desktop/startup_tips.py): the strip's own
         # "Don't show tips" turns them off; this turns them back on.
         from PyQt6.QtWidgets import QCheckBox
         from desktop import startup_tips
         self.chk_startup_tips = QCheckBox(tr("Show a tip when the program starts"))
         self.chk_startup_tips.setChecked(not startup_tips.tips_off())
         self.chk_startup_tips.toggled.connect(lambda on: startup_tips.set_tips_off(not on))
-        # Every tip has been shown, or is about a feature in use (owner, 2026-11-02).
+        # Every tip has been shown, or is about a feature in use.
         self.btn_tips_again = QPushButton(tr("Show all tips again"))
         self.btn_tips_again.setToolTip(tr("The tips are reset and all of them are shown again."))
         self.btn_tips_again.clicked.connect(self._show_all_tips_again)
@@ -1227,7 +1226,7 @@ class SettingsDialog(QDialog):
         layout.addLayout(_pref_row(tr("History Limit:"), self.main_win.spin_history_limit))
         layout.addSpacing(4)
 
-        # Show Translations toggle (Phase 46)
+        # Show Translations toggle
         self.main_win.chk_show_translations = QCheckBox(tr("Show translations"))
         self.main_win.chk_show_translations.setChecked(load_app_config().get('show_translations', False))
         self.main_win.chk_show_translations.setToolTip(tr("Show translated descriptions when available"))
@@ -1249,9 +1248,9 @@ class SettingsDialog(QDialog):
 
         layout.addSpacing(4)
 
-        # Telemetry toggle (Phase 112, CONSENT-04)
-        # D-08: consent routes ONLY through set_consent() — never raw save_app_config.
-        # D-07a: confirm-on-change → immediate set_consent(); revert on cancel-of-confirm.
+        # Telemetry toggle
+        # Consent routes ONLY through set_consent() — never raw save_app_config.
+        # Confirm-on-change → immediate set_consent(); revert on cancel-of-confirm.
         from desktop.telemetry import is_enabled as _tel_is_enabled, set_consent as _tel_set_consent  # noqa: PLC0415
         from desktop.consent_dialog import PrivacyDialog  # noqa: PLC0415
 
@@ -1272,7 +1271,7 @@ class SettingsDialog(QDialog):
         def _on_telemetry_changed(state):
             # Read the widget directly rather than interpreting `state` as int 2 —
             # PyQt6's stateChanged may deliver a Qt.CheckState enum in newer bindings,
-            # where `state == 2` is False even when checked (WR-01, privacy-critical).
+            # where `state == 2` is False even when checked (privacy-critical).
             new_val = self.chk_telemetry.isChecked()
             prior = _tel_is_enabled()
             if new_val == prior:
@@ -1323,8 +1322,8 @@ class SettingsDialog(QDialog):
                 _no_btn.setText(tr("No"))
             box.exec()
             if box.standardButton(box.clickedButton()) == QMessageBox.StandardButton.Yes:
-                _tel_set_consent(new_val)  # D-08: sole write path
-                # D-13/HIGH-4: mid-session opt-in — re-run coordinator so
+                _tel_set_consent(new_val)  # sole write path
+                # Mid-session opt-in — re-run coordinator so
                 # identify fires for the logged-in user and session_start fires
                 # (once) before any subsequent usage event. The coordinator
                 # lives on the main window (GenizahGUI), not on this dialog.
@@ -1334,7 +1333,7 @@ class SettingsDialog(QDialog):
                     if callable(fn):
                         fn()
             else:
-                # D-07a: revert visual, do NOT call set_consent
+                # Revert visual, do NOT call set_consent
                 self.chk_telemetry.blockSignals(True)
                 self.chk_telemetry.setChecked(prior)
                 self.chk_telemetry.blockSignals(False)
@@ -1401,7 +1400,7 @@ class SettingsDialog(QDialog):
         btn_row2.addWidget(self.main_win.btn_build_index)
         btn_row2.addStretch()
         layout.addLayout(btn_row2)
-        # Which format the index on this computer has (Responsa plan §6.1): filled once
+        # Which format the index on this computer has: filled once
         # the index is open, and again after a rebuild (GenizahGUI._show_index_format).
         self.main_win.lbl_index_format = QLabel("")
         self.main_win.lbl_index_format.setWordWrap(True)
@@ -1411,7 +1410,7 @@ class SettingsDialog(QDialog):
             self.main_win._show_index_format()
         layout.addSpacing(4)
 
-        # Phase 146: the letter-level (passage) index. Modelled on
+        # The letter-level (passage) index. Modelled on
         # btn_build_index directly above -- stored on main_win, disabled at
         # creation, re-enabled in on_startup_finished's shared block. NOT
         # modelled on the Zenodo button, which is a bare local with no
@@ -1493,7 +1492,7 @@ class SettingsDialog(QDialog):
             row.addStretch()
             layout.addLayout(row)
 
-        # The server route /api/visual_similarity_db was removed on 2026-09-25; any future download needs a new, rate-limited delivery path (SEED-005), so do not re-enable this as is.
+        # The server route /api/visual_similarity_db was removed on 2026-09-25; any future download needs a new, rate-limited delivery path, so do not re-enable this as is.
         # — Visual Similarity Download — deferred (nginx proxy_max_temp_file_size blocks 1.3GB)
         # TODO: re-enable after fixing nginx config for large file downloads
 
@@ -1612,7 +1611,7 @@ class SettingsDialog(QDialog):
         browser.setStyleSheet("border: none; background: transparent;")
         layout.addWidget(browser)
 
-        # PRIV-05: telemetry disclosure block below the About QTextBrowser.
+        # Telemetry disclosure block below the About QTextBrowser.
         # Single-language per UI (CURRENT_LANG) — only the one-time startup consent
         # dialog is bilingual; Settings/About follow the interface language.
         _tel_style = """
@@ -1664,7 +1663,7 @@ class SettingsDialog(QDialog):
         tel_browser.setMaximumHeight(200)
         layout.addWidget(tel_browser)
 
-        # "Privacy details" button to open the canonical bilingual PrivacyDialog (PRIV-05)
+        # "Privacy details" button to open the canonical bilingual PrivacyDialog
         from desktop.consent_dialog import PrivacyDialog  # noqa: PLC0415
         btn_privacy_about = QPushButton("פרטיות" if CURRENT_LANG == 'he' else "Privacy details")
         btn_privacy_about.setFlat(True)

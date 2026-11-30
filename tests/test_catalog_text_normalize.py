@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""shared/catalog_text_normalize.py: one key for the catalogue text and the query
-(docs/plans/CATALOGUE_TEXT_SEARCH_PLAN.md §4.2)."""
+"""shared/catalog_text_normalize.py: one key for the catalogue text and the query."""
 from __future__ import annotations
 
 import re

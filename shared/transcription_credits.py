@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Who made the transcription that is on screen — and how to credit them.
 
-Written 2026-09-04 for the printed reading sheet (`/browse` → Print / Save as
-PDF). The sheet shipped crediting MiDRASH unconditionally, which is wrong for
+For the printed reading sheet (`/browse` → Print / Save as
+PDF). Crediting MiDRASH unconditionally would be wrong for
 every page showing an FGP edition, a PGP edition, a translation, or a reader's
 own correction: it credits the wrong people for someone else's scholarship.
 
@@ -157,7 +157,7 @@ _LABELS_HE: Dict[str, str] = {
     'how_to_cite': "כיצד לצטט דף זה",
     'how_to_cite_site': "כיצד לצטט את האתר",
     'how_to_cite_app': "כיצד לצטט את התוכנה",
-    # "על בסיס" (owner, 2026-09-04), not "על פי". The clause names the
+    # "על בסיס" rather than "על פי". The clause names the
     # transcription a page RESTS ON, which is a statement about provenance;
     # "על פי" reads as conformity to an authority, which is a different claim.
     'using': "על בסיס",
@@ -229,7 +229,7 @@ class TranscriptionCredit:
     citation_lines: List[str] = field(default_factory=list)
     site_lines: List[str] = field(default_factory=list)
     #: True when `citation_lines` carries the MiDRASH citation. Lets a caller
-    #: assert the owner's rule (MiDRASH is credited only for HTR) without string-matching.
+    #: assert the rule (MiDRASH is credited only for HTR) without string-matching.
     credits_midrash: bool = False
 
     def all_lines(self) -> List[str]:
@@ -393,8 +393,8 @@ def resolve_transcription_credit(
 # "How to cite this page"
 # ---------------------------------------------------------------------------
 #
-# Added 2026-09-04, when the owner replaced the sticky citation FOOTER with a
-# small always-visible chip. The chip is the reason this needs its own function
+# The citation sits in a small always-visible chip, not a sticky FOOTER.
+# The chip is the reason this needs its own function
 # rather than reusing `TranscriptionCredit` directly: a citation a reader copies
 # has to name the page they are on and WHEN they saw it, which a transcription
 # credit does not.
@@ -407,18 +407,18 @@ def resolve_transcription_credit(
 # The retrieval date
 # ---------------------------------------------------------------------------
 #
-# "Sept. 4, 2026" / "4 בספטמבר, 2026" (owner, 2026-09-04), replacing an ISO
-# date. ISO was chosen because no Hebrew month table existed in this repo -- a
+# "Sept. 4, 2026" / "4 בספטמבר, 2026", not an ISO
+# date. An ISO date needs no Hebrew month table, and none existed in this repo -- a
 # codebase map confirmed that: the one hit anywhere was a single hand-typed
 # `"February 2025": "פברואר 2025"` entry for one hardcoded string. So this
 # creates the table, which is the actual cost the ISO choice was avoiding.
 #
-# The English side follows AP style, which is what the owner's own example
+# The English side follows AP style, which is what the example
 # ("Sept. 4, 2026") is: months of five letters or fewer are spelled out, the
 # rest abbreviated with a period. Abbreviating all twelve would have given
 # "Jun. 4" and "Jul. 4", which no American style guide writes.
 #
-# The Hebrew keeps the owner's comma before the year ("4 בספטמבר, 2026").
+# The Hebrew keeps a comma before the year ("4 בספטמבר, 2026").
 # Unpunctuated ("4 בספטמבר 2026") is the more usual Hebrew form; the comma is
 # deliberate here so the two languages read the same way, and it was written
 # out explicitly alongside the English.
@@ -466,12 +466,12 @@ class PageCitation:
     """One citation sentence a reader can paste into a bibliography.
 
     `heading` is the chip's own label; `text` is the citation. Deliberately a
-    SENTENCE and not a list of lines: the first cut of this returned a block of
-    six rows, and the owner judged it too repetitive -- the domain
-    appeared twice, the word "retrieved" twice, and seventeen author names sat
+    SENTENCE and not a list of lines: a block of six rows is too repetitive
+    -- the domain would appear twice, the word "retrieved" twice, and seventeen
+    author names would sit
     between the shelfmark and the URL. A citation is read and pasted as prose.
 
-    The shape follows the owner's own model (2026-09-04):
+    The shape follows this model:
 
         Cambridge University Library, T-S Ar.50.74, folio 1r. Dicta Genizah
         Search, https://genizahsearch.com/browse?... (retrieved 2026-09-04),
@@ -567,7 +567,7 @@ def page_citation(
 ) -> PageCitation:
     """The "how to cite this page" sentence.
 
-    The owner's rule holds here as everywhere: MiDRASH is cited for the
+    The rule holds here as everywhere: MiDRASH is cited for the
     automatic transcription -- and by default, since `version_info=None` means
     the plain HTR text -- while someone else's edition, translation or
     correction is credited to them instead.
@@ -656,7 +656,7 @@ def site_citation(*, lang: str = 'en', retrieved_on=None,
                   software: Optional[str] = None) -> PageCitation:
     """How to cite the SITE as a whole -- the regular chip on every page.
 
-    Owner, 2026-09-04: most readers will cite their use of the website as a
+    Most readers will cite their use of the website as a
     whole, having found many things there, so the regular chip names only
     Dicta's Genizah Search, the site's address and the Zenodo citation.
 

@@ -272,7 +272,7 @@ class PuzzleService:
 
         with self._write_lock:
             try:
-                # Read the existing row inside the lock, so the owner check and
+                # Read the existing row inside the lock, so the ownership check and
                 # the write below see the same state (no other save can slip in
                 # between them on this shared connection).
                 existing = self._conn.execute(
@@ -323,7 +323,7 @@ class PuzzleService:
                 # writes (doc row + DELETE + partial fragment inserts) would sit
                 # pending on the long-lived connection and get flushed by the
                 # NEXT successful commit, desyncing join_document_fragments from
-                # fragments_json (audit 2026-05-29).
+                # fragments_json.
                 try:
                     self._conn.rollback()
                 except Exception:

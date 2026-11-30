@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""desktop/quoting_texts_dialog.py::QuotingTextsDialog (owner decision
-2026-10-15): the "Quoting texts..." dialog, built to look like the Quoted
+"""desktop/quoting_texts_dialog.py::QuotingTextsDialog:
+the "Quoting texts..." dialog, built to look like the Quoted
 texts dialog (desktop/filter_text_dialog.py::FilterTextDialog) and reusing
 its Sefaria library browser (AllSourcesDialog) under "Load from Sefaria...".
 
@@ -298,7 +298,7 @@ def test_not_found_on_sefaria_is_refused_with_the_message(monkeypatch, stub_thre
 
 
 # -- closing never waits for the fetch thread --------------------------------
-# PR #399 review (Codex): cancel() is checked only between requests, so a
+# cancel() is checked only between requests, so a
 # wait() on the UI thread froze the app for up to the request's 30-second
 # timeout. The thread is cancelled, disconnected and kept alive (never
 # destroyed while running) until it ends by itself.
@@ -362,7 +362,7 @@ def test_quoted_texts_dialog_delivers_fetched_texts_and_closes_without_waiting(
         dlg.deleteLater()
 
 
-# -- review round 1 (2026-10-15) ---------------------------------------------
+# -- fixes ---------------------------------------------
 
 def test_a_replaced_fetch_cannot_report_into_the_next_one(monkeypatch, stub_thread):
     """A second load while the first fetch runs: the first fetch's late

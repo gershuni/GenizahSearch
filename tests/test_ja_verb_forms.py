@@ -227,7 +227,7 @@ def _pair(root, stem, entry, unit="u"):
 
 
 def test_the_cards_come_in_the_plan_s_order_one_per_entry():
-    """Plan 4.4: the word's own key before a peeled one, a prefixed stem before I, II and IV, a longer
+    """The word's own key before a peeled one, a prefixed stem before I, II and IV, a longer
     form before a shorter; one card per entry, its kind its best hit's."""
     index = verb_form_index([_pair("דלל", 10, "e-dll"), _pair("קרב", 1, "e-qrb"), _pair("סתדל", 1, "e-other"),
                              _pair("דלל", 1, "e-dll")])

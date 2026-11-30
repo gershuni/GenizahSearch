@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """Fragment joins management with offline-first caching.
 
-Phase 123: Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
+Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
 genizah_core.py retains a permanent same-object re-export shim so all
 existing ``from genizah_core import JoinsManager`` callers continue working.
 
 Note: Config is imported at module level BEFORE the class body because
 JoinsManager.JOINS_FILE = os.path.join(Config.INDEX_DIR, ...) evaluates at
-class-definition time (Pitfall 3 of Phase 123).
+class-definition time.
 """
 
 import logging

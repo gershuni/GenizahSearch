@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Read-only lookups in the Blau dictionary sidecar (``blau_data/blau.db``).
 
-Phase 2 of docs/plans/BLAU_DICTIONARY_PLAN.md: a reader clicks a word of a
+A reader clicks a word of a
 transcription and this module answers what Joshua Blau's *Dictionary of
 Mediaeval Judaeo-Arabic Texts* (2006; blau-dict.netlify.app, release 1.1) has
 for it. scripts/build_blau_sidecar.py builds the file and
@@ -14,14 +14,14 @@ is READY only when the file is where a sidecar lives, opens read-only, passes
 was keyed by the normalizer this process runs (``meta.normalizer_version`` ==
 ``shared.blau_normalize.NORMALIZER_VERSION``; otherwise every lookup would
 silently miss), holds every table a lookup reads and the lookup index, and
-carries the credit line of the owner's ruling (a) -- a panel without the
+carries the credit line -- a panel without the
 credit must not open. Any of those failing leaves ``is_ready()`` False with
 the reason in ``unavailable_reason``, and ``lookup`` answers an empty result.
 ``is_available()`` is readiness AND the ``BLAU_DICTIONARY_ENABLED`` kill
 switch (default on, read live like ``FGP_TRANSCRIPTIONS_ENABLED``). Nothing
 here raises into a page.
 
-The lookup (plan §6.2): ``normalize_ja`` the clicked word, then
+The lookup: ``normalize_ja`` the clicked word, then
 ``lookup_stems`` in order -- the word first, then one proclitic layer
 peeled, then one pronoun suffix (a feminine ת before it also read as ה) --
 each against ``forms_norm``. A key of a
@@ -44,10 +44,10 @@ far above the largest entry), and the panel shows the first few and the rest on 
 
 A single word also reaches an entry whose NAME is several words and begins
 with it (``NAME_PREFIX_KINDS``): ذلك is the entry "ד̇לך ו", and before this a
-click on דלך reached only دلك "to polish" (owner, 2026-11-04).
+click on דלך reached only دلك "to polish".
 
-The dot above. The lookup key drops it (the automatic text mostly omits it,
-plan §3), so דלך and ד̇לך share a key and both readings are cards. When the
+The dot above. The lookup key drops it (the automatic text mostly omits it),
+so דלך and ד̇לך share a key and both readings are cards. When the
 word itself carries the dot -- written with U+0307, or with an apostrophe or
 geresh after the letter, which is how the automatic text and any keyboard
 write it (``dot_pattern``) -- the cards whose spelling has the dot on the same
@@ -61,7 +61,7 @@ shift and printed head together, ``stem_row_numbers``), and a root typed with a 
 that lists it; when none does, the answer says so (``BlauLookup.stem_missing``) and shows the
 root's cards. ``stem_pairs`` is the whole list of (root, stem) pairs, built once in memory.
 
-Cards found by verb form (the plan's PR 3, sections 4.4 and 6.1): when the word itself reaches no
+Cards found by verb form: when the word itself reaches no
 entry, the entries whose listed stems have the word among their generated forms
 (``verb_form_index``, ``shared.ja_verb_forms.verb_form_cards``), at most ``MAX_VERB_FORM_CARDS``,
 each saying how it was reached (``BlauCard.verb_form``). Beside cards the word itself reaches, those
@@ -77,11 +77,11 @@ also undoes the extraction's broken spacing (``arabic_key``).
 No guessing at misread letters: a lookup answers what the word's own
 spelling reaches. One-letter "close spellings" were built and measured
 against the PGP Judeo-Arabic editions (scripts/measure_blau_close_spellings.py)
-and dropped by the owner on 2026-11-04: about 1 offer in 20 was right, because
+and dropped: about 1 offer in 20 was right, because
 most words with no entry were read correctly and the dictionary lacks them.
 The reader corrects a letter in the box instead.
 
-The expression search (2026-11-08, after Friedman's): ``expression(text, gap)`` takes two to
+The expression search: ``expression(text, gap)`` takes two to
 ``MAX_EXPRESSION_WORDS`` words and answers with every entry (or sub-entry of one) holding them IN
 ORDER, with at most ``gap`` printed words between each consecutive pair, inside ONE of its names
 (a root's, a sub-entry's, a form's headword or variant) or ONE quoted citation: the sidecar's
@@ -143,7 +143,7 @@ from shared.ja_expression import (
     quoted_runs,
     tiered,
 )
-# The dot above (DOT_LETTERS, dot_pattern) lives in shared.ja_roots since 2026-11-11, so Friedman's
+# The dot above (DOT_LETTERS, dot_pattern) lives in shared.ja_roots, so Friedman's
 # lookup reads it the same way; the names stay importable from here.
 from shared.ja_roots import supported_hollow_perfect
 from shared.ja_roots import DOT_LETTERS, StemPair, dot_pattern, root_and_stem, stem_numbers  # noqa: F401 - DOT_LETTERS: importable from here, as before the move
@@ -179,7 +179,7 @@ SIDECAR_DIR = "blau_data"
 SIDECAR_FILENAME = "blau.db"
 ENV_DB_PATH = "GENIZAH_BLAU_DB_PATH"
 ENV_ENABLED = "BLAU_DICTIONARY_ENABLED"
-#: The switches of the cards found by verb form (PR 3): the kinds shown ("A,B,D"), and those of
+#: The switches of the cards found by verb form: the kinds shown ("A,B,D"), and those of
 #: them that open on the word's stem. Read live; unset is the default below, set and empty is none.
 ENV_VERB_FORM_KINDS = "BLAU_VERB_FORM_KINDS"
 ENV_VERB_FORM_STEM_KINDS = "BLAU_VERB_FORM_STEM_KINDS"
@@ -437,8 +437,8 @@ class BlauCard:
     #: A card for a root another dictionary gives for the word (``BlauService.borrow``): each
     #: (source, evidence) that gave it, ``BorrowedRoot.source`` and ``.evidence``. (): Blau's own.
     borrowed: tuple[tuple[str, str], ...] = ()
-    #: A card found by verb form (PR 3): what reached it, the word's form with the root and the
-    #: stems it fits ("אסתדלו (דלל X)"), and the card's kind (A to E, plan 6.1). '': not one.
+    #: A card found by verb form: what reached it, the word's form with the root and the
+    #: stems it fits ("אסתדלו (דלל X)"), and the card's kind (A to E). '': not one.
     verb_form: str = ""
     kind: str = ""
 
@@ -743,7 +743,7 @@ class BlauService:
 
     @property
     def credit_he(self) -> str:
-        """The site's own credit line (ruling (a)); shown on every surface."""
+        """The site's own credit line; shown on every surface."""
         return self._meta.get("credit_he", "")
 
     @property
@@ -1071,7 +1071,7 @@ class BlauService:
 
     def _borrow(self, result: BlauLookup, borrowed: tuple[BorrowedRoot, ...], limit: int = MAX_CARDS) -> BlauLookup:
         shown = {card.root_id for card in result.cards}
-        # A card found by verb form (PR 3) whose root another dictionary also gives keeps its place
+        # A card found by verb form whose root another dictionary also gives keeps its place
         # and names that dictionary too; the word's own cards come first, the borrowed ones last.
         verb = tuple(card for card in result.cards if card.verb_form)
         verb_ids = {card.root_id for card in verb}
@@ -1199,7 +1199,7 @@ class BlauService:
 
     def verb_form_index(self) -> dict[str, tuple[StemPair, ...]]:
         """Every form key the (root, stem) pairs the dictionary lists may be written as, and the
-        pairs that give it (``shared.ja_verb_forms.verb_form_index``; plan section 4.3, PR 2): built
+        pairs that give it (``shared.ja_verb_forms.verb_form_index``): built
         once from the open file, held in memory. Nothing in the lookup calls it yet: the gate
         (``scripts/measure_dictionary_stems.py``) measures it first. {} when unavailable or on any
         error. Never raises."""
@@ -1531,8 +1531,7 @@ class BlauService:
         # A card is one scope reached by one candidate: keyed by (candidate,
         # root, sub-entry), so two candidates that reach the same entry (כתאב
         # and תאב) stay two cards in candidate order, and a root hit and a
-        # sub-entry hit under it are not one card with mixed senses (plan §6.2;
-        # Codex on #473).
+        # sub-entry hit under it are not one card with mixed senses.
         #
         # With a typed stem (``stem``, the root in ``root_text``): the entries the root's name
         # reaches that list the stem are one card each, scoped to that stem's paragraph; when none
@@ -1734,7 +1733,7 @@ class BlauService:
                           roots: dict[str, Optional[sqlite3.Row]], kinds: frozenset[str],
                           stem_kinds: frozenset[str], nominal: frozenset[str] = frozenset(),
                           limit: int = MAX_VERB_FORM_CARDS, eligible: Optional[set[str]] = None) -> tuple[list[_CardBuild], int]:
-        """The cards found by verb form (plan 4.4, PR 3): the entries the word's keys reach through the
+        """The cards found by verb form: the entries the word's keys reach through the
         generated forms of a stem the entry lists (``shared.ja_verb_forms.verb_form_cards``, in the
         plan's order), other than the entries already cards (``card_roots``, which they join), of a
         kind switched on (``kinds``); at most ``MAX_VERB_FORM_CARDS``, the rest counted. A card opens

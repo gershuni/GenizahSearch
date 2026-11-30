@@ -1,5 +1,4 @@
-"""/catalog-browse with the catalogue criteria (PR 1b of
-docs/plans/CATALOGUE_CRITERIA_PLAN.md): the "Manuscript features" button and
+"""/catalog-browse with the catalogue criteria: the "Manuscript features" button and
 panel replace the traits card and the date controls.
 
 The page runs on a real FjmsService over the small sidecar of
@@ -226,7 +225,7 @@ def test_a_5_0_0_file_drops_what_it_cannot_answer_from_the_session(old_sidecar):
 
 
 def test_a_malformed_address_does_not_bring_back_the_saved_session(sidecar):
-    """GitHub Codex on PR 1b: ?columns=oops alone restored the visitor's saved
+    """?columns=oops alone restored the visitor's saved
     criteria under the notice that the address was not understood."""
     fake = _Recording(sidecar)
 
@@ -332,7 +331,7 @@ def test_the_panel_disables_what_a_5_0_0_file_cannot_answer(old_sidecar):
 
 
 def test_the_century_buttons_set_their_centuries(sidecar):
-    """GitHub Codex on PR 1b: "16-19" set 1600-1999, one century late."""
+    """"16-19" set 1600-1999, one century late."""
     fake = _Recording(sidecar)
 
     async def driver(user: User) -> None:
@@ -390,7 +389,7 @@ def _controls():
 
 
 def test_apply_survives_the_dialog_being_deleted_while_the_list_refreshes(sidecar):
-    """Codex round 1: a browser hides the dialog (and the control deletes it)
+    """A browser hides the dialog (and the control deletes it)
     as soon as Apply closes it, while the page's refresh still runs; a ui call
     it then made in the Apply button's slot raised and the list never updated.
     The simulation does not send 'hide': this close does what it leads to."""
@@ -420,7 +419,7 @@ def test_apply_survives_the_dialog_being_deleted_while_the_list_refreshes(sideca
 
 
 def test_a_ticked_value_the_new_source_lacks_stays_in_view(sidecar):
-    """Codex round 1: Vellum ticked, then "Measured only": Vellum is no
+    """Vellum ticked, then "Measured only": Vellum is no
     measured value, but it is still ticked -- it stays listed, with 0."""
     fake = _Recording(sidecar)
 

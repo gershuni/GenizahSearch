@@ -94,7 +94,7 @@ def select_pgp_page_entry(entries, page_num=None):
     get_document_for_fragment already has.
 
     Extracted so the desktop results-table PGP badge resolves the SAME
-    document the reading dialog opens for that row (Codex P2, PR #334).
+    document the reading dialog opens for that row.
     144 manuscripts in the live sidecar have both a recto-tagged and a
     verso-tagged document, and the lowest pgpid is not reliably the recto,
     so 'pick one per manuscript' sends verso rows to the wrong page.
@@ -528,7 +528,7 @@ class PgpService:
 
     def get_sys_ids_with_pgp_text(self, sys_ids: List[str]) -> Set[str]:
         """Batch check which sys_ids have actual readable PGP transcription OR
-        translation TEXT (SEED-022).
+        translation TEXT.
 
         DISTINCT from :meth:`get_sys_ids_with_transcriptions`, which only checks
         whether a sys_id is *linked* to any PGP document (document_fragments
@@ -568,7 +568,7 @@ class PgpService:
             return set()
 
     def get_all_pgp_link_sys_ids(self) -> Set[str]:
-        """Return the FULL corpus set of sys_ids that have a PGP link (SEED-023).
+        """Return the FULL corpus set of sys_ids that have a PGP link.
 
         This is the same link-presence signal the green "PGP" badge uses
         (``document_fragments`` row presence, ~34K sys_ids) -- "has PGP info" --
@@ -607,12 +607,12 @@ class PgpService:
 
     def get_sys_ids_with_editions(self, sys_ids: Optional[List[str]] = None, *,
                                   strict: bool = False) -> Set[str]:
-        """Batch check which sys_ids have a PGP scholarly EDITION (SEED-023).
+        """Batch check which sys_ids have a PGP scholarly EDITION.
 
         EDITIONS-ONLY: matches ``document_sources.doc_relation LIKE '%Edition%'``
         (e.g. 'Edition', 'Digital Edition', 'Edition ; Translation'), so a
         translation-only manuscript is NOT in the set. This is distinct from
-        SEED-022's :meth:`get_sys_ids_with_pgp_text` (which also counts
+        the :meth:`get_sys_ids_with_pgp_text` (which also counts
         translations) and from :meth:`get_sys_ids_with_transcriptions` (link
         presence). Pairs with :func:`shared.fgp_service.get_sys_ids_with_fgp_editions`
         (FGP 'Digital Edition') to form the full scholarly-editions union.
@@ -682,7 +682,7 @@ class PgpService:
         is empty -- filtering those out HERE would hide a candidate from
         the page selection that follows, and the row would then fall back
         to a different page's document instead of correctly offering no
-        link at all (Codex P2, PR #334). Decide link availability from the
+        link at all. Decide link availability from the
         CHOSEN entry, after selecting.
 
         Returns:
@@ -1427,7 +1427,7 @@ def get_sys_ids_with_transcriptions(sys_ids: List[str]) -> Set[str]:
 
 def get_sys_ids_with_pgp_text(sys_ids: List[str]) -> Set[str]:
     """Batch check which sys_ids have readable PGP transcription/translation TEXT
-    (SEED-022). See :meth:`PGPDocumentService.get_sys_ids_with_pgp_text` -- this is
+    See :meth:`PGPDocumentService.get_sys_ids_with_pgp_text` -- this is
     the text-presence predicate (has_transcription/has_translation), NOT the
     link-presence helper used by the existing PGP badge."""
     svc = get_pgp_service()
@@ -1435,7 +1435,7 @@ def get_sys_ids_with_pgp_text(sys_ids: List[str]) -> Set[str]:
 
 
 def get_all_pgp_link_sys_ids() -> Set[str]:
-    """Full-corpus set of sys_ids with a PGP link (SEED-023). See
+    """Full-corpus set of sys_ids with a PGP link. See
     :meth:`PGPDocumentService.get_all_pgp_link_sys_ids` -- "has PGP info"
     link-presence, corpus-wide, for the catalog browse PGP filter."""
     svc = get_pgp_service()
@@ -1466,7 +1466,7 @@ def get_pgp_urls_for_pgpids(pgpids: List[int]) -> Dict[int, str]:
 
 def get_sys_ids_with_editions(sys_ids: Optional[List[str]] = None, *,
                               strict: bool = False) -> Set[str]:
-    """sys_ids with a PGP scholarly edition (SEED-023, EDITIONS-ONLY). ``None``
+    """sys_ids with a PGP scholarly edition (EDITIONS-ONLY). ``None``
     => full corpus. See :meth:`PGPDocumentService.get_sys_ids_with_editions`."""
     svc = get_pgp_service()
     return svc.get_sys_ids_with_editions(sys_ids, strict=strict)

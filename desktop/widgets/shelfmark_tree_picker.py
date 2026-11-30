@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """The desktop "Pick from the shelf" dialog: library, collection, volume, shelfmark, as FGP's
-"find a fragment" screen has them (shelf tree picker plan §3.3, D1, D10; handoff DX6).
+"find a fragment" screen has them.
 
 The columns are the web picker's (``web/components/shelfmark_tree_picker.py``), drawn from the same
 pure view model, ``shared.shelfmark_tree_columns.load_view``: the last three levels of the path,
@@ -9,7 +9,7 @@ longest whole. Every list has a filter box and counts; a level with a single chi
 through; the breadcrumb goes back to any level. Library names are never cut. Names are in Hebrew
 where the tree has one and the interface is Hebrew, each written in its own direction.
 
-The contract (plan §10.4), the web picker's too: ``pick_from_shelf`` returns
+The contract, the web picker's too: ``pick_from_shelf`` returns
 ``{sys_id, shelfmark, placement_id}``, or None when the dialog is closed without a pick; ``start``
 is a ``sys_id``, a placement id, a node id or a typed prefix
 (``shared.shelfmark_tree_view.start_at``). Single choice: a click, Enter or Space on a shelfmark
@@ -26,12 +26,12 @@ what is being typed.
 AND the file opened and checked (``ShelfTreeOpener`` opens it once, off the UI thread, at start).
 Until then, or when the file is missing or refused, hosts show no button and no place on the shelf.
 
-Multiple choice (``mode='multi'``, picker PR 4, plan §10.13; the web dialog's, on the same
+Multiple choice (``mode='multi'``; the web dialog's, on the same
 widget): a box on every shelfmark and on every node below the libraries, "Select all in <node>"
-over the node whose shelfmarks are shown, a chips bar with "+N more" (D11), a running count,
+over the node whose shelfmarks are shown, a chips bar with "+N more", a running count,
 Clear, Save as a list and one confirm. What is chosen is a
 ``shared.shelfmark_tree_selection.Selection`` (its logic is not repeated here), kept per purpose in
-a ``SelectionStore`` the host owns (D12: the desktop keeps it in its session file) until it is
+a ``SelectionStore`` the host owns (the desktop keeps it in its session file) until it is
 applied or cleared. ``pick_several_from_shelf`` opens it; the host's ``on_confirm(entries, label)``
 receives ``[{sys_id, shelfmark, placement_id}]`` and answers None (it took them all) or the ids it
 took; what it did not take stays chosen and the dialog stays open. A change is made at once, on
@@ -90,7 +90,7 @@ LEAF_MIN_WIDTH = 140
 LEAF_COLUMNS = 3
 #: How long closing the dialog waits for a load under way before leaving it to finish alone.
 STOP_WAIT_MS = 5000
-#: The chips the bar draws; the rest are only behind "+N more" (D11; the web's CHIPS_DRAWN).
+#: The chips the bar draws; the rest are only behind "+N more" (the web's CHIPS_DRAWN).
 CHIPS_DRAWN = 40
 #: The widest a chip's name is drawn, in pixels (the web's 260 px chip).
 CHIP_MAX_WIDTH = 260
@@ -163,7 +163,7 @@ THUMB_TRIES = 3
 THUMBS_DELAY_MS = 120
 #: How the table's columns first take their widths: the title and the snippet share what is left, the
 #: domain has a width of its own, the others are as wide as what they hold, so every column shows in the
-#: pane without scrolling sideways. The reader may then resize any of them (owner, 2026-11-22): the widths
+#: pane without scrolling sideways. The reader may then resize any of them: the widths
 #: they set are kept for the rest of the run (``_table_widths``), across nodes, views and pickers.
 TABLE_STRETCH = ('title', 'snippet')
 TABLE_WIDTHS = {'domain': 120}
@@ -175,7 +175,7 @@ TABLE_FLOOR = 40
 _table_widths: dict = {}
 
 #: The thumbnails fetched in this run of the app (QImage, by sys_id), shared by the details pane and the
-#: gallery of every picker: a manuscript's first image is fetched once (owner, 2026-11-22: clicking the
+#: gallery of every picker: a manuscript's first image is fetched once (clicking the
 #: same shelfmark again fetched it again). The oldest leave first. Read and written on the UI thread.
 THUMB_CACHE_SIZE = 500
 _thumb_cache: "OrderedDict[str, QImage]" = OrderedDict()
@@ -264,7 +264,7 @@ class _Staged:
 
 #: What a host's ``on_confirm`` answers when it took everything into a step of its own that is not
 #: applied yet (the Exclude dialog's own Apply): the picker closes and the choice stays kept until the
-#: host consumes it (D12: kept until applied; a crash or a Cancel before the host's Apply loses nothing).
+#: host consumes it (kept until applied; a crash or a Cancel before the host's Apply loses nothing).
 STAGED = _Staged()
 
 
@@ -340,7 +340,7 @@ def leaf_columns(avail: int, need: int) -> int:
 def pick_from_shelf(parent, service, start: Optional[str] = None,
                     title: Optional[str] = None, act_label: Optional[str] = None) -> Optional[dict]:
     """Open the picker and wait: ``{sys_id, shelfmark, placement_id}``, or None (closed). A click
-    chooses a shelfmark; ``act_label`` (default "Select") is the button that takes it (DX21)."""
+    chooses a shelfmark; ``act_label`` (default "Select") is the button that takes it."""
     dialog = ShelfPickerDialog(service, start=start, title=title, parent=parent, act_label=act_label)
     try:
         dialog.exec()
@@ -359,8 +359,8 @@ def pick_from_shelf_or_several(parent, service, *, switch_label: Optional[str] =
                                actions: Optional[list] = None):
     """The picker of the hosts that open manuscripts (Browse's button and its place on the shelf,
     Ctrl+W, Go to): single choice, a click choosing a shelfmark and ``act_label`` ("Open") taking it;
-    with ``switch_label`` a switch in its header (DX16) turns the same open dialog into the
-    multiple-choice picker where it is, and back. Off at every opening. ``actions`` (DX22): more
+    with ``switch_label`` a switch in its header turns the same open dialog into the
+    multiple-choice picker where it is, and back. Off at every opening. ``actions``: more
     buttons beside the act button, ``ShelfAction``s, acting on the shelfmark chosen or the ones
     ticked. Waits; answers the outcome: None (closed; what was confirmed in the multiple-choice mode
     went to ``on_confirm``), ``('open', selection)``, or ``(key, entries)`` for an action that closes
@@ -384,7 +384,7 @@ def pick_several_from_shelf(parent, service, *, purpose: str, on_confirm: Callab
                             limit: Optional[SelectionLimit] = None, node_boxes: bool = False) -> bool:
     """Open the picker in its multiple-choice mode and wait. True when the host took everything
     chosen (the confirm closed it); False when it was closed otherwise, what is chosen staying kept
-    in ``store`` (D12). See ``ShelfPickerDialog`` for ``on_confirm``."""
+    in ``store`` See ``ShelfPickerDialog`` for ``on_confirm``."""
     dialog = ShelfPickerDialog(service, start=start, title=title, parent=parent, mode='multi',
                                purpose=purpose, on_confirm=on_confirm, confirm_label=confirm_label,
                                store=store, lists_mgr=lists_mgr, on_list_saved=on_list_saved,
@@ -396,7 +396,7 @@ def pick_several_from_shelf(parent, service, *, purpose: str, on_confirm: Callab
 
 
 class ShelfAction:
-    """A button of the picker beside its act button (DX22: "Add to List", "Add to Puzzle"), acting on
+    """A button of the picker beside its act button ("Add to List", "Add to Puzzle"), acting on
     the shelfmark chosen (single choice) or the ones ticked (multiple choice), which stay ticked.
     ``keep_open``: ``handler(entries, dialog)`` runs with the picker open (it may answer a note to
     show, the limit that kept some out); else the picker closes and its outcome is
@@ -407,11 +407,11 @@ class ShelfAction:
         self.key, self.label, self.keep_open, self.handler = key, label, keep_open, handler
 
 
-# -- what is chosen, kept (D12) ---------------------------------------------------------------
+# -- what is chosen, kept ---------------------------------------------------------------
 
 class SelectionStore:
     """The multiple-choice picker's pending choices, one per purpose (``search_exclude``,
-    ``composition_exclude``, ...), kept until applied or cleared (D12). The main window owns one and
+    ``composition_exclude``, ...), kept until applied or cleared The main window owns one and
     writes it into its session file (``to_state`` / ``load_state``), so a choice outlives closing the
     picker and the app; ``on_change`` asks for that save. Per desktop profile, as the exclusions it
     feeds are. A stored value is only ever read through ``Selection.from_dict``: a stale or broken one
@@ -424,7 +424,7 @@ class SelectionStore:
     def load(self, purpose: str) -> Selection:
         try:
             return Selection.from_dict(self._data.get(purpose))
-        except Exception as exc:  # noqa: BLE001 -- a broken value is an empty choice (Codex: "chips": 1)
+        except Exception as exc:  # noqa: BLE001 -- a broken value is an empty choice
             logger.warning("Shelf choice %r not read: %s", purpose, exc)
             return Selection()
 
@@ -464,7 +464,7 @@ class SelectionStore:
 
 def merge_selections(first: Selection, then: Selection) -> Selection:
     """``first``'s chips, then those of ``then`` not already there (by key): what a host restores when
-    a choice it took is given back (D12: a choice not applied stays chosen)."""
+    a choice it took is given back (a choice not applied stays chosen)."""
     keys = {chip.key for chip in first.chips}
     return Selection(copy.deepcopy(first.chips) + [copy.deepcopy(c) for c in then.chips if c.key not in keys])
 
@@ -563,7 +563,7 @@ def paint_state(service, selection: Selection, node_ids: tuple, list_node: Optio
     """What the multiple-choice parts show, read from a copy of the selection (blocking: off the UI
     thread): the manuscripts chosen, the chips with their counts, each drawn node's box and the
     "Select all" over the shelfmarks shown. A box shows what its click acts on, the node's
-    manuscripts wherever they were chosen; never a guess from shelf positions (Codex, PR 4)."""
+    manuscripts wherever they were chosen; never a guess from shelf positions."""
     members_of = members_function(service)
     name_of = chip_namer(service, lang)
     chosen = selection.chosen_set(members_of)
@@ -751,7 +751,7 @@ class _ThumbPool(QObject):
 # -- the lists --------------------------------------------------------------------------------
 
 def key_tip(text: str, key: str) -> str:
-    """A button's tooltip with its key (owner, 2026-11-25): "Zoom in (+)"."""
+    """A button's tooltip with its key: "Zoom in (+)"."""
     return f"{tr(text)} ({key})"
 
 
@@ -1185,7 +1185,7 @@ class _TileDelegate(QStyledItemDelegate):
             sign = QStyleOptionViewItem(option)
             sign.rect = caption
             _draw_signs(painter, sign, marks)
-        # the start of the title, readable at a glance (owner, 2026-11-22), lined up as it reads
+        # the start of the title, readable at a glance, lined up as it reads
         title = index.data(_TITLE_ROLE) or ''
         if title:
             font = _title_font(option.font)
@@ -1332,7 +1332,7 @@ class _NodeColumn(QWidget):
         multi = self.dialog.multi
         name_col, count_col = self.name_col, self.count_col
         known = self.dialog._paint_state if multi else None    # the last answer, until the next one
-        # a whole node is ticked by "Select all" over its shelfmarks (DX23); the exclusion pickers
+        # a whole node is ticked by "Select all" over its shelfmarks; the exclusion pickers
         # keep a box on every node below the libraries (excluding a whole collection is their point)
         self.tickable = multi and not col.get('libs') and self.dialog._node_boxes
         self.boxes, self.leaf_rows, self.oversized = {}, {}, {}
@@ -1560,7 +1560,7 @@ class _LeafPanel(QWidget):
         self.table.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.table.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.table.setItemDelegate(_RowDelegate(self.table))
-        # every column the reader may resize (owner, 2026-11-22), the widths kept for the run
+        # every column the reader may resize, the widths kept for the run
         self.table.horizontalHeader().setStretchLastSection(False)
         self.table.horizontalHeader().sectionResized.connect(self._column_resized)
         self._sizing = False                       # the widths being set here, not by the reader
@@ -2106,7 +2106,7 @@ class _LeafPanel(QWidget):
                     # the current cell, which selects the row (rows are chosen whole): Enter and Space read
                     # it (current_leaf). Not selectRow: in a right-to-left table it looks for a column at
                     # the viewport's far edge, finds none where the columns end short of it, and leaves no
-                    # row selected or current (owner, 2026-11-22: the line went after a click, Hebrew)
+                    # row selected or current (the line went after a click, Hebrew)
                     self.table.setCurrentCell(r, self.table_columns()['shelfmark'])
                     return
             return
@@ -2317,7 +2317,7 @@ def _field_html(pairs, rtl: bool) -> str:
 
 
 class _DetailsPane(QFrame):
-    """DX25, round 4: the shelfmark clicked last, at the end side of the columns, as labelled fields:
+    """The shelfmark clicked last, at the end side of the columns, as labelled fields:
     its image when NLI has one; the shelfmark, its other shelfmarks and its title; its text as stored
     (``details['text']``: each page under "Page N", in the text's own direction, in a scrolling box);
     the fields of ``shared.shelfmark_tree_details.field_lines``; its joins, one row a partner (a box
@@ -2834,7 +2834,7 @@ class _DetailsPane(QFrame):
         """The manuscript's image list: the arrows when it has more than one, the ones beside fetched.
         The thumbnail on show is the catalogue record's first image (MARC 907), which need not be the
         list's first (the manifest's, in image-id order, as Browse has it): the pane goes to the list's
-        first image (owner, 2026-11-25: it opened on the second), the thumbnail shown until it comes; the
+        first image (it opened on the second), the thumbnail shown until it comes; the
         count and the steps are the list's."""
         if gen != self._gen or not isinstance(out, tuple) or len(out) != 3:
             return
@@ -2939,7 +2939,7 @@ class _DetailsPane(QFrame):
     def stop(self) -> None:
         # the text is local reads of the tree and the sidecars: waited for, as the lists' loads are (the
         # tree must not be read after its dialog has gone); the image is not, it may take seconds to
-        # come over the network (Codex pre-flight: never freeze the close) and it reads no tree
+        # come over the network (never freeze the close) and it reads no tree
         self._text_loads.stop()
         self._community_loads.stop(wait_ms=0)
         self._pages_loads.stop(wait_ms=0)
@@ -2950,7 +2950,7 @@ class _DetailsPane(QFrame):
 # -- the quick look ---------------------------------------------------------------------------
 
 class _QuickLook(QFrame):
-    """One shelfmark's picture filling the picker (owner, 2026-11-25), over the lists, which stay where
+    """One shelfmark's picture filling the picker, over the lists, which stay where
     they are under it. Opened by Q from a list or the pane's button; Esc (or Q, or its close button) goes
     back to the list, at the shelfmark looked at last.
 
@@ -3204,7 +3204,7 @@ class _QuickLook(QFrame):
 
     def step_leaf(self, step: int) -> None:
         """The list's previous / next shelfmark; past its ends (or once outside it), the shelf's previous /
-        next manuscript, into the next or previous group (owner, 2026-11-25)."""
+        next manuscript, into the next or previous group."""
         rows, at = self.rows(), self._at()
         to = at + step
         if at >= 0 and 0 <= to < len(rows):
@@ -3473,7 +3473,7 @@ class ShelfPickerDialog(QDialog):
         super().__init__(parent)
         self.setObjectName("shelfPicker")
         self.multi = mode == 'multi'
-        # with a switch (Browse's picker, DX16) the dialog has both modes' parts and changes between
+        # with a switch (Browse's picker) the dialog has both modes' parts and changes between
         # them in place (_set_mode): the multiple-choice parts are built, hidden while single
         self._can_multi = self.multi or bool(switch_label)
         if self._can_multi and (not purpose or on_confirm is None):
@@ -3487,10 +3487,10 @@ class ShelfPickerDialog(QDialog):
         # how much may be ticked (shared.shelfmark_tree_limits; None: no limit, an exclusion): checked
         # before a tick is kept, and a node too big to tick whole has its box off
         self._limit = limit
-        self._node_boxes = node_boxes              # the exclusion pickers: a box on every node (DX23)
-        self._actions = list(actions or ())        # DX22: "Add to List", "Add to Puzzle"
+        self._node_boxes = node_boxes              # the exclusion pickers: a box on every node
+        self._actions = list(actions or ())        # "Add to List", "Add to Puzzle"
         self._outcome = None                       # (key, entries) of an action that closed the picker
-        self._chosen_leaf = None                   # single choice: the shelfmark a click chose (DX21)
+        self._chosen_leaf = None                   # single choice: the shelfmark a click chose
         self._since: Optional[set] = None          # chosen while a confirm is with the host (None: none is)
         self._sel = store.load(purpose) if (self._can_multi and store is not None) else Selection()
         self._pruned_once = False                  # the kept choice brought up to the tree (on showing it)
@@ -3579,7 +3579,7 @@ class ShelfPickerDialog(QDialog):
         self.details_button.toggled.connect(self._details_toggled)
         self.details_button.setToolTip(f"{tr('Show or hide the details pane')} (Alt+D)")
         head.addWidget(self.details_button)
-        # the keyboard (owner, 2026-11-25): Alt+D the details pane, Ctrl+F the filter of the list in use
+        # the keyboard: Alt+D the details pane, Ctrl+F the filter of the list in use
         QShortcut(QKeySequence("Alt+D"), self, activated=self.details_button.toggle)
         # ... and by the key on any layout, wherever the keyboard is in the picker: on the application,
         # as the main window's own (desktop/widgets/side_nav.py::LayoutProofShortcuts), which sees a
@@ -3613,7 +3613,7 @@ class ShelfPickerDialog(QDialog):
         self.leaf_panel.setMinimumWidth(280)
         body.addWidget(self.leaf_panel, 1)
         # the columns keep to the start edge, each its own width; the space after the last is empty
-        # while no shelfmarks are shown (DX26; the layout is mirrored in Hebrew)
+        # while no shelfmarks are shown (the layout is mirrored in Hebrew)
         self._filler = QWidget(self)
         self._filler.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         body.addWidget(self._filler, 1)
@@ -3653,7 +3653,7 @@ class ShelfPickerDialog(QDialog):
         cancel.setAutoDefault(False)
         cancel.setDefault(False)
         buttons.rejected.connect(self.reject)
-        # single choice: the button that takes the shelfmark a click chose (DX21; double-click and
+        # single choice: the button that takes the shelfmark a click chose (double-click and
         # Enter press it too)
         self.act_button = buttons.addButton(act_label or tr('Select'), QDialogButtonBox.ButtonRole.ActionRole)
         self.act_button.setAutoDefault(False)
@@ -3669,7 +3669,7 @@ class ShelfPickerDialog(QDialog):
         foot.addWidget(buttons)
         layout.addLayout(foot)
 
-        # the quick look (owner, 2026-11-25): over everything, hidden until Q or the pane's button
+        # the quick look: over everything, hidden until Q or the pane's button
         self.look = _QuickLook(self)
 
         self._show_mode_parts()
@@ -3710,7 +3710,7 @@ class ShelfPickerDialog(QDialog):
 
     def _enter_several(self, leaf) -> None:
         """Enter in the multiple choice is the Open button (Space ticks): what is ticked opens; with
-        nothing ticked, the shelfmark Enter was pressed on is ticked first (owner, 2026-11-25)."""
+        nothing ticked, the shelfmark Enter was pressed on is ticked first."""
         if leaf is None:
             return
         if not len(self._sel):
@@ -3721,7 +3721,7 @@ class ShelfPickerDialog(QDialog):
 
     def _select(self, leaf) -> None:
         """A click on a shelfmark: in the single choice it is chosen (shown so, its details in the
-        pane, the act button on); in the multiple choice its box, and its details too (DX21, DX25)."""
+        pane, the act button on); in the multiple choice its box, and its details too."""
         if leaf is None:
             return
         if self.multi:
@@ -3753,7 +3753,7 @@ class ShelfPickerDialog(QDialog):
         self._sgen += 1                            # an answer asked for in the other mode is not drawn
         if not multi:
             # the single choice's shelfmark is the one the pane shows: the one clicked last, in either
-            # mode (Codex #87: chosen A, B clicked while several, back to one: Open acted on A)
+            # mode (chosen A, B clicked while several, back to one: Open acted on A)
             self._chosen_leaf = self.details.leaf
         if not multi and self._all_chips is not None:
             self._all_chips.close()
@@ -3784,7 +3784,7 @@ class ShelfPickerDialog(QDialog):
         self._footer()
 
     #: Narrower than this, the details pane makes way for the columns (three columns, the shelfmarks
-    #: and the pane need about 1,100 pixels; Codex pre-flight).
+    #: and the pane need about 1,100 pixels).
     DETAILS_MIN_WIDTH = 1100
 
     def resizeEvent(self, event):
@@ -3844,7 +3844,7 @@ class ShelfPickerDialog(QDialog):
         kind = event.type()
         if kind == QEvent.Type.MouseButtonDblClick and obj in self._viewports():
             self._eat_release = obj
-            # single choice: a double click on a shelfmark is its act button (DX21); the first click
+            # single choice: a double click on a shelfmark is its act button; the first click
             # chose it already
             if obj in self.leaf_panel.viewports() and not self.multi:
                 leaf = self.leaf_panel.leaf_at(obj, event.position().toPoint())
@@ -3869,7 +3869,7 @@ class ShelfPickerDialog(QDialog):
                 leaf = self.leaf_panel.current_leaf() if obj is self.leaf_panel.active() else None
                 if leaf is not None:
                     # single choice: Space chooses, Enter takes (the act button); multiple: Space its
-                    # box, Enter the Open button (owner, 2026-11-25)
+                    # box, Enter the Open button
                     if event.key() == Qt.Key.Key_Space:
                         self._select(leaf)
                     elif self.multi:
@@ -3890,7 +3890,7 @@ class ShelfPickerDialog(QDialog):
                     return True
         return super().eventFilter(obj, event)
 
-    # -- the keyboard (owner, 2026-11-25) -------------------------------------------------------------
+    # -- the keyboard -------------------------------------------------------------
 
     def _list_key(self, obj, event) -> bool:
         """The keys a list answers beside moving in it: in a column, the arrow forward opens the row and
@@ -3915,7 +3915,7 @@ class ShelfPickerDialog(QDialog):
         ctrl = bool(mods & Qt.KeyboardModifier.ControlModifier)
         shift = bool(mods & Qt.KeyboardModifier.ShiftModifier)
         if (ctrl or shift) and not mods & Qt.KeyboardModifier.AltModifier and key in (forward, back):
-            # Shift or Ctrl + an arrow: the pane's previous / next image (owner, 2026-11-25: Shift too)
+            # Shift or Ctrl + an arrow: the pane's previous / next image (Shift too)
             if self.details.isVisible() and self.details.pages:
                 self.details.step_page(1 if key == forward else -1)
             return True
@@ -4008,7 +4008,7 @@ class ShelfPickerDialog(QDialog):
     _VK_BRACKETS = {0xDB: -1, 0xDD: 1}
 
     def _view_key(self, event) -> bool:
-        """From a list, the shelfmarks' view (owner, 2026-11-25): 1 / 2 / 3 the list, the table, the
+        """From a list, the shelfmarks' view: 1 / 2 / 3 the list, the table, the
         thumbnails; [ / ] the thumbnails smaller / larger. The keyboard stays in the shelfmarks."""
         panel, key = self.leaf_panel, event.key()
         views = {Qt.Key.Key_1: 'list', Qt.Key.Key_2: 'table', Qt.Key.Key_3: 'gallery'}
@@ -4318,7 +4318,7 @@ class ShelfPickerDialog(QDialog):
                 if not out.get('reveal'):
                     opened_at = out['leaf']
         if opened_at is not None and self._chosen_leaf is None:
-            # opened at a manuscript: it is the one chosen, as on the web (DX21), drawn so by _draw
+            # opened at a manuscript: it is the one chosen, as on the web, drawn so by _draw
             self._chosen_leaf = opened_at
         view = out['view']
         self._drawn_path = tuple(out['for_path'])
@@ -4332,7 +4332,7 @@ class ShelfPickerDialog(QDialog):
         if out.get('reveal') and out.get('leaf') is not None:
             self._show_revealed(out['leaf'])
         if opened_at is not None:
-            if self.details.leaf is None:          # ... and the pane shows it, in either mode (DX25)
+            if self.details.leaf is None:          # ... and the pane shows it, in either mode
                 self.details.show_leaf(opened_at)
             self._footer()
         if self.multi:                             # the rows drawn now: what their boxes show
@@ -4384,7 +4384,7 @@ class ShelfPickerDialog(QDialog):
         self._view = view
         self.status.setVisible(False)
         self._draw_crumbs(view['crumbs'])
-        # the last three; in the table and the thumbnails only the last (VX2, the owner's rule)
+        # the last three; in the table and the thumbnails only the last
         has_leaves = view['leaves'] is not None
         self._folded = folds_columns(self.leaf_panel.view, has_leaves)
         columns = shown_columns(view['columns'], self.leaf_panel.view, has_leaves, WIDE_COLUMNS)
@@ -4416,8 +4416,8 @@ class ShelfPickerDialog(QDialog):
 
     def _drop_left(self, view: dict, columns: Optional[list] = None) -> None:
         """A shelfmark left behind (no longer in the lists drawn: ``leaf_in_view``) is no longer in the
-        pane, nor chosen: Open would take one the reader no longer sees (owner, 2026-11-22). Asked after
-        every drawing, the whole dialog or a list alone (a filter typed: Codex #99). ``columns``: the
+        pane, nor chosen: Open would take one the reader no longer sees. Asked after
+        every drawing, the whole dialog or a list alone (a filter typed). ``columns``: the
         node columns drawn, as the layout shows them (``shown_columns``)."""
         if columns is None:
             columns = shown_columns(view['columns'], self.leaf_panel.view, view['leaves'] is not None,
@@ -4490,7 +4490,7 @@ class ShelfPickerDialog(QDialog):
         """One change to the choice, ``fn(selection, members_of)``: made at once, on the UI thread,
         in the order made (two quick ticks both count); kept, then shown. While a confirm is with the
         host, what a change makes chosen is noted (``_since``): it stays chosen whatever the host takes
-        (Clear, then the same volume again; the web's rule, Codex PR #70). Changes and the host's
+        (Clear, then the same volume again; the web's rule). Changes and the host's
         answer never interleave: both run on the UI thread, the worker only reads a frozen copy."""
         try:
             limit = self._limit
@@ -4690,7 +4690,7 @@ class ShelfPickerDialog(QDialog):
         self.thumb_known(sys_id, image, width)
         if image is not None and width < self.leaf_panel.fetch_width():
             # asked before the tiles grew (it was under way, so the larger size's queue left it out):
-            # the tiles in sight are asked for again, this one sharper (Codex on #129)
+            # the tiles in sight are asked for again, this one sharper
             self.leaf_panel._thumb_timer.start()
         if self.details.leaf is not None and self.details.leaf.sys_id == sys_id and image is not None:
             self.details.show_known_image()
@@ -4828,7 +4828,7 @@ class ShelfPickerDialog(QDialog):
         return lambda: (frozen.resolve_entries(service), frozen.summary(chip_namer(service, lang)))
 
     def _run_action(self, action: "ShelfAction") -> None:
-        """An action's button (DX22): on the shelfmark chosen, or on the ones ticked (read off the UI
+        """An action's button: on the shelfmark chosen, or on the ones ticked (read off the UI
         thread, as a confirm's are; they stay ticked)."""
         if self._busy:
             return
@@ -4928,7 +4928,7 @@ class ShelfPickerDialog(QDialog):
         self._work(self._resolving(), self._save_resolved)
 
     def _save_resolved(self, out) -> None:
-        """D12: the choice as one of the reader's lists, through the desktop's own list path (a new
+        """The choice as one of the reader's lists, through the desktop's own list path (a new
         list, then its items at once); it stays chosen."""
         try:
             if isinstance(out, Exception):
@@ -4938,7 +4938,7 @@ class ShelfPickerDialog(QDialog):
             ids = [e['sys_id'] for e in entries]
             if not ids:
                 return
-            # A retry belongs to the list an earlier try made (the web's rule, Codex PR #73): that list
+            # A retry belongs to the list an earlier try made (the web's rule): that list
             # is in the lists already, and a second one of the same name would be saved with it once
             # storage works again. Its items are added again; those already in it are not repeated.
             retained = self._list_retry
@@ -4971,11 +4971,11 @@ class ShelfPickerDialog(QDialog):
                 self._say(tr('The list could not be saved.'))
                 return
             # create_list and add_items_bulk do not report a save that did not reach lists.pkl
-            # (a read-only or full profile): the manager's own state does (Codex, PR #73)
+            # (a read-only or full profile): the manager's own state does
             if failing():
                 logger.warning("Shelf picker: the list %r was not written to lists.pkl", name)
                 # what this try put in memory is taken out again, so a retry writes only the choice as
-                # it is then; a list whose creation was not written goes too (Codex, PR #74)
+                # it is then; a list whose creation was not written goes too
                 self._undo_list_try(list_id, new, made and unwritten)
                 self._say(tr('The list could not be saved.'))
                 return
@@ -5017,7 +5017,7 @@ class ShelfPickerDialog(QDialog):
     def _list_exists(self, list_id) -> bool:
         """The list an earlier try made is still one of the reader's lists: not deleted, and not in
         the trash either (delete_list keeps a list's id and sets ``deleted_at``; a retry into it
-        would put the manuscripts in a hidden list, Codex PR #73)."""
+        would put the manuscripts in a hidden list)."""
         lists = getattr(self._lists_mgr, 'data', {}).get('lists') if isinstance(
             getattr(self._lists_mgr, 'data', None), dict) else None
         if lists is None:
@@ -5041,7 +5041,7 @@ class ShelfPickerDialog(QDialog):
         dialog.deleteLater()
 
 
-# -- the chips bar (D11) ----------------------------------------------------------------------
+# -- the chips bar ----------------------------------------------------------------------
 
 class _Chip(QFrame):
     """One chip: its name (cut at CHIP_MAX_WIDTH, whole on hover), a node's count, and a button that
@@ -5076,7 +5076,7 @@ class _Chip(QFrame):
 
 
 class _ChipsBar(QWidget):
-    """D11: one chip per choice, from any library, on one line, in the order chosen; those that do not
+    """One chip per choice, from any library, on one line, in the order chosen; those that do not
     fit (and any beyond CHIPS_DRAWN) are behind "+N more", which opens the whole list."""
 
     def __init__(self, dialog: "ShelfPickerDialog"):

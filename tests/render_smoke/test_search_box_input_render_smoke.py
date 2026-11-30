@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The /search box's two input fixes, on the real page (2026-11-03).
+"""The /search box's two input fixes, on the real page.
 
 1. A shelfmark typed into the box runs in Shelfmark mode, as the ``#`` prefix
    would, with "Searched as a shelfmark." under the count and a "Search as text
@@ -122,10 +122,10 @@ def test_a_shelfmark_typed_into_the_box_runs_in_shelfmark_mode_and_a_hebrew_quer
             seen['typed'] = {q: await _search_typed(user, engine, q) for q in SHELFMARKS}
             seen['hebrew'] = await _search_typed(user, engine, HEBREW)
             seen['hebrew_notice'] = [t for t in _texts(user, ui.label) if t == 'Searched as a shelfmark.']
-            # A word with a number, and a bare number, are text (Codex on #469).
+            # A word with a number, and a bare number, are text.
             seen['as_text_shapes'] = {q: await _search_typed(user, engine, q)
                                       for q in ('Psalm 23', '12', 'version 1.2', 'COVID19')}
-            # New Search clears the notice with everything else (Codex round 2).
+            # New Search clears the notice with everything else.
             await _search_typed(user, engine, 'ts 20.57')
             seen['notice_again'] = [t for t in _texts(user, ui.label) if t == 'Searched as a shelfmark.']
             new_search = next(b for b in _elements(user, ui.button) if b.props.get('aria-label') == 'New Search')
@@ -221,7 +221,7 @@ def test_a_query_typed_on_the_english_layout_is_offered_as_the_hebrew_it_spells(
 
 
 def test_the_header_box_is_on_the_search_page_too():
-    """Owner, 2026-11-04: the header's go-to box stays on /search, beside the
+    """The header's go-to box stays on /search, beside the
     page's own box, so a reader can jump to a manuscript from there."""
     seen = {}
 
@@ -240,7 +240,7 @@ def test_the_header_box_is_on_the_search_page_too():
 
 @pytest.mark.parametrize('catalog_served', [False, True], ids=['catalogue-not-served', 'catalogue-served'])
 def test_a_latin_word_beginning_with_r_is_searched_as_typed_not_as_responsa(catalog_served):
-    """``Rashi`` is a search for Rashi, not the Responsa sign before ``ashi`` (2026-11-18):
+    """``Rashi`` is a search for Rashi, not the Responsa sign before ``ashi``:
     ``R`` is the one letter among the signs and counts only with a space after it. Pinned
     from the address the homepage and header boxes open and typed into the box, through
     the engine's own sign parsing. Where the catalogue text search is served a Latin query

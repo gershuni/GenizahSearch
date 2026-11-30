@@ -4,15 +4,15 @@
 Covers:
 1. Schema-version invalidation (3 cases: stale version, missing key, non-dict).
 2. Round-trip write/read via in-memory backing store.
-3. Two-anonymous-session no-state-bleed (SC#5).
-4. Phase-120 full-state write/read round-trip (PST-01).
+3. Two-anonymous-session no-state-bleed.
+4. Full-state write/read round-trip.
 5. Legacy v1 anchor-only blob restored without discard (backward-compat).
 6. schema_version stays 1 in write_full_state().
-7. write_anchor() backward-compat (PST-01 regression).
-8. Size-cap enforcement: no blobs (PST-01 test_write_full_state_no_blobs).
+7. write_anchor() backward-compat (regression).
+8. Size-cap enforcement: no blobs.
 9. builder_rows / other_side_rows truncated at 20; term capped at 200 chars.
 10. triage capped at 500 entries (LRU-evict oldest untriaged first).
-11. clear_joins_lab_state() wipes both joins_lab AND puzzle_staging (PST-03).
+11. clear_joins_lab_state() wipes both joins_lab AND puzzle_staging.
 
 All storage I/O is monkeypatched — no live NiceGUI storage context required.
 The module under test uses only safe_user_get/set/pop; we substitute them with
@@ -137,15 +137,15 @@ def test_write_then_read_round_trip(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# No-state-bleed test (SC#5 — two anonymous sessions)
+# No-state-bleed test (two anonymous sessions)
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
-# Phase-120 full-state round-trip tests (Task 1)
+# Full-state round-trip tests
 # ---------------------------------------------------------------------------
 
 def test_write_full_state_round_trip(monkeypatch):
-    """write_full_state() then read_full_state() returns all Phase-120 keys."""
+    """write_full_state() then read_full_state() returns all the full-state keys."""
     _get, _set, _pop = _make_session_store()
     monkeypatch.setattr('web.joins_lab_storage.safe_user_get', _get)
     monkeypatch.setattr('web.joins_lab_storage.safe_user_set', _set)
@@ -212,9 +212,9 @@ def test_write_full_state_schema_version_stays_1(monkeypatch):
 
 
 def test_legacy_v1_anchor_blob_not_discarded(monkeypatch):
-    """An existing Phase-117 v1 blob (anchor keys only) must NOT be discarded.
+    """An existing v1 blob (anchor keys only) must NOT be discarded.
 
-    Missing Phase-120 keys come back via .get(key, default) — never None for the
+    Missing full-state keys come back via .get(key, default) — never None for the
     whole blob just because the new keys are absent.
     """
     legacy_blob = {
@@ -222,7 +222,7 @@ def test_legacy_v1_anchor_blob_not_discarded(monkeypatch):
         'anchor_sys_id': '990009999',
         'anchor_fl_id': 'T-S NS 329.96',
         'anchor_volume_ie': None,
-        # Phase-120 keys ABSENT intentionally
+        # Full-state keys ABSENT intentionally
     }
     monkeypatch.setattr(
         'web.joins_lab_storage.safe_user_get',
@@ -236,14 +236,14 @@ def test_legacy_v1_anchor_blob_not_discarded(monkeypatch):
         'Legacy v1 anchor blob must NOT be discarded by read_full_state()'
     )
     assert result['anchor_sys_id'] == '990009999'
-    # Phase-120 keys absent in the blob → callers use .get() with defaults
+    # Full-state keys absent in the blob → callers use .get() with defaults
     assert result.get('builder_rows', []) == []
     assert result.get('triage', {}) == {}
     assert result.get('view_mode', 'grid') == 'grid'
 
 
 def test_write_anchor_backward_compat(monkeypatch):
-    """write_anchor() still works unchanged after Phase-120 extension (regression)."""
+    """write_anchor() still works unchanged after the full-state extension (regression)."""
     _get, _set, _pop = _make_session_store()
     monkeypatch.setattr('web.joins_lab_storage.safe_user_get', _get)
     monkeypatch.setattr('web.joins_lab_storage.safe_user_set', _set)
@@ -261,13 +261,13 @@ def test_write_anchor_backward_compat(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Phase-120 size-cap and no-blobs tests (Task 2)
+# Size-cap and no-blobs tests
 # ---------------------------------------------------------------------------
 
 def test_write_full_state_no_blobs(monkeypatch):
     """write_full_state() MUST strip/reject blob keys — no full_text in persisted payload.
 
-    This is VALIDATION.md row PST-01 (test_write_full_state_no_blobs).
+    Pins that no blobs are persisted.
     """
     _get, _set, _pop = _make_session_store()
     monkeypatch.setattr('web.joins_lab_storage.safe_user_get', _get)
@@ -399,9 +399,9 @@ def test_triage_capped_at_500_all_decided(monkeypatch):
 
 
 def test_clear_leaves_empty(monkeypatch):
-    """clear_joins_lab_state() wipes both joins_lab AND puzzle_staging (PST-03).
+    """clear_joins_lab_state() wipes both joins_lab AND puzzle_staging.
 
-    This is VALIDATION.md row PST-03 (test_clear_leaves_empty).
+    Pins that clearing leaves nothing behind.
     """
     store: dict = {}
 
@@ -438,7 +438,7 @@ def test_clear_leaves_empty(monkeypatch):
         'read_full_state() must return None after clear_joins_lab_state()'
     )
     assert _get('puzzle_staging') is None, (
-        'puzzle_staging must be wiped by clear_joins_lab_state() (D-16)'
+        'puzzle_staging must be wiped by clear_joins_lab_state()'
     )
 
 
@@ -508,7 +508,7 @@ def test_search_type_and_variants_round_trip(monkeypatch):
 def test_single_text_round_trip(monkeypatch):
     """write_full_state() must persist + restore the single-line-mode query text.
 
-    Regression guard for round-5 'does not remember the search phrase': single-line
+    Regression guard for 'does not remember the search phrase': single-line
     searches keep their query in single_text (NOT the word-model lines_state), and
     it was never persisted (restore hardcoded it to '').
     """
@@ -544,7 +544,7 @@ def test_builder_rows_word_model_term_capped(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Round-5 (PST): results snapshot (persist / read / clear) — per-user, bounded
+# Results snapshot (persist / read / clear) — per-user, bounded
 # ---------------------------------------------------------------------------
 
 def _patch_user_store(monkeypatch) -> dict:
@@ -660,7 +660,7 @@ def test_clear_joins_lab_state_also_wipes_results_snapshot(monkeypatch):
 
 
 def test_results_snapshot_uses_safe_storage_chokepoint(monkeypatch):
-    """The snapshot must route through safe_user_set (Phase-87 chokepoint), not
+    """The snapshot must route through safe_user_set (the chokepoint), not
     raw app.storage.user — guarded structurally + by the AST lint test."""
     from shared.joins_lab import Candidate
     from web import joins_lab_storage as _mod
@@ -691,7 +691,7 @@ def test_two_sessions_do_not_share_state(monkeypatch):
 
     Simulates two NiceGUI anonymous sessions via two independent in-memory
     dicts.  The joins_lab key written by session A is absent in session B's
-    read → read_joins_lab_state() returns None for B (SC#5).
+    read → read_joins_lab_state() returns None for B.
     """
     get_a, set_a, pop_a = _make_session_store()
     get_b, set_b, pop_b = _make_session_store()
@@ -715,7 +715,7 @@ def test_two_sessions_do_not_share_state(monkeypatch):
 
     result_b = _mod.read_joins_lab_state()
     assert result_b is None, (
-        f"Session B must not see session A's anchor (SC#5 no-state-bleed). "
+        f"Session B must not see session A's anchor (no-state-bleed). "
         f"Got: {result_b!r}"
     )
 

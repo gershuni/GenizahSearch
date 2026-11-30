@@ -8,16 +8,16 @@ the window froze for 13-21 s, and the restored manuscript showed after 22-30 s.
 
 Here one thread runs them in turn (``StartupWork``):
 
-* Phase 1, at once: the browse map (the restored page's text), libraries.csv (shelfmarks and
+* First stage, at once: the browse map (the restored page's text), libraries.csv (shelfmarks and
   titles, the catalogue), the Oxford parts (an Oxford manuscript's images).
-* Phase 2, once the restored manuscript is shown (``open_gate``), or ``GATE_TIMEOUT`` seconds
-  after phase 1: the completer's rows, Browse's shelfmark resolver index, the CUDL alias index,
+* Second stage, once the restored manuscript is shown (``open_gate``), or ``GATE_TIMEOUT`` seconds
+  after the first stage: the completer's rows, Browse's shelfmark resolver index, the CUDL alias index,
   the Shelfmark search index, the FL-id lookup, the file map. Ordered by first need (desktop usage, 2026-11-23): going to a
   shelfmark in Browse comes early, going to an FL id rarely. Each of them is also built on
   demand, so nothing waits for its turn here: a lookup before the alias index is built builds
   it (``shelfmark_bridge.ensure_alias_index``), the Shelfmark search builds its index, an FL id
   is found by a scan.
-* Phase 2's builds give way to the user's searches, and the whole queue runs with fast GIL
+* The second stage's builds give way to the user's searches, and the whole queue runs with fast GIL
   switching (``shared/background_work.py``).
 * After each build, ``gc.freeze()``: the objects it made (a million browse-map pages, 255,000
   catalogue rows, the lookups) move to the permanent generation, so Python's full collections

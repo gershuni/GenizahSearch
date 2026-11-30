@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The catalogue text search as a search mode (catalogue plan §4.3, §4.4, §4.7): the rows
+"""The catalogue text search as a search mode: the rows
 (shared/catalog_text_rows.py), the engine's 'Catalog' mode and % prefix, the research wrapper
 running it in its own thread, the Latin-script test, and a search-within step keeping its
 switches. Over the synthetic sidecar of tests/catalog_text_fixture.py, never the real file."""
@@ -227,8 +227,7 @@ def test_inside_responsa_percent_keeps_its_responsa_meaning():
 
 def test_a_prefix_typed_without_a_space_shows_its_modes_options():
     """``%word`` and Enter set the mode list in code, which fires no change event: the page then
-    calls the change handler itself, or the catalogue's switches stay hidden (found in testing,
-    2026-11-18)."""
+    calls the change handler itself, or the catalogue's switches stay hidden (found in testing)."""
     import ast
 
     path = Path(__file__).resolve().parent.parent / "web" / "pages" / "search.py"
@@ -263,7 +262,7 @@ def test_the_catalog_mode_says_when_it_cut_rows(service, monkeypatch):
 
 
 def test_a_search_within_completing_gets_light_id_rows_only(service, monkeypatch):
-    """Codex review of PR #47: completing a step past the cap read every match's card, record
+    """Completing a step past the cap read every match's card, record
     text and snippet. Its rows are now the manuscript ids only, every one, in rank order."""
     from shared.editions_search import result_sys_ids
 

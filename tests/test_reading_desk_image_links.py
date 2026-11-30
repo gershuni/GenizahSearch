@@ -85,7 +85,7 @@ def test_a_bodleian_leaf_has_its_own_links_on_its_image_and_the_fragments_after(
 
 
 def test_a_bodleian_fragment_with_no_pages_known_or_named_as_pgp_names_it_keeps_its_links():
-    # No pages known: the desk shows the two sides of one leaf, and so do the links (Codex CLI, #85).
+    # No pages known: the desk shows the two sides of one leaf, and so do the links.
     seen = []
     with patch('web.services.bodleian_links_for_page', side_effect=_bodleian(seen)), \
             patch('shared.document_service.get_document_for_fragment', side_effect=_no_pgp):
@@ -110,7 +110,7 @@ def test_cambridge_names_its_cudl_item_once_and_katz_its_components_without_the_
     crossref.get_library_viewer_url.assert_called_once_with(CUL, cambridge_viewer_url=cudl)
     assert found['pages'] == {}
 
-    # The Katz Center's links come from the bundled references: no NLI sidecar needed (Codex CLI, #85).
+    # The Katz Center's links come from the bundled references: no NLI sidecar needed.
     components = [{'label': 'Part 1', 'url': 'https://katz/1'}, {'label': 'Part 2', 'url': 'https://katz/2'}]
     with patch('shared.nli_crossref_service.katz_component_links', return_value=components), \
             patch('shared.nli_crossref_service.katz_viewer_url', return_value={'url': 'https://katz/item', 'label': 'Katz Center'}), \
@@ -146,7 +146,7 @@ def test_one_source_failing_leaves_the_others_and_a_catalogue_only_record_has_pg
     with patch.object(dl, 'is_synthetic_sys_id', return_value=True):
         found = dl.fragment_links({'sys_id': 'S1', 'shelfmark': 'X', 'pgp_doc': PGP}, _meta('CUL'), _crossref())
         assert found == {'fragment': [PGP_LINK], 'pages': {}, 'complete': True}
-        # Nothing at NLI, but its Cambridge item when the record's decision names one (Codex CLI, #85).
+        # Nothing at NLI, but its Cambridge item when the record's decision names one.
         cudl = 'https://cudl.lib.cam.ac.uk/view/MS-TS-K-00025-00240'
         found = dl.fragment_links({'sys_id': 'S1', 'shelfmark': 'X'}, _meta('CUL'), _crossref(), cambridge_url=cudl)
         assert found['fragment'] == [(('Cambridge CUDL',), cudl)]
@@ -170,7 +170,7 @@ def test_the_links_are_looked_up_once_per_fragment_and_again_when_a_source_faile
         dl._resolve({'sys_id': CUL})
         dl._resolve({'sys_id': CUL})
         assert calls == [CUL]  # kept
-        # ... for a while: a service that failed without saying so is asked again (GitHub Codex, #85).
+        # ... for a while: a service that failed without saying so is asked again.
         with patch.object(dl.time, 'monotonic', return_value=dl.time.monotonic() + dl._CACHE_TTL + 1):
             dl._resolve({'sys_id': CUL})
         assert calls == [CUL, CUL]
@@ -178,20 +178,20 @@ def test_the_links_are_looked_up_once_per_fragment_and_again_when_a_source_faile
         complete['value'] = False
         dl._resolve({'sys_id': KATZ})
         dl._resolve({'sys_id': KATZ})
-        assert calls == [CUL, KATZ, KATZ]  # a failed source: asked again (Codex CLI, #85)
+        assert calls == [CUL, KATZ, KATZ]  # a failed source: asked again
         complete['value'] = True
         decision.update(status='unavailable', revision=None)  # NLI could not be asked yet: not final
         dl._resolve({'sys_id': OX})
         assert dl._resolve({'sys_id': OX})['complete'] is False  # the menu then asks again too
         assert calls == [CUL, KATZ, KATZ, OX, OX]
-        # No decision at all: the record's enrichment failed (GitHub Codex, #85). Not final either.
+        # No decision at all: the record's enrichment failed. Not final either.
         decision.clear()
         with patch('web.components.image_resolution.resolve_external_images',
                    side_effect=lambda sys_id, meta_mgr=None: {'cambridge_resolution': None}):
             dl._resolve({'sys_id': '990000000040205171'})
             dl._resolve({'sys_id': '990000000040205171'})
         assert calls[-2:] == ['990000000040205171', '990000000040205171']
-        # A match made without the crossref (no revision) is shown but not kept (Codex CLI, #85).
+        # A match made without the crossref (no revision) is shown but not kept.
         provisional = {'status': 'match', 'viewer_url': 'https://cudl/x', 'revision': None}
         with patch('web.components.image_resolution.resolve_external_images',
                    side_effect=lambda sys_id, meta_mgr=None: {'cambridge_resolution': dict(provisional)}):

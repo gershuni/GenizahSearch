@@ -5,7 +5,6 @@ four CONDITIONS. Each condition is a text in one or more versions (any one
 counts), a requirement -- must appear / must not appear -- and a place relative
 to each page the main text matched: the same image, an adjacent image (P+-1 in
 the same manuscript and image set), or anywhere in the same manuscript.
-Design, decisions and review: docs/plans/COMPOSITION_CONDITIONS_PLAN.md.
 
 This module is pure: no index, no Qt. It parses page identities, says which
 pages a condition must be searched over, and judges every main-text page from
@@ -22,7 +21,7 @@ What a judgement means:
 
 A page is DROPPED if any condition failed, else REMOVED if any condition
 removed it, else UNRESOLVED if any condition is unresolved, else MAIN. "Absent"
-means absent from the searchable pages (owner ruling 2026-10-14): pages the
+means absent from the searchable pages: pages the
 index left out are not searched, and the caller reports how many there were.
 """
 
@@ -51,7 +50,7 @@ MAX_VERSIONS = 10
 MAX_SEARCHES = 25           # main-text witnesses + condition versions
 MAX_VERSION_LETTERS = 10_000
 
-# "Own text" (owner ruling 2026-10-14): a must_not condition's quoting text
+# "Own text": a must_not condition's quoting text
 # often quotes the main text itself (the Rif quoting the Talmud), so a page
 # must not be removed merely because the quoting text matched there -- only
 # when the quoting text contributes letters of its OWN. See own_text_runs.
@@ -144,7 +143,7 @@ class Condition:
     # One name per version, parallel to `versions` -- the Quoting texts
     # dialog's own text names (a Sefaria ref, a custom name, a file name), so
     # editing a condition shows the same names again rather than "Version N"
-    # (owner, 2026-10-15; desktop/quoting_texts_dialog.py). Empty by default:
+    # (desktop/quoting_texts_dialog.py). Empty by default:
     # a condition with no names is exactly what every condition before this
     # was, and `to_dict` omits the key in that case so an old saved condition
     # and its fingerprint stay byte-identical.
@@ -161,7 +160,7 @@ class Condition:
     def from_dict(cls, d) -> 'Condition':
         """Strict: anything malformed raises ValueError (a restored query is
         never half-applied). `version_names` is optional -- absent (every
-        condition saved before 2026-10-15) means no names; present, it must
+        condition saved before names existed) means no names; present, it must
         be a list of strings exactly as long as `versions`."""
         if not isinstance(d, dict):
             raise ValueError('condition is not a mapping')
@@ -248,8 +247,7 @@ def protection_scopes(conditions: Sequence[Condition],
     must_not conditions -- what the "own text" rule's protection search (the
     main text as typed, never a witness) must be searched over, once per
     scope, shared across every must_not condition that scope applies to
-    (owner, 2026-10-14; docs/plans/COMPOSITION_CONDITIONS_PLAN.md section
-    12). Pure scope planning, nothing about the search call itself -- shared
+    Pure scope planning, nothing about the search call itself -- shared
     between the desktop worker (desktop/gui_threads.py::
     CompoundCompositionThread.run, which adds leases, Stop and generation
     checks around the actual search) and the Qt-free gate
@@ -351,8 +349,7 @@ def own_text_runs(cond_windows: dict, protect_windows: dict, *,
 
     Only records whose longest run is >= `min_run` are returned -- several
     islands under the floor, split apart by a protected stretch, are never
-    added together (owner ruling 2026-10-14, "own text":
-    docs/plans/COMPOSITION_CONDITIONS_PLAN.md section 12).
+    added together ("own text").
 
     `cond_windows` / `protect_windows` are {record_id: windows}, each
     `windows` a sequence of (r0, r1) page-letter half-open intervals exactly

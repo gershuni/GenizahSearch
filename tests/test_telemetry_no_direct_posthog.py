@@ -1,11 +1,11 @@
-"""PRIV-03 structural CI guard: no desktop/ file except desktop/telemetry.py
+"""Structural CI guard: no desktop/ file except desktop/telemetry.py
 may import shared.posthog_server or call enqueue_event.
 
-This guard mirrors tests/test_no_raw_storage_access.py (Phase 87 pattern).
+This guard mirrors tests/test_no_raw_storage_access.py.
 It is a STATIC AST scan — it never imports desktop/ modules at test time
 (importing desktop/ would pull in PyQt6 and other heavy dependencies).
 
-Threat model: T-111-15 (Tampering/Information Disclosure) — a future
+Threat model: tampering/information disclosure — a future
 desktop/ callsite bypassing the consent gate to reach enqueue_event.
 
 Detection strategy:
@@ -16,14 +16,11 @@ Detection strategy:
   - ast.Call whose callee is Attribute(attr='enqueue_event') (aliased call)
 
 Exemption: EXACTLY desktop/telemetry.py, matched by RESOLVED PATH — not by
-basename — so a future desktop/widgets/telemetry.py would still be scanned
-(REVIEWS LOW / T-111-19).
+basename — so a future desktop/widgets/telemetry.py would still be scanned.
 
-Phase-111 provenance note: PRIV-03 is formally assigned to Phase 116 in
-REQUIREMENTS.md, but is delivered here (Phase 111-03) because the chokepoint
-already exists and shipping the guard early prevents Phases 112-115 from
-introducing violations that would only surface at the milestone end.
-Phase 116 plan should REFERENCE this guard, not re-implement it.
+This guard is delivered early because the chokepoint already exists, and shipping it
+now prevents later changes from introducing violations that would only surface late.
+Later telemetry work should REFERENCE this guard, not re-implement it.
 """
 import ast
 import textwrap
@@ -150,10 +147,9 @@ def test_no_direct_posthog_outside_chokepoint():
     may import shared.posthog_server or call enqueue_event.
 
     Exemption is by RESOLVED PATH — not by basename — so a hypothetical
-    desktop/widgets/telemetry.py would still be scanned (REVIEWS LOW /
-    T-111-19).
+    desktop/widgets/telemetry.py would still be scanned.
 
-    At Phase 111 this test MUST PASS: only desktop/telemetry.py touches
+    This test MUST PASS: only desktop/telemetry.py touches
     the transport today.
     """
     violations = []
@@ -196,7 +192,7 @@ def test_chokepoint_itself_does_import_posthog():
     # Accept either import form or enqueue_event usage as proof of legitimate use
     assert violations, (
         "desktop/telemetry.py does not import shared.posthog_server or call "
-        "enqueue_event — the PRIV-03 exemption may be exempting the wrong file. "
+        "enqueue_event — the exemption may be exempting the wrong file. "
         "Investigate: has the chokepoint been moved or refactored?"
     )
 
@@ -217,15 +213,15 @@ def test_lint_rejects_synthetic_violation():
     visitor.visit(tree)
     assert visitor.violations, (
         "AST visitor failed to detect synthetic bare enqueue_event call — "
-        "the PRIV-03 guard is not working (scanner is vacuous)."
+        "the guard is not working (scanner is vacuous)."
     )
 
 
 def test_lint_detects_aliased_import_call():
     """Synthetic test: visitor detects 'import shared.posthog_server as ph; ph.enqueue_event(...)'.
 
-    Covers the aliased-import + Attribute-call form that Codex identified as a
-    bypass risk (T-111-15 / Attribute callee detection).
+    Covers the aliased-import + Attribute-call form, a
+    bypass risk (Attribute callee detection).
     """
     synthetic = textwrap.dedent("""\
         import shared.posthog_server as ph
@@ -252,7 +248,7 @@ def test_lint_detects_aliased_import_call():
 def test_lint_detects_from_shared_import_alias():
     """Synthetic test: visitor detects 'from shared import posthog_server as ph; ph.enqueue_event(...)'.
 
-    This is the REVIEWS LOW form Codex specifically called out — an indirect
+    An indirect
     import via 'from shared import posthog_server' that bypasses the
     'from shared.posthog_server import' detector if not handled separately.
     """
@@ -266,7 +262,7 @@ def test_lint_detects_from_shared_import_alias():
     visitor.visit(tree)
     assert visitor.violations, (
         "AST visitor failed to detect 'from shared import posthog_server as ph; "
-        "ph.enqueue_event(...)' — REVIEWS LOW form not caught (T-111-15)."
+        "ph.enqueue_event(...)' — indirect form not caught."
     )
     descriptions = [desc for _, desc in visitor.violations]
     assert any('posthog_server' in d for d in descriptions), (
@@ -278,7 +274,7 @@ def test_lint_detects_from_shared_import_alias():
 
 
 def test_skip_is_by_resolved_path_not_basename():
-    """Resolved-path exemption guard (REVIEWS LOW / T-111-19).
+    """Resolved-path exemption guard.
 
     Constructs a hypothetical path 'desktop/widgets/telemetry.py' and asserts
     that its resolved path does NOT equal CHOKEPOINT. This proves that the

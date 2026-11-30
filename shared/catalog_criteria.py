@@ -1,7 +1,6 @@
 """Catalogue criteria: one definition of every "manuscript feature" a reader can
 list or restrict by, for Catalog Browse and "Search only in...", on the web
-and the desktop, and the API (docs/plans/CATALOGUE_CRITERIA_PLAN.md, settled
-rev. 4; the rules below are its §6.1).
+and the desktop, and the API.
 
 A criteria value is a dict ``{key: spec}``:
 
@@ -11,19 +10,19 @@ A criteria value is a dict ``{key: spec}``:
 * range criteria — ``{"min": n, "max": n, "not_recorded": bool,
   "source": ...}``, either bound open.
 
-``source`` exists only where the criterion has two sources (D6); its default
+``source`` exists only where the criterion has two sources; its default
 is "either". This module owns the shapes (``clean_criteria``), the address
-form (``criteria_to_params`` / ``criteria_from_params``, ruling D8) and the
+form (``criteria_to_params`` / ``criteria_from_params``) and the
 matching (``match_criteria``), which runs SQL on the FJMS sidecar but keeps
 the set algebra in Python:
 
-* any record (D4): a manuscript has a value when any of its records gives it;
-* "all except" (D15) = the universe minus "only";
-* the universe is the corpus, uncatalogued manuscripts included (D14, D16);
-* "not recorded" follows the chosen source (D5);
+* any record: a manuscript has a value when any of its records gives it;
+* "all except" = the universe minus "only";
+* the universe is the corpus, uncatalogued manuscripts included;
+* "not recorded" follows the chosen source;
 * measured values are per measured page — one unflagged row of
-  ``computed_measurements`` — and every measured range set holds on ONE page
-  (R1, D21); catalogue width and height on one ``catalog_sizes`` record.
+  ``computed_measurements`` — and every measured range set holds on ONE page;
+  catalogue width and height on one ``catalog_sizes`` record.
 
 It must not import ``shared.fjms_service`` (which imports it): it raises
 ``CriteriaUnavailable``, which the service turns into ``FilterUnavailable``.
@@ -75,7 +74,7 @@ class Section:
     label_en: str
 
 
-# FJMS's Hebrew section names (D9); 16 and 17 ours until FJMS's are known.
+# FJMS's Hebrew section names; 16 and 17 ours until FJMS's are known.
 SECTIONS = (
     Section("period", "תקופת העתקה", "Period of copy"),
     Section("language", "שפה ואות", "Language and script"),
@@ -97,7 +96,7 @@ class Criterion:
     kind: str                # 'list' or 'range'
     label_he: str
     label_en: str
-    sources: tuple = ()      # ('catalogue', 'measured') where D6 applies
+    sources: tuple = ()      # ('catalogue', 'measured') where the criterion has two sources
     category: str = ""       # catalog_fields.FieldCategory (list criteria)
     value_key: str = ""      # criteria_values.key (coded columns, 5.1.0)
     number_key: str = ""     # criteria_numbers.key (catalogue ranges, 5.1.0)
@@ -159,7 +158,7 @@ CRITERIA_KEYS = tuple(BY_KEY)
 # a 5.0.0 file cannot answer them at all (rule 9), so the panel disables them
 # and a saved or addressed one is dropped when the file is KNOWN to lack them.
 NEW_TABLE_KEYS = tuple(c.key for c in CRITERIA if c.number_key or c.value_key)
-# Ranges that hold on one measured page together (R1, D21).
+# Ranges that hold on one measured page together.
 PAGE_KEYS = tuple(c.key for c in CRITERIA if c.page_column)
 # Measured-only ranges: always on the page, whatever the other sources.
 MEASURED_ONLY_KEYS = tuple(c.key for c in CRITERIA if c.page_column and not c.sources)
@@ -169,7 +168,7 @@ _SIZE_COLUMNS = {"width": "SizeX_cm", "height": "SizeY_cm"}
 # catalogue names they share; 'Mix' and 'Wood' are values of their own.
 MEASURED_MATERIALS = ("Paper", "Vellum", "Papyrus", "Mix", "Wood")
 
-# Attributes (R3: any of; yes-only, no Unknown / Not recorded).
+# Attributes (any of; yes-only, no Unknown / Not recorded).
 ATTRIBUTES = {
     "illustration": ("איור", "Illustration", "IllustrationCode = 1038"),
     "palimpsest": ("פלימפססט", "Palimpsest", "PalimpsestCode = 1038"),
@@ -244,7 +243,7 @@ def _clean_one(criterion: Criterion, spec) -> dict | None:
     low = _number(spec.get("min"), criterion.integer)
     high = _number(spec.get("max"), criterion.integer)
     if low is not None and high is not None and low > high:
-        low, high = high, low  # reversed bounds are swapped, as today (D-19)
+        low, high = high, low  # reversed bounds are swapped
     not_recorded = spec.get("not_recorded", False)
     if not isinstance(not_recorded, bool):
         raise ValueError("not_recorded must be true or false")
@@ -290,7 +289,7 @@ def clean_criteria(raw, *, strict: bool = True):
 
 
 def period_from_dates(date_from=None, date_to=None, include_undated=False) -> dict:
-    """Saved date filters read into Period of copy (D18): ``{"period":
+    """Saved date filters read into Period of copy: ``{"period":
     spec}``, or {} when neither bound is set (include undated alone never
     filtered). A bound that is not a whole year is dropped."""
     def year(value):
@@ -322,7 +321,7 @@ def legacy_conflicts(filters) -> list:
 def criteria_with_legacy_keys(filters) -> dict:
     """The criteria an API request asks for: ``filters['criteria']`` with the
     older keys read in -- ``materials`` as Material from the catalogue, and
-    ``date_from`` / ``date_to`` as Period of copy (span overlap, D18). Call
+    ``date_from`` / ``date_to`` as Period of copy (span overlap). Call
     once ``legacy_conflicts`` has found none. Raises ``ValueError`` like
     ``clean_criteria``."""
     filters = filters or {}
@@ -339,7 +338,7 @@ def criteria_token(criteria) -> str:
     return json.dumps(criteria or {}, sort_keys=True, ensure_ascii=False)
 
 
-# ── Address form (D8) ────────────────────────────────────────────────────
+# ── Address form ────────────────────────────────────────────────────
 
 def _format_number(value) -> str:
     return str(int(value)) if float(value) == int(value) else repr(float(value))
@@ -575,7 +574,7 @@ class _Matcher:
     # -- range criteria outside the page group ----------------------------
     def number_overlap(self, number_key: str, spec: dict) -> set:
         """Manuscripts with a catalogue interval of ``number_key`` (lines,
-        columns, the copy span of D18) overlapping the asked range."""
+        columns, the copy span) overlapping the asked range."""
         params, conds = [number_key], ["key = ?"]
         if "max" in spec:
             conds.append("lo <= ?")
@@ -783,7 +782,7 @@ _UNIT_WORDS = {"cm": ('ס"מ', "cm"), "mm": ('מ"מ', "mm"),
                "per 10 cm": ('ל־10 ס"מ', "per 10 cm"), "dpi": ("dpi", "dpi")}
 # Neutral in Hebrew: "לא נרשם" would not agree with feminine names (תקופה, שפה).
 _NOT_RECORDED_WORDS = ("ללא רישום", "not recorded")
-# Measured materials with no catalogue value of the same name (D6).
+# Measured materials with no catalogue value of the same name.
 _MEASURED_ONLY_HEBREW = {"Mix": "מעורב", "Wood": "עץ"}
 
 

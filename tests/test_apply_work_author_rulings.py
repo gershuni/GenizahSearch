@@ -114,7 +114,7 @@ def _exported(db, out):
 
 
 def test_in_place_edit_changes_and_clears(tmp_path):
-    """The owner edits work_author itself: new text = change, emptied = drop."""
+    """The editor edits work_author itself: new text = change, emptied = drop."""
     db = make_db(str(tmp_path / "e.db"))
     out = str(tmp_path / "wa.csv")
     rows = _exported(db, out)
@@ -260,7 +260,7 @@ def test_export_flags_are_not_noisy():
 
 
 def test_ascii_quotes_normalize_to_gershayim():
-    """The owner types ראב"ש on a keyboard; the corpus spells it ראב״ש, and the
+    """The editor types ראב"ש on a keyboard; the corpus spells it ראב״ש, and the
     author authority's whole point is one string per person."""
     n = normalize_hebrew_quotes
     assert n('אברהם בן שלמה (ראב"ש)') == "אברהם בן שלמה (ראב״ש)"
@@ -313,7 +313,7 @@ def _issues(path, rows):
 
 
 def test_issues_report_can_be_filled_in(tmp_path):
-    """The report was meant to be read-only; the owner filled authors into it,
+    """The report was meant to be read-only; the editor filled authors into it,
     which is reasonable -- it IS the list of what is missing. The db is the
     baseline there."""
     db = make_db(str(tmp_path / "i1.db"),
@@ -335,7 +335,7 @@ def test_issues_report_can_be_filled_in(tmp_path):
 
 def test_issues_report_untouched_is_a_no_op(tmp_path):
     """Including the ascii_quotes rows: normalization must not turn a row the
-    owner never touched into an edit."""
+    editor never touched into an edit."""
     db = make_db(str(tmp_path / "i2.db"),
                  rows=[("e1", "wq", "ספר", 'פלוני (רמ"ה)', None, "sefaria",
                         None)])

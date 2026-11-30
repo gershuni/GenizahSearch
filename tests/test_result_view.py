@@ -61,7 +61,7 @@ def test_each_rule():
 
 
 def test_matched_in_rule_by_the_row_s_sources():
-    """"Matched in" (owner, 2026-11-29): a kind not among a row's matched_kinds is filtered out;
+    """"Matched in": a kind not among a row's matched_kinds is filtered out;
     a My Library row (kind 'local') never passes a specific kind filter."""
     def _row(sources=None, local=False):
         row = _res(1, sid='991')
@@ -131,7 +131,7 @@ def test_the_text_cache_computes_once_and_forgets_a_manuscript():
 
 
 def test_a_result_kept_only_for_want_of_its_text_is_drawn_but_not_counted():
-    """Codex on #150: a result whose text is not fetched yet is drawn (so its fetch starts)
+    """A result whose text is not fetched yet is drawn (so its fetch starts)
     but neither counted nor exported until the fetched text decides."""
     results = [_res(1), _res(2), _res(3)]
     texts = {(_sid(results[0]), SHELF): 'T-S 1', (_sid(results[1]), SHELF): None, (_sid(results[2]), SHELF): 'ENA 3'}

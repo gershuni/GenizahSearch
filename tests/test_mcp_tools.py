@@ -1,6 +1,6 @@
-"""The six MCP tools over the REAL /api/chatgpt facade (build commit 6).
+"""The six MCP tools over the REAL /api/chatgpt facade.
 
-docs/plans/MCP_SERVER_PLAN.md sections 4, 5 and 8. Only the search engine under the
+Only the search engine under the
 facade is a stub; job admission, polling, pagination, details snapshots, capacity
 limits and shutdown are the production code paths the GPT uses.
 """
@@ -372,7 +372,7 @@ def test_one_overlong_chunk_row_keeps_the_job_and_says_its_text_was_omitted(stac
 
 
 def test_a_second_caller_waits_for_the_running_chunk_search(stack):
-    """The guard counts every caller's chunk jobs, not only one caller's (Codex build review)."""
+    """The guard counts every caller's chunk jobs, not only one caller's."""
     host, _, engine = stack
     engine.gate.clear()
 
@@ -463,7 +463,7 @@ def test_a_full_job_store_is_a_coded_error(stack, monkeypatch):
 
 
 def test_cancelling_the_in_tool_wait_leaves_the_search_running_and_retrievable(stack, monkeypatch):
-    # Codex (build 5-6 review): the old version never cancelled the server side. This
+    # The old version never cancelled the server side. This
     # cancels the tool's own wait mid-poll and checks the job outlives it.
     _, child, engine = stack
     monkeypatch.setattr(chatgpt_jobs, 'POLL_SECONDS', 2)
@@ -589,7 +589,7 @@ def test_a_malformed_criterion_never_reaches_the_facade(stack, criteria):
     assert engine.calls == []
 
 
-# --- the word-gap limit (docs/plans/DESKTOP_NATIVE_MATCHING_PLAN.md 3.6) -------------------------
+# --- the word-gap limit -------------------------------------------------------------
 
 @pytest.mark.parametrize('mode', ['exact', 'variants', 'variants_extended', 'fuzzy'])
 def test_a_gap_over_the_limit_is_a_coded_error_and_queues_nothing(stack, mode):
@@ -610,7 +610,7 @@ def test_a_gap_over_the_limit_is_a_coded_error_and_queues_nothing(stack, mode):
 
 def test_a_gap_at_the_re_ceiling_is_invalid_request_like_the_api(stack):
     """Responsa is exempt from the policy limit, not from re's repeat ceiling; the
-    code is the API's for that case (Codex, #395 round 3)."""
+    code is the API's for that case."""
     host, child, engine = stack
 
     async def script(client):
@@ -655,7 +655,7 @@ def test_the_gap_argument_has_a_floor_no_ceiling_and_says_the_limit(stack):
 
 def raw_tool_call(host, name, arguments, protocol='2025-11-25'):
     params = {'name': name, 'arguments': arguments}
-    if protocol == MODERN:  # 2026-07-28 carries version and capabilities on every request
+    if protocol == MODERN:  # carries version and capabilities on every request
         params['_meta'] = {'io.modelcontextprotocol/protocolVersion': MODERN,
                            'io.modelcontextprotocol/clientCapabilities': {}}
 
@@ -695,7 +695,7 @@ def test_numbers_must_be_numbers(stack, arguments):
 
 @pytest.mark.parametrize('protocol', ['2025-11-25', MODERN])
 def test_a_huge_validation_error_is_refused_not_sent(stack, protocol):
-    # Codex: 1,000 unknown filter fields made a 188 KB validation reply.
+    # 1,000 unknown filter fields made a 188 KB validation reply.
     host, _, engine = stack
     junk = {f'field_{i:04d}': 'x' * 40 for i in range(1000)}
     response = raw_tool_call(host, 'search_manuscripts', {'query': 'א', 'search_mode': 'exact', 'filters': junk},

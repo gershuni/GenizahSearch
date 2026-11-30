@@ -1,29 +1,29 @@
-"""Phase 78: POST /api/search.
+"""POST /api/search.
 
-Concern #2 fix (78-REVIEWS.md): init_search_api does NOT install global
+init_search_api does NOT install global
 exception handlers. The endpoint wraps its own body in try/except and calls
 web.api_hardening._build_envelope_response from inside the except clause.
 Legacy /api/* routes are unaffected.
 
-Concern #6: Responsa downgrade warnings come from a thread-local meta channel
+Responsa downgrade warnings come from a thread-local meta channel
 (genizah_core._consume_last_responsa_downgrade) so they survive empty results.
 
-Concern #10 / R2-#2: init_search_api is idempotent — second call on the same
+init_search_api is idempotent — second call on the same
 app is a no-op. The idempotency marker lives on `target_app.state.search_api_initialized`
 (per-app, GC-safe), NOT a module-global set (which suffered id(app) GC reuse
 hazard).
 
-Concern #12: The endpoint catches PydanticValidationError inside its body so
+The endpoint catches PydanticValidationError inside its body so
 the finally-block PostHog capture fires `invalid_request` events for
-structural errors. Concern #2 forbids global exception handlers, so capturing
+structural errors. Global exception handlers are not installed, so capturing
 inside the handler is the only way to keep observability for those errors.
 
-R2-#1: SearchEngine.execute_search clears the thread-local downgrade signal
+SearchEngine.execute_search clears the thread-local downgrade signal
 on entry, and so do IsolatedEngine before each job and _run_search_sync before
 the search, on the wait thread the search runs on (website searches share those
 threads and never read the signal) — no stale-signal leak across requests.
 
-Stateless contract (D-20): handler MUST NOT read any of the forbidden
+Stateless contract: handler MUST NOT read any of the forbidden
 session-scoped surfaces (last results, current search query, storage user,
 or request cookies).
 """
@@ -54,9 +54,9 @@ from web.api_hardening import (
     api_channel,
     capture_api_event,
     _build_envelope_response,
-    wrap_endpoint,  # Phase 79 R-PR-03: now reused for browse_endpoint.
+    wrap_endpoint,  # Also used for browse_endpoint.
 )
-# Concern #3: APIError from neutral location.
+# APIError from its neutral location.
 from shared.api_errors import APIError
 from web.api_near_misses import (
     BROWSE_PAGE_PARAMETER, SEARCH_IS_POST, check_sys_id, post_only, read_page_as_p_num,
@@ -69,7 +69,7 @@ from shared.search_regex import SearchBudgetExceeded, search_budget
 from web.research_jobs import api_engine, wait_executor, with_request_settings, ResearchJobError
 from web.variant_preferences import default_search
 from web.pages.search_state import engine_mode
-# Phase 79 imports.
+# Browse imports.
 from shared.browse_service import (
     fetch_browse_bundle,
     _read_timeout,
@@ -77,12 +77,12 @@ from shared.browse_service import (
     DEFAULT_BROWSE_CORE_TIMEOUT,
     DEFAULT_BROWSE_CORE_WARMUP_TIMEOUT,
 )
-# SEED-016 #3: the browse core-fetch provider is injected by the caller (here),
+# The browse core-fetch provider is injected by the caller (here),
 # inverting the former shared/ -> web/ import. web.services is the web layer's
 # own dependency, so importing it from web/search_api.py respects layering.
 from web.services import get_service
 from shared.search_serializer import serialize_browse_payload, serialize_parallels_payload
-# Phase 80 imports.
+# Parallels imports.
 from shared.parallels_service import fetch_parallels_results, ParallelsResultBundle
 from shared.passage_fusion import MAX_WITNESS_CHARS
 
@@ -92,30 +92,30 @@ logger = logging.getLogger(__name__)
 # Module-level RateLimiter; Phases 79/80 import this same instance.
 _rate_limiter = RateLimiter(default_limit=120)
 
-# Phase 79 D-18: SEPARATE per-IP bucket from /api/search.
+# SEPARATE per-IP bucket from /api/search.
 # Same SEARCH_API_RATE_LIMIT env-var ceiling -- RateLimiter._current_limit() reads
 # the env on every check(). A client doing search-once + browse-N-times does NOT
-# exhaust the search bucket. (R-10: aggregate per-IP allowance is roughly 2x the
+# exhaust the search bucket. (The aggregate per-IP allowance is roughly 2x the
 # ceiling -- captured as monitoring obligation, no contract change in v7.10.)
 _browse_rate_limiter = RateLimiter(default_limit=120)
 
-# Phase 80 D-05: SEPARATE per-IP bucket from /api/search and /api/browse.
+# SEPARATE per-IP bucket from /api/search and /api/browse.
 # Same SEARCH_API_RATE_LIMIT env-var ceiling — RateLimiter._current_limit()
 # reads the env on every check(). A client doing search-once + browse-N-times
 # + parallels-once does NOT exhaust the search or browse buckets. Independence
 # is verified by tests/test_parallels_api.py::test_parallels_rate_limit_independence.
 _parallels_rate_limiter = RateLimiter(default_limit=120)
 
-# D3 (2026-09-08): SEPARATE per-IP bucket from search/browse/parallels, same
+# SEPARATE per-IP bucket from search/browse/parallels, same
 # pattern as every prior addition above -- a client hammering /api/capabilities
 # to poll for a flag flip must not be able to exhaust (or be starved by) any
 # of the three heavier buckets, and vice versa.
 _capabilities_rate_limiter = RateLimiter(default_limit=120)
 
-# GET /api/criteria (catalogue criteria, PR 2): its own bucket, as above.
+# GET /api/criteria (catalogue criteria): its own bucket, as above.
 _criteria_rate_limiter = RateLimiter(default_limit=120)
 
-# 2026-11-03 (scrape limits): ONE trailing-24 h budget per address, shared by
+# Scrape limits: ONE trailing-24 h budget per address, shared by
 # /api/search, /api/browse and /api/parallels -- unlike the per-minute buckets
 # above, which are per endpoint. A sustained pull that stays under every
 # per-minute bucket (8,036 requests in six hours on 11-02, ~20/min) is what
@@ -156,11 +156,11 @@ def charge_browse_texts(client_ip: str, texts: int) -> tuple:
 
 
 # ---------------------------------------------------------------------------
-# Concern #6 — re-export downgrade reader for monkeypatchability.
+# Re-export downgrade reader for monkeypatchability.
 # ---------------------------------------------------------------------------
 
 def _consume_last_responsa_downgrade() -> Optional[str]:
-    """Concern #6: read-and-clear the thread-local downgrade signal.
+    """Read-and-clear the thread-local downgrade signal.
 
     Re-exported here so tests can monkeypatch
     `web.search_api._consume_last_responsa_downgrade`. Defers to the actual
@@ -171,7 +171,7 @@ def _consume_last_responsa_downgrade() -> Optional[str]:
 
 
 # ---------------------------------------------------------------------------
-# Pydantic models (D-05, D-15).
+# Pydantic models.
 # ---------------------------------------------------------------------------
 
 class FiltersModel(BaseModel):
@@ -450,13 +450,13 @@ class SearchRequest(BaseModel):
 
     @model_validator(mode='after')
     def _check_gap_limit(self):
-        # Desktop native matching plan 3.6 (owner ruling 2026-10-12): the engine rejects a
+        # The engine rejects a
         # word gap over MAX_WORD_GAP in every mode but Responsa and Regex
         # (shared/search_engine.py::_validate_word_gap), so say so at the door with a 400
-        # rather than as a failed job. Regex is not an API search_mode (D-09); if it is
+        # rather than as a failed job. Regex is not an API search_mode; if it is
         # ever added, list it in _GAP_UNLIMITED_MODES -- a new mode is capped until it is.
         # re's own repeat-count ceiling applies to every mode, Responsa included: the
-        # engine refuses it, which here would be a 500 or a failed job (Codex, #395).
+        # engine refuses it, which here would be a 500 or a failed job.
         if self.gap > _MAX_GAP_TOKEN:
             raise APIError(
                 'invalid_request',
@@ -473,12 +473,12 @@ class SearchRequest(BaseModel):
         return self
 
 
-# Constants (D-07, D-08, D-09).
+# Constants.
 QUERY_LENGTH_CAP = 1000
 DEFAULT_LIMIT = 50
-MAX_LIMIT = 100  # 81A D-06 — lowered from 200 (also enforced via Pydantic Field(le=100))
+MAX_LIMIT = 100  # also enforced via Pydantic Field(le=100)
 
-# 81A — translate API search_mode → internal mode value space consumed by
+# Translate API search_mode → internal mode value space consumed by
 # SearchEngine.execute_search (shared/search_engine.py). For non-Responsa text
 # searches the internal `mode` selects the variant tier passed to
 # VariantManager.get_variants: 'exact' → no variant expansion, 'variants' → the
@@ -491,13 +491,13 @@ _SEARCH_MODE_TO_INTERNAL = {
     'variants':  'variants',
     # The website's Extended level: its own engine mode, run with
     # web.variant_preferences.default_search's pairs and x1-x3 (search page). Maximum
-    # is held: on the real index it overran the worker time limit (2026-10-11).
+    # is held: on the real index it overran the worker time limit.
     'variants_extended': 'variants_extended',
     'responsa':  'Responsa',
     'title':     'Title',
     'shelfmark': 'Shelfmark',
     'fuzzy':     'fuzzy',
-    # The catalogue text search (catalogue plan §4.4): listed in capabilities only where the
+    # The catalogue text search: listed in capabilities only where the
     # server serves it (web/catalog_assets.py), refused with catalog_unavailable elsewhere.
     'catalog':   'Catalog',
 }
@@ -509,11 +509,11 @@ _SEARCH_MODE_TO_INTERNAL = {
 # prod can flip SEARCH_API_CORE_TIMEOUT without a restart.
 DEFAULT_SEARCH_CORE_TIMEOUT = 30.0
 
-# P9X per-mode timeout ladder: heavy modes get their own ceiling env knobs.
+# Per-mode timeout ladder: heavy modes get their own ceiling env knobs.
 # All are re-read per request (via _read_timeout inside helper functions).
 #
-# 2026-09-08 (external MCP-server incident, D1): DEFAULT_FUZZY_TIMEOUT and
-# DEFAULT_PARALLELS_TIMEOUT dropped from 300.0 to 110.0. The ceiling here is
+# DEFAULT_FUZZY_TIMEOUT and
+# DEFAULT_PARALLELS_TIMEOUT are 110.0 rather than 300.0. The ceiling here is
 # bounded by the edge proxy's origin-response budget, NOT by how long the
 # engine may usefully run -- a synchronous endpoint that promises 300s to the
 # CLIENT is lying if the proxy in front of it gives up first. Measured from
@@ -530,7 +530,7 @@ DEFAULT_VARIANTS_TIMEOUT = 60.0
 DEFAULT_FUZZY_TIMEOUT = 110.0
 DEFAULT_PARALLELS_TIMEOUT = 110.0
 DEFAULT_HEAVY_CONCURRENCY = 2
-# 2026-11-03: synchronous non-heavy /api/search requests (exact, title,
+# Synchronous non-heavy /api/search requests (exact, title,
 # shelfmark, responsa, basic variants are heavy) had NO concurrency budget, so
 # a scraper's searches stacked up in the research queue every website visitor
 # shares (web/research_jobs.py: GENIZAH_RESEARCH_WORKERS slots, one FIFO).
@@ -544,9 +544,9 @@ VARIANT_SETTINGS_MODES = frozenset({'variants_extended', 'fuzzy'})
 # The website's Extended level outlasts any synchronous request: measured on the real
 # index (2026-10-11), common phrases ran to the three-minute worker limit, and each
 # timed-out request kept a worker the website shares busy for up to a minute more. It
-# runs only as a background job (/api/search/jobs and the MCP/GPT facade's jobs); owner
-# decision 2026-10-11 (docs/plans/MCP_CHUNK_AND_VARIANT_LEVELS_PLAN.md). Maximum, and the
-# levels in chunk parallels, are not offered at all (same plan: they overran the limit).
+# runs only as a background job (/api/search/jobs and the MCP/GPT facade's jobs).
+# Maximum, and the
+# levels in chunk parallels, are not offered at all (they overran the limit).
 BACKGROUND_JOB_MODES = frozenset({'variants_extended'})
 
 
@@ -562,7 +562,7 @@ def _require_background_job(request, mode, endpoint):
 
 
 def shelfmark_searched_as_warning(query: str, searched_as: str) -> dict:
-    """The warning of a Shelfmark search answered by another spelling (AI traffic PR 3b):
+    """The warning of a Shelfmark search answered by another spelling:
     the response keeps the caller's ``query``; this names the spelling its results are for."""
     return {
         'code': 'shelfmark_searched_as',
@@ -572,7 +572,7 @@ def shelfmark_searched_as_warning(query: str, searched_as: str) -> dict:
 
 
 def _effective_sources(req):
-    """``(the source choice the search runs with, a warning code)`` (editions plan §3.5).
+    """``(the source choice the search runs with, a warning code)``.
 
     Where the API is served the scholarly editions (web/editions_assets.py::served_to_api:
     the switch on for everyone, the index ready) the default is ``'all'``. The choice is None
@@ -609,7 +609,7 @@ def _check_catalog_served(req) -> Optional[dict]:
     """The catalogue search's switches for execute_search, or None for any other mode; a
     catalogue search where the server does not serve it is refused (catalog_unavailable).
     A title search that asked for near spellings, either way, gets that switch alone: it
-    reads the catalogue's titles, served everywhere (catalogue plan §4.7)."""
+    reads the catalogue's titles, served everywhere."""
     if req.search_mode == 'title':
         return None if req.near_spellings is None else {'near_spellings': bool(req.near_spellings)}
     if req.search_mode != 'catalog':
@@ -627,7 +627,7 @@ def _check_catalog_served(req) -> Optional[dict]:
 
 HEAVY_SEARCH_MODES = frozenset({'variants', 'fuzzy'})
 
-# Phase 145 (passage-matching parallels search): its OWN ceiling, separate
+# Passage-matching parallels search: its OWN ceiling, separate
 # from DEFAULT_PARALLELS_TIMEOUT -- the passage engine's cost model (postings
 # admitted, candidate sort, verification, mmap page faults, plus a bounded
 # per-render re-normalization for the rendered rows) is unrelated to the
@@ -636,7 +636,7 @@ HEAVY_SEARCH_MODES = frozenset({'variants', 'fuzzy'})
 # other SEARCH_API_*_TIMEOUT knob.
 DEFAULT_PASSAGE_TIMEOUT = 30.0
 
-# P9X fuzzy result-cap ceiling.  MAX_LIMIT stays 100 for non-fuzzy modes.
+# Fuzzy result-cap ceiling.  MAX_LIMIT stays 100 for non-fuzzy modes.
 DEFAULT_FUZZY_MAX_LIMIT = 500
 FUZZY_HARD_MAX = 2000      # absolute cap so payload stays sane
 
@@ -671,18 +671,18 @@ def _resolve_parallels_timeout() -> float:
 
 
 def _resolve_passage_timeout() -> float:
-    """Return the passage-matching ceiling (re-read per request, Phase 145)."""
+    """Return the passage-matching ceiling (re-read per request)."""
     return _read_timeout('SEARCH_API_PASSAGE_TIMEOUT', DEFAULT_PASSAGE_TIMEOUT)
 
 
 def _resolve_fjms_filters_sync(filters_dict: dict, meta_mgr=None) -> Optional[set]:
     """Validate ``filters_dict`` and resolve it to a restrict set. BLOCKING.
 
-    The catalogue criteria (PR 2 of docs/plans/CATALOGUE_CRITERIA_PLAN.md):
+    The catalogue criteria:
     ``materials`` and ``date_from``/``date_to`` are read as criteria (Material
     from the catalogue; Period of copy, span overlap), and the corpus list of
     ``meta_mgr`` is the universe, so "not recorded" and "all except" reach the
-    uncatalogued manuscripts as on the website (D14). Without a metadata
+    uncatalogued manuscripts as on the website. Without a metadata
     manager any criterion raises FilterUnavailable('corpus_unavailable').
 
     Both steps read the FJMS SQLite sidecar (a date filter can take seconds),
@@ -747,7 +747,7 @@ async def _resolve_fjms_filters(filters_dict: dict, meta_mgr=None) -> Optional[s
 
 
 async def _intersect_library_filter(restrict_sys_ids, filters_dict, meta_mgr):
-    """SEED-026 (API library filter): if ``filters_dict`` carries a ``library`` list,
+    """API library filter: if ``filters_dict`` carries a ``library`` list,
     intersect the resolved library sys_id set into ``restrict_sys_ids``.
 
     Applies an inclusion OR exclusion filter depending on ``library_filter_mode``:
@@ -809,8 +809,8 @@ class _SemaphoreBudget:
     Parameterized entirely by subclass class attributes (`_env_var`,
     `_default_capacity`, `_busy_code`, `_busy_message`) -- this used to be
     two near-identical copies (`_HeavySemaphoreState` /
-    `_PassageSemaphoreState`, ~40 lines each); code review flagged the
-    duplication (Phase 145 adversarial review, finding #7). `_HeavySemaphoreState`
+    `_PassageSemaphoreState`, ~40 lines each), which is now one shared
+    implementation. `_HeavySemaphoreState`
     is now a THIN alias subclass with zero behavior change -- its existing
     tests (which reach into `.sem` / `._capacity` / `.reset()` directly, e.g.
     tests/test_search_api_v2.py asserting `_HeavySemaphoreState._capacity`
@@ -863,7 +863,7 @@ class _SemaphoreBudget:
                                  act on.
 
         They differ in both directions, and reporting either of the first two
-        was a real defect (both found by Codex on PR #336):
+        was a real defect:
 
         - Before the first acquire, ``_capacity`` is the import-time default
           even though env asked for something else -- so a process serving no
@@ -894,8 +894,8 @@ class _SemaphoreBudget:
         ``acquire()`` calls this too, deliberately: /api/capabilities must
         report what the gate will actually enforce, and the only way to keep
         that true under later edits is for both to run the SAME parse rather
-        than two copies that agree today. Reported by capabilities (Codex
-        review of PR #336, P2): with SEARCH_API_HEAVY_CONCURRENCY=1 the
+        than two copies that agree today.
+        For example, with SEARCH_API_HEAVY_CONCURRENCY=1 the
         endpoint advertised 2, then the first heavy request rebuilt the
         semaphore to 1 and a second concurrent request got 503.
         """
@@ -981,7 +981,7 @@ async def _acquire_heavy_slot():
 
 class _InteractiveSemaphoreState(_SemaphoreBudget):
     """The synchronous interactive-mode budget (every /api/search mode that is
-    not heavy: exact, title, shelfmark, responsa), 2026-11-03. Same machinery
+    not heavy: exact, title, shelfmark, responsa). Same machinery
     as the heavy budget; its own semaphore, so a scraper's exact searches and
     a researcher's fuzzy search never contend for the same slots. Background
     jobs (web/research_api.py) bypass it, as they bypass the heavy budget:
@@ -1001,7 +1001,7 @@ async def _acquire_interactive_slot():
 
 
 # ---------------------------------------------------------------------------
-# Phase 145 -- passage-matching parallels search's OWN bounded budget.
+# Passage-matching parallels search's OWN bounded budget.
 #
 # The two-budgets lesson (docs/specs/discovery-budgets.md SS2/SS3, learned the
 # hard way in shared/discovery_service.py): a semaphore alone is not a budget
@@ -1069,7 +1069,7 @@ async def run_through_passage_budget(make_awaitable):
     release the slot via a done-callback. This is the ONE function that owns
     the semaphore/timeout/release discipline for passage-matching -- both
     this endpoint's own passage branch AND web/pages/parallels.py's direct
-    call path now go through it (Codex review finding #15: the page
+    call path now go through it (the page
     previously bypassed the budget entirely via NiceGUI's generic
     run.io_bound, with no semaphore, no dedicated executor and no timeout
     ceiling at all, so concurrent GUI users could overwhelm the
@@ -1078,8 +1078,8 @@ async def run_through_passage_budget(make_awaitable):
 
     `make_awaitable` is a ZERO-ARGUMENT CALLABLE returning the awaitable to
     run. It is a factory rather than an already-built awaitable on purpose,
-    and the reason is a real defect this signature replaces (adversarial
-    review round 2). The old signature took the awaitable itself, so every
+    and the reason is a real defect this signature replaces.
+    The old signature took the awaitable itself, so every
     caller had to construct the work BEFORE admission control could reject
     it. For a coroutine that was merely wasteful -- a coroutine object does
     not execute until `ensure_future`, though an un-awaited one does emit a
@@ -1120,7 +1120,7 @@ async def run_through_passage_budget(make_awaitable):
     Raises:
         TypeError: `make_awaitable` is not callable. Raised BEFORE the slot
             is acquired, so a caller that passes an already-built awaitable
-            (the pre-round-2 shape) fails loudly and strands no permit.
+            (the old shape) fails loudly and strands no permit.
         APIError('passage_search_busy', ..., 503): no slot is free right now.
             The factory is NOT invoked, so no work is created or dispatched.
         APIError('core_timeout', ..., 504): did not finish within the
@@ -1167,7 +1167,7 @@ async def run_passage_search(sync_fn, *args, **kwargs):
     endpoint's own passage branch uses.
 
     The executor dispatch happens inside the factory, so it runs only once a
-    budget slot is held. Submitting first (the pre-round-2 shape) meant a
+    budget slot is held. Submitting first (the old shape) meant a
     caller rejected with `passage_search_busy` had already queued its search
     on the pool -- see run_through_passage_budget's docstring.
     """
@@ -1179,12 +1179,12 @@ async def run_passage_search(sync_fn, *args, **kwargs):
     )
 
 
-# Phase 79 D-11 / R-08 -- transcription char cap.
+# Transcription char cap.
 DEFAULT_BROWSE_TEXT_CAP = 4000
 MIN_BROWSE_TEXT_CAP = 100
 MAX_BROWSE_TEXT_CAP = 10000
 
-# Phase 80 D-06 — composition text length cap. Composition body can legitimately
+# Composition text length cap. Composition body can legitimately
 # be much longer than a search query (whole piyutim, parts of liturgy). Cap at
 # 20000 chars (~3000 Hebrew words) after .strip(). Above cap → 400
 # 'composition_too_long'. Empty after .strip() → 400 'composition_required'.
@@ -1216,8 +1216,7 @@ def _resolve_effective_max_witnesses() -> int:
     of 25), which is exactly why this went unnoticed. At a 10s ceiling the
     real cap is 13 while the configured cap still reads 25 -- and
     /api/capabilities advertising 25 there would be the endpoint promising
-    something the very next request is rejected for. Found by the Codex
-    review of PR #336.
+    something the very next request is rejected for.
 
     Returns the configured cap when no ceiling is set, and never a negative
     number. Zero is a truthful answer: with a ceiling under
@@ -1275,7 +1274,7 @@ PARALLELS_BOUNDARY_MODE_DEFAULT = 'full'
 
 
 # ---------------------------------------------------------------------------
-# Phase 79 -- BrowseRequest model + NormalizedLocator + locator helpers.
+# BrowseRequest model + NormalizedLocator + locator helpers.
 # ---------------------------------------------------------------------------
 
 
@@ -1509,7 +1508,7 @@ class ParallelsRequest(BaseModel):
 
 @dataclass(frozen=True)
 class NormalizedLocator:
-    """Phase 79 R-PR-04 -- output of _validate_locator(req).
+    """Output of _validate_locator(req).
 
     The handler passes `effective_*` fields to fetch_browse_bundle.
     When the request supplied `uid`, the effective fields are derived
@@ -1517,7 +1516,7 @@ class NormalizedLocator:
     effective fields mirror the request fields directly.
     """
     sys_id: str
-    requested_uid: Optional[str]            # original uid string, for D-03b post-resolution check
+    requested_uid: Optional[str]            # original uid string, for the post-resolution check
     effective_p_num: Optional[int]
     effective_volume_ie: Optional[str]
     effective_fl_id: Optional[str]
@@ -1563,7 +1562,7 @@ def _edition_fragments(pgpid, warnings: list):
 
 
 def _browse_edition(req: 'BrowseRequest', loc: 'NormalizedLocator'):
-    """``(edition, warnings)`` for a browse request's edition locator (editions plan §3.5): None
+    """``(edition, warnings)`` for a browse request's edition locator: None
     without ``version``; 400 editions_unavailable where the editions are not searched; 404
     edition_not_found when that edition of that manuscript is not known. *edition* is
     ``{'entry', 'resolved'}`` (web/editions_assets.py::edition_for_page) for the serializer."""
@@ -1601,7 +1600,7 @@ def _browse_edition(req: 'BrowseRequest', loc: 'NormalizedLocator'):
 
 
 def _validate_locator(req: 'BrowseRequest') -> 'NormalizedLocator':
-    """D-03 / R-02 / D-03b -- strict locator semantics. R-PR-04 update: returns
+    """Strict locator semantics: returns
     a NormalizedLocator with effective_* fields derived from uid when present.
 
     Rules:
@@ -1640,7 +1639,7 @@ def _validate_locator(req: 'BrowseRequest') -> 'NormalizedLocator':
                 f'uid is malformed (expected IE{{N}}_P{{M}}_FL{{K}}; got {req.uid!r})',
                 http_status=400,
             )
-        # R-02 conflict detection.
+        # Conflict detection.
         if req.volume_ie is not None and req.volume_ie != parsed['volume_ie']:
             raise APIError(
                 'locator_conflict',
@@ -1662,7 +1661,7 @@ def _validate_locator(req: 'BrowseRequest') -> 'NormalizedLocator':
                 f'fl_id={req.fl_id!r}',
                 http_status=400,
             )
-        # Effective fields derived from uid (R-PR-04).
+        # Effective fields derived from uid.
         return NormalizedLocator(
             sys_id=req.sys_id,
             requested_uid=req.uid,
@@ -1673,8 +1672,7 @@ def _validate_locator(req: 'BrowseRequest') -> 'NormalizedLocator':
         )
 
     # No uid: effective fields mirror request fields. When nothing names a page (no p_num,
-    # fl_id or version), the manuscript opens on page 1 (AI traffic plan, PR 3d; until
-    # 2026-11 this was a 400).
+    # fl_id or version), the manuscript opens on page 1 (it used to be a 400).
     page_named = req.p_num is not None or req.fl_id or req.version
     return NormalizedLocator(
         sys_id=req.sys_id,
@@ -1687,7 +1685,7 @@ def _validate_locator(req: 'BrowseRequest') -> 'NormalizedLocator':
 
 
 def _resolve_text_cap(requested: Optional[int]) -> int:
-    """R-08 priority: ?text_cap > env > DEFAULT_BROWSE_TEXT_CAP. Caller has
+    """Priority: ?text_cap > env > DEFAULT_BROWSE_TEXT_CAP. Caller has
     already validated bounds via _validate_locator.
     """
     if requested is not None:
@@ -1703,20 +1701,20 @@ def _resolve_text_cap(requested: Optional[int]) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Phase 83 -- OpenAPI metadata helpers (Codex HIGH concern #2).
+# OpenAPI metadata helpers.
 #
 # Background: the route handlers below use FastAPI's raw `Request` argument
-# and parse Pydantic models manually inside the body (search_api.py rationale
-# at the original lines 444-448). FastAPI therefore cannot infer the request
+# and parse Pydantic models manually inside the body.
+# FastAPI therefore cannot infer the request
 # body / query params / response schemas from the handler signature -- without
 # explicit OpenAPI metadata the spec at /api/openapi.json renders empty
 # requestBody objects and Swagger UI displays buttonless endpoints.
 #
-# Solution per Codex's "typed wrapper" suggestion (Option B): keep handler
+# Solution: keep handler
 # bodies/signatures byte-identical and declare OpenAPI metadata explicitly via
 # `openapi_extra=` on each route decorator. The metadata is built from each
 # Pydantic model's `model_json_schema()`. This changes the spec only -- not
-# the runtime parsing path -- so Phase 78/79/80/81A behavior is preserved.
+# the runtime parsing path -- so the endpoints behave as before.
 # ---------------------------------------------------------------------------
 
 def _inline_schema_refs(schema: dict) -> dict:
@@ -1840,18 +1838,18 @@ def _openapi_responses_for(success_summary: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Idempotent registrar (Concern #10 / R2-#2).
+# Idempotent registrar.
 # ---------------------------------------------------------------------------
 
 def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '/api') -> None:
-    """Register Phase 78 search-helper routes onto target_app.
+    """Register search-helper routes onto target_app.
 
-    Concern #10 / R2-#2: idempotent. Re-calling on the same app is a no-op.
+    Idempotent. Re-calling on the same app is a no-op.
     The idempotency marker lives on `target_app.state.search_api_initialized`
     (per-app, GC-safe). Module-global set[int] would suffer id(app) GC reuse
     plus accumulate indefinitely across tests.
 
-    Concern #2: does NOT install global exception handlers. Envelope
+    Does NOT install global exception handlers. Envelope
     rewriting happens INSIDE the endpoint via `_build_envelope_response`.
 
     Args:
@@ -1865,8 +1863,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
     """
     target_app = app_override if app_override is not None else app
 
-    # R2-#2: app-bound idempotency marker (was Concern #10's module-global set
-    # in round 1).
+    # App-bound idempotency marker (not a module-global set).
     if getattr(target_app.state, 'search_api_initialized', False):
         logger.debug(
             "init_search_api(): app %r already initialized; skipping",
@@ -1875,7 +1872,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         return
     target_app.state.search_api_initialized = True
 
-    # CRITICAL: Concern #2 — NO global exception handler is installed on
+    # CRITICAL: NO global exception handler is installed on
     # target_app. Envelope rewriting happens INSIDE the endpoint via
     # _build_envelope_response, called from per-endpoint try/except branches.
 
@@ -1907,7 +1904,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         error_code: Optional[str] = None
         result_count: Optional[int] = None
         validated_mode: Optional[str] = None
-        # 81A D-08 + Codex MEDIUM-3 — provisional PostHog capture state.
+        # Provisional PostHog capture state.
         # Populated from the raw body BEFORE Pydantic construction so
         # `invalid_combination` rejections (raised by @model_validator AFTER
         # search_mode parsed but DURING cross-field validation) retain the
@@ -1915,7 +1912,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         # value after successful Pydantic construction.
         posthog_search_mode_value: Optional[str] = None
         posthog_responsa_options_count: int = 0
-        # Phase 85 SYNTH-06 / D-14 — populated AFTER serialization with
+        # Populated AFTER serialization with
         # `any(item['is_synthetic'] for item in envelope['results'])`. None on
         # error paths (pre-serialization rejection) so PostHog event reflects
         # structural unavailability, not a False signal.
@@ -1932,12 +1929,12 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     f'request body must be valid JSON: {exc}',
                     http_status=400,
                 )
-            # 81A D-08 + Codex MEDIUM-3 — provisional capture from raw body
+            # Provisional capture from raw body
             # BEFORE Pydantic construction. Structural rejections (missing
             # field, wrong type, unknown enum value) leave this as None;
             # cross-field rejections preserve it. Gate on the allowed enum
             # set so unknown values (e.g. 'regex', 'NOT_A_MODE') are treated
-            # as structurally invalid and stay None per D-08.
+            # as structurally invalid and stay None.
             if isinstance(body, dict):
                 _raw_search_mode = body.get('search_mode')
                 if isinstance(_raw_search_mode, str) and _raw_search_mode in _SEARCH_MODE_TO_INTERNAL:
@@ -1950,12 +1947,12 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 else:
                     req = SearchRequest.model_validate(body)
             except PydanticValidationError as exc:
-                # Concern #12: pin status_code/error_code so the finally block
+                # Pin status_code/error_code so the finally block
                 # fires the PostHog event with correct labels. Re-raise so
                 # the outer except branch builds the envelope.
                 status_code = 400
                 error_code = 'invalid_request'
-                # 81A D-13: when the rejected field is the old `mode`, surface the
+                # When the rejected field is the old `mode`, surface the
                 # cutover hint explicitly so skill authors copy-pasting old payloads
                 # see the migration path.
                 for err in exc.errors():
@@ -1968,7 +1965,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 raise
 
             validated_mode = req.search_mode
-            # 81A D-08 — overwrite the provisional PostHog values with the
+            # Overwrite the provisional PostHog values with the
             # validated parse. Identical content for valid `search_mode`
             # strings, but explicit overwrite documents the contract and
             # gives us a single site to compute responsa_options_count from
@@ -1984,15 +1981,15 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 ])
             else:
                 # responsa_options omitted → defaults all-False → count 0;
-                # non-responsa modes → count 0 by definition (D-08).
+                # non-responsa modes → count 0 by definition.
                 posthog_responsa_options_count = 0
 
-            # 1. Mode gate (D-02, D-03, D-04).
+            # 1. Mode gate.
             enforce_mode_gate(request)
             _require_background_job(request, req.search_mode, '/search')
 
-            # 2. Rate limit check (D-01 sliding window). Key is the trusted
-            #    real client IP per Concern #1. On limit hit, RateLimiter.check
+            # 2. Rate limit check (sliding window). Key is the trusted
+            #    real client IP. On limit hit, RateLimiter.check
             #    raises APIError(rate_limited, http_status=429, headers={'Retry-After': N})
             #    which the outer except APIError branch routes through
             #    _build_envelope_response (preserves the Retry-After header).
@@ -2022,7 +2019,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     f'limit must be positive (submitted {req.limit})',
                     http_status=400,
                 )
-            # P9X: fuzzy has a separate (higher) ceiling; all other modes keep MAX_LIMIT=100.
+            # Fuzzy has a separate (higher) ceiling; all other modes keep MAX_LIMIT=100.
             effective_max = (
                 _resolve_fuzzy_max_limit() if req.search_mode == 'fuzzy' else MAX_LIMIT
             )
@@ -2033,7 +2030,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     f'(max {effective_max}; submitted {req.limit})',
                     http_status=400,
                 )
-            # The rows this response returns (step 8). P9X: for fuzzy, if the client did
+            # The rows this response returns (step 8). For fuzzy, if the client did
             # NOT supply `limit` (Pydantic filled the default of 50), widen to a
             # recall-oriented default so an agent that just sets search_mode=fuzzy gets
             # wider recall. Detect "limit not supplied" by checking the raw body dict.
@@ -2047,14 +2044,14 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             else:
                 effective_limit = req.limit
 
-            # 4. Filter resolution (API-07, D-17).
+            # 4. Filter resolution.
             restrict_sys_ids: Optional[set] = None
             filters_dict: Optional[dict] = None
             short_circuit_empty = False
 
             if req.filters is not None:
                 filters_dict = req.filters.model_dump(exclude_none=True)
-                # Concern #3: validate_filter_values raises APIError from
+                # validate_filter_values raises APIError from
                 # shared.api_errors; it re-raises here, at the await.
                 # Off the event loop: both FJMS steps are blocking SQLite
                 # reads (see _resolve_fjms_filters_sync, which late-binds
@@ -2062,7 +2059,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 # not run is 503 filter_unavailable (#17); the engine is
                 # never called.
                 restrict_sys_ids = await _resolve_fjms_filters(filters_dict, state.meta_mgr)
-                # SEED-026: intersect the library filter BEFORE the result cap.
+                # Intersect the library filter BEFORE the result cap.
                 restrict_sys_ids = await _intersect_library_filter(
                     restrict_sys_ids, filters_dict, state.meta_mgr
                 )
@@ -2074,7 +2071,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             if req.search_mode == 'responsa':
                 # Default: all-False ResponsaOptions when client omitted the field.
                 opts = req.responsa_options or ResponsaOptions()
-                # D-11: derive internal variant_mode from the boolean flag exactly as
+                # Derive internal variant_mode from the boolean flag exactly as
                 # the desktop UI does (genizah_app.py:15796).
                 responsa_options = {
                     'responsa_mode': True,
@@ -2085,7 +2082,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     'variant_mode': 'variants' if opts.variants else 'exact',
                 }
 
-            # 6. Statelessness check (D-20). Forbidden reads — none below.
+            # 6. Statelessness check. Forbidden reads — none below.
 
             # 7. Execute search OR short-circuit on empty intersection.
             #
@@ -2093,7 +2090,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             # computation budget. asyncio.wait separately bounds the HTTP
             # response; it cannot stop native work or a running thread.
             #
-            # R2-#1 / 81A thread-local note: execute_search sets the responsa
+            # Thread-local note: execute_search sets the responsa
             # downgrade signals on the THREAD it runs on. We consume them INSIDE
             # the worker closure (same thread) and hand them back — reading the
             # thread-locals on the event-loop thread after the executor hop would
@@ -2103,7 +2100,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             search_cutoff = {}
             editions_skipped = False
             shelfmark_searched_as = None   # the spelling a Shelfmark search's retry used
-            # Which texts are read (editions plan §3.5): None = the automatic transcriptions,
+            # Which texts are read: None = the automatic transcriptions,
             # today's search and today's response shape.
             sources_effective, sources_warning = _effective_sources(req)
             catalog_effective = _check_catalog_served(req)
@@ -2111,7 +2108,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 results = []
                 total = 0
             else:
-                # 2026-10-21 (owner decision): 'exact' runs the website's Exact, the
+                # 'exact' runs the website's Exact, the
                 # engine's whole-word 'literal' (web.pages.search_state.engine_mode).
                 # Only here: the table, and so the response's `mode`, still say 'exact'.
                 internal_mode = engine_mode(_SEARCH_MODE_TO_INTERNAL[req.search_mode])
@@ -2154,7 +2151,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                         restrict_sys_ids=restrict_sys_ids,
                         text_position=None,
                         # Only the rows returned are built; the rest are counted
-                        # (results[0]['result_total']). 2026-11-25: a common word's
+                        # (results[0]['result_total']). Previously a common word's
                         # 50,000 rows were all built, then cut to `limit`.
                         max_rows=effective_limit,
                         **extra,
@@ -2163,7 +2160,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     with search_budget(core_timeout if core_timeout is not None else 0):
                         res = worker_searcher.execute_search(query_str=query, **search_args) or []
                         if not res and req.search_mode == 'shelfmark':
-                            # AI traffic PR 3b: a shelfmark written loosely (an alias) or
+                            # A shelfmark written loosely (an alias) or
                             # with a library's name in front is searched once more as the
                             # resolver answers it exactly -- here, in this worker, under this
                             # deadline, with the same arguments, among the manuscripts the
@@ -2185,15 +2182,15 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                                     query_str=spelling, **dict(search_args, restrict_sys_ids=named)) or []
                                 if retried:
                                     res, searched_as = retried, spelling
-                    # D8: whether the search reached its candidate limit (same thread).
+                    # Whether the search reached its candidate limit (same thread).
                     return (res, _consume_last_responsa_downgrade(), _consume_meta_inner(),
                             consume_last_search_cutoff(), consume_editions_skipped(), searched_as)
 
                 loop = asyncio.get_event_loop()
 
                 # Concurrency gate. Heavy modes (variants/fuzzy) take a heavy
-                # slot (P9X); every other synchronous mode takes an interactive
-                # slot (2026-11-03), so the API can never stack more than
+                # slot; every other synchronous mode takes an interactive
+                # slot, so the API can never stack more than
                 # SEARCH_API_INTERACTIVE_CONCURRENCY searches in the research
                 # queue readers share. Background jobs bypass both: they have
                 # their own admission control (web/research_api.py).
@@ -2282,12 +2279,12 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             results = results[:effective_limit]
             result_count = len(results)
 
-            # 8a. R2-#1 / 81A: downgrade_msg + cascade_meta were captured inside
+            # 8a. downgrade_msg + cascade_meta were captured inside
             # the executor worker above (where execute_search set the
             # thread-locals); the short-circuit branch leaves them None.
 
             # 9. Lift cascade-downgrade warning.
-            #    R2-#1 + Concern #6: read the thread-local meta channel FIRST
+            #    Read the thread-local meta channel FIRST
             #    (resilient to empty results). _run_search_sync clears it before
             #    the search, so an older signal on its thread cannot reach here.
             warnings_list: list = []
@@ -2300,7 +2297,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 warnings_list.append(sources_warning)
             if editions_skipped:
                 # The editions leg failed or could not start: these are the automatic
-                # transcriptions' results alone (editions plan §4, PR 3).
+                # transcriptions' results alone.
                 warnings_list.append('editions_skipped')
             if shelfmark_searched_as:
                 warnings_list.append(shelfmark_searched_as_warning(query, shelfmark_searched_as))
@@ -2318,12 +2315,12 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 results[0].pop('responsa_expanded_count', None)
                 results[0].pop('responsa_pattern_count', None)
 
-            # 81A D-04/D-05/D-06 — build request echo for the response envelope.
-            # search_mode is ECHOED VERBATIM (never silently downgraded — D-04).
+            # Build request echo for the response envelope.
+            # search_mode is ECHOED VERBATIM (never silently downgraded).
             # responsa_options_effective reflects the cascade outcome (e.g.
             # request.ja=true + cascade disable → effective.ja=false). For
             # non-Responsa modes both responsa_options and
-            # responsa_options_effective are None (D-05).
+            # responsa_options_effective are None.
             if req.search_mode == 'responsa':
                 opts_dict = (req.responsa_options or ResponsaOptions()).model_dump()
                 if cascade_meta is not None:
@@ -2342,7 +2339,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 'responsa_options_effective': effective_dict,
                 'gap': req.gap,
                 'limit': req.limit,
-                # P9X: reflect the actual effective limit applied (fuzzy may have
+                # Reflect the actual effective limit applied (fuzzy may have
                 # a wider cap, or a widened recall default when limit was omitted).
                 'limit_effective': effective_limit if req.search_mode == 'fuzzy' else min(req.limit, MAX_LIMIT),
                 'filters': filters_dict,
@@ -2357,7 +2354,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 request_echo['sources'] = req.sources
                 request_echo['sources_effective'] = sources_effective or 'automatic'
 
-            # 10. Serialize (D-24).
+            # 10. Serialize.
             from shared.search_serializer import serialize_search_payload
             envelope = serialize_search_payload(
                 results,
@@ -2370,10 +2367,10 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 total=total,
                 request_echo=request_echo,
             )
-            # Phase 85 SYNTH-06 / D-14 — derive captured_state['is_synthetic']
+            # Derive captured_state['is_synthetic']
             # from response items. True iff at least one result row is a
             # synthetic libraries.csv entry (helper module decides). The
-            # property is uniformly shaped per Plan 05 (None for parallels;
+            # property is uniformly shaped (None for parallels;
             # resolved bool for search/browse).
             try:
                 _items = envelope.get('results', []) or []
@@ -2392,7 +2389,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             error_code = exc.code
             return _build_envelope_response(request, exc)
         except (RequestValidationError, PydanticValidationError) as exc:
-            # Concern #2 + #12: per-endpoint Pydantic-error envelope; the
+            # Per-endpoint Pydantic-error envelope; the
             # finally block fires the PostHog event with these labels.
             status_code = 400
             error_code = 'invalid_request'
@@ -2404,8 +2401,8 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             err = APIError('internal_error', 'Internal error', http_status=500)
             return _build_envelope_response(request, err)
         finally:
-            # 11. PostHog event capture (HARDEN-05). Once per request, success
-            #     or error. Concern #12: this fires for Pydantic-caught errors
+            # 11. PostHog event capture. Once per request, success
+            #     or error. This fires for Pydantic-caught errors
             #     too because we caught them in the body and pinned
             #     status_code/error_code above.
             try:
@@ -2418,13 +2415,13 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     status_code=status_code,
                     error_code=error_code,
                     client_ip=client_ip,
-                    # 81A D-08 — observability of new contract. Provisional
+                    # Observability of the contract. Provisional
                     # values (captured pre-Pydantic) survive the cross-field
-                    # `invalid_combination` rejection path (Codex MEDIUM-3);
+                    # `invalid_combination` rejection path;
                     # structural rejections leave them as None / 0.
                     search_mode_value=posthog_search_mode_value,
                     responsa_options_count=posthog_responsa_options_count,
-                    # Phase 85 SYNTH-06 / D-14 — derived from response items
+                    # Derived from response items
                     # after serialization. None on error paths (no envelope).
                     is_synthetic=posthog_is_synthetic,
                     channel=channel,
@@ -2433,7 +2430,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 logger.warning(
                     'capture_api_event failed in finally block',
                 )
-            # 12. R2-#1: defensive thread-local drain. If execute_search
+            # 12. Defensive thread-local drain. If execute_search
             #     raised after setting _LAST_RESPONSA_DOWNGRADE but before
             #     step 8a's consume call, that stale signal must NOT leak to
             #     the next request on this worker thread. Calling consume here
@@ -2446,7 +2443,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 logger.warning(
                     'thread-local downgrade drain failed in finally',
                 )
-            # 81A — symmetric defensive drain for the structured-meta channel
+            # Symmetric defensive drain for the structured-meta channel
             # so a setter without a matching consumer (e.g. exception between
             # set-site and step 8a's consume) cannot leak meta into the next
             # request on this worker thread.
@@ -2458,8 +2455,8 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     'thread-local downgrade-meta drain failed in finally',
                 )
 
-    # A GET still answers 405 with Allow: POST, and now says what to send (AI traffic plan,
-    # PR 3d: 81 of them in one agent's log). Not in the API description: it is no operation.
+    # A GET still answers 405 with Allow: POST, and now says what to send.
+    # Not in the API description: it is no operation.
     @target_app.get(f'{path_prefix}/search', include_in_schema=False)
     async def search_by_get():
         return post_only(SEARCH_IS_POST)
@@ -2492,7 +2489,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         """
         # Browse has no mode; pin to None so PostHog event has the right shape.
         captured_state['mode'] = None
-        # 81A D-08 — browse has no search_mode and no responsa options;
+        # Browse has no search_mode and no responsa options;
         # pin explicitly so PostHog events from /api/browse carry the
         # uniform property shape (search_mode_value=None, count=0).
         captured_state['search_mode_value'] = None
@@ -2502,8 +2499,8 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         #    PydanticValidationError; we just construct the model.
         params = dict(request.query_params)
         # A shelfmark is refused with the address that looks it up, before the model's
-        # general refusal of unknown names, and an empty sys_id is refused (AI traffic plan,
-        # PR 3d): page 1 is now the default, so it would otherwise be looked up.
+        # general refusal of unknown names, and an empty sys_id is refused:
+        # page 1 is the default, so it would otherwise be looked up.
         check_sys_id(params)
         # Coerce known int fields explicitly -- bad casts surface as APIError
         # 'invalid_request' which the decorator converts to a 400 envelope.
@@ -2520,19 +2517,19 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         read_page_as_p_num(params)
         req = BrowseRequest(**params)
 
-        # 1. Mode gate (D-04 disabled / D-03 localhost-only -- same as search).
+        # 1. Mode gate (disabled / localhost-only -- same as search).
         enforce_mode_gate(request)
 
-        # 2. Rate limit (D-18 -- DIFFERENT instance from search bucket), then
+        # 2. Rate limit (a DIFFERENT instance from the search bucket), then
         #    the trailing-24 h budget this address shares with search and
         #    parallels (2026-11-03: 7,459 browse calls from one address in six
         #    hours passed the per-minute bucket almost throughout).
         client_ip = _resolve_rate_limit_key(request)
         charge_browse(client_ip)   # the plain transcription page spends the same pair
 
-        # 3. Locator validation + normalization (D-01 / D-03 / R-02 / R-PR-04).
+        # 3. Locator validation + normalization.
         loc = _validate_locator(req)
-        # 3a. An edition locator (editions plan §3.5): that edition's text, on its page.
+        # 3a. An edition locator: that edition's text, on its page.
         edition, edition_warnings = _browse_edition(req, loc)
         if edition is not None and loc.requested_uid is None and loc.effective_p_num is None \
                 and loc.effective_fl_id is None:
@@ -2545,22 +2542,22 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 effective_fl_id=parsed['fl_id'] if parsed else None,
                 text_cap=loc.text_cap)
 
-        # 4. Resolve effective text_cap (R-08 priority).
+        # 4. Resolve effective text_cap.
         effective_text_cap = _resolve_text_cap(loc.text_cap)
 
-        # 5. Enrichment fan-out (Plan 02). Pass NORMALIZED fields -- fetch_browse_bundle
-        #    does NOT accept uid (R-PR-04). Core fetch is also timed (R-01).
+        # 5. Enrichment fan-out. Pass NORMALIZED fields -- fetch_browse_bundle
+        #    does NOT accept uid. Core fetch is also timed.
         #    fetch_browse_bundle raises APIError('core_timeout', 504) on
         #    core timeout; otherwise returns a bundle (page may be None).
         bundle, warnings_list = await fetch_browse_bundle(
-            service=get_service(),  # SEED-016 #3: inject the browse-page provider.
+            service=get_service(),  # Inject the browse-page provider.
             sys_id=loc.sys_id,
             p_num=loc.effective_p_num,
             volume_ie=loc.effective_volume_ie,
             fl_id=loc.effective_fl_id,
         )
 
-        # 6. Core resolution failure -> 404 (D-16).
+        # 6. Core resolution failure -> 404.
         if bundle.page is None:
             raise APIError(
                 'manuscript_page_not_found',
@@ -2570,7 +2567,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 http_status=404,
             )
 
-        # 7. R-03 / D-03b -- post-resolution uid verification.
+        # 7. Post-resolution uid verification.
         #    Compare the resolved BrowsePage.uid to the ORIGINAL requested uid
         #    (not the effective fields -- those agree by construction in
         #    _validate_locator). This catches the case where sys_id from
@@ -2585,7 +2582,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     http_status=404,
                 )
 
-        # 8. D-04 -- multi-IE without volume_ie defaulted; surface a warning.
+        # 8. Multi-IE without volume_ie defaulted; surface a warning.
         if (
             loc.requested_uid is None
             and loc.effective_fl_id is None
@@ -2598,10 +2595,10 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 'volume_ie': bundle.page.volume_ie,
             })
 
-        # 9. Statelessness check (D-22). Forbidden reads -- none below.
+        # 9. Statelessness check. Forbidden reads -- none below.
         #    Verified by grep at acceptance time.
 
-        # 10. Serialize via sibling serializer (D-26). R-PR-09: no
+        # 10. Serialize via sibling serializer. No
         #     locator-echo parameters (those were dropped from the signature).
         envelope = serialize_browse_payload(
             page=bundle.page,
@@ -2615,7 +2612,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
 
         # 11. Tell the decorator's finally block what to log to PostHog.
         captured_state['result_count'] = 1
-        # Phase 85 SYNTH-06 / D-14 — populate is_synthetic from the resolved
+        # Populate is_synthetic from the resolved
         # sys_id (NOT the requested locator: a uid-keyed lookup may resolve to
         # a different sys_id; the resolved page is the authoritative answer).
         from shared.synthetic_sys_id import is_synthetic_sys_id
@@ -2672,14 +2669,13 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         else:
             req = ParallelsRequest.model_validate(body)
 
-        # PostHog mode property (D-09) — parallels-specific value space.
+        # PostHog mode property — parallels-specific value space.
         captured_state['mode'] = req.mode
-        # 81A D-08 — parallels does NOT consume search_mode / responsa_options;
+        # Parallels does NOT consume search_mode / responsa_options;
         # pin explicitly so PostHog events from /api/parallels carry the
         # uniform property shape (search_mode_value=None, count=0).
         captured_state['search_mode_value'] = None
         captured_state['responsa_options_count'] = 0
-        # Phase 85 SYNTH-06 / D-14 (REVIEWS-MODE Codex HIGH) —
         # /api/parallels takes `text`, NOT `sys_id`, so there is no canonical
         # seed sys_id to tag with is_synthetic. Synthetic rows have no Tantivy
         # chunks, so they are naturally absent from main_results regardless of
@@ -2691,13 +2687,13 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         # 1. Mode gate (same as search/browse).
         enforce_mode_gate(request)
 
-        # 2. Rate limit (D-05 — DIFFERENT instance from search and browse buckets),
+        # 2. Rate limit (a DIFFERENT instance from search and browse buckets),
         #    then the trailing-24 h budget shared with search and browse.
         client_ip = _resolve_rate_limit_key(request)
         _parallels_rate_limiter.check(client_ip)
         _daily_budget.check(client_ip)
 
-        # 3. Composition text validation (D-06), or the witness list that
+        # 3. Composition text validation, or the witness list that
         #    replaces it.
         text = (req.text or '').strip()
         witnesses_in = list(req.witnesses or [])
@@ -2807,7 +2803,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 http_status=400,
             )
 
-        # 4. Filter resolution (API-07, D-15/D-17 inherited from Phase 78).
+        # 4. Filter resolution.
         #    Late-binding via the module attribute so test fixtures can
         #    monkeypatch shared.fjms_service.{validate_filter_values, get_filter_sys_ids}.
         restrict_sys_ids: Optional[set] = None
@@ -2820,7 +2816,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             # validation re-raises at the await, and a lookup that could not
             # run is 503 filter_unavailable (#17).
             restrict_sys_ids = await _resolve_fjms_filters(filters_dict, state.meta_mgr)
-            # SEED-026: intersect the library filter BEFORE the result cap (parity
+            # Intersect the library filter BEFORE the result cap (parity
             # with /api/search; otherwise filters.library would be silently ignored).
             restrict_sys_ids = await _intersect_library_filter(
                 restrict_sys_ids, filters_dict, state.meta_mgr
@@ -2828,7 +2824,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             if restrict_sys_ids is not None and len(restrict_sys_ids) == 0:
                 short_circuit_empty = True
 
-        # 4b. Phase 145 -- method='passage' validation. Both checks are
+        # 4b. method='passage' validation. Both checks are
         #     structural (not a preference), so both are 400/503, never a
         #     silent fallback to the chunk engine or an empty-looking result:
         #
@@ -2844,7 +2840,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         #       from the Genizah transcription corpus (docs/specs/passage-
         #       matching-algorithm.md); it holds zero Local-corpus records
         #       by construction, structurally unlike LOCAL/ALL corpus_scope
-        #       on the desktop composition search (Phase 146), which really
+        #       on the desktop composition search, which really
         #       does route to a different index. 'LOCAL' is the one
         #       library/local scope value this API's `filters.library`
         #       actually accepts (shared/browse_map_utils.py::LIBRARY_CODES
@@ -2894,7 +2890,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     f"stream. Use method='chunk' for boundary-aware search.",
                     http_status=400,
                 )
-            # Codex review finding #13(a): chunk_size/mode/max_freq are
+            # chunk_size/mode/max_freq are
             # likewise inert for passage -- there is no sliding-window
             # chunk (chunk_size), no morphological-variant matching
             # (mode: 'variants'/'fuzzy' are a Tantivy-term-expansion
@@ -2931,11 +2927,11 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     http_status=400,
                 )
 
-        # 5. Statelessness check (D-20). Forbidden reads — none below.
+        # 5. Statelessness check. Forbidden reads — none below.
 
         # 6. Execute via service layer OR short-circuit on empty intersection.
         warnings_list: list = []
-        # Codex review finding #13(b): the EFFECTIVE passage policy (never
+        # The EFFECTIVE passage policy (never
         # populated for method='chunk'), used to replace the ignored chunk
         # knobs in the envelope below rather than echoing them as if they
         # had done anything.
@@ -2959,18 +2955,18 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 from shared.composition_windows import standard_notices
                 bundle.composition_notices = standard_notices(text, req.chunk_size, req.boundary_mode)
         elif req.method == 'passage':
-            # Phase 145: passage's OWN bounded budget (semaphore capacity 4 +
+            # Passage's OWN bounded budget (semaphore capacity 4 +
             # its own dedicated ThreadPoolExecutor), never the chunk path's
             # heavy semaphore/default-executor pair -- the two-budgets
             # lesson (docs/specs/discovery-budgets.md SS2/SS3). Routed
             # through run_through_passage_budget, the SAME function
-            # web/pages/parallels.py's direct call path uses (Codex review
-            # finding #15) -- exactly one execution budget for passage-
+            # web/pages/parallels.py's direct call path uses
+            # exactly one execution budget for passage-
             # matching, not one per surface.
             # Local imports, like every other passage import in this
             # module: shared.passage_parallels pulls in numpy and the index
             # reader, and a flag-OFF deployment must pay nothing for a
-            # feature it does not serve (Codex review finding #14).
+            # feature it does not serve.
             from shared.passage_parallels import NoWitnessesResolved
             from web.passage_assets import get_passage_searcher
             _pg_searcher = get_passage_searcher(state.searcher)
@@ -3055,7 +3051,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     'passage_option_unsupported', str(exc), http_status=400,
                 ) from exc
         else:
-            # P9X: parallels are always heavy — gate on the concurrency budget
+            # Parallels are always heavy — gate on the concurrency budget
             # and wrap the fetch in a timeout. As with /api/search, the slot is
             # held for the work's TRUE lifetime: asyncio.wait does not cancel
             # the task on timeout, and the slot is released from the task's
@@ -3072,7 +3068,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             try:
                 _par_task = asyncio.ensure_future(
                     fetch_parallels_results(
-                        # SEED-016 #3: inject the SearchEngine + MetadataManager
+                        # Inject the SearchEngine + MetadataManager
                         # singletons (was read off web.state inside shared/).
                         searcher=with_request_settings(
                             api_engine(state.searcher, request, parallels_ceiling), **chunk_settings),
@@ -3125,7 +3121,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 if _par_release is not None:
                     _par_release()
 
-        # 7. Surface group-cap warning (D-07).
+        # 7. Surface group-cap warning.
         if bundle.truncated_to_200:
             warnings_list.append('truncated_to_200')
         # The search stopped before it finished -- a background job reached the
@@ -3133,7 +3129,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         # may exist. Same code and meaning as /api/search's.
         if bundle.partial:
             warnings_list.append('results_cut_off')
-        # Codex review finding #16(b): a row dropped because its display-text
+        # A row dropped because its display-text
         # lookup failed is counted, never silently blank -- surfaced here so
         # the count is never lost between the searcher and the client (this
         # repo's rule: no silent truncation, every exclusion counted). 0 for
@@ -3143,7 +3139,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 'code': 'passage_text_lookup_failed',
                 'count': bundle.dropped_text_lookup_failures,
             })
-        # PR #324 round 3: a capped passage search must SAY so. Only the two
+        # A capped passage search must SAY so. Only the two
         # states that actually truncate the RESULT SET warn -- postings
         # exclusion is routine budget behaviour on any long query and lives
         # in the report echo below, not in a warning that would fire on
@@ -3155,8 +3151,8 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 'code': 'passage_results_truncated',
                 'candidates_truncated': bool(_rep.get('candidates_truncated')),
                 'verify_truncated': bool(_rep.get('verify_truncated')),
-                # Self-describing (owner ruling 2026-08-23, the over-warning
-                # fix): candidates are verified strongest-evidence-first, so
+                # Self-describing:
+                # candidates are verified strongest-evidence-first, so
                 # "checked N of M" is what happened -- measured on Dror
                 # Yikra, a firing where uncapped verification of all 26,164
                 # candidates changed nothing. Consumers should present this
@@ -3219,7 +3215,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                               for w in _dupe_w],
             })
 
-        # 81A D-07 — request echo for /api/parallels. Field name `mode` is
+        # Request echo for /api/parallels. Field name `mode` is
         # PRESERVED here (NOT renamed to search_mode); the rename is deferred
         # to v7.11. ParallelsRequest at web/search_api.py has no `gap` field
         # and no `responsa_options` (parallels never used Responsa), so the
@@ -3227,15 +3223,13 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         # unchanged): mode, chunk_size, max_freq, boundary_options,
         # limit_effective, filters, method. limit_effective is the
         # post-cap ROW count -- len(bundle.main_results), the raw
-        # chunk-hit rows behind the <=200 kept groups (D-07: the cap
+        # chunk-hit rows behind the <=200 kept groups (the cap
         # itself is surfaced via warnings_list). It is NOT the group
         # count: that is the envelope's count/total, and this number is
         # normally LARGER (a live response returns limit_effective=183
-        # with count=108). This comment said "post-truncation group
-        # count" until 2026-09-08, and docs/SEARCH_API.md had copied the
-        # error verbatim.
+        # with count=108).
         #
-        # Codex review finding #13(b): for method='passage', mode/chunk_size/
+        # For method='passage', mode/chunk_size/
         # max_freq/boundary_options describe knobs the passage engine never
         # reads (step 4b above already rejects any non-default value of the
         # first three; boundary_mode is rejected too), so echoing them back
@@ -3245,8 +3239,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         # are present ONLY for method='passage' (dict keys, not merely
         # None values), so the pre-existing 7-key shape is untouched for
         # method='chunk'. They are added TOGETHER, which makes passage
-        # mode 9 keys and never 8 -- these comments said "8th key" and
-        # "8-key passage shape" until 2026-09-08.
+        # mode 9 keys and never 8.
         _is_passage = req.method == 'passage'
         echo_mode = None if _is_passage else req.mode
         echo_chunk_size = None if _is_passage else req.chunk_size
@@ -3284,7 +3277,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             }
             parallels_echo['sort'] = req.sort or 'fused'
 
-        # 8. Serialize — Phase 77 D-14 SOLE producer of envelope shape.
+        # 8. Serialize — the SOLE producer of envelope shape.
         envelope = serialize_parallels_payload(
             bundle.main_results,
             bundle.filtered_results,
@@ -3312,10 +3305,10 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         return envelope
 
     # -----------------------------------------------------------------------
-    # D3 (2026-09-08): GET /api/capabilities -- cheap self-description.
+    # GET /api/capabilities -- cheap self-description.
     #
-    # Background (do not relitigate -- see the incident record this shipped
-    # with): an external client inferred from our docs alone that
+    # Background:
+    # an external client inferred from our docs alone that
     # search_mode='fuzzy', method='passage', witnesses[] and sort did not
     # exist. All four are real and, for the passage pair, ON in production;
     # nothing published let a caller confirm that without spending a heavy
@@ -3356,7 +3349,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         captured_state['responsa_options_count'] = 0
         captured_state['result_count'] = None
 
-        # 1. Mode gate (D-02/D-03/D-04 -- identical to every other endpoint;
+        # 1. Mode gate (identical to every other endpoint;
         #    SEARCH_API_MODE='disabled' -> 503, 'localhost-only' -> 403 for
         #    non-loopback callers).
         enforce_mode_gate(request)
@@ -3396,7 +3389,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             # own definition order already matches the documented contract.
             'search_modes': [m for m in _SEARCH_MODE_TO_INTERNAL
                              if m != 'catalog' or _catalog_on],
-            # search_mode values only POST /api/search/jobs accepts (2026-10-11).
+            # search_mode values only POST /api/search/jobs accepts.
             'background_job_modes': sorted(BACKGROUND_JOB_MODES),
             'features': {
                 'passage': _passage_on,
@@ -3419,7 +3412,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 # being rejected is what this endpoint exists to avoid.
                 'max_witness_chars': MAX_WITNESS_CHARS,
                 # [] rather than a lie: advertising sorts that 400 without
-                # witnesses[] would be worse than omitting them (D4).
+                # witnesses[] would be worse than omitting them.
                 'sorts': (
                     ['fused', 'best_match', 'witness_count']
                     if _multi_witness_on else []
@@ -3438,7 +3431,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 # face. See effective_capacity()'s docstring.
                 'heavy_concurrency': _HeavySemaphoreState.effective_capacity(),
                 'passage_concurrency': _PassageSemaphoreState.effective_capacity(),
-                # 2026-11-03 scrape limits: same live resolvers the handlers use.
+                # Scrape limits: same live resolvers the handlers use.
                 'interactive_concurrency': _InteractiveSemaphoreState.effective_capacity(),
                 'daily_requests_per_address': _daily_budget._current_limit(),
             },
@@ -3465,7 +3458,6 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 # client sizing a socket timeout needs the larger of the
                 # two, but a client reasoning about steady state needs
                 # the smaller. Collapsing them would lie to one of them.
-                # (Codex review of PR #336, P2.)
                 'browse_core_warmup': _read_timeout(
                     'SEARCH_API_BROWSE_CORE_WARMUP_TIMEOUT',
                     DEFAULT_BROWSE_CORE_WARMUP_TIMEOUT),
@@ -3473,8 +3465,8 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         }
 
     # -----------------------------------------------------------------------
-    # GET /api/criteria -- the values filters.criteria accepts (PR 2 of
-    # docs/plans/CATALOGUE_CRITERIA_PLAN.md, §6.4), so a caller discovers them
+    # GET /api/criteria -- the values filters.criteria accepts
+    # so a caller discovers them
     # instead of guessing: every section and criterion of the website's
     # "Manuscript features" panel, with corpus counts. Built from the FJMS
     # sidecar once per process (FjmsService.criteria_vocabulary caches it).

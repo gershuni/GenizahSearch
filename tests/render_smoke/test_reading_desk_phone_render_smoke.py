@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: the Reading Desk on a phone (owner, 2026-11-23).
+"""Render-smoke: the Reading Desk on a phone.
 
 Below 900px the desk's two panes stood side by side at half the width each (about 170px at
 375px): images and texts were cut off. Now an Image | Text switch above the panes (shown below
@@ -106,7 +106,7 @@ def test_the_phone_rules_ship_with_the_desk():
 
 
 def test_the_switch_changes_the_pane_in_the_browser_and_keeps_the_readers_place(tmp_path):
-    """Owner, 2026-11-23: "Text" sometimes threw the page to its top. The switch changes the class in the
+    """"Text" sometimes threw the page to its top. The switch changes the class in the
     browser at once and keeps the switch where it was on the screen (or at its top, the reader having
     scrolled into the pane); the server's change follows and says the same."""
     seen = {}
@@ -125,7 +125,7 @@ def test_the_switch_changes_the_pane_in_the_browser_and_keeps_the_readers_place(
 
 
 def test_the_thumbnails_are_squares_scrolled_sideways_on_a_narrow_screen():
-    """Owner, 2026-11-23: two or three bigger squares, scrolled sideways (they were 68px slivers)."""
+    """Two or three bigger squares, scrolled sideways (they were 68px slivers)."""
     narrow = di.IMAGES_CSS.split('@media (max-width: 900px) {')[1]
     for rule in ('--rd-square: min(calc((100vw - 48px) / 2.5), 180px);',
                  '.rd-filmstrip .rd-thumb { flex: 0 0 auto; width: var(--rd-square); }',
@@ -142,7 +142,7 @@ def _back_button(user):
 
 
 def test_a_shelfmark_clicked_in_the_desk_leaves_a_way_back_to_it(tmp_path):
-    """Owner, 2026-11-23: a click on a shelfmark in the desk opened it in Browse, and the desk was gone.
+    """A click on a shelfmark in the desk opened it in Browse, and the desk was gone.
     The desk is kept; Browse offers "Back to the Reading Desk (n)", which brings it back as it was."""
     seen = {}
 
@@ -195,7 +195,7 @@ def _leave_by_a_shelfmark(user):
 
 
 def test_the_way_back_shows_when_the_shelfmark_found_nothing(tmp_path):
-    """Codex on #109: a shelfmark clicked in the desk that finds nothing leaves the page on its error (or
+    """A shelfmark clicked in the desk that finds nothing leaves the page on its error (or
     welcome) screen, drawn before anything else returned: the way back is drawn first, so it is there too."""
     states, seen = [], {}
 
@@ -221,7 +221,7 @@ def test_the_way_back_shows_when_the_shelfmark_found_nothing(tmp_path):
         seen['error_screen'] = not any('browse-header-card' in e.classes for e in _all_elements(user))
         seen['back'] = _back_button(user) is not None
         # and it brings the desk back from there: no page to draw it around, its first fragment's is loaded
-        # (Codex on #109: the desk came back unseen, the screen still the error's)
+        # (the desk came back unseen, the screen still the error's)
         _click(user, _back_button(user))
         await _wait_until(lambda: _switch(user) is not None)
         seen['desk'] = ([e.get('sys_id') for e in state.reading_desk_entries], state.current_page.sys_id,
@@ -235,7 +235,7 @@ def test_the_way_back_shows_when_the_shelfmark_found_nothing(tmp_path):
 
 
 def test_a_reader_who_keeps_nothing_between_sessions_still_has_the_way_back(tmp_path):
-    """Codex on #109: with "Save search state between sessions" off the desk left is kept on the page only,
+    """With "Save search state between sessions" off the desk left is kept on the page only,
     never in the reader's storage, as the desk itself."""
     seen = {}
 
@@ -258,7 +258,7 @@ def test_a_reader_who_keeps_nothing_between_sessions_still_has_the_way_back(tmp_
 
 
 def test_an_embedded_viewer_offers_no_way_back(tmp_path):
-    """Codex on #109: an embedded viewer (?embed=1, the discovery and Atlas previews) neither reads nor
+    """An embedded viewer (?embed=1, the discovery and Atlas previews) neither reads nor
     restores the reader's Browse state: with a desk kept, it shows no way back, and the desk stays kept."""
     seen = {}
 
@@ -279,7 +279,7 @@ def test_an_embedded_viewer_offers_no_way_back(tmp_path):
 
 
 def test_a_desk_that_does_not_come_back_stays_kept(tmp_path):
-    """Codex on #109: the way back read the kept desk destructively; a desk whose fragments could not be
+    """The way back read the kept desk destructively; a desk whose fragments could not be
     read again was lost with its button. It is forgotten once the desk is built again, not before: one that
     fails leaves the page as it was, the desk still kept and the way back still offered."""
     seen = {}
@@ -308,7 +308,7 @@ def test_a_desk_that_does_not_come_back_stays_kept(tmp_path):
 
 
 def test_a_desk_opened_in_an_embedded_viewer_leaves_the_kept_one(tmp_path):
-    """Codex on #109: a desk opened inside an embedded viewer (its Add to Reading Desk) forgot the reader's
+    """A desk opened inside an embedded viewer (its Add to Reading Desk) forgot the reader's
     kept desk; an embedded viewer touches none of the reader's Browse state."""
     seen = {}
 
@@ -329,7 +329,7 @@ def test_a_desk_opened_in_an_embedded_viewer_leaves_the_kept_one(tmp_path):
 
 
 def test_leaving_by_a_shelfmark_brings_the_way_back_into_sight(tmp_path):
-    """Owner, 2026-11-23, on a phone: after a shelfmark clicked in the desk "it didn't have a way back". It
+    """After a shelfmark clicked in the desk "it didn't have a way back". It
     had, 402px above the screen: the page stayed scrolled where the desk had been. Leaving the desk by a
     shelfmark takes the page to its top, where the button is."""
     sent, states, seen = [], [], {}
@@ -363,7 +363,7 @@ def test_leaving_by_a_shelfmark_brings_the_way_back_into_sight(tmp_path):
 
 
 def test_back_from_an_empty_result_with_no_page_to_load_keeps_the_desk(tmp_path):
-    """Codex on #109: back from the error screen the desk is rebuilt (and forgets the kept one), then its
+    """Back from the error screen the desk is rebuilt (and forgets the kept one), then its
     first fragment's page is loaded; when that page does not come either, the desk is kept again with its
     way back, and the next try brings it."""
     states, seen = [], {}

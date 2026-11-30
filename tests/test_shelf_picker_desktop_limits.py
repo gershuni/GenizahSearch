@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""The desktop picker's limits when ticking and its chips' names (owner, 2026-11-21;
-shared/shelfmark_tree_limits.py): a tick that would pass the limit is refused with it; a node too big
+"""The desktop picker's limits when ticking and its chips' names
+(shared/shelfmark_tree_limits.py): a tick that would pass the limit is refused with it; a node too big
 to tick whole has its box off (and "Select all" too), refused before its manuscripts are read; one
 ticked whole from before can be unticked; removals always pass; chips carry the library's code
 ("CUL T-S AS 2"); and every host opens the picker with its limit (an exclusion with none).
@@ -61,7 +61,7 @@ def _quiet(dialog, pred=lambda: True, timeout=8.0):
 
 
 def _open(svc, limit, store=None, on_confirm=lambda *_a: None, start="vol:100", node_boxes=True):
-    # node boxes on: the exclusion pickers' kind, where a node's box exists (DX23)
+    # node boxes on: the exclusion pickers' kind, where a node's box exists
     dialog = shelf_picker.ShelfPickerDialog(svc, start=start, mode="multi", purpose="test", store=store,
                                            on_confirm=on_confirm, limit=limit, node_boxes=node_boxes)
     dialog.show()
@@ -256,7 +256,7 @@ def test_the_hosts_open_the_picker_with_their_limits(svc, monkeypatch):
         assert limit._pages(SYS["as2"][1]) == 2                              # no pages in the index: 2 images
     assert opened[0]["limit"].base() == {SYS["as2"][1]}                      # the desk's button: what it holds
     # Browse's picker (it also adds to a list or the Puzzle): the choice alone; the desk's room is
-    # applied at "Open them in the Reading Desk" (round 3, Codex amendment 1)
+    # applied at "Open them in the Reading Desk"
     assert opened[1]["limit"].base() == frozenset()
     assert [a.key for a in opened[1]["actions"]] == ["puzzle"] and opened[1]["act_label"] == "Open"
     desk.lists_mgr = SimpleNamespace(data={"lists": {"L1": {"name": "L"}}})
@@ -274,7 +274,7 @@ def test_the_hosts_open_the_picker_with_their_limits(svc, monkeypatch):
 
 
 def test_select_all_over_a_node_with_volumes_counts_its_own_shelfmarks(svc):
-    # T-S AS (col:10): 17 manuscripts in all, two of its own beside its volumes (#80, Codex): its box is
+    # T-S AS (col:10): 17 manuscripts in all, two of its own beside its volumes: its box is
     # off at a limit of 5, its "Select all" (its own two) is not
     dialog = _open(svc, SelectionLimit(max_items=5), start="col:10")
     try:

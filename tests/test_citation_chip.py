@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The "How to cite" chip, and the citation sentence behind it.
 
-The chip replaced the sticky citation footer on 2026-09-04. A codebase map run
+The chip replaced the sticky citation footer. A codebase map run
 before that change found the footer had **no automated coverage of any kind** --
 no test, no render-smoke, no Playwright selector referenced it or its classes.
 That is why it could be deleted without a single red test, and it is exactly why
@@ -9,8 +9,8 @@ its replacement gets these.
 
 What matters here, in order:
 
-1. The SENTENCE. The first cut returned a six-row block; the owner judged it
-   too repetitive and wrote the shape they wanted. These pin that
+1. The SENTENCE. The first cut returned a six-row block, which was judged
+   too repetitive; the shape asked for is a single sentence. These pin that
    shape -- three clauses, no repeated domain, no repeated "retrieved".
 2. WHO is credited. Same rule as the print sheet and the Word export, because
    all three now read one decision: MiDRASH for the automatic transcription and
@@ -43,7 +43,7 @@ CHIP = REPO / 'web' / 'citation_chip.py'
 #: What a surface PASSES (ISO is the transport form -- it has to survive
 #: NiceGUI's JSON session storage to reach the Word export's route).
 DATE_ISO = '2026-09-04'
-#: What a READER sees. Owner's format, 2026-09-04: AP style in English,
+#: What a READER sees. AP style in English,
 #: day-month-comma-year in Hebrew.
 DATE_SHOWN = {'en': 'Sept. 4, 2026', 'he': '4 בספטמבר, 2026'}
 LANGS = ('en', 'he')
@@ -72,7 +72,7 @@ def _page(source='htr', lang='en', **over):
 
 @pytest.mark.parametrize('lang', LANGS)
 def test_it_is_one_sentence_not_a_block(lang):
-    """The owner's actual complaint. A block of rows is not a citation."""
+    """A block of rows is not a citation."""
     text = _page(lang=lang).text
     assert '\n' not in text, 'the citation is still multi-line: %r' % text
 
@@ -91,7 +91,7 @@ def test_the_domain_appears_once(lang):
 def test_the_retrieval_date_appears_once_in_the_readers_own_format(lang):
     """The date is written for a reader, not stored for a machine.
 
-    ISO went IN (`DATE_ISO`); what comes out is the owner's format. The ISO
+    ISO went IN (`DATE_ISO`); what comes out is the reader format. The ISO
     string must not leak to the reader -- that was the previous behaviour and
     the thing being reverted.
     """
@@ -108,7 +108,7 @@ def test_every_month_is_written_out_in_both_languages():
     """A month table is exactly the thing that quietly goes wrong for one month
     of the year, so all twelve are checked rather than the one in the example.
 
-    English follows AP style, which is what the owner's own "Sept. 4, 2026" is:
+    English follows AP style, which is what "Sept. 4, 2026" is:
     five letters or fewer spelled out, the rest abbreviated with a period.
     Abbreviating all twelve would give "Jun." and "Jul.", which no American
     style guide writes.
@@ -177,11 +177,11 @@ def test_the_automatic_transcription_cites_midrash_inline(lang):
 
 
 def test_the_sentence_carries_the_full_author_list():
-    """REVERSES an earlier decision in this same session, on the owner's ruling.
+    """The sentence carries the full author list, not an abbreviation.
 
     The sentence used to abbreviate to "Stoekl Ben Ezra, D. et al.", on the
     reasoning that the print sheet and the .docx carry the full rows underneath.
-    The owner's call (2026-09-05, supplying the exact string) is that the thing
+    The requirement is that the thing
     a reader COPIES has to be the thing they can publish -- and someone copying
     from the chip is not reading the rows.
 
@@ -249,7 +249,7 @@ def test_no_provider_label_leaks_a_colon_into_the_sentence():
 
 @pytest.mark.parametrize('source', list(SOURCES))
 def test_the_hebrew_connector_is_al_basis(source):
-    """Owner's wording (2026-09-04), replacing "על פי"."""
+    """The wording replaces "על פי"."""
     assert 'על בסיס' in _page(source, 'he').text
 
 
@@ -266,7 +266,7 @@ def test_the_hebrew_correction_clause_does_not_double_the_root():
 
 @pytest.mark.parametrize('lang', LANGS)
 def test_the_site_citation_names_the_site_and_its_address_and_zenodo(lang):
-    """Owner: the regular chip mentions Dicta Genizah Search, the site address
+    """The regular chip mentions Dicta Genizah Search, the site address
     and the Zenodo citation -- and nothing manuscript-specific."""
     c = site_citation(lang=lang, retrieved_on=DATE_ISO)
     assert GENIZAHSEARCH_URL in c.text
@@ -415,7 +415,7 @@ def test_the_chip_sits_below_dialogs():
 
 
 def test_the_chip_opens_on_click_not_only_on_hover():
-    """The owner's "hovering chip" meant floating-and-always-visible. The panel
+    """A "hovering chip" means floating-and-always-visible. The panel
     still has to be reachable by tap and keyboard: the site's own accessibility
     statement claims keyboard navigability, and both prior floating-control
     precedents here are click-triggered."""
@@ -441,7 +441,7 @@ def test_chip_updates_are_guarded():
     never worth raising over. Previously this asserted that the strings
     `client_gone` and `RuntimeError` appeared somewhere in the module -- which
     the IMPORT line alone satisfies, so deleting the guard and keeping the
-    import left it green (Codex review). It now runs the real function.
+    import left it green. It now runs the real function.
     """
     from unittest import mock
 

@@ -199,7 +199,7 @@ def test_same_work_edge_on_anthology_fails(world):
 
 
 def test_part_group_mix_fails(world):
-    """HIGH-1a: a cluster that is both a family part and a work-group member
+    """A cluster that is both a family part and a work-group member
     must fail, not silently follow the part branch."""
     db, inputs = world
     add_db(db, rows=[("wX", "חיבור גדול, שער א", "מחבר אחד", "sefaria", None)])
@@ -211,7 +211,7 @@ def test_part_group_mix_fails(world):
 
 
 def test_external_canonical_in_override_group_fails(world):
-    """HIGH-1b: overrides_census exempts ONLY the group's named members; an
+    """Overrides_census exempts ONLY the group's named members; an
     external census canonical merged in must still fail."""
     db, inputs = world
     add_db(db, rows=[("wC3", "מדרש אחר", None, "sefaria", None)])
@@ -227,7 +227,7 @@ def test_external_canonical_in_override_group_fails(world):
 
 
 def test_census_reconciliation_fails(world):
-    """MED-4: a db-absent census member NOT pinned as non-materialized fails."""
+    """A db-absent census member NOT pinned as non-materialized fails."""
     db, inputs = world
     merges = [{"members": ["wC1", "wC2", "wGhost"], "canonical": "wC2",
                "not_in_review_db": ["wGhost"]}]
@@ -237,7 +237,7 @@ def test_census_reconciliation_fails(world):
 
 
 def test_target_title_assertion_fails(world):
-    """MED-6: a mis-keyed target id behind a right-looking prefix fails."""
+    """A mis-keyed target id behind a right-looking prefix fails."""
     db, inputs = world
     scope = {"rsA": [
         {"prefix": "אסופה, חלק ראשון", "target": {"work": "wS"},
@@ -281,7 +281,7 @@ def test_author_conflict_fails(world):
 
 
 def test_intra_work_ragged_author_fails(world):
-    """MED-2: a work carrying two different author strings must fail, not be
+    """A work carrying two different author strings must fail, not be
     hidden by MIN()."""
     db, inputs = world
     add_db(db, rows=[("wW", "ספר מוכר", "מישהו אחר", "sefaria", None)])
@@ -290,7 +290,7 @@ def test_intra_work_ragged_author_fails(world):
 
 
 def test_owner_author_ruling_wins(world):
-    """MED-5: the pinned authority is the source of the known-work author."""
+    """The pinned authority is the source of the known-work author."""
     db, inputs = world
     base_inputs(inputs, author_rulings={"rsW": None, "wW": None})
     build(db, inputs, say=lambda *a: None)
@@ -317,7 +317,7 @@ def test_non_materialized_member_asserted_not_minted(world):
 
 
 def test_overlapping_groups_fail(world):
-    """Round-2 HIGH: a work in two work-groups must fail, not silently take
+    """A work in two work-groups must fail, not silently take
     the last group's identity."""
     db, inputs = world
     base_inputs(inputs, groups={
@@ -360,7 +360,7 @@ def test_bad_relation_endpoint_fails(world):
 
 
 def test_pending_owner_provenance_preserved(world):
-    """Round-2 MED-4: a pending_owner mint stays visibly provisional."""
+    """A pending_owner mint stays visibly provisional."""
     db, inputs = world
     scope = {"rsA": [
         BASE_SCOPE["rsA"][0],
@@ -379,7 +379,7 @@ def test_pending_owner_provenance_preserved(world):
 
 
 def test_dead_prefix_fails(world):
-    """Round-3 HIGH-1: a prefix routing zero rows must not mint a phantom."""
+    """A prefix routing zero rows must not mint a phantom."""
     db, inputs = world
     scope = {"rsA": BASE_SCOPE["rsA"] + [
         {"prefix": "אסופה, חלק רביעי", "target": {"mint": "רפאים"},
@@ -390,7 +390,7 @@ def test_dead_prefix_fails(world):
 
 
 def test_rows_matched_drift_fails(world):
-    """Round-3 HIGH-1: recomputed routing must equal the pinned counts."""
+    """Recomputed routing must equal the pinned counts."""
     db, inputs = world
     scope = {"rsA": [dict(BASE_SCOPE["rsA"][0], rows_matched=2),
                      BASE_SCOPE["rsA"][1]]}
@@ -400,7 +400,7 @@ def test_rows_matched_drift_fails(world):
 
 
 def test_contains_closure_fails(world):
-    """Round-3 HIGH-2: pinned contains_parts must equal the live facts."""
+    """Pinned contains_parts must equal the live facts."""
     db, inputs = world
     fams = [dict(BASE_FAMILIES[0], contains_parts=[]), BASE_FAMILIES[1]]
     base_inputs(inputs, families=fams)
@@ -409,7 +409,7 @@ def test_contains_closure_fails(world):
 
 
 def test_undeclared_container_fails(world):
-    """Round-3 HIGH-2: a containment fact without a family declaration fails."""
+    """A containment fact without a family declaration fails."""
     db, inputs = world
     base_inputs(inputs, families=[BASE_FAMILIES[1]])
     with pytest.raises(GateError, match="no family declaration"):
@@ -417,7 +417,7 @@ def test_undeclared_container_fails(world):
 
 
 def test_fabricated_family_container_fails(world):
-    """Round-3 HIGH-2: an unknown container cannot claim a real part."""
+    """An unknown container cannot claim a real part."""
     db, inputs = world
     fams = BASE_FAMILIES + [{"container": "rsZ", "family": "בדיה",
                              "class": "container_is_work",
@@ -446,7 +446,7 @@ def test_ghost_alias_endpoint_fails(world):
 
 
 def test_unknown_family_class_fails(world):
-    """Round-4 HIGH-1: a typo'd class must not drop the family silently."""
+    """A typo'd class must not drop the family silently."""
     db, inputs = world
     fams = [dict(BASE_FAMILIES[0], **{"class": "containr_is_work"}),
             BASE_FAMILIES[1]]
@@ -463,7 +463,7 @@ def test_duplicate_container_declaration_fails(world):
 
 
 def test_part_in_two_families_fails(world):
-    """Round-4 HIGH-2: same family key may share parts, distinct keys may not."""
+    """Same family key may share parts, distinct keys may not."""
     db, inputs = world
     add_db(db, rows=[("rsC", "חיבור אחר", None, "rsource", "חיבור אחר, שער א")],
            links=[("rsC", "wP1", "same_work_contains")])
@@ -477,7 +477,7 @@ def test_part_in_two_families_fails(world):
 
 
 def test_absent_member_two_canonicals_fails(world):
-    """Round-4 HIGH-3: an absent member asserting to two known works fails."""
+    """An absent member asserting to two known works fails."""
     db, inputs = world
     merges = [{"members": ["wC1", "wGhost"], "canonical": "wC1",
                "not_in_review_db": ["wGhost"]},
@@ -489,7 +489,7 @@ def test_absent_member_two_canonicals_fails(world):
 
 
 def test_anthology_in_census_merge_fails(world):
-    """Round-4 HIGH-4: anthology containers have no whole-work identity."""
+    """Anthology containers have no whole-work identity."""
     db, inputs = world
     merges = BASE_MERGES + [{"members": ["rsA", "wS"], "canonical": "wS",
                              "not_in_review_db": []}]
@@ -508,7 +508,7 @@ def test_anthology_in_work_group_fails(world):
 
 
 def test_absent_canonical_fails(world):
-    """MED-4: an assertion may never target a non-materialized known work."""
+    """An assertion may never target a non-materialized known work."""
     db, inputs = world
     merges = BASE_MERGES + [{"members": ["wGhost"], "canonical": "wGhost",
                              "not_in_review_db": ["wGhost"]}]
@@ -518,7 +518,7 @@ def test_absent_canonical_fails(world):
 
 
 def test_ambiguous_scope_target_fails(world):
-    """Round-5 HIGH-1: two target keys silently took the 'work' branch."""
+    """Two target keys silently took the 'work' branch."""
     db, inputs = world
     scope = {"rsA": [BASE_SCOPE["rsA"][0],
                      dict(BASE_SCOPE["rsA"][1],
@@ -529,7 +529,7 @@ def test_ambiguous_scope_target_fails(world):
 
 
 def test_empty_mint_target_fails(world):
-    """Round-5 HIGH-1: an empty mint minted a titleless known work."""
+    """An empty mint minted a titleless known work."""
     db, inputs = world
     scope = {"rsA": [BASE_SCOPE["rsA"][0],
                      dict(BASE_SCOPE["rsA"][1], target={"mint": ""})]}
@@ -539,7 +539,7 @@ def test_empty_mint_target_fails(world):
 
 
 def test_unknown_scope_target_key_fails(world):
-    """Round-5 HIGH-1: an unknown target key must not fall through to mint."""
+    """An unknown target key must not fall through to mint."""
     db, inputs = world
     scope = {"rsA": [BASE_SCOPE["rsA"][0],
                      dict(BASE_SCOPE["rsA"][1], target={"kw": "חלק שני"})]}
@@ -549,7 +549,7 @@ def test_unknown_scope_target_key_fails(world):
 
 
 def test_empty_scope_prefix_fails(world):
-    """Round-5 HIGH-2: an empty prefix matched every label."""
+    """An empty prefix matched every label."""
     db, inputs = world
     scope = {"rsA": [BASE_SCOPE["rsA"][0],
                      dict(BASE_SCOPE["rsA"][1], prefix="", rows_matched=1)]}
@@ -559,7 +559,7 @@ def test_empty_scope_prefix_fails(world):
 
 
 def test_whole_scope_prefix_fails(world):
-    """Round-5 HIGH-2: a routed part may not claim the whole-work scope."""
+    """A routed part may not claim the whole-work scope."""
     db, inputs = world
     scope = {"rsA": [BASE_SCOPE["rsA"][0],
                      dict(BASE_SCOPE["rsA"][1], prefix="whole")]}
@@ -569,7 +569,7 @@ def test_whole_scope_prefix_fails(world):
 
 
 def test_duplicate_scope_prefix_fails(world):
-    """Round-5 HIGH-2: a repeated prefix double-counts the same rows."""
+    """A repeated prefix double-counts the same rows."""
     db, inputs = world
     scope = {"rsA": BASE_SCOPE["rsA"] + [
         dict(BASE_SCOPE["rsA"][1], target={"mint": "כפול"})]}
@@ -579,7 +579,7 @@ def test_duplicate_scope_prefix_fails(world):
 
 
 def test_null_locus_label_in_container_fails(world):
-    """Round-5 HIGH-2: a NULL label is unroutable, never silently ''-matched."""
+    """A NULL label is unroutable, never silently ''-matched."""
     db, inputs = world
     add_db(db, rows=[("rsA", "אסופה", None, "rsource", None)])
     with pytest.raises(GateError, match="no locus_label"):
@@ -587,7 +587,7 @@ def test_null_locus_label_in_container_fails(world):
 
 
 def test_scope_entry_for_non_anthology_work_fails(world):
-    """Round-6 HIGH-1: a scoped non-anthology work is counted twice."""
+    """A scoped non-anthology work is counted twice."""
     db, inputs = world
     add_db(db, rows=[("wP1", "חיבור גדול, שער א", "מחבר אחד", "msource",
                       "חיבור גדול, שער א, סימן ב")])
@@ -600,7 +600,7 @@ def test_scope_entry_for_non_anthology_work_fails(world):
 
 
 def test_unscoped_anthology_container_fails(world):
-    """Round-6 HIGH-1 (other direction): an anthology must declare its routing."""
+    """Other direction: an anthology must declare its routing."""
     db, inputs = world
     base_inputs(inputs, scope={})
     with pytest.raises(GateError, match="anthology-not-scoped"):
@@ -608,7 +608,7 @@ def test_unscoped_anthology_container_fails(world):
 
 
 def test_physical_coverage_gate_can_fail():
-    """Round-6 HIGH-1: rows must be covered EXACTLY once per work.
+    """Rows must be covered EXACTLY once per work.
 
     Exercised directly: once the anthology-set equality gate holds, no pinned
     input can hand a work two memberships, so this gate is defense-in-depth --
@@ -627,7 +627,7 @@ def test_physical_coverage_gate_can_fail():
 
 
 def test_unsupported_alias_kind_fails(world):
-    """Round-6 HIGH-3: an unknown kind must not pose as a same_work partner."""
+    """An unknown kind must not pose as a same_work partner."""
     db, inputs = world
     links = BASE_LINKS + [("rsW", "wS", "unsupported_kind")]
     add_db(db, links=[("rsW", "wS", "unsupported_kind")])
@@ -637,7 +637,7 @@ def test_unsupported_alias_kind_fails(world):
 
 
 def test_blank_group_scope_fails(world):
-    """Round-6 HIGH-2: a group member's scope may not be blank."""
+    """A group member's scope may not be blank."""
     db, inputs = world
     groups = {"מדרש פלוני": {"members": {"wC1": "", "wC2": "whole"},
                              "overrides_census": True}}
@@ -648,7 +648,7 @@ def test_blank_group_scope_fails(world):
 
 
 def test_verified_link_on_mint_target_fails(world):
-    """Round-6 HIGH-4: a mint can carry no containment edge."""
+    """A mint can carry no containment edge."""
     db, inputs = world
     scope = {"rsA": [BASE_SCOPE["rsA"][0],
                      dict(BASE_SCOPE["rsA"][1], basis="verified_link")]}
@@ -658,7 +658,7 @@ def test_verified_link_on_mint_target_fails(world):
 
 
 def test_pending_owner_on_work_target_fails(world):
-    """Round-6 HIGH-4: pending_owner must stay on a provisional mint."""
+    """Pending_owner must stay on a provisional mint."""
     db, inputs = world
     scope = {"rsA": [dict(BASE_SCOPE["rsA"][0], basis="pending_owner"),
                      BASE_SCOPE["rsA"][1]]}
@@ -668,7 +668,7 @@ def test_pending_owner_on_work_target_fails(world):
 
 
 def test_unknown_scope_basis_fails(world):
-    """Round-6 HIGH-4: an unknown basis must not reach known_work_member."""
+    """An unknown basis must not reach known_work_member."""
     db, inputs = world
     scope = {"rsA": [BASE_SCOPE["rsA"][0],
                      dict(BASE_SCOPE["rsA"][1], basis="looks_right")]}
@@ -678,7 +678,7 @@ def test_unknown_scope_basis_fails(world):
 
 
 def test_refused_build_closes_the_db(world):
-    """Round-5 MED-3: a refused build must not keep the file handle open."""
+    """A refused build must not keep the file handle open."""
     db, inputs = world
     scope = {"rsA": [BASE_SCOPE["rsA"][0],
                      dict(BASE_SCOPE["rsA"][1], prefix="whole")]}
@@ -701,8 +701,8 @@ def test_refused_build_closes_the_db(world):
 # --------------------------------------------------------------------------
 # the input contract: one gate class instead of one gate per malformed state
 #
-# Seven Codex review rounds each produced a fresh hand-authored input shape
-# that built green (a truthy 'false', a blank name, two target keys, a typo'd
+# Hand-authored input shapes that built green (a truthy 'false', a blank name,
+# two target keys, a typo'd
 # key, an unsupported kind). validate_inputs() closes the class; this matrix is
 # its proof, and every row is a state that MUST refuse.
 # --------------------------------------------------------------------------
@@ -824,7 +824,7 @@ def test_contract_runs_before_semantics(world):
 
 
 def test_blank_db_title_refused(world):
-    """Round-7 HIGH-1 at its reachable source: the contract cannot type-check
+    """At its reachable source: the contract cannot type-check
     the DB, so a whitespace work_title must still refuse at ensure_kw()."""
     db, inputs = world
     add_db(db, rows=[("wBlank", "   ", None, "msource", None)])
@@ -833,7 +833,7 @@ def test_blank_db_title_refused(world):
 
 
 def test_string_override_cannot_merge_canonicals(world):
-    """Round-7 HIGH-2 end-to-end: even if a truthy string reached the cluster
+    """End-to-end: even if a truthy string reached the cluster
     loop, `is True` would refuse the census override."""
     db, inputs = world
     add_db(db, rows=[("wC3", "מדרש פלוני", None, "sefaria", None)],
@@ -853,7 +853,7 @@ def test_string_override_cannot_merge_canonicals(world):
 
 
 # --------------------------------------------------------------------------
-# owner-added whole-work merges (round-8 HIGH: three Rabenu Hananel pairs the
+# Hand-added whole-work merges (three Rabenu Hananel pairs the
 # upstream census leaves split). A separate mechanism from `merges`, so the
 # pinned upstream contract is never edited -- and never double-claims a work.
 # --------------------------------------------------------------------------
@@ -885,7 +885,7 @@ def test_owner_merge_builds_one_known_work(world):
 
 
 def test_owner_merge_cannot_reclaim_a_census_member(world):
-    """One id, one mechanism: upstream contract OR owner ruling, never both."""
+    """One id, one mechanism: upstream contract OR manual ruling, never both."""
     db, inputs = world
     _with_owner_merge(inputs, [{"members": ["wC1", "wS"], "canonical": "wS",
                                 "ruling": "owner"}])
@@ -922,7 +922,7 @@ def test_two_owner_merges_cannot_share_a_member(world):
 
 
 def test_owner_merge_absorbed_by_a_group_fails(world):
-    """An owner assertion must not silently become a work-group membership."""
+    """A manual assertion must not silently become a work-group membership."""
     db, inputs = world
     add_db(db, rows=[("wP2", "חלק ראשון", None, "sefaria", None)])
     base_inputs(inputs, groups={"קבוצה": {"members": {"wS": "א", "wP2": "ב"},
@@ -934,7 +934,7 @@ def test_owner_merge_absorbed_by_a_group_fails(world):
 
 
 def test_owner_merge_united_with_census_canonical_fails(world):
-    """A same_work link dragging an owner merge onto a census canonical is a
+    """A same_work link dragging a manual merge onto a census canonical is a
     NEW identity assertion, not a silent absorption."""
     db, inputs = world
     add_db(db, rows=[("wP2", "חלק ראשון", None, "sefaria", None)],

@@ -4,7 +4,7 @@
 Why it exists: at 300% Windows zoom, or on a 1366x768 laptop at 125%, the
 Manuscript Viewer's action row asked for 1650-2500 logical px, and because a
 QHBoxLayout's minimum width is the sum of its buttons, the viewer opened wider
-than the screen with both edges cut off (owner screenshots, 2026-09-24).
+than the screen with both edges cut off.
 
 How it works, and why not the obvious alternatives:
 
@@ -20,7 +20,7 @@ How it works, and why not the obvious alternatives:
   menu cannot represent) always stay in the row; among the rest the highest
   number leaves first, ties from the end of the row. The minimum width is the
   pinned widgets plus the More button, so the row never forces a window wider.
-* Icons before menus (owner, 2026-09-24): when the row is tight, buttons whose
+* Icons before menus: when the row is tight, buttons whose
   label has an icon ("\U0001f4d6 Browse", "Next Result \u25b6") first shrink to
   that icon, with the label as tooltip; only then do the least important
   widgets move into More. Anything still too wide is squeezed toward its own
@@ -223,7 +223,7 @@ class OverflowLayout(QLayout):
         out, seen = [], set()
         # Only an entry a menu can hold (a button) calls for a menu button: a
         # dropped label leaves the row with no entry, and an empty "Export"
-        # menu in its place would take room from real actions (Codex, #362).
+        # menu in its place would take room from real actions.
         dropped = [e for e in dropped if isinstance(e.item.widget(), QAbstractButton)]
         for e in dropped:
             g = e.group
@@ -265,7 +265,7 @@ class OverflowLayout(QLayout):
     def _choose(self, avail: int):
         """(placed, overflowed, compact ids) -- the lists in row order.
 
-        Icons before menus (owner, 2026-09-24): first every label as it is;
+        Icons before menus: first every label as it is;
         then buttons with an icon shrink to it ONE AT A TIME, least important
         first, stopping as soon as the row fits; only when all of them are
         icons do the least important widgets move into More.
@@ -472,7 +472,7 @@ def populate_menu_from_buttons(menu: QMenu, widgets) -> int:
         # A split button (MenuButtonPopup: its own action plus a dropdown) keeps
         # both. The menu is attached even when it is empty now: many are filled
         # by their aboutToShow handler (the viewer's Joins menu), which runs
-        # when the submenu opens (Codex, #362).
+        # when the submenu opens.
         split = (sub is not None and w.popupMode()
                  == QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         if sub is None or split:
@@ -521,7 +521,7 @@ class OverflowRow(QWidget):
 
         ``group``: a name ("Sources"). A member that does not fit goes into that
         group's own menu button, shown where the group sits, instead of More --
-        so on a wide screen every member is its own button (owner, 2026-09-24).
+        so on a wide screen every member is its own button.
         """
         if isinstance(widget, MenuGroupButton):
             short_text = None

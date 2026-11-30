@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Regression tests for the 2026-07-30 Codex code-review findings.
+"""Regression tests for the code-review findings.
 
 Context: uvicorn runs a SINGLE worker (`ui.run` in web/main.py, no `workers=`) and
 NiceGUI runs sync page builders/callbacks directly on the event loop, so ONE
@@ -7,16 +7,16 @@ blocking Supabase call stalls every concurrent request -- including unrelated
 static assets -- while burning no CPU (hence prod showing `load average: 0.03`
 during multi-second responses).
 
-The first fix round removed the invalid `await <sync fn>()` but left the blocking
-reads on the loop. Codex flagged four issues; these tests pin the corrections:
+A first fix removed the invalid `await <sync fn>()` but left the blocking
+reads on the loop. Four issues remained; these tests pin the corrections:
 
-  P1  blocking reads now run in a worker AND keep their auth context, via an
+  - blocking reads now run in a worker AND keep their auth context, via an
       explicit `client=` threaded from the event loop (a bare `run.io_bound`
       would degrade to anonymous and silently drop user-scoped rows).
-  P2  the leaderboard fan-out is bounded (shared thread pool) and deferred until
+  - the leaderboard fan-out is bounded (shared thread pool) and deferred until
       its tab is actually opened.
-  P2  post-I/O rendering is guarded against client teardown.
-  P2  slow-request timing is genuinely outermost, so a short-circuited crawler
+  - post-I/O rendering is guarded against client teardown.
+  - slow-request timing is genuinely outermost, so a short-circuited crawler
       403 is still counted.
 """
 
@@ -29,7 +29,7 @@ import pytest
 
 
 # ---------------------------------------------------------------------------
-# P1 -- readers accept an explicit client, and default behaviour is unchanged
+# Readers accept an explicit client, and default behaviour is unchanged
 # ---------------------------------------------------------------------------
 
 READERS_WITH_EXPLICIT_CLIENT = [
@@ -41,12 +41,12 @@ READERS_WITH_EXPLICIT_CLIENT = [
     ('web.supabase_client', 'get_user_lists'),
 ]
 
-# Writers take the same keyword-only client (2026-10-20, RLS-06): an
+# Writers take the same keyword-only client: an
 # owner-only UPDATE/DELETE run anonymously changes 0 rows and says nothing.
 WRITERS_WITH_EXPLICIT_CLIENT = [
     ('web.supabase_client', 'update_profile'),
     ('web.supabase_client', 'add_recent_item'),
-    # 2026-10-21: the list, project, correction and comment writers run in a
+    # The list, project, correction and comment writers run in a
     # worker now (UserListsManager, the comment dialog, the browse editor).
     ('web.supabase_client', 'create_list'),
     ('web.supabase_client', 'update_list'),
@@ -94,7 +94,7 @@ def test_lists_manager_threads_client_through():
     assert 'get_recent_items(uid, client=client)' in src, 'recent path drops the client'
     assert 'get_list_items(list_id_int, client=client)' in src, 'list-items path drops the client'
     # The auth decision must also be overridable, or the worker re-derives it
-    # from storage it cannot read -- see the P1 test further down.
+    # from storage it cannot read -- see the worker-auth test further down.
     for name in ('is_authenticated', 'user_id'):
         assert sig.parameters[name].kind == inspect.Parameter.KEYWORD_ONLY
         assert sig.parameters[name].default is None
@@ -166,14 +166,14 @@ class _FakeClient:
 
 
 # ---------------------------------------------------------------------------
-# P1 -- a slow read must not stop the event loop
+# A slow read must not stop the event loop
 # ---------------------------------------------------------------------------
 
 def test_offloaded_read_does_not_stall_an_event_loop_ticker():
     """The behavioural contract: a blocking read in a worker leaves the loop free.
 
     A ticker counts while a 0.4s synchronous read runs. On the loop it would get
-    ~0 ticks; in a worker it keeps ticking. This is what the P1 fix buys.
+    ~0 ticks; in a worker it keeps ticking. This is what running in a worker buys.
     """
     import time as real_time
     from nicegui import run as nicegui_run
@@ -206,7 +206,7 @@ def test_offloaded_read_does_not_stall_an_event_loop_ticker():
 
 
 # ---------------------------------------------------------------------------
-# P2 -- leaderboard: bounded concurrency + lazy start + guarded render
+# Leaderboard: bounded concurrency + lazy start + guarded render
 # ---------------------------------------------------------------------------
 
 def _instrument_leaderboard(monkeypatch, corrections, n_profiles=20):
@@ -283,7 +283,7 @@ def test_leaderboard_concurrency_is_bounded(monkeypatch):
 def test_leaderboard_bound_holds_across_concurrent_visitors(monkeypatch):
     """The bound must be PROCESS-wide, not per-invocation.
 
-    Regression for the PR-review P2: the semaphore was built inside
+    Regression: the semaphore was built inside
     `fetch_leaderboard_users`, so every concurrent visitor got their own 4 slots
     and the real ceiling was 4 x visitors -- enough to fill NiceGUI's shared
     thread pool and delay search and image work. Three simultaneous visitors on
@@ -310,7 +310,7 @@ def test_leaderboard_bound_holds_across_concurrent_visitors(monkeypatch):
 def test_leaderboard_profile_reads_are_also_bounded(monkeypatch):
     """The initial profiles query must sit under the bound too.
 
-    Regression for the follow-up PR-review P2: `_fetch_top_profiles` was offloaded
+    Regression: `_fetch_top_profiles` was offloaded
     BEFORE acquiring the semaphore, so the true ceiling was "one unbounded profile
     read per visitor, plus 4 counts".
 
@@ -406,7 +406,7 @@ def test_leaderboard_tab_gate_compares_against_the_tab_name():
 
 
 def test_leaderboard_render_is_inside_the_teardown_guard():
-    """Rendering happens after lengthy I/O, so it needs the SEED-008 guard.
+    """Rendering happens after lengthy I/O, so it needs the teardown guard.
 
     Without it, a user closing the tab mid-fetch produces an unhandled NiceGUI
     RuntimeError from mutating a torn-down client.
@@ -423,7 +423,7 @@ def test_leaderboard_render_is_inside_the_teardown_guard():
 
 
 # ---------------------------------------------------------------------------
-# P1/P2 -- every deferred loader guards its render and threads a client
+# Every deferred loader guards its render and threads a client
 # ---------------------------------------------------------------------------
 
 # NOTE (v8.5.2): these are source-TEXT assertions -- they prove a guard is
@@ -460,11 +460,11 @@ def test_deferred_loader_offloads_and_guards(module_name, loader):
 
 
 # ---------------------------------------------------------------------------
-# PR #319 review, P1 -- the worker must not re-derive auth for itself
+# The worker must not re-derive auth for itself
 # ---------------------------------------------------------------------------
 
 def test_get_items_in_list_sync_honours_explicit_auth_when_context_is_lost(monkeypatch):
-    """THE regression test for the PR-review P1.
+    """THE regression test for the worker-auth fix.
 
     Passing `client` alone was not enough. `get_items_in_list_sync` also consulted
     `self.is_authenticated` -> `GlobalAuthState.is_logged_in()` -> `safe_user_get`,
@@ -552,7 +552,7 @@ def test_home_passes_the_auth_decision_into_the_worker():
 
 
 # ---------------------------------------------------------------------------
-# PR #319 review, P2 -- discovery responses: gated + bounded
+# Discovery responses: gated + bounded
 # ---------------------------------------------------------------------------
 
 def test_discovery_responses_are_gated_on_expansion_open():
@@ -611,7 +611,7 @@ def test_expansion_gate_only_fires_on_open_and_only_once():
 
 
 # ---------------------------------------------------------------------------
-# P2 -- timing middleware must be outermost
+# Timing middleware must be outermost
 # ---------------------------------------------------------------------------
 
 def test_timing_middleware_is_registered_after_all_http_decorators():
@@ -657,7 +657,7 @@ def test_short_circuited_403_is_still_timed():
 
 
 # ---------------------------------------------------------------------------
-# 2026-08-19 -- /admin was still doing every Supabase round trip on the loop
+# /admin must not do a Supabase round trip on the loop
 # ---------------------------------------------------------------------------
 #
 # perf-watch logged /admin at 2.0-4.5 s with the loop blocked for most of it.
@@ -828,10 +828,10 @@ def test_admin_payload_offloaded_leaves_the_loop_free(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# 2026-10-20 (RLS-06) -- no user-scoped helper is offloaded without client=
+# No user-scoped helper is offloaded without client=
 # ---------------------------------------------------------------------------
 #
-# The P1 fix above threaded client= through the readers it knew about; three
+# The earlier fix threaded client= through the readers it knew about; three
 # other sites kept the bare shape and ran ANONYMOUS for a signed-in user. The
 # /puzzle "Add from List" picker (get_user_lists, get_list_items) always said
 # "No lists found", and web sign-up's update_profile changed 0 rows, so the

@@ -1,6 +1,6 @@
 """Oxford Part badge label: never a bare "[part]" / "[part ]".
 
-2026-09-02 (debug/oxford-fgp-image-mismatch, owner UAT): MS heb. g.2/27's
+MS heb. g.2/27's
 ``oxford_part_id`` is the whole codex "MS. Heb. g. 2" (no "/N"), so the web
 header rendered "[part ]" and the desktop title "[part]". The label now falls
 back to the record's own folio ("fol. 27") and is empty when nothing is

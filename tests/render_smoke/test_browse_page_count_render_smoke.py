@@ -5,7 +5,7 @@ The index holds no pages of such a manuscript, so its page comes with ``total_pa
 (``SearchEngine._get_metadata_only_browse_page``): Browse showed "Page 1 / 0" and Next was disabled, so its other
 images could not be reached (T-S NS 243.145 has 4). Phase B now counts its images (``web/page_count.py``,
 unit-tested in tests/test_manuscript_image_count.py), Next/Previous keep that count while Phase B reruns, a count
-that needs the NLI manifest arrives after the page renders (Codex on #454), and a count that cannot be known is not
+that needs the NLI manifest arrives after the page renders, and a count that cannot be known is not
 shown at all.
 
 Drives the real ``/browse`` over a stubbed browse service (harness: test_browse_button_icons_render_smoke.py).
@@ -81,7 +81,7 @@ def _next(user):
 
 
 def _page_input(user):
-    """The page's list ("1 / 4"), or its box while the count is not known (owner, 2026-11-23)."""
+    """The page's list ("1 / 4"), or its box while the count is not known."""
     return next(e for e in _all_elements(user)
                 if isinstance(e, ui.number) or (isinstance(e, ui.select) and 'browse-page-select' in e.classes))
 
@@ -119,7 +119,7 @@ def _version_chooser(user):
 
 
 def test_a_slow_count_does_not_hold_up_phase_b():
-    # Codex on #454: a count that needs the NLI manifest must not hold up Phase B (the edition and its chooser).
+    # A count that needs the NLI manifest must not hold up Phase B (the edition and its chooser).
     async def driver(user):
         await user.open(f'/browse?sys_id={SID}')
         await _wait_until(lambda: _version_chooser(user))
@@ -133,7 +133,7 @@ def test_a_slow_count_does_not_hold_up_phase_b():
 
 
 def test_the_count_is_of_the_volume_the_images_come_from():
-    # Codex on #454: Browse shows a page's images from its volume's manifest (page.volume_suffix).
+    # Browse shows a page's images from its volume's manifest (page.volume_suffix).
     asked = []
 
     async def driver(user):
@@ -146,7 +146,7 @@ def test_the_count_is_of_the_volume_the_images_come_from():
 
 
 def test_an_external_image_list_counts_the_pages_it_shows():
-    # Codex on #454: resolve_image_url shows JTS (and Manchester) images first; the pages are theirs, as before.
+    # resolve_image_url shows JTS (and Manchester) images first; the pages are theirs, as before.
     asked = []
 
     async def driver(user):

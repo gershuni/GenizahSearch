@@ -1,9 +1,9 @@
-"""The service figures the "Manuscript features" panel shows (PR 1b of
-docs/plans/CATALOGUE_CRITERIA_PLAN.md, §6.3 and rule 8), and the shared
+"""The service figures the "Manuscript features" panel shows,
+and the shared
 helpers its pages use: coverage per criterion, the live total with "of which
-N not recorded" for "all except" lists (rule 2), the note under the total,
-saved dates read in as the period (D18), and the criteria a 5.0.0 file
-cannot answer (rule 9). Data: tests/criteria_sidecar.py."""
+N not recorded" for "all except" lists, the note under the total,
+saved dates read in as the period, and the criteria a 5.0.0 file
+cannot answer. Data: tests/criteria_sidecar.py."""
 import os
 import sys
 
@@ -75,7 +75,7 @@ def test_live_total_follows_the_source_of_an_except_list(svc):
 
 
 def test_live_total_of_attributes_all_except(svc):
-    # Attributes have no "not recorded": the total alone (Codex round 1).
+    # Attributes have no "not recorded": the total alone.
     total = svc.criteria_live_total({"attributes": {"values": ["illustration"],
                                                     "mode": "except"}}, U)
     assert total == {"total": 5, "not_recorded": {}}
@@ -123,7 +123,7 @@ def test_the_criteria_a_5_0_0_file_cannot_answer():
 
 
 def test_cached_only_labels_never_query(tmp_path, monkeypatch):
-    """GitHub Codex on PR 1b: the history menus are drawn on the event loop;
+    """The history menus are drawn on the event loop;
     their chips read the Hebrew value labels from the cache only, and show
     the English value until the labels are loaded elsewhere."""
     from shared import fjms_service

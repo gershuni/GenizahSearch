@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Phase 133 (ATLAS-01) — Visual Atlas Preview flag-gating + data-route contract.
+"""Visual Atlas Preview flag-gating + data-route contract.
 
-Seven assertion groups (see the plan's Task 3):
+Seven assertion groups:
 
 1. three-surface single-predicate references (AST scan of web/main.py): the
    /atlas page route, the nav append, and BOTH data routes reference
-   ``atlas_preview_available()`` (the teaser is 133-05; the 4-surface behavioral
-   integration test is 133-06).
+   ``atlas_preview_available()`` (the teaser and the 4-surface behavioral
+   integration test have their own tests).
 2. flag-OFF clean-hide: with the flag OFF the /atlas route body takes the
    clean-hide branch and does NOT call ``create_atlas_page``.
 3. flag-ON / asset-not-loaded: the same clean-hide, AND both data routes 404
@@ -16,7 +16,7 @@ Seven assertion groups (see the plan's Task 3):
 5. manifest no-cache + ETag + 304, plus a stale-manifest transition (a rebake to
    a NEW asset_basename 404s the old asset and re-points the manifest).
 6. HE translated-value assertions for a sample of the new keys.
-7. a flag-INDEPENDENT ``/static/atlas/*`` -> 404 regression guard (HIGH-1: the
+7. a flag-INDEPENDENT ``/static/atlas/*`` -> 404 regression guard (the
    asset can never be reintroduced under the public /static mount).
 
 Groups 1, 6, 7-structural do not need a running app. Groups 2, 3-clean-hide drive
@@ -24,10 +24,10 @@ the real (decorated) route body inside a minimal NiceGUI client context. Groups
 3-404, 4, 5, 7-behavioral register the real data routes onto a BARE FastAPI so
 they exercise the response behavior without the full NiceGUI startup.
 
-Group 3B (Codex round-4 MEDIUM-1/2/3 hardening): binary header/section-table
+Group 3B (hardening): binary header/section-table
 structural validation, a content-hash-verified basename, and a Brotli-integrity
 check on the (optional) ``.bin.br`` sidecar -- each fails closed independently
-of the others. Group 4 additionally covers MEDIUM-4 (RFC 9110 weighted
+of the others. Group 4 additionally covers (RFC 9110 weighted
 Accept-Encoding preference, not "always prefer br").
 """
 
@@ -56,7 +56,7 @@ MAIN_SRC = MAIN_PY.read_text(encoding="utf-8")
 # The committed golden fixture -- a REAL, structurally valid ATLAS001 binary
 # (see tests/fixtures/atlas/golden-v1.bin + docs/specs/atlas-asset-schema-v1.md).
 # Used as the base for every synthetic ready-asset in this module so the new
-# MEDIUM-1 header/section-table validation in web.atlas_assets genuinely
+# header/section-table validation in web.atlas_assets genuinely
 # exercises real bytes, not an arbitrary marker blob.
 _FIXTURES_DIR = pathlib.Path(__file__).parent / "fixtures" / "atlas"
 _GOLDEN_BIN = (_FIXTURES_DIR / "golden-v1.bin").read_bytes()
@@ -72,7 +72,7 @@ _PREDICATE_SURFACES = (
 
 # ---------------------------------------------------------------------------
 # Real-atlas-bytes ready-asset helpers (built from the golden fixture, not an
-# arbitrary marker blob -- MEDIUM-1 header/section-table validation requires
+# arbitrary marker blob -- header/section-table validation requires
 # genuinely valid bytes to reach ready=True)
 # ---------------------------------------------------------------------------
 def _write_asset(dir_path: pathlib.Path, marker: bytes = b"", with_br: bool = True):
@@ -82,12 +82,12 @@ def _write_asset(dir_path: pathlib.Path, marker: bytes = b"", with_br: bool = Tr
     fixtures. The appended bytes sit past every section's
     ``[byte_offset, byte_offset+byte_length)`` range, so they are never
     referenced by the section table and don't affect header/section-table
-    validity (MEDIUM-1).
+    validity.
 
     content_hash matches sha256(plain)[:12] and asset_basename is the
-    canonical ``atlas-v1-<content_hash>`` form (MEDIUM-2) so
+    canonical ``atlas-v1-<content_hash>`` form so
     ``web.atlas_assets.load_atlas_state()`` accepts it. The ``.bin.br``
-    sidecar (when written) is REAL Brotli compression of ``plain`` -- MEDIUM-3
+    sidecar (when written) is REAL Brotli compression of ``plain`` --
     requires it to actually decompress back to the exact plain bytes.
 
     Returns (basename, content_hash, plain_bytes, br_bytes_or_None)."""
@@ -288,17 +288,17 @@ def test_real_atlas_chrome_renders_banner_and_cls_reserved_canvas():
 
     blob = "\n".join(texts)
     assert "The Visual Genizah Atlas" in blob
-    assert "algorithmically derived" in blob, "honesty banner (D-15) must render"
+    assert "algorithmically derived" in blob, "honesty banner must render"
     assert canvas_info["present"], "the <canvas id=atlas-canvas> element must render"
     assert canvas_info["tag"] == "canvas", (
         "atlas-canvas must be a native <canvas> element, not ui.html "
         "(sanitize would strip the id)"
     )
-    # CLS invariant (D-10): the canvas must reserve an explicit, first-paint-
+    # CLS invariant: the canvas must reserve an explicit, first-paint-
     # resolvable height — never absent, never `auto`, and never a bare
     # `max-height` (which collapses the box to zero before the first draw).
     #
-    # This stays the FLAT pixel reservation. The 2026-07-29 mobile scroll-trap
+    # This stays the FLAT pixel reservation. The mobile scroll-trap
     # fix caps the height on touch-primary devices via a `(hover: none) and
     # (pointer: coarse)` stylesheet rule, NOT by making this inline value
     # viewport-relative: a bare inline `min(720px, 60vh)` also shrank every
@@ -340,12 +340,12 @@ def test_data_routes_404_when_flag_off(ready_asset, monkeypatch):
 
 
 # ===========================================================================
-# GROUP 3B — structural/hash/brotli-integrity hardening (Codex round-4
-# MEDIUM-1/2/3): each failure mode fails ready=False (or drops brotli only)
+# GROUP 3B — structural/hash/brotli-integrity hardening: each failure mode
+# fails ready=False (or drops brotli only)
 # independently of the others, with no traceback escaping load_atlas_state().
 # ===========================================================================
 def test_malformed_magic_fails_closed(tmp_path, monkeypatch):
-    # MEDIUM-1: bad magic bytes -> ready=False.
+    # Bad magic bytes -> ready=False.
     monkeypatch.setattr(aa, "ATLAS_DATA_DIR", str(tmp_path))
     bad_plain = b"NOTMAGIC" + struct.pack("<II", 1, 0)
     content_hash = hashlib.sha256(bad_plain).hexdigest()[:12]
@@ -360,7 +360,7 @@ def test_malformed_magic_fails_closed(tmp_path, monkeypatch):
 
 
 def test_truncated_section_table_fails_closed(tmp_path, monkeypatch):
-    # MEDIUM-1: header claims 5 sections but the buffer holds none of them.
+    # Header claims 5 sections but the buffer holds none of them.
     monkeypatch.setattr(aa, "ATLAS_DATA_DIR", str(tmp_path))
     bad_plain = struct.pack("<8sII", b"ATLAS001", 1, 5) + b"\x00" * 8
     content_hash = hashlib.sha256(bad_plain).hexdigest()[:12]
@@ -375,7 +375,7 @@ def test_truncated_section_table_fails_closed(tmp_path, monkeypatch):
 
 
 def test_out_of_bounds_section_fails_closed(tmp_path, monkeypatch):
-    # MEDIUM-1: a well-formed header/table entry whose byte range overruns
+    # A well-formed header/table entry whose byte range overruns
     # the actual buffer (count*elem_size is internally consistent, but the
     # data simply isn't there).
     monkeypatch.setattr(aa, "ATLAS_DATA_DIR", str(tmp_path))
@@ -394,7 +394,7 @@ def test_out_of_bounds_section_fails_closed(tmp_path, monkeypatch):
 
 
 def test_missing_content_hash_fails_closed(tmp_path, monkeypatch):
-    # MEDIUM-2: manifest omits content_hash entirely -> refuse (no verified
+    # Manifest omits content_hash entirely -> refuse (no verified
     # content-hashed filename to apply an immutable cache to).
     monkeypatch.setattr(aa, "ATLAS_DATA_DIR", str(tmp_path))
     plain = _GOLDEN_BIN
@@ -409,7 +409,7 @@ def test_missing_content_hash_fails_closed(tmp_path, monkeypatch):
 
 
 def test_non_content_hashed_basename_fails_closed(tmp_path, monkeypatch):
-    # MEDIUM-2: content_hash is correct, but asset_basename does not encode
+    # content_hash is correct, but asset_basename does not encode
     # it -> refuse rather than apply an immutable 1-year cache to an
     # unverified filename.
     monkeypatch.setattr(aa, "ATLAS_DATA_DIR", str(tmp_path))
@@ -426,7 +426,7 @@ def test_non_content_hashed_basename_fails_closed(tmp_path, monkeypatch):
 
 
 def test_corrupt_brotli_sidecar_falls_back_to_plain(tmp_path, monkeypatch):
-    # MEDIUM-3: a garbage (non-Brotli) .bin.br must never be served -- the
+    # A garbage (non-Brotli) .bin.br must never be served -- the
     # brotli representation drops, plain stays servable, readiness unaffected.
     monkeypatch.setattr(aa, "ATLAS_DATA_DIR", str(tmp_path))
     basename, _chash, plain, _br = _write_asset(tmp_path, with_br=False)
@@ -438,7 +438,7 @@ def test_corrupt_brotli_sidecar_falls_back_to_plain(tmp_path, monkeypatch):
 
 
 def test_mismatched_brotli_sidecar_falls_back_to_plain(tmp_path, monkeypatch):
-    # MEDIUM-3: a VALID Brotli stream that decompresses to the WRONG content
+    # A VALID Brotli stream that decompresses to the WRONG content
     # (a stale/mismatched sidecar) must also be dropped, never served.
     monkeypatch.setattr(aa, "ATLAS_DATA_DIR", str(tmp_path))
     basename, _chash, plain, _br = _write_asset(tmp_path, with_br=False)
@@ -499,7 +499,7 @@ def test_encoding_negotiation_response_level(ready_asset):
 
 
 def test_weighted_preference_negotiation_response_level(ready_asset):
-    # MEDIUM-4 (RFC 9110 S12.5.3): the HIGHEST non-zero q-value wins -- a
+    # RFC 9110 S12.5.3: the HIGHEST non-zero q-value wins -- a
     # client strongly preferring identity over br must get identity even
     # though a valid br representation is loaded and would otherwise be
     # merely-acceptable.
@@ -518,7 +518,7 @@ def test_weighted_preference_negotiation_response_level(ready_asset):
 
 def test_negotiate_encoding_unit_weighted_preference():
     # Direct unit coverage of the negotiation function's RFC 9110 tie-break
-    # and highest-non-zero-q selection (MEDIUM-4).
+    # and highest-non-zero-q selection.
     assert wm._negotiate_encoding("br;q=0.1, identity;q=1", have_br=True, have_plain=True) == "identity"
     assert wm._negotiate_encoding("br;q=1, identity;q=0.1", have_br=True, have_plain=True) == "br"
     # Equal non-zero q -> tie-break prefers br.
@@ -609,7 +609,7 @@ _SAMPLE_HE_KEYS = [
     "Connections",
     "Search by title or shelfmark…",
     "Continuation (same-work evidence)",
-    # post-launch controls + announcement (2026-07-21)
+    # post-launch controls + announcement
     "Full screen",
     "Hide domain labels",
     "Show domain labels",
@@ -636,7 +636,7 @@ def test_new_strings_have_real_hebrew_values():
 
 
 # ===========================================================================
-# GROUP 7 — flag-independent /static/atlas/* -> 404 regression guard (HIGH-1)
+# GROUP 7 — flag-independent /static/atlas/* -> 404 regression guard
 # ===========================================================================
 def test_atlas_asset_dir_is_outside_static_mount():
     static_dir = os.path.abspath(wm.STATIC_DIR)

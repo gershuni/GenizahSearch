@@ -1,4 +1,4 @@
-"""Age-based .nicegui storage-user file retention (2026-07-08 Tier-2).
+"""Age-based .nicegui storage-user file retention.
 
 Exercises the retention branch added to
 web/export_state.py::compact_nicegui_export_storage. Files are aged via
@@ -103,7 +103,7 @@ class TestRetentionDeletion:
 
     def test_deleted_files_do_not_reach_json_parsing(self, tmp_path):
         # A corrupt-but-old file must be deleted, not counted as an error —
-        # proves deletion happens before json.load (Codex ordering note).
+        # proves deletion happens before json.load.
         filepath = tmp_path / 'storage-user-corrupt.json'
         filepath.write_text('{not json', encoding='utf-8')
         aged = time.time() - 120 * 86400

@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""The keyboard shortcuts card (owner, 2026-10-30: a key you do not remember
+"""The keyboard shortcuts card (a key you do not remember
 is a key you do not have): every key of the program on one page, from Ctrl+/
 and "Keyboard shortcuts" in the ☰ menu and the side menu.
 
 ``shortcut_sections(hebrew)`` is the list, in sections by where a key works.
-The next / previous arrows are mirrored in Hebrew (owner, 2026-10-30): there
+The next / previous arrows are mirrored in Hebrew: there
 Ctrl+Left goes forward. ``key_label`` shows a key in the interface's language. ``tests/test_quick_open.py`` checks the list against
 the keys the program binds, both ways, so the card names no key that does
 nothing and leaves none out. Ctrl++ is left out: it is Ctrl+= by another
@@ -28,8 +28,8 @@ def arrow_keys(hebrew: bool) -> tuple[str, str]:
     return ("Left", "Right") if hebrew else ("Right", "Left")
 
 
-# Keys with a name in words get their Hebrew name in the Hebrew interface (owner,
-# 2026-10-30); Ctrl, Shift, Enter, Esc, PgUp and PgDown stay as printed on the keys.
+# Keys with a name in words get their Hebrew name in the Hebrew interface.
+# Ctrl, Shift, Enter, Esc, PgUp and PgDown stay as printed on the keys.
 HEBREW_KEY_NAMES = {"Left": "חץ שמאלה", "Right": "חץ ימינה", "Up": "חץ למעלה",
                     "Down": "חץ למטה", "Space": "רווח"}
 _LRM, _RLM = "‎", "‏"
@@ -56,7 +56,7 @@ def key_label(keys: str, hebrew: bool) -> str:
 
 
 # Under the list: in a text box Qt keeps Ctrl+arrow (and Ctrl+Shift+arrow) for
-# moving and selecting by word, so there those keys do not page (Codex review).
+# moving and selecting by word, so there those keys do not page.
 TEXT_BOX_NOTE = "In a text box, such as Find, Ctrl with the arrows moves the cursor word by word, as usual."
 
 

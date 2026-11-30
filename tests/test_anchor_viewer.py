@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Phase 117 Plan 06 — Tests for web/components/anchor_viewer.py.
+Tests for web/components/anchor_viewer.py.
 
 Tests the AnchorViewer component logic with injected browse_resolver and
 external_resolver so no live NiceGUI render / AppState / meta_mgr is needed.
@@ -8,11 +8,11 @@ external_resolver so no live NiceGUI render / AppState / meta_mgr is needed.
 Coverage:
 - zoom_in clamps at 4.0; zoom_out clamps at 0.25; zoom_reset → 1.0
 - NLI proxy-only image URL (no iiif.nli.org.il)
-- Cambridge new-HIGH wiring: browse page with EMPTY cambridge_images +
+- Cambridge wiring: browse page with EMPTY cambridge_images +
   external_resolver supplying cambridge_images → resolved URL is
   /api/cambridge_image/... (would FAIL if resolve_external_images were skipped)
 - None boundary: browse_resolver returns None → _resolve_off_loop returns None
-- No handleImageError / no iiif.nli.org.il in built <img> HTML (HIGH-2)
+- No handleImageError / no iiif.nli.org.il in built <img> HTML
 - window._msViewerLoaded idempotency guard present in _VIEWER_HEAD
 """
 from __future__ import annotations
@@ -222,8 +222,8 @@ class TestResolveOffLoop:
         assert img_url.startswith(f"/api/nli_image_by_sysid/{sys_id}")
         assert "iiif.nli.org.il" not in img_url
 
-    def test_cambridge_wiring_new_high(self):
-        """NEW-HIGH round-2 wiring test.
+    def test_cambridge_wiring_through_external_resolver(self):
+        """Cambridge wiring test.
 
         Simulates the REAL gap: service.get_browse_page() returns a Cambridge
         manuscript with EMPTY cambridge_images (it never populates them), and the
@@ -238,7 +238,7 @@ class TestResolveOffLoop:
         stay [] and the URL would still be /api/nli_image_by_sysid/... → FAIL.
 
         The page's cambridge_images is intentionally left EMPTY (not pre-filled)
-        to close the round-1 masking gap.
+        to avoid masking the gap.
         """
         sys_id = "990001234560205171"  # Cambridge manuscript sys_id
         # Page with EMPTY cambridge_images (what service.get_browse_page really returns)
@@ -310,10 +310,10 @@ class TestResolveOffLoop:
         assert calls == [original_sys_id]
 
 
-# ─── _build_img_html tests (HIGH-2 / ANC-02) ─────────────────────────────────
+# ─── _build_img_html tests ─────────────────────────────────
 
 class TestBuildImgHtml:
-    """Assert the built <img> HTML satisfies HIGH-2 invariants."""
+    """Assert the built <img> HTML satisfies its invariants."""
 
     def _viewer(self) -> "Any":
         return _make_viewer(
@@ -322,16 +322,16 @@ class TestBuildImgHtml:
         )
 
     def test_no_handle_image_error_in_img_html(self):
-        """<img> HTML must NOT contain onerror=handleImageError (HIGH-2)."""
+        """<img> HTML must NOT contain onerror=handleImageError."""
         v = self._viewer()
         html = v._build_img_html("/api/nli_image_by_sysid/990025143260205171?page=0")
         assert "handleImageError" not in html, (
-            "HIGH-2 violation: handleImageError found in <img> HTML; "
+            "violation: handleImageError found in <img> HTML; "
             "this wires the direct-NLI fallback bypass."
         )
 
     def test_no_direct_nli_url_in_img_html(self):
-        """<img> src must never be a direct iiif.nli.org.il URL (ANC-02 / HIGH-2)."""
+        """<img> src must never be a direct iiif.nli.org.il URL."""
         v = self._viewer()
         html = v._build_img_html("/api/nli_image_by_sysid/990025143260205171?page=0")
         assert "iiif.nli.org.il" not in html
@@ -350,16 +350,16 @@ class TestBuildImgHtml:
         assert "zoomable-image" in html
 
     def test_img_html_has_safe_onload_only(self):
-        """SEED-010: onload wires the per-instance __msInitViewer(viewer_id) only — no onerror."""
+        """Onload wires the per-instance __msInitViewer(viewer_id) only — no onerror."""
         v = self._viewer()
         html = v._build_img_html("/api/nli_image_by_sysid/990025143260205171?page=0")
         assert "__msInitViewer" in html        # per-instance zoom-init handler present
         assert v._viewer_id in html            # scoped to THIS viewer's unique container class
         assert "onerror" not in html           # no error handler that could trigger NLI fallback
-        assert "iiif.nli.org.il" not in html   # HIGH-2: never a direct NLI IIIF URL
+        assert "iiif.nli.org.il" not in html   # never a direct NLI IIIF URL
 
     def test_each_viewer_has_a_unique_id_for_per_pane_zoom(self):
-        """SEED-010: two AnchorViewers (e.g. Compare's two panes) must get DISTINCT
+        """Two AnchorViewers (e.g. Compare's two panes) must get DISTINCT
         viewer ids so each wires its OWN zoom/pan — the bug was a single global
         viewer + first-match querySelector wiring only one image."""
         a = self._viewer()
@@ -376,20 +376,20 @@ class TestBuildImgHtml:
 # ─── _VIEWER_HEAD idempotency guard ───────────────────────────────────────────
 
 class TestViewerHeadIdempotencyGuard:
-    """The head HTML must contain the window._msViewerLoaded guard (Phase 119 safe)."""
+    """The head HTML must contain the window._msViewerLoaded guard."""
 
     def test_viewer_head_contains_ms_viewer_loaded(self):
         from web.components.anchor_viewer import _VIEWER_HEAD
         assert "window._msViewerLoaded" in _VIEWER_HEAD, (
             "_VIEWER_HEAD must contain the window._msViewerLoaded idempotency guard "
-            "so two AnchorViewer instances on one page (Phase 119 Compare) "
+            "so two AnchorViewer instances on one page (Compare) "
             "do not double-run createManuscriptViewer."
         )
 
     def test_viewer_head_does_not_contain_handle_image_error(self):
         from web.components.anchor_viewer import _VIEWER_HEAD
         # The handleImageError function lives in manuscript_viewer.js.
-        # It MUST NOT appear in our head HTML — wiring it would bypass Phase-98.
+        # It MUST NOT appear in our head HTML — wiring it would bypass the NLI circuit breaker.
         assert "handleImageError" not in _VIEWER_HEAD
 
     def test_viewer_head_does_not_contain_nli_iiif_base(self):
@@ -401,14 +401,14 @@ class TestViewerHeadIdempotencyGuard:
         assert "createManuscriptViewer" in _VIEWER_HEAD
 
     def test_viewer_head_contains_per_instance_registry(self):
-        """SEED-010: the head wires the per-instance __msInitViewer registry so each
+        """The head wires the per-instance __msInitViewer registry so each
         AnchorViewer can scope its manuscriptViewer to its own container class."""
         from web.components.anchor_viewer import _VIEWER_HEAD
         assert "__msInitViewer" in _VIEWER_HEAD
         assert "__msViewers" in _VIEWER_HEAD
 
 
-# ─── Rich BrowsePage shape confirmation (HIGH-1) ─────────────────────────────
+# ─── Rich BrowsePage shape confirmation ─────────────────────────────
 
 class TestRichBrowsePageShape:
     """Confirm AnchorViewer uses the rich BrowsePage shape, not the narrow Protocol dict."""
@@ -443,10 +443,10 @@ class TestRichBrowsePageShape:
         assert direction_log and direction_log[0] == -1
 
 
-# ─── Oxford direct-URL branch (MEDIUM-5 documented exception) ─────────────────
+# ─── Oxford direct-URL branch ─────────────────
 
 class TestOxfordBranch:
-    """Oxford manuscripts route to direct Bodleian URL (MEDIUM-5 exception)."""
+    """Oxford manuscripts route to direct Bodleian URL."""
 
     def test_oxford_uses_bodleian_url(self):
         """Oxford page with derivable shelfmark → resolve_image_url returns Bodleian URL."""
@@ -473,7 +473,7 @@ class TestOxfordBranch:
             assert "iiif.nli.org.il" not in img_url
 
 
-# ─── Regression: default resolver wiring (UAT 2026-06-17) ─────────────────────
+# ─── Regression: default resolver wiring ─────────────────────
 
 class TestDefaultResolverWiring:
     """Guards the lazy default ``browse_resolver`` import in ``__init__``.
@@ -499,7 +499,7 @@ class TestDefaultResolverWiring:
         assert v._browse_resolver == get_service().get_browse_page
 
 
-# ─── Regression: viewer assets must inject at build, not dynamically (UAT) ────
+# ─── Regression: viewer assets must inject at build, not dynamically ────
 
 class TestViewerAssetInjection:
     """Guards the zoom/pan fix.
@@ -547,12 +547,12 @@ class TestViewerAssetInjection:
             mock_ui.add_head_html.assert_not_called()
 
 
-# ─── Regression: folio-nav boundary handling (UAT round 2) ────────────────────
+# ─── Regression: folio-nav boundary handling ────────────────────
 
 class TestFolioBoundary:
     """Navigating before the first / past the last folio must NOT destroy the
     view with a 'fragment not found' state, and prev/next must disable at the
-    boundaries. (UAT: clicking prev at page 1 showed 'fragment not found'.)
+    boundaries. (Clicking prev at page 1 showed 'fragment not found'.)
     """
 
     def _viewer_with_async_run(self, browse_resolver):
@@ -626,7 +626,7 @@ class TestFolioBoundary:
                 c.stop()
 
     def test_sequential_next_passes_current_folio_pnum(self):
-        """Regression (UAT round 3): the stateless core needs the CURRENT folio's
+        """Regression: the stateless core needs the CURRENT folio's
         p_num to navigate. Before the fix, nav passed p_num=None so the core
         always restarted from index 0 — the viewer could only ever reach folio 2
         ('advance once, then stuck, then no more folios'). Here a stateful fake
@@ -706,7 +706,7 @@ class TestFolioBoundary:
                 c.stop()
 
     def test_rotation_reset_on_folio_change(self):
-        """SEED-017 (#10): rotation resets to 0 on folio navigation (mirrors zoom).
+        """Rotation resets to 0 on folio navigation (mirrors zoom).
 
         The reset happens BEFORE the off-loop resolve, so it holds regardless of
         whether the resolver returns a page or a boundary (None).
@@ -725,7 +725,7 @@ class TestFolioBoundary:
                 c.stop()
 
 
-# ─── Task 1 (Plan 119-06): highlight_pattern + _highlight_html_line_safe ────────
+# ─── highlight_pattern + _highlight_html_line_safe ────────
 
 class TestHighlightPattern:
     """AnchorViewer.highlight_pattern + _highlight_html_line_safe (G1-compare, F-G1a/b)."""
@@ -806,7 +806,7 @@ class TestHighlightPattern:
         assert "<b style=" not in result
 
     def test_highlight_html_line_safe_strips_sentinel_bytes(self):
-        """Sentinel bytes in corpus text are stripped before processing (WR-01, T-119-10)."""
+        """Sentinel bytes in corpus text are stripped before processing."""
         from web.components.anchor_viewer import _highlight_html_line_safe
         from shared.joins_lab import MARK_A, MARK_B
         # Corpus text containing raw sentinel bytes should NOT forge highlight spans.
@@ -960,15 +960,15 @@ class TestHighlightPattern:
         import pathlib
         source = pathlib.Path("web/components/anchor_viewer.py").read_text(encoding="utf-8")
         assert "anchor-viewer-image-pane" in source, (
-            "Image container must carry .mark('anchor-viewer-image-pane') for Plan-08 render-smoke (F-A3)"
+            "Image container must carry .mark('anchor-viewer-image-pane') for the render-smoke tests"
         )
 
     def test_anchor_viewer_transcription_pane_marker(self):
-        """AnchorViewer transcription container carries .mark('anchor-viewer-transcription-pane') (F-A3)."""
+        """AnchorViewer transcription container carries .mark('anchor-viewer-transcription-pane')."""
         import pathlib
         source = pathlib.Path("web/components/anchor_viewer.py").read_text(encoding="utf-8")
         assert "anchor-viewer-transcription-pane" in source, (
-            "Transcription container must carry .mark('anchor-viewer-transcription-pane') for Plan-08 render-smoke (F-A3)"
+            "Transcription container must carry .mark('anchor-viewer-transcription-pane') for the render-smoke tests"
         )
 
     def test_shared_htmlify_is_unchanged(self):
@@ -982,11 +982,11 @@ class TestHighlightPattern:
         assert "<br>" in result_nl, "htmlify should still convert \\n to <br>"
 
 
-# ─── Plan 119-11: R2-3 / R2-6 — suppress_shelfmark_header + image_max_height ─
+# ─── suppress_shelfmark_header + image_max_height ─
 
 
 class TestSuppressShelfmarkHeader:
-    """R2-6: AnchorViewer.suppress_shelfmark_header kwarg (Plan 119-11).
+    """AnchorViewer.suppress_shelfmark_header kwarg.
 
     When True: no inner shelfmark/meta header built; _shelfmark_label/_meta_label stay None.
     When False (default): header is built and update_content sets shelfmark text as before.
@@ -1024,43 +1024,43 @@ class TestSuppressShelfmarkHeader:
         return viewer
 
     def test_suppress_true_shelfmark_label_is_none(self):
-        """R2-6: when suppress_shelfmark_header=True, _shelfmark_label is None (no header built)."""
+        """When suppress_shelfmark_header=True, _shelfmark_label is None (no header built)."""
         viewer = self._make_viewer_suppress(suppress=True)
         assert viewer._shelfmark_label is None, (
-            "R2-6: suppress_shelfmark_header=True must leave _shelfmark_label as None"
+            "suppress_shelfmark_header=True must leave _shelfmark_label as None"
         )
 
     def test_suppress_true_meta_label_is_none(self):
-        """R2-6: when suppress_shelfmark_header=True, _meta_label is None."""
+        """When suppress_shelfmark_header=True, _meta_label is None."""
         viewer = self._make_viewer_suppress(suppress=True)
         assert viewer._meta_label is None, (
-            "R2-6: suppress_shelfmark_header=True must leave _meta_label as None"
+            "suppress_shelfmark_header=True must leave _meta_label as None"
         )
 
     def test_suppress_true_info_header_is_none(self):
-        """R2-6: when suppress_shelfmark_header=True, _info_header is None (no column built)."""
+        """When suppress_shelfmark_header=True, _info_header is None (no column built)."""
         viewer = self._make_viewer_suppress(suppress=True)
         assert viewer._info_header is None, (
-            "R2-6: suppress_shelfmark_header=True must leave _info_header as None"
+            "suppress_shelfmark_header=True must leave _info_header as None"
         )
 
     def test_suppress_false_shelfmark_label_is_not_none(self):
-        """R2-6: default (suppress=False): _shelfmark_label is built (non-Compare callers unchanged)."""
+        """Default (suppress=False): _shelfmark_label is built (non-Compare callers unchanged)."""
         viewer = self._make_viewer_suppress(suppress=False)
         assert viewer._shelfmark_label is not None, (
-            "R2-6 regression: suppress_shelfmark_header=False (default) must still build "
+            "regression: suppress_shelfmark_header=False (default) must still build "
             "_shelfmark_label for the main Joins-Lab anchor pane (non-Compare callers unchanged)"
         )
 
     def test_suppress_false_meta_label_is_not_none(self):
-        """R2-6: default (suppress=False): _meta_label is built."""
+        """Default (suppress=False): _meta_label is built."""
         viewer = self._make_viewer_suppress(suppress=False)
         assert viewer._meta_label is not None, (
-            "R2-6 regression: default AnchorViewer must still build _meta_label"
+            "regression: default AnchorViewer must still build _meta_label"
         )
 
     def test_update_content_does_not_raise_when_suppressed(self):
-        """R2-6: update_content must not raise AttributeError when _shelfmark_label is None."""
+        """update_content must not raise AttributeError when _shelfmark_label is None."""
         import asyncio
         from unittest.mock import MagicMock, patch
 
@@ -1112,11 +1112,11 @@ class TestSuppressShelfmarkHeader:
             rctx.stop()
 
     def test_anchor_viewer_accepts_image_max_height_kwarg(self):
-        """R2-3: AnchorViewer accepts an image_max_height kwarg and stores it."""
+        """AnchorViewer accepts an image_max_height kwarg and stores it."""
         viewer = self._make_viewer_suppress(suppress=False)
         # Default is None
         assert viewer._image_max_height is None, (
-            "R2-3: default AnchorViewer must have _image_max_height=None (72vh from CSS unchanged)"
+            "Default AnchorViewer must have _image_max_height=None (72vh from CSS unchanged)"
         )
 
         # Re-build with explicit height
@@ -1148,26 +1148,26 @@ class TestSuppressShelfmarkHeader:
                 image_max_height="40vh",
             )
         assert v2._image_max_height == "40vh", (
-            "R2-3: AnchorViewer must store the image_max_height kwarg value"
+            "AnchorViewer must store the image_max_height kwarg value"
         )
 
     def test_source_image_container_style_applied_when_height_set(self):
-        """R2-3: source must apply image_max_height as an inline style on the image container."""
+        """Source must apply image_max_height as an inline style on the image container."""
         import pathlib
         source = pathlib.Path("web/components/anchor_viewer.py").read_text(encoding="utf-8")
         assert "image_max_height" in source, (
-            "R2-3: anchor_viewer.py must implement the image_max_height kwarg"
+            "anchor_viewer.py must implement the image_max_height kwarg"
         )
         # The implementation must apply max-height via .style() or inline CSS
         assert "max-height" in source, (
-            "R2-3: anchor_viewer.py must apply max-height inline style when image_max_height is set"
+            "anchor_viewer.py must apply max-height inline style when image_max_height is set"
         )
 
 
-# ─── SEED-017 (audit #10): Rotate + Fullscreen parity ─────────────────────────
+# ─── Rotate + Fullscreen parity ─────────────────────────
 
 class TestRotation:
-    """SEED-017 (#10): per-instance rotation state + arithmetic (parity /browse + desktop).
+    """Per-instance rotation state + arithmetic (parity /browse + desktop).
 
     The viewer methods call ui.run_javascript, so each method-under-test runs
     inside a patched-`ui` context (mirrors the JS-mocked construction pattern; the
@@ -1192,7 +1192,7 @@ class TestRotation:
         assert v._rotation == 90
 
     def test_rotate_left_is_minus_90(self):
-        """UAT: rotate-left from 0 yields -90 (signed) so it animates 90° left,
+        """Rotate-left from 0 yields -90 (signed) so it animates 90° left,
         not a 270° spin to the right."""
         v = self._viewer()
         with patch("web.components.anchor_viewer.ui"):
@@ -1259,7 +1259,7 @@ class TestRotation:
         )
 
     def test_show_image_syncs_js_viewer_state(self):
-        """Codex MEDIUM: rendering a folio syncs the REUSED JS viewer state to the
+        """Rendering a folio syncs the REUSED JS viewer state to the
         current (rotation, zoom) so a stale rotation can't snap back on wheel/drag."""
         v = self._viewer()
         v._rotation = 0
@@ -1282,7 +1282,7 @@ class TestRotation:
 
 
 class TestFullscreenControls:
-    """SEED-017 (#10): fullscreen toggle + toolbar/markup/CSS presence."""
+    """Fullscreen toggle + toolbar/markup/CSS presence."""
 
     def _viewer(self) -> "Any":
         return _make_viewer(
@@ -1309,7 +1309,7 @@ class TestFullscreenControls:
         assert "webkitExitFullscreen" in js
 
     def test_fullscreen_handler_no_high2_violation(self):
-        """HIGH-2: the fullscreen path introduces no direct-NLI fallback."""
+        """The fullscreen path introduces no direct-NLI fallback."""
         v = self._viewer()
         js = v._fullscreen_js_handler()
         assert "handleImageError" not in js
@@ -1317,7 +1317,7 @@ class TestFullscreenControls:
         assert "fetchFlIdsFromManifest" not in js
 
     def test_fullscreen_bound_client_side_not_server(self):
-        """Codex HIGH: the Fullscreen API must run in the click's user-activation
+        """The Fullscreen API must run in the click's user-activation
         window — bound via js_handler, NOT a server-side on_click round-trip."""
         import pathlib
         source = pathlib.Path("web/components/anchor_viewer.py").read_text(encoding="utf-8")
@@ -1350,7 +1350,7 @@ class TestFullscreenControls:
         )
 
     def test_fullscreen_image_override_uses_important(self):
-        """Codex MED: Compare sets an INLINE max-height (40vh) on .image-container, which
+        """Compare sets an INLINE max-height (40vh) on .image-container, which
         beats a plain stylesheet rule — the fullscreen height override must use !important
         or Compare panes stay capped at 40vh in fullscreen."""
         import re

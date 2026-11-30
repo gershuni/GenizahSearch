@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Phase 110 Wave-0 scaffold — composition/parallels LOCAL-corpus routing.
+"""Composition/parallels LOCAL-corpus routing.
 
-Pins the contract Plan 02 will implement: a `corpus_scope` selector (Genizah /
+Pins the contract: a `corpus_scope` selector (Genizah /
 Local / ALL) on BOTH composition engines, orthogonal to mode (Lab Mode is no
 longer hardwired to LOCAL).
 
-Phase 110 DESIGN CORRECTION (2026-06-08, Plan 110-03 UAT checkpoint): STANDARD
+Design: STANDARD
 (Lab-Mode-OFF) composition queries the REGULAR My-Library index
 (`self.local_searcher` / `self.local_index`) — the SAME index regular search
 scope=Local uses — NOT the LAB side-index. The LAB side-index is opt-in via Lab
@@ -15,36 +15,30 @@ standard-path routing tests therefore assert routing to `local_searcher`; the
 Lab-path tests keep asserting LAB `local_lab_searcher` routing; staleness is a
 Lab-Mode-only concern (`test_stale_lab_sets_flag` is repurposed to the Lab path).
 
-Requirements covered (one test per VALIDATION.md row):
-  - COMP-LOC-01: corpus_scope routes which index loop runs — for standard
+Requirements covered:
+  - corpus_scope routes which index loop runs — for standard
     composition (Genizah loop vs the REGULAR LOCAL index) and Lab composition
     (Genizah lab loop vs the LAB side-index), in BOTH directions (Lab honors the
-    selector — D decoupling).
-  - COMP-LOC-02: standard `corpus_scope='all'` includes regular-LOCAL hits; a
+    selector — decoupling).
+  - standard `corpus_scope='all'` includes regular-LOCAL hits; a
     present-but-stale LAB sets a per-run staleness verdict on the LAB path (does
     NOT silently drop); both engine early-return paths still carry the scope
-    payload (Round-2 #4); an invalid / typo scope fails CLOSED to Genizah (never
-    exposes LOCAL — also D-12).
-  - D-12: a LOCAL composition run invokes ZERO Supabase/cloud-write surfaces
+    payload; an invalid / typo scope fails CLOSED to Genizah (never
+    exposes LOCAL).
+  - a LOCAL composition run invokes ZERO Supabase/cloud-write surfaces
     (the three v7.14 gates: search_serializer, corrections_service, lists_sync).
-  - D-13 (Genizah non-regression): enforced by THREE complementary checks, not a
+  - Genizah non-regression: enforced by THREE complementary checks, not a
     single byte-comparison — (a) default-equality (`test_genizah_default_nonregression`:
     `corpus_scope='genizah'` returns the SAME dict as the omitted-arg call),
     (b) the LOCAL hook is NOT invoked for Genizah
     (`test_std_comp_genizah_skips_local_lab` + `test_lab_comp_genizah_skips_local_lab`),
     and (c) the pre-existing comp suites (tests/test_lab_composition_chunk_hits.py,
-    tests/test_corpus_scope_routing.py) staying green after Plan 02.
+    tests/test_corpus_scope_routing.py) staying green.
 
-ALL tests in this file are PURE-ENGINE (C2): they call `search_composition_logic`
+ALL tests in this file are PURE-ENGINE: they call `search_composition_logic`
 / `lab_composition_search` directly with `corpus_scope=` and monkeypatch the index
 loops / cloud surfaces. NONE import `genizah_app` or drive the UI composition
-runner, so Plan 02's whole-file `-x` verify is deterministically green at Wave 2.
-
-Wave-0 status: `corpus_scope` does not yet exist on either engine method, so the
-keyword calls raise `TypeError` (legitimately RED). Collection still succeeds —
-the engine classes import cleanly. Each test goes green as Plan 02 lands the
-parameter, the fail-closed normalizer, the per-run staleness flag (A2
-`local_lab_stale`), and the scope payload on the early-return dicts.
+runner, so the whole file is deterministically green under `-x`.
 """
 from __future__ import annotations
 
@@ -59,7 +53,7 @@ def _build_search_engine():
     """A SearchEngine with __init__ bypassed and the minimum attributes the
     standard `search_composition_logic` LOCAL hook + Genizah loop touch.
 
-    Phase 110 DESIGN CORRECTION (2026-06-08): standard (Lab-Mode-OFF) composition
+    Standard (Lab-Mode-OFF) composition
     now queries the REGULAR My-Library index (self.local_searcher / self.local_index),
     NOT the LAB side-index. The routing spies are therefore:
       - engine.searcher.search        -> Genizah loop
@@ -80,7 +74,7 @@ def _build_search_engine():
     engine.searcher.search.return_value = _g_hits
 
     # --- Regular LOCAL My-Library index (the corpus_scope='local'/'all' hook).
-    # Phase 110 correction: standard composition queries THIS, not the LAB index.
+    # Standard composition queries THIS, not the LAB index.
     engine.local_index = MagicMock(name="local_index")
     engine.local_index.parse_query.return_value = MagicMock(name="local_query")
     _reg_hits = MagicMock()
@@ -160,11 +154,11 @@ _SOURCE_TEXT = " ".join(_SOURCE_TOKENS)
 
 
 # ---------------------------------------------------------------------------
-# COMP-LOC-01 — routing: corpus_scope decides which index loop runs
+# Routing: corpus_scope decides which index loop runs
 # ---------------------------------------------------------------------------
 
 def test_lab_comp_genizah_skips_local_lab():
-    """COMP-LOC-01: Lab composition with corpus_scope='genizah' runs the Genizah
+    """Lab composition with corpus_scope='genizah' runs the Genizah
     lab loop and NEVER touches the LOCAL LAB searcher."""
     engine = _build_lab_engine()
     engine.lab_composition_search(
@@ -179,7 +173,7 @@ def test_lab_comp_genizah_skips_local_lab():
 
 
 def test_lab_comp_local_skips_genizah_lab():
-    """COMP-LOC-01: Lab composition with corpus_scope='local' runs the LOCAL LAB
+    """Lab composition with corpus_scope='local' runs the LOCAL LAB
     loop and NEVER touches the Genizah lab searcher."""
     engine = _build_lab_engine()
     engine.lab_composition_search(
@@ -194,7 +188,7 @@ def test_lab_comp_local_skips_genizah_lab():
 
 
 def test_lab_comp_local_searches_even_when_stale():
-    """Phase 110 UAT fix: a PRESENT-but-'stale' LOCAL LAB index is still SEARCHED.
+    """A PRESENT-but-'stale' LOCAL LAB index is still SEARCHED.
     The weights-hash freshness check is perpetually false-stale when the LabEngine's
     dynamic_rank_map differs build-vs-search (see rebuild_local_lab_index docstring),
     which previously suppressed ALL Lab+LOCAL results. Freshness is now advisory, NOT
@@ -212,7 +206,7 @@ def test_lab_comp_local_searches_even_when_stale():
 
 
 def test_lab_search_genizah_skips_local():
-    """Phase 110 bug #2: regular Lab Mode word search with corpus_scope='genizah'
+    """Regular Lab Mode word search with corpus_scope='genizah'
     queries the Genizah lab searcher and NEVER the LOCAL LAB searcher."""
     engine = _build_lab_engine()
     engine.meta_mgr = MagicMock(name="meta_mgr")
@@ -226,7 +220,7 @@ def test_lab_search_genizah_skips_local():
 
 
 def test_lab_search_local_skips_genizah():
-    """Phase 110 bug #2: regular Lab Mode word search with corpus_scope='local'
+    """Regular Lab Mode word search with corpus_scope='local'
     queries the LOCAL LAB searcher and NEVER the Genizah lab searcher. This is the
     fix for "regular LOCAL LAB search gets the genizah results (and only them)"."""
     engine = _build_lab_engine()
@@ -241,7 +235,7 @@ def test_lab_search_local_skips_genizah():
 
 
 def test_lab_search_all_queries_both():
-    """Phase 110 bug #2: corpus_scope='all' queries BOTH lab searchers."""
+    """corpus_scope='all' queries BOTH lab searchers."""
     engine = _build_lab_engine()
     engine.meta_mgr = MagicMock(name="meta_mgr")
     engine.lab_search(_SOURCE_TEXT, mode="exact", corpus_scope="all")
@@ -254,7 +248,7 @@ def test_lab_search_all_queries_both():
 
 
 def test_lab_search_thread_and_ui_wire_corpus_scope():
-    """Phase 110 bug #2 wiring guard: LabSearchThread must accept corpus_scope and
+    """Wiring guard: LabSearchThread must accept corpus_scope and
     pass it to lab_search; genizah_app must read the corpus dropdown for the Lab
     path (previously LabSearchThread had no corpus_scope param → always Genizah)."""
     import inspect
@@ -282,9 +276,9 @@ def test_lab_search_thread_and_ui_wire_corpus_scope():
 
 
 def test_std_comp_genizah_skips_local_lab():
-    """COMP-LOC-01: standard composition with corpus_scope='genizah' runs the
+    """standard composition with corpus_scope='genizah' runs the
     Genizah Tantivy loop and NEVER reaches the LOCAL hook — neither the regular
-    LOCAL index NOR the LAB side-index (Phase 110 correction)."""
+    LOCAL index NOR the LAB side-index."""
     engine = _build_search_engine()
     engine.search_composition_logic(
         _SOURCE_TEXT, chunk_size=4, max_freq=1000, mode="variants",
@@ -303,7 +297,7 @@ def test_std_comp_genizah_skips_local_lab():
 
 
 def test_std_comp_local_uses_regular_index():
-    """COMP-LOC-01/02 (Phase 110 correction): standard composition with
+    """Standard composition with
     corpus_scope='local' queries the REGULAR My-Library index
     (self.local_searcher), skips the Genizah Tantivy loop, and does NOT touch the
     LAB side-index."""
@@ -324,7 +318,7 @@ def test_std_comp_local_uses_regular_index():
 
 
 def test_lab_mode_not_hardwired_to_local():
-    """COMP-LOC-01 (decoupling): Lab Mode honors the corpus selector in BOTH
+    """Decoupling: Lab Mode honors the corpus selector in BOTH
     directions — it is NOT hardwired to LOCAL. Pure-engine, no UI."""
     # Genizah scope -> Genizah lab loop only.
     engine_g = _build_lab_engine()
@@ -344,11 +338,11 @@ def test_lab_mode_not_hardwired_to_local():
 
 
 # ---------------------------------------------------------------------------
-# Phase 110 UAT (Issue 3) — Genizah Lab loop guard against an UNBUILT LAB index
+# Genizah Lab loop guard against an UNBUILT LAB index
 # ---------------------------------------------------------------------------
 
 def test_lab_comp_missing_lab_index_no_crash():
-    """Phase 110 UAT (Issue 3): a Lab-Mode + Genizah composition run with
+    """A Lab-Mode + Genizah composition run with
     chunk_size>3 must NOT crash when the Genizah fingerprint LAB index
     (Config.LAB_INDEX_DIR) has never been built — i.e. self.lab_index /
     self.lab_searcher are None.
@@ -379,12 +373,12 @@ def test_lab_comp_missing_lab_index_no_crash():
 
 
 # ---------------------------------------------------------------------------
-# COMP-LOC-02 — ALL merge, staleness payload, early-return payload, fail-closed
+# ALL merge, staleness payload, early-return payload, fail-closed
 # ---------------------------------------------------------------------------
 
 def test_std_comp_all_includes_local_hits():
-    """COMP-LOC-02: standard composition with corpus_scope='all' consults BOTH
-    the Genizah Tantivy loop AND the REGULAR LOCAL index (Phase 110 correction).
+    """Standard composition with corpus_scope='all' consults BOTH
+    the Genizah Tantivy loop AND the REGULAR LOCAL index.
 
     The standard path queries the regular My-Library index (self.local_searcher),
     NOT the LAB side-index — no freshness/weights-hash gate is involved."""
@@ -399,7 +393,7 @@ def test_std_comp_all_includes_local_hits():
     )
     assert engine.local_searcher.search.call_count > 0, (
         "corpus_scope='all' must ALSO reach the regular LOCAL index (LOCAL hits "
-        "merged into the same doc_hits accumulator — COMP-LOC-02)"
+        "merged into the same doc_hits accumulator)"
     )
     assert engine.local_lab_searcher.search.call_count == 0, (
         "the standard path must NOT touch the LAB side-index (opt-in via Lab Mode)"
@@ -407,7 +401,7 @@ def test_std_comp_all_includes_local_hits():
 
 
 def test_stale_lab_sets_flag():
-    """COMP-LOC-02 (Phase 110 correction): staleness is now a LAB-MODE-ONLY
+    """Staleness is now a LAB-MODE-ONLY
     concern. The Lab path (`lab_composition_search`) surfaces the PER-RUN
     staleness verdict (the A2 payload flag `result['local_lab_stale']`) AND the
     back-compat engine flag when its LAB index is present-but-stale — it does NOT
@@ -450,7 +444,7 @@ def test_stale_lab_sets_flag():
 
 
 def test_invalid_scope_fails_closed():
-    """C4 / D-12: an unknown/typo corpus_scope normalizes to 'genizah' (fail
+    """An unknown/typo corpus_scope normalizes to 'genizah' (fail
     CLOSED) — the LOCAL LAB loop is NEVER hit. Never expose LOCAL on a bad value.
     """
     for bad_scope in ("gnizah", "", "LOCALish", "garbage"):
@@ -484,7 +478,7 @@ def test_invalid_scope_fails_closed():
 
 
 def test_early_return_carries_scope_payload():
-    """Round-2 #4 (COMP-LOC-02): BOTH engine early-return paths still carry the
+    """BOTH engine early-return paths still carry the
     A2 contract keys (`corpus_scope` + `local_lab_stale`), so on_comp_scan_finished
     can never default a stale Local/ALL short-text run to Genizah/False and hide
     the warning.
@@ -520,11 +514,11 @@ def test_early_return_carries_scope_payload():
 
 
 # ---------------------------------------------------------------------------
-# D-13 — Genizah default non-regression (default-equality leg)
+# Genizah default non-regression (default-equality leg)
 # ---------------------------------------------------------------------------
 
 def test_genizah_default_nonregression():
-    """D-13: `corpus_scope='genizah'` returns the SAME result object as calling
+    """`corpus_scope='genizah'` returns the SAME result object as calling
     with NO corpus_scope arg (default equivalence). Combined with the
     LOCAL-hook-not-called tests and the pre-existing comp suites staying green,
     this guards full Genizah non-regression without a brittle byte-comparison."""
@@ -543,17 +537,17 @@ def test_genizah_default_nonregression():
     # path. (The scope-echo key, if added, is identical in both, so equality holds.)
     assert explicit == default, (
         "corpus_scope='genizah' must produce the SAME result dict as the "
-        "omitted-arg default (D-13 default-equality)"
+        "omitted-arg default"
     )
 
 
 # ---------------------------------------------------------------------------
-# D-12 (display path) — LOCAL ids never reach the NLI metadata fetch during
+# Display path — LOCAL ids never reach the NLI metadata fetch during
 # group_composition_results
 # ---------------------------------------------------------------------------
 
 def test_local_comp_grouping_no_nli_fetch():
-    """D-12 (BLOCKER): group_composition_results must filter LOCAL `97…` sys_ids
+    """group_composition_results must filter LOCAL `97…` sys_ids
     OUT of the metadata fetch — a grouped LOCAL composition item must NEVER reach
     self.meta_mgr.batch_fetch_shelfmarks (which submits to the NLI network path
     for ids not in csv_bank).
@@ -586,16 +580,16 @@ def test_local_comp_grouping_no_nli_fetch():
     called_ids = engine.meta_mgr.batch_fetch_shelfmarks.call_args[0][0]
     assert called_ids == [], (
         "a LOCAL grouped composition item must produce an EMPTY id list for "
-        "batch_fetch_shelfmarks (D-12 — no private LOCAL id reaches the NLI fetch)"
+        "batch_fetch_shelfmarks (no private LOCAL id reaches the NLI fetch)"
     )
 
 
 # ---------------------------------------------------------------------------
-# D-12 — no cloud-write surface fires on a LOCAL composition run
+# No cloud-write surface fires on a LOCAL composition run
 # ---------------------------------------------------------------------------
 
 def test_no_cloud_write_on_local_comp():
-    """D-12 / T-110-01 (pure-engine): a LOCAL-scope composition run invokes ZERO
+    """Pure-engine: a LOCAL-scope composition run invokes ZERO
     Supabase/cloud-write methods — the three v7.14 gates:
       - shared.search_serializer (the _is_local_item web-payload filter path)
       - shared.corrections_service (corrections save path)

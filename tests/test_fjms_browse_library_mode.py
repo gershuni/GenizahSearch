@@ -5,7 +5,6 @@ These tests run WITHOUT a real FJMS sqlite file — they use a source-level
 text scan of shared/fjms_service.py (AST/text assertions) plus a lightweight
 fake-connection/cursor pass for the behavioral DISTINCT-AlmaId counting tests.
 
-All tests are intentionally RED until Tasks 2 and 3 add the implementation.
 """
 
 import inspect
@@ -28,8 +27,7 @@ def _service_class():
 
 
 # ---------------------------------------------------------------------------
-# Task 1 — RED tests (library_mode SQL-shape + facet contract)
-# These will become GREEN after Tasks 2 and 3 implement the functionality.
+# library_mode SQL-shape + facet contract tests
 # ---------------------------------------------------------------------------
 
 
@@ -206,7 +204,7 @@ def _make_fake_service(alma_id_rows):
     return svc
 
 
-# --- Test 6: duplicate AlmaIds counted once (behavioral, Codex N5) ---
+# --- Test 6: duplicate AlmaIds counted once (behavioral) ---
 
 def test_facets_duplicate_alma_id_counted_once():
     """A catalog table with two rows for the same AlmaId (one manuscript)
@@ -232,7 +230,7 @@ def test_facets_duplicate_alma_id_counted_once():
     )
 
 
-# --- Test 7: off-page libraries appear (behavioral, Codex N5) ---
+# --- Test 7: off-page libraries appear (behavioral) ---
 
 def test_facets_off_page_libraries_appear():
     """Libraries present in the full filtered set but not on the current
@@ -262,7 +260,7 @@ def test_facets_off_page_libraries_appear():
     assert result["Oxford"] == 5, f"Expected Oxford=5, got {result['Oxford']}"
 
 
-# --- Test 8: CALLABLE mapper contract (Codex R3 F3) ---
+# --- Test 8: CALLABLE mapper contract ---
 
 def test_facets_invokes_mapper_as_callable_per_distinct_alma_id():
     """The sys_id_to_library parameter must be invoked AS A CALLABLE once per
@@ -284,7 +282,7 @@ def test_facets_invokes_mapper_as_callable_per_distinct_alma_id():
     )
     assert result == {"CUL": 1, "JTS": 1, "RNL": 1}
 
-    # 2. dict.get bound method also works (matches Plan 04 bound-method form)
+    # 2. dict.get bound method also works (the bound-method form)
     mapper_dict = {"X1": "CUL", "X2": "JTS", "X3": "RNL"}
     result2 = svc.get_browse_library_facets(sys_id_to_library=mapper_dict.get)
     assert result2 == {"CUL": 1, "JTS": 1, "RNL": 1}, (
@@ -325,8 +323,7 @@ def test_facets_skips_local_library_code():
 
 def test_facets_raise_when_conn_is_none():
     """get_browse_library_facets raises when _conn is None: counts that cannot
-    be read are an error, never zero (rule 9 of docs/plans/CATALOGUE_CRITERIA_PLAN.md;
-    it used to return {})."""
+    be read are an error, never zero (it used to return {})."""
     from shared.fjms_service import FilterUnavailable, FjmsService
 
     svc = FjmsService.__new__(FjmsService)

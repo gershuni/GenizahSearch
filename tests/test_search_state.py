@@ -1,4 +1,4 @@
-"""Round-trip tests for search snapshot helpers (Phase 74, D-18)."""
+"""Round-trip tests for search snapshot helpers."""
 from unittest.mock import patch
 
 import pytest
@@ -13,7 +13,7 @@ def test_persist_and_restore_round_trip():
     """runtime_only fields are pristine; restorable fields survive."""
     storage = _make_storage()
     tab_storage = {}
-    # Phase 87 (B3 fix): user-storage reads/writes now route through
+    # User-storage reads/writes route through
     # web.safe_storage; tab storage remains direct in search_state.py.
     with patch('web.pages.search_state.app') as mock_app, \
          patch('web.safe_storage.app') as mock_safe_app:
@@ -51,8 +51,8 @@ def test_clear_snapshot_wipes_all_keys():
     """clear_search_snapshot removes snapshot keys it owns.
 
     Bootstrap-input keys (search_query, search_mode) are NOT owned by the
-    helper and MUST survive the clear - they are owned by the bootstrap path
-    (review-revision: Codex HIGH #1). The helper only resets true
+    helper and MUST survive the clear - they are owned by the bootstrap path.
+    The helper only resets true
     page-state snapshot keys (search_results, domain_exclusions, etc.).
     """
     storage = {
@@ -79,9 +79,9 @@ def test_clear_snapshot_wipes_all_keys():
 
 
 def test_missing_stamp_adopts_legacy_payload():
-    """Pre-Phase-74 snapshots (no version stamp) are adopted, not wiped.
+    """Snapshots without a version stamp are adopted, not wiped.
 
-    Regression guard for Codex 74-CODEX-REVIEW2.md #1: returning users'
+    Regression guard: returning users'
     search_results / domain_exclusions must survive the first post-upgrade
     load rather than being silently cleared.
     """
@@ -109,7 +109,7 @@ def test_missing_stamp_adopts_legacy_payload():
 def test_clear_search_filters_preserves_live_search_state():
     """clear_search_filters resets pre-search filter keys ONLY.
 
-    Regression guard for Codex 74-CODEX-REVIEW2.md #3: the Advanced 'Clear All'
+    Regression guard: the Advanced 'Clear All'
     button must not wipe search_results / domain_exclusions / refinement chain
     currently on screen.
     """
@@ -126,7 +126,7 @@ def test_clear_search_filters_preserves_live_search_state():
         'search_filter_authors': [42],
         'search_filter_include_mode': False,
         'search_filter_criteria': {'style': {'values': ['Square']}},
-        # Replaced by the criteria (PR 1b): cleared too, never read again.
+        # Replaced by the criteria: cleared too, never read again.
         'search_filter_date_from': 1000,
         'search_filter_width_min': 5.0,
         'search_filter_measurement_material': ['Parchment'],
@@ -160,8 +160,8 @@ def test_clear_search_filters_preserves_live_search_state():
 def test_stale_version_discards_snapshot():
     """Snapshot with wrong version stamp is silently discarded.
 
-    2026-05-12: restore_search_snapshot now reads the version stamp via
-    web.safe_storage.safe_user_get (Codex HIGH finding fix), so the mock
+    restore_search_snapshot reads the version stamp via
+    web.safe_storage.safe_user_get, so the mock
     must intercept that module's ``app`` import as well.
     """
     storage = {
@@ -223,7 +223,7 @@ def test_restore_prefers_the_runs_snapshot_over_legacy_user_results():
 @pytest.mark.parametrize('path', ['run snapshot', 'user snapshot'])
 def test_a_restored_result_set_brings_its_responsa_downgrade_back(path):
     """The count line shows the downgrade from search_state: a back-navigation or a
-    reload installed the rows without it (Codex review of PR #433)."""
+    reload installed the rows without it."""
     from web import search_runs
     rows = [{'display': {'id': 'r'}, 'responsa_warning': 'Spelling variants disabled'}]
     storage = {'search_snapshot_schema_version': 1}
@@ -319,7 +319,7 @@ def test_compact_result_rows_strips_heavy_text_and_keeps_excerpt():
     ('user snapshot', 3, False),      # it keeps 2 rows here: completing reads the rest
 ])
 def test_a_restored_search_keeps_its_partial_state(path, rows, partial):
-    """Codex round 3 on PR #442: a star search that left crossings out by its own rule is
+    """A star search that left crossings out by its own rule is
     "+" that completing cannot fix (result_partial). A restored search keeps that, or
     Search within would run it again with every candidate -- unless the snapshot dropped
     rows, which completing does read."""
@@ -376,7 +376,7 @@ def test_clearing_the_snapshot_drops_the_partial_state():
 @pytest.mark.parametrize('skipped', [True, False])
 def test_a_restored_search_keeps_its_skipped_editions_note(path, skipped):
     """The scholarly transcriptions could not be searched for these rows: the note comes back
-    with them from the run's snapshot and from the user-storage fallback (Codex review of #18)."""
+    with them from the run's snapshot and from the user-storage fallback."""
     from web import search_runs
     from web.pages import search_state as ss
     storage = {'search_snapshot_schema_version': 1}
@@ -403,8 +403,8 @@ def test_a_restored_search_keeps_its_skipped_editions_note(path, skipped):
 
 def test_stored_exclusions_come_back_as_sources_not_dicts():
     """A reload after any exclusion: user storage holds the serialized dicts, and the page reads
-    ``.sys_ids`` from what restore_search_snapshot gives it (a 500 until 2026-11-20, found with
-    the shelf picker's Exclude, PR 4). Persisting writes dicts, restoring gives ExclusionSource."""
+    ``.sys_ids`` from what restore_search_snapshot gives it (once a 500, found with
+    the shelf picker's Exclude). Persisting writes dicts, restoring gives ExclusionSource."""
     from shared.exclusion_service import ExclusionSource, shelf_exclusion_source
     storage = {'search_snapshot_schema_version': 1}
     with patch('web.pages.search_state.app') as mock_app, \

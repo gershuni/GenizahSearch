@@ -126,7 +126,7 @@ def test_the_swap_undoes_its_first_rename_when_the_second_fails(live):
 
 
 def test_a_browse_map_that_refuses_to_move_undoes_both_renames(live):
-    # Codex round 1 on PR #446: the index renames were done, the browse map's os.replace
+    # The index renames were done, the browse map's os.replace
     # failed, and the caller said "the index you had is still in use" over the NEW index.
     root, eng = live
     build(root, B, beside=True)
@@ -326,7 +326,7 @@ def _wait_fl_build(eng, seconds=15):
 
 
 def test_the_fl_lookup_is_rebuilt_from_the_new_browse_map(live):
-    # Codex round 2 on PR #446: Browse by FL id answered from the old map's offsets.
+    # Browse by FL id answered from the old map's offsets.
     root, eng = live
     from shared.search_engine import SearchEngine
     kept = SearchEngine._shared_browse_map
@@ -350,7 +350,7 @@ def test_the_fl_lookup_is_rebuilt_from_the_new_browse_map(live):
 
 
 def test_the_cross_manuscript_order_is_forgotten_with_the_browse_map(live):
-    # Codex round 3 on PR #446: Browse kept walking the old map's manuscript order.
+    # Browse kept walking the old map's manuscript order.
     root, eng = live
     from shared.search_engine import SearchEngine
     kept = SearchEngine._shared_browse_map

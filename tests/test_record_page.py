@@ -545,13 +545,13 @@ def test_each_volume_has_its_own_manifest(monkeypatch, catalogue, sidecars, pool
                 f"{volume['ie_id']}: {NLI_IIIF}/DOCID/PNX_MANUSCRIPTS{fx.SYS}-{volume['suffix']}/manifest") in links
 
 
-SYNTHETIC = '990000038099000000'   # a Phase-85 synthetic number: metadata only, no NLI record
+SYNTHETIC = '990000038099000000'   # a synthetic number: metadata only, no NLI record
 
 
 def test_a_synthetic_record_claims_nothing_from_nli(monkeypatch, catalogue, sidecars, pool):
     """libraries.csv holds 108 synthetic numbers (2026-11-28): NLI has no record, manifest or
     MARC for them, so the page neither credits NLI with their identification nor links NLI's
-    files, nor an NLI image (Codex on PR #166)."""
+    files, nor an NLI image."""
     from shared.synthetic_sys_id import is_synthetic_sys_id
     from web.transcription_page import page_image_href
     assert is_synthetic_sys_id(SYNTHETIC)

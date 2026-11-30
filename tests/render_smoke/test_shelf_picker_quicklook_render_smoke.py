@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The web shelf picker's quick look (owner, 2026-11-25), on test pages of its own and the fixture tree:
+"""The web shelf picker's quick look, on test pages of its own and the fixture tree:
 
 * the pane's button opens it on the pane's shelfmark, at the pane's page and turn; Q on a row (the
   ``stp-look`` event of ``_KEYS_JS``) on that row's;
@@ -230,7 +230,7 @@ def test_several_at_once_the_box_ticks_it(tmp_path, monkeypatch):
 
 
 def test_past_the_list_s_end_it_goes_on_in_the_shelf_s_order_and_closing_goes_there(tmp_path, monkeypatch):
-    # owner, 2026-11-25: past the current group to the next item in the next group
+    # Past the current group to the next item in the next group
     scripts = []
     svc = _setup(tmp_path, monkeypatch, scripts)
     seen = {}

@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 D-NEW-7: Four AST-based CI guards covering Phase 87/95/96/97 invariants.
+"""Four AST-based CI guards covering cloud-write, LOCAL and sys_id invariants.
 
 Guards:
   (a) Cloud-write gates remain at TOP of respective gated functions in
       search_serializer.py, corrections_client.py, lists_sync.py
   (b) Web LIBRARY_CODES allowlist in web/pages/*.py still guards LOCAL
   (c) is_local_sys_id recognizes 18-digit 97-prefixed sys_ids
-  (d) LOCAL RRF merge happens POST _deduplicate() (Phase 95 D-08 P0)
+  (d) LOCAL RRF merge happens POST _deduplicate()
 
 These are fail-fast CI guards — any regression breaks the build immediately.
 """
@@ -38,7 +38,7 @@ def _find_function(tree: ast.AST, fn_name: str) -> ast.FunctionDef | None:
 
 
 def test_cloud_write_gates_at_top():
-    """D-NEW-7 (a): cloud-write gates remain at TOP of respective gated functions.
+    """(a) cloud-write gates remain at TOP of respective gated functions.
 
     Targets (actual gated function names, read at edit time):
       - shared/search_serializer.py :: '_is_local_item' (contains is_local_sys_id)
@@ -54,12 +54,12 @@ def test_cloud_write_gates_at_top():
     is_local_item_fn = _find_function(tree, "_is_local_item")
     assert is_local_item_fn is not None, (
         "shared/search_serializer.py: no function named '_is_local_item' — "
-        "cloud-write gate helper missing (Phase 95 D-30 / Phase 97 D-NEW-7)"
+        "cloud-write gate helper missing"
     )
     full_body = ast.unparse(ast.Module(body=is_local_item_fn.body, type_ignores=[]))
     assert "is_local_sys_id" in full_body, (
         "shared/search_serializer.py::_is_local_item: is_local_sys_id not found "
-        "(Phase 95 D-30 / Phase 97 D-NEW-7 invariant)"
+        "(invariant)"
     )
 
     # Gate 2: corrections_client.py :: create_correction — is_local_sys_id in body[:5]
@@ -71,12 +71,12 @@ def test_cloud_write_gates_at_top():
     create_fn = _find_function(tree, "create_correction")
     assert create_fn is not None, (
         "corrections_client.py: no function named 'create_correction' — "
-        "Phase 95 D-30 gate location missing (Phase 97 D-NEW-7)"
+        "Gate location missing"
     )
     create_body = ast.unparse(ast.Module(body=create_fn.body, type_ignores=[]))
     assert "is_local_sys_id" in create_body, (
         "corrections_client.py::create_correction: is_local_sys_id gate not found "
-        "(Phase 95 D-30 / Phase 97 D-NEW-7 invariant)"
+        "(invariant)"
     )
 
     # Gate 3: lists_sync.py :: sync_item_to_cloud — is_local_sys_id in body[:5]
@@ -88,24 +88,24 @@ def test_cloud_write_gates_at_top():
     sync_item_fn = _find_function(tree, "sync_item_to_cloud")
     assert sync_item_fn is not None, (
         "lists_sync.py: no function named 'sync_item_to_cloud' "
-        "(Phase 95 D-30 / Phase 97 D-NEW-7)"
+        "(cloud-write gate)"
     )
     first5_sync_item = _first_n_statements_source(sync_item_fn, 5)
     assert "is_local_sys_id" in first5_sync_item, (
         "lists_sync.py::sync_item_to_cloud: is_local_sys_id gate not in first 5 "
-        f"statements (Phase 95 D-30 / Phase 97 D-NEW-7). First 5 stmts: {first5_sync_item!r}"
+        f"statements. First 5 stmts: {first5_sync_item!r}"
     )
 
     # Gate 4: lists_sync.py :: sync_list_to_cloud — is_local_sys_id present in body
     sync_list_fn = _find_function(tree, "sync_list_to_cloud")
     assert sync_list_fn is not None, (
         "lists_sync.py: no function named 'sync_list_to_cloud' "
-        "(Phase 95 D-30 / Phase 97 D-NEW-7)"
+        "(cloud-write gate)"
     )
     sync_list_body = ast.unparse(ast.Module(body=sync_list_fn.body, type_ignores=[]))
     assert "is_local_sys_id" in sync_list_body, (
         "lists_sync.py::sync_list_to_cloud: is_local_sys_id gate not found "
-        "(Phase 95 D-30 / Phase 97 D-NEW-7 invariant)"
+        "(invariant)"
     )
 
     # Gate 5: lists_sync.py :: _push_list_items -- the item half of every upload
@@ -125,11 +125,11 @@ def test_cloud_write_gates_at_top():
 # ---------------------------------------------------------------------------
 
 def test_web_library_codes_empty_allowlist():
-    """D-NEW-7 (b): web/pages/*.py functions that iterate LIBRARY_CODES
+    """(b) web/pages/*.py functions that iterate LIBRARY_CODES
     must guard against the 'LOCAL' library code.
 
     Delegates to the same logic as tests/test_web_library_options_no_local.py
-    (Phase 95 D-46) — this test is a fail-fast re-assertion for Phase 97.
+    this test is a fail-fast re-assertion.
     """
     def _function_contains_library_codes_iteration(func_node) -> bool:
         for node in ast.walk(func_node):
@@ -165,7 +165,7 @@ def test_web_library_codes_empty_allowlist():
                 offenders.append((str(py_file.relative_to(REPO_ROOT)), node.name, node.lineno))
 
     assert not offenders, (
-        "Phase 97 D-NEW-7 (b): web/pages/*.py functions iterate LIBRARY_CODES "
+        "(b): web/pages/*.py functions iterate LIBRARY_CODES "
         "without a 'LOCAL' guard:\n"
         + "\n".join(f"  {f}:{ln} in {n}()" for f, n, ln in offenders)
     )
@@ -176,39 +176,39 @@ def test_web_library_codes_empty_allowlist():
 # ---------------------------------------------------------------------------
 
 def test_is_local_sys_id():
-    """D-NEW-7 (c): is_local_sys_id correctly recognizes (and rejects) sys_ids."""
+    """(c): is_local_sys_id correctly recognizes (and rejects) sys_ids."""
     from shared.local_sys_id import is_local_sys_id
 
-    # Phase 95 D-19: LOCAL sys_ids are 18-digit numbers derived via
+    # LOCAL sys_ids are 18-digit numbers derived via
     # generate_local_sys_id() which computes % 10**17 on a hash, then
     # prepends '97' ... actually checks 18 digit + starts with 97 pattern
     # Let's test the documented behavior: 18-digit 97-prefixed is True
     local_id = "97" + "0" * 16  # 18 digits total, starting with 97
     assert is_local_sys_id(local_id) is True, (
-        f"Phase 97 D-NEW-7 (c): is_local_sys_id('{local_id}') should be True "
+        f"(c): is_local_sys_id('{local_id}') should be True "
         "(18-digit 97-prefixed sys_id)"
     )
 
     # Non-97-prefixed 18-digit: should be False
     non_local_id = "12" + "0" * 16
     assert is_local_sys_id(non_local_id) is False, (
-        f"Phase 97 D-NEW-7 (c): is_local_sys_id('{non_local_id}') should be False "
+        f"(c): is_local_sys_id('{non_local_id}') should be False "
         "(not 97-prefixed)"
     )
 
     # Too short: False
     assert is_local_sys_id("123") is False, (
-        "Phase 97 D-NEW-7 (c): is_local_sys_id('123') should be False (too short)"
+        "(c): is_local_sys_id('123') should be False (too short)"
     )
 
     # Empty string: False
     assert is_local_sys_id("") is False, (
-        "Phase 97 D-NEW-7 (c): is_local_sys_id('') should be False (empty)"
+        "(c): is_local_sys_id('') should be False (empty)"
     )
 
 
 # ---------------------------------------------------------------------------
-# (d) LOCAL RRF merge POST _deduplicate() — Phase 95 D-08 P0 invariant
+# (d) LOCAL RRF merge POST _deduplicate()
 # ---------------------------------------------------------------------------
 
 def _make_engine():
@@ -224,8 +224,8 @@ def _make_engine():
 
 
 def test_local_post_dedup_merge():
-    """D-NEW-7 (d): AST assertion that LOCAL RRF merge call appears AFTER
-    _deduplicate(results) in at least one enclosing function (Phase 95 D-08 P0).
+    """(d) AST assertion that LOCAL RRF merge call appears AFTER
+    _deduplicate(results) in at least one enclosing function.
 
     This is a fail-fast smoke re-assertion of the invariant already pinned by
     tests/test_local_post_dedup_merge.py — duplication is intentional for CI
@@ -256,7 +256,7 @@ def test_local_post_dedup_merge():
                         break
 
     assert dedup_fns, (
-        "Phase 97 D-NEW-7 (d): No function calling self._deduplicate() found in shared/search_engine.py"
+        "(d): No function calling self._deduplicate() found in shared/search_engine.py"
     )
 
     any_found = False
@@ -279,7 +279,7 @@ def test_local_post_dedup_merge():
             break
 
     assert any_found, (
-        "Phase 97 D-NEW-7 (d) + Phase 95 D-08 P0 invariant VIOLATED: "
+        "(d) invariant VIOLATED: "
         "LOCAL merge hook not found AFTER _deduplicate(results) call site in "
         "any function in shared/search_engine.py. "
         "Expected _rrf_merge or _query_local_index after dedup in execute_search."

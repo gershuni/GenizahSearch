@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""CompositionSearcher-shaped wrapper over shared.passage_search (Phase 145).
+"""CompositionSearcher-shaped wrapper over shared.passage_search.
 
-Contract: docs/specs/passage-matching-algorithm.md sections 6-8; the plan's
-"Relationship to the incumbent" (a passage-matching parallels search web
-surface). This is the ONLY place a passage-matching result becomes a row
+Contract: docs/specs/passage-matching-algorithm.md sections 6-8 (a
+passage-matching parallels search web surface). This is the ONLY place a
+passage-matching result becomes a row
 shaped like `shared/parallels_service.py::CompositionSearcher` expects --
 `{uid, raw_header, src_lbl, source_ctx, text, score, final_score,
 chunk_count, chunk_hits, highlight_pattern, source_highlight_pattern}` --
@@ -25,8 +25,8 @@ site:
   with no token boundaries.
 
   NOT COMPARABLE TO THE INCUMBENT'S SCORE, and an earlier version of this
-  docstring wrongly said it was "directly comparable" (adversarial review
-  round 2). The two numbers are measured on OPPOSITE SIDES of the match:
+  docstring wrongly said it was "directly comparable". The two numbers are
+  measured on OPPOSITE SIDES of the match:
   passage sums QUERY-stream spans (`sum(q1 - q0)`,
   shared/passage_search.py::search), while the incumbent sums merged spans
   in the CANDIDATE's raw `content` (shared/search_engine.py, `base_score`).
@@ -66,7 +66,7 @@ site:
   no-op (already <= cap groups) rather than a second, different selection,
   and makes the page's direct call path bounded for the first time (it
   applied no cap before).
-* Codex review finding #16(a): `filtered_results` is now group-capped TOO,
+* `filtered_results` is group-capped TOO,
   by the SAME function and the SAME cap, not left unbounded. The incumbent
   (shared/parallels_service.py's documented v7.10 decision) leaves ITS
   filtered bucket uncapped on the stated assumption that it is "typically
@@ -79,7 +79,7 @@ site:
   exactly the unbounded-cost risk the render cap exists to prevent for
   `main`. So filtered rows go through the identical
   `_cap_main_results_by_group` call, capped and rendered the same way.
-* Codex review finding #16(b): a FAILED text lookup no longer produces a
+* A FAILED text lookup no longer produces a
   silently blank row. Previously a row that survived the cap but whose
   `get_full_text_by_header` call returned nothing (or raised) still made it
   into the output with `text=''`/`source_ctx=''`/`chunk_hits=[]` --
@@ -145,8 +145,7 @@ site:
   say "default 3,000 ... comfortably inside SEARCH_API_PASSAGE_TIMEOUT
   (30s)", which was true when written and stopped being true when the
   search-depth axis raised `verify_cap` to 50,000 for `deep` and `deepest`
-  -- a 16x larger bound argued as safe on the smaller one (Codex review,
-  PR #328).
+  -- a 16x larger bound argued as safe on the smaller one.
 
   Measured on the real index (759,224 records) with a real 7,562-char query
   at `max-40+short`. `hits` and `search` are observed; `render` is the hit
@@ -167,7 +166,7 @@ site:
   search) / 1.3 ms -- about 4.6x anything measured.
 
   Three corrections to an earlier version of this note, all of which made
-  the margin look different than it is (Codex review, PR #328):
+  the margin look different than it is:
 
   * It said ~8,000 rows. That was (30 - 18.6) / 1.3 ms, the rows that fit
     ON TOP of the 2,431 already rendered, written as though it were the
@@ -176,7 +175,7 @@ site:
     render", and then that the pre-existing "worst-case full cap on BOTH
     buckets" was 2x too pessimistic. Both statements are wrong, because
     the answer depends on `render_cap` and neither said which regime it
-    meant (Codex, again, on the test written to pin the first correction):
+    meant:
 
       - `render_cap == 0` -- the PAGE path, and the one this threshold is
         about. No cap, so each hit lands in `filtered_candidate_rows` OR
@@ -199,7 +198,7 @@ site:
     Treat it as an upper bound, not an estimate.
 
   A render sub-cap was considered and NOT added: it would partially undo
-  the owner's 2026-08-23 ruling that `render_cap=0` exists so found
+  the rule that `render_cap=0` exists so found
   manuscripts stop being hidden (198 shown of 497 found on Birkat Hamazon),
   and the measurement does not justify that price. Anyone widening
   `verify_cap` further should redo the table above rather than trust this
@@ -229,7 +228,7 @@ site:
   disabling `passage` for non-Genizah scope is the CALLER's job (API
   validation / the page's method selector), not this searcher's -- see
   web/search_api.py.
-* `checkpoint` (keyword-only, 2026-10-07) is how a search is STOPPED, and it
+* `checkpoint` (keyword-only) is how a search is STOPPED, and it
   is deliberately not `progress_callback`: the desktop passes its composition
   thread's callback, which drives a chunk progress bar and a Stop/Pause the
   desktop refuses during a letter-level scan (genizah_app.py,
@@ -242,7 +241,7 @@ site:
   engine. A witness's candidate gathering and the rendering of found rows
   have no checkpoint (both are bounded: the posting budget, verify_cap); the
   web side's kill TIME_LIMIT_GRACE_SECONDS after the limit is the fallback.
-* `page_windows` (owner, 2026-10-14): added to `search_composition_logic`'s
+* `page_windows`: added to `search_composition_logic`'s
   rows ONLY -- the record's own matched-core windows there
   (`PassageHit.windows`, UNMERGED; see its docstring), carried through
   straight from the hit. For the must_not "own text" rule
@@ -297,7 +296,7 @@ HIGHLIGHT_CONTEXT_PAD = 60
 # own first-attempt regex so `uid` is byte-identical to what the Tantivy
 # `unique_id` field would hold for the SAME page).
 _UID_RE = re.compile(r'(IE\d+_P\d+_FL\d+)')
-# NARROWED to the CORPUS namespace (2026-08-25). The passage index is built
+# NARROWED to the CORPUS namespace. The passage index is built
 # from the Genizah corpus and is web-only; a LOCAL ("My Library", 97-prefix)
 # record can never appear in it. Do not re-widen -- see
 # shared/sys_id_patterns.py for the measurement and the mis-match hazard.
@@ -314,7 +313,7 @@ _WITNESS_REF_RE = re.compile(r'^[A-Za-z0-9_]+$')
 
 # Caps for a condition search. The search runs over a mask (the pages the
 # condition applies to), so verification is the whole cost. Measured
-# 2026-10-14 on the installed index, condition texts of 5,000-10,000 letters
+# on the installed index, condition texts of 5,000-10,000 letters
 # over 5,000 manuscripts: the deepest depth profile's 50,000 verifications cut
 # every one ("not fully checked"); these caps completed all of them, verifying
 # 100,063-186,307 candidates in 2.5-7.2 s. Stop works inside verification.
@@ -460,7 +459,7 @@ def _shared_image_sets(rows, sys_id_re=None) -> frozenset:
     The duplicate-photography pass uses this to decide WHICH copy of a page
     to keep. Three RNL microfilm reels are attached to every box record on
     them (66, 52 and 47 records, each carrying the whole reel: 5.8% of the
-    index, measured 2026-10-17), so a reel page is one photograph listed
+    index), so a reel page is one photograph listed
     under dozens of shelfmarks, and the copy kept by score order is usually
     the wrong box -- while that box's OWN photograph, the one row whose
     shelfmark is certain, was the copy demoted.
@@ -574,7 +573,7 @@ def _highlight_span(orig_text: str, offsets, start: int, end: int,
 
 
 class PageTextFetcher(Protocol):
-    """Structural type for the injected text source (SEED-016 #3 style).
+    """Structural type for the injected text source.
 
     Satisfied by the process-singleton SearchEngine
     (`shared/search_engine.py::SearchEngine.get_full_text_by_header`, added
@@ -604,8 +603,8 @@ class PassageSearcher:
     index: PassageIndex
     text_fetcher: PageTextFetcher
     policy: Optional[PassagePolicy] = None
-    # <= 0 means UNCAPPED (owner ruling 2026-08-23, the Birkat Hamazon
-    # session): return every group, fully rendered. The page passes 0 -- its
+    # <= 0 means UNCAPPED (found on Birkat Hamazon):
+    # return every group, fully rendered. The page passes 0 -- its
     # display layer already batches 50 groups per "Load more" click, and the
     # export layer caps at 5,000 rows, so the 200-group cap here was hiding
     # 299 of 497 found manuscripts from BOTH surfaces for no benefit. The
@@ -625,9 +624,9 @@ class PassageSearcher:
     # The My Library index turns it off -- two near-identical pages of a
     # user's own files are two pages they own, and labelling one a "duplicate
     # photograph" hid the very page a query was copied from (measured on the
-    # owner's library, 2026-10-16: 22 rows demoted in one search). The
+    # one library: 22 rows demoted in one search). The
     # build-time photography filters are off for My Library for the same
-    # reason (owner ruling, 2026-10-16).
+    # reason.
     demote_duplicate_photography: bool = True
 
     def __post_init__(self) -> None:
@@ -883,8 +882,8 @@ class PassageSearcher:
             else:
                 dropped += 1
 
-        # Post-verify Stage-0: duplicate-photography suppression (PR #324
-        # round 3 -- the algorithm spec section 9 marks this MANDATORY, and
+        # Post-verify Stage-0: duplicate-photography suppression (the
+        # algorithm spec section 9 marks this MANDATORY, and
         # until this pass the helper existed only at its definition). The
         # false-positive class it removes is the one that looks most like a
         # discovery: the same physical page photographed under two catalogue
@@ -935,7 +934,7 @@ class PassageSearcher:
         result = {
             'main': main_results,
             'filtered': filtered_results,
-            # PR #324 round 5: this flag used to be computed and DISCARDED.
+            # This flag used to be computed and DISCARDED.
             # The API path then re-applied the same cap downstream to an
             # already-capped list, concluded nothing was truncated, and
             # omitted truncated_to_200 -- queries with over render_cap
@@ -945,8 +944,8 @@ class PassageSearcher:
             'duplicate_photography_demoted': dup_demoted,
             # The budget/truncation report. QueryReport's own contract says
             # it "ships in the result envelope -- a truncated search that
-            # does not say so is a correctness defect"; until PR #324 round 3
-            # this method bound it to `_report` and threw it away, so a
+            # does not say so is a correctness defect"; this method used to
+            # bind it to `_report` and throw it away, so a
             # capped search looked complete to users AND to the evaluation
             # instruments.
             'query_report': _synthesize_query_report([r.report for r in runs]),
@@ -1097,8 +1096,7 @@ class PassageSearcher:
     def search_condition(self, text: str, pages=(), sys_ids=(),
                          should_stop=None,
                          render_limit: int = 0) -> 'ConditionSearch':
-        """One version of a condition, searched EXHAUSTIVELY over its pages
-        (docs/plans/COMPOSITION_CONDITIONS_PLAN.md section 3).
+        """One version of a condition, searched EXHAUSTIVELY over its pages.
 
         `pages` are (sys_id, IE, P) keys and `sys_ids` whole manuscripts. The
         record mask is built HERE, from the page map of the index this
@@ -1193,7 +1191,7 @@ class PassageSearcher:
         generalise to the chunk engine.
         """
         text = text or ''
-        # PR #324 round 5: the restriction goes INTO the engine so the
+        # The restriction goes INTO the engine so the
         # candidate/verify caps are spent only on records the caller can
         # receive. Filtering hits afterwards (the old shape, kept below as
         # belt-and-braces) let out-of-set candidates consume the caps and

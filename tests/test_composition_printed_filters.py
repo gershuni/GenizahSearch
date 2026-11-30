@@ -14,7 +14,7 @@ from genizah_app import GenizahGUI
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 
 _APP = QApplication.instance() or QApplication([])
@@ -156,7 +156,7 @@ def test_composition_library_filter_uses_displayed_library_column():
 
 def test_composition_title_filter_is_inherited_by_matching_page_context():
     """Manuscript-level (title) keeps the manuscript; page-level (context) keeps only
-    the matching page -- the owner's split-by-filter-type contract."""
+    the matching page -- the split-by-filter-type contract."""
     harness = _CompositionFilterHarness()
     manuscript, (first_page, matching_page) = harness.add_manuscript(
         "manuscript", title="Matching composition",
@@ -190,9 +190,9 @@ class _FilterWorker:
     def __init__(self, filters, parent, universe=None):
         self.filters = filters
         self.parent = parent
-        self.universe = universe   # the corpus list, for Hide filters (D17)
+        self.universe = universe   # the corpus list, for Hide filters
         self.finished = _Signal()
-        self.failed = _Signal()   # #17: the dialog also handles a lookup that could not run
+        self.failed = _Signal()   # The dialog also handles a lookup that could not run
         self.started = False
         self.__class__.instances.append(self)
 

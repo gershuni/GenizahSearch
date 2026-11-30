@@ -1,4 +1,4 @@
-"""Static AST scanner -- Phase 90 D-15 permanent CI guard.
+"""Static AST scanner -- permanent CI guard.
 
 Bans:
   Class A: any Call whose terminal attribute is `set_session` or
@@ -11,17 +11,16 @@ Bans:
     (set_session, sign_in_with_password, sign_in_with_oauth,
     sign_in_with_otp, sign_up, exchange_code_for_session, refresh_session,
     update_user, sign_out). No allowlist -- singleton resurrection is
-    always wrong (Codex F3).
+    always wrong.
 
-Mirrors Phase 88's test_no_deleted_state_references.py (Attribute scanner)
-and Phase 89's test_no_deleted_lists_state_references.py (Attribute +
+Mirrors test_no_deleted_state_references.py (Attribute scanner)
+and test_no_deleted_lists_state_references.py (Attribute +
 FunctionDef + Call scanner), widening the disallowed-node surface to
 arbitrary Call invocations.
 
 See:
-  - phase 90 decision D-15
   - supabase_auth/_sync/gotrue_client.py:713 (set_session is networked)
-  - supabase/_sync/client.py:338-346 (singleton event-listener leak -- Codex F3)
+  - supabase/_sync/client.py:338-346 (singleton event-listener leak)
 """
 
 import ast
@@ -141,7 +140,7 @@ def _class_b_violations(tree, file_relpath):
                 'pattern': 'get_client().auth.<method>(...)',
             })
 
-    # Pass 2 (Codex review round 1 M4): intra-function alias tracking.
+    # Pass 2: intra-function alias tracking.
     for funcdef in ast.walk(tree):
         if not isinstance(funcdef, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
@@ -240,7 +239,7 @@ SEED_TRAP_SNIPPETS = [
     ('class_b_oauth',          "get_client().auth.exchange_code_for_session({})"),
     ('class_b_refresh',        "get_client().auth.refresh_session(r)"),
     ('class_b_update_user',    "get_client().auth.update_user({})"),
-    # Class B traps -- aliased pattern (Codex review round 1 M4)
+    # Class B traps -- aliased pattern
     # Each must be inside a FunctionDef for intra-function alias
     # tracking to fire; bare module-level assignments are NOT tracked.
     ('class_b_aliased_sign_out',

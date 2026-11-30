@@ -392,7 +392,7 @@ def test_initialize_engine_schedules_the_freeze_only_on_success(monkeypatch, ini
     if expect:
         state, extra_tasks = calls[0]
         assert state is web_main.state
-        # The FJMS/criteria prewarm and the Shelfmark search index prewarm (2026-11-03).
+        # The FJMS/criteria prewarm and the Shelfmark search index prewarm.
         assert {t.get_name() for t in extra_tasks} == {'fjms-prewarm', 'shelfmark-search-prewarm'}
         assert all(isinstance(t, asyncio.Task) for t in extra_tasks)
 
@@ -428,7 +428,7 @@ def test_objgraph_reports_the_freeze_count_and_unfreezes_and_refreezes(monkeypat
 
         # Compare the endpoint's own snapshot only: a frozen object can still be
         # freed by its refcount afterwards (the endpoint's locals, a rebound
-        # variable here), so the live count may already be lower (Codex on #430).
+        # variable here), so the live count may already be lower.
         refrozen = call(action='refreeze')
         assert refrozen['action'] == 'refreeze'
         assert refrozen['objects_moved'] == refrozen['gc_freeze_count'] > 0

@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tests for `scripts/probe_exclusive_depth.py` (Codex: "no reproducible
-depth-probe implementation is named or frozen").
+"""Tests for `scripts/probe_exclusive_depth.py`
 
 This script is deliberately SLOW when run for real (per-chunk-query cost is
 ~13s in the prereg's own estimate), so these tests never touch a real index

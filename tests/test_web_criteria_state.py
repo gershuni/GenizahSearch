@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""The web pages' catalogue-criteria state (PR 1b of
-docs/plans/CATALOGUE_CRITERIA_PLAN.md): web/components/filter_panel.py and
+"""The web pages' catalogue-criteria state:
+web/components/filter_panel.py and
 web/pages/search_state.py.
 
 * saved state: criteria restored, old dates read in as the period (D18), old
@@ -132,7 +132,7 @@ def test_rows_stay_when_no_measurement_filter_was_saved(storage):
 
 
 def test_a_retired_search_runs_again_from_its_address():
-    # Codex round 1: with the run kept, a stamped Back restored "no rows".
+    # With the run kept, a stamped Back restored "no rows".
     from web.search_bootstrap import resolve_search_bootstrap
     boot = resolve_search_bootstrap(
         initial_query='שבת', initial_tag=None, initial_mode=None, initial_domain=None,
@@ -142,7 +142,7 @@ def test_a_retired_search_runs_again_from_its_address():
 
 
 def test_an_empty_saved_criteria_is_an_answer_not_a_missing_one(svc, storage):
-    # Codex round 1: Clear All, then old dates came back as the period.
+    # Clear All, then old dates came back as the period.
     storage.update({'parallels_filter_criteria': {}, 'parallels_filter_date_from': 1000})
     st = _state()
     fp.load_filter_state(st, 'parallels')
@@ -174,7 +174,7 @@ def test_a_browse_list_hands_its_criteria_on_unchanged(svc, storage, prefix):
 
 
 def test_a_handoff_without_criteria_clears_saved_ones(svc, storage):
-    # Codex round 1: a domain-only list must not search under an earlier Square.
+    # A domain-only list must not search under an earlier Square.
     storage.update({'search_filter_criteria': {'style': {'values': ['Square']}},
                     'incoming_filters': {'domain': 'Bible'}})
     st = _state()
@@ -258,7 +258,7 @@ def test_the_history_summary_names_the_criteria(svc):
 
 
 def test_the_history_summary_reads_labels_from_the_cache_only(svc):
-    """GitHub Codex on PR 1b: drawn on the event loop, never a query."""
+    """Drawn on the event loop, never a query."""
     entry = {'criteria': {'style': {'values': ['Square'], 'mode': 'only'}}}
     assert 'Square' in fp.build_filter_summary(entry, lambda t: t, lambda: 'he', 200)
     svc.criterion_value_labels('style')
@@ -357,7 +357,7 @@ def test_post_search_matches_are_kept_per_criteria(svc, monkeypatch):
 
 
 def test_a_render_never_asks_the_sidecar(svc, monkeypatch):
-    # Codex round 1: render paths run on the event loop -- cache only.
+    # Render paths run on the event loop -- cache only.
     st = _state(post_filter_criteria={'width': {'min': 10, 'max': 12}})
     assert ss.post_criteria_matches(st, _rows([A, B]), fetch=False) is None
     ss.post_criteria_matches(st, _rows([A, B]))
@@ -417,7 +417,7 @@ def test_the_search_itself_is_restricted_by_the_criteria(page):
         for old in ('date_from', 'script_styles', 'width_min', 'measurement_material'):
             assert old not in kws, (page, old)
     # ...read from the page's criteria once, when the search is pressed; its
-    # history entry and export record that same snapshot (Codex round 1).
+    # history entry and export record that same snapshot.
     src = (ROOT / page).read_text(encoding='utf-8')
     assert re.search(r"_dispatch_criteria = copy\.deepcopy\(\w+\.filter_criteria or \{\}\)", src)
     assert src.count("'criteria': copy.deepcopy(_dispatch_criteria)") >= 2, page
@@ -464,7 +464,7 @@ def test_the_search_page_renders_post_filters_from_the_cache_only():
     assert '_refill_post_matches(results)' in body
 
 
-# ── Codex round 2 ───────────────────────────────────────────────────────
+# ── Further cases ───────────────────────────────────────────────────────
 
 def test_a_saved_run_with_old_measurement_filters_retires_too(storage):
     """A search with width >= 10, then Clear All without a new search: the
@@ -481,7 +481,7 @@ def test_a_saved_run_with_old_measurement_filters_retires_too(storage):
 
 @pytest.mark.parametrize('page', ['web/pages/search.py', 'web/pages/parallels.py'])
 def test_whether_a_search_had_filters_is_decided_when_it_is_pressed(page):
-    """Codex round 2: the only criterion removed while the search ran left its
+    """The only criterion removed while the search ran left its
     history entry (and parallels' export) with no filters at all."""
     src = (ROOT / page).read_text(encoding='utf-8')
     assert '_dispatch_had_filters = _has_active_filters()' in src

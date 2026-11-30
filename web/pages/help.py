@@ -34,39 +34,35 @@ def _md(content: str = '', *, extras=None, **kwargs):
 
     Markdown needs a blank line before a list; without one, "**Features:**" and the "- " lines
     under it ran together into one paragraph, in some fifteen sections of this page in both
-    languages (found 2026-11-05). markdown2's `cuddled-lists` reads them as lists."""
+    languages. markdown2's `cuddled-lists` reads them as lists."""
     extras = list(ui.markdown.default_extras if extras is None else extras)
     return ui.markdown(content, extras=extras + ['cuddled-lists'], **kwargs)
 
 # ---------------------------------------------------------------------------
-# ⟨RETIRED AND RESTORED 2026-08-13⟩ A merge removed both language call sites of
-# `_render_confidence_section` and its TOC entry; the owner restored them the
-# same day, because REL-01 gates the public launch on this report being
-# published and CERT-02 names it as where each tier's unit and status are
-# recorded -- so retiring it was never a free choice. It now renders BELOW the
+# The confidence section has both language call sites and a TOC entry: the
+# public launch depends on this report being published, and it is where each
+# tier's unit and status are recorded. It renders BELOW the
 # practical computed-identifications card, on the same `discovery_available()`
-# gate, and was SHORTENED in the same pass (owner: short and easy to
-# follow): the estimand prose is stated once for the section instead of
+# gate, and is kept short and easy to
+# follow: the estimand prose is stated once for the section instead of
 # once per tier, an ungraded tier stops after its count and status rather than
 # printing four more placeholder lines, and the two-bucket rule and limitations
 # paragraph moved out entirely because the practical card already carries them.
 #
-# BAND-05 "Confidence Bands & Methods" methods section (Phase 135, plan 135-02,
-# D-10; rewritten QUALITATIVELY in Phase 136, plan 136-02, D-06a). A flag-gated,
+# "Confidence Bands & Methods" methods section, rendered QUALITATIVELY. A flag-gated,
 # bilingual SECTION inside this Help page (never a new route), with per-band
 # anchors for tooltip deep-links. Band labels are rendered THROUGH
 # shared.discovery_band_labels (never re-worded here); only the section's own
 # field labels + placeholders are local UI copy. The body card + its TOC entry
-# are each independently gated on discovery_available() (Codex #11). noindex
-# until REL-01 is driven separately in web/main.py.
+# are each independently gated on discovery_available(). noindex
+# until the public launch is driven separately in web/main.py.
 #
-# D-06a / docs/specs/discovery-band-labels-v1.md Amendment 2026-08-02 Note 3:
 # NO precision percentage, confidence interval, weighted estimate or strata
-# table is reachable from this section, or from any Phase-136 surface,
+# table is reachable from this section, or from any discovery surface,
 # tooltip included. The band-labels module's per-band precision-copy
 # formatter is DELIBERATELY NOT imported here -- it has no surface caller
-# after this plan and is retained ONLY for offline/report use (e.g. the
-# CERT-01 measurement record). Each band's status is instead rendered
+# and is retained ONLY for offline/report use (e.g. the
+# certification measurement record). Each band's status is instead rendered
 # qualitatively via `band_measurement_status()`. See
 # tests/render_smoke/discovery_honesty_gate.py for the shared no-numbers
 # gate every later discovery surface suite imports.
@@ -77,12 +73,12 @@ def _md(content: str = '', *, extras=None, **kwargs):
 # appears elsewhere in the Help page (the Joins-Lab "confirmed join" copy).
 _CONFIDENCE_SECTION_CLASS = 'discovery-methods-section'
 
-# The limitations PARAGRAPH's own marker class (Phase 136, plan 136-17).
+# The limitations PARAGRAPH's own marker class.
 # A MARKUP HOOK ONLY: the wording of _LIMITATIONS_TEXT and its heading are
 # untouched.
 #
-# ⟨AMENDED 2026-08-13⟩ The paragraph no longer sits in the BAND-05 methods card
-# (retired, below): it renders inside the practical computed-identifications
+# The paragraph does not sit in the methods card
+# (below): it renders inside the practical computed-identifications
 # card, under `_COMPUTED_ID_SECTION_CLASS`. The BINDING is unchanged, because it
 # was always to THIS paragraph class and never to whatever card encloses it --
 # which is exactly why the move cost nothing. Read "the enclosing card" below as
@@ -90,8 +86,8 @@ _CONFIDENCE_SECTION_CLASS = 'discovery-methods-section'
 #
 # What it is for: the shared honesty gate's accuracy/rate detector fires on
 # qualitative error-rate language ("a small minority ... a low single-digit
-# share ... is misattributed"), and that wording is the D-06a rewrite the owner
-# approved and plan 136-02 shipped. The exception is therefore bound to ONE
+# share ... is misattributed"), and that wording is the approved qualitative
+# rewrite. The exception is therefore bound to ONE
 # registered ELEMENT rather than carved out of the lexicon -- so the same words
 # on a findings row, on an error path, inside an envelope, or in a NEIGHBOURING
 # subsection of this same card remain a violation.
@@ -103,18 +99,18 @@ _CONFIDENCE_SECTION_CLASS = 'discovery-methods-section'
 # exactly this string and is pinned to it by a lazy-import equality assertion.
 _LIMITATIONS_PARAGRAPH_CLASS = 'discovery-methods-limitations'
 
-# The practical computed-identifications card's scope class (2026-08-13).
+# The practical computed-identifications card's scope class.
 #
 # The honesty gate scans a CSS CLASS, not a NiceGUI `.mark()` marker, and
-# retiring the BAND-05 card took the only scope class on this page off the page
-# with it -- so `assert_discovery_honesty(scope_selector=...)` had nothing to
-# bind to and NO gate could run over the real /help render at all. That is the
-# state the restored honesty tests found; this class is what they scope to.
+# the methods card is not the scope class on this page -- so
+# `assert_discovery_honesty(scope_selector=...)` needs something to
+# bind to for a gate to run over the real /help render. This class is what the
+# honesty tests scope to.
 #
 # NOT registered in D06A_QUALITATIVE_SCOPES, and it must never be: the card
 # encloses the limitations paragraph, so registering the CARD would exempt every
 # neighbouring subsection inside it -- the precise leak the paragraph-level
-# binding exists to prevent (round 10; see control 12b).
+# binding exists to prevent.
 _COMPUTED_ID_SECTION_CLASS = 'discovery-computed-id-section'
 
 _CONFIDENCE_TOC_TITLE = {
@@ -122,8 +118,8 @@ _CONFIDENCE_TOC_TITLE = {
     'he': 'דרגות ודאות ושיטות',
 }
 
-# ⟨SHORTENED 2026-08-13, owner: short and easy to follow⟩ Three
-# sentences instead of five, and the dangling cross-reference is gone: this
+# Short and easy to follow: three
+# sentences, and no dangling cross-reference: this
 # section no longer carries the "Known limitations" subsection (it moved to the
 # practical card), so pointing at it "below" would have sent the reader nowhere.
 _CONFIDENCE_INTRO = {
@@ -142,8 +138,8 @@ _CONFIDENCE_INTRO = {
 }
 
 _CONFIDENCE_FIELD_LABELS = {
-    # ⟨SHORTENED 2026-08-13⟩ was "Population (shipped claims in this band)" --
-    # the parenthetical restated the field for an audience that already knows
+    # Not "Population (shipped claims in this band)": a
+    # parenthetical would restate the field for an audience that already knows
     # what a population is, and puzzled the one that does not.
     'population': {
         'en': 'Identifications in this tier',
@@ -164,14 +160,14 @@ _CONFIDENCE_PLACEHOLDERS = {
     'count_unavailable': {'en': 'count unavailable', 'he': 'מספר לא זמין'},
 }
 
-# D-05: the estimand unit; CI clustered by physical MS.
+# The estimand unit; CI clustered by physical MS.
 _CONFIDENCE_UNIT_PROSE = {
     'en': 'per (page, work) claim; confidence interval clustered by physical manuscript',
     'he': 'לכל טענת (עמוד, חיבור); רווח סמך מקובץ לפי כתב-יד פיזי',
 }
 
-# D-06a / Amendment 2026-08-02 Note 3: the qualitative replacement for the
-# STRUCK weighted-estimate + confidence-interval line. Keyed by the
+# The qualitative replacement for a
+# weighted-estimate + confidence-interval line. Keyed by the
 # band_measurement_status() return value (shared/discovery_band_labels.py) so
 # a status change needs no code edit here — only a sidecar data change, same
 # discipline as the label table it replaces. Any status this table does not
@@ -206,18 +202,15 @@ def _measurement_status_copy(status, lk):
 
 
 # ---------------------------------------------------------------------------
-# Phase 136, plan 136-02 (Task 2): the two-bucket rule, its known limitations,
+# The two-bucket rule, its known limitations,
 # and the novelty check — each rendered qualitatively, in words, exactly ONCE
-# per language at section scope (not per band). Source of the wording:
-# .claude/skills/sketch-findings-genizahsearch/references/main-pool-rule.md
-# ("The rule" + "Known limitations, stated plainly" + "Wording and internal
-# state") and 136-CONTEXT.md D-23/D-23b.
+# per language at section scope (not per band).
 # ---------------------------------------------------------------------------
 
 _BUCKET_RULE_HEADING = {'en': 'The two-bucket rule', 'he': 'כלל שתי הקבוצות'}
 
 # MAIN_POOL_SENTENCE is the SINGLE source of the bucket-rule wording on this
-# page. Plan 136-07 asserts that shared.discovery_main_pool.main_pool_sentence()
+# page. A test asserts that shared.discovery_main_pool.main_pool_sentence()
 # returns this text byte-identical, so the rule can never be described two
 # different ways on two surfaces.
 MAIN_POOL_SENTENCE = {
@@ -249,18 +242,16 @@ _SECOND_BUCKET_MEANING = {
 
 _LIMITATIONS_HEADING = {'en': 'Known limitations, stated plainly', 'he': 'מגבלות ידועות, כפי שהן'}
 
-#: ⟨REVISED 2026-08-13, owner-approved⟩ The two SUBSTANTIVE disclosures were
-#: restored after a revision dropped them: the qualitative misattribution rate
+#: The two SUBSTANTIVE disclosures are kept:
+#: the qualitative misattribution rate
 #: (the containment residue -- the only place a reader is told how often the
 #: main pool is wrong for this reason) and the two-sides-of-one-leaf caveat (the
 #: honesty note attached to the multi-folio limb of the main-pool rule itself).
-#: Restored SHORTER and in the plainer register of the revision that dropped
-#: them -- its opening list and its actionable closing sentence are kept
-#: verbatim. The composition-date caveat was NOT restored: it is a statement
-#: about method rather than something a reader must act on, and the owner asked
-#: for shorter.
+#: Both are short and in a plain register -- the opening list and the actionable
+#: closing sentence are verbatim. There is no composition-date caveat: it is a statement
+#: about method rather than something a reader must act on.
 #:
-#: The qualitative rate wording is what makes D-06a's ONE named exception
+#: The qualitative rate wording is what makes the ONE named exception
 #: load-bearing rather than vacuous: "minority" / "single-digit" are the
 #: quantity words and "share" / "misattributed" the rate words the shared
 #: gate's accuracy detector fires on (`_QUANTITY_WORDS_*` / `_RATE_WORDS_*` in
@@ -269,7 +260,7 @@ _LIMITATIONS_HEADING = {'en': 'Known limitations, stated plainly', 'he': 'מגב
 #: `חד-ספרתי` with a PLAIN HYPHEN, never a maqaf -- the detector matches the
 #: literal, so a typographic "improvement" there silently unbinds the control.
 #: `LIMITATIONS_TEXT_SHA256`, in a render-smoke test kept in the private
-#: repository, pins this wording and was re-pinned in the same commit as this revision.
+#: repository, pins this wording.
 _LIMITATIONS_TEXT = {
     'en': (
         'Automatic matching can be misled by quotations, formulas, shared wording, short '
@@ -324,8 +315,8 @@ _NOVELTY_CHECK_TEXT = {
 }
 
 
-#: ⟨DELETED 2026-08-13⟩ `_render_bucket_rule_subsection` and
-#: `_render_known_limitations_subsection` are gone. Both rendered copy the
+#: There is no `_render_bucket_rule_subsection` or
+#: `_render_known_limitations_subsection`: both would render copy the
 #: practical computed-identifications card now carries, so a reader met the
 #: two-bucket rule and the limitations paragraph TWICE on one page -- and a
 #: second element carrying `_LIMITATIONS_PARAGRAPH_CLASS` also breaks the
@@ -333,15 +324,15 @@ _NOVELTY_CHECK_TEXT = {
 #:
 #: Their heading/copy CONSTANTS are deliberately kept: `_BUCKET_RULE_HEADING`
 #: and `_LIMITATIONS_HEADING` are imported by the render-smoke pins in a
-#: test kept in the private repository (the D-06a card-boundary
+#: test kept in the private repository (the card-boundary
 #: control and the "scope is the paragraph, not the heading" assertion), and
 #: `_SECOND_BUCKET_MEANING`'s point -- the second group is not "probably wrong"
 #: -- is made in the practical card's pane guide instead.
 
 
 def _render_novelty_check_subsection(lk, text_style):
-    """Task 2.3: the enumerable checked-source set + the candidate-is-not-a-
-    confirmed-find framing (NOVEL-01/D-23b)."""
+    """The enumerable checked-source set + the candidate-is-not-a-
+    confirmed-find framing."""
     h3(
         _NOVELTY_CHECK_HEADING[lk],
         classes='text-lg font-semibold mt-3 mb-1',
@@ -351,10 +342,10 @@ def _render_novelty_check_subsection(lk, text_style):
         _NOVELTY_CHECK_TEXT[lk].format(sources=_NOVELTY_CHECKED_SOURCES_PLACEHOLDER[lk])
     ).style(text_style)
 
-# D-10 per-band deep-link anchor registry (help-confidence-<band>): one anchor
+# Per-band deep-link anchor registry (help-confidence-<band>): one anchor
 # per band, keyed by the canonical (evidence_source, band) pair. This is the
-# SINGLE greppable source of truth for the tooltip deep-link targets Phase 136
-# will link to — never re-derive a competing anchor string elsewhere.
+# SINGLE greppable source of truth for the tooltip deep-link targets
+# — never re-derive a competing anchor string elsewhere.
 _CONFIDENCE_BAND_ANCHORS = {
     ('track1_direct', 'high_confidence_algorithmic'): 'help-confidence-high_confidence_algorithmic',
     ('track1_direct', 'tier_a'): 'help-confidence-tier_a',
@@ -401,13 +392,13 @@ def _band_precision_row(precision, evidence_source, canonical_band):
 
 
 def _render_confidence_section(lang, precision, band_counts):
-    """Render the flag-gated BAND-05 methods section body card.
+    """Render the flag-gated methods section body card.
 
-    Codex #11: the CALLER must guard this on discovery_available() — the body
+    The CALLER must guard this on discovery_available() — the body
     is its OWN conditional card, NOT part of the TOC render loop (that loop
     emits only ui.link TOC entries), so the loop-continue does not gate it.
 
-    D-06a (Phase 136, plan 136-02): every number below is either a runtime
+    Every number below is either a runtime
     COUNT (population, sample size) or absent — no precision percentage, no
     confidence interval, no weighted estimate, no strata table anywhere in
     this section, in either language. Each band's measurement is instead
@@ -455,7 +446,7 @@ def _render_confidence_section(lang, precision, band_counts):
             # fails on wording nobody touched. Do not re-add it here.
             #
             # The novelty check STAYS: nothing else on the page carries it, and
-            # it is NOVEL-01/D-23b's candidate-is-not-a-confirmed-find framing.
+            # it is the candidate-is-not-a-confirmed-find framing.
             _render_novelty_check_subsection(lk, text_style)
 
             for evidence_source, canonical_band in _confidence_bands():
@@ -465,9 +456,9 @@ def _render_confidence_section(lang, precision, band_counts):
 
 
 def _render_one_band(evidence_source, canonical_band, lang, precision, band_counts, text_style):
-    """One band's documentation block: a deep-link anchor (D-10) + its label +
-    the BAND-05 field set, each field STRICTLY per the plan's field-sourcing
-    table (population from the runtime display-deduplicated shipped count;
+    """One band's documentation block: a deep-link anchor + its label +
+    the field set, each field STRICTLY sourced
+    (population from the runtime display-deduplicated shipped count;
     sample split into draw/determinate/successes; registry fields placeholder-
     safe, never fabricated)."""
     lk = _confidence_lang_key(lang)
@@ -475,7 +466,7 @@ def _render_one_band(evidence_source, canonical_band, lang, precision, band_coun
     ph = _CONFIDENCE_PLACEHOLDERS
     row = _band_precision_row(precision, evidence_source, canonical_band)
 
-    # D-10 per-band anchor (tooltip deep-link target) from the anchor registry;
+    # Per-band anchor (tooltip deep-link target) from the anchor registry;
     # fall back to the derived name if a future band is added to BAND_LABELS but
     # not yet to the registry (fail-safe — the anchor still renders).
     anchor_name = _CONFIDENCE_BAND_ANCHORS.get(
@@ -489,19 +480,19 @@ def _render_one_band(evidence_source, canonical_band, lang, precision, band_coun
     )
 
     # population — RUNTIME display-deduplicated shipped-claim count (never the
-    # denominator, never raw evidence rows, never the Wave-4 frame doc).
+    # denominator, never raw evidence rows, never the sampling-frame doc).
     n = _band_population(band_counts, evidence_source, canonical_band)
     pop_val = f"{n:,}" if isinstance(n, int) else ph['count_unavailable'][lk]
     ui.label(f"{fl['population'][lk]}: {pop_val}").style(text_style)
 
-    # measurement status — QUALITATIVE ONLY (D-06a): no percentage, no CI, no
+    # measurement status — QUALITATIVE ONLY: no percentage, no CI, no
     # strata table. band_measurement_status() is the SAME status-derivation
     # function is_default_eligible() reads — a status change here needs no
     # code edit, only a sidecar data change.
     status = band_measurement_status(row)
     ui.label(f"{fl['status'][lk]}: {_measurement_status_copy(status, lk)}").style(text_style)
 
-    # ⟨2026-08-13, owner: short and easy to follow⟩ AN UNGRADED TIER STOPS
+    # AN UNGRADED TIER STOPS
     # HERE. Its sample size, date, grader, audit state and report id are all
     # absent, so what rendered was four more lines of "not yet measured" under a
     # status line that had just said exactly that -- and with most tiers
@@ -511,16 +502,16 @@ def _render_one_band(evidence_source, canonical_band, lang, precision, band_coun
     if status == 'not_measured':
         return
 
-    # ⟨2026-11-05, owner: what was not measured is not shown, here and below⟩ A GRADED
+    # What was not measured is not shown, here and below. A GRADED
     # tier shows only what was measured too: its sample numbers that exist, and the registry
-    # fields that are set. Before, a graded tier printed a sample line of three "not yet
-    # measured" and an audit line repeating the "audit pending" its status line had just said.
+    # fields that are set (no sample line of three "not yet
+    # measured", no audit line repeating the "audit pending" its status line already says).
     sample_parts = _measured_sample_parts(row, lk)
     if sample_parts:
         ui.label(f"{fl['sample'][lk]}: " + "; ".join(sample_parts)).style(text_style)
 
-    # the CERT-01 registry fields — read via .get(), NEVER fabricated (135-05
-    # columns; filled by 135-09). Each is skipped when absent rather than
+    # the certification registry fields — read via .get(), NEVER fabricated.
+    # Each is skipped when absent rather than
     # printed as a placeholder.
     for field in ('measurement_date', 'grader', 'report_id', 'audit_status'):
         value = row.get(field)
@@ -612,7 +603,7 @@ def _render_computed_identifications_help(lang: str) -> None:
             extras=['rtl'] if is_hebrew else [],
         ).style(text_style)
 
-        # The PAGE, as distinct from the pane above (owner, 2026-08-13). The card
+        # The PAGE, as distinct from the pane above. The card
         # documented the connections pane and then linked to
         # /computed-identifications without saying what is there -- so the
         # corpus-wide surface, which is the one with all the controls, was
@@ -763,9 +754,9 @@ def _render_visual_atlas_help(lang: str) -> None:
 #: dictionaries served (web/keyboard_shortcuts.py::served_dictionaries): what a click shows, one
 #: phrase per dictionary in the panel's tab order, then Friedman's expression search, the box, and
 #: Blau's note; then the look-up key, phone chip and Esc. With Blau and Lane the first bullet is
-#: the owner's approved release text (2026-11-05) plus the expression-search sentence, which names
-#: the dictionaries that have it: Blau's (2026-11-08) and Friedman's (tests/test_help_dictionary_bullets.py).
-#: Friedman alone must not promise Blau or Lane (Codex, round 5 of #487).
+#: the approved release text plus the expression-search sentence, which names
+#: the dictionaries that have it: Blau's and Friedman's (tests/test_help_dictionary_bullets.py).
+#: Friedman alone must not promise Blau or Lane.
 _DICTIONARY_NAMES = ('blau', 'friedman', 'lane')
 _EXPRESSION_DICTIONARIES = ('blau', 'friedman')
 #: The dictionaries whose cards show a root's stems and open one typed after the root ("דלל X").
@@ -827,7 +818,7 @@ def dictionary_bullets(lang: str, served: Mapping[str, bool], expressions: Mappi
     ``_DICTIONARY_NAMES``), or '' where none is. The expression-search sentence names only the
     served dictionaries ``expressions`` says have it now (web/keyboard_shortcuts.py::
     expression_dictionaries): Blau's lacks it on a 1.0.0 sidecar, served while the code is on
-    the server ahead of the rebuilt file (Codex on #488)."""
+    the server ahead of the rebuilt file."""
     text = _DICTIONARY_HELP[lang]
     names = [name for name in _DICTIONARY_NAMES if served.get(name)]
     if not names:
@@ -1069,10 +1060,10 @@ def _dictionary_bullets(lang: str) -> str:
     return dictionary_bullets(lang, served_dictionaries(editor), expression_dictionaries(editor))
 
 
-#: The section after the Introduction (owner, 2026-11-05): the side menu's icon rail, the one
+#: The section after the Introduction: the side menu's icon rail, the one
 #: sign-in button and its account menu, and the keys (the full list is the `?` card). In Hebrew
 #: the rail's arrows sit in <bdi dir="ltr">: a right-to-left line mirrors ‹ and › in some
-#: places and not in others, and the owner saw the wrong ones (2026-11-05).
+#: places and not in others, so the wrong ones can show.
 _SHORTCUTS_HELP = {
     'en': {
         'title': 'Keyboard Shortcuts and the Side Menu',
@@ -1173,7 +1164,7 @@ def _create_english_content(precision=None, band_counts=None):
             toc_items = _with_shelf_entry(toc_items, 'en')
             if discovery_available():
                 toc_items.append(('computed-identifications', 'Computed Identifications (Beta)'))
-                # BAND-05 methods section (D-10), restored 2026-08-13 under the
+                # Methods section under the
                 # SAME gate as the card above and its body card below. The
                 # pre-merge code additionally carried an `anchor == 'confidence'
                 # and not discovery_available()` continue inside the render loop;
@@ -1853,14 +1844,14 @@ Browse the scholarly catalog by domain classification, author, or work title.
 
     if discovery_available():
         _render_computed_identifications_help('en')
-        # BAND-05 methods section (Phase 135, D-10; qualitative per D-06a),
-        # RESTORED 2026-08-13 and placed BELOW the practical card deliberately:
-        # REL-01 gates the public launch on this report being published and
-        # CERT-02 names it as where each tier's unit and status are recorded, so
+        # Methods section (qualitative),
+        # placed BELOW the practical card deliberately:
+        # the public launch depends on this report being published and
+        # it is where each tier's unit and status are recorded, so
         # it has to exist -- but its audience is someone auditing the method,
         # and a first-time reader needs the practical guidance first.
         #
-        # Codex #11: this body is its OWN conditional card, never part of the
+        # This body is its OWN conditional card, never part of the
         # TOC render loop, so it carries this gate rather than inheriting one.
         _render_confidence_section('en', precision, band_counts)
 
@@ -1961,7 +1952,7 @@ currently available to use GenizahSearch from your own AI assistant (such as
 ChatGPT, Claude or an MCP client), with setup instructions.
         ''').style('color: var(--text-secondary);')
 
-    # === My Library — Local Documents (Phase 95 D-31 + D-32 + D-33) ===
+    # === My Library — Local Documents ===
     with ui.card().classes('w-full p-6'):
         ui.element('a').props('name="help-my-library"')
         with ui.row().classes('items-center gap-3 mb-4'):
@@ -2011,8 +2002,8 @@ def _create_hebrew_content(precision=None, band_counts=None):
             toc_items = _with_shelf_entry(toc_items, 'he')
             if discovery_available():
                 toc_items.append(('computed-identifications', 'זיהויים מחושבים (בטא)'))
-                # BAND-05 methods section (D-10), restored 2026-08-13 -- see the
-                # English half for why the loop-level guard is not restored.
+                # Methods section -- see the
+                # English half for why there is no loop-level guard.
                 toc_items.append(('confidence', _CONFIDENCE_TOC_TITLE['he']))
             if atlas_preview_available():
                 toc_items.append(('visual-atlas', 'אטלס הגניזה החזותי'))
@@ -2157,7 +2148,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
                     with ui.element('tr').style('border-bottom: 1px solid var(--border-color, #e0e0e0);'):
                         # Each cell takes its direction from its own text (dir=auto), as the search
                         # box shows it. In a left-to-right cell "#מילה" read as "מילה#", so every prefix
-                        # looked like a suffix to a Hebrew reader (owner, 2026-11-05).
+                        # looked like a suffix to a Hebrew reader.
                         with ui.element('td').style('padding: 4px 10px; text-align: right; white-space: nowrap;'):
                             ui.label(syntax).classes('font-mono font-bold text-sm').style('color: var(--primary-700);').props('dir=auto')
                         with ui.element('td').style('padding: 4px 10px; color: var(--text-secondary);'):
@@ -2642,7 +2633,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 
     if discovery_available():
         _render_computed_identifications_help('he')
-        # BAND-05 methods section, restored 2026-08-13 -- see the English half.
+        # Methods section -- see the English half.
         _render_confidence_section('he', precision, band_counts)
 
     if atlas_preview_available():
@@ -2719,7 +2710,7 @@ def _create_hebrew_content(precision=None, band_counts=None):
 **עמוד כלי AI:** בעמוד **[כלי AI](/ai)** שבתפריט מפורטות הדרכים הזמינות כעת להשתמש ב-GenizahSearch מתוך עוזר ה-AI שלכם (כגון ChatGPT ו-Claude, או לקוח MCP), עם הוראות חיבור.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;')
 
-    # === הספרייה שלי — מסמכים מקומיים (Phase 95 D-31 + D-32 + D-33) ===
+    # === הספרייה שלי — מסמכים מקומיים ===
     with ui.card().classes('w-full p-6'):
         ui.element('a').props('name="help-my-library"')
         with ui.row().classes('items-center gap-3 mb-4'):

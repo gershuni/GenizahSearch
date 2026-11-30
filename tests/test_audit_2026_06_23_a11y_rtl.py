@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SEED-014 — Accessibility & RTL/bidi audit guards.
+"""Accessibility & RTL/bidi audit guards.
 
 Source/DOM-level assertions for the fixes applied to the search toolbar/results,
 the anchor viewer, and the shared filter panel. These are static (AST / source
@@ -77,7 +77,7 @@ class TestFinding14AriaLabels:
             assert f'aria-label="{{tr("{label}")}}"' in src or f'aria-label="{label}"' in src, (
                 f"Missing aria-label for control '{label}' in search.py (#14)"
             )
-        # Since 2026-11-18 the post-filter toggle is an icon button of its own
+        # The post-filter toggle is an icon button of its own
         # (Filter Results, above) and the three exports are the text items of
         # the Export button's menu, named by their visible text.
         for label in ("Export Word", "Export Excel", "Export JSON"):
@@ -92,7 +92,7 @@ class TestFinding14AriaLabels:
         icons / badges that may reuse the same Material icon name elsewhere).
         """
         src = _read(SEARCH_PY)
-        # description / table_view / data_object left this row on 2026-10-22:
+        # description / table_view / data_object are not on this row:
         # they are text items of the Export menu (its button: download).
         for icon in ("restart_alt", "history", "playlist_add", "content_copy",
                      "filter_list", "download", "tune", "filter_alt",
@@ -106,7 +106,7 @@ class TestFinding14AriaLabels:
             )
 
     def test_every_icon_only_button_in_results_has_accessible_name(self):
-        """REGRESSION GUARD (Codex REQUEST-CHANGES #14): EVERY icon-only
+        """REGRESSION GUARD: EVERY icon-only
         ``ui.button(...)`` in ``search_results.py`` must expose an accessible
         name via ``aria-label=`` somewhere in its ``.props(...)`` chain.
 

@@ -3,26 +3,24 @@
 AnchorViewer — reusable fragment image viewer with zoom/pan, folio navigation,
 and RTL numbered transcription.
 
-Phase 117 Plan 06 (ANC-01 / ANC-02 / ANC-03).
-
 Design invariants
 -----------------
-HIGH-1: Images are driven by the RICH ``web.services.BrowsePage`` from
+Images are driven by the RICH ``web.services.BrowsePage`` from
     ``service.get_browse_page(...)`` — NOT by the narrow WebSearchExecutor
     Protocol dict (which lacks is_oxford/shelfmark/cambridge_images/…).
 
-new-HIGH (round 2): ``service.get_browse_page()`` does NOT populate
+``service.get_browse_page()`` does NOT populate
     cambridge_images / external_provider / cambridge_alignment.  AnchorViewer
     ALSO calls ``resolve_external_images(sys_id)`` inside ``run.io_bound`` to
     populate those fields BEFORE calling ``resolve_image_url``.  Without this
     Cambridge/Manchester/JTS images would never resolve.
 
-HIGH-2: ``resolve_image_url`` is the ONLY source of image URLs.  AnchorViewer
+``resolve_image_url`` is the ONLY source of image URLs.  AnchorViewer
     wires NO ``onerror="handleImageError(...)"`` and carries no
     ``fetchFlIdsFromManifest`` / ``NLI_IIIF_BASE`` reference — bypassing the
-    Phase-98 server-side NLI circuit breaker is structurally impossible.
+    server-side NLI circuit breaker is structurally impossible.
 
-Phase 119 Compare readiness: the head HTML (``_VIEWER_HEAD``) is injected
+Compare readiness: the head HTML (``_VIEWER_HEAD``) is injected
     behind a ``window._msViewerLoaded`` idempotency guard so two AnchorViewer
     instances on one page do NOT re-run ``createManuscriptViewer``.
 """
@@ -48,13 +46,13 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 
 # The idempotency guard ``if (!window._msViewerLoaded)`` ensures that even if
-# two AnchorViewer instances (Phase 119 Compare) both call
+# two AnchorViewer instances (Compare) both call
 # ``ui.add_head_html(_VIEWER_HEAD)`` the ``createManuscriptViewer`` factory
 # and the CSS are only actually executed / inserted once.
 #
 # NOTE: handleImageError / fetchFlIdsFromManifest / NLI_IIIF_BASE are defined
 # in /static/manuscript_viewer.js (loaded by the <script src=…> tag).  They
-# MUST NOT appear in AnchorViewer — see HIGH-2 invariant above.
+# MUST NOT appear in AnchorViewer — see the invariants above.
 
 _VIEWER_HEAD = '''
 <script src="/static/manuscript_viewer.js"></script>
@@ -249,7 +247,7 @@ def inject_viewer_assets() -> None:
     dynamically-constructed viewer would render its image and CSS but
     ``window.manuscriptViewer`` would never be created and zoom/pan would be
     dead. The ``window._msViewerLoaded`` guard makes repeat calls safe, so a
-    page hosting two viewers (Phase 119 Compare) can call this once at build.
+    page hosting two viewers (Compare) can call this once at build.
     """
     ui.add_head_html(_VIEWER_HEAD)
 
@@ -263,8 +261,8 @@ def _highlight_html_line_safe(text: str, pattern: Optional[str]) -> str:
     directly to ``render_line_numbered_html(highlight_html=...)`` which splits on
     ``\\n`` to build per-line grid rows.  An outer wrapper would be torn across rows.
 
-    Security (T-119-10):
-        - MARK_A/MARK_B sentinel bytes are stripped from the input first (WR-01)
+    Security:
+        - MARK_A/MARK_B sentinel bytes are stripped from the input first
           so corpus text cannot forge a highlight region.
         - ``html.escape()`` is applied to the whole string before inserting the
           ``<b>`` tags — only the fixed tag survives; raw text is fully escaped.
@@ -330,7 +328,7 @@ class AnchorViewer:
                           Defaults to the real AppState-backed singleton.
         external_resolver: Callable matching ``resolve_external_images`` signature.
                            Defaults to the shared helper from image_resolution.py.
-        active_source:    Initial image source ('nli' default). SEED-010: lets a
+        active_source:    Initial image source ('nli' default). Lets a
                           caller (e.g. Compare) seed a known provider so the fresh
                           viewer doesn't re-default differently from grid/anchor.
         source_user_override: When True, suppress provider auto-default (the user's
@@ -338,7 +336,7 @@ class AnchorViewer:
     """
 
     # Monotonic per-page instance counter → a unique container class per viewer so
-    # each AnchorViewer gets its OWN scoped manuscriptViewer (SEED-010: a single
+    # each AnchorViewer gets its OWN scoped manuscriptViewer (a single
     # global viewer + first-match querySelector wired only ONE image, so Compare's
     # two panes had dead zoom). Incremented on the NiceGUI event loop (single-threaded).
     _instance_seq = 0
@@ -366,11 +364,11 @@ class AnchorViewer:
         # Passed to _highlight_html_line_safe which builds a LINE-SAFE escaped
         # highlight string compatible with render_line_numbered_html (F-G1b).
         self._highlight_pattern: Optional[str] = highlight_pattern
-        # R2-6 (Compare): when True, skip the inner shelfmark/meta info header so
+        # Compare: when True, skip the inner shelfmark/meta info header so
         # Compare's green column subtitle is the only shelfmark shown.
         # Default False — main Joins-Lab anchor pane is UNCHANGED.
         self._suppress_shelfmark_header: bool = suppress_shelfmark_header
-        # R2-3 (Compare): when set (e.g. "40vh"), override the default 72vh
+        # Compare: when set (e.g. "40vh"), override the default 72vh
         # image-container max-height so both image + transcription fit in Compare.
         # Default None — non-Compare callers get the global 72vh CSS rule unchanged.
         self._image_max_height: Optional[str] = image_max_height
@@ -396,11 +394,11 @@ class AnchorViewer:
 
         # Per-instance zoom state (mirrors browse.py state.zoom_level)
         self._zoom: float = 1.0
-        # SEED-017 (#10): per-instance rotation in degrees (0/90/180/270), mirrors
+        # Per-instance rotation in degrees (0/90/180/270), mirrors
         # browse.py state.rotation. Pushed to the JS viewer via _apply_transform;
         # reset to 0 on zoom-reset and on folio change.
         self._rotation: int = 0
-        # SEED-010: per-instance image source (persisted across folio nav so the
+        # Per-instance image source (persisted across folio nav so the
         # chosen provider sticks) + a unique container CLASS so this viewer's
         # zoom/pan is scoped to ITS OWN image, not the first .zoomable-image on
         # the page (Compare puts three on the page → the old global viewer wired
@@ -410,14 +408,14 @@ class AnchorViewer:
         AnchorViewer._instance_seq += 1
         self._viewer_id: str = f"avc{AnchorViewer._instance_seq}"
 
-        # Latest-wins folio-navigation generation (WR-03): a newer
+        # Latest-wins folio-navigation generation: a newer
         # update_content() supersedes any in-flight one so rapid prev/next
         # clicks can never render a stale folio. Mirrors the search path's
         # generation-counter discipline (web/pages/joins_lab.py).
         self._nav_gen: int = 0
 
         # UI element references set during _build_ui()
-        self._image_pane: Optional[Any] = None  # SEED-017 (#10) fullscreen target
+        self._image_pane: Optional[Any] = None  # fullscreen target
         self._image_container: Optional[Any] = None
         self._controls_row: Optional[Any] = None
         self._transcription_container: Optional[Any] = None
@@ -425,7 +423,7 @@ class AnchorViewer:
         self._next_btn: Optional[Any] = None
         self._zoom_label: Optional[Any] = None
         # Info header (shelfmark + library + title) — populated by update_content.
-        # When suppress_shelfmark_header=True, all three are left as None (R2-6).
+        # When suppress_shelfmark_header=True, all three are left as None.
         self._info_header: Optional[Any] = None
         self._shelfmark_label: Optional[Any] = None
         self._meta_label: Optional[Any] = None
@@ -459,7 +457,7 @@ class AnchorViewer:
     def zoom_reset(self) -> None:
         """Reset zoom to 1.0 and reset the viewer pan/rotation."""
         self._zoom = 1.0
-        # SEED-017 (#10): mv.reset() already zeroes the JS rotation; sync the
+        # mv.reset() already zeroes the JS rotation; sync the
         # Python state so the next rotate starts from 0 and the % label is right.
         self._rotation = 0
         ui.run_javascript(
@@ -468,15 +466,15 @@ class AnchorViewer:
         self._apply_transform()
 
     # ──────────────────────────────────────────────────────────────────────────
-    # Rotation + fullscreen (SEED-017 / audit #10 — parity with /browse + desktop)
+    # Rotation + fullscreen (parity with /browse + desktop)
     # ──────────────────────────────────────────────────────────────────────────
 
     def rotate_left(self) -> None:
-        """Rotate the image 90° counter-clockwise (parity /browse + desktop, #10).
+        """Rotate the image 90° counter-clockwise (parity /browse + desktop).
 
         Signed accumulation (NO ``% 360``): clicking left from 0 yields -90 so the CSS
         ``transition: transform`` animates a 90° counter-clockwise turn — not a 270°
-        clockwise spin to the same visual position (UAT: "270 right seems odd"). CSS
+        clockwise spin to the same visual position. CSS
         handles arbitrary degree values; folio change re-renders a fresh <img> at 0.
         """
         self._rotation -= 90
@@ -514,7 +512,7 @@ class AnchorViewer:
 
         Bound via ``button.on("click", js_handler=...)`` — NOT server-side
         ``ui.run_javascript`` — because the Fullscreen API requires transient user
-        activation, which is lost when a click round-trips to the server (Codex HIGH).
+        activation, which is lost when a click round-trips to the server.
         A pure ``js_handler`` runs synchronously inside the browser click, preserving
         activation (the same pattern compare_modal.py uses for window.open).
 
@@ -526,7 +524,7 @@ class AnchorViewer:
         Compare's two panes fullscreen independently. ``webkit``-prefixed fallbacks
         cover older Safari.
 
-        HIGH-2: only requestFullscreen/exitFullscreen on a DOM node — no
+        Only requestFullscreen/exitFullscreen on a DOM node — no
         handleImageError / iiif.nli.org.il / fetchFlIdsFromManifest.
         """
         return (
@@ -579,10 +577,10 @@ class AnchorViewer:
         """Synchronous resolution core — safe to call from a worker thread.
 
         Steps:
-        1. Fetch the rich BrowsePage via the injected browse_resolver (HIGH-1).
+        1. Fetch the rich BrowsePage via the injected browse_resolver.
         2. Call external_resolver(sys_id) to populate cambridge_images /
            external_provider / cambridge_alignment — which service.get_browse_page
-           leaves empty (new-HIGH).
+           leaves empty.
         3. Call resolve_image_url with the merged fields.
 
         Returns:
@@ -625,7 +623,7 @@ class AnchorViewer:
             cambridge_alignment=cambridge_alignment,
             volumes=page.volumes,
             total_pages=page.total_pages,
-            # SEED-010: carry the (persisted) source + override so a seeded/chosen
+            # Carry the (persisted) source + override so a seeded/chosen
             # provider survives folio navigation and Compare pane creation.
             active_source=self._active_source,
             source_user_override=self._source_user_override,
@@ -639,14 +637,14 @@ class AnchorViewer:
     def _build_img_html(self, img_url: str) -> str:
         """Build the ``<img>`` HTML string for the resolved URL.
 
-        HIGH-2 invariants (enforced structurally — NOT by runtime checks):
+        Invariants (enforced structurally — NOT by runtime checks):
         - NO ``onerror="handleImageError(...)"``
         - NO ``iiif.nli.org.il`` URL
         - On image error the browser shows the native broken-image placeholder;
           the inline error-state UI (``_show_image_error()``) is set via the
           server-rendered state, not a client-side onerror handler.
 
-        The only ``onload`` handler is ``window.__msInitViewer(viewer_id)`` (SEED-010),
+        The only ``onload`` handler is ``window.__msInitViewer(viewer_id)``,
         which creates/initialises a manuscriptViewer scoped to THIS viewer's unique
         container class so each pane (incl. Compare's two) wires its own zoom/pan —
         the same factory as /browse (without the NLI fallback escape hatch).
@@ -672,7 +670,7 @@ class AnchorViewer:
             # by update_content. Uses theme CSS vars so it stays legible in both
             # light and dark themes, and follows the page RTL direction so Hebrew
             # library/title metadata reads correctly under a Hebrew UI.
-            # R2-6: when suppress_shelfmark_header=True, skip the header entirely
+            # When suppress_shelfmark_header=True, skip the header entirely
             # so Compare's green column subtitle is the only shelfmark shown.
             if not self._suppress_shelfmark_header:
                 self._info_header = ui.column().classes("anchor-info-header w-full gap-0").style(
@@ -692,7 +690,7 @@ class AnchorViewer:
             # When suppressed, _info_header/_shelfmark_label/_meta_label remain None
             # (set in __init__). update_content guards all three with `is not None`.
 
-            # SEED-017 (#10): wrap the image + controls bar in .anchor-image-pane so
+            # Wrap the image + controls bar in .anchor-image-pane so
             # toggle_fullscreen's native Fullscreen API can expand BOTH together (the
             # transcription stays out of fullscreen). The wrapper is a descendant of
             # .anchor-viewer-container, so the existing .image-container /
@@ -700,9 +698,9 @@ class AnchorViewer:
             self._image_pane = ui.element("div").classes("anchor-image-pane w-full")
             with self._image_pane:
                 # Image container (shows skeleton initially).
-                # .mark("anchor-viewer-image-pane") enables Plan-08 render-smoke to
-                # assert that the skeleton is gone after update_content resolves (F-A3).
-                # R2-3: when image_max_height is set (Compare context), apply it as an
+                # .mark("anchor-viewer-image-pane") enables render-smoke tests to
+                # assert that the skeleton is gone after update_content resolves.
+                # When image_max_height is set (Compare context), apply it as an
                 # inline style override so both image + transcription fit in the pane.
                 image_container_style = ""
                 if self._image_max_height:
@@ -759,7 +757,7 @@ class AnchorViewer:
                         )
                         ui.tooltip(tr("Next folio")).bind_visibility_from(self._next_btn)
 
-                    # Zoom + rotate + fullscreen group (SEED-017 #10: rotate/fullscreen
+                    # Zoom + rotate + fullscreen group (rotate/fullscreen
                     # bring the Lab/Compare viewer to parity with /browse + desktop).
                     with ui.row().classes("gap-1 items-center"):
                         _zoom_out_btn = (
@@ -795,7 +793,7 @@ class AnchorViewer:
                         ui.tooltip(tr("Rotate right")).bind_visibility_from(_rotate_right_btn)
 
                         # Reset icon matches the /browse viewer (restart_alt "Reset View")
-                        # per UAT — resets zoom + rotation + pan.
+                        # and resets zoom + rotation + pan.
                         _zoom_reset_btn = (
                             ui.button(icon="restart_alt", on_click=self.zoom_reset)
                             .props(f'flat round dense aria-label="{tr("Reset View")}"')
@@ -805,7 +803,7 @@ class AnchorViewer:
 
                         # Fullscreen is bound CLIENT-SIDE (js_handler, no on_click) so the
                         # Fullscreen API call stays inside the browser's user-activation
-                        # window — a server round-trip would have it rejected (Codex HIGH).
+                        # window — a server round-trip would have it rejected.
                         _fullscreen_btn = (
                             ui.button(icon="fullscreen")
                             .props(f'flat round dense aria-label="{tr("Fullscreen")}"')
@@ -815,8 +813,8 @@ class AnchorViewer:
                         ui.tooltip(tr("Fullscreen")).bind_visibility_from(_fullscreen_btn)
 
             # Transcription area.
-            # .mark("anchor-viewer-transcription-pane") enables Plan-08 render-smoke
-            # to query the loaded transcription state (F-A3).
+            # .mark("anchor-viewer-transcription-pane") enables render-smoke tests
+            # to query the loaded transcription state.
             self._transcription_container = (
                 ui.element("div")
                 .classes("anchor-transcription-panel w-full")
@@ -826,15 +824,13 @@ class AnchorViewer:
             # pane's own scroll area, so drop its 65vh cap + own overflow scroll.
             # Otherwise there are NESTED scroll regions — at normal zoom the
             # image (40vh) + the 65vh panel overflow the pane and scrolling lands
-            # on the inner panel, so the bottom of the text is unreachable
-            # (round-5 UAT: "cannot see the bottom of the text even if I scroll").
+            # on the inner panel, so the bottom of the text is unreachable.
             # Letting it flow naturally hands all scrolling to the single outer
             # pane scroll area.
             if self._image_max_height:
                 # Compare context: the transcription flows at its FULL natural
                 # height (no own scroll, no 65vh cap) so the OUTER two-pane body
-                # scrolls everything above the navigation as one unit (round-5
-                # UAT: "the outer layout should be scrollable", not an inner box).
+                # scrolls everything above the navigation as one unit.
                 self._transcription_container.style(
                     "max-height:none; overflow:visible;"
                 )
@@ -863,7 +859,7 @@ class AnchorViewer:
             p_num:      Target page number (1-based).  None = use direction only.
             direction:  +1 = next folio, -1 = prev folio, 0 = stay / explicit p_num.
         """
-        # Latest-wins guard (WR-03): claim a generation token; a newer
+        # Latest-wins guard: claim a generation token; a newer
         # navigation started after this one supersedes it.
         self._nav_gen += 1
         my_gen = self._nav_gen
@@ -880,7 +876,7 @@ class AnchorViewer:
 
         # Capture resolution params for the worker closure.
         #
-        # NAVIGATION FIX (UAT round 3): the core get_browse_page is STATELESS —
+        # The core get_browse_page is STATELESS —
         # to move by ``direction`` it must be told the CURRENT folio so it can
         # compute ``index(p_num) + direction``. An explicit ``p_num`` (initial
         # load / jump-to-page) wins; otherwise navigate RELATIVE to the folio we
@@ -914,7 +910,7 @@ class AnchorViewer:
 
         page, resolved = result
 
-        # SEED-010: persist the resolved source so folio nav keeps the chosen
+        # Persist the resolved source so folio nav keeps the chosen
         # provider and a seeded source isn't lost on the next resolve.
         self._active_source = resolved.get('active_source', self._active_source)
 
@@ -964,7 +960,7 @@ class AnchorViewer:
         # When highlight_pattern is set, build a LINE-SAFE escaped HTML string via
         # _highlight_html_line_safe (escape → <b> span → preserve \n, NO outer wrapper)
         # and pass it to render_line_numbered_html(highlight_html=...) so per-line
-        # grid rows split correctly.  Security (T-119-10): only the escaped output of
+        # grid rows split correctly.  Security: only the escaped output of
         # _highlight_html_line_safe reaches ui.html(sanitize=False) — never raw page.text.
         raw_text = page.text or ""
         if self._highlight_pattern and raw_text:
@@ -1003,17 +999,17 @@ class AnchorViewer:
         self._last_img_url = img_url
         self._image_container.clear()
         with self._image_container:
-            # HIGH-2: NO onerror="handleImageError(...)".  NO iiif.nli.org.il URL.
-            # SEED-010: init THIS viewer's scoped manuscriptViewer (per-instance, by
+            # NO onerror="handleImageError(...)".  NO iiif.nli.org.il URL.
+            # Init THIS viewer's scoped manuscriptViewer (per-instance, by
             # unique container class) via a short post-render fallback in addition to
             # the <img> onload (covers a cached image whose onload already fired).
             img_html = self._build_img_html(img_url)
             ui.html(img_html, sanitize=False)
-            # SEED-010 init + SEED-017 (#10) state-sync: the per-instance viewer
+            # State-sync: the per-instance viewer
             # object is reused across folios, so after re-init we MUST push the
             # current Python (rotation, zoom, pan) into mv.state — otherwise a
             # rotation/zoom from the previous folio survives in mv.state and snaps
-            # back on the next wheel/drag/applyTransform (Codex MEDIUM). _build_img_html
+            # back on the next wheel/drag/applyTransform. _build_img_html
             # already renders the <img> with this transform; this keeps mv.state in sync.
             ui.run_javascript(
                 "(function(){"

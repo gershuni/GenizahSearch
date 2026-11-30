@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Tantivy index construction and browse-map assembly.
 
-Phase 124: Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
+Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
 genizah_core.py retains a permanent same-object re-export shim so all
 existing ``from genizah_core import Indexer`` callers continue working.
 """
@@ -19,12 +19,12 @@ from collections import defaultdict
 try:
     import tantivy
 except ImportError:
-    # GUARD-02 (zero behavior change): at base, genizah_core guarded its
-    # `import tantivy` and raised this friendly message. The Phase 124 facade
+    # genizah_core guards its
+    # `import tantivy` and raises this friendly message. The facade
     # shim `from shared.indexer import Indexer` now executes BEFORE genizah_core's
     # own guard, so this module must raise the identical ImportError — otherwise a
     # missing-tantivy install surfaces a raw ModuleNotFoundError. Plain (untranslated)
-    # to match the first guard that fired at base genizah_core.py.
+    # to match the first guard that fires in genizah_core.py.
     raise ImportError("Tantivy library missing. Please install it.")
 
 from shared.genizah_translations import TRANSLATIONS
@@ -47,10 +47,10 @@ def _tr(text: str) -> str:
     """Translate text if current language is Hebrew.
 
     Mirrors genizah_core.tr() — lazy import of CURRENT_LANG inside the
-    function body so we always see the live value (Pitfall 2 of Phase 123).
-    GUARD-01-safe: the import is function-body-only, not module-level.
+    function body so we always see the live value. The import is
+    function-body-only, not module-level.
     """
-    from genizah_core import CURRENT_LANG  # noqa: PLC0415 — intentional lazy; GUARD-01 safe
+    from genizah_core import CURRENT_LANG  # noqa: PLC0415 — intentional lazy
     if CURRENT_LANG == 'he':
         return TRANSLATIONS.get(text, text)
     return text
@@ -65,13 +65,13 @@ def build_main_schema(reversed_words: bool = True, *, fold_case: bool = False,
                       relation: bool = False) -> tantivy.Schema:
     """The main (Genizah) index schema. Register the search tokenizers
     (shared.search_tokenizer.register_search_tokenizers) on any index built from it.
-    *reversed_words*: the reversed-words field (Responsa plan §5.6 B, §6.1).
-    *fold_case* and *relation*: the editions index from builder 3 only (translations plan,
-    private repository) -- ``content_search`` lower-cased (``hebword_lower``), and a
+    *reversed_words*: the reversed-words field.
+    *fold_case* and *relation*: the editions index from builder 3 only: ``content_search``
+    lower-cased (``hebword_lower``), and a
     ``relation`` field (``edition`` / ``translation``) a search keeps or leaves out."""
     builder = tantivy.SchemaBuilder()
     builder.add_text_field("unique_id", stored=True)
-    # SEED-006 Stage 1: hebword tokenizer makes punctuation-attached words
+    # The hebword tokenizer makes punctuation-attached words
     # (בסגן, -> בסגן) retrievable; stored value stays original (display intact).
     # content_head/tail + line_starts/line_ends KEEP whitespace — their
     # L{n}:word colon markers would be shattered by hebword.
@@ -80,7 +80,7 @@ def build_main_schema(reversed_words: bool = True, *, fold_case: bool = False,
     builder.add_text_field("content_tail", stored=False, tokenizer_name="whitespace")
     builder.add_text_field("line_starts", stored=False, tokenizer_name="whitespace")
     builder.add_text_field("line_ends", stored=False, tokenizer_name="whitespace")
-    # SEED-006 Stage 2: additive, non-stored, diacritic-folded retrieval field
+    # Additive, non-stored, diacritic-folded retrieval field
     # (= strip_search_diacritics(content)) so צמאן / צ'מאן find the corpus
     # form צ̇מאן (U+0307). Lower-weighted OR fallback only; display reads `content`.
     builder.add_text_field("content_search", stored=False,
@@ -440,7 +440,7 @@ class Indexer:
         schema = build_main_schema() if reversed_field else build_main_schema(reversed_words=False)
 
         index = tantivy.Index(schema, path=db_path)
-        # SEED-006: register hebword (+ builtins) before the writer tokenizes content.
+        # Register hebword (+ builtins) before the writer tokenizes content.
         register_search_tokenizers(index)
         writer = index.writer(heap_size=500_000_000)
         try:
@@ -514,7 +514,7 @@ class Indexer:
             shelfmark = self.meta_mgr.get_shelfmark_from_header(chead) or self.meta_mgr.meta_map.get(cid, "")
             writer.add_document(tantivy.Document(
                 unique_id=str(cid), content=page_content, source=str(label),
-                **self._search_fields(page_content),  # SEED-006 Stage 2; §5.6 B
+                **self._search_fields(page_content),
                 full_header=str(chead), shelfmark=str(shelfmark),
                 scope="page", boundaries="",
                 content_head=pos['content_head'], content_tail=pos['content_tail'],
@@ -668,7 +668,7 @@ class Indexer:
         writer.add_document(tantivy.Document(
             unique_id=str(unique_id),
             content=str(content),
-            **self._search_fields(str(content)),  # SEED-006 Stage 2; §5.6 B
+            **self._search_fields(str(content)),
             source=str(first_source),
             full_header=str(first_header),
             shelfmark=str(shelfmark),

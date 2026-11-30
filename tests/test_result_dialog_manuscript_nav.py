@@ -117,7 +117,7 @@ def test_next_from_the_middle_of_a_manuscript_still_leaves_it():
 
 
 def test_prev_lands_on_the_NEAREST_earlier_result_in_another_manuscript():
-    """Owner ruling 2026-08-28: the button means the next result that is a
+    """The button means the next result that is a
     new manuscript, in whichever direction it is pressed. An earlier draft
     walked back past the whole previous manuscript to its first page, so
     that Prev-then-Next returned you exactly where you started -- but that

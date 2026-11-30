@@ -214,7 +214,7 @@ def _huge_builder():
 
 
 def test_a_screen_too_big_for_a_link_is_refused_not_broken():
-    """encode never returns a token the decoder would refuse (Codex P2 on #408)."""
+    """encode never returns a token the decoder would refuse."""
     with pytest.raises(jl.LinkTooLong):
         jl.encode_share_state(_huge_builder())
     with pytest.raises(jl.LinkTooLong):

@@ -1,20 +1,20 @@
-"""Regressions for the four Codex findings in round 2 on PR #333 (2026-09-02).
+"""Regressions for four viewer and attribution findings.
 
-P1 `desktop/viewers.py` — `_apply_attribution_for_source()` read
+`desktop/viewers.py` — `_apply_attribution_for_source()` read
 `self.current_source` on the first `load_images()`, but `__init__` never defined
 it and `load_images` only assigns it further down: an `AttributeError` before any
 image could load.
 
-P1 `desktop/viewers.py` / `desktop/widgets/__init__.py` — switching back from the
+`desktop/viewers.py` / `desktop/widgets/__init__.py` — switching back from the
 two-entry NLI list to Oxford's whole-codex list fell through to proportional
 scaling (`1 / (2 - 1)`), landing on image 163 of 164 instead of the folio just
 left. The switch is now reversible.
 
-P2 `web/pages/browse_enrichment.py` — `nli_attribution` copied the primary
+`web/pages/browse_enrichment.py` — `nli_attribution` copied the primary
 credit, so the browser's Oxford→NLI fallback still labelled the NLI image with
 the Bodleian credit.
 
-P1 `web/api.py` — the Rosetta fallback used bare `requests.get(verify=True)`;
+`web/api.py` — the Rosetta fallback used bare `requests.get(verify=True)`;
 `rosetta.nli.org.il` has a legacy certificate chain and `shared/nli_fetch.py`
 owns the host-scoped policy for it.
 """
@@ -41,12 +41,12 @@ class _Viewer:
         import desktop.viewers as viewers
         self.current_source = None
         self._last_idx_by_source = {}
-        self._last_switch_landed_at = None   # added in round 10
+        self._last_switch_landed_at = None
         self._attr_ext = ""
         self._attr_nli = ""
         self._label_text = None
         self._label_visible = None
-        # round 13: the credit is decided from the ACTIVE ENTRY, so the stub needs
+        # The credit is decided from the ACTIVE ENTRY, so the stub needs
         # a list, an index, and the per-entry helper the applier calls.
         self.active_list = []
         self.current_idx = 0
@@ -95,7 +95,7 @@ class TestCurrentSourceIsInitialized:
 
     def test_helper_runs_with_a_freshly_constructed_state(self):
         v = _Viewer()          # current_source is None, as after __init__
-        v.active_list = [{"url": "x"}]   # an image: with none there is no credit (owner, 2026-11-23)
+        v.active_list = [{"url": "x"}]   # an image: with none there is no credit
         v._attr_ext = "Bodleian Libraries"
         v._apply()             # must not raise
         assert v._label_text == "Bodleian Libraries"
@@ -106,7 +106,7 @@ class TestSourceSwitchIsReversible:
     def test_returning_to_oxford_restores_the_folio_just_left(self):
         v = _Viewer()
         v._last_idx_by_source["ext"] = 53          # folio 27b of the 164-image codex
-        # Round 10 narrowed this: the remembered index applies only while the reader
+        # The remembered index applies only while the reader
         # has not navigated since the switch that recorded it, so the test states
         # that precondition explicitly (the reader is still where the switch landed).
         v.current_source = "nli"
@@ -150,7 +150,7 @@ class TestWebFallbackCredit:
         src = _read("web/pages/browse_enrichment.py")
         assert "image_credits(cached_meta" in src
         rule = _read("web/components/image_resolution.py")
-        # NLI's credit from the rule both apps share (the catalogue's, else NLI's manifest's: 2026-11-23)
+        # NLI's credit from the rule both apps share (the catalogue's, else NLI's manifest's)
         assert "nli_attribution = nli_image_credit(entry)" in rule
         assert "nli_attribution = attribution\n" not in src + rule
         from web.components.image_resolution import image_credits

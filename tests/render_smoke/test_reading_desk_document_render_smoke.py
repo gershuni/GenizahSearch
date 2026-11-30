@@ -450,7 +450,7 @@ def test_each_image_has_its_links_menu_filled_when_opened(tmp_path):
 
 def test_every_control_that_redraws_the_desk_lets_go_of_the_focus(tmp_path):
     """A control the redraw destroys must not keep the focus a click gave it, or the browser takes
-    the page to its top (2026-11-22): web/static/reading_desk_place.js acts on ``rd-redraws``."""
+    the page to its top: web/static/reading_desk_place.js acts on ``rd-redraws``."""
     async def driver(user, enter):
         enter(FRAGMENTS, DOC)
         await _wait_until(lambda: _thumbs(user))

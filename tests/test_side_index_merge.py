@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 REQ-3: side-index RRF merge (Genizah + LOCAL).
+"""Side-index RRF merge (Genizah + LOCAL).
 
 Tests:
   - End-to-end RRF merge of Genizah + LOCAL hits
-  - W7: dedicated Genizah-first tie-break scenario
-  - W7 regression: tie-break does NOT blanket-prioritize Genizah when scores differ
+  - Dedicated Genizah-first tie-break scenario
+  - Regression: tie-break does NOT blanket-prioritize Genizah when scores differ
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def _hit(uid: str, source: str = "V0.8") -> dict:
 # ---------------------------------------------------------------------------
 
 def test_rrf_merge_genizah_plus_local():
-    """REQ-3 + D-08: merge Genizah and LOCAL search results via RRF (k=RRF_K).
+    """Merge Genizah and LOCAL search results via RRF (k=RRF_K).
     With 2 Genizah + 2 LOCAL hits, all 4 appear in merged output.
     """
     engine = _make_engine()

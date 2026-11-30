@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 102 Plan 03 Task 1 — D-06 FINAL all-format nikud-strip guard.
+"""All-format nikud-strip guard.
 
 Tests that _write_page_doc strips nikud ONCE for ALL LOCAL formats
 (PDF, DOCX, TXT, HTML, XLSX, CSV) via a function-local lazy strip_nikud import.
@@ -7,7 +7,7 @@ Tests that _write_page_doc strips nikud ONCE for ALL LOCAL formats
 Key invariants pinned here:
   (a) All-format strip: a vocalized string passed to _write_page_doc (any format)
       has nikud removed from BOTH content AND cached_text (content == cached_text
-      == consonantal). This is the D-06 FINAL guard (reverts round-2 PDF-only M4).
+      == consonantal). Every format is stripped, not only PDF.
   (b) No nikud codepoints U+0591-U+05CF in content or cached_text.
   (c) extraction_format_version stored == 2 (bumped from 1).
   (d) An un-vocalized (consonantal) query string matches a page indexed from a
@@ -96,7 +96,7 @@ def _setup_folder_and_file(indexer, db_path, sys_id, folder_path, filename="test
 # ---------------------------------------------------------------------------
 
 def test_write_page_doc_strips_nikud_all_formats(tmp_path):
-    """D-06 FINAL — _write_page_doc strips nikud for ALL formats.
+    """_write_page_doc strips nikud for ALL formats.
 
     Pass a vocalized Hebrew string directly to _write_page_doc (simulating any
     format: DOCX, TXT, HTML, XLSX, CSV, PDF).  Assert:
@@ -132,7 +132,7 @@ def test_write_page_doc_strips_nikud_all_formats(tmp_path):
 
         # Assert no nikud in cached_text
         assert not _NIKUD_RE.search(cached_str), (
-            f"Nikud found in cached_text: {cached_str!r} (D-06 FINAL — all-format strip "
+            f"Nikud found in cached_text: {cached_str!r} (all-format strip "
             f"must remove nikud from cached_text)"
         )
 
@@ -145,10 +145,10 @@ def test_write_page_doc_strips_nikud_all_formats(tmp_path):
 
 
 def test_write_page_doc_docx_simulated_strip(tmp_path):
-    """D-06 FINAL inverted M4 guard — DOCX-simulated write is stripped.
+    """DOCX-simulated write is stripped.
 
     Passes a vocalized string through _write_page_doc (as a DOCX extractor would)
-    and asserts cached_text contains no nikud.  Before D-06 FINAL, only PDF had
+    and asserts cached_text contains no nikud.  Only PDF used to have
     strip logic; this proves strip is at the shared write site, not in extractors.
     """
     indexer, db_path = _make_indexer(tmp_path)
@@ -185,7 +185,7 @@ def test_write_page_doc_docx_simulated_strip(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_write_page_doc_extraction_format_version_is_3(tmp_path):
-    """extraction_format_version stored in local_pages must be 3 (2026-05-31 bump)."""
+    """extraction_format_version stored in local_pages must be 3."""
     indexer, db_path = _make_indexer(tmp_path)
     sys_id = "TEST-VER-001"
     folder = str(tmp_path / "docs")
@@ -213,7 +213,7 @@ def test_write_page_doc_extraction_format_version_is_3(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_unvocalized_query_matches_vocalized_source(tmp_path):
-    """D-06 FINAL search-side win: un-vocalized query matches vocalized-source page.
+    """Search-side win: un-vocalized query matches vocalized-source page.
 
     strip_nikud at _write_page_doc makes every LOCAL format searchable by
     consonantal queries (no read-path change needed, no diacritic folding needed).

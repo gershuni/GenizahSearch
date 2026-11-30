@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tests for GET /api/capabilities (D3/D4, 2026-09-08 external MCP-server incident fix).
+"""Tests for GET /api/capabilities.
 
 Mirrors the fixture style of tests/test_browse_api.py and tests/test_parallels_api.py:
 a bare FastAPI app + TestClient via init_search_api(app_override=...), per-test
@@ -222,7 +222,7 @@ def test_capabilities_limits_full_set(client, clean_env):
     )
     r = _get(client)
     limits = r.json()['limits']
-    # 2026-11-03 scrape limits: advertised from the same resolvers the handlers use.
+    # Scrape limits: advertised from the same resolvers the handlers use.
     assert limits['interactive_concurrency'] == _InteractiveSemaphoreState.resolve_capacity() == 2
     assert limits['daily_requests_per_address'] == _daily_budget._current_limit() == 2000
     assert limits['search_requests_per_minute'] == _rate_limiter._current_limit()
@@ -237,7 +237,7 @@ def test_capabilities_limits_full_set(client, clean_env):
 # ---------------------------------------------------------------------------
 # Never advertise a number the handler would refuse.
 #
-# All three tests below cover findings from the Codex review of PR #336. They
+# All three tests below cover review findings. They
 # are one defect class: /api/capabilities exists so a client does not have to
 # discover limits by being rejected, so a value here that the very next request
 # is refused for is worse than no endpoint at all. Each was invisible at
@@ -250,7 +250,7 @@ def test_capabilities_concurrency_follows_env_before_first_acquire(
     it is only rebuilt inside `acquire()`. So a process that has served no heavy
     request reports the import-time default forever.
 
-    Codex's example: with heavy concurrency set to 1, capabilities said 2; the
+    Example: with heavy concurrency set to 1, capabilities said 2; the
     first heavy request then rebuilt the semaphore to 1 and a second concurrent
     request got 503 -- from an endpoint that had just promised two slots.
     """
@@ -285,8 +285,7 @@ def test_capabilities_concurrency_does_not_over_report_a_blocked_rebuild(
     This is the mirror image of
     test_capabilities_concurrency_follows_env_before_first_acquire: the first
     fix (read env, not the built size) traded under-reporting for
-    over-reporting, and `effective_capacity()` is what resolves both. Second
-    Codex round on PR #336.
+    over-reporting, and `effective_capacity()` is what resolves both.
 
     Reaching into `sem._value` mirrors what the production predicate itself
     reads (`_rebuild_possible()`), and what this module's other fixtures
@@ -495,7 +494,7 @@ def test_capabilities_mode_localhost_only_loopback_succeeds(
 
 def test_capabilities_has_its_own_rate_limit_bucket(client, clean_env, monkeypatch):
     """Burst on /api/capabilities must not exhaust the search/browse/parallels
-    buckets, and vice versa (D-05-style three/four-bucket independence)."""
+    buckets, and vice versa (three/four-bucket independence)."""
     monkeypatch.setenv('SEARCH_API_RATE_LIMIT', '1')
     _capabilities_rate_limiter.reset_for_tests()
     r1 = _get(client)
@@ -585,7 +584,7 @@ def test_capabilities_never_touches_the_searcher(client, clean_env, monkeypatch)
 
 
 # ---------------------------------------------------------------------------
-# Documented-example gate (2026-09-08 round 2)
+# Documented-example gate
 # ---------------------------------------------------------------------------
 
 def test_documented_capabilities_example_matches_a_real_response(client, clean_env):
@@ -615,8 +614,8 @@ def test_capabilities_response_has_no_source_key(client, clean_env):
 
     The three data endpoints all carry `source` ('search'/'browse'/
     'parallels'); this fixed-shape descriptor does not. docs/SEARCH_API.md
-    stated "every successful response carries schema_version and source" until
-    2026-09-08, which was false for precisely this endpoint -- an overclaim
+    stated "every successful response carries schema_version and source";
+    that was false for precisely this endpoint -- an overclaim
     introduced in the same PR that added it. PINNED_TOP_KEYS above already
     locks the key set; this test exists to name the reason, so that anyone
     tempted to "fix the inconsistency" by adding `source` sees that the

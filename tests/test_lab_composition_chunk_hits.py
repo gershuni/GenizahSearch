@@ -1,12 +1,11 @@
 """
-Phase 77 Plan 02 -- behavioral test for D-13 Path A core extension.
+Behavioral test for the chunk_hits core extension.
 
 Verifies that lab_composition_search populates `chunk_hits` per uid in the
 returned items dict (and internally on results_map[uid]) AT RUNTIME by
 exercising the real per-iteration loop with the search-engine boundary
 monkeypatched. The prior revision used inspect.getsource() to grep the source
 for an `append` line; that was a static contract check, not a behavioral one.
-See 77-REVIEWS.md HIGH-04.
 
 The TestStaticContract class below acts as a fast smoke layer: if anyone
 removes the chunk_hits init, append, or return-side surface in a future
@@ -29,34 +28,34 @@ class TestStaticContract:
         from genizah_core import LabEngine
         src = inspect.getsource(LabEngine.lab_composition_search)
         assert "'chunk_hits': []" in src, \
-            "results_map[uid] init must include chunk_hits per Phase 77 D-13 Path A"
+            "results_map[uid] init must include chunk_hits"
         assert "rec['chunk_hits'].append(" in src, \
             "Per-iteration accumulator must append to chunk_hits"
 
     def test_chunk_hits_contract_documented(self):
         from genizah_core import LabEngine
         src = inspect.getsource(LabEngine.lab_composition_search)
-        assert src.count("Phase 77 D-13") >= 2, \
-            "Inline comments documenting the Phase 77 contract are required " \
+        assert src.count("chunk_hits: ") >= 2, \
+            "Inline comments documenting the contract are required " \
             "(init + append + items-dict surface)"
 
     def test_chunk_hits_surfaced_on_returned_items(self):
-        """Plan 03's serialize_parallels_payload reads each item's chunk_hits;
+        """serialize_parallels_payload reads each item's chunk_hits;
         results_map is internal-only and not returned. Confirm the post-process
         item dict pulls chunk_hits forward."""
         from genizah_core import LabEngine
         src = inspect.getsource(LabEngine.lab_composition_search)
         assert "'chunk_hits': data.get('chunk_hits'" in src, \
             "raw_final_items 'item' dict must surface data['chunk_hits'] for " \
-            "consumers (Plan 03 serialize_parallels_payload, /api/parallels)"
+            "consumers (serialize_parallels_payload, /api/parallels)"
 
 
 # -----------------------------------------------------------------------------
-# Behavioral test (HIGH-04 fix) -- exercises the real loop via monkeypatch
+# Behavioral test -- exercises the real loop via monkeypatch
 # -----------------------------------------------------------------------------
 
 class TestChunkHitsBehavior:
-    """HIGH-04: prove chunk_hits is populated at runtime, not just present in source.
+    """Prove chunk_hits is populated at runtime, not just present in source.
 
     Strategy:
       1. Build a LabEngine instance with __init__ bypassed (LabEngine.__new__),
@@ -219,7 +218,7 @@ class TestChunkHitsBehavior:
 
         # === Behavioral assertion: chunk_hits surfaced on returned item ===
         assert "chunk_hits" in target, (
-            "Returned item missing 'chunk_hits' key -- D-13 Path A regressed "
+            "Returned item missing 'chunk_hits' key -- chunk_hits surfacing regressed "
             "(item dict at lines 1479-1495 must surface data['chunk_hits'])"
         )
         chunk_hits = target["chunk_hits"]
@@ -320,7 +319,7 @@ class TestChunkHitsBehavior:
 
 
 class TestSearchCompositionLogicStaticContract:
-    """Phase 77 D-13: search_composition_logic (standard-mode parallels) must
+    """search_composition_logic (standard-mode parallels) must
     emit the same chunk_hits list-of-tuples shape as lab_composition_search.
 
     The original int counter was renamed to 'chunk_count' to avoid the
@@ -328,7 +327,7 @@ class TestSearchCompositionLogicStaticContract:
     /api/export/parallels/json downloads. Static-source assertions lock this
     rename so a future refactor can't quietly reintroduce the bug.
 
-    Bugfix 2026-05-15: chunk_count is now derived post-hoc from unique
+    chunk_count is derived post-hoc from unique
     chunk_hits contents (via _count_unique_chunks) so repeated source phrases
     and cross-Tantivy-segment hits don't inflate the user-facing `min chunks`
     filter. The inline `rec['chunk_count'] += 1` counter was removed.
@@ -336,12 +335,12 @@ class TestSearchCompositionLogicStaticContract:
 
     def test_chunk_count_derived_from_unique_chunk_hits(self):
         """chunk_count must be derived from unique chunk_hits, not incremented
-        inline. Inline increment would re-introduce the 2026-05-15 bug where
+        inline. Inline increment would re-introduce the bug where
         repeated source phrases inflated `min chunks` filter results."""
         with open("shared/search_engine.py", encoding="utf-8") as f:
             src = f.read()
         assert "rec['chunk_count'] += 1" not in src, (
-            "Inline chunk_count increment was removed in the 2026-05-15 bugfix "
+            "Inline chunk_count increment was removed "
             "(it inflated the counter when source phrases repeated). "
             "chunk_count must be derived post-hoc from unique chunk_hits via "
             "_count_unique_chunks() in build_items."
@@ -358,7 +357,7 @@ class TestSearchCompositionLogicStaticContract:
 
     def test_chunk_hits_list_appended_per_chunk(self):
         """The list-of-tuples chunk_hits must be appended with the same shape
-        Plan 02 uses (i, chunk_text, score, ms_snip).
+        lab_composition_search uses (i, chunk_text, score, ms_snip).
         """
         with open("shared/search_engine.py", encoding="utf-8") as f:
             src = f.read()
@@ -395,8 +394,8 @@ class TestSearchCompositionLogicStaticContract:
 
 
 class TestCountUniqueChunks:
-    """Pure unit test for the _count_unique_chunks helper added in the
-    2026-05-15 bugfix. The helper drives the corrected `min chunks` filter
+    """Pure unit test for the _count_unique_chunks helper
+    The helper drives the corrected `min chunks` filter
     in both search_composition_logic and lab_composition_search."""
 
     def test_empty_inputs_return_zero(self):
@@ -615,7 +614,7 @@ class TestLabCompositionMinChunksFilter:
         )
 
     def test_the_minimum_counts_only_the_chunks_lab_searches(self):
-        """GitHub review (Codex on #387): nine words at chunk size 5 make three
+        """Nine words at chunk size 5 make three
         windows, so "min 3" stood -- but the first window is made of very common
         words and is not searched, so no manuscript could reach 3 and every match
         of the other two was dropped. The minimum is lowered to the 2 chunks Lab

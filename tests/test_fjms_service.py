@@ -143,7 +143,7 @@ def test_db(tmp_path):
         ],
     )
 
-    # Create bibliography table (Phase 33 export)
+    # Create bibliography table
     conn.execute("""
         CREATE TABLE bibliography (
             AlmaId TEXT NOT NULL,
@@ -177,7 +177,7 @@ def test_db(tmp_path):
         ],
     )
 
-    # Create catalog_refs table (Phase 33 export)
+    # Create catalog_refs table
     conn.execute("""
         CREATE TABLE catalog_refs (
             AlmaId TEXT NOT NULL,
@@ -204,7 +204,7 @@ def test_db(tmp_path):
         ("990001", 102, "Title 2", "", "", "", "", "", "", "Institution", "", None, None, None, None, None, None),
     )
 
-    # Additional catalog rows for browse tests (Phase 41)
+    # Additional catalog rows for browse tests
     conn.executemany(
         "INSERT INTO catalog VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
@@ -1065,7 +1065,7 @@ def test_hierarchy_cache_not_set_when_no_connection():
     svc.close()
 
 
-# ── Browse service tests (Phase 41) ─────────────────────────────
+# ── Browse service tests ─────────────────────────────
 
 
 def test_get_browse_authors(test_db):
@@ -1292,8 +1292,7 @@ def test_browse_works_cache(test_db):
 
 def test_browse_graceful_degradation():
     """The side lists are empty when connection is None; the browse list
-    itself raises, since "0 manuscripts" would be a false answer (rule 9 of
-    docs/plans/CATALOGUE_CRITERIA_PLAN.md)."""
+    itself raises, since "0 manuscripts" would be a false answer."""
     from shared.fjms_service import FilterUnavailable
     svc = FjmsService(db_path="nonexistent_browse_test.db")
     assert svc.get_browse_authors() == []
@@ -1931,7 +1930,7 @@ def test_catalog_and_free_desc_stay_in_sync_after_migration(instatution_db):
         conn.close()
 
 
-# ── TestGetMeasurementSummariesBatch (108-01, RR-6, RR-11) ────────────────────
+# ── TestGetMeasurementSummariesBatch ────────────────────
 
 def _make_meas_db_with_size_category(tmp_path, db_name="meas_with_sc.db"):
     """Create a test DB with manuscript_measurements table that includes size_category."""
@@ -1996,7 +1995,7 @@ def _make_meas_db_without_size_category(tmp_path, db_name="meas_no_sc.db"):
 
 
 class TestGetMeasurementSummariesBatch:
-    """Tests for FjmsService.get_measurement_summaries_batch (additive size_category, RR-6, RR-11)."""
+    """Tests for FjmsService.get_measurement_summaries_batch (additive size_category)."""
 
     def test_with_size_category_returns_value(self, tmp_path):
         """WITH-column: seeded size_category value is returned in each dict."""
@@ -2051,13 +2050,13 @@ class TestGetMeasurementSummariesBatch:
             svc.close()
 
     def test_absent_column_degrades_to_none_not_empty_batch(self, tmp_path):
-        """ABSENT-column (RR-11): a sidecar WITHOUT size_category still returns the
+        """ABSENT column: a sidecar WITHOUT size_category still returns the
         batch (non-empty), with size_category=None for each row, and legacy keys intact."""
         db_path = _make_meas_db_without_size_category(tmp_path)
         svc = FjmsService(db_path=db_path, thread_safe=False)
         try:
             result = svc.get_measurement_summaries_batch(["SYS_A", "SYS_B"])
-            # The batch must NOT be empty — this is the load-bearing RR-11 assertion
+            # The batch must NOT be empty — this is the load-bearing assertion
             assert len(result) == 2, (
                 "Absent size_category column must NOT produce an empty batch "
                 "(the column-guard prevents the SELECT from failing)"
@@ -2154,12 +2153,12 @@ class TestGetMeasurementSummariesBatch:
             svc.close()
 
     def test_no_parallel_get_measurements_batch_method(self):
-        """Regression: no parallel get_measurements_batch method was added (RR-6).
+        """Regression: no parallel get_measurements_batch method was added.
         The existing method must be the only batch measurement API."""
         import inspect
         methods = [name for name, _ in inspect.getmembers(FjmsService, predicate=inspect.isfunction)]
         assert "get_measurement_summaries_batch" in methods
         assert "get_measurements_batch" not in methods, (
-            "A parallel get_measurements_batch was added — RR-6 requires REUSE/EXTEND of "
+            "A parallel get_measurements_batch was added — reuse or extend "
             "get_measurement_summaries_batch instead"
         )

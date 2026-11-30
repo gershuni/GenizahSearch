@@ -1,7 +1,7 @@
 """The Shelfmark search path: indexed catalogue, same answers, no worker for a lookup.
 
 A public-API ``mode=shelfmark`` search took 10 s or more on most calls (PostHog,
-2026-11-03: 262 of 437 requests in 14 days, 56 timed out), and the website's
+262 of 437 requests in 14 days, 56 timed out), and the website's
 Shelfmark mode 3 s at the median. Two causes, both fixed here:
 
 * ``MetadataManager.search_by_meta`` normalized every one of the 255,723 catalogue
@@ -383,8 +383,7 @@ def test_a_lookup_runs_in_the_calling_thread_without_a_worker(monkeypatch, mode)
     assert ticks == [(0, 2)]                         # the caller's progress still hears the engine
 
 
-# What the worker-wait loop enforces on a worker, the inline path enforces on itself
-# (Codex review of PR #468, round 1).
+# What the worker-wait loop enforces on a worker, the inline path enforces on itself.
 
 def test_an_inline_lookup_stops_at_its_deadline(monkeypatch):
     from shared.search_regex import SearchBudgetExceeded, search_budget
@@ -410,7 +409,7 @@ def test_an_inline_lookup_cancelled_while_it_runs_raises_as_a_worker_s_does(monk
 def test_a_deadline_passed_since_the_engine_s_last_tick_is_still_reported(monkeypatch):
     """One to five manuscripts tick once, before the first; a deadline that passes
     while they are read is reported when the engine returns, as the worker-wait loop
-    checks it before taking a worker's result (Codex, round 2)."""
+    checks it before taking a worker's result."""
     from shared.search_regex import SearchBudgetExceeded
     _no_queue(monkeypatch)
     fake = _Fake(['1', '2'], row_seconds=0.04)

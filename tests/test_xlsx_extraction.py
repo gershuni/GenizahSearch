@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 Wave B + Wave C — XLSX extraction tests.
+"""XLSX extraction tests.
 
-Wave B tests (plan 97-02):
+Zip-bomb tests:
 - test_zip_bomb_defense_via_monkeypatched_infolist: _check_zip_bomb rejects a forged
-  600 MB uncompressed-size zip without reading any actual bytes (Codex MEDIUM #1 fixture).
+  600 MB uncompressed-size zip without reading any actual bytes.
 
-Wave C tests (plan 97-03):
+Per-sheet window tests:
 - test_per_sheet_per_row_window: 1 sheet x 1200 rows -> 3 chunks with locators
 - test_multi_sheet_xlsx: 3 sheets x 100 rows each -> 3 chunks (one per sheet)
 - test_uniform_row_extraction: row [שלום, hello, 123] -> text "שלום | hello | 123"
@@ -24,7 +24,7 @@ from shared.local_indexer import _check_zip_bomb, _MAX_UNCOMPRESSED_BYTES
 def test_zip_bomb_defense_via_monkeypatched_infolist(monkeypatch, tmp_path):
     """_check_zip_bomb rejects a zip whose central-directory reports 600 MB uncompressed.
 
-    Codex MEDIUM #1 fix: ZipInfo.file_size = 600*1024*1024 BEFORE writestr() is
+    ZipInfo.file_size = 600*1024*1024 BEFORE writestr() is
     OVERWRITTEN by Python's zip writer at writestr() time with the actual byte length.
     Correct approach: create a real (small, valid) zip, then monkeypatch infolist()
     to return synthesized ZipInfo records claiming the large uncompressed size.
@@ -54,7 +54,7 @@ def test_zip_bomb_defense_via_monkeypatched_infolist(monkeypatch, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Wave C — Plan 97-03 XLSX text-extraction tests
+# XLSX text-extraction tests
 # ---------------------------------------------------------------------------
 
 def _make_xlsx_1200_rows(tmp_path):
@@ -178,11 +178,11 @@ def test_cell_count_limit(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# v7.16 BUG-2 — uncached-formula fallback + empty-row guard
+# uncached-formula fallback + empty-row guard
 # ---------------------------------------------------------------------------
 
 def test_uncached_formula_fallback(tmp_path):
-    """v7.16 BUG-2: a workbook of formula cells with NO cached values reads as all
+    """A workbook of formula cells with NO cached values reads as all
     None under data_only=True. Without a fallback this indexes as 'no_text_layer'
     and is invisible to search. The extractor must retry with data_only=False so
     the formula strings (which carry the searchable Hebrew) are recovered."""
@@ -203,7 +203,7 @@ def test_uncached_formula_fallback(tmp_path):
 
 
 def test_blank_rows_do_not_create_empty_pages(tmp_path):
-    """v7.16 BUG-2: an all-blank multi-column row joins to ' | ' whose .strip() is
+    """An all-blank multi-column row joins to ' | ' whose .strip() is
     '|' (truthy) — it must NOT be indexed as content. A wholly blank workbook must
     yield zero chunks (not a blank searchable page)."""
     import openpyxl

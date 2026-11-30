@@ -1,4 +1,4 @@
-"""Tests for shared.export_dossier (Phase 94 Wave 1).
+"""Tests for shared.export_dossier.
 
 Covers:
 - 4 lookup helpers (pgp_subset_for_sys_id, nli_subset_for_sys_id,
@@ -6,16 +6,14 @@ Covers:
 - _split_pgp_languages internal (comma-string-to-list bug fix).
 - 2 row-emitters (build_manuscript_row, build_bibliography_rows).
 - Module-level header constants (MANUSCRIPT_HEADERS, BIBLIOGRAPHY_HEADERS).
-- D-02 boundary: no transcription / full-text fields in helper output.
-- Codex MUST-FIX disposition: real FJMS bib field names; NLI Catalog Entry
-  naming; get_catalog_records (NOT get_catalog_detail); manuscript row does
-  NOT call bibliography helper.
-- MUST-FIX 94-01-A: module-scope factory imports (so monkeypatch targets
-  exist at 'shared.export_dossier.<factory>').
-- MUST-FIX 94-01-B: unknown library code graceful fallback.
+- Boundary: no transcription / full-text fields in helper output.
+- Real FJMS bib field names; NLI Catalog Entry naming; get_catalog_records
+  (NOT get_catalog_detail); manuscript row does NOT call bibliography helper.
+- Module-scope factory imports (so monkeypatch targets exist at
+  'shared.export_dossier.<factory>').
+- Unknown library code graceful fallback.
 
-Per Phase 88 D-02 Refinement 6 + Phase 94 Pattern 1.9: instance-isolated
-SimpleNamespace stubs; monkeypatch the factory hook at module scope.
+Instance-isolated SimpleNamespace stubs; monkeypatch the factory hook at module scope.
 """
 import logging
 
@@ -84,7 +82,7 @@ class _FakeFjms:
         return self._records
 
     def get_catalog_detail(self, sys_id):
-        # D-02 boundary protection. If a future regression causes the dossier
+        # Boundary protection. If a future regression causes the dossier
         # module to call this method (which reads `full_texts`), the test
         # will fail loudly here.
         raise AssertionError(
@@ -105,7 +103,7 @@ class _FakeFjms:
 
 class TestSplitPgpLanguages:
     def test_comma_string_becomes_list(self):
-        # T-94-04: the SUPERSEDED-v2 bug — list(string) iterates chars.
+        # The earlier bug — list(string) iterates chars.
         # The helper must split on comma first.
         result = _split_pgp_languages('Hebrew, Aramaic, Judeo-Arabic')
         assert result == ['Hebrew', 'Aramaic', 'Judeo-Arabic']
@@ -235,7 +233,7 @@ class TestPgpSubset:
         assert result['date_display'] == 'Early 12th c.'
 
     def test_split_pgp_languages_comma_string_bug_fix(self, monkeypatch):
-        # T-94-04: language values come from pgp.db as comma-separated TEXT
+        # Language values come from pgp.db as comma-separated TEXT
         # in production (per get_document_for_fragment + json_columns=('tags',)
         # only). list() on a string iterates chars. Helper must split on ','.
         monkeypatch.setattr(
@@ -299,7 +297,7 @@ class TestPgpSubset:
         assert any('pgp_subset_for_sys_id' in r.message for r in warnings)
 
     def test_no_transcription_text_leak(self, monkeypatch):
-        # T-94-02 D-02 boundary: dossier helpers MUST drop transcription / full_text
+        # Boundary: dossier helpers MUST drop transcription / full_text
         # keys even when upstream dict contains them. WHITELIST projection.
         monkeypatch.setattr(
             'shared.export_dossier.get_document_for_fragment',
@@ -366,7 +364,7 @@ class TestNliSubset:
         )
         result = nli_subset_for_sys_id('99001234567890')
         assert isinstance(result, dict)
-        # Codex MUST-FIX 2: column is 'NLI Catalog Entry'.
+        # Column is 'NLI Catalog Entry'.
         assert set(result.keys()) == {'catalog_entry', 'library_viewer_url'}
         assert result['catalog_entry'] == 'Neubauer - Cowley 2603.1'
         # Only the URL string, not the whole dict
@@ -438,7 +436,7 @@ class TestNliSubset:
 
 class TestCatalogSummary:
     def test_uses_get_catalog_records_not_get_catalog_detail(self, monkeypatch):
-        # Codex MUST-FIX 3: D-02 boundary. The _FakeFjms.get_catalog_detail
+        # Boundary. The _FakeFjms.get_catalog_detail
         # raises AssertionError if called.
         monkeypatch.setattr(
             'shared.export_dossier.get_fjms_service',
@@ -510,7 +508,7 @@ class TestCatalogSummary:
         }
 
     def test_hebrew_fallback_for_title(self, monkeypatch):
-        # D-04: English first, Hebrew fallback only when English absent.
+        # English first, Hebrew fallback only when English absent.
         monkeypatch.setattr(
             'shared.export_dossier.get_fjms_service',
             lambda thread_safe=True: _FakeFjms(records=[
@@ -569,7 +567,7 @@ class TestCatalogSummary:
 
 class TestBibliography:
     def test_real_fjms_field_names_only(self, monkeypatch):
-        # Codex MUST-FIX 1: REAL FJMS bib field names.
+        # REAL FJMS bib field names.
         monkeypatch.setattr(
             'shared.export_dossier.get_fjms_service',
             lambda thread_safe=True: _FakeFjms(bib=[{
@@ -660,7 +658,7 @@ class TestBibliography:
         assert any('bibliography_for_sys_id' in r.message for r in warnings)
 
     def test_no_transcription_leak(self, monkeypatch):
-        # D-02 boundary: even if upstream returns extended fields, the helper
+        # Boundary: even if upstream returns extended fields, the helper
         # whitelists to exactly 6 keys.
         monkeypatch.setattr(
             'shared.export_dossier.get_fjms_service',
@@ -671,7 +669,7 @@ class TestBibliography:
                 'article_name': '',
                 'article_author_eng': '',
                 'catalog_acronym': '',
-                # Schema-extended (D-02 prohibited from dossier surfaces):
+                # Schema-extended (prohibited from dossier surfaces):
                 'comment': 'LEAKED',
                 'note_for_display': 'LEAKED',
                 'catalog_entry': 'LEAKED',
@@ -679,7 +677,7 @@ class TestBibliography:
         )
         result = bibliography_for_sys_id('99001234567890')
         assert len(result) == 1
-        # Whitelist semantics: only the 6 D-08 keys.
+        # Whitelist semantics: only the 6 keys.
         assert 'comment' not in result[0]
         assert 'note_for_display' not in result[0]
         assert 'catalog_entry' not in result[0]
@@ -702,18 +700,18 @@ class TestModuleHeaders:
         assert all(isinstance(h, str) for h in BIBLIOGRAPHY_HEADERS)
 
     def test_manuscript_headers_includes_nli_catalog_entry(self):
-        # Codex MUST-FIX 2: column is 'NLI Catalog Entry' (NOT 'NLI Description').
+        # Column is 'NLI Catalog Entry' (NOT 'NLI Description').
         assert 'NLI Catalog Entry' in MANUSCRIPT_HEADERS
         assert 'NLI Description' not in MANUSCRIPT_HEADERS
 
     def test_bibliography_headers_does_not_include_publisher(self):
-        # SUPERSEDED-v2 invented {Author, Publisher, Source Name} — Codex MUST-FIX 1.
+        # An earlier version invented {Author, Publisher, Source Name}.
         assert 'Publisher' not in BIBLIOGRAPHY_HEADERS
         assert 'Source Name' not in BIBLIOGRAPHY_HEADERS
 
 
 # ---------------------------------------------------------------------------
-# TestBuildManuscriptRow — Task 2 helper
+# TestBuildManuscriptRow
 # ---------------------------------------------------------------------------
 
 
@@ -783,7 +781,7 @@ class TestBuildManuscriptRow:
         assert row[13] == 'https://genizahsearch.com/browse?sys_id=99001234567890'
 
     def test_does_not_call_bibliography_helper(self, monkeypatch):
-        # Codex MUST-FIX 4: manuscript row does NOT call bibliography helper.
+        # Manuscript row does NOT call bibliography helper.
         def trap(_, **kw):
             raise AssertionError("MUST NOT be called (Codex MUST-FIX 4)")
 
@@ -795,7 +793,7 @@ class TestBuildManuscriptRow:
         assert len(row) == 14  # If bibliography was called, AssertionError would fire
 
     def test_pipe_joined_languages_no_spaces(self, monkeypatch):
-        # D-05: pipe character, NO surrounding spaces.
+        # Pipe character, NO surrounding spaces.
         monkeypatch.setattr(
             'shared.export_dossier.pgp_subset_for_sys_id',
             lambda s, **kw: {
@@ -826,7 +824,7 @@ class TestBuildManuscriptRow:
         assert row[9] == 'letter|legal'
 
     def test_missing_data_renders_empty_cells(self, monkeypatch):
-        # D-06: empty cells for missing data — never 'N/A' / '—' / 'None'.
+        # Empty cells for missing data — never 'N/A' / '—' / 'None'.
         monkeypatch.setattr('shared.export_dossier.pgp_subset_for_sys_id', lambda s, **kw: None)
         monkeypatch.setattr('shared.export_dossier.nli_subset_for_sys_id', lambda s, **kw: None)
         monkeypatch.setattr('shared.export_dossier.catalog_summary_for_sys_id', lambda s, **kw: None)
@@ -861,7 +859,7 @@ class TestBuildManuscriptRow:
         assert row[13] == 'https://genizahsearch.com/browse?sys_id=ABC123'
 
     def test_unknown_library_code_graceful_fallback(self, monkeypatch):
-        # MUST-FIX 94-01-B: unknown library codes pass through get_library_display
+        # Unknown library codes pass through get_library_display
         # unchanged (LIBRARY_CODES.get(code, code) fallback at
         # genizah_core.py:1820-1838).
         from genizah_core import get_library_display as core_get_library_display
@@ -886,7 +884,7 @@ class TestBuildManuscriptRow:
 
 
 # ---------------------------------------------------------------------------
-# TestBuildBibliographyRows — Task 2 helper
+# TestBuildBibliographyRows
 # ---------------------------------------------------------------------------
 
 
@@ -948,7 +946,7 @@ class TestBuildBibliographyRows:
         assert rows[1][4] == 'B'
 
     def test_does_not_call_other_helpers(self, monkeypatch):
-        # Codex MUST-FIX 4: bibliography row only calls helper 4.
+        # Bibliography row only calls helper 4.
         def trap(_, **kw):
             raise AssertionError("MUST NOT be called (Codex MUST-FIX 4)")
 
@@ -985,7 +983,7 @@ class TestBuildBibliographyRows:
 
 
 # ---------------------------------------------------------------------------
-# Bilingual API (D-04 REVISED 2026-05-20)
+# Bilingual API
 # ---------------------------------------------------------------------------
 
 
@@ -1078,11 +1076,11 @@ class TestBilingualHeaderRows:
 
     def test_sheet_titles_en(self):
         titles = sheet_titles('en')
-        # Smoke verification round 2 (2026-05-21): main sheet renamed
+        # Main sheet renamed
         # 'Genizah Results' -> 'Search Results'; new 'credits_info' key for
         # the 4th sheet that holds credits + per-export search metadata.
-        # Phase 103 (Plan 01): 'local_documents' key added for the Local
-        # Documents sheet in mixed/LOCAL-only exports (D-04/D-05).
+        # 'local_documents' key added for the Local
+        # Documents sheet in mixed/LOCAL-only exports.
         assert titles == {
             'main': "Search Results",
             'manuscripts': "Manuscripts",
@@ -1093,9 +1091,9 @@ class TestBilingualHeaderRows:
 
     def test_sheet_titles_he(self):
         titles = sheet_titles('he')
-        # Smoke verification round 2 (2026-05-21): main sheet renamed
+        # Main sheet renamed
         # 'תוצאות גניזה' -> 'תוצאות חיפוש'; new 'credits_info' key.
-        # Phase 103 (Plan 01): 'local_documents' key added.
+        # 'local_documents' key added.
         assert titles == {
             'main': "תוצאות חיפוש",
             'manuscripts': "כתבי יד",
@@ -1114,7 +1112,7 @@ class TestBilingualHeaderRows:
 
 
 # ---------------------------------------------------------------------------
-# D-04 REVISED — source-language metadata
+# Source-language metadata
 # ---------------------------------------------------------------------------
 
 
@@ -1416,7 +1414,7 @@ class TestBuildManuscriptRowBilingual:
         )
         row = build_manuscript_row('99001234567890', self._meta_resolver_he, lang='he')
         cell = row[11]
-        # Hebrew labels per D-04 REVISED.
+        # Hebrew labels.
         assert 'כותרת:' in cell
         assert 'מחבר:' in cell
         assert 'תאריך:' in cell

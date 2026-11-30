@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Codicological unit management for Oxford/Neubauer manuscripts.
 
-Phase 123: Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
+Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
 genizah_core.py retains a permanent same-object re-export shim so all
 existing ``from genizah_core import CodicologicalManager`` callers continue working.
 """
@@ -360,7 +360,7 @@ class CodicologicalManager:
                 return f"heb. {letter}. {volume} part {part_num}"
             # A Part ID with no "/N" is the whole codex (e.g. "MS. Heb. g. 2"):
             # there is no part number to show, so never append a bare " part"
-            # (it rendered as "[part ]" on web / "[part]" on desktop, 2026-09-02).
+            # (it would render as "[part ]" on web / "[part]" on desktop).
             return part_id
         return part_id
 

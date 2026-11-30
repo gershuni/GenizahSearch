@@ -1,9 +1,9 @@
-"""Phase 78 D-22 form 1: @pytest.mark.slow soak test for the sliding-window
+"""@pytest.mark.slow soak test for the sliding-window
 rate limiter. Demonstrates honest Retry-After.
 
 Run explicitly with `pytest -m slow tests/test_search_api_soak.py`.
 
-Concern #7 (78-REVIEWS.md): pyproject.toml registers the `slow` marker for
+pyproject.toml registers the `slow` marker for
 --strict-markers tooling, but does NOT add a repo-wide addopts default-exclude.
 Slow tests are run via explicit `-m slow` opt-in. See tests/README.md for
 the documented invocation.
@@ -23,7 +23,7 @@ def test_rate_limit_soak(monkeypatch):
     monkeypatch.setenv('SEARCH_API_MODE', 'open')
     monkeypatch.setenv('SEARCH_API_POSTHOG_SAMPLE_N', '999999')
 
-    # R2-#2 — reset module-global rate-limiter state so prior tests don't pollute.
+    # Reset module-global rate-limiter state so prior tests don't pollute.
     from web.search_api import _rate_limiter
     _rate_limiter.reset_for_tests()
 
@@ -72,7 +72,7 @@ def test_rate_limit_recovers_after_window(monkeypatch):
     fake_time = [1000.0]
     monkeypatch.setattr('web.api_hardening.time.time', lambda: fake_time[0])
 
-    # R2-#2 — reset module-global rate-limiter state so prior tests don't pollute.
+    # Reset module-global rate-limiter state so prior tests don't pollute.
     from web.search_api import _rate_limiter
     _rate_limiter.reset_for_tests()
 
@@ -112,7 +112,7 @@ def test_retry_after_honest_in_sliding_window(monkeypatch):
     fake_time = [2000.0]
     monkeypatch.setattr('web.api_hardening.time.time', lambda: fake_time[0])
 
-    # R2-#2 — reset module-global rate-limiter state so prior tests don't pollute.
+    # Reset module-global rate-limiter state so prior tests don't pollute.
     from web.search_api import _rate_limiter
     _rate_limiter.reset_for_tests()
 

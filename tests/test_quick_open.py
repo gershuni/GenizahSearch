@@ -1,4 +1,4 @@
-"""The desktop Go to box (Ctrl+G) and its neighbours, F1 and Ctrl+F (owner, 2026-10-24).
+"""The desktop Go to box (Ctrl+G) and its neighbours, F1 and Ctrl+F.
 
 Pinned here: what a typed line is (shared/quick_open.py, the website homepage's
 rule plus My Library ids and FL numbers); that the window opens a system number,
@@ -6,10 +6,10 @@ FL number or shelfmark in Browse with only that field filled -- browse_load read
 all three, so a leftover number would compete -- or runs a search for Hebrew or
 Arabic words, without starting a second search over a running one; that F1 opens
 Help at the section in front; and that Ctrl+F puts the cursor in the section's
-own search or find field. And (owner, 2026-10-25) the recent manuscripts under
+own search or find field. And the recent manuscripts under
 the box: one row per manuscript, narrowed by typing, picked with Down, and
 opened the way Browse's own Recently Viewed list opens them; the hint no longer
-names FL numbers. And (owner, 2026-10-30) Ctrl+O is Go to too, Ctrl+E the
+names FL numbers. And Ctrl+O is Go to too, Ctrl+E the
 search box too, and the cursor starts in the search box: at launch, and on
 Ctrl+1 .. Ctrl+7 -- on Browse with nothing open, the shelfmark box; Ctrl+/ shows
 every key, a list checked against the keys the window binds.
@@ -61,7 +61,7 @@ def test_what_a_line_is(text, expected):
 
 
 def test_the_catalogue_check_decides_what_the_rules_call_text():
-    """Mingana 9 is a catalogue shelfmark no rule knows (Codex on #476); words
+    """Mingana 9 is a catalogue shelfmark no rule knows; words
     alone are never looked up; and the website's routing says the same."""
     from web.home_query import home_query_target
     asked = []
@@ -209,7 +209,7 @@ def test_go_to_searches_english_letters_and_asks_the_catalogue():
     (4, 0), (5, 0), (6, 0), (7, 0),     # Regex, Title, Shelfmark, PGP Tags: Exact
 ])
 def test_go_to_searches_words_in_a_mode_that_searches_words(start, expected):
-    """Codex on #479: from PGP Tags the search ran the tag box and dropped the
+    """From PGP Tags the search ran the tag box and dropped the
     words; from Title or Shelfmark it searched something else."""
     from PyQt6.QtWidgets import QComboBox
     w = _Window()
@@ -296,7 +296,7 @@ def _fill_results(w, rows=3):
 
 
 def test_back_to_search_with_results_lands_in_them():
-    """Owner, 2026-10-30: going back to a search is going back to its results."""
+    """Going back to a search is going back to its results."""
     w = _Window()
     _fill_results(w)
     w.tabs.setCurrentWidget(w.browse_tab)
@@ -335,7 +335,7 @@ def _comp_groups(w):
 
 
 def test_in_composition_the_cursor_lands_on_a_result_that_shows_not_a_heading():
-    """Codex review: Enter cannot open a group's heading, and a result under a
+    """Enter cannot open a group's heading, and a result under a
     collapsed group does not show, though Qt keeps it current."""
     w = _Window()
     main, filt = _comp_groups(w)
@@ -358,7 +358,7 @@ def test_in_composition_the_cursor_lands_on_a_result_that_shows_not_a_heading():
 
 
 def test_a_click_on_search_or_composition_lands_as_its_key_does():
-    """Codex review: a click on their tab or side-menu entry with no results
+    """A click on their tab or side-menu entry with no results
     puts the cursor in the search box, as Ctrl+1 / Ctrl+2 do, not where Qt
     left it; a click on another section leaves the cursor to Qt."""
     w = _Window()
@@ -446,7 +446,7 @@ def test_after_the_restore_the_restored_words_are_selected_before_list_sync(rest
 
 def test_typing_while_the_index_loads_is_not_selected_away():
     """The restore runs once the index has loaded, seconds after the window
-    shows: what the user typed meanwhile must not be selected (Codex review)."""
+    shows: what the user typed meanwhile must not be selected."""
     from PyQt6.QtTest import QTest
     w = _Window()
     w._focus_on_launch()
@@ -457,7 +457,7 @@ def test_typing_while_the_index_loads_is_not_selected_away():
 
 def test_a_pasted_prefix_still_counts_as_typing():
     """Pasting "= words" makes the prefix handling setText the words, which
-    clears isModified(); the user's text must still not be selected (Codex review)."""
+    clears isModified(); the user's text must still not be selected."""
     from PyQt6.QtTest import QTest
     w = _Window()
     w._focus_on_launch()
@@ -481,7 +481,7 @@ def test_a_cursor_moved_while_the_index_loads_stays_put():
 
 def test_a_restored_section_gets_the_cursor_in_its_box():
     """The session brings Composition Search to the front: its source text is
-    the box, selected -- the restore moved the section, not the user (Codex review)."""
+    the box, selected -- the restore moved the section, not the user."""
     w = _Window()
     w._focus_on_launch()
     w.comp_text_area.setPlainText("restored source")
@@ -492,7 +492,7 @@ def test_a_restored_section_gets_the_cursor_in_its_box():
 
 def test_a_section_opened_while_the_index_loads_keeps_what_was_typed_there():
     """Search's box is hidden then (its tab is not in front), which is not the
-    PGP Tags case: Composition's text must not be selected (Codex review)."""
+    PGP Tags case: Composition's text must not be selected."""
     w = _Window()
     w._focus_on_launch()
 
@@ -583,7 +583,7 @@ def test_the_card_names_every_window_key_and_only_those():
 @pytest.mark.parametrize("hebrew", [False, True])
 def test_the_card_names_the_list_browse_and_viewer_keys_as_bound(hebrew):
     """The keys of the other sections, per language: the arrows mirrored in
-    Hebrew (owner, 2026-10-30). What each key does is pinned below."""
+    Hebrew. What each key does is pinned below."""
     from desktop.shortcuts_dialog import arrow_keys, shortcut_sections
     nxt, prev = arrow_keys(hebrew)
     assert (nxt, prev) == (("Left", "Right") if hebrew else ("Right", "Left"))
@@ -629,7 +629,7 @@ def test_the_card_shows_each_key_beside_what_it_does_under_its_heading(hebrew):
         expected += [(key_label(keys, hebrew), tr(what)) for keys, what in rows]
     assert shown == expected
     from PyQt6.QtWidgets import QLabel
-    from desktop.shortcuts_dialog import TEXT_BOX_NOTE                # under the list (Codex review)
+    from desktop.shortcuts_dialog import TEXT_BOX_NOTE                # under the list
     assert tr(TEXT_BOX_NOTE) in [label.text() for label in dlg.findChildren(QLabel)]
     if hebrew:
         assert shown[1][0] == "‏Ctrl+1‎‏ … ‏Ctrl+7‎"
@@ -641,7 +641,7 @@ def test_the_card_shows_each_key_beside_what_it_does_under_its_heading(hebrew):
 
 
 def test_hebrew_key_names_read_right_to_left_like_their_text():
-    """Hebrew names for the keys named in words (owner, 2026-10-30), Ctrl first
+    """Hebrew names for the keys named in words, Ctrl first
     on the right, the first of a pair on the right as "הבא / הקודם" is, and a
     trailing "/" or "," kept with its key; English unchanged."""
     from desktop.shortcuts_dialog import key_label
@@ -791,7 +791,7 @@ def _queue_search_from(w, widget):
 def test_a_search_that_waited_for_the_filters_keeps_where_it_was_asked_for():
     """The user pressed Search in the box, then went to another field while the
     filter lookup ran: the deferred start must not take that field as its
-    starting point (Codex review)."""
+    starting point."""
     w = _SearchTab()
     w.query_input.setText("words")
     _queue_search_from(w, w.query_input)
@@ -806,7 +806,7 @@ def test_a_search_that_waited_for_the_filters_keeps_where_it_was_asked_for():
 def test_a_queued_search_does_not_inherit_the_running_searchs_place():
     """Search started from the button; while it ran, a history entry that waits
     for the filters was picked from the box. The first search ends; the queued
-    one starts later and must count from the box (Codex review, round 5)."""
+    one starts later and must count from the box."""
     w = _SearchTab()
     w.query_input.setText("words")
     _start_search_from(w, w.btn_search)                   # the running search's place
@@ -830,7 +830,7 @@ def test_search_end_and_corner_button_wiring():
     keep = "self._focus_at_search_start = self._window_focus()"
     start = _method_source(src, "start_search").replace("\r\n", "\n")
     # Read before the filter lookup can make it wait; a waiting search keeps it
-    # as the queued one's, a starting one as its own (Codex review, rounds 2-5).
+    # as the queued one's, a starting one as its own.
     assert start.index("asked_from = self._window_focus()") < start.index(
         "self._pre_search_filters_blocked(rerun='search')")
     assert ("if self._pre_search_filters_blocked(rerun='search'):\n"
@@ -867,7 +867,7 @@ def test_search_end_and_corner_button_wiring():
 def test_the_dialog_returns_what_was_typed_and_leaves_browses_completer_alone():
     """A QCompleter serves one widget at a time. The box borrowed Browse's and
     left it attached to nothing once it closed: typing in Browse's shelfmark
-    field then crashed (Codex review of PR #448). It now has its own."""
+    field then crashed. It now has its own."""
     from PyQt6.QtCore import Qt
     from PyQt6.QtGui import QStandardItem, QStandardItemModel
     from PyQt6.QtTest import QTest
@@ -1015,12 +1015,12 @@ def test_main_window_wiring():
         assert f"({keys}, {slot})" in init_ui
     assert 'tr("Go to..."), shortcut="Ctrl+G")' in init_ui
     assert 'tr("Help"), footer=True, shortcut="F1")' in init_ui
-    # Ctrl+8 / Ctrl+9 (owner, 2026-10-25), and the keys in the menus.
+    # Ctrl+8 / Ctrl+9, and the keys in the menus.
     assert '("Ctrl+8", self._open_puzzle_window)' in init_ui and '("Ctrl+9", self.open_join_workbench)' in init_ui
     assert 'tr("Fragment Puzzle"), shortcut="Ctrl+8")' in init_ui
     assert 'tr("Joins Lab"), shortcut="Ctrl+9")' in init_ui
     # Ctrl+O is Go to as well, Ctrl+E the search box as well, Ctrl+/ the list of
-    # keys (owner, 2026-10-30); Ctrl+1 .. Ctrl+7 move the cursor too.
+    # keys; Ctrl+1 .. Ctrl+7 move the cursor too.
     assert '("Ctrl+O", self.open_go_to)' in init_ui
     assert '("Ctrl+E", self._focus_section_field)' in init_ui
     assert '("Ctrl+/", self.open_shortcuts)' in init_ui
@@ -1038,7 +1038,7 @@ def test_main_window_wiring():
     assert "recent=self._go_to_recent_items()" in go and "self._open_recent_item(value)" in go
 
 
-# ---- The keys of the result lists and the Manuscript Viewer (owner, 2026-10-30) ----
+# ---- The keys of the result lists and the Manuscript Viewer ----
 
 def _key(key, mods=None):
     from PyQt6.QtCore import QEvent, Qt
@@ -1282,7 +1282,7 @@ def test_the_viewer_keys_press_their_buttons_and_mirror_in_hebrew(monkeypatch, h
         assert v.clicked == []
         keys["Ctrl+F"].activated.emit()
         assert v.focusWidget() is v.find_ms_input and v.find_ms_input.selectedText() == "abc"
-        v.btn_toggle_text.setChecked(False)                        # the text hidden (Codex review)
+        v.btn_toggle_text.setChecked(False)                        # the text hidden
         v.btn_res_next.setFocus()
         keys["Ctrl+F"].activated.emit()
         assert v.btn_toggle_text.isChecked() and v.ms_widget.isVisible()
@@ -1303,7 +1303,7 @@ def test_the_viewer_keys_press_their_buttons_and_mirror_in_hebrew(monkeypatch, h
 
 
 def test_a_viewer_key_typed_in_find_moves_by_word_there(monkeypatch):
-    """Real key presses (Codex review): Ctrl+Right pages the results, but in
+    """Real key presses : Ctrl+Right pages the results, but in
     the Find box Qt keeps it for moving by word, as the card and Help say."""
     from PyQt6.QtCore import Qt
     from PyQt6.QtTest import QTest
@@ -1332,7 +1332,7 @@ def test_a_viewer_key_typed_in_find_moves_by_word_there(monkeypatch):
 
 
 def test_a_genizah_result_after_a_one_page_local_one_has_working_image_keys():
-    """Codex review: a one-page My Library document disables the image buttons
+    """A one-page My Library document disables the image buttons
     (and so Ctrl+PgDown / Ctrl+PgUp); the next Genizah result in an all-sources
     list enables them again."""
     from PyQt6.QtWidgets import QPushButton

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The website's keyboard shortcuts and their card (web/keyboard_shortcuts.py, 2026-11-05).
+"""The website's keyboard shortcuts and their card (web/keyboard_shortcuts.py).
 
 The card lists only shortcuts that exist: for each row, the script that handles its
 key is read here. The browse page's keys follow the page's direction and work on a
@@ -57,7 +57,7 @@ def test_every_browse_row_on_the_card_has_its_key_in_the_page_script():
 def test_the_browse_keys_leave_the_browser_s_own_shortcuts_alone():
     script = _browse_key_script()
     for guard in ('if (e.ctrlKey || e.altKey || e.metaKey) return;',
-                  # Codex, PR #484: with the shortcuts card (or any dialog or menu) open, F, 0
+                  # With the shortcuts card (or any dialog or menu) open, F, 0
                   # and the arrows must not reach the manuscript behind it.
                   "if (document.querySelector('.q-dialog, .q-menu')) return;"):
         assert guard in script, guard
@@ -81,8 +81,8 @@ def test_question_mark_and_slash_are_handled_on_every_page():
     assert 'if (inABox(event.target) || inABox(document.activeElement)) return;' in SHORTCUTS_JS
     assert "if (document.querySelector('.q-dialog, .q-menu')) return;" in SHORTCUTS_JS
     assert 'event.ctrlKey || event.altKey || event.metaKey' in SHORTCUTS_JS
-    # The layout loads the script together with the trigger the card opens from (Codex, PR
-    # #484: shared, it ran on the layout-less routes, where "?" found no trigger).
+    # The layout loads the script together with the trigger the card opens from
+    # (shared, it ran on the layout-less routes, where "?" found no trigger).
     layout = MAIN[MAIN.index('def create_layout('):]
     assert 'ui.add_head_html(_shortcuts_head_html())' in layout
     assert 'ui.add_head_html(_shortcuts_head_html(), shared=True)' not in MAIN
@@ -91,14 +91,14 @@ def test_question_mark_and_slash_are_handled_on_every_page():
 
 
 def test_slash_finds_the_page_s_own_search_box():
-    """Quasar puts the attribute on the <input> itself (2026-11-05: the script looked
+    """Quasar puts the attribute on the <input> itself (a script that looked
     inside it and fell back to the header box on /search)."""
     assert "(el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') ? el" in SHORTCUTS_JS
     assert re.search(r"'outlined dense clearable data-ux-enter=search_results data-no-loading-bar'\s*"
                      r"' data-gs-primary-search'", SEARCH)
     assert "'outlined rounded dense data-gs-primary-search'" in HOME
     # In PGP Tags mode the query box is hidden and the tag selector shows: "/" goes to the first
-    # VISIBLE marked box, and the selector is marked too (Codex, PR #484).
+    # VISIBLE marked box, and the selector is marked too.
     assert re.search(r"'outlined dense clearable use-input input-debounce=\"200\"'\s*"
                      r"' data-gs-primary-search'", SEARCH)
     assert 'var marked = document.querySelectorAll(PRIMARY);' in SHORTCUTS_JS
@@ -107,7 +107,7 @@ def test_slash_finds_the_page_s_own_search_box():
 
 
 def test_the_dictionary_rows_match_the_key_script():
-    """D or M tapped then a click, Alt + a click, selected words + D, Esc (owner, 2026-11-05)."""
+    """D or M tapped then a click, Alt + a click, selected words + D, Esc."""
     assert "event.code === 'KeyD' || event.code === 'KeyM'" in BLAU_JS
     assert "var viaAlt = event.altKey" in BLAU_JS and "if (event.key === 'Escape') {" in BLAU_JS
     with_dict = [k for _, rows in ks.sections(False, True) for k, _ in rows]

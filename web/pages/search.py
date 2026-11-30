@@ -107,7 +107,7 @@ logger = logging.getLogger(__name__)
 
 
 def _near_tooltip(mode):
-    """The Fuzzy search (near spellings) switch's tooltip in *mode* (catalogue plan §4.7)."""
+    """The Fuzzy search (near spellings) switch's tooltip in *mode*."""
     return near_spellings_tooltip(mode, tr)
 
 
@@ -119,7 +119,7 @@ def _get_fjms_for_criteria():
 
 
 def _web_fgp_sys_ids(sys_ids):
-    """FGP presence set, gated by the WEB-ONLY FGP kill switch (GitHub Codex #303).
+    """FGP presence set, gated by the WEB-ONLY FGP kill switch.
 
     The shared ``get_sys_ids_with_fgp_sources`` only honors the shared
     ``FGP_TRANSCRIPTIONS_ENABLED`` flag; on web, FGP can be turned off independently
@@ -214,7 +214,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
     search_state = SearchUIState()
 
-    # #22: Readiness flag for the filter chip bar. `_update_chip_bar` is defined far
+    # Readiness flag for the filter chip bar. `_update_chip_bar` is defined far
     # below (after chip_bar_container is created), but early render-time callbacks
     # (e.g. save_text_position) may reference it. Gate those calls on this explicit
     # flag instead of catching NameError — a broad NameError catch masks real bugs.
@@ -242,15 +242,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             logger.error("_after_delay error in %s: %s", coro_func.__name__, e, exc_info=True)
 
     # Resolve which persisted search state, if any, should be reused for this request.
-    # 2026-05-12: pruned-session AssertionError fix — route through safe_user_get
-    # so a fresh page handler racing with prune_user_storage degrades to defaults
-    # instead of returning 500. Codex flagged these 5 raw reads as still-vulnerable.
+    # Route through safe_user_get so a fresh page handler racing with
+    # prune_user_storage degrades to defaults instead of returning 500.
     from web.safe_storage import safe_user_get as _safe_get, safe_user_set as _safe_set
     raw_saved_mode = _safe_get('search_mode', 'exact')
     raw_saved_query = _safe_get('search_query', '')
     saved_preset = _safe_get('search_preset', 30)
     saved_gap = _safe_get('search_gap', 0)
-    # Which texts are searched (editions plan section 3.4, D1), where the scholarly
+    # Which texts are searched, where the scholarly
     # transcriptions are served to this reader (web/editions_assets.py): remembered per visitor.
     from web.auth_state import GlobalAuthState as _Auth
     from web.editions_assets import served_to as _editions_served_to
@@ -260,12 +259,12 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     # 1): offered only where the open editions generation holds them.
     _translations_served = _translations_served_to(_Auth.is_editor())
     _sources_options = source_choices(_translations_served)
-    # A fresh page opens the Transcriptions selector on All (the owner, 2026-11-29), never the
+    # A fresh page opens the Transcriptions selector on All, never the
     # remembered choice; a page that rejoins or restores a RUN shows its own (below).
     saved_sources = 'all'
     # Set when a search finds them no longer served to this reader (_editions_still_served).
     _editions_access = {'lost': False}
-    # The catalogue text search (catalogue plan §4.4), where the website serves it
+    # The catalogue text search, where the website serves it
     # (web/catalog_assets.py): its mode, the % shortcut, the offer under an empty text
     # search and the Latin-script routing exist only then. Its two switches are remembered
     # per visitor; an address's near=/translations= wins.
@@ -334,7 +333,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         live_run=_live_run.snapshot.get('last_run') if _live_run is not None else None,
     )
     # An address, a session or a run from when the catalogue was served: where it is not, its
-    # mode is Exact and its rows are neither restored nor rejoined (Codex review of PR #47).
+    # mode is Exact and its rows are neither restored nor rejoined.
     bootstrap_state = withhold_unserved_catalog(
         bootstrap_state, catalog_served=_catalog_served, saved_run=_saved_run,
         live_run=_live_run.snapshot.get('last_run') if _live_run is not None else None)
@@ -356,8 +355,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     # A page that rejoins a run, or restores the rows of one, shows the texts that run
     # searched, not the visitor's current choice; with the run's snapshot gone (a restart, an
     # eviction) the rows come back from user storage with the run that made them. A fresh
-    # search -- an address without its run -- keeps the current choice (Codex reviews of
-    # PR #18).
+    # search -- an address without its run -- keeps the current choice.
     if _live_run is not None:
         _restored_run = _live_run.snapshot.get('last_run')
     elif restore_saved_results and _saved_results_count:
@@ -378,18 +376,18 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _de = _safe_get('domain_exclusions')
         search_state.domain_exclusions = set(_de) if _de is not None else set()
         search_state.printed_filter = _safe_get('search_printed_filter', 'all')
-        search_state.pgp_filter = _safe_get('search_pgp_filter', 'all')  # Phase 999.2 (PGP-FILTER-05, D-10)
+        search_state.pgp_filter = _safe_get('search_pgp_filter', 'all')
         _scholarly0 = _safe_get('search_scholarly_filter', 'all')
         search_state.scholarly_filter = _scholarly0 if _scholarly0 in SCHOLARLY_FILTER_STATES else 'all'
         _matched_in0 = _safe_get('search_matched_in_filter', 'all')
         search_state.matched_in_filter = _matched_in0 if _matched_in0 in MATCHED_IN_FILTER_STATES else 'all'
-        # SEED-026 / DMF (LIBFILTER-01): library dual-mode filter — mode-aware restore with D-06 legacy migration.
-        # D-46/D-NEW-7: exclude 'LOCAL' — My Library is desktop-only and must never appear as a web filter.
+        # Library dual-mode filter — mode-aware restore with legacy migration.
+        # Exclude 'LOCAL' — My Library is desktop-only and must never appear as a web filter.
         # New shape: {'mode':'show_only'|'hide', 'codes':[...]}; legacy shape: plain list (v8.3.0).
         _lib_raw = _safe_get('search_library_filter', None)
         if isinstance(_lib_raw, list):
-            # D-06 legacy migration: plain list → Show-only (v8.3.0 values were inclusion-only lists).
-            # sanitize_library_codes: drops non-str items, unknown codes, and 'LOCAL' (Codex HIGH fix).
+            # Legacy migration: plain list → Show-only (v8.3.0 values were inclusion-only lists).
+            # sanitize_library_codes: drops non-str items, unknown codes, and 'LOCAL'.
             _lib_codes = sanitize_library_codes(_lib_raw)
             if _lib_codes:
                 search_state.library_mode = 'show_only'
@@ -399,11 +397,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 search_state.library_filter = []
         elif isinstance(_lib_raw, dict):
             # New dict shape: read mode + codes directly, sanitize codes against LIBRARY_CODES and 'LOCAL'.
-            # sanitize_library_codes: accepts only lists of canonical str codes (Codex HIGH fix).
+            # sanitize_library_codes: accepts only lists of canonical str codes.
             _lib_mode = _lib_raw.get('mode', 'hide')
             _lib_codes = sanitize_library_codes(_lib_raw.get('codes'))
             _lib_mode = _lib_mode if _lib_mode in ('show_only', 'hide') else 'hide'
-            # Normalize invalid show_only+empty to the canonical neutral (Codex HIGH fix):
+            # Normalize invalid show_only+empty to the canonical neutral:
             # a persisted show_only with no valid codes means "show nothing" which is never
             # the user's intent — treat as hide/[] (show all).
             if _lib_mode == 'show_only' and not _lib_codes:
@@ -411,7 +409,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             search_state.library_mode = _lib_mode
             search_state.library_filter = _lib_codes
         else:
-            # Fresh/absent/garbage: default Hide mode, empty set (D-05 — show all by default).
+            # Fresh/absent/garbage: default Hide mode, empty set (show all by default).
             search_state.library_mode = 'hide'
             search_state.library_filter = []
 
@@ -428,7 +426,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     # Restore filter state from session only when the request itself is not explicit
     if restore_saved_filters and not _filters_from_browse:
         if load_filter_state(search_state, 'search'):
-            # #17: a saved measurement filter the catalog is known to lack.
+            # A saved measurement filter the catalog is known to lack.
             ui.notify(tr('Some saved filters were removed: this catalog data is not available.'),
                       type='info')
     # A stamped Responsa Back: the filters its rows were searched with, from its own
@@ -446,7 +444,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _wse = _safe_get('word_search_excluded_ids')
         search_state.word_search_excluded_ids = set(_wse) if _wse is not None else set()
 
-    # Phase 56: Restore manuscript exclusion sources from session
+    # Restore manuscript exclusion sources from session
     if restore_saved_exclusions:
         _saved_excl = _safe_get('search_exclusion_sources', [])
         if _saved_excl:
@@ -455,7 +453,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             except Exception:
                 search_state.exclusion_sources = []  # Lookup failed; use empty list
 
-    # Phase 55: Restore refinement chain from session (D-14)
+    # Restore refinement chain from session
     _saved_refinement_chain = _safe_get('search_refinement_chain', [])
     if _saved_refinement_chain and restore_saved_results:
         try:
@@ -463,7 +461,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         except Exception:
             search_state.refinement_chain = []  # Lookup failed; use empty list
 
-    # Phase 57: Visual Similarity URL param initialization
+    # Visual Similarity URL param initialization
     if vs_src:
         _vs_source_ids = [s.strip() for s in vs_src.split(',') if s.strip()]
         _vs_mode_val = vs_mode or 'union'
@@ -520,7 +518,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         n += active_criteria_count(s.filter_criteria)  # one per criterion, as its chips
         # Text position is not in has_active_filters (it changes the search's
         # semantics rather than its scope) but the chip bar shows it, so the
-        # badge counts it too (Codex on #434). The select exists before the
+        # badge counts it too. The select exists before the
         # first call: _panel_toggles['ready'] is set after the form is built.
         n += 1 if (text_position_select.value or 'anywhere') != 'anywhere' else 0
         n += 1 if (s.filter_text_all or s.filter_text_any or s.filter_text_not) else 0
@@ -561,7 +559,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         if not _editions_served:
             # Searched while the editions were served to this reader (an editor's preview),
             # restored after they are not: replays and completions read the automatic
-            # transcriptions only (Codex review of PR #18).
+            # transcriptions only.
             drop_source_choice(search_state)
 
 
@@ -672,7 +670,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
     # `search-shell`: a fixed-height shell on wide screens (the results scroll
     # inside it); on a phone common.css lets the page scroll instead, so the
-    # header and the browser's address bar hide on scroll (owner, 2026-10-22).
+    # header and the browser's address bar hide on scroll.
     with ui.column().classes('w-full h-[calc(100vh-88px)] gap-0 search-shell'):
 
         # === Search Header Panel (Collapsible) ===
@@ -720,7 +718,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
             with expanded_panel:
                 # The collapse handlers. The button itself sits at the end of the
-                # main row (owner's mockup, 2026-10-22); this element draws nothing.
+                # main row; this element draws nothing.
                 with ui.element('div').classes('hidden'):
                     def _fill_collapsed_strip():
                         """Write the query and mode into the collapsed strip."""
@@ -742,16 +740,15 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     async def _collapse_panel_on_phone():
                         """Fold the form away when a search starts on a phone.
 
-                        The open form is a third of a phone screen and stayed
-                        open through the whole search (owner's screenshots,
-                        2026-10-22): the auto-collapse keys off scrolling inside
+                        The open form is a third of a phone screen and would stay
+                        open through the whole search: the auto-collapse keys off scrolling inside
                         the results pane, which on a phone is too short to
                         scroll. The width is asked of the browser and the fold
                         is done from Python (collapse_panel), not by script in
                         the page: a `display` set by script on the collapsed
                         strip lasts only until the next render, when Vue
-                        re-applies the strip's own `display: none` (traced
-                        2026-10-22), so the strip's state has to live here.
+                        re-applies the strip's own `display: none`, so the
+                        strip's state has to live here.
                         """
                         try:
                             width = await ui.run_javascript('window.innerWidth', timeout=1.0)
@@ -761,7 +758,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             collapse_panel()
 
 
-                # Main Search Row: one line on wide screens (owner's mockup, 2026-10-22)
+                # Main Search Row: one line on wide screens
                 with ui.row().classes('w-full items-center gap-2 flex-wrap search-main-row'):
 
                     # Search Input (Main) — swaps between text input and tag select
@@ -824,7 +821,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         # blurs it again. While the keys are open, every change of the
                         # box's value is saved: on_value_change runs after the value is set
                         # (a raw 'update:model-value' listener and the panel's event both
-                        # still see the value before the key; Codex, PR #23).
+                        # still see the value before the key).
                         def _save_query_while_keys_open(_e=None):
                             if hk_state['open']:
                                 _safe_set('search_query', query_input.value or '')
@@ -858,7 +855,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             _safe_set('search_query', query_input.value or '')
                         query_input.on('blur', save_query)
 
-                    # Phase 55: Refine mode badge (D-02) + cancel (D-02a)
+                    # Refine mode badge + cancel
                     refine_badge = ui.chip('', icon='filter_list', color='amber-3').classes('text-sm')
                     refine_badge.set_visibility(False)
                     refine_cancel_btn = ui.button(tr('Cancel'), icon='close',
@@ -951,7 +948,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             value=saved_mode
                         ).classes('w-48').props(f'outlined dense label="{tr("Mode")}"')
                         if _catalog_served:
-                            # The Catalog item's tooltip says what it searches (owner, 2026-11-18).
+                            # The Catalog item's tooltip says what it searches.
                             mode_select.add_slot('option', new_mark.option_slot(
                                 tr(new_mark.NEW_CATALOG_LABEL) + ' (%)', tr('Catalog') + ' (%)',
                                 tr(new_mark.CATALOG_MODE_TIP)))
@@ -976,7 +973,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         sources_select.on('update:model-value',
                                           lambda: _safe_set('search_sources', sources_select.value))
 
-                        # Scholarly or Automatic only stands out from All (owner, 2026-11-18):
+                        # Scholarly or Automatic only stands out from All:
                         # framed and tinted in the primary colour (common.css). On every change,
                         # a history item or a followed run's choice set in code too.
                         def _mark_sources_narrowed(*_):
@@ -1063,8 +1060,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         history_menu = ui.menu()
 
                     # Advanced Options and "Search only in..." open from two buttons
-                    # here instead of two full-width bars (owner's mockup,
-                    # 2026-10-22). The panels keep every control they had; only
+                    # here instead of two full-width bars. The panels keep every control they had; only
                     # their headers are hidden (common.css `.search-adv-panel`,
                     # `.search-filters-panel`). The collapse chevron sits at the
                     # row's end instead of on a 44px line of its own.
@@ -1098,7 +1094,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         The panel is a sibling of the form, not part of it, and its
                         own header is hidden at every width: its toggle is a button
                         in the form. Folded with the panel open, it stayed open with
-                        no close control in sight (Codex on #434), so every fold the
+                        no close control in sight, so every fold the
                         server performs closes it; the chips keep showing what is
                         active, and the panel also carries a close button of its own
                         for the fold the browser performs on scroll.
@@ -1108,7 +1104,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             panel.value = False
                             _update_filters_toggle_btn()
 
-                    # Icons only, named by their tooltips (owner, 2026-11-18).
+                    # Icons only, named by their tooltips.
                     with ui.column().classes('items-center gap-0'):
                         adv_toggle_btn = ui.button(icon='tune', on_click=lambda: _toggle_adv_panel(),
                         ).props(f'outline dense aria-label="{tr("Advanced Options")}"').classes(
@@ -1163,7 +1159,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 # Initially hide if mode is not responsa
                 responsa_sub_row.set_visibility(saved_mode == 'responsa')
 
-                # === Catalogue switches (catalogue plan §4.7, D2): both in Catalogue mode; Fuzzy
+                # === Catalogue switches: both in Catalogue mode; Fuzzy
                 # search alone in Title mode, where it also looks for the words in any order ===
                 catalog_sub_row = ui.row().classes('w-full items-center gap-4 px-2 flex-wrap')
                 with catalog_sub_row:
@@ -1271,7 +1267,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
                                 def save_text_position():
                                     _safe_set('search_text_position', text_position_select.value)
-                                    # #22: only call once the chip bar (and its updater) exist.
+                                    # Only call once the chip bar (and its updater) exist.
                                     if _chip_bar_ready['value']:
                                         _update_chip_bar()
                                 text_position_select.on('update:model-value', save_text_position)
@@ -1358,8 +1354,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
             mode_select.on('update:model-value', on_mode_change)
 
-            # The box says what to type in the mode chosen, with an example drawn afresh (owner,
-            # 2026-11-18; shared/search_mode_examples.py). On every change of mode, a mode set in
+            # The box says what to type in the mode chosen, with an example drawn afresh
+            # (shared/search_mode_examples.py). On every change of mode, a mode set in
             # code (a sign typed in the box, a history item, a link) too.
             def _show_mode_example(*_):
                 query_input.props['label'] = mode_lead(mode_select.value, tr)
@@ -1369,8 +1365,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
             def _sync_sources_visibility(*_):
                 """The Transcriptions selector shows only where the search reads it: a mode
-                that reads text, outside Lab Mode, whose search never takes it (Codex review
-                of PR #18). Lab Mode set in code -- a restored Lab run -- fires this too."""
+                that reads text, outside Lab Mode, whose search never takes it. Lab Mode set in code -- a restored Lab run -- fires this too."""
                 if sources_col is not None:
                     sources_col.set_visibility(mode_select.value not in NO_SOURCES_MODES
                                                and not lab_mode.value
@@ -1380,7 +1375,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 """Whether the scholarly transcriptions are still served to this reader, read
                 again for each search: an editor's preview (EDITIONS_SEARCH_ENABLED=editors)
                 ends when they sign out in another tab, and the worker has no reader to check
-                (Codex review of PR #18). When it has ended, the page's choice, the shown run's
+                When it has ended, the page's choice, the shown run's
                 and every search-within step's are dropped and the selector hidden: what runs
                 reads the automatic transcriptions only."""
                 if not _editions_served or _editions_access['lost']:
@@ -1415,7 +1410,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             with ui.column().classes('w-full px-4 py-3 gap-4'):
                 # The panel's own title and close button: its expansion header
                 # is hidden and its toggle sits in the form, which the scroll
-                # fold hides from script without telling Python (Codex on #434).
+                # fold hides from script without telling Python.
                 with ui.row().classes('w-full items-center justify-between'):
                     ui.label(tr('Search only in...')).classes('text-subtitle2 text-weight-medium')
                     ui.button(icon='close', on_click=lambda: _toggle_filters_panel()).props(
@@ -1519,11 +1514,10 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             if _filter_refs.get('text_input'):
                                 _filter_refs['text_input'].value = ''
                             criteria_control.refresh()
-                            # Reset filter-only storage keys (Phase 74: narrower helper).
+                            # Reset filter-only storage keys (narrower helper).
                             # clear_search_snapshot() was too broad here - it wiped
                             # live search_results / exclusions / refinement chain
-                            # leaving storage divergent from the visible page
-                            # (Codex 74-CODEX-REVIEW2 #3).
+                            # leaving storage divergent from the visible page.
                             clear_search_filters()
                             _update_chip_bar()
 
@@ -1616,7 +1610,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 # Initialize text chips on page load
                 _rebuild_text_chips()
 
-                # Phase 56: Exclude manuscripts shortcut in pre-search panel
+                # Exclude manuscripts shortcut in pre-search panel
                 ui.separator()
                 with ui.row().classes('items-center gap-2 flex-wrap'):
                     ui.button(
@@ -1638,10 +1632,10 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         )
         chip_bar_container.set_visibility(False)
 
-        # #11: per-op feedback for the (background) filter-count recompute — spinner
+        # Per-op feedback for the (background) filter-count recompute — spinner
         # while pending, an error chip on failure — instead of leaving the count
         # silently stale.
-        # GitHub Codex PR #300 P2: this row must live OUTSIDE chip_bar_container.
+        # This row must live OUTSIDE chip_bar_container.
         # _update_chip_bar() calls chip_bar_container.clear() (including on the initial
         # render), which previously destroyed these stored elements, so every later
         # pending/error update mutated detached nodes and never became visible. Keep it
@@ -1682,7 +1676,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         def _update_chip_bar():
             """Rebuild chip bar from current filter state.
 
-            SEED-026 (smoke 2026-06-29): there are NO library chips. The library filter state
+            There are NO library chips. The library filter state
             is shown on library_filter_btn itself (red + "Filter Libraries (shown/total)").
             chip_bar_container is the PRE-search 'search only in…' bar and only shows
             domain/text-position/material/criteria chips.
@@ -1796,7 +1790,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         'background: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border-light);'
                     )
 
-                # NOTE (SEED-026): there are no library chips. The library filter state is
+                # NOTE: there are no library chips. The library filter state is
                 # shown on library_filter_btn itself (red + "Filter Libraries (shown/total)"),
                 # not in chip_bar_container (_update_chip_bar). See _update_library_btn().
 
@@ -1873,7 +1867,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             await recompute_filter_count(
                 search_state, _update_chip_bar, on_state=_set_filter_recompute_state
             )
-            # D-16: Detect scope change during active refinement chain
+            # Detect scope change during active refinement chain
             if search_state.refinement_chain:
                 new_sig = scope_signature(search_state.restrict_sys_ids)
                 if new_sig != search_state._refinement_scope_sig:
@@ -1893,7 +1887,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         filter_mode_toggle.on('update:model-value', _handlers['on_mode_change'])
         exclude_printed_cb.on('update:model-value', _handlers['on_exclude_printed_change'])
 
-        # #22: chip bar + updater now exist — mark ready so early callbacks may call it.
+        # Chip bar + updater now exist — mark ready so early callbacks may call it.
         _chip_bar_ready['value'] = True
 
         # Initialize chip bar on page load
@@ -1908,7 +1902,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 )
             status_label = ui.label('').classes('text-sm px-6 py-1 font-medium').style('color: var(--text-secondary); display: none;')
 
-        # === Phase 55: Refinement replay helpers ===
+        # === Refinement replay helpers ===
         def _step_searcher():
             """Each step is searched again with the variant settings it first ran with.
 
@@ -1941,7 +1935,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             return len(current) == len(chain) and all(a is b for a, b in zip(current, chain))
 
         async def _deferred_chain_replay():
-            """Replay saved refinement chain on session restore (D-14). Shows feedback."""
+            """Replay saved refinement chain on session restore. Shows feedback."""
             if not search_state.refinement_chain:
                 return
             status_label.text = tr('Restoring refinement chain...')
@@ -1979,7 +1973,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 pass  # UI widgets may not exist yet on first load
 
         async def _replay_refinement_chain_and_search():
-            """Re-execute chain after chip removal (D-13). Shows 'Re-evaluating...' feedback."""
+            """Re-execute chain after chip removal. Shows 'Re-evaluating...' feedback."""
             status_label.text = tr('Re-evaluating refinement...')
             status_label.style('display: block;')
             try:
@@ -2028,16 +2022,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     # Helper: toggle CSS visibility (reserves layout space, prevents CLS)
                     def _set_btn_visible(btn, visible):
                         # `tb-hidden` removes the chip at every width, so the chips close
-                        # up instead of leaving holes (common.css; owner's chip design,
-                        # 2026-11-16).
+                        # up instead of leaving holes (common.css).
                         btn.style(f'visibility: {"visible" if visible else "hidden"};')
                         if visible:
                             btn.classes(remove='tb-hidden')
                         else:
                             btn.classes(add='tb-hidden')
 
-                    # The result filters are chips (owner's choice of the filter-row designs,
-                    # 2026-11-16): a pill with a chevron, grey outline while off, filled once
+                    # The result filters are chips: a pill with a chevron, grey outline while off, filled once
                     # it hides rows; the three-way ones open a menu instead of cycling blind.
                     def _style_filter_chip(btn, active):
                         btn.classes(add='filter-chip')  # size and padding: common.css
@@ -2053,7 +2045,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     _update_result_filter_menu_counts = _filter_menus.refresh_counts
 
                     # On a phone the count has the first line; Reset filters and the chips start
-                    # the next (owner, 2026-11-16); common.css shows this break there only.
+                    # the next; common.css shows this break there only.
                     ui.element('div').classes('results-chip-break')
 
                     # "N selected", hidden while nothing is (update_selection_ui). After the
@@ -2062,7 +2054,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     selection_counter = ui.label('').classes('text-sm results-selection-count tb-hidden').style(
                         'color: var(--primary-600);')
 
-                    # Reset filters (owner, 2026-11-16): the filters stay from one search to the
+                    # Reset filters: the filters stay from one search to the
                     # next, so while one is on the row says so and offers to clear them all.
                     reset_filters_btn = ui.button(
                         tr('Reset filters'), icon='filter_alt_off',
@@ -2108,11 +2100,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                       _set_printed_filter, printed_filter_counts)
                     _set_btn_visible(printed_filter_btn, False)
 
-                    # Phase 999.2 (PGP-FILTER-01): PGP filter toggle (hidden until search has PGP data).
-                    # Mirrors _set_printed_filter end-to-end per CONTEXT D-01..D-11. D-12: web only.
+                    # PGP filter toggle (hidden until search has PGP data).
+                    # Mirrors _set_printed_filter end-to-end. Web only.
                     async def _set_pgp_filter(value):
                         search_state.pgp_filter = value
-                        persist_value('search_pgp_filter', search_state.pgp_filter)  # D-10
+                        persist_value('search_pgp_filter', search_state.pgp_filter)
                         save_post_filters_with_run(search_state)
                         _update_pgp_filter_btn()
                         _update_result_filter_menu_counts()
@@ -2124,8 +2116,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         _style_filter_chip(pgp_filter_btn, search_state.pgp_filter in labels)
 
                     def _update_pgp_filter_chip():
-                        # Chip removed per smoke-feedback 2026-05-19: the colored button label
-                        # already conveys state, the chip was duplicate. Function preserved as a
+                        # No chip: the colored button label
+                        # already conveys state, a chip would be duplicate. Function preserved as a
                         # no-op so callers (restore paths) stay stable.
                         return
 
@@ -2155,7 +2147,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         Filters panel's shelfmark, title or text set, that is the panel's own
                         Apply, so its fields stay in force; else the order
                         _apply_manuscript_exclusions passes on in, so the rows excluded from
-                        the word search stay out (Codex reviews of PR #22)."""
+                        the word search stay out."""
                         if _panel_text_filters_set():
                             await apply_filters(notify=False)
                         elif search_state.exclusion_sources:
@@ -2192,13 +2184,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     if search_state.scholarly_filter != 'all':
                         _update_scholarly_filter_btn()
 
-                    # "Matched in" (the owner, 2026-11-29): which kind of text the result's page
+                    # "Matched in": which kind of text the result's page
                     # matched in, its data on the rows already (search_result_filters.py).
                     _matched_in = MatchedInChip(search_state, _filter_menus, style_chip=_style_filter_chip,
                                                 set_visible=_set_btn_visible, persist=persist_value,
                                                 rerender=_rerender_for_scholarly_filter)
 
-                    # SEED-026 GAP-A/B/C/D: Library multi-select filter — redesigned as a checkbox
+                    # Library multi-select filter — redesigned as a checkbox
                     # dialog (mirroring _open_domain_filter_dialog) with inclusion semantics.
                     # Button hidden via _set_btn_visible (CSS visibility, same as sibling buttons).
                     # No ui.menu — dialog only. Active-filter state shows on the button itself
@@ -2220,7 +2212,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         return list(checked_codes)
 
                     def _compute_library_facets(results_list):
-                        """SEED-026 (LIBFILTER-01): per-library counts over the FULL pre-filter set.
+                        """Per-library counts over the FULL pre-filter set.
 
                         Returns a Counter of library_code -> count. Codes with 0 results are absent
                         (not in the Counter). Defined HERE (before _update_library_btn's first call
@@ -2235,7 +2227,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         )
 
                     def _update_library_btn():
-                        """Sync the library filter button: 3-state label, count, and color (DMF D-07).
+                        """Sync the library filter button: 3-state label, count, and color.
 
                         Three states keyed on mode + active-ness:
                           Neutral:        tr('Filter by library') — outline primary.
@@ -2265,14 +2257,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         hide_active = (mode == 'hide' and bool(codes))
 
                         if show_only_active:
-                            # WR-05: reuse `shown` computed above — no duplicate iteration.
-                            # Phase 130 UAT: pluralized noun (singular when total==1).
+                            # Reuse `shown` computed above — no duplicate iteration.
+                            # Pluralized noun (singular when total==1).
                             _lib_btn_key = ('Showing {shown}/{total} library' if total == 1
                                             else 'Showing {shown}/{total} libraries')
                             library_filter_btn.text = tr(_lib_btn_key).format(shown=shown, total=total)
                             _style_filter_chip(library_filter_btn, True)
                         elif hide_active:
-                            # Phase 130 UAT: pluralized noun (singular when hiding exactly 1).
+                            # Pluralized noun (singular when hiding exactly 1).
                             _n = len(codes)
                             _lib_btn_key = ('Hiding {n} library' if _n == 1
                                             else 'Hiding {n} libraries')
@@ -2284,23 +2276,23 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             _style_filter_chip(library_filter_btn, False)
 
                     def _open_library_filter_dialog():
-                        """Open dual-mode library filter dialog (Phase 130-02 / DMF redesign).
+                        """Open dual-mode library filter dialog (DMF redesign).
 
                         Dialog layout:
-                          1. Mode toggle (Show-only | Hide) at TOP — D-03.
+                          1. Mode toggle (Show-only | Hide) at TOP.
                           2. Text-search input filtering the combined list client-side.
                           3. Count shortlist — libraries present in current results, sorted by
-                             count desc, labeled "Display Name (count)" — HIGH-2: LOCAL excluded.
+                             count desc, labeled "Display Name (count)" — LOCAL excluded.
                           4. Expandable section — ALL canonical libraries not in shortlist,
                              sorted A–Z by display name, no count — LOCAL excluded by construction.
                           5. Select All / Select None / Apply / Cancel buttons.
 
-                        Mode semantics (D-01/D-02):
+                        Mode semantics:
                           - Show-only: keep results whose library_code IN checked set.
                           - Hide: keep results whose library_code NOT IN checked set.
-                          Empty Hide set = show all (applyable, D-08); empty Show-only = blocked.
+                          Empty Hide set = show all (applyable); empty Show-only = blocked.
 
-                        Show-all normalization (MEDIUM / D-05):
+                        Show-all normalization:
                           When Show-only Apply resolves to empty codes (all-in-result checked
                           -> _library_apply_selection -> []), normalize to neutral Hide/[] before
                           persisting — "show all" has exactly ONE persisted representation.
@@ -2322,8 +2314,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         current_mode = [getattr(search_state, 'library_mode', 'hide')]  # mutable cell
 
                         # --- Build shortlist (present in results, LOCAL excluded) ---
-                        # HIGH-2: explicit `c != 'LOCAL'` guard so even a result row with
-                        # library_code=='LOCAL' is dropped by construction (T-130-02-02).
+                        # Explicit `c != 'LOCAL'` guard so even a result row with
+                        # library_code=='LOCAL' is dropped by construction.
                         shortlist_codes = sorted(
                             [c for c in facets if c in LIBRARY_CODES and c != 'LOCAL'],
                             key=lambda c: -facets[c],
@@ -2331,8 +2323,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         shortlist_set = set(shortlist_codes)
 
                         # --- Build expand section (canonical library list minus shortlist, LOCAL excluded) ---
-                        # Keep literal `c != 'LOCAL'` so the AST LOCAL guard passes (D-46/DMF-10).
-                        # Phase 130 UAT: also exclude codes with zero manuscripts in the corpus.
+                        # Keep literal `c != 'LOCAL'` so the AST LOCAL guard passes.
+                        # Also exclude codes with zero manuscripts in the corpus.
                         _codes_with_mss = library_codes_with_manuscripts()
                         expand_codes = sorted(
                             [c for c in LIBRARY_CODES if c != 'LOCAL' and c not in shortlist_set
@@ -2343,7 +2335,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         def _make_cb_row(code, label_text, checked):
                             """Single checkbox row HTML (no <script>; BUG-B safe)."""
                             code_attr = _html.escape(code, quote=True)
-                            label_esc = _html.escape(label_text, quote=True)  # IN-02: quote=True guards data-label attr
+                            label_esc = _html.escape(label_text, quote=True)  # quote=True guards data-label attr
                             checked_attr = 'checked' if checked else ''
                             return (
                                 f'<label class="lib-cb-row" data-label="{label_esc.lower()}" '
@@ -2404,7 +2396,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             with ui.column().classes('w-full gap-2'):
                                 ui.label(tr('Filter by Library')).classes('text-lg font-bold')
 
-                                # Mode toggle (D-03): Show-only | Hide, initialized from current mode.
+                                # Mode toggle: Show-only | Hide, initialized from current mode.
                                 mode_options = {
                                     'show_only': tr('Show only selected'),
                                     'hide': tr('Hide selected'),
@@ -2416,17 +2408,17 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
                                 def _on_mode_change(new_mode):
                                     current_mode[0] = new_mode
-                                    # D-04: flipping the mode resets the checked set + re-syncs Apply-enable.
+                                    # Flipping the mode resets the checked set + re-syncs Apply-enable.
                                     # libFilterSetMode also sets data-libmode so mode-aware JS sees the new mode.
                                     ui.run_javascript(f'libFilterSetMode("{container_id}", "{new_mode}")')
 
-                                # CR-01: use on_value_change so e.value is the dict key
+                                # use on_value_change so e.value is the dict key
                                 # ('show_only'/'hide'), not the raw integer index (0/1) that
                                 # the low-level update:modelValue event emits.
                                 mode_toggle.on_value_change(lambda e: _on_mode_change(e.value))
 
                                 # Text-search input — client-side row filter, no Python round-trip.
-                                # WR-04: json.dumps is the correct JS-safe serializer (not repr()).
+                                # json.dumps is the correct JS-safe serializer (not repr()).
                                 import json as _json_libfilter
                                 ui.input(
                                     placeholder=tr('Search libraries...'),
@@ -2443,7 +2435,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                 with ui.row().classes('w-full justify-between'):
                                     _cid = container_id  # capture for closures
                                     _all_shortlist = shortlist_codes  # for all-checked -> [] mapping
-                                    # WR-01: full selectable universe (shortlist + expand) for show-all
+                                    # Full selectable universe (shortlist + expand) for show-all
                                     # normalization — "Select All + Apply" when expand codes are checked
                                     # must also normalize to neutral (hide/[]).
                                     _all_for_norm = shortlist_codes + expand_codes
@@ -2466,8 +2458,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                                 f'libFilterGetChecked("{_cid}")', timeout=5.0
                                             )
                                             checked = list(checked_list) if checked_list else []
-                                            # HIGH-3: sanitize JS-returned codes (T-130-02-02).
-                                            # sanitize_library_codes: drops non-str items, unknown codes, LOCAL (Codex HIGH fix).
+                                            # Sanitize JS-returned codes.
+                                            # sanitize_library_codes: drops non-str items, unknown codes, LOCAL.
                                             checked = sanitize_library_codes(checked)
                                             committed_mode = current_mode[0]
 
@@ -2479,7 +2471,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                                         type='warning',
                                                     )
                                                     return
-                                                # WR-01: All-in-result-checked -> [] mapping (show-all for Show-only).
+                                                # All-in-result-checked -> [] mapping (show-all for Show-only).
                                                 # Compare against full selectable universe (shortlist + expand)
                                                 # so "Select All" when expand codes are checked also normalizes.
                                                 new_filter = _library_apply_selection(checked, _all_for_norm)
@@ -2491,11 +2483,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                                     search_state.library_mode = 'show_only'
                                                     search_state.library_filter = new_filter
                                             else:
-                                                # Hide mode: empty set allowed (= hide nothing = show all, D-08).
+                                                # Hide mode: empty set allowed (= hide nothing = show all).
                                                 search_state.library_mode = 'hide'
                                                 search_state.library_filter = checked
 
-                                            # Persist dict shape (D-09): both mode and codes in one key.
+                                            # Persist dict shape: both mode and codes in one key.
                                             persist_value('search_library_filter', {
                                                 'mode': search_state.library_mode,
                                                 'codes': search_state.library_filter,
@@ -2535,14 +2527,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     if search_state.library_filter:
                         _update_library_btn()
 
-                    # Phase 55: "Search within" button (D-01)
+                    # "Search within" button
                     search_within_btn = ui.button(
                         '', icon='filter_list',
                         on_click=lambda: _enter_refine_mode()
                     ).classes('text-sm').props('flat dense no-caps color=primary')
                     search_within_btn.set_visibility(False)
 
-                    # Phase 56 entry-point 1 (top-toolbar "Exclude manuscripts"
+                    # Entry-point 1 (top-toolbar "Exclude manuscripts"
                     # button) was removed — the filter-panel "Exclude known
                     # manuscripts" button at line ~1617 is the sole entry point.
                     # Per-source exclusion chips remain here so users still see
@@ -2550,7 +2542,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     exclusion_chips_row = ui.row().classes('gap-1 items-center')
                     exclusion_chips_row.set_visibility(bool(search_state.exclusion_sources))
 
-                    # Phase 93 chip removed per smoke-feedback 2026-05-19: the colored button label
+                    # No chip: the colored button label
                     # alone conveys filter state (Filter PGP / Has PGP / No PGP); a chip on top of it
                     # was visual duplication. The _update_pgp_filter_chip no-op above keeps callers stable.
 
@@ -2566,7 +2558,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         ).tooltip(tr('Copy Selected Text'))
 
                     # Filter toggle button
-                    # Row density (owner's mockup, 2026-10-22): compact rows by
+                    # Row density: compact rows by
                     # default, remembered per visitor; comfortable is the older card.
                     # The list's class switches live; no re-render.
                     _density = {'value': _safe_get('search_density', 'compact') or 'compact'}
@@ -2594,7 +2586,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     _update_density_buttons()
 
                     # The Filter Results panel and the exports, each a button of its own at
-                    # every width (owner, 2026-11-18: inside one "More actions" menu they were
+                    # every width (inside one "More actions" menu they were
                     # too hidden). The filter button is on while its panel is open.
                     filter_results_btn = ui.button(icon='filter_list', on_click=lambda: toggle_filters()).props(
                         f'flat round dense size=sm aria-label="{tr("Filter Results")}"'
@@ -2610,22 +2602,22 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             ui.menu_item(tr('Export Excel'), lambda: ui.download('/api/export/excel'))
                             ui.menu_item(tr('Export JSON'), lambda: ui.download('/api/export/json'))
 
-            # SEED-026 (smoke 2026-06-29): the post-search library chip row was REMOVED.
+            # There is no post-search library chip row.
             # Per-library chips proved noisy when many libraries were selected; the filter
             # state now lives entirely on the library_filter_btn itself, which turns red and
             # reads "Filter Libraries (shown/total)" when a restriction is active (see
             # _update_library_btn). The dialog (Select All / Select None / Apply) is the sole
             # control surface.
 
-            # Phase 55: Refinement breadcrumb strip (D-04) -- dedicated strip, NOT inside results header
+            # Refinement breadcrumb strip -- dedicated strip, NOT inside results header
             refinement_strip = ui.row().classes('w-full px-4 py-1 gap-1 items-center').style(
                 'background: var(--bg-secondary, #f0f4ff); '
                 'border-bottom: 1px solid rgba(128,128,128,0.3); '
                 'overflow-x: auto; white-space: nowrap; min-height: 0; display: none;'
             )
 
-            # The transcriptions the shown search read, when it read one kind only (owner,
-            # 2026-11-18): said over the results, with the same search in all of them a click
+            # The transcriptions the shown search read, when it read one kind only:
+            # said over the results, with the same search in all of them a click
             # away -- a search limited to the scholarly or the automatic transcriptions was
             # easy to take for a search of all. Follows search_state.last_run.
             sources_notice_strip = ui.row().classes(
@@ -2655,7 +2647,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 Its query and mode, its Responsa options, and every control a Back to it
                 restores (_show_run_controls: gap, NOT words, text position, variant level, Num
                 Changes, Lab Mode) go back first, whatever they hold now: edited controls would
-                otherwise run another search (Codex on #50). Its "Search only in..." filters do
+                otherwise run another search. Its "Search only in..." filters do
                 not yet (docs/open_issues.d/2026-11-18-search-all-transcriptions-filters.md).
                 Its NOT words leave out the Tabular Search's, which the search adds again, so
                 each is excluded once; its variant settings are passed as recorded, since the
@@ -2671,7 +2663,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     mode_select.value = page_mode
                     on_mode_change()  # a value set in code fires no change event
                 _show_run_controls(shown)
-                # A Responsa run's options, not the boxes as ticked since (Codex on #50).
+                # A Responsa run's options, not the boxes as ticked since.
                 options = shown.get('responsa_options')
                 if isinstance(options, dict):
                     responsa_variants_cb.value = bool(options.get('variants'))
@@ -2697,7 +2689,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
             _update_sources_notice()
 
-            # Phase 57: Visual Similarity restriction strip (orange-themed)
+            # Visual Similarity restriction strip (orange-themed)
             vs_restrict_strip = ui.row().classes('w-full px-4 py-1 gap-1 items-center').style(
                 'background: #fff3e0; '
                 'border-bottom: 1px solid #ffe0b2; '
@@ -2754,8 +2746,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         placeholder=tr('Filter by text')
                     ).classes('w-full').props('outlined dense clearable').style('direction: rtl;')
 
-                # Post-search measurement filters (Phase 54, DIM-03), with the
-                # panel's meaning (D20): width, height and lines from the catalogue
+                # Post-search measurement filters, with the
+                # panel's meaning: width, height and lines from the catalogue
                 # or a measured page, line height and text density on a measured
                 # page -- every measured range on ONE page -- and material from the
                 # catalogue or the measurement. Not persisted (only these inputs
@@ -2802,7 +2794,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             _set_post_criterion('material', {'values': list(post_mat_select.value or [])})
                         post_mat_select.on('update:model-value', _on_post_mat_change)
 
-                # Phase 56: Exclude manuscripts (D-01 entry point 2: filter panel)
+                # Exclude manuscripts (entry point 2: filter panel)
                 ui.separator()
                 with ui.row().classes('items-center gap-2 flex-wrap'):
                     ui.button(
@@ -2834,7 +2826,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 'background: var(--bg-secondary); min-height: 300px;'
             )
 
-    # === Phase 55: Refinement UI helper functions ===
+    # === Refinement UI helper functions ===
 
     def _responsa_options_from_controls():
         """The Responsa options the controls describe (None outside Responsa mode)."""
@@ -2880,7 +2872,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     def _commit_refinement_step(rows):
         """Append the search that just ran (search_state.last_run) to the refinement
         chain, with the manuscripts and pages of *rows* (its raw results, before the
-        display filters). No rows: no step, and the zero-result recovery shows (D-14a)."""
+        display filters). No rows: no step, and the zero-result recovery shows."""
         raw_ids = result_sys_ids(rows)
         if not raw_ids:
             search_state._zero_result_refine = True
@@ -2897,11 +2889,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         search_state.refinement_restrict_sys_ids = raw_ids
         search_state._refinement_scope_sig = scope_signature(search_state.restrict_sys_ids)
         search_state._zero_result_refine = False
-        # Persist chain metadata only (D-14) -- no sys_id lists stored
+        # Persist chain metadata only -- no sys_id lists stored
         persist_value('search_refinement_chain', [s.to_dict() for s in search_state.refinement_chain])
 
     async def _enter_refine_mode():
-        """D-02: Activate refine mode -- scroll to search bar, show badge."""
+        """Activate refine mode -- scroll to search bar, show badge."""
         if search_state.is_running:
             return
         # Capture current RAW result sys_ids as the refinement scope BEFORE the user searches
@@ -2927,7 +2919,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             }
             search_state.refinement_chain.append(step0)
             _update_refinement_strip()
-        # D8: the next search is restricted to these manuscripts; a step that was cut
+        # The next search is restricted to these manuscripts; a step that was cut
         # off is completed first, or the search would miss what it left out. Stopped
         # or failed, it searches within the shown results' manuscripts, said "+".
         completed = await _complete_chain(None)
@@ -2960,7 +2952,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         refine_badge.text = f"{tr('Searching within')} {_ms} {tr('manuscripts')}"
         refine_badge.set_visibility(True)
         refine_cancel_btn.set_visibility(True)
-        # Scroll to search bar and focus (D-02)
+        # Scroll to search bar and focus
         ui.run_javascript(f'''
             document.getElementById("c{query_input.id}").scrollIntoView({{behavior: "smooth", block: "center"}});
             setTimeout(() => {{
@@ -2970,13 +2962,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         ''')
 
     def _exit_refine_mode():
-        """D-02a: Cancel refine mode without running search."""
+        """Cancel refine mode without running search."""
         search_state._refine_mode = False
         refine_badge.set_visibility(False)
         refine_cancel_btn.set_visibility(False)
 
     def _update_refinement_strip():
-        """Rebuild the breadcrumb chip chain (D-04, D-05, D-06, D-07, D-10)."""
+        """Rebuild the breadcrumb chip chain."""
         refinement_strip.clear()
         chain = search_state.refinement_chain
         if not chain:
@@ -2997,7 +2989,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     label = f"{step.query} ({_mode_labels.get(step.mode, step.mode)})"
                 chip = ui.chip(label, removable=True, color='blue-grey-3').classes('text-sm dark:bg-blue-grey-7')
                 chip.on('remove', lambda _idx=i: _remove_refinement_step(_idx))
-            # Result count for final step only (D-06)
+            # Result count for final step only
             ui.label(f'{chain[-1].result_count:,}' + ('+' if chain[-1].result_count_capped else '')
                      ).classes('text-sm font-bold ml-2 text-primary')
             # "Only results with all terms" checkbox (visible when 2+ steps)
@@ -3008,16 +3000,16 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     value=search_state._all_terms_filter,
                     on_change=lambda e: _toggle_all_terms_filter(e.value),
                 ).classes('text-xs').style('color: var(--text-primary);')
-            # Clear all (D-11)
+            # Clear all
             ui.button(tr('Clear all'), icon='clear_all',
                       on_click=_clear_refinement_chain
             ).classes('text-xs ml-2').props('flat dense no-caps')
-            # Stale indicator (D-16)
+            # Stale indicator
             if search_state._refinement_stale:
                 ui.label(tr('Scope changed \u2014 results will update on next search')).classes('text-xs ml-2').style('color: #e67e22; font-style: italic;')
 
     async def _remove_refinement_step(index):
-        """D-12: Remove chip at index and all subsequent, then re-execute with feedback."""
+        """Remove chip at index and all subsequent, then re-execute with feedback."""
         search_state.refinement_chain = truncate_chain(search_state.refinement_chain, index)
         # Always clear refine mode badge after chip removal
         refine_badge.set_visibility(False)
@@ -3028,7 +3020,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             _clear_refinement_chain()
 
     async def _complete_chain(upto, *, notify_failure=True):
-        """Complete the refinement chain's cut-off steps (D8; shared.refinement.complete_chain).
+        """Complete the refinement chain's cut-off steps (shared.refinement.complete_chain).
 
         Returns None when nothing needed completing; else complete_chain's
         {'restrict', 'interrupted'} -- interrupted also when it failed or was
@@ -3093,7 +3085,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         search_state._all_terms_filter = checked
         persist_value('search_all_terms_filter', checked)
         if checked and len(search_state.refinement_chain) >= 2:
-            # D8: the earlier steps' page sets must be complete, or rows they left
+            # The earlier steps' page sets must be complete, or rows they left
             # out would hide shown rows (the shown step only filters what is shown).
             completed = await _complete_chain(len(search_state.refinement_chain) - 1,
                                               notify_failure=False)
@@ -3113,7 +3105,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             render_results(search_state.results, page=0)
 
     def _clear_refinement_chain():
-        """D-11: Remove entire chain, return to unrestricted search."""
+        """Remove entire chain, return to unrestricted search."""
         search_state.refinement_chain = []
         search_state.refinement_restrict_sys_ids = None
         search_state._refine_mode = False
@@ -3128,13 +3120,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _update_search_within_btn()
 
     def _total_text(n):
-        """A result total as shown: "N+" when the list leaves matches out (D8)."""
+        """A result total as shown: "N+" when the list leaves matches out."""
         return f"{n}+" if search_state.result_count_capped else f"{n}"
 
     def _downgrade_suffix():
         """The Responsa guard's downgrade of the results shown, on every line that
-        counts them: it stays while they show (plan §5.3) -- a filter or exclusion
-        re-render dropped it (Codex review of PR #433). With the scholarly transcriptions
+        counts them: it stays while they show -- a filter or exclusion
+        re-render dropped it. With the scholarly transcriptions
         (editions plan section 3.4): how many results matched in one, and a note when they
         could not be searched this time."""
         note = search_state.responsa_warning
@@ -3142,7 +3134,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         return suffix + editions_count_suffix(search_state)
 
     def _update_search_within_btn():
-        """D-01: Show/hide search within button based on result availability."""
+        """Show/hide search within button based on result availability."""
         has_results = len(search_state.results) > 0
         is_searching = search_state.is_running
         # Compute unique manuscript count for the button
@@ -3157,7 +3149,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             search_within_btn.text = f"{tr('Search within')} {_ms} {tr('manuscripts')}"
 
     async def _undo_zero_result_refine():
-        """D-14a: Recover from zero-result refinement — re-run previous chain step's query."""
+        """Recover from zero-result refinement — re-run previous chain step's query."""
         search_state._zero_result_refine = False
         search_state._refine_mode = False
         refine_badge.set_visibility(False)
@@ -3193,7 +3185,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         # within the restriction already set, as after a failed replay.
                         if result is not None:
                             search_state.refinement_restrict_sys_ids = result
-                            # D8: the replay reads cut-off lists; complete them first.
+                            # The replay reads cut-off lists; complete them first.
                             completed = await _complete_chain(None)
                             if (completed and not completed['interrupted'] and completed['restrict'] is not None
                                     and _still_the_chain(chain)):
@@ -3340,14 +3332,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             pass  # JS still executes, timeout is just about awaiting response
 
     async def setup_space_scroll():
-        """Install client-side Space key scroll handler for the results pane (SCROLL-01 / D-03).
+        """Install client-side Space key scroll handler for the results pane.
 
         Injects a single self-contained IIFE via ui.run_javascript that:
         - Guards against double-install with window._gsSpaceScrollInstalled.
         - Intercepts document keydown for the Space key only.
-        - Returns without action when an actionable control has focus (D-01 suppression set)
+        - Returns without action when an actionable control has focus (suppression set)
           or a Quasar dialog is open — a11y intact.
-        - Scrolls .results-scroll-area > .q-scrollarea__container by ±clientHeight (D-02/D-03).
+        - Scrolls .results-scroll-area > .q-scrollarea__container by ±clientHeight.
         - Uses scrollTop += delta (universal / Safari < 15.4-safe, Open Question 1 RESOLVED).
         """
         js_code = '''
@@ -3438,11 +3430,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
             filtered.append(res)
 
-        # Apply measurement post-filters (Phase 54, review concern #1)
+        # Apply measurement post-filters
         filtered = _apply_measurement_post_filters(filtered, search_state)
         # The result filters' chips stay in force under the panel's filters, stacked as
         # _apply_printed_filter_and_render stacks them: a chip's choice re-renders through
-        # here while a panel field is set (Codex reviews of PRs #22 and #26). The
+        # here while a panel field is set. The
         # exclusions do not yet (docs/open_issues.d/2026-11-16-filters-panel-ignores-result-filters.md).
         filtered = _apply_printed_filter(filtered)
         filtered = _apply_pgp_filter(filtered)
@@ -3504,14 +3496,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         filter_shelfmark.value = ''
         filter_title.value = ''
         filter_snippet.value = ''
-        # Clear post-search measurement state (Phase 54)
+        # Clear post-search measurement state
         search_state.post_filter_criteria = {}
         # Note: do NOT clear _measurement_cache here — it's enrichment data,
         # not filter state. Clearing it would break reapplying filters later.
 
         if search_state.results:
             # The panel's filters go; the scholarly transcription and matched-in buttons'
-            # stay (Codex review of PR #22).
+            # stay.
             shown = _apply_matched_in_filter(_apply_scholarly_filter(search_state.results))
             render_results(shown, page=0)
             if len(shown) != len(search_state.results) or _scholarly_count_note() or _matched_in_count_note():
@@ -3535,7 +3527,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         search_state.displayed_results = []
         search_state.selected_keys.clear()
         search_state.transcription_sys_ids = set()
-        search_state.manual_transcription_sys_ids = set()  # SEED-022
+        search_state.manual_transcription_sys_ids = set()
         search_state.scholarly_page_uids = set()
         search_state.scholarly_checked = False
         search_state.scholarly_incomplete = False
@@ -3572,16 +3564,16 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         results_count.text = tr('Results')
         _notice.clear()  # the shelfmark note or layout suggestion of the last search
         # A layout-suggestion check still running for the last search finds another
-        # generation and shows nothing (Codex round 3 on #469).
+        # generation and shows nothing.
         search_state.search_generation += 1
         # Hide domain filter and printed filter buttons
         _set_btn_visible(domain_filter_btn, False)
         _set_btn_visible(printed_filter_btn, False)
         _set_btn_visible(reset_filters_btn, False)
-        # Phase 999.2 (PGP-FILTER-02): hide PGP button + reset in-memory state on New Search.
+        # Hide PGP button + reset in-memory state on New Search.
         # The persisted 'search_pgp_filter' key is reset by clear_search_snapshot() below
-        # (Task 1 Edit 2 added it to that helper's defaults dict — MEDIUM-2 fix routes
-        # through the central path instead of the session-persistence-gated persist_value).
+        # (it is in that helper's defaults dict, so it goes through the central
+        # path instead of the session-persistence-gated persist_value).
         _set_btn_visible(pgp_filter_btn, False)
         search_state.pgp_filter = 'all'
         _update_pgp_filter_btn()
@@ -3593,20 +3585,20 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         search_state.matched_in_filter = 'all'
         _matched_in.update()
         _update_result_filter_menu_counts()
-        # SEED-026 / DMF (LIBFILTER-01): hide library button + reset in-memory state on New Search.
+        # Hide library button + reset in-memory state on New Search.
         # The persisted 'search_library_filter' key is reset by clear_search_snapshot() (added to defaults).
         _set_btn_visible(library_filter_btn, False)
         search_state.library_filter = []
-        search_state.library_mode = 'hide'  # DMF D-04: reset mode to fresh default on New Search
+        search_state.library_mode = 'hide'  # reset mode to fresh default on New Search
         _update_library_btn()
-        # Phase 55: Clear refinement chain
+        # Clear refinement chain
         _clear_refinement_chain()
         search_within_btn.set_visibility(False)
-        # Phase 56: Clear exclusion sources
+        # Clear exclusion sources
         search_state.exclusion_sources = []
         _update_exclude_btn()
         # The run the page showed is forgotten and the address loses it, so a refresh
-        # or a Back cannot bring the cleared results back (Codex, PR #436).
+        # or a Back cannot bring the cleared results back.
         discard_search_run(search_state)
         search_state.last_run = None
         _update_sources_notice()
@@ -3614,18 +3606,18 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             ui.run_javascript("history.replaceState(null, '', '/search')")
         except Exception:
             pass  # JavaScript execution failed; non-fatal UI glitch
-        # Reset persistent storage to clean defaults (Phase 74: via helper).
+        # Reset persistent storage to clean defaults (via helper).
         # search_query/search_mode are bootstrap-input keys NOT owned by the helper;
         # keep their UX-driven writes here to wipe the query bar on New Search.
         clear_search_snapshot()
         _safe_set('search_query', '')
         _safe_set('search_mode', 'exact')
-        # Bootstrap-input precedent (Phase 74): text_position is NOT a
+        # Bootstrap-input precedent: text_position is NOT a
         # SearchUIState field and is excluded from _SEARCH_SNAPSHOT_KEYS,
         # so reset it directly here — same shape as search_query/search_mode.
         text_position_select.value = 'anywhere'
         _safe_set('search_text_position', 'anywhere')
-        # Phase 88: Clear per-session export payload — singleton mirror removed.
+        # Clear per-session export payload — singleton mirror removed.
         from web.export_state import clear_search_export
         clear_search_export()
         ui.notify(tr('Search reset'), type='info', timeout=2000)
@@ -3634,7 +3626,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
     # True while update_selection_ui moves the select-all box to match the rows: that
     # change is not the reader's, and taken as one it cleared every row the moment a
-    # single row was unticked from a full selection (Codex on #26).
+    # single row was unticked from a full selection.
     _syncing_select_all = {'on': False}
 
     def toggle_select_all(is_checked):
@@ -3650,7 +3642,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             search_state.selected_keys -= shown_keys
 
         # Re-render the rows shown, to tick their boxes (keeps current page). Not the full
-        # list: that put back every row the result filters hid (Codex on #26).
+        # list: that put back every row the result filters hid.
         render_results(list(search_state.displayed_results or []))
 
     def update_selection_ui():
@@ -3680,13 +3672,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             select_all_checkbox.value = selected_count == len(shown) > 0
         finally:
             _syncing_select_all['on'] = False
-        # Phase 88: Mirror selection to per-session export payload (singleton mirror removed).
+        # Mirror selection to per-session export payload (singleton mirror removed).
         from web.export_state import update_search_export_selection
         update_search_export_selection(compute_selected_uids(search_state))
 
     def _clear_selection():
         """Forget the selected rows when the result set is replaced: the new set's rows
-        showed as selected and the bulk actions acted on them (Codex on #26)."""
+        showed as selected and the bulk actions acted on them."""
         search_state.selected_keys.clear()
         update_selection_ui()
 
@@ -3859,7 +3851,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             return
 
         # The editions leading selected results, read off the event loop in one batch (a
-        # sidecar read and a cleaner run each; Codex review of PR #18).
+        # sidecar read and a cleaner run each).
         _ed_rows = [r for r in selected_results if r.get('edition')]
 
         def _read_editions():
@@ -4690,7 +4682,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
         dialog.open()
 
-    # --- Measurement post-filter helpers (Phase 54, review concern #1) ---
+    # --- Measurement post-filter helpers ---
 
     def _set_post_criterion(key, spec):
         """One post-search criterion changed (an input left, a material ticked)."""
@@ -4735,8 +4727,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _post_refill.request(results)
 
     def _apply_measurement_post_filters(results: list, state) -> list:
-        """Apply the post-search measurement filters (D20) to a results list.
-        Called from ALL rerender paths (review concern #1: domain exclusion,
+        """Apply the post-search measurement filters to a results list.
+        Called from ALL rerender paths (domain exclusion,
         printed toggle, history restore, enrichment) -- from the cache only:
         the event loop never waits for the sidecar here. Rows not checked yet
         stay out until they are (``_refill_post_matches``). A lookup that
@@ -4777,7 +4769,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     def _apply_pgp_filter(results_list):
         """Apply PGP-presence filter to a results list and return filtered list.
 
-        Phase 999.2 (PGP-FILTER-04, D-03, D-11). Mirrors _apply_printed_filter shape.
+        Mirrors _apply_printed_filter shape.
         Criterion: a result has PGP iff its sys_id is in search_state.transcription_sys_ids
         (the same set that drives the green 'PGP' badge in search_results.py:397-400).
         """
@@ -4798,7 +4790,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         """Keep (only_scholarly) or hide (hide_scholarly) the results whose page has a
         scholarly transcription (search_state.scholarly_page_uids). Like the PGP filter, a
         list not checked yet passes unchanged (the button is hidden then); once checked, the
-        mode applies even when no page has one (Codex review of PR #22)."""
+        mode applies even when no page has one."""
         mode = search_state.scholarly_filter
         uids = search_state.scholarly_page_uids
         if mode not in ('only_scholarly', 'hide_scholarly') or not search_state.scholarly_checked:
@@ -4812,8 +4804,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
     async def _recheck_scholarly_pages():
         """Check the shown rows' pages again, for rows that came without the answers (a
-        restored history entry); the filter applies once they are in (Codex review of
-        PR #22). Rows replaced meanwhile keep nothing of it."""
+        restored history entry); the filter applies once they are in.
+        Rows replaced meanwhile keep nothing of it."""
         rows = search_state.results
         if not rows:
             return
@@ -4839,14 +4831,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         return matched_in_filter_count_note(search_state.matched_in_filter)
 
     def _apply_library_filter(results_list):
-        """SEED-026 / DMF (LIBFILTER-01): dual-mode filter results by selected library codes.
+        """/ DMF: dual-mode filter results by selected library codes.
 
-        Mode branch (D-01/D-02):
+        Mode branch:
           - Show-only (library_mode=='show_only'): keep rows where library_code IN codes set.
-            Empty Show-only set = show all (D-08; no [] collision).
+            Empty Show-only set = show all (no [] collision).
           - Hide (library_mode=='hide'): keep rows where library_code NOT IN codes set.
-            Empty Hide set = show all (D-05 default).
-          - Fully-populated Hide set yields [] → clean 0-results render downstream (DMF-06).
+            Empty Hide set = show all (default).
+          - Fully-populated Hide set yields [] → clean 0-results render downstream.
         Iterates the FULL results list — never sliced first.
         """
         mode = getattr(search_state, 'library_mode', 'hide')  # 'show_only' | 'hide'
@@ -4854,41 +4846,41 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
         if mode == 'show_only':
             if not codes:
-                return results_list  # empty Show-only = show all (D-08)
+                return results_list  # empty Show-only = show all
             return [r for r in results_list
                     if r.get('display', {}).get('library_code', '') in codes]
         else:  # hide
             if not codes:
-                return results_list  # empty Hide = show all (D-05 default)
+                return results_list  # empty Hide = show all (default)
             return [r for r in results_list
                     if r.get('display', {}).get('library_code', '') not in codes]
 
     def _apply_printed_filter_and_render(results_list, reset_expansion=True):
         """Apply printed filter + PGP filter to results and re-render (used when no domain exclusions active).
 
-        Phase 999.2 (PGP-FILTER-04, D-11): PGP filter stacks AFTER printed_filter and BEFORE
+        PGP filter stacks AFTER printed_filter and BEFORE
         measurement post-filters, per the canonical cascade ordering.
-        SEED-026 (LIBFILTER-01): library filter stacks AFTER pgp and BEFORE measurement.
+        Library filter stacks AFTER pgp and BEFORE measurement.
         """
         filtered = _apply_printed_filter(results_list)
-        filtered = _apply_pgp_filter(filtered)  # Phase 999.2 (D-11)
+        filtered = _apply_pgp_filter(filtered)
         filtered = _apply_scholarly_filter(filtered)
         filtered = _apply_matched_in_filter(filtered)
-        filtered = _apply_library_filter(filtered)  # SEED-026 (LIBFILTER-01)
-        # Apply measurement post-filters (Phase 54, review concern #1)
+        filtered = _apply_library_filter(filtered)
+        # Apply measurement post-filters
         filtered = _apply_measurement_post_filters(filtered, search_state)
         total = len(search_state.results)
         showing = len(filtered)
         count_parts = []
         if search_state.printed_filter != 'all':
             count_parts.append(tr('Hiding printed') if search_state.printed_filter == 'hide_printed' else tr('Only printed'))
-        if search_state.pgp_filter != 'all':  # Phase 999.2 (D-09)
+        if search_state.pgp_filter != 'all':
             count_parts.append(tr('Only PGP') if search_state.pgp_filter == 'only_pgp' else tr('Hiding PGP'))
         if search_state.scholarly_filter != 'all' and search_state.scholarly_checked:
             count_parts.append(tr('Has scholarly transcription') if search_state.scholarly_filter == 'only_scholarly' else tr('No scholarly transcription'))
         if search_state.matched_in_filter != 'all':
             count_parts.append(tr(MATCHED_IN_FILTER_LABELS[search_state.matched_in_filter]))
-        if search_state.library_filter:  # SEED-026 (LIBFILTER-01)
+        if search_state.library_filter:
             count_parts.append(tr('Library filter'))
         if count_parts:
             results_count.text = f"{showing} {tr('of')} {_total_text(total)} {tr('Results')} ({', '.join(count_parts)}){_downgrade_suffix()}"
@@ -4897,7 +4889,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         render_results(filtered, page=0, reset_expansion=reset_expansion)
 
     def _apply_manuscript_exclusions(reset_expansion=True):
-        """Filter displayed results based on manuscript exclusion sources (Phase 56).
+        """Filter displayed results based on manuscript exclusion sources.
         Post-search only. This is the FIRST filter in the chain --
         all other re-render paths call this when exclusion sources are active."""
         all_excluded_ids = compute_excluded_ids(search_state.exclusion_sources)
@@ -4909,8 +4901,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             elif search_state.domain_exclusions and search_state.has_domain_data:
                 _apply_domain_exclusions(reset_expansion=reset_expansion)
             elif (search_state.printed_filter != 'all' and search_state.printed_ids) or search_state.pgp_filter != 'all' or search_state.scholarly_filter != 'all' or search_state.matched_in_filter != 'all' or bool(search_state.library_filter):
-                # Phase 999.2 (PGP-FILTER-04): route through unified printed+PGP filter when EITHER is active.
-                # SEED-026 (LIBFILTER-01): widened — also fires when library filter is the only active filter.
+                # Route through unified printed+PGP filter when EITHER is active.
+                # Widened — also fires when library filter is the only active filter.
                 _apply_printed_filter_and_render(search_state.results, reset_expansion=reset_expansion)
             elif search_state.results:
                 filtered = _apply_measurement_post_filters(search_state.results, search_state)
@@ -4938,8 +4930,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             elif search_state.domain_exclusions and search_state.has_domain_data:
                 _apply_domain_exclusions(reset_expansion=reset_expansion)
             elif (search_state.printed_filter != 'all' and search_state.printed_ids) or search_state.pgp_filter != 'all' or search_state.scholarly_filter != 'all' or search_state.matched_in_filter != 'all' or bool(search_state.library_filter):
-                # Phase 999.2 (PGP-FILTER-04): widened — routes through unified printed+PGP helper.
-                # SEED-026 (LIBFILTER-01): widened — also fires when library filter is the only active filter.
+                # Widened — routes through unified printed+PGP helper.
+                # Widened — also fires when library filter is the only active filter.
                 _apply_printed_filter_and_render(filtered, reset_expansion=reset_expansion)
             else:
                 filtered2 = _apply_measurement_post_filters(filtered, search_state)
@@ -4973,7 +4965,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 ).props('outline dense removable color=red')
 
     def _remove_exclusion_source(source):
-        """Remove a single exclusion source (D-06 per-source clear)."""
+        """Remove a single exclusion source (per-source clear)."""
         search_state.exclusion_sources = [s for s in search_state.exclusion_sources if s.source_id != source.source_id]
         persist_value('search_exclusion_sources', serialize_sources(search_state.exclusion_sources))
         save_post_filters_with_run(search_state)
@@ -4981,7 +4973,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _update_exclude_btn()
 
     def _add_exclusion_sources(sources):
-        """One way in for every exclusion -- the Paste, List and File tabs and the shelf (picker PR 4):
+        """One way in for every exclusion -- the Paste, List and File tabs and the shelf:
         the sources are added, kept for the session and for the run (Back restores them), then
         applied and shown once."""
         search_state.exclusion_sources.extend(sources)
@@ -4992,7 +4984,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
     def _exclude_from_shelf():
         """Exclude manuscripts chosen on the shelf: whole volumes or single shelfmarks, from any
-        library (plan §10.13). The picker's ids are applied as they are -- the shown shelfmarks are
+        library. The picker's ids are applied as they are -- the shown shelfmarks are
         never resolved again."""
         tree = shelf_tree_service()
         if tree is None:
@@ -5006,14 +4998,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             ui.notify(f"{tr('Excluded')}: {len(ids):,}", type='positive')
             return None
 
-        # a whole collection is what an exclusion is for: the node boxes stay here (handoff DX23)
+        # a whole collection is what an exclusion is for: the node boxes stay here
         open_shelf_picker(_page_client.layout, tree, title=tr('Exclude manuscripts from the shelf'),
                           mode='multi', purpose='search_exclude', on_confirm=_take,
                           confirm_label=tr('Exclude them'), lists_mgr=state.lists_mgr, node_boxes=True)
 
     async def _show_exclusion_dialog():
-        """Show the exclusion picker dialog with List and File tabs (Phase 56), and "Pick from the
-        shelf" when the website serves the shelf tree (picker PR 4)."""
+        """Show the exclusion picker dialog with List and File tabs, and "Pick from the
+        shelf" when the website serves the shelf tree."""
         with ui.dialog().props('maximized=false') as dlg, ui.card().classes('w-full max-w-xl').style('background: var(--bg-secondary);'):
             with ui.row().classes('w-full items-center justify-between p-4 border-b').style(
                 'background: linear-gradient(135deg, #b91c1c 0%, #991b1b 100%);'
@@ -5273,7 +5265,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         file_source_ref['ids'] = ids
                         file_source_ref['unresolved'] = unresolved
 
-                        # Show resolution report (D-04)
+                        # Show resolution report
                         report_container.clear()
                         with report_container:
                             n_found = sum(1 for e in entries if e.status == 'found')
@@ -5362,13 +5354,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             _apply_domain_exclusions()
             search_state.results = original_results
         elif (search_state.printed_filter != 'all' and search_state.printed_ids) or search_state.pgp_filter != 'all' or search_state.scholarly_filter != 'all' or search_state.matched_in_filter != 'all' or bool(search_state.library_filter):
-            # Phase 999.2 (PGP-FILTER-04): widened — apply printed AND/OR PGP filter post-word-search.
-            # SEED-026 (LIBFILTER-01): widened — also fires when library filter is the only active filter.
+            # Widened — apply printed AND/OR PGP filter post-word-search.
+            # Widened — also fires when library filter is the only active filter.
             filtered = _apply_printed_filter(filtered)
-            filtered = _apply_pgp_filter(filtered)  # Phase 999.2 (D-11)
+            filtered = _apply_pgp_filter(filtered)
             filtered = _apply_scholarly_filter(filtered)
             filtered = _apply_matched_in_filter(filtered)
-            filtered = _apply_library_filter(filtered)  # SEED-026 (LIBFILTER-01)
+            filtered = _apply_library_filter(filtered)
             filtered = _apply_measurement_post_filters(filtered, search_state)
             total = len(search_state.results)
             showing = len(filtered)
@@ -5378,18 +5370,18 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 count_parts.append(tr('Has scholarly transcription') if search_state.scholarly_filter == 'only_scholarly' else tr('No scholarly transcription'))
             if search_state.matched_in_filter != 'all':
                 count_parts.append(tr(MATCHED_IN_FILTER_LABELS[search_state.matched_in_filter]))
-            if search_state.library_filter:  # SEED-026 (WR-04 / Codex): indicator in the library-active branch
+            if search_state.library_filter:  # Indicator in the library-active branch
                 count_parts.append(tr('Library filter'))
             results_count.text = f"{showing} {tr('of')} {_total_text(total)} {tr('Results')} ({', '.join(count_parts)}){_downgrade_suffix()}"
             render_results(filtered, page=0)
         else:
-            filtered = _apply_library_filter(filtered)  # SEED-026 (LIBFILTER-01): library-only post-word-search
+            filtered = _apply_library_filter(filtered)  # Library-only post-word-search
             filtered = _apply_measurement_post_filters(filtered, search_state)
             total = len(search_state.results)
             showing = len(filtered)
             n_excl = len(excluded_items)
             count_parts = [f"{n_excl} {tr('excluded')}"]
-            if search_state.library_filter:  # SEED-026 (WR-04): show indicator when library filter active
+            if search_state.library_filter:  # Show indicator when library filter active
                 count_parts.append(tr('Library filter'))
             results_count.text = f"{showing} {tr('of')} {_total_text(total)} {tr('Results')} ({', '.join(count_parts)}){_downgrade_suffix()}"
             render_results(filtered, page=0)
@@ -5435,13 +5427,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
         # Apply printed filter on top of domain-filtered results
         filtered = _apply_printed_filter(filtered)
-        # Apply PGP filter on top of printed-filtered results (Phase 999.2, D-11)
+        # Apply PGP filter on top of printed-filtered results
         filtered = _apply_pgp_filter(filtered)
         filtered = _apply_scholarly_filter(filtered)
         filtered = _apply_matched_in_filter(filtered)
-        # Apply library filter on top of PGP-filtered results (SEED-026, LIBFILTER-01)
+        # Apply library filter on top of PGP-filtered results
         filtered = _apply_library_filter(filtered)
-        # Apply measurement post-filters (Phase 54, review concern #1)
+        # Apply measurement post-filters
         filtered = _apply_measurement_post_filters(filtered, search_state)
 
         # Update count display
@@ -5452,13 +5444,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             count_parts.append(f"{len(search_state.domain_exclusions)} {tr('domains excluded')}")
         if search_state.printed_filter != 'all':
             count_parts.append(tr('Hiding printed') if search_state.printed_filter == 'hide_printed' else tr('Only printed'))
-        if search_state.pgp_filter != 'all':  # Phase 999.2 (D-09)
+        if search_state.pgp_filter != 'all':
             count_parts.append(tr('Only PGP') if search_state.pgp_filter == 'only_pgp' else tr('Hiding PGP'))
         if search_state.scholarly_filter != 'all' and search_state.scholarly_checked:
             count_parts.append(tr('Has scholarly transcription') if search_state.scholarly_filter == 'only_scholarly' else tr('No scholarly transcription'))
         if search_state.matched_in_filter != 'all':
             count_parts.append(tr(MATCHED_IN_FILTER_LABELS[search_state.matched_in_filter]))
-        if search_state.library_filter:  # SEED-026 (LIBFILTER-01)
+        if search_state.library_filter:
             count_parts.append(tr('Library filter'))
         if count_parts:
             results_count.text = f"{showing} {tr('of')} {_total_text(total)} {tr('Results')} ({', '.join(count_parts)}){_downgrade_suffix()}"
@@ -5544,8 +5536,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             text_position_select.value = params['text_position']
         if sources_select is not None:
             # An item with no choice searched the automatic transcriptions (saved before the
-            # scholarly transcriptions were offered, or while they were not): it reruns so
-            # (Codex review of PR #18).
+            # scholarly transcriptions were offered, or while they were not): it reruns as the
+            # automatic search.
             _item_sources = params.get('sources')
             sources_select.value = _item_sources if _item_sources in _sources_options else 'automatic'
 
@@ -5564,7 +5556,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             search_state.filter_works = _w
             search_state.filter_include_mode = filters.get('include_mode', True)
             search_state.filter_material_exclude = list(filters.get('material_exclude') or [])
-            # An entry from before the criteria: its dates as the period (D18).
+            # An entry from before the criteria: its dates as the period.
             search_state.filter_criteria = restore_saved_criteria(filters)
             search_state.filter_text_all = list(filters.get('text_all') or [])
             search_state.filter_text_any = list(filters.get('text_any') or [])
@@ -5597,7 +5589,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             search_state.results = state_snapshot['results']
             _clear_selection()
             # The shown search's scholarly answers are not these rows': forget them until
-            # these are checked (below; Codex review of PR #22).
+            # these are checked (below).
             search_state.scholarly_page_uids = set()
             search_state.scholarly_checked = False
             search_state.scholarly_incomplete = False
@@ -5623,16 +5615,15 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                               "if(u.searchParams.has('run')){u.searchParams.delete('run');"
                               "history.replaceState(null,'',u.pathname+u.search);}})()")
             search_state.result_count_capped = bool(state_snapshot.get('result_count_capped'))
-            # Nor do they carry the shown search's "cannot be completed" (Codex round 3
-            # on PR #442): an entry that says it was cut is completed by its own search.
+            # Nor do they carry the shown search's "cannot be completed": an entry that
+            # says it was cut is completed by its own search.
             search_state.result_partial = False
             search_state.domain_exclusions = set(state_snapshot.get('domain_exclusions', []))
             search_state.printed_filter = state_snapshot.get('printed_filter', 'all')
-            # Phase 88: populate per-session export payload after history restore so JSON
+            # Populate per-session export payload after history restore so JSON
             # export after restore is identical-shape to live export. The snapshot already
             # carries query (entry['query'] read into query_input.value at line 3687) and
-            # params (mode/gap/filters at line 3684). See 77-REVIEWS.md HIGH-01 for the
-            # historical Phase 77 framing; the singleton mirror has been removed.
+            # params (mode/gap/filters). The singleton mirror has been removed.
             _results = state_snapshot['results']
             _query = entry.get('query', '') or ''
             _mode = params.get('mode') or 'text'
@@ -5660,7 +5651,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 filters=_filters_applied,
                 warnings=_warnings,
                 selected_uids=None,
-                # Phase 94 EXPORT-META-06: history-restore replays a completed search
+                # History-restore replays a completed search
                 # without re-running enrichment; ship empty containers -- user can
                 # re-run the search to repopulate enrichment if needed.
                 transcription_sys_ids=set(),
@@ -5675,12 +5666,12 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             elif search_state.domain_exclusions and search_state.has_domain_data:
                 _apply_domain_exclusions()
             elif (search_state.printed_filter != 'all' and search_state.printed_ids) or search_state.matched_in_filter != 'all' or bool(search_state.library_filter):
-                # SEED-026 (LIBFILTER-01): widened — library-only history-restore routes through filtering helper.
+                # Widened — library-only history-restore routes through filtering helper.
                 # "Matched in" needs no recheck (unlike pgp/scholarly, rechecked below by
                 # _recheck_scholarly_pages): its data is already on these restored rows.
                 _apply_printed_filter_and_render(search_state.results)
             else:
-                # Apply measurement post-filters on history restore (Phase 54)
+                # Apply measurement post-filters on history restore
                 await _prefetch_post_matches(search_state.results)
                 _restored = _apply_measurement_post_filters(search_state.results, search_state)
                 render_results(_restored, page=0)
@@ -5695,7 +5686,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         await execute_search()
 
 
-    # === SearchPageRefs construction (Phase 72-02) ===
+    # === SearchPageRefs construction ===
     # Wired after all callbacks are defined; passed to extracted rendering functions.
     refs = SearchPageRefs(
         results_container=results_container,
@@ -5728,7 +5719,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     def open_advanced_dialog(index, result):
         _open_advanced_dialog(search_state, refs, index, result)
 
-    # SEED-026 (smoke 2026-06-29): lifted to PAGE LEVEL (were nested in execute_search)
+    # Lifted to PAGE LEVEL (were nested in execute_search)
     # so the session-restore path (_deferred_transcription_restore) can re-run the same
     # cheap FJMS enrichment and re-reveal the domain/printed filter buttons after a
     # language change rebuilds the page from the snapshot. Pure relative to execute_search
@@ -5743,7 +5734,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             fjms.get_domains_for_sys_ids(sys_ids),
             fjms.get_catalog_source_counts(sys_ids),
             fjms.get_printed_sys_ids(sys_ids),
-            fjms.get_measurement_summaries_batch(sys_ids),  # Phase 54: measurement cache
+            fjms.get_measurement_summaries_batch(sys_ids),  # Measurement cache
         )
 
     def _process_domain_data(raw_domains):
@@ -5752,7 +5743,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         for sys_id, doms in raw_domains.items():
             child_names = {d['domain'] for d in doms}
             filtered = [qualify_domain_name(d['domain'], d.get('parent_domain')) for d in doms if not (d.get('parent_domain') and d['parent_domain'] in child_names and d['parent_domain'] != d['domain'])]
-            # Smoke round 5 (2026-05-21): dedupe in first-seen order.
+            # Dedupe in first-seen order.
             # A manuscript can have multiple FJMS rows for the same
             # domain; without dedupe the Domains xlsx cell rendered the
             # name n times (e.g. 'Arabic Tafsir|Arabic Tafsir|...').
@@ -5851,13 +5842,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
         # Typed into the box in a text mode (shared/search_box_input.py): a system
         # number opens that manuscript in Browse, as the homepage box does (the
-        # Shelfmark lookup compares shelfmarks, never ids: Codex on #469); a
+        # Shelfmark lookup compares shelfmarks, never ids); a
         # shelfmark runs in Shelfmark mode as the `#` prefix would, and the line
         # under the count says so, with the same query as text one click away
         # (*as_text*). The mode selector is left as it was: the next query is text
         # again. A Hebrew query, or a prefixed one, is untouched.
         _typed_shelfmark = False
-        _typed_latin = False   # a Latin-script query searched in the catalogue (D6)
+        _typed_latin = False   # a Latin-script query searched in the catalogue
         _typed_translations_choice = False  # the English-query prompt's "Search the translations"
         if mode_override == 'Catalog' and not _catalog_served:
             mode_override, parsed_query = None, query   # % is no shortcut where it is not served
@@ -5883,9 +5874,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 mode = 'Shelfmark'
                 _typed_shelfmark = True
             elif kind == 'text':
-                # Latin script finds nothing in the transcriptions (catalogue plan D6): the catalogue
+                # Latin script finds nothing in the transcriptions: the catalogue
                 # is searched, said under the count, with the text search one click away -- once the
-                # translations are ready too (the owner, 2026-11-29), the reader is asked first unless
+                # translations are ready too, the reader is asked first unless
                 # the Transcriptions choice reads them (english_query_route). The mode selector stays.
                 _route_sources = ((sources_select.value or 'all') if (sources_select is not None
                                   and mode not in NO_SOURCES_MODES and not lab_mode.value
@@ -5924,7 +5915,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
         # A search starts the next attempt: the script's next on-screen key sends
         # hebrew_keyboard_used again. No flag on search_executed, which carries the
-        # query: the keyboard's measurement never sits beside query text (Codex, PR #23).
+        # query: the keyboard's measurement never sits beside query text.
         _hebrew_keyboard_used = hk_state['used']
         hk_state['used'] = False
         if _hebrew_keyboard_used:
@@ -5943,7 +5934,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _clear_selection()
         search_state.responsa_warning = None
         search_state.editions_skipped = False
-        # SEED-022 (Codex #303 review): clear enrichment presence sets at new-search
+        # Clear enrichment presence sets at new-search
         # START, not only at the later common reset (~line 4460) which a cancelled/
         # partial render path can skip — otherwise the prior search's PGP / manual-
         # transcription / printed icons leak onto partial results of the new one.
@@ -5977,7 +5968,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             # 2): this run only -- the selector itself (sources_select.value) is untouched.
             run_sources = 'translations'
         # The catalogue search's switches, recorded with its run (Back, search-within replay);
-        # a Title search's near spellings travel the same way (catalogue plan §4.7).
+        # a Title search's near spellings travel the same way.
         run_catalog = ({'include_translations': bool(catalog_translations_cb.value),
                         'near_spellings': bool(catalog_near_cb.value)} if mode == 'Catalog'
                        else {'near_spellings': bool(catalog_near_cb.value)} if mode == 'Title'
@@ -6008,8 +5999,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             # the address), and its clock.
             search_state.last_run = dict(attach.snapshot.get('last_run') or search_state.last_run)
             search_state.last_variant_settings = attach.snapshot.get('last_variant_settings')
-            # The run's own source choice, for the selector and for a job not yet started
-            # (Codex review of PR #18).
+            # The run's own source choice, for the selector and for a job not yet started.
             run_sources = search_state.last_run.get('sources') if _editions_served else None
             if run_sources is None:
                 search_state.last_run.pop('sources', None)
@@ -6043,9 +6033,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # The phone fold asks the browser for its width BESIDE the search, never
         # before it: awaited here, it first waited for the page to connect, so a
         # search opened from its address started only once the browser had
-        # loaded the page (+~2 s on the server, ux_timing 2026-10-24..28) and
+        # loaded the page (+~2 s on the server) and
         # every other search waited one round trip. It still starts AFTER
-        # is_running is set (Codex on #434). Its failure is swallowed.
+        # is_running is set. Its failure is swallowed.
         asyncio.ensure_future(_after_delay(0, _collapse_panel_on_phone))
 
         # ux_timing (web/ux_timing.py): report this search's first visible rows, once.
@@ -6068,13 +6058,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # via _apply_enrichment_to_ui() once enrichment completes. Without this, a stale
         # PGP/domain/printed button left visible by the session-restore path
         # (_deferred_transcription_restore) would persist through the new search
-        # (smoke 2026-06-23: "Filter PGP" showed while Searching...).
+        # ("Filter PGP" showed while Searching...).
         _set_btn_visible(domain_filter_btn, False)
         _set_btn_visible(printed_filter_btn, False)
         _set_btn_visible(pgp_filter_btn, False)
         _set_btn_visible(scholarly_filter_btn, False)
         _matched_in.hide()
-        # SEED-026 (smoke round 3): hide the library button during the search too; it is
+        # Hide the library button during the search too; it is
         # re-revealed at RENDER time (not enrichment time) once results exist.
         _set_btn_visible(library_filter_btn, False)
         _notice.clear()  # the last search's shelfmark note or suggestion
@@ -6105,7 +6095,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     shown.progress = current / total
                     shown.status = f"{current} / {total}"
 
-        # Phase 55: If not in refine mode, clear any stale refinement chain
+        # If not in refine mode, clear any stale refinement chain
         # A normal search should NOT be restricted by a previous refinement --
         # an EMPTY restriction ("within no manuscripts") included, falsy as it is.
         if not search_state._refine_mode and (search_state.refinement_chain
@@ -6174,7 +6164,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             try:
                 restrict_sys_ids = await io_bound_result.io_bound(_compute_restrict)
             except FilterUnavailable as exc:
-                # #17: the filters could not be applied. Never "no manuscripts
+                # The filters could not be applied. Never "no manuscripts
                 # match", never a search without them: say so, and stop.
                 logger.warning("search: filters could not be applied (%s)", exc.reason)
                 ui.notify(filter_unavailable_message(exc, tr), type='negative')
@@ -6188,16 +6178,16 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 return
             search_state.restrict_sys_ids = restrict_sys_ids
 
-        # D8: search-within completes the chain first (_enter_refine_mode); a step
+        # Search-within completes the chain first (_enter_refine_mode); a step
         # still cut off (completion stopped or failed) makes this result cut off too.
         _restricted_to_incomplete = bool(
             search_state._refine_mode and search_state.refinement_chain
             and search_state.refinement_chain[-1].result_count_capped)
 
-        # Phase 55: compute effective restrict = intersection of filter restrict + refinement restrict
+        # Compute effective restrict = intersection of filter restrict + refinement restrict
         effective_restrict = compute_effective_restrict(restrict_sys_ids, search_state.refinement_restrict_sys_ids)
 
-        # Phase 57: merge Visual Similarity restriction (intersect with existing effective restrict)
+        # Merge Visual Similarity restriction (intersect with existing effective restrict)
         if search_state.vs_restrict_sys_ids:
             effective_restrict = compute_effective_restrict(effective_restrict, search_state.vs_restrict_sys_ids)
 
@@ -6214,7 +6204,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             _ux_first_rows('zero')
             return
 
-        # Early rows (2026-10-05): the worker hands over the first rows it finds
+        # Early rows: the worker hands over the first rows it finds
         # (execute_search's preview_callback, the desktop's streaming) and the
         # page shows them while the search runs. Only where the engine offers
         # them (no NOT-words; Responsa: the engine's own checks) and no filter
@@ -6231,7 +6221,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             # Runs on the thread waiting for the worker: hand over to the loop.
             _preview_box['rows'] = rows
             # And on the run: a page that follows it after a Back keeps them for a Stop or
-            # the time limit, as this page would (Codex, PR #436).
+            # the time limit, as this page would.
             search_run.preview_rows = rows
             _loop.call_soon_threadsafe(_preview_ready.set)
 
@@ -6282,7 +6272,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         def run_core_search():
             # The engine's cut-off signal arrives on this thread (IsolatedEngine), and
             # so does the Responsa guard's downgrade: with no rows there is no first
-            # row to carry it (Codex review of PR #433).
+            # row to carry it.
             consume_last_search_cutoff()
             _consume_last_responsa_downgrade()
             try:
@@ -6362,7 +6352,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 _preview_box['rows'] = list(search_run.preview_rows)
         if search_run.cancelled:
             # Stop on any page following this run stopped it for all of them: each one
-            # shows (and its owner saves) the partial rows (Codex, PR #436).
+            # shows (and its owner saves) the partial rows.
             search_state.is_cancelled = True
             if not _preview_box['rows'] and search_run.preview_rows:
                 _preview_box['rows'] = list(search_run.preview_rows)
@@ -6381,8 +6371,8 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # would otherwise show a list the limit cut short as complete.
         search_state.result_count_capped = bool(_run_cutoff.get('capped') or _run_cutoff.get('interrupted')
                                                 or _time_limited or _restricted_to_incomplete)
-        # Searched within a step completing cannot fix, this one cannot be either (Codex
-        # round 2 on PR #442), unless its own candidate limit cut it.
+        # Searched within a step completing cannot fix, this one cannot be either,
+        # unless its own candidate limit cut it.
         _parent_step = (search_state.refinement_chain[-1]
                         if search_state._refine_mode and search_state.refinement_chain else None)
         search_state.result_partial = step_partial(_run_cutoff, _parent_step) and not (
@@ -6419,7 +6409,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             _ux_first_rows('error')
             return
 
-        # Skip expensive enrichment when search was cancelled (GAP-R7 round 3), or the
+        # Skip expensive enrichment when search was cancelled, or the
         # web side stopped it at the time limit after it had handed over early rows.
         if search_state.is_cancelled or _forced_stop:
             # Stop kills the worker, so it returns nothing; the early rows it had
@@ -6427,7 +6417,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             if not results and _preview_box['rows']:
                 results = list(_preview_box['rows'])
             # Stopped, the rows are the start of the list, never all of it: "+", and a
-            # search within them completes the step first (D8) -- even within a step
+            # search within them completes the step first -- even within a step
             # that cannot be completed itself (step_partial).
             search_state.result_count_capped = True
             search_state.result_partial = False
@@ -6440,10 +6430,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             search_state.editions_skipped = bool(_run_cutoff.get('editions_skipped'))
             search_state.domain_excluded_results = []
 
-            # Phase 88: populate per-session export payload on the cancelled-partial path so
+            # Populate per-session export payload on the cancelled-partial path so
             # partial-result exports carry their own query/mode/gap/filters instead of
-            # inheriting stale values from a previous completed search. Historical context:
-            # 77-REVIEWS.md HIGH-01; the singleton mirror has been removed.
+            # inheriting stale values from a previous completed search.
             _current_search_query = clean_query
             _current_search_mode = mode
             try:
@@ -6472,7 +6461,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 filters=_last_filters_applied,
                 warnings=_last_search_warnings,
                 selected_uids=None,
-                # Phase 94 EXPORT-META-06: enrichment runs AFTER this call; the
+                # Enrichment runs AFTER this call; the
                 # update_search_export_enrichment(...) post-write at the Stage-1
                 # / Stage-2 sites patches the live values in.
                 transcription_sys_ids=set(),
@@ -6529,7 +6518,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     persist_search_snapshot(search_state)
                     # Its query with its rows, as a completed search saves them: the
                     # query-only Back pairs the two (it matched these rows to an older
-                    # query -- found in the browser, 2026-10-22).
+                    # query).
                     _safe_set('search_query', clean_query)
                     if save_search_run(search_state) and search_run.scoped:
                         # Kept: a scoped run's address is stamped now (Back returns here).
@@ -6542,8 +6531,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         all_sys_ids = [r.get('display', {}).get('id') for r in results if r.get('display', {}).get('id')]
         # The rows behind all_sys_ids, one for one: the scholarly check reads a row's own
         # page, so each pass checks its own rows, never every row of a manuscript it touches
-        # (a manuscript with many hits would make the first page's pass read them all;
-        # Codex review of PR #22).
+        # (a manuscript with many hits would make the first page's pass read them all).
         _id_rows = [r for r in results if r.get('display', {}).get('id')]
 
         this_generation = search_state.search_generation
@@ -6564,10 +6552,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             except Exception:
                 pass  # Translation lookup failed; continue without translation
 
-        # Phase 88: populate per-session export payload for JSON export envelope echo
-        # (Phase 77 D-06) and filename. Singleton mirror removed. Historical context:
-        # 77-RESEARCH.md §Pitfall 2 documented the latent bug where current_search_query
-        # was declared in web/state.py but never assigned (filenames silently defaulted
+        # Populate per-session export payload for JSON export envelope echo
+        # and filename. Singleton mirror removed. current_search_query was once
+        # declared in web/state.py but never assigned (filenames silently defaulted
         # to "genizah.xlsx"); the per-session export payload now carries this value
         # exclusively. /api/export/* (Excel/Word/JSON) honor this session's data only.
         _current_search_query = clean_query
@@ -6580,7 +6567,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # handler can echo them in the envelope. The 10-key shape mirrors the live
         # snapshot at web/pages/search.py history-restore branch so envelope replay
         # matches what the search-history restore branch reconstructs. List() copies
-        # prevent mutation-after-search bugs. Per HIGH-02 review feedback.
+        # prevent mutation-after-search bugs.
         _last_filters_applied = {
             'domains': list(getattr(search_state, 'filter_domains', None) or []),
             'authors': list(getattr(search_state, 'filter_authors', None) or []),
@@ -6604,7 +6591,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             filters=_last_filters_applied,
             warnings=_last_search_warnings,
             selected_uids=None,
-            # Phase 94 EXPORT-META-06: enrichment runs AFTER this call; the
+            # Enrichment runs AFTER this call; the
             # update_search_export_enrichment(...) post-write at the Stage-1
             # / Stage-2 sites patches the live values in.
             transcription_sys_ids=set(),
@@ -6618,7 +6605,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         search_state.results = results
         _clear_selection()
 
-        # --- Phase 55: Refinement chain update ---
+        # --- Refinement chain update ---
         if search_state._refine_mode:
             # RAW results (before domain/printed/measurement post-filters)
             _commit_refinement_step(results)
@@ -6627,7 +6614,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
         # Initialize enrichment fields to empty (will be populated progressively)
         search_state.transcription_sys_ids = set()
-        search_state.manual_transcription_sys_ids = set()  # SEED-022
+        search_state.manual_transcription_sys_ids = set()
         search_state.scholarly_page_uids = set()
         search_state.scholarly_checked = False
         search_state.scholarly_incomplete = False
@@ -6640,7 +6627,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         search_state.catalog_source_counts = {}
         search_state.printed_ids = set()
         search_state.translation_data = {}
-        search_state._measurement_cache = {}  # Phase 54: reset on new search
+        search_state._measurement_cache = {}  # Reset on new search
         search_state.domain_excluded_results = []
         search_state.word_search_excluded_results = []
 
@@ -6671,10 +6658,10 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
         # Merged status: results count + time + filter info in one label
         expanded_count = results[0].get('responsa_expanded_count', 0) if results else 0
-        # A star word is one pattern, not a list of terms (plan §5.7).
+        # A star word is one pattern, not a list of terms.
         pattern_count = results[0].get('responsa_pattern_count', 0) if results else 0
         # A Responsa downgrade (the guard turned an option off) is part of the count's
-        # line, for as long as these results show (plan §5.3: not a 5-second toast) --
+        # line, for as long as these results show (not a 5-second toast) --
         # "0 Results" too, from the engine's own signal.
         search_state.responsa_warning = responsa_note_of(results) or _run_cutoff.get('downgrade')
         search_state.editions_skipped = bool(_run_cutoff.get('editions_skipped'))
@@ -6700,7 +6687,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # URL state persistence: the address the search got when it started, again
         # (a Back finds this run by its code: web/search_bootstrap.py). A scoped run's
         # address carries no scope, so it is stamped only once the run is kept (below):
-        # one not kept would bring Back to an unscoped search (Codex, PR #436).
+        # one not kept would bring Back to an unscoped search.
         if not search_run.scoped:
             _show_search_url(clean_query, mode, url_stamp_of(search_state))
 
@@ -6708,9 +6695,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # and gone) still finishes the search, and must not save it a second time.
         _owns_run = search_run.owner is search_state
 
-        # Storage persistence via snapshot helper (Phase 74).
+        # Storage persistence via snapshot helper.
         # The helper handles capping at 1000 and stripping full_text fields
-        # internally (matches pre-Phase-74 inline behavior).
+        # internally.
         if _owns_run:
             try:
                 persist_search_snapshot(search_state)
@@ -6727,7 +6714,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             # This mirrors the query that history.replaceState just stamped into the URL.
             _safe_set('search_query', clean_query)
 
-        # Search history -- D-15: Refined searches don't enter history
+        # Search history -- Refined searches don't enter history
         if _owns_run and not search_state.refinement_chain:
             try:
                 add_to_search_history(
@@ -6740,7 +6727,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         'gap': int(gap_input.value or 0),
                         'text_position': text_position_select.value,
                         # Which texts were searched (editions plan section 3.4): an item reruns
-                        # with its own choice, not the visitor's current one (Codex, PR #18).
+                        # with its own choice, not the visitor's current one.
                         'sources': (search_state.last_run or {}).get('sources'),
                         # COPIES: a live list loaded from storage is stored
                         # as-is, so the entry would share it and a later chip
@@ -6785,7 +6772,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                                this_generation))
         if mode == 'Catalog' and results:
             _notice.show_near_forms((results[0].get('catalogue_search') or {}).get('near_forms') or [])
-        # SEED-026 (smoke round 3 — BUG A real root cause): reveal the library filter button
+        # Reveal the library filter button
         # HERE, at render time, NOT only in _apply_enrichment_to_ui(). The library filter
         # needs no enrichment data (only bool(search_state.results)); enrichment runs later
         # in a background task that can time out (IIIF) or touch a torn-down slot ("parent
@@ -6805,7 +6792,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         logger.info("Search perf: first_render_ms=%.0f (results=%d)", (_t_render - _t_stage0) * 1000, len(results))
 
         # --- Enrichment helper functions (defined once, used for both stages) ---
-        # NOTE (SEED-026 smoke 2026-06-29): collect_fjms_enrichment + _process_domain_data
+        # NOTE: collect_fjms_enrichment + _process_domain_data
         # were lifted to PAGE LEVEL (see above execute_search) so the restore path can reuse
         # them. They resolve via closure here — behaviour unchanged.
         _show_trans_for_enrich = _safe_get('show_translations', False)
@@ -6824,7 +6811,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 return {}
 
         def collect_vs_availability(sys_ids):
-            """Phase 57: Batch check which sys_ids have visual similarity suggestions."""
+            """Batch check which sys_ids have visual similarity suggestions."""
             try:
                 from shared.visual_similarity_service import get_vs_service
                 svc = get_vs_service(thread_safe=True)
@@ -6840,7 +6827,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             search_state.result_domains = dict(search_state.all_result_domains)
             _set_btn_visible(printed_filter_btn, len(search_state.printed_ids) > 0)
             _set_btn_visible(domain_filter_btn, search_state.has_domain_data)
-            # Phase 999.2 (PGP-FILTER-02, D-07): PGP button visible iff some result has PGP.
+            # PGP button visible iff some result has PGP.
             _set_btn_visible(pgp_filter_btn, bool(search_state.transcription_sys_ids))
             _set_btn_visible(scholarly_filter_btn, _scholarly_btn_shown())
             _update_scholarly_filter_btn()
@@ -6848,15 +6835,15 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             # BUG-A fix: reveal library button FIRST (before any _update_* calls that might
             # raise). If an exception in _update_pgp_filter_btn/_update_domain_filter_btn/
             # _update_exclude_btn aborts the chain, the button still appears.
-            # SEED-026 (LIBFILTER-01): library filter button — visible whenever results exist.
+            # Library filter button — visible whenever results exist.
             _set_btn_visible(library_filter_btn, bool(search_state.results))
             # Re-sync defensively — enrichment can fire multiple times per session
             # (stage1 + stage2 background passes both call this function), and the
             # button state must reflect the latest search context on every call.
             _update_pgp_filter_btn()
-            _update_pgp_filter_chip()  # Sync chip (includes MEDIUM-1 zero-hits gating)
+            _update_pgp_filter_chip()  # Sync chip (includes zero-hits gating)
             _update_domain_filter_btn()
-            # Phase 56: refresh exclusion chips when results render
+            # Refresh exclusion chips when results render
             _update_exclude_btn()
             _update_library_btn()
             _update_result_filter_menu_counts()
@@ -6864,11 +6851,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         def _render_with_filters(reset_expansion=True):
             """Re-render applying exclusions and filters.
 
-            Phase 999.2 (PGP-FILTER-04, HIGH-1): the printed-filter elif is widened to
+            The printed-filter elif is widened to
             also fire when PGP filter is active, so PGP-only filtering routes through
             _apply_printed_filter_and_render (which applies BOTH printed and PGP per Task 3).
             """
-            # Phase 56: Manuscript exclusions run first in the chain
+            # Manuscript exclusions run first in the chain
             if search_state.exclusion_sources:
                 _apply_manuscript_exclusions(reset_expansion=reset_expansion)
                 return
@@ -6891,14 +6878,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             if search_state.domain_exclusions and search_state.has_domain_data:
                 _apply_domain_exclusions(reset_expansion=reset_expansion)
             elif (search_state.printed_filter != 'all' and search_state.printed_ids) or search_state.pgp_filter != 'all' or search_state.scholarly_filter != 'all' or search_state.matched_in_filter != 'all' or bool(search_state.library_filter):
-                # Phase 999.2 (PGP-FILTER-04, HIGH-1): widened — printed OR PGP routes through
+                # Widened — printed OR PGP routes through
                 # the unified _apply_printed_filter_and_render (which applies BOTH per Task 3).
-                # SEED-026 (LIBFILTER-01): widened — library-only also routes through filtering helper.
+                # Widened — library-only also routes through filtering helper.
                 search_state.domain_excluded_results = []
                 _apply_printed_filter_and_render(display_results, reset_expansion=reset_expansion)
             else:
                 search_state.domain_excluded_results = []
-                # Apply measurement post-filters (Phase 54, review concern #1)
+                # Apply measurement post-filters (review concern #1)
                 display_results = _apply_measurement_post_filters(display_results, search_state)
                 render_results(display_results, page=0, reset_expansion=reset_expansion)
 
@@ -6906,7 +6893,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         _t_stage1 = time.perf_counter()
         visible_ids = all_sys_ids[:PAGE_SIZE]
         if visible_ids and search_state.search_generation == this_generation:
-            # SEED-022: fetch the PGP-text set and FGP set alongside the existing
+            # Fetch the PGP-text set and FGP set alongside the existing
             # PGP link-presence set (transcription_ids, which still feeds the PGP
             # badge). pgp_text ∪ fgp = the new "has manual transcription" union.
             _visible_enrichment = await asyncio.gather(
@@ -6926,15 +6913,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             if (search_state.search_generation == this_generation
                     and not io_bound_result.interrupted(*_visible_enrichment)):
                 raw_domains, catalog_counts, printed_ids, meas_batch = fjms_tuple
-                search_state._measurement_cache.update(meas_batch)  # Phase 54
+                search_state._measurement_cache.update(meas_batch)
                 _process_domain_data(raw_domains)
                 search_state.transcription_sys_ids = transcription_ids
                 search_state.manual_transcription_sys_ids = union_manual_transcriptions(pgp_text_ids, fgp_ids)
                 search_state.scholarly_page_uids = set(scholarly_uids.found)
                 search_state.scholarly_incomplete = not scholarly_uids.complete
                 # Answered for every row only when the visible batch is all of them and none
-                # failed; else the background pass below says so when its last chunk is in
-                # (Codex review of PR #22).
+                # failed; else the background pass below says so when its last chunk is in.
                 search_state.scholarly_checked = (not all_sys_ids[PAGE_SIZE:]
                                                   and not search_state.scholarly_incomplete)
                 # Printed/PGP are gathered in this same batch, over the same visible_ids: known
@@ -6944,17 +6930,16 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 search_state.catalog_source_counts = catalog_counts
                 search_state.printed_ids = printed_ids
                 search_state.translation_data = trans_data
-                search_state.vs_availability.update(vs_avail)  # Phase 57
-                # Phase 94 EXPORT-META-06: propagate enrichment to the export
+                search_state.vs_availability.update(vs_avail)
+                # Propagate enrichment to the export
                 # payload so /api/export/excel and /api/export/json reflect
                 # has_pgp / is_printed / domains for visible-page results.
-                # Smoke verification round 2 (2026-05-21) added the
-                # ``domain_name_map`` kwarg for the xlsx Hebrew domain
+                # The ``domain_name_map`` kwarg is for the xlsx Hebrew domain
                 # substitution path; built by ``_process_domain_data`` above.
-                # SEED-022 (Codex #303 review): the new manual-transcription
+                # The new manual-transcription
                 # indicator is intentionally UI-ONLY for now — it is NOT plumbed
-                # into the export payload / JSON / xlsx (the seed deferred the
-                # API/export column; adding `has_transcription` would touch the
+                # into the export payload / JSON / xlsx (an API/export column
+                # was deferred; adding `has_transcription` would touch the
                 # public API contract + 12-col xlsx + parity tests). Revisit if a
                 # caller asks for it.
                 from web.export_state import update_search_export_enrichment
@@ -7074,7 +7059,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         """The controls a run was searched with that its address does not carry -- gap,
         NOT-words, text position, variant level, Num Changes and Lab Mode -- so a page restoring
         or following it shows (and, on Search, runs) that run, not the shared settings
-        (Codex, PR #436). No change event: the shared preferences stay as they were."""
+        No change event: the shared preferences stay as they were."""
         if not isinstance(run, dict):
             return
         try:
@@ -7091,7 +7076,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 variant_slider.value = pairs
         if max_changes_select and isinstance(settings.get('variant_max_changes'), int):
             max_changes_select.value = settings['variant_max_changes']
-        # Lab Mode and Deep Scan: the algorithm that produced the rows (Codex, PR #436).
+        # Lab Mode and Deep Scan: the algorithm that produced the rows.
         lab_mode.value = bool(run.get('lab_mode'))
         deep_scan.value = bool(run.get('deep_scan'))
 
@@ -7152,7 +7137,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 except Exception:
                     pass  # Translation lookup failed; continue without translation
 
-            # SEED-022: which tag-result sys_ids have readable manual text (PGP
+            # Which tag-result sys_ids have readable manual text (PGP
             # text ∪ FGP). The PGP badge below is unconditional (tag search is
             # PGP-scoped); the new manual badge is conditional on actual text.
             _tag_manual_ids: set = set()
@@ -7199,7 +7184,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                         ui.label('PGP').classes('text-xs px-2 py-0.5 rounded shrink-0').style(
                                             'background: var(--success-100); color: var(--success-700); font-weight: 600;'
                                         ).tooltip(tr('Has PGP info'))
-                                        # SEED-022: manual-transcription indicator (icon + tooltip)
+                                        # Manual-transcription indicator (icon + tooltip)
                                         if result.get('sys_id') in _tag_manual_ids:
                                             ui.icon('description').classes('text-sm shrink-0').props(
                                                 f'role=img aria-label="{tr("scholarly transcription/translation available")}"'
@@ -7239,7 +7224,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     elif search_state.results:
         results_count.text = f"{_total_text(len(search_state.results))} {tr('Results')}{_downgrade_suffix()}"
         render_results(search_state.results, page=0)
-        # SEED-026 (smoke 2026-06-29): on session restore (e.g. after a UI-language
+        # On session restore (e.g. after a UI-language
         # change rebuilds the page from the snapshot), reveal the buttons whose data is
         # already restored — library (needs only results) + exclude (exclusion_sources).
         # PGP is revealed by _deferred_transcription_restore; domain/printed are revealed
@@ -7285,7 +7270,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         work_select.options = w
         work_select.update()
         _update_chip_bar()
-        # The post-search Material values (catalogue and measured, D20).
+        # The post-search Material values (catalogue and measured).
         try:
             mats = await run.io_bound(_get_fjms_for_criteria().get_criterion_values, 'material')
         except Exception:
@@ -7303,13 +7288,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
     async def _deferred_transcription_restore():
         """Restore transcription indicators for saved results asynchronously.
 
-        Phase 999.2 (PGP-FILTER-02 + HIGH-4): on session reload, after fetching
+        On session reload, after fetching
         transcription_sys_ids, the PGP button + chip must be synced to the restored
         pgp_filter state AND the result set must be rendered through the unified
         filter cascade — otherwise a persisted pgp_filter='only_pgp' restores the
         state but renders unfiltered results (silent inconsistency).
 
-        Nothing when a fresh search started before this 0.2s timer fired (2026-11-29): it would
+        Nothing when a fresh search started before this 0.2s timer fired: it would
         re-render over the reader's own choices since (a chip, Toggle Filters' Apply), which the
         in-flight _superseded() check below does not catch.
         """
@@ -7323,7 +7308,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             ]
             if sys_ids:
                 # A search started while this runs owns the page: what is read here is the
-                # restored rows', so it is dropped (Codex review of PR #22).
+                # restored rows', so it is dropped.
                 _restored_rows = search_state.results
                 _restored_generation = search_state.search_generation
 
@@ -7331,7 +7316,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     return (search_state.results is not _restored_rows
                             or search_state.search_generation != _restored_generation)
 
-                # SEED-022: restore the PGP link set (PGP badge) AND the manual-
+                # Restore the PGP link set (PGP badge) AND the manual-
                 # transcription union (new badge) in parallel, so both reappear on a
                 # reloaded session.
                 try:
@@ -7364,10 +7349,10 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     # The fallback still reads the full sys_ids list (just not in parallel
                     # with the other two): PGP presence is known for all of them too.
                     search_state.pgp_checked = True
-                # SEED-026 (smoke 2026-06-29): re-run the cheap FJMS enrichment on restore
+                # Re-run the cheap FJMS enrichment on restore
                 # (domains + printed + catalog counts + measurements) so the domain/printed
                 # filter buttons reappear after a UI-language change rebuilds the page from
-                # the snapshot. Mirrors fresh-search STAGE-1 enrichment but is all SQLite
+                # the snapshot. Mirrors fresh-search enrichment but is all SQLite
                 # sidecar reads (no IIIF/NLI), so it is fast and cannot hit the image-fetch
                 # timeout path. Runs BEFORE the cascade below so has_domain_data is set in
                 # time for the domain-exclusions branch.
@@ -7392,7 +7377,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     _update_library_btn()
                 except Exception:
                     logger.exception("SEED-026: FJMS re-enrichment on restore failed (non-fatal)")
-                # Phase 999.2: PGP button + chip visibility now that transcription data is loaded.
+                # PGP button + chip visibility now that transcription data is loaded.
                 _set_btn_visible(pgp_filter_btn, bool(search_state.transcription_sys_ids))
                 _set_btn_visible(scholarly_filter_btn, _scholarly_btn_shown())
                 _update_scholarly_filter_btn()
@@ -7400,7 +7385,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 _update_pgp_filter_btn()
                 _update_pgp_filter_chip()
                 _update_result_filter_menu_counts()
-                # Phase 999.2 (HIGH-4): use the unified filtered render cascade so the
+                # Use the unified filtered render cascade so the
                 # restored pgp_filter state actually filters results. Dispatch mirrors
                 # _set_pgp_filter — pick the right entry point based on active filters.
                 if search_state.exclusion_sources:
@@ -7408,18 +7393,18 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 elif search_state.domain_exclusions and search_state.has_domain_data:
                     _apply_domain_exclusions(reset_expansion=False)
                 elif search_state.printed_filter != 'all' or search_state.pgp_filter != 'all' or search_state.scholarly_filter != 'all' or search_state.matched_in_filter != 'all' or bool(search_state.library_filter):
-                    # SEED-026 (LIBFILTER-01): widened — library-only also routes through filtering helper on restore.
+                    # Widened — library-only also routes through filtering helper on restore.
                     _apply_printed_filter_and_render(search_state.results, reset_expansion=False)
                 else:
                     # Original behavior: no filters active, raw render preserves pagination.
                     render_results(search_state.results, page=search_state.current_page)
 
     # Cat-2: deferred enrichment on restore - results container must be mounted. The generation
-    # now, read again when it runs: a search that started meanwhile is never raced (2026-11-29).
+    # now, read again when it runs: a search that started meanwhile is never raced.
     _restore_scheduled_generation = search_state.search_generation
     asyncio.ensure_future(_after_delay(0.2, _deferred_transcription_restore))
 
-    # Phase 55: Deferred refinement chain replay on session restore
+    # Deferred refinement chain replay on session restore
     if search_state.refinement_chain:
         # Cat-2: deferred chain replay after restore - results render must complete.
         asyncio.ensure_future(_after_delay(0.3, _deferred_chain_replay))

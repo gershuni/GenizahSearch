@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 D-NEW-1 + LD-2: SQLite migration ladder tests.
+"""SQLite migration ladder tests.
 
-Covers the four-fixture matrix per 97-01-PLAN.md:
+Covers the four-fixture matrix:
   - fresh DB stamps target version
-  - Phase 95-style DB at v0 migrates to target
+  - older-version DB at v0 migrates to target
   - partial migration idempotent resume
   - rerun on v2 is no-op
   - integrity_check failure surfaces "Reset My Library"
@@ -30,7 +30,7 @@ def _make_fresh_db(tmp_path):
 
 
 def _make_v0_db_with_data(tmp_path):
-    """Create a DB that mimics Phase 95: user_version=0, tables exist, has data."""
+    """Create a DB that mimics user_version=0, tables exist, has data."""
     db_path = str(tmp_path / "db_v0.sqlite3")
     conn = sqlite3.connect(db_path)
     conn.execute("PRAGMA journal_mode=WAL")
@@ -78,7 +78,7 @@ def _make_v0_db_with_data(tmp_path):
         ("/old/doc.txt", 12345.0, 100, "97000000000000001", "committed"),
     )
     conn.commit()
-    # Explicitly set user_version=0 (the REAL Phase 95 state)
+    # Explicitly set user_version=0 (the REAL state)
     conn.execute("PRAGMA user_version = 0")
     conn.commit()
     conn.row_factory = sqlite3.Row
@@ -109,8 +109,8 @@ def test_fresh_db_stamps_target_version(tmp_path):
     assert result == _LATEST_VERSION
 
 
-def test_phase95_db_at_v0_migrates_to_target(tmp_path):
-    """Phase 95 DB at user_version=0 migrates to user_version=2 via ladder."""
+def test_db_at_v0_migrates_to_target(tmp_path):
+    """DB at user_version=0 migrates to user_version=2 via ladder."""
     from shared.local_indexer_migrations import _LATEST_VERSION, run
 
     conn, _ = _make_v0_db_with_data(tmp_path)
@@ -249,18 +249,17 @@ def test_v1_to_v2_uses_begin_immediate_and_rollback_on_failure(tmp_path, monkeyp
 
 
 # ---------------------------------------------------------------------------
-# Phase 97 Wave D — folder counter aggregation tests (C-04 + LD-9)
+# Folder counter aggregation tests
 # ---------------------------------------------------------------------------
 
 def test_folder_counters_updated_in_scan_all(tmp_path, monkeypatch):
-    """C-04 + LD-9 — folder counter columns updated after scan_all completes.
+    """Folder counter columns updated after scan_all completes.
 
     Synthesise a folder with 5 small supported files + 2 oversized files
     (monkeypatched _MAX_FILE_SIZE = 4 bytes so any file > 4 bytes is oversized).
     After scan_all: folders.indexed_count == 5, folders.oversized_count == 2.
 
-    This test is RED until _commit_batch calls _refresh_folder_counters_for
-    (Phase 97 Wave D GREEN implementation).
+    This test requires _commit_batch to call _refresh_folder_counters_for.
     """
     import shared.local_indexer as _li_mod
 
@@ -302,9 +301,9 @@ def test_folder_counters_updated_in_scan_all(tmp_path, monkeypatch):
 
 
 def test_folder_counter_aggregation_uses_folder_id_not_like_prefix(tmp_path):
-    """C-04 + LD-9 — folder counters must not cross-contaminate via LIKE prefix.
+    """Folder counters must not cross-contaminate via LIKE prefix.
 
-    Regression guard against Codex MEDIUM #3: using
+    Regression guard: using
     ``WHERE filepath LIKE folder_path || '%'`` would match both ``/foo`` and
     ``/foobar`` when aggregating ``/foo``.
 

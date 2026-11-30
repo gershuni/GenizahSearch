@@ -1,4 +1,4 @@
-/* atlas_decode.js — Connections Atlas (Phase 133, ATLAS-01) client renderer.
+/* atlas_decode.js — Connections Atlas client renderer.
  *
  * A self-contained Canvas 2D renderer for the Visual Atlas Preview. It has NO
  * CDN / framework dependency and is loadable in BOTH environments:
@@ -21,7 +21,7 @@
  * BigInt .toString(); a Number() cast would silently corrupt digits above 2^53
  * and break the /browse?sys_id= click-through.
  *
- * This payload carries NO candidate / claim / overlay fields (D-04): no per-MS
+ * This payload carries NO candidate / claim / overlay fields: no per-MS
  * highlight, no counts, no identification scores. The atlas is a claim-free
  * connections overview; edge classes are continuation (same-work evidence) vs
  * island (citation / quotation) — an edge is NEVER a physical join (Pitfall #2).
@@ -56,19 +56,19 @@
   // Edge class colors + continuation/island legend (Pitfall #2 — never a join).
   var EDGE_CONT_COLOR = '#39d98a';   // 0 = continuation (same-work evidence)
   var EDGE_ISLAND_COLOR = '#ff9d4d'; // 1 = island (citation / quotation)
-  // Fallback categorical palette for the "color by library" mode (D-02).
+  // Fallback categorical palette for the "color by library" mode.
   var LIB_PALETTE = [
     '#4ea3ff', '#ff5ed0', '#8fe65e', '#ffd35e', '#a06bff', '#5effd0',
     '#ff7d5e', '#2ec8e6', '#d4ff5e', '#c98a4b', '#9aa7ff', '#e8e8e8'
   ];
   var LIB_OTHER = '#77808f';
   // Zoom past this world-scale and per-manuscript edges are drawn; below it the
-  // overview shows baked aggregate community flows + stars only (D-09 — the raw
+  // overview shows baked aggregate community flows + stars only (the raw
   // pairwise web is an illegible hairball at overview scale).
   var EDGE_ZOOM = 1.7;
 
   // -----------------------------------------------------------------------
-  // Structural validation (Codex MEDIUM-1 — defense-in-depth). The 133-03
+  // Structural validation (defense-in-depth). The
   // server loader already validates header + section-table bounds before
   // ever serving the asset, and the asset is our own content-hashed bake, so
   // this is NOT a live attack vector — but the decoder should never trust a
@@ -83,7 +83,7 @@
   // Sane upper bounds so a corrupted section-table count/section_count (each
   // an independent uint32, so up to 2**32-1) can never drive a pathological
   // allocation or loop. Real bakes are orders of magnitude smaller than these
-  // (the D-10/PERF-01 byte-budget cap keeps the whole compressed asset under
+  // (the byte-budget cap keeps the whole compressed asset under
   // ~6 MB) — generous headroom for corpus growth, still a hard ceiling.
   var MAX_SECTION_COUNT = 64;       // schema §4 defines 23 named sections
   var MAX_ELEMENT_COUNT = 20000000; // per-section element cap (nodes/edges/etc.)
@@ -272,7 +272,7 @@
       throw new Error('atlas decode: unsupported schema_version ' + schemaVersion);
     }
     var sectionCount = dv.getUint32(12, true);
-    // MEDIUM-1: bound section_count BEFORE looping the table with it — an
+    // Bound section_count BEFORE looping the table with it — an
     // uncapped uint32 here could otherwise walk the DataView far past the
     // buffer (each entry read would eventually RangeError, but not before a
     // confusing partial parse; failing fast with a clean message is safer).
@@ -300,7 +300,7 @@
       off += 32;
     }
 
-    // MEDIUM-1: validate the whole table (required sections present, dtype/
+    // Validate the whole table (required sections present, dtype/
     // elem_size/count relations, every byte range in-bounds + aligned)
     // BEFORE any typed-array view or heap string is built from it.
     validateSections(sections, buffer.byteLength);
@@ -324,7 +324,7 @@
     function heapStr(refArr, idx) {
       var o = refArr[2 * idx], l = refArr[2 * idx + 1];
       if (l === 0) return '';
-      // MEDIUM-1: a malformed (offset, length) pair would otherwise clamp
+      // A malformed (offset, length) pair would otherwise clamp
       // silently in .subarray() and decode to a truncated/wrong string
       // instead of failing — refuse it explicitly.
       if (o < 0 || l < 0 || o + l > heap.length) {
@@ -368,7 +368,7 @@
       var sd = srcDelta[i], td = tgtDelta[i];
       runS += sd;
       if (sd > 0 || i === 0) { runT = td; } else { runT += td; }
-      // MEDIUM-1: refuse an edge whose decoded endpoint falls outside the
+      // Refuse an edge whose decoded endpoint falls outside the
       // node array rather than silently drawing (or dropping) a corrupt edge.
       if (runS < 0 || runS >= nodeCount || runT < 0 || runT >= nodeCount) {
         _decodeFail('edge ' + i + ' endpoint out of node range (source=' + runS +
@@ -469,7 +469,7 @@
     return state.colorBy === 'library' ? libraryColor(node) : domainColor(state, node);
   }
 
-  // Localised domain label (D-15): manifest domain_groups is [en, he, color];
+  // Localised domain label: manifest domain_groups is [en, he, color];
   // pick the column by the active UI language.
   function domainLabel(state, domainIdx) {
     var g = state.domainGroups[domainIdx];
@@ -666,7 +666,7 @@
       placed.push(box);
       // Legibility: a semi-opaque dark rounded PLATE behind the label guarantees
       // contrast over the bright/white star cores as well as the dark void — a
-      // stroke/shadow alone vanished on pure white (owner feedback 2026-07-21).
+      // stroke/shadow alone vanished on pure white.
       // On the near-black background the plate is barely visible; over white it
       // darkens enough for the white text to read. Reuses the declutter box.
       ctx.shadowBlur = 0;
@@ -794,7 +794,7 @@
   // Locate the reserved canvas, then poll until it exists (NiceGUI renders the
   // element after the websocket connects, so it may not be present synchronously).
   // If the canvas never mounts within the poll window, `onTimeout` (if given)
-  // is invoked instead of returning silently (Codex MEDIUM-3 — an indefinite
+  // is invoked instead of returning silently (an indefinite
   // silent spinner with no diagnostic is a bug, not acceptable degradation).
   function whenCanvasReady(canvasId, cb, onTimeout) {
     var tries = 0;
@@ -809,7 +809,7 @@
     })();
   }
 
-  // Remove the server-rendered "Loading…" placeholder (Codex MEDIUM-2). Safe
+  // Remove the server-rendered "Loading…" placeholder. Safe
   // to call multiple times / when the id is absent (config-less callers, or a
   // page variant without a placeholder) — always a no-op in that case.
   function hideLoadingPlaceholder(config) {
@@ -819,9 +819,9 @@
   }
 
   // Surface the SAME normal, tr()'d load-error UI from every failure path
-  // (fetch/decode failure OR the canvas never mounting — MEDIUM-3). Always
+  // (fetch/decode failure OR the canvas never mounting). Always
   // hides the loading placeholder first so at most one of {canvas, error} is
-  // ever visible, never a stuck "Loading…" underneath either (MEDIUM-2).
+  // ever visible, never a stuck "Loading…" underneath either.
   function showLoadError(container, config, err) {
     if (err && typeof window !== 'undefined' && window.console) {
       window.console.error('atlas init failed', err);
@@ -889,7 +889,7 @@
     var canvasId = config.canvasId || 'atlas-canvas';
     whenCanvasReady(canvasId, function (canvas) {
       fetchDecoded(config).then(function (res) {
-        // MEDIUM-2: hide the "Loading…" placeholder on the successful first
+        // Hide the "Loading…" placeholder on the successful first
         // draw — BEFORE the bloom-in intro starts — so it never persists
         // over the rendered canvas.
         hideLoadingPlaceholder(config);
@@ -906,19 +906,19 @@
           resizeCanvas(state);
           draw(state, false);
         });
-        // Wire the full D-08 interactive experience (zoom/pan, search, color
+        // Wire the full interactive experience (zoom/pan, search, color
         // toggle, library filter, focus constellation, reduced-motion intro,
         // click-through). All catalogue-derived DOM is built XSS-safely.
         attachInteractions(state);
         if (config.onReady) config.onReady(state);
       }).catch(function (err) {
         // Surface the claim-free error copy without any markup interpolation.
-        // showLoadError() hides the loading placeholder first (MEDIUM-2), so
+        // showLoadError() hides the loading placeholder first, so
         // exactly one of {canvas, error} is ever visible.
         showLoadError(canvas.parentElement, config, err);
       });
     }, function () {
-      // MEDIUM-3: the canvas never mounted within the ~10s poll window.
+      // The canvas never mounted within the ~10s poll window.
       // Surface the SAME normal load-error UI instead of an indefinite,
       // undiagnosable silent spinner. Fall back to the reserved box (by id)
       // or document.body if even that never mounted.
@@ -931,7 +931,7 @@
   }
 
   // =======================================================================
-  // 3. XSS-safe DOM builders (HIGH-7 / T-133-15).
+  // 3. XSS-safe DOM builders.
   //
   //    EVERY catalogue-derived UI node (tooltip fields, focus-constellation
   //    rows, search results, legend, library chips) is built with
@@ -967,7 +967,7 @@
 
   /**
    * Tooltip body for a hovered manuscript: shelfmark + catalogue title + domain
-   * + library, all display-safe catalogue data (D-06), all via textContent.
+   * + library, all display-safe catalogue data, all via textContent.
    */
   function buildTooltipContent(state, node) {
     var box = _el('div', 'atlas-tip-inner');
@@ -1001,7 +1001,7 @@
   // =======================================================================
   // 4. Interaction layer — zoom/pan, hover tooltip, search, color toggle,
   //    library filter (hide-one / solo-one), focus constellation, reduced-motion
-  //    bloom-in intro, same-origin /browse click-through (D-08).
+  //    bloom-in intro, same-origin /browse click-through.
   // =======================================================================
 
   // Spatial hash grid over world coords for O(1)-ish hover/click picking.
@@ -1371,7 +1371,7 @@
     function openBrowsePane(sysId) {
       // sys_id is a decimal string (BigUint64 .toString) — all digits, but
       // encodeURIComponent it anyway. Same-origin; never interpolated into
-      // markup (setAttribute only), so no attribute/URL injection (HIGH-7).
+      // markup (setAttribute only), so no attribute/URL injection.
       var qs = 'sys_id=' + encodeURIComponent('' + sysId);
       _track('atlas_manuscript_opened', { sys_id: '' + sysId });
       ensureBrowsePane();
@@ -1393,7 +1393,7 @@
     // zoom (there is no wheel on touch). `touch-action` decides how much of the
     // gesture the browser hands us before our handlers see it — see
     // applyTouchAction() immediately below for why that is conditional.
-    // Touch-gesture ownership (2026-07-29). Desktop and fullscreen want
+    // Touch-gesture ownership. Desktop and fullscreen want
     // 'none' — the canvas owns every gesture, so a one-finger drag pans the
     // map. Inline on a PHONE that is a scroll trap: the canvas is a large part
     // of the viewport, so a user swiping to read the rest of the page only ever

@@ -1,16 +1,16 @@
-"""Web-layer hardening primitives for Phase 78 search-helper API.
+"""Web-layer hardening primitives for the search-helper API.
 
 This module is the cross-cutting hardening shell consumed by:
-- POST /api/search (Phase 78, Plan 03)
-- GET /api/browse (Phase 79)
-- POST /api/parallels (Phase 80)
+- POST /api/search
+- GET /api/browse
+- POST /api/parallels
 
-Concern #2 fix (78-REVIEWS.md): this module no longer installs exception
+This module no longer installs exception
 handlers globally on the FastAPI app. Instead it exports `wrap_endpoint`
-and `_build_envelope_response` helpers that Plan 03's endpoint uses inside
+and `_build_envelope_response` helpers that the search endpoint uses inside
 its own try/except. Legacy /api/* routes keep FastAPI's default behavior.
 
-Concern #3 fix: APIError lives in shared/api_errors.py. This module
+APIError lives in shared/api_errors.py. This module
 re-exports it so legacy callers can keep `from web.api_hardening import APIError`.
 
 R2-#4 — locked algorithm spec for _resolve_rate_limit_key (verbatim):
@@ -51,7 +51,7 @@ logger = logging.getLogger(__name__)
 # Module-level constants.
 # ---------------------------------------------------------------------------
 
-# D-03: loopback set used by both _is_loopback_request and the trusted-proxy
+# Loopback set used by both _is_loopback_request and the trusted-proxy
 # defaults. RFC1918 ranges (10.*, 192.168.*, 172.16-31.*) are deliberately
 # NOT included — "localhost-only" means the box itself, not the LAN.
 LOOPBACK_IPS = frozenset({'127.0.0.1', '::1'})
@@ -84,7 +84,7 @@ _TRUSTED_PROXIES = _load_trusted_proxies()
 def _resolve_rate_limit_key(request: Request) -> str:
     """Return the IP used as the rate-limit bucket key.
 
-    Concern #1 (78-REVIEWS.md): behind nginx, request.client.host collapses
+    Behind nginx, request.client.host collapses
     to 127.0.0.1 for every external request. This helper consults
     X-Forwarded-For ONLY when the direct peer is in _TRUSTED_PROXIES. For
     untrusted peers, XFF is ignored entirely (untrusted peers cannot inject
@@ -136,7 +136,7 @@ def _resolve_rate_limit_key(request: Request) -> str:
 def _is_loopback_request(request: Request) -> bool:
     """Return True iff request originates from the local box.
 
-    Concern #4 fix (78-REVIEWS.md): drop the .split(',')[0] "first hop only"
+    There is no .split(',')[0] "first hop only"
     rule entirely. Every XFF entry (if present) MUST be loopback.
 
     Algorithm:
@@ -147,7 +147,7 @@ def _is_loopback_request(request: Request) -> bool:
 
     Spoof case (concern #4): peer=127.0.0.1, XFF='127.0.0.1, 203.0.113.5'
     MUST return False. RFC1918 ranges (10.*, 192.168.*, 172.16-31.*) are
-    NOT loopback per D-03.
+    NOT loopback.
     """
     if not request.client or not request.client.host:
         return False
@@ -162,7 +162,7 @@ def _is_loopback_request(request: Request) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# RateLimiter — sliding 60s window with TTL eviction (D-01, Concern #5).
+# RateLimiter — sliding 60s window with TTL eviction.
 # ---------------------------------------------------------------------------
 
 class RateLimiter:
@@ -258,7 +258,7 @@ class RateLimiter:
 
 
 # ---------------------------------------------------------------------------
-# DailyBudget — per-IP trailing 24 h request budget (2026-11-03).
+# DailyBudget — per-IP trailing 24 h request budget.
 # ---------------------------------------------------------------------------
 
 DAILY_BUDGET_WINDOW_SECONDS = 86400.0
@@ -269,7 +269,7 @@ class DailyBudget:
     search, browse and parallels endpoints (one bucket per address, whatever
     the endpoint).
 
-    Why (PostHog review, 2026-11-03): the per-minute limiter stops bursts
+    Why: the per-minute limiter stops bursts
     but not sustained pulls. One address made 8,036 requests in six hours
     at ~20/min, under the per-minute limit almost throughout, and reader
     searches queued behind its searches. This budget caps the volume one
@@ -287,7 +287,7 @@ class DailyBudget:
     than `limit` timestamps. Every request that passes the check is: the
     handlers call it before validation and before the concurrency budgets,
     so a request later refused as invalid (400) or busy (503) still counts
-    (docs/SEARCH_API.md says so; Codex round 2 on PR #466). Buckets with
+    (docs/SEARCH_API.md says so). Buckets with
     nothing in the window are dropped on the next sweep (at most once a
     minute).
     """
@@ -299,7 +299,7 @@ class DailyBudget:
         self._buckets: dict[str, tuple[deque, float]] = {}
         self._lock = threading.Lock()
         self._default_limit = default_limit
-        # A second budget (manuscript details, 2026-11-27) has its own variable and message.
+        # A second budget (manuscript details) has its own variable and message.
         self._env_var = env_var
         self._message = message
         self._last_sweep = 0.0
@@ -358,8 +358,8 @@ class DailyBudget:
                 # for the bucket to hold fewer than `limit`: entry
                 # [len - limit], which is [0] only while the bucket is not
                 # larger than the limit. They differ right after an operator
-                # lowers SEARCH_API_DAILY_LIMIT below a bucket's size (Codex
-                # round 3 on PR #466): waiting for [0] alone would still 429.
+                # lowers SEARCH_API_DAILY_LIMIT below a bucket's size:
+                # waiting for [0] alone would still 429.
                 blocking = dq[len(dq) - limit]
                 retry_after = max(1, math.ceil(DAILY_BUDGET_WINDOW_SECONDS - (now - blocking)))
                 raise APIError(
@@ -379,15 +379,15 @@ class DailyBudget:
 
 
 # ---------------------------------------------------------------------------
-# Mode gate — re-reads SEARCH_API_MODE per call (D-02).
+# Mode gate — re-reads SEARCH_API_MODE per call.
 # ---------------------------------------------------------------------------
 
 def enforce_mode_gate(request: Request) -> None:
     """Raise APIError if SEARCH_API_MODE forbids this request.
 
-    D-02: env re-read per call so production can flip the flag without
-    restart. D-03: localhost-only uses _is_loopback_request (every-XFF-entry
-    must be loopback per Concern #4). D-04: disabled is HTTP 503.
+    Env re-read per call so production can flip the flag without
+    restart. localhost-only uses _is_loopback_request (every-XFF-entry
+    must be loopback). Disabled is HTTP 503.
     """
     mode = (os.environ.get('SEARCH_API_MODE', 'open') or 'open').strip().lower()
     if mode == 'disabled':
@@ -406,7 +406,7 @@ def enforce_mode_gate(request: Request) -> None:
 # ---------------------------------------------------------------------------
 
 def _build_envelope_response(*args) -> JSONResponse:
-    """Build a Phase 78 error envelope from APIError or validation errors.
+    """Build an error envelope from APIError or validation errors.
 
     Concern #2: invoked from INSIDE endpoint bodies via `wrap_endpoint`,
     NOT installed as a global FastAPI exception handler. Legacy /api/*
@@ -487,15 +487,11 @@ def api_channel(request) -> str:
 
 def wrap_endpoint(*, endpoint_name: str):
     """Decorator that owns the try/except/finally + envelope + PostHog
-    capture pattern shared by all Phase 78+ search-helper endpoints.
+    capture pattern shared by all search-helper endpoints.
 
-    R2-#6 fix (78-REVIEWS.md): previously this was a no-op marker; the real
-    reusable piece was _build_envelope_response. Phases 79/80 had to
-    hand-roll the same try/except/finally structure in each endpoint,
-    creating drift risk. This version OWNS the boilerplate — future
-    endpoints get the full structure for free.
+    This version OWNS the boilerplate, so endpoints get the full structure for free.
 
-    Usage (in Plan 03's web/search_api.py):
+    Usage (in web/search_api.py):
 
         @wrap_endpoint(endpoint_name='search')
         async def _search_body(request: Request, *, captured_state: dict):
@@ -524,17 +520,17 @@ def wrap_endpoint(*, endpoint_name: str):
             captured_state: dict = {
                 'mode': None,
                 'result_count': None,
-                # 81A D-08 — uniform PostHog event shape across endpoints.
+                # Uniform PostHog event shape across endpoints.
                 # browse + parallels handlers may overwrite if they ever start
                 # accepting a search_mode field; today both leave them at
                 # None/0 (set explicitly in the handler bodies for clarity).
                 'search_mode_value': None,
                 'responsa_options_count': 0,
-                # Phase 85 SYNTH-06 / D-14 — populated by /api/search and
+                # Populated by /api/search and
                 # /api/browse handlers from is_synthetic_sys_id(sys_id) on the
                 # response. /api/parallels INTENTIONALLY leaves None: parallels
                 # takes `text`, not `sys_id`, so there is no canonical seed
-                # sys_id to tag (REVIEWS-MODE Codex HIGH).
+                # sys_id to tag.
                 'is_synthetic': None,
             }
             status_code = 200
@@ -570,12 +566,12 @@ def wrap_endpoint(*, endpoint_name: str):
                         status_code=status_code,
                         error_code=error_code,
                         client_ip=client_ip,
-                        # 81A D-08 — plumb the two new properties from the
+                        # Plumb the two new properties from the
                         # captured_state contract so wrap_endpoint-decorated
                         # endpoints (browse, parallels) emit a uniform shape.
                         search_mode_value=captured_state.get('search_mode_value'),
                         responsa_options_count=captured_state.get('responsa_options_count', 0),
-                        # Phase 85 SYNTH-06 / D-14 — populated by /api/browse
+                        # Populated by /api/browse
                         # handler; /api/parallels intentionally leaves None.
                         is_synthetic=captured_state.get('is_synthetic'),
                         channel=channel,
@@ -589,7 +585,7 @@ def wrap_endpoint(*, endpoint_name: str):
 
 
 # ---------------------------------------------------------------------------
-# IP-hash with persistent salt (D-11, Concern #11).
+# IP-hash with persistent salt.
 # ---------------------------------------------------------------------------
 
 def _resolve_posthog_ip_salt() -> str:
@@ -638,7 +634,7 @@ _POSTHOG_IP_SALT = _resolve_posthog_ip_salt()
 
 
 def hash_ip(ip: str) -> str:
-    """16-hex-char HMAC-SHA256 of an IP using the persistent salt (D-11)."""
+    """16-hex-char HMAC-SHA256 of an IP using the persistent salt."""
     if not ip:
         ip = 'unknown'
     return hmac.new(
@@ -649,7 +645,7 @@ def hash_ip(ip: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Bucket helpers (D-12) — verbatim string labels sent to PostHog.
+# Bucket helpers — verbatim string labels sent to PostHog.
 # ---------------------------------------------------------------------------
 
 def latency_bucket(elapsed_seconds: float) -> str:
@@ -675,7 +671,7 @@ def result_count_bucket(n: int) -> str:
 
 
 # ---------------------------------------------------------------------------
-# PostHog server-side capture with drop counter (D-10..D-14, Concern #9).
+# PostHog server-side capture with drop counter.
 # ---------------------------------------------------------------------------
 
 _event_queue: queue.Queue = queue.Queue(maxsize=10000)
@@ -693,7 +689,7 @@ _dropped_events_lock = threading.Lock()
 def get_dropped_event_count() -> int:
     """Return the number of PostHog events dropped because the queue was full.
 
-    Concern #9 (78-REVIEWS.md): without this counter, queue.Full drops are
+    Without this counter, queue.Full drops are
     silent — hard to diagnose under load. This counter is monotonic; it
     does not reset across the process lifetime.
     """
@@ -737,7 +733,7 @@ def _start_drain_thread_once() -> None:
 
 
 def _should_sample() -> bool:
-    """Atomic-ish counter mod N. Default N=1 → every request. D-13."""
+    """Atomic-ish counter mod N. Default N=1 → every request."""
     global _request_counter
     try:
         n = max(1, int(os.environ.get('SEARCH_API_POSTHOG_SAMPLE_N', '1')))
@@ -758,13 +754,13 @@ def capture_api_event(
     status_code: int,
     error_code: Optional[str],
     client_ip: str,
-    # Phase 81A D-08 additions: literal `search_mode` enum value (any key of
+    # Literal `search_mode` enum value (any key of
     # web.search_api._SEARCH_MODE_TO_INTERNAL, recorded as given; None when the
     # field is structurally absent/invalid) and count of True flags in the validated
     # ResponsaOptions (0 when search_mode != 'responsa' or options omitted).
     search_mode_value: Optional[str] = None,
     responsa_options_count: int = 0,
-    # Phase 85 SYNTH-06 / D-14: True if the request landed on a Phase-85
+    # True if the request landed on a
     # synthetic sys_id (per is_synthetic_sys_id helper); False if real Alma;
     # None when the property is structurally inapplicable (/api/parallels
     # takes text not sys_id, or pre-resolution error paths).
@@ -773,7 +769,7 @@ def capture_api_event(
     # GPT facade, or either one's background job). None only for a caller that
     # predates the property.
     channel: Optional[str] = None,
-    # The plain record page (web/record_page.py, 2026-11-27): what the request came to
+    # The plain record page (web/record_page.py): what the request came to
     # (record, redirect, candidates, suggestions, not_found, loading, unknown_sys_id, ...),
     # how its shelfmark matched (exact, catalogue_form, alias, none), and whether every part
     # of the record was read. None on every other endpoint.
@@ -787,7 +783,6 @@ def capture_api_event(
     get_dropped_event_count(). Best-effort observability.
 
     NEVER logged: query, filters, gap, response items, snippets, full text.
-    (HARDEN-05.)
     """
     global _dropped_events
     _start_drain_thread_once()
@@ -803,14 +798,13 @@ def capture_api_event(
         }
         if result_count is not None:
             props['result_count_bucket'] = result_count_bucket(result_count)
-        # Phase 81A D-08 additions — always present (None/0 when not applicable)
+        # Always present (None/0 when not applicable)
         # so PostHog dashboards see a uniform event shape across endpoints.
         props['search_mode_value'] = search_mode_value
         props['responsa_options_count'] = int(responsa_options_count or 0)
-        # Phase 85 SYNTH-06 / D-14 — uniform shape: present on /api/search and
+        # Uniform shape: present on /api/search and
         # /api/browse events; None on /api/parallels (parallels takes text,
-        # not sys_id, so there is no canonical seed to tag — REVIEWS-MODE
-        # Codex HIGH).
+        # not sys_id, so there is no canonical seed to tag).
         props['is_synthetic'] = is_synthetic
         props['channel'] = channel
         props['outcome'] = outcome
@@ -847,7 +841,7 @@ def capture_mcp_tool_event(
 ) -> None:
     """Enqueue an ``mcp_tool_call`` PostHog event. Never blocks; never raises.
 
-    One per MCP tool call (docs/plans/MCP_SERVER_PLAN.md section 4), including
+    One per MCP tool call, including
     calls the facade refuses before any search handler runs, which emit no
     ``search_api_request``. ``client_label`` is the caller-supplied MCP clientInfo
     name: a diagnostic label only, never an identity. NEVER logged: tool

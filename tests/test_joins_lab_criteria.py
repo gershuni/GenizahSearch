@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Manuscript features in the web Joins Lab (2026-11-02): the "More filters…"
+"""Manuscript features in the web Joins Lab: the "More filters…"
 dialog's features filter the candidates already found, per manuscript, with the
-candidates as the universe (D20 of docs/plans/CATALOGUE_CRITERIA_PLAN.md), and
+candidates as the universe, and
 the filters that read the catalogue data stand down when it cannot be read.
 
 The pure filter (compute_filtered / facet_options / more_filters_count) is

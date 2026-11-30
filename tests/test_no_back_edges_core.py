@@ -1,8 +1,8 @@
-"""GUARD-01: no extracted shared/ module may import genizah_core at module level.
+"""No extracted shared/ module may import genizah_core at module level.
 
-The EXTRACTED_MODULES registry grows each phase of the v8.3.0 decomposition:
-  Phase 122: shared/config.py
-  Phase 123: (add entries here as modules are extracted)
+The EXTRACTED_MODULES registry grows as modules are extracted:
+  shared/config.py
+  (add entries here as modules are extracted)
   ...
 
 Only module-level (import-time) imports are scanned. Lazy imports inside
@@ -25,38 +25,37 @@ import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# Registry: add one entry per phase as modules are extracted (v8.3.0 decomposition).
-# Phase 122: Config only.
-# Phase 123: browse_map_utils, text_normalize, variants, responsa, codicological, joins_manager, lists_manager
-# Phase 124: metadata_manager, indexer
-# Phase 125 (pre-grown in 125-01 — skip-until-exists guard handles not-yet-created modules):
-#   lab_settings (125b), lab_engine (125c), search_engine (125d)
+# Registry: add one entry per module as it is extracted.
+# Config only.
+# browse_map_utils, text_normalize, variants, responsa, codicological, joins_manager, lists_manager
+# metadata_manager, indexer
+# lab_settings, lab_engine, search_engine (the skip-until-exists guard handles not-yet-created modules).
 EXTRACTED_MODULES = [
     "shared/config.py",
     "shared/browse_map_utils.py",
     "shared/text_normalize.py",
     "shared/variants.py",
-    # Stage 2 batch 2 (2026-09-20): moved out of the repository root.
-    "shared/genizah_translations.py",   # Round 2, 2026-09-21
+    # Stage 2 batch 2: moved out of the repository root.
+    "shared/genizah_translations.py",
     "shared/lists_sync.py",
     "shared/pgp_tag_translations.py",
     "shared/sefaria_utils.py",
     "shared/unified_variants.py",
     "shared/responsa.py",
-    "shared/responsa_match.py",      # Responsa Phase 1 (2026-10-21): the word compiler
+    "shared/responsa_match.py",      # Responsa: the word compiler
     "shared/codicological.py",
     "shared/joins_manager.py",
     "shared/lists_manager.py",
     "shared/metadata_manager.py",
-    "shared/indexer.py",             # Phase 124
-    "shared/index_seams.py",         # Responsa Phase 2 (2026-10-22): seams, reversed words
-    "shared/index_format.py",        # Responsa Phase 2 (2026-10-22): the format marker
-    "shared/index_swap.py",          # Index rebuild beside the live one (2026-10-23): staging, swap, recovery
-    "shared/index_build_progress.py",  # Index rebuild (2026-10-23): one fraction and estimate for the bar
-    "shared/lab_settings.py",        # Phase 125b
-    "shared/lab_engine.py",          # Phase 125c
-    "shared/search_engine.py",       # Phase 125d
-    # Registered 2026-09-18 (repo-structure Round 1): every other tracked shared/*.py. They
+    "shared/indexer.py",
+    "shared/index_seams.py",         # Responsa: seams, reversed words
+    "shared/index_format.py",        # Responsa: the format marker
+    "shared/index_swap.py",          # Index rebuild beside the live one: staging, swap, recovery
+    "shared/index_build_progress.py",  # Index rebuild: one fraction and estimate for the bar
+    "shared/lab_settings.py",
+    "shared/lab_engine.py",
+    "shared/search_engine.py",
+    # Registered (repo-structure): every other tracked shared/*.py. They
     # were extracted or created after the phase-by-phase list above stopped growing, and the
     # registry-completeness test below now makes forgetting one impossible.
     "shared/__init__.py",
@@ -83,64 +82,64 @@ EXTRACTED_MODULES = [
     "shared/document_service.py",
     "shared/docx_export.py",
     "shared/domain_hierarchy.py",
-    "shared/catalog_shelfmark.py",       # catalogue-shelfmark plan, 2026-10-18
-    "shared/catalog_numbers.py",         # catalogue criteria plan, PR 1a, 2026-11-01
-    "shared/catalog_criteria.py",        # catalogue criteria plan, PR 1a, 2026-11-01
-    "shared/catalog_text_normalize.py",  # catalogue text search keys, PR 1, 2026-11-05
-    "shared/catalog_text_service.py",    # catalogue text search sidecar reader, PR 1, 2026-11-05
-    "shared/catalog_text_rows.py",       # catalogue text search result rows, PR 2, 2026-11-18
-    "shared/near_spellings.py",          # catalogue near spellings, PR 2, 2026-11-18
-    "shared/shelfmark_tree_service.py",  # shelf tree sidecar reader, PR 1, 2026-11-19
-    "shared/shelfmark_tree_view.py",     # shelf tree names, starts, places for both apps, PR 2, 2026-11-19
-    "shared/shelfmark_tree_columns.py",  # the picker columns both apps draw, PR 3a, 2026-11-20
-    "shared/shelfmark_tree_selection.py",  # the picker's multiple choice, both apps, PR 4, 2026-11-20
-    "shared/shelfmark_tree_limits.py",   # the picker's limits and chip names, both apps, 2026-11-21
-    "shared/shelfmark_tree_details.py",  # the picker's details pane, both apps, round 3, 2026-11-21
-    "shared/shelfmark_tree_signs.py",    # the signs on the picker's rows, both apps, round 4, 2026-11-22
-    "shared/shelfmark_tree_rows.py",  # the picker's table and thumbnail views, both apps, 2026-11-22
-    "shared/background_work.py",      # startup builds give way to searches, 2026-11-23
-    "shared/edition_search_text.py",     # editions search: an edition's search text, PR 1, 2026-11-15
-    "shared/editions_indexer.py",        # editions search: the editions index builder, PR 1, 2026-11-15
-    "shared/editions_search.py",         # editions search: switch, source choice, grouping, PR 2, 2026-11-15
-    "shared/editions_preview.py",        # editions search: the first grouped rows while it runs, 2026-11-25
-    "shared/gc_pause.py",                # the collector paused while many rows are made, 2026-11-25
-    "shared/edition_target.py",          # editions search: opening a hit on its edition, PR 4b, 2026-11-16
-    "shared/cudl_identity.py",           # structural CUDL identity, 2026-10-29
-    "shared/arabic_normalize.py",        # Arabic dictionary readings and keys, 2026-11-04
-    "shared/arabic_method.py",           # Arabic layer method v1-v4 (served and measured), 2026-11-04
-    "shared/arabic_service.py",          # Arabic (Lane) sidecar reader, 2026-11-04
-    "shared/blau_normalize.py",          # Blau dictionary lookup keys, 2026-11-03
-    "shared/blau_service.py",            # Blau dictionary sidecar reader, 2026-11-04
-    "shared/dictionary_switch.py",       # the dictionaries' switches: on, off, or editors only, 2026-11-11
-    "shared/friedman_service.py",        # Friedman dictionary sidecar reader and expression search, 2026-11-08
-    "shared/ja_expression.py",           # the expression search's keys, matcher and tiers, shared by Blau's and Friedman's readers, 2026-11-08
-    "shared/ja_roots.py",                # a typed root's dots and stems, and the (root, stem) pair, shared by Blau's and Friedman's readers, 2026-11-11
-    "shared/ja_verb_forms.py",           # the forms of a verb stem, and which listed stem a word belongs to (plan 4.2), 2026-11-11
-    "shared/quick_open.py",              # the desktop Go to box (Ctrl+G), 2026-10-24
-    "shared/keyboard_layout.py",         # the /search box's wrong-layout suggestion, 2026-11-03
-    "shared/search_box_input.py",        # what a search or go-to box holds (moved from web/), 2026-11-04
-    "shared/search_mode_signs.py",       # the search-mode signs ($, #, %...), one table for every box, 2026-11-18
-    "shared/whats_new_history.py",       # What's New in every version, 2026-11-05
-    "shared/whats_new_data.py",          # its entries, 2026-11-05
+    "shared/catalog_shelfmark.py",       # catalogue shelfmarks
+    "shared/catalog_numbers.py",         # catalogue criteria
+    "shared/catalog_criteria.py",        # catalogue criteria
+    "shared/catalog_text_normalize.py",  # catalogue text search keys
+    "shared/catalog_text_service.py",    # catalogue text search sidecar reader
+    "shared/catalog_text_rows.py",       # catalogue text search result rows
+    "shared/near_spellings.py",          # catalogue near spellings
+    "shared/shelfmark_tree_service.py",  # shelf tree sidecar reader
+    "shared/shelfmark_tree_view.py",     # shelf tree names, starts, places for both apps
+    "shared/shelfmark_tree_columns.py",  # the picker columns both apps draw
+    "shared/shelfmark_tree_selection.py",  # the picker's multiple choice, both apps
+    "shared/shelfmark_tree_limits.py",   # the picker's limits and chip names, both apps
+    "shared/shelfmark_tree_details.py",  # the picker's details pane, both apps
+    "shared/shelfmark_tree_signs.py",    # the signs on the picker's rows, both apps
+    "shared/shelfmark_tree_rows.py",  # the picker's table and thumbnail views, both apps
+    "shared/background_work.py",      # startup builds give way to searches
+    "shared/edition_search_text.py",     # editions search: an edition's search text
+    "shared/editions_indexer.py",        # editions search: the editions index builder
+    "shared/editions_search.py",         # editions search: switch, source choice, grouping
+    "shared/editions_preview.py",        # editions search: the first grouped rows while it runs
+    "shared/gc_pause.py",                # the collector paused while many rows are made
+    "shared/edition_target.py",          # editions search: opening a hit on its edition
+    "shared/cudl_identity.py",           # structural CUDL identity
+    "shared/arabic_normalize.py",        # Arabic dictionary readings and keys
+    "shared/arabic_method.py",           # Arabic layer method v1-v4 (served and measured)
+    "shared/arabic_service.py",          # Arabic (Lane) sidecar reader
+    "shared/blau_normalize.py",          # Blau dictionary lookup keys
+    "shared/blau_service.py",            # Blau dictionary sidecar reader
+    "shared/dictionary_switch.py",       # the dictionaries' switches: on, off, or editors only
+    "shared/friedman_service.py",        # Friedman dictionary sidecar reader and expression search
+    "shared/ja_expression.py",           # the expression search's keys, matcher and tiers, shared by Blau's and Friedman's readers
+    "shared/ja_roots.py",                # a typed root's dots and stems, and the (root, stem) pair, shared by Blau's and Friedman's readers
+    "shared/ja_verb_forms.py",           # the forms of a verb stem, and which listed stem a word belongs to
+    "shared/quick_open.py",              # the desktop Go to box (Ctrl+G)
+    "shared/keyboard_layout.py",         # the /search box's wrong-layout suggestion
+    "shared/search_box_input.py",        # what a search or go-to box holds (moved from web/)
+    "shared/search_mode_signs.py",       # the search-mode signs ($, #, %...), one table for every box
+    "shared/whats_new_history.py",       # What's New in every version
+    "shared/whats_new_data.py",          # its entries
     "shared/exclusion_service.py",
     "shared/export_dossier.py",
     "shared/export_utils.py",
     "shared/fgp_service.py",
-    "shared/fgp_marks_legend.py",      # the Genuzot marks legend, 2026-10-27 (GS-274)
+    "shared/fgp_marks_legend.py",      # the Genuzot marks legend (GS-274)
     "shared/fist_cudl_bridge.py",
     "shared/fjms_service.py",
     "shared/joins_lab.py",
-    "shared/library_manifests.py",      # 2026-11-28: the record page's library files
+    "shared/library_manifests.py",      # the record page's library files
     "shared/local_index_leases.py",
     "shared/local_indexer.py",
     "shared/local_indexer_migrations.py",
     "shared/local_indexer_rtl.py",
     "shared/local_sys_id.py",
     "shared/manuscript_details.py",
-    "shared/manuscript_record.py",     # 2026-11-27: the plain record page's record (AI traffic PR 3a)
+    "shared/manuscript_record.py",     # the plain record page's record
     "shared/nli_circuit_breaker.py",
     "shared/nli_crossref_service.py",
-    "shared/page_texts.py",            # 2026-11-29: every text of a page, for the plain pages
+    "shared/page_texts.py",            # every text of a page, for the plain pages
     "shared/nli_fetch.py",
     "shared/parallels_service.py",
     "shared/passage_builder.py",
@@ -172,11 +171,11 @@ EXTRACTED_MODULES = [
     "shared/retrieval_adapters.py",
     "shared/retrieval_eval.py",
     "shared/search_regex.py",
-    "shared/search_mode_examples.py",    # the search box's lead text and example query per mode, 2026-11-18
+    "shared/search_mode_examples.py",    # the search box's lead text and example query per mode
     "shared/search_serializer.py",
     "shared/search_tokenizer.py",
     "shared/session_persistence.py",
-    "shared/shelfmark_alias.py",         # a loose shelfmark's catalogue spellings, AI traffic PR 3b, 2026-11-27
+    "shared/shelfmark_alias.py",         # a loose shelfmark's catalogue spellings
     "shared/shelfmark_bridge.py",
     "shared/supabase_provider.py",
     "shared/synthetic_sys_id.py",
@@ -188,17 +187,17 @@ EXTRACTED_MODULES = [
     "shared/translation_service.py",
     "shared/url_hosts.py",
     "shared/visual_similarity_service.py",
-    # 2026-09-24: genizahsearch.com page links for the desktop.
+    # genizahsearch.com page links for the desktop.
     "shared/web_links.py",
-    # 2026-09-25: crash-safe writes for config.pkl, lang.pkl and lists.pkl.
+    # crash-safe writes for config.pkl, lang.pkl and lists.pkl.
     "shared/atomic_io.py",
     # Window placement shared by both composition engines.
     "shared/composition_windows.py",
-    # 2026-10-06: Regex mode's candidate query that cannot lose a match.
+    # Regex mode's candidate query that cannot lose a match.
     "shared/regex_prefilter.py",
-    # 2026-10-19: the Joins Lab Compare window's info line and links (web + desktop).
+    # the Joins Lab Compare window's info line and links (web + desktop).
     "shared/fragment_details.py",
-    # 2026-11-03: the parsed NLI MARC / manifest answers kept on disk for an NLI outage.
+    # the parsed NLI MARC / manifest answers kept on disk for an NLI outage.
     "shared/nli_metadata_store.py",
 ]
 
@@ -308,31 +307,31 @@ def _has_module_level_genizah_core_import(source: str) -> list[int]:
 
 @pytest.mark.parametrize("rel_path", EXTRACTED_MODULES)
 def test_no_module_level_genizah_core_import(rel_path):
-    """GUARD-01 strict: extracted shared/ module must not import genizah_core at module level.
+    """Strict: extracted shared/ module must not import genizah_core at module level.
 
     Modules that are pre-registered in EXTRACTED_MODULES but not yet created
-    (e.g., Phase 125 entries registered in 125-01 before 125b/c/d land) are
+    (e.g., entries registered before their module lands) are
     skipped with a descriptive message.  Once the file exists, the test
     automatically becomes enforcing with no code change needed.
     """
     path = REPO_ROOT / rel_path
     if not path.exists():
         pytest.skip(
-            f"{rel_path} not yet created (pre-registered in Phase 125 Wave 0); "
+            f"{rel_path} not yet created (pre-registered); "
             "this test will become enforcing automatically once the file exists."
         )
     source = path.read_text(encoding="utf-8")
     violations = _has_module_level_genizah_core_import(source)
     assert not violations, (
         f"{rel_path} imports genizah_core at module level on lines {violations}. "
-        "GUARD-01 violation: extracted shared/ modules must be import-cycle-free. "
+        "Violation: extracted shared/ modules must be import-cycle-free. "
         "Use lazy imports inside method bodies if genizah_core symbols are needed, "
         "or retarget to the shared/ module that owns the symbol."
     )
 
 
 def test_config_identity():
-    """CONFIG-01: genizah_core.Config is the same class object as shared.config.Config."""
+    """genizah_core.Config is the same class object as shared.config.Config."""
     import shared.config
     import genizah_core
 
@@ -344,7 +343,7 @@ def test_config_identity():
 
 
 def test_config_paths_resolve_to_repo_root():
-    """Codex BLOCKER #1: Config.BASE_DIR / FILE_V8 / LIBRARIES_CSV resolve to repo root.
+    """Config.BASE_DIR / FILE_V8 / LIBRARIES_CSV resolve to repo root.
 
     In shared/config.py the non-frozen else-branch MUST use
     dirname(dirname(abspath(__file__))) (climb shared/ -> repo root).
@@ -368,7 +367,7 @@ def test_config_paths_resolve_to_repo_root():
 
 
 def test_guard_catches_top_level_guarded_import():
-    """Codex HIGH #2: guard catches a top-level try:-guarded back-edge import.
+    """Guard catches a top-level try:-guarded back-edge import.
 
     A module-level try: from genizah_core import X is an import-time
     back-edge and MUST be flagged, even though it is nested inside a try block.
@@ -388,7 +387,7 @@ def test_guard_catches_top_level_guarded_import():
 
 
 def test_guard_ignores_lazy_function_body_import():
-    """Codex HIGH #2: guard does NOT flag a lazy import inside a function body.
+    """Guard does NOT flag a lazy import inside a function body.
 
     Function-body imports are evaluated lazily at call time, not at import
     time. These are intentional patterns (e.g., shared/local_indexer.py)
@@ -409,11 +408,11 @@ def test_guard_ignores_lazy_function_body_import():
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: browse_map_utils (CORE-06)
+# browse_map_utils
 # ---------------------------------------------------------------------------
 
 def test_browse_map_utils_identity():
-    """CORE-06: genizah_core.normalize_shelfmark is the same object as shared.browse_map_utils.normalize_shelfmark."""
+    """genizah_core.normalize_shelfmark is the same object as shared.browse_map_utils.normalize_shelfmark."""
     import shared.browse_map_utils
     import genizah_core
 
@@ -437,7 +436,7 @@ def test_browse_map_utils_identity():
 
 
 def test_browse_map_utils_standalone_import():
-    """CORE-06 smoke: shared.browse_map_utils can be imported and has the key symbols."""
+    """Smoke test: shared.browse_map_utils can be imported and has the key symbols."""
     import shared.browse_map_utils
     assert hasattr(shared.browse_map_utils, 'normalize_shelfmark')
     assert hasattr(shared.browse_map_utils, 'natural_sort_key')
@@ -447,11 +446,11 @@ def test_browse_map_utils_standalone_import():
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: text_normalize (CORE-07)
+# text_normalize
 # ---------------------------------------------------------------------------
 
 def test_text_normalize_identity():
-    """CORE-07: genizah_core.strip_nikud and strip_search_diacritics are the same objects."""
+    """genizah_core.strip_nikud and strip_search_diacritics are the same objects."""
     import shared.text_normalize
     import genizah_core
 
@@ -473,7 +472,7 @@ def test_text_normalize_identity():
 
 
 def test_text_normalize_standalone_import():
-    """CORE-07 smoke: shared.text_normalize can be imported and has the key symbols."""
+    """Smoke test: shared.text_normalize can be imported and has the key symbols."""
     import shared.text_normalize
     assert hasattr(shared.text_normalize, 'strip_nikud')
     assert hasattr(shared.text_normalize, 'strip_search_diacritics')
@@ -482,11 +481,11 @@ def test_text_normalize_standalone_import():
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: variants (CORE-08)
+# variants
 # ---------------------------------------------------------------------------
 
 def test_variants_identity():
-    """CORE-08: genizah_core.VariantManager is the same class object as shared.variants.VariantManager."""
+    """genizah_core.VariantManager is the same class object as shared.variants.VariantManager."""
     import shared.variants
     import genizah_core
 
@@ -497,7 +496,7 @@ def test_variants_identity():
 
 
 def test_variants_standalone_import():
-    """CORE-08 smoke: shared.variants can be imported and VariantManager instantiates."""
+    """Smoke test: shared.variants can be imported and VariantManager instantiates."""
     import shared.variants
     assert hasattr(shared.variants, 'VariantManager')
     # Smoke: instantiate with no settings, call get_variants
@@ -508,11 +507,11 @@ def test_variants_standalone_import():
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: responsa (CORE-01)
+# responsa
 # ---------------------------------------------------------------------------
 
 def test_responsa_identity():
-    """CORE-01: key responsa symbols are the same objects via genizah_core shim."""
+    """key responsa symbols are the same objects via genizah_core shim."""
     import shared.responsa
     import genizah_core
 
@@ -539,7 +538,7 @@ def test_responsa_identity():
 
 
 def test_responsa_standalone_import():
-    """CORE-01 smoke: shared.responsa can be imported and parse_responsa_query works."""
+    """Smoke test: shared.responsa can be imported and parse_responsa_query works."""
     import shared.responsa
     assert hasattr(shared.responsa, 'ResponsaComponent')
     assert hasattr(shared.responsa, 'parse_responsa_query')
@@ -556,11 +555,11 @@ def test_responsa_standalone_import():
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: codicological (CORE-03)
+# codicological
 # ---------------------------------------------------------------------------
 
 def test_codicological_identity():
-    """CORE-03: genizah_core.CodicologicalManager is the same class as shared.codicological.CodicologicalManager."""
+    """genizah_core.CodicologicalManager is the same class as shared.codicological.CodicologicalManager."""
     import shared.codicological
     import genizah_core
 
@@ -571,7 +570,7 @@ def test_codicological_identity():
 
 
 def test_codicological_standalone_import():
-    """CORE-03 smoke: shared.codicological can be imported and CodicologicalManager instantiates."""
+    """Smoke test: shared.codicological can be imported and CodicologicalManager instantiates."""
     import shared.codicological
     assert hasattr(shared.codicological, 'CodicologicalManager')
     # Smoke: instantiate with no arguments
@@ -580,11 +579,11 @@ def test_codicological_standalone_import():
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: joins_manager (CORE-04)
+# joins_manager
 # ---------------------------------------------------------------------------
 
 def test_joins_manager_identity():
-    """CORE-04: genizah_core.JoinsManager is the same class as shared.joins_manager.JoinsManager."""
+    """genizah_core.JoinsManager is the same class as shared.joins_manager.JoinsManager."""
     import shared.joins_manager
     import genizah_core
 
@@ -595,20 +594,20 @@ def test_joins_manager_identity():
 
 
 def test_joins_manager_standalone_import():
-    """CORE-04 smoke: shared.joins_manager can be imported and JoinsManager has JOINS_FILE."""
+    """Smoke test: shared.joins_manager can be imported and JoinsManager has JOINS_FILE."""
     import shared.joins_manager
     assert hasattr(shared.joins_manager, 'JoinsManager')
-    # Smoke: JOINS_FILE class attribute is set (Pitfall 3 guard — Config must be importable)
+    # Smoke: JOINS_FILE class attribute is set (Config must be importable)
     assert hasattr(shared.joins_manager.JoinsManager, 'JOINS_FILE')
     assert 'joins_cache.pkl' in shared.joins_manager.JoinsManager.JOINS_FILE
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: lists_manager (CORE-05)
+# lists_manager
 # ---------------------------------------------------------------------------
 
 def test_lists_manager_identity():
-    """CORE-05: genizah_core.ListsManager is the same class as shared.lists_manager.ListsManager."""
+    """genizah_core.ListsManager is the same class as shared.lists_manager.ListsManager."""
     import shared.lists_manager
     import genizah_core
 
@@ -619,7 +618,7 @@ def test_lists_manager_identity():
 
 
 def test_lists_manager_standalone_import():
-    """CORE-05 smoke: shared.lists_manager can be imported and ListsManager instantiates."""
+    """Smoke test: shared.lists_manager can be imported and ListsManager instantiates."""
     import shared.lists_manager
     assert hasattr(shared.lists_manager, 'ListsManager')
     # Smoke: _tr helper is present (replacing tr() calls in methods)
@@ -630,11 +629,11 @@ def test_lists_manager_standalone_import():
 
 
 # ---------------------------------------------------------------------------
-# Phase 124: metadata_manager (CORE-09)
+# metadata_manager
 # ---------------------------------------------------------------------------
 
 def test_metadata_manager_identity():
-    """CORE-09: genizah_core.MetadataManager is the same class as shared.metadata_manager.MetadataManager."""
+    """genizah_core.MetadataManager is the same class as shared.metadata_manager.MetadataManager."""
     import shared.metadata_manager
     import genizah_core
 
@@ -658,7 +657,7 @@ def test_metadata_manager_identity():
 
 
 def test_metadata_manager_standalone_import():
-    """CORE-09 smoke: shared.metadata_manager can be imported and MetadataManager has expected API."""
+    """Smoke test: shared.metadata_manager can be imported and MetadataManager has expected API."""
     import shared.metadata_manager
     assert hasattr(shared.metadata_manager, 'MetadataManager')
     assert hasattr(shared.metadata_manager, '_BoundedLRUCache')
@@ -675,11 +674,11 @@ def test_metadata_manager_standalone_import():
 
 
 # ---------------------------------------------------------------------------
-# Phase 124: indexer (CORE-10)
+# indexer
 # ---------------------------------------------------------------------------
 
 def test_indexer_identity():
-    """CORE-10: genizah_core.Indexer is the same class as shared.indexer.Indexer."""
+    """genizah_core.Indexer is the same class as shared.indexer.Indexer."""
     import shared.indexer
     import genizah_core
 
@@ -690,7 +689,7 @@ def test_indexer_identity():
 
 
 def test_indexer_standalone_import():
-    """CORE-10 smoke: shared.indexer imports and Indexer instantiates with a mock meta_mgr."""
+    """Smoke test: shared.indexer imports and Indexer instantiates with a mock meta_mgr."""
     import shared.indexer
     assert hasattr(shared.indexer, 'Indexer')
 
@@ -702,11 +701,11 @@ def test_indexer_standalone_import():
 
 
 # ---------------------------------------------------------------------------
-# Phase 125: lab_settings (CORE-11)
+# lab_settings
 # ---------------------------------------------------------------------------
 
 def test_lab_settings_identity():
-    """CORE-11: genizah_core.LabSettings is the same class object as shared.lab_settings.LabSettings."""
+    """genizah_core.LabSettings is the same class object as shared.lab_settings.LabSettings."""
     import shared.lab_settings
     import genizah_core
 
@@ -717,7 +716,7 @@ def test_lab_settings_identity():
 
 
 def test_lab_settings_standalone_import():
-    """CORE-11 smoke: shared.lab_settings can be imported and LabSettings instantiates with candidate_limit."""
+    """Smoke test: shared.lab_settings can be imported and LabSettings instantiates with candidate_limit."""
     import shared.lab_settings
     assert hasattr(shared.lab_settings, 'LabSettings')
     # Smoke: instantiate (loads config or uses defaults)
@@ -728,11 +727,11 @@ def test_lab_settings_standalone_import():
 
 
 # ---------------------------------------------------------------------------
-# Phase 125: lab_engine (CORE-12)
+# lab_engine
 # ---------------------------------------------------------------------------
 
 def test_lab_engine_identity():
-    """CORE-12: genizah_core.LabEngine is the same class object as shared.lab_engine.LabEngine."""
+    """genizah_core.LabEngine is the same class object as shared.lab_engine.LabEngine."""
     import shared.lab_engine
     import genizah_core
 
@@ -743,8 +742,8 @@ def test_lab_engine_identity():
 
 
 def test_lab_engine_standalone_import():
-    """CORE-12 smoke: shared.lab_engine can be imported, LabEngine instantiates with mocked
-    meta_mgr/var_mgr, and CR-02 attrs (LOCAL-LAB mirror) are present."""
+    """Smoke test: shared.lab_engine can be imported, LabEngine instantiates with mocked
+    meta_mgr/var_mgr, and the LOCAL-LAB mirror attrs are present."""
     import shared.lab_engine
     from unittest.mock import MagicMock, patch
     assert hasattr(shared.lab_engine, 'LabEngine')
@@ -754,18 +753,18 @@ def test_lab_engine_standalone_import():
          patch.object(shared.lab_engine.LabEngine, 'reload_local_lab_index'):
         engine = shared.lab_engine.LabEngine(MagicMock(), MagicMock())
 
-    # CR-02 attrs must be present (LOCAL-LAB mirror)
+    # The LOCAL-LAB mirror attrs must be present
     assert hasattr(engine, 'local_lab_searcher'), (
-        "CR-02: LabEngine must have local_lab_searcher attr"
+        "LabEngine must have local_lab_searcher attr"
     )
     assert hasattr(engine, '_local_lab_index'), (
-        "CR-02: LabEngine must have _local_lab_index attr"
+        "LabEngine must have _local_lab_index attr"
     )
     assert hasattr(engine, '_lab_local_meta'), (
-        "CR-02: LabEngine must have _lab_local_meta attr"
+        "LabEngine must have _lab_local_meta attr"
     )
     assert hasattr(engine, 'local_lab_searcher_stale'), (
-        "CR-02: LabEngine must have local_lab_searcher_stale attr"
+        "LabEngine must have local_lab_searcher_stale attr"
     )
     # Class attribute sanity
     assert shared.lab_engine.LabEngine.LAB_FINGERPRINT_FIELD == "fingerprint", (
@@ -774,11 +773,11 @@ def test_lab_engine_standalone_import():
 
 
 # ---------------------------------------------------------------------------
-# Phase 125: search_engine (CORE-10)
+# search_engine
 # ---------------------------------------------------------------------------
 
 def test_search_engine_identity():
-    """CORE-10: genizah_core.SearchEngine is the same class object as shared.search_engine.SearchEngine."""
+    """genizah_core.SearchEngine is the same class object as shared.search_engine.SearchEngine."""
     import shared.search_engine
     import genizah_core
 
@@ -789,7 +788,7 @@ def test_search_engine_identity():
 
 
 def test_search_engine_standalone_import():
-    """CORE-10 smoke: shared.search_engine can be imported without genizah_core at module level,
+    """Smoke test: shared.search_engine can be imported without genizah_core at module level,
     SearchEngine class is present, and key class-level attrs (Hazard A+C) are intact."""
     import shared.search_engine
     assert hasattr(shared.search_engine, 'SearchEngine'), (
@@ -817,7 +816,7 @@ def test_search_engine_standalone_import():
 
 
 # ---------------------------------------------------------------------------
-# Registry completeness (repo-structure Round 1, 2026-09-18)
+# Registry completeness (repo-structure)
 #
 # EXTRACTED_MODULES is a hand-maintained list, and a list protects only the modules somebody remembered to
 # add: five desktop/ files (the passage_* trio and widgets/) and 77 shared/ files had no guard

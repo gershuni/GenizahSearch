@@ -1,6 +1,6 @@
-"""Regression for the Codex finding in round 6 on PR #333 (2026-09-02).
+"""Regression for a review finding.
 
-P2 `web/pages/search_results.py` — the Advanced dialog picked the hit-containing
+`web/pages/search_results.py` — the Advanced dialog picked the hit-containing
 text for its initial render (passing `must_contain`), but its
 `create_version_selector(...)` call omitted it. The selector's delayed loader then
 re-ran the chooser under plain PGP-first precedence and, about 0.1 s later,
@@ -42,7 +42,7 @@ class TestAdvancedSelectorAgreesWithTheInitialRender:
         # the initial display_text decision
         first = body.index("choose_default_source(")
         first_call = body[first:first + 600]
-        # round 11 wrapped the extraction in a page-scoping helper
+        # the extraction is wrapped in a page-scoping helper
         assert "must_contain=_hit_scope_phrase(snippet, adv_state, page)" in first_call
         # the selector call
         i = body.index("create_version_selector(")

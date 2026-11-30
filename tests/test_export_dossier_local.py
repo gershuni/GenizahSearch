@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Phase 103 (LEXP-01/LEXP-07) — export_dossier Local Documents bilingual helpers.
+"""export_dossier Local Documents bilingual helpers.
 
 Tests pin the exact behavior of:
 - local_documents_header_row(lang) — 5 EN/HE column headers
 - sheet_titles(lang)['local_documents'] — bilingual sheet title
 - build_local_document_row(...) — 5-primitive row builder, raw matched text preserved
 
-D-01: exactly 5 columns (no System ID / no Full Text)
-D-13: EN Filename/Parent Folder/Full Filepath/Page/Matched Text;
+Exactly 5 columns (no System ID / no Full Text)
+EN Filename/Parent Folder/Full Filepath/Page/Matched Text;
       HE שם קובץ/תיקייה/נתיב מלא/עמוד/טקסט תואם
-D-14: matched_text retains *-markers; filepath resolution is the caller's job
+matched_text retains *-markers; filepath resolution is the caller's job
 """
 
 
@@ -80,7 +80,7 @@ def test_build_local_document_row_shape():
     assert row[1] == 'MyDocs'
     assert row[2] == '/a/b/f.pdf'
     assert row[3] == 'p. 3'
-    assert row[4] == '*hit* found', "Matched text *-markers must be preserved (D-14)"
+    assert row[4] == '*hit* found', "Matched text *-markers must be preserved"
 
 
 def test_build_local_document_row_none_safe():
@@ -103,5 +103,5 @@ def test_build_local_document_row_sanitize_skips_matched_text():
     assert row[1] == 'FOLDER'
     assert row[2] == '/X/Y/FILE.PDF'
     assert row[3] == 'P. 1'
-    # item[4] must NOT be uppercased — kept raw for rich-cell rendering (D-03)
+    # item[4] must NOT be uppercased — kept raw for rich-cell rendering
     assert row[4] == '*match* text', "sanitize_fn must not touch matched_text (item[4])"

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: the /browse zoom buttons answer in the browser (2026-11-03).
+"""Render-smoke: the /browse zoom buttons answer in the browser.
 
 A click on + or - carries no server handler -- the button's ``js_handler``
 calls the viewer, which applies the transform at once -- and the page hears
@@ -60,7 +60,7 @@ def _tell_the_page(user, payload):
 
 def _rebuild(user):
     """Show / Hide Metadata rebuilds the page content, image markup included. The card's button says
-    "Metadata"; its name says the action (owner, 2026-11-23: shorter words on the card)."""
+    "Metadata"; its name says the action (shorter words on the card)."""
     toggles = [b for b in _buttons(user) if b.props.get('aria-label') in ('Show Metadata', 'Hide Metadata')]
     assert len(toggles) == 1, [b.text for b in toggles]
     _click(user, toggles[0])
@@ -98,7 +98,7 @@ def test_the_page_hears_the_level_and_a_rebuilt_page_keeps_it():
         await _wait_until(lambda: 'scale(1.5)' in _image_markup(user))
         assert _zoom_labels(user) == ['150%']
         # The image says which report it followed, so the viewer can tell a
-        # rebuild drawn before its latest level (Codex on #471); the number never goes back.
+        # rebuild drawn before its latest level; the number never goes back.
         assert 'data-zoom-seq="7"' in _image_markup(user)
         _tell_the_page(user, {'scale': 1.5, 'seq': 3})
         _tell_the_page(user, {'scale': 1.5, 'seq': 'x'})

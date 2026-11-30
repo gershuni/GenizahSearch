@@ -1,4 +1,4 @@
-"""A library prefix keeps its library, on the real corpus (docs/plans/SHELFMARK_PREFIX_SCOPE_PLAN.md).
+"""A library prefix keeps its library, on the real corpus.
 
 libraries.csv is tracked, so these run in CI; they skip only when the corpus is absent
 (< 100,000 rows). The CUDL collision report goes to a temporary directory and the per-user
@@ -45,7 +45,7 @@ GOLDEN = {
     # Provenance: the Schocken record stores `Sofer, David Ms. 111.12`; both stay (today: both).
     'sofer Ms. 111.12': (['997008707146905171', '990053965890205171'], 'exact'),
     # Nothing in the named library and nothing stores the input: today's answer -- INHERITED
-    # (the HAS record stored `441` is not Halper 441; owner question 2 of the plan).
+    # (the HAS record stored `441` is not Halper 441).
     'Halper 441': (['990001035960205171'], 'exact'),
     # Unchanged and INCOMPLETE: the BL stub that stores `GASTER 1201.17` is not offered (the
     # whole-input key keeps the `Ms.`); logged in docs/OPEN_ISSUES.md.
@@ -59,7 +59,7 @@ GOLDEN = {
     # both BL records, as `GASTER 1201.17` does.
     'GASTER 01201.017': (['990053540570205171', '990053541630205171'], 'direct'),
     # The record stores exactly this padded text; only the whole-input key's zero-insensitive
-    # stored side reaches it (one of 14 such inputs; PR #402, Codex round 2, finding 1 declined).
+    # stored side reaches it (one of 14 such inputs).
     'The Jewish Theological Seminary of America Acc. 04362': (['990000954350205171'], 'direct'),
 }
 
@@ -117,7 +117,7 @@ def test_halper_numbers_reach_their_katz_records(mm, tables):
             reached += 1
             assert got == want, q
         elif before[q]:
-            assert got == {h['sys_id'] for h in before[q]}, q      # R3: today's answer
+            assert got == {h['sys_id'] for h in before[q]}, q      # today's answer
     assert reached >= 480
 
 
@@ -128,7 +128,7 @@ def _strip_ms(v):
 
 
 def _populations(mm, tables):
-    """The plan's populations (section 4): (name, query, source sys_id)."""
+    """The populations: (name, query, source sys_id)."""
     index = mm._get_shelfmark_index()
     bank = mm.csv_bank
     out, stored, seen = [], [], set()
@@ -208,7 +208,7 @@ def _classify(old, new, source, lib):
     return 'narrowed' if new < old else 'changed_source_kept'
 
 
-# Measured for the plan (section 4), same classes as this gate: full runs must reach each
+# Measured counts, same classes as this gate: full runs must reach each
 # count minus 0.5%. The every-20th run takes a fixed slice whose classes are not spread evenly
 # (it holds 65% of a twentieth of P4's narrowed_to_source), so SLICE_FLOORS are that slice's own
 # counts, measured on the same code, under the same rule.
@@ -243,7 +243,7 @@ P5_ACCEPTED = {
 }
 # The gate judges membership with its OWN restatement of the rule's inputs -- which codes a
 # prefix names, which codes a stored head names, zeros stripped -- so a defect in the production
-# helpers cannot hide itself (Codex rounds 2 and 3).
+# helpers cannot hide itself.
 _HEAD = re.compile(r'^(?P<head>.+?)[,\s]+ms\.?\s+(?P<rest>\S.*)$', re.IGNORECASE)
 _ZEROS = re.compile(r'(?<!\d)0+(?=\d)')
 

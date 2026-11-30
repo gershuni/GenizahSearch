@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The Search tab's result filters added with the translations (the owner, 2026-11-29): the
+"""The Search tab's result filters added with the translations: the
 "Matched in" combo -- which kind of text a result matched in -- and the counts the Printed
 filter's toast shows.
 
@@ -109,7 +109,7 @@ def matched_in_counts(window):
 
 
 def refresh_matched_in_counts(window):
-    """Write each "Matched in" choice's count into the combo (the owner, 2026-11-29): how
+    """Write each "Matched in" choice's count into the combo: how
     many of the whole result list it would leave. 'All' carries none, as the website leaves
     its own 'All' bare. Called whenever the results or another result filter change
     (_apply_results_table_filters), so a stale count never survives a new search."""
@@ -126,7 +126,7 @@ def refresh_matched_in_counts(window):
             combo.setItemText(i, f"{tr(label)} ({counts.get(key, 0)})")
 
 
-# -- The Printed filter's counts (the owner, 2026-11-29) ------------------------------------
+# -- The Printed filter's counts ------------------------------------
 
 def printed_filter_counts(window):
     """``{'all': total, 'hide_printed': n, 'only_printed': m}``: how many of the whole

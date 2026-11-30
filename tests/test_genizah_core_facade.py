@@ -1,31 +1,30 @@
-"""SC#3: Permanent genizah_core facade identity contract.
+"""Permanent genizah_core facade identity contract.
 
 genizah_core is a permanent compatibility facade that re-exports symbols from
 the shared/ modules extracted during v8.3.0. This file asserts the identity
 contract (genizah_core.X is shared.Y.X) for all 27 names across 13 shared
-modules. The facade is NEVER removed (contrast: the genizah_app D1 shims ARE
-retired in Phase 127).
+modules. The facade is NEVER removed.
 
 These identity assertions are also present in tests/test_no_back_edges_core.py
-(where they serve as GUARD-01 regression tests). Both files should pass.
-This file provides the NAMED, dedicated home for the SC#3 facade contract —
+(where they serve as regression tests). Both files should pass.
+This file provides the NAMED, dedicated home for the facade contract —
 unambiguous documentation of what the permanent facade guarantees.
 
-Phase map:
-  Phase 122: shared/config.py                              (CORE-02)
-  Phase 123: browse_map_utils, text_normalize, variants,
-             responsa, codicological, joins_manager, lists_manager
-  Phase 124: metadata_manager, indexer
-  Phase 125: lab_settings, lab_engine, search_engine
+Modules covered:
+  shared/config.py
+  browse_map_utils, text_normalize, variants,
+  responsa, codicological, joins_manager, lists_manager
+  metadata_manager, indexer
+  lab_settings, lab_engine, search_engine
 """
 
 
 # ---------------------------------------------------------------------------
-# Phase 122: config (CORE-02)
+# config
 # ---------------------------------------------------------------------------
 
 def test_config_facade_identity():
-    """CONFIG-01: genizah_core.Config is the same class object as shared.config.Config."""
+    """genizah_core.Config is the same class object as shared.config.Config."""
     import shared.config
     import genizah_core
 
@@ -37,11 +36,11 @@ def test_config_facade_identity():
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: browse_map_utils (CORE-06)
+# browse_map_utils
 # ---------------------------------------------------------------------------
 
 def test_browse_map_utils_facade_identity():
-    """CORE-06: browse_map_utils facade — 5 names."""
+    """browse_map_utils facade — 5 names."""
     import shared.browse_map_utils
     import genizah_core
 
@@ -68,11 +67,11 @@ def test_browse_map_utils_facade_identity():
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: text_normalize (CORE-07)
+# text_normalize
 # ---------------------------------------------------------------------------
 
 def test_text_normalize_facade_identity():
-    """CORE-07: text_normalize facade — 4 names."""
+    """text_normalize facade — 4 names."""
     import shared.text_normalize
     import genizah_core
 
@@ -93,11 +92,11 @@ def test_text_normalize_facade_identity():
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: variants (CORE-08)
+# variants
 # ---------------------------------------------------------------------------
 
 def test_variants_facade_identity():
-    """CORE-08: variants facade — 1 name."""
+    """variants facade — 1 name."""
     import shared.variants
     import genizah_core
 
@@ -107,11 +106,11 @@ def test_variants_facade_identity():
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: responsa (CORE-01)
+# responsa
 # ---------------------------------------------------------------------------
 
 def test_responsa_facade_identity():
-    """CORE-01: responsa facade — 5 names."""
+    """responsa facade — 5 names."""
     import shared.responsa
     import genizah_core
 
@@ -138,11 +137,11 @@ def test_responsa_facade_identity():
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: codicological (CORE-03)
+# codicological
 # ---------------------------------------------------------------------------
 
 def test_codicological_facade_identity():
-    """CORE-03: codicological facade — 1 name."""
+    """codicological facade — 1 name."""
     import shared.codicological
     import genizah_core
 
@@ -153,11 +152,11 @@ def test_codicological_facade_identity():
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: joins_manager (CORE-04)
+# joins_manager
 # ---------------------------------------------------------------------------
 
 def test_joins_manager_facade_identity():
-    """CORE-04: joins_manager facade — 1 name."""
+    """joins_manager facade — 1 name."""
     import shared.joins_manager
     import genizah_core
 
@@ -168,11 +167,11 @@ def test_joins_manager_facade_identity():
 
 
 # ---------------------------------------------------------------------------
-# Phase 123: lists_manager (CORE-05)
+# lists_manager
 # ---------------------------------------------------------------------------
 
 def test_lists_manager_facade_identity():
-    """CORE-05: lists_manager facade — 1 name."""
+    """lists_manager facade — 1 name."""
     import shared.lists_manager
     import genizah_core
 
@@ -183,11 +182,11 @@ def test_lists_manager_facade_identity():
 
 
 # ---------------------------------------------------------------------------
-# Phase 124: metadata_manager (CORE-09)
+# metadata_manager
 # ---------------------------------------------------------------------------
 
 def test_metadata_manager_facade_identity():
-    """CORE-09: metadata_manager facade — 4 names."""
+    """metadata_manager facade — 4 names."""
     import shared.metadata_manager
     import genizah_core
 
@@ -210,11 +209,11 @@ def test_metadata_manager_facade_identity():
 
 
 # ---------------------------------------------------------------------------
-# Phase 124: indexer (CORE-10)
+# indexer
 # ---------------------------------------------------------------------------
 
 def test_indexer_facade_identity():
-    """CORE-10: indexer facade — 1 name."""
+    """indexer facade — 1 name."""
     import shared.indexer
     import genizah_core
 
@@ -224,11 +223,11 @@ def test_indexer_facade_identity():
 
 
 # ---------------------------------------------------------------------------
-# Phase 125: lab_settings (CORE-11)
+# lab_settings
 # ---------------------------------------------------------------------------
 
 def test_lab_settings_facade_identity():
-    """CORE-11: lab_settings facade — 1 name."""
+    """lab_settings facade — 1 name."""
     import shared.lab_settings
     import genizah_core
 
@@ -238,11 +237,11 @@ def test_lab_settings_facade_identity():
 
 
 # ---------------------------------------------------------------------------
-# Phase 125: lab_engine (CORE-12)
+# lab_engine
 # ---------------------------------------------------------------------------
 
 def test_lab_engine_facade_identity():
-    """CORE-12: lab_engine facade — 1 name."""
+    """lab_engine facade — 1 name."""
     import shared.lab_engine
     import genizah_core
 
@@ -252,11 +251,11 @@ def test_lab_engine_facade_identity():
 
 
 # ---------------------------------------------------------------------------
-# Phase 125: search_engine (CORE-13)
+# search_engine
 # ---------------------------------------------------------------------------
 
 def test_search_engine_facade_identity():
-    """CORE-13: search_engine facade — 1 name."""
+    """search_engine facade — 1 name."""
     import shared.search_engine
     import genizah_core
 

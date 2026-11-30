@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Phase 102 — Migration 2→3 + corrupt_encoding in _KEPT_STATUSES + fresh-DB stamp.
+"""Migration 2→3 + corrupt_encoding in _KEPT_STATUSES + fresh-DB stamp.
 
 Tests:
-  1. Fresh DB via init_sqlite stamps user_version == _LATEST_VERSION (== 3) [MED-7]
+  1. Fresh DB via init_sqlite stamps user_version == _LATEST_VERSION (== 3)
   2. Migration ladder from user_version=1 advances to user_version=3
-  3. A corrupt_encoding row seeded BEFORE the 1→2 prune survives the prune [MED-8]
+  3. A corrupt_encoding row seeded BEFORE the 1→2 prune survives the prune
      (proves _KEPT_STATUSES protects it DURING the real prune, not a post-prune re-run)
   4. "corrupt_encoding" is a member of _KEPT_STATUSES (direct assertion)
   5. run() is idempotent (second call on already-v3 DB returns 3, no exception)
-  6. No row-status flip in _migrate_2_to_3 (D-10: no UPDATE processed_files)
+  6. No row-status flip in _migrate_2_to_3 (no UPDATE processed_files)
 """
 from __future__ import annotations
 
@@ -31,10 +31,10 @@ def _make_fresh_db(tmp_path):
 
 
 def _make_v1_db_with_data(tmp_path):
-    """Create a DB at user_version=1 (post-0→1 stamp, pre-1→2 Phase 97 columns).
+    """Create a DB at user_version=1 (post-0→1 stamp, pre-1→2 columns).
 
     Mimics the state after the 0→1 no-op migration ran — tables exist but the
-    Phase 97 columns (cached_text, scan_run_id, etc.) have NOT been added yet.
+    Columns (cached_text, scan_run_id, etc.) have NOT been added yet.
     Includes a processed_files row so the fresh-DB guard in init_sqlite does
     NOT fire (this DB has data → it came from a prior version, not a fresh install).
     """
@@ -97,7 +97,7 @@ def _make_v1_db_with_data(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_fresh_db_stamps_v3(tmp_path):
-    """MED-7: init_sqlite stamps fresh empty DB at user_version == _LATEST_VERSION (3).
+    """init_sqlite stamps fresh empty DB at user_version == _LATEST_VERSION (3).
 
     A fresh DB must skip the migration ladder — it is already at the latest version.
     """
@@ -109,7 +109,7 @@ def test_fresh_db_stamps_v3(tmp_path):
         f"Fresh DB should be stamped at _LATEST_VERSION={_LATEST_VERSION}, got {version}"
     )
     assert _LATEST_VERSION == 3, (
-        f"_LATEST_VERSION should be 3 (Phase 102 bump), got {_LATEST_VERSION}"
+        f"_LATEST_VERSION should be 3 (after the bump), got {_LATEST_VERSION}"
     )
     conn.close()
 
@@ -132,7 +132,7 @@ def test_migration_ladder_from_v1_reaches_v3(tmp_path):
 
 
 def test_corrupt_encoding_row_survives_prune_seeded_before_1to2(tmp_path):
-    """MED-8: corrupt_encoding row seeded at user_version=1 survives the 1→2 D-NEW-4 prune.
+    """corrupt_encoding row seeded at user_version=1 survives the 1→2 prune.
 
     CRITICAL: the row is seeded BEFORE running migrations.run(conn). This proves
     _KEPT_STATUSES protects the row DURING the actual 1→2 prune step, not as a
@@ -143,7 +143,7 @@ def test_corrupt_encoding_row_survives_prune_seeded_before_1to2(tmp_path):
 
     conn, _ = _make_v1_db_with_data(tmp_path)
     # Seed a corrupt_encoding row with an unsupported extension (.xyz)
-    # BEFORE migrations run. The 1→2 D-NEW-4 prune targets unsupported-extension
+    # BEFORE migrations run. The 1→2 prune targets unsupported-extension
     # rows with NULL/unset status — corrupt_encoding must be in _KEPT_STATUSES.
     conn.execute(
         "INSERT INTO processed_files (filepath, mtime, size, sys_id, status) VALUES (?,?,?,?,?)",
@@ -200,9 +200,9 @@ def test_run_is_idempotent(tmp_path):
 
 
 def test_migrate_2_to_3_has_no_row_flip(tmp_path):
-    """D-10 guard: _migrate_2_to_3 source code contains no UPDATE processed_files statement.
+    """Guard: _migrate_2_to_3 source code contains no UPDATE processed_files statement.
 
-    This prevents a regression to the Phase 101 D-04 mass-reindex-on-startup bug
+    This prevents a regression to the mass-reindex-on-startup bug
     where a migration flipped 12K rows to pending on the UI thread.
     """
     import shared.local_indexer_migrations as _mig_mod
@@ -214,20 +214,20 @@ def test_migrate_2_to_3_has_no_row_flip(tmp_path):
     # Must NOT contain any status flip/update statement
     assert "UPDATE processed_files" not in src.upper(), (
         "_migrate_2_to_3 must NOT contain 'UPDATE processed_files' — "
-        "no auto-flip/mass-reindex (D-10). Found in source:\n" + src
+        "no auto-flip/mass-reindex. Found in source:\n" + src
     )
     assert "SET status" not in src.upper(), (
         "_migrate_2_to_3 must NOT contain 'SET status' — "
-        "no auto-flip/mass-reindex (D-10). Found in source:\n" + src
+        "no auto-flip/mass-reindex. Found in source:\n" + src
     )
 
 
 def test_latest_version_is_3():
-    """_LATEST_VERSION must equal 3 after the Phase 102 bump."""
+    """_LATEST_VERSION must equal 3 after the bump."""
     from shared.local_indexer_migrations import _LATEST_VERSION
 
     assert _LATEST_VERSION == 3, (
-        f"_LATEST_VERSION must be 3 (Phase 102 bump), got {_LATEST_VERSION}"
+        f"_LATEST_VERSION must be 3 (after the bump), got {_LATEST_VERSION}"
     )
 
 

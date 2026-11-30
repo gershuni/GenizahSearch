@@ -49,7 +49,7 @@ class _Thread:
 
 
 # ---------------------------------------------------------------------------
-# The staleness notice after every scan (owner, 2026-10-16).
+# The staleness notice after every scan.
 # ---------------------------------------------------------------------------
 
 class _FreshWin:
@@ -502,7 +502,7 @@ def test_an_answer_after_close_or_during_a_build_does_nothing():
         assert w.started == []
 
 
-# The build's size estimate on the owner's real library (2026-10-17): the
+# The build's size estimate on a real library: the
 # dialog showed it as "about 0 GB".
 _REAL_SMALL_BUILD = 282_694_858
 
@@ -576,10 +576,10 @@ def _build_texts():
 
 
 def test_the_build_texts_say_the_index_does_not_update_by_itself():
-    """Hand test 2026-10-17: "Your My Library index is only read, never
+    """"Your My Library index is only read, never
     changed" (meaning the build does not modify the library) read as "this
     index never updates". It does not update by itself; a notice after each
-    change says to rebuild (owner ruling 2026-10-16)."""
+    change says to rebuild."""
     texts = _build_texts()
     assert not [s for s in texts if 'never changed' in s]
     assert len([s for s in texts if 'does not update by itself' in s]) == 4
@@ -595,7 +595,7 @@ def test_every_build_text_is_translated():
 
 
 # ---------------------------------------------------------------------------
-# My Library results as witnesses (owner, 2026-10-16).
+# My Library results as witnesses.
 # ---------------------------------------------------------------------------
 
 G_SYS = '990051620920205171'

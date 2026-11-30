@@ -30,7 +30,7 @@ from shared.thread_local_db import ThreadLocalConnection
 logger = logging.getLogger(__name__)
 
 
-# ── Folio Label Parsing (Phase 31: IMG-04) ───────────────────────
+# ── Folio Label Parsing ───────────────────────
 
 # Pattern: L{leaf}(optionally _{second_leaf} for bifolio/paired-leaf)F{folio}B{bifolio}S{side}
 # Paired-leaf form (e.g. 'L1_12F0B0S1') indicates a bifolio of two conjoint
@@ -284,7 +284,7 @@ class NliCrossrefService:
             logger.error(f"NliCrossrefService.get_version error: {e}")
             return None
 
-    # ── Image Lookup (Phase 30: IMG-01) ─────────────────────────────
+    # ── Image Lookup ─────────────────────────────
 
     def get_images(self, sys_id: str, *, strict: bool = False) -> list[dict]:
         """
@@ -373,7 +373,7 @@ class NliCrossrefService:
             logger.error(f"NliCrossrefService.get_images_batch error: {e}")
             return {}
 
-    # ── Folio Image Lookup (Phase 31: IMG-04) ──────────────────────
+    # ── Folio Image Lookup ──────────────────────
 
     def get_folio_images(self, sys_id: str, *, strict: bool = False) -> list[dict]:
         """
@@ -422,7 +422,7 @@ class NliCrossrefService:
         images.sort(key=_sort_key)
         return images
 
-    # ── Cambridge IIIF (Phase 30: IMG-02) ───────────────────────────
+    # ── Cambridge IIIF ───────────────────────────
 
     def get_cambridge_manifest(self, normalized_shelfmark: str) -> Optional[str]:
         """
@@ -537,7 +537,7 @@ class NliCrossrefService:
         res = self.match_cambridge_name(shelfmark)
         return res['manifest_url'] if res['status'] == 'match' else None
 
-    # ── Metadata (Phase 32: META-01, META-02) ───────────────────────
+    # ── Metadata ───────────────────────
 
     def get_physical_metadata(self, sys_id: str) -> Optional[dict]:
         """
@@ -678,7 +678,7 @@ class NliCrossrefService:
             logger.error(f"NliCrossrefService.get_library_viewer_url error for {sys_id}: {e}")
             return None
 
-    # ── Manchester LUNA (Phase 34: IMG-05) ──────────────────────────
+    # ── Manchester LUNA ──────────────────────────
 
     def get_manchester_luna_id(self, image_source_name: str, *, strict: bool = False) -> Optional[str]:
         """
@@ -758,7 +758,7 @@ class NliCrossrefService:
             canvases.append({'label': label, 'url': url, 'folio_num': folio_num})
         return canvases
 
-    # ── JTS/Princeton DPUL (Phase 34: IMG-05) ────────────────────────
+    # ── JTS/Princeton DPUL ────────────────────────
 
     def get_jts_manifest_url(self, shelfmark: str) -> Optional[str]:
         """
@@ -877,7 +877,7 @@ class NliCrossrefService:
             logger.debug(f"NliCrossrefService.get_jts_dpul_url error: {e}")
             return None
 
-    # ── Metadata Enrichment (Phase 33: META-03) ─────────────────────
+    # ── Metadata Enrichment ─────────────────────
 
     def get_catalog_entry(self, sys_id: str) -> Optional[str]:
         """
@@ -963,7 +963,7 @@ class NliCrossrefService:
             'physical_metadata': self.get_physical_metadata(sys_id),
         }
 
-    # ── Relationships (Phase 33: REL-01, REL-02) ────────────────────
+    # ── Relationships ────────────────────
 
     def get_part_of(self, sys_id: str) -> list[str]:
         """
@@ -1044,7 +1044,7 @@ class NliCrossrefService:
             logger.error(f"NliCrossrefService.get_bifolio_partners error for {sys_id}: {e}")
             return []
 
-    # ── Image Availability Indicator (Phase 31: IMG-03) ─────────────
+    # ── Image Availability Indicator ─────────────
 
     def get_image_sources(
         self,
@@ -1391,7 +1391,7 @@ def classify_cambridge_alignment(
     helper itself does not inspect the library code; it only examines
     the canvas ordering.
 
-    Per Codex 2026-04-21 review caveats:
+    Caveats:
     - Unparseable CUDL canvases at position i (``folio_num is None``
       or ``folio_side is None``) are skipped rather than forced into a
       mismatch. Binding/cover canvases in an otherwise aligned list

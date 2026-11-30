@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Words and query keys for the catalogue text search (docs/plans/CATALOGUE_TEXT_SEARCH_PLAN.md).
+"""Words and query keys for the catalogue text search.
 
 One function decides what a word is, and it runs on both sides: on the catalogue text when
 ``scripts/build_catalog_text_sidecar.py`` builds ``catalog_data/catalog_text.db``, and on the
@@ -7,7 +7,7 @@ reader's query when ``shared/catalog_text_service.py`` searches it. ``NORMALIZER
 written into the sidecar's ``meta``. A service whose version differs refuses the file, because
 every lookup would then miss without saying so.
 
-A word's key (plan §4.2):
+A word's key:
 
 - NFKD, then every combining mark removed: Hebrew nikud and cantillation, and Latin accents
   (Fusṭāṭ -> fustat).
@@ -22,7 +22,7 @@ A word's key (plan §4.2):
 The keys contain only letters and digits, so they can always be quoted safely inside an FTS5
 query: no reader input reaches the FTS5 query syntax (``fts_match``).
 
-Query rules (plan §4.2, owner D3, 2026-11-05):
+Query rules:
 
 - Every word must occur in the same catalogue record.
 - A Hebrew word of two letters or more also matches itself after the common prefixes
@@ -48,7 +48,7 @@ NORMALIZER_VERSION = 1
 QUOTE_MARKS = frozenset("'\"׳״‘’")
 FINAL_FOLD = str.maketrans({"ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ"})
 
-#: Prefixes tried before a bare Hebrew query word (D3). Singles, then the common pairs.
+#: Prefixes tried before a bare Hebrew query word. Singles, then the common pairs.
 HEBREW_PREFIXES = (
     "ה", "ו", "ב", "ל", "מ", "ש", "כ",
     "וה", "וב", "ול", "ומ", "וש", "וכ", "שה", "שב", "של", "מה", "בה", "לה", "כש",
@@ -80,7 +80,7 @@ _DROP_ES = ("sses", "shes", "ches", "xes")
 
 
 def english_singular(word_key: str) -> str:
-    """A Latin-letter key of four letters or more, made singular (plan §4.2, measured 2026-11-05:
+    """A Latin-letter key of four letters or more, made singular (measured:
     the plural alone adds 31-64% more manuscripts for letter, contract, prayer, poem, merchant).
 
     Our own small rule, not SQLite's Porter stemmer, so the snippet highlighter runs the very same
@@ -157,7 +157,7 @@ def is_hebrew_text(text: str) -> bool:
 
 
 def hebrew_forms(word_key: str) -> tuple[str, ...]:
-    """The key itself, then the key after every prefix in ``HEBREW_PREFIXES`` (D3).
+    """The key itself, then the key after every prefix in ``HEBREW_PREFIXES``.
 
     Only for an all-Hebrew key of two letters or more; any other key is its own only form."""
     if len(word_key) < 2 or not _HEBREW_WORD_RE.match(word_key):
@@ -170,7 +170,7 @@ class Term:
     """One condition of a query: a single word (``phrase`` False, one key) or a quoted phrase
     (``phrase`` True, its keys in order, matched next to each other without prefixes).
 
-    ``near`` is the word's near spellings that the sidecar holds (plan §4.7), filled in by the
+    ``near`` is the word's near spellings that the sidecar holds, filled in by the
     service when the reader asks for them; never for a phrase."""
     keys: tuple[str, ...]
     phrase: bool

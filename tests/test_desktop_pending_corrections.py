@@ -2,13 +2,13 @@
 """
 Verification tests for desktop pending corrections display.
 
-Phase 24 / CORR-06: Confirms the existing desktop app implementation in
+Confirms the existing desktop app implementation in
 genizah_app.py correctly handles pending corrections in both Browse tab
 and Reading Desk version selectors.
 
 These tests read genizah_app.py source code to verify patterns, and use
 dataclass introspection for the Correction model. This follows the same
-approach as tests/test_version_selector_pending.py (Phase 23).
+approach as tests/test_version_selector_pending.py.
 
 Success criteria verified:
   1. Pending corrections appear in version selector (tests 1, 6)

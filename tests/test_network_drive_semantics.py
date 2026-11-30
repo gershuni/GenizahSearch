@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 D-NEW-2: Network drive semantics — errno-discriminated retry + skip set.
+"""Network drive semantics — errno-discriminated retry + skip set.
 
 Tests verify:
 - ENOENT (folder vanished): non-retryable 'unreachable'
 - ETIMEDOUT (transient): 3-retry × 2s backoff then 'timeout'
 - EACCES (permission denied): non-retryable 'unreachable' (no retry)
 - scan_all skip-set membership: folders with status 'unreachable' OR 'timeout' are
-  skipped the same way 'unavailable' is skipped (LD-9 propagation).
+  skipped the same way 'unavailable' is skipped.
 """
 import errno
 import os
@@ -18,7 +18,7 @@ from shared.local_indexer import LocalIndexer, _check_folder_reachable
 
 
 # ---------------------------------------------------------------------------
-# _check_folder_reachable unit tests (D-NEW-2)
+# _check_folder_reachable unit tests
 # ---------------------------------------------------------------------------
 
 def test_enoent():
@@ -66,7 +66,7 @@ def test_eaccess_no_retry():
 
 
 def test_skip_set_membership_in_scan_all(tmp_path):
-    """LD-9: folders with status 'unreachable' or 'timeout' are skipped in scan_all,
+    """Folders with status 'unreachable' or 'timeout' are skipped in scan_all,
     the same way 'unavailable' folders are skipped.
     """
     index_dir = str(tmp_path / "idx")
@@ -115,8 +115,8 @@ def test_skip_set_membership_in_scan_all(tmp_path):
         indexer2.close()
 
     # The folder with status='unreachable' should NOT have been walked
-    # (LD-9 skip-set membership check)
+    # (skip-set membership check)
     assert not any(folder in str(p) for p in walk_calls), (
-        f"Phase 97 D-NEW-2 LD-9: folder with status='unreachable' should be skipped "
+        f"folder with status='unreachable' should be skipped "
         f"in scan_all, but os.walk was called on it. walk_calls={walk_calls}"
     )

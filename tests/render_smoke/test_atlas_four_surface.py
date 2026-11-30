@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Four-surface availability integration test for the Connections Atlas (Phase 133, ATLAS-01).
+"""Four-surface availability integration test for the Connections Atlas.
 
-Plan 133-06, Task 2. Closes Codex MEDIUM-6 (T-133-20): the FOUR availability
+The FOUR availability
 surfaces the atlas exposes must ALL gate on the single
 ``web.atlas_assets.atlas_preview_available()`` predicate (flag ON *and* the
 baked asset loaded), so a flag-ON/asset-missing window never advertises a
@@ -19,13 +19,12 @@ Each surface is parametrized across THREE availability states:
 
   * ``off``           -- ``ATLAS_PREVIEW_ENABLED`` False (asset irrelevant).
   * ``asset_missing`` -- flag ON but the asset never loaded (``ready=False``);
-                         this is the MEDIUM-6 case the plan calls out by name.
+                         this is the flag-on/asset-missing window.
   * ``ready``         -- flag ON AND the asset loaded.
 
 Every assertion is BEHAVIORAL (renders / 200 / present vs clean-hidden / 404 /
 absent) -- the nav and teaser are proven by driving the live render tree, NOT
-by a source-string reference (the gap Codex MEDIUM-6 flagged in the 133-03
-tests). The states are driven through the REAL predicate by monkeypatching the
+by a source-string reference. The states are driven through the REAL predicate by monkeypatching the
 underlying ``web.atlas_assets`` module state (``ATLAS_PREVIEW_ENABLED`` +
 ``_state``), not a ``return_value`` mock of the predicate -- so the test proves
 all four surfaces read the SAME predicate.
@@ -72,7 +71,7 @@ _STATES = ["off", "asset_missing", "ready"]
 
 
 # ---------------------------------------------------------------------------
-# State driver: the REAL predicate via the underlying module state (MEDIUM-6)
+# State driver: the REAL predicate via the underlying module state
 # ---------------------------------------------------------------------------
 
 def _ready_state():
@@ -197,7 +196,7 @@ def _nav_badge_present(user) -> bool:
     """True iff the ATLAS nav item is rendered, badge and all.
 
     This used to be "any label carrying `nav-item-badge`", on the stated premise
-    that the atlas was the only badged nav item. Phase 136 added a second one --
+    that the atlas was the only badged nav item. A second one was added --
     the badged "Computed Identifications" entry -- so the premise became false
     and this helper began answering a different question than its name asks: with
     discovery available, the two unavailable states reported the atlas nav item
@@ -205,7 +204,7 @@ def _nav_badge_present(user) -> bool:
 
     It kept passing on a dev box for a reason worth recording, because it is the
     kind of thing that hides a stale test indefinitely: the artifact staged in
-    `discovery_data/live` predated the 2026-08-12 `rendered_relation` column, so
+    `discovery_data/live` predated the `rendered_relation` column, so
     the loader refused it, `discovery_available()` was False, and the second
     badged item never rendered. Staging the artifact production actually serves
     turned it red. The test was wrong the whole time; only the stale local data
@@ -292,7 +291,7 @@ def test_page_surface(state, monkeypatch):
 @pytest.mark.parametrize("state", _STATES)
 def test_data_surface(state, monkeypatch):
     """The manifest + content-hashed asset routes serve 200 only when ready;
-    they 404 while the flag is OFF or the asset is not loaded (HIGH-1)."""
+    they 404 while the flag is OFF or the asset is not loaded."""
     bin_name = _apply_state(monkeypatch, state)
 
     async def driver(user, client):
@@ -313,7 +312,7 @@ def test_data_surface(state, monkeypatch):
             bad_resp = await client.get("/atlas-data/atlas-v1-deadbeefdead.bin")
             assert bad_resp.status_code == 404, (
                 f"DATA/ready FAIL: a non-whitelisted asset name returned "
-                f"{bad_resp.status_code}, expected 404 (T-133-04)."
+                f"{bad_resp.status_code}, expected 404."
             )
         else:
             assert manifest_resp.status_code == 404, (
@@ -367,7 +366,7 @@ def test_nav_surface(state, monkeypatch):
 @pytest.mark.parametrize("state", _STATES)
 def test_teaser_surface(state, monkeypatch):
     """The homepage teaser card is present (and links to /atlas) only when
-    ready; absent while unavailable (the fourth MEDIUM-6 surface)."""
+    ready; absent while unavailable (the fourth surface)."""
     _apply_state(monkeypatch, state)
 
     async def driver(user, client):

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Spelling variant generation for Hebrew search terms.
 
-Phase 123: Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
+Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
 genizah_core.py retains a permanent same-object re-export shim so all
 existing ``from genizah_core import VariantManager`` callers continue working.
 """
@@ -20,7 +20,7 @@ except ImportError:
 
 
 # x1-x3 (single-letter changes per word) is kept per variant level. Defaults: x1 for
-# Basic, x2 for Extended and Maximum (owner ruling 2026-09-28) -- what the website
+# Basic, x2 for Extended and Maximum -- what the website
 # has always given; the desktop's Extended and Maximum gave x1 (their tier was Basic).
 DEFAULT_MAX_CHANGES_BY_PRESET = {'basic': 1, 'extended': 2, 'maximum': 2}
 
@@ -38,8 +38,8 @@ def variant_preset_of(pairs_count) -> str:
 def max_changes_by_preset(stored=None, legacy=None) -> dict:
     """A checked per-level x1-x3 table. *stored*: a saved table (any missing or
     unreadable level gets its default). *legacy*: the single value saved before the
-    table existed -- it seeds Extended and Maximum only; Basic starts at x1 (owner
-    ruling: the old global x2 is not carried into Basic)."""
+    table existed -- it seeds Extended and Maximum only; Basic starts at x1 (the
+    old global x2 is not carried into Basic)."""
     table = dict(DEFAULT_MAX_CHANGES_BY_PRESET)
     if stored is None and legacy is not None:
         stored = {'extended': legacy, 'maximum': legacy}
@@ -273,7 +273,7 @@ class VariantManager:
 
     def _max_changes_setting(self, base_max: int) -> int:
         """The per-word limit of single-letter changes: the x1-x3 setting, in every
-        tier (owner ruling 2026-09-28, option A). Without settings, the tier's own."""
+        tier. Without settings, the tier's own."""
         if not self._settings:
             return min(base_max, 2)
         try:

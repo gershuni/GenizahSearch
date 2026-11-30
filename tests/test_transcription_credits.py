@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """Who the printed sheet credits, per transcription source.
 
-The /browse print sheet shipped on 2026-09-04 crediting MiDRASH for every page.
+The /browse print sheet once credited MiDRASH for every page.
 That is wrong the moment the reader is looking at an FGP edition, a PGP edition,
 a translation, or their own correction: it credits a machine for a scholar's
 work, and it fails the CC-BY-4.0 attribution the /help page states.
 
-The owner's rule: MiDRASH only for the automatic transcription; otherwise the
+The rule: MiDRASH only for the automatic transcription; otherwise the
 actual creator; always the site; bilingual throughout.
 
 The load-bearing test here is
@@ -49,7 +49,7 @@ SAMPLES = {
 
 
 # ---------------------------------------------------------------------------
-# The owner's rule
+# The rule
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize('lang', LANGS)
@@ -107,7 +107,7 @@ def test_a_community_correction_credits_both_the_corrector_and_midrash(source, l
     a derivative of a CC-BY-4.0 work and the attribution survives modification.
     Dropping MiDRASH here would credit a proof-reader for a machine's reading.
 
-    If the owner rules otherwise, this test is the thing to change, and changing
+    If the rule changes, this test is the thing to change, and changing
     it is then a decision rather than an accident.
     """
     credit = resolve_transcription_credit(SAMPLES[source], lang=lang)

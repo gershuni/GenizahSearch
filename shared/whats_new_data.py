@@ -2,8 +2,8 @@
 """The entries of the version history (``shared/whats_new_history.py`` reads and checks them).
 
 Newest first. Public, reader-facing text in English and Hebrew: what a reader can
-now do or what got better, no internals, no loss figures (owner's release-text
-rules). Each release adds its entry here with its release texts.
+now do or what got better, no internals, no loss figures.
+Each release adds its entry here with its release texts.
 """
 
 HISTORY = [

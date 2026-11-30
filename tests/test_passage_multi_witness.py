@@ -532,7 +532,7 @@ def test_the_cap_keeps_the_fusion_ranked_group_not_the_wordiest(cap_corpus):
 
 
 # ---------------------------------------------------------------------------
-# 7. The website's time limit (review round 2, 2026-10-07).
+# 7. The website's time limit.
 # ---------------------------------------------------------------------------
 # The web worker hands its time-limit check to the searcher as `checkpoint`
 # (shared/research_worker.py). An InterruptedError from it stops the search,

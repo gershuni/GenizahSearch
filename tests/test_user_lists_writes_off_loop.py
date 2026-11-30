@@ -264,7 +264,7 @@ def test_cached_data_forwards_the_client_only_when_given(harness, monkeypatch):
 
 
 def test_cached_data_in_a_worker_never_rereads_the_user_id(harness, monkeypatch):
-    """Signed in but no id yet (token rotation, REVIEWS.md R2): the loop passes
+    """Signed in but no id yet (token rotation): the loop passes
     user_id=None. The worker must answer the skeleton, never fall back to
     `self.user_id`, which reads the visitor's storage and is blind off the loop."""
     reads = []

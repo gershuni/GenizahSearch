@@ -22,9 +22,9 @@ from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 class ExcludeDialog(QDialog):
     """Collect system IDs or shelfmarks that should be excluded from searches.
 
-    "From the shelf" (shelf tree picker PR 4, desktop): whole volumes or single shelfmarks chosen in
+    "From the shelf" (desktop): whole volumes or single shelfmarks chosen in
     the picker's multiple-choice mode (``purpose``: ``search_exclude`` / ``composition_exclude``,
-    kept in ``shelf_store`` until applied, D12). They are sources of their own (``source_type``
+    kept in ``shelf_store`` until applied). They are sources of their own (``source_type``
     'shelf'), listed above the tabs, never written into the text editor: the editor's Apply reads the
     shelfmark column again through the shelf map, which could add another record sharing a
     shelfmark. The picker's ids are applied as they are. Apply returns them with the active tab's
@@ -61,7 +61,7 @@ class ExcludeDialog(QDialog):
         self._resolved_unresolved: list = []
         self._loaded_filename: str = ''
 
-        # From the shelf (picker PR 4): the button while the tree is served, and the shelf's sources
+        # From the shelf: the button while the tree is served, and the shelf's sources
         # (shown, and removable, even when it is not)
         self._shelf_box = QWidget()
         shelf_layout = QVBoxLayout(self._shelf_box)
@@ -83,7 +83,7 @@ class ExcludeDialog(QDialog):
         layout.addWidget(self._shelf_box)
         self._draw_shelf_sources()
 
-        # Tabbed interface (Phase 56)
+        # Tabbed interface
         from PyQt6.QtWidgets import QTabWidget, QTableWidget, QHeaderView, QListWidget, QListWidgetItem, QAbstractItemView
         self._tab_widget = QTabWidget()
         layout.addWidget(self._tab_widget)
@@ -155,7 +155,7 @@ class ExcludeDialog(QDialog):
         self.sys_text_area.textChanged.connect(self._forget_resolution)
         self.shelf_text_area.textChanged.connect(self._forget_resolution)
 
-        # Resolution report table (D-04)
+        # Resolution report table
         self._report_label = QLabel("")
         tab1_layout.addWidget(self._report_label)
         self._report_table = QTableWidget(0, 4)
@@ -261,7 +261,7 @@ class ExcludeDialog(QDialog):
             report_table.setVisible(False)
             self._report_label.setText("")
 
-    # -- from the shelf (picker PR 4) -------------------------------------------------------
+    # -- from the shelf -------------------------------------------------------
 
     def shelf_sources(self) -> list:
         """The shelf's sources as Apply will return them: those applied before, then the one staged."""
@@ -312,7 +312,7 @@ class ExcludeDialog(QDialog):
             self, self._shelf_service, purpose=self._purpose, on_confirm=self._take_from_shelf,
             store=self._shelf_store, title=tr("Exclude manuscripts from the shelf"),
             confirm_label=tr("Exclude them"), lists_mgr=self._lists_mgr, on_list_saved=after_list_saved,
-            on_staged=self._note_chosen_again, node_boxes=True)   # a whole collection excluded (DX23)
+            on_staged=self._note_chosen_again, node_boxes=True)   # a whole collection excluded
 
     def _note_chosen_again(self, ids):
         self._chosen_again = frozenset(ids)
@@ -782,7 +782,7 @@ class ExcludeDialog(QDialog):
         return "\n".join(entries)
 
 
-# ── Puzzle Canvas Building Blocks (Phase 48) ────────────────────────────
+# ── Puzzle Canvas Building Blocks ────────────────────────────
 
 
 
@@ -1077,11 +1077,11 @@ _COUNT_STYLE_OK = "font-size: 12px; font-weight: bold; color: #2980b9; padding: 
 _COUNT_STYLE_ERROR = "font-size: 12px; font-weight: bold; color: #e74c3c; padding: 4px;"
 
 
-# ── Manuscript features: the catalogue criteria (docs/plans/CATALOGUE_CRITERIA_PLAN.md) ──
+# ── Manuscript features: the catalogue criteria ──
 
 # Saved "Search only in..." keys from before the catalogue criteria.
 _OLD_DATE_KEYS = ('date_from', 'date_to', 'include_undated')
-_UNSHIPPED_KEYS = ('script_styles', 'script_places')  # PR 2.1's: never released
+_UNSHIPPED_KEYS = ('script_styles', 'script_places')  # never released
 
 
 def criteria_unavailable_keys(service=None) -> frozenset:
@@ -1112,11 +1112,11 @@ def drop_unavailable_criteria(criteria, service=None):
 
 
 def migrate_saved_filters(filters):
-    """Saved pre-search filters in today's form (plan §6.4).
+    """Saved pre-search filters in today's form.
 
-    A date range and "include undated" become Period of copy (D18), when
+    A date range and "include undated" become Period of copy, when
     the state is older than the criteria (no 'criteria' key). The old
-    measurement bounds are not restored (R2, owner: the option with the least work); a
+    measurement bounds are not restored (the least work); a
     search saved with them must not show its stored rows, which were found
     with a filter that is no longer shown -- hence the second value. The
     criteria are cleaned (a malformed one is dropped). Returns (a deep copy:
@@ -1191,10 +1191,10 @@ _NOTE_STYLE = "font-size: 11px; color: #7f8c8d;"
 
 
 class CriteriaDialog(QDialog):
-    """Manuscript features ("מאפייני כתב היד", D9): the catalogue criteria of
+    """Manuscript features ("מאפייני כתב היד", its Hebrew name): the catalogue criteria of
     shared/catalog_criteria.py, laid out as the web panel -- the sections in a
-    list, each section's controls beside it, the live total below (plan §6.3,
-    D1/D2). Lists show their values by count, then Unknown, Cannot be
+    list, each section's controls beside it, the live total below.
+    Lists show their values by count, then Unknown, Cannot be
     determined, Not recorded; a long list has a filter box.
 
     Opened from the Catalog tab and "Search only in..." over the corpus
@@ -1732,7 +1732,7 @@ class PreSearchFilterDialog(QDialog):
         self.setWindowTitle(tr("Search only in..."))
         self.setMinimumSize(780, 640)
         # Saved filters in today's form: dates read into Period of copy, the
-        # old measurement bounds gone (plan §6.4); and no criterion the open
+        # old measurement bounds gone; and no criterion the open
         # catalogue file is known unable to answer (#17), with a notice below.
         self._current_filters, _ = migrate_saved_filters(current_filters)
         self._criteria, self.dropped_saved_filters = drop_unavailable_criteria(
@@ -1966,7 +1966,7 @@ class PreSearchFilterDialog(QDialog):
         self._on_filter_changed()
 
     def _corpus(self):
-        """The corpus list for D17 and the criteria (MetadataManager.corpus_sys_ids
+        """The corpus list for the exclude-only filters and the criteria (MetadataManager.corpus_sys_ids
         of the main window; None in tests without one)."""
         try:
             owner = self.parent()
@@ -2360,7 +2360,7 @@ class PreSearchFilterDialog(QDialog):
         self.count_label.setText(tr("Counting..."))
         if hasattr(self, 'ok_btn'):
             self.ok_btn.setEnabled(False)
-        # D17: Exclude-only filters keep the manuscripts with no catalogue
+        # Exclude-only filters keep the manuscripts with no catalogue
         # record, so the count needs the corpus list (read only if it applies).
         try:
             owner = self.parent()
@@ -2441,7 +2441,7 @@ class PreSearchFilterDialog(QDialog):
         return self._result_set
 
 
-# ── Library Filter (GAP-G / 129-07) ────────────────────────────────────────
+# ── Library Filter ────────────────────────────────────────
 
 def library_apply_selection(checked: list, all_codes: list) -> list:
     """Map the dialog's checked codes to the _catalog_library_filter sentinel value.
@@ -2462,19 +2462,19 @@ def library_apply_selection(checked: list, all_codes: list) -> list:
 class LibraryFilterDialog(QDialog):
     """Flat checkable library filter dialog mirroring DomainFilterDialog.
 
-    Dual-mode (DMF-07 — Phase 131 Plan 03):
+    Dual-mode:
       * mode='show_only': Show only selected libraries (allowlist). All checked by
         default when ``selected_codes`` is empty (= show all).
       * mode='hide': Hide selected libraries (denylist). Empty hide-set = show all.
-        OK is enabled even with zero checked (D-05/D-08).
-      * D-04: toggling mode resets the checked set (prevents silent inversion of intent).
+        OK is enabled even with zero checked.
+      * Toggling mode resets the checked set (prevents silent inversion of intent).
       * ``get_mode()`` returns the active mode string.
-      * Universe is ``library_codes_with_manuscripts()`` minus ``'LOCAL'`` (DMF-13).
+      * Universe is ``library_codes_with_manuscripts()`` minus ``'LOCAL'``.
       * ``get_checked_codes()`` returns the list of currently-checked codes
         in stable (list order) sequence.
       * ``facets`` is an optional ``{library_code: count}`` dict (dynamic full-set counts
         honoring the catalog's other active filters); rows render ``Name (count)`` when a
-        count is present, name-only otherwise (DMF-07/DMF-12 desktop facet counts).
+        count is present, name-only otherwise (desktop facet counts).
       * Type-to-find search box (placeholder ``tr('Search libraries...')``) hides every row
         whose display label does not contain the query (case-insensitive substring); checkbox
         state is preserved across hide/show; hidden rows still count as checked in
@@ -2495,13 +2495,13 @@ class LibraryFilterDialog(QDialog):
         self._facets = facets if isinstance(facets, dict) else {}
         self._all_codes = [c for c in library_codes_with_manuscripts() if c != 'LOCAL']
         self._get_library_display = get_library_display  # keep a reference for _repopulate
-        # GAP-131-09: always append the code in parens (both EN and HE UI) so users can
+        # Always append the code in parens (both EN and HE UI) so users can
         # type 'CUL' / 'JTS' in the type-to-find box regardless of the active language.
         self._with_code = True
 
         layout = QVBoxLayout(self)
 
-        # Mode toggle — Show only selected / Hide selected (D-03)
+        # Mode toggle — Show only selected / Hide selected
         from PyQt6.QtWidgets import QRadioButton, QButtonGroup
         mode_layout = QHBoxLayout()
         self._mode_group = QButtonGroup(self)
@@ -2554,7 +2554,7 @@ class LibraryFilterDialog(QDialog):
         self.list_widget.setSpacing(2)
         layout.addWidget(self.list_widget)
 
-        # Populate list — initial checked state is mode-aware (DMF-07)
+        # Populate list — initial checked state is mode-aware
         active_set = set(selected_codes) if selected_codes else set()
         # Show-only: empty selected_codes = show all (all-checked); Hide: start unchecked
         if mode == 'show_only':
@@ -2607,7 +2607,7 @@ class LibraryFilterDialog(QDialog):
         """
         get_library_display = self._get_library_display
         for code in codes:
-            # GAP-131-08: pass with_code in Hebrew UI so the code appears in the label
+            # Pass with_code in Hebrew UI so the code appears in the label
             # and becomes searchable via _apply_search_filter (which matches item.text()).
             # Sort sites (in __init__ and _repopulate) do NOT pass with_code so order
             # is keyed on the bare name and remains unchanged.
@@ -2690,7 +2690,7 @@ class LibraryFilterDialog(QDialog):
         return 'show_only' if self._rb_show_only.isChecked() else 'hide'
 
     def _on_mode_changed(self, *args):
-        """D-04: mode flip resets the checked set (prevents silent inversion of intent).
+        """Mode flip resets the checked set (prevents silent inversion of intent).
 
         NOTE: QButtonGroup.buttonToggled emits (button, checked) — slot MUST accept *args
         (mirror the live analog _on_filter_changed(self, *args) at dialogs_filter.py:1368).
@@ -2712,9 +2712,9 @@ class LibraryFilterDialog(QDialog):
         self._update_ok_button()
 
     def _update_ok_button(self):
-        """Mode-aware OK guard (DMF-07).
+        """Mode-aware OK guard.
 
-        Hide mode: enable OK unconditionally (empty hide-set = show all, D-05/D-08).
+        Hide mode: enable OK unconditionally (empty hide-set = show all).
         Show-only mode: enable OK only when at least one library is checked.
         """
         mode = self.get_mode()
@@ -2723,7 +2723,7 @@ class LibraryFilterDialog(QDialog):
             if self.list_widget.item(i).checkState() == Qt.CheckState.Checked
         )
         if mode == 'hide':
-            self.ok_button.setEnabled(True)       # empty hide-set = show all (D-05/D-08)
+            self.ok_button.setEnabled(True)       # empty hide-set = show all
             self._hint_label.setVisible(False)
         else:  # show_only
             self.ok_button.setEnabled(checked_count > 0)
@@ -2760,7 +2760,7 @@ class LibraryFilterDialog(QDialog):
     def _on_accept(self):
         """Mode-aware guard: reject only when Show-only mode has zero checked.
 
-        Hide mode: empty checked is valid (= hide nothing = show all, D-05/D-08).
+        Hide mode: empty checked is valid (= hide nothing = show all).
         """
         mode = self.get_mode()
         checked = self.get_checked_codes()

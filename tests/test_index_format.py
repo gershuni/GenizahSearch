@@ -1,15 +1,14 @@
-"""The index format of Responsa plan Phase 2 (docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md
-§6.1): the seam index and the reversed-words field, built by the real Indexer from a
+"""The index format for Responsa wildcards: the seam index and the reversed-words field, built by the real Indexer from a
 small corpus, and how the engine opens them.
 
-- format detection: an index without the marker (every index before Phase 2), a seam
+- format detection: an index without the marker (every earlier index), a seam
   index of another build, a missing seam marker -- all searched by today's routes;
 - the reversed-words lookup finds the documents a ``.*X`` regex lookup finds;
 - isolation (gate d): every reader of the main index -- searches in every mode, the
   document counts, the text fetches, composition -- gives on the new index exactly
   what it gives on the old one, and never a seam; except the matches across a page break
   of a phrase (Exact, Variants, Fuzzy, a Responsa sequence), which come from the seams on
-  the new index (decision 10, Phase 3): the same rows, read from a seam, and none at a
+  the new index: the same rows, read from a seam, and none at a
   junction no seam holds.
 """
 import json
@@ -187,8 +186,7 @@ def test_a_marker_naming_a_field_the_schema_lacks_is_not_believed(built, tmp_pat
 
 def test_seams_without_the_reversed_field_offer_no_reversed_lookup(tmp_path):
     # build_index.py --no-reversed-field keeps the seams: their lookup must say "no field"
-    # (None, so a caller keeps today's route), not run an empty query (Codex review of
-    # PR #440).
+    # (None, so a caller keeps today's route), not run an empty query.
     root = build(tmp_path / "seams_only", reversed_field=False)
     eng = engine(root)
     try:
@@ -203,8 +201,8 @@ def test_seams_without_the_reversed_field_offer_no_reversed_lookup(tmp_path):
 @pytest.mark.parametrize("words", [0, -1, True, 2.5])
 def test_a_seam_window_that_is_not_a_positive_number_is_refused_before_anything_is_deleted(
         built, tmp_path, words):
-    # A window under 1 would build seams the marker then calls invalid (Codex review of
-    # PR #440); the refusal comes before the old index is removed.
+    # A window under 1 would build seams the marker then calls invalid;
+    # the refusal comes before the old index is removed.
     root = _copy(built["new"], tmp_path / "copy")
     before = sorted(os.listdir(os.path.join(root, "tantivy_db")))
     with pytest.raises(ValueError):
@@ -250,7 +248,7 @@ def _oracle(searcher, ending, query):
 # ורנו: the field is built from the folded text, where מו"רנו is מורנו (from the raw text it
 # would be the token ונר"ום, which does not start with ונרו, and no other word ends so).
 # כהנים: [כהנים] and כֹּהֲנִים end with it once the brackets and points are looked past; a
-# plain prefix of םינהכ misses both (Codex review of PR #438). נים: נתקנים[ too.
+# plain prefix of םינהכ misses both. נים: נתקנים[ too.
 @pytest.mark.parametrize("ending", ["כהנים", "נים", "ים", "שלום", "לום", "ורנו"])
 def test_the_reversed_lookup_finds_every_word_with_the_ending(built, ending):
     eng = built["engines"]["new"]
@@ -287,7 +285,7 @@ SEARCHES = [
     ("responsa line", "|כהנים", "literal", {"responsa_options": RESPONSA}),
     ("position start", "פתיחה", "literal", {"text_position": "start"}),
 ]
-# Decision 10 (plan §7, Phase 3 points 7 and 12): a phrase's matches across a page break
+# A phrase's matches across a page break
 # come from the seams on the new index. Each of these finds A's p1 | p2 crossing.
 CROSSINGS = [
     ("exact across a break", "כהנים גדולים", "literal", {}),
@@ -373,8 +371,8 @@ def _seam_texts(eng):
 @pytest.mark.parametrize("n", [1, 2, 3])
 def test_text_fetches_return_a_document_of_the_main_index(built, n):
     # Page 1's header is also its whole-manuscript document's header, so a fetch by
-    # header may return either (Codex's table, §6: "can return an aggregate by
-    # accident", unchanged here); never a seam.
+    # header may return either (it can return an aggregate by
+    # accident, unchanged here); never a seam.
     new, old = built["engines"]["new"], built["engines"]["old"]
     header = f"{A}_IE1001_P{n:06d}_FL1001{n}"
     allowed = _docs(old, "full_header", header)

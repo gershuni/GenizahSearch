@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 92.2 Reviews Codex-HIGH 2 behavioral tests for
+"""Behavioral tests for
 UserListsManager.refresh_data() return-type change (None -> Dict).
 
 3 tests:
@@ -9,7 +9,7 @@ UserListsManager.refresh_data() return-type change (None -> Dict).
 
 All 3 assert await mgr.refresh_data() is a dict (NOT None).
 
-Uses asyncio.run() to avoid pytest-asyncio dependency (mirrors Phase 91 pattern).
+Uses asyncio.run() to avoid pytest-asyncio dependency.
 """
 
 import asyncio

@@ -1,4 +1,4 @@
-"""Fuzzy = near spellings, whole words (owner 2026-10-01; prefixes 2026-10-02).
+"""Fuzzy = near spellings, whole words.
 
 A near spelling is a whole word within a few edits of the query word -- a letter added,
 dropped or replaced, or two neighbours swapped (OSA, as Tantivy's fuzzy query counts):
@@ -104,7 +104,7 @@ def _found(query, text, gap=0):
     (f"אבג {W} דהו", W),
     (f"אבג {NEAR} דהו", NEAR),
     (f"אבג {SWAP} דהו", SWAP),
-    (f"אבג {PREFIXED} דהו", PREFIXED),          # the owner's ruling: it's fuzzy
+    (f"אבג {PREFIXED} דהו", PREFIXED),          # it's fuzzy
     (f"אבג {FAR} דהו", None),                   # three edits
     (f"אבג ו{FAR} דהו", None),
     (f"אבג {W}ים דהו", None),                   # שלוםים: two edits, one allowed
@@ -170,7 +170,7 @@ def test_with_a_gap_a_later_word_is_tried_when_the_further_one_is_not_a_near_spe
 
 def test_a_word_not_of_hebrew_letters_is_matched_as_typed_in_a_phrase():
     assert _found(f"{W} AB", f"{NEAR} ab") == f"{NEAR} ab"     # IGNORECASE, as Exact
-    # A Latin letter continues a word, as in Exact's tokens (Codex review of PR #375:
+    # A Latin letter continues a word, as in Exact's tokens (
     # this was lenient, and `abc def` matched inside `xabc defz`).
     assert _found(f"{W} AB", f"{NEAR} abc") is None
 
@@ -378,7 +378,7 @@ def test_composition_keeps_its_own_fuzzy_regex(engine):
     assert not isinstance(engine.build_regex_pattern([W], "fuzzy", 0), se._FuzzyMatcher)
 
 
-# --- My Library (Codex review of PR #375) ----------------------------------------
+# --- My Library ----------------------------------------
 # Its candidates came from the typed query alone, so a local document holding only a
 # near spelling (Fuzzy) or another variant form (Variants) was never found.
 
@@ -445,7 +445,7 @@ def test_the_forms_query_is_built_for_the_index_it_runs_on(engine, tmp_path):
         assert other.searcher().search(q, 10).hits, mode
 
 
-# --- My Library rows take the main index's rule (Codex review of PR #375) ----------
+# --- My Library rows take the main index's rule ----------
 # A LOCAL row took the first regex match anywhere: a phrase inside longer words was a
 # hit in Exact and Variants, and a positioned search ignored the position -- and a
 # positioned Fuzzy search looked up only the typed spelling.
@@ -489,14 +489,14 @@ def test_my_library_fuzzy_at_a_position_finds_a_near_spelling_there(local_cases,
 @pytest.mark.parametrize("scope", ["local", "all"])
 @pytest.mark.parametrize("mode", ["literal", "variants"])
 def test_my_library_phrases_match_whole_words(local_cases, scope, mode):
-    # (Fuzzy takes ב{W}: a prefixed form is a near spelling, owner 2026-10-02.)
+    # (Fuzzy takes ב{W}: a prefixed form is a near spelling.)
     got = _local_uids(local_cases, f"{W} {ON}", mode, scope) & {"inside_pair", "whole_pair"}
     assert got == {"whole_pair"}
 
 
 @pytest.mark.parametrize("mode", ["literal", "variants"])
 def test_my_library_marks_the_occurrence_it_accepted(local_cases, mode):
-    # Codex review of PR #375: the row was kept for the whole-word pair, but its snippet
+    # The row was kept for the whole-word pair, but its snippet
     # re-searched and marked the first pair, inside ב{W}.
     (row,) = [r for r in local_cases.execute_search(f"{W} {ON}", mode, 0, corpus_scope="local")
               if r["uid"] == "inside_then_whole"]

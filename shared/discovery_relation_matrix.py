@@ -2,7 +2,7 @@
 """matrix-v1 — Contract 1's precedence matrix, the ONE implementation.
 
 The semantics are frozen in `docs/specs/discovery-relation-matrix-v1.md` §2
-(A0a-2, 2026-08-12). This module renders them and nothing else: six rules, in
+This module renders them and nothing else: six rules, in
 order, first match wins. It is deliberately shared by the builder (which stores
 the column), the projector (which RE-stores it per asset), the release verifier
 (which recomputes and asserts equality row-for-row), and the read path (which
@@ -27,11 +27,11 @@ parameterization FROM meta — never from a default — because a gate that
 recomputes under its own assumptions would pass a row stored under different
 ones.
 
-**Deploy-1 parameterization** (owner ruling 2026-08-11, spec §2): steps 1, 2, 5
+**Deploy-1 parameterization** (spec §2): steps 1, 2, 5
 and 6 active; step 3 (region) NOT activated; step 4's threshold arm unset. Step
 4's *curated* arm is data, not a parameter — it fires for whatever the asset's
 ``discovery_curated_quoter`` table holds. That table shipped EMPTY when the spec
-was frozen and is non-empty as of the owner's 2026-08-12 ruling (both ילקוט
+was frozen and is non-empty now (both ילקוט
 שמעוני works), so deploy 1 does move rows; B's ``--compare --expect-delta`` run
 is what measures it.
 """
@@ -118,7 +118,7 @@ class MatrixParameterization:
             )
 
 
-# The owner's 2026-08-11 ruling, as a named constant so no caller has to
+# The deploy-1 parameterization, as a named constant so no caller has to
 # remember which way each flag points.
 DEPLOY_1_PARAMETERIZATION = MatrixParameterization(
     region_active=False,
@@ -139,7 +139,7 @@ class RelationInputs:
     # Step 1. Absence IS the signal here, not a missing input.
     has_shipped_evidence: bool
     # Step 2. The DISPLAY row's reason — the identification's own best evidence
-    # row (Codex finding 2), which is the reading the §2 census counted.
+    # row which is the reading the §2 census counted.
     routing_reason: Optional[str]
     # Step 3. Tri-state: True = whole footprint known non-discriminative;
     # False = at least one discriminative unit; None = not knowable (no region
@@ -182,7 +182,7 @@ def render_relation(
         return ids.RENDERED_RELATION_SHARED_TEXT
 
     # Step 4 — the quoter step, two independent arms. The curated arm is an
-    # owner ruling and needs no threshold; the divergence arm cannot fire while
+    # explicit list and needs no threshold; the divergence arm cannot fire while
     # T is unset (missing-input rule).
     if inputs.on_curated_quoter_list:
         return ids.RENDERED_RELATION_QUOTES_THIS_WORK
@@ -217,7 +217,7 @@ def render_relation(
 #: drift.
 #:
 #: `work_quotes_page` is deliberately ABSENT rather than ranked. It has no
-#: owner-assigned reader strings (spec §1), so a member rendering it would raise
+#: assigned reader strings (spec §1), so a member rendering it would raise
 #: in `relation_chip`; and inventing a rank for it would be inventing the very
 #: semantics §1 defers. Absent means the cap fails closed on it — see below.
 _RELATION_STRENGTH: Dict[str, int] = {
@@ -242,7 +242,7 @@ def cap_member_relation(
     The rule is the MINIMUM of the two over the frozen strength order — "never
     out-assert your identification", which is §3.2's own lead-in sentence.
 
-    ⟨AMENDMENT 2026-08-12 — C-track, step 3b⟩ §3.2 states that principle and then
+    §3.2 states that principle and then
     enumerates it in two bullets: an `uncertain` identification forces
     `uncertain`, and a demoted identification demotes a `direct_witness` member
     while "members already asserting a non-direct relation keep their own". Those
@@ -254,11 +254,11 @@ def cap_member_relation(
     cases, written with the direct-witness member in mind.
 
     Priced before it was decided, on the served asset
-    (`discovery-v3-PUBLIC`, 2026-08-12): the disputed cell is **at most 53
+    (`discovery-v3-PUBLIC`): the disputed cell is **at most 53
     claim rows** in the panel's whole default population of 150,604 — a superset
     bound, since it counts every default-population `quotes_this_work` row under
-    an identification that MIGHT reach step 2. A0b ratifies §3.2; this note is
-    what it ratifies against.
+    an identification that MIGHT reach step 2. This note is
+    what §3.2 is ratified against.
 
     Absence, both kinds, renders ``uncertain``:
 
@@ -401,7 +401,7 @@ class RegionInputUnavailable(RelationMatrixError):
     would pass every row the builder demoted, which is the exact shape of a
     vacuous gate.
 
-    ⟨AMENDMENT 2026-08-13 (V)⟩ This used to fire on ``region_active`` alone,
+    This used to fire on ``region_active`` alone,
     because no footprint recipe existed at all and the locus-unit one was owed
     to the D-track. There is now an offset-keyed source
     (``discovery_region_band``), so the guard narrows to its actual meaning:
@@ -468,7 +468,7 @@ def iter_relation_inputs(
 
 
 # ---------------------------------------------------------------------------
-# Step 3's footprint recipe (Amendment 2026-08-13 (V)).
+# Step 3's footprint recipe.
 #
 # `docs/specs/discovery-relation-matrix-v1.md` §2 freezes step 3 as "the row's
 # ENTIRE matched footprint lies in non-discriminative units". Everything below
@@ -547,7 +547,7 @@ def covering_verdict(
     band.w_end`` — matching the work-side span convention of
     ``shared.discovery_locus.merge_witnessed_spans``. A row that merely
     OVERLAPS a band is not covered by it: it witnesses text outside the
-    owner's ruling, and the ruling says nothing about that text.
+    covered region, and the region says nothing about that text.
 
     ``None`` means "no band covers this row", which is one of the two ways step
     3 fails closed. It is also what an unplaceable row returns — NULL offsets,
@@ -561,7 +561,7 @@ def covering_verdict(
     band containing neither endpoint's interval, and return a CONFIDENT verdict
     about a row whose footprint means nothing — the exact shape of an
     unwarranted demotion. Nothing upstream emits such a row today; the guard is
-    what keeps that from being load-bearing. (Adversarial review 2026-08-13.)
+    what keeps that from being load-bearing.
     """
     if w_start is None or w_end is None or w_end <= w_start:
         return None
@@ -588,7 +588,7 @@ def footprint_verdicts(
     **"Not knowable" dominates "discriminative".** Both block the demotion, so
     the choice is invisible at the surface and visible only to whoever reads
     these verdicts to explain WHY a row did not demote — and there, "I could not
-    place part of this footprint" and "I placed it in text the owner called
+    place part of this footprint" and "I placed it in text called
     distinctive" are different facts. Reporting the second when the first is
     true would overstate what the map knows.
 

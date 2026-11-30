@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""SC#3 off-loop guard: assert execute_search is never called on the NiceGUI event loop
+"""Off-loop guard: assert execute_search is never called on the NiceGUI event loop
 in web/pages/joins_lab.py, and that the enclosing synchronous function is passed to
-run.io_bound (MEDIUM-4 from 117-REVIEWS.md).
+run.io_bound.
 
-MEDIUM-4 — the guard catches BOTH engine-call shapes that joins_lab.py can use:
+The guard catches BOTH engine-call shapes that joins_lab.py can use:
   (a) state.searcher.execute_search(...)  — attribute chain ending in .searcher.execute_search
   (b) <name>.execute_search(...)          — routed through the WebSearchExecutor instance
       (e.g. executor.execute_search(...))
@@ -21,8 +21,8 @@ Scope: ONLY web/pages/joins_lab.py is scanned.  web/joins_executor.py is intenti
 EXCLUDED — the adapter is synchronous and IS meant to call state.searcher.execute_search
 directly, since it is itself invoked from inside run.io_bound.
 
-While web/pages/joins_lab.py does not yet exist (Wave 1), the live-file test skips with a
-clear message; it becomes load-bearing once Plan 04 lands (Wave 2).
+While web/pages/joins_lab.py does not exist, the live-file test skips with a
+clear message; it becomes load-bearing once the file exists.
 
 Synthetic-violation sub-tests prove the detector fires for:
   (i)  executor.execute_search(...) directly inside an async def handler.
@@ -103,7 +103,7 @@ def _find_blocking_call_violations(
     Identical logic to _find_execute_search_violations, but matches any method
     name in *blocking_attrs* instead of the hardcoded 'execute_search'.
 
-    Used by Phase 119 to guard VS lookup (get_suggestions) and enrichment batch
+    Used to guard VS lookup (get_suggestions) and enrichment batch
     (get_measurement_summaries_batch) call sites.
 
     Each returned dict has:
@@ -261,15 +261,15 @@ def _find_execute_search_violations(source: str, filename: str = "<string>") -> 
 
 
 # ---------------------------------------------------------------------------
-# Live-file test (skips while joins_lab.py absent; load-bearing from Wave 2)
+# Live-file test (skips while joins_lab.py absent)
 # ---------------------------------------------------------------------------
 
 
 def test_joins_lab_execute_search_not_on_event_loop():
-    """SC#3 / MEDIUM-4: assert joins_lab.py never calls execute_search on the event loop.
+    """Assert joins_lab.py never calls execute_search on the event loop.
 
-    Skips with a clear message while web/pages/joins_lab.py does not yet exist (Wave 1).
-    Becomes load-bearing once Plan 04 creates the file (Wave 2).
+    Skips with a clear message while web/pages/joins_lab.py does not exist.
+    Becomes load-bearing once the file exists.
 
     Scope: ONLY web/pages/joins_lab.py — NOT web/joins_executor.py (the adapter is
     synchronous and is MEANT to call state.searcher.execute_search directly, because it
@@ -278,7 +278,7 @@ def test_joins_lab_execute_search_not_on_event_loop():
     if not JOINS_LAB_PATH.exists():
         pytest.skip(
             "web/pages/joins_lab.py not yet created — "
-            "this test becomes load-bearing once Plan 04 lands (Wave 2)."
+            "this test becomes load-bearing once it exists."
         )
 
     source = JOINS_LAB_PATH.read_text(encoding="utf-8")
@@ -391,7 +391,7 @@ class TestSyntheticViolationDetected:
              — proving the live test MUST be scoped to joins_lab.py only.
         """
         adapter_path = REPO_ROOT / "web" / "joins_executor.py"
-        assert adapter_path.exists(), "web/joins_executor.py should exist after Task 1"
+        assert adapter_path.exists(), "web/joins_executor.py should exist"
 
         # Confirm the live-file test scans JOINS_LAB_PATH specifically.
         # Inspect the source of the live test function and verify it opens JOINS_LAB_PATH.
@@ -420,28 +420,28 @@ class TestSyntheticViolationDetected:
 
 
 # ---------------------------------------------------------------------------
-# Phase 119: VS lookup + enrichment batch off-loop guard (live-file + synthetic)
+# VS lookup + enrichment batch off-loop guard (live-file + synthetic)
 # ---------------------------------------------------------------------------
 
 
 def test_vs_lookup_not_on_event_loop():
-    """Phase 119 SC#3 extension: assert joins_lab.py never calls get_suggestions on the event loop.
+    """Assert joins_lab.py never calls get_suggestions on the event loop.
 
     Skips while web/pages/joins_lab.py does not yet exist, or while it has not yet
-    added any get_suggestions call site (Wave 2 adds the calls).  Becomes load-bearing
-    once Wave 2 lands.
+    added any get_suggestions call site.  Becomes load-bearing
+    once the call site exists.
     """
     if not JOINS_LAB_PATH.exists():
         pytest.skip(
             "web/pages/joins_lab.py not yet created — "
-            "this test becomes load-bearing once Wave 2 lands."
+            "this test becomes load-bearing once it exists."
         )
 
     source = JOINS_LAB_PATH.read_text(encoding="utf-8")
     if "get_suggestions" not in source:
         pytest.skip(
             "web/pages/joins_lab.py does not yet contain 'get_suggestions' — "
-            "this test becomes load-bearing once Wave 2 adds the VS lookup call site."
+            "this test becomes load-bearing once the VS lookup call site exists."
         )
 
     violations = _find_blocking_call_violations(source, ["get_suggestions"],
@@ -457,24 +457,24 @@ def test_vs_lookup_not_on_event_loop():
 
 
 def test_enrichment_batch_not_on_event_loop():
-    """Phase 119 SC#3 extension: assert joins_lab.py never calls get_measurement_summaries_batch
+    """Assert joins_lab.py never calls get_measurement_summaries_batch
     on the event loop.
 
     Skips while web/pages/joins_lab.py does not yet exist, or while it has not yet
-    added any get_measurement_summaries_batch call site (Wave 2 adds the calls).
-    Becomes load-bearing once Wave 2 lands.
+    added any get_measurement_summaries_batch call site.
+    Becomes load-bearing once the call site exists.
     """
     if not JOINS_LAB_PATH.exists():
         pytest.skip(
             "web/pages/joins_lab.py not yet created — "
-            "this test becomes load-bearing once Wave 2 lands."
+            "this test becomes load-bearing once it exists."
         )
 
     source = JOINS_LAB_PATH.read_text(encoding="utf-8")
     if "get_measurement_summaries_batch" not in source:
         pytest.skip(
             "web/pages/joins_lab.py does not yet contain 'get_measurement_summaries_batch' — "
-            "this test becomes load-bearing once Wave 2 adds the enrichment call site."
+            "this test becomes load-bearing once the enrichment call site exists."
         )
 
     violations = _find_blocking_call_violations(
@@ -491,11 +491,11 @@ def test_enrichment_batch_not_on_event_loop():
 
 
 def test_vs_meta_lookup_not_on_event_loop():
-    """Phase 119-07 A4 + R2-8 guard: assert joins_lab.py never calls get_meta_for_id,
+    """Assert joins_lab.py never calls get_meta_for_id,
     get_library_for_id, or get_browse_page directly on the NiceGUI event loop.
 
-    This is the off-loop guard for the A4 VS-metadata enrichment path (Task 3) and the
-    R2-8 transcription-beginning fetch (Plan 119-10).  All three methods run inside the
+    This is the off-loop guard for the VS-metadata enrichment path and the
+    transcription-beginning fetch.  All three methods run inside the
     existing run.io_bound(run_vs_meta_core) worker, so they must not appear in an
     async-def context.
 
@@ -505,7 +505,7 @@ def test_vs_meta_lookup_not_on_event_loop():
     if not JOINS_LAB_PATH.exists():
         pytest.skip(
             "web/pages/joins_lab.py not yet created — "
-            "this test becomes load-bearing once Plan 07 Task 3 lands."
+            "this test becomes load-bearing once it exists."
         )
 
     source = JOINS_LAB_PATH.read_text(encoding="utf-8")
@@ -514,7 +514,7 @@ def test_vs_meta_lookup_not_on_event_loop():
         pytest.skip(
             "web/pages/joins_lab.py does not yet contain 'get_meta_for_id', "
             "'get_library_for_id', or 'get_browse_page' — this test becomes "
-            "load-bearing once Plan 07 Task 3 / Plan 10 R2-8 adds the VS-metadata call sites."
+            "load-bearing once the VS-metadata call sites exist."
         )
 
     violations = _find_blocking_call_violations(
@@ -604,15 +604,15 @@ class TestSyntheticViolationsPhase119:
 
 
 # ---------------------------------------------------------------------------
-# Phase 120: D-17 list-picker off-loop guard (live-file + synthetic)
+# List-picker off-loop guard (live-file + synthetic)
 # ---------------------------------------------------------------------------
 
 
 def test_list_picker_off_loop():
-    """Phase 120 D-17: assert joins_lab.py never calls get_user_lists or get_list_items
+    """Assert joins_lab.py never calls get_user_lists or get_list_items
     directly on the NiceGUI event loop.
 
-    The list picker (D-17) fetches user lists + item counts off-loop via
+    The list picker fetches user lists + item counts off-loop via
     ``run.io_bound(get_user_lists, ...)`` and ``run.io_bound(get_list_items, ...)``.
     These are synchronous Supabase reads that must not block the event loop.
 
@@ -621,7 +621,7 @@ def test_list_picker_off_loop():
     if not JOINS_LAB_PATH.exists():
         pytest.skip(
             "web/pages/joins_lab.py not yet created — "
-            "this test becomes load-bearing once Plan 120-08 lands."
+            "this test becomes load-bearing once it exists."
         )
 
     source = JOINS_LAB_PATH.read_text(encoding="utf-8")
@@ -629,7 +629,7 @@ def test_list_picker_off_loop():
     if not any(m in source for m in guarded_methods):
         pytest.skip(
             "web/pages/joins_lab.py does not yet contain 'get_user_lists' or "
-            "'get_list_items' — this test becomes load-bearing once Plan 120-08 lands."
+            "'get_list_items' — this test becomes load-bearing once they exist."
         )
 
     violations = _find_blocking_call_violations(
@@ -654,12 +654,11 @@ class TestSyntheticViolationsPhase120ListPicker:
     get_user_lists / get_list_items are bare function calls — NOT attribute calls — so the
     existing detector does NOT fire for them in synthetic snippets.
 
-    UAT 2026-06-21 INVERSION: get_user_lists / get_list_items are AUTHENTICATED Supabase
+    get_user_lists / get_list_items are AUTHENTICATED Supabase
     reads. They must run ON the event loop, NOT off-loop via run.io_bound — off-loop
     dispatches to a thread-pool worker where the contextvar-scoped app.storage.user auth
     session is unavailable, so get_user_client() falls back to the anon client and RLS
-    returns 0 rows ("no lists found"). The two live-file guards below were originally
-    asserting these calls were off-loop (they encoded the bug); they now assert on-loop.
+    returns 0 rows ("no lists found"). The two live-file guards below therefore assert on-loop.
     """
 
     def test_get_user_lists_bare_call_not_detected_by_attribute_detector(self):
@@ -697,7 +696,7 @@ class TestSyntheticViolationsPhase120ListPicker:
     def test_live_file_guards_get_user_lists_on_event_loop(self):
         """Live-file guard: get_user_lists (authenticated read) must run ON the event
         loop in joins_lab.py — NOT wrapped in run.io_bound (off-loop loses auth -> anon
-        -> RLS 0 rows). UAT 2026-06-21 inverted this.
+        -> RLS 0 rows).
         """
         if not JOINS_LAB_PATH.exists():
             import pytest
@@ -714,7 +713,7 @@ class TestSyntheticViolationsPhase120ListPicker:
 
     def test_live_file_guards_get_list_items_on_event_loop(self):
         """Live-file guard: get_list_items (authenticated read) must run ON the event
-        loop in joins_lab.py — NOT wrapped in run.io_bound. UAT 2026-06-21 inverted this.
+        loop in joins_lab.py — NOT wrapped in run.io_bound.
         """
         if not JOINS_LAB_PATH.exists():
             import pytest

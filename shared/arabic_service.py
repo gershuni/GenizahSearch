@@ -2,7 +2,7 @@
 """Read-only lookups in the Arabic dictionary sidecar (``arabic_data/arabic.db``): Lane's
 *Arabic-English Lexicon* for a Judeo-Arabic or an Arabic word.
 
-Phase B of docs/plans/ARABIC_DICTIONARY_LAYER_PLAN.md. scripts/build_arabic_sidecar.py builds the
+scripts/build_arabic_sidecar.py builds the
 file and scripts/verify_arabic_sidecar.py gates it; this module only reads it, decides nothing
 about its content and never writes.
 
@@ -21,9 +21,9 @@ file: a word in Hebrew letters is read as every Arabic skeleton it may be, the r
 the OpenITI word count are ranked commonest first (``MAX_READINGS`` kept), and the first reading's
 roots are found through the closed-class table, Lane's headwords, then stripping. A word typed in
 Arabic letters is its own reading. No guessing at misread letters, and no judgement of the word's
-language (owner, D11): a reader who asks for Arabic gets the Arabic readings.
+language: a reader who asks for Arabic gets the Arabic readings.
 
-Beyond that method (2026-11-13; measured on Blau's citations and on unseen documents): a word no entry of Lane's is, is tried as a form of a verb stem Lane numbers
+Beyond that method (measured on Blau's citations and on unseen documents): a word no entry of Lane's is, is tried as a form of a verb stem Lane numbers
 under a root (``_verb_form_roots``, the rules of ``shared.ja_verb_forms`` that Blau's and
 Friedman's tabs run on their own stems); such a root is added after the root the reading gave,
 never ahead of it. And ``borrow`` adds Lane's entries of the roots Blau's and Friedman's answers

@@ -2,9 +2,9 @@
 """The modules that left the repository root are named by their real dotted paths -- and the root
 has no compatibility stub left to fall back on.
 
-Round 1 Stage 2 moved eleven modules into ``desktop/`` and ``shared/`` and left a four-line alias
+Stage 2 moved eleven modules into ``desktop/`` and ``shared/`` and left a four-line alias
 stub at each old path so ``import gui_threads`` kept working while the consumers were rewritten.
-Round 2 deleted those stubs, and moved a twelfth module -- ``genizah_translations`` -- with no stub
+The stubs were later deleted, and a twelfth module -- ``genizah_translations`` -- moved with no stub
 at all, because its consumers were rewritten in the move commit itself. This file is the successor
 to ``tests/test_root_alias_stubs.py``: where that one proved each stub WAS the real module, this one
 proves no root file by any of these names exists and that nothing reaches for one.
@@ -42,7 +42,7 @@ MOVED: dict[str, str] = {
     "gui_threads": "desktop.gui_threads",
     "list_filter_dialog": "desktop.list_filter_dialog",
     "supabase_corrections_client": "desktop.supabase_corrections_client",
-    # Round 2, 2026-09-21: moved with no stub, so the sweep below is its only static guard.
+    # Moved with no stub, so the sweep below is its only static guard.
     "genizah_translations": "shared.genizah_translations",
     "lists_sync": "shared.lists_sync",
     "pgp_tag_translations": "shared.pgp_tag_translations",
@@ -73,7 +73,7 @@ def test_no_stub_remains_at_the_old_root_path(old):
     assert not path.exists(), (
         f"{old}.py is back at the repository root. The module lives at "
         f"{MOVED[old].replace('.', '/')}.py; a root file by that name would shadow nothing but "
-        "would resurrect the two-names-for-one-module ambiguity Round 2 removed."
+        "would resurrect the two-names-for-one-module ambiguity that was removed."
     )
     assert f"{old}.py" not in _tracked_files()
 

@@ -1,21 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Tests for CMP-01/02/03: Compare modal (open, folio independence, verdict+auto-advance).
-
-Requirements: CMP-01, CMP-02, CMP-03 / VSM-02
-Phase: 119-candidates-compare-visual-similarity
-Plan: 119-03 (Wave 1 — turns this scaffold green)
+"""Tests for the Compare modal (open, folio independence, verdict+auto-advance).
 
 All tests exercise the headless-testable pure helpers (create_compare_state,
 step_pane_page, step_candidate, record_verdict) and _find_candidate_idx.
 No NiceGUI render harness is needed — mirrors AnchorViewer's headless-test pattern.
 
 Seams covered:
-  CMP-01 — open with anchor + candidate sys_ids; current_candidate is the correct folio
-  CMP-02 — per-pane folio navigation is independent (anchor page ≠ candidate page)
-  CMP-03 — verdict updates shared triage dict; auto-advance increments idx (mod len)
-  F2     — _find_candidate_idx is per-image: given two candidates sharing a sys_id on
-            different pages, lookup by page-6 candidate returns page-6 index (Pitfall 6)
-  WR-05  — wrap-around: Next after last → first; Prev before first → last
+  open with anchor + candidate sys_ids; current_candidate is the correct folio
+  per-pane folio navigation is independent (anchor page ≠ candidate page)
+  verdict updates shared triage dict; auto-advance increments idx (mod len)
+  _find_candidate_idx is per-image: given two candidates sharing a sys_id on
+            different pages, lookup by page-6 candidate returns page-6 index
+  wrap-around: Next after last → first; Prev before first → last
 """
 from __future__ import annotations
 
@@ -44,11 +40,11 @@ class _Cand:
 
 
 # ---------------------------------------------------------------------------
-# CMP-01: open with anchor + candidate sys_ids
+# open with anchor + candidate sys_ids
 # ---------------------------------------------------------------------------
 
 def test_compare_modal_opens_with_anchor_and_candidate_sys_ids():
-    """CMP-01: create_compare_state must capture anchor sys_id and the correct candidate.
+    """create_compare_state must capture anchor sys_id and the correct candidate.
 
     Desktop parity: _fill_anchor:4051 / _fill_candidate:4086 (join_workbench.py).
     """
@@ -69,11 +65,11 @@ def test_compare_modal_opens_with_anchor_and_candidate_sys_ids():
 
 
 # ---------------------------------------------------------------------------
-# CMP-02: per-pane folio navigation independence
+# per-pane folio navigation independence
 # ---------------------------------------------------------------------------
 
 def test_compare_pane_folio_navigation_is_independent():
-    """CMP-02: anchor pane and candidate pane must track their own folio independently.
+    """anchor pane and candidate pane must track their own folio independently.
 
     Pitfall 3: AnchorViewer instantiated separately for each pane; navigating one
     must NOT move the other.  Desktop parity: per-pane zoom dict :3823 + _pane_page nav :4243.
@@ -101,14 +97,14 @@ def test_compare_pane_folio_navigation_is_independent():
 
 
 # ---------------------------------------------------------------------------
-# CMP-03: verdict updates triage dict
+# verdict updates triage dict
 # ---------------------------------------------------------------------------
 
 def test_verdict_updates_triage_dict():
-    """CMP-03: recording a verdict from Compare must update the shared sys_id-keyed triage dict.
+    """recording a verdict from Compare must update the shared sys_id-keyed triage dict.
 
     Desktop parity: _mark → wb.mark(sys_id, val) → triage[sys_id] → restyle (:4202).
-    Verdict is reported by sys_id — triage is per-sys_id (D-11).
+    Verdict is reported by sys_id — triage is per-sys_id.
     """
     from web.components.compare_modal import create_compare_state, record_verdict
 
@@ -127,9 +123,9 @@ def test_verdict_updates_triage_dict():
 
 
 def test_verdict_calls_on_verdict_callback():
-    """CMP-03: record_verdict must invoke the on_verdict callback with (sys_id, verdict).
+    """record_verdict must invoke the on_verdict callback with (sys_id, verdict).
 
-    The on_verdict callback is the page-level triage update hook (D-03).
+    The on_verdict callback is the page-level triage update hook.
     """
     from web.components.compare_modal import create_compare_state, record_verdict
 
@@ -154,11 +150,11 @@ def test_verdict_calls_on_verdict_callback():
 
 
 # ---------------------------------------------------------------------------
-# CMP-03: verdict auto-advance
+# verdict auto-advance
 # ---------------------------------------------------------------------------
 
 def test_verdict_auto_advances_to_next_candidate():
-    """CMP-03: recording a verdict must AUTO-ADVANCE to the next candidate in filtered order.
+    """recording a verdict must AUTO-ADVANCE to the next candidate in filtered order.
 
     Desktop parity: _record_verdict → _step(1) auto-advance (:4202).
     """
@@ -184,7 +180,7 @@ def test_verdict_auto_advances_to_next_candidate():
 
 
 def test_verdict_auto_advance_wraps_at_last_candidate():
-    """CMP-03: auto-advance from the last candidate must wrap to the first (D-03 UI-SPEC)."""
+    """auto-advance from the last candidate must wrap to the first."""
     from web.components.compare_modal import create_compare_state, record_verdict
 
     anchor = _Cand(sys_id="990001", page=1)
@@ -206,11 +202,11 @@ def test_verdict_auto_advance_wraps_at_last_candidate():
 
 
 # ---------------------------------------------------------------------------
-# WR-05: flip-through wrap-around
+# flip-through wrap-around
 # ---------------------------------------------------------------------------
 
 def test_flip_through_wraps_around():
-    """CMP-03 D-02: flip-through Prev/Next navigates through filtered_candidates in order,
+    """flip-through Prev/Next navigates through filtered_candidates in order,
     wrapping around at boundaries (parity desktop step(delta) :3741/:3753).
     """
     from web.components.compare_modal import create_compare_state, step_candidate
@@ -233,7 +229,7 @@ def test_flip_through_wraps_around():
 
 
 def test_flip_through_prev_wraps_to_last():
-    """WR-05: step(-1) from the first candidate must wrap to the last."""
+    """step(-1) from the first candidate must wrap to the last."""
     from web.components.compare_modal import create_compare_state, step_candidate
 
     anchor = _Cand(sys_id="990001", page=1)
@@ -328,7 +324,7 @@ def test_compare_modal_source_has_two_anchor_viewer_instantiations():
 
 
 def test_compare_modal_no_badge_icon_kwarg():
-    """Regression (UAT 2026-06-21): ui.badge() has no `icon` kwarg.
+    """Regression: ui.badge() has no `icon` kwarg.
 
     `ui.badge(tr("Size mismatch"), icon="warning")` raised
     `TypeError: got an unexpected keyword argument 'icon'` inside _fill_candidate,
@@ -357,7 +353,7 @@ def test_compare_modal_no_badge_icon_kwarg():
 
 
 def test_compare_modal_card_is_viewport_bounded():
-    """Source assertion (round-5 UAT 'does not adapt to window height'): the modal
+    """Source assertion: the modal
     card must bind its height to the VIEWPORT (100vh), not rely on h-full.
 
     height:100% only resolves when every ancestor is height-bounded; that chain
@@ -374,7 +370,7 @@ def test_compare_modal_card_is_viewport_bounded():
 
 
 def test_compare_modal_nav_is_rtl_aware():
-    """Source assertion (round-5 UAT 'הבא/הקודם reversed in Hebrew'): the
+    """Source assertion (labels 'הבא/הקודם reversed in Hebrew'): the
     Prev/Next nav bar must reverse for RTL using the app idiom (flex-row-reverse
     if is_rtl()), since the app does NOT rely on browser flex auto-flip."""
     import pathlib
@@ -387,7 +383,7 @@ def test_compare_modal_nav_is_rtl_aware():
 
 
 def test_anchor_viewer_compare_transcription_flows_for_outer_scroll():
-    """Source assertion (round-5 UAT 'the outer layout should be scrollable'): in
+    """Source assertion: in
     the Compare context (image_max_height set) the transcription flows at full
     natural height (max-height:none; overflow:visible) — NO inner scroll box — so
     the OUTER two-pane body scrolls everything above the nav as one unit."""
@@ -402,23 +398,23 @@ def test_anchor_viewer_compare_transcription_flows_for_outer_scroll():
 def test_compare_modal_source_no_inject_viewer_assets():
     """Source assertion: compare_modal.py must NOT call inject_viewer_assets.
 
-    Plan 04 owns the single call site; the window._msViewerLoaded guard covers
+    The page build owns the single call site; the window._msViewerLoaded guard covers
     the dynamically-created Compare viewers.
     """
     import pathlib
     source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
     assert "inject_viewer_assets" not in source, (
         "compare_modal.py must NOT call inject_viewer_assets() — "
-        "Plan 04 calls it once at page-build time (idempotency guard covers Compare viewers)"
+        "it is called once at page-build time (idempotency guard covers Compare viewers)"
     )
 
 
 def test_compare_modal_source_no_raw_storage_access():
-    """Source assertion: no app.storage.user in compare_modal.py (Phase-87 invariant)."""
+    """Source assertion: no app.storage.user in compare_modal.py."""
     import pathlib
     source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
     assert "app.storage.user" not in source, (
-        "compare_modal.py must never access app.storage.user directly (Phase-87 invariant)"
+        "compare_modal.py must never access app.storage.user directly"
     )
 
 
@@ -436,21 +432,21 @@ def test_compare_modal_source_no_server_side_stop_propagation():
     source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
     assert ".stop_propagation()" not in source, (
         "compare_modal.py must use js_handler='(e) => e.stopPropagation()' "
-        "not server-side e.stop_propagation() (see 2026-06-12 hotfix pattern)"
+        "not server-side e.stop_propagation()"
     )
 
 
 def test_compare_modal_source_uses_size_mismatch_from_candidate_grid():
     """Source assertion: size-mismatch formula imported from candidate_grid (single formula).
 
-    There must be exactly ONE size-mismatch formula in use (D-15).
+    There must be exactly ONE size-mismatch formula in use.
     compare_modal.py imports is_size_mismatch from candidate_grid.py — not reimplemented.
     """
     import pathlib
     source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
     assert "from web.components.candidate_grid import" in source and "is_size_mismatch" in source, (
         "compare_modal.py must import is_size_mismatch from web.components.candidate_grid "
-        "to reuse ONE shared formula (D-15)"
+        "to reuse ONE shared formula"
     )
 
 
@@ -464,7 +460,7 @@ def test_compare_modal_source_size_mismatch_badge_uses_tr():
 
 
 def test_compare_modal_imports_headlessly():
-    """CMP-01: `import web.components.compare_modal` must succeed without a live AppState."""
+    """`import web.components.compare_modal` must succeed without a live AppState."""
     import web.components.compare_modal as m  # noqa: F401
     assert hasattr(m, "create_compare_modal")
     assert hasattr(m, "create_compare_state")
@@ -475,142 +471,142 @@ def test_compare_modal_imports_headlessly():
 
 
 # ---------------------------------------------------------------------------
-# Plan 119-11: R2-2 / R2-3 / R2-4 / R2-5 / R2-6 / R2-7 source assertions
+# Source assertions: counter label, verdict glyphs, pane border, viewers, Esc handler
 # ---------------------------------------------------------------------------
 
 class TestPlan11R2Features:
-    """Source integrity checks for the Plan 119-11 R2 gap-closure features."""
+    """Source integrity checks for the Compare modal features."""
 
-    def test_r2_2_counter_label_has_direction_ltr(self):
-        """R2-2: the flip-through counter label must include direction:ltr to prevent bidi flip."""
+    def test_counter_label_has_direction_ltr(self):
+        """the flip-through counter label must include direction:ltr to prevent bidi flip."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "direction:ltr" in source, (
-            "R2-2: compare_modal.py must set direction:ltr on the counter label "
+            "compare_modal.py must set direction:ltr on the counter label "
             "so '5 / 118' is not bidi-flipped to '118 / 5' under the Hebrew RTL UI"
         )
 
-    def test_r2_2_counter_label_has_unicode_bidi_isolate(self):
-        """R2-2: the counter label must also carry unicode-bidi:isolate for full bidi isolation."""
+    def test_counter_label_has_unicode_bidi_isolate(self):
+        """the counter label must also carry unicode-bidi:isolate for full bidi isolation."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "unicode-bidi:isolate" in source, (
-            "R2-2: compare_modal.py counter label must include unicode-bidi:isolate "
+            "compare_modal.py counter label must include unicode-bidi:isolate "
             "(in addition to direction:ltr) for full bidi isolation"
         )
 
-    def test_r2_2_no_hardcoded_ltr_chevron_icons_on_nav_buttons(self):
-        """R2-2: Prev/Next nav buttons must NOT carry a hardcoded LTR icon= contradicting the RTL label."""
+    def test_no_hardcoded_ltr_chevron_icons_on_nav_buttons(self):
+        """Prev/Next nav buttons must NOT carry a hardcoded LTR icon= contradicting the RTL label."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         # The banned pattern: icon="chevron_left" or icon="chevron_right" on the nav buttons.
         # These are hardcoded LTR icons that contradict the RTL label direction.
         assert 'icon="chevron_left"' not in source, (
-            "R2-2: compare_modal.py must NOT use icon=\"chevron_left\" on nav buttons — "
+            "compare_modal.py must NOT use icon=\"chevron_left\" on nav buttons — "
             "the labelled chevron in tr('‹ Prev')/tr('Next ›') handles direction"
         )
         assert 'icon="chevron_right"' not in source, (
-            "R2-2: compare_modal.py must NOT use icon=\"chevron_right\" on nav buttons — "
-            "use the labelled chevron only (R2-2 Codex P119-R2-2-1)"
+            "compare_modal.py must NOT use icon=\"chevron_right\" on nav buttons — "
+            "use the labelled chevron only"
         )
 
-    def test_r2_2_no_flex_direction_row_reverse_on_next(self):
-        """R2-2: the Next button must NOT use flex-direction:row-reverse (the old RTL workaround)."""
+    def test_no_flex_direction_row_reverse_on_next(self):
+        """the Next button must NOT use flex-direction:row-reverse (the old RTL workaround)."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "flex-direction:row-reverse" not in source, (
-            "R2-2: compare_modal.py must not use flex-direction:row-reverse — "
-            "the RTL-correct label from 119-09 (‹ הבא) handles direction natively"
+            "compare_modal.py must not use flex-direction:row-reverse — "
+            "the RTL-correct label (‹ הבא) handles direction natively"
         )
 
-    def test_r2_4_compare_imports_triage_icons(self):
-        """R2-4: compare_modal.py must import TRIAGE_ICONS from shared.joins_lab."""
+    def test_compare_imports_triage_icons(self):
+        """compare_modal.py must import TRIAGE_ICONS from shared.joins_lab."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "TRIAGE_ICONS" in source, (
-            "R2-4: compare_modal.py must import and use TRIAGE_ICONS from shared.joins_lab"
+            "compare_modal.py must import and use TRIAGE_ICONS from shared.joins_lab"
         )
 
-    def test_r2_4_verdict_buttons_use_glyphs_not_text(self):
-        """R2-4: verdict buttons must render the glyph (✓/?/✗), not Yes/Maybe/No text."""
+    def test_verdict_buttons_use_glyphs_not_text(self):
+        """verdict buttons must render the glyph (✓/?/✗), not Yes/Maybe/No text."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         # The glyphs must be in the source via TRIAGE_ICONS["glyph"] reference
         assert 'TRIAGE_ICONS[_v]["glyph"]' in source or 'TRIAGE_ICONS[verdict]["glyph"]' in source, (
-            "R2-4: compare_modal.py verdict buttons must use TRIAGE_ICONS[v][\"glyph\"] "
+            "compare_modal.py verdict buttons must use TRIAGE_ICONS[v][\"glyph\"] "
             "to render ✓/?/✗ (desktop parity)"
         )
 
-    def test_r2_4_verdict_buttons_have_tooltips(self):
-        """R2-4: verdict buttons must carry tooltips via TRIAGE_ICONS tooltip key."""
+    def test_verdict_buttons_have_tooltips(self):
+        """verdict buttons must carry tooltips via TRIAGE_ICONS tooltip key."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert 'TRIAGE_ICONS[_v]["tooltip"]' in source or 'TRIAGE_ICONS[verdict]["tooltip"]' in source, (
-            "R2-4: Compare verdict buttons must carry .tooltip(tr(TRIAGE_ICONS[v]['tooltip'])) "
+            "Compare verdict buttons must carry .tooltip(tr(TRIAGE_ICONS[v]['tooltip'])) "
             "for Mark yes/maybe/no tooltips"
         )
 
-    def test_r2_5_pane_border_refresh_function_exists(self):
-        """R2-5: _refresh_pane_border helper must exist and be called from _refresh_verdict_buttons."""
+    def test_pane_border_refresh_function_exists(self):
+        """_refresh_pane_border helper must exist and be called from _refresh_verdict_buttons."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "_refresh_pane_border" in source, (
-            "R2-5: compare_modal.py must define _refresh_pane_border to update the "
+            "compare_modal.py must define _refresh_pane_border to update the "
             "candidate pane border on verdict (mirrors grid card _make_restyle_fn)"
         )
 
-    def test_r2_5_cand_pane_mark_for_render_smoke(self):
-        """R2-5: the candidate pane column must be marked 'compare-candidate-pane' for render-smoke."""
+    def test_cand_pane_mark_for_render_smoke(self):
+        """the candidate pane column must be marked 'compare-candidate-pane' for render-smoke."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "compare-candidate-pane" in source, (
-            "R2-5: the candidate pane column must carry .mark('compare-candidate-pane') "
+            "the candidate pane column must carry .mark('compare-candidate-pane') "
             "so render-smoke can locate it for the verdict-border assertion"
         )
 
-    def test_r2_6_anchor_viewer_suppress_kwarg_passed_to_both_panes(self):
-        """R2-6: both pane AnchorViewers must be constructed with suppress_shelfmark_header=True."""
+    def test_anchor_viewer_suppress_kwarg_passed_to_both_panes(self):
+        """both pane AnchorViewers must be constructed with suppress_shelfmark_header=True."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         count = source.count("suppress_shelfmark_header=True")
         assert count >= 2, (
-            f"R2-6: expected at least 2 occurrences of suppress_shelfmark_header=True "
+            f"expected at least 2 occurrences of suppress_shelfmark_header=True "
             f"(one per pane) but found {count}. Both anchor and candidate panes must "
             "suppress the inner AnchorViewer shelfmark header."
         )
 
-    def test_r2_6_image_max_height_passed_to_both_panes(self):
-        """R2-3: both pane AnchorViewers must be constructed with image_max_height set."""
+    def test_image_max_height_passed_to_both_panes(self):
+        """both pane AnchorViewers must be constructed with image_max_height set."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         count = source.count("image_max_height=")
         assert count >= 2, (
-            f"R2-3: expected at least 2 occurrences of image_max_height= "
+            f"expected at least 2 occurrences of image_max_height= "
             f"(one per pane) but found {count}. Both panes must cap the image height."
         )
 
-    def test_r2_7_esc_handler_defined(self):
-        """R2-7: compare_modal.py must define an Escape-key handler that closes the dialog."""
+    def test_esc_handler_defined(self):
+        """compare_modal.py must define an Escape-key handler that closes the dialog."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "_on_escape" in source, (
-            "R2-7: compare_modal.py must define an _on_escape key handler for Esc-to-close"
+            "compare_modal.py must define an _on_escape key handler for Esc-to-close"
         )
         assert "ui.keyboard" in source, (
-            "R2-7: compare_modal.py must use ui.keyboard(on_key=...) for the Esc handler"
+            "compare_modal.py must use ui.keyboard(on_key=...) for the Esc handler"
         )
 
-    def test_r2_7_esc_handler_guards_dialog_value(self):
-        """R2-7: the Escape handler must guard dialog.value to avoid firing on hidden modals."""
+    def test_esc_handler_guards_dialog_value(self):
+        """the Escape handler must guard dialog.value to avoid firing on hidden modals."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         # The guard checks dialog.value (or getattr(dialog, 'value', False))
         assert "dialog" in source and "value" in source, (
-            "R2-7: Esc handler must guard with dialog.value check (Codex P119-R2-7-1)"
+            "Esc handler must guard with dialog.value check"
         )
 
-    def test_r2_7_esc_handler_noop_when_dialog_closed(self):
-        """R2-7 BEHAVIORAL: invoking _on_escape on a closed dialog does NOT call _handle_close."""
+    def test_esc_handler_noop_when_dialog_closed(self):
+        """BEHAVIORAL: invoking _on_escape on a closed dialog does NOT call _handle_close."""
         from unittest.mock import MagicMock, patch
 
         anchor = _Cand(sys_id="ANCHOR01", page=1, shelfmark="T-S Anchor")
@@ -673,12 +669,12 @@ class TestPlan11R2Features:
 
         # _handle_close calls dialog.close() — must NOT have been called
         assert not close_calls, (
-            "R2-7: _on_escape must be a no-op when dialog.value is False "
-            f"(stale hidden-dialog keyboard guard, Codex P119-R2-7-1). close() was called {len(close_calls)} times"
+            "_on_escape must be a no-op when dialog.value is False "
+            f"(stale hidden-dialog keyboard guard). close() was called {len(close_calls)} times"
         )
 
-    def test_r2_7_esc_handler_closes_when_dialog_open(self):
-        """R2-7 BEHAVIORAL: invoking _on_escape on an OPEN dialog calls _handle_close (dialog.close)."""
+    def test_esc_handler_closes_when_dialog_open(self):
+        """BEHAVIORAL: invoking _on_escape on an OPEN dialog calls _handle_close (dialog.close)."""
         from unittest.mock import MagicMock, patch
 
         anchor = _Cand(sys_id="ANCHOR01", page=1, shelfmark="T-S Anchor")
@@ -737,16 +733,16 @@ class TestPlan11R2Features:
         on_escape(escape_event)
 
         assert close_calls, (
-            "R2-7: _on_escape must call dialog.close() when dialog.value is True (open)"
+            "_on_escape must call dialog.close() when dialog.value is True (open)"
         )
 
 
 # ---------------------------------------------------------------------------
-# Task 2 (Plan 119-06): G5 — show-loader behavioral tests
+# Show-loader behavioral tests
 # ---------------------------------------------------------------------------
 
 class TestShowLoaderBehavioral:
-    """Behavioral tests for the G5 show-loader (Task 2, Plan 119-06).
+    """Behavioral tests for the show-loader.
 
     These tests drive the _on_show / _load_candidate_pane coroutines with stub
     viewers and observe that both panes' update_content is awaited — NO source
@@ -780,12 +776,12 @@ class TestShowLoaderBehavioral:
         )
 
     def test_no_naked_ensure_future(self):
-        """Source assertion: no naked asyncio.ensure_future for pane loaders (T-119-09)."""
+        """Source assertion: no naked asyncio.ensure_future for pane loaders."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "ensure_future" not in source, (
             "compare_modal.py must NOT use asyncio.ensure_future — "
-            "use dialog.on('show', async ...) instead (Codex client-context rule, T-119-09)"
+            "use dialog.on('show', async ...) instead (client-context rule)"
         )
 
     def test_modal_level_generation_guard_in_source(self):
@@ -904,7 +900,7 @@ class TestShowLoaderBehavioral:
         )
 
     def test_behavioral_step_awaits_candidate_not_anchor(self):
-        """BEHAVIORAL: step/_load_candidate_pane awaits candidate stub but NOT anchor (CMP-02).
+        """BEHAVIORAL: step/_load_candidate_pane awaits candidate stub but NOT anchor.
 
         Drives _on_show to load both, then drives _load_candidate_pane directly
         (as the step/verdict path would) and asserts only the candidate is re-called.
@@ -983,12 +979,12 @@ class TestShowLoaderBehavioral:
         load_cand = getattr(dialog, "_load_candidate_pane", None)
         if load_cand is not None:
             asyncio.run(load_cand())
-            # Candidate update_content is called again; anchor is NOT called again (CMP-02)
+            # Candidate update_content is called again; anchor is NOT called again
             assert cand_stub.update_content.await_count > cand_call_count_after_show, (
                 "Candidate pane update_content was NOT re-awaited by _load_candidate_pane"
             )
             assert anchor_stub.update_content.await_count == anchor_call_count_after_show, (
-                "Anchor pane update_content was re-awaited by step/verdict (CMP-02 violation — "
+                "Anchor pane update_content was re-awaited by step/verdict (violation — "
                 "only the candidate pane should reload on step/verdict)"
             )
 
@@ -1031,11 +1027,11 @@ class TestShowLoaderBehavioral:
 
 
 # ---------------------------------------------------------------------------
-# Task 3 (Plan 119-06): G3-compare — verdict buttons reflect current candidate
+# Verdict buttons reflect the current candidate
 # ---------------------------------------------------------------------------
 
 class TestVerdictButtonRefresh:
-    """G3-compare verdict button active state tests (Task 3, Plan 119-06)."""
+    """Verdict button active state tests."""
 
     def test_source_verdict_btn_refs_captured(self):
         """Source assertion: _verdict_btn_refs dict is captured in the verdict-buttons loop."""
@@ -1188,117 +1184,117 @@ class TestVerdictButtonRefresh:
 
 
 # ---------------------------------------------------------------------------
-# Phase 120 Plan 07: D-08 Browse-in-Compare + D-09 Info buttons source guards
+# Browse-in-Compare + Info buttons source guards
 # ---------------------------------------------------------------------------
 
 class TestBrowseInCompare:
-    """D-08: Browse-in-Compare source-level assertions (Plan 120-07).
+    """Browse-in-Compare source-level assertions.
 
     Both the anchor and the candidate pane must have an Open-in-Browse button
-    that opens via js_handler (no Python navigate call — T-119-09 propagation rule).
+    that opens via js_handler (no Python navigate call).
     """
 
-    def test_d08_build_browse_url_imported_in_compare_modal(self):
-        """D-08: compare_modal.py must import build_browse_url from candidate_grid."""
+    def test_build_browse_url_imported_in_compare_modal(self):
+        """compare_modal.py must import build_browse_url from candidate_grid."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "build_browse_url" in source, (
-            "D-08: compare_modal.py must import and use build_browse_url from "
+            "compare_modal.py must import and use build_browse_url from "
             "candidate_grid to construct the per-pane Browse URL"
         )
 
-    def test_d08_open_in_new_icon_present_in_compare_modal(self):
-        """D-08: compare_modal.py must render open_in_new icon buttons (Browse-in-Compare)."""
+    def test_open_in_new_icon_present_in_compare_modal(self):
+        """compare_modal.py must render open_in_new icon buttons (Browse-in-Compare)."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "open_in_new" in source, (
-            "D-08: compare_modal.py must render icon='open_in_new' buttons for Browse-in-Compare"
+            "compare_modal.py must render icon='open_in_new' buttons for Browse-in-Compare"
         )
 
-    def test_d08_browse_buttons_have_aria_labels(self):
-        """D-08: icon-only Browse buttons must carry aria-label (UI-SPEC §4 exception)."""
+    def test_browse_buttons_have_aria_labels(self):
+        """icon-only Browse buttons must carry aria-label."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         # aria-label appears in the .props() string for the Browse button
         assert "aria-label" in source, (
-            "D-08: Browse-in-Compare icon-only buttons must carry aria-label "
-            "(UI-SPEC §4 icon-only exception — screen reader accessibility)"
+            "Browse-in-Compare icon-only buttons must carry aria-label "
+            "(icon-only exception — screen reader accessibility)"
         )
 
-    def test_d08_browse_opens_via_js_handler_not_navigate(self):
-        """D-08/T-119-09: Browse button must use js_handler (window.open), NOT ui.navigate.to."""
+    def test_browse_opens_via_js_handler_not_navigate(self):
+        """Browse button must use js_handler (window.open), NOT ui.navigate.to."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "window.open" in source, (
-            "D-08: Browse button must use js_handler with window.open (new tab), "
+            "Browse button must use js_handler with window.open (new tab), "
             "not ui.navigate.to which would navigate the current client session"
         )
         # No Python-side navigate call
         assert "ui.navigate.to" not in source, (
-            "D-08: compare_modal.py must NOT use ui.navigate.to — "
+            "compare_modal.py must NOT use ui.navigate.to — "
             "Browse-in-Compare must open in a new tab via js_handler"
         )
 
-    def test_d08_candidate_shelfmark_row_ref_exists_in_source(self):
-        """D-08: _cand_shelfmark_row_ref ref exists for the candidate pane Browse row."""
+    def test_candidate_shelfmark_row_ref_exists_in_source(self):
+        """_cand_shelfmark_row_ref ref exists for the candidate pane Browse row."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "_cand_shelfmark_row_ref" in source, (
-            "D-08: compare_modal.py must maintain _cand_shelfmark_row_ref so the "
+            "compare_modal.py must maintain _cand_shelfmark_row_ref so the "
             "candidate-pane Browse URL updates on each candidate flip"
         )
 
 
 class TestCompareInfoButtons:
-    """D-09/H3/R2-H3: Compare pane info buttons source-level assertions (Plan 120-07)."""
+    """Compare pane info buttons source-level assertions."""
 
-    def test_d09_metadata_prefetcher_param_in_create_compare_modal(self):
-        """D-09/H3: create_compare_modal must accept a metadata_prefetcher parameter."""
+    def test_metadata_prefetcher_param_in_create_compare_modal(self):
+        """create_compare_modal must accept a metadata_prefetcher parameter."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "metadata_prefetcher" in source, (
-            "D-09/H3: create_compare_modal must accept metadata_prefetcher= param "
+            "create_compare_modal must accept metadata_prefetcher= param "
             "for the off-loop per-pane metadata fetch layer"
         )
 
-    def test_d09_populate_pane_info_row_defined(self):
-        """D-09: _populate_pane_info_row helper must exist in compare_modal.py."""
+    def test_populate_pane_info_row_defined(self):
+        """_populate_pane_info_row helper must exist in compare_modal.py."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "_populate_pane_info_row" in source, (
-            "D-09: compare_modal.py must define _populate_pane_info_row to build "
+            "compare_modal.py must define _populate_pane_info_row to build "
             "FJMS Catalog + PGP/Bibliography info buttons from prefetched metadata"
         )
 
-    def test_d09_info_rows_hidden_by_default(self):
-        """D-09: info button row containers must start hidden (display:none)."""
+    def test_info_rows_hidden_by_default(self):
+        """info button row containers must start hidden (display:none)."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         # The info row uses display:none by default
         assert "_anchor_info_row_ref" in source, (
-            "D-09: _anchor_info_row_ref must exist as a factory-scoped ref"
+            "_anchor_info_row_ref must exist as a factory-scoped ref"
         )
         assert "_cand_info_row_ref" in source, (
-            "D-09: _cand_info_row_ref must exist as a factory-scoped ref"
+            "_cand_info_row_ref must exist as a factory-scoped ref"
         )
 
-    def test_d09_pjms_catalog_button_in_info_row(self):
-        """D-09: _populate_pane_info_row must render a 'FJMS Catalog' button."""
+    def test_pjms_catalog_button_in_info_row(self):
+        """_populate_pane_info_row must render a 'FJMS Catalog' button."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "FJMS Catalog" in source or "tr(\"FJMS Catalog\")" in source, (
-            "D-09: compare_modal.py must render an 'FJMS Catalog' button in each pane info row"
+            "compare_modal.py must render an 'FJMS Catalog' button in each pane info row"
         )
 
-    def test_d09_pgp_bibliography_button_in_info_row(self):
-        """D-09: _populate_pane_info_row must render a 'PGP / Bibliography' button."""
+    def test_pgp_bibliography_button_in_info_row(self):
+        """_populate_pane_info_row must render a 'PGP / Bibliography' button."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "PGP / Bibliography" in source or 'tr("PGP / Bibliography")' in source, (
-            "D-09: compare_modal.py must render a 'PGP / Bibliography' button in each pane info row"
+            "compare_modal.py must render a 'PGP / Bibliography' button in each pane info row"
         )
 
-    def test_r2_h3_show_catalog_dialog_receives_catalog_detail_kwarg(self):
+    def test_show_catalog_dialog_receives_catalog_detail_kwarg(self):
         """R2-H3: compare_modal.py must call show_catalog_dialog with catalog_detail= keyword.
 
         This proves the Compare modal passes the prefetched catalog detail so the
@@ -1311,22 +1307,22 @@ class TestCompareInfoButtons:
             "so the dialog skips its internal synchronous get_catalog_detail call on open"
         )
 
-    def test_d09_metadata_fetched_via_run_io_bound(self):
-        """D-09/R2-H3: metadata fetch in _on_show must dispatch via run.io_bound (off-loop)."""
+    def test_metadata_fetched_via_run_io_bound(self):
+        """metadata fetch in _on_show must dispatch via run.io_bound (off-loop)."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         # asyncio.gather + run.io_bound present in _on_show metadata fetch block
         assert "run.io_bound" in source, (
-            "D-09: compare_modal.py _on_show must dispatch metadata fetch via run.io_bound "
-            "so get_bibliography / get_catalog_detail run off the event loop (R2-H3)"
+            "compare_modal.py _on_show must dispatch metadata fetch via run.io_bound "
+            "so get_bibliography / get_catalog_detail run off the event loop"
         )
         assert "asyncio.gather" in source, (
-            "D-09: compare_modal.py _on_show should use asyncio.gather to fetch anchor + "
+            "compare_modal.py _on_show should use asyncio.gather to fetch anchor + "
             "candidate metadata concurrently off-loop"
         )
 
-    def test_d09_info_row_calls_existing_dialogs(self):
-        """D-09: _populate_pane_info_row must call create_fjms_bibliography_dialog
+    def test_info_row_calls_existing_dialogs(self):
+        """_populate_pane_info_row must call create_fjms_bibliography_dialog
         and show_catalog_dialog (not re-implement fetching).
 
         Source-level assertion: the existing dialog helpers are referenced from
@@ -1335,21 +1331,21 @@ class TestCompareInfoButtons:
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
         assert "create_fjms_bibliography_dialog" in source, (
-            "D-09: _populate_pane_info_row must call create_fjms_bibliography_dialog "
+            "_populate_pane_info_row must call create_fjms_bibliography_dialog "
             "for the PGP / Bibliography button"
         )
         assert "show_catalog_dialog" in source, (
-            "D-09: _populate_pane_info_row must call show_catalog_dialog "
+            "_populate_pane_info_row must call show_catalog_dialog "
             "for the FJMS Catalog button"
         )
 
-    def test_d09_on_show_uses_seed008_runtime_error_guard(self):
-        """D-09/SEED-008: _on_show must be wrapped in try/except RuntimeError."""
+    def test_on_show_uses_runtime_error_guard(self):
+        """_on_show must be wrapped in try/except RuntimeError."""
         import pathlib
         source = pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
-        # SEED-008 pattern: except RuntimeError: return in _on_show
+        # except RuntimeError: return in _on_show
         assert "except RuntimeError" in source, (
-            "D-09/SEED-008: _on_show must guard the whole body with try/except RuntimeError: return "
+            "_on_show must guard the whole body with try/except RuntimeError: return "
             "to handle NiceGUI client disconnect cleanly"
         )
 
@@ -1357,7 +1353,7 @@ class TestCompareInfoButtons:
 class TestCatalogDialogPrefetchParam:
     """R2-H3: catalog_dialog.py accepts catalog_detail= and skips sync fetch when provided."""
 
-    def test_r2_h3_show_catalog_dialog_accepts_catalog_detail_param(self):
+    def test_show_catalog_dialog_accepts_catalog_detail_param(self):
         """R2-H3: show_catalog_dialog must accept a catalog_detail= param."""
         import inspect
         from web.components.catalog_dialog import show_catalog_dialog
@@ -1367,7 +1363,7 @@ class TestCatalogDialogPrefetchParam:
             "Compare modal can pass prefetched data and skip the synchronous internal fetch"
         )
 
-    def test_r2_h3_catalog_dialog_skips_sync_fetch_when_detail_provided(self):
+    def test_catalog_dialog_skips_sync_fetch_when_detail_provided(self):
         """R2-H3 BEHAVIORAL: when catalog_detail is supplied, get_catalog_detail is NOT called."""
         from unittest.mock import patch, MagicMock
 
@@ -1422,7 +1418,7 @@ class TestCatalogDialogPrefetchParam:
 
 
 # ---------------------------------------------------------------------------
-# Issue B (UAT 2026-06-21): Add-as-Join button in the Compare modal header
+# Add-as-Join button in the Compare modal header
 # ---------------------------------------------------------------------------
 
 def _build_modal_with_mock_ui(*, on_add_as_join=None, initial_candidate=None,
@@ -1560,7 +1556,7 @@ def test_compare_add_as_join_callback_uses_current_candidate():
 
 
 # ---------------------------------------------------------------------------
-# Issue C (UAT 2026-06-21): Compare info buttons render when FJMS data exists.
+# Compare info buttons render when FJMS data exists.
 # Root cause: get_catalog_detail() has NO 'source_names' key, so the catalog
 # gate read an always-empty list.  The fix reads source_names from the
 # separately-fetched prefetcher meta key (mirrors browse_enrichment.py:551).
@@ -1659,7 +1655,7 @@ def test_compare_modal_reads_source_names_from_meta_not_catalog_detail():
 
 
 # ===========================================================================
-# Round 4 UAT (2026-06-21) — Compare modal fixes (Issues 3, 4, 7)
+# Compare modal fixes
 # ===========================================================================
 
 
@@ -1668,8 +1664,8 @@ def _cm_source():
     return pathlib.Path("web/components/compare_modal.py").read_text(encoding="utf-8")
 
 
-def test_issue3_compare_has_candidate_title_marker():
-    """Round-4 Issue 3: the candidate pane must render a title label marked
+def test_compare_has_candidate_title_marker():
+    """the candidate pane must render a title label marked
     'compare-candidate-title' (the title was previously missing)."""
     source = _cm_source()
     assert "compare-candidate-title" in source, (
@@ -1681,8 +1677,8 @@ def test_issue3_compare_has_candidate_title_marker():
     )
 
 
-def test_issue3_compare_outer_body_scrolls():
-    """Round-5 UAT: the WHOLE area above the navigation scrolls as one unit. The
+def test_compare_outer_body_scrolls():
+    """the WHOLE area above the navigation scrolls as one unit. The
     two-pane body row is the single scroll container (overflow-y:auto); the top
     header and the bottom verdict/nav bar stay fixed (flex-shrink:0). Everything
     inside the body is natural height (no per-pane / per-transcription inner scroll).
@@ -1690,7 +1686,7 @@ def test_issue3_compare_outer_body_scrolls():
     source = _cm_source()
     # The two-pane body is the scroll container.
     assert "overflow-y:auto; flex:1; align-items:flex-start;" in source, (
-        "round-5: the two-pane body must scroll as one (overflow-y:auto) so the "
+        "the two-pane body must scroll as one (overflow-y:auto) so the "
         "outer layout above the nav is scrollable."
     )
     # The verdict/nav bar stays fixed at the bottom.
@@ -1699,8 +1695,8 @@ def test_issue3_compare_outer_body_scrolls():
     )
 
 
-def test_issue3_info_rows_built_in_header_block():
-    """Round-4 Issue 3: the per-pane info rows must be appended in the FIXED header
+def test_info_rows_built_in_header_block():
+    """the per-pane info rows must be appended in the FIXED header
     block (the refs are populated before the scrolling viewer column is built)."""
     source = _cm_source()
     # The anchor + candidate info-row refs must still be present (moved up, not removed).
@@ -1708,8 +1704,8 @@ def test_issue3_info_rows_built_in_header_block():
     assert "_cand_info_row_ref.append" in source
 
 
-def test_issue4_compare_esc_guarded_by_nested_dialog():
-    """Round-4 Issue 4: Compare's Esc handler must no-op when a nested dialog is open."""
+def test_compare_esc_guarded_by_nested_dialog():
+    """Compare's Esc handler must no-op when a nested dialog is open."""
     source = _cm_source()
     assert "_has_nested_dialog_open" in source, (
         "Issue 4: compare_modal.py must define _has_nested_dialog_open and call it "
@@ -1721,8 +1717,8 @@ def test_issue4_compare_esc_guarded_by_nested_dialog():
     )
 
 
-def test_issue7_compare_has_add_to_puzzle_param_and_button():
-    """Round-4 Issue 7: create_compare_modal must accept on_add_to_puzzle and render
+def test_compare_has_add_to_puzzle_param_and_button():
+    """create_compare_modal must accept on_add_to_puzzle and render
     a header button marked 'compare-add-to-puzzle'."""
     source = _cm_source()
     assert "on_add_to_puzzle" in source, (
@@ -1734,8 +1730,8 @@ def test_issue7_compare_has_add_to_puzzle_param_and_button():
     )
 
 
-def test_issue7_compare_add_to_puzzle_acts_on_current_candidate():
-    """Round-4 Issue 7: the Compare Add-to-Puzzle handler must act on the
+def test_compare_add_to_puzzle_acts_on_current_candidate():
+    """the Compare Add-to-Puzzle handler must act on the
     CURRENTLY-shown candidate (_state['current_candidate'])."""
     source = _cm_source()
     # The handler resolves cand = _state.get("current_candidate") then calls on_add_to_puzzle(cand.sys_id)

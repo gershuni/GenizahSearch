@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Recovery-modal recurrence fix (2026-05-27).
+"""Recovery-modal recurrence fix.
 
 The "התאוששות מאינדוקס שהופסק" / "Recover interrupted indexing" modal kept
 reappearing on every launch because:
 
   1. `_show_recovery_modal` resolved only `running_runs[0]` — leftover orphan
      'running' rows survived and re-triggered the probe next launch.
-  2. The LD-6 clean-shutdown sweep lived in `MyLibraryTab.closeEvent`, but a
+  2. The clean-shutdown sweep lived in `MyLibraryTab.closeEvent`, but a
      child widget never receives closeEvent on app exit, so it was dead code and
      orphan rows accumulated across hard kills.
 
@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 try:
     from PyQt6.QtWidgets import QApplication

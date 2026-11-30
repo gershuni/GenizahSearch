@@ -1,13 +1,13 @@
 """Composition Search conditions: the model, the masked search, the judgement.
 
-Gates G1-G3 of docs/plans/COMPOSITION_CONDITIONS_PLAN.md:
-- G1: page identity and the three places (literal P+-1, IE-aware, whole
+What it covers:
+- page identity and the three places (literal P+-1, IE-aware, whole
   manuscript), and the page map that turns a scope into a record mask;
-- G2: every cell of the judgement table, the cut reasons, strict
+- every cell of the judgement table, the cut reasons, strict
   (de)serialisation, and the EXHAUSTIVE masked search -- on a fixture built
-  like Codex's round-2 counterexample, where the budgeted search cannot find
+  like a counterexample, where the budgeted search cannot find
   the target and the masked one must;
-- G3: the display cap applies after judging, to Main and Filtered only.
+- the display cap applies after judging, to Main and Filtered only.
 """
 
 from __future__ import annotations
@@ -126,7 +126,7 @@ N_TARGETS = 100
 
 @pytest.fixture(scope='module')
 def counter_index(tmp_path_factory):
-    """Codex's round-2 counterexample as an index: 100 pages carrying a
+    """A counterexample as an index: 100 pages carrying a
     10%-substituted copy of the query, one page carrying it exactly (the
     decoy), filler pages, and one manuscript with two image sets that share
     page numbers and a gap."""
@@ -356,7 +356,7 @@ def test_condition_round_trip_and_strict_restore():
 
 
 def test_condition_version_names_round_trip_and_to_dict_omits_when_empty():
-    """desktop/quoting_texts_dialog.py::QuotingTextsDialog (owner, 2026-10-15):
+    """desktop/quoting_texts_dialog.py::QuotingTextsDialog:
     a must_not condition's own text names, one per version. `to_dict` carries
     the key only when there IS a name, so a condition saved before this
     change -- and its fingerprint -- stay byte-identical."""
@@ -483,7 +483,7 @@ def test_rendered_evidence_rows_carry_text_and_a_highlight(counter_index):
     assert _searcher(idx).search_condition(QUERY, sys_ids=sys_ids).rows == ()
 
 
-# -- own text (owner, 2026-10-14): a must_not condition removes a page only ----
+# -- own text: a must_not condition removes a page only ----
 # when the quoting text contributes letters of its OWN -- not merely because
 # it also quotes (and therefore matches on) the main text's own manuscripts.
 
@@ -600,7 +600,7 @@ def test_seed_protection_windows_unions_by_record_and_skips_blanks():
     assert cq.seed_protection_windows([]) == {}
 
 
-# -- own text on the REAL engine (owner, 2026-10-14) ---------------------------
+# -- own text on the REAL engine ---------------------------
 # Pins the fix itself: PassageHit.windows / ConditionSearch.hit_windows must be
 # page-side, PRE-MERGE, MATCHED-CORE bounds -- never the margin-extended
 # alignment window `spans` carries -- or OWN_TEXT_MIN stops meaning "40 page
@@ -699,7 +699,7 @@ def test_condition_windows_are_page_offsets_of_each_match_unmerged(own_text_inde
     assert sorted(found.hit_windows[rid(S5, 1, 1)]) == [(150, 250), (270, 370)]
 
 
-# -- "Only long passages" never reaches a condition (2026-11-11) -------------------
+# -- "Only long passages" never reaches a condition -------------------
 
 S_SHORT = '990000000000000777'
 LONG_COND_TEXT = _aperiodic(400, salt=8080)

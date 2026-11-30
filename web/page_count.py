@@ -4,7 +4,7 @@
 The index gives such a page ``total_pages`` 0 (``SearchEngine._get_metadata_only_browse_page``), so Browse and
 Quick View showed "Page 1/0" and could not page on. Its pages are its NLI images. Counting them may need the NLI
 manifest, so neither view waits for that: :func:`count_pages` answers at once from what is known locally or
-cached, and otherwise lets the page render without a total and reports the count when it comes (Codex on #454).
+cached, and otherwise lets the page render without a total and reports the count when it comes.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def manuscript_image_count(sys_id: str, folio_images: Optional[List[Dict]] = Non
     The NLI crossref folio list (local; ``folio_images`` when the caller has it), else the FL-id list the image
     route pages through (``web.api.nli_fl_ids``, which may fetch the manifest). ``suffix`` is the IIIF manifest of
     the volume (IE) the page's images come from: a later volume is counted from its own manifest, since the
-    crossref lists one set of folios (Codex on #454). 0 when nothing is known, or for a synthetic record (no NLI
+    crossref lists one set of folios. 0 when nothing is known, or for a synthetic record (no NLI
     images); callers then show no total. BLOCKING: call it off the event loop.
     """
     if not sys_id or is_synthetic_sys_id(sys_id):

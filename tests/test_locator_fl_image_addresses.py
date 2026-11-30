@@ -124,7 +124,7 @@ def test_the_puzzle_resolves_a_later_volume_in_its_own_manifest(monkeypatch):
 def test_a_later_volume_of_manchester_keeps_its_library_images_from_that_volume_on(monkeypatch):
     # Manchester's NLI entries are catalogue stubs; its canvases run through all the volumes, so
     # a later volume's page is offset by the earlier volumes' pages, as Browse offsets it
-    # (image_resolution.py) -- Codex on #169.
+    # (image_resolution.py).
     import genizah_core
     import web.pages.puzzle as puzzle_page
     from web.state import state
@@ -147,7 +147,7 @@ def test_a_later_volume_of_manchester_keeps_its_library_images_from_that_volume_
     assert len(puzzle_page._resolve_folios(SYS)) == 7       # volume 1: the whole list, as before
     # An earlier volume without its page count (ie_volume_map.json has such entries, e.g.
     # 990001835240205171): the offset is not known, so no image rather than volume 1's at that
-    # index (Codex on #169).
+    # index.
     monkeypatch.setattr(genizah_core, 'get_volumes_for_sys_id', lambda sys_id: [
         {'ie_id': 'IE1', 'suffix': 1, 'page_count': 4},
         {'ie_id': 'IE2', 'suffix': 2, 'transcription_pages': 3}])

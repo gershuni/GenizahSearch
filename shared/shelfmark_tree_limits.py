@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""How much the multiple-choice shelf picker takes, and the names its chips carry (owner, 2026-11-21).
+"""How much the multiple-choice shelf picker takes, and the names its chips carry.
 
-The owner: picking thousands of shelfmarks together is not reasonable, so it is limited from the start,
+Picking thousands of shelfmarks together is not reasonable, so it is limited from the start,
 when ticking, not when the host applies what was ticked; and the Reading Desk is limited by pages, not by
 a number of shelfmarks (an RNL shelfmark holds hundreds of pages, which the desk handles). Both apps' pickers
 ask a ``SelectionLimit`` before a tick is kept, and their hosts ask it again when they apply the choice,
@@ -13,12 +13,12 @@ since what is on the desk may have changed meanwhile.
   over a limit (a kept choice from before the limits, or a desk that grew meanwhile).
 * A node holding more manuscripts than the limit allows is too big to tick whole (``node_too_big``):
   read from the node's stored counts, so drawing a column costs no lookups -- all of it for a node's box,
-  its own shelfmarks only for "Select all" over a node that also holds volumes (``scope_for``: DIRECT;
-  Codex on #80). A smaller one is measured when it is ticked; ``count_too_big`` for a count already known.
+  its own shelfmarks only for "Select all" over a node that also holds volumes (``scope_for``: DIRECT).
+  A smaller one is measured when it is ticked; ``count_too_big`` for a count already known.
 * The Reading Desk's pages are counted never below what it draws: the larger of the index's pages
   (``SearchEngine.page_count``) and what the app's desk draws for a manuscript without them -- the web the
   two images of one leaf (``web/pages/browse_desk_images.py::desk_images``), the desktop every image, so it
-  passes its own count as ``fallback`` (Codex on #80: one rule for both apps undercounted the desktop).
+  passes its own count as ``fallback`` (one rule for both apps would undercount the desktop).
 
 Per purpose (``limit_for``): the Reading Desk up to 1,000 pages and 30 manuscripts; the Puzzle and a join
 30 fragments; a list 2,000; an exclusion unlimited (excluding a whole collection is what it is for).
@@ -53,7 +53,7 @@ PURPOSE_LIMITS = {
     'lists': (LIST_MAX_ITEMS, None),
 }
 
-#: The purposes whose items are fragments, and whose limit says so: the Puzzle's canvas, a join (Codex on #80).
+#: The purposes whose items are fragments, and whose limit says so: the Puzzle's canvas, a join.
 FRAGMENT_PURPOSES = frozenset({'puzzle', 'join'})
 
 PagesOf = Callable[[str], int]
@@ -73,7 +73,7 @@ class SelectionLimit:
     """See the module docstring. ``pages_of(sys_id)`` is needed with ``max_pages``; ``base_ids()`` answers
     what the host holds now (read at each question, so a desk that grew is counted). ``base_items()``,
     for a host whose items are not one per manuscript (the Puzzle: two folios of one manuscript are two
-    fragments; Codex on #82), answers how many items it holds instead: each manuscript ticked is then one
+    fragments), answers how many items it holds instead: each manuscript ticked is then one
     more item, whether or not it holds that manuscript already."""
 
     def __init__(self, max_items: Optional[int] = None, max_pages: Optional[int] = None,
@@ -121,7 +121,7 @@ class SelectionLimit:
         """None when the change from ``before`` to ``after`` (what is ticked) may be kept: within the
         limits, or adding nothing to a measure that is already over. Removals always pass: a change
         that only takes out passes before anything is counted, and what the host holds is read once
-        for both totals (Codex on #82: the Puzzle's count read twice refused an untick)."""
+        for both totals (read twice, the Puzzle's count refused an untick)."""
         after = frozenset(after)
         if after <= frozenset(before):
             return None
@@ -144,7 +144,7 @@ class SelectionLimit:
         """A node too big to tick whole in ``scope``: ``ALL`` (its box) by its stored count of distinct
         manuscripts, nothing read; ``DIRECT`` ("Select all" over a node that also holds volumes) by its
         own shelfmarks only -- a collection with thousands in its volumes and a few of its own is not too
-        big for those few (Codex on #80). Its stored ``direct_leaves`` counts placements, which can name a
+        big for those few. Its stored ``direct_leaves`` counts placements, which can name a
         manuscript twice, so it is only a bound: past the limit, the node's own distinct manuscripts are
         counted (``service``, one node), and without a service it is not called too big (the tick's own
         check, which counts exactly, decides)."""
@@ -198,7 +198,7 @@ def desk_pages_function(page_count: PagesOf, fallback: Optional[PagesOf] = None)
     """The Reading Desk's pages of a manuscript, never below what it draws: the larger of the index's
     (``page_count``) and ``fallback``, what the app's desk draws for a manuscript without pages (by
     default the web's two images of one leaf; the desktop draws every image and passes that count).
-    The index may count a page whose text is empty, which the desk drops (Codex on #80): taking the
+    The index may count a page whose text is empty, which the desk drops: taking the
     larger keeps such a manuscript at its fallback."""
     def pages_of(sys_id: str) -> int:
         try:
@@ -266,7 +266,7 @@ def chip_name(service, chip: Chip, lang: str = 'en', code_of: Optional[Callable[
         sample = None
         if code_of is not None and node is not None:
             try:
-                # one of the manuscripts the chip still holds (Codex on #80: not one unticked inside it)
+                # one of the manuscripts the chip still holds (not one unticked inside it)
                 held = service.members_under(chip.ref, chip.scope == DIRECT) - set(chip.removed or ())
                 sample = min(held, default=None)
             except Exception:   # noqa: BLE001 -- named by the library node instead

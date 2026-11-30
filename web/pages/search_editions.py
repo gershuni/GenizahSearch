@@ -20,8 +20,8 @@ SOURCE_CHOICES = {
     'automatic': 'Automatic only',
 }
 
-#: The five choices, in the order the owner picked (2026-11-29), once the editions index holds
-#: the translations too (translations plan, decision 1).
+#: The five choices, in their display order, once the editions index holds
+#: the translations too.
 SOURCE_CHOICES_WITH_TRANSLATIONS = {
     'all': 'All',
     'editions': 'Scholarly',
@@ -52,7 +52,7 @@ def sources_tooltip(translations_ready: bool) -> str:
 def english_query_route(query: str, mode: str, *, as_text: bool, catalog_served: bool,
                         current_sources: Optional[str], translations_ready: bool,
                         english_choice: Optional[str] = None) -> str:
-    """Where a query typed into a text mode goes (the owner, 2026-11-29). ``'none'``: search it
+    """Where a query typed into a text mode goes. ``'none'``: search it
     as typed -- not a Latin-script query, not a text mode, *as_text* (a notice's own "instead"
     link), the catalogue not served here, or the Transcriptions choice already reading the
     translations (``shared.editions_search.TRANSLATION_SOURCES``). ``'prompt'``: ask the reader
@@ -81,9 +81,9 @@ def english_query_route(query: str, mode: str, *, as_text: bool, catalog_served:
 #: Modes that read no transcription text: no choice is shown or sent.
 NO_SOURCES_MODES = frozenset({'Shelfmark', 'Title', 'Catalog', 'pgp_tags'})
 
-#: What the results say above them when the search read one kind of transcription only (owner,
-#: 2026-11-18: a search limited to one kind was easy to mistake for a search of all; 2026-11-29:
-#: the two translation choices).
+#: What the results say above them when the search read one kind of transcription only (a search
+#: limited to one kind was easy to mistake for a search of all; includes the two translation
+#: choices).
 SOURCES_NOTICES = {
     'editions': 'Search restricted to the scholarly transcriptions (FGP and PGP)',
     'editions_translations': 'Search restricted to the scholarly transcriptions and their translations',
@@ -177,7 +177,7 @@ def edition_text(row: Dict[str, Any]) -> Optional[str]:
     None for automatic text. An edition gone from the sidecar, or changed under the match
     since the search (a restored search after a rebuild: editions_search.edition_unchanged),
     gives the text the row was found in, as far as it kept it, never another text under the
-    same version (Codex review of PR #18). Blocking (a sidecar read)."""
+    same version. Blocking (a sidecar read)."""
     edition = row.get('edition') or {}
     version = edition.get('version')
     if not version:
@@ -234,7 +234,7 @@ def browse_url(row: Dict[str, Any], meta_mgr) -> Optional[str]:
 def other_source_choices(mode: str, run_sources: Optional[str],
                          translations_ready: bool) -> List[Tuple[str, str]]:
     """The reader's other Transcriptions choices, to offer under a narrowed text search
-    (*run_sources* not 'all'/None) that found nothing (the owner, 2026-11-29): every choice of
+    (*run_sources* not 'all'/None) that found nothing: every choice of
     ``source_choices(translations_ready)`` besides *run_sources* itself, in that dict's order
     ('all' first). None for a *mode* that reads no transcriptions (NO_SOURCES_MODES), a run
     that already read 'all', or a *run_sources* not among today's choices (Lab Mode, or an
@@ -259,7 +259,7 @@ def drop_source_choice(search_state) -> None:
             step.sources = None
 
 
-#: The "Matched in" result filter (the owner, 2026-11-29): which kind of text a result's page
+#: The "Matched in" result filter: which kind of text a result's page
 #: matched in (shared.editions_search.MATCH_KINDS), a chip beside the other result filters.
 #: Shown only over grouped results (shared.editions_search.offers_matched_in) -- no enrichment
 #: check needed, unlike the scholarly-transcription filter: the data it reads (sources/members)

@@ -1,18 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Phase 97.3 R97.3-B (D-10) — Reset guard simplification tests.
+"""Reset guard simplification tests.
 
 Pins the new single-condition guard semantics on MyLibraryTab._update_reset_button_state:
   - With orphan `scan_runs.status='running'` rows + idle worker -> Reset is ENABLED.
   - With active worker -> Reset is DISABLED with bilingual tooltip.
   - `start_recovery_probe` is NOT called from the reset-guard code path.
-  - Reassuring bilingual tooltip is preserved verbatim from Phase 97.2.
+  - Reassuring bilingual tooltip is preserved verbatim.
 
-These tests MUST be RED against the current (pre-D-10) code where
+These tests fail if
 `_update_reset_button_state` still consults `start_recovery_probe()` and disables
 the button whenever orphan rows exist.
-
-RED-before-fix protocol: Task 1 creates this file expecting failure; Task 2
-implements D-10 in desktop/my_library_tab.py to flip these GREEN.
 """
 from __future__ import annotations
 
@@ -25,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 # PyQt6-aware fixture pattern mirroring tests/test_folder_walk_worker.py.
 try:
@@ -40,7 +37,7 @@ def _make_tab(tmp_path, monkeypatch):
 
     Patches genizah_core.Config.LOCAL_INDEX_DIR and LOCAL_LAB_INDEX_DIR BEFORE
     construction so MyLibraryTab._init_indexer wires the LocalIndexer at the
-    test-owned paths. SEED-006 P1: the DB lives in the PARENT of LOCAL_INDEX_DIR
+    test-owned paths. The DB lives in the PARENT of LOCAL_INDEX_DIR
     (external to the atomically-swapped dir), resolved via migrate_legacy_local_db.
     """
     from genizah_core import Config
@@ -68,10 +65,10 @@ def _close_tab(tab):
 
 
 def test_reset_enabled_with_orphan_rows_and_idle_worker(tmp_path, monkeypatch):
-    """D-10: orphan scan_runs.status='running' rows must NOT disable the Reset button.
+    """Orphan scan_runs.status='running' rows must NOT disable the Reset button.
 
     Reset is precisely what cleans up orphan rows — locking the user out is the
-    UX dead-end the Phase 97.2-02 REVIEWS Codex MEDIUM recommendation created.
+    UX dead-end an earlier guard created.
     """
     tab = _make_tab(tmp_path, monkeypatch)
     try:
@@ -90,7 +87,7 @@ def test_reset_enabled_with_orphan_rows_and_idle_worker(tmp_path, monkeypatch):
         tab._update_reset_button_state()
 
         assert tab._btn_reset.isEnabled(), (
-            "D-10: Reset must be ENABLED when worker is idle, even with orphan "
+            "Reset must be ENABLED when worker is idle, even with orphan "
             "scan_runs.status='running' rows in the DB. reset_my_library's "
             "7-step protocol is the load-bearing safety; the UI guard does not "
             "duplicate it."
@@ -100,7 +97,7 @@ def test_reset_enabled_with_orphan_rows_and_idle_worker(tmp_path, monkeypatch):
 
 
 def test_reset_disabled_while_worker_running(tmp_path, monkeypatch):
-    """D-10: active worker MUST keep Reset disabled with the bilingual tooltip."""
+    """Active worker MUST keep Reset disabled with the bilingual tooltip."""
     tab = _make_tab(tmp_path, monkeypatch)
     try:
         class _FakeRunningWorker:
@@ -112,7 +109,7 @@ def test_reset_disabled_while_worker_running(tmp_path, monkeypatch):
         tab._update_reset_button_state()
 
         assert not tab._btn_reset.isEnabled(), (
-            "D-10: Reset must be DISABLED while a worker is actively running."
+            "Reset must be DISABLED while a worker is actively running."
         )
         tip = tab._btn_reset.toolTip()
         assert "Stop or resolve the active scan first" in tip, (
@@ -126,11 +123,11 @@ def test_reset_disabled_while_worker_running(tmp_path, monkeypatch):
 
 
 def test_reset_does_not_call_start_recovery_probe(tmp_path, monkeypatch):
-    """D-10: start_recovery_probe MUST NOT be consulted from the reset-guard path.
+    """start_recovery_probe MUST NOT be consulted from the reset-guard path.
 
     Monkeypatches start_recovery_probe to raise AssertionError. If the guard
-    still calls it (pre-D-10 code), the AssertionError will surface and fail
-    the test. After D-10 lands, the guard never reaches start_recovery_probe.
+    still calls it, the AssertionError will surface and fail
+    the test. The guard never reaches start_recovery_probe.
     """
     tab = _make_tab(tmp_path, monkeypatch)
     try:
@@ -146,14 +143,14 @@ def test_reset_does_not_call_start_recovery_probe(tmp_path, monkeypatch):
         )
 
         tab._worker = None
-        # Must not raise — D-10 removed the start_recovery_probe call.
+        # Must not raise — the guard no longer calls start_recovery_probe.
         tab._update_reset_button_state()
     finally:
         _close_tab(tab)
 
 
 def test_reset_enabled_tooltip_reassuring(tmp_path, monkeypatch):
-    """D-10: idle-worker tooltip must preserve the Phase 97.2 bilingual reassurance.
+    """Idle-worker tooltip must preserve the bilingual reassurance.
 
     Both halves (EN + HE) must be present so users know Reset only touches
     LOCAL/LAB index data, not source files or the Genizah corpus.

@@ -1,11 +1,11 @@
-"""SEO-tool crawler policy tests (2026-07-08 web-memory Tier-2).
+"""SEO-tool crawler policy tests.
 
 Covers web/crawler_visibility.py matcher + decision function and the
 robots.txt SEO group emitted by web/api.py::robots_txt. The middleware in
 web/main.py is a one-line call into should_block_seo_tool_request, mirroring
 the existing archive-crawler pattern, so the decision function carries the
 behavioral tests (init_api_routes(app_override=...) does not install
-web/main.py middleware — Codex pre-flight drift note).
+web/main.py middleware).
 """
 
 import pytest
@@ -21,7 +21,7 @@ from web.crawler_visibility import (
 SEMRUSH_UA = 'Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)'
 AHREFS_UA = 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)'
 MJ12_UA = 'Mozilla/5.0 (compatible; MJ12bot/v1.4.8; http://mj12bot.com/)'
-# As logged 2026-11-26 (owner decision D2: blocked like the SEO tools).
+# As logged (blocked like the SEO tools).
 SHAP_UA = 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ShapBot/0.1.0'
 
 
@@ -95,7 +95,7 @@ class TestRobotsTxtSeoGroup:
         assert robots_body.index('User-agent: SemrushBot') < robots_body.index('Sitemap:')
 
     def test_general_group_allows_pages_and_refuses_private_paths(self, robots_body):
-        # Read as a crawler reads it (AI traffic PR 3a, second Codex F9). It used to pin the
+        # Read as a crawler reads it. It used to pin the
         # file's first two lines, `User-agent: *` and `Allow: /`; that layout hid the
         # disallows from a parser that takes the first matching rule, as Python's does.
         from urllib.robotparser import RobotFileParser
@@ -126,7 +126,7 @@ class TestMiddlewareSourceOrder:
 
     The pure decision function is tested above; this static source guard
     covers the wiring that init_api_routes(app_override=...) cannot exercise
-    (Codex code-review LOW: a regression moving the 403 below call_next
+    (a regression moving the 403 below call_next
     would otherwise pass the suite).
     """
 

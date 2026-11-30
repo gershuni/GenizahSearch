@@ -1,14 +1,10 @@
 """
-Phase 78 Plan 01 (Wave 0 RED) — handler-level test scaffold for /api/search.
+Handler-level tests for /api/search.
 
-Tests fail at IMPORT time today because `web.search_api`, `web.api_hardening`,
-and `shared.api_errors` do not yet exist. Plans 02 and 03 must produce these
-modules with the exact symbol names imported below — that is the contract this
-RED scaffold locks.
+The symbol names imported below (`web.search_api`, `web.api_hardening`,
+`shared.api_errors`) are the contract this file locks.
 
-Coverage: D-21 + D-23 + the review-driven additions from 78-REVIEWS.md
-(Concerns #1, #2, #3, #4, #5, #6, #9, #10, #12) + round-2 additions
-(R2-#1, R2-#2, R2-#3).
+Coverage: the /api/search handler's contract, hardening and error handling.
 """
 
 import json
@@ -17,8 +13,6 @@ from unittest.mock import MagicMock
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-# These imports fail with ModuleNotFoundError/AttributeError until Plans 02+03 land.
-# That is the intended RED state — Plans 02+03 must produce these exact symbols.
 from web.search_api import init_search_api, FiltersModel, SearchRequest  # noqa: F401
 from web.api_hardening import (  # noqa: F401
     RateLimiter,
@@ -27,9 +21,9 @@ from web.api_hardening import (  # noqa: F401
     _build_envelope_response,
     _resolve_rate_limit_key,
     _is_loopback_request,
-    get_dropped_event_count,  # Concern #9 — Plan 02 must export this
+    get_dropped_event_count,
 )
-from shared.api_errors import APIError  # Concern #3 — neutral location, NOT web.api_hardening
+from shared.api_errors import APIError  # neutral location, NOT web.api_hardening
 
 
 # ---------------------------------------------------------------------------
@@ -38,7 +32,7 @@ from shared.api_errors import APIError  # Concern #3 — neutral location, NOT w
 
 @pytest.fixture
 def bare_app():
-    """Per-test bare app so Concern #10 idempotency test gets a clean slate."""
+    """Per-test bare app so the idempotency test gets a clean slate."""
     bare = FastAPI()
     init_search_api(app_override=bare)
     return bare
@@ -109,7 +103,7 @@ def captured_posthog_events(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Singleton immutability + idempotency (Concerns #10, #2)
+# Singleton immutability + idempotency
 # ---------------------------------------------------------------------------
 
 def test_init_search_api_does_not_mutate_nicegui_singleton():
@@ -126,11 +120,11 @@ def test_init_search_api_does_not_mutate_nicegui_singleton():
 
 
 def test_init_search_api_idempotent():
-    """Concern #10: re-calling init_search_api on the same app must NOT duplicate routes."""
+    """Re-calling init_search_api on the same app must NOT duplicate routes."""
     bare = FastAPI()
     init_search_api(app_override=bare)
     init_search_api(app_override=bare)  # second call should be no-op
-    # POST searches; GET only says to POST (AI traffic plan, PR 3d). Each once.
+    # POST searches; GET only says to POST. Each once.
     methods = sorted(m for r in bare.routes if getattr(r, 'path', None) == '/api/search'
                      for m in r.methods)
     assert methods == ['GET', 'POST'], (
@@ -139,7 +133,7 @@ def test_init_search_api_idempotent():
 
 
 def test_apierror_imported_from_shared_api_errors_module():
-    """Concern #3 dependency-inversion fix: APIError lives in shared/api_errors.py
+    """Dependency inversion: APIError lives in shared/api_errors.py
     so both web (web/api_hardening.py) and shared (shared/fjms_service.py) can import
     it without creating a shared→web back-reference."""
     from shared.api_errors import APIError as SharedAPIError
@@ -173,7 +167,7 @@ def test_documented_search_examples_match_a_real_response(
     """No search example in docs/SEARCH_API.md may promise a key the endpoint
     does not return.
 
-    Both of them were wrong until 2026-09-08. The Quick Start advertised a
+    Both of them used to be wrong. The Quick Start advertised a
     `rank` field that does not exist; the endpoint REFERENCE example -- which
     survived the first repair, because the gate only read the Quick Start --
     wrapped `library`/`domains`/`dating` in a `metadata` object that
@@ -217,7 +211,7 @@ def test_happy_path_responsa_mode(client, populated_state, clean_env):
 # ---------------------------------------------------------------------------
 
 def test_locator_present_on_every_item(client, populated_state, clean_env):
-    """D-21 + Phase 77 D-04: every result item has uid AND locator."""
+    """Every result item has uid AND locator."""
     r = client.post('/api/search', json={'query': 'foo', 'search_mode': 'exact'})
     assert r.status_code == 200
     for item in r.json().get('results', []):
@@ -321,7 +315,7 @@ def test_filter_resolution_known_good(client, populated_state, clean_env, monkey
     )
     # The lookup itself is stubbed: this test reached 200 only through the
     # old no-sidecar None path (an unfiltered search), which is now a 503
-    # filter_unavailable (#17).
+    # filter_unavailable.
     monkeypatch.setattr(
         'shared.fjms_service.get_filter_sys_ids', lambda **kw: {'990001'},
     )
@@ -355,7 +349,7 @@ def test_filter_resolution_yields_empty_intersection_returns_empty_results_witho
 
     Distinct from 'unresolvable_filter_value' (which is a 400 error). All filter
     values resolve, but their AND yields zero manuscripts. This is the only
-    honest reading of API-07.
+    honest reading.
     """
     from web.state import state
     saved = state.searcher
@@ -392,7 +386,7 @@ def test_filter_resolution_yields_empty_intersection_returns_empty_results_witho
 
 
 # ---------------------------------------------------------------------------
-# Mode gate (Concerns #1, #4)
+# Mode gate
 # ---------------------------------------------------------------------------
 
 def test_mode_gate_disabled(monkeypatch, populated_state):
@@ -429,7 +423,7 @@ def test_mode_gate_localhost_only_non_loopback(monkeypatch, populated_state):
 
 
 def test_mode_gate_localhost_only_xff_spoof_rejected(monkeypatch, populated_state):
-    """Concern #4: peer=127.0.0.1 with XFF='127.0.0.1, 203.0.113.5' MUST be rejected.
+    """peer=127.0.0.1 with XFF='127.0.0.1, 203.0.113.5' MUST be rejected.
     The right-most untrusted entry is 203.0.113.5 (real client behind nginx)."""
     monkeypatch.setenv('SEARCH_API_MODE', 'localhost-only')
     bare = FastAPI()
@@ -448,9 +442,9 @@ def test_mode_gate_localhost_only_xff_spoof_rejected(monkeypatch, populated_stat
 
 
 def test_mode_gate_localhost_only_clean_xff_chain(monkeypatch, populated_state):
-    """Every entry in XFF must be loopback to grant access (Concern #1 strict semantics).
+    """Every entry in XFF must be loopback to grant access (strict semantics).
 
-    R2-#7 determinism fix: patch `_is_loopback_request` to True so this test
+    Determinism: patch `_is_loopback_request` to True so this test
     deterministically exercises the post-gate code path (200) regardless of
     TestClient's pseudo-peer. The XFF-strictness contract itself is already
     covered by helper-level tests (test_is_loopback_request_*); this route-level
@@ -471,7 +465,7 @@ def test_mode_gate_localhost_only_clean_xff_chain(monkeypatch, populated_state):
 
 
 # ---------------------------------------------------------------------------
-# Statelessness (D-20)
+# Statelessness
 # ---------------------------------------------------------------------------
 
 def test_identical_requests_byte_identical_modulo_timestamp(client, populated_state, clean_env):
@@ -538,7 +532,7 @@ def test_warnings_surfaced_at_top_level(monkeypatch, mock_meta_mgr, clean_env):
 
 
 def test_a_star_search_that_left_crossings_out_says_so_and_keeps_its_rows_clean(mock_meta_mgr, clean_env):
-    """Responsa Phase 3 (plan §7, point 8): crossings a star search left out by rule are
+    """Crossings a star search left out by rule are
     `results_cut_off` with the note under `query_downgraded:`, and the first row's own
     markers (the term and pattern counts) never reach the response (the serializer picks
     its fields; the endpoint also drops them, as it drops the term count)."""
@@ -572,7 +566,7 @@ def test_a_star_search_that_left_crossings_out_says_so_and_keeps_its_rows_clean(
 
 
 def test_zero_result_responsa_downgrade_warning_still_surfaced(monkeypatch, mock_meta_mgr, clean_env):
-    """Concern #6: surface query_downgraded warnings even when results == [].
+    """Surface query_downgraded warnings even when results == [].
     The warning cannot live on results[0] because there is no results[0]."""
     from web.state import state
     saved_searcher = state.searcher
@@ -636,7 +630,7 @@ def test_rate_limited_envelope_code(monkeypatch, populated_state):
 
 
 # ---------------------------------------------------------------------------
-# PostHog observability (Concern #12)
+# PostHog observability
 # ---------------------------------------------------------------------------
 
 def test_capture_api_event_called_with_correct_status_and_error_code_on_apierror(
@@ -661,9 +655,9 @@ def test_capture_api_event_called_with_correct_status_and_error_code_on_apierror
 def test_pydantic_structural_error_captures_posthog_invalid_request_event(
     monkeypatch, captured_posthog_events, clean_env, populated_state,
 ):
-    """Concern #12: the endpoint's wrap_endpoint helper must capture
+    """The endpoint's wrap_endpoint helper must capture
     invalid_request events in PostHog when Pydantic validation fails. Per
-    Concern #2 the handler is route-scoped, so the wrap helper IS the place
+    the handler is route-scoped, so the wrap helper IS the place
     to capture."""
     bare = FastAPI()
     init_search_api(app_override=bare)
@@ -679,13 +673,13 @@ def test_pydantic_structural_error_captures_posthog_invalid_request_event(
 
 
 # ====================================================================
-# Round-2 revision additions (78-REVIEWS.md round 2: R2-#1, R2-#2, R2-#3)
+# Hardening additions
 # ====================================================================
 
-# R2-#3 — fail-closed filter validation -------------------------------
+# Fail-closed filter validation -------------------------------
 
 def test_validate_filter_values_qualified_domain_accepted(monkeypatch):
-    """R2-#3: qualified domain forms (e.g., 'Other (Bible)') that
+    """Qualified domain forms (e.g., 'Other (Bible)') that
     unqualify_domain_name + get_filter_sys_ids accept MUST also be accepted by
     validate_filter_values. The helper is_valid_domain_token must canonicalize
     through the same logic, NOT a bare get_all_domains() membership check."""
@@ -703,7 +697,7 @@ def test_validate_filter_values_qualified_domain_accepted(monkeypatch):
 
 
 def test_validate_filter_values_parent_domain_accepted(monkeypatch):
-    """R2-#3: parent-domain tokens that get_filter_sys_ids resolves via the
+    """Parent-domain tokens that get_filter_sys_ids resolves via the
     UNION on ParentDomain (shared/fjms_service.py:976) MUST be accepted."""
     from shared.fjms_service import validate_filter_values
     monkeypatch.setattr(
@@ -717,7 +711,7 @@ def test_validate_filter_values_parent_domain_accepted(monkeypatch):
 
 
 def test_validate_filter_values_unknown_domain_rejected(monkeypatch):
-    """R2-#3: bogus tokens MUST raise APIError(http_status=400)."""
+    """Bogus tokens MUST raise APIError(http_status=400)."""
     from shared.fjms_service import validate_filter_values
     monkeypatch.setattr(
         'shared.fjms_service._domain_vocabulary_is_loadable', lambda: True, raising=False,
@@ -732,7 +726,7 @@ def test_validate_filter_values_unknown_domain_rejected(monkeypatch):
 
 
 def test_validate_filter_values_domain_vocabulary_unavailable_fails_closed(monkeypatch):
-    """R2-#3 fail-closed: when is_valid_domain_token (or its loader) raises,
+    """Fail-closed: when is_valid_domain_token (or its loader) raises,
     validate_filter_values MUST raise APIError(http_status=503), NOT silently
     allow the request."""
     from shared.fjms_service import validate_filter_values
@@ -749,7 +743,7 @@ def test_validate_filter_values_domain_vocabulary_unavailable_fails_closed(monke
 
 
 def test_validate_filter_values_empty_domain_vocabulary_fails_closed(monkeypatch):
-    """R2-#3: empty domain vocabulary (e.g., _conn is None and get_all_domains
+    """Empty domain vocabulary (e.g., _conn is None and get_all_domains
     returns []) MUST also fail closed. The validator MUST detect that the
     vocabulary loader returned an empty set and reject — NOT silently allow-all
     via 'if valid_domains and v not in valid_domains' degradation."""
@@ -763,7 +757,7 @@ def test_validate_filter_values_empty_domain_vocabulary_fails_closed(monkeypatch
 
 
 def test_validate_filter_values_materials_vocabulary_unavailable_fails_closed(monkeypatch):
-    """R2-#3: materials loader exception → APIError(503). NEVER allow-all."""
+    """Materials loader exception → APIError(503). NEVER allow-all."""
     from shared.fjms_service import validate_filter_values, get_fjms_service
     fjms = get_fjms_service(thread_safe=True)
 
@@ -778,8 +772,8 @@ def test_validate_filter_values_materials_vocabulary_unavailable_fails_closed(mo
 
 
 def test_validate_filter_values_empty_materials_vocabulary_fails_closed(monkeypatch):
-    """R2-#3: empty materials vocabulary MUST reject, NOT allow-all.
-    This is the headline regression Codex flagged: current pseudocode
+    """Empty materials vocabulary MUST reject, NOT allow-all.
+    This is the headline regression: a check like
     `if valid_materials and v not in valid_materials` becomes a no-op when
     valid_materials is empty (e.g., _conn is None branch)."""
     from shared.fjms_service import validate_filter_values, get_fjms_service
@@ -791,21 +785,21 @@ def test_validate_filter_values_empty_materials_vocabulary_fails_closed(monkeypa
     err = exc_info.value
     assert err.http_status == 503, (
         f'expected 503 fail-closed for empty materials vocabulary, got {err.http_status}; '
-        'this is the API-07 regression — empty vocabulary MUST NOT degrade to allow-all'
+        'this is the fail-closed regression — empty vocabulary MUST NOT degrade to allow-all'
     )
 
 
-# R2-#1 — thread-local lifecycle ---------------------------------------
+# Thread-local lifecycle ---------------------------------------
 
 def test_responsa_downgrade_threadlocal_cleared_on_exception(monkeypatch, mock_meta_mgr, clean_env):
-    """R2-#1: if execute_search raises AFTER the cascade signal was set, the
+    """If execute_search raises AFTER the cascade signal was set, the
     next request on the same worker thread MUST NOT inherit the stale warning.
-    Plan 03's execute_search must consume-on-entry; the handler must consume
+    execute_search must consume-on-entry; the handler must consume
     in a try/finally."""
     from concurrent.futures import ThreadPoolExecutor
     from web.state import state
     from web.research_jobs import wait_executor
-    from genizah_core import _set_last_responsa_downgrade  # noqa: F401 — must exist after Plan 02
+    from genizah_core import _set_last_responsa_downgrade  # noqa: F401
 
     # The search runs on a research-wait thread, and the signal is per thread:
     # staged on this (main) thread it could never reach the request. One wait
@@ -818,7 +812,7 @@ def test_responsa_downgrade_threadlocal_cleared_on_exception(monkeypatch, mock_m
 
     saved = state.searcher
     try:
-        # Successful execute_search; if Plan 03 consumes on entry as required,
+        # Successful execute_search; if it consumes on entry as required,
         # the stale signal will NOT leak into this response.
         fake = MagicMock()
         fake.execute_search.return_value = []
@@ -841,10 +835,10 @@ def test_responsa_downgrade_threadlocal_cleared_on_exception(monkeypatch, mock_m
         pinned.shutdown(wait=False)
 
 
-# R2-#2 — app-state idempotency ----------------------------------------
+# App-state idempotency ----------------------------------------
 
 def test_init_search_api_uses_app_state_not_module_global():
-    """R2-#2: init_search_api MUST mark idempotency on target_app.state.
+    """init_search_api MUST mark idempotency on target_app.state.
     Module-global _INITIALIZED_APPS: set[int] is brittle (id(app) GC reuse)
     and pollutes test isolation."""
     bare1 = FastAPI()
@@ -856,7 +850,7 @@ def test_init_search_api_uses_app_state_not_module_global():
     bare2 = FastAPI()
     assert getattr(bare2.state, 'search_api_initialized', False) is False, (
         'second app inherited flag — implementation likely uses a module-global '
-        'set instead of target_app.state (R2-#2 regression)'
+        'set instead of target_app.state (idempotency regression)'
     )
     init_search_api(app_override=bare2)
     assert getattr(bare2.state, 'search_api_initialized', False) is True
@@ -869,11 +863,11 @@ def test_init_search_api_uses_app_state_not_module_global():
 
 
 # ====================================================================
-# Phase 81A — old `mode` field rejection (D-13)
+# Old `mode` field rejection
 # ====================================================================
 
 def test_old_mode_field_rejected_with_helpful_message(client, populated_state, clean_env):
-    """81A D-13 -- sending the old `mode` field returns 400 invalid_request
+    """Sending the old `mode` field returns 400 invalid_request
     with a message that names both the old and new field names so skill authors
     can find the migration path."""
     resp = client.post('/api/search', json={'query': 'foo', 'mode': 'text'})
@@ -888,7 +882,7 @@ def test_old_mode_field_rejected_with_helpful_message(client, populated_state, c
 
 
 def test_a_cut_off_search_says_so(client, populated_state, clean_env):
-    """D8: when the engine reads its candidate limit, `total` counts only the
+    """When the engine reads its candidate limit, `total` counts only the
     matches it reached; the response says more exist (results_cut_off)."""
     from shared.search_engine import _note_search_cutoff
     searcher, _meta = populated_state

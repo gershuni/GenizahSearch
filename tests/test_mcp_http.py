@@ -1,6 +1,6 @@
 """HTTP-level gates for the public MCP server (web/mcp_server.py).
 
-docs/plans/MCP_SERVER_PLAN.md section 8 and build commit 1: routing, Host/Origin
+Routing, Host/Origin
 checks before the slash redirect, method refusals, subscriptions, lifespan,
 both protocol generations, the caller IP the facade sees, and per-app isolation.
 

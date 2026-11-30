@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """The Print / Save as PDF control must be reachable without opening a panel.
 
-This exists because of a real miss on 2026-09-04. The button was added beside
+This exists because of a real miss. The button was added beside
 "Export Word", which sits in the Export group -- inside the metadata panel,
 which `create_browse_page` starts COLLAPSED (`show_metadata = {'value': False}`).
 So a reader had to click "Show Metadata" before the control existed at all, and
-the owner reported the feature as missing. It was, in every way that matters.
+the feature was reported missing. It was, in every way that matters.
 
 Worth recording HOW that shipped, because the shape of the mistake is more
 instructive than the mistake: printing had been verified end-to-end by driving
@@ -148,7 +148,7 @@ def test_the_control_is_labelled_for_a_screen_reader_and_a_tooltip():
 
 
 def test_printing_all_pages_is_offered_and_reaches_the_all_pages_view():
-    """Owner, 2026-09-04: a manuscript may be long, so the option is "all
+    """A manuscript may be long, so the option is "all
     manuscript pages", not "both sides".
 
     Full Manuscript View is a SEPARATE render branch, so printing it needs the
@@ -157,7 +157,7 @@ def test_printing_all_pages_is_offered_and_reaches_the_all_pages_view():
     """
     text = BROWSE.read_text(encoding='utf-8')
     assert "tr('Print all manuscript pages')" in text
-    # this page as image and text, its image, its text (owner, 2026-11-23)
+    # this page as image and text, its image, its text
     for label in ('Print this page image and text', 'Print this page image', 'Print this page text'):
         assert f"tr('{label}')" in text, label
     assert "print_pending = {'value': False}" in text, (

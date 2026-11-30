@@ -1,29 +1,29 @@
 # -*- coding: utf-8 -*-
-"""Tests for DMF dual-mode library filter — Phase 130 Plan 03.
+"""Tests for DMF dual-mode library filter.
 
 Coverage (mirrors the pure-mirror + AST-scan pattern of test_libfilter_web_search.py):
 
-  (1)  test_show_only_mode_filters_in_set           — Show-only: keep rows IN codes (DMF-01)
-  (2)  test_hide_mode_filters_out_set               — Hide: keep rows NOT IN codes (DMF-02)
-  (3)  test_show_only_empty_codes_is_noop           — empty Show-only = show all (D-08/DMF-06)
-  (4)  test_hide_empty_codes_is_noop                — empty Hide = show all (D-05)
-  (5)  test_full_hide_returns_empty_list            — full Hide-set = 0 results (DMF-06)
-  (6)  test_hide_persists_over_new_libraries        — Hide intent stays when NEW library appears (DMF-02)
-  (7)  test_legacy_list_migrates_to_show_only       — non-empty list -> show_only (DMF-05)
-  (8)  test_legacy_empty_list_migrates_to_hide      — empty list -> hide/[] (DMF-05)
+  (1)  test_show_only_mode_filters_in_set           — Show-only: keep rows IN codes
+  (2)  test_hide_mode_filters_out_set               — Hide: keep rows NOT IN codes
+  (3)  test_show_only_empty_codes_is_noop           — empty Show-only = show all
+  (4)  test_hide_empty_codes_is_noop                — empty Hide = show all
+  (5)  test_full_hide_returns_empty_list            — full Hide-set = 0 results
+  (6)  test_hide_persists_over_new_libraries        — Hide intent stays when NEW library appears
+  (7)  test_legacy_list_migrates_to_show_only       — non-empty list -> show_only
+  (8)  test_legacy_empty_list_migrates_to_hide      — empty list -> hide/[]
   (9)  test_dict_valid_roundtrip                    — dict shape passthrough (mode+codes)
   (10) test_dict_bogus_mode_falls_back_to_hide      — unknown mode -> 'hide' fallback
-  (11) test_migration_sanitizes_local_and_unknown   — LOCAL + unknown dropped (DMF-10)
+  (11) test_migration_sanitizes_local_and_unknown   — LOCAL + unknown dropped
   (12) test_migration_none_garbage_returns_default  — None/int/str -> hide/[] (no raise)
-  (13) test_shortlist_excludes_local_code           — LOCAL never in shortlist (HIGH-2)
+  (13) test_shortlist_excludes_local_code           — LOCAL never in shortlist
   (14) test_ast_apply_filter_references_library_mode — AST: _apply_library_filter reads library_mode/'show_only'
   (15) test_ast_restore_has_legacy_list_branch      — AST: restore region has isinstance(_lib_raw, list)
   (16) test_ast_apply_handler_sanitizes_codes       — AST: Apply handler sanitizes with c in LIBRARY_CODES and c != 'LOCAL'
-  (17) test_ast_apply_handler_persists_dict_shape   — AST: Apply handler persist_value writes a dict (D-09)
-  (18) test_ast_dialog_shortlist_excludes_local     — AST: shortlist build carries c != 'LOCAL' literal (HIGH-2)
+  (17) test_ast_apply_handler_persists_dict_shape   — AST: Apply handler persist_value writes a dict
+  (18) test_ast_dialog_shortlist_excludes_local     — AST: shortlist build carries c != 'LOCAL' literal
   (19) test_ast_update_library_btn_three_states     — AST: _update_library_btn has Showing/Hiding/'Filter by library'/library_mode
   (20) test_ast_dialog_and_restore_contain_local_guard — AST: c != 'LOCAL' in dialog body + restore path
-  (21) test_ast_dual_writer_dict_shape              — AST: BOTH search.py Apply AND filter_panel.consume_incoming_filters persist dict (HIGH-1)
+  (21) test_ast_dual_writer_dict_shape              — AST: BOTH search.py Apply AND filter_panel.consume_incoming_filters persist dict
   (22) test_ast_filter_panel_show_only_stamp        — AST: filter_panel.consume_incoming_filters references 'show_only'
   (23) test_ast_no_bare_list_writer                 — AST: no persist_value('search_library_filter', <bare list variable>)
   (24) test_ast_persistence_chokepoint              — persist_value/_safe_get for search_library_filter; no raw app.storage.user
@@ -56,8 +56,8 @@ def _apply_library_filter_dual(results_list: list, mode: str, codes: set) -> lis
     """Pure mirror of _apply_library_filter.
 
     Mode branch:
-      - 'show_only': keep rows IN codes; empty codes = show all (D-08).
-      - 'hide'     : keep rows NOT IN codes; empty codes = show all (D-05).
+      - 'show_only': keep rows IN codes; empty codes = show all.
+      - 'hide'     : keep rows NOT IN codes; empty codes = show all.
     """
     if mode == 'show_only':
         if not codes:
@@ -78,7 +78,7 @@ def _migrate_library_filter(raw, valid_codes: set) -> dict:
       - list  (legacy v8.3.0): non-empty -> show_only + sanitized codes;
                                 empty    -> hide + []
       - dict  (new shape): validated mode + sanitized codes; unknown mode -> 'hide';
-               show_only + empty codes -> normalised to hide/[] (Codex HIGH fix).
+               show_only + empty codes -> normalised to hide/[].
       - else  (None/garbage): fresh default hide + []
 
     Always drops non-str items, 'LOCAL', and codes not in valid_codes
@@ -100,7 +100,7 @@ def _migrate_library_filter(raw, valid_codes: set) -> dict:
         if mode not in ('show_only', 'hide'):
             mode = 'hide'
         codes = _sanitize(raw.get('codes'))
-        # Normalise show_only + empty to hide (Codex HIGH fix: "show nothing" is not intent).
+        # Normalise show_only + empty to hide ("show nothing" is not intent).
         if mode == 'show_only' and not codes:
             mode = 'hide'
         return {'mode': mode, 'codes': codes}
@@ -166,7 +166,7 @@ def _extract_function_lines(source: str, func_name: str, max_lines: int = 300) -
 # ---------------------------------------------------------------------------
 
 def test_show_only_mode_filters_in_set():
-    """Show-only with codes={'CUL'} over [CUL, CUL, JTS] -> 2 CUL rows (DMF-01)."""
+    """Show-only with codes={'CUL'} over [CUL, CUL, JTS] -> 2 CUL rows."""
     results = [
         _make_result('CUL', 0),
         _make_result('CUL', 1),
@@ -188,7 +188,7 @@ def test_show_only_mode_filters_in_set():
 # ---------------------------------------------------------------------------
 
 def test_hide_mode_filters_out_set():
-    """Hide with codes={'RNL'} over [CUL, RNL, JTS] -> CUL+JTS rows (DMF-02)."""
+    """Hide with codes={'RNL'} over [CUL, RNL, JTS] -> CUL+JTS rows."""
     results = [
         _make_result('CUL', 0),
         _make_result('RNL', 1),
@@ -206,7 +206,7 @@ def test_hide_mode_filters_out_set():
 # ---------------------------------------------------------------------------
 
 def test_show_only_empty_codes_is_noop():
-    """Empty Show-only returns input unchanged (D-08/DMF-06)."""
+    """Empty Show-only returns input unchanged."""
     results = [_make_result('CUL', i) for i in range(5)]
     out = _apply_library_filter_dual(results, 'show_only', set())
     assert len(out) == len(results)
@@ -218,7 +218,7 @@ def test_show_only_empty_codes_is_noop():
 # ---------------------------------------------------------------------------
 
 def test_hide_empty_codes_is_noop():
-    """Empty Hide returns input unchanged (D-05)."""
+    """Empty Hide returns input unchanged."""
     results = [_make_result('JTS', i) for i in range(4)]
     out = _apply_library_filter_dual(results, 'hide', set())
     assert len(out) == len(results)
@@ -226,11 +226,11 @@ def test_hide_empty_codes_is_noop():
 
 
 # ---------------------------------------------------------------------------
-# (5) Full Hide-set = 0 results (DMF-06)
+# (5) Full Hide-set = 0 results
 # ---------------------------------------------------------------------------
 
 def test_full_hide_returns_empty_list():
-    """Hiding all present libraries yields [] (DMF-06/D-08)."""
+    """Hiding all present libraries yields []."""
     results = [
         _make_result('CUL', 0),
         _make_result('RNL', 1),
@@ -241,13 +241,13 @@ def test_full_hide_returns_empty_list():
 
 
 # ---------------------------------------------------------------------------
-# (6) Hide intent persists when NEW library appears (DMF-02)
+# (6) Hide intent persists when NEW library appears
 # ---------------------------------------------------------------------------
 
 def test_hide_persists_over_new_libraries():
     """A row with a library NOT in the hide-set is kept even if it was absent from
     the original result set — the mirror does not recompute the set from results.
-    (DMF-02: the hide intent is stateful, not recomputed from results.)
+    (the hide intent is stateful, not recomputed from results.)
     """
     # Original results: CUL and RNL. Hide-set: {RNL}.
     results1 = [_make_result('CUL', 0), _make_result('RNL', 1)]
@@ -264,11 +264,11 @@ def test_hide_persists_over_new_libraries():
 
 
 # ---------------------------------------------------------------------------
-# (7) Legacy list -> Show-only migration (DMF-05)
+# (7) Legacy list -> Show-only migration
 # ---------------------------------------------------------------------------
 
 def test_legacy_list_migrates_to_show_only():
-    """Non-empty plain list ['CUL','JTS'] -> mode='show_only', codes=['CUL','JTS'] (DMF-05)."""
+    """Non-empty plain list ['CUL','JTS'] -> mode='show_only', codes=['CUL','JTS']."""
     result = _migrate_library_filter(['CUL', 'JTS'], _VALID_CODES)
     assert result['mode'] == 'show_only', (
         f"Non-empty list must migrate to show_only, got mode={result['mode']!r}"
@@ -279,11 +279,11 @@ def test_legacy_list_migrates_to_show_only():
 
 
 # ---------------------------------------------------------------------------
-# (8) Legacy empty list -> hide/[] (DMF-05)
+# (8) Legacy empty list -> hide/[]
 # ---------------------------------------------------------------------------
 
 def test_legacy_empty_list_migrates_to_hide():
-    """Empty plain list [] -> mode='hide', codes=[] (DMF-05)."""
+    """Empty plain list [] -> mode='hide', codes=[]."""
     result = _migrate_library_filter([], _VALID_CODES)
     assert result['mode'] == 'hide'
     assert result['codes'] == []
@@ -318,11 +318,11 @@ def test_dict_bogus_mode_falls_back_to_hide():
 
 
 # ---------------------------------------------------------------------------
-# (11) Migration sanitizes LOCAL and unknown codes (DMF-10)
+# (11) Migration sanitizes LOCAL and unknown codes
 # ---------------------------------------------------------------------------
 
 def test_migration_sanitizes_local_and_unknown():
-    """['CUL','LOCAL','ZZZ'] -> codes=['CUL'] ('LOCAL' + unknown dropped) (DMF-10)."""
+    """['CUL','LOCAL','ZZZ'] -> codes=['CUL'] ('LOCAL' + unknown dropped)."""
     result = _migrate_library_filter(['CUL', 'LOCAL', 'ZZZ'], _VALID_CODES)
     assert result['mode'] == 'show_only', (
         "Non-empty list (after sanitization) should yield show_only"
@@ -359,11 +359,11 @@ def test_migration_none_garbage_returns_default():
 
 
 # ---------------------------------------------------------------------------
-# (13) Shortlist excludes LOCAL (HIGH-2)
+# (13) Shortlist excludes LOCAL
 # ---------------------------------------------------------------------------
 
 def test_shortlist_excludes_local_code():
-    """facets={'CUL':3,'LOCAL':9,'RNL':1} -> shortlist=['CUL','RNL'] (LOCAL absent) (HIGH-2).
+    """facets={'CUL':3,'LOCAL':9,'RNL':1} -> shortlist=['CUL','RNL'] (LOCAL absent).
 
     Even though LOCAL has the highest count, it must NEVER appear in the dialog shortlist.
     """
@@ -403,7 +403,7 @@ def test_ast_apply_filter_references_library_mode():
 
 def test_ast_restore_has_legacy_list_branch():
     """The restore/sanitize block (~188) must have isinstance(_lib_raw, list) for
-    v8.3.0 legacy migration (DMF-05).
+    v8.3.0 legacy migration.
     """
     source = SEARCH_PY.read_text(encoding='utf-8')
     assert 'isinstance(_lib_raw, list)' in source, (
@@ -415,12 +415,12 @@ def test_ast_restore_has_legacy_list_branch():
 
 
 # ---------------------------------------------------------------------------
-# (16) AST: Apply handler sanitizes codes via sanitize_library_codes (HIGH-3)
+# (16) AST: Apply handler sanitizes codes via sanitize_library_codes
 # ---------------------------------------------------------------------------
 
 def test_ast_apply_handler_sanitizes_codes():
     """The dialog's apply_library_filter handler must sanitize JS-returned codes via
-    sanitize_library_codes (Codex HIGH fix: replaced inline comprehension that crashed
+    sanitize_library_codes (replaced inline comprehension that crashed
     on non-str items like int/dict).
 
     Also verifies that the canonical guard (c in LIBRARY_CODES and c != 'LOCAL') lives
@@ -431,7 +431,7 @@ def test_ast_apply_handler_sanitizes_codes():
 
     # search.py Apply handler must call sanitize_library_codes (not an inline comprehension).
     assert 'sanitize_library_codes' in source, (
-        "Apply handler must delegate to sanitize_library_codes (HIGH-3 T-130-02-02) "
+        "Apply handler must delegate to sanitize_library_codes "
         "instead of an inline comprehension that crashes on non-str items"
     )
 
@@ -449,13 +449,13 @@ def test_ast_apply_handler_sanitizes_codes():
         f"(list-branch restore, dict-branch restore, Apply handler); found {occurrences} call(s)"
     )
 
-    # Codex code-review R2: the browse->search handoff (filter_panel.consume_incoming_filters)
+    # The browse->search handoff (filter_panel.consume_incoming_filters)
     # is ALSO an untrusted entry point and must route through the shared sanitizer — not an
     # inline comprehension that crashes on a malformed scalar (e.g. {'library_filter': 1}).
     fp_source = FILTER_PANEL_PY.read_text(encoding='utf-8')
     assert 'sanitize_library_codes(' in fp_source, (
         "filter_panel.consume_incoming_filters must delegate library-code sanitization to "
-        "shared.browse_map_utils.sanitize_library_codes (Codex R2 HIGH)"
+        "shared.browse_map_utils.sanitize_library_codes"
     )
     assert "for c in incoming['library_filter']" not in fp_source, (
         "filter_panel must NOT iterate incoming['library_filter'] inline — a non-list scalar "
@@ -464,12 +464,12 @@ def test_ast_apply_handler_sanitizes_codes():
 
 
 # ---------------------------------------------------------------------------
-# (17) AST: Apply handler persists dict shape (D-09)
+# (17) AST: Apply handler persists dict shape
 # ---------------------------------------------------------------------------
 
 def test_ast_apply_handler_persists_dict_shape():
     """The dialog Apply handler must persist_value('search_library_filter', {...dict...})
-    — no bare-list persist for this key (D-09).
+    — no bare-list persist for this key.
     """
     source = SEARCH_PY.read_text(encoding='utf-8')
     # The persist line should look like:
@@ -482,17 +482,17 @@ def test_ast_apply_handler_persists_dict_shape():
     # We look for the pattern: persist_value('search_library_filter', {
     assert "persist_value('search_library_filter', {" in source or \
            'persist_value("search_library_filter", {' in source, (
-        "persist_value for search_library_filter must pass a dict literal, not a bare list (D-09)"
+        "persist_value for search_library_filter must pass a dict literal, not a bare list"
     )
 
 
 # ---------------------------------------------------------------------------
-# (18) AST: dialog shortlist build contains c != 'LOCAL' (HIGH-2)
+# (18) AST: dialog shortlist build contains c != 'LOCAL'
 # ---------------------------------------------------------------------------
 
 def test_ast_dialog_shortlist_excludes_local():
     """The shortlist build in _open_library_filter_dialog must contain c != 'LOCAL'
-    so LOCAL result rows can never surface in the dialog (HIGH-2/DMF-10).
+    so LOCAL result rows can never surface in the dialog.
     """
     source = SEARCH_PY.read_text(encoding='utf-8')
     fn_src = _extract_function_lines(source, '_open_library_filter_dialog', max_lines=300)
@@ -502,7 +502,7 @@ def test_ast_dialog_shortlist_excludes_local():
     assert local_guard_count >= 2, (
         f"Dialog function must carry 'c != LOCAL' at least twice "
         f"(shortlist + expand section), found {local_guard_count} time(s). "
-        "HIGH-2: LOCAL must never appear in the shortlist or expand section."
+        "LOCAL must never appear in the shortlist or expand section."
     )
 
 
@@ -514,14 +514,14 @@ def test_ast_update_library_btn_three_states():
     """_update_library_btn must reference the 4 pluralized template keys,
     tr('Filter by library'), and library_mode (3-state button contract).
 
-    Phase 130 UAT: bare tr('Showing')/tr('Hiding') are replaced with the
+    Bare tr('Showing')/tr('Hiding') are replaced with the
     four template-key variants (lib_btn_showing_one/many, lib_btn_hiding_one/many).
     """
     source = SEARCH_PY.read_text(encoding='utf-8')
     fn_src = _extract_function_lines(source, '_update_library_btn', max_lines=120)
     assert fn_src, "_update_library_btn not found in web/pages/search.py"
 
-    # Phase 130 UAT: pluralized template keys must be present in the function body.
+    # Pluralized template keys must be present in the function body.
     assert "Showing {shown}/{total} library" in fn_src, (
         "_update_library_btn must reference 'Showing {shown}/{total} library' template key"
     )
@@ -548,9 +548,9 @@ def test_ast_update_library_btn_three_states():
 
 def test_ast_dialog_and_restore_contain_local_guard():
     """Both the dialog body and the restore/sanitize path must enforce the
-    LOCAL-exclusion guard (DMF-10).
+    LOCAL-exclusion guard.
 
-    After the Codex HIGH fix, the restore block delegates sanitization to
+    The restore block delegates sanitization to
     sanitize_library_codes() (defined in browse_map_utils.py) rather than
     containing an inline comprehension.  We accept either form:
     - Old: inline ``!= 'LOCAL'`` in the restore region
@@ -576,7 +576,7 @@ def test_ast_dialog_and_restore_contain_local_guard():
     has_sanitize_call = 'sanitize_library_codes' in restore_src
     assert has_inline_guard or has_sanitize_call, (
         "The restore/sanitize region must either contain an inline c != 'LOCAL' guard "
-        "OR delegate to sanitize_library_codes (Codex HIGH fix accepted both forms)"
+        "OR delegate to sanitize_library_codes"
     )
     # When delegating, verify that the canonical guard lives in browse_map_utils.
     if has_sanitize_call and not has_inline_guard:
@@ -593,12 +593,12 @@ def test_ast_dialog_and_restore_contain_local_guard():
 
 
 # ---------------------------------------------------------------------------
-# (21) AST: BOTH writers persist dict shape (HIGH-1)
+# (21) AST: BOTH writers persist dict shape
 # ---------------------------------------------------------------------------
 
 def test_ast_dual_writer_dict_shape():
     """Both search.py Apply handler AND filter_panel.consume_incoming_filters must
-    persist search_library_filter as a dict (not a bare list) (HIGH-1).
+    persist search_library_filter as a dict (not a bare list).
 
     search.py: persist_value('search_library_filter', {'mode':..., 'codes':...})
     filter_panel: persist_value('search_library_filter', {'mode': 'show_only', ...})
@@ -609,13 +609,13 @@ def test_ast_dual_writer_dict_shape():
     # search.py writer: dict literal follows the key
     assert "persist_value('search_library_filter', {" in search_src or \
            'persist_value("search_library_filter", {' in search_src, (
-        "search.py Apply handler must persist search_library_filter as a dict literal (HIGH-1)"
+        "search.py Apply handler must persist search_library_filter as a dict literal"
     )
 
     # filter_panel.py writer: also a dict literal (not a bare list variable)
     assert "persist_value('search_library_filter', {" in fp_src or \
            'persist_value("search_library_filter", {' in fp_src, (
-        "filter_panel.consume_incoming_filters must persist search_library_filter as a dict (HIGH-1)"
+        "filter_panel.consume_incoming_filters must persist search_library_filter as a dict"
     )
 
 
@@ -625,7 +625,7 @@ def test_ast_dual_writer_dict_shape():
 
 def test_ast_filter_panel_show_only_stamp():
     """filter_panel.consume_incoming_filters must reference 'show_only' — it stamps the
-    browse->search handoff as Show-only intent (HIGH-1).
+    browse->search handoff as Show-only intent.
     """
     fp_src = FILTER_PANEL_PY.read_text(encoding='utf-8')
     fn_src = _get_function_source(fp_src, 'consume_incoming_filters')
@@ -635,14 +635,14 @@ def test_ast_filter_panel_show_only_stamp():
         "consume_incoming_filters must stamp mode='show_only' for the browse->search handoff"
     )
     # The LOCAL exclusion may be inline OR delegated to sanitize_library_codes (the shared
-    # single-source-of-truth, which enforces `c != 'LOCAL'`). Codex R2 moved the handoff to
+    # single-source-of-truth, which enforces `c != 'LOCAL'`). The handoff moved to
     # the shared sanitizer, so accept either form.
     assert (
         "!= 'LOCAL'" in fn_src or '!= "LOCAL"' in fn_src
         or 'sanitize_library_codes(' in fn_src
     ), (
         "consume_incoming_filters must exclude 'LOCAL' — inline guard or via "
-        "sanitize_library_codes (HIGH-1/DMF-10)"
+        "sanitize_library_codes"
     )
 
 
@@ -674,7 +674,7 @@ def test_ast_no_bare_list_writer():
                     stripped,
                 ), (
                     f"{name} line {i + 1}: persist_value('search_library_filter', [...]) "
-                    "found — must be a dict literal, not a bare list (HIGH-1)"
+                    "found — must be a dict literal, not a bare list"
                 )
 
 
@@ -685,7 +685,7 @@ def test_ast_no_bare_list_writer():
 def test_ast_persistence_chokepoint():
     """search_library_filter is persisted via persist_value and read via _safe_get in
     search.py. Neither file has raw app.storage.user access near library_filter.
-    (Phase 87 safe_storage invariant.)
+    (safe_storage invariant.)
     """
     search_src = SEARCH_PY.read_text(encoding='utf-8')
 
@@ -713,12 +713,12 @@ def test_ast_persistence_chokepoint():
 
 
 # ---------------------------------------------------------------------------
-# (25) AST: CR-01 regression guard — mode toggle uses high-level value API
-# (26) AST: WR-02 regression guard — JS libFilterUpdateApply fallback is 'hide'
+# (25) AST: regression guard — mode toggle uses high-level value API
+# (26) AST: regression guard — JS libFilterUpdateApply fallback is 'hide'
 # ---------------------------------------------------------------------------
 
 def test_ast_mode_toggle_uses_high_level_value_api():
-    """CR-01 regression guard: the mode toggle must be wired with on_value_change
+    """Regression guard: the mode toggle must be wired with on_value_change
     (or on_change=) so the handler receives the mapped dict key ('show_only'/'hide'),
     not the raw integer index (0/1) emitted by update:modelValue.
 
@@ -728,21 +728,21 @@ def test_ast_mode_toggle_uses_high_level_value_api():
 
     # The fix: on_value_change feeds e.value into _on_mode_change.
     assert 'on_value_change' in source and 'e.value' in source, (
-        "CR-01: mode toggle must use on_value_change(...e.value...) "
+        "mode toggle must use on_value_change(...e.value...) "
         "so the handler receives the string key, not an integer index"
     )
 
     # The bug pattern must be absent: passing e.args into _on_mode_change.
     assert '_on_mode_change(e.args)' not in source, (
-        "CR-01: '_on_mode_change(e.args)' found in search.py — this passes the raw "
+        "'_on_mode_change(e.args)' found in search.py — this passes the raw "
         "integer index (0/1), not the dict key ('show_only'/'hide'). "
         "Replace with on_value_change(lambda e: _on_mode_change(e.value))."
     )
 
 
 def test_ast_js_libfilter_fallback_is_hide():
-    """WR-02 regression guard: the JS libFilterUpdateApply fallback for a missing
-    data-libmode attribute must be 'hide' (the system default, D-05), NOT 'show_only'.
+    """Regression guard: the JS libFilterUpdateApply fallback for a missing
+    data-libmode attribute must be 'hide' (the system default), NOT 'show_only'.
 
     A 'show_only' fallback would incorrectly disable the Apply button in Hide-mode
     when data-libmode is absent or empty.
@@ -751,8 +751,8 @@ def test_ast_js_libfilter_fallback_is_hide():
 
     # Correct pattern must be present.
     assert "|| 'hide'" in source or '|| "hide"' in source, (
-        "WR-02: JS libFilterUpdateApply must use `|| 'hide'` as the fallback for "
-        "a missing data-libmode attribute (D-05 system default is 'hide')"
+        "JS libFilterUpdateApply must use `|| 'hide'` as the fallback for "
+        "a missing data-libmode attribute (the system default is 'hide')"
     )
 
     # Wrong pattern must be absent in the libFilterUpdateApply JS context.
@@ -767,13 +767,13 @@ def test_ast_js_libfilter_fallback_is_hide():
     if match:
         fn_body = match.group(0)
         assert "|| 'show_only'" not in fn_body and '|| "show_only"' not in fn_body, (
-            "WR-02: libFilterUpdateApply contains `|| 'show_only'` fallback — "
-            "must be `|| 'hide'` (D-05)"
+            "libFilterUpdateApply contains `|| 'show_only'` fallback — "
+            "must be `|| 'hide'`"
         )
 
 
 # ---------------------------------------------------------------------------
-# (27) library_codes_with_manuscripts() — unit tests (Phase 130 UAT Change 2)
+# (27) library_codes_with_manuscripts() — unit tests
 # ---------------------------------------------------------------------------
 
 def test_library_codes_with_manuscripts_is_subset_of_library_codes():
@@ -786,7 +786,7 @@ def test_library_codes_with_manuscripts_is_subset_of_library_codes():
     library_codes_with_manuscripts._cache = None
     result = library_codes_with_manuscripts()
     assert isinstance(result, frozenset), (
-        f"Must return a frozenset (Codex LOW fix — immutable cache), got {type(result).__name__}"
+        f"Must return a frozenset (immutable cache), got {type(result).__name__}"
     )
     assert result, "Must be non-empty"
     assert result <= set(LIBRARY_CODES), (
@@ -861,7 +861,7 @@ def test_library_codes_with_manuscripts_fail_open_when_csv_missing(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# (28) AST guards — Phase 130 UAT Change 1 + Change 2 (button keys + dialog filter)
+# (28) AST guards (button keys + dialog filter)
 # ---------------------------------------------------------------------------
 
 def test_ast_btn_template_keys_in_translations():
@@ -908,7 +908,7 @@ def test_ast_dialog_expand_intersects_library_codes_with_manuscripts():
     """_open_library_filter_dialog must reference library_codes_with_manuscripts
     for the expand section, AND still contain the literal `c != 'LOCAL'`.
 
-    Phase 130 UAT Change 2: zero-manuscript codes must not appear as filter options.
+    Zero-manuscript codes must not appear as filter options.
     """
     source = SEARCH_PY.read_text(encoding='utf-8')
     fn_src = _extract_function_lines(source, '_open_library_filter_dialog', max_lines=350)
@@ -916,9 +916,9 @@ def test_ast_dialog_expand_intersects_library_codes_with_manuscripts():
 
     assert 'library_codes_with_manuscripts' in fn_src, (
         "_open_library_filter_dialog must call library_codes_with_manuscripts() "
-        "to exclude codes with zero manuscripts (Phase 130 UAT Change 2)"
+        "to exclude codes with zero manuscripts"
     )
-    # LOCAL guard must still be present (D-46 / test_web_library_options_no_local).
+    # LOCAL guard must still be present (see test_web_library_options_no_local).
     local_guard_count = fn_src.count("!= 'LOCAL'") + fn_src.count('!= "LOCAL"')
     assert local_guard_count >= 2, (
         f"Dialog function must still carry 'c != LOCAL' at least twice "
@@ -928,11 +928,11 @@ def test_ast_dialog_expand_intersects_library_codes_with_manuscripts():
 
 
 # ---------------------------------------------------------------------------
-# (29-33) Codex HIGH fix — sanitize_library_codes unit tests
+# (29-33) sanitize_library_codes unit tests
 # ---------------------------------------------------------------------------
 
 def test_sanitize_library_codes_non_list_returns_empty():
-    """Non-list inputs must return [] without raising (Codex HIGH fix)."""
+    """Non-list inputs must return [] without raising."""
     assert sanitize_library_codes(1) == []
     assert sanitize_library_codes({'mode': 'hide', 'codes': 1}) == []
     assert sanitize_library_codes(None) == []
@@ -941,7 +941,7 @@ def test_sanitize_library_codes_non_list_returns_empty():
 
 
 def test_sanitize_library_codes_string_is_not_a_list():
-    """A bare string must return [] even though strings are iterable (Codex HIGH fix).
+    """A bare string must return [] even though strings are iterable.
 
     {'mode':'show_only','codes':'CUL'} -> .get('codes') = 'CUL' (a string, not a list)
     -> sanitize_library_codes('CUL') -> [] (not ['C','U','L']).
@@ -951,7 +951,7 @@ def test_sanitize_library_codes_string_is_not_a_list():
 
 
 def test_sanitize_library_codes_drops_non_str_items_and_unknown():
-    """Mixed list with dict items, LOCAL, and unknown codes (Codex HIGH fix).
+    """Mixed list with dict items, LOCAL, and unknown codes.
 
     ['CUL', {}, 'JTS', 'LOCAL', 'ZZZ_unknown'] -> ['CUL', 'JTS']
     - {} would cause TypeError on 'in set' (unhashable) without the isinstance guard
@@ -966,7 +966,7 @@ def test_sanitize_library_codes_drops_non_str_items_and_unknown():
 
 
 def test_sanitize_library_codes_dict_item_no_type_error():
-    """[{}] alone must return [] without raising TypeError (Codex HIGH fix).
+    """[{}] alone must return [] without raising TypeError.
 
     Before the fix: `{} in LIBRARY_CODES` raises TypeError: unhashable type: dict.
     """
@@ -988,12 +988,12 @@ def test_sanitize_library_codes_preserves_valid_order():
 
 
 # ---------------------------------------------------------------------------
-# (34) Codex HIGH — show_only + empty codes normalizes to hide in the restore block
+# (34) show_only + empty codes normalizes to hide in the restore block
 # ---------------------------------------------------------------------------
 
 def test_ast_restore_normalizes_show_only_empty_to_hide():
-    """The dict-branch restore must normalize show_only+empty-codes to hide/[]
-    (Codex HIGH fix): a persisted {'mode':'show_only','codes':[]} (e.g. from
+    """The dict-branch restore must normalize show_only+empty-codes to hide/[]:
+    a persisted {'mode':'show_only','codes':[]} (e.g. from
     {'mode':'show_only','codes':'CUL'} after sanitize_library_codes strips the
     non-list string) must NOT yield a show_only state with an empty filter —
     that would mean "show nothing", which silently empties results.
@@ -1009,7 +1009,7 @@ def test_ast_restore_normalizes_show_only_empty_to_hide():
            '_lib_mode == "show_only" and not _lib_codes' in source, (
         "The dict-branch restore in search.py must contain "
         "'_lib_mode == show_only and not _lib_codes' to normalize "
-        "show_only+empty to hide/[] (Codex HIGH fix)"
+        "show_only+empty to hide/[]"
     )
 
     # (b) Mirror: verify via _migrate_library_filter (which mirrors the restore logic).
@@ -1032,12 +1032,12 @@ def test_ast_restore_normalizes_show_only_empty_to_hide():
 
 
 # ---------------------------------------------------------------------------
-# (35) Codex LOW — library_codes_with_manuscripts returns immutable frozenset
+# (35) library_codes_with_manuscripts returns immutable frozenset
 # ---------------------------------------------------------------------------
 
 def test_library_codes_with_manuscripts_returns_frozenset():
     """library_codes_with_manuscripts() must return a frozenset so callers cannot
-    mutate the module-level cache (Codex LOW fix).
+    mutate the module-level cache.
 
     The fail-open path (CSV missing) must also return a frozenset.
     """

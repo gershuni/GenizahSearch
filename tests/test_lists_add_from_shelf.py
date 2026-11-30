@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""/lists: "Add from the shelf" (D8; plan §10.13), driven through the real page callbacks.
+"""/lists: "Add from the shelf", driven through the real page callbacks.
 
 The page is built over a MagicMock ``ui`` with a real ``UserListsManager`` and a faked
 Supabase (the harness of tests/test_lists_page_item_page.py); the shelf picker is a stand-in

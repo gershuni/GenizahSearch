@@ -1,10 +1,10 @@
-"""The local gates of Phase 3's second part in ``scripts/measure_responsa_wildcards.py``, run
+"""The local gates of the wildcard measurement in ``scripts/measure_responsa_wildcards.py``, run
 here on corpora built by the real Indexer:
 
-- ``missing-pages --via-engine``: the brute-force comparison of ``*נים *לים`` (plan §3.6.4)
+- ``missing-pages --via-engine``: the brute-force comparison of ``*נים *לים``
   against the engine's own page rows, on format 2 (the reversed-words field) and format 1
-  (the scan); an engine that looks a leading star up by Phase 1's prefix list is caught;
-- ``crossing-diff``: the rows decision 10 changes, counted by kind, and the engine with its
+  (the scan); an engine that looks a leading star up by the old prefix list is caught;
+- ``crossing-diff``: the rows the new crossing rule changes, counted by kind, and the engine with its
   seams checked against the seams' simulation; an engine that kept today's route is caught.
 """
 import json
@@ -76,7 +76,7 @@ def test_the_engine_finds_every_page_the_brute_force_finds(indexes, tmp_path, fm
 
 
 def test_a_leading_star_looked_up_by_the_prefix_list_is_caught(indexes, tmp_path):
-    # Phase 1's meaning: *נים is נים with the 24 grammatical prefixes. The brute force
+    # The prefix-list meaning: *נים is נים with the 24 grammatical prefixes. The brute force
     # finds what that list misses (לבנים, הכהנים, נתקנים[, כהנים).
     real = rm.star_queries
 
@@ -92,7 +92,7 @@ def test_a_leading_star_looked_up_by_the_prefix_list_is_caught(indexes, tmp_path
     assert data['brute_only'] == WANT
 
 
-# --- crossing-diff: decision 10 -----------------------------------------------------------
+# --- crossing-diff -----------------------------------------------------------
 
 CROSSING_V08 = [(sid(301), 5301, 1, "אחד כהנים"), (sid(301), 5301, 2, "גדולים שני"),   # a true junction
                 (sid(302), 5302, 1, "סוף כהנים")]                                      # V0.8's last page
@@ -147,7 +147,7 @@ def test_crossing_diff_reads_a_seam_as_the_engine_does_past_an_earlier_pages_cro
                                                                                     config_restored):
     # Pages כהנים | כהנים | גדולים, Responsa `כהנים [1] גדולים`: p1's match runs into p3 and
     # p2's own crossing into p3 starts on the page before that break. The simulation reads
-    # each seam as the engine does (Codex review of PR #443), so both say p1 and p2.
+    # each seam as the engine does, so both say p1 and p2.
     v08 = [(sid(303), 5303, p, text) for p, text in enumerate(["כהנים", "כהנים", "גדולים"], 1)]
     _rc, (row,) = _crossing_diff(tmp_path, monkeypatch, v08, (), [('responsa', 'כהנים [1] גדולים', {})])
     assert row['seam_crossing_rows'] == 2 and row['engine_after_rows'] == 2, row
@@ -159,8 +159,8 @@ def test_crossing_diff_reads_a_seam_as_the_engine_does_past_an_earlier_pages_cro
 def test_crossing_diff_reads_an_exact_seam_as_the_engine_does_past_an_earlier_pages_crossing(
         tmp_path, monkeypatch, config_restored, mode):
     # Pages כהנים | גדולים כהנים | גדולים כהנים גדולים, `כהנים גדולים כהנים גדולים`: p1's match
-    # runs into p3, and p2's own starts on the page before that break (Codex round 3 on PR
-    # #443). Today's whole manuscript gives p1 only; the engine's seams and the simulation
+    # runs into p3, and p2's own starts on the page before that break.
+    # Today's whole manuscript gives p1 only; the engine's seams and the simulation
     # both give p1 and p2.
     v08 = [(sid(304), 5304, p, text)
            for p, text in enumerate(["כהנים", "גדולים כהנים", "גדולים כהנים גדולים"], 1)]

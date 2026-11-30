@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Searching the scholarly editions beside the automatic transcriptions (editions plan, PR 2):
+"""Searching the scholarly editions beside the automatic transcriptions:
 the leaf engine, the coordinator, one result per page, locating, positions, the source choice.
 
 A small main index built by the real Indexer (tests/responsa_index_fixture.py) and an editions
@@ -184,7 +184,7 @@ def test_previews_not_of_the_editions_alone(world, monkeypatch):
 
 def test_my_library_rows_fused_before_exclusion(world, monkeypatch):
     """Today's order: My Library's rows are fused, then the exclusion step reads them too --
-    and with editions the coordinator keeps it (plan §3.3 item 4)."""
+    and with editions the coordinator keeps it."""
     eng = world["eng"]
     local = [{"uid": "L1", "display": {"source": "LOCAL", "id": "9700001"}, "full_text": "שלום עליכם רבותי",
               "snippet": "*שלום עליכם*", "scope": "page"},
@@ -212,7 +212,7 @@ def test_editions_only_without_an_editions_index_is_empty(world):
     from shared.search_engine import consume_editions_unavailable
     consume_editions_unavailable()
     assert _search(world["plain"], "שלום", sources="editions") == []
-    # ... and says the editions were not read, which a worker hands on (Codex review of PR #18).
+    # ... and says the editions were not read, which a worker hands on.
     assert consume_editions_unavailable() is True
     assert consume_editions_unavailable() is False                       # said once
     assert _search(world["plain"], "שלום", sources="all")                # today's rows ...
@@ -495,7 +495,7 @@ def test_the_same_text_is_shown_once():
 
 
 def test_the_same_text_is_one_result_in_every_order():
-    """T-S 24.18 shown twice (2026-11-17): the same seven rows, ranked in another order, were
+    """T-S 24.18 shown twice: the same seven rows, ranked in another order, were
     two results -- the unplaced FGP and PGP-7 copies in one, PGP-8's located pages in another --
     because an unplaced PGP-8 copy on B ranked before any result held PGP 8 and started its
     own, and B's PGP-7 copy then went there by manuscript. Before the fix 3,296 of the 5,040
@@ -555,7 +555,7 @@ def test_a_page_whose_automatic_text_matched_keeps_its_result():
 
 
 def test_an_unplaced_second_match_of_an_edition_is_not_folded_by_manuscript():
-    """Codex review of PR #36: another match of the same edition on one manuscript is a find of
+    """Another match of the same edition on one manuscript is a find of
     its own, page identified or not; another edition there still folds."""
     first, second = _ed("pgp", 7, "990A"), _ed("pgp", 7, "990A")
     first["edition"]["span"], second["edition"]["span"] = [0, 9], [40, 49]
@@ -572,7 +572,7 @@ def test_an_unplaced_second_match_of_an_edition_is_not_folded_by_manuscript():
 
 
 def test_a_located_hit_joins_its_manuscripts_unplaced_hit_folded_elsewhere():
-    """Codex review of PR #36: B's unplaced copy went into A's result by hit; B's located FGP
+    """B's unplaced copy went into A's result by hit; B's located FGP
     hit joins that result rather than standing apart."""
     rows = group_results([], [_ed("pgp", 7, "990A"), _ed("pgp", 7, "990B"), _ed("fgp", 1, "990B", page="990B_p1")])
     assert len(rows) == 1 and rows[0]["uid"] == "990B_p1"
@@ -584,7 +584,7 @@ def test_a_located_hit_joins_its_manuscripts_unplaced_hit_folded_elsewhere():
 
 
 def test_a_result_takes_one_located_page_by_manuscript_alone():
-    """Codex review of PR #36: A and B share an unplaced hit; B's located FGP joins; A's located
+    """A and B share an unplaced hit; B's located FGP joins; A's located
     page of another edition shares no hit with it and stays a result of its own."""
     rows = group_results([], [_ed("pgp", 7, "990A"), _ed("pgp", 7, "990B"),
                               _ed("fgp", 1, "990B", page="990B_p1"), _ed("fgp", 2, "990A", page="990A_p3")])
@@ -596,7 +596,7 @@ def test_a_result_takes_one_located_page_by_manuscript_alone():
 
 
 def test_a_located_hit_joins_only_through_a_located_rows_hit():
-    """Codex review of PR #36: located A/p1 holds hit X; unplaced B/X and B/Y join it; a located
+    """Located A/p1 holds hit X; unplaced B/X and B/Y join it; a located
     C/p1 with hit Y shares no hit with A's located row and stays a result, while a located D/p1
     with X (the same text on another fragment's page) still folds."""
     rows = group_results([], [_ed("pgp", 7, "990A", page="990A_p1"), _ed("pgp", 7, "990B"),
@@ -612,7 +612,7 @@ def _page(sys_id, page, *eds):
 
 
 def test_a_located_page_with_two_hits_never_bridges_two_pages():
-    """Codex review of PR #36: pages of X, of X+Y, of Y. The X+Y page joins the X page; the Y
+    """Pages of X, of X+Y, of Y. The X+Y page joins the X page; the Y
     page shares no hit with the X page and stays a result of its own."""
     eds = _page("990A", "990A_p1", ("pgp", 7)) + _page("990B", "990B_p1", ("pgp", 7), ("fgp", 3)) \
         + _page("990C", "990C_p1", ("fgp", 3))
@@ -620,7 +620,7 @@ def test_a_located_page_with_two_hits_never_bridges_two_pages():
 
 
 def test_joining_never_bridges_two_pages_in_any_order():
-    """Codex review of the order-independent fold: pages of X, X+Y, Y+Z, Z. The order decides
+    """Pages of X, X+Y, Y+Z, Z. The order decides
     which pages go together (two results or three), but in no order are two pages that share no
     hit one result."""
     import itertools
@@ -638,7 +638,7 @@ def test_joining_never_bridges_two_pages_in_any_order():
 
 
 def test_two_pages_whose_own_text_matched_are_never_compared(monkeypatch):
-    """Codex review of the order-independent fold: many pages whose own text matched, all
+    """Many pages whose own text matched, all
     holding one hit, cost no comparison at all (they can never be one result)."""
     import shared.editions_search as es
     calls = []
@@ -655,7 +655,7 @@ def test_two_pages_whose_own_text_matched_are_never_compared(monkeypatch):
 
 
 def test_a_located_hit_tries_every_result_holding_one_of_its_hits():
-    """Codex review of PR #36: located X, unplaced X+Y (joins X's result), located Z; a located
+    """Located X, unplaced X+Y (joins X's result), located Z; a located
     Y+Z page is refused by X's result (no hit in common with its located row) and joins Z's."""
     eds = _page("990A", "990A_p1", ("pgp", 7)) + [_ed("pgp", 7, "990B"), _ed("fgp", 3, "990B")] \
         + _page("990C", "990C_p1", ("pgp", 9)) + _page("990D", "990D_p1", ("fgp", 3), ("pgp", 9))
@@ -845,7 +845,7 @@ def test_worker_reads_editions_only_when_asked(monkeypatch):
     assert wants_editions(payload) is False
     monkeypatch.setenv("EDITIONS_SEARCH_ENABLED", "1")
     assert wants_editions({**payload, "arguments": {"sources": "automatic"}}) is False
-    # Read as execute_search reads it (Codex review of PR #16).
+    # Read as execute_search reads it.
     assert wants_editions({**payload, "arguments": {"sources": " ALL "}}) is True
     assert wants_editions({**payload, "arguments": {"sources": "EDITIONS"}}) is True
     assert wants_editions({**payload, "arguments": {"sources": "both"}}) is False
@@ -869,7 +869,7 @@ def test_search_within_replays_the_source_choice():
     assert calls == ["editions", "<none>"]
 
 
-# --- the website's route: each leg in a research worker of its own (PR 3) ------------------------
+# --- the website's route: each leg in a research worker of its own ------------------------
 
 def _legs(world, query, mode, kw, *, leaf=None):
     """The two legs as two research workers return them (pickled across the process boundary),
@@ -890,7 +890,7 @@ def _legs(world, query, mode, kw, *, leaf=None):
 ])
 def test_the_parallel_legs_return_the_coordinators_rows(world, query, mode, kw):
     """Each leg in a worker of its own, merged in the web process, gives what the in-process
-    coordinator gives for the same search, row for row (the owner's parallel worker, §3.10)."""
+    coordinator gives for the same search, row for row."""
     expected = _search(world["eng"], query, mode, sources="all", **copy.deepcopy(kw))
     _consume_last_responsa_downgrade()
     consume_last_search_cutoff()
@@ -945,7 +945,7 @@ def test_the_worker_reads_the_editions_only_in_the_editions_leg(monkeypatch):
     assert wants_editions({**leg, "arguments": {"leg": "editions"}}) is False
 
 
-# --- the first rows only (max_rows, the API's limit; 2026-11-25) -----------------------------------
+# --- the first rows only (max_rows, the API's limit) -----------------------------------
 #
 # The editions leg runs first, whole; the main leg builds only the rows that can be among the
 # first results (SearchEngine._first_grouped_rows, editions_search.counterparts). The crowd:

@@ -295,7 +295,7 @@ class ScopedPassageSearcher:
             # visual-similarity partners) is a set of GENIZAH sys_ids: it
             # applies to Genizah rows only, and My Library rows always show
             # -- exactly as the chunk path's LOCAL loop ignores it
-            # (`shared/search_engine.py`; owner, 2026-10-16). Read in the
+            # (`shared/search_engine.py`). Read in the
             # LOCAL namespace it would instead hide every My Library row
             # whenever any Genizah filter was on.
             local_kwargs = {k: v for k, v in kwargs.items()

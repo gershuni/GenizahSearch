@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Static AST scanner -- Phase 92.1 READER-04 permanent CI guard.
+"""Static AST scanner -- permanent CI guard.
 
 Bans:
   Any Call whose receiver chain resolves to `get_client()` (literal chain
@@ -12,16 +12,16 @@ Bans:
   anonymous browsers reading `TO public` tables (profiles, fragment_joins)
   remain unaffected.
 
-Mirrors tests/test_no_set_session_outside_oauth.py (Phase 90 D-15 scanner)
+Mirrors tests/test_no_set_session_outside_oauth.py (scanner)
 in style: REPO_ROOT, SCAN_DIRS, EXEMPT_FILES, _build_parent_map,
 _enclosing_function_name, _iter_py_files, _scan_file helpers,
 SEED_TRAP_SNIPPETS parametrize block.
 
-Discovered 2026-05-17 during Phase 92 SWEEP-05 smoke run 1 -- Phase 90
-closed the multitenant SIGNED_IN-event-listener leak (Codex F3) but did
+Found in a smoke run: an earlier change closed the multitenant
+SIGNED_IN-event-listener leak but did
 not migrate ~12 reader functions; logged-in users saw empty lists.
 
-Known scanner blind spots (Reviews M scanner-completeness, 2026-05-17):
+Known scanner blind spots:
   - module-level aliases: `table = get_client().table; table('user_lists')`
   - wrapper helpers: `def _q(name): return get_client().table(name)`
 Both are seed-trapped with xfail-strict so a future scanner upgrade flips
@@ -29,7 +29,7 @@ them to PASS. Until then, code review remains the second line of defense
 for these patterns.
 
 See:
-  - phase 92.1 (reader-client retrofit) and the phase 92 smoke run of 2026-05-17
+  - the reader-client retrofit and the smoke run that found the leak
   - docs/guides/SUPABASE_GUIDE.md:429-451 (RLS policy SQL)
   - docs/guides/SUPABASE_GUIDE.md BANNED_TABLES extension protocol section
 """
@@ -214,7 +214,7 @@ def test_seed_traps_are_flagged(trap_id, snippet):
     )
 
 
-# Reviews M scanner-completeness (2026-05-17): known blind spots.
+# Known blind spots.
 # These bypass patterns are documented but currently NOT detected by the scanner.
 # The xfail-strict assertion locks the blind spot in place: if a future scanner
 # upgrade detects them, the test flips RED so the blind-spot doc gets updated.
@@ -227,7 +227,7 @@ BLIND_SPOT_SNIPPETS = [
 
 
 @pytest.mark.parametrize('trap_id,snippet', BLIND_SPOT_SNIPPETS)
-@pytest.mark.xfail(strict=True, reason="Known scanner blind spot (Reviews M, 2026-05-17). "
+@pytest.mark.xfail(strict=True, reason="Known scanner blind spot. "
                                         "Code review is the second line of defense. "
                                         "If a future scanner upgrade detects these, this xfail flips "
                                         "to XPASS and forces a docstring update.")
@@ -249,7 +249,7 @@ def test_partial_auth_tables_not_in_banned_set():
     by switching to get_user_client(). The scanner should NOT flag generic
     `get_client().table('corrections')` reads -- those are valid for status='approved' only.
 
-    Reviews M scanner (2026-05-17): if a future schema change extends `corrections` or
+    Scanner note: if a future schema change extends `corrections` or
     `comments` to a user-private-only filter (no public branch), THIS test must flip:
     add the table to BANNED_TABLES."""
     snippet = "get_client().table('corrections').select('*').eq('status', 'approved').execute()"

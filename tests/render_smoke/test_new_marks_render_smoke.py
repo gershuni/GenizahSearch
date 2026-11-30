@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: the one-time "New" on /search (owner, 2026-11-18; web/components/new_mark.py),
+"""Render-smoke: the one-time "New" on /search (web/components/new_mark.py),
 on the real page in a NiceGUI User simulation. As letter-level search was announced: the control
 highlighted and its label saying it is new, no badge; shown ONE time.
 

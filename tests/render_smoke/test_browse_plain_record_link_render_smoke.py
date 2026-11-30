@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: Browse's one visible link to the manuscript's plain record (AI traffic plan, PR 3a).
+"""Render-smoke: Browse's one visible link to the manuscript's plain record.
 
-A small ordinary text link in the green card, always in the page (owner, 2026-11-27), much smaller
-than the card's text and taking the place of nothing, the title above all (owner, the same day): it
+A small ordinary text link in the green card, always in the page, much smaller
+than the card's text and taking the place of nothing, the title above all: it
 is placed in the card's corner, out of the card's rows. The card is rebuilt on every navigation
 (``update_content``), so the link is built with it and names the manuscript shown: asserted after
 the page loads, and again after moving to another manuscript. What the corner placement does on
@@ -166,7 +166,7 @@ def test_no_link_to_a_manuscript_the_whole_catalogue_does_not_have():
 
 @pytest.mark.parametrize('lang, edit', [('en', 'Edit'), ('he', 'ערוך')])
 def test_the_words_are_english_in_both_interfaces(lang, edit):
-    """English in the Hebrew interface too (owner, 2026-11-28): the link, its tooltip and the phone's
+    """English in the Hebrew interface too: the link, its tooltip and the phone's
     ⋮ entry, marked as English. The tooltip is set left to right; the link takes no direction, which
     would move its corner to the Hebrew title's side (its words' order in the browser: the PR)."""
     seen = {}

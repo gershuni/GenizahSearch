@@ -9,7 +9,7 @@ an owner, so it keeps seeing every row in its file.
 Covers four layers, each through its real entry point:
 
 * the service (``shared/puzzle_service.py``) with and without an owner;
-* the owner wrapper (``web/saved_joins.py``) and the rule that it is the only
+* the wrapper (``web/saved_joins.py``) and the rule that it is the only
   web module that opens the service;
 * the FastAPI app: the unused document routes are gone;
 * the /puzzle page itself, driven by two NiceGUI ``User`` browsers.
@@ -78,13 +78,13 @@ def test_service_keeps_each_owner_apart(svc):
     assert svc.save_document(_doc('B title', doc_id=a.id), owner_key='b:browser-b') is None
     assert svc.delete_document(a.id, owner_key='b:browser-b') is False
 
-    # The owner still has it, unchanged.
+    # Its own browser still has it, unchanged.
     mine = svc.load_document(a.id, owner_key='b:browser-a')
     assert mine is not None and mine.title == 'A private'
     assert [d['id'] for d in svc.list_documents(owner_key='b:browser-a')] == [a.id]
     assert svc.list_documents_for_fragment(fl_id='FL-990001', owner_key='b:browser-a') == [a.id]
 
-    # The owner can update it, and the owner is kept on the row.
+    # Its own browser can update it, and its owner key is kept on the row.
     a.title = 'A renamed'
     assert svc.save_document(a, owner_key='b:browser-a') == a.id
     assert svc.load_document(a.id, owner_key='b:browser-a').title == 'A renamed'
@@ -859,7 +859,7 @@ def _signed_out_canvas_then_sign_in(shared_svc, *, connect_late):
 
 def test_signed_out_canvas_and_drafts_follow_the_visitor_into_their_account(shared_svc):
     """Signing in moves this browser's signed-out drafts into the account
-    (owner ruling 2026-09-29), and the canvas left open comes along as that
+    and the canvas left open comes along as that
     same draft."""
     _signed_out_canvas_then_sign_in(shared_svc, connect_late=False)
 
@@ -1025,7 +1025,7 @@ def test_another_visitors_canvas_events_never_change_the_owners_draft(shared_svc
             if _saved_x(shared_svc._db_path) == [555.0]:
                 break
             await asyncio.sleep(0.1)
-        assert _saved_x(shared_svc._db_path) == [555.0], 'the owner\'s own edit was not auto-saved'
+        assert _saved_x(shared_svc._db_path) == [555.0], 'A\'s own edit was not auto-saved'
         after_a = _row(shared_svc._db_path)
         assert after_a[0] == 'A private'
 

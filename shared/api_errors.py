@@ -1,8 +1,8 @@
 """Neutral exception module shared by web and shared layers.
 
-Concern #3 fix (78-REVIEWS.md): previously APIError lived in
-web/api_hardening.py, which forced shared/fjms_service.validate_filter_values
-to do a `shared -> web` lazy import. Moving APIError to shared/ eliminates
+APIError lives here rather than in
+web/api_hardening.py, which would force shared/fjms_service.validate_filter_values
+to do a `shared -> web` lazy import. Keeping APIError in shared/ avoids
 that dependency inversion: shared/ depends only on stdlib, web/ depends on
 shared/, never the reverse.
 
@@ -18,12 +18,12 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 
-# D-07 error code taxonomy (lowercase snake_case, stable, contractual).
-# These codes are part of the public API surface — Phase 81's skill consumer
+# Error code taxonomy (lowercase snake_case, stable, contractual).
+# These codes are part of the public API surface — the skill consumer
 # branches on `code` strings, so renaming any of them is a breaking change.
 ERROR_CODES = frozenset({
     'invalid_request',
-    'invalid_combination',  # 81A D-03 — cross-field validation rejection (responsa_options/mode coupling, gap/metadata-mode coupling).
+    'invalid_combination',  # cross-field validation rejection (responsa_options/mode coupling, gap/metadata-mode coupling).
     'invalid_mode',
     'query_required',
     'query_too_long',
@@ -36,21 +36,21 @@ ERROR_CODES = frozenset({
     'disabled',
     'localhost_only',
     'internal_error',
-    # Phase 79 (/api/browse) additions:
+    # /api/browse additions:
     'locator_conflict',
     'manuscript_page_not_found',
     'core_timeout',
     'research_worker_stopped',
-    # Phase 80 (/api/parallels) additions:
-    'composition_required',     # D-06: text.strip() empty
-    'composition_too_long',     # D-06: len(text.strip()) > COMPOSITION_LENGTH_CAP (20000)
-    # P9X heavy-mode concurrency additions:
+    # /api/parallels additions:
+    'composition_required',     # text.strip() empty
+    'composition_too_long',     # len(text.strip()) > COMPOSITION_LENGTH_CAP (20000)
+    # Heavy-mode concurrency additions:
     'heavy_search_busy',        # 503 — heavy-mode concurrency budget (SEARCH_API_HEAVY_CONCURRENCY) exhausted; fail-fast, Retry-After set
-    # 2026-11-03 (scrape limits, after the PostHog review): one caller pulled 8,036
-    # requests in six hours and reader searches queued behind its searches.
+    # Scrape limits: one caller could pull thousands of requests in hours and reader
+    # searches queued behind its searches.
     'search_busy',              # 503 — synchronous interactive-mode concurrency budget (SEARCH_API_INTERACTIVE_CONCURRENCY) exhausted; fail-fast, Retry-After set
     'daily_limit_reached',      # 429 — per-address trailing-24 h budget (SEARCH_API_DAILY_LIMIT) across search, browse and parallels; Retry-After set
-    # Phase 145 (/api/parallels method='passage') additions:
+    # /api/parallels method='passage' additions:
     'passage_unavailable',        # 503 — PASSAGE_PARALLELS_ENABLED off, or the passage index did not load
     'passage_scope_unsupported',  # 400 — method='passage' + filters.library includes 'LOCAL' (include mode); the passage index has no Local-corpus records
     'passage_search_busy',        # 503 — passage-matching concurrency budget (SEARCH_API_PASSAGE_CONCURRENCY) exhausted; fail-fast, Retry-After set
@@ -63,28 +63,28 @@ ERROR_CODES = frozenset({
     'too_many_witnesses',                 # 400 — more than SEARCH_API_PASSAGE_MAX_WITNESSES entries
     'witness_too_long',                   # 400 — a PASTED witness exceeds COMPOSITION_LENGTH_CAP (a resolved reference is skipped-and-reported instead)
     'sort_requires_multi_witness',        # 400 — sort='fused'/'witness_count' without witnesses[]
-    # 2026-10-11: the website's Extended variant level runs only as a background job:
+    # The website's Extended variant level runs only as a background job:
     'background_job_required',            # 400 — search_mode=variants_extended sent to synchronous /api/search; use /api/search/jobs
     'editions_unavailable',               # 400 -- sources='editions' where the scholarly editions are not searched (EDITIONS_SEARCH_ENABLED, readiness)
     'edition_not_found',                  # 404 -- GET /api/browse version= names no edition of that manuscript
     'translations_unavailable',           # 400 -- sources='translations' where the editions index holds no translations
     'catalog_unavailable',                # 400 -- search_mode='catalog' where the catalogue text search is not served (CATALOG_TEXT_SEARCH_ENABLED, readiness)
-    # 2026-10-21 (Responsa Phase 1, shared/responsa_match.py): a star shape the engine does
+    # Responsa (shared/responsa_match.py): a star shape the engine does
     # not search yet -- inside a word, a word of stars only, several stars -- is refused
     # with a message, never answered with an empty list.
     'responsa_unsupported_star',          # 400
-    # 2026-10-22: a Responsa query still over Config.MAX_EXPANDED_TERMS after every step
+    # A Responsa query still over Config.MAX_EXPANDED_TERMS after every step
     # down (variants, Judeo-Arabic, %, #) -- it was a 500.
     'responsa_query_too_large',           # 400
 })
 
-# Surfaced in top-level `warnings: []` arrays (D-07), NOT as errors.
+# Surfaced in top-level `warnings: []` arrays, NOT as errors.
 WARNING_CODES = frozenset({
     'query_downgraded',
     # The result may be incomplete; more may exist. /api/search: the engine read its
-    # candidate limit (Config.SEARCH_LIMIT), so `total` counts the matches it reached
-    # (D8, 2026-10-06). /api/search and /api/parallels: a background job reached the
-    # website's time limit and returned what it had found (2026-10-07).
+    # candidate limit (Config.SEARCH_LIMIT), so `total` counts the matches it reached.
+    # /api/search and /api/parallels: a background job reached the
+    # website's time limit and returned what it had found.
     'results_cut_off',
     # Editions search (2026-11): sources='all' asked where the scholarly editions are not
     # searched (answered from the automatic transcriptions); the editions leg failed or
@@ -97,9 +97,9 @@ WARNING_CODES = frozenset({
     # /api/browse version= on an edition whose page was not identified: the locator and
     # image are the manuscript's first page.
     'page_not_identified',
-    # Phase 80 (/api/parallels) additions:
-    'truncated_to_200',         # D-07: parallels group count exceeds 200; top 200 returned
-    # Phase 145 (method='passage') additions:
+    # /api/parallels additions:
+    'truncated_to_200',         # parallels group count exceeds 200; top 200 returned
+    # method='passage' additions:
     'passage_text_lookup_failed',  # a row was DROPPED (never rendered) because its display-text lookup failed; carries a `count` field
     # Multi-witness: a witness that could not be resolved to searchable text
     # was SKIPPED, not fatal -- rejecting a 17-witness request over one stale
@@ -127,8 +127,7 @@ class APIError(Exception):
     """Semantic API error. Raised inside handlers and validators.
 
     Caught by the per-endpoint `wrap_endpoint` / `_build_envelope_response`
-    helper from web.api_hardening (Plan 03; per-endpoint, NOT global per
-    Concern #2).
+    helper from web.api_hardening (per-endpoint, NOT global).
 
     Args:
         code: One of ERROR_CODES (lowercase snake_case). Unknown codes log

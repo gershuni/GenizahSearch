@@ -8,7 +8,7 @@ tested for that -- but that every way of NOT building is reported as one.
 
 `run_build_and_swap` RETURNS a failed build as a status rather than raising it.
 The desktop worker got this wrong once and announced a failed build as a
-completed one (Codex review round 3, PR #331); a `try/except` around the call
+completed one; a `try/except` around the call
 does not catch it, because nothing was thrown. These tests pin the same trap
 shut here, one status at a time.
 """

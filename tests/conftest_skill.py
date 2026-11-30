@@ -1,4 +1,4 @@
-"""Shared loaders for Phase 81B skill tests. Imported explicitly by test files."""
+"""Shared loaders for skill tests. Imported explicitly by test files."""
 import json
 from pathlib import Path
 

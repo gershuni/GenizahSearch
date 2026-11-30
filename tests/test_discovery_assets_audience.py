@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """The audience boundary and the extended readiness contract for
-``web/discovery_assets.py`` (Phase 136, plan 136-20).
+``web/discovery_assets.py``.
 
-**How this closes F-05's disposition.** VIS-01 requires that the exclusion of
+**How this closes the audience gap.** The requirement is that the exclusion of
 private material be STRUCTURAL -- "private rows are ABSENT from the public
-artifact, never merely hidden by a UI filter or a query predicate". Plan 136-08
-delivers half of that: the public projection rebuilds a separate artifact from
+artifact, never merely hidden by a UI filter or a query predicate". The public projection
+delivers half of that: it rebuilds a separate artifact from
 which private rows are simply missing. But the runtime resolves ONE
-manifest-named database and has, until this plan, no notion of what that
+manifest-named database and has no notion of what that
 database is ALLOWED to contain -- so the last deployment step could still point
 a public route at the private artifact and defeat every earlier control. The
 audience gate closes that half: the private artifact is UNLOADABLE by a public
@@ -17,22 +17,21 @@ merely hidden" means once deployment is included.
 Two independent gates, deliberately:
 
   * ``_resolve_versioned_db()`` still selects EXACTLY the manifest-named file
-    and still ignores siblings (the rollback-safety property, T-134-rollback).
-    This plan does not touch it.
+    and still ignores siblings (the rollback-safety property).
+    The audience gate does not touch it.
   * The readiness path now additionally checks the CONTENT of whatever the
     manifest selected -- its ``meta.audience``, its required tables, its
     required COLUMNS and its release-contract row counts.
 
-**Read paths that do not exist yet.** At this plan's execution time
+**Read paths that do not exist yet.** Today
 ``web/discovery.py`` exposes the page-claims path, the work/manuscript scope,
 the related-page path, the evidence expansion, and the band-precision readers.
 The related-page COUNT wrapper and the corpus-wide findings reader are added by
-later Phase-136 plans and so cannot be named here. Rather than freeze a list
+later work and so cannot be named here. Rather than freeze a list
 that would go stale, the refusal test SWEEPS every public async reader in
 ``web/discovery.py`` dynamically and REFUSES to skip one whose required
-parameter it does not recognise -- so a later plan adding a reader is forced to
-register it rather than quietly escaping this proof. Plan 136-19's sweep carries
-the follow-up assertion for the two named-but-absent paths.
+parameter it does not recognise -- so a later change adding a reader is forced to
+register it rather than quietly escaping this proof.
 
 Every value in this module is fabricated/synthetic; nothing here names a real
 private source, and the refusal-log test asserts positively that no cell
@@ -102,7 +101,7 @@ def _point_loader_at(monkeypatch, directory) -> None:
 
 
 # ===========================================================================
-# Task 1 -- the audience boundary
+# The audience boundary
 # ===========================================================================
 
 
@@ -183,7 +182,7 @@ def test_manifest_pointing_at_private_asset_leaves_loader_unresolvable(tmp_path,
     """Behavior 5 (the <done> criterion): with manifest.json pointing AT a
     private-audience database -- the deployment mistake this gate exists for --
     discovery_available() is False and the loader reports not-ready, so no
-    public route can resolve it. Task 3 below carries the same assertion through
+    public route can resolve it. The end-to-end test below carries the same assertion through
     every actual public read path."""
     materialize_sidecar(tmp_path, audience="private")
     _point_loader_at(monkeypatch, tmp_path)
@@ -220,7 +219,7 @@ def test_resolved_audience_is_exposed_without_reopening_the_database(tmp_path, m
 
 
 def test_sibling_ignoring_resolution_is_unchanged(tmp_path, monkeypatch):
-    """T-136-20-06: adding the audience gate must not loosen
+    """Adding the audience gate must not loosen
     ``_resolve_versioned_db``'s sibling-ignoring behaviour. A perfectly valid
     PUBLIC sidecar sitting under a name the manifest does not name is still
     never picked up."""
@@ -235,7 +234,7 @@ def test_sibling_ignoring_resolution_is_unchanged(tmp_path, monkeypatch):
 
 
 # ===========================================================================
-# Task 2 -- the extended readiness contract: the two new tables, their
+# The extended readiness contract: the two new tables, their
 # release-contract row counts, and the amendment's required COLUMNS.
 # ===========================================================================
 
@@ -254,9 +253,8 @@ _AMENDMENT_COLUMNS = {
         "band_rank",
         "novelty_status",
         "novelty_source_label",
-        # ADDED 2026-08-02 (owner ruling F) by the schema doc's own
-        # 136-03-continuation amendment, AFTER plan 136-20 was drafted -- so it
-        # is absent from the plan's inline enumeration but squarely inside
+        # Added by the schema doc's own continuation amendment, after the first
+        # enumeration was drafted -- so it is easy to overlook, yet squarely inside
         # "every column the Amendment 2026-08-02 adds". Omitting it would leave
         # open exactly the partial-builder hole this contract exists to close.
         "divergence_correctness",
@@ -278,7 +276,7 @@ _AMENDMENT_COLUMNS = {
 
 #: Columns from a LATER amendment that the loader nevertheless requires of EVERY
 #: asset, because a read path SELECTs them unconditionally. Kept as its own set
-#: rather than folded into `_AMENDMENT_COLUMNS` above (Codex review, 2026-08-12):
+#: rather than folded into `_AMENDMENT_COLUMNS` above:
 #: that set is the independent restatement of Amendment 2026-08-02, and quietly
 #: adding a 2026-08-12 column to it would make the pin claim to check one thing
 #: while checking another. The required-column contract is the UNION, and saying
@@ -482,7 +480,7 @@ def test_required_columns_mapping_is_the_amendment_plus_promoted_runtime_columns
     new tables' own columns -- PLUS every column promoted because a read path
     selects it unconditionally.
 
-    ⟨RENAMED 2026-08-12, Codex review⟩ It was
+    Renamed: it was
     `..._matches_the_amendment_exactly`, and after `rendered_relation` was
     promoted that name was false: the mapping is deliberately a SUPERSET of the
     2026-08-02 amendment. The two halves are now separate sets and the assertion
@@ -501,7 +499,7 @@ def test_required_columns_mapping_is_the_amendment_plus_promoted_runtime_columns
     for table, columns in da._REQUIRED_COLUMNS.items():
         assert isinstance(columns, frozenset), f"{table} must map to a frozenset"
 
-    # The nine columns the plan enumerates for EXISTING tables must all be
+    # The nine columns the amendment enumerates for EXISTING tables must all be
     # present, wherever they live.
     existing_table_columns = (
         da._REQUIRED_COLUMNS["discovery_evidence"]
@@ -588,10 +586,10 @@ def test_schema_marker_is_not_bumped():
 
 
 # ===========================================================================
-# Task 3 -- end to end: no PUBLIC READ PATH can reach a private artifact.
+# End to end: no PUBLIC READ PATH can reach a private artifact.
 #
 # The predicate-level assertions above prove `discovery_available()` is False.
-# That is necessary but not what VIS-01 actually asks for. What it asks for is
+# That is necessary but not what the requirement actually asks for. What it asks for is
 # that no public read path returns a row. These tests exercise the REAL wrappers
 # in `web/discovery.py` -- the ones a page renders through -- and assert each
 # returns its unavailable envelope, then assert the SAME paths do return rows
@@ -599,7 +597,7 @@ def test_schema_marker_is_not_bumped():
 # ===========================================================================
 
 # Arguments for the public read wrappers, keyed by PARAMETER NAME rather than
-# by function, so the sweep below automatically covers a reader a later plan
+# by function, so the sweep below automatically covers a reader a later change
 # adds. Values are ids that genuinely exist in the golden fixture, so the same
 # map drives the inverse (non-empty) control.
 def _golden_claim_id(page_id: str) -> str:
@@ -634,15 +632,15 @@ _READ_PATH_ARGS = {
     "confidence_band": "expert_verified",
     "collection_id": "propagated_witness_collection_v1",
     "enabled_bands": None,
-    # 136-14: the manuscript scope is served by `page_id IN (...)` over the
+    # The manuscript scope is served by `page_id IN (...)` over the
     # browse page's own page list, so its read path takes a page LIST.
     "page_ids": ["p012"],
-    # 136-14: the findings facet cascade. `domain` is the first level, and the
+    # The findings facet cascade. `domain` is the first level, and the
     # only one that needs no level above it selected.
     "level": "domain",
     # excerpt-v1: the text-vs-text read is keyed by the identification.
     "identification_id": "i-nonexistent",
-    # phase 136.2: the findings export takes the workbook builder as an
+    # The findings export takes the workbook builder as an
     # INJECTION. The stub RAISES rather than returning a harmless value, and
     # that is the registration doing real work: on a private-audience artifact
     # the walk must fail before anything is rendered, so if the audience gate
@@ -658,10 +656,10 @@ _EMPTY_ENVELOPES = (None, [], {}, (), False, 0)
 def _is_empty_read_result(result) -> bool:
     """True when NO ROW came back, in either wrapper shape.
 
-    Two shapes coexist deliberately (136-14): the legacy list/None wrappers,
+    Two shapes coexist deliberately: the legacy list/None wrappers,
     which fail open to the values in `_EMPTY_ENVELOPES`, and the enveloped
     wrappers, which return `{status, items, total, meta}` so an outage is
-    distinguishable from a genuine zero (D-13). For THIS proof only one
+    distinguishable from a genuine zero. For THIS proof only one
     question matters -- did a row escape the audience boundary -- so an
     envelope counts as empty when it carries no item and a zero total.
     """
@@ -705,7 +703,7 @@ def _reimport_web_discovery():
 
 
 #: Public async wrappers in `web/discovery.py` that are NOT read paths, and so
-#: are excluded from the VIS-01 sweep by name.
+#: are excluded from the audience sweep by name.
 #:
 #: EXCLUDED, NOT REGISTERED, and the distinction is the point. This sweep proves
 #: that no read returns a row from a private-audience artifact; it does that by
@@ -733,8 +731,8 @@ _NON_READ_PATHS = {
 
 #: The exclusion set, PINNED EXACTLY. Not a bound, not a shape check.
 #:
-#: An earlier revision asserted `len(...) <= 4` and `len(reason) > 40`, which Codex
-#: review (2026-08-07) correctly called not a guard at all: a future coroutine that
+#: An earlier revision asserted `len(...) <= 4` and `len(reason) > 40`, which is
+#: not a guard at all: a future coroutine that
 #: DOES read the sidecar could be added with any forty-character sentence, stay
 #: under the bound, and silently drop out of a sweep whose entire purpose is to
 #: prove no read returns a row from a private-audience artifact.
@@ -750,11 +748,11 @@ _REVIEWED_NON_READ_PATHS = frozenset({
 def test_the_non_read_exclusions_are_exactly_the_two_reviewed_paths():
     """An exclusion whose function is gone is a dead excuse that reads as though it
     covers something -- and an exclusion added for a real READ would silently shrink
-    the VIS-01 sweep, which is the one thing this list must not enable."""
+    the audience sweep, which is the one thing this list must not enable."""
     import web.discovery as disc
 
     assert frozenset(_NON_READ_PATHS) == _REVIEWED_NON_READ_PATHS, (
-        "the VIS-01 non-read exclusion set changed. Every entry is a public "
+        "the non-read exclusion set changed. Every entry is a public "
         "coroutine the audience proof no longer sweeps, so adding one is a "
         "reviewed decision: if the new path really touches Supabase and not the "
         "sidecar, add it to `_REVIEWED_NON_READ_PATHS` in the same commit and say "
@@ -768,7 +766,7 @@ def test_the_non_read_exclusions_are_exactly_the_two_reviewed_paths():
 def _public_async_read_paths(disc):
     """Every public async read wrapper in web/discovery.py, with a call-ready
     kwargs dict. A wrapper whose required parameter is not in `_READ_PATH_ARGS`
-    raises here rather than being silently skipped -- so a later plan adding a
+    raises here rather than being silently skipped -- so a later change adding a
     reader with a new parameter is FORCED to register it instead of quietly
     escaping this proof."""
     paths = {}
@@ -805,7 +803,7 @@ def _first_claim_id(disc):
 
 
 def test_private_artifact_returns_no_row_on_any_public_read_path(tmp_path, monkeypatch):
-    """The VIS-01 end-to-end refusal: manifest pointing at a PRIVATE-audience
+    """The end-to-end refusal: manifest pointing at a PRIVATE-audience
     database, flag ON, and NOT ONE public read path returns a row.
 
     Asserted per path by name, so a failure says which surface leaked.
@@ -818,7 +816,7 @@ def test_private_artifact_returns_no_row_on_any_public_read_path(tmp_path, monke
     disc = _reimport_web_discovery()
     paths = _public_async_read_paths(disc)
 
-    # The four wrappers the plan names explicitly must be among them -- a
+    # The four wrappers named explicitly must be among them -- a
     # regression that deleted one would otherwise shrink the sweep silently.
     for required in (
         "get_claims_for_page",          # the page claims path
@@ -863,7 +861,7 @@ def test_public_paths_do_return_rows_against_a_valid_public_artifact(tmp_path, m
         evidence = await disc.get_evidence(claims[0]["claim_id"])
         assert len(evidence) > 0, "the evidence path returned nothing"
 
-        # 136-14: the ENVELOPED paths need the same inverse control, or their
+        # The ENVELOPED paths need the same inverse control, or their
         # refusal above would pass merely because they always return an empty
         # envelope.
         enveloped = await disc.get_claims_for_page_enveloped(
@@ -914,7 +912,6 @@ def test_registered_read_path_arguments_resolve_to_real_fixture_rows(tmp_path, m
 
 # ===========================================================================
 # Untrusted artifact values must never reach the log
-# (Codex code review 2026-08-03, finding 1 -- BLOCKER)
 # ===========================================================================
 #
 # The audience check was written never to interpolate its raw value, and said so
@@ -982,7 +979,7 @@ def _drop_constraints(conn, table):
     # meta values reached by the release-contract count loop. `int(expected)`
     # used to name the raw value for us inside "invalid literal for int() with
     # base 10: '<value>'" -- no interpolation anywhere, so an f-string audit
-    # could not see it (code review 2A, finding 1).
+    # could not see it.
     (
         "meta.expected_rows_claims",
         "UPDATE meta SET value = ? WHERE key = 'expected_rows_claims'",
@@ -1039,7 +1036,7 @@ def test_public_audience_control_reaches_past_the_audience_gate(tmp_path, monkey
 def test_manifest_asset_basename_never_reaches_the_log(tmp_path, monkeypatch, caplog):
     """The basename is manifest-supplied, and the loader builds a filesystem path
     out of it. Nothing interpolates it -- `OSError` names it for us, which is why
-    an audit for f-strings missed this (code review 2A, finding 1)."""
+    an audit for f-strings missed this."""
     db_path = materialize_sidecar(tmp_path, audience="public")
     manifest_path = tmp_path / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

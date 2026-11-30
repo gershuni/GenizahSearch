@@ -1,18 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Phase 115 — Performance Metrics test scaffold (Wave 0).
+"""Performance Metrics test scaffold.
 
 11 test cases covering:
-  - PERF-01: perf_signal emitted by SearchThread + INDEXING_COMPLETE shape
-  - PERF-02: only bucketed result counts reach the payload, no raw integers
-  - PERF-03: accumulate N searches -> 0 events; flush -> 1 aggregate event
-  - D-05/D-06: accumulator resets after flush; GENIZAH_PERF_SAMPLE_N gate
-  - D-07/D-09: scrubber allowlists perf_summary; no-consent is a no-op
-  - CONSENT-08 (REVIEWS finding 1): opt-out clears the perf accumulator
-  - REVIEWS finding 3: unknown mode/corpus_scope normalized to 'unknown'
-  - REVIEWS finding 8: invalid env knob values clamped/defaulted
+  - perf_signal emitted by SearchThread + INDEXING_COMPLETE shape
+  - only bucketed result counts reach the payload, no raw integers
+  - accumulate N searches -> 0 events; flush -> 1 aggregate event
+  - accumulator resets after flush; GENIZAH_PERF_SAMPLE_N gate
+  - scrubber allowlists perf_summary; no-consent is a no-op
+  - opt-out clears the perf accumulator
+  - unknown mode/corpus_scope normalized to 'unknown'
+  - invalid env knob values clamped/defaulted
 
-All tests are EXPECTED to be RED (ImportError / AttributeError at runtime) until
-plans 02-04 land. Collection MUST succeed (symbols are referenced lazily, inside
+    Collection MUST succeed (symbols are referenced lazily, inside
 test function bodies, so no collection-time ImportError).
 
 Autouse fixture shape copied from tests/test_telemetry_consent_gate.py lines 24-59.
@@ -62,7 +61,7 @@ def _reset_telemetry_state(monkeypatch):
 
     # Reset desktop.telemetry module state and reload from the empty fake config.
     # tel._reset_for_tests() also clears _perf_accumulator / _perf_last_flush_time /
-    # _perf_sample_counter once Phase 115 plan 02 extends it (REVIEWS finding 1).
+    # _perf_sample_counter.
     tel._reset_for_tests()
     tel._load_consent_state()
 
@@ -84,7 +83,7 @@ def _enable_telemetry(tel, fake_config):
 
 
 # ===========================================================================
-# Test 1: PERF-01 — SearchThread emits perf_signal on successful completion
+# Test 1: SearchThread emits perf_signal on successful completion
 # ===========================================================================
 def test_search_thread_emits_perf_signal():
     """SearchThread emits perf_signal(elapsed_ms, result_count) on successful completion.
@@ -112,12 +111,12 @@ def test_search_thread_emits_perf_signal():
 
 
 # ===========================================================================
-# Test 2: PERF-03 aggregate — accumulate 10x -> 0 events; flush -> exactly 1 event
+# Test 2: aggregate — accumulate 10x -> 0 events; flush -> exactly 1 event
 # ===========================================================================
 def test_no_per_search_events(_reset_telemetry_state):
     """accumulate_performance() 10x -> 0 events queued; _flush_perf_summary() -> exactly 1.
 
-    Also asserts session_id is present on the summary (REVIEWS finding 4).
+    Also asserts session_id is present on the summary.
     """
     import desktop.telemetry as tel
     import shared.posthog_server as ph
@@ -129,7 +128,7 @@ def test_no_per_search_events(_reset_telemetry_state):
 
     # No event should be emitted by accumulate_performance() itself
     assert ph._event_queue.qsize() == 0, (
-        "accumulate_performance() must never put events on the queue directly (PERF-03)"
+        "accumulate_performance() must never put events on the queue directly"
     )
 
     tel._flush_perf_summary(flush_reason='periodic')
@@ -140,19 +139,19 @@ def test_no_per_search_events(_reset_telemetry_state):
     payload = ph._event_queue.get_nowait()
     assert payload['event'] == 'desktop_session_performance_summary'
     assert 'perf_summary' in payload['properties'], (
-        "Payload must contain 'perf_summary' nested dict (D-07/KQ-8)"
+        "Payload must contain 'perf_summary' nested dict"
     )
     assert payload['properties']['perf_summary']['keyword']['count'] == 10, (
         "Summary must reflect 10 accumulated searches"
     )
-    # REVIEWS finding 4: session_id must be present on the summary for join to session_start/end
+    # session_id must be present on the summary for join to session_start/end
     assert payload['properties'].get('session_id', ''), (
-        "desktop_session_performance_summary must include a non-empty session_id (REVIEWS finding 4)"
+        "desktop_session_performance_summary must include a non-empty session_id"
     )
 
 
 # ===========================================================================
-# Test 3: D-06 — accumulator resets after flush (no double-count across windows)
+# Test 3: accumulator resets after flush (no double-count across windows)
 # ===========================================================================
 def test_accumulator_resets_on_flush(_reset_telemetry_state):
     """Flush resets the accumulator — the second flush event reflects only post-flush data."""
@@ -174,12 +173,12 @@ def test_accumulator_resets_on_flush(_reset_telemetry_state):
     payload = ph._event_queue.get_nowait()
     # Must be 2 (the second window), not 5 (both windows combined)
     assert payload['properties']['perf_summary']['keyword']['count'] == 2, (
-        "Accumulator must reset after flush so windows are independent (D-06)"
+        "Accumulator must reset after flush so windows are independent"
     )
 
 
 # ===========================================================================
-# Test 4: PERF-01 indexing — INDEXING_COMPLETE event carries expected props
+# Test 4: indexing — INDEXING_COMPLETE event carries expected props
 # ===========================================================================
 def test_indexing_complete_event_shape(_reset_telemetry_state):
     """INDEXING_COMPLETE event carries operation_kind, duration_ms, doc_count_bucket."""
@@ -205,12 +204,12 @@ def test_indexing_complete_event_shape(_reset_telemetry_state):
 
 
 # ===========================================================================
-# Test 5: PERF-02 — result counts stored as buckets only, no raw integers
+# Test 5: result counts stored as buckets only, no raw integers
 # ===========================================================================
 def test_perf_summary_buckets_only(_reset_telemetry_state):
     """Result counts in the flushed summary are bucketed only; no raw per-search integers.
 
-    Also asserts: no Hebrew text and no path-like string anywhere in the payload (PERF-02).
+    Also asserts: no Hebrew text and no path-like string anywhere in the payload.
     """
     import desktop.telemetry as tel
     import shared.posthog_server as ph
@@ -238,7 +237,7 @@ def test_perf_summary_buckets_only(_reset_telemetry_state):
     assert mode_stats['bucket_10_99'] == 1
     assert mode_stats['bucket_100plus'] == 1
 
-    # PERF-02: no key in the mode dict should be a raw per-search result integer
+    # no key in the mode dict should be a raw per-search result integer
     # (only stat keys and bucket keys are allowed)
     _ALLOWED_STAT_KEYS = {
         'count', 'median_ms', 'p95_ms', 'min_ms', 'max_ms',
@@ -248,24 +247,24 @@ def test_perf_summary_buckets_only(_reset_telemetry_state):
     }
     for key in mode_stats:
         assert key in _ALLOWED_STAT_KEYS, (
-            f"Unexpected key {key!r} in perf_summary — raw result counts must not be keys (PERF-02)"
+            f"Unexpected key {key!r} in perf_summary — raw result counts must not be keys"
         )
 
-    # PERF-02: no Hebrew text and no path-like string anywhere in the serialized payload
+    # no Hebrew text and no path-like string anywhere in the serialized payload
     payload_repr = repr(payload)
     # Hebrew characters are in range ֐–׿
     for char in payload_repr:
         code = ord(char)
         assert not (0x0590 <= code <= 0x05FF), (
-            f"Hebrew character {char!r} found in perf summary payload (PERF-02 privacy)"
+            f"Hebrew character {char!r} found in perf summary payload"
         )
     assert ':\\' not in payload_repr and '/' not in payload_repr, (
-        f"Path-like string found in perf summary payload (PERF-02 privacy): {payload_repr!r}"
+        f"Path-like string found in perf summary payload: {payload_repr!r}"
     )
 
 
 # ===========================================================================
-# Test 6: PERF-03 / D-05 — GENIZAH_PERF_SAMPLE_N sampling gate
+# Test 6: GENIZAH_PERF_SAMPLE_N sampling gate
 # ===========================================================================
 def test_sample_n_skips_runs(_reset_telemetry_state, monkeypatch):
     """GENIZAH_PERF_SAMPLE_N=2 skips every other run; resulting count reflects sampling."""
@@ -285,12 +284,12 @@ def test_sample_n_skips_runs(_reset_telemetry_state, monkeypatch):
     payload = ph._event_queue.get_nowait()
     actual_count = payload['properties']['perf_summary']['keyword']['count']
     assert actual_count == 2, (
-        f"With GENIZAH_PERF_SAMPLE_N=2 and 4 runs, expected count=2, got {actual_count} (D-05)"
+        f"With GENIZAH_PERF_SAMPLE_N=2 and 4 runs, expected count=2, got {actual_count}"
     )
 
 
 # ===========================================================================
-# Test 7: D-09 — consent gate: accumulate_performance() is a no-op without consent
+# Test 7: consent gate: accumulate_performance() is a no-op without consent
 # ===========================================================================
 def test_accumulate_disabled_when_no_consent(_reset_telemetry_state):
     """accumulate_performance() and _flush_perf_summary() are no-ops when telemetry is disabled."""
@@ -304,12 +303,12 @@ def test_accumulate_disabled_when_no_consent(_reset_telemetry_state):
     tel._flush_perf_summary()
 
     assert ph._event_queue.qsize() == 0, (
-        "No events should be queued when consent is not given (D-09)"
+        "No events should be queued when consent is not given"
     )
 
 
 # ===========================================================================
-# Test 8: D-07 / KQ-8 — perf_summary nested payload survives the scrubber + validator
+# Test 8: perf_summary nested payload survives the scrubber + validator
 # ===========================================================================
 def test_perf_summary_survives_scrubber():
     """'perf_summary' top-level key is allowlisted; numeric nested dict passes scrubber."""
@@ -325,17 +324,17 @@ def test_perf_summary_survives_scrubber():
     validated = _validate_props(scrubbed)
 
     assert 'perf_summary' in validated, (
-        "'perf_summary' key must survive _scrub_props + _validate_props (D-07/KQ-8)"
+        "'perf_summary' key must survive _scrub_props + _validate_props"
     )
     assert validated['perf_summary']['keyword']['count'] == 5
     assert validated['perf_summary']['keyword']['median_ms'] == 300.0
 
 
 # ===========================================================================
-# Test 9: REVIEWS finding 1 / CONSENT-08 — opt-out clears the perf accumulator
+# Test 9: opt-out clears the perf accumulator
 # ===========================================================================
 def test_opt_out_clears_perf_accumulator(_reset_telemetry_state):
-    """set_consent(False) must clear the in-memory perf accumulator (CONSENT-08).
+    """set_consent(False) must clear the in-memory perf accumulator.
 
     If a user opts out after searches accumulate, no stale pre-opt-out summary
     data should be flushed on a later re-opt-in (privacy regression guard).
@@ -359,7 +358,7 @@ def test_opt_out_clears_perf_accumulator(_reset_telemetry_state):
     tel.set_consent(False)
     assert tel._perf_accumulator == {}, (
         "set_consent(False) must call _clear_perf_accumulator() — "
-        "no stale pre-opt-out window may survive (CONSENT-08 / REVIEWS finding 1)"
+        "no stale pre-opt-out window may survive"
     )
 
     # Re-opt-in and flush — no events from the pre-opt-out window
@@ -372,7 +371,7 @@ def test_opt_out_clears_perf_accumulator(_reset_telemetry_state):
 
 
 # ===========================================================================
-# Test 10: REVIEWS finding 3 — unknown mode/corpus_scope normalized to 'unknown'
+# Test 10: unknown mode/corpus_scope normalized to 'unknown'
 # ===========================================================================
 def test_unknown_mode_normalized_to_unknown(_reset_telemetry_state):
     """Out-of-set mode and corpus_scope values are normalized to 'unknown' before keying.
@@ -405,7 +404,7 @@ def test_unknown_mode_normalized_to_unknown(_reset_telemetry_state):
     )
     assert out_of_set_mode not in perf_summary, (
         f"Raw out-of-set mode {out_of_set_mode!r} must not appear as a nested dict key "
-        "(scrubber does not scrub dict keys — normalizer must prevent this; REVIEWS finding 3)"
+        "(scrubber does not scrub dict keys — normalizer must prevent this)"
     )
 
     # The raw strings must not appear anywhere in the serialized payload
@@ -419,7 +418,7 @@ def test_unknown_mode_normalized_to_unknown(_reset_telemetry_state):
 
 
 # ===========================================================================
-# Test 11: REVIEWS finding 8 — invalid env knob values are clamped/defaulted
+# Test 11: invalid env knob values are clamped/defaulted
 # ===========================================================================
 def test_env_knob_invalid_values_clamped(_reset_telemetry_state, monkeypatch):
     """Invalid GENIZAH_PERF_SAMPLE_N / GENIZAH_PERF_FLUSH_INTERVAL values are clamped.

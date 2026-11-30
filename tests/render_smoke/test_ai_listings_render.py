@@ -1,4 +1,4 @@
-"""Server-render coverage for the AI listings launch (docs/plans/AI_LISTINGS_LAUNCH_PLAN.md).
+"""Server-render coverage for the AI listings launch.
 
 The /ai page, the homepage AI strip, the header's What's New entry and /chatgpt follow production
 settings (web/ai_listings.py). Pinned here, by rendering the real pages:

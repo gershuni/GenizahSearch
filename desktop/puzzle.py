@@ -793,7 +793,7 @@ class PuzzleCanvasWindow(QMainWindow):
         self._shelf_waiting = {}
         # a batch the main window handed over while an earlier one was still loading: (entries,
         # service, canvas generation), taken once that one has landed or its wait has run out, and only
-        # on the canvas it was handed to (Codex #87): a new puzzle or another join opened drops it
+        # on the canvas it was handed to: a new puzzle or another join opened drops it
         self._shelf_queued = None
         self._shelf_keep = frozenset()
         self._shelf_already = None      # (ids already on the canvas, store, service): taken at on_staged
@@ -1349,8 +1349,8 @@ class PuzzleCanvasWindow(QMainWindow):
     # -- Several from the shelf (shelf tree picker, several at once; the web's #71) --
 
     def _shelf_limit(self):
-        """The Puzzle's limit (owner, 2026-11-21): 30 fragments with those on the canvas. Counted in
-        fragments, not manuscripts (two folios of one manuscript are two; #80's ``base_items``): those
+        """The Puzzle's limit: 30 fragments with those on the canvas. Counted in
+        fragments, not manuscripts (two folios of one manuscript are two; see ``base_items``): those
         on the canvas, those whose images are loading, and those sent from the shelf not yet there."""
         from shared.shelfmark_tree_limits import limit_for
 
@@ -1369,7 +1369,7 @@ class PuzzleCanvasWindow(QMainWindow):
         dropped; False while fragments sent earlier are still loading (no batch over another)."""
         import time
         now = time.monotonic()
-        # a wait belongs to the canvas it was sent to: New or another join opened ends it (Codex #74)
+        # a wait belongs to the canvas it was sent to: New or another join opened ends it
         self._shelf_waiting = {s: w for s, w in self._shelf_waiting.items()
                                if w[0] == self._canvas_gen and now - w[3] < self.SHELF_WAIT_S}
         if self._shelf_waiting:
@@ -1474,7 +1474,7 @@ class PuzzleCanvasWindow(QMainWindow):
     def _shelf_wait(self, sys_id, gen):
         """The wait a callback of canvas ``gen`` may answer: only one sent to that canvas, and only
         while it is the canvas shown. A callback of a replaced canvas never touches the waits of the
-        one shown now, though the same manuscript was sent to both (Codex #74)."""
+        one shown now, though the same manuscript was sent to both."""
         waiting = self._shelf_waiting.get(sys_id)
         if waiting is None or waiting[0] != gen or gen != self._canvas_gen:
             return None
@@ -1839,7 +1839,7 @@ class PuzzleCanvasWindow(QMainWindow):
         self._load_step_done(item_key)
         if not was_loading:
             # Single fragment add: fit the view so the WHOLE fragment is visible
-            # by default (UAT). The scholar can re-zoom afterwards via the toolbar.
+            # by default. The scholar can re-zoom afterwards via the toolbar.
             self._fit_all_fragments()
 
     def _fit_all_fragments(self):
@@ -1871,7 +1871,7 @@ class PuzzleCanvasWindow(QMainWindow):
 
     def _image_not_placed(self, item_key, error, message=None):
         """A new fragment's image did not arrive, or arrived as bytes that are not an image (a null
-        pixmap, Codex #74): nothing is put on the canvas. A fragment of the open join stays in the
+        pixmap): nothing is put on the canvas. A fragment of the open join stays in the
         join (_unplaced); one sent from the shelf stays chosen. Called only for a request that
         passed _take_request, which _clear_canvas empties: it is this canvas's."""
         self._shelf_failed(item_key[0], self._canvas_gen)

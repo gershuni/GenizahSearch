@@ -1,16 +1,16 @@
-"""Regressions for the three Codex findings in round 4 on PR #333 (2026-09-02).
+"""Regressions for three review findings.
 
-P1 `shared/fgp_service.py` — when the coverage pick failed the folio text check,
+`shared/fgp_service.py` — when the coverage pick failed the folio text check,
 the replacement was chosen on similarity alone. `_content_similarity` divides by
 the SMALLER token set, so a one-word excerpt sharing one word with the folio
 scores 1.0 and would be promoted over V0.8, walking past the low-coverage
-demotion (SEED-030) the function exists to enforce.
+demotion the function exists to enforce.
 
-P2 `web/api.py` — the IIIF timeout / ConnectionError (and so SSLError) handlers
+`web/api.py` — the IIIF timeout / ConnectionError (and so SSLError) handlers
 returned before the Rosetta fallback, so an unreachable or TLS-failing IIIF host
 produced no image even with Rosetta healthy.
 
-P2 `web/pages/browse.py` — `state.highlight_terms` survived navigation to another
+`web/pages/browse.py` — `state.highlight_terms` survived navigation to another
 manuscript, so a later manuscript could default to whichever transcription
 happened to contain the PREVIOUS manuscript's hit.
 """

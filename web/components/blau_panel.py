@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The Blau dictionary companion on /browse, RENDERED (plan §6.2, phase 2).
+"""The Blau dictionary companion on /browse, RENDERED.
 
 A reader clicks a word of the transcription; web/static/js/blau_lookup.js finds
 the word under the pointer, marks it, places the popover beside it (a sheet at
@@ -8,18 +8,18 @@ web/pages/browse.py asks ``shared.blau_service`` and draws the answer here.
 This module draws what the service decided and decides nothing itself: no
 ranking, no merging, no cap -- those are the service's, and are tested there.
 
-What is always on the panel: the credit line of the owner's ruling (a) --
+What is always on the panel: the credit line --
 the site's own Hebrew line on every surface, with the English rendering
 beside it in the English UI -- and under it the digital edition's credit to
 the MiDRASH project (``MIDRASH_CREDIT``). A result without a credit does not
 render.
 
-The reader decides where the dictionary applies (owner, 2026-11-04: the page
+The reader decides where the dictionary applies (the page
 does not guess the text's language). A switch in the version row turns the
 word lookup on or off, remembered per visitor (``PREF_KEY``, default OFF);
 while it is off the pane is not marked, so a click on a word does nothing.
 The switch is the letters עع (``GLYPH_SVG``) and, from 640px, a label
-(owner, 2026-11-04: the feature was too hidden behind a grey icon). Until the
+(the feature was too hidden behind a grey icon). Until the
 visitor first turns it on it is highlighted and says it is new (``NEW_LABEL``;
 ``SEEN_KEY``); on a phone it is the highlighted letters alone.
 While it is on, a button beside the hint opens the panel with an empty box
@@ -27,9 +27,9 @@ While it is on, a button beside the hint opens the panel with an empty box
 panel has the box at its top, holding the word it shows, so a misread word
 can be corrected and looked up again.
 
-The panel holds every dictionary the site serves, one tab each (owner,
-2026-11-04): Blau's, and Lane's Lexicon (web/components/lane_panel.py, plan
-docs/plans/ARABIC_DICTIONARY_LAYER_PLAN.md D12). A new word opens on the
+The panel holds every dictionary the site serves, one tab each:
+Blau's, and Lane's Lexicon (web/components/lane_panel.py).
+A new word opens on the
 first dictionary that has something for it (``pick_tab``; no
 tab is remembered); an action inside a tab (a stem button, a gap control, a
 Lane reading) stays on that tab while it has an answer. A tab chosen opens at
@@ -76,16 +76,16 @@ OPEN_EVENT = 'blau-open'
 #: The hint beside the switch (shown only while the lookup is on).
 HINT_CLASS = 'blau-hint'
 #: Has this visitor ever turned the lookup on? Until then the switch is highlighted (``new``)
-#: and its label says it is new (owner, 2026-11-04). Remembered per visitor, like ``PREF_KEY``.
+#: and its label says it is new. Remembered per visitor, like ``PREF_KEY``.
 SEEN_KEY = 'ui.dictionaries_seen'
 NEW_CLASS = 'new'
-#: The switch's label (the owner's wording, 2026-11-04), shown from 640px: on a phone the
+#: The switch's label, shown from 640px: on a phone the
 #: switch is the letters alone (common.css).
 NEW_LABEL = 'New! Judeo-Arabic dictionaries!'
 LABEL = 'Judeo-Arabic dictionaries'
 LABEL_CLASS = 'blau-switch-label'
-#: The switch's letters: Hebrew ʿayin beside Arabic ʿayn, "Arabic in Hebrew letters" (owner's
-#: choice, 2026-11-04). Drawn as outlines from Noto Sans Hebrew Bold (ע) and Noto Naskh Arabic
+#: The switch's letters: Hebrew ʿayin beside Arabic ʿayn, "Arabic in Hebrew letters".
+#: Drawn as outlines from Noto Sans Hebrew Bold (ע) and Noto Naskh Arabic
 #: Bold (ع), both SIL Open Font License, so the switch looks the same on every device and needs
 #: no Arabic font. ``currentColor``: the switch's state colours it.
 GLYPH_CLASS = 'blau-switch-glyph'
@@ -116,16 +116,16 @@ STEM_SELECT_CLASS = 'blau-stem-select'
 #: The field's list, which Quasar draws outside the popover: the click script must know a choice
 #: there is the panel's own (web/static/js/blau_lookup.js, ``STEM_MENU``).
 STEM_MENU_CLASS = 'blau-stem-menu'
-#: The disclaimer at the top of EVERY panel (owner, 2026-11-04, the Hebrew in the
-#: owner's words): a word with no entry is usually an ordinary Arabic word, which
+#: The disclaimer at the top of EVERY panel:
+#: a word with no entry is usually an ordinary Arabic word, which
 #: Blau does not record, or a verb or inflected form whose base was not found.
-#: "mainly", not "only" (owner, 2026-11-05, with the Help text).
+#: "mainly", not "only", as in the Help text.
 DISCLAIMER = ("Blau's dictionary records mainly meanings particular to Judeo-Arabic. "
               "To look up verbs and inflected forms, type the root or the base form.")
 DISCLAIMER_CLASS = 'blau-disclaimer'
-#: The digital edition's credit, under the print credit on EVERY panel (owner,
-#: 2026-11-04): the data is the MiDRASH project's digitization. It links to the
-#: site's about page. Since 2026-11-24 it also names the project team (owner's wording).
+#: The digital edition's credit, under the print credit on EVERY panel:
+#: The data is the MiDRASH project's digitization. It links to the
+#: site's about page. It also names the project team.
 MIDRASH_CREDIT = ("The digital edition of the dictionary is courtesy of the MiDRASH project, "
                   "funded by the European Union (ERC, MiDRASH, 101071829). Project team: from "
                   "Bar-Ilan University, Dr. Vered Raziel Kretzmer, Dr. Elisha Rosensweig, "
@@ -140,7 +140,7 @@ POPOVER_CLASS = 'gs-blau-popover'
 #: The attribute that marks the transcription pane whose words are looked up.
 PANE_ATTR = 'data-blau-lookup'
 #: The attribute on the same pane wherever a dictionary is served, the switch on or off: the
-#: look-up key works there at any time (owner, 2026-11-05; blau_lookup.js): D or M tapped arms
+#: look-up key works there at any time (blau_lookup.js): D or M tapped arms
 #: the next click, Alt + a click, selected words and D or M, and on a phone a chip.
 KEY_PANE_ATTR = 'data-blau-pane'
 #: The phone's chip under selected words: its label, set on the pane in the page's language.
@@ -149,7 +149,7 @@ CHIP_LABEL = 'Look up in the dictionary'
 CHIP_CLASS = 'blau-chip'
 #: On <html> while a tapped key waits for its click (the pointer says so over the text).
 ARMED_CLASS = 'blau-armed'
-#: The switch's tooltip: what pressing it does, and under it the key (owner, 2026-11-05).
+#: The switch's tooltip: what pressing it does, and under it the key.
 TIP_CLASS = 'blau-switch-tip'
 KEY_HINT = 'Press D or M, then click a word (or click it with Alt held); or select words and press D or M'
 KEY_HINT_CLASS = 'blau-key-hint'
@@ -166,7 +166,7 @@ HIT_CLASS = 'blau-word-hit'
 #: The events the script dispatches on the popover element.
 LOOKUP_EVENT = 'blau-lookup'
 CLOSE_EVENT = 'blau-close'
-#: PostHog events (owner, 2026-11-04: do readers find the switch, and use it?), beside
+#: PostHog events (do readers find the switch, and use it?), beside
 #: browse_manuscript. The switch: {on, was_new}; a lookup: {how: 'word' (clicked in the text),
 #: 'key' (clicked with D or M armed), 'alt' (clicked with Alt), 'selection' (selected words and
 #: the key), 'chip' (the phone's chip) or 'box' (typed, or a reading chip), blau / lane: found
@@ -191,7 +191,7 @@ EMPTY_CLASS = 'blau-empty'
 CREDIT_CLASS = 'blau-credit'
 CLOSE_CLASS = 'blau-close'
 
-#: One tab per dictionary (owner, 2026-11-04: Lane in a tab, not under Blau's
+#: One tab per dictionary (Lane in a tab, not under Blau's
 #: cards, so a long entry in one never pushes the other out of sight, and more
 #: dictionaries can be added). The tab row sits between the head and the
 #: scrolling body; a panel with one dictionary has no tab row.
@@ -223,7 +223,7 @@ SOURCE_URLS = {BLAU_TAB: SITE_URL, FRIEDMAN_TAB: friedman_panel.SITE_URL, LANE_T
 #: Over the entries that hold the word in a citation, a name or an example phrase (Friedman's
 #: tab uses the same words over its quotations).
 EXAMPLES_LABEL = 'Also in the examples under'
-#: A card found by the generated forms of a stem its entry lists (BlauCard.verb_form, PR 3),
+#: A card found by the generated forms of a stem its entry lists (BlauCard.verb_form),
 #: before the form, the root and the stems. friedman_panel.VERB_FORM (equal by test).
 VERB_FORM_CLASS = 'blau-verb-form'
 VERB_FORM = 'found by its verb form'
@@ -550,7 +550,7 @@ def _render_card(card: BlauCard, lang: str, on_stem: Optional[Callable[[str, str
             link = ui.link(tr('Open on the dictionary site'), card.url, new_tab=True).classes('site')
             link.props(f'title="{_attr(tr("Open on the dictionary site"))}"')
         # A card for a root another dictionary gave (BlauCard.borrowed) has no line naming that
-        # dictionary: it was redundant. Found by verb form (PR 3): the word's form, the root and the stems it fits.
+        # dictionary: it was redundant. Found by verb form: the word's form, the root and the stems it fits.
         if card.verb_form:
             with ui.element('div').classes(f'{VERB_FORM_CLASS} via'):
                 ui.label(tr(VERB_FORM)).classes('via-label')
@@ -596,7 +596,7 @@ def _render_examples(result: BlauLookup, lang: str, on_details=None) -> None:
 
 
 def _render_credit(credit_he: str, credit_en: str, lang: str) -> None:
-    """The credit, as a link to the dictionary site (ruling (a): the credit
+    """The credit, as a link to the dictionary site: the credit
     with the site linked, on every panel -- an empty answer has no other
     link to it), then the digital edition's (``MIDRASH_CREDIT``), linked to
     the site's about page."""
@@ -783,7 +783,7 @@ def _render_blau(result: BlauAnswer, credit_he: str, credit_en: str, lang: str,
                  on_stem: Optional[Callable[[str, str], Any]] = None,
                  on_suggest: Optional[Callable[[str, str], Any]] = None, chips: tuple[str, str] = ('', ''), on_more_entries=None, on_details=None) -> None:
     """Blau's tab: the disclaimer, the cards and the examples, or what was
-    looked for, then the credit (ruling (a): on every panel). Several words are
+    looked for, then the credit: on every panel. Several words are
     the expression search's section. A root typed with a stem it does not list
     says so above the root's cards."""
     if isinstance(result, BlauExpression):
@@ -866,7 +866,7 @@ def render_lookup(result: Optional[BlauAnswer], *, credit_he: str = '', credit_e
     expression search), ``lane`` Lane's (None when Lane is not served), ``friedman``
     Friedman's (None when not served; for several words its expression search). The
     expression searches' gap controls report to ``on_gap``: one gap for both.
-    Each dictionary with its credit line gets a tab (ruling (a), D3: no
+    Each dictionary with its credit line gets a tab: no
     dictionary's text without its credit); without any, nothing is drawn and
     the answer is False. With several, the tab row opens on
     ``pick_tab(..., tab)`` (``tab``: the tab an action inside the panel came from),
@@ -888,7 +888,7 @@ def render_lookup(result: Optional[BlauAnswer], *, credit_he: str = '', credit_e
         else:
             logger.warning('blau_panel: no credit line; the lookup of %r in Blau is not shown', word)
     # Friedman's tab beside Blau's: the two Judeo-Arabic dictionaries first, Lane's Arabic
-    # lexicon after them (owner, 2026-11-08).
+    # lexicon after them.
     if friedman is not None:
         if friedman_credit:
             tabs.append(FRIEDMAN_TAB)

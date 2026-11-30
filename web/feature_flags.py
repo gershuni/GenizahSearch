@@ -14,35 +14,34 @@ def _env_enabled(name: str, default: bool) -> bool:
 
 WEB_PUZZLE_ENABLED = _env_enabled("WEB_PUZZLE_ENABLED", True)
 
-# Phase 133 (ATLAS-01) — Visual Atlas Preview. Default OFF: the flag is the
+# Visual Atlas Preview. Default OFF: the flag is the
 # safety mechanism that keeps the not-yet-released beta surface (the /atlas
 # page, its data routes, and the nav link) hidden in production until the
-# REL-01 launch gate. Enable in the beta environment with ATLAS_PREVIEW_ENABLED=1.
+# public launch. Enable in the beta environment with ATLAS_PREVIEW_ENABLED=1.
 # NOTE: this flag is necessary but NOT sufficient — the single authoritative
 # predicate web/atlas_assets.py::atlas_preview_available() ANDs it with the
 # baked-asset readiness state, so a flag-ON/asset-missing window still hides.
 ATLAS_PREVIEW_ENABLED = _env_enabled("ATLAS_PREVIEW_ENABLED", False)
 
-# Phase 134 (DATA-07) — Discovery Data Spine. Default OFF: the flag gates the
-# not-yet-released discovery surfaces (no UI ships in Phase 134 itself; this
-# flag is plumbing for Phase 135+). Enable with DISCOVERY_ENABLED=1.
+# Discovery Data Spine. Default OFF: the flag gates the
+# not-yet-released discovery surfaces. Enable with DISCOVERY_ENABLED=1.
 # NOTE: this flag is necessary but NOT sufficient — the single authoritative
 # predicate web/discovery_assets.py::discovery_available() ANDs it with the
 # discovery.db sidecar's startup-loaded readiness state, so a flag-ON/sidecar-
 # missing (or incompatible/corrupt) window still hides cleanly.
 DISCOVERY_ENABLED = _env_enabled("DISCOVERY_ENABLED", False)
 
-# Phase 135 (BAND-05) — the Phase-139 REL-01 public-release gate. Default OFF
-# through Phase 138: while OFF, the (flag-gated) discovery surfaces that DO ship
+# The public-release gate. Default OFF
+# until release: while OFF, the (flag-gated) discovery surfaces that DO ship
 # pre-release — currently only the /help "Confidence Bands & Methods" methods
 # section — are noindexed (via web/discovery.py::discovery_methods_noindex(),
 # which ANDs discovery_available() with NOT this flag) so search engines never
-# index the pre-release methods copy. Flip to 1/true at the REL-01 launch gate
-# (Phase 139) to make those surfaces indexable — a dedicated flag so the
+# index the pre-release methods copy. Flip to 1/true at the public launch
+# to make those surfaces indexable — a dedicated flag so the
 # noindex is a bounded pre-release window, never a forever de-index.
 DISCOVERY_PUBLIC_RELEASED = _env_enabled("DISCOVERY_PUBLIC_RELEASED", False)
 
-# Phase 145 (passage-matching parallels search, web surface). Default OFF:
+# Passage-matching parallels search, web surface. Default OFF:
 # the flag gates the not-yet-released `method='passage'` option on
 # POST /api/parallels and the method selector on web/pages/parallels.py.
 # Enable with PASSAGE_PARALLELS_ENABLED=1. NOTE: this flag is necessary but
@@ -65,7 +64,7 @@ PASSAGE_MULTI_WITNESS_ENABLED = _env_enabled("PASSAGE_MULTI_WITNESS_ENABLED",
                                              False)
 
 
-# docs/plans/MCP_SERVER_PLAN.md (D6) -- the public MCP server at /mcp that replaces
+# The public MCP server at /mcp that replaces
 # the GenizahSearch GPT (OpenAI retires custom GPTs on 2026-12-11). Default OFF.
 # NOTE: necessary but NOT sufficient -- web/mcp_server.py::register_mcp_server()
 # also requires the /api/chatgpt facade to be registered, and registers no route
@@ -83,7 +82,7 @@ def web_fgp_enabled() -> bool:
     the shared/desktop default is on). Read per call so an env flip + restart
     takes effect without code changes. ``shared/`` must not import this.
 
-    Default: ON (2026-06-22, go-live) — mirrors the shared
+    Default: ON — mirrors the shared
     ``FGP_TRANSCRIPTIONS_ENABLED`` default. Graceful no-op when the sidecar DB is
     absent. Disable on web only with ``WEB_FGP_ENABLED=0``.
     """

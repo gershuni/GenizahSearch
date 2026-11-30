@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""The owner's withholding decision must survive a build on any machine.
+"""The decision to withhold the translations must survive a build on any machine.
 
-On 2026-09-21 the owner ruled that the regenerated Hebrew PGP translations do not ship:
+The regenerated Hebrew PGP translations do not ship:
 ~28% of them are materially wrong. The website never had them, and the desktop was handled
 by lifting ``pgp_translations`` out of ``pgp_data/pgp.db``, because ``GenizahSearchPro.spec``
 bundles that file into every installer.
@@ -79,7 +79,7 @@ def test_a_clean_sidecar_ships(guard, tmp_path):
 
 
 def test_the_source_revision_is_read_from_the_sidecar(guard, tmp_path):
-    """gpt-5-codex on PR #358 (P1): the deploy used to call the CURRENT HEAD "the commit this
+    """The deploy used to call the CURRENT HEAD "the commit this
     sidecar was built from", but nothing read such a commit from the file. pgp_data/*.db is
     gitignored, so a database built at A survives a checkout of B and would be cleared against
     B's code. The revision now comes out of the database."""
@@ -170,7 +170,7 @@ def test_the_override_is_explicit(guard, tmp_path):
 
 def test_a_pre_1_1_0_sidecar_is_refused(guard, tmp_path):
     """No documents.doc_relation means 891 translations would ship labelled as
-    transcriptions -- the defect PR #357 exists to fix."""
+    transcriptions -- the defect this guard exists to catch."""
     problems = guard.check_sidecar(_sidecar(tmp_path / "pgp.db", with_doc_relation=False))
     assert problems
     assert any("doc_relation" in p for p in problems)
@@ -300,7 +300,7 @@ def test_the_web_deploy_is_guarded_too():
     """The web reads pgp_translations through TranslationService, so an unconditional
     scp can republish the withheld corpus that build_app.bat blocks for desktop.
 
-    Round 3 pinned a bash `&&` chain here. An independent audit then fed that chain to the
+    A bash `&&` chain does not work here: fed to the
     PowerShell 5.1 parser this project deploys from: "The token '&&' is not a valid
     statement separator" -- the whole statement is rejected, the operator retypes it as
     two lines, and the scp runs whether or not the guard passed. So the guide now hands
@@ -327,7 +327,7 @@ def _ps1_lines(path):
 
 
 def test_deploy_sh_records_the_running_revision_only_after_a_successful_restart():
-    """gpt-5-codex on PR #358 (P1): a checkout is not a deployment. `git reset --hard` can land
+    """A checkout is not a deployment. `git reset --hard` can land
     new code while the old process keeps serving, so the sidecar deploy must ask what is
     RUNNING. deploy.sh answers that question, and its answer is only honest if it is written
     after the restart and only when the service actually came up."""
@@ -366,7 +366,7 @@ def test_the_deploy_script_uploads_only_after_the_guard_passes():
                    if ln.startswith("ssh ") and "systemctl restart" in ln)
     assert guard < contract < ancestor < upload < restart
 
-    # STRICT form. gpt-6-astra (round 5) disabled the check with `-and $false` while
+    # STRICT form. A check was once disabled with `-and $false` while
     # keeping the text a looser pin matched, and the suite stayed green.
     check = re.compile(r"^if \(\$LASTEXITCODE -ne 0\) \{ Fail ")
 
@@ -379,14 +379,14 @@ def test_the_deploy_script_uploads_only_after_the_guard_passes():
     )
     assert checked(ancestor, upload), (
         "the server-has-the-code check must gate the upload -- a sidecar whose schema the "
-        "deployed code cannot read took the live site's browse enrichment down on 2026-09-22"
+        "deployed code cannot read took the live site's browse enrichment down"
     )
     assert checked(upload, restart), "a failed upload must not be followed by a restart"
     assert any(check.match(ln) for ln in lines[restart + 1:]), (
         "a failed restart must be reported, not swallowed"
     )
-    # Every external command, and nothing else that looks like one. Since the editions search
-    # (PR #18) the script has more than the five above -- the server asked whether it has an
+    # Every external command, and nothing else that looks like one.
+    # The script has more than the five above -- the server asked whether it has an
     # editions index, the editions build and gate, the stop, the swap, the start, the
     # recoveries -- so each is checked by the loop below rather than counted.
     commands = [i for i, ln in enumerate(lines)
@@ -445,8 +445,8 @@ _STOPS = ("Fail ", "Invoke-Recovery ", "Invoke-RollbackBoth ")
 
 def _stops_on_its_exit_code(lines, i):
     """Does the statement right after the external command on line *i* read its exit code, and
-    does a failure end the script? STRICT forms only (gpt-6-astra, round 5, kept the text of a
-    looser pin while disabling the check with `-and $false`):
+    does a failure end the script? STRICT forms only (a looser pin stays green when the check is
+    disabled with `-and $false`):
 
     - ``if ($LASTEXITCODE -ne 0) { Fail ...`` on one line;
     - ``if ($LASTEXITCODE -ne 0) {`` opening a block that ends in a stop (Fail, or a recovery
@@ -625,7 +625,7 @@ def test_a_view_or_a_leftover_staging_copy_of_the_withheld_table_is_caught(guard
 
 def test_the_withheld_table_is_caught_whatever_its_case(guard, tmp_path):
     """SQLite identifiers are case-insensitive: `CREATE TABLE PGP_TRANSLATIONS` is read by
-    `SELECT ... FROM pgp_translations`. gpt-6-astra shipped one through the guard."""
+    `SELECT ... FROM pgp_translations`. One once slipped through the guard."""
     path = _sidecar(tmp_path / "caps.db")
     conn = sqlite3.connect(path)
     conn.execute("CREATE TABLE PGP_TRANSLATIONS (pgpid INTEGER PRIMARY KEY, description_he TEXT)")
@@ -640,7 +640,7 @@ def test_the_withheld_table_is_caught_whatever_its_case(guard, tmp_path):
 
 # ── the .ps1 files, run for real with stubbed remote commands ─────────────────
 #
-# gpt-6-astra (round 6) kept every text pin green while (a) appending `; $LASTEXITCODE = 0`
+# Every text pin stayed green while (a) appending `; $LASTEXITCODE = 0`
 # to the ssh line, (b) inserting `$LASTEXITCODE = 0` after `& python @Command` in the
 # refresh runner, and (c) adding `if ($message -like "scp failed*") { return }` inside Fail.
 # Each made the script report success after a failure. Text cannot pin behaviour; running
@@ -728,7 +728,7 @@ def _deploy_args(sidecar):
 
 
 def test_deploy_refuses_when_the_running_service_is_behind_the_sidecar(tmp_path):
-    """2026-09-22, live: the refreshed pgp.db added `documents.doc_relation` (NULL for 80%
+    """Live: the refreshed pgp.db added `documents.doc_relation` (NULL for 80%
     of rows) and was uploaded to a server whose code read it with `.get(k, '')`. Browse
     enrichment raised TypeError 16 times in 8 minutes until the sidecar was rolled back.
     The FIRST ssh asks whether the RUNNING service has the sidecar's revision; a 'no' must
@@ -752,7 +752,7 @@ def test_deploy_refuses_when_the_running_service_is_behind_the_sidecar(tmp_path)
 
 
 def test_deploy_refuses_a_sidecar_built_from_an_uncommitted_tree(tmp_path):
-    """gpt-5-codex on PR #358 (P1). The server can only be checked against a COMMIT, so a
+    """The server can only be checked against a COMMIT, so a
     sidecar built while tracked files differed from HEAD came from code in no commit at all
     and cannot be bound to a deployment. The stamp is read from the DATABASE, so a later
     commit cannot launder it."""
@@ -799,7 +799,7 @@ def test_deploy_really_reports_a_failed_restart(tmp_path):
 
 def _assert_upload_then_swap(log):
     """The upload lands under a temporary name and only a later step puts it in place, keeping
-    the served file -- what a server without an editions index runs (PR #18)."""
+    the served file -- what a server without an editions index runs."""
     raw = _log_raw(log)
     assert raw[1].startswith("scp ") and raw[1].rstrip().endswith("/pgp_data/pgp.db.new"), raw[1]
     assert "test -d %s/Genizah_Index/Editions" % TEST_REPO in raw[2], raw[2]
@@ -870,7 +870,7 @@ WRITE_STEPS = [
 
 @pytest.mark.parametrize("step, command", WRITE_STEPS)
 def test_refresh_really_stops_when_a_write_step_fails(tmp_path, step, command):
-    """gpt-6-astra, round 7: only step 0 failing was exercised, so
+    """Only step 0 failing was once exercised, so
     `& python @Command; if ($Number -ge 4) { cmd /c exit 0 }` ran every write step after
     one failed, printed "Refresh complete" and exited 0 -- with every test green."""
     env, log = _stubs(tmp_path, fail_on=command, python=0)

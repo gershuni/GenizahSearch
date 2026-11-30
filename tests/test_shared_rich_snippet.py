@@ -1,6 +1,5 @@
-"""Tests for shared_export_utils.build_rich_snippet_cell (Phase 94 D-14).
+"""Tests for shared_export_utils.build_rich_snippet_cell.
 
-Phase 94 Wave 1, Task 3.
 
 The helper extracts the rich-text snippet rendering pattern from desktop's
 ``write_rich_cell`` inner closure at ``genizah_app.py:17988-18021`` so that
@@ -78,7 +77,7 @@ def test_multiple_highlights_alternate_normal_red():
 
 
 def test_formula_injection_sanitized_before_split():
-    # T-94-01 sanitize-first ordering: sanitize_text_for_excel prefixes
+    # Sanitize-first ordering: sanitize_text_for_excel prefixes
     # '=' with a single quote, so '=cmd|*pwd*' becomes "'=cmd|*pwd*".
     # That split on '*' yields ["'=cmd|", 'pwd', ''] — the helper produces
     # 2 non-empty blocks: normal "'=cmd|" then red 'pwd'.

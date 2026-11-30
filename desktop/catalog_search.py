@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""The catalogue text search on the desktop (docs/plans/CATALOGUE_TEXT_SEARCH_PLAN.md §4.4, PR 3).
+"""The catalogue text search on the desktop.
 
 The search mode combo's rows, in one place: before this module the index -> engine mode lists were
 written out in five places of genizah_app.py, and a new mode had to be added to each. The rows are
 fixed (an index is persisted nowhere, but the telemetry enum and PGP Tags' index 7 are pinned), so
 the catalogue is appended at index 8, shown only where its file is installed.
 
-The installer carries ``catalog_data/catalog_text.db`` (plan D5): the desktop app offers the mode
+The installer carries ``catalog_data/catalog_text.db``: the desktop app offers the mode
 when the file is where the service looks for it, unless CATALOG_TEXT_SEARCH_ENABLED turns it off
 (unset, the search is on here; on the website it is off until set). A file the service then
 refuses (a bad copy) answers no rows.
@@ -42,7 +42,7 @@ MODE_INDEX_TITLE = 5
 
 
 class ModeCombo(QComboBox):
-    """The search-mode combo, Catalog shown right under Title (owner, 2026-11-18), as on the
+    """The search-mode combo, Catalog shown right under Title, as on the
     website. The window and the saved search history name a mode by its index in COMBO_ROWS,
     fixed since before the catalogue came (Catalog 8, after PGP Tags 7; a history entry keeps
     it): this combo shows its rows in another order (show_after) and still answers in those
@@ -150,7 +150,7 @@ def show_mode_examples(combo, query_box, translate) -> None:
     """The query box follows the mode combo (shared/search_mode_examples.py, as the website's
     /search box does): its placeholder is one of the row's examples, drawn afresh on every change
     of row, and its tooltip opens with what to type in the mode, above the shortcuts it held
-    when this was called (owner, 2026-11-18). PGP Tags hides the box, so its row keeps the text
+    when this was called. PGP Tags hides the box, so its row keeps the text
     modes'."""
     from shared.search_mode_examples import mode_lead, mode_placeholder
 
@@ -170,7 +170,7 @@ def show_mode_examples(combo, query_box, translate) -> None:
 
 #: The mode each sign of shared/search_mode_signs.py::MODE_SIGNS chooses, named as the mode lists
 #: name it (their Hebrew is in shared/genizah_translations.py), in the order the tooltip lists
-#: them (Catalog right under Title, as the mode combo shows it; owner, 2026-11-19). A sign added
+#: them (Catalog right under Title, as the mode combo shows it). A sign added
 #: to MODE_SIGNS without a name here is still listed, under its mode's key;
 #: tests/test_desktop_mode_signs_tooltip.py fails until it has one.
 SIGN_NAMES = {
@@ -308,7 +308,7 @@ def found_html_for(answer, translate=lambda s: s) -> str:
 
 class CatalogFoundWorker(QThread):
     """A pane's lookup off the GUI thread: with near spellings it builds and looks up each word's
-    candidates, up to a few tenths of a second a word (Codex review of PR #51). Emits
+    candidates, up to a few tenths of a second a word. Emits
     ``answered(lookup, (matches, count))``; ``([], 0)`` when the catalogue cannot answer."""
 
     answered = pyqtSignal(object, object)
@@ -333,7 +333,7 @@ class FoundLookupQueue:
     """One owner's pane lookups (the viewer's, Browse's): at most one ``CatalogFoundWorker``
     running at a time. A request while one runs waits, and only the latest waiting one runs next
     (unless its answer is kept by then): paging through results opens no thread per result, and
-    the first run fills the near spellings' cache for the next (Codex review of PR #51). Every
+    the first run fills the near spellings' cache for the next. Every
     answer is kept and handed to *on_answer(lookup, answer)* on the GUI thread."""
 
     def __init__(self, on_answer, parent=None):
@@ -377,7 +377,7 @@ class FoundLookupQueue:
             self._start(lookup)
 
     def stop(self, timeout_ms: int = 2000) -> None:
-        """No more answers; the running lookup is interrupted and waited for (the owner closes)."""
+        """No more answers; the running lookup is interrupted and waited for (the viewer or Browse closes)."""
         self._stopped = True
         self._waiting = None
         worker = self._running

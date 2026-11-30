@@ -79,7 +79,7 @@ def rules_from_window(w, column_kinds, local_ids):
 def text_matches(text, rule):
     """A column filter's verdict on one cell's text. ``None`` is a text not known yet (its
     metadata is still to be fetched): it passes, so the row is drawn, its fetch starts, and
-    the next pass decides on the fetched text (Codex F3 on the plan)."""
+    the next pass decides on the fetched text."""
     needle = (rule.get('text') or '').strip()
     if not needle or text is None:
         return True
@@ -98,9 +98,9 @@ def result_cells(res, meta_mgr, local_filepath):
         shelf, title = meta_mgr.get_meta_for_id(sid)
         library_code = meta_mgr.get_library_for_id(sid)
         return sid, shelf, title, library_code, '', False, (shelf == "Unknown" and not title)
-    # Phase 95 smoke-fix (A): a LOCAL hit's shelfmark is its file name and its library
+    # A LOCAL hit's shelfmark is its file name and its library
     # parent_folder/folder_name (get_meta_for_id strips a LOCAL sys_id's non-digits: always
-    # "Unknown"). Phase 110 bug #2: the name comes from the canonical file path, since the
+    # "Unknown"). The name comes from the canonical file path, since the
     # LOCAL LAB side-index stores the sys_id as the shelfmark.
     shelf = meta.get('shelfmark', '') or sid
     local_library = ''
@@ -186,8 +186,8 @@ class ResultView:
     ``shown[i]`` says whether ``results[i]`` is drawn; ``excluded`` how many the exclusions
     hide (they are counted first, whatever the filters say). ``pending`` holds the shown
     results a column filter let through only because their text is not fetched yet: they
-    are drawn (so their fetch starts) but not counted or exported until it lands (Codex on
-    #150). ``count`` is the shown results less those."""
+    are drawn (so their fetch starts) but not counted or exported until it lands.
+    ``count`` is the shown results less those."""
 
     def __init__(self, results, rules, sid_of, text_of):
         self.results = results
@@ -230,14 +230,14 @@ class ResultView:
 class PendingFetches:
     """The manuscripts of one list whose details a filter asked to fetch (``asked``), and
     those whose fetch ended (``done``: found or not, the filter then decides on what the row
-    shows, so nothing waits for ever). Codex on #150."""
+    shows, so nothing waits for ever)."""
 
     def __init__(self):
         self.owner, self.asked, self.done, self.waiting = None, set(), set(), set()
 
     def for_list(self, results):
         """Start over for a new list. ``waiting``: asked while another load ran, started
-        when it ends, never by cancelling it (Codex round 3 on #150)."""
+        when it ends, never by cancelling it."""
         if results is not self.owner:
             self.owner, self.asked, self.done, self.waiting = results, set(), set(), set()
         return self
@@ -290,7 +290,7 @@ class TextCache:
 
 def number_shown_rows(table):
     """Number the shown rows 1, 2, 3... down the table's side: Qt's own numbers counted
-    the rows a filter hides too, so a filtered list of 143 ended at "638" (owner, GS-9)."""
+    the rows a filter hides too, so a filtered list of 143 ended at "638" (GS-9)."""
     try:
         labels, shown = [], 0
         for row in range(table.rowCount()):
@@ -304,7 +304,7 @@ def number_shown_rows(table):
 
 def renumber_on_moves(table):
     """Rows move on a click on a column, or when a sorted column's value changes (Domain
-    arriving, Codex on #151); the side labels move with them. Number the rows again once
+    arriving); the side labels move with them. Number the rows again once
     Qt has, one pass for a burst of moves. Returns the timer, which the table owns."""
     from PyQt6.QtCore import QTimer
     timer = QTimer(table, singleShot=True, interval=0, timeout=lambda: number_shown_rows(table))

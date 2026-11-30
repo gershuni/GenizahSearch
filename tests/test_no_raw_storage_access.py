@@ -1,4 +1,4 @@
-"""Lint test: reject raw app.storage.user access outside the Phase 87 allowlist.
+"""Lint test: reject raw app.storage.user access outside the allowlist.
 
 Reads tests/storage_allowlist.yaml and scans every .py file under
 web/ for AST nodes matching:
@@ -10,16 +10,16 @@ web/ for AST nodes matching:
 Where <app_alias> is any name bound to `from nicegui import app[ as ALIAS]`.
 The three known aliases in this codebase are `app`, `nicegui_app`, `_app`.
 
-Phase 87 FOUND-04 success criterion: this scan returns ZERO violations
-outside the allowlist after Plans 02-06 land.
+Success criterion: this scan returns ZERO violations
+outside the allowlist.
 
-Revisions per 87-REVIEWS.md:
-  - B2: corrected AST chain check (inner-first order ['user', 'storage']) and
+Notes on the scanner:
+  - Corrected AST chain check (inner-first order ['user', 'storage']) and
     added parent tracking via NodeVisitor to avoid double-reporting nested
     nodes. The previous chain[-2:] == ['storage', 'user'] check did not match
     actual ast.walk output and would have caused the synthetic violation test
     to pass falsely.
-  - H1: new schema with `source` + `expected_count` per pattern; added
+  - New schema with `source` + `expected_count` per pattern; added
     test_allowlist_counts_exact to enforce exact match counts.
 """
 import ast
@@ -66,7 +66,7 @@ def _walk_attribute_chain(start: ast.AST, app_aliases: set):
     Returns (chain, root_name_str) or (None, None) if the chain does not end in
     a Name in app_aliases.
 
-    Per B2 in 87-REVIEWS.md: the previous implementation appended in the same
+    The previous implementation appended in the same
     order but checked chain[-2:] == ['storage', 'user'], which would never match
     because the actual order is ['user', 'storage']. This implementation makes
     the order explicit and checks chain[-2:] == ['user', 'storage'].
@@ -191,21 +191,20 @@ def _is_allowlisted(rel_path: str, source_segment: str, allowed_map: dict) -> bo
 # ===========================================================================
 
 def test_allowlist_well_formed():
-    """FOUND-03 schema check: every allowlist entry has file + patterns + justification.
+    """Schema check: every allowlist entry has file + patterns + justification.
 
-    Per H1, each pattern must be a dict with `source` and `expected_count`.
+    Each pattern must be a dict with `source` and `expected_count`.
 
-    Phase 91 D-07 (Codex F3): The previous hard-assert `assert entries, ...`
-    was correct from Phase 87 through Phase 90 (the allowlist always had at
-    least the web/auth_state.py entry). Plan 91-01 self-eliminates the last
-    two entries, taking the allowlist 2 -> 0. The empty-list state is the
-    v7.12 Path B goal -- the lint invariant (no raw access in web/ outside
+    The previous hard-assert `assert entries, ...` was correct while the allowlist
+    always had at least the web/auth_state.py entry. The last two entries were
+    removed, taking the allowlist 2 -> 0. The empty-list state is the
+    goal -- the lint invariant (no raw access in web/ outside
     the allowlist) holds trivially when the allowlist is empty. The
     validators below remain to police schema for any future re-additions.
     """
     allowlist = _load_allowlist()
     entries = allowlist.get('allowed_raw_access', [])
-    # Post-Phase-91 (AUTHW-01 + AUTHW-02): allowlist may be empty -- the
+    # The allowlist may be empty -- the
     # web/auth_state.py and web/main.py raw accesses are now migrated to
     # safe_storage helpers. An empty list still passes the lint invariant
     # (every raw access in web/ outside the empty allowlist is rejected,
@@ -222,7 +221,7 @@ def test_allowlist_well_formed():
         for pat in entry['patterns']:
             assert isinstance(pat, dict), (
                 f"Entry {entry['file']}: pattern {pat!r} must be a dict with "
-                f"'source' and 'expected_count' keys (H1 schema)"
+                f"'source' and 'expected_count' keys (schema)"
             )
             assert 'source' in pat and isinstance(pat['source'], str) and pat['source'].strip(), (
                 f"Entry {entry['file']}: pattern missing/empty 'source': {pat}"
@@ -233,7 +232,7 @@ def test_allowlist_well_formed():
 
 
 def test_lint_rejects_synthetic_violation():
-    """FOUND-04 SC4: verify the lint visitor detects a synthetic raw access (with corrected chain semantics)."""
+    """Verify the lint visitor detects a synthetic raw access (with corrected chain semantics)."""
     synthetic = textwrap.dedent("""\
         from nicegui import app
         def bad():
@@ -244,11 +243,11 @@ def test_lint_rejects_synthetic_violation():
     assert aliases == {'app'}, f"Expected alias 'app', got {aliases}"
     visitor = _StorageAccessVisitor(aliases, synthetic)
     visitor.visit(tree)
-    assert visitor.violations, "Lint visitor failed to detect synthetic raw access (B2 chain bug regression?)"
+    assert visitor.violations, "Lint visitor failed to detect synthetic raw access (chain bug regression?)"
 
 
 def test_lint_handles_aliased_imports():
-    """FOUND-04: verify alias resolution catches `nicegui_app` and `_app` aliases."""
+    """Verify alias resolution catches `nicegui_app` and `_app` aliases."""
     for alias_form, expected_alias in [
         ("from nicegui import app as nicegui_app\ndef bad():\n    return nicegui_app.storage.user.get('x')\n", 'nicegui_app'),
         ("from nicegui import app as _app\ndef bad():\n    return _app.storage.user.get('x')\n", '_app'),
@@ -262,7 +261,7 @@ def test_lint_handles_aliased_imports():
 
 
 def test_lint_does_not_double_report_nested_nodes():
-    """B2 second-half regression guard: walking Call/Subscript/Attribute does not
+    """Second-half regression guard: walking Call/Subscript/Attribute does not
     cause the inner Attribute to be reported a second time."""
     src = textwrap.dedent("""\
         from nicegui import app
@@ -278,7 +277,7 @@ def test_lint_does_not_double_report_nested_nodes():
     # 4 statements, each producing exactly 1 violation.
     # Without parent tracking, the inner Attribute(value=Attribute(...)) of the
     # Call and the two Subscripts would also be visited as bare Attributes,
-    # producing 3 extra reports. The B2 parent-tracking fix prevents that.
+    # producing 3 extra reports. The parent-tracking fix prevents that.
     line_numbers = sorted({v[0] for v in visitor.violations})
     assert len(line_numbers) == 4, (
         f"Expected 4 unique violation lines, got {len(line_numbers)}: {visitor.violations}"
@@ -290,17 +289,14 @@ def test_lint_does_not_double_report_nested_nodes():
 
 
 def test_allowlist_counts_exact():
-    """H1: each allowlist pattern matches AST nodes EXACTLY its expected_count.
+    """Each allowlist pattern matches AST nodes EXACTLY its expected_count.
 
     Prevents the failure mode where a substring pattern like `_app.storage.user`
     silently legalizes a NEW raw access added later in the same file. Counts
-    are evaluated against the post-migration codebase: in Wave 0 (before Plans
-    03-06 land), this test will fail for files where migrations haven't yet
-    happened. By Plan 07, all migrations are done and counts must match.
+    are evaluated against the post-migration codebase: every migration must be done
+    and counts must match.
 
-    This test is GREEN-after-Plan-07. During Wave 0 it is expected to be RED
-    (alongside test_no_raw_storage_access_outside_allowlist) and that failure
-    is part of the Wave 0 evidence.
+    This test must be GREEN once all migrations are done.
     """
     allowlist = _load_allowlist()
     entries = allowlist.get('allowed_raw_access', [])
@@ -322,7 +318,7 @@ def test_allowlist_counts_exact():
             # No nicegui app import — actual count is 0 by definition. If the
             # allowlist still lists patterns with expected_count > 0 for this file,
             # the test must fail loudly so stale allowlist entries are caught.
-            # (Fix 3 in 87-REVIEWS.md iteration 3 — Codex MEDIUM finding.)
+            # (A stale allowlist entry must fail loudly.)
             for pat in entry['patterns']:
                 if pat['expected_count'] > 0:
                     mismatches.append(
@@ -354,10 +350,9 @@ def test_allowlist_counts_exact():
 
 
 def test_no_raw_storage_access_outside_allowlist():
-    """FOUND-04 SC4: production code under web/ has no raw access outside allowlist.
+    """Production code under web/ has no raw access outside allowlist.
 
-    THIS TEST FAILS DURING WAVE 0 — migrations land in Plans 03-06.
-    It must be GREEN by end of Plan 07 (Lint Finalization).
+    It must be GREEN once all migrations are done.
     """
     allowlist = _load_allowlist()
     allowed_map = {entry['file']: entry for entry in allowlist.get('allowed_raw_access', [])}

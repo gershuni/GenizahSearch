@@ -175,7 +175,7 @@ def test_a_finished_build_beside_the_live_index_is_swapped_in_and_the_window_ret
         th.finished_signal.emit(42)
     assert swap.call_count == 1 and swaps[0][0] == genizah_app.Config.INDEX_DIR
     # Closed before the swap, reopened after, and the browse map (with the FL-id lookup
-    # built from it) rebuilt: Codex round 2 on PR #446.
+    # built from it) rebuilt.
     assert window.searcher.calls == ['close', 'reload', 'browse_map_replaced']
     remove.assert_called_once_with(genizah_app.Config.INDEX_DIR)
     assert not window.index_rebuild_bar.isVisibleTo(window)
@@ -208,7 +208,7 @@ def _reader(window, kind):
         window._replay_restore_thread = _Running()
     elif kind == 'layout suggestion':
         # "Did you mean": words_occur. An older check still running beside a finished
-        # newer one counts (Codex on #479).
+        # newer one counts.
         window._layout_suggestion_workers = {_Done(), _Running()}
     elif kind == 'join candidates':
         window._join_workbench = types.SimpleNamespace(_search_thread=_Running(), _cross_worker=None)
@@ -233,7 +233,7 @@ def test_the_swap_waits_while_a_search_holds_the_index(window, kind):
 
 
 def test_a_build_cancelled_while_its_install_waited_installs_nothing(window):
-    # Codex round 2 on PR #446: the retry fired after the build had been cancelled.
+    # The retry fired after the build had been cancelled.
     th = _started(window, 'beside')
     window.is_searching = True
     retries = []
@@ -345,8 +345,7 @@ def test_a_main_build_at_exit_does_not_check_the_editions_again(window):
 def test_a_sidecar_update_stops_the_editions_build_and_checks_them_when_it_ends(window):
     """The editions are built from the FGP and PGP sidecars and the NLI crossref, which a
     running build holds open: a sidecar update suspends them, starts downloading only once
-    the running pass has ended, and checks them again when the downloads have ended (Codex
-    review of PR #25)."""
+    the running pass has ended, and checks them again when the downloads have ended."""
     window._editions_index = _Editions(busy=True)
     retries = []
     with patch.object(GenizahGUI, '_reset_sidecar_connections'),             patch.object(GenizahGUI, '_download_next_sidecar') as download,             patch.object(genizah_app.QTimer, 'singleShot', side_effect=lambda ms, fn: retries.append(fn)):

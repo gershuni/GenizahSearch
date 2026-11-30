@@ -9,13 +9,13 @@ real body is the only comparison worth making.
 
 WHY THIS EXISTS, and why it now covers more than the Quick Start
 ----------------------------------------------------------------
-On 2026-09-08 all three Quick Start examples were found to be materially wrong
+All three Quick Start examples were once found to be materially wrong
 against production: browse invented a `manuscript{...}`/`page{...}` nesting,
 search advertised a `rank` field, parallels showed `sys_id`/`matched_chunks`
-instead of `locator`/`matches`. This helper was written that day to stop it
+instead of `locator`/`matches`. This helper was written to stop it
 recurring -- but it only ever read the Quick Start.
 
-A Codex review immediately found the obvious hole: the endpoint-level
+That left an obvious hole: the endpoint-level
 REFERENCE sections were still wrong, in the same file, a few hundred lines
 down. Between them they promised a nonexistent `metadata` object on search
 items, `aggregate_score` on parallels items, flat `library_code`/`library_name`

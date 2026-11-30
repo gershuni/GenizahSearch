@@ -5,7 +5,7 @@ Qt's default Tab order is the order in which widgets got their parent, not where
 they sit. A widget inserted into a row after the row's other widgets were added
 (``insertWidget``), or a container filled before it was put in place, lands at the
 end of that chain: in the Search tab Tab went query -> mode -> Search and skipped
-the Gap field and Focus Search that had been inserted between them (owner, v10.0.0).
+the Gap field and Focus Search that had been inserted between them.
 
 ``chain_layouts`` walks the given layouts in order (a nested layout, or a container
 widget's own layout, in place) and chains every widget that takes Tab focus. Layout

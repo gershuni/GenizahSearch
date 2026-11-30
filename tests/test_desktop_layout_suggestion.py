@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""The desktop Search tab's "Did you mean <Hebrew>?" (2026-11-04), as the website's
-/search offers it (PR #469).
+"""The desktop Search tab's "Did you mean <Hebrew>?", as the website's
+/search offers it.
 
 Pinned here, with the window's real methods over a real QLabel: after a text
 search that found nothing, a query typed with the keyboard on the English layout
@@ -60,7 +60,7 @@ class _Window(QWidget):
         self.is_searching = False
         self.searches = []
         self.catalog_offers = []
-        # The narrowed-Transcriptions offer (owner, 2026-11-29): a real combo, the run's own
+        # The narrowed-Transcriptions offer: a real combo, the run's own
         # recorded choice (_last_search_params), as the window carries it.
         self.sources_combo = QComboBox(self)
         for key, label in _SOURCE_CHOICES:
@@ -69,7 +69,7 @@ class _Window(QWidget):
         self._last_search_params = None
 
     def _offer_catalog_count(self, run_id, query):
-        """The catalogue's count, which follows when no "Did you mean" is shown (PR #48): recorded."""
+        """The catalogue's count, which follows when no "Did you mean" is shown: recorded."""
         self.catalog_offers.append((run_id, query))
 
     def finished_zero(self, query, text_search=True):
@@ -115,8 +115,8 @@ def test_the_worker_is_an_index_reader_only_while_it_runs():
 
 def test_every_running_check_is_an_index_reader():
     """Two zero-result searches in a row: the first check, still running after
-    the second has ended, still holds the index swap; when it ends, nothing does
-    (Codex on #479). The real _index_readers_busy."""
+    the second has ended, still holds the index swap; when it ends, nothing does.
+    The real _index_readers_busy."""
     import threading
     gate = threading.Event()
     w = _Window()
@@ -243,7 +243,7 @@ class _NoOp:
 def test_a_completed_zero_result_search_reaches_the_offer():
     """reset_ui -- which every exit of a search passes through, the zero-result
     one first -- leaves the pending offer alone: only New (_reset_search) and
-    the next start_search clear it (Codex on #479 read it the other way)."""
+    the next start_search clear it."""
     host = _ZeroResultHost()
     host.on_search_finished([])
     assert host.offered == [(1, "dcuk")]
@@ -256,7 +256,7 @@ def test_a_stopped_search_with_no_results_offers_nothing():
 
 
 def test_the_line_sits_in_the_results_box():
-    """Where the rows would be (owner, 2026-11-04): in the results table's
+    """Where the rows would be: in the results table's
     viewport, under the column headers, not in the status row."""
     from PyQt6.QtWidgets import QTableWidget
 
@@ -288,7 +288,7 @@ def test_the_window_builds_the_label_and_resets_it():
     assert "self._offer_layout_suggestion()" in finished
 
 
-# --- A narrowed Transcriptions choice offers the other choices (owner, 2026-11-29) ----------
+# --- A narrowed Transcriptions choice offers the other choices ----------
 
 @pytest.fixture(autouse=True)
 def _english_for_the_narrowed_offer(monkeypatch):

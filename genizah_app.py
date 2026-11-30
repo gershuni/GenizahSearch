@@ -93,7 +93,7 @@ from desktop.widgets.side_nav import (
 )
 from desktop.go_to_dialog import GoToDialog
 from desktop.shortcuts_dialog import ShortcutsDialog, arrow_keys, key_label
-# Pick from the shelf, the place on the shelf, previous / next in shelf order (shelf tree plan PR 3).
+# Pick from the shelf, the place on the shelf, previous / next in shelf order.
 # The module, not its names: tests replace pick_from_shelf and shelf_tree_service on it.
 import desktop.widgets.shelfmark_tree_picker as shelf_picker
 from shared.shelfmark_tree_limits import (LIST_MAX_ITEMS, READING_DESK_MAX_ITEMS, UNTRANSCRIBED_DESK_PAGES,
@@ -124,21 +124,21 @@ from desktop.dialogs_filter import ExcludeDialog, DomainFilterDialog, PreSearchF
 from desktop.viewers import ZoomableScrollArea, FullscreenImageWindow, ManuscriptViewerWidget, _make_scrollable_row, _generate_oxford_dynamic_url  # noqa: F401
 from desktop.puzzle import PuzzleFragmentItem, PuzzleCanvasView, PuzzleExportThread, PuzzlePublishThread, PuzzleCanvasWindow  # noqa: F401
 from desktop.vs_cache import DesktopVSCache, VSFetchThread, VSDownloadThread  # noqa: F401
-from desktop.my_library_tab import MyLibraryTab  # Phase 95 — 7th tab
-from desktop.pdf_page_renderer import PdfRenderWorker  # Phase 100 D-07
-from desktop.pdf_image_controller import PdfImageController  # Phase 100 D-07b
+from desktop.my_library_tab import MyLibraryTab  # 7th tab
+from desktop.pdf_page_renderer import PdfRenderWorker
+from desktop.pdf_image_controller import PdfImageController
 from desktop.ui_widgets import (ShelfmarkTableWidgetItem, CheckBoxHeader, ContextSnippet,
                                 ListsTreeWidget, ElidingLabel, MatchCentredSnippet)
 from desktop.settings_dialogs import SettingsDialog, SearchSettingsDialog, HelpDialog, TabularQueryBuilderDialog, LabScoringDialog
-from desktop import passage_lifecycle  # Phase 146: letter-level (passage) search
+from desktop import passage_lifecycle  # letter-level (passage) search
 from desktop import passage_local  # letter-level search for My Library
 from desktop import passage_witnesses  # multi-witness state machine (pure)
 from shared import passage_witness_source  # witness resolution (pure, shared with web)
 from shared import passage_fusion  # RRF fusion (pure, shared with web + API)
 from shared import compound_query  # Composition Search conditions (pure)
-from desktop.update_ui import UpdateNotificationBar, WhatsNewBar, WhatsNewDialog, UpdateProgressDialog, TelemetryConsentBar, WHATS_NEW_CONTENT_VERSION  # Phase 127 update_ui; SEED-031 re-ask bar
+from desktop.update_ui import UpdateNotificationBar, WhatsNewBar, WhatsNewDialog, UpdateProgressDialog, TelemetryConsentBar, WHATS_NEW_CONTENT_VERSION  # update_ui; re-ask bar
 from desktop.index_rebuild_bar import IndexRebuildBar, remaining_phrase
-from desktop.version_history import VersionHistoryDialog  # What's New in every version, 2026-11-05
+from desktop.version_history import VersionHistoryDialog  # What's New in every version
 from desktop import startup_tips
 from desktop.startup_tips import TipStrip
 from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_button
@@ -146,7 +146,7 @@ from shared.index_build_progress import BuildClock
 from shared.index_swap import (discard_staged_index, gib, plan_build, remove_old_index,
                                remove_old_index_in_background, swap_in_staged_index)
 from desktop.filter_text_dialog import FilterTextDialog
-from desktop.column_filter_dialog import ColumnFilterDialog  # moved 2026-09-19; alias stub at the root
+from desktop.column_filter_dialog import ColumnFilterDialog
 from desktop.list_filter_dialog import ListFilterDialog
 from desktop.variant_run_settings import (PreviewVariants, engine_with_variant_settings,
                                           recorded_settings_searcher, variant_settings_now)
@@ -163,7 +163,7 @@ from shared.exclusion_service import (
     serialize_sources, deserialize_sources,
 )
 
-# NLI crossref service for folio labels and source indicators (Phase 31)
+# NLI crossref service for folio labels and source indicators
 try:
     from shared.nli_crossref_service import get_nli_crossref_service  # noqa: F401 (availability check)
     _HAS_NLI_CROSSREF = True
@@ -293,11 +293,11 @@ class _PauseCtx:
 
 
 # ---------------------------------------------------------------------------
-# Phase 96 NEW-2 D-14: View-All separator helper (LOCAL Browse panel)
+# View-All separator helper (LOCAL Browse panel)
 # ---------------------------------------------------------------------------
 
 def _aggregate_local_pages_with_separators(pages, is_pdf: bool, lang: str = 'en') -> str:
-    """Phase 96 NEW-2 D-14: aggregate page texts with labeled separators.
+    """aggregate page texts with labeled separators.
 
     Pages must be a list of (p_num: int, text: str) tuples — same shape
     `_get_local_full_text_for_sys_id` already builds. is_pdf chooses
@@ -357,9 +357,9 @@ def _setup_crash_handler():
 
 _setup_crash_handler()
 
-# Phase 113: install telemetry crash hooks (chained AFTER _setup_crash_handler so
+# install telemetry crash hooks (chained AFTER _setup_crash_handler so
 # _prior_excepthook captures the crash-log writer, not the bare sys.__excepthook__).
-# Best-effort: never blocks startup (D-08).
+# Best-effort: never blocks startup.
 try:
     from desktop import telemetry as _telemetry
     _telemetry.install_exception_hooks()
@@ -371,7 +371,7 @@ except Exception:
 BATCH_SIZE = 500
 # Rows built before the first paint of a finished search; the rest of the first
 # page follows on the next event-loop turn. Building 500 rows took 1.2-2.7 s
-# (owner's machine, 2026-09-30), so 500 rows up front delayed the first result.
+# (on a slow machine), so 500 rows up front delayed the first result.
 FIRST_PAINT_ROWS = 50
 # How long a quit waits for a running metadata loader (the other close-time waits
 # are 2 s too); see GenizahGUI._stop_meta_loader_for_close.
@@ -616,7 +616,7 @@ def log_tls_relaxation_notice():
         _TLS_NOTICE_LOGGED = True
 
 
-# Corpus-wide sys_id sets for the catalog availability filters (SEED-023 desktop
+# Corpus-wide sys_id sets for the catalog availability filters (desktop
 # parity). Computed once, lazily, off the UI thread (~0.3s); cached for the
 # session. Mirrors web/pages/catalog_browse.py::_get_filter_sets.
 _CATALOG_FILTER_SETS = {'value': None}  # None or (pgp_link_sys_ids, edition_sys_ids)
@@ -686,11 +686,11 @@ class _CatalogRefreshWorker(QThread):
         self._refresh_works = refresh_works
         self._pgp_filter = pgp_filter
         self._editions_filter = editions_filter
-        # SEED-026 / DMF-07 desktop parity — library filter (LIBFILTER-03).
-        # meta_mgr is passed explicitly (OQ-2: avoids self.parent().meta_mgr which
+        # desktop parity — library filter.
+        # meta_mgr is passed explicitly (avoids self.parent().meta_mgr which
         # is None in tests and brittle in Qt; parent is passed to QThread.__init__).
         self._library_filter = library_filter or []
-        self._library_mode = library_mode          # DMF-07: 'show_only' | 'hide'
+        self._library_mode = library_mode          # 'show_only' | 'hide'
         self._meta_mgr = meta_mgr
 
     def run(self):
@@ -704,7 +704,7 @@ class _CatalogRefreshWorker(QThread):
                 result['works'] = fjms.get_browse_works(
                     domain=self._domain, author=self._author,
                 )
-            # Availability filters (SEED-023 desktop parity): resolve the
+            # Availability filters (desktop parity): resolve the
             # corpus-wide sets (cached) only when a filter is active, so the
             # count + pagination apply to the FULL filtered set.
             pgp_active = self._pgp_filter in ('has_pgp', 'no_pgp')
@@ -712,7 +712,7 @@ class _CatalogRefreshWorker(QThread):
             pgp_ids = ed_ids = None
             if pgp_active or ed_active:
                 pgp_ids, ed_ids = _get_catalog_filter_sets()
-            # SEED-026 desktop parity — library filter (LIBFILTER-03, OQ-2).
+            # desktop parity — library filter.
             # Resolution runs here (background thread) via the explicit self._meta_mgr
             # ctor arg — never on the UI thread.  Empty list → None for both args
             # (Pitfall 5: empty must pass None, never an empty set that returns 0 rows).
@@ -731,9 +731,9 @@ class _CatalogRefreshWorker(QThread):
                 edition_sys_ids=(ed_ids if ed_active else None),
                 library_codes=(self._library_filter or None),
                 library_sys_ids=(library_sys_ids or None),
-                library_mode=self._library_mode,   # DMF-07: 'show_only' | 'hide'
+                library_mode=self._library_mode,   # 'show_only' | 'hide'
                 criteria=self._criteria,
-                # D16: the whole corpus, catalogued manuscripts first. Waits for
+                # The whole corpus, catalogued manuscripts first. Waits for
                 # libraries.csv; raises rather than list part of it (rule 9).
                 universe=_catalog_corpus_ids(self._meta_mgr),
             )
@@ -746,12 +746,12 @@ class _CatalogRefreshWorker(QThread):
 class _CatalogFacetWorker(QThread):
     """Background worker that computes per-library facet counts for the catalog dialog.
 
-    Mirrors web/pages/catalog_browse.py::_fetch_library_facets_blocking (DMF-12 desktop).
+    Mirrors web/pages/catalog_browse.py::_fetch_library_facets_blocking (desktop).
     Runs fjms.get_browse_library_facets + _get_catalog_filter_sets OFF the UI thread.
 
     Must be module-level (not nested) so pyqtSignal works reliably in PyQt6.
     Constructor takes all active filter values explicitly — never reads self.parent()
-    (brittle in Qt + None in tests), mirroring _CatalogRefreshWorker (OQ-2 pattern).
+    (brittle in Qt + None in tests), mirroring _CatalogRefreshWorker.
     Emits {} on any error (fail-open: dialog opens with name-only rows).
     """
 
@@ -793,7 +793,7 @@ class _CatalogFacetWorker(QThread):
                 pgp_sys_ids=(pgp_ids if pgp_active else None),
                 editions_filter=(self._editions_filter if ed_active else None),
                 edition_sys_ids=(ed_ids if ed_active else None),
-                # Full-corpus callable resolver (WR-05 None-guard for startup race).
+                # Full-corpus callable resolver (None-guard for startup race).
                 sys_id_to_library=(self._meta_mgr.get_library_for_id
                                    if self._meta_mgr else None),
                 criteria=self._criteria,
@@ -828,7 +828,7 @@ class _LayoutSuggestionWorker(QThread):
 
 
 class _PostCriteriaWorker(QThread):
-    """Which of a search's results the post-search criteria keep (D20), off
+    """Which of a search's results the post-search criteria keep, off
     the UI thread: FjmsService.match_result_criteria scans the sidecar's
     criteria tables (about half a second on the real file). Emits
     ``matched(generation, ids, '')``, or ``matched(generation, None,
@@ -858,7 +858,7 @@ class _PostCriteriaWorker(QThread):
 class _CatalogHandoffWorker(QThread):
     """The scope of a Catalog hand-off ("Search / Parallel search in these
     results"), off the UI thread: the criteria scan the sidecar, the corpus
-    list may still be loading (D14 needs it for "not recorded" / "all
+    list may still be loading (the criteria need it for "not recorded" / "all
     except"), and a Show-only library list is resolved over the whole
     csv_bank. Emits ``done(generation, restrict, library_ids, reason)``:
     ``reason`` '' on success, else a FilterUnavailable reason or 'error'."""
@@ -894,7 +894,7 @@ class _CatalogHandoffWorker(QThread):
 
 
 class _CatalogUncataloguedWorker(QThread):
-    """How many corpus manuscripts have no catalogue record (D16), for the
+    """How many corpus manuscripts have no catalogue record, for the
     domain tree's "No catalogue record" entry: waits for libraries.csv off the
     UI thread. Emits the number; nothing when it cannot be read (no entry)."""
 
@@ -914,7 +914,7 @@ class _CatalogUncataloguedWorker(QThread):
 
 
 def _catalog_corpus_ids(meta_mgr):
-    """The corpus for the Catalog tab (D16), as a callable the service calls:
+    """The corpus for the Catalog tab, as a callable the service calls:
     MetadataManager.corpus_sys_ids waits for libraries.csv and raises
     FilterUnavailable rather than return part of it. None (no metadata
     manager: tests) lists the catalogued manuscripts only, as before."""
@@ -924,7 +924,7 @@ def _catalog_corpus_ids(meta_mgr):
 def _warm_criteria_labels(fjms):
     """Read every list criterion's value labels into the service's cache (on
     a worker thread): FjmsService.criteria_chips reads them from there, and
-    the chips are drawn on the UI thread (GitHub Codex on #458)."""
+    the chips are drawn on the UI thread."""
     from shared.catalog_criteria import CRITERIA
     for criterion in CRITERIA:
         if criterion.kind == 'list':
@@ -959,9 +959,9 @@ def _format_list_star(in_list=False):
 # ---------------------------------------------------------------------------
 # TabularQueryBuilderDialog + SettingsDialog (and LabScoringDialog,
 # SearchSettingsDialog, HelpDialog) were MOVED to desktop/settings_dialogs.py
-# in Phase 126 D1 and are re-exported via the plain import shim near the top of
+# and are re-exported via the plain import shim near the top of
 # this module. Originals deleted so the shim is not shadowed (identity holds).
-# (Phase 127: noqa suffix retired — all 9 D1 classes are used directly.)
+# (noqa suffix retired — all 9 classes are used directly.)
 # ---------------------------------------------------------------------------
 
 
@@ -979,7 +979,7 @@ def _page_text_for_export(res, fetcher=None):
     A whole-manuscript or part row is read by its uid, the page's, as the
     website does (web/export_service.py::_resolve_result_full_text); if that
     read fails it keeps the doc's text. Any other row keeps its stored text,
-    and is read by uid only when it has none (PGP tag rows, MUST-FIX 94-04-D).
+    and is read by uid only when it has none (PGP tag rows).
     *fetcher*: ``uid -> str``, or None.
     """
     uid = res.get('uid', '')
@@ -1000,14 +1000,14 @@ def _page_text_for_export(res, fetcher=None):
 
 
 # ---------------------------------------------------------------------------
-# Phase 94 EXPORT-META-09 — desktop xlsx 3-sheet builder (module-level helper).
+# desktop xlsx 3-sheet builder (module-level helper).
 # ---------------------------------------------------------------------------
 def _build_search_results_xlsx_bytes(
     results,
     headers_main=None,
     meta_resolver=None,
     sanitize_fn=None,
-    # Smoke verification round 2 (2026-05-21): ``credit_text`` and
+    # ``credit_text`` and
     # ``search_info_text`` are now IGNORED on the main sheet. Both are
     # accepted as kwargs for back-compat with older test fixtures, but the
     # content they used to render above the main-sheet header row is now
@@ -1019,13 +1019,12 @@ def _build_search_results_xlsx_bytes(
     printed_ids=None,
     result_domains=None,
     lang='en',
-    # MUST-FIX 94-04-D: optional Tantivy-backed full_text hydration
+    # Optional Tantivy-backed full_text hydration
     # callback for rows lacking 'full_text' / 'full_text_excerpt' keys
     # (e.g., PGP tag rows from genizah_app.py:17065-17076). When None,
     # missing full_text renders as empty.
     full_text_fetcher=None,
     row_step=lambda: None,  # GS-9: once per result row, LOCAL too: a background export's progress and Cancel
-    # Smoke verification round 2 (2026-05-21):
     # Per-export search metadata for the new "Credits and Info" sheet.
     # All optional — omitted rows are simply skipped by the builder.
     search_query=None,
@@ -1034,16 +1033,15 @@ def _build_search_results_xlsx_bytes(
     lab_mode_on=None,
     deep_scan_on=None,
     export_datetime=None,
-    # Smoke verification round 2 (2026-05-21):
     # qualified-EN-name -> HE-display-name dict for Hebrew domain
     # substitution on the main sheet when ``lang == 'he'``. Unknown
     # names pass through unchanged.
     domain_name_map=None,
-    # Phase 103 (LEXP-03/05): sys_id -> filepath map for LOCAL rows. Pre-built
+    # sys_id -> filepath map for LOCAL rows. Pre-built
     # by export_results via the batch-primed _local_filepath_cache. Defaults to
     # None ({}) so the cross-parity test's 4-arg call works unchanged.
     local_filepath_map=None,
-    # EXPUX-03: when True (a LOCAL-only export set), the Credits and Info sheet
+    # When True (a LOCAL-only export set), the Credits and Info sheet
     # omits the MiDRASH data-source / dataset / citation lines. Default False
     # keeps Genizah-only + mixed exports (and the cross-parity fixtures) unchanged.
     local_only=False,
@@ -1052,41 +1050,38 @@ def _build_search_results_xlsx_bytes(
 ):
     """Build the 4-sheet workbook bytes for desktop xlsx search-results export.
 
-    Phase 94 EXPORT-META-09 + smoke verification round 2 (2026-05-21) —
-    desktop parity with web's 4-sheet structure via :mod:`shared.export_dossier`.
+    Desktop parity with web's 4-sheet structure via :mod:`shared.export_dossier`.
     Returns the workbook bytes; caller writes them to the user-chosen path
     via Qt's ``QFileDialog`` flow.
 
     The structure mirrors :meth:`web.export_service.ExportService.export_search_results_excel`
     exactly: same sheet names (``'Search Results'``, ``'Manuscripts'``,
     ``'Bibliography'``, ``'Credits and Info'``), same 12-column main-sheet
-    header order per D-01, same shared dossier row builders. Cross-app parity
-    is pinned by :file:`tests/test_export_xlsx_cross_parity.py` (MUST-FIX
-    94-04-C). Sheet was renamed from ``'Genizah Results'`` to
-    ``'Search Results'`` in smoke verification round 2 (2026-05-21).
+    header order, same shared dossier row builders. Cross-app parity
+    is pinned by :file:`tests/test_export_xlsx_cross_parity.py`.
 
     Args:
         results: list of result dicts (each has ``display`` + ``snippet`` + …).
         headers_main: 12-col main-sheet headers (caller supplies English literals
-            per MUST-FIX 94-04-B — desktop's prior ``tr()`` convention is
+            -- desktop's prior ``tr()`` convention is
             EXPLICITLY OVERRIDDEN for these specific strings).
         meta_resolver: callable ``sys_id -> {shelfmark, title, library_code,
             library_name}`` (the MetaResolver contract from
             :mod:`shared.export_dossier`).
         sanitize_fn: callable ``text -> sanitized text`` (desktop's
             :meth:`GenizahGUI._sanitize_for_excel`).
-        credit_text: IGNORED (smoke verification round 2). Kept for back-compat.
+        credit_text: IGNORED. Kept for back-compat.
             Credits now live on the dedicated "Credits and Info" sheet.
-        search_info_text: IGNORED (smoke verification round 2). Kept for
+        search_info_text: IGNORED. Kept for
             back-compat. Search metadata now lives on the dedicated
             "Credits and Info" sheet via the per-field kwargs below.
         transcription_sys_ids: set of sys_ids with PGP — ``'Yes'`` in Has PGP col.
         printed_ids: set of sys_ids that are printed — ``'Yes'`` in Is Printed col.
         result_domains: dict ``sys_id -> list of domain names`` — pipe-joined.
-        lang: ``'he'`` / ``'en'`` for conditional RTL view direction (D-04).
+        lang: ``'he'`` / ``'en'`` for conditional RTL view direction.
         full_text_fetcher: optional callable ``uid -> str`` that reads a page:
-            for rows that lack ``full_text`` / ``full_text_excerpt`` (MUST-FIX
-            94-04-D) and for whole-manuscript / part rows, whose ``full_text``
+            for rows that lack ``full_text`` / ``full_text_excerpt``
+            and for whole-manuscript / part rows, whose ``full_text``
             is the whole doc (:func:`_page_text_for_export`).
             Pass ``None`` to skip hydration (e.g., test contexts without a searcher).
         search_query, search_mode, search_gap, lab_mode_on, deep_scan_on,
@@ -1111,12 +1106,12 @@ def _build_search_results_xlsx_bytes(
         sheet_titles,
         apply_manuscript_row_hyperlinks,
         build_image_url_for_row, apply_main_row_image_url_hyperlink,
-        local_documents_header_row, build_local_document_row,   # NEW (Phase 103)
+        local_documents_header_row, build_local_document_row,   # NEW
     )
     from shared_export_utils import build_rich_snippet_cell
 
     # credit_text + search_info_text are intentionally ignored on the main
-    # sheet now (smoke verification round 2). Silence Ruff's unused-arg
+    # sheet now. Silence Ruff's unused-arg
     # warning by binding them to a no-op local.
     _ = (credit_text, search_info_text)
 
@@ -1126,7 +1121,7 @@ def _build_search_results_xlsx_bytes(
     _domains_map = dict(result_domains or {})
     _domain_name_map = dict(domain_name_map or {})
 
-    # Phase 103 (LEXP-03/04/05/D-14): LOCAL row partition helpers.
+    # LOCAL row partition helpers.
     _local_filepath_map = dict(local_filepath_map or {})
     _is_local_sys_id = None
     try:
@@ -1138,7 +1133,7 @@ def _build_search_results_xlsx_bytes(
         return (r.get('display') or {}).get('id') or r.get('sys_id') or ''
 
     def _is_local_row(r):
-        # D-14: display.source == 'LOCAL' is PRIMARY; 97-prefix is SECONDARY.
+        # display.source == 'LOCAL' is PRIMARY; 97-prefix is SECONDARY.
         if (r.get('display') or {}).get('source') == 'LOCAL':
             return True
         return bool(_is_local_sys_id and _is_local_sys_id(_row_sys_id(r)))
@@ -1147,7 +1142,7 @@ def _build_search_results_xlsx_bytes(
     # LOCAL-only when EVERY result row is LOCAL.
     _local_only = _has_local and all(_is_local_row(r) for r in (results or []))
 
-    # D-04 REVISED (2026-05-20): bilingual headers + sheet titles.
+    # bilingual headers + sheet titles.
     # `headers_main` kwarg kept for back-compat with the cross-parity test
     # fixture which passes an explicit English list; when None, falls back
     # to lang-aware main_header_row(lang).
@@ -1160,10 +1155,9 @@ def _build_search_results_xlsx_bytes(
 
     wb = openpyxl.Workbook()
     ws_main = wb.active
-    # D-04 REVISED (2026-05-20): sheet title follows lang via sheet_titles(lang).
+    # sheet title follows lang via sheet_titles(lang).
     # The cross-parity test still passes because it builds both workbooks
-    # with default lang='en' -> 'Search Results' on both sides (renamed from
-    # 'Genizah Results' in smoke verification round 2 on 2026-05-21).
+    # with default lang='en' -> 'Search Results' on both sides.
     ws_main.title = _titles['main'][:31]
     ws_main.sheet_view.rightToLeft = rtl
 
@@ -1171,17 +1165,17 @@ def _build_search_results_xlsx_bytes(
     ws_manu.sheet_view.rightToLeft = rtl
     ws_bib = wb.create_sheet(title=_titles['bibliography'])
     ws_bib.sheet_view.rightToLeft = rtl
-    # Phase 103 D-06: Local Documents sheet only when >=1 LOCAL hit present.
+    # Local Documents sheet only when >=1 LOCAL hit present.
     ws_local = None
     if _has_local:
         ws_local = wb.create_sheet(title=_titles['local_documents'])
         ws_local.sheet_view.rightToLeft = rtl
-    # Smoke verification round 2 (2026-05-21): 4th sheet — stays last.
+    # 4th sheet — stays last.
     ws_credits = wb.create_sheet(title=_titles['credits_info'])
     ws_credits.sheet_view.rightToLeft = rtl
 
-    # --- Main sheet headers (12-col unified order per D-01) ---
-    # Smoke verification round 2 (2026-05-21): the previous
+    # --- Main sheet headers (12-col unified order) ---
+    # The previous
     # ``credit_text`` / ``search_info_text`` rows above the header are gone.
     # The header row is now row 1; data rows follow directly. The credit +
     # search-metadata content is on the dedicated "Credits and Info" sheet.
@@ -1194,7 +1188,7 @@ def _build_search_results_xlsx_bytes(
 
     # --- Main sheet data rows ---
     for res in results:
-        # Phase 103 D-04/D-14: LOCAL rows live on the Local Documents sheet, not here.
+        # LOCAL rows live on the Local Documents sheet, not here.
         if _has_local and _is_local_row(res):
             continue
         row_step()
@@ -1211,7 +1205,7 @@ def _build_search_results_xlsx_bytes(
         # The sanitizer drops line breaks, gluing the words on either side;
         # the website's snippet marks them ' ‖ ' (search_engine._highlight_pair).
         snippet_raw = str(snippet_raw).replace('\r\n', '\n').replace('\r', '\n').replace('\n', ' \u2016 ')
-        # D-02 amendment: Full Text is the page's text, on one line, as the
+        # amendment: Full Text is the page's text, on one line, as the
         # website writes it (web/export_service.py: clean_text_single_line).
         full_text = clean_text_single_line(
             _page_text_for_export(res, full_text_fetcher))[:32000]
@@ -1219,7 +1213,7 @@ def _build_search_results_xlsx_bytes(
         has_pgp_cell = 'Yes' if (sys_id and sys_id in _trans_set) else ''
         is_printed_cell = 'Yes' if (sys_id and sys_id in _printed_set) else ''
         domains_list = _domains_map.get(sys_id, []) or []
-        # Smoke verification round 2 (2026-05-21): Hebrew domain
+        # Hebrew domain
         # substitution. When lang=='he' and a domain_name_map is provided,
         # substitute English domain names with their Hebrew display forms.
         # Unknown names pass through unchanged so synthetic / unrecognized
@@ -1227,9 +1221,9 @@ def _build_search_results_xlsx_bytes(
         if lang == 'he' and _domain_name_map:
             domains_list = [_domain_name_map.get(d, d) for d in domains_list]
         domains_cell = '|'.join(d for d in domains_list if d)
-        # Phase 94.1 (2026-05-21): D-13 LIFTED. Per-folio Image URL via
+        # Per-folio Image URL via
         # the GenizahSearch proxy. ``library_code`` comes from the meta
-        # resolver's primitive dict (Codex SHOULD-FIX 8 contract).
+        # resolver's primitive dict.
         _lib_code_for_url = (meta.get('library_code') if meta else '') or ''
         image_url_cell = build_image_url_for_row(sys_id, _lib_code_for_url, img_page)
 
@@ -1238,7 +1232,7 @@ def _build_search_results_xlsx_bytes(
             sanitize_fn(library_name),
             sanitize_fn(shelfmark),
             sanitize_fn(title),
-            # Smoke round 6 (2026-05-21): pure-numeric Image/Page values
+            # pure-numeric Image/Page values
             # become int so Excel doesn't flag "Number stored as text".
             coerce_img_page_cell(img_page),
             sanitize_fn(source_label),
@@ -1251,29 +1245,29 @@ def _build_search_results_xlsx_bytes(
         ]
         for col_idx, val in enumerate(row_cells, 1):
             if col_idx == 7:
-                # MUST-FIX 94-04-F: shared rich-text snippet helper (D-14 DRY).
+                # Shared rich-text snippet helper.
                 ws_main.cell(
                     row=current_row, column=col_idx,
                     value=build_rich_snippet_cell(snippet_raw, sanitize_fn),
                 )
             else:
                 ws_main.cell(row=current_row, column=col_idx, value=val)
-        # Phase 94.1: image-URL cell is clickable when non-empty.
+        # image-URL cell is clickable when non-empty.
         apply_main_row_image_url_hyperlink(ws_main, current_row, image_url_cell)
         current_row += 1
 
     # --- Manuscripts sub-sheet ---
-    # D-04 REVISED (2026-05-20): bilingual headers via manuscript_header_row(lang).
+    # bilingual headers via manuscript_header_row(lang).
     for col_idx, header in enumerate(manuscript_header_row(lang), 1):
         cell = ws_manu.cell(row=1, column=col_idx, value=header)
         cell.font = Font(bold=True, color="FFFFFF")
         cell.fill = PatternFill(start_color="4F81BD", end_color="4F81BD", fill_type="solid")
 
-    # Dedupe sys_ids in first-occurrence order per D-12.
+    # Dedupe sys_ids in first-occurrence order.
     seen = set()
     unique_sys_ids = []
     for r in results:
-        # Phase 103 D-14: exclude LOCAL rows (display.source PRIMARY, 97-prefix
+        # exclude LOCAL rows (display.source PRIMARY, 97-prefix
         # secondary). skip_local=True inside the builders only checks the 97
         # prefix, so a LOCAL row carrying source='LOCAL' but a non-97 id would
         # otherwise leak into the Manuscripts/Bibliography sheets in a mixed
@@ -1287,21 +1281,21 @@ def _build_search_results_xlsx_bytes(
 
     manu_row = 2
     for sid in unique_sys_ids:
-        # Phase 103 D-07: flip skip_local False -> True (LOCAL rows on Local Documents sheet).
+        # flip skip_local False -> True (LOCAL rows on Local Documents sheet).
         row = build_manuscript_row(sid, meta_resolver, lang=lang, skip_local=True)
         if row is None:
             continue
         for col_idx, val in enumerate(row, 1):
             v = sanitize_fn(val) if isinstance(val, str) else val
             ws_manu.cell(row=manu_row, column=col_idx, value=v)
-        # Smoke round 4 (2026-05-21): make the 3 URL columns clickable
+        # make the 3 URL columns clickable
         # (PGP URL / Library Viewer URL / GenizahSearch URL). Pass the RAW
         # row values — the hyperlink target must be the unsanitized URL.
         apply_manuscript_row_hyperlinks(ws_manu, manu_row, row)
         manu_row += 1
 
     # --- Bibliography sub-sheet ---
-    # D-04 REVISED (2026-05-20): bilingual headers via bibliography_header_row(lang).
+    # bilingual headers via bibliography_header_row(lang).
     for col_idx, header in enumerate(bibliography_header_row(lang), 1):
         cell = ws_bib.cell(row=1, column=col_idx, value=header)
         cell.font = Font(bold=True, color="FFFFFF")
@@ -1309,14 +1303,14 @@ def _build_search_results_xlsx_bytes(
 
     bib_row = 2
     for sid in unique_sys_ids:
-        # Phase 103 D-07: flip skip_local False -> True (LOCAL rows on Local Documents sheet).
+        # flip skip_local False -> True (LOCAL rows on Local Documents sheet).
         for row in build_bibliography_rows(sid, meta_resolver, lang=lang, skip_local=True):
             for col_idx, val in enumerate(row, 1):
                 v = sanitize_fn(val) if isinstance(val, str) else val
                 ws_bib.cell(row=bib_row, column=col_idx, value=v)
             bib_row += 1
 
-    # --- Local Documents sheet (Phase 103 D-01/D-02/D-03 — only when _has_local) ---
+    # --- Local Documents sheet (only when _has_local) ---
     if ws_local is not None:
         for col_idx, header in enumerate(local_documents_header_row(lang), 1):
             cell = ws_local.cell(row=1, column=col_idx, value=header)
@@ -1324,18 +1318,18 @@ def _build_search_results_xlsx_bytes(
             cell.fill = PatternFill(start_color="4F81BD", end_color="4F81BD", fill_type="solid")
         local_row = 2
         for r in results:
-            if not _is_local_row(r):   # D-14: display.source primary, 97-prefix secondary
+            if not _is_local_row(r):   # display.source primary, 97-prefix secondary
                 continue
             row_step()
             sid = _row_sys_id(r)
             filename = (r.get('display') or {}).get('shelfmark') or sid
             fp = _local_filepath_map.get(sid) or ''
             parent_folder = _local_parent_folder(fp)
-            # D-02: chunk_locator VERBATIM when present; only the raw p_num fallback
+            # chunk_locator VERBATIM when present; only the raw p_num fallback
             # gets a synthesized 'p. ' label (avoids 'p. 3' becoming 'page p. 3').
             page = r.get('chunk_locator') or (f"p. {r.get('p_num', '')}" if r.get('p_num') else '')
             matched_text_raw = r.get('raw_file_hl', '') or r.get('snippet', '') or ''
-            # WR-03: collapse CR/LF/whitespace runs to single spaces so line-broken
+            # collapse CR/LF/whitespace runs to single spaces so line-broken
             # words don't fuse in the xlsx cell (matches the CSV/TXT branches).
             # sanitize_text_for_excel strips CR/LF without inserting a space, so do
             # it here; '*' highlight markers are preserved for the rich-cell split.
@@ -1345,7 +1339,7 @@ def _build_search_results_xlsx_bytes(
                 sanitize_fn=sanitize_fn,
             )
             for col_idx, val in enumerate(row_vals, 1):
-                if col_idx == 5:  # Matched Text — rich snippet (D-03), sanitize-before-split
+                if col_idx == 5:  # Matched Text — rich snippet, sanitize-before-split
                     ws_local.cell(
                         row=local_row, column=col_idx,
                         value=build_rich_snippet_cell(val, sanitize_fn),
@@ -1353,11 +1347,11 @@ def _build_search_results_xlsx_bytes(
                 else:
                     ws_local.cell(row=local_row, column=col_idx, value=val)
             local_row += 1
-        # Claude's-discretion column widths (D-01 lean sheet).
+        # Column widths.
         for col, width in zip('ABCDE', [45, 25, 80, 10, 70]):
             ws_local.column_dimensions[col].width = width
 
-    # --- Credits and Info sheet (smoke verification round 2, 2026-05-21) ---
+    # --- Credits and Info sheet ---
     # Holds the canonical Stoekl Ben Ezra citation block + per-export search
     # metadata (Query / Mode / Gap / Lab Mode / Deep Scan / date+time /
     # result count) + a GenizahSearch.com hyperlink. Desktop surfaces
@@ -1377,7 +1371,7 @@ def _build_search_results_xlsx_bytes(
         export_datetime=_export_dt,
         result_count=len(results) if results is not None else 0,
         result_count_capped=result_count_capped,
-        local_only=local_only,  # EXPUX-03: omit MiDRASH credit for LOCAL-only
+        local_only=local_only,  # omit MiDRASH credit for LOCAL-only
         app_name="Dicta Genizah Search Pro",  # desktop product name on the credit header
     )
 
@@ -1391,12 +1385,12 @@ def _build_search_results_xlsx_bytes(
     # Credits and Info sheet column widths are set by build_credits_info_sheet
     # itself (col A = 30 / col B = 70).
 
-    # --- Default-active sheet + LOCAL-only empty-Genizah-sheet removal (Phase 103 D-04/D-05) ---
-    # Phase 103 D-05 (REVIEWS HIGH): a LOCAL-only export must be EXACTLY
+    # --- Default-active sheet + LOCAL-only empty-Genizah-sheet removal ---
+    # A LOCAL-only export must be EXACTLY
     # [Local Documents, Credits and Info]. ws_main/ws_manu/ws_bib were created
     # unconditionally above and are empty in the LOCAL-only case — remove them so
-    # the locked D-05 shape holds, then make Local Documents active. Mixed /
-    # Genizah-only keep all sheets and Search Results active (D-04). This is the
+    # the required shape holds, then make Local Documents active. Mixed /
+    # Genizah-only keep all sheets and Search Results active. This is the
     # LAST structural step before save (no further sheet creation follows).
     if _local_only and ws_local is not None:
         for _empty_ws in (ws_main, ws_manu, ws_bib):
@@ -1413,13 +1407,13 @@ def _build_search_results_xlsx_bytes(
 
 
 # ---------------------------------------------------------------------------
-# Phase 103: module-level export helpers (offline-testable, no Qt/self deps)
+# module-level export helpers (offline-testable, no Qt/self deps)
 # Used by export_results CSV/TXT branches; unit-tested in
 # tests/test_local_export_csv_txt_docx.py.
 # ---------------------------------------------------------------------------
 
 def _local_page_label(result_dict):
-    """D-02 page label for a LOCAL result. ``chunk_locator`` is used VERBATIM
+    """page label for a LOCAL result. ``chunk_locator`` is used VERBATIM
     when present (it is already human-formatted, e.g. 'p. 3'); only the raw
     ``p_num`` fallback is synthesized as 'p. N'. Never double-prefixes (so a
     locator of 'p. 3' stays 'p. 3', not 'page p. 3')."""
@@ -1436,7 +1430,7 @@ def _build_export_data_row(result_dict, filepath_fn=None):
     """Build one 7-column data_rows entry for export_results.
 
     For LOCAL rows (display.source == 'LOCAL'): Shelfmark=filename,
-    Library=parent folder, Source='LOCAL', Snippet=matched text (Phase 103 D-08).
+    Library=parent folder, Source='LOCAL', Snippet=matched text.
     For Genizah rows: all 7 columns as before (caller fills library_name, shelf,
     title via meta manager).
 
@@ -1461,7 +1455,7 @@ def _build_export_data_row(result_dict, filepath_fn=None):
             parent_folder,
             filename,
             '',
-            _local_page_label(result_dict),  # D-02: locator verbatim, p_num -> 'p. N'
+            _local_page_label(result_dict),  # locator verbatim, p_num -> 'p. N'
             'LOCAL',
             snippet,
         ]
@@ -1482,7 +1476,7 @@ def _csv_extra_cols(result_dict, filepath_fn=None, lang='en'):
     if d.get('source') == 'LOCAL':
         sid = d.get('id', '')
         fp = (filepath_fn(sid) if callable(filepath_fn) else '') or ''
-        pg = _local_page_label(result_dict)  # D-02: locator verbatim, p_num -> 'p. N'
+        pg = _local_page_label(result_dict)  # locator verbatim, p_num -> 'p. N'
         return [sanitize_text_for_excel(fp), sanitize_text_for_excel(pg)]
     return ['', '']
 
@@ -1502,7 +1496,7 @@ def _local_parent_folder(fp):
 
 
 def _format_txt_local_block(result_dict, filepath_fn=None, full_text=None):
-    """Return the TXT block string for a LOCAL result (Phase 103 D-09).
+    """Return the TXT block string for a LOCAL result.
 
     Format:
         === {filename} | {parent} ===
@@ -1511,7 +1505,7 @@ def _format_txt_local_block(result_dict, filepath_fn=None, full_text=None):
 
     (trailing blank line NOT included — caller appends '\\n\\n')
 
-    EXPUX-04: when ``full_text`` is provided, the snippet is the fuller
+    when ``full_text`` is provided, the snippet is the fuller
     matched-passage context (capped, newlines preserved for readability,
     ``*`` markers stripped to match the existing LOCAL plain-text style);
     otherwise it falls back to the single-line ±60-char snippet.
@@ -1522,7 +1516,7 @@ def _format_txt_local_block(result_dict, filepath_fn=None, full_text=None):
     filename = d.get('shelfmark') or sid
     fp = (filepath_fn(sid) if callable(filepath_fn) else '') or ''
     parent = _local_parent_folder(fp)
-    # D-02: chunk_locator verbatim ('p. 3' stays 'p. 3'); p_num fallback -> 'p. N'.
+    # chunk_locator verbatim ('p. 3' stays 'p. 3'); p_num fallback -> 'p. N'.
     # Wrapped as '({page})' so an already-formatted 'p. 3' is NOT double-prefixed
     # to '(page p. 3)'.
     page = _local_page_label(result_dict)
@@ -1547,10 +1541,10 @@ def _format_txt_genizah_block(result_dict, full_text=None):
         === {shelfmark} | {title} ===
         {snippet_with_markers}
 
-    EXPUX-04: when ``full_text`` is provided, the snippet is the fuller
+    when ``full_text`` is provided, the snippet is the fuller
     matched-passage context (capped, ``*`` highlight markers preserved,
     newlines kept for readability). When ``full_text`` is absent the snippet
-    is BYTE-IDENTICAL to the pre-v7.17 single-line output (LEXP-08 fallback —
+    is BYTE-IDENTICAL to the pre-v7.17 single-line output (fallback —
     the header/marker structure is unchanged either way).
     """
     raw_hl = result_dict.get('raw_file_hl', '')
@@ -1559,8 +1553,8 @@ def _format_txt_genizah_block(result_dict, full_text=None):
         snippet = build_expanded_context(full_text, raw_hl).replace('\r', '').strip()
     else:
         snippet = raw_hl.strip().replace('\n', ' ').replace('\r', '')
-    # WR-01: use .get() so a malformed/partial dict yields blanks instead of a
-    # KeyError. The header format is unchanged from pre-v7.17 (LEXP-08).
+    # Use .get() so a malformed/partial dict yields blanks instead of a
+    # KeyError. The header format is unchanged from pre-v7.17.
     d = result_dict.get('display') or {}
     return f"=== {d.get('shelfmark', '')} | {d.get('title', '')} ===\n{snippet}"
 
@@ -1568,7 +1562,7 @@ def _format_txt_genizah_block(result_dict, full_text=None):
 def _build_search_export(job, progress=None, cancelled=None):
     """The bytes of a Search tab export (desktop/search_export.py::ExportJob: xlsx, csv,
     docx or txt). It reads only the job, a snapshot of the window, because a large export
-    runs on a worker (GS-9 part 2, owner ruling D5); *progress(done, total)* and
+    runs on a worker (GS-9 part 2); *progress(done, total)* and
     *cancelled()* are the worker's, and Cancel raises ExportCancelled."""
     step = job.tracker(progress, cancelled)
     results, fmt = job.results, job.fmt
@@ -1576,9 +1570,9 @@ def _build_search_export(job, progress=None, cancelled=None):
     def _export_filepath(sid):
         return job.local_filepaths.get(sid, '') or ''
 
-    # Phase 103: shared LOCAL pre-check reused by the CSV/TXT/DOCX branches.
+    # shared LOCAL pre-check reused by the CSV/TXT/DOCX branches.
     _has_local_in_export = any((r.get('display') or {}).get('source') == 'LOCAL' for r in results)
-    # EXPUX-04: fuller matched-passage text for DOCX/TXT: the page's text, as in the xlsx
+    # fuller matched-passage text for DOCX/TXT: the page's text, as in the xlsx
     # Full Text (_page_text_for_export); LOCAL dicts carry 'full_text', Genizah reads the index.
     def _full_text_for_export(r):
         return _page_text_for_export(r, job.page_text) or ''
@@ -1591,7 +1585,7 @@ def _build_search_export(job, progress=None, cancelled=None):
     ]
     if job.lab_mode_on:
         search_info_lines.append(tr("Deep Scan") + f": {'On' if job.deep_scan_on else 'Off'}")
-    # The transcriptions the shown results read (editions plan D1), when the choice applied.
+    # The transcriptions the shown results read, when the choice applied.
     if job.transcriptions_label:
         search_info_lines.append(tr("Transcriptions") + f": {job.transcriptions_label}")
     search_info_text = "\n".join(search_info_lines)
@@ -1599,7 +1593,7 @@ def _build_search_export(job, progress=None, cancelled=None):
 
     if fmt == 'xlsx':
         from shared.export_dossier import main_header_row
-        # D-04 REVISED (2026-05-20): the library name in the UI's language; the
+        # The library name in the UI's language; the
         # shelfmark and title as the window read them when the export started.
         def _meta_resolver(sid):
             step.check()                 # the Manuscripts and Bibliography sheets heed Cancel too
@@ -1615,7 +1609,7 @@ def _build_search_export(job, progress=None, cancelled=None):
 
         return _build_search_results_xlsx_bytes(
             results=results,
-            headers_main=main_header_row(job.lang),     # D-04 REVISED: headers follow the UI
+            headers_main=main_header_row(job.lang),     # headers follow the UI
             meta_resolver=_meta_resolver,
             sanitize_fn=shared_sanitize_excel,
             transcription_sys_ids=job.transcription_ids,
@@ -1623,7 +1617,7 @@ def _build_search_export(job, progress=None, cancelled=None):
             result_domains=job.result_domains,
             lang=job.lang,
             row_step=step,
-            # MUST-FIX 94-04-D: the index's text for rows that lack full_text.
+            # The index's text for rows that lack full_text.
             full_text_fetcher=lambda uid: (job.page_text(uid) or '') if (uid and job.page_text) else '',
             search_query=job.search_query,
             search_mode=job.search_mode,
@@ -1631,9 +1625,9 @@ def _build_search_export(job, progress=None, cancelled=None):
             lab_mode_on=job.lab_mode_on,
             deep_scan_on=job.deep_scan_on if job.lab_mode_on else None,
             domain_name_map=_hebrew_domain_names(job),
-            # Phase 103: the pre-primed LOCAL file paths (no per-row SQLite lookup).
+            # The pre-primed LOCAL file paths (no per-row SQLite lookup).
             local_filepath_map=job.local_filepaths,
-            # EXPUX-03: omit the MiDRASH credit on the Credits sheet when LOCAL-only.
+            # omit the MiDRASH credit on the Credits sheet when LOCAL-only.
             local_only=_has_local_in_export and all(
                 (r.get('display') or {}).get('source') == 'LOCAL' for r in results),
             # A selection is counted as selected; a whole list the search cut off or Stop
@@ -1645,7 +1639,7 @@ def _build_search_export(job, progress=None, cancelled=None):
         from shared_export_utils import sanitize_text_for_excel
         headers = [tr("System ID"), tr("Library"), tr("Shelfmark"), tr("Title"), tr("Image/Page"),
                    tr("Source"), tr("Snippet")]
-        # Phase 103 D-08 / D-13: Filepath + Page columns ONLY when LOCAL rows are exported.
+        # Filepath + Page columns ONLY when LOCAL rows are exported.
         if _has_local_in_export:
             headers = headers + ["נתיב מלא" if job.lang == 'he' else "Filepath",
                                  "עמוד" if job.lang == 'he' else "Page"]
@@ -1663,7 +1657,7 @@ def _build_search_export(job, progress=None, cancelled=None):
             snippet = re.sub(r'\s+', ' ', str(r.get('raw_file_hl', '')).strip()
                              .replace('\n', ' ').replace('\r', ' '))
             if d.get('source') == 'LOCAL':
-                # Phase 103 D-08 (WR-02): the tested helper (Shelfmark=filename, ...).
+                # The tested helper (Shelfmark=filename, ...).
                 row, _ = _build_export_data_row(r, _export_filepath)
             else:
                 shelf, title, library_code = job.meta.get(sid, ('', '', ''))
@@ -1672,13 +1666,13 @@ def _build_search_export(job, progress=None, cancelled=None):
                 library_name = get_library_display(library_code, short=False) if library_code else ''
                 row = [sid, library_name, shelf, title or d.get('title', ''),
                        str(d.get('img', '')), _export_source_label(r), snippet]
-            # Phase 103 T-103-07: strip '*' markers, then escape every cell against
+            # Strip '*' markers, then escape every cell against
             # formula injection (a cell beginning with = + - @ is a live formula in Excel).
             row = [sanitize_text_for_excel(str(val).replace('*', '')) for val in row]
             if _has_local_in_export:
                 row = row + _csv_extra_cols(r, _export_filepath)   # ['', ''] for Genizah rows
             writer.writerow(row)
-        # csv.writer ends records with CRLF; nothing translates them (PR #397).
+        # csv.writer ends records with CRLF; nothing translates them.
         return f.getvalue().encode('utf-8-sig')
 
     if fmt == 'docx':
@@ -1694,13 +1688,13 @@ def _build_search_export(job, progress=None, cancelled=None):
             if line.strip():
                 doc.add_paragraph(line.strip())
         doc.add_paragraph("")
-        # Phase 103 D-10/D-11: per-result blocks (Genizah + LOCAL) via the shared writer.
+        # per-result blocks (Genizah + LOCAL) via the shared writer.
         for r in results:
             step()
             d = r.get('display') or {}
             sid = d.get('id') or r.get('sys_id') or ''
             fp = _export_filepath(sid) if d.get('source') == 'LOCAL' else ''
-            # EXPUX-04: the fuller matched passage (capped + highlighted inside the writer).
+            # The fuller matched passage (capped + highlighted inside the writer).
             write_docx_result_block(doc, _export_row_with_sources(r), filepath=fp, lang=job.lang,
                                     full_text=_full_text_for_export(r))
         if job.lang == "he":
@@ -1716,10 +1710,10 @@ def _build_search_export(job, progress=None, cancelled=None):
     for r in results:
         step()
         if (r.get('display') or {}).get('source') == 'LOCAL':
-            # Phase 103 D-09 (WR-02): the LOCAL labeled block; EXPUX-04 full text.
+            # The LOCAL labeled block; full text.
             f.write(_format_txt_local_block(r, _export_filepath, full_text=_full_text_for_export(r)) + "\n\n")
         else:
-            # EXPUX-04: the fuller matched passage when full_text is available.
+            # The fuller matched passage when full_text is available.
             f.write(_format_txt_genizah_block(r, full_text=_full_text_for_export(r)) + "\n\n")
     # Written as the text-mode write did: line ends as the system's.
     return f.getvalue().replace('\n', os.linesep).encode('utf-8')
@@ -1727,7 +1721,7 @@ def _build_search_export(job, progress=None, cancelled=None):
 
 def _hebrew_domain_names(job):
     """{English domain: Hebrew display name} for a Hebrew xlsx export, from one FJMS query
-    over the exported manuscripts (smoke verification round 2, 2026-05-21); {} in English
+    over the exported manuscripts; {} in English
     or on any failure (the names then pass through in English)."""
     names = {}
     if job.lang != 'he' or not job.result_domains:
@@ -1778,7 +1772,7 @@ def _report_failed_relaunch(error=None):
 
 def _word_gap_limit_error(mode, gap, responsa_options=None):
     """What the engine says when it refuses *gap* in *mode*, or None when it
-    searches with it. Owner ruling 2026-10-12: at most MAX_WORD_GAP in Exact,
+    searches with it. At most MAX_WORD_GAP in Exact,
     Variants and Fuzzy; Responsa and Regex take any gap. The engine's own rule
     (execute_search checks it at entry), so the desktop cannot drift from it."""
     try:
@@ -1797,7 +1791,7 @@ def _word_gap_refused_step(chain, error):
 
 
 def _telemetry_result_bucket(count: int) -> str:
-    """Coarse result-count bucket for Phase 114 telemetry (D-07/D-08).
+    """Coarse result-count bucket for telemetry.
 
     Shared by _emit_search_telemetry, _emit_pgp_tag_search_telemetry,
     and _emit_comp_search_telemetry.
@@ -1883,7 +1877,7 @@ def _held_restore_desk(window):
 #: A result's sources as the website names them (web/pages/search_editions.py::_SOURCE_NAMES).
 _MATCH_SOURCE_NAMES = {'automatic': "Automatic transcription", 'fgp_edition': "FGP edition",
                        'pgp_edition': "PGP edition", 'local': "My Library"}
-#: A translation member's label, by its language (translations plan; never "FGP/PGP
+#: A translation member's label, by its language (never "FGP/PGP
 #: translation": a translation is never called a transcription).
 _TRANSLATION_LABEL_BY_LANGUAGE = {'English': "English Translation", 'Hebrew': "Hebrew Translation"}
 _CREDIT_CHARS = 40
@@ -1941,7 +1935,7 @@ def _export_row_with_sources(res):
 
 def _result_sources_cell(res):
     """``(text, tooltip)`` of the Src cell of a result grouped by page (a search with the
-    scholarly transcriptions: editions plan section 3.4), or None for any other row. The text
+    scholarly transcriptions), or None for any other row. The text
     names every source that matched, short (``V0.8, FGP``); the tooltip says them in full
     ("Matched in: Automatic transcription, FGP edition (credit)")."""
     members = res.get('members')
@@ -2100,7 +2094,7 @@ class GenizahGUI(QMainWindow):
     comp_pre_search_filters = scope_property(COMPOSITION, 'filters')
     comp_pre_search_restrict_sys_ids = scope_property(COMPOSITION, 'restrict_sys_ids')
     browse_thumb_resolved = pyqtSignal(str, object)
-    # Phase 146: a passage build runs off the UI thread but the release of
+    # A passage build runs off the UI thread but the release of
     # the live index must happen ON it (`close_passage_state`'s ownership
     # rule). This signal is how the worker asks; the seam below blocks on
     # the answer, so the worker never renames anything until the UI thread
@@ -2148,7 +2142,7 @@ class GenizahGUI(QMainWindow):
         self.comp_col_context = 5
         self.comp_col_ms_context = 6
         self.comp_col_printed = 7  # Dedicated Printed column
-        # Phase 95 D-12 — uniform Src column for LOCAL badge on Composition / Parallels.
+        # uniform Src column for LOCAL badge on Composition / Parallels.
         self.comp_col_src = 8  # New compact column appended after Printed
         # Multi-witness only, and APPENDED so every index above is
         # untouched. Hidden unless a rank-fused run produced the rows.
@@ -2158,7 +2152,7 @@ class GenizahGUI(QMainWindow):
         # A floor, not a size: it was 1200x700, larger than a 1366x768 laptop at
         # 125% (about 1092x580 usable) and than any screen at 300% zoom, so the
         # window could not fit at all. The toolbars now wrap and overflow into
-        # menus (2026-09-24); Qt still keeps the window at least as large as
+        # menus; Qt still keeps the window at least as large as
         # its layouts need.
         self.setMinimumSize(*self._main_window_floor())
         log_tls_relaxation_notice()
@@ -2179,7 +2173,7 @@ class GenizahGUI(QMainWindow):
 
         self.last_results = []
         self.last_search_query = ""
-        # v7.16 BUG-6: per-result-set sys_id -> canonical filepath cache. Primed in
+        # per-result-set sys_id -> canonical filepath cache. Primed in
         # one batched SQLite query when results arrive, so result rendering and
         # opt-out filtering do not issue N synchronous get_filepath() round-trips
         # on the UI thread (the cause of the ~10s LOCAL-search freeze).
@@ -2205,8 +2199,8 @@ class GenizahGUI(QMainWindow):
         self.comp_has_grouped_results = False
         self.comp_known = []
         self.pending_recursive_search = False
-        # Exclude Manuscripts is PER SURFACE (owner request 2026-09-03).
-        # Until then there was ONE list: both the Search tab's
+        # Exclude Manuscripts is PER SURFACE.
+        # It was once ONE list: both the Search tab's
         # btn_main_exclude and the Composition tab's btn_exclude opened the
         # same dialog over the same attributes, so excluding a manuscript on
         # one surface silently excluded it on the other -- and each tab's
@@ -2218,9 +2212,9 @@ class GenizahGUI(QMainWindow):
         self.excluded_raw_entries = []
         self.excluded_sys_ids = set()
         self.excluded_shelfmarks = set()
-        self.exclusion_sources: list = []  # list of ExclusionSource objects (Phase 56)
+        self.exclusion_sources: list = []  # list of ExclusionSource objects
         self.comp_excluded_raw_entries = []
-        # Composition Search conditions (docs/plans/COMPOSITION_CONDITIONS_PLAN.md):
+        # Composition Search conditions:
         # the editable list, and what the last compound run delivered.
         self.comp_conditions = []          # [compound_query.Condition]
         self._comp_compound = None         # the last run's 'compound' payload
@@ -2230,20 +2224,20 @@ class GenizahGUI(QMainWindow):
         self.comp_excluded_sys_ids = set()
         self.comp_excluded_shelfmarks = set()
         self.comp_exclusion_sources: list = []
-        # What is chosen on the shelf and not applied yet, per purpose (shelf picker PR 4, D12):
+        # What is chosen on the shelf and not applied yet, per purpose:
         # kept in the session file until applied or cleared.
         self._shelf_selections = shelf_picker.SelectionStore(on_change=self._schedule_session_save)
-        # Pre-search filter state (Phase 45-03): one scope per tab, made by _scope on first use.
-        # Phase 57: Visual Similarity restriction state
+        # Pre-search filter state: one scope per tab, made by _scope on first use.
+        # Visual Similarity restriction state
         self._vs_restrict_sys_ids = None
         self._vs_restrict_label = ''
-        # Phase 55: Refinement chain state (search within results)
+        # Refinement chain state (search within results)
         self.refinement_chain: list = []               # list[RefinementStep]
         self.refinement_restrict_sys_ids: set = None   # sys_ids from last chain step (RAW results)
         self._refine_mode: bool = False                # True when refine mode active on search bar
-        self._refinement_stale: bool = False           # True when filters changed during active chain (D-16)
+        self._refinement_stale: bool = False           # True when filters changed during active chain
         self._refinement_scope_sig: str = ''           # scope_signature at chain creation time
-        self._zero_result_refine: bool = False         # True when last refine got 0 results (D-14a)
+        self._zero_result_refine: bool = False         # True when last refine got 0 results
         self._all_terms_filter: bool = False             # "Only results with all terms" checkbox state
         self.word_excluded_sys_ids = set()  # per-result exclusions for word search mode
         self._search_rows_excluded = 0  # rows the last visibility pass hid by exclusion
@@ -2252,7 +2246,7 @@ class GenizahGUI(QMainWindow):
         self.results_filters = {}
         self.list_filter_state = {'active': False, 'mode': 'in', 'lists': 'all'}
         self._pgp_transcription_sys_ids = set()
-        self._manual_transcription_sys_ids = set()  # SEED-022: PGP text ∪ FGP (scholarly transcription/translation)
+        self._manual_transcription_sys_ids = set()  # PGP text ∪ FGP (scholarly transcription/translation)
         # {sys_id: [{page_info, pgp_url}, ...]} for the rows in
         # _pgp_transcription_sys_ids, ordered by pgpid. Only a sys_id in
         # HERE gets a clickable badge; presence in the set above is 'has
@@ -2269,23 +2263,23 @@ class GenizahGUI(QMainWindow):
         self._printed_badges_ready = False  # _printed_sys_ids answers for these results (result_filters)
         self._printed_filter_state = 'all'  # 'all', 'hide_printed', 'only_printed'
         self._matched_in_state_search = 'all'  # the "Matched in" filter (desktop/result_filters.py)
-        # Phase 95 REQ-6 D-10 D-39 — three-state LOCAL filter state (per-surface)
+        # three-state LOCAL filter state (per-surface)
         self._local_filter_state_search = 'all'       # 'all' | 'only_local' | 'no_local'
         self._local_filter_state_composition = 'all'
         self._local_filter_state_parallels = 'all'
-        # Phase 96 D-F1 (D-08 REVISED 2026-05-24): per-file LOCAL opt-out set —
+        # Per-file LOCAL opt-out set —
         # canonical filepaths excluded from search results at query time. Cross-
         # surface (one set shared by Search/Composition/Parallels). Persists via
         # session JSON, NOT QSettings (matches `_local_filter_state_*` pattern).
         self._local_file_optouts: set[str] = set()
-        # Phase 96 NEW-2: Browse-panel View-All / Per-Page mode for LOCAL files.
+        # Browse-panel View-All / Per-Page mode for LOCAL files.
         self._local_browse_view_mode = 'per_page'   # 'per_page' | 'all'
         self._local_browse_current_sys_id = None
         self._local_browse_current_p_num = None
         self._local_filter_inactive_chip_visible = False
-        # Phase 95-08 smoke-fix — corpus scope selector persistence (session JSON, not QSettings)
+        # smoke-fix — corpus scope selector persistence (session JSON, not QSettings)
         self._search_corpus_scope = 'genizah'          # 'all' | 'genizah' | 'local'
-        # Which transcriptions a search reads (editions plan D1): 'all' | 'editions' | 'automatic'
+        # Which transcriptions a search reads: 'all' | 'editions' | 'automatic'
         self._search_sources_choice = 'all'
         self._comp_results_from_parallels = False      # track source surface for comp_tree
         self._domain_worker = None
@@ -2337,14 +2331,14 @@ class GenizahGUI(QMainWindow):
         # Shelfmark to sys_id mapping for community features
         self._shelf_to_sys = None
 
-        # Puzzle window singleton (Phase 48)
+        # Puzzle window singleton
         self._puzzle_window = None
         self._result_dialog = None  # the one open Manuscript Viewer
 
-        # Join Workbench singleton (Phase 107)
+        # Join Workbench singleton
         self._join_workbench = None
 
-        # Phase 96 fix-10: guard against any _save_session() call that fires
+        # guard against any _save_session() call that fires
         # during the startup window (between __init__ and _restore_session()
         # completing).  If _save_session() wrote during this window it would
         # overwrite the valid on-disk session with empty results, making
@@ -2352,7 +2346,7 @@ class GenizahGUI(QMainWindow):
         # the 'ask' prompt from appearing and erasing persisted opt-outs.
         # _restore_session() resets this to False in its finally block.
         self._restoring_session = True
-        # Phase 114 REVIEWS MEDIUM-5: flag for code-driven programmatic tab changes
+        # flag for code-driven programmatic tab changes
         # (setCurrentWidget/setCurrentIndex navigation jumps) so _on_tab_changed
         # can suppress telemetry for non-user navigation.
         self._programmatic_tab_change = False
@@ -2524,9 +2518,9 @@ class GenizahGUI(QMainWindow):
                 meta_mgr.start_background_loading()
                 searcher.start_fl_id_index_build()
                 self._completer_after_background_loading()
-            # The scholarly transcriptions' index (editions plan §3.7, D3; desktop/editions_index.py).
+            # The scholarly transcriptions' index (desktop/editions_index.py).
             # Made here, before the "Index Missing" offer below can start a main-index build,
-            # so that build suspends it and its end checks it (Codex review of PR #25). Nothing
+            # so that build suspends it and its end checks it. Nothing
             # runs at construction: the first check is timed at the end of this method. A failure
             # here leaves the scholarly transcriptions out, never the rest of the startup.
             try:
@@ -2537,7 +2531,7 @@ class GenizahGUI(QMainWindow):
                                  "searches read the automatic transcriptions")
                 self._editions_index = None
 
-            # Phase 97 R-01: wire is_searchable gate from SearchEngine -> MyLibraryTab.
+            # R-01: wire is_searchable gate from SearchEngine -> MyLibraryTab.
             # attach_my_library_tab stores a weakref so _query_local_index can check
             # is_searchable before consulting the LOCAL Tantivy side-index.
             if searcher is not None and hasattr(self, 'my_library_tab'):
@@ -2545,7 +2539,7 @@ class GenizahGUI(QMainWindow):
                     searcher.attach_my_library_tab(self.my_library_tab)
                 except Exception as _e:
                     logger.warning("on_startup_finished: attach_my_library_tab failed: %s", _e)
-                # SEED-006 HIGH-5: complete a deferred LOCAL schema rebuild off the
+                # complete a deferred LOCAL schema rebuild off the
                 # UI thread. The StartupThread's SearchEngine has already rebuilt
                 # the on-disk index by now, so this is usually a fast no-op reopen;
                 # it flips MyLibraryTab.is_searchable True when done.
@@ -2652,7 +2646,7 @@ class GenizahGUI(QMainWindow):
             # One startup tip, once the window has settled (desktop/startup_tips.py).
             QTimer.singleShot(1500, self._maybe_show_startup_tip)
 
-            # SEED-031: gently re-invite not-yet-opted-in decliners (throttled,
+            # gently re-invite not-yet-opted-in decliners (throttled,
             # non-modal). Mutually exclusive with the first-run modal by
             # construction — should_reask_consent returns False when
             # FIRST_RUN_SHOWN_KEY is absent, so a fresh install never gets both.
@@ -2670,11 +2664,11 @@ class GenizahGUI(QMainWindow):
             # then turn list sync on for a sign-in saved from the last session
             QTimer.singleShot(200, self._restore_session_then_lists_sync)
 
-            # Phase 114: startup telemetry coordinator — fires after session-restore (200ms)
+            # startup telemetry coordinator — fires after session-restore (200ms)
             # and consent-dialog (500ms) timers have resolved.  Idempotent; best-effort.
             QTimer.singleShot(700, self._run_startup_telemetry_coordinator)
 
-            # An index of an earlier format: offer a rebuild once (Responsa plan §6.1),
+            # An index of an earlier format: offer a rebuild once,
             # after the startup prompts above; the rebuild itself is the user's click.
             QTimer.singleShot(1500, self._offer_index_rebuild)
 
@@ -2688,7 +2682,7 @@ class GenizahGUI(QMainWindow):
             QMessageBox.critical(self, tr("Fatal Error"), tr("Failed to finalize initialization:\n{}").format(e))
 
     # ---------------------------------------------------------------------------
-    # Phase 114 — telemetry identity lifecycle + session foundation
+    # telemetry identity lifecycle + session foundation
     # ---------------------------------------------------------------------------
 
     def _sync_telemetry_identity(self) -> None:
@@ -2697,7 +2691,7 @@ class GenizahGUI(QMainWindow):
         Always-runs portion of the coordinator (NOT guarded by
         _telemetry_session_started).  Re-runs on every coordinator call so a
         mid-session opt-out→opt-in re-identifies the logged-in _uuid before
-        any usage event fires (REVIEWS HIGH-4 / D-13).
+        any usage event fires.
 
         Call path: _run_startup_telemetry_coordinator (unconditionally before
         the session_start one-shot guard), _show_login_dialog success block,
@@ -2710,21 +2704,21 @@ class GenizahGUI(QMainWindow):
             user = getattr(self.corrections_client, 'current_user', None)
             stored_uuid = telemetry.load_app_config().get(telemetry.IDENTIFIED_USER_KEY)
             if user is not None and getattr(user, '_uuid', None):
-                telemetry.identify(user._uuid)      # D-10: _uuid ONLY, NEVER .id
+                telemetry.identify(user._uuid)      # _uuid ONLY, NEVER .id
             elif stored_uuid:
-                telemetry.reset_identity()          # D-12: stale IDENTIFIED_USER_KEY
+                telemetry.reset_identity()          # stale IDENTIFIED_USER_KEY
         except Exception:
             pass  # identity sync is best-effort; never raise into caller
 
     def _run_startup_telemetry_coordinator(self) -> None:
         """Single boot/opt-in sequence: consent → identity-sync → session_start.
 
-        D-12: Centralised coordinator — called once from on_startup_finished
+        Centralised coordinator — called once from on_startup_finished
         (700ms defer) and re-called on every opt-in event so mid-session
-        re-opt-in re-identifies the logged-in user (REVIEWS HIGH-4).
-        D-14: Exactly one session_id per process; crash-restart = fresh session.
-        D-11: identify() BEFORE track(SESSION_START).
-        REVIEWS MEDIUM-9: sets _telemetry_session_started so _telemetry_ready()
+        re-opt-in re-identifies the logged-in user.
+        Exactly one session_id per process; crash-restart = fresh session.
+        identify() BEFORE track(SESSION_START).
+        sets _telemetry_session_started so _telemetry_ready()
         returns True only after this branch completes.
         """
         try:
@@ -2732,29 +2726,29 @@ class GenizahGUI(QMainWindow):
             if not telemetry.is_enabled():
                 return  # consent not granted
 
-            # Step 1: Always-runs identity reconcile (HIGH-4 — runs BEFORE the
+            # Step 1: Always-runs identity reconcile (runs BEFORE the
             # session_start one-shot guard so a re-opt-in re-identifies the
             # logged-in _uuid even though _telemetry_session_started is already True).
             self._sync_telemetry_identity()
 
-            # Step 2: One-shot session_start guard (D-14)
+            # Step 2: One-shot session_start guard
             if getattr(self, '_telemetry_session_started', False):
                 return  # session_start already fired — identity-sync already re-ran above
 
             self._telemetry_session_started = True
 
-            # Step 3: Mint per-process session_id (D-14)
+            # Step 3: Mint per-process session_id
             import uuid
             from datetime import datetime, timezone
             self._session_id = uuid.uuid4().hex
-            # WR-01: share the per-process session_id with telemetry so the perf
+            # share the per-process session_id with telemetry so the perf
             # summary (desktop_session_performance_summary) joins to session_start/end.
             telemetry.set_session_id(self._session_id)
 
             now_utc = datetime.now(timezone.utc)
             self._session_start_date_utc = now_utc.strftime('%Y-%m-%d')
 
-            # Step 4: Emit session_start after identity resolves (D-11)
+            # Step 4: Emit session_start after identity resolves
             import sys
             from PyQt6 import QtCore
             telemetry.track(
@@ -2768,7 +2762,7 @@ class GenizahGUI(QMainWindow):
                 pyqt_version=QtCore.PYQT_VERSION_STR,
             )
 
-            # Step 5: Wire daily active-user heartbeat (D-16, Plan 03 adds the method)
+            # Step 5: Wire daily active-user heartbeat
             if hasattr(self, '_setup_active_ping'):
                 self._setup_active_ping()
 
@@ -2778,7 +2772,7 @@ class GenizahGUI(QMainWindow):
     def _telemetry_ready(self) -> bool:
         """Producer gate: True only after the coordinator's session_start branch ran.
 
-        REVIEWS MEDIUM-9: all usage producers (tab, search, feature_opened,
+        all usage producers (tab, search, feature_opened,
         heartbeat) short-circuit `if not self._telemetry_ready(): return` so
         no usage event can fire before self._session_id is guaranteed set.
 
@@ -2788,13 +2782,13 @@ class GenizahGUI(QMainWindow):
         return bool(getattr(self, '_telemetry_session_started', False))
 
     def _emit_feature_opened(self, *, feature_name=None, dialog_name=None, action=None) -> None:
-        """Centralized desktop_feature_opened producer (D-03 / D-04 / REVIEWS MEDIUM-9).
+        """Centralized desktop_feature_opened producer.
 
         All feature/dialog/export opens call this helper so the gate, try/except,
-        and track() call are in one place.  The AST guard (D-17) inspects argument
+        and track() call are in one place. The AST guard inspects argument
         expressions here — all values must be hardcoded string constants.
 
-        FIRST guard: _telemetry_ready() (REVIEWS MEDIUM-9).  Subsequent gates are
+        FIRST guard: _telemetry_ready(). Subsequent gates are
         inside track() (consent gate) and the structural scrubber.
         """
         if not self._telemetry_ready():
@@ -2812,7 +2806,7 @@ class GenizahGUI(QMainWindow):
         except Exception:
             pass  # telemetry is best-effort; never raise into caller
 
-    # Static map from export format string → action constant (D-04: values never from UI)
+    # Static map from export format string → action constant (values never from UI)
     _EXPORT_ACTION_BY_FMT = {
         'xlsx': 'export_xlsx',
         'csv': 'export_csv',
@@ -2821,7 +2815,7 @@ class GenizahGUI(QMainWindow):
     }
 
     def _setup_active_ping(self) -> None:
-        """Wire daily active-user heartbeat (D-16 / USAGE-04).
+        """Wire daily active-user heartbeat.
 
         Fires at most once per UTC day, only when the app is active/resumed,
         and NOT on the same UTC day as session_start (avoids double-count).
@@ -2832,7 +2826,7 @@ class GenizahGUI(QMainWindow):
         self._ping_check_timer = QTimer(self)
         self._ping_check_timer.setInterval(5 * 60 * 1000)  # 5 minutes
         self._ping_check_timer.timeout.connect(self._maybe_emit_active_ping)
-        # Phase 115: reuse the same 5-min timer for periodic perf flush (D-04/KQ-4).
+        # reuse the same 5-min timer for periodic perf flush.
         # No second QTimer needed — telemetry.flush_perf_if_due() applies the 30-min gate.
         self._ping_check_timer.timeout.connect(self._maybe_flush_perf_summary)
         self._ping_check_timer.start()
@@ -2861,15 +2855,15 @@ class GenizahGUI(QMainWindow):
         app = QApplication.instance()
         if app is not None and app.applicationState() == Qt.ApplicationState.ApplicationActive:
             self._maybe_emit_active_ping()
-            self._maybe_flush_perf_summary()  # Phase 115: also check perf flush on resume (D-04)
+            self._maybe_flush_perf_summary()  # also check perf flush on resume
 
     def _maybe_emit_active_ping(self) -> None:
-        """Emit desktop_active_ping at most once per UTC day, active-only (USAGE-04 / D-16).
+        """Emit desktop_active_ping at most once per UTC day, active-only.
 
-        Guards (in order — MEDIUM-9 first):
-        1. _telemetry_ready() — coordinator must have run (REVIEWS MEDIUM-9)
+        Guards (in order):
+        1. _telemetry_ready() — coordinator must have run
         2. is_enabled() — consent gate
-        3. today != _session_start_date_utc — NOT on launch day (D-16 no double-count)
+        3. today != _session_start_date_utc — NOT on launch day (no double-count)
         4. _last_ping_date_utc != today — at most once per UTC day
         5. ApplicationActive — only when app is in active/resumed state
         """
@@ -2882,7 +2876,7 @@ class GenizahGUI(QMainWindow):
             if not telemetry.is_enabled():
                 return
             today = datetime.now(timezone.utc).strftime('%Y-%m-%d')
-            # D-16: not on the same UTC day as session_start (no launch-day double-count)
+            # not on the same UTC day as session_start (no launch-day double-count)
             if today == getattr(self, '_session_start_date_utc', today):
                 return
             # At most once per UTC day
@@ -2901,13 +2895,13 @@ class GenizahGUI(QMainWindow):
             pass  # heartbeat is best-effort; never raise
 
     def _maybe_flush_perf_summary(self) -> None:
-        """Periodically flush the per-session perf accumulator (Phase 115 D-04/D-05/KQ-4).
+        """Periodically flush the per-session perf accumulator.
 
         Called on the 5-min _ping_check_timer.timeout AND on focus/resume via
         _on_app_state_changed. The 30-min active-use interval gate lives in
-        telemetry.flush_perf_if_due() (D-05 env-tunable, validated reader from plan 02).
+        telemetry.flush_perf_if_due() (env-tunable, validated reader).
 
-        Guards mirror _maybe_emit_active_ping() (D-04):
+        Guards mirror _maybe_emit_active_ping():
         1. _telemetry_ready() — coordinator must have run
         2. is_enabled() — consent gate
         3. not _app_shutting_down — close flush handles the exit path
@@ -2933,7 +2927,7 @@ class GenizahGUI(QMainWindow):
     def _completer_after_background_loading(self):
         """The startup queue's fallback (``on_startup_finished``): the shelfmark completer,
         all at once, once ``start_background_loading`` has read libraries.csv and the Oxford
-        parts to the end (Codex on #111). Asked every 500 ms; stops when the loaders end,
+        parts to the end. Asked every 500 ms; stops when the loaders end,
         with or without a catalogue (``setup_shelfmark_completer`` then makes none)."""
         def check():
             meta = getattr(self, 'meta_mgr', None)
@@ -3036,12 +3030,12 @@ class GenizahGUI(QMainWindow):
             shortcut.activated.connect(lambda s=step: self._step_text_size(s))
             self._section_shortcuts.append(shortcut)
         # Ctrl+G Go to, F1 Help for the section in front, Ctrl+, Settings,
-        # Ctrl+F the section's own search or find field (owner, 2026-10-24).
-        # Ctrl+8 the Fragment Puzzle, Ctrl+9 the Joins Lab (owner, 2026-10-25).
-        # Ctrl+O Go to as well (owner, 2026-10-30: both keys can mean Go to),
+        # Ctrl+F the section's own search or find field.
+        # Ctrl+8 the Fragment Puzzle, Ctrl+9 the Joins Lab.
+        # Ctrl+O Go to as well (both keys can mean Go to),
         # Ctrl+E the search box as well (File Explorer's and Outlook's key for
         # it), Ctrl+R the section's results list, Ctrl+/ the list of keys
-        # (owner, 2026-10-30).
+        #.
         for keys, slot in (("Ctrl+G", self.open_go_to),
                            ("Ctrl+O", self.open_go_to),
                            ("F1", self.open_help_for_current_section),
@@ -3057,7 +3051,7 @@ class GenizahGUI(QMainWindow):
             shortcut.activated.connect(slot)
             self._section_shortcuts.append(shortcut)
         # On Windows a Ctrl+letter shortcut can miss in a keyboard layout whose
-        # letter keys type another script (owner: Ctrl+G did nothing while
+        # letter keys type another script (Ctrl+G did nothing while
         # the menu entry worked). These also answer to the physical key.
         if sys.platform == 'win32':
             self._layout_shortcuts = LayoutProofShortcuts(self, {
@@ -3076,13 +3070,13 @@ class GenizahGUI(QMainWindow):
         self._update_new_feature_marks()
 
         # Two menu layouts, chosen in Settings and kept in config.pkl as
-        # nav_layout (owner, 2026-10-24: the tabs stay, and the side menu is an
+        # nav_layout (the tabs stay, and the side menu is an
         # option): the tab bar with the buttons in its
         # corner -- the default -- or the side menu (desktop/widgets/side_nav.py).
         # Both are built; _apply_nav_layout shows one of them.
 
         # The menu, at the window's edge before the first tab -- far right in
-        # Hebrew, far left in English (owner, 2026-10-24: the menu button sits at
+        # Hebrew, far left in English (the menu button sits at
         # the window's far edge). Every section, the current one in bold
         # and no tick boxes, then Go to, Puzzle, Joins Lab, Help, Settings and the
         # switch to the side menu: it still has every section when the tab bar
@@ -3106,7 +3100,7 @@ class GenizahGUI(QMainWindow):
         # Corner widget, at the other end — order: Login | v6.x | Language |
         # Website | Puzzle | Joins | Settings(⚙). An overflow row: on a narrow
         # window the extras move into "More" instead of taking half the tab row
-        # (owner screenshots at 300%, 2026-09-24). The language switch and
+        # (at 300% zoom). The language switch and
         # Settings always stay; the version leaves first (Settings and About
         # both show it and offer the update check).
         corner_widget = self.corner_row = OverflowRow(tr("More"), spacing=4)
@@ -3152,7 +3146,7 @@ class GenizahGUI(QMainWindow):
         """)
         corner_widget.add(self.corner_website_btn, 4)
 
-        # Keyboard shortcuts, beside A- (owner, 2026-10-30): the side menu has
+        # Keyboard shortcuts, beside A-: the side menu has
         # its own entry.
         self.corner_shortcuts_btn = QPushButton("⌨️")
         self.corner_shortcuts_btn.setFlat(True)
@@ -3163,7 +3157,7 @@ class GenizahGUI(QMainWindow):
         self.corner_shortcuts_btn.clicked.connect(self.open_shortcuts)
         corner_widget.add(self.corner_shortcuts_btn, 3)
 
-        # Text size, the buttons beside the keys (owner, 2026-10-25): the
+        # Text size, the buttons beside the keys: the
         # transcription on the Browse tab, the result lists elsewhere.
         for name, label, tip, keys, step in (
                 ('corner_text_smaller_btn', "\u200eA\u2212\u200e", tr("Smaller text"), "Ctrl+-", -1),
@@ -3263,7 +3257,7 @@ class GenizahGUI(QMainWindow):
         self.nav_shortcuts_btn = self.side_nav.add_button(
             "⌨️", tr("Keyboard shortcuts"), footer=True, shortcut="Ctrl+/")
         self.nav_shortcuts_btn.clicked.connect(self.open_shortcuts)
-        # Every version's news (2026-11-05); the ☰ menu lists it too (built from these).
+        # Every version's news; the ☰ menu lists it too (built from these).
         self.nav_history_btn = self.side_nav.add_button(
             "\U0001F195", tr("What's New in every version"), footer=True)
         self.nav_history_btn.clicked.connect(self.show_version_history)
@@ -3276,7 +3270,7 @@ class GenizahGUI(QMainWindow):
         self.nav_text_smaller_btn = self.side_nav.add_button(
             "A\u2212", tr("Smaller text"), footer=True, shortcut="Ctrl+-")
         self.nav_text_smaller_btn.clicked.connect(lambda: self._step_text_size(-1))
-        # The way back to tabs, in view (owner, 2026-10-25): the tab layout's
+        # The way back to tabs, in view: the tab layout's
         # ☰ menu has "Move the menu to the side", and this is its opposite.
         self.nav_to_tabs_btn = self.side_nav.add_button(
             "\u2B06\uFE0F", tr("Move the menu to tabs"), footer=True)
@@ -3335,7 +3329,7 @@ class GenizahGUI(QMainWindow):
         self.whats_new_bar.learn_more.connect(self.show_whats_new_dialog)
         main_layout.addWidget(self.whats_new_bar)
 
-        # Telemetry re-ask Bar (SEED-031, Hidden by default) — a throttled,
+        # Telemetry re-ask Bar (hidden by default) — a throttled,
         # non-modal re-invite for not-yet-opted-in decliners. Gated by
         # desktop.telemetry.should_reask_consent in _maybe_show_telemetry_reask.
         self.telemetry_consent_bar = TelemetryConsentBar()
@@ -3345,7 +3339,7 @@ class GenizahGUI(QMainWindow):
         self.telemetry_consent_bar.dismissed.connect(self.on_telemetry_reask_dismissed)
         main_layout.addWidget(self.telemetry_consent_bar)
 
-        # One startup tip (desktop/startup_tips.py, owner 2026-10-25): hidden
+        # One startup tip (desktop/startup_tips.py): hidden
         # until _maybe_show_startup_tip picks one.
         self.tip_strip = TipStrip()
         self.tip_strip.show_me.connect(self._tip_show_me)
@@ -3403,7 +3397,7 @@ class GenizahGUI(QMainWindow):
         logged_in = self.corrections_client.is_logged_in()
         if logged_in:
             # The account's name; a click opens the account menu (Sync lists now,
-            # Logout) instead of logging out at once (owner, 2026-10-24).
+            # Logout) instead of logging out at once.
             name = account_display_name(self.corrections_client.current_user)
             self.corner_login_btn.setText(f"{name or tr('Account')} \u25be")
         else:
@@ -3421,7 +3415,7 @@ class GenizahGUI(QMainWindow):
     def _set_active_tab(self, target) -> None:
         """Set the active tab programmatically without emitting telemetry.
 
-        Phase 114 REVIEWS MEDIUM-5: code-driven navigation jumps (send_result_to_composition,
+        code-driven navigation jumps (send_result_to_composition,
         _search_by_pgp_tag, catalog nav, etc.) must NOT emit desktop_tab_activated.
         Use this helper instead of bare self.tabs.setCurrentWidget/setCurrentIndex for
         all programmatic (non-user-click) tab switches.
@@ -3438,7 +3432,7 @@ class GenizahGUI(QMainWindow):
     def _on_tab_changed(self, index):
         """Handle tab change events."""
         logger.debug("_on_tab_changed called with index=%s", index)
-        # Phase 114 D-01/D-02/MEDIUM-5/MEDIUM-9: emit desktop_tab_activated only for
+        # emit desktop_tab_activated only for
         # genuine user-initiated tab switches (not restore, not programmatic code jumps).
         if (self._telemetry_ready()
                 and not getattr(self, '_restoring_session', True)
@@ -3456,7 +3450,7 @@ class GenizahGUI(QMainWindow):
                 }
                 tab_name = _TAB_NAME_MAP.get(index)
                 if tab_name is not None:
-                    # D-04: hardcoded constant — NEVER tabText() (translated EN/HE)
+                    # hardcoded constant — NEVER tabText() (translated EN/HE)
                     telemetry.track(
                         telemetry.DesktopEvent.TAB_ACTIVATED,
                         tab_name=tab_name,
@@ -3534,7 +3528,7 @@ class GenizahGUI(QMainWindow):
             self._refresh_community_panels()
             # Enable cloud sync for lists after successful login
             self._enable_lists_cloud_sync()
-            # D-13: mid-session explicit login → identify(_uuid) via shared path
+            # mid-session explicit login → identify(_uuid) via shared path
             try:
                 self._sync_telemetry_identity()
             except Exception:
@@ -3545,7 +3539,7 @@ class GenizahGUI(QMainWindow):
         if dialog.exec():
             self._update_corner_login_state()
             self._refresh_community_panels()
-            # D-13: registration also logs the user in → identify via shared path
+            # registration also logs the user in → identify via shared path
             try:
                 self._sync_telemetry_identity()
             except Exception:
@@ -3632,7 +3626,7 @@ class GenizahGUI(QMainWindow):
             self._lists_sync_user_id = None
 
         def reset_telemetry():
-            # D-13: reset identity on logout (mirrors web posthog.reset())
+            # reset identity on logout (mirrors web posthog.reset())
             from desktop import telemetry
             telemetry.reset_identity()
 
@@ -4464,7 +4458,7 @@ class GenizahGUI(QMainWindow):
             pass
         # Restore to original text before editing
         original = getattr(self, 'browse_original_edit_text', self.browse_original_text)
-        # Phase 999.4: route through gutter helper so line numbers re-render
+        # route through gutter helper so line numbers re-render
         apply_line_numbered_text(self.browse_text, original, source_text=original, is_html=False)
         sync_marks_legend_button(getattr(self, 'btn_b_marks_legend', None),
                                  getattr(self, 'browse_version_combo', None))
@@ -4499,7 +4493,7 @@ class GenizahGUI(QMainWindow):
         if not self.browse_edit_mode:
             return
 
-        # Phase 85 SYNTH-06 / D-10 — defense-in-depth UI gate.
+        # defense-in-depth UI gate.
         # corrections_client.create_correction also rejects synthetic at the
         # write entry, but a clear user-facing message belongs at the UI layer.
         if is_synthetic_sys_id(self.current_browse_sid):
@@ -4671,7 +4665,7 @@ class GenizahGUI(QMainWindow):
 
         # Check cache first. FGP renders like PGP (RTL editions; translations RTL
         # unless English) but namespaced (fgp_/pgp_) so the shared integer
-        # source_id never collides across the two sidecars (FGP-03/06).
+        # source_id never collides across the two sidecars.
         if source in ('pgp_edition', 'pgp_translation', 'fgp_edition', 'fgp_translation'):
             prefix = 'fgp' if source.startswith('fgp') else 'pgp'
             cache_key = f"{prefix}_{source_id}" if source_id else source
@@ -4756,7 +4750,7 @@ class GenizahGUI(QMainWindow):
         Nothing inserts a marker outside a search, so outside one every ``*``
         is source text -- an editorial ``*note*``, say, which 9 of 7,112 PGP
         transcriptions carry. Converting those would delete the stars and
-        show the word as a red hit nobody searched for (Codex P2, PR #334).
+        show the word as a red hit nobody searched for.
 
         Deliberately a CONTEXT test, not an attempt to tell inserted markers
         from source characters. Marked text reaches a render three ways --
@@ -4810,7 +4804,7 @@ class GenizahGUI(QMainWindow):
         ``mark_pattern_hits`` does when it marks: every ``*`` in the marked
         copy is a marker, and each ``*`` the page owned is now a space. A
         page with a literal asterisk therefore keeps its highlight instead
-        of degrading to plain (Codex P2, PR #334).
+        of degrading to plain.
         """
         marked = getattr(self, 'browse_original_marked_text', None)
         plain = getattr(self, 'browse_original_page_text', '') or ''
@@ -4834,7 +4828,7 @@ class GenizahGUI(QMainWindow):
         # _browse_markers_are_ours. Outside a search they are the page's own.
         if self._browse_markers_are_ours(text):
             browse_html_text = markers_to_bold_html(browse_html_text)
-        # Phase 999.4: route through gutter helper (source_text = raw `text`)
+        # route through gutter helper (source_text = raw `text`)
         apply_line_numbered_text(
             self.browse_text,
             f"<div dir='rtl'>{browse_html_text}</div>",
@@ -4899,7 +4893,7 @@ class GenizahGUI(QMainWindow):
     def _populate_pgp_combo(self, combo, sources, pgp_doc, htr_text=None, sys_id=None):
         """Build combo items with PGP editions and translations grouped.
 
-        ``htr_text`` / ``sys_id`` supply the CALLER's context for the SEED-030 FGP
+        ``htr_text`` / ``sys_id`` supply the CALLER's context for the FGP
         coverage check (the Browse tab and the ResultDialog each pass their own —
         never read ``self.browse_*`` here, or the dialog would use the browse
         tab's manuscript). Omitted → coverage hint is skipped.
@@ -4919,7 +4913,7 @@ class GenizahGUI(QMainWindow):
         from shared.fgp_service import source_provider, source_relation_kind
 
         # Split by provider so FGP gets its OWN group and never folds into PGP,
-        # even though both use 'Digital Edition' / 'Digital Translation' (FGP-06/07).
+        # even though both use 'Digital Edition' / 'Digital Translation'.
         pgp_sources = [s for s in sources if source_provider(s) != 'fgp']
         fgp_sources = [s for s in sources
                        if source_provider(s) == 'fgp' and s.get('content')]
@@ -4983,14 +4977,14 @@ class GenizahGUI(QMainWindow):
                         "source_id": trans.get('id')
                     })
 
-        # === FGP Group (distinct from PGP; FGP-07) ===
+        # === FGP Group (distinct from PGP) ===
         if fgp_sources:
             from shared.fgp_service import pick_fgp_credit, choose_default_source, number_repeated_labels
             from shared.fgp_marks_legend import uses_genuzot_marks
             # Live read (CURRENT_LANG flips at runtime on language switch — the
             # module-level import binds a stale snapshot; see the lines-button site).
             from genizah_core import CURRENT_LANG as _fgp_lang
-            # SEED-030: if the FGP edition is demoted below V0.8 for low folio
+            # If the FGP edition is demoted below V0.8 for low folio
             # coverage, tag it in the combo so the reader knows why V0.8 is the
             # default (parity with the web menu hint). Scored on FGP-only
             # sources (never the full merged ``sources``) so a PGP edition
@@ -5023,9 +5017,9 @@ class GenizahGUI(QMainWindow):
                     return f"FGP {lang_part}{tr('Translation')}"
                 return tr('FGP Transcription')
 
-            # D2: ~10 identical-looking "FGP Transcription" entries on one
+            # ~10 identical-looking "FGP Transcription" entries on one
             # manuscript (MS heb. g.2) are told apart by a number, never by text
-            # of the transcription (owner, 2026-10-27; the web menu does the same).
+            # of the transcription (the web menu does the same).
             # The credit stays in the tooltip below (not repeated here).
             _fgp_labels = number_repeated_labels([_fgp_kind_label(s) for s in fgp_sources])
             for fsrc, base_label in zip(fgp_sources, _fgp_labels):
@@ -5067,7 +5061,7 @@ class GenizahGUI(QMainWindow):
 
     def _browse_full_htr_text(self, sys_id):
         """Whole-manuscript HTR (V0.8) text — all folios concatenated — for the
-        FGP coverage check (SEED-030). Cached single-entry per browsed document;
+        FGP coverage check. Cached single-entry per browsed document;
         invoked LAZILY (only when a whole-document FGP edition is present), so the
         get_full_manuscript fetch runs at most once per document that needs it."""
         if not sys_id or not getattr(self, 'searcher', None):
@@ -5090,8 +5084,8 @@ class GenizahGUI(QMainWindow):
         which source — a PGP edition, an FGP edition, or V0.8 — defaults for
         this folio is made entirely by ``shared.fgp_service.choose_default_source``
         (PGP-first unconditionally; then FGP-vs-V0.8 coverage/text-match,
-        SEED-030 + sub-issue D; with an optional ``must_contain`` search-scoped
-        override, SEED-033 Option A). This method only locates the matching
+        with an optional ``must_contain`` search-scoped
+        override). This method only locates the matching
         combo item and selects it — parity with the web ``version_selector``.
 
         ``sources`` / ``htr_text`` / ``sys_id`` are the CALLER's context (Browse
@@ -5441,12 +5435,12 @@ class GenizahGUI(QMainWindow):
     _VS_SERVER_HTTP_TIMEOUT = 15
 
     def _browse_view_visual_similarity(self):
-        """REROUTED (Phase 109, D-10): open the Join Workbench with the Visual source auto-loaded."""
-        # DEPRECATED — marked removable (Phase 109 G-07, D-11 one-cycle soft-retire). The Browse-tab
+        """REROUTED: open the Join Workbench with the Visual source auto-loaded."""
+        # DEPRECATED — marked removable (one-cycle soft-retire). The Browse-tab
         # Visual-Similarity button that called this was removed in G-07; "Find Joins" is now the
         # single Browse entry into the Join Workbench. This handler is RETAINED one cycle as a safety
         # net (it still maps source="visual" -> toggle ON via open_joins_workbench). No live caller
-        # remains. Do not add new callers. Removable once the parity UAT (109-HUMAN-UAT.md) signs off.
+        # remains. Do not add new callers. Removable in the next cleanup.
         sid = getattr(self, "current_browse_sid", None)
         if not sid:
             return
@@ -5463,13 +5457,13 @@ class GenizahGUI(QMainWindow):
             "full_text": text,
             "uid": f"{sid}_P{int(p):03d}",
         }
-        self.open_joins_workbench(res, source="visual")   # D-01 auto-load
+        self.open_joins_workbench(res, source="visual")   # auto-load
 
     def _enrich_vs_suggestions(self, data):
-        # MARKED REMOVABLE (Phase 109 G-08, D-11 one-cycle soft-retire): orphaned VS-dialog-fetch
-        # helper — no live caller since the Plan-03 reroute bypassed it. The only thing it still
+        # MARKED REMOVABLE (one-cycle soft-retire): orphaned VS-dialog-fetch
+        # helper — no live caller since the reroute bypassed it. The only thing it still
         # references is the now-dead VS dialog method below (also retained). Retained one cycle;
-        # removable once the parity UAT signs off. Do not wire new callers.
+        # removable in the next cleanup. Do not wire new callers.
         """Enrich raw VS suggestions with shelfmark, library_code, domain from csv_bank/fjms."""
         csv_bank = self.meta_mgr.csv_bank if self.meta_mgr else {}
         try:
@@ -5491,18 +5485,17 @@ class GenizahGUI(QMainWindow):
                 s['domain'] = '--'  # Domain enrichment failed; use placeholder
 
     def _on_vs_fetch_complete(self, sys_id, shelfmark, data):
-        # MARKED REMOVABLE (Phase 109 G-08, D-11 one-cycle soft-retire): orphaned VS-dialog-fetch
-        # helper — no live caller since the Plan-03 reroute bypassed it. The only thing it still
+        # MARKED REMOVABLE (one-cycle soft-retire): orphaned VS-dialog-fetch
+        # helper — no live caller since the reroute bypassed it. The only thing it still
         # references is the now-dead VS dialog method below (also retained). Retained one cycle;
-        # removable once the parity UAT signs off. Do not wire new callers.
+        # removable in the next cleanup. Do not wire new callers.
         if not hasattr(self, '_vs_cache'):
             self._vs_cache = DesktopVSCache()
         self._vs_cache.store(sys_id, data)
         self._show_vs_dialog(sys_id, shelfmark, data)
 
     def _show_vs_dialog(self, sys_id, shelfmark, data, parent_dialog=None, on_pick=None):
-        # DEPRECATED — REMOVABLE (Phase 109, D-11 / D-14b): the parity UAT
-        # (109-HUMAN-UAT.md, round 4) signed off on 2026-06-08. This method has NO live caller —
+        # DEPRECATED — REMOVABLE. This method has NO live caller —
         # both the normal-mode entry points (Browse + ResultDialog VS buttons, removed in G-07)
         # AND the pick-mode caller (JoinsDialog partner-picker, rerouted to a plain Join-Lab open
         # in G-08) are gone; its only reference is the orphaned _on_vs_fetch_complete helper above,
@@ -6485,7 +6478,7 @@ class GenizahGUI(QMainWindow):
         action_discovery = menu.addAction(tr("Share Discovery..."))
         action_discovery.triggered.connect(lambda: self._context_share_discovery(sys_id, shelfmark))
 
-        # Exclude from word search results (Phase 45-03)
+        # Exclude from word search results
         menu.addSeparator()
         action_exclude = menu.addAction(tr("Exclude this manuscript"))
         # Record the System ID cell's text: it is the id every row of this
@@ -6694,8 +6687,7 @@ class GenizahGUI(QMainWindow):
         self.MODE_RESPONSA = 2
         self.MODE_PGP_TAGS = 7
         # The catalogue text search (desktop/catalog_search.py): index 8, where the installer put
-        # its file, so no other index moves; shown right under Title, as on the website (owner,
-        # 2026-11-18).
+        # its file, so no other index moves; shown right under Title, as on the website.
         self._catalog_offered = catalog_offered()
         if self._catalog_offered:
             self.mode_combo.addItem(tr("Catalog") + " (%)")
@@ -6706,7 +6698,7 @@ class GenizahGUI(QMainWindow):
         self.query_input.setToolTip(signs_tooltip(tr, self._catalog_offered))
         row1.addWidget(self.mode_combo)
 
-        # Phase 55: Refine mode badge (D-02) + cancel (D-02a)
+        # Refine mode badge + cancel
         self.refine_badge = QLabel()
         self.refine_badge.setStyleSheet(
             "QLabel { border: 1px solid palette(mid); border-radius: 4px; "
@@ -6767,16 +6759,16 @@ class GenizahGUI(QMainWindow):
         _btn_box.addWidget(self.btn_search_pause)
         row1.addWidget(self.search_btn_box)
 
-        # Phase 95 smoke-fix (item 2): pre-search corpus selector.
+        # smoke-fix (item 2): pre-search corpus selector.
         # Determines which index(es) are queried: Genizah-only / Local-only / ALL.
         self.corpus_scope_combo = QComboBox()
         if CURRENT_LANG == 'he':
-            # Phase 95-08 UX reorder: Genizah first (default), then Local, then ALL
+            # UX reorder: Genizah first (default), then Local, then ALL
             self.corpus_scope_combo.addItem("גניזה", "genizah")
             self.corpus_scope_combo.addItem("מקומי", "local")
             self.corpus_scope_combo.addItem("הכול", "all")
         else:
-            # Phase 95-08 UX reorder: Genizah first (default), then Local, then ALL
+            # UX reorder: Genizah first (default), then Local, then ALL
             self.corpus_scope_combo.addItem("Genizah", "genizah")
             self.corpus_scope_combo.addItem("Local", "local")
             self.corpus_scope_combo.addItem("ALL", "all")
@@ -6790,7 +6782,7 @@ class GenizahGUI(QMainWindow):
         self.corpus_scope_combo.currentIndexChanged.connect(self._on_corpus_scope_changed)
         row1.addWidget(self.corpus_scope_combo)
 
-        # Which transcriptions a search reads (editions plan D1, translations plan), shown only
+        # Which transcriptions a search reads, shown only
         # where they are read; its rows and tooltip follow the scholarly transcriptions' index
         # (desktop/search_sources.py::refresh_sources_combo: three rows until it opens).
         self.sources_label = QLabel(tr("Transcriptions") + ":")
@@ -6811,12 +6803,12 @@ class GenizahGUI(QMainWindow):
         # Wraps onto a second line when the window is narrow instead of clipping
         # its labels ("ab Mode", "Anywh") or forcing the window wider -- the
         # v8.6.0 fix squeezed it into 1440 px; at 300% zoom there are ~670
-        # (owner screenshots, 2026-09-24). Each block keeps its natural width.
+        # px. Each block keeps its natural width.
         self.search_row2 = FlowWidget(margin=0)
         row2 = self.search_row2.flow
 
-        # The query box says what to type in the mode chosen and shows an example of it (owner,
-        # 2026-11-18): after the combo has all its rows and the box its shortcuts tooltip.
+        # The query box says what to type in the mode chosen and shows an example of it:
+        # after the combo has all its rows and the box its shortcuts tooltip.
         show_mode_examples(self.mode_combo, self.query_input, tr)
 
         # Tooltips
@@ -6949,9 +6941,9 @@ class GenizahGUI(QMainWindow):
 
         self.gap_input = QLineEdit(); self.gap_input.setPlaceholderText(tr("Gap")); self.gap_input.setFixedWidth(50)
         self.gap_input.setToolTip(tr("Maximum word distance (0 = Exact phrase)"))
-        # Enter here searches, as in the query box (owner, v10.0.0: it did nothing).
+        # Enter here searches, as in the query box.
         self.gap_input.returnPressed.connect(self.toggle_search)
-        # Gap lives on row 1 (2026-08-20). Measured: row 2 needed 1423 px minimum on
+        # Gap lives on row 1. Measured: row 2 needed 1423 px minimum on
         # a 1440 px logical screen, so its fixed-width children were compressed below
         # their minimum and overlapped. Row 1's minimum is 795 px with Gap added and
         # its query field expands, so row 1 has the 50 px to spare and row 2 does not.
@@ -7041,7 +7033,7 @@ class GenizahGUI(QMainWindow):
         self.lbl_domain_filter.setStyleSheet("color: #9b59b6; font-size: 11px;")
         self.lbl_domain_filter.setVisible(False)
 
-        # Post-search measurement filter button (Phase 54)
+        # Post-search measurement filter button
         self.btn_measurement_filter = QPushButton(tr("Measurements"))
         self.btn_measurement_filter.setToolTip(tr("Filter results by physical measurements (post-search)"))
         self.btn_measurement_filter.setStyleSheet("padding: 2px 8px;")
@@ -7052,21 +7044,21 @@ class GenizahGUI(QMainWindow):
         self._domain_exclusions = set()
         self._result_domain_counts = {}  # domain_name -> count in current results
         self._result_domain_map = {}  # sys_id -> list of domain names
-        # Post-search criteria (Phase 54, D20): separate from pre_search_filters.
+        # Post-search criteria: separate from pre_search_filters.
         # _post_criteria_ids: the result sys_ids they keep (None = not computed).
-        self._measurement_fetch_complete = False  # Phase 54: race guard
+        self._measurement_fetch_complete = False  # race guard
         self._post_criteria = {}
         self._post_criteria_ids = None
         self._post_criteria_error = None
         self._has_result_domains = False
 
-        # Pre-search Filters button (Phase 45-03)
+        # Pre-search Filters button
         self.btn_pre_search_filters = QPushButton(tr("Focus Search"))
         self.btn_pre_search_filters.setToolTip(tr("Narrow search scope by domain, author, date, material"))
         self.btn_pre_search_filters.setStyleSheet("padding: 2px 8px;")
         self.btn_pre_search_filters.clicked.connect(lambda _c=False: self._open_pre_search_filter_dialog(SEARCH))
 
-        # Phase 56: Exclude Manuscripts button for main search
+        # Exclude Manuscripts button for main search
         self.btn_main_exclude = QPushButton(tr("Exclude Manuscripts"))
         self.btn_main_exclude.setToolTip(tr("Exclude specific manuscripts by shelfmark or system ID"))
         self.btn_main_exclude.setStyleSheet("padding: 2px 8px;")
@@ -7104,7 +7096,7 @@ class GenizahGUI(QMainWindow):
         row2.addWidget(self.btn_measurement_filter)
         row2.addWidget(self.btn_search_translations)
 
-        # Phase 55: "Search within N" button (D-01) in toolbar
+        # "Search within N" button in toolbar
         self.search_within_btn = QPushButton()
         self.search_within_btn.setStyleSheet(
             "QPushButton { border: 1px solid palette(mid); border-radius: 4px; "
@@ -7115,21 +7107,21 @@ class GenizahGUI(QMainWindow):
         self.search_within_btn.clicked.connect(self._enter_refine_mode)
         row2.addWidget(self.search_within_btn)
 
-        # Phase 95 REQ-6 D-10 — three-state LOCAL filter button (search surface).
+        # three-state LOCAL filter button (search surface).
         self.local_filter_btn_search = QPushButton(self)
         self.local_filter_btn_search.setStyleSheet("QPushButton { padding: 2px 6px; }")
         self.local_filter_btn_search.clicked.connect(self._toggle_local_filter_search)
         self.local_filter_btn_search.setVisible(False)  # hidden until LOCAL hits exist
         row2.addWidget(self.local_filter_btn_search)
 
-        # Inline chip for D-10 P1 no-op message
+        # Inline chip for the no-op message
         self.local_filter_inactive_lbl_search = QLabel("")
         self.local_filter_inactive_lbl_search.setStyleSheet("color: #e67e22; font-size: 11px;")
         self.local_filter_inactive_lbl_search.setVisible(False)
         row2.addWidget(self.local_filter_inactive_lbl_search)
         self._update_local_filter_btn_search()
 
-        # The "Matched in" result filter (owner, 2026-11-29), hidden until the results offer it.
+        # The "Matched in" result filter, hidden until the results offer it.
         result_filters.add_matched_in_filter(self, row2)
 
         row2.addWidget(btn_help)
@@ -7173,7 +7165,7 @@ class GenizahGUI(QMainWindow):
         # Initially hidden (shown when Responsa mode selected)
         self.responsa_sub_row.setVisible(False)
 
-        # --- Catalogue switches (visible only in Catalog mode; catalogue plan §4.7, D2) ---
+        # --- Catalogue switches (visible only in Catalog mode) ---
         self.catalog_sub_row = QWidget()
         catalog_sub_layout = QHBoxLayout(self.catalog_sub_row)
         catalog_sub_layout.setContentsMargins(0, 2, 0, 2)
@@ -7202,7 +7194,7 @@ class GenizahGUI(QMainWindow):
         # Tab skipped them (desktop/widgets/tab_order.py).
         chain_layouts(row1, row2, responsa_sub_layout, catalog_sub_layout)
 
-        # Pre-search filter chip bar (Phase 45-03)
+        # Pre-search filter chip bar
         self.filter_chip_bar = QWidget()
         self.filter_chip_bar_layout = QHBoxLayout(self.filter_chip_bar)
         self.filter_chip_bar_layout.setContentsMargins(0, 2, 0, 2)
@@ -7239,14 +7231,14 @@ class GenizahGUI(QMainWindow):
         self._PGP_URL_ROLE = Qt.ItemDataRole.UserRole
         self.COL_DOMAIN = 10
         self.COL_PRINTED = 11
-        self.COL_TRANSCRIPTION = 12  # SEED-022: APPENDED (no index shift) — manual transcription/translation
+        self.COL_TRANSCRIPTION = 12  # APPENDED (no index shift) — manual transcription/translation
 
         self.results_table = QTableWidget(); self.results_table.setColumnCount(13)
         self.results_table.setHorizontalHeaderLabels(["", "", tr("System ID"), tr("Library"), tr("Shelfmark"), tr("Img"), tr("Title"), tr("Snippet"), tr("Src"), tr("PGP"), tr("Domain"), tr("Printed"), tr("Edition")])
         # Tooltip for PGP column header
         self.results_table.horizontalHeaderItem(self.COL_PGP).setToolTip(tr("Scholarly transcriptions/data available from the Princeton Geniza Project"))
         self.results_table.horizontalHeaderItem(self.COL_PRINTED).setToolTip(tr("Printed material (not handwritten manuscript)"))
-        # SEED-022: source-agnostic "has readable manual transcription/translation" column
+        # source-agnostic "has readable manual transcription/translation" column
         self.results_table.horizontalHeaderItem(self.COL_TRANSCRIPTION).setToolTip(tr("scholarly transcription/translation available"))
 
         # Custom Header
@@ -7272,13 +7264,13 @@ class GenizahGUI(QMainWindow):
         self.results_table.setColumnWidth(self.COL_PGP, 40)  # PGP badge column
         self.results_table.setColumnWidth(self.COL_DOMAIN, 130)  # Domain column
         self.results_table.setColumnWidth(self.COL_PRINTED, 50)  # Printed badge column
-        self.results_table.setColumnWidth(self.COL_TRANSCRIPTION, 70)  # SEED-022 scholarly-transcription badge
+        self.results_table.setColumnWidth(self.COL_TRANSCRIPTION, 70)  # scholarly-transcription badge
         self.results_table.horizontalHeader().setSectionResizeMode(self.COL_SNIPPET, QHeaderView.ResizeMode.Interactive)
         self.results_table.setColumnWidth(self.COL_SNIPPET, 600)
         self.results_table.horizontalHeader().setSectionResizeMode(self.COL_PGP, QHeaderView.ResizeMode.Fixed)
         self.results_table.horizontalHeader().setSectionResizeMode(self.COL_PRINTED, QHeaderView.ResizeMode.Fixed)
         self.results_table.horizontalHeader().setSectionResizeMode(self.COL_TRANSCRIPTION, QHeaderView.ResizeMode.Fixed)
-        # SEED-022 (UAT): place PGP visually adjacent to the Edition column — move it
+        #place PGP visually adjacent to the Edition column — move it
         # to sit right after Printed. This is a VISUAL move only; logical indices
         # (COL_*) are unchanged, and CheckBoxHeader is fully logical-index based
         # (paintSection/logicalIndexAt/sectionViewportPosition), so filters, sorting,
@@ -7292,7 +7284,7 @@ class GenizahGUI(QMainWindow):
 
         # Right-click the header to choose columns (desktop/column_chooser.py).
         # Src is left out: the app shows it only when results mix sources.
-        # Every column shows until the user hides one (owner, 2026-09-24).
+        # Every column shows until the user hides one.
         self.results_columns = ColumnChooser(
             self.results_table, self.results_table.horizontalHeader(),
             [self.COL_SYS_ID, self.COL_LIBRARY, self.COL_SHELF, self.COL_IMG, self.COL_TITLE,
@@ -7301,7 +7293,7 @@ class GenizahGUI(QMainWindow):
             lambda c: (self.results_table.horizontalHeaderItem(c).text()
                        if self.results_table.horizontalHeaderItem(c) else str(c)))
         # And every shown column inside the table's width: the snippet takes
-        # what the others leave (owner, 2026-09-24: no sideways scrolling to
+        # what the others leave (no sideways scrolling to
         # reach the last columns).
         self.results_columns.fitter = ColumnFitter(
             self.results_table, self.results_table.horizontalHeader(), [self.COL_SNIPPET])
@@ -7333,7 +7325,7 @@ class GenizahGUI(QMainWindow):
         table_layout = QVBoxLayout(self.table_container)
         table_layout.setContentsMargins(0, 0, 0, 0)
 
-        # Phase 55: Refinement breadcrumb strip (D-03, D-04) -- dedicated strip above results table
+        # Refinement breadcrumb strip -- dedicated strip above results table
         self.refinement_strip = QFrame()
         self.refinement_strip.setStyleSheet(
             "QFrame { background: palette(midlight); border-bottom: 1px solid palette(mid); padding: 2px 8px; }"
@@ -7406,7 +7398,7 @@ class GenizahGUI(QMainWindow):
         self.export_buttons = [self.btn_exp_xlsx, self.btn_exp_csv, self.btn_exp_txt, self.btn_exp_docx]
         for b in self.export_buttons: b.setEnabled(False)
 
-        # Phase 55: Zero-result recovery "Back to previous step" button (D-14a)
+        # Zero-result recovery "Back to previous step" button
         self._zero_result_back_btn = QPushButton(tr('Back to previous step'))
         self._zero_result_back_btn.setStyleSheet(
             "QPushButton { border: 1px solid palette(mid); border-radius: 4px; "
@@ -7430,7 +7422,7 @@ class GenizahGUI(QMainWindow):
         # Append export controls to the right
         bot.addWidget(QLabel("|"))
         # One overflow row: on a narrow window the label goes first, then the
-        # formats fold into an "Export" menu (2026-09-24).
+        # formats fold into an "Export" menu.
         self.search_export_row = OverflowRow(tr("Export"))
         self.search_export_row.add(self.lbl_search_export, 1)
         for _b in self.export_buttons:
@@ -7439,7 +7431,7 @@ class GenizahGUI(QMainWindow):
         
         layout.addLayout(bot)
         panel.setLayout(layout)
-        # Esc stops a running search, as on Composition Search (owner, 2026-10-30):
+        # Esc stops a running search, as on Composition Search:
         # while the cursor is anywhere on this tab.
         stop_key = QShortcut(QKeySequence("Escape"), panel)
         stop_key.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -7495,7 +7487,7 @@ class GenizahGUI(QMainWindow):
             "under Excluded."))
         btn_exclude.clicked.connect(
             lambda: self.open_exclude_dialog('composition'))
-        # "Filter texts" menu (owner, 2026-10-14): replaces the old "Filter
+        # "Filter texts" menu: replaces the old "Filter
         # Text" button AND the conditions strip's own "+ Add condition" with
         # one entry point of three items; see _build_comp_filter_menu. The
         # menu's own aboutToShow handler reads self.comp_conditions_strip,
@@ -7529,7 +7521,7 @@ class GenizahGUI(QMainWindow):
         self._comp_printed_sys_ids = set()
         self._comp_printed_filter_state = 'all'
 
-        # Pre-search Filters button for composition tab (Phase 45-03)
+        # Pre-search Filters button for composition tab
         self.btn_comp_pre_search_filters = QPushButton(tr("Focus Search"))
         self.btn_comp_pre_search_filters.setToolTip(tr("Narrow search scope by domain, author, date, material"))
         self.btn_comp_pre_search_filters.setStyleSheet("padding: 2px 8px;")
@@ -7559,7 +7551,7 @@ class GenizahGUI(QMainWindow):
 
         in_l.addLayout(top_row)
 
-        # Pre-search filter chip bar for composition tab (Phase 45-03)
+        # Pre-search filter chip bar for composition tab
         self.comp_filter_chip_bar = QWidget()
         self.comp_filter_chip_bar_layout = QHBoxLayout(self.comp_filter_chip_bar)
         self.comp_filter_chip_bar_layout.setContentsMargins(0, 2, 0, 2)
@@ -7578,8 +7570,7 @@ class GenizahGUI(QMainWindow):
         self.comp_text_area.setTabChangesFocus(True)
         in_l.addWidget(self.comp_text_area)
 
-        # Composition Search conditions, under the main text (owner,
-        # 2026-10-14; docs/plans/COMPOSITION_CONDITIONS_PLAN.md).
+        # Composition Search conditions, under the main text.
         from desktop.compound_ui import ConditionsStrip
         self.comp_conditions_strip = ConditionsStrip(
             self, floor=self._comp_condition_floor,
@@ -7594,7 +7585,7 @@ class GenizahGUI(QMainWindow):
 
         # 2. Parameters
         self.spin_chunk = QSpinBox(); self.spin_chunk.setRange(2, 20); self.spin_chunk.setValue(5); self.spin_chunk.setPrefix(tr("Chunk: "))
-        # Tooltips in plain words (owner, 2026-10-25): what each setting does
+        # Tooltips in plain words: what each setting does
         # and which way to turn it.
         self.spin_chunk.setToolTip(tr(
             "Your text is searched in runs of this many words. Fewer words find more, "
@@ -7724,7 +7715,7 @@ class GenizahGUI(QMainWindow):
         # only way to reach them is through the layout itself.
         self._comp_boundary_row = boundary_row
 
-        # Phase 146: the method selector LEADS the panel. It decides what
+        # The method selector LEADS the panel. It decides what
         # every control below it means, and it was previously buried in the
         # action row between the corpus scope, Lab Mode, Deep Scan, Pause and
         # Analyze -- while its own help line sat under the PARAGRAPH controls,
@@ -7734,7 +7725,7 @@ class GenizahGUI(QMainWindow):
         # off the UI thread and has not answered at construction time.
         # `_apply_default_comp_method` flips it to letter-level once the
         # index turns out to exist -- and only for a user who has never
-        # chosen (owner, 2026-08-28).
+        # chosen.
         self.comp_method_combo = QComboBox()
         # The web's exact item labels (web/pages/parallels.py method_radio).
         # Same English -> same TRANSLATIONS entry -> one vocabulary for one
@@ -7754,7 +7745,7 @@ class GenizahGUI(QMainWindow):
         # happened to open the list. The caption names the control; the badge
         # and the accent border say there is something here worth trying.
         #
-        # Both are a ONE-SHOT announcement (owner, 2026-08-28): shown until
+        # Both are a ONE-SHOT announcement: shown until
         # the user has seen them once or has used the feature, whichever
         # comes first, and never again on a later launch. An accent border
         # that returns every session stops reading as "new" and starts
@@ -7768,8 +7759,8 @@ class GenizahGUI(QMainWindow):
         # Mirrors the web's `method_help`: a live line describing the
         # SELECTED method only. A single tooltip on a two-option control
         # necessarily describes both, which is how the web ended up
-        # explaining letter-level search to someone hovering "Chunk search"
-        # (owner-reported 2026-08-25). Created in the same block that adds
+        # explaining letter-level search to someone hovering "Chunk search".
+        # Created in the same block that adds
         # it -- the use-before-create gate caught it the last time it was not.
         self.lbl_comp_method_help = QLabel("")
         self.lbl_comp_method_help.setWordWrap(True)
@@ -7783,7 +7774,7 @@ class GenizahGUI(QMainWindow):
         in_l.addLayout(method_row)
         in_l.addWidget(self.lbl_comp_method_help)
 
-        # Phase 146: the three policy axes, ported from the web surface with
+        # The three policy axes, ported from the web surface with
         # the same keys, order, defaults and tooltip wording. Shown only in
         # letter-level mode -- they say nothing about a chunk search.
         # Wraps like the options row (see search_row2); a hidden control takes
@@ -7830,7 +7821,7 @@ class GenizahGUI(QMainWindow):
             self.comp_passage_depth_combo.addItem(_lbl, _val)
         # The desktop tooltip carries ONE sentence the web's does not: this
         # is the user's only warning that Stop will not answer during a deep
-        # scan (owner ruling 2026-08-25 -- ship the depth axis and accept the
+        # scan (ship the depth axis and accept the
         # wait rather than withhold it pending a mid-search cancel hook).
         # The web's tooltip VERBATIM (same key, same Hebrew), plus the
         # desktop-only sentence as a SEPARATE string. Concatenating them into
@@ -7871,7 +7862,7 @@ class GenizahGUI(QMainWindow):
         passage_row.addWidget(self.comp_passage_depth_combo)
         # Witnesses belongs with the policy selectors: they are all "how
         # this search will run", and letter-level controls split across two
-        # places read as two features (owner, 2026-08-27).
+        # places read as two features.
         self._build_witness_button(passage_row)
         in_l.addWidget(self.comp_passage_row)
         in_l.addWidget(self.lbl_comp_passage_reason)
@@ -7928,13 +7919,13 @@ class GenizahGUI(QMainWindow):
         self.btn_reset_comp.setStyleSheet("padding: 2px 8px;")
         self.btn_reset_comp.clicked.connect(self._reset_composition)
 
-        # Phase 110 (COMP-LOC-01): pre-search corpus selector for composition.
+        # pre-search corpus selector for composition.
         # Mirrors the Search-tab corpus_scope_combo (genizah_app.py:5953) EXACTLY —
         # no preceding QLabel, tooltip only, hardcoded HE/EN item labels built once
-        # from CURRENT_LANG. Orthogonal to Lab Mode (D-06): the combo's value is read
+        # from CURRENT_LANG. Orthogonal to Lab Mode: the combo's value is read
         # in run_composition for BOTH the Lab and standard branches. Do NOT cross-sync
         # with self.corpus_scope_combo (the Search-tab combo) — the two are independent
-        # (RESEARCH RF-1: only the Lab-Mode toggle cross-syncs, NOT the corpus selector).
+        # (only the Lab-Mode toggle cross-syncs, NOT the corpus selector).
         self.comp_corpus_scope_combo = QComboBox()
         if CURRENT_LANG == 'he':
             self.comp_corpus_scope_combo.addItem("גניזה", "genizah")
@@ -7988,7 +7979,7 @@ class GenizahGUI(QMainWindow):
         from PyQt6.QtGui import QShortcut, QKeySequence
         comp_cancel_shortcut = QShortcut(QKeySequence("Escape"), self.comp_text_area)
         comp_cancel_shortcut.activated.connect(lambda: self.cancel_composition() if self.is_comp_running else None)
-        # Ctrl+Enter runs the search (_comp_text_key; owner, 2026-10-30).
+        # Ctrl+Enter runs the search (_comp_text_key).
         self.comp_text_area.installEventFilter(self)
 
         # Composition search timing state
@@ -8064,7 +8055,7 @@ class GenizahGUI(QMainWindow):
         self.btn_comp_add_to_list.setEnabled(False)
         exp_layout.addWidget(self.btn_comp_add_to_list)
 
-        # Phase 95 REQ-6 D-10 — three-state LOCAL filter button (composition surface).
+        # three-state LOCAL filter button (composition surface).
         self.local_filter_btn_composition = QPushButton(self)
         self.local_filter_btn_composition.setStyleSheet("QPushButton { padding: 2px 6px; }")
         self.local_filter_btn_composition.clicked.connect(self._toggle_local_filter_composition)
@@ -8144,7 +8135,7 @@ class GenizahGUI(QMainWindow):
         self.btn_browse_go.clicked.connect(self.browse_load)
         self.btn_browse_go.setEnabled(False)
 
-        # Pick from the shelf (shelf tree picker plan D1, §3.4): beside Go. Shown only once the
+        # Pick from the shelf: beside Go. Shown only once the
         # shelf tree is open and checked (_on_shelf_tree_opened); absent without the file.
         self.btn_browse_shelf = QPushButton(f"\U0001F4DA {tr('Pick from the shelf')}")
         self.btn_browse_shelf.setToolTip(f"{tr('Pick from the shelf')} ({key_label('Ctrl+W', CURRENT_LANG == 'he')})")
@@ -8188,18 +8179,18 @@ class GenizahGUI(QMainWindow):
         
         # "Cite this page" belongs HERE, not on the window-wide citation bar:
         # this toolbar exists only on the Browse tab, so the offer cannot be
-        # made from a tab that has no page (owner, 2026-09-05). Disabled until a
+        # made from a tab that has no page. Disabled until a
         # manuscript is loaded, like its neighbours.
         self.btn_b_cite = QPushButton(tr("Cite this page"))
         self.btn_b_cite.setToolTip(tr("Copy a citation for the folio on screen"))
         self.btn_b_cite.clicked.connect(self.copy_page_citation)
         self.btn_b_cite.setEnabled(False)
 
-        # The page on genizahsearch.com (owner, 2026-09-24); enabled with Cite
+        # The page on genizahsearch.com; enabled with Cite
         # by _sync_browse_cite_button -- except that a synthetic record, which
         # has no citation, does have a page on the website.
         # Beside View on Ktiv, with the app's own icon (the globe is Ktiv's);
-        # Copy link is an icon beside Cite (owner, 2026-09-24).
+        # Copy link is an icon beside Cite.
         self.btn_b_open_web = QPushButton(tr("Open on the website"))
         self.btn_b_open_web.setIcon(QApplication.windowIcon())
         self.btn_b_open_web.setToolTip(tr("Open this page on genizahsearch.com"))
@@ -8234,7 +8225,7 @@ class GenizahGUI(QMainWindow):
         self.btn_b_add_to_view.clicked.connect(self._browse_add_to_view)
         row1.addWidget(self.btn_b_add_to_view)
         # (Several to the Reading Desk is the switch in the header of Browse's own shelf picker,
-        # open_shelf_picker: one shelf button, DX16.)
+        # open_shelf_picker: one shelf button.)
 
         # Add to Puzzle button (Fragment Puzzle canvas) - defined here, added to ext_info_row below
         self.btn_b_add_to_puzzle = QPushButton(f"\U0001f9e9 {tr('Puzzle')}")
@@ -8242,7 +8233,7 @@ class GenizahGUI(QMainWindow):
         self.btn_b_add_to_puzzle.setEnabled(False)
         self.btn_b_add_to_puzzle.clicked.connect(self._browse_add_to_puzzle)
 
-        # Find joins button (Phase 107 JWB-02) - defined here, added to ext_info_row below
+        # Find joins button - defined here, added to ext_info_row below
         self.btn_b_find_joins = QPushButton(f"\U0001F517 {tr('Find joins')}")
         self.btn_b_find_joins.setToolTip(tr("Find joins"))
         self.btn_b_find_joins.setAccessibleName(tr("Find joins"))
@@ -8273,7 +8264,7 @@ class GenizahGUI(QMainWindow):
         self.browse_info_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         top_layout.addWidget(self.browse_info_lbl)
 
-        # The place on the shelf (shelf tree picker plan §3.4): library › collection › volume, each
+        # The place on the shelf: library › collection › volume, each
         # opening the picker there, and the position ("7 of 279"). Hidden without a place.
         self.browse_shelf_place = QLabel()
         self.browse_shelf_place.setStyleSheet("font-size: 12px;")
@@ -8295,8 +8286,8 @@ class GenizahGUI(QMainWindow):
         top_layout.addWidget(self.browse_found_view)
 
         # Extended Info button + Bibliography buttons (shared row).
-        # An overflow row like the Manuscript Viewer's actions (2026-09-24,
-        # Codex on #362): as metadata arrives Info, the bibliographies, Catalog,
+        # An overflow row like the Manuscript Viewer's actions: as metadata arrives
+        # Info, the bibliographies, Catalog,
         # Measurements, PGP and the external link show themselves, and a plain
         # row then forced the Browse tab wider than a small window. Labels shrink
         # to icons first; then the sources fold into "Sources" and the rest
@@ -8343,7 +8334,7 @@ class GenizahGUI(QMainWindow):
         # External link button (browse tab) - populated dynamically per manuscript
         self.btn_b_external_link = LibraryLinkButton("🌐 ")
 
-        # Phase 95 REQ-6 D-10 — three-state LOCAL filter button (parallels surface).
+        # three-state LOCAL filter button (parallels surface).
         self.local_filter_btn_parallels = QPushButton(self)
         self.local_filter_btn_parallels.setStyleSheet("QPushButton { padding: 2px 6px; }")
         self.local_filter_btn_parallels.clicked.connect(self._toggle_local_filter_parallels)
@@ -8423,7 +8414,7 @@ class GenizahGUI(QMainWindow):
         text_widget = QWidget(); text_layout = QVBoxLayout(text_widget); text_layout.setContentsMargins(0,0,0,0)
 
         # Navigation Bar (Above Text)
-        # An overflow row, not a sideways-scrolling strip (2026-09-24): labelled
+        # An overflow row, not a sideways-scrolling strip: labelled
         # buttons shrink to their icons first, then the least used move into
         # "More". Page navigation always stays.
         nav_bar = self.browse_nav_row = OverflowRow(tr("More"))
@@ -8437,12 +8428,12 @@ class GenizahGUI(QMainWindow):
         self.combo_browse_page.setFixedWidth(100)
         self.combo_browse_page.currentIndexChanged.connect(self.on_browse_page_combo_changed)
 
-        # Folio label (Phase 31: shows "Folio 1r" or empty when no folio data)
+        # Folio label (shows "Folio 1r" or empty when no folio data)
         self.lbl_browse_folio = QLabel("")
         self.lbl_browse_folio.setStyleSheet("font-weight: bold; font-size: 12px; margin-left: 4px;")
         self.lbl_browse_folio.setVisible(False)
 
-        # Page count label (Phase 31: "of N pages")
+        # Page count label ("of N pages")
         self.lbl_browse_page_count = QLabel("")
         self.lbl_browse_page_count.setStyleSheet("font-size: 11px; color: #7f8c8d; margin-left: 4px;")
         self.lbl_browse_page_count.setVisible(False)
@@ -8479,7 +8470,7 @@ class GenizahGUI(QMainWindow):
         nav_bar.add(self.btn_b_copy_web, 1)
         nav_bar.add(self.btn_b_toggle_img, 1)
 
-        # Phase 95 D-28 — "Open file" button for LOCAL browse hits.
+        # "Open file" button for LOCAL browse hits.
         self.browse_open_file_btn = QPushButton(tr("Open file"))
         self.browse_open_file_btn.setToolTip(tr("Open this file with the default application (LOCAL documents only)"))
         self.browse_open_file_btn.clicked.connect(self._on_browse_open_file_clicked)
@@ -8494,7 +8485,7 @@ class GenizahGUI(QMainWindow):
         self.browse_open_file_location_btn.setVisible(False)  # shown only when a LOCAL hit is browsed
         nav_bar.add(self.browse_open_file_location_btn, 1)
 
-        # Phase 96 polish (Item 2): btn_local_browse_prev/next/view_toggle and
+        # polish (Item 2): btn_local_browse_prev/next/view_toggle and
         # lbl_local_browse_page removed. btn_b_prev/btn_b_next/btn_b_all now
         # dispatch to LOCAL nav when a LOCAL sys_id is loaded (via _browse_prev_next
         # and toggle_browse_view_all). lbl_browse_page_count shows LOCAL page info.
@@ -8536,9 +8527,9 @@ class GenizahGUI(QMainWindow):
         self.btn_b_edit.setEnabled(False)
         community_bar.addWidget(self.btn_b_edit)
 
-        # Phase 999.4 line-numbers toggle moved to browse_find_row (below) so
+        # line-numbers toggle moved to browse_find_row (below) so
         # it sits next to the Find input — matching the ResultDialog placement
-        # which the user identified as the correct UX location 2026-05-18.
+        # which the user identified as the correct UX location.
 
         # Add Comment button
         self.btn_b_comment = QPushButton(tr("💬 Comment"))
@@ -8640,7 +8631,7 @@ class GenizahGUI(QMainWindow):
         browse_find_row.addWidget(self.browse_find_nav)
 
         # Text size, as in the Manuscript Viewer's find row and shared with it
-        # (owner, 2026-10-24). Ctrl+= / Ctrl+- / Ctrl+0 too, on this tab.
+        #. Ctrl+= / Ctrl+- / Ctrl+0 too, on this tab.
         self.btn_b_text_smaller = QToolButton()
         # Left-to-right marks: in the Hebrew UI a bare "A-" displays as "-A".
         self.btn_b_text_smaller.setText("\u200eA\u2212\u200e")
@@ -8655,7 +8646,7 @@ class GenizahGUI(QMainWindow):
         for _b in (self.btn_b_text_smaller, self.btn_b_text_larger):
             browse_find_row.addWidget(_b)
 
-        # Phase 999.4 — line-numbers toggle next to Find input (matches the
+        # line-numbers toggle next to Find input (matches the
         # ResultDialog placement at desktop/result_dialog.py).
         self.btn_b_line_numbers = QPushButton(tr("# Lines"))
         self.btn_b_line_numbers.setCheckable(True)
@@ -8772,7 +8763,7 @@ class GenizahGUI(QMainWindow):
         self._browse_apply_text_size(reading_text_size().value())
         reading_text_size().changed.connect(self._browse_apply_text_size)
 
-        # Phase 999.4: attach line-number gutter as sibling widget (D-04 selection-safe).
+        # Attach line-number gutter as sibling widget (selection-safe).
         # First real render (browse_render_page etc.) will populate via apply_line_numbered_text.
         apply_line_numbered_text(self.browse_text, "", source_text="", is_html=True)
 
@@ -8796,8 +8787,8 @@ class GenizahGUI(QMainWindow):
         # Right: Image Viewer
         self.browse_viewer = ManuscriptViewerWidget()
 
-        # Phase 100 D-07: single shared on-demand PDF page render worker (4-doc LRU),
-        # reused by ResultDialog + Browse. Started here, stopped in closeEvent (D-07a).
+        # single shared on-demand PDF page render worker (4-doc LRU),
+        # reused by ResultDialog + Browse. Started here, stopped in closeEvent.
         self._pdf_render_worker = PdfRenderWorker(maxsize=4)
         self._pdf_render_worker.start()
         self._pdf_image_controller = PdfImageController(self._pdf_render_worker)
@@ -8836,7 +8827,7 @@ class GenizahGUI(QMainWindow):
         self._browse_rd_fork_worker = None  # PublishedPuzzleThread of "Open in Puzzle"
         self._browse_rd_enrich_threads = {}  # sys_id -> EnrichMetadataThread
 
-        # Keys of this tab, as in the Manuscript Viewer (owner, 2026-10-30):
+        # Keys of this tab, as in the Manuscript Viewer:
         # Ctrl+PgDown / Ctrl+PgUp the next / previous image, Ctrl+Shift+arrow the
         # next / previous manuscript -- the arrows mirrored in Hebrew. Each
         # presses its button, so a disabled one does nothing.
@@ -8855,7 +8846,7 @@ class GenizahGUI(QMainWindow):
             self._browse_key_labels[button] = key_label(keys, CURRENT_LANG == 'he')
             button.setToolTip(f"{tip} ({self._browse_key_labels[button]})")
         # Previous / next manuscript say where they lead, as they will decide it: the Oxford Part,
-        # else the shelf, else the transcription file's order (shelf tree picker plan §10.5).
+        # else the shelf, else the transcription file's order.
         self._browse_ms_tips = [shelf_picker.LiveToolTip(self.btn_prev_ms, lambda: self._browse_ms_tooltip(-1)),
                                 shelf_picker.LiveToolTip(self.btn_next_ms, lambda: self._browse_ms_tooltip(1))]
 
@@ -9060,7 +9051,7 @@ class GenizahGUI(QMainWindow):
     def _start_browse_enrichment(self, sid, is_part=False):
         """Centralized enrichment launch — disconnects stale worker, bumps generation counter,
         clears Part state when entering non-Part context, resets stale UI state."""
-        # Phase 100 (REVIEWS-R2-4): entering a Genizah (non-LOCAL) manuscript in Browse —
+        # Entering a Genizah (non-LOCAL) manuscript in Browse —
         # release any in-flight LOCAL-PDF render's retained 'browse' callbacks promptly
         # (the sid/page guards already prevent a stale DISPLAY; this just stops holding the
         # callbacks until the render naturally terminates). This funnel is the single entry
@@ -9107,7 +9098,7 @@ class GenizahGUI(QMainWindow):
             QTimer.singleShot(0, lambda s=sid, m=fresh, g=gen, v=vol_ie: self.on_browse_enriched_loaded(s, m, g, v))
             return
         # The neighbour prefetch is fetching this manuscript's metadata right now: take its
-        # answer instead of a second fetch racing it for the cache entry (Codex on #98).
+        # answer instead of a second fetch racing it for the cache entry.
         pending = self._browse_prefetcher().pending_enrichment(sid) if (suffix == 1 and not is_part) else None
         if pending is not None:
             self.enrich_browse_worker = pending
@@ -9149,7 +9140,7 @@ class GenizahGUI(QMainWindow):
         fetch via meta_mgr.fetch_iiif_manifest(sys_id, suffix) and pick
         the page_idx-th FL digit (numerically-sorted for determinism).
 
-        Suffix policy (per 260419-cfx review H-R2):
+        Suffix policy:
           - When self.current_browse_volume_ie is set, suffix =
             resolve_volume_suffix(sys_id, vol_ie). Mirrors what
             switch_to_cambridge() already does at L9098.
@@ -9233,7 +9224,7 @@ class GenizahGUI(QMainWindow):
 
         ``page_num`` is the transcription page as Browse keeps it
         (``current_browse_p``, from 1). The resolver and the NLI URL count
-        pages from 0. Until 2026-11-22 the page went to them as it was:
+        pages from 0. It used to go to them as it was:
         page 1 resolved to the second leaf side, and the page text's
         positional choice (browse_render_page) replaced that image a moment
         later -- a second download, and the image shown, hidden and shown
@@ -9481,7 +9472,7 @@ class GenizahGUI(QMainWindow):
 
         browse_load clears the viewer ("No images available") a turn of the event loop before
         a prepared manuscript's image is drawn from memory, and that blank was painted between
-        the two images (2026-11-22). Released by on_browse_enriched_loaded right after it
+        the two images. Released by on_browse_enriched_loaded right after it
         draws, or after ``BROWSE_IMAGE_HOLD_MS`` whatever happens."""
         viewer = getattr(self, 'browse_viewer', None)
         if viewer is None or not viewer.isVisible():
@@ -9540,8 +9531,8 @@ class GenizahGUI(QMainWindow):
     def _browse_neighbour_sids(self, sid):
         """The manuscripts previous / next would open from ``sid`` (the shelf, else the file
         order), in the order the prefetch prepares them: the next two the reader's way, then
-        the one behind. Walking the shelf, the one after next was not ready: about 2 s
-        (2026-11-22). None inside an Oxford Part or the reading desk, and none that opens as a
+        the one behind. Walking the shelf, the one after next was not ready: about 2 s.
+        None inside an Oxford Part or the reading desk, and none that opens as a
         Part (nor any beyond it)."""
         if not sid or self.browse_reading_desk_active or self._browse_in_part():
             return []
@@ -9730,7 +9721,7 @@ class GenizahGUI(QMainWindow):
         self._browse_marc_bib = []
         self._browse_catalog_detail = None
 
-        # Store folio images for page combo labels (Phase 31)
+        # Store folio images for page combo labels
         self._browse_folio_images = meta.get('folio_images', [])
 
         # 1. Update Info Label (Top Bar)
@@ -9784,7 +9775,7 @@ class GenizahGUI(QMainWindow):
                 truncated, full = _truncate_title(title)
                 # The title on its own line, as browse_render_page writes it moments later:
                 # one line here and two there moved the image pane up and back down, and
-                # the image with it (2026-11-22).
+                # the image with it.
                 label_text += f"<br/>{truncated}"
                 if full: tooltip_parts.append(full)
             if meta.get('physical_desc'):
@@ -9822,7 +9813,7 @@ class GenizahGUI(QMainWindow):
         self.btn_browse_add_to_list.setEnabled(True)
         self.btn_b_toggle_img.setEnabled(True)
         # Enable community buttons
-        # Phase 85 SYNTH-06 / D-10 — corrections-write deferred for synthetic
+        # corrections-write deferred for synthetic
         # rows (page_number semantics undefined for image-less FJMS-only
         # inventories). Hide AND disable the Edit button on synthetic;
         # backend reject in corrections_client.py is the load-bearing gate.
@@ -9876,7 +9867,7 @@ class GenizahGUI(QMainWindow):
         fjms_catalog_html = self._build_fjms_catalog_html(sid, text_color)
         fjms_domain_html = self._build_fjms_domain_html(sid, text_color)
 
-        # Build Phase 33 metadata HTML (catalog refs, secondary metadata)
+        # Build metadata HTML (catalog refs, secondary metadata)
         catalog_refs_html = self._build_catalog_refs_html(meta, text_color)
         secondary_meta_html = self._build_secondary_metadata_html(meta, text_color)
 
@@ -9947,7 +9938,7 @@ class GenizahGUI(QMainWindow):
         #    The worker reads the displayed folio from the page combo to align
         #    FGP to the shown image, so it MUST run after the combo is rebuilt —
         #    otherwise it reads the previous manuscript's (or an empty) combo and
-        #    resolves the wrong folio (Codex HIGH). On arrow-nav the page was
+        #    resolves the wrong folio. On arrow-nav the page was
         #    already rendered (combo current), so we skip the reload but still
         #    start the worker below.
         if getattr(self, '_browse_nav_rendered', False):
@@ -10396,7 +10387,7 @@ class GenizahGUI(QMainWindow):
 
         part_bg = QColor(base_color).lighter(115).name()
 
-        # Physical metadata from NLI crossref (Phase 32: META-01, META-02)
+        # Physical metadata from NLI crossref
         phys_html = ""
         if physical_metadata:
             material = physical_metadata.get('material', '')
@@ -10418,7 +10409,7 @@ class GenizahGUI(QMainWindow):
                 if size:
                     phys_html += f"<p style='margin-left:12px;'><b>{tr('Size')}:</b> {size}</p>"
 
-        # Library viewer link (Phase 32: META-04)
+        # Library viewer link
         if library_viewer_url and library_viewer_url.get('url'):
             lib_label = library_viewer_url.get('label', tr('View in Library Catalog'))
             lib_url = library_viewer_url['url']
@@ -10646,7 +10637,7 @@ class GenizahGUI(QMainWindow):
             if not self._browse_catalog_detail:
                 return
         shelf = self.meta_mgr.get_meta_for_id(self.current_browse_sid)[0] if self.current_browse_sid else ''
-        # D-03: FJMS catalog feature_opened — Browse-tab open path (REVIEWS MEDIUM-6)
+        # FJMS catalog feature_opened — Browse-tab open path
         self._emit_feature_opened(dialog_name='fjms_catalog')
         dlg = FjmsCatalogDialog(
             self._browse_catalog_detail,
@@ -10741,7 +10732,7 @@ class GenizahGUI(QMainWindow):
             title_item = self.results_table.item(row, self.COL_TITLE)
             if title_item:
                 title_item.setText(_resolve_display_title(sys_id, title_item.toolTip(), compact=True))
-        # A Title filter reads the titles in the new language too (Codex F5 on the GS-9 plan).
+        # A Title filter reads the titles in the new language too.
         if getattr(self, 'last_results', None):
             self._result_texts().forget_column(rv.TITLE)
             self._apply_results_table_filters()
@@ -11051,7 +11042,7 @@ class GenizahGUI(QMainWindow):
         direction = 'rtl' if is_rtl else 'ltr'
         layout_dir = Qt.LayoutDirection.RightToLeft if is_rtl else Qt.LayoutDirection.LeftToRight
         self.browse_text.setLayoutDirection(layout_dir)
-        # SEED-033 picks the source that CONTAINS the searched phrase, and
+        # picks the source that CONTAINS the searched phrase, and
         # then this path rendered it with no highlighting at all. Mark it the
         # same way the page render does (no-op when the phrase isn't here).
         # The edition a scholarly-transcription hit opened on: its match itself, mapped
@@ -11067,10 +11058,10 @@ class GenizahGUI(QMainWindow):
         # Bold asterisks ONLY where they can be search markers -- see
         # _browse_markers_are_ours. Outside a search they are the page's own. The exact
         # mark of a scholarly-transcription hit is ours whatever browse_load() cleared
-        # (Codex review of #28).
+        #.
         if exact is not None or self._browse_markers_are_ours(text):
             browse_html_text = markers_to_bold_html(browse_html_text)
-        # Phase 999.4: route through gutter helper (source_text = raw `text`)
+        # route through gutter helper (source_text = raw `text`)
         apply_line_numbered_text(
             self.browse_text,
             f"<div dir='{direction}'>{browse_html_text}</div>",
@@ -11090,7 +11081,7 @@ class GenizahGUI(QMainWindow):
         # NOTE: do NOT bail on an empty _browse_pgp_doc — an FGP-only manuscript
         # (no PGP document) still has FGP sources that must be re-aligned to the
         # new page's folio. Gating on PGP presence left FGP frozen on the prior
-        # page's folio across navigation (Codex HIGH). The worker returns []/{}
+        # page's folio across navigation. The worker returns []/{}
         # cheaply when there is nothing, and _on_browse_pgp_loaded no-ops on empty.
         if not self.current_browse_sid:
             return
@@ -11547,8 +11538,8 @@ class GenizahGUI(QMainWindow):
         self.add_to_puzzle(sid, shelfmark, folio_label, fl_id)
 
     def _browse_open_join_workbench(self):
-        """Browse tab entry point for the Join Workbench. D-03 #2.
-        CODEX-VERIFIED must-fix #2: the page attr is self.current_browse_p, NOT self.p."""
+        """Browse tab entry point for the Join Workbench.
+        The page attr is self.current_browse_p, NOT self.p."""
         sid = getattr(self, "current_browse_sid", None)
         if not sid:
             return
@@ -11701,7 +11692,7 @@ class GenizahGUI(QMainWindow):
         return [current] if current else []
 
     def _browse_rd_limit(self):
-        """The Reading Desk's limit (owner, 2026-11-21; ``shared/shelfmark_tree_limits.py``): 30
+        """The Reading Desk's limit (``shared/shelfmark_tree_limits.py``): 30
         manuscripts and 1,000 pages with what it holds, a manuscript's pages the index's, else 2."""
         page_count = getattr(getattr(self, 'searcher', None), 'page_count', None) or (lambda _sid: 0)
         return limit_for('reading_desk', desk_pages_function(page_count, self._browse_rd_images_drawn),
@@ -11744,11 +11735,11 @@ class GenizahGUI(QMainWindow):
         self.lists_refresh_all()
         self._lists_auto_sync()
 
-    #: Manuscripts a list takes from the shelf at once (owner): ticking stops there; one insert.
+    #: Manuscripts a list takes from the shelf at once: ticking stops there; one insert.
     LIST_SHELF_MAX = LIST_MAX_ITEMS
 
     def _lists_pick_from_shelf(self, service):
-        """Add from the shelf (D8): the picker in its multiple-choice mode (purpose 'lists', kept in
+        """Add from the shelf: the picker in its multiple-choice mode (purpose 'lists', kept in
         the session file until added) for the list shown; never the recent list."""
         list_id = self.lists_current_list_id
         if not self.lists_mgr or list_id == 'recent':
@@ -11775,7 +11766,7 @@ class GenizahGUI(QMainWindow):
         new = []
         try:
             # a manuscript the list holds already -- as itself or as one of its pages or images, whose
-            # item keys differ (Codex) -- is taken but not added again
+            # item keys differ -- is taken but not added again
             held = {it.get('sys_id') for it in self.lists_mgr.get_items_in_list(list_id)}
             new = [sid for sid in ids if sid not in held]
             added = self.lists_mgr.add_items_bulk(new, list_id, source='shelf') if new else 0
@@ -11789,7 +11780,7 @@ class GenizahGUI(QMainWindow):
             self.status_label.setText(tr('The list could not be saved.'))
             return []
         if self.lists_mgr.saves_failing():
-            # not written: no upload of a change that is in memory only (Codex #74), and what this
+            # not written: no upload of a change that is in memory only, and what this
             # try put in the list is taken out again, so a retry writes only what is chosen by then
             # (the list's own entries from before stay)
             if new:
@@ -11832,7 +11823,7 @@ class GenizahGUI(QMainWindow):
         new = [(sid, shelf_of[sid]) for sid in order if sid in fits and sid not in on_desk]
         left = [sid for sid in order if sid not in on_desk and sid not in fits]
         # every page is read before the desk changes: a progress window pumps events, and nothing may
-        # find a desk half made meanwhile (Codex pre-flight)
+        # find a desk half made meanwhile
         was_active = self.browse_reading_desk_active
         self._browse_rd_preloaded = self._browse_rd_preload(
             [sid for sid, _s in new] + ([] if self.browse_reading_desk_active else [current]))
@@ -11879,7 +11870,7 @@ class GenizahGUI(QMainWindow):
         synchronous: a whole manuscript each), and the image lists of those whose images are not
         known yet (``enrich_metadata``, a few at a time off the UI thread): the desk draws every image,
         so the room checked after this counts them, not the two a manuscript not yet fetched is
-        counted as (Codex #84); the desk would fetch the same right after the add. A progress window
+        counted as; the desk would fetch the same right after the add. A progress window
         over the picker when there are several. Nothing of the desk is touched here."""
         meta_mgr = getattr(self, 'meta_mgr', None)
         enrich = getattr(meta_mgr, 'enrich_metadata', None)
@@ -11911,7 +11902,7 @@ class GenizahGUI(QMainWindow):
         _browse_rd_enrich_entry asks before fetching them. An entry cached before the record's
         current Cambridge decision may hold another item's images (shared/cudl_identity.py), and a
         Katz or Oxford entry may be due a refresh: the desk fetches those again right after the
-        add, so they count as not known here (Codex #84), and the list the limit counts is the new
+        add, so they count as not known here, and the list the limit counts is the new
         one. The decision checked is this entry's own, not a re-read of the cache."""
         meta_mgr = getattr(self, 'meta_mgr', None)
         meta = (getattr(meta_mgr, 'nli_cache', None) or {}).get(sys_id) or {}
@@ -12527,7 +12518,7 @@ class GenizahGUI(QMainWindow):
         self._browse_rd_choose_text(entry.sys_id, options[labels.index(choice)][1])
 
     def toggle_browse_view_all(self, checked):
-        # Phase 96 polish (Item 2): LOCAL files use _toggle_local_browse_view_mode;
+        # polish (Item 2): LOCAL files use _toggle_local_browse_view_mode;
         # Genizah manuscripts use the original browse_load_all / browse_load_page path.
         if self._is_browsing_local():
             self._toggle_local_browse_view_mode()
@@ -12698,7 +12689,7 @@ class GenizahGUI(QMainWindow):
     def _browse_show_image_side(self):
         """The image side the image toggle asks for. While the Reading Desk is open it is the
         desk's (its three views are one pane), and Browse's own viewer stays hidden: the toggle
-        used to show that viewer beside the desk's images, two image panes (2026-11-22)."""
+        used to show that viewer beside the desk's images, two image panes."""
         shown = self.btn_b_toggle_img.isChecked()
         pane = self._browse_rd_image_scroll
         if self.browse_reading_desk_active and pane is not None:
@@ -12708,11 +12699,11 @@ class GenizahGUI(QMainWindow):
             self.browse_viewer.setVisible(shown)
 
     def _set_browse_image_pane_visible(self, visible: bool):
-        """Phase 95 D-27 helper — programmatic equivalent of toggle_browse_image.
+        """helper — programmatic equivalent of toggle_browse_image.
 
         Keeps the toolbar toggle button state in sync with the pane visibility.
         Used by LOCAL hits which always render text-only (no image).
-        I15 RESOLVED: wraps the existing browse_viewer.setVisible + btn_b_toggle_img pattern.
+        Wraps the existing browse_viewer.setVisible + btn_b_toggle_img pattern.
         While the Reading Desk is open this is Browse's own viewer's state, given back when
         the desk is left (_browse_rd_restore_normal_view): the desk's images stay as they are.
         """
@@ -12763,7 +12754,7 @@ class GenizahGUI(QMainWindow):
         edition, a correction, a reader's version), else *page_text*, the automatic
         transcription; a translation sends the page's own text
         (shared/edition_target.py::parallels_text). While editing, the text in the editor,
-        whatever the chooser showed before (Codex review of #33)."""
+        whatever the chooser showed before."""
         from shared.edition_target import parallels_text
         if getattr(self, 'browse_edit_mode', False):
             return parallels_text(page_text, self.browse_text.toPlainText())
@@ -12834,7 +12825,7 @@ class GenizahGUI(QMainWindow):
         QApplication.processEvents() # Refresh UI
 
         html_content = []
-        # Phase 999.4: parallel raw-text accumulator for the line-number gutter.
+        # parallel raw-text accumulator for the line-number gutter.
         # Per-page sections joined with '\n' so the gutter counts the same
         # source lines that exist in the rendered HTML.
         raw_text_parts: list[str] = []
@@ -12888,7 +12879,7 @@ class GenizahGUI(QMainWindow):
                     content = text_lines_to_html(p['text'])
 
                     html_content.append(anchor + separator + f"<div dir='rtl'>{content}</div>")
-                    # Phase 999.4: accumulate raw page text for the gutter
+                    # accumulate raw page text for the gutter
                     raw_text_parts.append(p.get('text', ''))
         else:
             # Single folio mode (original behavior)
@@ -12926,7 +12917,7 @@ class GenizahGUI(QMainWindow):
                 content = text_lines_to_html(p['text'])
 
                 html_content.append(anchor + separator + f"<div dir='rtl'>{content}</div>")
-                # Phase 999.4: accumulate raw page text for the gutter
+                # accumulate raw page text for the gutter
                 raw_text_parts.append(p.get('text', ''))
 
         if not html_content:
@@ -12934,9 +12925,9 @@ class GenizahGUI(QMainWindow):
             return
 
         full_html = "".join(html_content)
-        # Phase 999.4: route through gutter helper in PER-PAGE mode so each
+        # route through gutter helper in PER-PAGE mode so each
         # page's content gets numbered 1..N independently (matches the web
-        # Plan 01 Full Manuscript View behaviour). The image separators are
+        # Full Manuscript View behaviour). The image separators are
         # rendered as their own QTextBlocks and skipped by the painter
         # because they don't match any page's source text — see
         # `_mark_blocks_for_pages` in desktop/widgets/line_number_text_edit.py.
@@ -13076,12 +13067,12 @@ class GenizahGUI(QMainWindow):
         self._catalog_text_any = []   # OR terms
         self._catalog_text_not = []   # NOT terms
         self._catalog_current_page = 0
-        # SEED-023 desktop parity — 3-state availability filters (mirrors web).
+        # desktop parity — 3-state availability filters (mirrors web).
         self._catalog_pgp_filter = 'all'        # 'all' | 'has_pgp' | 'no_pgp'
         self._catalog_editions_filter = 'all'   # 'all' | 'has_edition' | 'no_edition'
-        # SEED-026 desktop parity — library filter (LIBFILTER-03).
+        # desktop parity — library filter.
         self._catalog_library_filter = []       # [] = all; list of library codes when active
-        self._catalog_library_mode = 'hide'     # 'show_only' | 'hide' (DMF D-05 default; in-memory only)
+        self._catalog_library_mode = 'hide'     # 'show_only' | 'hide' (default; in-memory only)
         # Manuscript features (shared/catalog_criteria.py): period of copy, script,
         # measurements ... chosen in CriteriaDialog.
         self._catalog_criteria = {}
@@ -13108,7 +13099,7 @@ class GenizahGUI(QMainWindow):
         self._catalog_clear_all_btn.setVisible(False)
         top_row.addWidget(self._catalog_clear_all_btn)
 
-        # Browse-to-search buttons (Phase 45-05)
+        # Browse-to-search buttons
         self._catalog_search_within_btn = QPushButton(tr("Search in these results"))
         self._catalog_search_within_btn.setFixedHeight(26)
         self._catalog_search_within_btn.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogContentsView))
@@ -13169,7 +13160,7 @@ class GenizahGUI(QMainWindow):
             "QTreeWidget::item:selected { background-color: #3498db; color: white; }"
         )
         # A floor, so the tree keeps its rows when the column overflows: the
-        # column scrolls instead (plan §6.3; it used to collapse to two rows).
+        # column scrolls instead (it used to collapse to two rows).
         self.catalog_domain_tree.setMinimumHeight(240)
         left_layout.addWidget(self.catalog_domain_tree, 3)
 
@@ -13263,7 +13254,7 @@ class GenizahGUI(QMainWindow):
         self._catalog_text_chips_layout.addStretch()
         left_layout.addWidget(self._catalog_text_chips_widget)
 
-        # --- Availability filters (SEED-023 desktop parity): PGP + Scholarly
+        # --- Availability filters (desktop parity): PGP + Scholarly
         #     Transcriptions, 3-state, mirroring the web catalog browse. ---
         avail_label = QLabel(tr("Transcriptions"))
         avail_label.setStyleSheet("font-weight: bold; font-size: 13px; margin-top: 6px; margin-bottom: 2px;")
@@ -13282,7 +13273,7 @@ class GenizahGUI(QMainWindow):
         left_layout.addWidget(self._catalog_editions_filter_btn)
         self._catalog_update_avail_filter_btns()
 
-        # SEED-026 desktop parity — library filter (LIBFILTER-03, GAP-G).
+        # Library filter (desktop parity).
         # A QPushButton opens a LibraryFilterDialog (checkbox QDialog mirroring
         # DomainFilterDialog), NOT a QMenu of checkable QActions.
         lib_filter_label = QLabel(tr("Library"))
@@ -13517,7 +13508,7 @@ class GenizahGUI(QMainWindow):
             pgp_filter=self._catalog_pgp_filter,
             editions_filter=self._catalog_editions_filter,
             library_filter=list(self._catalog_library_filter),
-            library_mode=self._catalog_library_mode,    # DMF-07
+            library_mode=self._catalog_library_mode,
             meta_mgr=self.meta_mgr,
             criteria=dict(self._catalog_criteria),
         )
@@ -13581,7 +13572,7 @@ class GenizahGUI(QMainWindow):
             ident = f"{author_str} - {title}" if author_str and title else (author_str or title or "")
             if r.get("catalogued") is False:
                 ident = tr("No catalogue record")
-            # The copy span over the records ('944–1100', D18); a row from
+            # The copy span over the records ('944–1100'); a row from
             # before the span existed keeps its start year.
             date_str = r["copy_span"] if "copy_span" in r else r.get("copy_date", "")
             align = Qt.AlignmentFlag.AlignLeft if is_hebrew else Qt.AlignmentFlag.AlignRight
@@ -13743,16 +13734,16 @@ class GenizahGUI(QMainWindow):
         self._catalog_start_async_refresh(refresh_authors=False, refresh_works=False)
 
     def _open_catalog_library_dialog(self):
-        """Open LibraryFilterDialog (GAP-G) and apply the selection (dual-mode, DMF-07).
+        """Open LibraryFilterDialog and apply the selection (dual-mode).
 
-        Facet counts (DMF-12 desktop parity) are computed off the UI thread via
+        Facet counts are computed off the UI thread via
         _CatalogFacetWorker before the dialog opens.  A QEventLoop blocks until the
         worker finishes so the existing synchronous dlg.exec() flow is preserved.
         """
         from shared.browse_map_utils import library_codes_with_manuscripts
         all_codes = [c for c in library_codes_with_manuscripts() if c != 'LOCAL']
 
-        # --- Compute per-library facet counts off the UI thread (DMF-12) ---
+        # --- Compute per-library facet counts off the UI thread ---
         facets = {}
         loop = QEventLoop()
 
@@ -13794,7 +13785,7 @@ class GenizahGUI(QMainWindow):
             if mode == 'show_only':
                 new_filter = library_apply_selection(checked, all_codes)  # all-checked -> []
             else:  # hide
-                new_filter = list(checked)   # empty hide-set is valid (D-05/D-08)
+                new_filter = list(checked)   # empty hide-set is valid
             self._catalog_library_mode = mode
             self._catalog_library_filter = new_filter
             self._catalog_update_library_filter_btn()
@@ -13805,21 +13796,21 @@ class GenizahGUI(QMainWindow):
     def _catalog_update_library_filter_btn(self):
         """Update the library filter button label + colour to reflect the selection.
 
-        3-state (D-07 — DMF-07 Phase 131):
+        3-state:
           * Neutral: no active restriction — grey "Filter by library"
           * Show-only: red "Showing {shown}/{total} library/libraries"
           * Hide: deep-orange "Hiding {n} library/libraries"
 
-        Codex N4: total comes from library_codes_with_manuscripts() (the SAME universe
+        total comes from library_codes_with_manuscripts() (the SAME universe
         as the dialog), NOT LIBRARY_CODES.keys() — prevents shown > selectable count.
-        Uses the REAL Phase-130 pluralized translation keys (genizah_translations.py:2918-2921).
+        Uses the REAL pluralized translation keys (genizah_translations.py:2918-2921).
         """
         if not hasattr(self, '_catalog_library_filter_btn'):
             return
         btn = self._catalog_library_filter_btn
         mode = getattr(self, '_catalog_library_mode', 'hide')
         flt = self._catalog_library_filter
-        # Codex N4: total from the SAME universe the dialog offers (library_codes_with_manuscripts),
+        # total from the SAME universe the dialog offers (library_codes_with_manuscripts),
         # NOT LIBRARY_CODES.keys() — otherwise the count can exceed the selectable libraries.
         from shared.browse_map_utils import library_codes_with_manuscripts
         total = len([c for c in library_codes_with_manuscripts() if c != 'LOCAL'])
@@ -13829,7 +13820,7 @@ class GenizahGUI(QMainWindow):
             btn.setStyleSheet("QPushButton { text-align: left; padding: 2px 8px; font-size: 11px; }")
         elif mode == 'show_only':
             shown = len(flt)
-            # REAL Phase-130 pluralized keys (genizah_translations.py:2918-2921)
+            # REAL pluralized keys (genizah_translations.py:2918-2921)
             btn.setText(tr('Showing {shown}/{total} library' if total == 1
                            else 'Showing {shown}/{total} libraries').format(shown=shown, total=total))
             btn.setStyleSheet(
@@ -13872,7 +13863,7 @@ class GenizahGUI(QMainWindow):
             self._catalog_pgp_filter = 'all'
             self._catalog_editions_filter = 'all'
             self._catalog_update_avail_filter_btns()
-            # Clear library filter (reset mode too — DMF-07).
+            # Clear library filter (reset mode too).
             self._catalog_library_filter = []
             self._catalog_library_mode = 'hide'
             self._catalog_update_library_filter_btn()
@@ -13889,7 +13880,7 @@ class GenizahGUI(QMainWindow):
             if library_code is not None:
                 self._catalog_library_filter = [c for c in self._catalog_library_filter if c != library_code]
             else:
-                # Clear-all: also reset mode (DMF-07)
+                # Clear-all: also reset mode
                 self._catalog_library_filter = []
                 self._catalog_library_mode = 'hide'
             self._catalog_update_library_filter_btn()
@@ -14072,7 +14063,7 @@ class GenizahGUI(QMainWindow):
             btn.clicked.connect(lambda _, k=key: self._catalog_remove_criterion(k))
             self._catalog_chips_layout.addWidget(btn)
 
-        # SEED-026 (smoke 2026-06-29): NO per-library chips — the library filter
+        # NO per-library chips — the library filter
         # state is shown on the catalog library button itself (red + "shown/total",
         # see _catalog_update_library_filter_btn). An active library filter must still
         # count toward has_any so "Clear all" + "Search/Parallels in these results"
@@ -14096,13 +14087,13 @@ class GenizahGUI(QMainWindow):
             filters['author'] = self._catalog_current_author
         if self._catalog_current_work:
             filters['work'] = self._catalog_current_work
-        # GAP-H / DMF-07: thread library filter into search-within / parallels-within scope.
+        # Thread library filter into search-within / parallels-within scope.
         # ONLY in Show-only mode: carry the allowlist. In Hide mode do NOT add filters['library']
         # (Hide = complement; silently inverting to an include-list would give wrong results —
-        # Codex HIGH #4: suppress the restriction in Hide mode with a user notice instead).
+        # suppress the restriction in Hide mode with a user notice instead).
         if self._catalog_library_filter and self._catalog_library_mode == 'show_only':
             filters['library'] = list(self._catalog_library_filter)
-        # Manuscript features, handed on unchanged (plan §6.3); absent on a
+        # Manuscript features, handed on unchanged; absent on a
         # window whose Catalog tab was never built.
         criteria = getattr(self, '_catalog_criteria', None)
         if criteria:
@@ -14122,7 +14113,7 @@ class GenizahGUI(QMainWindow):
 
         The scope -- the criteria scan the sidecar, the corpus list may still
         be loading, the library list is read over the whole csv_bank -- is
-        computed in a worker (_CatalogHandoffWorker, GitHub Codex on #458) and
+        computed in a worker (_CatalogHandoffWorker) and
         installed only if this is still the latest hand-off. If it cannot be
         computed, the user is told and neither the filters nor the scope
         change."""
@@ -14131,7 +14122,7 @@ class GenizahGUI(QMainWindow):
             return
         # The library selection and mode as they are at this click: the answer
         # is installed with them, as its filters are, whatever the tab shows by
-        # then (GitHub Codex on #458).
+        # then.
         library = (list(self._catalog_library_filter or []), self._catalog_library_mode)
         self._catalog_handoff_gen = getattr(self, '_catalog_handoff_gen', 0) + 1
         worker = _CatalogHandoffWorker(
@@ -14158,13 +14149,13 @@ class GenizahGUI(QMainWindow):
         self._supersede_filter_lookup(scope_tab)
         scope.filters = filters
         scope.restrict_sys_ids = restrict
-        # GAP-H / DMF-07: library filter handoff -- Show-only carries the allowlist;
-        # Hide mode SUPPRESSES the restriction (Codex HIGH #4: do NOT invert a Hide-set
+        # Library filter handoff -- Show-only carries the allowlist;
+        # Hide mode SUPPRESSES the restriction (do NOT invert a Hide-set
         # into an include-list; the full-corpus complement is out of scope for restrict_sys_ids).
         selection, mode = library
         if selection:
             if mode == 'show_only':
-                # WR-02: fail-open if resolution is empty.
+                # fail-open if resolution is empty.
                 if not library_ids:
                     import logging as _log
                     _log.getLogger(__name__).warning(
@@ -14338,7 +14329,7 @@ class GenizahGUI(QMainWindow):
             uncat_item.setData(0, Qt.ItemDataRole.UserRole, "__unclassified__")
             self.catalog_domain_tree.addTopLevelItem(uncat_item)
         # Beside it, the corpus manuscripts with no catalogue record, which the
-        # list shows after the catalogued ones (D16): the tree adds up to it.
+        # list shows after the catalogued ones: the tree adds up to it.
         if getattr(self, 'meta_mgr', None) is not None:
             worker = getattr(self, '_catalog_uncatalogued_worker', None)
             if worker is None or not worker.isRunning():
@@ -14577,7 +14568,7 @@ class GenizahGUI(QMainWindow):
 
         action_bar.addStretch()
 
-        # Add from the shelf (D8; shelf tree picker, several at once): into the list shown, not into
+        # Add from the shelf (several at once): into the list shown, not into
         # the recent list; absent without the shelf tree.
         from desktop.widgets.shelf_pick_button import ShelfPickButton
         self.btn_lists_shelf = ShelfPickButton(None, text=f"\U0001F4DA {tr('Add from the shelf')}",
@@ -14957,7 +14948,7 @@ class GenizahGUI(QMainWindow):
 
         # The "Recently Viewed" system list must preserve view-time ordering
         # (most-recent first) and collapse true duplicates — never re-sort it by
-        # shelfmark/library (D1) and never show the same manuscript twice (D2).
+        # shelfmark/library and never show the same manuscript twice.
         # Other lists honor the sort combo.
         if self.lists_current_list_id == 'recent':
             items = self._get_recent_items_deduped()
@@ -15055,7 +15046,7 @@ class GenizahGUI(QMainWindow):
 
         Recency order is preserved (the core returns most-recent first). True
         duplicates — the same manuscript with no distinguishing image — are
-        collapsed to their most-recent occurrence (D2). Legitimate per-image
+        collapsed to their most-recent occurrence. Legitimate per-image
         variants (distinct, non-empty img) are kept as separate rows.
 
         Dedup key is (sys_id, img): rows that differ only by fl_id but carry no
@@ -15998,7 +15989,7 @@ class GenizahGUI(QMainWindow):
                 if title:
                     lines.append(f"{tr('Title:')} {title}")
                 lines.append(f"{tr('System ID:')} {sys_id}")
-                # Phase 85 D-06: synthetic sys_ids skip the KTIV link in clipboard text
+                # synthetic sys_ids skip the KTIV link in clipboard text
                 if not is_synthetic_sys_id(sys_id):
                     ktiv_url = f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{sys_id}"
                     lines.append(f"{tr('Link:')} {ktiv_url}")
@@ -17646,7 +17637,7 @@ class GenizahGUI(QMainWindow):
     def _open_puzzle_window(self):
         """Open the puzzle canvas window (or bring existing one to front)."""
         startup_tips.mark_used('puzzle')  # its startup tip is no longer needed
-        # D-03: Fragment Puzzle feature_opened (explicit open path — corner button / menu)
+        # Fragment Puzzle feature_opened (explicit open path — corner button / menu)
         self._emit_feature_opened(feature_name='fragment_puzzle')
         if self._puzzle_window is None or sip.isdeleted(self._puzzle_window):
             self._puzzle_window = PuzzleCanvasWindow(self)
@@ -17658,7 +17649,7 @@ class GenizahGUI(QMainWindow):
         """Open the Manuscript Viewer (ResultDialog) as an independent,
         non-modal window, and keep the one reference that owns it.
 
-        Until 2026-09-17 every site constructed the dialog and ran exec():
+        Every site once constructed the dialog and ran exec():
         application-modal, and Win32-owned by this window. Minimizing that
         dialog hid it with no taskbar button to bring it back, and the
         disabled main window could not take focus, so Windows activated
@@ -17682,7 +17673,7 @@ class GenizahGUI(QMainWindow):
         # alone and keeps the reference slot: ResultDialog.view_corrections
         # parents its corrections dialog to the viewer, so closing that
         # viewer here would delete the very dialog whose callback we are in,
-        # mid-stack (Codex, PR #343). One free-standing viewer at a time is
+        # mid-stack. One free-standing viewer at a time is
         # a rule for the main-window path only.
         nested = QApplication.activeModalWidget() is not None
         previous = getattr(self, '_result_dialog', None)
@@ -17701,8 +17692,7 @@ class GenizahGUI(QMainWindow):
         # Centre over this window: an unparented QDialog would otherwise
         # land wherever the screen puts it. Sized to this window's screen and
         # kept inside it -- a bare move() here put the title bar above the top
-        # of a short screen, where it could not be moved (user report,
-        # 2026-09-24). Fitted again once shown, when the real frame is known.
+        # of a short screen, where it could not be moved. Fitted again once shown, when the real frame is known.
         try:
             dlg.fit_on_screen(self.frameGeometry().center(), self.screen())
             QTimer.singleShot(0, lambda d=dlg: None if sip.isdeleted(d) else d.fit_on_screen())
@@ -17743,9 +17733,9 @@ class GenizahGUI(QMainWindow):
 
     def add_to_puzzle(self, sys_id, shelfmark, folio_label=None, fl_id=None):
         """Add a fragment to the puzzle canvas. Opens puzzle window if needed."""
-        # D-03: Fragment Puzzle feature_opened (add-fragment path — REVIEWS MEDIUM-7).
+        # Fragment Puzzle feature_opened (add-fragment path).
         # A single user gesture calls either _open_puzzle_window OR add_to_puzzle (not both),
-        # so instrumenting both does not double-count a single open (T-114-13).
+        # so instrumenting both does not double-count a single open.
         self._emit_feature_opened(feature_name='fragment_puzzle')
         if self._puzzle_window is None or sip.isdeleted(self._puzzle_window):
             self._puzzle_window = PuzzleCanvasWindow(self)
@@ -17771,7 +17761,7 @@ class GenizahGUI(QMainWindow):
         self._puzzle_window.activateWindow()
 
     # ------------------------------------------------------------------ #
-    # Phase 107: Join Workbench host methods                              #
+    # Join Workbench host methods
     # ------------------------------------------------------------------ #
 
     def open_join_workbench(self, *, emit_telemetry: bool = True):
@@ -17782,18 +17772,18 @@ class GenizahGUI(QMainWindow):
         to rebuild input + defer the search to the background worker (hard constraint: no
         synchronous search on the UI thread — Feature 7).
 
-        emit_telemetry: pass False for restore/programmatic opens (CR-114-05) to suppress
+        emit_telemetry: pass False for restore/programmatic opens to suppress
         the ghost desktop_feature_opened event from deferred session-restore calls.
         Default True keeps all user-gesture callers emitting normally.
         """
         startup_tips.mark_used('joins_lab')  # its startup tip is no longer needed
         from desktop.join_workbench import JoinWorkbenchWindow  # lazy import (desktop-only)
-        # D-03: Joins Lab feature_opened telemetry (no-arg launcher path).
-        # CR-114-05: gated on emit_telemetry so deferred restore (emit_telemetry=False)
+        # Joins Lab feature_opened telemetry (no-arg launcher path).
+        # gated on emit_telemetry so deferred restore (emit_telemetry=False)
         # does NOT fabricate a user-gesture event.
         if emit_telemetry:
             self._emit_feature_opened(feature_name='joins_lab')
-        # D-02: SINGLE reusable instance. Only build a new window when none exists — a merely
+        # SINGLE reusable instance. Only build a new window when none exists — a merely
         # HIDDEN window (closed via X) is re-shown with its in-memory state (anchor, builders,
         # triage, results) intact. Recreating on `not isVisible()` discarded that state and then
         # serialized the fresh-empty window at app exit, so Join Lab state was "not remembered"
@@ -17818,29 +17808,29 @@ class GenizahGUI(QMainWindow):
                 logger.debug("open_join_workbench: restore_state failed: %s", exc)
 
     def open_joins_workbench(self, res: dict, source: str = "text", pick_callback=None):
-        """Open (or re-anchor) the Join Workbench. D-01 modeless; single reusable instance.
-        source: 'text' (default) | 'visual' | 'combined' — selects the candidate source after open (D-10).
-        pick_callback: optional callable(sys_id, shelfmark) for pick-mode (G-05 / Plan 06).
+        """Open (or re-anchor) the Join Workbench. Modeless; single reusable instance.
+        source: 'text' (default) | 'visual' | 'combined' — selects the candidate source after open.
+        pick_callback: optional callable(sys_id, shelfmark) for pick-mode.
         """
         from desktop.join_workbench import JoinWorkbenchWindow  # lazy import (desktop-only)
-        # D-03: Emit feature_opened BEFORE opening the window — hardcoded constants only (D-04).
-        # source in ('visual', 'combined') = live Visual-Similarity activation (REVIEWS MEDIUM-7).
+        # Emit feature_opened BEFORE opening the window — hardcoded constants only.
+        # source in ('visual', 'combined') = live Visual-Similarity activation.
         # source == 'text' (default) = ordinary anchor open → Joins Lab.
-        # These two are mutually exclusive; a single user gesture calls only one (T-114-13).
+        # These two are mutually exclusive; a single user gesture calls only one.
         if source in ('visual', 'combined'):
             self._emit_feature_opened(dialog_name='visual_similarity')
         else:
             self._emit_feature_opened(feature_name='joins_lab')
-        # D-02: SINGLE reusable instance — reuse a hidden (closed) window so its state survives;
+        # SINGLE reusable instance — reuse a hidden (closed) window so its state survives;
         # set_anchor below re-anchors it. (Recreating on `not isVisible()` lost the prior state.)
         if self._join_workbench is None:
             self._join_workbench = JoinWorkbenchWindow(self, self)
-        # HIGH-4: set/clear the pick callback BEFORE anchoring + source-load so the first card page
+        # set/clear the pick callback BEFORE anchoring + source-load so the first card page
         # is built with the correct pick-button state (set_source('visual') renders synchronously).
         # clear_pick_callback on the None path ensures a reused window from a normal open does not
         # keep a stale pick callback and re-renders to drop any stale pick buttons.
         # The pre-anchor set_pick_callback re-render paints the OLD anchor's cards, but the next
-        # set_anchor (Plan 05 BLOCKER B) clears the grid before the NEW anchor repaints, so no
+        # set_anchor clears the grid before the NEW anchor repaints, so no
         # stale-anchor pick card survives.
         try:
             if pick_callback is not None:
@@ -17852,7 +17842,7 @@ class GenizahGUI(QMainWindow):
         self._join_workbench.set_anchor(res)          # sets _anchor_sid; BLOCKER B clears old cards
         if source and source != "text":
             try:
-                self._join_workbench.set_source(source)   # pending-source aware (review #2); D-08 guarded
+                self._join_workbench.set_source(source)   # pending-source aware; guarded
             except (RuntimeError, AttributeError) as exc:  # review #8c: narrow + log, never swallow-all
                 logger.warning("open_joins_workbench: set_source(%r) failed: %s", source, exc)
         self._join_workbench.show()
@@ -17868,7 +17858,7 @@ class GenizahGUI(QMainWindow):
 
         De-dupes preserving order; loops open_anchor_in_puzzle which accumulates.
         Callers: JoinWorkbenchWindow (adapted_decision 10).
-        Single-fragment callers (Phase 107) keep calling open_anchor_in_puzzle(sys_id).
+        Single-fragment callers keep calling open_anchor_in_puzzle(sys_id).
         """
         seen: set = set()
         for sid in (sys_ids or []):
@@ -17885,12 +17875,11 @@ class GenizahGUI(QMainWindow):
         partner_shelfmark: str = None,
     ):
         """Public: open JoinsDialog with anchor as Fragment A; scholar enters B freely.
-        SC#5, D-14, RR-3/D-17.
 
         Optional partner_sys_id / partner_shelfmark: when the JoinCandidatePane identifies
         a candidate, it calls this method with the candidate shelfmark to pre-fill Fragment B.
         partner_sys_id is accepted for symmetry / future use; the dialog B field keys on
-        shelfmark (matching the dialog's UX). The no-partner call path (Phase-107 callers
+        shelfmark (matching the dialog's UX). The no-partner call path (callers
         passing only anchor_sid + shelf) is unchanged — frag_b_input is left EMPTY.
         """
         def browse_shelfmark(target_shelfmark):
@@ -17910,8 +17899,8 @@ class GenizahGUI(QMainWindow):
             lists_mgr=getattr(self, 'lists_mgr', None),
             meta_mgr=self.meta_mgr,
         )
-        # Pre-fill Fragment B when a partner candidate was provided (D-17 / RR-3).
-        # When partner_shelfmark is None (Phase-107 callers), frag_b_input stays EMPTY
+        # Pre-fill Fragment B when a partner candidate was provided.
+        # When partner_shelfmark is None (callers), frag_b_input stays EMPTY
         # so the scholar enters B freely (R-02).
         if partner_shelfmark:
             dialog.frag_b_input.setText(partner_shelfmark)
@@ -17923,14 +17912,14 @@ class GenizahGUI(QMainWindow):
     def _main_window_floor(screen=None, floor=(800, 520), margin=16):
         """The main window's minimum size: 800x520, but never more than the
         screen offers. At 300% a 1920x1080 display is about 640x360 logical px,
-        and a fixed floor above that kept controls off the screen (Codex, #362).
+        and a fixed floor above that kept controls off the screen.
         """
         scr = screen or QApplication.primaryScreen()
         if scr is None:
             return floor
         g = scr.availableGeometry()
         # 320x240 is the smallest floor worth having, but never more than the
-        # screen itself (a tiny VM display; Codex, #362).
+        # screen itself (a tiny VM display).
         return (min(max(min(floor[0], g.width() - margin), 320), g.width()),
                 min(max(min(floor[1], g.height() - margin), 240), g.height()))
 
@@ -17938,7 +17927,7 @@ class GenizahGUI(QMainWindow):
         super().showEvent(event)
         # The floor follows the window's CURRENT screen: moved to a 300%-scaled
         # second monitor, a floor derived from a large primary one would keep
-        # it from fitting (Codex, #362).
+        # it from fitting.
         handle = self.windowHandle()
         if handle is not None and not getattr(self, '_floor_follows_screen', False):
             self._floor_follows_screen = True
@@ -17983,7 +17972,7 @@ class GenizahGUI(QMainWindow):
     def _open_website(self):
         QDesktopServices.openUrl(QUrl("https://genizahsearch.com"))
 
-    # -- Go to, Help, Ctrl+F (owner, 2026-10-24) -------------------------------
+    # -- Go to, Help, Ctrl+F -------------------------------
     def open_go_to(self):
         """Ctrl+G: the Go to box, then open or search what was typed, or open
         the recent manuscript chosen in it."""
@@ -18070,7 +18059,7 @@ class GenizahGUI(QMainWindow):
     # The Search tab's modes that search the words of the text (mode_combo order:
     # Exact, Variants, Responsa, Fuzzy). Go to keeps one of these; from Regex,
     # Title, Shelfmark or PGP Tags it searches in Exact -- PGP Tags would run the
-    # tag box and drop the words (Codex on #479).
+    # tag box and drop the words.
     _GO_TO_WORD_MODES = (0, 1, 2, 3)
 
     def _go_to_word_mode(self):
@@ -18142,7 +18131,7 @@ class GenizahGUI(QMainWindow):
             field = getattr(self, field_name, None)
             if getattr(self, tab, None) is current and field is not None:
                 # Browse with no manuscript open has no text to find in: the
-                # shelfmark is what is typed there first (owner, 2026-10-30).
+                # shelfmark is what is typed there first.
                 # (A QComboBox has a length, so these test for None, not truth.)
                 shelf = getattr(self, 'browse_shelf_input', None)
                 if tab == 'browse_tab' and getattr(self, 'current_browse_sid', None) is None and shelf is not None:
@@ -18162,12 +18151,12 @@ class GenizahGUI(QMainWindow):
 
     def _focus_on_launch(self):
         """The cursor in the open section's search box from the moment the
-        window shows (owner, 2026-10-30), so typing works while the index loads."""
+        window shows, so typing works while the index loads."""
         field = self._launch_focus_field = self._focus_section_field()
         self._launch_focus_tab = self.tabs.currentWidget()
         self._typed_since_launch = False
         # textEdited is the user's typing or pasting only; isModified() is
-        # reset by the prefix handling's setText (Codex review).
+        # reset by the prefix handling's setText.
         if isinstance(field, QLineEdit):
             field.textEdited.connect(lambda _t: setattr(self, '_typed_since_launch', True))
         return field
@@ -18177,7 +18166,7 @@ class GenizahGUI(QMainWindow):
         its restored text selected so typing replaces it -- unless the user
         typed there, went to another section (``section_before``, the one in
         front as the restore began, is not the launch one), or put the cursor
-        elsewhere while the program loaded (Codex review: the restore runs only
+        elsewhere while the program loaded (the restore runs only
         once the index has loaded, seconds after the window shows). A box the
         restore hid -- the saved section in front, or PGP Tags mode -- gives way
         to the one that shows."""
@@ -18192,7 +18181,7 @@ class GenizahGUI(QMainWindow):
 
     def _open_section(self, index):
         """Ctrl+1 .. Ctrl+7: the section, with the cursor in its results when
-        Search or Composition Search shows some (owner, 2026-10-30: going back
+        Search or Composition Search shows some (going back
         to a search is going back to its results), else in its search box."""
         self.tabs.setCurrentIndex(index)
         landed = self._land_in_results()
@@ -18205,7 +18194,7 @@ class GenizahGUI(QMainWindow):
 
     def _land_in_results(self):
         """Arriving on Search or Composition Search -- by its key or a click on
-        its tab -- with results: the cursor in them (owner, 2026-10-30). None
+        its tab -- with results: the cursor in them. None
         elsewhere, and with no results; the other sections keep their way."""
         current = self.tabs.currentWidget()
         if current is getattr(self, 'search_tab', None) or current is getattr(self, 'composition_tab', None):
@@ -18214,8 +18203,8 @@ class GenizahGUI(QMainWindow):
 
     def _land_after_click(self):
         """A click on Search's or Composition Search's tab or side-menu entry
-        lands as its key does: in the results, else in the search box (Codex
-        review). A click on another section leaves the cursor to Qt."""
+        lands as its key does: in the results, else in the search box.
+        A click on another section leaves the cursor to Qt."""
         current = self.tabs.currentWidget()
         if current is not getattr(self, 'search_tab', None) and current is not getattr(self, 'composition_tab', None):
             return None
@@ -18236,7 +18225,7 @@ class GenizahGUI(QMainWindow):
     def _focus_results_view(self, view):
         """The cursor in ``view`` (a table or a tree), on a shown row; None when
         no row shows. A current row that shows is kept -- in a tree, one under a
-        collapsed group does not show (Codex review); with none, the first shown
+        collapsed group does not show; with none, the first shown
         row becomes current, nothing selected: in the Search results not on the
         check box column, in a tree the first result rather than a group's
         heading, which Enter cannot open."""
@@ -18283,7 +18272,7 @@ class GenizahGUI(QMainWindow):
         view.setFocus(Qt.FocusReason.ShortcutFocusReason)
         return view
 
-    # -- startup tips (desktop/startup_tips.py, owner 2026-10-25) --------------
+    # -- startup tips (desktop/startup_tips.py) --------------
     # One tip at each start, in the strip under the notice bars: not on the
     # first start, not while another notice bar is up, and not once turned off.
     _MODE_INDEX_RESPONSA = 2
@@ -18294,13 +18283,13 @@ class GenizahGUI(QMainWindow):
     _NEW_COMBO_STYLE = "QComboBox { border: 2px solid #e67e22; border-radius: 3px; }"
     _NEW_SWITCH_STYLE = "QCheckBox { color: #e67e22; font-weight: bold; }"
     _NEW_COLOR = "#e67e22"
-    # Each "New" is shown one time (owner, 2026-11-18): on the launch the reader first sees it
+    # Each "New" is shown one time: on the launch the reader first sees it
     # (_announcement_allowed / _mark_announcement_seen keep it spent in config.pkl), and gone at
     # once when the reader chooses a mode, works the switch, or uses the feature.
     _ANNOUNCE_CATALOG_MODE = 'catalog_mode_new_seen'
     _ANNOUNCE_TITLE_FUZZY = 'title_fuzzy_new_seen'
     _FEATURE_ANNOUNCEMENT = {'catalog_search': _ANNOUNCE_CATALOG_MODE, 'title_fuzzy': _ANNOUNCE_TITLE_FUZZY}
-    #: The Catalog item's tooltip (owner's wording, 2026-11-18); the list's own while it is new.
+    #The Catalog item's tooltip; the list's own while it is new.
     CATALOG_MODE_TIP = "Search the catalogue information"
 
     def _tips_offered(self):
@@ -18350,7 +18339,7 @@ class GenizahGUI(QMainWindow):
             return False
 
     def _update_new_feature_marks(self):
-        """The release's one-time "New" (owner, 2026-11-18), as letter-level search was
+        """The release's one-time "New", as letter-level search was
         announced: the control highlighted and its label saying it is new, no badge. The mode
         list's frame and its Catalog item ("New! Catalog (%)", the list's tooltip saying what it
         searches) while the catalogue search is offered; the Fuzzy search switch ("New! Fuzzy
@@ -18456,7 +18445,7 @@ class GenizahGUI(QMainWindow):
 
     def _tip_invitation(self, tip):
         """'letter_index' / 'account' when the tip needs what is not set up
-        yet: its button then builds the index or opens the login (owner)."""
+        yet: its button then builds the index or opens the login."""
         if tip.needs == 'letter_index' and not passage_lifecycle.passage_available():
             return 'letter_index'
         client = getattr(self, 'corrections_client', None)
@@ -18714,7 +18703,7 @@ class GenizahGUI(QMainWindow):
             found.add('custom_pairs')
         return found
 
-    # -- text size (owner, 2026-10-24: text size is adjustable in the result
+    # -- text size (text size is adjustable in the result
     # lists and the viewer) -----------------------------------------------------
     # The result lists: points added to the window's own font, one level for
     # all of them, chosen in Settings > Text size or with Ctrl+= / Ctrl+- /
@@ -18852,7 +18841,7 @@ class GenizahGUI(QMainWindow):
     def _open_settings_dialog(self):
         """Open the settings dialog.
 
-        REVIEWS HIGH-3 / T-112-StaleCheckbox: SettingsDialog is built ONCE at
+        SettingsDialog is built ONCE at
         startup (before the first-run consent prompt). Refresh chk_telemetry from
         is_enabled() with signals blocked before every exec() so a first-run opt-in
         is never displayed stale.
@@ -18885,7 +18874,7 @@ class GenizahGUI(QMainWindow):
         self.settings_dialog.exec()
 
     def apply_settings(self):
-        """OK path for the Settings dialog (DESK-01 thin named API / SP-4 boundary).
+        """OK path for the Settings dialog (thin named API).
 
         Settings are persisted live as each control changes; OK simply accepts
         (closes) the modal. The dialog OK button routes here instead of reaching
@@ -18894,9 +18883,9 @@ class GenizahGUI(QMainWindow):
         self.settings_dialog.accept()
 
     def cancel_settings(self):
-        """Cancel path for the Settings dialog (DESK-01 thin named API / SP-4).
+        """Cancel path for the Settings dialog (thin named API).
 
-        Delegates to the dialog's _on_cancel(), which restores the D-07b config
+        Delegates to the dialog's _on_cancel(), which restores the config
         snapshot (telemetry-consent keys stripped) before rejecting the modal.
         The menu layout and the text size apply at once, so they are put back
         to the restored ones.
@@ -19177,9 +19166,9 @@ class GenizahGUI(QMainWindow):
     def _software_clause(self):
         """"Dicta Genizah Search Pro V<version>" -- what this app IS.
 
-        The desktop cites SOFTWARE, not a website. Until 2026-09-05 both desktop
-        citations named the site and its address and stamped a retrieval date,
-        all three of which are false for a reader who never opened a browser.
+        The desktop cites SOFTWARE, not a website. Naming the site and its address and
+        stamping a retrieval date would all three be false for a reader who never
+        opened a browser.
         """
         from shared.export_utils import desktop_software_clause
         return desktop_software_clause(APP_VERSION)
@@ -19205,7 +19194,7 @@ class GenizahGUI(QMainWindow):
     def _create_citation_bar(self):
         """The persistent citation bar at the bottom of the main window.
 
-        SOURCE-AWARE since 2026-09-04. Until then this bar showed one hardcoded
+        SOURCE-AWARE: it used to show one hardcoded
         MiDRASH citation on every tab regardless of what was displayed -- and
         `_auto_select_pgp_edition` is PGP-FIRST unconditionally, so a reader on
         the Browse tab was usually looking at a Princeton or Friedberg edition
@@ -19262,7 +19251,7 @@ class GenizahGUI(QMainWindow):
         # bar exists to prevent.
         #
         # The strip is one fixed 30px line and the citation is ~428 characters
-        # since the owner asked for the full author list, so it cannot all fit
+        # because it carries the full author list, so it cannot all fit
         # at any ordinary window width. Eliding makes that visible rather than
         # silent -- a plain QLabel just stops painting, with no "..." to say so.
         # The tooltip carries the whole string.
@@ -19270,7 +19259,7 @@ class GenizahGUI(QMainWindow):
         h.addWidget(cit_lbl, 1)
 
         # ONE button, and it cites the SITE. There is deliberately no "this
-        # page" entry here (owner, 2026-09-05: the bar cites the site in general,
+        # page" entry here (the bar cites the site in general,
         # and a page is always cited from the toolbar).
         #
         # The bar spans the whole window, so a page entry on it was offered on
@@ -19370,7 +19359,7 @@ class GenizahGUI(QMainWindow):
         saw the citation reminder).  Never blocks startup — wrapped in
         try/except.
 
-        Modal stacking guard (REVIEWS MED): if another modal is currently open
+        Modal stacking guard: if another modal is currently open
         (QApplication.activeModalWidget() is not None), reschedule via
         QTimer.singleShot so we never stack on top of Settings, an
         index-missing dialog, the recovery modal, or any future sync prompt.
@@ -19379,12 +19368,12 @@ class GenizahGUI(QMainWindow):
             from genizah_core import load_app_config as _load_cfg
             from desktop.telemetry import FIRST_RUN_SHOWN_KEY, show_first_run_prompt
             if _load_cfg().get(FIRST_RUN_SHOWN_KEY, False):
-                return  # already shown — double-gate (D-05)
+                return  # already shown — double-gate
             if QApplication.activeModalWidget() is not None:
                 # A modal is open — defer and try again shortly, but bound the
                 # poll so a long-lived modal (e.g. Index Missing on a fresh
                 # install) can't spin an unbounded UI-thread reschedule loop
-                # (CR-01). If the cap is hit, leave FIRST_RUN_SHOWN_KEY unset so
+                #. If the cap is hit, leave FIRST_RUN_SHOWN_KEY unset so
                 # the prompt is simply re-attempted on the next launch.
                 self._first_run_retry = getattr(self, '_first_run_retry', 0) + 1
                 if self._first_run_retry <= 200:  # ~60s at 300ms
@@ -19395,15 +19384,15 @@ class GenizahGUI(QMainWindow):
                         "a modal stayed open past the retry cap")
                 return
             show_first_run_prompt(self)
-            # D-13/HIGH-4: after the first-run consent dialog closes, re-run
+            # after the first-run consent dialog closes, re-run
             # the coordinator so identify + session_start fire if user opted in.
             self._run_startup_telemetry_coordinator()
         except Exception:
-            # Never block startup; log at debug rather than swallowing silently (WR-04).
+            # Never block startup; log at debug rather than swallowing silently.
             logger.debug("first-run consent prompt gate failed", exc_info=True)
 
     # ---------------------------------------------------------------------------
-    # SEED-031 — throttled, non-modal telemetry re-ask (quick-260714-k56)
+    # throttled, non-modal telemetry re-ask (quick-260714-k56)
     # ---------------------------------------------------------------------------
 
     def _maybe_show_telemetry_reask(self) -> None:
@@ -19470,7 +19459,7 @@ class GenizahGUI(QMainWindow):
         """Open the bundled Help.html with optional anchor scrolling. If it
         cannot be loaded, HelpDialog shows a short translated notice with the
         website's Help link (the old built-in help texts were months out of
-        date and were removed, owner 2026-10-18)."""
+        date and were removed)."""
         startup_tips.mark_used('help')  # its startup tip is no longer needed
         help_path = Config.HELP_FILE
         dlg = HelpDialog(
@@ -19566,9 +19555,9 @@ class GenizahGUI(QMainWindow):
         workbook's Credits and Info sheet (`shared.export_dossier.
         credits_lines`), so every export carries the full MiDRASH citation,
         untranslated. It was a short hand-typed copy that had drifted from
-        that one (owner, 2026-10-17).
+        that one.
 
-        EXPUX-03: a LOCAL-only export omits the MiDRASH lines (meaningless for
+        a LOCAL-only export omits the MiDRASH lines (meaningless for
         a user's own documents) and keeps the app and creator lines."""
         from shared.export_dossier import credits_lines
         from shared.export_utils import DESKTOP_APP_NAME
@@ -19577,7 +19566,7 @@ class GenizahGUI(QMainWindow):
         return "\n".join(lines) + "\n" + "=" * 80 + "\n\n"
 
     def _show_export_saved_dialog(self, path, count=None):
-        """EXPUX-01: 'export complete' dialog with Open File / Open Folder.
+        """'export complete' dialog with Open File / Open Folder.
 
         Replaces the bare ``QMessageBox.information("Saved to {path}")`` toast at
         every export-complete site in ``export_results`` + ``export_comp_report``.
@@ -19666,7 +19655,7 @@ class GenizahGUI(QMainWindow):
             self.search_params_container.setVisible(not is_pgp_tags)
         # The transcriptions choice: no text is read in Title / Shelfmark.
         self._update_sources_visibility()
-        # Title mode ($, index 5) has the catalogue's Fuzzy search switch too (catalogue plan 4.7),
+        # Title mode ($, index 5) has the catalogue's Fuzzy search switch too,
         # without the translations switch; its tooltip adds that each word is then found anywhere
         # in the title, in any order (shared/near_spellings.py, as the website says it).
         if hasattr(self, 'chk_catalog_near'):
@@ -20034,18 +20023,18 @@ class GenizahGUI(QMainWindow):
             self.variant_count_label.setText("")  # Variant count display failed; clear label
 
     # ------------------------------------------------------------------
-    # Phase 146: letter-level (passage) search -- readiness gate and mode UI.
+    # letter-level (passage) search -- readiness gate and mode UI.
     # ------------------------------------------------------------------
 
     # Every control passage mode force-sets, with the value it forces and
     # whether anything ELSE in this window also owns its enabled state.
-    # Verified 2026-08-26: only `comp_mode_combo` and `spin_freq` are ever
+    # Only `comp_mode_combo` and `spin_freq` are ever
     # passed to setEnabled anywhere in this file (both by
     # `update_lab_ui_state`), so passage mode is the FIRST owner of the other
     # four and may re-enable them unconditionally -- while those two must be
     # re-derived from Lab's own predicate on revert instead of a blind
     # setEnabled(True), or turning passage mode off would re-enable a
-    # control Lab is legitimately holding disabled. (Bug, fixed 2026-09-17:
+    # control Lab is legitimately holding disabled. (Bug, fixed:
     # `_apply_passage_mode_ui`'s revert branch used to skip these two
     # entirely rather than re-derive them, so they stayed disabled until Lab
     # Mode was toggled by hand.)
@@ -20066,8 +20055,7 @@ class GenizahGUI(QMainWindow):
         # index loads the combo reads `chunk`, and a save in that window -- an
         # autosave during startup, or closing the app before the load
         # finished -- wrote `chunk` as CHOSEN, so the next launch honoured a
-        # chunk nobody picked and letter-level never came back (owner,
-        # 2026-09-24).
+        # chunk nobody picked and letter-level never came back.
         method = self._comp_method()
         if getattr(self, '_comp_method_deferred', None) == 'passage':
             method = 'passage'
@@ -20077,7 +20065,7 @@ class GenizahGUI(QMainWindow):
             # written on every autosave, so `comp_method` alone says nothing
             # about intent -- every session since v9.1.0 carried a `chunk`
             # nobody chose, and the restore paths read it as a choice, which
-            # is why the letter-level default never fired (owner, 2026-09-17).
+            # is why the letter-level default never fired.
             'comp_method_chosen': bool(
                 getattr(self, '_comp_method_user_choice_seen', False)),
             'comp_passage_width': self._comp_passage_axis('width'),
@@ -20188,7 +20176,7 @@ class GenizahGUI(QMainWindow):
         build offer and waited ten minutes was handed back a chunk search --
         and `_apply_default_comp_method` could not rescue them, because their
         click had (correctly) recorded a choice it must never overrule
-        (Codex review, 2026-08-28).
+.
         """
         if getattr(self, '_comp_method_deferred', None) != 'passage':
             return
@@ -20200,7 +20188,7 @@ class GenizahGUI(QMainWindow):
             # the one moment it was guaranteed to be unusable. The build the
             # user then accepted had nothing left to honour, and the default
             # could not step in either, because a stored method had already
-            # recorded a choice (Codex review, 2026-08-28).
+            # recorded a choice.
             #
             # It is safe to keep: the only two callers are index-lifecycle
             # events, and a newer method decision cancels it explicitly.
@@ -20219,7 +20207,7 @@ class GenizahGUI(QMainWindow):
     def _maybe_offer_passage_build(self, explicit=False):
         """Offer to build the letter-level index when there is none, once per
         launch. Modelled on the main index's own "Index not found" prompt in
-        `on_startup_finished`, with the three choices the owner asked for --
+        `on_startup_finished`, with three choices --
         a plain Yes/No leaves a user who is not ready right now with no way
         to stop being asked every single launch.
 
@@ -20578,8 +20566,8 @@ class GenizahGUI(QMainWindow):
     def _on_my_library_changed(self):
         """MyLibraryTab: a scan finished or a folder was removed. Re-check
         the My Library letter-level index and say so if it is now out of
-        date. A notice only -- rebuilding stays the user's choice (owner,
-        2026-10-16). With no index installed there is nothing to check; with
+        date. A notice only -- rebuilding stays the user's choice. With no index
+        installed there is nothing to check; with
         a build in flight, the build's end -- installed, cancelled or failed
         -- runs the check."""
         if getattr(self, '_close_pending', False):
@@ -20996,7 +20984,7 @@ class GenizahGUI(QMainWindow):
         self._start_passage_build_worker(corpus_path)
 
     def _restore_comp_passage_preferences(self, comp, absent_method='chunk'):
-        """Preference half of Task 8. Restores the method and the three
+        """Restores the method and the three
         policy axes from a saved dict, validating each INDEPENDENTLY against
         its widget's own options -- one bad axis must cost that axis its
         value, not take the other two (or the whole restore) with it.
@@ -21026,7 +21014,7 @@ class GenizahGUI(QMainWindow):
         # witnesses -- every chunk search, and every search saved before this
         # feature existed -- left whatever was in memory untouched. Loading an
         # old chunk search and switching to letter-level then showed twenty-two
-        # witnesses belonging to a different work (owner, 2026-08-27).
+        # witnesses belonging to a different work.
         #
         # An absent key means "this search had none", never "keep the current
         # ones". A restore describes a whole state, not a patch to one.
@@ -21083,13 +21071,13 @@ class GenizahGUI(QMainWindow):
         if combo is None:
             return
         # A method the user CHOSE is a decision and outranks the letter-level
-        # default -- `chunk` included ("don't override the last search state",
-        # owner 2026-08-28). But the autosave stores the live combo on every
+        # default -- `chunk` included ("don't override the last search state").
+        # But the autosave stores the live combo on every
         # save, so a stored `chunk` by itself is no evidence of a choice: it
         # is how every session since v9.1.0 kept the default from ever firing.
         # `comp_method_chosen` is written only after a click on the combo; a
         # session without it (pre-9.2.1) counts as no preference, and the
-        # default is free to apply once the index answers (owner, 2026-09-17).
+        # default is free to apply once the index answers.
         stored = comp.get('comp_method')
         if stored in ('chunk', 'passage'):
             self._comp_method_user_choice_seen = bool(
@@ -21137,7 +21125,7 @@ class GenizahGUI(QMainWindow):
         self._refresh_comp_method_enabled()
 
     def _restored_provenance_is_valid(self, comp):
-        """Provenance half of Task 8. True when a saved RESULT snapshot may
+        """True when a saved RESULT snapshot may
         still be shown.
 
         MIGRATION: a snapshot with no provenance at all is pre-v9, which is
@@ -21350,13 +21338,13 @@ class GenizahGUI(QMainWindow):
 
     def _refuse_stop_during_passage_scan(self):
         """The one guarded stop helper. `PassageSearcher` has no mid-search
-        cancel hook -- the owner ruling (2026-08-25) is to ship the depth
+        cancel hook -- the decision is to ship the depth
         axis and accept the wait rather than withhold it -- so Stop, Escape,
         Pause and Reset all route through here and are told the truth
         instead of setting a flag nothing reads. Returns True when the
         caller must NOT proceed.
 
-        A MULTI-WITNESS batch is the exception (owner ruling 2026-08-27):
+        A MULTI-WITNESS batch is the exception:
         its loop checkpoints between witnesses, so the flag IS read and Stop
         does something. The caller proceeds; the witness already running
         finishes first, and what the batch found so far is kept.
@@ -21695,10 +21683,10 @@ class GenizahGUI(QMainWindow):
             return
         strip.set_available(True, '')
 
-    # -- "Filter texts" menu (owner, 2026-10-14) ------------------------------
+    # -- "Filter texts" menu ------------------------------
     # One button, one menu, three fixed-requirement entry points, replacing
     # the old "Filter Text" button and the conditions strip's own
-    # "+ Add condition". docs/plans/COMPOSITION_CONDITIONS_PLAN.md section 12.
+    # "+ Add condition".
 
     def _build_comp_filter_menu(self):
         """Build the menu once; `_refresh_comp_filter_menu` (on aboutToShow)
@@ -21727,7 +21715,7 @@ class GenizahGUI(QMainWindow):
     def _comp_add_condition(self, requirement):
         """"Add condition..." triggered: open the add dialog (ConditionDialog
         for REQ_MUST) through the strip, which owns the 4-condition cap.
-        "Quoting texts..." has its own entry point since 2026-10-15,
+        "Quoting texts..." has its own entry point,
         `ConditionsStrip.open_quoting_texts` -- it edits the first existing
         must_not row instead of always adding one."""
         self.comp_conditions_strip.add_condition(requirement)
@@ -21817,7 +21805,7 @@ class GenizahGUI(QMainWindow):
 
     def _unsearchable_pages(self, sys_id):
         """How many of a manuscript's pages the letter-level index left out
-        (owner ruling 2026-10-14: absence means absence from the searchable
+        (absence means absence from the searchable
         pages, and the count is shown) -- in the build the RUN was judged on,
         as the worker recorded it, never the index installed now."""
         return int(((self._comp_compound or {}).get('unsearchable') or {}).get(sys_id, 0))
@@ -21964,7 +21952,7 @@ class GenizahGUI(QMainWindow):
         if kind == 'main':
             text = tr("Searching the main text ({}/{})").format(step, total)
         elif kind == 'protection':
-            # "Own text" (owner, 2026-10-14): `label` here is the scope
+            # "Own text": `label` here is the scope
             # (same_image/adjacent_image/manuscript), not a condition name --
             # a status line of its own rather than showing that raw value.
             text = tr("Checking your own text ({}/{})").format(step, total)
@@ -22067,7 +22055,7 @@ class GenizahGUI(QMainWindow):
     def _report_witness_additions(self, report, extra_too_short=0):
         """Say what was refused, and why, in ONE message per reason.
 
-        Fifteen identical toasts was the owner's first experience of the web
+        Fifteen identical toasts was the first experience of the web
         version of this feature; a single line naming the count is what
         replaced it. Nothing is ever dropped in silence.
         """
@@ -22156,7 +22144,7 @@ class GenizahGUI(QMainWindow):
         if not uids:
             return []
         # Either namespace: a checked My Library result is promoted too
-        # (owner, 2026-10-16), not silently skipped.
+        #, not silently skipped.
         wanted, seen = [], set()
         sid_by_uid = {}
         for row in rows:
@@ -22274,7 +22262,7 @@ class GenizahGUI(QMainWindow):
         case for "Full Recursive Search" in letter-level mode, which reaches
         `_run_auto_expand` without going through the dialog at all — and
         `RuntimeError` ("wrapped C/C++ object ... has been deleted") once it
-        had been opened and closed. Reported by owner UAT 2026-09-03.
+        had been opened and closed.
         """
         rounds = getattr(self, '_comp_auto_rounds_pref', 3)
         top_k = getattr(self, '_comp_auto_topk_pref', 5)
@@ -22370,7 +22358,7 @@ class GenizahGUI(QMainWindow):
         """One button in the letter-level options row; everything else lives
         in a dialog.
 
-        Owner ruling 2026-08-27, from the first hand-test: an inline panel
+        An inline panel
         put seventeen witness rows on the main window, where the labels are
         long Hebrew lines squeezed beside a character count and a status and
         are simply not readable. A witness list is reference material you
@@ -22429,8 +22417,8 @@ class GenizahGUI(QMainWindow):
         Both accents in this window began as constants naming a light
         `background` and no `color`. The text then kept the palette's own
         near-white, and on the dark theme the control read as pale text on
-        cream -- the Witnesses button by owner screenshot (2026-08-28), the
-        Text Position selector silently since Phase 45. A rule that names one
+        cream -- the Witnesses button, the
+        Text Position selector silently. A rule that names one
         half of a contrast pair inherits the other from a theme it knows
         nothing about, and a second hand-rolled copy is a second chance to
         make that mistake.
@@ -22467,7 +22455,7 @@ class GenizahGUI(QMainWindow):
     def _text_position_accent(self):
         """The Text Position selector's accent, for a non-default position.
 
-        Same defect, older: this rule shipped in Phase 45 naming
+        Same defect, older: this rule named
         `background: #fff8e1` and no `color`, so on the dark theme the
         control became unreadable the moment it was set to anything but
         Anywhere -- which is precisely when it most needs to be read, since
@@ -22901,7 +22889,7 @@ class GenizahGUI(QMainWindow):
     def _load_witness_files(self):
         """Add witnesses from one or more files on disk.
 
-        The owner's witness sets are files, not clipboard contents -- the
+        Witness sets are files, not clipboard contents -- the
         seventeen Birkat Hamazon rites live in one text file, and a
         manuscript transcription usually arrives as its own. Multi-select, so
         seventeen files are one action rather than seventeen.
@@ -22924,7 +22912,7 @@ class GenizahGUI(QMainWindow):
         unreadable = []
         for path in paths:
             try:
-                # utf-8-sig: the owner's files come out of Word and Notepad
+                # utf-8-sig: users' files come out of Word and Notepad
                 # and carry a BOM more often than not.
                 raw = io.open(path, encoding='utf-8-sig').read()
             except Exception:
@@ -23188,7 +23176,7 @@ class GenizahGUI(QMainWindow):
     def _absorb_compound_main_steps(self, steps):
         """A compound run searches every main witness itself. One whose search
         FAILED found nothing, so the pages only it would have found are
-        missing (PR #399 review): mark it Failed in the Witnesses panel, with
+        missing: mark it Failed in the Witnesses panel, with
         Retry, as an ordinary multi-witness search does, and keep it out of
         the provenance exports and history read -- that names what produced
         these rows. Called on the UI thread; status is state."""
@@ -23300,8 +23288,8 @@ class GenizahGUI(QMainWindow):
 
     # --- one-shot announcements -------------------------------------------
     # An orange accent that comes back every launch stops reading as "this is
-    # new" and starts reading as "this control is in a warning state". Owner,
-    # 2026-08-28: each announcement appears ONCE.
+    # new" and starts reading as "this control is in a warning state".
+    # Each announcement appears ONCE.
     #
     # Stored in `config.pkl` (`load_app_config`), NOT the session file. "You
     # have already been told" is a fact about the person, not about a search:
@@ -23319,8 +23307,7 @@ class GenizahGUI(QMainWindow):
         the tab has been added to `self.tabs` at all. On a machine with a
         corpus and no letter-level index that spent the method marker during
         construction, so a user who never opened Composition Search that
-        launch lost it permanently without ever seeing it (Codex review,
-        2026-08-28).
+        launch lost it permanently without ever seeing it.
 
         Visibility of the WIDGET is not the test -- during construction it
         answers False for reasons that have nothing to do with the user --
@@ -23411,14 +23398,14 @@ class GenizahGUI(QMainWindow):
     def _apply_default_comp_method(self):
         """Letter-level search is the DEFAULT once an index exists.
 
-        Owner, 2026-08-28. It is faster and returns far fewer unrelated
+        It is faster and returns far fewer unrelated
         results, and a default nobody reaches is not a recommendation. The
         combo cannot start there, though: at construction the index has not
         loaded and "not built" is indistinguishable from "not answered yet",
         so this runs from `_on_passage_loaded` and from the end of a build --
         the two moments the question first has a true answer.
 
-        The correction that shapes it (owner, same day): a STORED method is a
+        The rule that shapes it: a STORED method is a
         decision and outranks the default, `chunk` included. This only ever
         fires for a user who has never chosen -- a first launch, or a session
         written before the method existed. It never overrides the last search
@@ -23464,7 +23451,7 @@ class GenizahGUI(QMainWindow):
         return combo.currentData() or 'chunk'
 
     def _passage_disabled_reason_now(self, scope=None):
-        """The ONE choke point (Task 4). Gathers the live state the pure
+        """The ONE choke point. Gathers the live state the pure
         reason function needs and returns its reason key, or None when
         letter-level search may be offered. Every caller -- the widget
         handler, the scope handler, dispatch, and all three restore paths --
@@ -23661,8 +23648,8 @@ class GenizahGUI(QMainWindow):
                 w.setEnabled(True)
             # Hidden, not just greyed, in letter-level mode: disabled they still
             # took about half the options row and pushed Lab Mode, "Sort by
-            # shelfmark only" and Analyze off a small screen (owner screenshots
-            # at 300%, 2026-09-24). The values above are still forced and
+            # shelfmark only" and Analyze off a small screen. The values above are
+            # still forced and
             # restored. The paragraph-mode combo lives in the paragraph row,
             # which is shown and hidden as a whole below.
             if name != 'boundary_mode_combo':
@@ -23701,7 +23688,7 @@ class GenizahGUI(QMainWindow):
         # letter-level mode the button therefore runs rank-fused expansion
         # instead of concatenating. `run_recursive_composition` branches on
         # the method; nothing is disabled.
-        # ONE NAME for one action (owner, 2026-08-27). In letter-level mode
+        # ONE NAME for one action. In letter-level mode
         # this button runs exactly what the dialog's auto-expand button runs,
         # and two labels for one behaviour read as two features. In chunk
         # mode it keeps its own name, because there it does something else --
@@ -23723,7 +23710,7 @@ class GenizahGUI(QMainWindow):
         # blocked), so Variants chosen before the switch left the slider on
         # screen in letter-level mode -- where the engine ignores it: passage
         # matching is edit distance on a letter stream, with no spelling
-        # variants (owner, 2026-10-12). Hidden here; shown again on the way
+        # variants. Hidden here; shown again on the way
         # back only when the restored mode is Variants.
         slider = getattr(self, 'comp_variant_slider_container', None)
         combo = getattr(self, 'comp_mode_combo', None)
@@ -23766,7 +23753,7 @@ class GenizahGUI(QMainWindow):
         # Every programmatic move blocks signals, so reaching this handler
         # means a person moved the control. That is the decision
         # `_apply_default_comp_method` must never overrule -- for `chunk`
-        # every bit as much as for `passage` (owner correction, 2026-08-28).
+        # every bit as much as for `passage`.
         self._comp_method_user_choice_seen = True
         if method == 'passage':
             self._retire_announcement(self._ANNOUNCE_METHOD)
@@ -23834,7 +23821,7 @@ class GenizahGUI(QMainWindow):
         # The transcriptions choice: a Lab search reads the automatic transcriptions only.
         self._update_sources_visibility()
         # Deep Scan means something only in Lab Mode: shown with it, not greyed
-        # out without it (space on small screens, 2026-09-24).
+        # out without it (space on small screens).
         if hasattr(self, 'chk_lab_deep'):
             self.chk_lab_deep.setEnabled(checked)
             self.chk_lab_deep.setVisible(checked)
@@ -23846,7 +23833,7 @@ class GenizahGUI(QMainWindow):
             self.chk_lab_deep_comp.setEnabled(checked)
             self.chk_lab_deep_comp.setVisible(checked)
 
-        # Phase 146 -- Lab WINS: one precedence rule, applied in both
+        # Lab WINS: one precedence rule, applied in both
         # directions. Turning Lab on demotes the method to chunk (and
         # hands these same two controls back to the predicate above),
         # and `_passage_disabled_reason_now` refuses to select passage
@@ -23961,7 +23948,7 @@ class GenizahGUI(QMainWindow):
         self.status_label.setText(
             self._search_status_summary(domains=len(self._domain_exclusions)))
 
-    # ---- Post-search measurement filters (Phase 54; D20: the panel's rules) ----
+    # ---- Post-search measurement filters (the panel's rules) ----
 
     # The sections of Manuscript features the post-search filter offers.
     POST_CRITERIA_SECTIONS = ('lines', 'material', 'measured')
@@ -23978,7 +23965,7 @@ class GenizahGUI(QMainWindow):
     def _recompute_post_criteria(self):
         """Which results the post-search criteria keep, computed once per
         criteria and result set with the same shared code as Manuscript
-        features (D20): over the results, so "not recorded" and "all except"
+        features: over the results, so "not recorded" and "all except"
         are read against them -- in a worker (_PostCriteriaWorker); until it
         answers every row shows."""
         self._post_criteria_gen = getattr(self, '_post_criteria_gen', 0) + 1
@@ -24011,7 +23998,7 @@ class GenizahGUI(QMainWindow):
 
     def _open_measurement_filter_dialog(self):
         """Filter the results by lines, material and measurements: the
-        Manuscript features panel, restricted to those sections (D20)."""
+        Manuscript features panel, restricted to those sections."""
         if not self._measurement_fetch_complete:
             return
         from desktop.dialogs_filter import CriteriaDialog
@@ -24023,7 +24010,7 @@ class GenizahGUI(QMainWindow):
             self._apply_results_table_filters()
             self._schedule_session_save()
 
-    # ---- Pre-search filter methods (Phase 45-03) ----
+    # ---- Pre-search filter methods ----
 
     def _open_pre_search_filter_dialog(self, tab=SEARCH):
         """Open the pre-search filter dialog for ``tab``."""
@@ -24041,7 +24028,7 @@ class GenizahGUI(QMainWindow):
             self._schedule_session_save()
 
     def _mark_refinement_if_rescoped(self, tab):
-        """Phase 55 stale detection (D-16): a refinement chain built on another Search scope."""
+        """stale detection: a refinement chain built on another Search scope."""
         if tab == SEARCH and self.refinement_chain:
             if scope_signature(self.pre_search_restrict_sys_ids) != self._refinement_scope_sig:
                 self._refinement_stale = True
@@ -24132,7 +24119,7 @@ class GenizahGUI(QMainWindow):
                 work_display = filters.get('work_name') or str(filters['work'])
                 add_chip(tr("Work") + ": " + work_display, ('works', filters['work']))
 
-            # Library chip (SEED-026 smoke 2026-06-29): collapse the per-code chips into a
+            # Library chip: collapse the per-code chips into a
             # SINGLE summary chip "Library (N)" — a catalog handoff can carry many libraries
             # and one chip per code floods the bar. Keyed as the plain string 'library' so
             # _remove_filter's else-branch pops the whole 'library' restriction (then
@@ -24322,7 +24309,7 @@ class GenizahGUI(QMainWindow):
             if self.query_input.text().strip() and not getattr(self, 'is_searching', False):
                 # Where the cursor was when this search was asked for (Search
                 # pressed, or a history entry picked), not where the user put
-                # it while the lookup ran (Codex review).
+                # it while the lookup ran.
                 asked_from = getattr(self, '_deferred_search_focus', None)
                 self.start_search()
                 self._focus_at_search_start = asked_from
@@ -24358,7 +24345,7 @@ class GenizahGUI(QMainWindow):
         """Exclude a manuscript -- every row of it -- from the search results.
 
         It stays excluded until New, across later searches and restarts
-        (owner, 2026-09-25). The visibility pass applies it, so no re-filter
+. The visibility pass applies it, so no re-filter
         or batch load brings it back; `row` is only the row clicked.
         """
         if not sys_id:
@@ -24393,7 +24380,7 @@ class GenizahGUI(QMainWindow):
                 for d in doms
                 if not (d.get('parent_domain') and d['parent_domain'] in child_names and d['parent_domain'] != d['domain'])
             ]
-            # Smoke round 5 (2026-05-21): dedupe in first-seen order. A
+            # dedupe in first-seen order. A
             # manuscript can have multiple FJMS rows tagging the same
             # domain (e.g. 7 separate catalog entries each labelled 'Arabic
             # Tafsir'); the comprehension above preserved every one of them
@@ -24474,7 +24461,7 @@ class GenizahGUI(QMainWindow):
                 if sid:
                     all_sys_ids.add(sid)
 
-        # Phase 110 (D-12): FJMS domains + printed status are Genizah-catalog
+        # FJMS domains + printed status are Genizah-catalog
         # lookups — strip LOCAL `97…` sys_ids so a LOCAL comp hit never reaches
         # them (LOCAL files have no catalog domain/printed metadata).
         from shared.local_sys_id import is_local_sys_id as _is_local
@@ -24501,7 +24488,7 @@ class GenizahGUI(QMainWindow):
         for sys_id, doms in raw_domains.items():
             child_names = {d['domain'] for d in doms}
             filtered_doms = [qualify_domain_name(d['domain'], d.get('parent_domain')) for d in doms if not (d.get('parent_domain') and d['parent_domain'] in child_names and d['parent_domain'] != d['domain'])]
-            # Smoke round 5 (2026-05-21): dedupe per Domains-cell symptom on
+            # dedupe per Domains-cell symptom on
             # the search-result side. See sibling fix in _on_domain_enrichment_loaded.
             filtered_doms = list(dict.fromkeys(filtered_doms))
             if filtered_doms:
@@ -24614,7 +24601,7 @@ class GenizahGUI(QMainWindow):
                 self.start_search()
 
     def _on_corpus_scope_changed(self, _index):
-        """Phase 95 smoke-fix (item 2): persist the corpus scope selection via session JSON."""
+        """smoke-fix (item 2): persist the corpus scope selection via session JSON."""
         scope = self.corpus_scope_combo.currentData() or "genizah"
         self._search_corpus_scope = scope
         self._save_session()
@@ -24668,7 +24655,7 @@ class GenizahGUI(QMainWindow):
     @staticmethod
     def _local_scope_strip_colors(is_dark):
         """Light orange, bright enough to read as a notice and not as
-        another toolbar (owner, 2026-09-17). One pair per theme; the dark
+        another toolbar. One pair per theme; the dark
         pair keeps the orange hue at a lightness that still reads on a
         dark window, with light text."""
         if is_dark:
@@ -24704,7 +24691,7 @@ class GenizahGUI(QMainWindow):
         false there; a LOCAL run WITH results is exactly what the user asked
         for; and a cancelled run is incomplete -- the status line already
         says "Partial results", so steering the user elsewhere would be a
-        guess (Codex, PR #343)."""
+        guess."""
         show = ((not result_count) and not cancelled
                 and not getattr(self, '_local_scope_hint_blocked', False)
                 and self._search_run_corpus() == 'local')
@@ -24724,10 +24711,10 @@ class GenizahGUI(QMainWindow):
         self.start_search()
 
     def _on_comp_corpus_scope_changed(self, _index):
-        """Phase 110 (COMP-LOC-01): persist the composition corpus scope. Mirrors
+        """persist the composition corpus scope. Mirrors
         ``_on_corpus_scope_changed`` with a defensive guard (RESEARCH Pitfall 5).
 
-        Phase 110 DESIGN CORRECTION (2026-06-08): standard composition queries the
+        Standard composition queries the
         REGULAR My-Library index, which has no staleness concept — so there is no
         proactive staleness hint and no weights-hash override to refresh here."""
         combo = getattr(self, 'comp_corpus_scope_combo', None)
@@ -24765,7 +24752,7 @@ class GenizahGUI(QMainWindow):
         return lambda *args: self._deliver_unless_discarded(attr, generation, slot, *args)
 
     def _drain_previous_worker(self, attr, ctx):
-        """Room for a new Composition run in ``attr``, never waiting (GS-14, PR 5).
+        """Room for a new Composition run in ``attr``, never waiting (GS-14).
 
         A previous worker still running (a paused one lives indefinitely) is discarded
         and held until its thread ends (desktop/search_run.py::comp_run_of): dropping the
@@ -24813,7 +24800,7 @@ class GenizahGUI(QMainWindow):
         if not query: return
         # Where the cursor is as the search is asked for (_focus_results_after_search).
         # A search that waits for the filter lookup below keeps it apart, as the
-        # queued one's: a search still running keeps its own (Codex review).
+        # queued one's: a search still running keeps its own.
         asked_from = self._window_focus()
         # #17 / K-14: never on a scope still being computed, or one that
         # could not be computed.
@@ -24846,7 +24833,7 @@ class GenizahGUI(QMainWindow):
         # Responsa runs in the engine's 'exact' (its pipeline takes over via responsa_options)
         mode = _combo_engine_mode(mode_idx)
 
-        # Phase 114 D-05: hardcoded search mode enum map — NEVER mode_combo.currentText()
+        # hardcoded search mode enum map — NEVER mode_combo.currentText()
         # (desktop/catalog_search.py::COMBO_ROWS: keyword .. pgp_tags, catalog)
         _mode_key = _combo_telemetry_mode(mode_idx)
         # A catalogue search never runs in Lab Mode (it reads no transcription), so it is never
@@ -24858,14 +24845,14 @@ class GenizahGUI(QMainWindow):
         )
         _search_mode_enum = f'lab_{_mode_key}' if _is_lab else _mode_key
 
-        # An English query: the catalogue records or the translations? (the owner, 2026-11-29)
+        # An English query: the catalogue records or the translations?
         self._pending_sources_override = None    # 'translations' for this run: route_english_query
         if not search_sources.route_english_query(self, query, MODE_INDEX_CATALOG):
             return
 
         gap = int(self.gap_input.text()) if self.gap_input.text().isdigit() else 0
-        # The word gap is at most MAX_WORD_GAP in Exact, Variants and Fuzzy (owner,
-        # 2026-10-12); Responsa and Regex take any gap. Refused here, with the
+        # The word gap is at most MAX_WORD_GAP in Exact, Variants and Fuzzy;
+        # Responsa and Regex take any gap. Refused here, with the
         # reason and before anything of a run starts -- the engine would refuse it
         # as a bare error. Never clamped: another gap is another search. Lab Mode
         # does not read the gap.
@@ -24882,9 +24869,9 @@ class GenizahGUI(QMainWindow):
                     "Regex mode, which have no limit.").format(limit=MAX_WORD_GAP, gap=gap)
             _show_ok_notice(self, 'warning', tr("Word gap"), text)
             return
-        if not self._free_search_slot():   # GS-14: before this run's state is written (Codex on #147)
+        if not self._free_search_slot():   # GS-14: before this run's state is written
             return
-        # D-04: corpus from currentData() (fixed code), NEVER currentText() (translated label)
+        # corpus from currentData() (fixed code), NEVER currentText() (translated label)
         _corpus = (
             (self.corpus_scope_combo.currentData() or 'genizah')
             if hasattr(self, 'corpus_scope_combo')
@@ -24902,7 +24889,7 @@ class GenizahGUI(QMainWindow):
 
         self.last_search_query = query
 
-        # Phase 55: If not in refine mode, clear any stale refinement chain
+        # If not in refine mode, clear any stale refinement chain
         # A normal search should NOT be restricted by a previous refinement
         if not self._refine_mode and self.refinement_chain:
             self.refinement_chain = []
@@ -24917,7 +24904,7 @@ class GenizahGUI(QMainWindow):
             self.var_mgr.set_variant_level(pairs_count)
             self._use_variant_changes('variants', pairs_count)
         else:
-            # Responsa variants use Basic's x1-x3, Fuzzy x2 (owner ruling 2026-09-28).
+            # Responsa variants use Basic's x1-x3, Fuzzy x2.
             self._use_variant_changes(mode)
         self._run_seq += 1
         _run_id = self._run_seq
@@ -24933,7 +24920,7 @@ class GenizahGUI(QMainWindow):
 
         self.is_searching = True; self.btn_search.setText(tr("Stop")); self.btn_search.setStyleSheet("background-color: #c0392b; color: white;")
         # The last run's "Search completed in ..." stays until cleared (timeout 0): it
-        # described results this run has just replaced (owner, 2026-10-04).
+        # described results this run has just replaced.
         self.statusBar().clearMessage()
         self._after_restore_replay = None    # an action held for the replay was for the old results
         self.search_within_btn.setVisible(False)  # Hide during search
@@ -24994,7 +24981,7 @@ class GenizahGUI(QMainWindow):
             deep = self.chk_lab_deep.isChecked()
             limit = self.lab_engine.settings.lab_scan_limit
 
-            # Phase 110 (UAT bug #2): Lab Mode honors the corpus selector too, so
+            #Lab Mode honors the corpus selector too, so
             # "Lab Mode + Local" searches the LOCAL LAB index (not Genizah). Read
             # the same pre-search dropdown the standard SearchThread path reads.
             _lab_corpus_scope = "genizah"
@@ -25004,14 +24991,14 @@ class GenizahGUI(QMainWindow):
             self._last_search_params = None
         else:
             text_position = self._text_position_from_index(self.text_position_combo.currentIndex())
-            # Phase 95 smoke-fix (item 2): read corpus scope from pre-search dropdown.
+            # smoke-fix (item 2): read corpus scope from pre-search dropdown.
             _corpus_scope = "genizah"
             if hasattr(self, 'corpus_scope_combo'):
                 _corpus_scope = self.corpus_scope_combo.currentData() or "genizah"
-            # Which transcriptions this run reads (editions plan D1), replayed by its step; the
+            # Which transcriptions this run reads, replayed by its step; the
             # English-query question's one-off 'translations' (above) wins for this run alone.
             _run_sources = getattr(self, '_pending_sources_override', None) or self._search_sources()
-            # The catalogue search's switches (catalogue plan §4.7, D2): the thread searches with
+            # The catalogue search's switches: the thread searches with
             # them and the step built from the run replays them.
             _run_catalog = (_catalog_options(self.chk_catalog_near.isChecked(),
                                              self.chk_catalog_translations.isChecked())
@@ -25029,7 +25016,7 @@ class GenizahGUI(QMainWindow):
                 # The level and x1-x3 this run searched with (set above): a replay of
                 # its step searches with them, not with what a later search left.
                 variant_settings=_run_variants,
-                # And the transcriptions it read (editions plan §3.3 item 8): a step replays them.
+                # And the transcriptions it read: a step replays them.
                 sources=_run_sources, catalog_options=_run_catalog,
                 # The mode it ran in (a history entry saves it with the switches above).
                 mode_index=mode_idx)
@@ -25040,7 +25027,7 @@ class GenizahGUI(QMainWindow):
         # this run ends (_launch_enrichment_workers). Until then a preview row must not be
         # judged by it: a manuscript absent from the old domain map was hidden as
         # "Uncategorized", and one absent from the old measurement map as "no data,
-        # fetch complete" (Codex review of PR #375). Unknown shows the row.
+        # fetch complete". Unknown shows the row.
         self._result_domain_map = {}
         self._result_domain_counts = {}
         self._has_result_domains = False
@@ -25048,7 +25035,7 @@ class GenizahGUI(QMainWindow):
         self._post_criteria_ids = None
         self._post_criteria_gen = getattr(self, '_post_criteria_gen', 0) + 1  # drops a late answer
         self._measurement_fetch_complete = False
-        # Title mode's Fuzzy search (catalogue plan 4.7) is the catalogue's switch, read above for
+        # Title mode's Fuzzy search is the catalogue's switch, read above for
         # Catalog mode only: the thread searches with it, and the run's step and history entry keep
         # it as they keep a catalogue search's switches (_apply_run_params, _history_catalog_options).
         if (mode == 'Title' and getattr(self, '_last_search_params', None) is not None
@@ -25084,8 +25071,8 @@ class GenizahGUI(QMainWindow):
             self.search_thread.status_signal.connect(_live(self.status_label.setText))
 
         self.search_thread.error_signal.connect(_live(self.on_error))
-        # Phase 115 PERF-01: connect perf_signal with mode/corpus bound at thread start
-        # (REVIEWS finding 2 — capture at thread-start when _current_search_run is fresh,
+        # connect perf_signal with mode/corpus bound at thread start
+        # (capture at thread-start when _current_search_run is fresh,
         # NOT at signal-delivery time when it may be stale from a prior run).
         _perf_mode = self._current_search_run.get('mode', 'unknown')
         _perf_corpus = self._current_search_run.get('corpus', 'genizah')
@@ -25096,21 +25083,21 @@ class GenizahGUI(QMainWindow):
         self.search_thread.start()
 
     def _emit_search_telemetry(self, action: str, result_count=None) -> None:
-        """Emit desktop_search_executed for a regular search run (Phase 114 USAGE-03).
+        """Emit desktop_search_executed for a regular search run.
 
-        FIRST-LINE shutdown guard (REVIEWS HIGH-2): suppresses the post-session-end
+        FIRST-LINE shutdown guard: suppresses the post-session-end
         delivery path where closeEvent sets cancel_flag directly → queued
         results_signal.emit([]) → on_search_finished fires after session_end.
 
         Guards (in order):
-        1. _app_shutting_down → return immediately (HIGH-2)
-        2. _telemetry_ready() → return if session not started (MEDIUM-9)
-        3. _current_search_run None or already emitted → return (D-09 exactly-once)
+        1. _app_shutting_down → return immediately
+        2. _telemetry_ready() → return if session not started
+        3. _current_search_run None or already emitted → return (exactly-once)
         """
-        # Guard 1 — MUST be first (REVIEWS HIGH-2)
+        # Guard 1 — MUST be first
         if getattr(self, '_app_shutting_down', False):
             return
-        # Guard 2 — producer gate (REVIEWS MEDIUM-9)
+        # Guard 2 — producer gate
         if not self._telemetry_ready():
             return
         try:
@@ -25132,16 +25119,16 @@ class GenizahGUI(QMainWindow):
             pass
 
     def _on_perf_signal(self, elapsed_ms: float, result_count: int, mode: str, corpus_scope: str) -> None:
-        """UI-thread slot for all four search thread perf_signal emissions (Phase 115 PERF-01).
+        """UI-thread slot for all four search thread perf_signal emissions.
 
         Feeds the in-memory perf accumulator. NEVER emits directly — accumulate only.
         mode/corpus_scope are captured at thread start via default-arg closure and arrive
         as bound arguments — this slot NEVER reads _current_search_run or
-        _current_comp_search_run at signal time (REVIEWS finding 2: stale run-state hazard).
+        _current_comp_search_run at signal time (stale run-state hazard).
 
-        Guard ordering mirrors _emit_search_telemetry() (shutdown first — REVIEWS HIGH-2).
+        Guard ordering mirrors _emit_search_telemetry() (shutdown first —).
         """
-        # Guard 1 — shutdown flag (mirrors _emit_search_telemetry() REVIEWS HIGH-2)
+        # Guard 1 — shutdown flag (mirrors _emit_search_telemetry())
         if getattr(self, '_app_shutting_down', False):
             return
         # Guard 2 — session must be started
@@ -25335,8 +25322,8 @@ class GenizahGUI(QMainWindow):
         if current is not None and current.isRunning():
             self._search_was_cancelled = True   # before the stop: on_search_finished reads it
         search_run_of(self).stop(current)   # GS-14: no wait, no terminate; partial results still arrive
-        # Phase 114 USAGE-03: emit cancelled telemetry on user-stop.
-        # _app_shutting_down guard (REVIEWS HIGH-2) is the first line of
+        # emit cancelled telemetry on user-stop.
+        # _app_shutting_down guard is the first line of
         # _emit_search_telemetry, so this is safe to call unconditionally.
         # emitted guard prevents double-emit if on_search_finished also fires.
         self._emit_search_telemetry('cancelled')
@@ -25346,7 +25333,7 @@ class GenizahGUI(QMainWindow):
         # Every search exit path lands here (New, cancel, error, done), so a
         # stale "nothing in your local files" strip cannot survive into the
         # next state. The zero-result branch of on_search_finished decides
-        # afresh right after this call (Codex, PR #343).
+        # afresh right after this call.
         self._set_local_scope_strip_visible(False)
         self.is_searching = False; self.btn_search.setText(tr("Search")); self.btn_search.setStyleSheet("background-color: #27ae60; color: white;")
         self._completing_chain = False
@@ -25381,7 +25368,7 @@ class GenizahGUI(QMainWindow):
     def on_error(self, err):
         self.reset_ui()
         # A preview may have shown this run's first rows; a failed run delivers
-        # no results (Codex review of PR #375), so they go, as on any search
+        # no results, so they go, as on any search
         # that ends empty -- the launch already cleared the previous results.
         self.last_results = []
         self.results_loaded = 0
@@ -25402,7 +25389,7 @@ class GenizahGUI(QMainWindow):
         """Clear all search state and start fresh."""
         # A zero-result LOCAL completion already queued when New was clicked
         # would re-show the "nothing in your local files" strip on the fresh
-        # screen; block the hint until the next run starts (Codex, PR #343).
+        # screen; block the hint until the next run starts.
         self._local_scope_hint_blocked = True
         # Whatever the run started before this click still has queued --
         # results, an error, a status line, whether or not the thread is
@@ -25412,14 +25399,14 @@ class GenizahGUI(QMainWindow):
         self._apply_pause_state(self._pause_search, 'hidden')
         self._pause_search.state = 'idle'
         if getattr(self, 'search_thread', None) and self.search_thread.isRunning():
-            # CR-114-02: mirror stop_search — set _search_was_cancelled BEFORE cancel_flag
+            # mirror stop_search — set _search_was_cancelled BEFORE cancel_flag
             # so any cooperative on_search_finished sees the cancellation flag.
             self._search_was_cancelled = True
             search_run_of(self).discard(self.search_thread)   # GS-14: not waited for, not terminated
             # Emit the cancelled event for this run.  The per-run emitted guard inside
             # _emit_search_telemetry makes this exactly-once even if a cooperative
             # on_search_finished also fires for the same run.
-            # Cancelled runs carry NO result_count_bucket (D-08).
+            # Cancelled runs carry NO result_count_bucket.
             self._emit_search_telemetry('cancelled')
 
         # 2. Reset search UI state
@@ -25462,13 +25449,13 @@ class GenizahGUI(QMainWindow):
         # 7. Clear printed filter state
         self._printed_sys_ids = set()
         self._printed_badges_ready = False
-        self._manual_transcription_sys_ids = set()  # SEED-022
+        self._manual_transcription_sys_ids = set()
         self._pgp_pages_by_sys_id = {}
         self._printed_filter_state = 'all'
         if hasattr(self, 'chk_search_header'):
             self.chk_search_header.set_filter_active(self.COL_PRINTED, False)
 
-        _restore_matched_in_choice(self, 'all')  # 7a. the "Matched in" filter (owner, 2026-11-29)
+        _restore_matched_in_choice(self, 'all')  # 7a. the "Matched in" filter
         # 8. Clear per-result word exclusions
         self.word_excluded_sys_ids = set()
 
@@ -25478,7 +25465,7 @@ class GenizahGUI(QMainWindow):
         scope_of(self, SEARCH).clear()
         self._update_filter_chip_bar()
 
-        # 9a. Phase 55: Clear refinement chain state
+        # 9a. Clear refinement chain state
         self.refinement_chain = []
         self.refinement_restrict_sys_ids = None
         self._refine_mode = False
@@ -25494,8 +25481,8 @@ class GenizahGUI(QMainWindow):
         if hasattr(self, '_update_search_within_btn'):
             self._update_search_within_btn()
 
-        # 10. Clear this surface's manuscript exclusions ONLY. Before the
-        # 2026-09-03 split this also wiped the Composition tab's list.
+        # 10. Clear this surface's manuscript exclusions ONLY (the Composition
+        # tab's list is left alone).
         self._clear_exclusions('search')
 
         # 11. Clear list filter state
@@ -25671,7 +25658,7 @@ class GenizahGUI(QMainWindow):
         return self.__dict__.setdefault('_pending_fetch', rv.PendingFetches()).for_list(self.last_results)
 
     def _fetch_pending_metadata(self, view):
-        """Fetch the undrawn results a filter keeps only for want of details (Codex on #150)."""
+        """Fetch the undrawn results a filter keeps only for want of details."""
         state = self._pending_fetches()
         state.waiting.update(state.to_ask(self._result_sid(self.last_results[i]) for i in view.pending))
         if state.waiting and not (self.meta_loader and self.meta_loader.isRunning()):
@@ -25680,7 +25667,7 @@ class GenizahGUI(QMainWindow):
 
     def _result_rules(self):
         """The window's filters and exclusions as one desktop/result_view.py::ResultRules."""
-        # Phase 95 REQ-6 / Phase 96 D-F1: the LOCAL three-state filter and the opt-outs.
+        # The LOCAL three-state filter and the opt-outs.
         local_state = getattr(self, '_local_filter_state_search', 'all')
         local_kept = self._apply_local_optout_filter(
             self._apply_local_filter(getattr(self, 'last_results', []) or [], local_state))
@@ -25710,7 +25697,7 @@ class GenizahGUI(QMainWindow):
 
     def _rerender_results(self):
         """Build the table again from the top (a loosened filter lets in results passed over
-        before the last loaded row), ticks kept and drawn as deep as the deepest (Codex F4)."""
+        before the last loaded row), ticks kept and drawn as deep as the deepest."""
         table = self.results_table
         def position(row):  # noqa: E306 (the ratchet counts the blank line)
             item = table.item(row, self.COL_SYS_ID)
@@ -25757,12 +25744,11 @@ class GenizahGUI(QMainWindow):
     def load_next_batch(self, batch_size=None, keep_sorting_off=False, skip_metadata=False):
         """Add the next rows of last_results to the table. *keep_sorting_off*: a
         preview's rows must stay in engine order; turning sorting back on at the
-        end re-sorts at once by the user's column (Codex review of PR #375).
+        end re-sorts at once by the user's column.
         *skip_metadata*: start no shelfmark fetch for these rows. A preview's rows
         are rebuilt when the search lands, and that rebuild fetches them; a fetch
         started here made the next preview wait on the GUI thread for the one
-        still running (start_metadata_loading cancels and waits -- Codex review
-        of PR #375)."""
+        still running (start_metadata_loading cancels and waits)."""
         # The next results the filters and exclusions keep (GS-9: they decide over the
         # whole list, desktop/result_view.py); results_loaded is the position in
         # last_results up to which every kept result has a row.
@@ -25896,15 +25882,15 @@ class GenizahGUI(QMainWindow):
             # Img
             img_item = QTableWidgetItem(str(meta.get('img', '')))
             if res.get('page_identified') is False:
-                # A scholarly transcription's hit on no identified page (editions plan §3.4).
+                # A scholarly transcription's hit on no identified page.
                 img_item.setToolTip(tr("Page not identified"))
             self.results_table.setItem(row_idx, self.COL_IMG, img_item)
-            # Src — Phase 95 D-11: LOCAL source rendered in blue #3498db (symmetric with PGP green).
+            # Src — LOCAL source rendered in blue #3498db (symmetric with PGP green).
             source_val = str(meta.get('source', ''))
             grouped = _result_sources_cell(res)
             _cat_src = _catalog_source_text(res) if res.get('catalogue') else ''
             if _cat_src:
-                # A catalogue search's row: where its words were found (catalogue plan §4.3).
+                # A catalogue search's row: where its words were found.
                 src_item = QTableWidgetItem(_cat_src)
                 src_item.setToolTip(_cat_src)
                 self.results_table.setItem(row_idx, self.COL_SRC, src_item)
@@ -25940,7 +25926,7 @@ class GenizahGUI(QMainWindow):
             else:
                 self.results_table.setItem(row_idx, self.COL_PRINTED, QTableWidgetItem(""))
 
-            # SEED-022: scholarly transcription/translation badge (amber check)
+            # scholarly transcription/translation badge (amber check)
             if sid and sid in self._manual_transcription_sys_ids:
                 tr_item = QTableWidgetItem("\u2713")
                 tr_item.setForeground(QColor("#b45309"))
@@ -26007,7 +25993,7 @@ class GenizahGUI(QMainWindow):
         """The "Did you mean <Hebrew>?" line, after a text search that found
         nothing, for a query typed with the keyboard on the English layout (as
         the website's /search does; shared/keyboard_layout.py). Inside the
-        results box, where the rows would be (owner, 2026-11-04): a label in a
+        results box, where the rows would be: a label in a
         layout of the table's viewport, at its top and centred, shown only while
         the table has no rows. The Hebrew is a link that runs it."""
         label = QLabel()
@@ -26029,7 +26015,7 @@ class GenizahGUI(QMainWindow):
         """Under a text search that found nothing: the Hebrew a Latin-script query
         spells on the Hebrew keyboard layout (shared/keyboard_layout.py), offered
         when the corpus holds those words -- asked off the UI thread
-        (_LayoutSuggestionWorker). As the website's /search does (PR #469)."""
+        (_LayoutSuggestionWorker). As the website's /search does."""
         offer = getattr(self, '_layout_offer', None)
         self._layout_offer = None
         if not offer:
@@ -26037,7 +26023,7 @@ class GenizahGUI(QMainWindow):
         run_id, query = offer
         # The catalogue's count follows when there is no "Did you mean" to show.
         self._catalog_offer_pending = (run_id, query)
-        # A narrowed Transcriptions choice offers the other choices too (owner, 2026-11-29).
+        # A narrowed Transcriptions choice offers the other choices too.
         search_sources.offer_narrowed_sources(self)
         hebrew = layout_suggestion(query)
         occurs = getattr(self.searcher, 'words_occur', None) if self.searcher else None
@@ -26047,7 +26033,7 @@ class GenizahGUI(QMainWindow):
         worker = _LayoutSuggestionWorker(occurs, hebrew, run_id, self)
         worker.checked.connect(self._on_layout_suggestion_checked)
         # An index reader while it runs: the beside-the-live-index install waits
-        # for every one still running (_index_readers_busy; Codex on #479). Dropped
+        # for every one still running (_index_readers_busy). Dropped
         # when it ends, so that check never meets a deleted thread. (Exit settles
         # any still running: desktop/qthread_exit.py finds them all.)
         if not hasattr(self, '_layout_suggestion_workers'):
@@ -26076,7 +26062,7 @@ class GenizahGUI(QMainWindow):
     def _offer_catalog_count(self, run_id, query):
         """Under a text search that found nothing, when no "Did you mean" is shown: how many
         manuscripts' catalogue records hold the words (counted off the UI thread,
-        desktop/catalog_search.py), as a link that searches the catalogue (catalogue plan §4.4)."""
+        desktop/catalog_search.py), as a link that searches the catalogue."""
         self._catalog_offer_pending = None
         if not getattr(self, '_catalog_offered', False) or not query:
             return
@@ -26128,7 +26114,7 @@ class GenizahGUI(QMainWindow):
     def _take_layout_suggestion(self, _href=None):
         """The Hebrew, clicked: run it in the same mode, as if typed. The catalogue's count,
         clicked: the same words in Catalog mode. One of the narrowed-choice offer's links,
-        clicked: that choice, and the search runs again with it (owner, 2026-11-29)."""
+        clicked: that choice, and the search runs again with it."""
         if _href and _href.startswith('sources:'):
             return search_sources.take_sources_link(self, _href)
         if _href == 'catalog':
@@ -26148,7 +26134,7 @@ class GenizahGUI(QMainWindow):
         self.toggle_search()
 
     def on_search_finished(self, results):
-        # Post-search timing (search-speed handoff): where the time goes between
+        # Post-search timing: where the time goes between
         # execute_search returning and the table showing results.
         _pt = [('start', time.perf_counter())]
         self._results_table_generation = getattr(self, '_results_table_generation', 0) + 1
@@ -26172,8 +26158,7 @@ class GenizahGUI(QMainWindow):
             self._update_local_scope_strip(0, cancelled=was_cancelled)
             # A run cut off at the candidate limit checked only some candidates (a Regex
             # with no prefilter: the first 50,000 pages): finding none there is not "none".
-            # A downgraded query that matched nothing still says what was turned off
-            # (plan §5.3; Codex review of PR #433).
+            # A downgraded query that matched nothing still says what was turned off.
             if was_cancelled or self._run_left_matches_out():
                 self.status_label.setText(f"{tr('No results found.')} ({tr('Partial results')})"
                                           + self._downgrade_note()
@@ -26198,9 +26183,9 @@ class GenizahGUI(QMainWindow):
             self._result_domain_map = {}
             self._printed_sys_ids = set()
             self._printed_badges_ready = False
-            self._manual_transcription_sys_ids = set()  # SEED-022
+            self._manual_transcription_sys_ids = set()
             self._pgp_pages_by_sys_id = {}
-            # Phase 55: Zero-result refinement -- don't commit step (D-14a)
+            # Zero-result refinement -- don't commit step
             if self._refine_mode:
                 self._zero_result_refine = True
                 self._refine_mode = False
@@ -26220,9 +26205,9 @@ class GenizahGUI(QMainWindow):
                     self._zero_result_back_btn.setVisible(True)
             if hasattr(self, '_update_search_within_btn'):
                 self._update_search_within_btn()
-            # Phase 114 USAGE-03: emit telemetry for zero-result searches.
-            # 'completed' + result_count=0 → bucket='0' (WARNING-4 / D-07 zero-result rate).
-            # _app_shutting_down guard is first-line inside _emit_search_telemetry (REVIEWS HIGH-2).
+            # emit telemetry for zero-result searches.
+            # 'completed' + result_count=0 → bucket='0' (zero-result rate).
+            # _app_shutting_down guard is first-line inside _emit_search_telemetry.
             self._emit_search_telemetry('cancelled' if was_cancelled else 'completed', 0)
             if not was_cancelled and getattr(self, '_layout_offer', None):
                 self._offer_layout_suggestion()
@@ -26230,12 +26215,12 @@ class GenizahGUI(QMainWindow):
 
         self.last_results = results
         _pt.append(('pre', time.perf_counter()))
-        # v7.16 BUG-6: prime the LOCAL filepath cache in one batched query before
+        # prime the LOCAL filepath cache in one batched query before
         # rendering/filtering iterate per-row (prevents the ~10s UI-thread freeze).
         self._prime_local_filepath_cache(results)
         _pt.append(('prime_local', time.perf_counter()))
 
-        # Phase 55: Refinement chain update (uses RAW results before post-filters)
+        # Refinement chain update (uses RAW results before post-filters)
         if self._refine_mode:
             raw_result_sys_ids = result_sys_ids(results)
             # Build step from current search bar state
@@ -26273,7 +26258,7 @@ class GenizahGUI(QMainWindow):
                 self.refine_cancel_btn.setVisible(False)
             if hasattr(self, '_update_refinement_strip'):
                 self._update_refinement_strip()
-        # Phase 55: Hide zero-result recovery button on successful search
+        # Hide zero-result recovery button on successful search
         if hasattr(self, '_zero_result_back_btn'):
             self._zero_result_back_btn.setVisible(self._zero_result_refine)
 
@@ -26289,7 +26274,7 @@ class GenizahGUI(QMainWindow):
         self._responsa_pattern_count = results[0].get('responsa_pattern_count', 0) if results else 0
 
         # A Responsa downgrade (the guard turned an option off) stays in the status
-        # line for as long as these results show (plan §5.3; it was a 5-second flash).
+        # line for as long as these results show (it was a 5-second flash).
         self._responsa_warning = ((results[0].get('responsa_warning') if results else None)
                                   or getattr(self, '_run_responsa_downgrade', None))
         # And the scholarly transcriptions not searched (their index not open yet), in the
@@ -26299,7 +26284,7 @@ class GenizahGUI(QMainWindow):
         for b in self.export_buttons: b.setEnabled(True)
 
         # Show the Source column when a row is not V0.8: V0.7 pages, or LOCAL
-        # hits (Phase 95 D-11). Decided from the rows: the installed exe's
+        # hits. Decided from the rows: the installed exe's
         # folder has no AllGenizah_OLD.txt, but the index it opens can hold V0.7.
         row_sources = {
             (r.get('display', {}) or {}).get('source')
@@ -26310,10 +26295,10 @@ class GenizahGUI(QMainWindow):
         self.results_table.setColumnHidden(self.COL_SRC,
                                            not (row_sources & {'V0.7', 'LOCAL'} or edition_match))
         _pt.append(('setup', time.perf_counter()))
-        # Phase 95 REQ-6 — update LOCAL filter button visibility after search results land.
+        # update LOCAL filter button visibility after search results land.
         self._update_local_filter_visibility_search()
         _pt.append(('local_filter_vis', time.perf_counter()))
-        # The "Matched in" filter, shown only once these results offer it (owner, 2026-11-29).
+        # The "Matched in" filter, shown only once these results offer it.
         self._update_matched_in_visibility_search()
 
         # Initialize domain data (will be populated asynchronously by DomainEnrichmentWorker)
@@ -26344,7 +26329,7 @@ class GenizahGUI(QMainWindow):
 
         # Save session after search completes (crash-safe persistence)
         self._schedule_session_save()
-        # Add to search history (skip during session restore and refinement -- D-15)
+        # Add to search history (skip during session restore and refinement)
         if not getattr(self, '_restoring_session', False) and not self.refinement_chain:
             self._add_regular_search_to_history()
         _pt.append(('session_history', time.perf_counter()))
@@ -26354,10 +26339,10 @@ class GenizahGUI(QMainWindow):
 
         # Final: hide progress, compute total elapsed including rendering
         self.reset_ui()
-        # Phase 55: Update search-within button AFTER reset_ui clears is_searching
+        # Update search-within button AFTER reset_ui clears is_searching
         self._update_search_within_btn()
-        # Phase 55: Reapply "all terms" filter if checkbox is checked -- once the
-        # steps before this one are complete (D8: a cut-off one would hide true rows).
+        # Reapply "all terms" filter if checkbox is checked -- once the
+        # steps before this one are complete (a cut-off one would hide true rows).
         if self._all_terms_filter and self.refinement_chain:
             self._complete_chain_then(len(self.refinement_chain) - 1, self._all_terms_after_completion)
         _pt.append(('finish', time.perf_counter()))
@@ -26386,9 +26371,9 @@ class GenizahGUI(QMainWindow):
             )
         if not restoring:
             self._focus_results_after_search()
-        # Phase 114 USAGE-03: emit telemetry for non-empty search completion.
-        # _app_shutting_down guard is first-line inside _emit_search_telemetry (REVIEWS HIGH-2).
-        # emitted guard prevents double-emit if stop_search already fired (D-09).
+        # emit telemetry for non-empty search completion.
+        # _app_shutting_down guard is first-line inside _emit_search_telemetry.
+        # emitted guard prevents double-emit if stop_search already fired.
         self._emit_search_telemetry('cancelled' if was_cancelled else 'completed', len(results))
 
     def _window_focus(self):
@@ -26408,7 +26393,7 @@ class GenizahGUI(QMainWindow):
     def _focus_results_after_search(self):
         """A search with results ends with the cursor in the results table, so
         the list's keys work at once -- the arrows move, Space ticks, Enter opens
-        (_results_table_key; owner, 2026-10-30); Ctrl+F or Ctrl+E goes back to
+        (_results_table_key); Ctrl+F or Ctrl+E goes back to
         the box. Only on the Search tab, only when a row
         shows (the all-terms filter or the exclusions can hide every one), and
         only while the cursor is still where the search started from
@@ -26441,8 +26426,8 @@ class GenizahGUI(QMainWindow):
     def _on_search_preview(self, thread, rows):
         """Show the first rows of a search that is still running
         (SearchThread.preview_signal). on_search_finished rebuilds the table from
-        the complete list; sort, filters, export and search-within wait for it
-        (owner decision 2026-09-30). The engine offers a preview only where the
+        the complete list; sort, filters, export and search-within wait for it.
+        The engine offers a preview only where the
         final list keeps these rows first and in this order."""
         if thread is not getattr(self, 'search_thread', None) or not getattr(self, 'is_searching', False):
             return
@@ -26501,13 +26486,13 @@ class GenizahGUI(QMainWindow):
         for col in (self.COL_SYS_ID, self.COL_LIBRARY, self.COL_SHELF, self.COL_IMG):
             self.results_table.resizeColumnToContents(col)
         # The exclusions may have hidden every row of the first paint: the
-        # first shown one may be here (Codex review).
+        # first shown one may be here.
         self._focus_results_after_search()
 
-    # ---- Phase 55: Refinement chain methods ----
+    # ---- Refinement chain methods ----
 
     def _replay_refinement_chain(self):
-        """D-13: Re-execute chain to rebuild restrict sets. Shows 'Re-evaluating...' feedback."""
+        """Re-execute chain to rebuild restrict sets. Shows 'Re-evaluating...' feedback."""
         if hasattr(self, 'status_label'):
             self.status_label.setText(tr('Re-evaluating refinement...'))
             QApplication.processEvents()
@@ -26672,7 +26657,7 @@ class GenizahGUI(QMainWindow):
         return for_step
 
     def _enter_refine_mode(self):
-        """D-02, D-03: Activate refine mode on desktop search bar."""
+        """Activate refine mode on desktop search bar."""
         if getattr(self, 'is_searching', False):
             return
         # Capture current RAW result sys_ids as the refinement scope BEFORE the user searches
@@ -26698,14 +26683,14 @@ class GenizahGUI(QMainWindow):
             step0._result_sys_ids = set(raw_ids)
             self.refinement_chain.append(step0)
             self._update_refinement_strip()
-        # D8: the next search is restricted to these manuscripts; a step that was cut
+        # The next search is restricted to these manuscripts; a step that was cut
         # off is completed first, or the search would miss what it left out.
         self._complete_chain_then(None, lambda result: self._finish_enter_refine_mode(result, raw_ids))
 
     def _finish_enter_refine_mode(self, result, raw_ids):
         """The rest of _enter_refine_mode, once the chain is complete (or not: *result*
         is None when nothing needed completing). Stopped, it searches within the shown
-        results' manuscripts, as before D8 -- and the badge says the set is cut off."""
+        results' manuscripts, as before -- and the badge says the set is cut off."""
         restrict = raw_ids
         if result and not result['interrupted'] and result['restrict'] is not None:
             restrict = result['restrict']
@@ -26731,13 +26716,13 @@ class GenizahGUI(QMainWindow):
             self._set_active_tab(0)
 
     def _exit_refine_mode(self):
-        """D-02a: Cancel refine mode without search."""
+        """Cancel refine mode without search."""
         self._refine_mode = False
         self.refine_badge.setVisible(False)
         self.refine_cancel_btn.setVisible(False)
 
     def _update_refinement_strip(self):
-        """D-04, D-05, D-06, D-07, D-10: Rebuild breadcrumb chip widgets."""
+        """Rebuild breadcrumb chip widgets."""
         strip_layout = self.refinement_strip.layout()
         # Clear existing widgets
         while strip_layout.count():
@@ -26777,7 +26762,7 @@ class GenizahGUI(QMainWindow):
             chip_label = QLabel(label)
             chip_label.setStyleSheet('font-size: 12px;')
             chip_layout.addWidget(chip_label)
-            # Remove button (x) (D-12)
+            # Remove button (x)
             remove_btn = QPushButton('\u00d7')
             remove_btn.setFixedSize(16, 16)
             remove_btn.setStyleSheet(
@@ -26788,7 +26773,7 @@ class GenizahGUI(QMainWindow):
             chip_layout.addWidget(remove_btn)
             strip_layout.addWidget(chip_frame)
 
-        # Result count for final step only (D-06)
+        # Result count for final step only
         count_label = QLabel(self._count_text(chain[-1].result_count, chain[-1].result_count_capped, sep=True))
         count_label.setStyleSheet('font-size: 12px; font-weight: bold; color: palette(highlight); margin-left: 4px;')
         strip_layout.addWidget(count_label)
@@ -26804,7 +26789,7 @@ class GenizahGUI(QMainWindow):
             all_terms_cb.toggled.connect(self._toggle_all_terms_filter)
             strip_layout.addWidget(all_terms_cb)
 
-        # Clear all button (D-11)
+        # Clear all button
         clear_btn = QPushButton(tr('Clear all'))
         clear_btn.setStyleSheet(
             'QPushButton { border: none; color: palette(highlight); font-size: 11px; text-decoration: underline; margin-left: 8px; }'
@@ -26812,7 +26797,7 @@ class GenizahGUI(QMainWindow):
         clear_btn.clicked.connect(self._clear_refinement_chain)
         strip_layout.addWidget(clear_btn)
 
-        # Stale indicator (D-16)
+        # Stale indicator
         if self._refinement_stale:
             stale_label = QLabel(tr('Scope changed \u2014 results will update on next search'))
             stale_label.setStyleSheet('font-size: 10px; color: #e67e22; font-style: italic; margin-left: 8px;')
@@ -26821,7 +26806,7 @@ class GenizahGUI(QMainWindow):
         strip_layout.addStretch()
 
     def _remove_refinement_step(self, index):
-        """D-12: Remove chip at index and all subsequent, re-execute with feedback."""
+        """Remove chip at index and all subsequent, re-execute with feedback."""
         self.refinement_chain = truncate_chain(self.refinement_chain, index)
         if self.refinement_chain:
             self._replay_refinement_chain()  # Shows "Re-evaluating..." feedback
@@ -26836,7 +26821,7 @@ class GenizahGUI(QMainWindow):
         if getattr(self, 'is_searching', False):
             return      # the run in flight renders with the filter as it is when it ends
         if checked and self.refinement_chain:
-            # D8: the steps before the shown one are completed first.
+            # The steps before the shown one are completed first.
             self._complete_chain_then(len(self.refinement_chain) - 1, self._all_terms_after_completion)
         else:
             self._apply_all_terms_filter_and_rerender()
@@ -26844,7 +26829,7 @@ class GenizahGUI(QMainWindow):
     def _all_terms_after_completion(self, result):
         """Render with the all-terms filter once the steps before the shown one are
         complete. Stopped (or failed), their sets are still cut off and would hide
-        rows that do hold every term (Codex review of PR #375): the filter is turned
+        rows that do hold every term: the filter is turned
         off instead -- its checkbox unticks -- and the rows show unfiltered."""
         if result and result.get('interrupted'):
             self._all_terms_filter = False
@@ -26852,19 +26837,19 @@ class GenizahGUI(QMainWindow):
                 self._update_refinement_strip()
         self._apply_all_terms_filter_and_rerender()
         # No shown row holds every term: the cursor goes back to the box, not an
-        # empty table (the end of the search may have put it there; Codex review).
+        # empty table (the end of the search may have put it there).
         if self._first_shown_result_row() is None and self._window_focus() is self.results_table:
             self._focus_section_field()
 
     def _forget_chain_sets(self):
         """The filter scope changed under the chain: each step's manuscripts were found
         in the old scope, so search-within and the all-terms filter run every step
-        again first (D8; _complete_chain_then) instead of reusing them."""
+        again first (_complete_chain_then) instead of reusing them."""
         for step in self.refinement_chain:
             step._result_sys_ids = None
 
     def _complete_chain_then(self, upto, on_done):
-        """Complete the refinement chain's cut-off steps, then on_done(result) (D8).
+        """Complete the refinement chain's cut-off steps, then on_done(result).
 
         Nothing to complete (shared.refinement.chain_needs_completion): on_done(None)
         at once. Otherwise a run like a search -- progress, Pause, Stop and New --
@@ -26880,7 +26865,7 @@ class GenizahGUI(QMainWindow):
         if replay is not None and replay.isRunning():
             # The restored chain is being replayed into these same steps: the action
             # runs when the replay ends (_run_after_restore_replay). It was dropped
-            # (Codex review of PR #375). The latest request wins.
+            #. The latest request wins.
             self._after_restore_replay = (upto, on_done)
             self.status_label.setText(tr('Restoring refinement chain...'))
             return
@@ -26949,7 +26934,7 @@ class GenizahGUI(QMainWindow):
         self.status_label.setText(self._search_status_summary())   # it says when the view narrows
 
     def _clear_refinement_chain(self):
-        """D-11: Remove entire chain, return to unrestricted search."""
+        """Remove entire chain, return to unrestricted search."""
         self.refinement_chain = []
         self.refinement_restrict_sys_ids = None
         self._refine_mode = False
@@ -26965,7 +26950,7 @@ class GenizahGUI(QMainWindow):
         self._schedule_session_save()
 
     def _update_search_within_btn(self):
-        """D-01: Show/hide search within button based on result availability."""
+        """Show/hide search within button based on result availability."""
         is_searching = getattr(self, 'is_searching', False)
         results = getattr(self, 'last_results', [])
         if results:
@@ -26980,7 +26965,7 @@ class GenizahGUI(QMainWindow):
                 f"{tr('manuscripts')}")
 
     def _undo_zero_result_refine(self):
-        """D-14a: Recover from zero-result refinement -- replay chain to restore previous results."""
+        """Recover from zero-result refinement -- replay chain to restore previous results."""
         self._zero_result_refine = False
         self._refine_mode = False
         self.refine_badge.setVisible(False)
@@ -27004,7 +26989,7 @@ class GenizahGUI(QMainWindow):
                 return
             from desktop.gui_threads import DomainEnrichmentWorker
             from shared.local_sys_id import is_local_sys_id as _is_local
-            # v7.16 BUG-6: Genizah enrichment (domain / PGP / printed / measurement)
+            # Genizah enrichment (domain / PGP / printed / measurement)
             # does NOT apply to LOCAL hits (97-prefix synthetic ids). Skip them so a
             # large LOCAL result set does not spawn pointless badge workers + a
             # synchronous UI-thread measurement query over ids that never match.
@@ -27036,7 +27021,7 @@ class GenizahGUI(QMainWindow):
                 self._printed_badge_worker.finished.connect(_for_this_table(self._on_printed_badges_loaded))
                 self._printed_badge_worker.start()
 
-                # Phase 54 / D20: which results the post-search criteria keep
+                # which results the post-search criteria keep
                 # (in a worker; the rows show until it answers)
                 self._recompute_post_criteria()
                 if hasattr(self, 'btn_measurement_filter'):
@@ -27071,7 +27056,7 @@ class GenizahGUI(QMainWindow):
                 self.COL_PRINTED,
                 self._printed_filter_state != 'all'
             )
-            # Show statusbar message, with how many results the new state leaves (owner, 2026-11-29)
+            # Show statusbar message, with how many results the new state leaves
             self.statusBar().showMessage(result_filters.printed_filter_message(self), 3000)
             self._apply_results_table_filters()
             self._schedule_session_save()
@@ -27101,14 +27086,14 @@ class GenizahGUI(QMainWindow):
             self.chk_search_header.set_filter_active(column, column in self.results_filters)
 
     # ------------------------------------------------------------------
-    # Phase 95 REQ-6 D-10 D-39 — LOCAL three-state filter
+    # LOCAL three-state filter
     # ------------------------------------------------------------------
 
     def _apply_local_filter(self, results, state):
-        """Apply LOCAL three-state filter per D-10 / D-10 P1.
+        """Apply LOCAL three-state filter.
 
         state: 'all' | 'only_local' | 'no_local'.
-        D-10 P1: when state is only_local/no_local AND zero LOCAL hits exist,
+        When state is only_local/no_local AND zero LOCAL hits exist,
         return unfiltered results (NO-OP) and set the inactive-chip flag.
         """
         if state == 'all':
@@ -27119,7 +27104,7 @@ class GenizahGUI(QMainWindow):
             for r in results
         )
         if not has_local:
-            # D-10 P1 NO-OP — preserve state but show inline chip.
+            # NO-OP — preserve state but show inline chip.
             self._local_filter_inactive_chip_visible = True
             return results
         self._local_filter_inactive_chip_visible = False
@@ -27130,7 +27115,7 @@ class GenizahGUI(QMainWindow):
         return results
 
     def _apply_local_optout_filter(self, results):
-        """Phase 96 D-F1: drop LOCAL hits whose canonical filepath is in
+        """drop LOCAL hits whose canonical filepath is in
         `self._local_file_optouts`. Non-LOCAL hits pass through unchanged.
 
         Composes additionally on top of `_apply_local_filter` at both cascade
@@ -27139,7 +27124,7 @@ class GenizahGUI(QMainWindow):
 
         Fast no-op path when opt-out set is empty.
 
-        Per CONTEXT D-10: filter applied at query time, not index-build time —
+        Filter applied at query time, not index-build time —
         files stay indexed; this filter just excludes them from results.
         """
         optouts = getattr(self, '_local_file_optouts', None)
@@ -27170,13 +27155,13 @@ class GenizahGUI(QMainWindow):
         return kept
 
     def _reapply_filters_for_optout_change(self):
-        """Phase 96 D-F1: re-run both cascade joinpoints after the user
+        """re-run both cascade joinpoints after the user
         toggles a file's opt-out checkbox in MyLibraryTab.
 
         The opt-out set lives at the app level (`self._local_file_optouts`)
-        and is consumed by `_apply_local_optout_filter` at both joinpoints
-        (plan 96-05). When the user toggles a checkbox, the tree widget
-        (plan 96-06) debounces a save and then calls this method to refresh
+        and is consumed by `_apply_local_optout_filter` at both joinpoints.
+        When the user toggles a checkbox, the tree widget
+        debounces a save and then calls this method to refresh
         the visible rows.
 
         Wrapped per-cascade in try/except — a re-filter failure on one tab
@@ -27218,7 +27203,7 @@ class GenizahGUI(QMainWindow):
         return opts[i] if 0 <= i < len(opts) else None
 
     def _toggle_local_filter_search(self):
-        """Cycle the LOCAL filter state for the Search surface (D-10 / D-39)."""
+        """Cycle the LOCAL filter state for the Search surface."""
         states = ['all', 'only_local', 'no_local']
         cur = self._local_filter_state_index(states, self._local_filter_state_search)
         self._local_filter_state_search = states[(cur + 1) % 3]
@@ -27227,7 +27212,7 @@ class GenizahGUI(QMainWindow):
         self._schedule_session_save()
 
     def _toggle_local_filter_composition(self):
-        """Cycle the LOCAL filter state for the Composition surface (D-10 / D-39)."""
+        """Cycle the LOCAL filter state for the Composition surface."""
         states = ['all', 'only_local', 'no_local']
         cur = self._local_filter_state_index(states, self._local_filter_state_composition)
         self._local_filter_state_composition = states[(cur + 1) % 3]
@@ -27236,7 +27221,7 @@ class GenizahGUI(QMainWindow):
         self._schedule_session_save()
 
     def _toggle_local_filter_parallels(self):
-        """Cycle the LOCAL filter state for the Parallels surface (D-10 / D-39)."""
+        """Cycle the LOCAL filter state for the Parallels surface."""
         states = ['all', 'only_local', 'no_local']
         cur = self._local_filter_state_index(states, self._local_filter_state_parallels)
         self._local_filter_state_parallels = states[(cur + 1) % 3]
@@ -27355,7 +27340,7 @@ class GenizahGUI(QMainWindow):
 
     def _shown_results_capped(self):
         """Whether the shown results leave matches out because the search reached its
-        50,000-candidate limit (D8; Stop has its own "Partial results" note)."""
+        50,000-candidate limit (Stop has its own "Partial results" note)."""
         return bool((getattr(self, '_search_cutoff', None) or {}).get('capped'))
 
     def _run_left_matches_out(self):
@@ -27367,18 +27352,18 @@ class GenizahGUI(QMainWindow):
         """(result_count_capped, result_partial) of a step just searched within the
         chain's last step. Restricted to that step's results: if those left matches out,
         so may this; and if those cannot be completed, neither can this, unless its own
-        candidate limit cut it (``step_partial``; Codex round 2 on PR #442)."""
+        candidate limit cut it (``step_partial``)."""
         parent = self.refinement_chain[-1] if self.refinement_chain else None
         capped = self._run_left_matches_out() or bool(parent and parent.result_count_capped)
         return capped, step_partial(getattr(self, '_search_cutoff', None), parent)
 
     def _run_only_partial(self):
         """The shown results left out only crossings their search's own rule leaves out
-        (a star query, plan §7 Phase 3 point 8): completing the step would not add them."""
+        (a star query): completing the step would not add them."""
         return only_partial(getattr(self, '_search_cutoff', None))
 
     def _count_text(self, n, capped, sep=False):
-        """A result count as shown: "25,000+" when the list was cut off (D8)."""
+        """A result count as shown: "25,000+" when the list was cut off."""
         text = f"{n:,}" if sep else str(n)
         return text + "+" if capped else text
 
@@ -27386,8 +27371,7 @@ class GenizahGUI(QMainWindow):
         """The Responsa notes of the results shown -- the guard's downgrade and the
         expanded-term and pattern counts -- go when those results are replaced or
         cleared: on_search_finished sets them only for a new set of rows, so a later
-        tag search's line said the previous query's downgrade (Codex review of PR
-        #433) or its patterns (Codex round 3 on PR #442)."""
+        tag search's line said the previous query's downgrade or its patterns."""
         self._responsa_warning = None
         self._responsa_expanded_count = 0
         self._responsa_pattern_count = 0
@@ -27409,7 +27393,7 @@ class GenizahGUI(QMainWindow):
             text = tr("Showing {} of {} results (filtering {} domains)").format(
                 visible, total, domains)
         elif patterns > 0:
-            # A star word is one pattern, not a list of terms (plan §5.7).
+            # A star word is one pattern, not a list of terms.
             text = tr("Showing {} of {} results (searching {} expanded terms + {} patterns)").format(
                 visible, total, expanded, patterns)
         elif expanded > 0:
@@ -27441,7 +27425,7 @@ class GenizahGUI(QMainWindow):
         sentences: a full stop ends `message` unless punctuation already
         does ("Tag: letters - 2 results. Showing 1 of 2 results ...")."""
         # Asked of the whole list, not the table: the table holds only the kept results
-        # loaded so far, none of them hidden (Codex F6 on the plan).
+        # loaded so far, none of them hidden.
         if self._current_result_view().count < len(self.last_results or []):
             message = message.rstrip()
             if not message.endswith(('.', '!', '?', ':')):
@@ -27530,7 +27514,7 @@ class GenizahGUI(QMainWindow):
            get_document_for_fragment applies -- otherwise a verso hit on
            one of the 144 manuscripts with separate recto and verso
            documents opens the recto, disagreeing with the reading dialog
-           opened from the very same row (Codex P2, PR #334).
+           opened from the very same row.
         """
         sid_item = self.results_table.item(row, self.COL_SYS_ID)
         res = sid_item.data(Qt.ItemDataRole.UserRole) if sid_item is not None else None
@@ -27541,7 +27525,7 @@ class GenizahGUI(QMainWindow):
         # Link availability is decided AFTER selection: the document this
         # row's page resolves to may simply have no url, and the honest
         # answer is then no link -- not a link to some other page's
-        # document (Codex P2, PR #334).
+        # document.
         return (chosen or {}).get('pgp_url') or None
 
     def _make_pgp_badge_item(self, sys_id, url=None):
@@ -27613,7 +27597,7 @@ class GenizahGUI(QMainWindow):
 
     def _on_pgp_badges_loaded(self, pgp_sys_ids, manual_sys_ids, pgp_pages=None):
         """Handle PGP badge worker results - update the PGP + scholarly-transcription
-        columns for all rows (SEED-022). pgp_sys_ids = PGP link presence (green "PGP");
+        columns for all rows. pgp_sys_ids = PGP link presence (green "PGP");
         manual_sys_ids = readable transcription/translation, PGP text ∪ FGP (amber ✓);
         pgp_pages = {sys_id: [{page_info, pgp_url}, ...]} for the badges that
         can be clicked, ordered by pgpid. Keyword-defaulted so a caller still
@@ -27639,7 +27623,7 @@ class GenizahGUI(QMainWindow):
     def _on_printed_badges_loaded(self, printed_sys_ids):
         """Handle Printed badge worker results - update Printed column for all rows."""
         self._printed_sys_ids = printed_sys_ids
-        self._printed_badges_ready = True   # the counts (owner, 2026-11-29) may show now
+        self._printed_badges_ready = True   # the counts may show now
         printed_label = '\u05d3\u05e4\u05d5\u05e1' if CURRENT_LANG == 'he' else 'Printed'
         for row in range(self.results_table.rowCount()):
             item = self.results_table.item(row, self.COL_SYS_ID)
@@ -27676,38 +27660,38 @@ class GenizahGUI(QMainWindow):
         self.tag_search_combo.blockSignals(False)
 
     def _emit_pgp_tag_search_telemetry(self, action: str, result_count=None, token=None) -> None:
-        """Emit desktop_search_executed for a PGP-tags search run (Phase 114 USAGE-03).
+        """Emit desktop_search_executed for a PGP-tags search run.
 
         Mirrors _emit_search_telemetry in structure. The PGP-tags path bypasses
-        start_search/on_search_finished entirely (REVIEWS HIGH-1), so it needs its
+        start_search/on_search_finished entirely, so it needs its
         own per-run object (_current_pgp_tag_search_run) and emit helper.
 
-        search_mode is always the hardcoded 'pgp_tags' literal (D-05).
-        The `tag` argument from _on_tag_search_results is NEVER passed here (D-04).
+        search_mode is always the hardcoded 'pgp_tags' literal.
+        The `tag` argument from _on_tag_search_results is NEVER passed here.
         """
-        # Guard 1 — MUST be first (REVIEWS HIGH-2, mirrors _emit_search_telemetry)
+        # Guard 1 — MUST be first (mirrors _emit_search_telemetry)
         if getattr(self, '_app_shutting_down', False):
             return
-        # Guard 2 — producer gate (REVIEWS MEDIUM-9)
+        # Guard 2 — producer gate
         if not self._telemetry_ready():
             return
         try:
             run = getattr(self, '_current_pgp_tag_search_run', None)
             if run is None or run.get('emitted'):
                 return
-            # CR-114-01: token guard — the calling _on_tag_search_results slot carries the
+            # Token guard — the calling _on_tag_search_results slot carries the
             # token BOUND AT connect time (lambda capture in _execute_tag_search), passed in
             # as `token`. A stale slot from a superseded worker therefore carries an OLD token;
             # if it no longer matches the live _pgp_tag_active_token this slot is stale → return
             # WITHOUT marking the live run emitted, so the real live completion can still fire.
             # (Comparing the live run's OWN token would be a no-op: _current_pgp_tag_search_run
-            # IS the live run, so run['token'] always equals the active token — the bug Codex
-            # CR-114-01 flagged. The slot-bound token is the only value that distinguishes runs.)
+            # IS the live run, so run['token'] always equals the active token. The
+            # slot-bound token is the only value that distinguishes runs.)
             if token is not None and token != getattr(self, '_pgp_tag_active_token', None):
                 return
             run['emitted'] = True
             props = {
-                'search_mode': run['mode'],   # always 'pgp_tags' (hardcoded D-05)
+                'search_mode': run['mode'],   # always 'pgp_tags' (hardcoded)
                 'corpus_scope': run['corpus'],  # always 'genizah'
                 'action': action,
                 'session_id': getattr(self, '_session_id', ''),
@@ -27731,7 +27715,7 @@ class GenizahGUI(QMainWindow):
         # A tag search is never LOCAL: the strip from the previous run is moot
         # the moment a tag is accepted, not only when its results arrive.
         self._set_local_scope_strip_visible(False)
-        # CR-114-01: drain + disconnect the previous worker BEFORE installing the new run
+        # Drain + disconnect the previous worker BEFORE installing the new run
         # object. wait() blocks the UI thread until the old worker exits; disconnect() drops
         # its slot. But Qt may ALREADY have posted the old worker's finished QMetaCallEvent
         # before wait() returns, and disconnect does not reliably cancel an already-posted
@@ -27749,10 +27733,10 @@ class GenizahGUI(QMainWindow):
         # Mint a new per-run token and install the run object AFTER the drain.
         self._pgp_tag_run_seq = getattr(self, '_pgp_tag_run_seq', 0) + 1
         self._pgp_tag_active_token = self._pgp_tag_run_seq
-        # Phase 114 USAGE-03: create per-run telemetry object BEFORE starting worker.
-        # search_mode is the hardcoded 'pgp_tags' literal (D-05 / REVIEWS HIGH-1).
+        # create per-run telemetry object BEFORE starting worker.
+        # search_mode is the hardcoded 'pgp_tags' literal.
         # corpus is hardcoded 'genizah' — there is no corpus selector on the PGP-tags path.
-        # The `tag` string is NEVER stored here (D-04 — the tag is the search term).
+        # The `tag` string is NEVER stored here (the tag is the search term).
         self._current_pgp_tag_search_run = {
             'mode': 'pgp_tags', 'corpus': 'genizah', 'emitted': False,
             'token': self._pgp_tag_active_token,
@@ -27761,7 +27745,7 @@ class GenizahGUI(QMainWindow):
         self.statusBar().clearMessage()          # the last search's "Search completed in ..."
         self._focus_at_search_start = self._window_focus()   # see _focus_results_after_search
         self._pgp_tag_search_worker = PGPTagSearchWorker(tag)
-        # CR-114-01: bind THIS run's token into the slot so a stale slot from a superseded
+        # Bind THIS run's token into the slot so a stale slot from a superseded
         # worker carries its OLD token and is skipped by the emit helper's token guard.
         _tel_tok = self._pgp_tag_active_token
         # New pressed while the tag loads drops its results on arrival, as it
@@ -27774,7 +27758,7 @@ class GenizahGUI(QMainWindow):
     def _on_tag_search_results(self, tag, results, token=None):
         """Handle tag search results - display in results table.
 
-        `token` is the per-run token bound at connect time (CR-114-01) — threaded into the
+        `token` is the per-run token bound at connect time — threaded into the
         emit helper so a stale slot from a superseded PGP-tag worker is skipped.
         """
         # A tag search is never LOCAL and does not pass through start_search,
@@ -27784,8 +27768,8 @@ class GenizahGUI(QMainWindow):
         self._forget_responsa_notes()
         self._results_table_generation = getattr(self, '_results_table_generation', 0) + 1
         if not results:
-            # Phase 114 USAGE-03: zero-result completed tag search (D-07).
-            # `tag` is the search term — MUST NOT appear in props (D-04).
+            # zero-result completed tag search.
+            # `tag` is the search term — MUST NOT appear in props.
             self._emit_pgp_tag_search_telemetry('completed', 0, token=token)
             self.status_label.setText(tr("No results for tag: {}").format(tag))
             self.last_results = []
@@ -27807,7 +27791,7 @@ class GenizahGUI(QMainWindow):
                 valid_results.append(r)
 
         if not valid_results:
-            # Phase 114 USAGE-03: no-local-match branch — still a completed search, 0 surfaced.
+            # No-local-match branch — still a completed search, 0 surfaced.
             # emitted guard ensures this fires only if the empty-results branch didn't.
             self._emit_pgp_tag_search_telemetry('completed', 0, token=token)
             self.status_label.setText(tr("No local results for tag: {}").format(tag))
@@ -27850,7 +27834,7 @@ class GenizahGUI(QMainWindow):
 
         # Mark all as PGP
         self._pgp_transcription_sys_ids = {r['display']['id'] for r in formatted}
-        # SEED-022: this PGP-tag path bypasses the badge worker, so compute the
+        # This PGP-tag path bypasses the badge worker, so compute the
         # scholarly-transcription set (PGP text ∪ FGP) for the new column here too —
         # otherwise it would render stale/blank. Tag-result counts are bounded and
         # this is two batched SQLite queries (lighter than the per-row meta loop above).
@@ -27888,7 +27872,7 @@ class GenizahGUI(QMainWindow):
         self.last_results = formatted
         self._last_search_params = None   # a tag search: no refinement params
         self._search_cutoff = None
-        # v7.16 BUG-6: batch-prime LOCAL filepath cache (see on_search_finished).
+        # batch-prime LOCAL filepath cache (see on_search_finished).
         self._prime_local_filepath_cache(formatted)
         self.results_loaded = 0
         self.results_table.setRowCount(0)
@@ -27904,8 +27888,8 @@ class GenizahGUI(QMainWindow):
         # Standing exclusions apply to a tag search too; say so when they hide rows.
         self.status_label.setText(self._with_search_summary(
             tr("Tag: {} - {} results").format(tag, len(formatted))))
-        # Phase 114 USAGE-03: emit search telemetry for the success path.
-        # `tag` and `len(formatted)` are safe; only the bucket is included, not the count (D-04).
+        # emit search telemetry for the success path.
+        # `tag` and `len(formatted)` are safe; only the bucket is included, not the count.
         # The tag text itself MUST NOT appear in any prop — only len(formatted) → bucket.
         self._emit_pgp_tag_search_telemetry('completed', len(formatted), token=token)
         self._focus_results_after_search()
@@ -28152,7 +28136,7 @@ class GenizahGUI(QMainWindow):
             sid = d.get('sys_id') or ''
             return {
                 'library': d.get('library_code') or '',
-                # The visible Shelfmark cell, e.g. "T-S 1 (Image 3)" (Codex, #360).
+                # The visible Shelfmark cell, e.g. "T-S 1 (Image 3)".
                 'shelfmark': self._comp_shelf_cells(ms_item, d.get('shelf'))[0] or '',
                 'title': d.get('title') or '',
                 'printed': printed_tag if sid and sid in printed_ids else '',
@@ -28314,7 +28298,7 @@ class GenizahGUI(QMainWindow):
                 return False
             elif self._comp_printed_filter_state == 'only_printed' and not is_printed:
                 return False
-        # Phase 95 REQ-6 — LOCAL filter (applied after printed filter per cascade discipline).
+        # LOCAL filter (applied after printed filter per cascade discipline).
         if local_visible_sys_ids is not None:
             sid = data.get('sys_id', '')
             if sid not in local_visible_sys_ids:
@@ -28334,7 +28318,7 @@ class GenizahGUI(QMainWindow):
     def start_metadata_loading(self, ids):
         if not ids:
             return
-        # Phase 110 (D-12): defensively strip LOCAL `97…` sys_ids at the loader
+        # defensively strip LOCAL `97…` sys_ids at the loader
         # entry point so a private LOCAL id can NEVER reach the NLI
         # ShelfmarkLoaderThread, regardless of caller (comp display, search, etc).
         try:
@@ -28352,8 +28336,8 @@ class GenizahGUI(QMainWindow):
             # The ids the cancelled loader did not reach join this request, ahead
             # of the new ones, while their search-results rows still show
             # "Loading...". A landed search starts the fetch of its first rows and
-            # the rest of the first page replaces it a moment later (Codex review
-            # of PR #376); fast scrolling did the same. Only ids with such a row:
+            # the rest of the first page replaces it a moment later; fast scrolling
+            # did the same. Only ids with such a row:
             # those are the rows a fetch updates (on_meta_progress). Ids of a
             # Composition view rebuilt since, or of results a new search replaced
             # (it clears the rows), are not carried.
@@ -28477,7 +28461,7 @@ class GenizahGUI(QMainWindow):
         # finished(bool) is emitted inside run(): the QThread is still running.
         _keep_until_finished(self.meta_loader)
         self.meta_loader = None
-        if self._pending_fetches().waiting:          # queued while it ran (Codex round 3 on #150)
+        if self._pending_fetches().waiting:          # queued while it ran
             self._fetch_pending_metadata(self._current_result_view())
 
     def _format_metadata_status(self):
@@ -28626,7 +28610,7 @@ class GenizahGUI(QMainWindow):
                 if key == Qt.Key.Key_Delete:
                     self._delete_history_item(action._history_type, action._history_index, reopen=True)
                     return True
-        # The keys of the result lists (owner, 2026-10-30): Space ticks, Enter
+        # The keys of the result lists: Space ticks, Enter
         # opens, Ctrl+Enter opens in Browse, Ctrl+A ticks all -- and Ctrl+Enter
         # runs Composition Search from its source text.
         if event.type() == QEvent.Type.KeyPress:
@@ -28728,7 +28712,7 @@ class GenizahGUI(QMainWindow):
                self.COL_TITLE: lambda r: self._result_text(r, rv.TITLE) or '',
                self.COL_DOMAIN: lambda r: self._result_text(r, rv.DOMAIN) or ''}.get(header.sortIndicatorSection())
         if key is not None and header.isSortIndicatorShown():
-            # Sorted by a column: the whole list in the table's sort (owner ruling D4).
+            # Sorted by a column: the whole list in the table's sort.
             kept = [r for i, r in enumerate(view.results) if view.shown[i] and not view.is_pending(i)]
             return export_order(kept, key, header.sortIndicatorOrder() == Qt.SortOrder.DescendingOrder), False
         return shown + view.shown_after(getattr(self, 'results_loaded', 0)), False
@@ -28792,7 +28776,7 @@ class GenizahGUI(QMainWindow):
         res = item.data(Qt.ItemDataRole.UserRole) if item else None
         if not res:
             return
-        # Phase 95 smoke-fix (E): LOCAL double-click → ResultDialog (shows text).
+        # smoke-fix (E): LOCAL double-click → ResultDialog (shows text).
         # The Browse panel path was removed because Browse does not render file text
         # correctly for LOCAL hits. ResultDialog already renders full_text which is
         # populated for LOCAL hits by _build_local_result_dict. The "Open file"
@@ -28812,7 +28796,7 @@ class GenizahGUI(QMainWindow):
         # id, so the old loop (no break on the id branch) landed on the LAST
         # same-id row: every result of a file opened at that file's last
         # position and the counter ran backwards by file ("500 of 500",
-        # "486 of 500", ...). See bug report 2026-05-27.
+        # "486 of 500", ...).
         res_uid = res.get('uid')
         res_id = (res.get('display') or {}).get('id')
         target_index = 0
@@ -28846,7 +28830,7 @@ class GenizahGUI(QMainWindow):
         fl_id = self._extract_fl_id(res)
         self.open_result_in_browse(res, shelfmark=shelf, title=title, fl_id=fl_id)
 
-    # ---- Keys of the result lists (owner, 2026-10-30) -------------------------
+    # ---- Keys of the result lists -------------------------
     # Space ticks the Search result's box (in any column; Ctrl+Space and
     # Shift+Space do nothing -- Space no longer pages, Page Down does), Enter
     # opens the result as 👁 does and Ctrl+Enter or Ctrl+B in Browse as 📖 does,
@@ -28871,7 +28855,7 @@ class GenizahGUI(QMainWindow):
     @classmethod
     def _open_action(cls, event):
         """In a result list: 'open' for Enter; 'browse' for Ctrl+Enter or Ctrl+B,
-        as Ctrl+B opens Browse in the Manuscript Viewer (owner, 2026-10-30) -- by
+        as Ctrl+B opens Browse in the Manuscript Viewer -- by
         the physical B in a Hebrew layout too; else None."""
         action = cls._enter_action(event)
         if action is None and (event.modifiers() & cls._KEY_MODIFIERS) == Qt.KeyboardModifier.ControlModifier and (
@@ -29188,7 +29172,7 @@ class GenizahGUI(QMainWindow):
             if title:
                 info_text += f"<br>{title}"
             self.browse_info_lbl.setText(info_text)
-        # Extract IE from raw_header for volume-aware browse (Phase 60)
+        # Extract IE from raw_header for volume-aware browse
         raw_header = res.get('raw_header') or res.get('full_header', '') if isinstance(res, dict) else ''
         if raw_header and sid:
             parsed_components = self.meta_mgr.parse_full_id_components(raw_header)
@@ -29209,13 +29193,13 @@ class GenizahGUI(QMainWindow):
             self._set_last_browse_field("sys")     # Force sys_id priority
         self.browse_sys_input.setText(sid)
         self._set_active_tab(self.browse_tab)
-        # Phase 95 D-27 / Bug-4 fix: LOCAL hits render via _open_local_browse;
+        # / Bug-4 fix: LOCAL hits render via _open_local_browse;
         # Genizah hits restore the image pane and use the normal browse_load path.
         try:
             from shared.local_sys_id import is_local_sys_id as _is_local
             if _is_local(sid):
                 # Bug-4: route LOCAL hits through the dedicated renderer that
-                # populates Browse text from the side-index (D-27 + D-28).
+                # populates Browse text from the side-index.
                 # browse_load() does not know about LOCAL sys_ids and renders nothing.
                 res_for_local = res if isinstance(res, dict) else {}
                 self._open_local_browse(sid, res_for_local)
@@ -29227,7 +29211,7 @@ class GenizahGUI(QMainWindow):
                     self.browse_open_file_btn.setVisible(False)
                 if hasattr(self, 'browse_open_file_location_btn'):
                     self.browse_open_file_location_btn.setVisible(False)
-                # Phase 96 bug #5 fix: hide LOCAL-only Browse nav widgets when
+                # bug #5 fix: hide LOCAL-only Browse nav widgets when
                 # opening a Genizah manuscript. Without this, if the user previously
                 # viewed a LOCAL file, the prev/next/toggle/open-file buttons remain
                 # visible and the open-file button still points to the last LOCAL file.
@@ -29244,12 +29228,12 @@ class GenizahGUI(QMainWindow):
         self.browse_load()
 
     def _lookup_local_filepath(self, sys_id: str):
-        """Phase 95 D-28 — look up the canonical filepath for a LOCAL sys_id.
+        """look up the canonical filepath for a LOCAL sys_id.
 
         Queries the LocalIndexer's local_files SQLite table via get_filepath().
         Returns the filepath string or None if not found / indexer unavailable.
 
-        v7.16 BUG-6: consults `self._local_filepath_cache` first (primed once per
+        consults `self._local_filepath_cache` first (primed once per
         result set by `_prime_local_filepath_cache`), so the hot result-rendering
         and opt-out-filter loops do not hit SQLite once per row on the UI thread.
         """
@@ -29269,7 +29253,7 @@ class GenizahGUI(QMainWindow):
         return fp
 
     def _prime_local_filepath_cache(self, results):
-        """v7.16 BUG-6: batch-load canonical filepaths for all LOCAL hits in
+        """batch-load canonical filepaths for all LOCAL hits in
         `results` in ONE SQLite query, replacing N per-row get_filepath() calls
         on the UI thread. Safe no-op when there are no LOCAL hits / no indexer.
         """
@@ -29293,7 +29277,7 @@ class GenizahGUI(QMainWindow):
     def _get_local_pages_for_sys_id(self, sys_id: str) -> list:
         """Return sorted [(p_num, text), ...] for all indexed pages of a LOCAL sys_id.
 
-        Phase 96 polish (Item 3): extracted from _get_local_full_text_for_sys_id so
+        polish (Item 3): extracted from _get_local_full_text_for_sys_id so
         the view-all render can pass the raw page list to apply_line_numbered_text
         via pages= for per-page line-number restart.
 
@@ -29307,7 +29291,7 @@ class GenizahGUI(QMainWindow):
             return []
         try:
             # Match any doc whose full_header starts with the sys_id.
-            # Limit 5000 pages — sane upper bound (D-33).
+            # Limit 5000 pages — sane upper bound.
             q = local_index.parse_query(sys_id, ["full_header"])
             res = local_searcher.search(q, 5000)
         except Exception as exc:  # noqa: BLE001
@@ -29344,13 +29328,13 @@ class GenizahGUI(QMainWindow):
         sorted by page number. Returns "" if the index is unavailable or
         the sys_id has no docs.
 
-        Phase 96 polish (Item 3): delegates page retrieval to
+        polish (Item 3): delegates page retrieval to
         _get_local_pages_for_sys_id so the raw page list is reusable.
         """
         pages = self._get_local_pages_for_sys_id(sys_id)
         if not pages:
             return ""
-        # Phase 96 NEW-2: format-aware separators (PDF→page, DOCX/TXT→chunk).
+        # format-aware separators (PDF→page, DOCX/TXT→chunk).
         is_pdf = False
         try:
             fp = self._lookup_local_filepath(sys_id) or ""
@@ -29363,12 +29347,12 @@ class GenizahGUI(QMainWindow):
         return _aggregate_local_pages_with_separators(pages, is_pdf=is_pdf, lang=lang)
 
     def _open_local_browse(self, sys_id: str, res: dict):
-        """Phase 95 D-27 + Phase 96 NEW-2 view-mode dispatch.
+        """view-mode dispatch.
 
         Dispatch to per-page or view-all mode based on self._local_browse_view_mode.
         The per-page path renders one page at a time via _open_local_browse_page.
         The view-all path renders the full aggregated text via _get_local_full_text_for_sys_id
-        (which now uses _aggregate_local_pages_with_separators from Task 2a).
+        (which now uses _aggregate_local_pages_with_separators).
 
         The Genizah-only paths (FL resolver, shelfmark resolver, enrichment)
         are bypassed entirely — LOCAL files have no manifest / catalog data.
@@ -29377,9 +29361,9 @@ class GenizahGUI(QMainWindow):
         if not _is_local(sys_id):
             return
 
-        # Phase 96 NEW-2 (Codex MEDIUM #5 closure): if the caller passed a clicked
+        # If the caller passed a clicked
         # hit, honor its p_num as the starting page. Default to 1 if missing.
-        # Phase 96 bug #4 fix: _build_local_result_dict stores p_num as a STRING
+        # bug #4 fix: _build_local_result_dict stores p_num as a STRING
         # (parsed from the full_header "{sys_id}_LOCAL_P{n}_F{file_id}"), so an
         # isinstance(hit_p, int) check always fails and initial_p stays 1. Accept
         # both str and int, converting via int() with a fallback guard.
@@ -29406,11 +29390,11 @@ class GenizahGUI(QMainWindow):
         filepath = self._lookup_local_filepath(sys_id)
 
         # 2. Gather raw pages (sorted by p_num).
-        # Phase 96 polish fix6: keep the raw list separate from the aggregated text
+        # polish fix6: keep the raw list separate from the aggregated text
         # so we can build per-page <p> blocks for the gutter per-page restart fix.
         _raw_pages = self._get_local_pages_for_sys_id(sys_id)
 
-        # Fix 2 (iter-6 + Phase 97 U-04): large-file guard — raised from 200 → 500.
+        # Fix 2 (iter-6 U-04): large-file guard — raised from 200 → 500.
         # Incremental rendering (QTimer.singleShot batches) keeps the event loop
         # responsive at 500 pages so the UI no longer freezes (T-97E-05).
         _VIEW_ALL_PAGE_CAP = 500
@@ -29462,7 +29446,7 @@ class GenizahGUI(QMainWindow):
         self.browse_shelf_input.setText(os.path.basename(filepath) if filepath else sys_id)
         self.browse_fl_input.setText("")
 
-        # REVISION 2026-05-24 — Codex MEDIUM #6 closure: also set the per-page
+        # Also set the per-page
         # state attributes so the toggle round-trip (View-All → Per-Page → View-All)
         # knows which sys_id/p_num to load.
         self._local_browse_current_sys_id = sys_id
@@ -29471,10 +29455,10 @@ class GenizahGUI(QMainWindow):
         # 4. Switch tabs.
         self._set_active_tab(self.browse_tab)
 
-        # 5. Hide the image pane (D-27 — LOCAL has no images).
+        # 5. Hide the image pane (LOCAL has no images).
         self._set_browse_image_pane_visible(False)
 
-        # 6. Show the Open File button (D-28).
+        # 6. Show the Open File button.
         self._current_local_filepath = filepath
         if hasattr(self, "browse_open_file_btn"):
             self.browse_open_file_btn.setVisible(bool(filepath))
@@ -29485,12 +29469,12 @@ class GenizahGUI(QMainWindow):
 
         # 7. Render the text via the same gutter helper Genizah pages use.
         # Fix 1 (iter-6): per-page line restart — see earlier comment block.
-        # Phase 97 U-04 (LD-10): incremental render keeps the event loop responsive.
+        # U-04: incremental render keeps the event loop responsive.
         # First 50 pages render synchronously; remaining batches are appended via
         # QTimer.singleShot(0, self._append_next_view_all_batch) so the UI stays
         # interactive during large-file rendering.
         #
-        # LD-10 LOCK: every batch (initial + appended) calls apply_line_numbered_text
+        # LOCK: every batch (initial + appended) calls apply_line_numbered_text
         # with the ACCUMULATED page list — bypassing it would break line numbering.
         # Real widget: self.browse_text. Real render helper: apply_line_numbered_text.
         import html as _html_mod
@@ -29501,7 +29485,7 @@ class GenizahGUI(QMainWindow):
                 else:
                     sep_label = 'page' if is_pdf else 'chunk'
 
-                # Phase 97 U-04: split into initial batch + remaining.
+                # U-04: split into initial batch + remaining.
                 _VIEW_ALL_INITIAL_BATCH = 50
                 first_batch = _raw_pages[:_VIEW_ALL_INITIAL_BATCH]
                 remaining = _raw_pages[_VIEW_ALL_INITIAL_BATCH:]
@@ -29572,9 +29556,9 @@ class GenizahGUI(QMainWindow):
             pass
 
     def _render_view_all_batch(self, pages_so_far: list) -> None:
-        """Phase 97 U-04 — re-render the accumulated page list via apply_line_numbered_text.
+        """U-04 — re-render the accumulated page list via apply_line_numbered_text.
 
-        LD-10 LOCK: apply_line_numbered_text owns the line-gutter painter + page-block
+        LOCK: apply_line_numbered_text owns the line-gutter painter + page-block
         marking (via the pages= kwarg).  Every incremental batch calls this helper with
         the FULL accumulated list so line numbering stays correct.
 
@@ -29612,11 +29596,11 @@ class GenizahGUI(QMainWindow):
             logger.warning("_render_view_all_batch: apply_line_numbered_text failed: %s", exc)
 
     def _append_next_view_all_batch(self) -> None:
-        """Phase 97 U-04 — schedule the next 50-page batch via QTimer.singleShot(0, ...).
+        """U-04 — schedule the next 50-page batch via QTimer.singleShot(0, ...).
 
         Called recursively (via QTimer) until all pages in _view_all_render_state['remaining']
         have been rendered.  Each call re-renders the FULL accumulated page list via
-        _render_view_all_batch (LD-10 — preserves line gutter + page-block marking).
+        _render_view_all_batch (preserves line gutter + page-block marking).
         """
         from PyQt6.QtCore import QTimer
         state = getattr(self, "_view_all_render_state", None)
@@ -29630,7 +29614,7 @@ class GenizahGUI(QMainWindow):
             QTimer.singleShot(0, self._append_next_view_all_batch)
 
     def _on_browse_open_file_clicked(self):
-        """Phase 95 D-28 — launch OS default app for the current LOCAL file.
+        """launch OS default app for the current LOCAL file.
 
         v7.16: delegates to ``desktop.file_actions.open_local_file``, which gates
         on the shared ``_SUPPORTED_EXTENSIONS`` single source of truth (the prior
@@ -29646,8 +29630,8 @@ class GenizahGUI(QMainWindow):
         reveal_local_file(getattr(self, '_current_local_filepath', None))
 
     # ------------------------------------------------------------------
-    # Phase 96 NEW-2: LOCAL Browse-panel navigation helpers
-    # Phase 96 polish (Item 2): btn_local_browse_* widgets removed.
+    # LOCAL Browse-panel navigation helpers
+    # polish (Item 2): btn_local_browse_* widgets removed.
     # btn_b_prev / btn_b_next / btn_b_all are reused for LOCAL nav via
     # _browse_prev_next() dispatch. lbl_browse_page_count shows LOCAL page info.
     # ------------------------------------------------------------------
@@ -29675,9 +29659,9 @@ class GenizahGUI(QMainWindow):
             self.browse_navigate(offset)
 
     def _show_local_browse_controls(self, visible: bool) -> None:
-        """Phase 96 NEW-2: update Browse-panel controls for LOCAL vs Genizah mode.
+        """update Browse-panel controls for LOCAL vs Genizah mode.
 
-        Phase 96 polish (Item 2): the four dedicated btn_local_browse_* widgets
+        polish (Item 2): the four dedicated btn_local_browse_* widgets
         were removed. This method now manages shared controls instead:
           - lbl_browse_page_count: show LOCAL page info when visible=True,
             clear when visible=False.
@@ -29708,21 +29692,21 @@ class GenizahGUI(QMainWindow):
                 pass
 
     def _open_local_browse_page(self, sys_id, p_num=1, hit_data=None):
-        """Phase 96 NEW-2: render ONE LOCAL page at a time in the Browse panel.
+        """render ONE LOCAL page at a time in the Browse panel.
 
         PINNED (96-08-WIRING-NOTES.md):
           - self.browse_text is the Browse-panel text widget (line 7021).
-          - apply_line_numbered_text is the gutter-preserving render call (W11).
+          - apply_line_numbered_text is the gutter-preserving render call.
           - DO NOT use setPlainText / setHtml — they bypass the v7.12.0 gutter.
 
-        REVISION 2026-05-24 — Codex HIGH #4 closure: file content is HTML-escaped
+        File content is HTML-escaped
         via html.escape(text) BEFORE the \\n → <br> replacement. Raw `<`, `&`,
         `>` in file content cannot inject markup into the Browse panel.
 
-        REVISION 2026-05-24 — Codex MEDIUM #5 closure: caller passes p_num
+        Caller passes p_num
         derived from the clicked hit_data — NOT hard-coded to 1.
 
-        REVISION 2026-05-24 — Codex MEDIUM #6 closure: sets
+        Sets
         _local_browse_current_sys_id and _local_browse_current_p_num so the
         toggle round-trip works correctly.
         """
@@ -29746,13 +29730,13 @@ class GenizahGUI(QMainWindow):
         total = page_data.get('total_pages', 1)
 
         # Detect PDF vs DOCX/TXT for label.
-        # Browse i18n (Codex C): use tr() English keys ("Page"/"Chunk") instead
+        # Browse i18n: use tr() English keys ("Page"/"Chunk") instead
         # of raw Hebrew literals ('דף'/'מקטע'). Both keys are in the translations
         # dict; the runtime tr() call returns the right language string at call time.
-        # WR-01 (D-07, REVIEWS round 2 BLOCKER #1): single _lookup_local_filepath
+        # Single _lookup_local_filepath
         # call AND single `filepath =` assignment — derive is_pdf from the same
         # filepath the pane reveal + controller.request use, so the two decisions
-        # can never diverge (see 100-REVIEW.md WR-01). The temp `_resolved` keeps
+        # can never diverge. The temp `_resolved` keeps
         # exception handling local while the AST reachability guard counts
         # exactly one `filepath = ...` Assign.
         try:
@@ -29764,7 +29748,7 @@ class GenizahGUI(QMainWindow):
         unit_word = tr("Page") if is_pdf else tr("Chunk")
 
         sync_marks_legend_button(getattr(self, 'btn_b_marks_legend', None), None)  # a LOCAL file
-        # Codex HIGH #4 closure: HTML-escape the raw file content BEFORE building
+        # HTML-escape the raw file content BEFORE building
         # the rendered HTML. `<`, `&`, `>` in user files cannot inject markup.
         escaped = _html_mod.escape(text)
         browse_html = escaped.replace("\n", "<br>")
@@ -29784,7 +29768,7 @@ class GenizahGUI(QMainWindow):
             except Exception:
                 pass
 
-        # Codex MEDIUM #6 closure: set state for toggle round-trip in BOTH modes.
+        # Set state for toggle round-trip in BOTH modes.
         self._local_browse_current_sys_id = sys_id
         self._local_browse_current_p_num = page_data.get('p_num')
 
@@ -29820,7 +29804,7 @@ class GenizahGUI(QMainWindow):
 
         self._show_local_browse_controls(True)
 
-        # Phase 96 fix-8 (Issue 3): disable Genizah-only community buttons for
+        # disable Genizah-only community buttons for
         # LOCAL hits.  These actions (Ktiv, Puzzle, Edit, Comment, Corrections,
         # Joins, Version) operate on Friedberg/NLI catalog entries and have no
         # meaning for user-owned LOCAL files. They are re-enabled by the normal
@@ -29842,7 +29826,7 @@ class GenizahGUI(QMainWindow):
             pass
 
         # Populate Browse panel state (filepath + info label + tab switch).
-        # WR-01: filepath was resolved once at method top — reuse it; no second lookup.
+        # filepath was resolved once at method top — reuse it; no second lookup.
         self.current_browse_sid = sys_id
         self._sync_browse_cite_button()  # Cite + website buttons follow the document
         self.current_browse_p = page_data.get('p_num')
@@ -29855,7 +29839,7 @@ class GenizahGUI(QMainWindow):
             pass
         self.browse_fl_input.setText("")
         self._set_active_tab(self.browse_tab)
-        # Phase 100 (PDFIMG-04/05 / D-08): reveal the image pane + render for LOCAL PDF;
+        # reveal the image pane + render for LOCAL PDF;
         # cancel the 'browse' render scope + keep the pane hidden for any non-PDF LOCAL file.
         controller = getattr(self, '_pdf_image_controller', None)
         if is_pdf and controller is not None and bool(filepath):
@@ -29879,7 +29863,7 @@ class GenizahGUI(QMainWindow):
             )
         else:
             # Non-PDF LOCAL (or controller unavailable): invalidate any in-flight PDF render
-            # for the browse scope (REVIEWS HIGH-2) so a stale image can't land here, then hide.
+            # for the browse scope so a stale image can't land here, then hide.
             if controller is not None:
                 controller.cancel("browse", silent=True)
             self._set_browse_image_pane_visible(False)
@@ -29901,9 +29885,9 @@ class GenizahGUI(QMainWindow):
             pass
 
     def _on_local_browse_nav(self, offset: int) -> None:
-        """Phase 96 NEW-2: prev/next click handler for LOCAL Browse nav.
+        """prev/next click handler for LOCAL Browse nav.
 
-        REVISION 2026-05-24 — Codex MEDIUM #7 closure: uses the engine
+        Uses the engine
         primitive's `next_prev=offset` (which walks the cached sorted page
         list correctly, handling blank-page skips). The previous `cur + offset`
         arithmetic broke whenever the indexer dropped a blank page.
@@ -29920,7 +29904,7 @@ class GenizahGUI(QMainWindow):
             sid, p_num=cur, next_prev=offset
         )
         if not page_data:
-            # D-12: no wrap. Disable the offending shared button.
+            # No wrap. Disable the offending shared button.
             # Item 2: btn_local_browse_next/prev removed; use btn_b_next/prev.
             if offset > 0:
                 try:
@@ -29938,9 +29922,9 @@ class GenizahGUI(QMainWindow):
         self._open_local_browse_page(sid, p_num=page_data.get('p_num'))
 
     def _toggle_local_browse_view_mode(self) -> None:
-        """Phase 96 NEW-2: flip View-All ↔ Per-Page and re-render.
+        """flip View-All ↔ Per-Page and re-render.
 
-        REVISION 2026-05-24 — Codex MEDIUM #6 closure: relies on
+        Relies on
         _local_browse_current_sys_id being set in BOTH view modes
         (_open_local_browse_page sets it in Per-Page mode; _open_local_browse
         sets it in View-All mode). The toggle reads it to re-trigger the
@@ -29956,7 +29940,7 @@ class GenizahGUI(QMainWindow):
         if sid:
             # Re-trigger the Browse panel render so the new mode takes effect.
             # Pass a synthetic hit_data with the current p_num so per-page mode
-            # opens at the right page (Codex MEDIUM #5 + #6 closure interaction).
+            # opens at the right page.
             synthetic_hit = {
                 'p_num': getattr(self, '_local_browse_current_p_num', 1) or 1,
             }
@@ -30039,7 +30023,7 @@ class GenizahGUI(QMainWindow):
         base_path = self._default_report_path(self.last_search_query, tr("Search_Results"))
         default_path = os.path.splitext(base_path)[0] + f".{fmt}"
         filters = {'xlsx': "Excel (*.xlsx)", 'csv': "CSV (*.csv)", 'txt': "Text (*.txt)", 'docx': "Word (*.docx)"}
-        # D-03: emit export dialog open BEFORE the save dialog (no no-data guard here — MEDIUM-8)
+        # emit export dialog open BEFORE the save dialog (no no-data guard here)
         self._emit_feature_opened(dialog_name='export')
         results, selected = self._results_to_export()
         if not results:
@@ -30052,12 +30036,12 @@ class GenizahGUI(QMainWindow):
         path, _ = QFileDialog.getSaveFileName(self, tr("Export Results"), default_path,
                                               filters.get(fmt, "All Files (*.*)"))
         if not path: return
-        # D-03: emit export action AFTER path is chosen (cancelled save → no action emit — MEDIUM-8)
+        # emit export action AFTER path is chosen (cancelled save → no action emit)
         self._emit_feature_opened(action=self._EXPORT_ACTION_BY_FMT.get(fmt))
-        # Phase 103: prime the LOCAL file paths in ONE SQLite query (BUG-6), never per row.
+        # prime the LOCAL file paths in ONE SQLite query, never per row.
         self._prime_local_filepath_cache(results)
-        # MUST-FIX 94-04-E: the domains are filled in by a worker after the results land; an
-        # xlsx exported before then has empty Domains cells. EXPUX-02: LOCAL rows have none.
+        # The domains are filled in by a worker after the results land; an
+        # xlsx exported before then has empty Domains cells. LOCAL rows have none.
         if (fmt == 'xlsx' and not self._result_domain_map and any(
                 (r.get('display') or {}).get('id') and (r.get('display') or {}).get('source') != 'LOCAL'
                 for r in results)):
@@ -30079,7 +30063,7 @@ class GenizahGUI(QMainWindow):
         self._finish_search_export(fmt, path, payload, len(results))
 
     def _search_export_job(self, fmt, results, selected):
-        """Everything the export reads from the window, read now (Codex F2 on the GS-9 plan):
+        """Everything the export reads from the window, read now:
         a new search or New while a large export builds cannot mix into its file."""
         meta = {}
         for r in results:
@@ -30113,7 +30097,7 @@ class GenizahGUI(QMainWindow):
 
     def _start_background_export(self, job, path):
         """A large export: built on a worker with a progress dialog and Cancel, the window
-        usable meanwhile (owner ruling D5); the save and its questions come back here."""
+        usable meanwhile; the save and its questions come back here."""
         n = len(job.results)
         dlg = QProgressDialog(tr("Exporting {} results...").format(f"{n:,}"), tr("Cancel"), 0, n, self)
         dlg.setWindowTitle(tr("Export Results"))
@@ -30200,7 +30184,7 @@ class GenizahGUI(QMainWindow):
         collect_ids(all_filtered)
 
         unique_ids = list(set(all_ids))
-        # Phase 110 (EXP-F3 / Round-2 #1 / D-12): filter LOCAL `97…` sys_ids OUT of
+        # Filter LOCAL `97…` sys_ids OUT of
         # the NLI metadata prefetch. LOCAL data comes only from the primed filepath
         # cache (below) — a private LOCAL id must NEVER reach
         # _fetch_metadata_with_dialog (which starts a ShelfmarkLoaderThread / NLI
@@ -30217,8 +30201,8 @@ class GenizahGUI(QMainWindow):
             if missing:
                 self._fetch_metadata_with_dialog(missing, title=tr("Fetching metadata before export..."))
 
-        # 2b. Phase 110 (EXP-F3): batch-prime the LOCAL filepath cache over the
-        # FULL M7 coverage set (Main + Appendix + Filtered + Filtered-Appendix +
+        # 2b. Batch-prime the LOCAL filepath cache over the
+        # FULL coverage set (Main + Appendix + Filtered + Filtered-Appendix +
         # Known) so an appendix LOCAL hit's filepath resolves too. local_ids is the
         # set of `97…` LOCAL sys_ids; priming uses the LOCAL indexer
         # (my_library_tab._indexer.get_filepaths) — NOT self.indexer (the Genizah
@@ -30249,7 +30233,7 @@ class GenizahGUI(QMainWindow):
                 return True
             return _is_local_sys_id(_resolve_item_sid(ms_item))
 
-        # Phase 110 (5a/5b/6): LOCAL detection over the ACTUAL comp item predicate
+        # (5a/5b/6): LOCAL detection over the ACTUAL comp item predicate
         # (src_lbl=='LOCAL' OR 97… sys_id), NOT just the 97-prefix id list.
         # `_has_local` decides whether the LOCAL surface is emitted (so a
         # src_lbl='LOCAL' item with a missing/non-97 sid still exports — fix 6).
@@ -30271,21 +30255,21 @@ class GenizahGUI(QMainWindow):
         filters = {'xlsx': "Excel (*.xlsx)", 'csv': "CSV (*.csv)", 'txt': "Text (*.txt)", 'docx': "Word (*.docx)"}
         selected_filter = filters.get(fmt, "All Files (*.*)")
 
-        # D-03: emit export dialog open AFTER no-data guard and BEFORE save dialog (MEDIUM-8)
+        # emit export dialog open AFTER no-data guard and BEFORE save dialog
         self._emit_feature_opened(dialog_name='export')
         path, _ = QFileDialog.getSaveFileName(self, tr("Save Report"), default_path, selected_filter)
         if not path: return
-        # D-03: emit export action AFTER path is chosen (cancelled save → no action emit — MEDIUM-8)
+        # emit export action AFTER path is chosen (cancelled save → no action emit)
         self._emit_feature_opened(action=self._EXPORT_ACTION_BY_FMT.get(fmt))
 
-        # Phase 110 (5a): a LOCAL-only comp export omits the MiDRASH/Stökl/Zenodo
+        # (5a): a LOCAL-only comp export omits the MiDRASH/Stökl/Zenodo
         # data-source credits (meaningless for the user's own documents).
         credit_text = self._get_credit_header(local_only=_local_only_comp_export)
         # The DISPATCHED text: editing the box after a search must not relabel
         # its results. A restored session has no stamp and falls back as before.
         query_text = (getattr(self, '_comp_last_result_text', None)
                       or self.comp_text_area.toPlainText()).strip()
-        # Phase 146: describes the RUN behind these rows, not the
+        # describes the RUN behind these rows, not the
         # controls as they stand now -- see `_comp_export_settings_lines`.
         comp_settings_lines = self._comp_export_settings_lines()
         # An 11th column ONLY when a rank-fused run produced these rows.
@@ -30344,18 +30328,18 @@ class GenizahGUI(QMainWindow):
             return t.strip()
 
         def _local_row_for_page(sid, page):
-            """Phase 110 (EXP-F3): build the 5-cell LOCAL row for a comp page,
-            matching the Phase 103 Local Documents shape + the on-screen comp
+            """Build the 5-cell LOCAL row for a comp page,
+            matching the Local Documents shape + the on-screen comp
             display (shelfmark=filename, library=parent/folder).
 
             filepath comes from the batch-primed cache (no per-row SQLite). PAGE
-            (C6): page-level p_num/chunk_locator first, header parse only as
+            Page-level p_num/chunk_locator first, header parse only as
             fallback. matched_text = the page's source_ctx via _clean_and_marker.
             """
             fp = (self._local_filepath_cache or {}).get(sid, '') or ''
             filename = os.path.basename(fp) if fp else (sid or '')
             parent = os.path.basename(os.path.dirname(fp)) if fp else ''
-            # C6 — page from page-level fields first, header parse only as fallback.
+            # Page from page-level fields first, header parse only as fallback.
             p_num = page.get('p_num')
             if not p_num:
                 loc = page.get('chunk_locator') or ''
@@ -30376,7 +30360,7 @@ class GenizahGUI(QMainWindow):
             return [(sid, ms_item)]
 
         def _collect_local_comp_pages():
-            """Phase 110 (EXP-F3 / M7): every LOCAL (sid, page) across Main +
+            """Every LOCAL (sid, page) across Main +
             Appendix + Filtered + Filtered-Appendix + Known, in input order
             (Main first, then appendix groups by size). The Genizah row builders
             skip these items (they emit to the LOCAL surface instead)."""
@@ -30400,11 +30384,11 @@ class GenizahGUI(QMainWindow):
                     pairs.extend(_local_pages_for_item(ms_item))
             return pairs
 
-        # Phase 110 (EXP-F3): the parallel LOCAL surface. local_comp_pages is the
+        # The parallel LOCAL surface. local_comp_pages is the
         # ordered (sid, page) coverage set (Main+Appendix+...); local_table_rows is
         # the 5-col (filename/parent/filepath/page/matched-text) rows for xlsx/csv.
         # Empty when _has_local is False, so every format branch below executes
-        # today's exact Genizah-only code path (structural parity — C5).
+        # today's exact Genizah-only code path (structural parity).
         local_comp_pages = _collect_local_comp_pages() if _has_local else []
         local_table_rows = [
             _local_row_for_page(sid, page) for sid, page in local_comp_pages
@@ -30423,7 +30407,7 @@ class GenizahGUI(QMainWindow):
 
             def add_rows(items, category, group_name=""):
                 for ms_item in items:
-                    # Phase 110 (EXP-F3): LOCAL items go to local_table_rows, not
+                    # LOCAL items go to local_table_rows, not
                     # the 10-col Genizah table (filename/folder, no IIIF/PGP/etc).
                     if _has_local and _is_local_item(ms_item):
                         continue
@@ -30669,7 +30653,7 @@ class GenizahGUI(QMainWindow):
                                 report_row = _write_report_header(ws_report, report_row, group_name)
                             ms_ranges = []
                             for ms_item in group_items:
-                                # Phase 110 (EXP-F3): LOCAL items render on the
+                                # LOCAL items render on the
                                 # Local Documents sheet, not the Report View tree.
                                 if _has_local and _is_local_item(ms_item):
                                     continue
@@ -30797,7 +30781,7 @@ class GenizahGUI(QMainWindow):
                     # sat at Excel's ~8.4-character default. That is wide
                     # enough for "Filtered" and not for "תוצאות עיקריות"
                     # (14 chars), so the Hebrew export truncated its own
-                    # section labels -- owner-reported 2026-08-27. Sized to
+                    # section labels. Sized to
                     # the longest label in either language rather than
                     # moved to a header row: keeping one row per record is
                     # what lets Excel sort and filter the sheet.
@@ -30807,7 +30791,7 @@ class GenizahGUI(QMainWindow):
                         ws_report.column_dimensions[col].width = width
                         ws_raw.column_dimensions[col].width = width
 
-                    # Phase 110 (fix 4): only Genizah known items go to the
+                    # (fix 4): only Genizah known items go to the
                     # "Excluded Manuscripts" sheet — LOCAL excluded rows already
                     # render on the Local Documents sheet (no duplication). For a
                     # LOCAL-only export the sheet is never created.
@@ -30841,10 +30825,10 @@ class GenizahGUI(QMainWindow):
                         for item in self._sort_comp_items(_genizah_known):
                             ws_excluded.append(_excluded_row(item))
 
-                    # Phase 110 (EXP-F3): dedicated "Local Documents" sheet for
+                    # Dedicated "Local Documents" sheet for
                     # LOCAL hits — same bilingual header/title + rich matched-text
-                    # cell as the Phase 103 search export. Only when LOCAL rows
-                    # exist (Genizah-only export keeps today's sheet set — C5).
+                    # cell as the search export. Only when LOCAL rows
+                    # exist (Genizah-only export keeps today's sheet set).
                     ws_local = None
                     if local_table_rows:
                         from shared.export_dossier import (
@@ -30866,9 +30850,9 @@ class GenizahGUI(QMainWindow):
                         for col, width in zip('ABCDE', [45, 25, 80, 10, 70]):
                             ws_local.column_dimensions[col].width = width
 
-                    # Phase 110 (5b): for a LOCAL-only export, drop the now-empty
-                    # Genizah Report View / Raw Data sheets (mirrors the Phase 103
-                    # search export at ~2924-2934). The workbook collapses to
+                    # (5b): for a LOCAL-only export, drop the now-empty
+                    # Genizah Report View / Raw Data sheets (mirrors the
+                    # search export). The workbook collapses to
                     # [Local Documents, Query information]; Local Documents is the
                     # primary surface. Mixed / Genizah-only exports keep all sheets.
                     if _local_only_comp_export and ws_local is not None:
@@ -30917,7 +30901,7 @@ class GenizahGUI(QMainWindow):
                             for line in self._comp_export_condition_lines():
                                 writer.writerow([line])
                         writer.writerow([])
-                        # Phase 110 (5b): a LOCAL-only export does NOT emit the
+                        # (5b): a LOCAL-only export does NOT emit the
                         # 10-column Genizah header/table at all — the Local
                         # Documents section is the primary (and only) surface.
                         if not _local_only_comp_export:
@@ -30925,8 +30909,8 @@ class GenizahGUI(QMainWindow):
                             for row in table_rows:
                                 clean_row = [str(val).replace('*', '') for val in row]
                                 writer.writerow(clean_row)
-                        # Phase 110 (EXP-F3): LOCAL rows under the bilingual Local
-                        # Documents header (single-file CSV — Phase 103 convention).
+                        # LOCAL rows under the bilingual Local
+                        # Documents header (single-file CSV — convention).
                         # In a mixed export this follows the Genizah table; in a
                         # LOCAL-only export it is the primary surface.
                         if local_table_rows:
@@ -30966,7 +30950,7 @@ class GenizahGUI(QMainWindow):
                             p.runs[0].font.bold = True
                     doc.add_paragraph("")
                     doc.add_paragraph(tr("Report Summary"))
-                    # Phase 110 (5b): LOCAL-only export uses "Documents"
+                    # (5b): LOCAL-only export uses "Documents"
                     # terminology in the summary; Genizah/mixed keep "Manuscripts".
                     if _local_only_comp_export:
                         stats_lines = [
@@ -30996,7 +30980,7 @@ class GenizahGUI(QMainWindow):
                     doc.add_paragraph("")
 
                     available_width = section.page_width - section.left_margin - section.right_margin
-                    # Phase 110 (5b): a LOCAL-only export does NOT emit the 10-column
+                    # (5b): a LOCAL-only export does NOT emit the 10-column
                     # Genizah manuscript table — the Local Documents blocks below are
                     # the primary surface. Mixed / Genizah-only emit it as before.
                     table = None
@@ -31042,10 +31026,10 @@ class GenizahGUI(QMainWindow):
                                 else:
                                     cell.text = str(val).replace('*', '')
 
-                    # Phase 110 (EXP-F3 / M6): LOCAL hits render as per-result
+                    # LOCAL hits render as per-result
                     # "research handout" blocks (filename / parent / filepath /
-                    # page / matched-text) via the shared Phase 103 DOCX writer,
-                    # AFTER the Genizah table (M7 ordering). Each block uses the
+                    # page / matched-text) via the shared DOCX writer,
+                    # AFTER the Genizah table. Each block uses the
                     # full LOCAL result_dict contract write_docx_result_block reads.
                     if local_comp_pages:
                         from shared.docx_export import write_docx_result_block
@@ -31071,7 +31055,7 @@ class GenizahGUI(QMainWindow):
                     for line in comp_settings_lines:
                         doc.add_paragraph(line)
 
-                    # Phase 110 (fix 4 / 5b): only Genizah known items belong in the
+                    # (fix 4 / 5b): only Genizah known items belong in the
                     # "Excluded Manuscripts" table — LOCAL excluded rows already
                     # rendered in the Local Documents blocks above. For a LOCAL-only
                     # export the excluded section is omitted entirely.
@@ -31137,10 +31121,10 @@ class GenizahGUI(QMainWindow):
                 total_count = len(c_main) + appendix_count + known_count + filtered_total
 
                 def _fmt_ms_entry(ms_item):
-                    # Phase 110 (EXP-F3 / D-09): LOCAL hits get a labeled block
+                    # LOCAL hits get a labeled block
                     # with filename / parent folder / filepath / page / matched-text
-                    # instead of the Genizah shelf/title block (mirrors the Phase
-                    # 103 search-export TXT LOCAL convention).
+                    # instead of the Genizah shelf/title block (mirrors the
+                    # search-export TXT LOCAL convention).
                     if _has_local and _is_local_item(ms_item):
                         sid = _resolve_item_sid(ms_item)
                         fp = (self._local_filepath_cache or {}).get(sid, '') or ''
@@ -31192,7 +31176,7 @@ class GenizahGUI(QMainWindow):
                     else:
                         return self._fmt_item_legacy(ms_item)
 
-                # Phase 110 (5b): LOCAL-only export uses "Documents" terminology
+                # (5b): LOCAL-only export uses "Documents" terminology
                 # for the summary + section headings; Genizah/mixed keep
                 # "Manuscripts".
                 _found_label = tr("Documents Found") if _local_only_comp_export else tr("Total Manuscripts Found")
@@ -31388,8 +31372,8 @@ class GenizahGUI(QMainWindow):
 
     #: Attribute names holding each surface's Exclude-Manuscripts list.
     #: 'search' keeps the historical names (saved-session schema, existing
-    #: readers); 'composition' is the parallel set added 2026-09-03 when the
-    #: two surfaces stopped sharing one list.
+    #readers); 'composition' is the parallel set; the
+    #: two surfaces do not share one list.
     _EXCLUSION_ATTRS = {
         'search': {
             'sources': 'exclusion_sources',
@@ -31431,8 +31415,8 @@ class GenizahGUI(QMainWindow):
     def _comp_snapshot_has_own_exclusions(comp):
         """Does this composition snapshot carry its OWN exclusion list?
 
-        KEY PRESENCE, never truthiness (Codex P1, PR #334). Every snapshot
-        written since the 2026-09-03 per-surface split writes both keys
+        KEY PRESENCE, never truthiness. Every snapshot
+        written since the per-surface split writes both keys
         unconditionally, so a composition list the user deliberately left
         EMPTY serialises as []. Testing the values would read that as a
         pre-split session and copy the Search list into Composition --
@@ -31457,7 +31441,7 @@ class GenizahGUI(QMainWindow):
             lists_mgr=getattr(self, 'lists_mgr', None),
             shelf_map=getattr(self, '_shelf_to_sys', None),
             exclusion_sources=self._excl_get(surface, 'sources'),
-            # "From the shelf" (picker PR 4): each surface keeps its own pending choice
+            # "From the shelf": each surface keeps its own pending choice
             purpose='search_exclude' if surface == 'search' else 'composition_exclude',
             shelf_service=shelf_picker.shelf_tree_service(),
             shelf_store=getattr(self, '_shelf_selections', None),
@@ -31533,7 +31517,7 @@ class GenizahGUI(QMainWindow):
         self.status_label.setText(self._search_status_summary())
 
     def _update_exclusion_display(self, surface='search'):
-        """Update ONE surface's exclusion status label (D-07 breakdown).
+        """Update ONE surface's exclusion status label (breakdown).
 
         This used to write the SAME text into both labels, which is what made
         the shared list invisible: excluding on the Search tab silently
@@ -31550,7 +31534,7 @@ class GenizahGUI(QMainWindow):
             # builds no source at all. Restoring such a session called this
             # and blanked the label while the manuscripts stayed excluded,
             # so the Composition tab filtered results while reporting none
-            # (Codex P2, PR #334). The regular-search restore carried this
+            #. The regular-search restore carried this
             # fallback inline; it belongs here, where both surfaces and
             # every caller get it.
             raw = self._excl_get(surface, 'raw')
@@ -31566,7 +31550,7 @@ class GenizahGUI(QMainWindow):
         lbl.setText(status_text)
 
     def _remove_exclusion_source(self, source_id: str, surface='search'):
-        """Remove a single exclusion source by source_id (D-06 per-source clear)."""
+        """Remove a single exclusion source by source_id (per-source clear)."""
         sources = [s for s in self._excl_get(surface, 'sources')
                    if s.source_id != source_id]
         self._excl_set(surface, 'sources', sources)
@@ -31617,7 +31601,7 @@ class GenizahGUI(QMainWindow):
 
     @staticmethod
     def _comp_item_is_local(comp_item):
-        """Phase 110 UAT (Issue 1): True iff a composition item is a LOCAL hit.
+        """True iff a composition item is a LOCAL hit.
 
         LOCAL is detected by source/src_lbl == 'LOCAL' (PRIMARY) OR a 97-prefix
         LOCAL sys_id (SECONDARY) — mirrors the regular-search _is_local_row
@@ -31643,7 +31627,7 @@ class GenizahGUI(QMainWindow):
             return False
 
     def _comp_local_display_fields(self, sys_id, carried_shelfmark=''):
-        """Phase 110 UAT (Issue 1): compute (shelfmark, library_display) for a
+        """Compute (shelfmark, library_display) for a
         LOCAL composition item, mirroring the regular-search LOCAL display at
         genizah_app.py ~17202-17222.
 
@@ -31675,7 +31659,7 @@ class GenizahGUI(QMainWindow):
         return shelf, library_display
 
     def _prime_comp_local_filepath_cache(self, comp_items):
-        """Phase 110 UAT (Issue 1): batch-prime _local_filepath_cache for the
+        """Batch-prime _local_filepath_cache for the
         LOCAL composition items BEFORE rendering, so the comp display never calls
         get_filepath() per row on the UI thread (mirrors _prime_local_filepath_cache
         but for comp item shape: sys_id + source/src_lbl, not display.id).
@@ -31768,7 +31752,7 @@ class GenizahGUI(QMainWindow):
 
     def toggle_composition(self):
         if self.is_comp_running:
-            # GUARDED STOP (Phase 146): a passage scan has no cancel hook,
+            # GUARDED STOP: a passage scan has no cancel hook,
             # so setting the flag would leave "Cancelling..." on screen for
             # up to ~19s and then complete anyway. Scoped to the scan phase
             # only -- grouping keeps today's Stop behaviour exactly.
@@ -31783,8 +31767,8 @@ class GenizahGUI(QMainWindow):
             self._apply_pause_state(self._pause_comp, 'hidden')
             self._pause_comp.state = 'idle'
             if getattr(self, 'group_thread', None) and self.group_thread.isRunning():
-                # GS-14 (PR 5): its signals are cut and it ends in the background, held;
-                # the slot is cleared before the ungrouped results render (Codex F1).
+                # GS-14: its signals are cut and it ends in the background, held;
+                # the slot is cleared before the ungrouped results render.
                 comp_run_of(self).discard(self.group_thread)
                 self.group_thread = None
                 QMessageBox.information(self, tr("Stopped"), tr("Grouping stopped. Showing ungrouped results."))
@@ -31828,7 +31812,7 @@ class GenizahGUI(QMainWindow):
 
     def _reset_composition(self):
         """Clear all composition search state and start fresh."""
-        # GS-14 (PR 5, owner D7): New never waits and never terminates. A running scan
+        # GS-14: New never waits and never terminates. A running scan
         # (a letter-level passage scan too, which cannot be stopped mid-search) or
         # grouping is asked to stop, its signals are cut, and it ends in the background,
         # held (desktop/search_run.py::comp_run_of); whatever it still delivers is dropped
@@ -31840,7 +31824,7 @@ class GenizahGUI(QMainWindow):
         run = comp_run_of(self)
         if run.discard(getattr(self, 'comp_thread', None),
                        tag='passage' if self._passage_scan_in_flight() else None):
-            # CR-114-03: the cancelled event for the run that was interrupted, exactly
+            # The cancelled event for the run that was interrupted, exactly
             # once (the per-run flag in _emit_comp_search_telemetry). No result bucket.
             self._emit_comp_search_telemetry('cancelled')
         run.discard(getattr(self, 'group_thread', None))
@@ -31879,7 +31863,7 @@ class GenizahGUI(QMainWindow):
         self.comp_known = []
         self.pending_recursive_search = False
         # The witness list is part of the search, so "New" clears it
-        # with everything else (owner, 2026-08-27). Leaving it behind
+        # with everything else. Leaving it behind
         # meant the next search silently carried the previous work's
         # witnesses -- and a witness of one work is noise in another.
         self._comp_witnesses = passage_witnesses.WitnessSet()
@@ -31898,8 +31882,8 @@ class GenizahGUI(QMainWindow):
         self._witness_notify('')
         self._refresh_witness_panel()
 
-        # 7. Clear this surface's manuscript exclusions ONLY. Before the
-        # 2026-09-03 split this also wiped the Search tab's list.
+        # 7. Clear this surface's manuscript exclusions ONLY (the Search tab's
+        # list is left alone).
         self._clear_exclusions('composition')
 
         # 8. Clear composition domain exclusions
@@ -31950,20 +31934,20 @@ class GenizahGUI(QMainWindow):
         self._save_session()
 
     def _emit_comp_search_telemetry(self, action: str, result_count=None) -> None:
-        """Emit desktop_search_executed for a composition search run (Phase 114 USAGE-03).
+        """Emit desktop_search_executed for a composition search run.
 
         Mirrors _emit_search_telemetry in structure. Composition runs go through
         run_composition → on_comp_scan_finished; they NEVER reach on_search_finished.
 
-        First-line _app_shutting_down guard (REVIEWS HIGH-2) covers the cooperative-interrupt
+        First-line _app_shutting_down guard covers the cooperative-interrupt
         window: closeEvent calls requestInterruption() → the comp thread may cooperatively
         finish inside the ~2s wait → on_comp_scan_finished fires → we suppress the emit
-        because _app_shutting_down=True at the TOP of closeEvent (Plan 01).
+        because _app_shutting_down=True at the TOP of closeEvent.
         """
-        # Guard 1 — MUST be first (REVIEWS HIGH-2, cooperative-interrupt window)
+        # Guard 1 — MUST be first (cooperative-interrupt window)
         if getattr(self, '_app_shutting_down', False):
             return
-        # Guard 2 — producer gate (REVIEWS MEDIUM-9)
+        # Guard 2 — producer gate
         if not self._telemetry_ready():
             return
         try:
@@ -31974,7 +31958,7 @@ class GenizahGUI(QMainWindow):
             props = {
                 'search_mode': run['mode'],
                 'corpus_scope': run['corpus'],
-                # Phase 146: stamped at dispatch, so a mid-run method change
+                # stamped at dispatch, so a mid-run method change
                 # cannot re-label a run that has already started.
                 'method': run.get('method', 'chunk'),
                 'action': action,
@@ -32062,7 +32046,7 @@ class GenizahGUI(QMainWindow):
             mode = 'variants'
 
         # Composition variants use its slider's level and Basic's x1-x3, its Fuzzy x2
-        # (owner ruling 2026-09-28). They are bound to this run's view of the engine
+        #. They are bound to this run's view of the engine
         # below, never written to the shared settings: a main-window search may be
         # running on those (desktop/variant_run_settings.py).
         _comp_variant_values = {'variant_max_changes': 2 if mode == 'fuzzy' else self._level_max_changes(30)}
@@ -32090,9 +32074,9 @@ class GenizahGUI(QMainWindow):
         if boundary_mode == 'full' and hasattr(self, 'spin_min_chunks'):
             min_boundary_matches = self.spin_min_chunks.value()
 
-        # Phase 110 (COMP-LOC-01): read the corpus scope selector. Genizah is the
-        # default for any caller without the combo (D-13 non-regression).
-        # Phase 110 DESIGN CORRECTION (2026-06-08): standard composition queries the
+        # read the corpus scope selector. Genizah is the
+        # default for any caller without the combo (non-regression).
+        # Standard composition queries the
         # REGULAR My-Library index (no weights-hash / no staleness), so there is no
         # pre-run override refresh. Lab Mode keeps its own LAB-index freshness.
         _comp_scope = (
@@ -32100,9 +32084,9 @@ class GenizahGUI(QMainWindow):
             if hasattr(self, 'comp_corpus_scope_combo') else 'genizah'
         )
 
-        # Phase 114 USAGE-03: create composition per-run telemetry object.
+        # create composition per-run telemetry object.
         # _COMP_SEARCH_MODE_ENUM maps the 3 comp_mode_combo entries to hardcoded
-        # enum strings (D-05 — NEVER comp_mode_combo.currentText() which is translated).
+        # enum strings (NEVER comp_mode_combo.currentText() which is translated).
         _COMP_SEARCH_MODE_ENUM = {0: 'comp_exact', 1: 'comp_variants', 2: 'comp_fuzzy'}
         _comp_mode_key = _COMP_SEARCH_MODE_ENUM.get(idx, 'comp_exact')
         _comp_is_lab = bool(
@@ -32110,8 +32094,8 @@ class GenizahGUI(QMainWindow):
             and self.btn_lab_mode_toggle_comp.isChecked()
         )
         _comp_mode_enum = f'lab_{_comp_mode_key}' if _comp_is_lab else _comp_mode_key
-        # D-04: corpus from currentData() (fixed code), NEVER currentText() (translated label)
-        # Phase 146: the method is re-validated HERE, not merely read from
+        # corpus from currentData() (fixed code), NEVER currentText() (translated label)
+        # The method is re-validated HERE, not merely read from
         # the widget. The widget handler already refuses an invalid choice,
         # but a restore path, a scope flip mid-edit or a re-index that landed
         # since can all leave `passage` selected when it is no longer
@@ -32229,7 +32213,7 @@ class GenizahGUI(QMainWindow):
                 self.reset_comp_ui()
                 return
 
-            # Phase 146: letter-level search reuses this thread UNCHANGED.
+            # letter-level search reuses this thread UNCHANGED.
             # `PassageSearchAdapter.search_composition_logic` was built to
             # the signature CompositionThread already calls, and the engine
             # object it replaces is only ever used as the page-text fetcher
@@ -32245,7 +32229,7 @@ class GenizahGUI(QMainWindow):
                            and self._comp_has_witnesses())
             if _comp_dispatch_method == 'passage':
                 # No manuscript limit on ANY desktop letter-level run
-                # (`passage_witnesses.DESKTOP_GROUP_CAP`, owner 2026-10-17):
+                # (`passage_witnesses.DESKTOP_GROUP_CAP`):
                 # a single search, each witness of a batch, the fused list,
                 # the judged list of a run with conditions, and the All merge
                 # (`ScopedPassageSearcher` caps that with this same value).
@@ -32372,7 +32356,7 @@ class GenizahGUI(QMainWindow):
                 else:
                     self.comp_thread.finished_signal.connect(_comp_live(self.on_comp_search_finished))
 
-        self.comp_thread.progress_signal.connect(_comp_live(self.on_comp_progress))   # GS-14 F2
+        self.comp_thread.progress_signal.connect(_comp_live(self.on_comp_progress))   # GS-14
         if hasattr(self.comp_thread, 'pause_ack_signal'):
             self.comp_thread.pause_ack_signal.connect(
                 lambda rid, ep: self._on_pause_ack(self._pause_comp, rid, ep))
@@ -32382,8 +32366,8 @@ class GenizahGUI(QMainWindow):
 
         self.comp_thread.error_signal.connect(_comp_live(self.on_comp_error))
 
-        # Phase 115 PERF-01: connect perf_signal with mode/corpus bound at thread start
-        # (REVIEWS finding 2 — capture at thread-start when _current_comp_search_run is fresh).
+        # connect perf_signal with mode/corpus bound at thread start
+        # (capture at thread-start when _current_comp_search_run is fresh).
         _comp_perf_mode = self._current_comp_search_run.get('mode', 'unknown')
         _comp_perf_corpus = self._current_comp_search_run.get('corpus', 'genizah')
         if hasattr(self.comp_thread, 'perf_signal'):
@@ -32538,7 +32522,7 @@ class GenizahGUI(QMainWindow):
         # a letter-level result carries no notices and clears the line.
         self._show_comp_chunk_notice(result_obj)
 
-        # Phase 146: rows the passage searcher matched but could not load
+        # rows the passage searcher matched but could not load
         # text for. Only meaningful for a run STAMPED passage -- reading the
         # live widget here would attribute a chunk run's outcome to whatever
         # the user has since selected.
@@ -32612,7 +32596,7 @@ class GenizahGUI(QMainWindow):
             self._auto_expand_armed = bool(
                 getattr(self, '_auto_expand_left', 0) > 0)
 
-        # Phase 110 DESIGN CORRECTION (2026-06-08): standard composition queries the
+        # Standard composition queries the
         # REGULAR My-Library index, which has no staleness concept — an empty LOCAL
         # result is treated exactly like an empty Genizah result. No staleness label.
 
@@ -32658,7 +32642,7 @@ class GenizahGUI(QMainWindow):
                 self._comp_compound.get('unresolved') or [], _evidence, _judged)
 
         result_count = len(items) + len(filtered_items)
-        # Phase 110 UAT (Issue 1): batch-prime LOCAL filepaths for the comp hits
+        # Batch-prime LOCAL filepaths for the comp hits
         # BEFORE grouping/rendering, so the comp tree + ResultDialog can render
         # LOCAL rows as filename / parent-folder without per-row SQLite on the UI thread.
         self._prime_comp_local_filepath_cache(list(items) + list(filtered_items) + list(known_raw))
@@ -32672,7 +32656,7 @@ class GenizahGUI(QMainWindow):
         # Pages, not "Results": this counts matching PAGES before they are grouped
         # into manuscripts, while the status label beside the title counts
         # manuscripts -- two numbers under one word read as a contradiction
-        # ("Found 2 results" next to "3 Results"; Codex, 2026-09-24). And a
+        # ("Found 2 results" next to "3 Results"). And a
         # letter-level run has no chunks, so it does not report "0 chunks".
         pages_part = tr("{} matching pages").format(result_count)
         if getattr(self, '_comp_last_result_method', 'chunk') == 'passage':
@@ -32699,12 +32683,12 @@ class GenizahGUI(QMainWindow):
         # Toast notification when app is not focused
         self._notify_search_complete(result_count, '', search_type='composition')
 
-        # Phase 114 USAGE-03: emit composition search telemetry.
+        # emit composition search telemetry.
         # was_cancelled → user cancelled (comp cancel sets cancel_flag; the core returns
         # 'cancelled'); a run left partial only by cut spellings was not cancelled.
-        # _app_shutting_down guard (REVIEWS HIGH-2) is the first line of _emit_comp_search_telemetry
+        # _app_shutting_down guard is the first line of _emit_comp_search_telemetry
         # and suppresses the emit during the cooperative-interrupt shutdown window.
-        # Placed BEFORE the no-results return so zero-result completed comp still emits (D-07).
+        # Placed BEFORE the no-results return so zero-result completed comp still emits.
         self._emit_comp_search_telemetry(
             'cancelled' if was_cancelled else 'completed',
             result_count,
@@ -32745,7 +32729,7 @@ class GenizahGUI(QMainWindow):
         self.start_grouping(manuscripts, filtered_manuscripts)
 
     def start_grouping(self, items, filtered_items=None):
-        # GS-14 (PR 5, Codex F3): every caller (the scan's end, a display-mode change, a
+        # GS-14: every caller (the scan's end, a display-mode change, a
         # header click) admits through the tab's holder: at most one stopped worker still
         # finishing. An older grouping still running is discarded and held, never dropped.
         run, old = comp_run_of(self), getattr(self, 'group_thread', None)
@@ -32768,7 +32752,7 @@ class GenizahGUI(QMainWindow):
         # default grouped flow the buttons came back live for the whole
         # grouping phase.
         self._refresh_witness_panel()
-        # Phase 146: read by `_refresh_comp_method_enabled` (the method combo
+        # read by `_refresh_comp_method_enabled` (the method combo
         # stays frozen through grouping, not just the scan) and by
         # `_passage_scan_in_flight` (the Stop guard is scoped to the SCAN --
         # grouping keeps today's Stop behaviour). It was read in both places
@@ -32897,7 +32881,7 @@ class GenizahGUI(QMainWindow):
         header.setSortIndicator(0, Qt.SortOrder.DescendingOrder)
         header.setStretchLastSection(False)
 
-        # EVERY column is user-resizable (owner request, 2026-09-03). System ID
+        # EVERY column is user-resizable. System ID
         # was ResizeToContents, MS Context was Stretch and Printed/Src were
         # Fixed, none of which can be dragged. The widths below carry the
         # intent those modes encoded -- System ID wide enough for a sys_id, MS
@@ -33189,7 +33173,7 @@ class GenizahGUI(QMainWindow):
         self.comp_tree.setColumnHidden(
             self.comp_col_witnesses, self._comp_witness_total() <= 1)
         # 1. Reset and cleanup
-        # Phase 110 (fix 5): batch-prime the LOCAL filepath cache at the DISPLAY
+        # (fix 5): batch-prime the LOCAL filepath cache at the DISPLAY
         # entry point, covering BOTH the fresh-scan callback (already primes
         # before grouping) and the session-restore path (which renders restored
         # comp results directly via display_comp_results, bypassing the scan
@@ -33227,7 +33211,7 @@ class GenizahGUI(QMainWindow):
             self._auto_expand_armed = False
             if getattr(self, '_auto_expand_left', 0) > 0:
                 QTimer.singleShot(0, self._advance_auto_expand)
-        # Restore persistent summary in progress bar (GAP-2/GAP-5)
+        # Restore persistent summary in progress bar
         if self.comp_summary_text:
             self.comp_progress.setVisible(True)
             self.comp_progress.setRange(0, 1)
@@ -33300,7 +33284,7 @@ class GenizahGUI(QMainWindow):
             self.lbl_comp_status.setStyleSheet(f"color: {msg_color}; font-weight: bold;")
 
         ids_to_fetch = set()
-        # Phase 110 (D-12): never queue a LOCAL `97…` sys_id for the NLI shelfmark
+        # Never queue a LOCAL `97…` sys_id for the NLI shelfmark
         # loader — LOCAL display fields come from the primed filepath cache, not
         # the network. Mirrors the group_composition_results / FJMS filters.
         from shared.local_sys_id import is_local_sys_id as _is_local_for_fetch
@@ -33332,7 +33316,7 @@ class GenizahGUI(QMainWindow):
         _printed_tag = '\u05d3\u05e4\u05d5\u05e1' if CURRENT_LANG == 'he' else 'Printed'
 
         def apply_printed_badge(node, sid):
-            """Set dedicated Printed column if manuscript is printed material (GAP-9)."""
+            """Set dedicated Printed column if manuscript is printed material."""
             if sid and sid in comp_printed_ids:
                 node.setText(self.comp_col_printed, _printed_tag)
                 node.setForeground(self.comp_col_printed, QColor("#dc2626"))
@@ -33371,7 +33355,7 @@ class GenizahGUI(QMainWindow):
                 make_checkable(ms_node)
                 ms_node.setData(0, Qt.ItemDataRole.UserRole, ms_item)
                 apply_printed_badge(ms_node, sid)
-                # Phase 95 D-11 — Src cell with LOCAL color (composition tree, part node)
+                # Src cell with LOCAL color (composition tree, part node)
                 _src_val = str(ms_item.get('source', '') or (ms_item.get('display', {}) or {}).get('source', ''))
                 if _src_val == 'LOCAL':
                     ms_node.setText(self.comp_col_src, 'LOCAL')
@@ -33410,7 +33394,7 @@ class GenizahGUI(QMainWindow):
                         self._set_comp_node_previews(page_node, p_item.get('source_ctx', ''), p_item.get('text', ''), p_item.get('highlight_pattern'), defer_widgets=True)
             elif item_type == 'manuscript':
                 sid = ms_item['sys_id']
-                # Phase 110 UAT (Issue 1): LOCAL comp manuscript rows mirror
+                # LOCAL comp manuscript rows mirror
                 # regular search — shelfmark = filename, Library = parent/folder
                 # (do NOT route through the Genizah meta path → "unknown").
                 _d = self._comp_ms_display(ms_item)
@@ -33430,7 +33414,7 @@ class GenizahGUI(QMainWindow):
                 make_checkable(ms_node)
                 ms_node.setData(0, Qt.ItemDataRole.UserRole, ms_item)
                 apply_printed_badge(ms_node, sid)
-                # Phase 95 D-11 — Src cell with LOCAL color (composition tree, manuscript node)
+                # Src cell with LOCAL color (composition tree, manuscript node)
                 _src_val = str(ms_item.get('source', '') or (ms_item.get('display', {}) or {}).get('source', ''))
                 if _src_val == 'LOCAL':
                     ms_node.setText(self.comp_col_src, 'LOCAL')
@@ -33481,7 +33465,7 @@ class GenizahGUI(QMainWindow):
                 node.setData(0, Qt.ItemDataRole.UserRole, ms_item)
                 apply_printed_badge(node, sid)
                 self._apply_comp_witness_cell(node, ms_item)
-                # Phase 95 D-11 — Src cell with LOCAL color (composition tree, fallback node)
+                # Src cell with LOCAL color (composition tree, fallback node)
                 _src_val = str(ms_item.get('source', '') or (ms_item.get('display', {}) or {}).get('source', ''))
                 if _src_val == 'LOCAL':
                     node.setText(self.comp_col_src, 'LOCAL')
@@ -33556,7 +33540,7 @@ class GenizahGUI(QMainWindow):
                     placeholder = QTreeWidgetItem(group_node, [tr("Loading...")])
                     placeholder.setData(0, Qt.ItemDataRole.UserRole + 201, "PLACEHOLDER")
 
-            # 3. Filtered (collapsed by default, amber header, with grouped reason counts -- GAP-7)
+            # 3. Filtered (collapsed by default, amber header, with grouped reason counts)
             total_filt = len(clean_filt) + sum(len(v) for v in clean_filt_appx.values())
             if total_filt > 0:
                 # Aggregate filter reasons across all filtered items for header summary
@@ -33756,7 +33740,7 @@ class GenizahGUI(QMainWindow):
             return ms_node
         elif item_type == 'manuscript':
             sid = ms_item['sys_id']
-            # Phase 110 UAT (Issue 1): LOCAL comp manuscript rows mirror regular
+            # LOCAL comp manuscript rows mirror regular
             # search — shelfmark = filename, Library = parent/folder. Do NOT route
             # through the Genizah meta path (which yields "unknown" for LOCAL).
             _d = self._comp_ms_display(ms_item)
@@ -33775,7 +33759,7 @@ class GenizahGUI(QMainWindow):
             self._make_node_checkable(ms_node)
             ms_node.setData(0, Qt.ItemDataRole.UserRole, ms_item)
             self._apply_comp_printed_badge(ms_node, sid)
-            # Phase 110 UAT (Issue 1): Src cell shows LOCAL (blue) for LOCAL hits.
+            # Src cell shows LOCAL (blue) for LOCAL hits.
             if _ms_is_local:
                 ms_node.setText(self.comp_col_src, 'LOCAL')
                 ms_node.setForeground(self.comp_col_src, QColor("#3498db"))
@@ -33958,7 +33942,7 @@ class GenizahGUI(QMainWindow):
         # DELETES parent_node's C++ object while this Python wrapper survives,
         # so a batch scheduled before the clear called
         # QTreeWidgetItem(<deleted parent>) and raised RuntimeError, once per
-        # chain still in flight (owner UAT 2026-09-03, four tracebacks from
+        # chain still in flight (four tracebacks from
         # four overlapping renders). A stale chain must also NOT run the
         # cleanup below, or it would re-enable painting and clear
         # comp_tree_updating in the middle of the chain that superseded it.
@@ -34577,8 +34561,7 @@ class GenizahGUI(QMainWindow):
             dialog.setValue(curr)
             # tr(), not an f-string: this sat inside a dialog whose
             # TITLE was already translated, so the window showed one
-            # language in its frame and another in its body
-            # (owner-reported 2026-08-27).
+            # language in its frame and another in its body.
             dialog.setLabelText(tr("Loaded {curr}/{total} (ID: {sid})")
                                 .format(curr=curr, total=total, sid=sid))
 
@@ -34637,7 +34620,7 @@ class GenizahGUI(QMainWindow):
             self.current_browse_part_folio_idx = 0
         return part_id
 
-    # -- The shelf (shelf tree picker plan PR 3: §3.4, D6, §10.4, §10.5, §10.11) -----------------
+    # -- The shelf -----------------
     # The web's counterparts: web/pages/browse.py (navigate_shelfmark, _load_shelf_place,
     # _shelf_start, open_shelf_picker_at). The tree holds corpus manuscripts only: nothing here ever
     # reaches a LOCAL ("97") manuscript, whose paths stay as they are.
@@ -34776,7 +34759,7 @@ class GenizahGUI(QMainWindow):
 
     def open_shelf_picker(self, start=None):
         """Pick from the shelf; the pick opens in Browse. Returns the pick, or None. The header's
-        switch "Open more than one" (DX16; off at every opening) turns the picker into its
+        switch "Open more than one" (off at every opening) turns the picker into its
         multiple-choice mode at the same place, the Reading Desk's kept choice: its confirm is
         ``_browse_open_several_from_shelf``."""
         service = shelf_picker.shelf_tree_service()
@@ -34787,8 +34770,8 @@ class GenizahGUI(QMainWindow):
 
     def _shelf_picker_options(self):
         """The picker that opens manuscripts, the same from Browse, Ctrl+W and Go to: a click chooses
-        and "Open" opens; the switch "Open more than one" (DX16) ticks several and opens them in the
-        Reading Desk (the desk's kept choice); Add to List and Add to Puzzle (DX22). The keywords of
+        and "Open" opens; the switch "Open more than one" ticks several and opens them in the
+        Reading Desk (the desk's kept choice); Add to List and Add to Puzzle. The keywords of
         ``pick_from_shelf_or_several``."""
         return dict(switch_label=tr("Open more than one"), purpose='reading_desk',
                     on_confirm=self._browse_open_several_from_shelf, store=getattr(self, '_shelf_selections', None),
@@ -34855,7 +34838,7 @@ class GenizahGUI(QMainWindow):
             self.status_label.setText(tr("Resolving images..."))
 
     def _browse_open_several_from_shelf(self, entries, label):
-        """The confirm of Browse's picker with the switch on (DX16). A desk is open, or a manuscript
+        """The confirm of Browse's picker with the switch on. A desk is open, or a manuscript
         is shown: the desk's own path (``_browse_rd_take_from_shelf``: added to the desk, or a desk
         started with the manuscript shown). Nothing shown and no desk: the first opens in Browse and
         the rest join it on the desk; only one: it just opens. The desk's limit counts the first with
@@ -34884,7 +34867,7 @@ class GenizahGUI(QMainWindow):
         return [first['sys_id']] + list(self._browse_rd_take_from_shelf(picks[1:], label, opened=1))
 
     def _browse_open_shelf_pick(self, selection):
-        """The picker's adapter (plan §10.4): ``{sys_id, shelfmark, placement_id}`` opens through the
+        """The picker's adapter: ``{sys_id, shelfmark, placement_id}`` opens through the
         path a typed system number takes in Go to (``_browse_open_field``: the fields, the Oxford
         Part check, the Reading Desk), with the placement asked for kept for the place on the shelf."""
         sid = self._shelf_place_sid((selection or {}).get('sys_id'))
@@ -34959,7 +34942,7 @@ class GenizahGUI(QMainWindow):
         return page
 
     def _browse_cross(self, d, p_arg, idx_arg):
-        """Paging past a manuscript's first or last page (plan §10.11): an open Oxford Part's next
+        """Paging past a manuscript's first or last page: an open Oxford Part's next
         folio or Part, else the next on the shelf, else (no shelf tree, or no place) the
         transcription file's order as before. Returns the page to show, None, or ``_STAYED``."""
         current = self.current_browse_sid
@@ -34988,9 +34971,9 @@ class GenizahGUI(QMainWindow):
 
     def browse_load(self):
         if not self.searcher: return
-        # Phase 96 NEW-2: hide LOCAL-only controls when loading a Genizah manuscript.
+        # hide LOCAL-only controls when loading a Genizah manuscript.
         self._show_local_browse_controls(False)
-        # Phase 96 fix-5: also hide the "Open file" button — it is LOCAL-only
+        # also hide the "Open file" button — it is LOCAL-only
         # chrome that must disappear when any Genizah ms is loaded. Previously
         # only _show_local_browse_controls was called here, which omits this
         # button, leaving it visible after viewing a LOCAL file then navigating
@@ -35006,7 +34989,7 @@ class GenizahGUI(QMainWindow):
         fl_id = self.browse_fl_input.text().strip()
         if not sid and not fl_id and not shelf_query: return
 
-        # Phase 96 fix-7 (Codex P1.4): clear current_browse_sid at entry so
+        # clear current_browse_sid at entry so
         # any early return (shelfmark not found, FL not found, etc.) leaves
         # _is_browsing_local() returning False.  Without this, buttons that
         # dispatch based on _is_browsing_local() could keep firing LOCAL paths
@@ -35297,7 +35280,7 @@ class GenizahGUI(QMainWindow):
         self.btn_find_parallels.setEnabled(True)
         self.btn_browse_add_to_list.setEnabled(True)
 
-        # Trigger metadata enrichment for Oxford Part manuscript (Phase 33 gap closure)
+        # Trigger metadata enrichment for Oxford Part manuscript
         self._start_browse_enrichment(self.current_browse_sid, is_part=True)
 
     def browse_navigate(self, d):
@@ -35450,7 +35433,7 @@ class GenizahGUI(QMainWindow):
         page_text = self._apply_browse_highlights(page_text, pd.get('uid'))
         # Was an inline copy of mark_pattern_hits -- including its pre-fix
         # form, which inserted markers WITHOUT neutralizing the page's own
-        # asterisks. One implementation now, so the round-4 fix reaches
+        # asterisks. One implementation now, so the fix reaches
         # this path too.
         page_text = mark_pattern_hits(page_text, self.browse_highlight_pattern)
         # 260903: remember the `*…*`-MARKED page text (the plain
@@ -35458,7 +35441,7 @@ class GenizahGUI(QMainWindow):
         # still what the FGP/PGP coverage checks need). Without this, switching
         # the version selector back to V0.8 re-rendered an unmarked snapshot and
         # lost the search hit — the Browse-side twin of the ResultDialog
-        # sub-issue B fix (_rd_original_marked_text, 2026-09-02).
+        # fix (_rd_original_marked_text).
         self.browse_original_marked_text = page_text
         # Escaped, so a `<...>` in the page reaches the reader (text_lines_to_html).
         browse_html_text = text_lines_to_html(page_text)
@@ -35471,7 +35454,7 @@ class GenizahGUI(QMainWindow):
         # _browse_markers_are_ours. Outside a search they are the page's own.
         if self._browse_markers_are_ours(page_text):
             browse_html_text = markers_to_bold_html(browse_html_text)
-        # Phase 999.4: route through gutter helper. source_text is page_text
+        # route through gutter helper. source_text is page_text
         # (with potential `*` highlight markers — count is unaffected since
         # markers don't introduce or remove `\n`).
         apply_line_numbered_text(
@@ -35556,11 +35539,11 @@ class GenizahGUI(QMainWindow):
         if input_shelf:
             self.browse_shelf_input.setText(input_shelf)
 
-        # Update Combo with folio labels when available (Phase 31)
+        # Update Combo with folio labels when available
         total = pd['total_pages']
         curr_idx = pd['current_idx'] # 1-based index
 
-        # Phase 86: synthetic / metadata-only records have no Tantivy pages
+        # synthetic / metadata-only records have no Tantivy pages
         # (total_pages=0), but enriched images can still drive pagination.
         # Derive total from the largest enriched image list and clamp curr_idx
         # so combo population, page-count label, and viewer.set_page below
@@ -35609,7 +35592,7 @@ class GenizahGUI(QMainWindow):
             self.combo_browse_page.setCurrentIndex(curr_idx - 1)
         self.combo_browse_page.blockSignals(False)
 
-        # Update folio label display (Phase 31)
+        # Update folio label display
         folio_label_text = ''
         if has_folio_labels and 0 < curr_idx <= len(folio_images):
             folio_label_text = folio_images[curr_idx - 1].get('folio_label', '')
@@ -35619,7 +35602,7 @@ class GenizahGUI(QMainWindow):
         else:
             self.lbl_browse_folio.setVisible(False)
 
-        # Update page count label (Phase 31)
+        # Update page count label
         effective_count = len(folio_images) if has_folio_labels else total
         if effective_count > 0:
             self.lbl_browse_page_count.setText(f"{tr('of')} {effective_count} {tr('pages')}")
@@ -35782,7 +35765,7 @@ class GenizahGUI(QMainWindow):
             threading.Thread(target=worker, daemon=True).start()
         
     def browse_open_catalog(self):
-        # Phase 85 D-06: synthetic sys_ids skip the NLI catalog page (no Alma record)
+        # synthetic sys_ids skip the NLI catalog page (no Alma record)
         if self.current_browse_sid and not is_synthetic_sys_id(self.current_browse_sid):
             QDesktopServices.openUrl(QUrl(f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{self.current_browse_sid}"))
 
@@ -35957,7 +35940,7 @@ class GenizahGUI(QMainWindow):
 
             # Show Feedback
             if is_manual:
-                # What changed since this version, then Update Now / Later (2026-11-05).
+                # What changed since this version, then Update Now / Later.
                 self.show_update_notes(version, html_url, installer_url)
             else:
                 # Notification Bar for auto
@@ -36014,7 +35997,7 @@ class GenizahGUI(QMainWindow):
         # A build of the scholarly transcriptions' index holds the FGP sidecar and the NLI
         # crossref open while it reads them (connections of its own): it is stopped, and the
         # downloads start once its pass has ended; it is checked again when they have ended
-        # (desktop/editions_index.py; Codex review of PR #25).
+        # (desktop/editions_index.py).
         editions = getattr(self, '_editions_index', None)
         if editions is not None:
             editions.suspend('sidecars')
@@ -36051,7 +36034,7 @@ class GenizahGUI(QMainWindow):
             self._reset_sidecar_connections()
             # The scholarly transcriptions' index is built from the FGP and PGP sidecars and
             # the NLI crossref: checked against the new files, and rebuilt when they changed
-            # (desktop/editions_index.py; Codex review of PR #25).
+            # (desktop/editions_index.py).
             editions = getattr(self, '_editions_index', None)
             if editions is not None:
                 editions.resume('sidecars')
@@ -36298,11 +36281,11 @@ class GenizahGUI(QMainWindow):
         search-within completion (search_thread), Composition, grouping, the saved
         refinement chain's restore replay (_replay_restore_thread), and the Join
         Workbench's candidate and cross-side searches, which share self.searcher
-        (desktop/join_workbench.py; Codex rounds 3-4 on PR #446). And a pass of the
+        (desktop/join_workbench.py). And a pass of the
         scholarly transcriptions' index (desktop/editions_index.py): a stopped build still
         ending, or a promotion renaming and reopening, which the main index's reopen
         (reload_index reattaches the editions) must not run beside."""
-        busy = ['export'] if self._export_running() else []    # page texts (GS-9, Codex F1)
+        busy = ['export'] if self._export_running() else []    # page texts (GS-9)
         editions = getattr(self, '_editions_index', None)    # made once startup has finished
         if editions is not None and editions.busy():
             busy.append('scholarly transcriptions')
@@ -36316,9 +36299,9 @@ class GenizahGUI(QMainWindow):
         if search_run_of(self).running(getattr(self, 'search_thread', None)) and 'search' not in busy:
             busy.append('search')         # a stopped search still finishing (GS-14)
         if comp_run_of(self).running() and 'composition' not in busy:
-            busy.append('composition')    # a stopped scan or grouping still finishing (PR 5)
+            busy.append('composition')    # a stopped scan or grouping still finishing
         # The "Did you mean" checks (words_occur), every one still running: a newer
-        # zero-result search can start one before an older one ends (Codex on #479).
+        # zero-result search can start one before an older one ends.
         if any(th.isRunning() for th in list(getattr(self, '_layout_suggestion_workers', ()))):
             busy.append('layout suggestion')
         wb = getattr(self, '_join_workbench', None)
@@ -36341,7 +36324,7 @@ class GenizahGUI(QMainWindow):
             return                    # cancelled or ended while the install waited (a retry)
         if state.get('cancelling'):
             # Cancel came while the build was finishing (the exit window): the finished
-            # build is not wanted. Codex round 2 on PR #446.
+            # build is not wanted.
             discard_staged_index(Config.INDEX_DIR, Config.BROWSE_MAP)
             self.on_index_cancelled()
             return
@@ -36413,8 +36396,8 @@ class GenizahGUI(QMainWindow):
 
     def _show_index_format(self):
         """The line under Build / Rebuild Index: whether the index on this computer has
-        what this version builds (the seam documents and the reversed-words field,
-        docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md §6.1). An older index keeps working as
+        what this version builds (the seam documents and the reversed-words field).
+        An older index keeps working as
         before; rebuilding it is the user's click, never started from here."""
         # The label lives on this window but is made by the Settings dialog
         # (desktop/settings_dialogs.py), which may not exist yet.
@@ -36433,7 +36416,7 @@ class GenizahGUI(QMainWindow):
             label.setText(tr("Search index: built by an earlier version. It works as before; "
                              "rebuilding it makes a * at the start of a word fast in Responsa search."))
 
-    # --- the offer to rebuild an index of an earlier format (Responsa plan §6.1) -------------
+    # --- the offer to rebuild an index of an earlier format -------------
     # Asked once per index after startup; "Later" is remembered for THAT index (its folder
     # and its last commit), so a rebuilt or replaced index is a new question. Re-indexing is
     # always the user's click: "Rebuild now" opens run_indexing, whose confirmation follows.
@@ -36456,7 +36439,7 @@ class GenizahGUI(QMainWindow):
         """Whether to offer a rebuild: an open index built by an earlier version, a build
         that can run, and no "Later" or "Rebuild when I exit" for this index. Fails closed
         (no offer) when the config cannot be read: the reader answers {} then, with its
-        problem beside it (Codex round 5 on PR #443)."""
+        problem beside it."""
         engine = getattr(self, 'searcher', None)
         if engine is None or getattr(engine, 'index', None) is None or not getattr(self, 'indexer', None):
             return False
@@ -36652,7 +36635,7 @@ class GenizahGUI(QMainWindow):
         before this slot runs, so the window is shown again, without the button, until
         the build has stopped: that can take minutes when the worker is inside Tantivy's
         commit, and with the main window hidden too nothing else would show that the
-        program is still running (Codex round 2 on PR #446)."""
+        program is still running."""
         th = getattr(self, 'ithread', None)
         state = getattr(self, '_index_build', None) or {}
         dlg = getattr(self, '_exit_rebuild_progress', None)
@@ -36727,7 +36710,7 @@ class GenizahGUI(QMainWindow):
     _HISTORY_LBL_NORMAL = "text-align: right; padding: 2px 4px; font-size: 12px;"
     _HISTORY_DEL_HIGHLIGHT = "color: white; font-size: 12px; font-weight: bold; border: none; padding: 0px;"
     _HISTORY_DEL_NORMAL = "color: #c0392b; font-size: 12px; font-weight: bold; border: none; padding: 0px;"
-    # The star that saves a search (owner, 2026-10-25): gold when saved, grey when not.
+    # The star that saves a search: gold when saved, grey when not.
     _HISTORY_STAR_HIGHLIGHT = "color: white; font-size: 14px; border: none; padding: 0px;"
     _HISTORY_STAR_SAVED = "color: #e0a800; font-size: 14px; border: none; padding: 0px;"
     _HISTORY_STAR_NORMAL = "color: #8a8a8a; font-size: 14px; border: none; padding: 0px;"
@@ -36948,7 +36931,7 @@ class GenizahGUI(QMainWindow):
             label_text = f"{query}  ({results_word})"
 
         # Build filter summary from pre_search_filters, as they run today: an
-        # old date range is shown as the Period of copy it is read into (D18).
+        # old date range is shown as the Period of copy it is read into.
         from desktop.dialogs_filter import migrate_saved_filters
         psf = migrate_saved_filters(entry.get('pre_search_filters'))[0]
         filter_summary = self._build_filter_summary(psf)
@@ -37043,9 +37026,9 @@ class GenizahGUI(QMainWindow):
                 self._show_comp_history_menu()
 
     def _migrate_saved_pre_search_filters(self, saved):
-        """Saved "Search only in..." filters as they run today (plan §6.4): a
-        date range read into Period of copy (D18), the old measurement bounds
-        not restored (R2), and no criterion the open catalogue file is known
+        """Saved "Search only in..." filters as they run today: a
+        date range read into Period of copy, the old measurement bounds
+        not restored, and no criterion the open catalogue file is known
         unable to answer (#17, with a notice). A COPY: a later chip removal
         must not edit the saved entry. Returns (filters,
         had_old_measurements): the stored rows of a search saved with those
@@ -37062,7 +37045,7 @@ class GenizahGUI(QMainWindow):
     def _restore_notice(self, text):
         """Tell the user what a restore changed. During the session restore
         the notices are collected and shown with "Session restored", which
-        would otherwise replace them at once (Codex, PR 1c round 1)."""
+        would otherwise replace them at once."""
         notices = getattr(self, '_restore_notices', None)
         if notices is None:
             self.statusBar().showMessage(text, 8000)
@@ -37082,7 +37065,7 @@ class GenizahGUI(QMainWindow):
         # Where the cursor is as the entry is picked: the shown snapshot's, or the
         # queued search's when the re-run waits for a filter lookup without
         # passing through start_search; a search already running keeps its own
-        # (Codex review).
+        #.
         picked_from = self._window_focus()
         # Query and scope change here with signals blocked, and the re-run may
         # be deferred behind a filter recompute or skipped -- the strip from the
@@ -37105,7 +37088,7 @@ class GenizahGUI(QMainWindow):
             if 'variant_preset' in params:
                 self._current_variant_preset = params['variant_preset']
                 self._show_level_max_changes()
-            # Feature 1 (Phase 96 fix-7): restore corpus scope dropdown so
+            # restore corpus scope dropdown so
             # history re-use searches the same corpus as the original run.
             if 'corpus_scope' in params:
                 scope = params['corpus_scope']
@@ -37141,7 +37124,7 @@ class GenizahGUI(QMainWindow):
         # stands until New, like the right-click exclusions, and replacing
         # only its ids here left the label and the dialog showing another list.
 
-        # R2: a snapshot found under the old measurement filters is not shown; it re-runs.
+        # A snapshot found under the old measurement filters is not shown; it re-runs.
         results = [] if old_measurements else state.get('results', [])
         if results:
             # Legacy entry with a stored snapshot — restore instantly.
@@ -37191,9 +37174,9 @@ class GenizahGUI(QMainWindow):
                 self.spin_freq.setValue(params['max_freq'])
             if 'mode_index' in params:
                 self.comp_mode_combo.setCurrentIndex(params['mode_index'])
-            # Phase 110 (COMP-LOC-01 / Round-2 #3): restore the comp corpus scope
+            # Restore the comp corpus scope
             # BEFORE run_composition() fires (it reads comp_corpus_scope_combo) so the
-            # re-run uses the ORIGINAL scope. Validate fail-closed (T-110-06).
+            # re-run uses the ORIGINAL scope. Validate fail-closed.
             _hist_scope = (params or {}).get('comp_corpus_scope', 'genizah')
             if _hist_scope not in ('genizah', 'local', 'all'):
                 _hist_scope = 'genizah'
@@ -37204,7 +37187,7 @@ class GenizahGUI(QMainWindow):
                     self.comp_corpus_scope_combo.blockSignals(True)
                     self.comp_corpus_scope_combo.setCurrentIndex(_hist_idx)
                     self.comp_corpus_scope_combo.blockSignals(False)
-            # Phase 146: re-run the METHOD that was recorded, not
+            # re-run the METHOD that was recorded, not
             # whichever happens to be selected now. Same validated helper
             # the session restore uses, so a recorded letter-level entry
             # that can no longer run falls back to chunk with a visible
@@ -37242,7 +37225,7 @@ class GenizahGUI(QMainWindow):
         filtered = state.get('filtered_results', [])
         if (results or filtered) and (old_measurements or _snapshot_has_compound_rows(results, filtered)):
             # Rows judged by conditions are never re-shown from a snapshot, nor
-            # rows found under the old measurement filters (R2).
+            # rows found under the old measurement filters.
             results, filtered = [], []
         if results or filtered:
             # Legacy entry with a stored snapshot — restore instantly.
@@ -37316,11 +37299,11 @@ class GenizahGUI(QMainWindow):
                 'gap': int(self.gap_input.text()) if self.gap_input.text().isdigit() else 0,
                 'text_position': self.text_position_combo.currentIndex(),
                 'variant_preset': getattr(self, '_current_variant_preset', 70),
-                # Feature 1 (Phase 96 fix-7): capture corpus scope so history
+                # capture corpus scope so history
                 # re-use restores the dropdown to the same value as when the
                 # search was originally run.
                 'corpus_scope': getattr(self, '_search_corpus_scope', 'genizah'),
-                # And the transcriptions choice (editions plan D1), restored with it.
+                # And the transcriptions choice, restored with it.
                 'sources': getattr(self, '_search_sources_choice', 'all'),
                 # A catalogue search's switches, restored with it (None for any other mode).
                 'catalog_options': self._history_catalog_options(),
@@ -37351,7 +37334,7 @@ class GenizahGUI(QMainWindow):
         query = title or source_text[:60]
         # A multi-witness search is not the seed text alone, and a history
         # list showing only the seed offers two visibly identical entries for
-        # two searches that asked different questions (owner, 2026-08-27).
+        # two searches that asked different questions.
         #
         # The COUNT is stored, not the sentence. A translated string written
         # into a persisted record freezes the language at save time: entries
@@ -37376,9 +37359,9 @@ class GenizahGUI(QMainWindow):
                              if hasattr(self, 'spin_freq') else 10),
                 'mode_index': (self._comp_chunk_preference('comp_mode_combo')
                                if hasattr(self, 'comp_mode_combo') else 0),
-                # Phase 110 (COMP-LOC-01 / Round-2 #3): capture the comp corpus scope
+                # Capture the comp corpus scope
                 # so a history re-run uses the ORIGINAL scope, not the current default.
-                # Phase 146: from the dispatch STAMP, like the method below.
+                # from the dispatch STAMP, like the method below.
                 # Nothing disables the scope selector during a run, so the
                 # live value can have moved since -- and a scope changed
                 # mid-scan wrote `passage+local`, an impossible pair that is
@@ -37386,7 +37369,7 @@ class GenizahGUI(QMainWindow):
                 'comp_corpus_scope': (
                     getattr(self, '_comp_last_result_scope', None)
                     or getattr(self, '_comp_corpus_scope', 'genizah')),
-                # Phase 146: and the METHOD, from the dispatch STAMP rather
+                # and the METHOD, from the dispatch STAMP rather
                 # than the live widgets. A history entry re-runs the search
                 # it recorded; without this, clicking a letter-level entry
                 # after switching to chunk ran a different search under the
@@ -37468,7 +37451,7 @@ class GenizahGUI(QMainWindow):
 
         self._local_browse_view_mode = state.get('local_browse_view_mode', 'per_page')
 
-        # Shelf picker PR 4 (D12): a choice made on the shelf and not applied yet stays until it is
+        # A choice made on the shelf and not applied yet stays until it is
         # applied or cleared, whatever the restore mode (a broken value is an empty choice).
         shelf_store = getattr(self, '_shelf_selections', None)
         if shelf_store is not None:
@@ -37488,12 +37471,12 @@ class GenizahGUI(QMainWindow):
                 self.corpus_scope_combo.blockSignals(True)
                 self.corpus_scope_combo.setCurrentIndex(scope_idx)
                 self.corpus_scope_combo.blockSignals(False)
-        # The Transcriptions choice always starts at All (the owner, 2026-11-29), unlike the
+        # The Transcriptions choice always starts at All, unlike the
         # corpus scope: 'search_sources' is still saved for history entries and a step's replay
         # (_restore_regular_search_from_state), and a restored search keeps its restriction note.
         _restore_sources_choice(self, 'all')
 
-        # Phase 110 (COMP-LOC-01 / Round-2 #2): the composition corpus scope is ALSO
+        # The composition corpus scope is ALSO
         # restored on the persistent-prefs path, so it survives even when full session
         # restore is disabled/declined (the early returns in _restore_session at
         # restore_mode=='never'/no-data/decline fire AFTER persistent prefs are
@@ -37520,8 +37503,7 @@ class GenizahGUI(QMainWindow):
         # `restore_mode='never'`, or a declined prompt, or no data,
         # `_restore_comp_passage_preferences` never runs -- so nothing marked
         # a stored `chunk` as chosen, and the letter-level default then
-        # overrode a preference the user had actually expressed (Codex
-        # review, 2026-08-28).
+        # overrode a preference the user had actually expressed.
         #
         # An ABSENT method still means no preference: that is the case the
         # default exists for, and it must stay free to apply.
@@ -37538,7 +37520,7 @@ class GenizahGUI(QMainWindow):
 
         # The Search surface's manuscript exclusions -- the right-click set
         # and the Exclude Manuscripts list -- stand until New, across later
-        # searches and restarts (owner, 2026-09-25). They belong to this path,
+        # searches and restarts. They belong to this path,
         # not to the search replay: a zero-result search followed by a
         # restart (no data to restore), `restore_mode='never'` and a declined
         # prompt all return before the replay, and would empty them.
@@ -37548,7 +37530,7 @@ class GenizahGUI(QMainWindow):
         self.excluded_sys_ids = set(reg.get('excluded_sys_ids', []))
         self.excluded_shelfmarks = set(reg.get('excluded_shelfmarks', []))
         self.excluded_raw_entries = reg.get('excluded_raw_entries', [])
-        # Phase 56: Restore multi-source exclusion state
+        # Restore multi-source exclusion state
         if reg.get('exclusion_sources'):
             self.exclusion_sources = deserialize_sources(reg['exclusion_sources'])
             self.excluded_sys_ids = compute_excluded_ids(self.exclusion_sources)
@@ -37619,7 +37601,7 @@ class GenizahGUI(QMainWindow):
     def _save_session(self):
         """Save current search state to disk for session persistence."""
         from shared.session_persistence import load_session_state, save_session_state
-        # Phase 96 fix-10: do NOT overwrite the on-disk session during the
+        # do NOT overwrite the on-disk session during the
         # startup window (before _restore_session() has read the file) or
         # while a restore is in progress.  Without this guard any background
         # event (rescan completion, combo signal, debounce timer) that calls
@@ -37645,7 +37627,7 @@ class GenizahGUI(QMainWindow):
                     'text_position': self.text_position_combo.currentIndex() if hasattr(self, 'text_position_combo') else 0,
                     'variant_preset': getattr(self, '_current_variant_preset', 70),
                     'results': _session_rows(getattr(self, 'last_results', [])[:5000]),
-                    # D8: the restored count shows "+" if the search was cut off or the
+                    # The restored count shows "+" if the search was cut off or the
                     # snapshot above drops rows.
                     'search_cutoff': saved_cutoff(getattr(self, '_search_cutoff', None),
                                                   len(getattr(self, 'last_results', []) or []), 5000),
@@ -37674,9 +37656,9 @@ class GenizahGUI(QMainWindow):
                                  if hasattr(self, 'spin_freq') else 10),
                     'mode_index': (self._comp_chunk_preference('comp_mode_combo')
                                    if hasattr(self, 'comp_mode_combo') else 0),
-                    # Phase 110 (COMP-LOC-01) full-restore: persist the comp corpus scope.
+                    # full-restore: persist the comp corpus scope.
                     'comp_corpus_scope': getattr(self, '_comp_corpus_scope', 'genizah'),
-                    # Phase 146 PREFERENCE fields -- read the LIVE widgets, so
+                    # PREFERENCE fields -- read the LIVE widgets, so
                     # what restores is the choice the user currently has made.
                     # Omitted entirely before the composition tab
                     # exists -- `_save_session` runs from a timer and from
@@ -37689,7 +37671,7 @@ class GenizahGUI(QMainWindow):
                     # source of truth for them.
                     **(self._comp_passage_preference_fields()
                        if hasattr(self, 'comp_method_combo') else {}),
-                    # Phase 146 PROVENANCE fields -- stamped at dispatch, never
+                    # PROVENANCE fields -- stamped at dispatch, never
                     # read from a widget. These describe the rows in
                     # 'results' below, and they are what a restore validates
                     # before re-displaying them. Absent means a pre-v9
@@ -37706,8 +37688,7 @@ class GenizahGUI(QMainWindow):
                         self, '_comp_last_result_depth', None),
                     # Results of a search with CONDITIONS are not kept: their
                     # judgement cannot be re-verified from a capped snapshot,
-                    # and a re-run takes seconds (docs/plans/
-                    # COMPOSITION_CONDITIONS_PLAN.md section 4).
+                    # and a re-run takes seconds.
                     'results': ([] if getattr(self, '_comp_compound', None) is not None
                                 else getattr(self, 'comp_raw_items', [])[:5000]),
                     'filtered_results': ([] if getattr(self, '_comp_compound', None) is not None
@@ -37732,24 +37713,24 @@ class GenizahGUI(QMainWindow):
                     'appendix_threshold': self.spin_filter.value() if hasattr(self, 'spin_filter') else 5,
                 },
                 'was_interrupted': getattr(self, 'is_comp_running', False),
-                # Pre-search filters (Phase 45-03), one set per tab (GS-13); a session file
+                # Pre-search filters, one set per tab (GS-13); a session file
                 # from before that has the one shared set, which restores to Search.
                 'pre_search_filters': getattr(self, 'pre_search_filters', {}),
                 'comp_pre_search_filters': getattr(self, 'comp_pre_search_filters', {}),
-                # D20 criteria; the old 'post_measurement_filters' are not restored (R2).
+                # Post-search criteria; the old 'post_measurement_filters' are not restored.
                 'post_criteria': getattr(self, '_post_criteria', {}),
                 'word_excluded_sys_ids': sorted(getattr(self, 'word_excluded_sys_ids', set())),
-                # Shelf picker PR 4 (D12): what is chosen on the shelf and not applied yet, per purpose.
+                # What is chosen on the shelf and not applied yet, per purpose.
                 # Top level, read back on the persistent-preferences path (as the exclusions are).
                 'shelf_selections': (self._shelf_selections.to_state()
                                      if getattr(self, '_shelf_selections', None) is not None else {}),
-                # Phase 96 D-F1: per-file LOCAL opt-out paths (cross-surface, single source of truth).
-                # Top-level placement — DIFFERENT from Phase 95's local_filter (nested in regular_search).
+                # per-file LOCAL opt-out paths (cross-surface, single source of truth).
+                # Top-level placement — DIFFERENT from the local_filter (nested in regular_search).
                 # Reason: opt-out is cross-surface (Search + Composition + Parallels), not per-surface.
                 'local_file_optouts': sorted(getattr(self, '_local_file_optouts', set())),
-                # Phase 96 NEW-2: Browse-panel view mode for LOCAL files (top-level, cross-surface).
+                # Browse-panel view mode for LOCAL files (top-level, cross-surface).
                 'local_browse_view_mode': getattr(self, '_local_browse_view_mode', 'per_page'),
-                # Feature 2 (Phase 96 fix-7): persist active LOCAL Browse identity so
+                # persist active LOCAL Browse identity so
                 # the Browse tab reopens at the same LOCAL file and page on next launch.
                 # Only saved when the Browse panel is currently showing a LOCAL file.
                 'local_browse_sys_id': (
@@ -37857,7 +37838,7 @@ class GenizahGUI(QMainWindow):
         from shared.session_persistence import load_session_state
         self._restoring_session = True
         self._restore_notices = []  # shown with "Session restored" (_restore_notice)
-        # Phase 96 fix-8: track whether notify_session_restored() has been called
+        # track whether notify_session_restored() has been called
         # so the finally block can fire it exactly once.  It must fire regardless
         # of early returns (no-data, user-declined, restore_mode='never') so that
         # MyLibraryTab._auto_select_first_folder always runs and the folder tree
@@ -37888,7 +37869,7 @@ class GenizahGUI(QMainWindow):
                         or cat.get('date_from') or cat.get('date_to') or cat.get('criteria')
                         or cat.get('text_all') or cat.get('text_any') or cat.get('text_not')
                         or cat.get('include_undated')
-                        # Feature 2 (Phase 96 fix-7): LOCAL Browse state counts as restorable data.
+                        # LOCAL Browse state counts as restorable data.
                         or state.get('local_browse_sys_id')
                         or desk is not None)
             if not has_data:
@@ -37916,9 +37897,9 @@ class GenizahGUI(QMainWindow):
                 if reply != QMessageBox.StandardButton.Yes:
                     return
 
-            # Saved filters as they run today (plan §6.4), read BEFORE the stored
+            # Saved filters as they run today, read BEFORE the stored
             # rows: those of a search saved with the old measurement bounds are
-            # not shown (R2) -- they were found with a filter no longer shown.
+            # not shown -- they were found with a filter no longer shown.
             _restored_pre_search, _old_measurements = self._migrate_saved_pre_search_filters(
                 state.get('pre_search_filters'))
             _restored_comp_pre_search, _comp_old_measurements = self._migrate_saved_pre_search_filters(
@@ -37936,8 +37917,8 @@ class GenizahGUI(QMainWindow):
                 self._restore_notice(tr(
                     "The saved results were found with filters that have changed. "
                     "Search again to see them."))
-            # Post-search criteria (D20); the old 'post_measurement_filters' are not
-            # restored (R2).
+            # Post-search criteria; the old 'post_measurement_filters' are not
+            # restored.
             from desktop.dialogs_filter import drop_unavailable_criteria
             from shared.catalog_criteria import BY_KEY, clean_criteria
             _post = {k: v for k, v in clean_criteria(state.get('post_criteria'), strict=False)[0].items()
@@ -37977,11 +37958,11 @@ class GenizahGUI(QMainWindow):
             self._domain_exclusions = set(reg.get('domain_exclusions', []))
             self._printed_filter_state = reg.get('printed_filter', 'all')
             _restore_matched_in_choice(self, reg.get('matched_in', 'all'))
-            # Phase 95 D-39 — restore LOCAL filter state per surface.
+            # restore LOCAL filter state per surface.
             self._local_filter_state_search = reg.get('local_filter', 'all')
             self._update_local_filter_btn_search()
-            # Phase 95-08 smoke-fix — corpus scope already restored above the
-            # has_data gate (Phase 96 fix-8) so it applies even when no results.
+            # smoke-fix — corpus scope already restored above the
+            # has_data gate so it applies even when no results.
             # (No-op here; left as comment to preserve history.)
             self._printed_sys_ids = set(reg.get('printed_ids', []))
             self._printed_badges_ready = True   # a restored snapshot's own answer, already complete
@@ -38004,7 +37985,7 @@ class GenizahGUI(QMainWindow):
                 self.search_progress.setValue(n_reg)
                 QApplication.processEvents()  # Let UI paint before composition restore
 
-            # Phase 55: Restore refinement chain (replay to rebuild restrict sets)
+            # Restore refinement chain (replay to rebuild restrict sets)
             saved_chain = reg.get('refinement_chain', [])
             if saved_chain:
                 self.refinement_chain = [RefinementStep.from_dict(d) for d in saved_chain]
@@ -38026,8 +38007,8 @@ class GenizahGUI(QMainWindow):
             if comp.get('mode_index') is not None:
                 self.comp_mode_combo.setCurrentIndex(comp['mode_index'])
 
-            # Phase 110 (COMP-LOC-01) full-restore: restore the comp corpus scope.
-            # Validate fail-closed (T-110-06): unknown/garbage normalizes to genizah.
+            # full-restore: restore the comp corpus scope.
+            # Validate fail-closed: unknown/garbage normalizes to genizah.
             self._comp_corpus_scope = comp.get('comp_corpus_scope', 'genizah')
             if self._comp_corpus_scope not in ('genizah', 'local', 'all'):
                 self._comp_corpus_scope = 'genizah'
@@ -38038,7 +38019,7 @@ class GenizahGUI(QMainWindow):
                     self.comp_corpus_scope_combo.setCurrentIndex(_comp_idx)
                     self.comp_corpus_scope_combo.blockSignals(False)
 
-            # Phase 146: restore the method and the three axes as
+            # restore the method and the three axes as
             # PREFERENCES, then re-run the gate. Everything is validated
             # against the widget's own options, so a hand-edited or stale
             # value degrades to its default instead of raising later inside
@@ -38061,7 +38042,7 @@ class GenizahGUI(QMainWindow):
             # the user edits one of them.
             #
             # _comp_snapshot_has_own_exclusions tests KEY PRESENCE, not
-            # truthiness -- see its docstring (Codex P1, PR #334).
+            # truthiness -- see its docstring.
             if self._comp_snapshot_has_own_exclusions(comp):
                 self.comp_exclusion_sources = deserialize_sources(
                     comp.get('exclusion_sources') or [])
@@ -38084,7 +38065,7 @@ class GenizahGUI(QMainWindow):
 
             self._comp_domain_exclusions = set(comp.get('domain_exclusions', []))
             self._comp_printed_filter_state = comp.get('printed_filter', 'all')
-            # Phase 95 D-39 — restore LOCAL filter states for composition + parallels surfaces.
+            # restore LOCAL filter states for composition + parallels surfaces.
             self._local_filter_state_composition = comp.get('local_filter_composition', 'all')
             self._local_filter_state_parallels = comp.get('local_filter_parallels', 'all')
             self._update_local_filter_btn_composition()
@@ -38099,12 +38080,12 @@ class GenizahGUI(QMainWindow):
                 self.spin_filter.blockSignals(False)
 
             # Restore composition results — flat display (grouping is lost on save)
-            # Phase 146: the snapshot is only re-displayed if its
+            # The snapshot is only re-displayed if its
             # PROVENANCE still describes a search that could run now. A
             # passage+local snapshot is not merely stale, it is impossible,
             # and re-displaying it would attribute rows to a search the app
             # would refuse to perform.
-            # Phase 146: a letter-level snapshot cannot be judged while
+            # A letter-level snapshot cannot be judged while
             # the index is still opening -- see
             # `_passage_snapshot_must_wait`. Deferring costs a beat;
             # guessing cost the rows on every launch.
@@ -38160,7 +38141,7 @@ class GenizahGUI(QMainWindow):
                             _open_startup_gate(self)     # nothing to show: the queue goes on
                             return
                         self.browse_sys_input.setText(sid)
-                    # Restore volume_ie before loading (D-11, D-12)
+                    # Restore volume_ie before loading
                     restored_vie = browse.get('volume_ie')
                     if restored_vie:
                         from genizah_core import get_volumes_for_sys_id
@@ -38188,7 +38169,7 @@ class GenizahGUI(QMainWindow):
                 # catalogue (browse_load -> resolve_system_by_shelfmark): it waits for Browse's
                 # resolver index, built by the queue after all of phase 1, so it never searches
                 # a half-read libraries.csv nor builds that index (5.6 s) here. Nothing is shown
-                # until then, so the queue's second phase may begin at once (Codex on #111).
+                # until then, so the queue's second phase may begin at once.
                 # A desk alone looks its manuscripts up in the browse map and the catalogue
                 # (_desk_entry_pages): all of phase 1.
                 self._restore_browse_scheduled = True
@@ -38204,7 +38185,7 @@ class GenizahGUI(QMainWindow):
 
             # Restore catalog browse filters (Browse by Identification). A date
             # range saved before the manuscript features is read into Period of
-            # copy (D18); a criterion the open file cannot answer is dropped (#17).
+            # copy; a criterion the open file cannot answer is dropped (#17).
             cat = state.get('browse_catalog', {})
             from desktop.dialogs_filter import drop_unavailable_criteria, migrate_saved_filters
             _cat_migrated, _ = migrate_saved_filters(
@@ -38240,7 +38221,7 @@ class GenizahGUI(QMainWindow):
                         refresh_authors=True, refresh_works=True))
                 QTimer.singleShot(450, self._catalog_update_chips)
 
-            # Restore pre-search filters (Phase 45-03). #17: without a
+            # Restore pre-search filters. #17: without a
             # measurement bound the open catalog is KNOWN not to have (never
             # just because the catalog is missing), with one notice.
             # (Migrated at the top of this restore, before the stored rows.)
@@ -38262,7 +38243,7 @@ class GenizahGUI(QMainWindow):
             if active_tab_idx is not None and 0 <= active_tab_idx < self.tabs.count():
                 self.tabs.setCurrentIndex(active_tab_idx)
 
-            # Feature 2 (Phase 96 fix-7): restore LOCAL Browse identity so the
+            # restore LOCAL Browse identity so the
             # Browse tab reopens at the same LOCAL file and page as last time.
             local_browse_sid = state.get('local_browse_sys_id')
             local_browse_p = state.get('local_browse_p_num')
@@ -38295,7 +38276,7 @@ class GenizahGUI(QMainWindow):
             if jl_state.get('open') and jl_state.get('anchor', {}).get('sys_id'):
                 def _restore_join_lab(jls=jl_state):
                     try:
-                        # CR-114-05: pass emit_telemetry=False so the deferred restore
+                        # pass emit_telemetry=False so the deferred restore
                         # does not fabricate a ghost desktop_feature_opened event.
                         self.open_join_workbench(emit_telemetry=False)
                         if self._join_workbench is not None:
@@ -38320,7 +38301,7 @@ class GenizahGUI(QMainWindow):
         except Exception as e:
             logger.error("Failed to restore session: %s", e)
             # What was already changed (filters dropped, rows not shown) is
-            # still said, even though the restore stopped (Codex, round 2).
+            # still said, even though the restore stopped.
             if self._restore_notices:
                 self.statusBar().showMessage("  ".join(self._restore_notices), 15000)
         finally:
@@ -38335,7 +38316,7 @@ class GenizahGUI(QMainWindow):
             # (measured: loaded at 3.0 s, restore at 3.2 s), and then nothing
             # ever applied it: the combo sat on chunk, the next save wrote
             # chunk as chosen, and every launch after that opened on chunk
-            # (owner, 2026-09-24). Honour it here too; with the index still
+            #. Honour it here too; with the index still
             # loading it stays parked for `_on_passage_loaded`.
             try:
                 self._honour_deferred_comp_method()
@@ -38352,7 +38333,7 @@ class GenizahGUI(QMainWindow):
             except Exception:                                # noqa: BLE001
                 logger.exception('could not update the load-more button')
             self.search_progress.setVisible(False)
-            # Phase 96 fix-8 (supersedes fix-7): notify MyLibraryTab
+            # Notify MyLibraryTab
             # unconditionally in the finally block so that _auto_select_first_folder
             # fires regardless of early returns (no-data, user-declined, exception).
             # Before fix-8 this call was AFTER the try/except/finally, so early
@@ -38384,7 +38365,7 @@ class GenizahGUI(QMainWindow):
                     self.comp_text_area.setPlainText(interrupted['source_text'])
                     if interrupted.get('title'):
                         self.comp_title_input.setText(interrupted['title'])
-                    # CR-114-06: use _set_active_tab so _on_tab_changed does not count
+                    # Use _set_active_tab so _on_tab_changed does not count
                     # this restore-driven switch as a user tab activation.
                     # At this point _restoring_session is already False (set in the
                     # finally at :26799), so only _programmatic_tab_change suppresses.
@@ -38394,7 +38375,7 @@ class GenizahGUI(QMainWindow):
         except Exception as e:
             logger.error("Failed to check interrupted search: %s", e)
 
-    # Phase 146: workers that must be allowed to FINISH rather than be
+    # workers that must be allowed to FINISH rather than be
     # terminated. A passage build writes only into staging and is crash-safe,
     # but terminating the SCAN kills a thread holding live memory mappings,
     # and terminating a build leaves a multi-GB staging directory that only
@@ -38417,7 +38398,7 @@ class GenizahGUI(QMainWindow):
             if th is not None and th.isRunning():
                 reasons.append(tr("the My Library letter-level index is busy"))
                 break
-        # A passage scan New discarded is still running too, held (GS-14, PR 5).
+        # A passage scan New discarded is still running too, held (GS-14).
         if self._passage_scan_in_flight() or comp_run_of(self).running(tag='passage'):
             reasons.append(tr("a letter-level search is running"))
         return reasons
@@ -38608,7 +38589,7 @@ class GenizahGUI(QMainWindow):
         # -- nothing may be stopped until the user has answered.
         if self._defer_close_for_puzzle(event):
             return
-        # Phase 146: BEFORE any shutdown state is set. Deferring after
+        # BEFORE any shutdown state is set. Deferring after
         # `_app_shutting_down = True` would leave a running app whose
         # telemetry and session-save paths are already disarmed.
         if self._defer_close_for_passage(event):
@@ -38623,13 +38604,13 @@ class GenizahGUI(QMainWindow):
         self._puzzle_quit_answered = False
         self._close_waiting_for_prompt = False
         # The next start opens the window where, and as large as, it is now
-        # (owner, 2026-10-25). Guarded on its own, like each step below.
+        #. Guarded on its own, like each step below.
         try:
             self.save_window_geometry()
         except Exception:
             logger.exception("closeEvent: saving the window size failed")
         # The Manuscript Viewer is an unparented top-level window
-        # (2026-09-17), so it does not close with this one. Left open it
+        # so it does not close with this one. Left open it
         # would keep the process alive (quitOnLastWindowClosed never fires)
         # and keep pointing, via _app, at a host whose shared workers are
         # about to be torn down. Close it before any shutdown state is set.
@@ -38638,14 +38619,14 @@ class GenizahGUI(QMainWindow):
             self._close_result_dialog()
         except Exception:
             logger.exception("closeEvent: closing the Manuscript Viewer failed")
-        # Phase 114 D-09/D-15: set shutdown flag first so Plan-02 search/comp emit
-        # guards (REVIEWS HIGH-2) and session_end exactly-once guard both see it
+        # set shutdown flag first so search/comp emit
+        # guards and session_end exactly-once guard both see it
         # before any subsequent teardown fires events.
         self._app_shutting_down = True
-        # Phase 114 D-15: best-effort session_end exactly once on clean exit.
-        # CR-114-04: gate on _telemetry_ready() AND a truthy _session_id so an app
+        # best-effort session_end exactly once on clean exit.
+        # gate on _telemetry_ready() AND a truthy _session_id so an app
         # close before the ~700ms startup coordinator runs never emits an orphan
-        # session_end with session_id='' (same class as WR-01 / REVIEWS MEDIUM-9).
+        # session_end with session_id=''.
         try:
             from desktop import telemetry
             if (
@@ -38660,9 +38641,9 @@ class GenizahGUI(QMainWindow):
                 )
         except Exception:
             pass
-        # Phase 115 PERF-03: flush perf accumulator at close (D-09/KQ-5).
+        # flush perf accumulator at close.
         # Placed AFTER SESSION_END so the perf summary event shares the same session_id.
-        # The Phase-113 _atexit_flush drains the queue — no extra flush needed here.
+        # The _atexit_flush drains the queue — no extra flush needed here.
         # _perf_flushed_on_close ensures at-most-once even if closeEvent fires twice.
         try:
             from desktop import telemetry
@@ -38671,7 +38652,7 @@ class GenizahGUI(QMainWindow):
                 telemetry.flush_perf_unconditionally()
         except Exception:
             pass
-        # Phase 96 bug #2 fix: flush pending debounce timer in the unified opt-out
+        # bug #2 fix: flush pending debounce timer in the unified opt-out
         # tree BEFORE _save_session() runs. The 150ms QTimer.singleShot is silently
         # abandoned on Qt event-loop shutdown, so opt-out changes made in the last
         # 150ms would be lost without this call.
@@ -38681,7 +38662,7 @@ class GenizahGUI(QMainWindow):
                 tree.flush_pending()
         except Exception:
             pass
-        # LD-6 clean-shutdown sweep: mark any still-running scan_runs completed so
+        # clean-shutdown sweep: mark any still-running scan_runs completed so
         # the recovery modal does not pop up next launch. MyLibraryTab is a child
         # widget and never receives its own closeEvent, so the parent must call it.
         try:
@@ -38763,7 +38744,7 @@ class GenizahGUI(QMainWindow):
             comp_run.discard(getattr(self, 'comp_thread', None))
             comp_run.discard(getattr(self, 'group_thread', None))
 
-            # Phase 100 D-07a: stop the shared PDF render worker cooperatively (no terminate()).
+            # stop the shared PDF render worker cooperatively (no terminate()).
             try:
                 if getattr(self, '_pdf_render_worker', None) is not None:
                     self._pdf_render_worker.stop()
@@ -38950,7 +38931,7 @@ class GenizahGUI(QMainWindow):
         """One Manuscript Viewer entry for a hit page, tagged with its category."""
         raw_h = page.get('raw_header', '')
         sid, p_num, shelf, title = self._get_meta_for_header(raw_h)
-        # Phase 110 UAT (Issue 1): LOCAL entries mirror regular search --
+        # LOCAL entries mirror regular search --
         # shelfmark = filename, source 'LOCAL' (NOT the Genizah-meta "Unknown").
         _src_lbl = page.get('src_lbl', 'Genizah Lab')
         if self._comp_item_is_local(page) or self._comp_item_is_local(ms_item):
@@ -39062,7 +39043,7 @@ class GenizahGUI(QMainWindow):
 
     def navigate_manuscript(self, direction):
         """Navigate to prev/next manuscript: inside an Oxford Part its folios and Parts; otherwise
-        on the shelf (shelf tree picker plan D6) when the manuscript has a place there, else in the
+        on the shelf when the manuscript has a place there, else in the
         transcription file's order as before."""
         current = self.current_browse_sid
         if not current:
@@ -39104,7 +39085,7 @@ class GenizahGUI(QMainWindow):
                     QMessageBox.information(self, tr("Nav"), tr("End of Parts in this volume."))
                     return
 
-        # On the shelf (plan §10.5): the neighbour of the placement shown. Its end is told, not
+        # On the shelf: the neighbour of the placement shown. Its end is told, not
         # crossed; a manuscript without a place, or no shelf tree, keeps the file order.
         self._browse_last_direction = direction   # the neighbour prefetch looks this way first
         step = self._browse_shelf_step(current)
@@ -39220,7 +39201,7 @@ _SELF_TEST_IMPORT_MODULES = (
 )
 
 if __name__ == "__main__":
-    # Phase 116 — telemetry pipeline + SSL self-test (D-04/D-05).
+    # telemetry pipeline + SSL self-test.
     # MUST be checked BEFORE QApplication construction so the EXE runs
     # headlessly (no Qt event loop, no GUI side effects, no config.pkl write).
     if "--telemetry-selftest" in sys.argv or "--telemetry-selftest-offline" in sys.argv:
@@ -39231,21 +39212,21 @@ if __name__ == "__main__":
         _prior_enabled = _tel.is_enabled()
         try:
             with _tel._enabled_lock:
-                _tel._enabled = True  # in-memory only — NEVER call set_consent (D-04/D-05)
+                _tel._enabled = True  # in-memory only — NEVER call set_consent
             _tel._wire_transport_config()
 
             if _offline:
                 # OFFLINE arm: no network call, no enqueue.
                 # Proves the no-GUI / no-config-write / fast-return code path ran.
                 # OFFLINE_OK is a SMOKE token (not a delivery proof).
-                # Real offline degradation is proven by the D-06 HUMAN-UAT
+                # Real offline degradation is checked by hand
                 # (normal launch with adapter disabled — silent + usable).
                 print("OFFLINE_OK")
                 sys.exit(0)
             else:
                 # ONLINE arm: ONE synchronous POST via send_selftest_event_sync().
                 # SSL_OK/exit-0 is driven SOLELY by the HTTP-2xx return — the
-                # queue-saturation drop counter is NOT the delivery signal (REVIEWS HIGH #1).
+                # queue-saturation drop counter is NOT the delivery signal.
                 _result = _ph.send_selftest_event_sync()
                 if _result == "SSL_OK":
                     print("SSL_OK")
@@ -39264,20 +39245,20 @@ if __name__ == "__main__":
             with _tel._enabled_lock:
                 _tel._enabled = _prior_enabled
 
-    # Phase 95 HIGH-5 review fix — PyInstaller packaging self-test.
+    # review fix — PyInstaller packaging self-test.
     # MUST be checked BEFORE QApplication construction so the EXE runs
     # headlessly (no Qt event loop, no GUI side effects).
     if "--self-test-pymupdf" in sys.argv:
         import pathlib as _pathlib
         try:
-            import fitz  # PyMuPDF — D-43 packaging dependency
+            import fitz  # PyMuPDF — packaging dependency
         except Exception as _e:
             print(f"PYMUPDF_FAIL: import failed: {_e}", file=sys.stderr)
             sys.exit(1)
         # Resolve fixture path. The fixture is NOT bundled (GenizahSearchPro.spec has no
         # tests/ entry), so the frozen EXE could never find it under _MEIPASS -- and the
         # packaging smoke that would have shown this skipped for months because it looked
-        # for the EXE at the wrong path (repaired 2026-09-18). tests/test_local_pyinstaller_smoke.py
+        # for the EXE at the wrong path. tests/test_local_pyinstaller_smoke.py
         # runs the EXE from the repository root, so try the current directory first; keep the
         # _MEIPASS / script-dir candidate for a build that does bundle the fixture.
         if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
@@ -39317,7 +39298,7 @@ if __name__ == "__main__":
             print(f"PYMUPDF_FAIL: extraction raised: {_e!r}", file=sys.stderr)
             sys.exit(1)
 
-    # Repo-structure Round 1, Stage 2 -- frozen import self-test. Every module in
+    # Frozen import self-test. Every module in
     # _SELF_TEST_IMPORT_MODULES is imported by its canonical dotted name; a module that moved out
     # of the repository root can only prove its new name resolves inside the frozen process,
     # because the alias stub at the old path is not in the PyInstaller graph once its consumers

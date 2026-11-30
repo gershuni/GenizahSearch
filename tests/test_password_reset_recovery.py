@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tests for the password-reset-link-dead-end fix (debug session
-"password-reset-link-dead-end", 2026-07-28).
+"""Tests for the password-reset-link-dead-end fix.
 
 Root cause recap: `reset_password_for_email` never registers a PKCE
 code_challenge, so Supabase always redirects the recovery link to the bare
@@ -40,7 +39,7 @@ from unittest.mock import MagicMock, call
 def test_request_password_reset_sends_no_redirect_to(monkeypatch):
     """The web 'Forgot password?' path must send NO redirect_to -- an
     unlisted redirect_to target is silently downgraded to Site URL by
-    Supabase (confirmed via the 2026-07-28 dashboard read-back), and the
+    Supabase (confirmed via a dashboard read-back), and the
     fix's entire design depends on both the desktop- and web-originated
     recovery emails landing on the SAME homepage handler.
     """
@@ -221,7 +220,7 @@ def test_complete_password_recovery_session_missing_session_fails_closed(monkeyp
     session (a malformed Supabase response) must fail closed -- return an
     error and NEVER write auth_session -- rather than proceeding to
     GlobalAuthState.set_auth()/success:True with no session ever
-    persisted. (Specialist-review MUST-FIX, 2026-07-28: without this, the
+    persisted. (Without this, the
     set-password dialog opens believing login succeeded, and
     change_password() then fails with 'Not logged in' -- the same class
     of dead-end bug this whole debug session exists to close.)"""
@@ -350,7 +349,7 @@ def test_recovery_dialogs_are_built_lazily_not_on_every_homepage_load():
     recovery fragment is present on a vanishingly small fraction of loads.
     Building three dialogs eagerly on every render was measurable waste on a
     site with a documented history of bot-driven RSS pressure on `/` (the
-    2026-07-08 allocator-ratchet remediation). The laziness is load-bearing,
+    allocator-ratchet remediation). The laziness is load-bearing,
     so pin it structurally -- a future refactor that hoists a `ui.dialog()`
     back out of the closure silently restores the per-visit cost, and no
     behavioural test would catch it.
@@ -418,7 +417,7 @@ _PRUNE_MSG = (
 
 def test_complete_password_recovery_session_prune_race_on_session_write(monkeypatch):
     """Storage prune race on the auth_session write -> friendly error,
-    no AssertionError propagates (Phase 87/91 safe_storage contract)."""
+    no AssertionError propagates (safe_storage contract)."""
     storage = MagicMock()
     storage.__setitem__.side_effect = AssertionError(_PRUNE_MSG)
     storage.get.side_effect = AssertionError(_PRUNE_MSG)
@@ -576,7 +575,7 @@ def test_tr_returns_hebrew_translation_in_hebrew_mode():
 
 
 # ---------------------------------------------------------------------------
-# Group F: Codex code review 2026-07-28 regressions
+# Group F: review regressions
 #
 # These cover the three defects an external adversarial review found that the
 # Group A-E tests structurally COULD NOT catch, because those exercise
@@ -593,7 +592,7 @@ class _OkResp:
 
 
 def test_change_password_uses_explicit_token_without_touching_storage(monkeypatch):
-    """BLOCKER-1 regression. `change_password` MUST accept the caller's token
+    """Regression. `change_password` MUST accept the caller's token
     and, when given one, never read app.storage.user.
 
     Why this was a blocker: the recovery dialog calls change_password via
@@ -662,7 +661,7 @@ def test_change_password_still_falls_back_to_storage_for_profile_caller(monkeypa
 
 
 def test_recovery_handler_passes_token_into_io_bound_call():
-    """Source guard for BLOCKER-1: the recovery handler must hand an explicit
+    """Source guard: the recovery handler must hand an explicit
     token to change_password. A refactor that drops the second argument
     silently reintroduces the always-'Not logged in' failure, and no unit test
     on the helper alone would notice."""
@@ -682,7 +681,7 @@ def test_recovery_handler_passes_token_into_io_bound_call():
 
 
 def test_recovery_session_sets_pending_flag_for_resume(monkeypatch):
-    """HIGH-2 regression: once the recovery session is established, a durable
+    """Regression: once the recovery session is established, a durable
     non-secret flag must exist so a reload / websocket drop / run_javascript
     timeout can re-offer the dialog. By that point the browser-side payload
     has already been read-and-deleted and the fragment scrubbed, and the email
@@ -739,7 +738,7 @@ def test_pending_flag_not_set_when_session_exchange_fails(monkeypatch):
 
 
 def test_deferred_probe_uses_captured_client_not_ui_context():
-    """ROOT-CAUSE regression guard for the 2026-07-28 live failure.
+    """ROOT-CAUSE regression guard for the live failure.
 
     NiceGUI keys its slot stack PER asyncio task. `asyncio.ensure_future` starts
     a new task whose slot stack is empty, so any `ui.context.*` lookup from
@@ -812,7 +811,7 @@ def test_deferred_probe_uses_captured_client_not_ui_context():
 
 
 def test_backend_error_text_is_never_rendered_to_the_user():
-    """MEDIUM-4 regression: raw Supabase/httpx error strings must not reach a
+    """Regression: raw Supabase/httpx error strings must not reach a
     UI label. They are English-only (leaking into the Hebrew UI, breaking the
     i18n invariant) and expose backend operational detail -- throttle windows,
     SMTP failures -- including on an ANONYMOUS form."""

@@ -132,10 +132,9 @@ def test_back_navigation_from_browse_restores_saved_results():
       - pre-search filters (material/domain/printed sliders) — restore_saved_filters=False.
         Rationale: history.replaceState only stamps q/tag/mode/variants into the URL,
         never filters. There is no authoritative round-trip signal that filter state
-        belongs to the URL. 829cd7cf (2026-03-27) intent preserved.
+        belongs to the URL.
 
-    Regression test for 75-UAT.md surface 1 blocker (back-navigation
-    state loss). See 75-03-PLAN.md.
+    Regression test for the back-navigation state loss.
     """
     state = resolve_search_bootstrap(
         initial_query='שלום',
@@ -166,8 +165,6 @@ def test_back_navigation_from_browse_restores_saved_results():
 def test_fresh_query_route_with_different_saved_query_still_uses_clean_state():
     """Genuinely-fresh /search?q=X (different query than saved) must still
     use clean deterministic state — do not inherit stale snapshot.
-
-    Preserves commit 829cd7cf (2026-03-27) intent.
     """
     state = resolve_search_bootstrap(
         initial_query='שלום',
@@ -233,7 +230,7 @@ def test_back_navigation_restores_saved_mode_when_saved_mode_is_title():
     assert state['mode'] == 'Title'
 
 
-# --- Back by run code, in every mode (2026-10-22, PR #436) ---------------------
+# --- Back by run code, in every mode ---------------------
 # Every search stamps its address when it starts: q, the page's mode, the Responsa
 # options and a random run=<code> kept in its run (last_run['url_stamp']). Back is
 # that code with the same query, mode and options. Measured before this: Back
@@ -319,7 +316,7 @@ def test_back_by_run_code_works_in_every_mode(page_mode):
 
 
 def test_a_stamped_run_with_no_rows_is_restored_not_searched_again():
-    """Codex round 5 (P2): a completed search that found nothing ran; Back shows it."""
+    """A completed search that found nothing ran; Back shows it."""
     state = _back(saved_results_count=0)
     assert state['restore_saved_results'] is True
     assert state['restore_run_filters'] is True
@@ -425,7 +422,7 @@ def test_a_finished_run_wins_over_rejoining():
 
 
 def test_where_the_catalogue_is_not_served_its_runs_rows_stay_away():
-    """Codex review of PR #47: the switch turned off after a Catalog search. Back to it,
+    """The switch turned off after a Catalog search. Back to it,
     or a plain reload, restores none of its rows, filters or exclusions; a Catalog run still
     running is not rejoined; the mode is Exact."""
     from web.search_bootstrap import withhold_unserved_catalog
@@ -580,8 +577,7 @@ def test_a_search_records_its_mode_and_filters_and_stamps_its_address_before_it_
 
 def test_search_page_never_binds_the_name_run():
     """`run` is NiceGUI's run module (run.io_bound) throughout search.py; a local named
-    `run` in execute_search broke every search's enrichment (found in the browser,
-    2026-10-22)."""
+    `run` in execute_search broke every search's enrichment."""
     import ast
     bound = [(f.name, n.lineno) for f in ast.walk(_search_page_tree())
              if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))
@@ -625,7 +621,7 @@ def test_only_the_runs_owner_saves_it():
 
 
 def test_restoring_a_history_entrys_rows_removes_the_code_from_the_address():
-    """Codex round 3: this path shows rows without running a search, so the address
+    """This path shows rows without running a search, so the address
     must lose the code of the search shown before (Back to it would restore that)."""
     import ast
     func = _function(_search_page_tree(), '_on_history_item_clicked')
@@ -662,8 +658,7 @@ def _display_filter_saves(tree):
 
 def test_every_display_filter_save_also_updates_the_run():
     # search.py: PGP, library, printed, three manuscript-exclusion changes (remove one, clear
-    # all, and _add_exclusion_sources, the one add path of Paste, List, File and the shelf since
-    # PR 4), and Reset filters' printed, PGP and library.
+    # all, and _add_exclusion_sources, the one add path of Paste, List, File and the shelf), and Reset filters' printed, PGP and library.
     for module, expected in (('web/pages/search.py', 9), ('web/pages/search_results.py', 2)):
         saved, followed = _display_filter_saves(_module_tree(module))
         assert saved == expected, f'{module}: {saved} saves; update this test'
@@ -741,7 +736,7 @@ def test_applying_a_runs_filters_resets_the_fields_it_lacks():
     assert page.filter_authors == ['kept']
 
 
-# a real source: a restored snapshot gives the page ExclusionSource objects, never other values (PR 4)
+# a real source: a restored snapshot gives the page ExclusionSource objects, never other values
 _A_SOURCE = ExclusionSource('a source', 'list', '7', {'990000000010205171'})
 
 
@@ -871,7 +866,7 @@ def test_a_rejoining_page_takes_the_runs_starting_state(runs):
 
 
 def test_a_finished_run_no_page_saved_is_followed_not_searched_again(runs):
-    """Codex round 7 (P1): the job ended, the page that started it has not saved it
+    """The job ended, the page that started it has not saved it
     (or died on its deleted elements): Back takes its result instead of searching."""
     ss = runs
     run = ss.start_search_run(_page_with_a_run(ss, rows=0), _CODE)
@@ -892,7 +887,7 @@ def test_a_finished_run_no_page_saved_is_followed_not_searched_again(runs):
 
 
 def test_a_downgraded_run_with_no_rows_keeps_its_warning(runs):
-    """Codex round 7 (P2): with no rows, no first row carries the Responsa downgrade."""
+    """With no rows, no first row carries the Responsa downgrade."""
     ss = runs
     page = _page_with_a_run(ss, rows=0)
     page.responsa_warning = 'Spelling variants disabled'
@@ -920,7 +915,7 @@ def test_a_run_without_a_saved_warning_takes_its_first_rows():
 
 
 def test_a_page_back_on_a_run_shows_that_runs_controls():
-    """Codex round 7 (P2): gap, NOT-words, position and variant level are not in the
+    """Gap, NOT-words, position and variant level are not in the
     address; restored or followed, the page shows the run's, not the shared ones."""
     import ast
     func = _function(_search_page_tree(), 'create_search_page')
@@ -967,7 +962,7 @@ def test_a_save_while_the_search_runs_does_not_finish_its_run(runs):
 
 
 def test_a_run_records_lab_mode_and_the_page_shows_it():
-    """Codex round 8 (P2): Lab Mode and Deep Scan are not in the address."""
+    """Lab Mode and Deep Scan are not in the address."""
     import ast
     func = _function(_search_page_tree(), 'execute_search')
     recorded = [node for node in ast.walk(func)
@@ -984,9 +979,9 @@ def test_a_run_records_lab_mode_and_the_page_shows_it():
 
 
 def test_an_incidental_save_never_finishes_an_unfinished_run(runs, monkeypatch):
-    """Codex round 9 (P2): a filter dialog applied after the job ended but before the
+    """A filter dialog applied after the job ended but before the
     search put its rows on the page would save the old rows as the run's, and the
-    search's own save would then be skipped (the owner is let go of on save)."""
+    search's own save would then be skipped (the run's owner is let go of on save)."""
     ss = runs
     monkeypatch.setattr(ss, 'safe_user_get', lambda key, default=None: default)
     page = _page_with_a_run(ss, rows=0)
@@ -1011,7 +1006,7 @@ def test_an_incidental_save_never_finishes_an_unfinished_run(runs, monkeypatch):
 
 def test_the_search_own_save_respects_session_persistence(runs, monkeypatch):
     """Persistence off: nothing kept -- and the run is forgotten, not left unfinished
-    holding its job's rows and its page for 30 minutes (Codex, PR #436, round 10)."""
+    holding its job's rows and its page for 30 minutes."""
     from web import search_runs
     ss = runs
     monkeypatch.setattr(ss, 'safe_user_get', lambda key, default=None: False
@@ -1024,7 +1019,7 @@ def test_the_search_own_save_respects_session_persistence(runs, monkeypatch):
 
 
 def test_the_run_is_registered_before_the_search_first_awaits():
-    """Codex round 9 (P1): leaving while the search prepares (the phone fold, the
+    """Leaving while the search prepares (the phone fold, the
     filter lookup) must leave an address Back can follow."""
     import ast
     func = _function(_search_page_tree(), 'execute_search')
@@ -1044,7 +1039,7 @@ def test_the_search_end_paths_save_its_run():
 
 
 def test_search_within_and_visual_similarity_runs_are_scoped(runs):
-    """Codex round 10 (P1 x2): neither scope is in the address, so such a run is never
+    """Neither scope is in the address, so such a run is never
     followed (a Back page would search without it)."""
     ss = runs
     within = _page_with_a_run(ss, rows=0)
@@ -1067,7 +1062,7 @@ def test_a_scoped_run_stamps_its_address_only_when_saved_and_early_ends_forget_r
     assert len(guarded) == 2   # at the start, and the end's re-stamp
     assert all(any(ast.unparse(s).startswith('_show_search_url(clean_query, mode, ') for s in g.body)
                for g in guarded)
-    # Codex round 11: a scoped run's address is stamped only once its save succeeded,
+    # A scoped run's address is stamped only once its save succeeded,
     # completed or stopped -- never for a run that is not kept (persistence off).
     kept = [node for node in ast.walk(func)
             if isinstance(node, ast.If)
@@ -1095,7 +1090,7 @@ def test_save_search_run_says_whether_it_kept_the_run(runs, monkeypatch):
 
 
 def test_a_page_following_a_run_keeps_its_early_rows():
-    """Codex round 13: the early rows lived only in the starting page's call; a Stop
+    """The early rows lived only in the starting page's call; a Stop
     or the time limit on a page that followed the run after Back showed none."""
     import ast
     func = _function(_search_page_tree(), 'execute_search')
@@ -1109,7 +1104,7 @@ def test_a_page_following_a_run_keeps_its_early_rows():
 
 
 def test_a_stopped_run_is_stopped_on_every_page_following_it():
-    """Codex round 14: Stop in one tab stops the shared job; another tab owning the run
+    """Stop in one tab stops the shared job; another tab owning the run
     must take the partial-results path too (its own flag is not set)."""
     import ast
     func = _function(_search_page_tree(), 'execute_search')
@@ -1127,7 +1122,7 @@ def test_a_stopped_run_is_stopped_on_every_page_following_it():
 
 
 def test_new_search_forgets_the_run_and_its_address():
-    """Codex round 15 (P2): after New Search, a refresh or a Back with the old run code
+    """After New Search, a refresh or a Back with the old run code
     restored the cleared results for up to 30 minutes."""
     import ast
     source = ast.unparse(_function(_search_page_tree(), '_reset_search'))
@@ -1150,7 +1145,7 @@ def test_a_stopped_search_saves_its_query_with_its_rows():
     assert body.index('persist_search_snapshot(search_state)') < body.index("_safe_set('search_query', clean_query)")
 
 
-# --- the level a go-to box's ?? or ??? names (PR #52) ---------------------------------
+# --- the level a go-to box's ?? or ??? names ---------------------------------
 
 from web.search_bootstrap import address_variant_level  # noqa: E402
 
@@ -1168,7 +1163,7 @@ def test_a_fresh_address_with_the_slider_shows_the_signs_level(mode, level):
     {'restore_saved_results': False, 'rejoin_run': True},   # a run still running, rejoined
 ])
 def test_back_and_a_rejoined_run_keep_their_own_settings(state):
-    """Codex review of PR #52: a restored address must not set the level."""
+    """A restored address must not set the level."""
     assert address_variant_level('variants_extended', use_slider=True, state=state, preset_pairs=_PAIRS) is None
 
 

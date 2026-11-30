@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Desktop Catalog tab rows (PR 1a of docs/plans/CATALOGUE_CRITERIA_PLAN.md):
-the date column shows the copy span over a manuscript's records ('944–1100',
-D18), an undated manuscript an empty cell, and a row from before the span
+"""Desktop Catalog tab rows:
+the date column shows the copy span over a manuscript's records ('944–1100'),
+an undated manuscript an empty cell, and a row from before the span
 existed its start year."""
 from types import SimpleNamespace
 

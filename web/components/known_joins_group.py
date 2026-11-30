@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Known-joins group renderer (ANC-04, D-15/D-16, Phase-120 ACT-01/D-03).
+"""Known-joins group renderer.
 
 A pure render component that displays source-attributed known-joins for the
 current anchor fragment inside the Joins Lab anchor pane.  This component
-holds zero per-user state (T-118-02) and never fetches data — the caller
+holds zero per-user state and never fetches data — the caller
 performs the off-loop ``fetch_connected_fragments(confirmed_only=False)`` call
-(Phase-120 D-02: Lab shows ALL community joins — proposed + confirmed) and
+(the Lab shows ALL community joins — proposed + confirmed) and
 passes the result dict in.
 
-Phase-120 extensions:
+Extensions:
   - ``render_known_joins_group`` accepts optional ``on_remove_join`` and
-    ``current_user_id`` params for the D-03 self-service remove affordance.
+    ``current_user_id`` params for the self-service remove affordance.
   - Each join dict returned by ``fetch_connected_fragments`` now includes a
     ``user_id`` key so own-join detection works without a separate lookup.
 
@@ -81,13 +81,13 @@ def render_known_joins_group(
     none.  Every user-facing string goes through ``tr()`` for EN/HE bilingual
     support.
 
-    Phase-120 ACT-01/D-02: the data dict is produced by
+    The data dict is produced by
     ``fetch_connected_fragments(confirmed_only=False)`` — proposed + confirmed
     community joins are BOTH shown (parity with /browse live behavior).
 
-    Phase-120 D-03: pass ``on_remove_join`` and ``current_user_id`` to enable
+    Pass ``on_remove_join`` and ``current_user_id`` to enable
     the self-service remove affordance on the logged-in user's OWN joins.
-    Both default to None for backward compatibility with Phase-118 callers.
+    Both default to None for backward compatibility with earlier callers.
 
     Args:
         data: Dict returned by ``fetch_connected_fragments(confirmed_only=False)``
@@ -125,7 +125,7 @@ def render_known_joins_group(
         value=count > 0,
     ).classes('w-full'):
         if count == 0:
-            # Empty state — Phase-120 D-02: all community joins (proposed + confirmed)
+            # Empty state — all community joins (proposed + confirmed)
             with ui.column().classes('gap-1 py-2'):
                 ui.label(tr('No known joins')).classes('text-sm').style(
                     'color: var(--text-primary);'
@@ -187,7 +187,7 @@ def _render_member_row(
 ) -> None:
     """Render one 36px compact member row.
 
-    Phase-120 D-03: when ``is_mine`` is True AND ``on_remove_join`` is provided,
+    When ``is_mine`` is True AND ``on_remove_join`` is provided,
     renders a third trailing ``link_off`` icon button for self-service removal.
     For other users' joins the remove button is absent (not rendered, not hidden).
 
@@ -222,7 +222,7 @@ def _render_member_row(
                 on_reanchor(sid, sm)
             return _do
 
-        # CR-02: only render the re-anchor pin when a sys_id was resolved.
+        # Only render the re-anchor pin when a sys_id was resolved.
         # Community members whose shelfmark could not be mapped to a sys_id
         # have member_sys_id='' — re-anchoring to an empty sys_id would corrupt
         # the stored anchor. Such members are still reachable via the
@@ -243,7 +243,7 @@ def _render_member_row(
                 f'flat dense aria-label="{tr("View in Browse")}"'
             ).classes('text-gray-500').tooltip(tr('View in Browse'))
 
-        # Phase-120 D-03: remove affordance — only on the user's OWN joins
+        # Remove affordance — only on the user's OWN joins
         if is_mine and on_remove_join is not None and join_id is not None:
             def _make_remove(jid: int = join_id) -> Callable:
                 def _do() -> None:

@@ -1,5 +1,5 @@
-"""True `*` in Responsa (docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md, Phase 3, §7 and its
-"settled before building" points): any letters inside one word, zero included, at any
+"""True `*` in Responsa:
+any letters inside one word, zero included, at any
 position and as often as typed.
 
 - the parser and the compiler: every star position and its combinations with `#`, `%`,
@@ -74,8 +74,7 @@ def accepted(query, text, runtime='re', **opts):
     ('-כ*נים', 'pattern', ['כ*נים'], '-'),
     ('(כהנ*/לוי)', None, ['כהנ*', 'לוי'], ''),           # an OR group with a star word
     ('(כהנ/גדול)*', 'suffix', ['כהנ*', 'גדול*'], ''),     # the group's trailing star
-    ('(כהנ/גדול)**', 'suffix', ['כהנ*', 'גדול*'], ''),    # ...stars in a row there too (Codex
-                                                          # round 3 on PR #443)
+    ('(כהנ/גדול)**', 'suffix', ['כהנ*', 'גדול*'], ''),    # ...stars in a row there too
     ('כה(נ/ן)*', None, ['כהנ*', 'כהן*'], ''),             # an inline alternation
 ])
 def test_the_parser_reads_every_star_position(query, wildcard, typed, flags):
@@ -88,7 +87,7 @@ def test_the_parser_reads_every_star_position(query, wildcard, typed, flags):
     assert comp.negated == ('-' in flags)
 
 
-# --- Expansion run by run (plan §7, Phase 3 point 2) --------------------------------------
+# --- Expansion run by run --------------------------------------
 
 def _runs(query, ja=False):
     comp, = parse_responsa_query(query)
@@ -157,7 +156,7 @@ def test_a_star_word_with_one_or_two_letters_of_its_own_runs_with_a_warning(quer
     assert bool(c.warning and 'N+' in c.warning) == warned
 
 
-# --- A star at the start of a word (the second PR: Phase 1's meaning lifted) ---------------
+# --- A star at the start of a word ---------------
 
 @pytest.mark.parametrize('query', ['*כ*נים', '*כ*ה*נ*ים', '*כהנים*גדולים', '(*נים/כהנים)',
                                    '*(כהנים/גדולים)', '-*כ*נים', '*כהנ*', '*נים'])
@@ -168,7 +167,7 @@ def test_a_word_that_begins_with_a_star_is_searched_in_every_shape(query):
 
 
 def test_a_supported_true_star_is_no_longer_rewritten():
-    # §8: Phase 1 rewrote *X* as #X# with the warning "*word* rewritten as #word#", and
+    # Earlier, *X* was rewritten as #X# with the warning "*word* rewritten as #word#", and
     # read *X as X with its 24 grammatical prefixes. A true star is searched as typed:
     # *כהנ* finds ואלכהנות and *כהנים finds אלכהנים -- neither is made by a prefix or a
     # suffix of the list.
@@ -239,7 +238,7 @@ def test_the_highlight_marks_the_star_word(runtime):
 
 
 def test_a_negated_star_word_takes_its_plene_and_defective_spellings_with_percent():
-    # Codex review of PR #443: -%כ*נים excludes כנם too, as %כ*נים finds it (point 2).
+    # -%כ*נים excludes כנם too, as %כ*נים finds it.
     ex, = _compiled('כהנים -%כ*נים').negated_words
     assert ex.found_in('שם כנם') and ex.found_in('שם כוהנים')
     plain, = _compiled('כהנים -כ*נים').negated_words
@@ -325,7 +324,7 @@ def _lookup_pages(eng, query):
     ('*נים', {1, 2, 3, 4, 5, 6, 7, 8, 11}),
     ('*כ*ה*נ*ים', {1, 4, 5, 8, 11}),
     ('*כהנ*', {1, 4, 8, 9, 11, 15}),
-    # Case-insensitive, as the check is (Codex review of PR #442): the index keeps case.
+    # Case-insensitive, as the check is: the index keeps case.
     ('mos*', {14}),
     ('MO*s', {14}),
     ('*SES', {14}),                                   # through the reversed field too

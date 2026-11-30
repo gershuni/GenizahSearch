@@ -1,13 +1,11 @@
-"""Phase 128 Space-scroll test scaffold — NON-gui (bulk slice).
+"""Space-scroll tests — NON-gui (bulk slice).
 
 Contains:
   - Six web source/static guards (read web/pages/search.py + web/pages/search_results.py source as strings).
-  - One desktop source guard: Space in the desktop results ticks instead of paging (2026-10-30).
+  - One desktop source guard: Space in the desktop results ticks instead of paging.
 
 This file is intentionally NOT registered in conftest._GUI_TEST_FILES so these tests run in
 the bulk `-m "not gui"` slice with no PyQt6 import required at collection time.
-
-Web guards go GREEN once Task 2 lands (setup_space_scroll injected into search.py).
 """
 from __future__ import annotations
 
@@ -38,7 +36,7 @@ def _func_source(src: str, name: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Web source / static guards (SCROLL-01, GUARD-02)
+# Web source / static guards
 # ---------------------------------------------------------------------------
 
 def test_web_space_scroll_js_installed():
@@ -52,7 +50,7 @@ def test_web_space_scroll_js_installed():
 
 
 def test_web_suppression_set_complete():
-    """The injected JS must contain all required suppression conditions from D-01,
+    """The injected JS must contain all required suppression conditions,
     including the anchor checks ('A' tagName + closest('a[href]'))."""
     # Tag-name checks
     assert "'INPUT'" in _SEARCH_PY, "Missing 'INPUT' tagName check in space-scroll JS"
@@ -83,26 +81,26 @@ def test_web_dialog_guard():
 
 
 def test_expand_toggle_space_prevent_intact():
-    """Regression guard (GUARD-02): web/pages/search_results.py must still have
-    keydown.space.self.prevent on the expand-toggle column (Finding W-2)."""
+    """Regression guard: web/pages/search_results.py must still have
+    keydown.space.self.prevent on the expand-toggle column."""
     assert "keydown.space.self.prevent" in _SEARCH_RESULTS_PY, (
         "keydown.space.self.prevent was removed from web/pages/search_results.py — "
-        "this regresses the expand-toggle Space behavior (Finding W-2)"
+        "this regresses the expand-toggle Space behavior"
     )
 
 
 def test_web_no_double_install_guard():
-    """The injected JS must set window._gsSpaceScrollInstalled to prevent double-install (D-03, Pitfall 6)."""
+    """The injected JS must set window._gsSpaceScrollInstalled to prevent double-install."""
     assert "window._gsSpaceScrollInstalled" in _SEARCH_PY, (
         "Missing window._gsSpaceScrollInstalled double-install guard in space-scroll JS"
     )
 
 
 def test_existing_shortcuts_preserved():
-    """GUARD-02: handle_keyboard_shortcut must still contain Escape and '/' branches.
+    """handle_keyboard_shortcut must still contain Escape and '/' branches.
 
     Scoped to the function body (not the whole file) so a stray comment or unrelated
-    string elsewhere in search.py cannot satisfy the guard (Codex CODE review LOW)."""
+    string elsewhere in search.py cannot satisfy the guard."""
     body = _func_source(_SEARCH_PY, "handle_keyboard_shortcut")
     assert "Escape" in body, (
         "Escape branch missing from handle_keyboard_shortcut — keyboard shortcut regression"
@@ -113,7 +111,7 @@ def test_existing_shortcuts_preserved():
 
 
 # ---------------------------------------------------------------------------
-# Desktop (owner, 2026-10-30): Space in the Search results ticks the result
+# Desktop: Space in the Search results ticks the result
 # instead of paging -- Page Down pages. The behaviour is pinned in
 # tests/test_quick_open.py and tests/test_space_scroll_gui.py; this guard keeps
 # the old paging helper from coming back beside it. The website keeps its own

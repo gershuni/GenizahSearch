@@ -4,7 +4,7 @@ and are in canonical form; the docs/open_issues.d/ fragments are well formed; an
 scripts/collect_open_issues.py and scripts/archive_closed_issues.py move issues in and
 out correctly.
 
-The tracker was reconstructed on 2026-10-25 (scripts/open_issues_model.py): its counts
+The tracker is built by scripts/open_issues_model.py: its counts
 are generated, so the check that the real files are canonical is what stops them
 drifting again (the old hand-kept Quick Summary said P2 48 while 45 rows were open).
 """
@@ -120,7 +120,7 @@ def test_every_fragment_in_the_tree_folds_into_the_real_tracker(path):
     (("| ⏳ Needs a check |", "| Open |"), "does not start with"),
     (("### Website", "### Web"), "is not one of the areas"),
     (("| `y.py` |", "| `y.py` | extra |"), "not 5"),
-    # The count closing "Last Updated" is generated too (Codex review of PR #449).
+    # The count closing "Last Updated" is generated too.
     ((". 3 open: P1 0, P2 1, P3 2.", ". 7 open: P1 0, P2 1, P3 2."), "not in canonical form"),
     ((" 3 open: P1 0, P2 1, P3 2.", " three open."), "the generated count"),
 ])
@@ -131,7 +131,7 @@ def test_the_check_reports_a_hand_edit_that_breaks_the_tracker(change, expect):
 
 def test_a_count_shaped_phrase_in_hand_written_text_is_never_rewritten(tmp_path):
     """Only the count after '(...). ' is generated; 'reviewed 3 items.' in narrative is the
-    owner's text: it is reported, not silently turned into today's count (Codex, #449)."""
+    hand-written text: it is reported, not silently turned into today's count."""
     narrative = TRACKER.replace("(something). 3 open: P1 0, P2 1, P3 2.",
                                 "(something); reviewed 3 items.")
     doc = model.parse(narrative, model.PRIORITIES)
@@ -226,7 +226,7 @@ def test_a_legacy_fragment_lands_under_unsorted(tmp_path):
 
 def test_a_pipe_in_a_fragment_stays_inside_its_cell_and_is_not_folded_twice(tmp_path):
     """A "|" in a headline or Where (a regex, an alternative) is escaped in the row; the
-    next parse reads five cells, and a re-run recognises the issue (Codex review of #449)."""
+    next parse reads five cells, and a re-run recognises the issue."""
     frag = "## P2 search: Regex a|b finds nothing\nWhere: `x.py` (a|b)\n\nd\n"
     d, f = _tree(tmp_path, {"2026-10-21-a.md": frag})
     assert _run(d, f, "--apply") == 0
@@ -239,7 +239,7 @@ def test_a_pipe_in_a_fragment_stays_inside_its_cell_and_is_not_folded_twice(tmp_
 
 
 def test_an_old_style_heading_inside_new_style_details_is_just_text():
-    """The first heading decides the form (Codex review of PR #449)."""
+    """The first heading decides the form."""
     text = "## P2 search: New bug\nWhere: `a.py`\n\nIntro.\n\n### P2 - Medium\nnotes under it\n"
     issues, found = co.parse(text, "2026-10-21")
     assert found == [] and len(issues) == 1
@@ -325,7 +325,7 @@ def test_a_run_that_stopped_before_the_details_is_finished_by_the_next(tmp_path)
 
 
 def test_a_details_heading_left_empty_is_refilled_by_the_next_run(tmp_path):
-    """A heading with no body is as incomplete as no heading (Codex review of PR #449)."""
+    """A heading with no body is as incomplete as no heading."""
     d, f = _tree(tmp_path, {"2026-10-21-a.md": FRAG_P2})
     assert _run(d, f, "--apply") == 0
     folded = f["tracker"].read_text(encoding="utf-8")
@@ -343,7 +343,7 @@ def test_a_details_heading_left_empty_is_refilled_by_the_next_run(tmp_path):
 
 
 def test_a_different_issue_that_shares_a_headline_is_added_not_taken_for_a_rerun(tmp_path):
-    """Same headline, another area and place: a separate defect (Codex review of PR #449)."""
+    """Same headline, another area and place: a separate defect."""
     d, f = _tree(tmp_path, {"2026-10-21-a.md": "## P3 desktop: Old P2\nWhere: `other.py`\n\nd\n"})
     assert _run(d, f, "--apply") == 0
     doc = model.parse(f["tracker"].read_text(encoding="utf-8"), model.PRIORITIES)
@@ -355,7 +355,7 @@ def test_a_different_issue_that_shares_a_headline_is_added_not_taken_for_a_rerun
 def test_a_details_write_that_fails_midway_leaves_the_old_file_whole(tmp_path, monkeypatch):
     """Writes are all or nothing (shared/atomic_io.py): a failure while the details are
     replaced leaves the previous file intact and the fragment in place, and the next run
-    finishes the fold (Codex review of PR #449, round 7)."""
+    finishes the fold."""
     import os
     d, f = _tree(tmp_path, {"2026-10-21-a.md": FRAG_P2})
     real_replace = os.replace
@@ -380,7 +380,7 @@ def test_a_details_write_that_fails_midway_leaves_the_old_file_whole(tmp_path, m
 
 def test_a_target_locked_past_the_retries_is_never_written_in_place(tmp_path, monkeypatch):
     """Windows holding the file: the write raises and the file stays whole -- no in-place
-    fallback that a second failure could tear (Codex review of PR #449, round 8)."""
+    fallback that a second failure could tear."""
     import os
     target = tmp_path / "OPEN_ISSUES.md"
     target.write_text(TRACKER, encoding="utf-8")
@@ -397,7 +397,7 @@ def test_a_target_locked_past_the_retries_is_never_written_in_place(tmp_path, mo
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
 def test_a_rewrite_keeps_the_files_permissions(tmp_path):
-    """mkstemp's 0600 must not replace a shared checkout's 0644 (Codex review of #449)."""
+    """mkstemp's 0600 must not replace a shared checkout's 0644."""
     import os
     import stat
     target = tmp_path / "OPEN_ISSUES.md"
@@ -461,7 +461,7 @@ def test_the_highest_id_closed_is_never_given_out_again(tmp_path):
 @pytest.mark.parametrize("sections", [{3: "b", 4: "p2", 5: "debt"},             # no section
                                       {2: "", 3: "b", 4: "p2", 5: "debt"}])    # an empty one
 def test_a_closed_row_without_its_details_is_not_archived(tmp_path, sections):
-    """Its details are its full text: archiving without them loses it (Codex review of #449)."""
+    """Its details are its full text: archiving without them loses it."""
     closed = TRACKER.replace("| `y.py` | 2026-09-01 | ❌ Open |",
                              "| `y.py` | 2026-09-01 | ✅ Fixed (2026-10-22, abc1234) |")
     d, f = _tree(tmp_path, {}, tracker=closed,
@@ -487,7 +487,7 @@ CLOSED_GS2 = TRACKER.replace("| `y.py` | 2026-09-01 | ❌ Open |",
 
 def test_an_archive_run_stopped_before_the_details_write_is_finished_by_the_next(tmp_path):
     """Its row is gone and archived, its section is left: the next run removes the section
-    without appending anything again (Codex review of PR #449)."""
+    without appending anything again."""
     d, f = _tree(tmp_path, {}, tracker=CLOSED_GS2)
     assert ac.main(_archive_argv(f)) == 0
     archive = f["archive"].read_text(encoding="utf-8")
@@ -514,7 +514,7 @@ def test_an_archive_run_stopped_before_the_tracker_write_does_not_append_twice(t
 
 def test_an_archive_append_stopped_after_the_row_appends_the_whole_entry_again(tmp_path):
     """The row alone in the archive is not 'archived': its details would be lost if the
-    run then removed the section (Codex review of PR #449)."""
+    run then removed the section."""
     d, f = _tree(tmp_path, {}, tracker=CLOSED_GS2)
     partial = ARCHIVE + ("| GS-2 (OPEN_ISSUES.md) | Old P3 a | `y.py` | 2026-09-01 | "
                          "✅ Fixed (2026-10-22, abc1234) |\n")
@@ -528,7 +528,7 @@ def test_an_archive_append_stopped_after_the_row_appends_the_whole_entry_again(t
 
 def test_an_archive_append_stopped_inside_the_details_appends_the_whole_entry_again(tmp_path):
     """A heading and the first characters of the body are not the details: the whole
-    entry is appended again before the source goes (Codex review of PR #449)."""
+    entry is appended again before the source goes."""
     details = model.render_details(["# Issue details", ""],
                                    {2: "alpha beta gamma", 3: "b", 4: "p2", 5: "debt"})
     d, f = _tree(tmp_path, {}, tracker=CLOSED_GS2, details=details)
@@ -542,7 +542,7 @@ def test_an_archive_append_stopped_inside_the_details_appends_the_whole_entry_ag
 
 
 def test_relative_links_in_archived_details_are_rebased_on_the_archive(tmp_path):
-    """Details are written from docs/; the archive is docs/archive/ (Codex review of #449)."""
+    """Details are written from docs/; the archive is docs/archive/."""
     body = ("See [the plan](plans/X.md#step-2), [parked](archive/Y.md), [readme](../README.md), "
             "[web](https://example.org/a), [here](#top) and [mail](mailto:a@b.c).")
     d, f = _tree(tmp_path, {}, tracker=CLOSED_GS2, details=model.render_details(

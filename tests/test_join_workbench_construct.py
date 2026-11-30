@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 108 regression: the Join Lab widgets must CONSTRUCT without error.
+"""Regression: the Join Lab widgets must CONSTRUCT without error.
 
 Guards the bug where ``JoinWorkbenchWindow`` crashed on open with
 ``AttributeError: 'JoinQueryBuilder' object has no attribute '_preview_edit'``
@@ -37,7 +37,7 @@ pytestmark = [
     pytest.mark.skipif(not QT_AVAILABLE, reason="PyQt6 not available"),
     # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI
     # run segfaults after thousands of NiceGUI/asyncio tests
-    # share the process (2026-08-21).
+    # share the process.
     pytest.mark.gui,
 ]
 
@@ -56,7 +56,7 @@ def test_join_query_builder_constructs_anchor_side():
     b = JoinQueryBuilder(on_search=lambda: None, first_hint="hint",
                          allow_page_position=True)
     assert len(b.rows) == 1
-    assert b.page_pos is not None          # page-position control present (RR-5)
+    assert b.page_pos is not None          # page-position control present
     assert b._preview_edit.text() == ""    # the attribute that used to be missing
 
 
@@ -67,7 +67,7 @@ def test_join_query_builder_constructs_other_side():
     b = JoinQueryBuilder(on_search=lambda: None, first_hint="hint",
                          allow_page_position=False)
     assert len(b.rows) == 1
-    assert b.page_pos is None              # RR-5: other side never exposes it
+    assert b.page_pos is None              # other side never exposes it
     assert b._preview_edit.text() == ""
 
 
@@ -91,19 +91,19 @@ def test_join_candidate_pane_constructs():
     assert hasattr(pane, "_selected_keys")
     # Bulk bar widget present
     assert hasattr(pane, "_bulk_bar_widget")
-    # SEED-024: the "Search options ▾" dialog button was replaced by inline option
+    # The "Search options ▾" dialog button was replaced by inline option
     # checkboxes + a 5-mode selector on the anchor-side builder.
     assert not hasattr(pane.builder, "_btn_search_opts")
     assert hasattr(pane.builder, "chk_variants")
     assert pane.builder.mode_combo is not None
     # The other-side builder stays Responsa-style only (no mode selector).
     assert pane.other_builder.mode_combo is None
-    # SEED-024: candidate xlsx export button present.
+    # Candidate xlsx export button present.
     assert hasattr(pane, "btn_export")
 
 
 def test_join_query_builder_mode_switch_toggles_single_line():
-    """SEED-024: switching off Responsa-style reveals the single free-text line and
+    """Switching off Responsa-style reveals the single free-text line and
     hides the structured builder + Responsa-only options (web parity)."""
     from desktop.join_workbench import JOINS_LAB_MODE_KEYS, JoinQueryBuilder
 
@@ -133,7 +133,7 @@ def test_join_query_builder_mode_switch_toggles_single_line():
 
 
 def test_join_query_builder_mode_and_single_text_round_trip():
-    """SEED-024: to_state/from_state preserves the selected mode + single-line text."""
+    """to_state/from_state preserves the selected mode + single-line text."""
     from desktop.join_workbench import JOINS_LAB_MODE_KEYS, JoinQueryBuilder
 
     b1 = JoinQueryBuilder(on_search=lambda: None, first_hint="hint",
@@ -153,7 +153,7 @@ def test_join_query_builder_mode_and_single_text_round_trip():
 
 
 def test_find_button_green_toggles_to_red_stop():
-    """SEED-024 follow-up: Find Candidates is green and toggles to a red Stop."""
+    """Find Candidates is green and toggles to a red Stop."""
     from unittest.mock import MagicMock
 
     from desktop.join_workbench import JoinCandidatePane
@@ -178,10 +178,10 @@ def test_join_workbench_window_opens():
     win = JoinWorkbenchWindow(parent=None, app=MagicMock())
     assert win.windowTitle()                # "Joins Lab"
     assert win._executor is not None
-    assert hasattr(win, "anchor_shelf")     # left (Phase-107) pane built
+    assert hasattr(win, "anchor_shelf")     # left pane built
 
 
-# ── Polish round 2: Feature 7 — session persistence round-trip tests ─────────
+# ── Session persistence round-trip tests ─────────
 
 
 def test_join_query_builder_to_state_from_state_round_trip():

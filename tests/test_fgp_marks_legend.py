@@ -26,7 +26,7 @@ def test_any_one_credit_column_is_enough():
 
 
 def test_the_per_row_credits_outrank_the_legacy_one():
-    """Codex round 1: in the 2026-06 sidecar the legacy `source_credit` lists every team that
+    """In the 2026-06 sidecar the legacy `source_credit` lists every team that
     touched the shelfmark. Row 38 is Yad Harav Herzog's, yet its legacy credit names Genuzot."""
     row_38 = _fgp(source_credit_en="Yad Harav Herzog - FGP sponsored team",
                   source_credit_he="יד הרב הרצוג - צוות FGP",
@@ -50,22 +50,22 @@ def test_other_teams_translations_and_pgp_do_not():
 LIST_PRAYER = ("(…)", "^…^", "|…|", "=…=", "[....]", "{…}", "{א//ב}", "((…))", "?…?", "?א/ב?", "%…%",
                "<…>", "*…*", "-…-", "$…$", "@…@", "«…»", "&…&", "¿…¿", "##", "#", "ב+", "°")
 # Talmud fragments (Hachi Garsinan): the 2014 Word table, rows 3-27, academic column,
-# then `@` around a letter, which the owner added (2026-10-27).
+# then `@` around a letter.
 LIST_TALMUD = ("(…)", "[…]", "¦…¦", "(…){…}", "[2]…[1]…", "ᵔ", "ᵕ", "א֗", "א֯", "א֯/ב֯", "(א֯){ב֯}/(ב֯){א֯}",
                "....", "*…*", "א?", "§…§", "[1]", "?…?", "#", "##", "-א-", "<…>", "<~>", "<(…)>", "<<…>>", "²",
                "@א@")
 
 
 def test_at_is_a_piyyut_in_the_prayer_list_and_a_letter_quirk_in_the_talmud_list():
-    """Owner, 2026-10-27."""
+    """`@` is a piyyut mark in the prayer list and a letter quirk in the Talmud list."""
     prayer = {m.form: m for m in PRAYER_MARKS}
     talmud = {m.form: m for m in TALMUD_MARKS}
     assert prayer["@…@"].he == "פיוט"
     assert talmud["@א@"].he == "חריגות באות"
 
 
-# The Hebrew meanings, copied from the two sources by hand (Codex round 2: the
-# tests compared the page with the module's own table, so a wrong meaning passed).
+# The Hebrew meanings, copied from the two sources by hand: the tests must not
+# compare the page with the module's own table, so a wrong meaning would pass.
 MEANINGS_PRAYER = ("טקסט מחוק", "בין השיטין", "תוספת בגליון או בין השיטין", "גליון", "קרוע או מטושטש", "תיקון",
                    "תיקון, כשלא ברור מה המקור ומה התיקון", "גרידה", "קריאה מסופקת", "אותיות מסופקות", "שומר דף",
                    "מילוי שורה", "כותרת", "מספר עמוד", "הלכות והוראות", "פיוט", "תוספות בנסיבות מיוחדות",
@@ -91,7 +91,7 @@ def test_each_list_is_its_source_mark_for_mark_in_its_order():
 
 
 def test_the_legend_is_the_two_headed_lists_and_nothing_else():
-    """Owner, 2026-10-27: the two headings and their tables; no notes, no unexplained marks."""
+    """The two headings and their tables; no notes, no unexplained marks."""
     for lang in ("en", "he"):
         page = legend_html(lang)
         lab = labels(lang)

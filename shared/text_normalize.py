@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Hebrew text normalization helpers -- nikud stripping and diacritic folding.
 
-Phase 123: Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
+Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
 genizah_core.py retains permanent same-object re-export shims so all
 existing ``from genizah_core import ...`` callers continue working unchanged.
 
@@ -55,7 +55,7 @@ def strip_search_diacritics(text: str) -> str:
     Preserves:
     - Hebrew base letters, nikud/vowel points, Latin chars, digits, punctuation
 
-    SEED-006 P2: folding U+0022 keeps the additive content_search field
+    Folding U+0022 keeps the additive content_search field
     (built from strip_search_diacritics(content)) and the content_search:
     query clause symmetric for ASCII-quote abbreviations. The stored content
     field is unchanged (the hebword tokenizer still keeps the char inside

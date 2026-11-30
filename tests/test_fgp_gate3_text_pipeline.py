@@ -272,7 +272,7 @@ def test_classes_of_the_pdf_artefacts(today, new, expected, ok):
 
 
 def test_footnote_marker_is_a_superscript_and_one_marker_to_the_comparison():
-    """The owner's ruling of 2026-10-26: the reference is a superscript digit on its word (the search
+    """The reference is a superscript digit on its word (the search
     tokenizer drops it, so the word stays searchable); against the PDF's plain digit it is one marker."""
     assert g3.classify_pair("הערה1 בטקסט", "הערה¹ בטקסט") == ({"footnote_marker"}, True)
     assert g3.line_key("הערה1 בטקסט", True) == g3.line_key("הערה¹ בטקסט", False)
@@ -283,7 +283,7 @@ def test_footnote_marker_is_a_superscript_and_one_marker_to_the_comparison():
 
 
 def test_new_docx_rows_are_checked_against_their_pdf(tmp_path, monkeypatch):
-    """The owner's ruling of 2026-10-26: a new DOCX row with FGP's PDF beside it is diffed against the
+    """A new DOCX row with FGP's PDF beside it is diffed against the
     PDF's text through the classes -- clean: ``checked`` and accepted under ``plain``; a difference
     outside the classes: ``pdf_held``; no PDF text: accepted by the no-yardstick rule, counted apart."""
     w = build_world(str(tmp_path), text=True)
@@ -364,14 +364,14 @@ def test_each_reread_check_fails_on_its_own_fault(over, failing):
 
 
 def test_t11_fails_a_run_whose_only_pdf_failed():
-    # no measured row, no benchmark weight, no letters: the recorded error alone must fail T11 (Codex, round 2)
+    # no measured row, no benchmark weight, no letters: the recorded error alone must fail T11
     import collections
     for key in ("glyph_reread.errors", "glyph_reread.certify_errors"):
         assert _t(collections.Counter({key: 1}))["T11_glyph_reread_faithful"] == 0
     assert _t(collections.Counter())["T11_glyph_reread_faithful"] == 1
 
 
-# --------------------------------------------------------------------------- marking team (owner, 2026-10-28)
+# --------------------------------------------------------------------------- marking team
 
 def _marked_docx(path, paragraphs, styles=""):
     """A DOCX of runs: each paragraph a list of (text, props); props: font, outline, strike, style, br."""

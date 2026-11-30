@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: the Puzzle's toolbars, its canvas's width and its way back (owner, 2026-11-23).
+"""Render-smoke: the Puzzle's toolbars, its canvas's width and its way back.
 
 * In a short window a toolbar shrank to its 32px floor and its wrapped lines lay over the next row
   (measured at 1200x600: 32px for 88px of buttons): the toolbars and the extension's notice keep their
@@ -86,7 +86,7 @@ def test_the_toolbars_keep_their_height_and_the_canvas_follows_its_room():
     assert 'min-height: 240px;' in css and 'min-height: 400px;' not in css
     js = puzzle_page.PUZZLE_CANVAS_JS
     assert 'this._resizeObserver = new ResizeObserver(' in js
-    # the same 240px floor when the canvas is first made as when it is drawn again (Codex on #113)
+    # the same 240px floor when the canvas is first made as when it is drawn again
     assert 'Math.max(container.clientHeight, 240)' in js and 'Math.max(p.clientHeight, 240)' in js
     assert 'clientHeight, 400)' not in js
     assert js.count('this._resizeObserver.disconnect();') == 2           # where the window's listener goes

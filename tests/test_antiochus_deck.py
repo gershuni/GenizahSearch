@@ -52,7 +52,7 @@ def test_every_verdict_carries_its_reason(deck_and_aliases):
 def test_the_deck_never_contradicts_itself_after_alias_resolution():
     """load_deck refuses a deck whose canonical keys collide on different
     verdicts -- otherwise dict order would decide whether a manuscript counts
-    as a positive. This caught a bad alias on 2026-08-24 (the collection-level
+    as a positive. This caught a bad alias once (the collection-level
     'Gaster, Moses Collection' equated with the single codex 'Ms. 1774')."""
     load_deck()  # exits non-zero on conflict; reaching here is the assertion
 

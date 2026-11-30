@@ -2,7 +2,7 @@
 distance on a letter stream), yet the Variant intensity slider stayed on screen
 when Variants had been chosen before the switch: `_apply_passage_mode_ui` forces
 the mode combo to Exact with signals blocked, so the combo's own handler, the
-only thing that hid the slider, never ran (owner, 2026-10-12). Qt-free: the
+only thing that hid the slider, never ran. Qt-free: the
 handler reads its widgets through getattr, so stand-ins suffice.
 """
 

@@ -27,9 +27,9 @@ from shared.supabase_provider import get_url, get_anon_key
 
 logger = logging.getLogger(__name__)
 
-# ============= Phase 92.2 D-VER-01 instrumentation =============
+# ============= Lists perf instrumentation =============
 # Dormant unless GS_LISTS_PERF_INSTRUMENTATION=1 is set in environment.
-# Per-task isolation via ContextVar (Reviews MUST-FIX 4):
+# Per-task isolation via ContextVar:
 #   - One ContextVar value per asyncio.Task (= per NiceGUI HTTP request)
 #   - No threading.Lock needed — ContextVar.set() writes to the current
 #     context only; concurrent requests in the same process cannot
@@ -43,7 +43,7 @@ _inst_query_latencies_ms: ContextVar[tuple] = ContextVar(
     '_inst_query_latencies_ms',
     default=(),
 )
-# Reviews Round-2 MEDIUM-3: per-request correlation ID set by the ASGI
+# Per-request correlation ID set by the ASGI
 # middleware (web/main.py _ListsPerfRouteTimingMiddleware) at the start of
 # each /lists request; consumed by the sidebar decomposition log (lists.py)
 # and any later log emissions that need to be paired with the canonical
@@ -104,55 +104,55 @@ def _inst_snapshot() -> Dict:
         'p50_query_latency_ms': _pct(0.50),
         'p95_query_latency_ms': _pct(0.95),
         'max_query_latency_ms': max(latencies) if latencies else 0.0,
-        'request_id': _inst_request_id.get(),  # Reviews Round-2 MEDIUM-3
+        'request_id': _inst_request_id.get(),
     }
 
-# ============= END Phase 92.2 D-VER-01 instrumentation =============
+# ============= END Lists perf instrumentation =============
 
 # ============================================================================
-# Phase 92.2 D-MEMO-01..04: Task-scoped get_user_client() memo
+# Task-scoped get_user_client() memo
 # ============================================================================
-# WHY: Per-render /lists fanout was building ~30 Clients per request (Phase
-# 92.1 reader migration moved 12 readers to get_user_client()). Each build
+# WHY: Per-render /lists fanout was building ~30 Clients per request (the
+# reader migration moved 12 readers to get_user_client()). Each build
 # costs 50-100ms (create_client + _apply_user_auth_to_client headers).
 #
 # WHAT: A weakref.WeakKeyDictionary keyed by asyncio.current_task(). The
 # value is a dict keyed by (_session_uuid, access_token). When the task
 # finishes (= when the /lists request completes in NiceGUI), Python GC
 # reclaims the entry. The memo CANNOT survive across requests — that is
-# the Phase 90 D-12 "no cross-request caching" invariant, preserved by
+# the "no cross-request caching" invariant, preserved by
 # construction here.
 #
-# WHY NOT nicegui.context.client (Codex Issue 1 + CONTEXT.md D-MEMO-01):
+# WHY NOT nicegui.context.client:
 # NiceGUI Client is per-page (per-tab), not per-request. Memoizing on it
-# would create a per-tab long-lived cache — directly reopens Phase 90 D-12.
+# would create a per-tab long-lived cache — directly reopens the cross-request caching hole.
 #
-# KEY COMPOSITION (Codex CONFIRM, CONTEXT.md D-MEMO-02 + Reviews Codex-MEDIUM-2):
+# KEY COMPOSITION:
 # (get_persisted_session_uuid(), access_token). get_persisted_session_uuid()
 # is the strict UUID-validating accessor — it refuses malformed UUIDs and
 # never mints. This prevents the memo from being poisoned by a malformed
 # or absent session_uuid (which would otherwise key the dict on None or a
 # garbage string).
 #
-# PATTERN DRIFT FROM Phase 90 D-12:
-# Phase 90 D-12 explicitly deleted _client_cache + _CLIENT_CACHE_TTL +
+# NOTE ON CACHING:
+# This module deliberately deleted _client_cache + _CLIENT_CACHE_TTL +
 # _prune_session_client_cache from this file to close the multitenant
 # safety hole. This is the FIRST re-introduction of any caching in
 # get_user_client(). It is permitted because WeakKeyDictionary keyed
 # by asyncio.Task makes the cache lifetime equal to the request
 # lifetime in NiceGUI — Python GC enforces the invariant rather than
 # explicit eviction. Future contributors: do NOT widen this to a
-# cross-request cache; the Phase 90 D-12 hole reopens immediately.
+# cross-request cache; the multitenant safety hole reopens immediately.
 _user_client_memo: '_weakref_memo.WeakKeyDictionary' = _weakref_memo.WeakKeyDictionary()
 
-# ============= Phase 90 (Plan 90-01): refresh-only locks keyed by _session_uuid.
+# ============= Refresh-only locks keyed by _session_uuid.
 # _refresh_locks does NOT cache any Client objects -- it serializes refresh
 # ROTATIONS only, so the one-time-use refresh token never races concurrent
-# consumption. Per CONTEXT D-07: lock-dict growth is bounded by distinct
+# consumption. Lock-dict growth is bounded by distinct
 # session uuids ever seen; we deliberately do NOT prune on sign_out (a
 # held lock + pop = a second lock for the same uuid = defeated
 # serialization). Process restart prunes naturally. Same trade-off as
-# Phase 89 lists factory.
+# the lists factory.
 _refresh_locks: Dict[str, threading.Lock] = {}
 _refresh_locks_guard = threading.Lock()
 REFRESH_SKEW_SEC = 60  # refresh within last minute of token validity
@@ -241,7 +241,7 @@ def _apply_user_auth_to_client(client: Client, access_token: str) -> None:
     """Authenticate a supabase Client by LOCAL header mutation across all
     three sub-clients (PostgREST + functions + storage).
 
-    Phase 90 (Plan 90-01, D-01): we deliberately avoid the GoTrue
+    We deliberately avoid the GoTrue
     session-setting helper at `gotrue_client.py:713` because it is
     networked (it calls `get_user` or `_refresh_access_token`). Local
     header mutation is sufficient for every authenticated read/write/
@@ -253,15 +253,15 @@ def _apply_user_auth_to_client(client: Client, access_token: str) -> None:
                      set (`client.storage._headers`): `from_()` hands it to
                      every bucket, and storage3 sends it with each request,
                      where it overrides the session's default headers. Setting
-                     only `client.storage.session.headers` (as this did until
-                     2026-09-29) left every upload and removal on the anon
+                     only `client.storage.session.headers` (as this once did)
+                     left every upload and removal on the anon
                      key, so Storage refused publishing (a row-level policy
                      error). Authenticated uploads:
                      shared/puzzle_publish_service.py publish_join /
                      unpublish_join; tests/test_puzzle_publish_storage_auth.py
                      checks the header that reaches the wire.
 
-    Codex round-1 F1 catch (storage path completeness): Claude's original
+    Storage path completeness: the original
     proposal of "PostgREST + functions covers everything" was false -- the
     puzzle publish flow uploads to authenticated storage.
     """
@@ -303,23 +303,23 @@ def _access_token_near_expiry(access_token: str, skew_sec: int = REFRESH_SKEW_SE
 
 
 def _refresh_user_session(stale_refresh_token: Optional[str] = None) -> bool:
-    """Refresh tokens. Lock by persisted _session_uuid (Phase 87 primitive).
+    """Refresh tokens. Lock by persisted _session_uuid.
 
-    Codex 2026-05-15 (D-06): post-lock re-read MUST include both an
+    Post-lock re-read MUST include both an
     expiry check AND a stale-snapshot comparison to prevent a second
     thread from burning the just-rotated refresh token.
 
-    Codex review round 1 M1: keys by ``get_persisted_session_uuid()``
+    Keys by ``get_persisted_session_uuid()``
     (returns None under prune), NOT ``get_session_uuid()`` (mints
     ephemeral). Ephemeral UUIDs would defeat the per-session
     serialization invariant. When persistence is unavailable, refresh
     is skipped and the caller falls back to the anonymous singleton --
     safer than racing.
 
-    Codex review round 1 H3: on known terminal refresh failures
+    On known terminal refresh failures
     (invalid/consumed/expired refresh token), local auth keys are
-    popped so the UI stops believing the user is logged in. Once
-    Plan 90-02 removes the previous stale-auth cleanup hook nothing
+    popped so the UI stops believing the user is logged in. Since
+    the previous stale-auth cleanup hook is gone, nothing
     else cleans up `auth_session` from storage; without this branch
     the UI would keep retrying refresh forever against a server that
     will always return 400.
@@ -336,8 +336,7 @@ def _refresh_user_session(stale_refresh_token: Optional[str] = None) -> bool:
         # No persisted UUID (prune race or first-request before
         # ensure_session_uuid). Skip refresh -- caller will fall back
         # to the anonymous singleton. Better than minting an
-        # ephemeral UUID that would defeat per-session serialization
-        # (Codex review round 1 M1).
+        # ephemeral UUID that would defeat per-session serialization.
         logger.debug("_refresh_user_session: no persisted _session_uuid; skipping refresh")
         return False
     with _refresh_locks_guard:
@@ -367,7 +366,7 @@ def _refresh_user_session(stale_refresh_token: Optional[str] = None) -> bool:
                 return True
             return False
         except AuthApiError as e:
-            # Codex review round 1 H3: known terminal refresh failures
+            # Known terminal refresh failures
             # mean the refresh token is invalid/consumed/expired on
             # the server side. Match on message substrings (covers
             # older GoTrue versions without a `code` attribute), the
@@ -406,11 +405,11 @@ def get_user_client() -> Client:
     """Return a freshly-built, fully-authenticated supabase Client for the
     current user. Stable signature -- all 30+ call sites use this verbatim.
 
-    Phase 90 (D-05, D-12) request-scoped strategy:
+    Request-scoped strategy:
       1. Read tokens via safe_user_get('auth_session') -- routes through the
-         Phase 87 chokepoint (replaces the old captured-handle pattern
-         `storage = _app.storage.user`, since removed, which was unsafe per
-         Codex round-4 CRITICAL-1: FilePersistentDict can be GC'd mid-flight
+         storage chokepoint (replaces the old captured-handle pattern
+         `storage = _app.storage.user`, since removed, which was unsafe:
+         FilePersistentDict can be GC'd mid-flight
          when prune_user_storage fires).
       2. No tokens -> return the anonymous module singleton get_client()
          (existing fallback semantics preserved).
@@ -423,28 +422,27 @@ def get_user_client() -> Client:
          `_apply_user_auth_to_client(client, access_token)` -- sets all
          three sub-clients (PostgREST, functions, storage) without any
          network call.
-      6. Return the fresh client. NO caching -- Phase 90 D-12 invariant.
+      6. Return the fresh client. NO caching across requests.
 
-    AUTHC-05: Why we do NOT invoke the GoTrue session-setting helper
+    Why we do NOT invoke the GoTrue session-setting helper
     on the client here -- verified at
     `supabase_auth/_sync/gotrue_client.py:713`: that helper is NETWORKED
     (it calls `get_user(access_token)` when JWT is valid, or
     `_refresh_access_token(refresh_token)` when expired). Calling it on
     every authenticated request would add a round-trip per call, and
     burning the one-time-use refresh token concurrently across requests
-    would log users out. Local header mutation (D-01) is sufficient for
+    would log users out. Local header mutation is sufficient for
     every PostgREST/functions/storage path in this codebase; GoTrue's
     `auth.update_user(...)` is the one exception, handled by the dedicated
-    `change_password(...)` REST helper (D-02).
+    `change_password(...)` REST helper.
 
-    Singleton-anonymous-only invariant (D-09, D-10): all five bootstrap
+    Singleton-anonymous-only invariant: all five bootstrap
     helpers (sign_in / sign_up / set_session_from_url /
     exchange_code_for_session / get_oauth_url) use throwaway clients --
     they never touch the singleton's auth state. This prevents the
     supabase event-listener leak at
     `supabase/_sync/client.py:338-346` from authenticating get_client()
-    with the most-recently-signed-in user's token (Codex round-1 F3 +
-    plan-checker round catch).
+    with the most-recently-signed-in user's token.
     """
     try:
         from web.safe_storage import safe_user_get
@@ -458,7 +456,7 @@ def get_user_client() -> Client:
 
         # Proactive refresh: if access_token is near expiry, rotate
         # BEFORE building the client. Stale-snapshot comparison inside
-        # _refresh_user_session prevents concurrent burn (D-06).
+        # _refresh_user_session prevents concurrent burn.
         #
         # R3-M1 fix: honor _refresh_user_session's return value. False
         # means either no persisted UUID (prune race) OR a terminal
@@ -476,7 +474,7 @@ def get_user_client() -> Client:
                 return get_client()
             # Re-read after refresh attempt -- _refresh_user_session may
             # have rotated tokens AND/OR popped auth_session entirely on
-            # terminal failure (Codex review round 1 H3 cleanup branch).
+            # terminal failure.
             # Reading post-refresh observes whichever side effect won.
             auth_session = safe_user_get('auth_session') or {}
             access_token = auth_session.get('access_token')
@@ -484,8 +482,8 @@ def get_user_client() -> Client:
                 logger.info("[get_user_client] Refresh attempt left no access_token — returning anonymous")
                 return get_client()
 
-        # Phase 92.2 D-MEMO-01..04: task-scoped memo (Reviews Codex-MEDIUM-2 +
-        # Gemini-MEDIUM — use the validated get_persisted_session_uuid() accessor;
+        # Task-scoped memo:
+        # use the validated get_persisted_session_uuid() accessor;
         # this is the SOLE _session_uuid read in get_user_client() — no redundancy
         # by construction because get_user_client() did NOT previously read
         # _session_uuid at all; it reads auth_session via safe_user_get at the top).
@@ -512,11 +510,11 @@ def get_user_client() -> Client:
                         return cached
 
         user_client = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
-        _inst_record_client_build()  # Phase 92.2 D-VER-01: count authenticated client builds
+        _inst_record_client_build()  # Count authenticated client builds
         _apply_user_auth_to_client(user_client, access_token)
 
         # Store in memo if task scope is available (asyncio.current_task() is not None).
-        # Reviews Codex-MEDIUM-3: when called from run.io_bound / asyncio.to_thread,
+        # When called from run.io_bound / asyncio.to_thread,
         # asyncio.current_task() returns None and we correctly fall through to "no memo
         # entry written" — fresh client built each call. Test 8 verifies.
         if memo_task is not None and memo_key is not None:
@@ -537,14 +535,13 @@ def get_user_client() -> Client:
 # ============================================================================
 
 def sign_up(email: str, password: str, metadata: Dict = None) -> Dict:
-    """Register a new user via a throwaway client (D-10 invariant).
+    """Register a new user via a throwaway client.
 
-    Phase 90 (D-09, D-10, plan-checker round catch): does NOT touch the
+    Does NOT touch the
     module singleton get_client(). Supabase fires SIGNED_IN under auto-
     confirm mode, which causes the event listener at
     supabase/_sync/client.py:338-346 to mutate the singleton's
-    Authorization header -- identical F3 leak vector as sign_in. The
-    plan-checker round caught this; D-10 expanded to 5 helpers.
+    Authorization header -- identical F3 leak vector as sign_in.
 
     Args:
         email: User's email
@@ -582,15 +579,15 @@ def sign_up(email: str, password: str, metadata: Dict = None) -> Dict:
 
 
 def sign_in(email: str, password: str) -> Dict:
-    """Sign in an existing user via a throwaway client (D-10 invariant).
+    """Sign in an existing user via a throwaway client.
 
-    Phase 90 (D-09, D-10): does NOT touch the module singleton
+    Does NOT touch the module singleton
     get_client(). The supabase event listener at
     supabase/_sync/client.py:338-346 mutates the singleton's
     Authorization header on SIGNED_IN -- using the singleton here would
     leave it authenticated as this user for subsequent unrelated
-    callers, a cross-user leak path that survives even after Plan 90-02
-    deletes the prior singleton client cache (Codex round-1 F3).
+    callers, a cross-user leak path that survives even after
+    the prior singleton client cache is deleted.
     """
     try:
         throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
@@ -618,15 +615,15 @@ def sign_in(email: str, password: str) -> Dict:
 def sign_out(access_token: Optional[str] = None) -> Dict:
     """Revoke the user's session server-side via admin-scoped global logout.
 
-    Phase 90 D-11 (Codex round-3 P1 + Codex review round 1 M2): we
-    cannot rely on get_client() being authenticated -- D-10 makes it
+    We
+    cannot rely on get_client() being authenticated -- it is
     provably anonymous-only. We build a throwaway client and invoke
     the admin namespace's scoped logout directly, supplying the
     user's JWT and the "global" scope. This bypasses GoTrue's
     high-level sign_out() entirely (see body comment for the
-    gotrue_client.py:789-793 rationale referenced in Codex transcript).
+    gotrue_client.py:789-793 rationale).
     Token is passed as a parameter so clear_auth can revoke BEFORE
-    popping auth_session from storage (D-11b atomic local cleanup).
+    popping auth_session from storage (atomic local cleanup).
     """
     if access_token is None:
         # Fall back to reading from storage (covers callers other than
@@ -638,11 +635,11 @@ def sign_out(access_token: Optional[str] = None) -> Dict:
         return {'success': True, 'note': 'no active session to revoke'}
     try:
         throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
-        # CODEX ROUND-3 P1: do NOT call the high-level auth-namespace logout
+        # Do NOT call the high-level auth-namespace logout
         # on the throwaway. GoTrue's high-level sign_out() reads
         # self.get_session() first (gotrue_client.py:789-793) and only
         # invokes admin.sign_out when a LOCAL session exists. Since
-        # v7.12 AUTHC-02 forbids the GoTrue session-setting helper, the
+        # this codebase forbids the GoTrue session-setting helper, the
         # throwaway never has a local session -- so the high-level path
         # degenerates to a no-op on the network side. The admin namespace
         # (gotrue_admin_api.py:69-79) exposes the raw
@@ -655,12 +652,12 @@ def sign_out(access_token: Optional[str] = None) -> Dict:
 
 
 def request_password_reset(email: str) -> Dict:
-    """Send a Supabase password-recovery email via a throwaway client (D-10).
+    """Send a Supabase password-recovery email via a throwaway client.
 
-    Debug session password-reset-link-dead-end (2026-07-28): deliberately
+    Deliberately
     does NOT pass ``options={'redirect_to': ...}``. Supabase silently
     downgrades any ``redirect_to`` target that is not in the project's
-    Redirect URLs allowlist to the Site URL (confirmed via the 2026-07-28
+    Redirect URLs allowlist to the Site URL (confirmed via the
     dashboard read-back -- only ``/auth/callback`` variants are allowlisted,
     NOT ``/reset-password``). Omitting ``redirect_to`` altogether makes the
     recovery link land on the bare Site URL root, which is exactly what
@@ -709,7 +706,7 @@ def change_password(new_password: str, access_token: Optional[str] = None) -> Di
 
     ``access_token``: pass the caller's user-scope JWT explicitly when this
     function is invoked OFF the NiceGUI event-loop thread (e.g. via
-    ``run.io_bound``). Codex code review 2026-07-28 found a BLOCKER here:
+    ``run.io_bound``). There is a pitfall here:
     ``nicegui.storage.Storage.user`` reads ``request_contextvar``, and
     ``run.io_bound`` -> ``loop.run_in_executor`` does NOT propagate
     contextvars into the worker thread, so the ``safe_user_get`` fallback
@@ -722,7 +719,7 @@ def change_password(new_password: str, access_token: Optional[str] = None) -> Di
     the event-loop thread where the UI context IS available) keeps working
     byte-for-byte unchanged.
 
-    Direct PUT to /auth/v1/user with explicit headers -- Codex round-2 P2:
+    Direct PUT to /auth/v1/user with explicit headers:
     the GoTrue base client (gotrue_base_api.py:54-58) merges instance
     headers (apikey + Content-Type) with per-call headers (Authorization).
     When we bypass GoTrue entirely we lose that merge, so we must supply
@@ -734,7 +731,7 @@ def change_password(new_password: str, access_token: Optional[str] = None) -> Di
     Replaces the old `client.auth.update_user({'password': ...})` call at
     profile.py:149-150 -- GoTrue's update_user requires a LOCAL session
     (gotrue_client.py:690 via get_session()), which we explicitly avoid
-    creating to honor AUTHC-02. Header mutation alone cannot satisfy
+    creating to honor the no-local-session rule. Header mutation alone cannot satisfy
     update_user's contract; bypass GoTrue entirely.
     """
     import httpx
@@ -774,10 +771,10 @@ def change_password(new_password: str, access_token: Optional[str] = None) -> Di
 def get_current_user() -> Optional[Dict]:
     """Get the currently authenticated user."""
     try:
-        # Phase 92.1 KEEP get_client(): GoTrue auth-API inspection of the
+        # Uses get_client(): GoTrue auth-API inspection of the
         # anonymous singleton (NOT a table read). Migrating to get_user_client
         # would build a fresh Client just to read its auth state -- wasteful
-        # and pointless. Singleton stays anonymous-only post-Phase 90 D-10.
+        # and pointless. Singleton stays anonymous-only by design.
         client = get_client()
         response = client.auth.get_user()
         if response and response.user:
@@ -790,7 +787,7 @@ def get_current_user() -> Optional[Dict]:
 def get_session() -> Optional[Dict]:
     """Get the current session."""
     try:
-        # Phase 92.1 KEEP get_client(): same rationale as get_current_user above
+        # Uses get_client(): same rationale as get_current_user above
         # -- auth-API inspection of the singleton, not a table read.
         client = get_client()
         session = client.auth.get_session()
@@ -802,18 +799,17 @@ def get_session() -> Optional[Dict]:
 
 
 def get_oauth_url(provider: str = 'google', redirect_to: str = None) -> Dict:
-    """Get OAuth URL for social login via a throwaway client (D-10 invariant)
-    AND persist the PKCE code verifier per NiceGUI session (Codex review
-    round 1 H1).
+    """Get OAuth URL for social login via a throwaway client
+    AND persist the PKCE code verifier per NiceGUI session.
 
-    Phase 90 (D-09, D-10, plan-checker round catch): does NOT touch the
+    Does NOT touch the
     module singleton get_client(). While sign_in_with_oauth in practice
-    returns a URL without firing SIGNED_IN, the D-15 Class B scanner
-    installed in Plan 90-02 categorically bans sign_in_with_oauth on
+    returns a URL without firing SIGNED_IN, the static AST scanner
+    installed for this module categorically bans sign_in_with_oauth on
     the singleton -- refactoring to a throwaway here aligns
     implementation with the scanner's declared invariant.
 
-    Codex review round 1 H1: PKCE code verifier persistence.
+    PKCE code verifier persistence.
     sign_in_with_oauth generates the verifier and stashes it in the
     throwaway's in-memory storage at `{storage_key}-code-verifier`
     (gotrue_client.py:_get_url_for_provider, "PKCE storage stash").
@@ -833,7 +829,7 @@ def get_oauth_url(provider: str = 'google', redirect_to: str = None) -> Dict:
     """
     try:
         from web.safe_storage import safe_user_set
-        # Codex round 2 P1 fix: dict-options form raises AttributeError
+        # The dict-options form raises AttributeError
         # at runtime (create_client expects Optional[SyncClientOptions],
         # not dict -- see supabase/_sync/client.py:108). The default
         # flow_type in SyncClientOptions is already 'pkce' (verified
@@ -849,7 +845,7 @@ def get_oauth_url(provider: str = 'google', redirect_to: str = None) -> Dict:
             'options': options_dict,
         })
         if response and response.url:
-            # Codex review round 1 H1: extract the PKCE verifier from
+            # Extract the PKCE verifier from
             # the throwaway's storage and persist it per-session.
             # GoTrue stores it at `{storage_key}-code-verifier`; the
             # default storage_key is supabase_auth.constants.STORAGE_KEY
@@ -882,13 +878,13 @@ def get_oauth_url(provider: str = 'google', redirect_to: str = None) -> Dict:
 
 
 def set_session_from_url(access_token: str, refresh_token: str) -> Dict:
-    """Set session from OAuth callback tokens via throwaway client (D-10).
+    """Set session from OAuth callback tokens via throwaway client.
 
-    Phase 90 D-09/D-10: legitimate bootstrap use of set_session -- this is
-    the ONLY place `set_session` is allowed by the D-15 static AST
+    Legitimate bootstrap use of set_session -- this is
+    the ONLY place `set_session` is allowed by the static AST
     scanner (Class A allowlist: enclosing function name must match
     `set_session_from_url`). Throwaway prevents the singleton-leak path
-    Codex F3 surfaced.
+    described in sign_in.
 
     Args:
         access_token: The access token from URL
@@ -912,15 +908,15 @@ def set_session_from_url(access_token: str, refresh_token: str) -> Dict:
 
 
 def exchange_code_for_session(code: str) -> Dict:
-    """Exchange OAuth code for session via throwaway client (D-10) with
-    explicit PKCE code verifier round-trip (Codex review round 1 H1).
+    """Exchange OAuth code for session via throwaway client with
+    explicit PKCE code verifier round-trip.
 
-    Phase 90 D-09/D-10: PKCE bootstrap -- this is the ONLY function
-    allowed to call `auth.exchange_code_for_session` per the D-15
+    PKCE bootstrap -- this is the ONLY function
+    allowed to call `auth.exchange_code_for_session` per the
     static AST scanner (Class A allowlist: enclosing function name
     must match `exchange_code_for_session`).
 
-    Codex review round 1 H1: the code_verifier is read from
+    The code_verifier is read from
     `safe_user_get('oauth_code_verifier')` (set by get_oauth_url
     Step 1.6 above) and passed explicitly as the `code_verifier`
     parameter to GoTrue's exchange_code_for_session. The verifier
@@ -952,7 +948,7 @@ def exchange_code_for_session(code: str) -> Dict:
                 "OAuth round-trip lost the verifier (session prune or direct callback)"
             )
             return {'error': 'OAuth verifier missing -- please retry login'}
-        # Codex round 2 P1 fix: dict-options form raises AttributeError
+        # The dict-options form raises AttributeError
         # at runtime; default flow_type in SyncClientOptions is already
         # 'pkce'. Bare 2-arg form is equivalent and simpler.
         throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
@@ -1001,7 +997,7 @@ def _session_to_dict(session) -> Dict:
 def get_profile(user_id: str) -> Optional[Dict]:
     """Get a user's profile."""
     try:
-        # Phase 92.1 KEEP get_client(): TO public fields only. MUST migrate to
+        # Uses get_client(): TO public fields only. MUST migrate to
         # get_user_client if private fields (e.g., email, settings) are ever added
         # to this SELECT. Today the profiles SELECT is `TO public USING (true)`;
         # the anon singleton returns rows correctly. Migrating would build a fresh
@@ -1019,7 +1015,7 @@ def get_profile(user_id: str) -> Optional[Dict]:
 def get_user_corrections_count(user_id: str) -> int:
     """Get count of approved corrections for a user."""
     try:
-        # Phase 92.1 KEEP get_client(): TO public fields only (query is approved-only,
+        # Uses get_client(): TO public fields only (query is approved-only,
         # TO public branch suffices). MUST migrate to get_user_client if extended to
         # count non-approved-self or any other user-private filter. Current query is
         # `.eq('status', 'approved')` -- the corrections `TO public USING (status='approved')`
@@ -1035,7 +1031,7 @@ def get_user_corrections_count(user_id: str) -> int:
 def update_profile(user_id: str, data: Dict, *, client=None) -> Dict:
     """Update a user's profile.
 
-    `client` (2026-10-20, keyword-only, default None = unchanged behaviour): see
+    `client` (keyword-only, default None = unchanged behaviour): see
     `get_corrections`. The profiles UPDATE policy is `auth.uid() = id`, so an
     anonymous client (any off-loop call without one) updates 0 rows and this
     returns 'Update failed'.
@@ -1058,12 +1054,12 @@ def update_profile(user_id: str, data: Dict, *, client=None) -> Dict:
 def get_list_item_counts() -> Dict[int, int]:
     """Batched item-count lookup for the authenticated caller's lists.
 
-    Phase 92.2 D-FANOUT-02 + Reviews MUST-FIX 1, 2: replaces the per-list
+    Replaces the per-list
     `_get_list_item_count` fanout with ONE RPC call. The RPC
     `get_list_item_counts_for_user()` is `security invoker` so the
     caller's auth.uid() applies to the inner user_lists RLS policy.
     Zero-arg signature — identity derived from JWT inside the function
-    (Reviews MUST-FIX 2 — eliminates `p_user_id` anti-pattern).
+    (eliminates the `p_user_id` anti-pattern).
 
     Returns:
         Dict[int, int] mapping list_id to item_count. Lists with zero
@@ -1074,7 +1070,7 @@ def get_list_item_counts() -> Dict[int, int]:
 
     Raises:
         Exception: re-raises any non-JWT-expired error so the caller's
-            `counts=None` fallback path is reachable (Reviews MUST-FIX 1).
+            `counts=None` fallback path is reachable.
             The previous design swallowed all errors to `{}` which broke
             the fallback semantics — `counts={}` reads as "0 items for
             every list" instead of "per-list legacy fetch needed."
@@ -1107,26 +1103,26 @@ def get_user_lists(user_id: str, include_deleted: bool = False, *, client=None) 
     Args:
         user_id: The user's UUID
         include_deleted: If True, include soft-deleted lists (for trash view)
-        client: (2026-10-20, keyword-only, default None = unchanged behaviour)
+        client: (keyword-only, default None = unchanged behaviour)
             see `get_corrections`. Anon reads 0 rows here, so an off-loop call
             without one tells a signed-in user they have no lists.
     """
     try:
-        # READER-01 (Phase 92.1) BUG-FIX ROOT: user_lists SELECT RLS is `TO authenticated`;
-        # anon singleton returns 0 rows. Smoke run 1 Symptom 1 -- 2026-05-17.
+        # user_lists SELECT RLS is `TO authenticated`;
+        # anon singleton returns 0 rows.
         client = client or get_user_client()
         query = client.table('user_lists').select('*').eq('user_id', user_id)
         if not include_deleted:
             query = query.is_('deleted_at', 'null')
         _t = time.perf_counter()
         response = query.order('created_at').execute()
-        _inst_record_query((time.perf_counter() - _t) * 1000.0)  # Phase 92.2 D-VER-01
+        _inst_record_query((time.perf_counter() - _t) * 1000.0)
         return response.data or []
     except Exception as e:
         # Fallback if deleted_at column doesn't exist yet
         if 'deleted_at' in str(e):
             try:
-                # READER-01 (Phase 92.1): same migration as main path -- fallback when
+                # same migration as main path -- fallback when
                 # deleted_at column doesn't exist yet.
                 client = client or get_user_client()
                 response = client.table('user_lists').select('*').eq('user_id', user_id).order('created_at').execute()
@@ -1150,7 +1146,7 @@ def get_user_lists(user_id: str, include_deleted: bool = False, *, client=None) 
 def get_deleted_lists(user_id: str) -> List[Dict]:
     """Get soft-deleted lists for a user (trash view)."""
     try:
-        # READER-01 (Phase 92.1): same RLS policy as user_lists; trash view broken when anon.
+        # same RLS policy as user_lists; trash view broken when anon.
         client = get_user_client()
         response = client.table('user_lists').select('*').eq('user_id', user_id).not_.is_('deleted_at', 'null').order('deleted_at', desc=True).execute()
         return response.data or []
@@ -1166,7 +1162,7 @@ def create_list(user_id: str, name: str, name_en: str = None, color: str = '#FFD
                 project_id: int = None, is_default: bool = False, *, client=None) -> Dict:
     """Create a new list.
 
-    `client` (2026-10-21, keyword-only, default None = unchanged behaviour): see
+    `client` (keyword-only, default None = unchanged behaviour): see
     `add_recent_item`. The list, project, correction and comment writers below
     all take it, because UserListsManager, the comment dialog and the browse
     correction editor now run them in a worker thread, where `get_user_client()`
@@ -1318,17 +1314,17 @@ def get_list_item_sys_ids(list_id: int, *, client=None, page_size: int = 1000) -
 def get_list_items(list_id: int, *, client=None) -> List[Dict]:
     """Get all items in a list.
 
-    `client` (2026-07-30, keyword-only, default None = unchanged behaviour): see
+    `client` (keyword-only, default None = unchanged behaviour): see
     `get_corrections`. `list_items` is `TO authenticated`; anon returns 0 rows,
     so an off-loop call without an explicit client silently shows an empty list.
     """
     try:
-        # READER-01 (Phase 92.1): list_items SELECT RLS is `TO authenticated`; anon returns 0 rows.
+        # list_items SELECT RLS is `TO authenticated`; anon returns 0 rows.
         if client is None:
             client = get_user_client()
         _t = time.perf_counter()
         response = client.table('list_items').select('*').eq('list_id', list_id).order('added_at', desc=True).execute()
-        _inst_record_query((time.perf_counter() - _t) * 1000.0)  # Phase 92.2 D-VER-01
+        _inst_record_query((time.perf_counter() - _t) * 1000.0)
         return response.data or []
     except Exception as e:
         logger.error(f"Error getting list items: {e}")
@@ -1427,18 +1423,18 @@ def delete_list_item(item_id: int, *, client=None) -> Dict:
 def get_recent_items(user_id: str, limit: int = 50, *, client=None) -> List[Dict]:
     """Get recent items for a user.
 
-    `client` (2026-07-30, keyword-only, default None = unchanged behaviour): see
+    `client` (keyword-only, default None = unchanged behaviour): see
     `get_corrections`. `recent_items` is `TO authenticated` and user-scoped, so
     the anonymous degradation in a worker thread returns ZERO rows -- an empty
     "Recently viewed" for a logged-in user. Pass a client built on the loop.
     """
     try:
-        # READER-01 (Phase 92.1): recent_items is user-scoped `TO authenticated`.
+        # recent_items is user-scoped `TO authenticated`.
         if client is None:
             client = get_user_client()
         _t = time.perf_counter()
         response = client.table('recent_items').select('*').eq('user_id', user_id).order('viewed_at', desc=True).limit(limit).execute()
-        _inst_record_query((time.perf_counter() - _t) * 1000.0)  # Phase 92.2 D-VER-01
+        _inst_record_query((time.perf_counter() - _t) * 1000.0)
         return response.data or []
     except Exception as e:
         logger.error(f"Error getting recent items: {e}")
@@ -1449,7 +1445,7 @@ def add_recent_item(user_id: str, sys_id: str, shelfmark: str = None,
                     title: str = None, fl_id: str = None, *, client=None) -> Dict:
     """Add an item to recent history.
 
-    `client` (2026-10-20, keyword-only, default None = unchanged behaviour): see
+    `client` (keyword-only, default None = unchanged behaviour): see
     `get_recent_items`. Off the loop without one, every statement runs
     anonymously: the insert is refused and the deletes change nothing.
     """
@@ -1489,7 +1485,7 @@ def add_recent_item(user_id: str, sys_id: str, shelfmark: str = None,
 def get_projects(user_id: str, *, client=None) -> List[Dict]:
     """Get all projects for a user.
 
-    `client` (2026-10-21, keyword-only, default None = unchanged behaviour): see
+    `client` (keyword-only, default None = unchanged behaviour): see
     `get_user_lists`. The JWT-expiry retry below deliberately builds a fresh
     client: a passed one still carries the expired token. In a `run.io_bound`
     worker the refresh cannot read the visitor's session, so the retry reads as
@@ -1498,20 +1494,20 @@ def get_projects(user_id: str, *, client=None) -> List[Dict]:
     the client over, which keeps that window small.
     """
     try:
-        # READER-01 (Phase 92.1): projects SELECT RLS is `TO authenticated`; projects panel
+        # projects SELECT RLS is `TO authenticated`; projects panel
         # was empty for logged-in users before this migration (same bug class as user_lists).
         if client is None:
             client = get_user_client()
         _t = time.perf_counter()
         response = client.table('projects').select('*').eq('user_id', user_id).order('created_at').execute()
-        _inst_record_query((time.perf_counter() - _t) * 1000.0)  # Phase 92.2 D-VER-01
+        _inst_record_query((time.perf_counter() - _t) * 1000.0)
         return response.data or []
     except Exception as e:
         if _is_jwt_expired(e):
             logger.warning("JWT expired in get_projects, refreshing session and retrying")
             _refresh_user_session()
             try:
-                # READER-01 (Phase 92.1): retry path -- after _refresh_user_session rotates
+                # retry path -- after _refresh_user_session rotates
                 # tokens, get_user_client reads the fresh tokens from safe_storage.
                 client = get_user_client()
                 return client.table('projects').select('*').eq('user_id', user_id).order('created_at').execute().data or []
@@ -1577,7 +1573,7 @@ def get_corrections(sys_id: str = None, author_id: str = None, status: str = Non
                     *, client=None) -> List[Dict]:
     """Get corrections with optional filters, including author profile data.
 
-    `client` (2026-07-30, keyword-only, default None = unchanged behaviour): an
+    `client` (keyword-only, default None = unchanged behaviour): an
     already-built Supabase client for the caller to supply. Required to run this
     reader OFF the NiceGUI event loop: `run.io_bound` dispatches through
     `loop.run_in_executor`, which does NOT propagate contextvars, so
@@ -1589,7 +1585,7 @@ def get_corrections(sys_id: str = None, author_id: str = None, status: str = Non
     it in instead.
     """
     try:
-        # READER-01 (Phase 92.1): corrections has dual RLS (`TO public` for approved AND
+        # corrections has dual RLS (`TO public` for approved AND
         # `TO authenticated` for own-any-status). Anon path missed user's own pending. When not
         # logged in, get_user_client falls back to anon singleton (`TO public` still works).
         if client is None:
@@ -1718,7 +1714,7 @@ def get_comments(sys_id: str = None, author_id: str = None, is_public: bool = Tr
                  *, client=None) -> List[Dict]:
     """Get comments with optional filters.
 
-    `client` (2026-07-30, keyword-only, default None = unchanged behaviour): see
+    `client` (keyword-only, default None = unchanged behaviour): see
     `get_corrections`. Needed to call this off the event loop without the
     anonymous degradation, which here would silently drop the user's own PRIVATE
     comments (`TO authenticated` branch of the dual RLS).
@@ -1731,7 +1727,7 @@ def get_comments(sys_id: str = None, author_id: str = None, is_public: bool = Tr
     refreshed by the next on-loop call.
     """
     try:
-        # READER-01 (Phase 92.1): comments has dual RLS (`TO public` for is_public=true,
+        # comments has dual RLS (`TO public` for is_public=true,
         # `TO authenticated` for own private). Anonymous path missed user's own private comments.
         explicit_client = client is not None
         if client is None:
@@ -1761,7 +1757,7 @@ def get_comments(sys_id: str = None, author_id: str = None, is_public: bool = Tr
             logger.warning("JWT expired in get_comments, refreshing session and retrying")
             _refresh_user_session()
             try:
-                # READER-01 (Phase 92.1): retry path after refresh -- same dual-RLS rationale.
+                # retry path after refresh -- same dual-RLS rationale.
                 client = get_user_client()
                 query = client.table('comments').select('*')
                 if sys_id:
@@ -1815,7 +1811,7 @@ def create_comment(author_id: str, sys_id: str, content: str, shelfmark: str = N
 def get_discoveries(user_id: str = None, type: str = None, status: str = None) -> List[Dict]:
     """Get discoveries with optional filters."""
     try:
-        # READER-01 (Phase 92.1): SELECT is `TO public` (is_hidden=false) but auth client
+        # SELECT is `TO public` (is_hidden=false) but auth client
         # carries auth.uid() context for downstream votes / ownership checks.
         client = get_user_client()
         query = client.table('discoveries').select('*')
@@ -2089,17 +2085,17 @@ def update_discovery(discovery_id: int, data: Dict) -> Dict:
 def get_discovery_responses(discovery_id: int, *, client=None) -> List[Dict]:
     """Get responses for a discovery.
 
-    `client` (2026-07-30, keyword-only, default None = unchanged behaviour): see
+    `client` (keyword-only, default None = unchanged behaviour): see
     `get_corrections`. Load-bearing here precisely BECAUSE the policy target is
     ambiguous in the note below -- if the SELECT policy is `TO authenticated`,
     an off-loop call that degraded to anonymous would return zero responses for
     signed-in users. Passing a loop-built client makes the question moot.
     """
     try:
-        # READER-01 (Phase 92.1): consistency with companion writer create_discovery_response
+        # consistency with companion writer create_discovery_response
         # (which already uses get_user_client). Reader filters only discovery_id (no per-user
         # scoping), so anon fallback is preserved if RLS is TO public; if RLS is TO authenticated
-        # the migration ensures auth.uid() is bound. Per Reviews M2 -- rationale tightened.
+        # the migration ensures auth.uid() is bound.
         if client is None:
             client = get_user_client()
         response = client.table('discovery_responses').select('*').eq(
@@ -2219,7 +2215,7 @@ def get_feed_items(item_type: str = None, period: str = None,
                    limit: int = 50, offset: int = 0, include_hidden: bool = False) -> Dict:
     """Get activity feed items combining discoveries, corrections, comments, and joins."""
     try:
-        # Phase 92.1 KEEP get_client() (Reviews R2-1 Option C, 2026-05-17): RLS evidence
+        # Uses get_client(): RLS evidence
         # verified at docs/guides/SUPABASE_GUIDE.md:498-502 + scripts/fix_rls_policies.sql:60-95
         # -- the ONLY SELECT policy on `discoveries` is `TO public USING (is_hidden = false)`;
         # admin policies exist for UPDATE/DELETE only, NOT for SELECT. Hidden rows are

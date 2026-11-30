@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-35: SQLite schema for local_index.sqlite3.
+"""SQLite schema for local_index.sqlite3.
 
 Tests introspect PRAGMA table_info to verify exact column names and types.
 """
@@ -24,7 +24,7 @@ def db_conn():
 
 
 def test_folders_table_schema(db_conn):
-    """D-35: folders table has columns: folder_id, path, added_at, last_scanned_at, status."""
+    """folders table has columns: folder_id, path, added_at, last_scanned_at, status."""
     cols = _table_columns(db_conn, "folders")
     assert "folder_id" in cols, "Missing column: folder_id"
     assert "path" in cols, "Missing column: path"
@@ -41,9 +41,9 @@ def test_folders_table_schema(db_conn):
 
 
 def test_local_files_table_schema(db_conn):
-    """D-35: local_files table has all required columns including sys_id UNIQUE,
+    """local_files table has all required columns including sys_id UNIQUE,
     filepath, folder_id FK, display_title, extraction_status, last_indexed_at,
-    pending_delete (HIGH-3 review fix).
+    pending_delete.
     """
     cols = _table_columns(db_conn, "local_files")
 
@@ -61,7 +61,7 @@ def test_local_files_table_schema(db_conn):
         "last_indexed_at",
         "sha256_full",
         "error_msg",
-        "pending_delete",  # HIGH-3 review fix
+        "pending_delete",
     ]
     for col in required:
         assert col in cols, f"Missing column: {col}"
@@ -69,7 +69,7 @@ def test_local_files_table_schema(db_conn):
     # file_id is INTEGER PRIMARY KEY
     assert cols["file_id"][5] == 1, "file_id should be primary key (pk=1)"
 
-    # pending_delete has DEFAULT 0 (HIGH-3 review fix)
+    # pending_delete has DEFAULT 0
     assert cols["pending_delete"][4] is not None, "pending_delete should have a default"
     assert "0" in str(cols["pending_delete"][4]), "pending_delete default should be 0"
 
@@ -97,7 +97,7 @@ def test_local_files_table_schema(db_conn):
 
 
 def test_local_pages_table_schema(db_conn):
-    """D-20: local_pages table has columns: sys_id, uid, page_num (PK composite).
+    """local_pages table has columns: sys_id, uid, page_num (PK composite).
     Used for delete-by-uid tracking.
     """
     cols = _table_columns(db_conn, "local_pages")
@@ -120,7 +120,7 @@ def test_local_pages_table_schema(db_conn):
 
 
 def test_processed_files_table_schema(db_conn):
-    """D-35 / REQ-5: processed_files table retains its narrow mtime-cache role.
+    """processed_files table retains its narrow mtime-cache role.
     Columns: filepath (PK), mtime, size, sys_id, status.
     """
     cols = _table_columns(db_conn, "processed_files")

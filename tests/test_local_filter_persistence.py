@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-39: three per-surface LOCAL filter states persist across sessions.
+"""Three per-surface LOCAL filter states persist across sessions.
 
 The desktop app uses a session-state JSON (shared/session_persistence.py) rather than
 QSettings — that is the established pattern for all other filter state in genizah_app.py
@@ -47,7 +47,7 @@ def _restore_from_session(state_dict):
 
 
 def test_3_qsettings_keys_persist():
-    """D-39: three independent LOCAL filter states survive a session save/restore cycle.
+    """Three independent LOCAL filter states survive a session save/restore cycle.
 
     Note: The desktop app uses the session state JSON (not QSettings) for filter
     persistence — consistent with the existing printed_filter / domain_exclusions pattern.
@@ -77,7 +77,7 @@ def test_3_qsettings_keys_persist():
 
 
 def test_default_value_all():
-    """D-39: missing keys default to 'all' (backward compat for sessions saved before Phase 95)."""
+    """Missing keys default to 'all' (backward compat for older saved sessions)."""
     old_session = {
         'regular_search': {'printed_filter': 'all', 'results': []},
         'composition_search': {'printed_filter': 'all', 'results': [], 'filtered_results': []},
@@ -89,7 +89,7 @@ def test_default_value_all():
 
 
 def test_surfaces_are_independent():
-    """D-39: the three surfaces store independent state (setting one does not affect others)."""
+    """The three surfaces store independent state (setting one does not affect others)."""
     saved = _build_session_dict(
         search_local='no_local',
         comp_local='all',
@@ -112,7 +112,7 @@ def test_surfaces_are_independent():
 
 
 def test_cycle_states_valid():
-    """REQ-6: cycle states are exactly ['all', 'only_local', 'no_local']."""
+    """Cycle states are exactly ['all', 'only_local', 'no_local']."""
     states = ['all', 'only_local', 'no_local']
     # Verify all three are distinct
     assert len(set(states)) == 3

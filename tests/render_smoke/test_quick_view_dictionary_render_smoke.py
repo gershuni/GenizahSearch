@@ -129,7 +129,7 @@ def test_a_lookup_running_when_the_reader_moves_to_the_next_result_draws_nothing
 
 
 def test_a_lookup_answered_while_the_next_result_loads_draws_nothing():
-    """Codex on the Quick View PR: the next result's page takes longer to come than the answer, so the
+    """The next result's page takes longer to come than the answer, so the
     panel must be stale from the click on Next, not from the new content's drawing."""
     _BLAU['service'] = _slow_dictionary('slow')
     SLOW_FETCH_DONE.clear()   # set by an earlier run of the shared stub
@@ -149,7 +149,7 @@ def test_a_lookup_answered_while_the_next_result_loads_draws_nothing():
 
 
 def test_a_lookup_answered_after_the_reader_turned_to_another_tab_draws_nothing():
-    """Codex on the Quick View PR: on a phone, selected words looked up, then the Image or Info tab:
+    """On a phone, selected words looked up, then the Image or Info tab:
     a selection leaves no marked word, so the click script sends no close."""
     _BLAU['service'] = _slow_dictionary('slow')
 
@@ -168,7 +168,7 @@ def test_a_lookup_answered_after_the_reader_turned_to_another_tab_draws_nothing(
 
 
 def test_redrawing_the_text_hides_the_panel_and_stops_a_lookup_in_flight():
-    """Codex on #21: the line-number toggle redraws the text without the rest of the dialog; the word
+    """The line-number toggle redraws the text without the rest of the dialog; the word
     looked up is gone, so an open panel closes and an answer still coming draws nothing."""
     _BLAU['service'] = _slow_dictionary('slow')
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Quick task 260714-k56 (SEED-031) — telemetry re-ask consent tests.
+"""Telemetry re-ask consent tests.
 
 Two sections:
   - HEADLESS: pure should_reask_consent()/record_consent_ask()/set_never_ask()
@@ -24,7 +24,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 import shared.posthog_server as ph
 

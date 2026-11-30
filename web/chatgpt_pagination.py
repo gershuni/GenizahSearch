@@ -8,7 +8,7 @@ PAGE_SIZE = 10
 PAGE_BYTES = 80000
 MAX_STORED_BYTES = 8 * 1024 * 1024
 
-# MCP clients (docs/plans/MCP_SERVER_PLAN.md D9). A page reaches an MCP client as
+# Pages for MCP clients are sized differently. A page reaches an MCP client as
 # the text of a JSON-RPC result, and the 2026-07-28 SDK serializer writes it with
 # json.dumps' default ensure_ascii=True: every Hebrew character becomes a 6-byte
 # \uXXXX and every quote is escaped again. An 80,000-byte Hebrew page measured
@@ -36,7 +36,7 @@ MEMBER_SNIPPET_CHARS = 200
 
 def trim_members(row):
     """Make a one-result-per-page group (a search with editions: ``members``) smaller, one step
-    per call, before the row's own snippet goes (editions plan §3.5): first every member's
+    per call, before the row's own snippet goes: first every member's
     snippet is shortened to MEMBER_SNIPPET_CHARS, then every member's snippet is omitted. Each
     member keeps its source, uid, locator and edition (version, credit), so the group's
     identity, credits and locators always fit. False when there is nothing left to trim."""

@@ -169,7 +169,7 @@ def test_query_local_index_returns_partials_on_cancel():
     SearchThread needed the exception to suppress completed-run telemetry. That
     stopped being true once perf_signal was guarded by cancel_flag, and the
     re-raise then cost the user every LOCAL row — under a UI label that reads
-    "(Partial results)". Codex caught it on PR #321.
+    "(Partial results)".
     """
     eng = _engine_with_local(50)
 
@@ -210,7 +210,7 @@ def test_local_only_call_site_does_not_reraise_cancellation():
 
 
 def test_local_only_execute_search_yields_partials_on_cancel():
-    """The whole path Codex flagged, end to end.
+    """The whole path, end to end.
 
     execute_search(corpus_scope='local') returns straight to SearchThread, so if
     anything along the way re-raises, the user gets an empty table labelled
@@ -233,7 +233,7 @@ def test_local_only_execute_search_yields_partials_on_cancel():
 
 def test_query_local_index_survives_a_broken_progress_callback():
     """Progress is advisory: a callback that raises something else must not
-    abort the search. Pins the 2026-06-12 production fix's shape."""
+    abort the search. Pins the production fix's shape."""
     eng = _engine_with_local(10)
 
     def bad_cb(i, total):
@@ -273,7 +273,7 @@ def test_metadata_search_returns_partials_on_cancel():
 
 def test_composition_local_post_pass_ticks_and_flags_partial():
     fn = SearchEngine.search_composition_logic
-    # The loop binds the chunk index only; each chunk's plan is built in it (2026-10-11).
+    # The loop binds the chunk index only; each chunk's plan is built in it.
     loop = _find_loop(fn, ['_i_scl'])
     assert loop is not None, 'LOCAL post-pass loop not found'
     assert _calls_progress_callback(loop), 'LOCAL post-pass has no checkpoint'

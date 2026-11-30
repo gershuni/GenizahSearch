@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """web/pages/help.py::dictionary_bullets names only the dictionaries served: with Blau and Lane
-it is the owner's approved release text of 2026-11-05, word for word; Friedman alone promises
-neither Blau nor Lane and describes the expression search (Codex, round 5 of #487). Since
-2026-11-11 the sentence on a root's stems follows the box sentence wherever Blau's
+it is the approved release text, word for word; Friedman alone promises
+neither Blau nor Lane and describes the expression search.
+The sentence on a root's stems follows the box sentence wherever Blau's
 or Friedman's dictionary is served, never with Lane alone."""
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ APPROVED = {
 }
 
 
-#: The sentence added for Blau's expression search (2026-11-08; a draft for the owner's approval),
+#: The sentence added for Blau's expression search,
 #: between the dictionaries sentence and the box sentence of the approved text.
 EXPRESSION = {
     'en': (" Select several words, or type them, to search Blau's dictionary for the expression: the "
@@ -68,7 +68,7 @@ def test_blau_and_lane_are_the_approved_text_plus_the_expression_sentence():
         assert expected != approved != APPROVED[lang]
         assert dictionary_bullets(lang, served, {'blau': True, 'friedman': False}) == expected, lang
         # A 1.0.0 Blau sidecar (no tokens) is served without the expression search while the code
-        # is on the server ahead of the rebuilt file: the approved text, no promise (Codex on #488).
+        # is on the server ahead of the rebuilt file: the approved text, no promise.
         assert dictionary_bullets(lang, served, {'blau': False, 'friedman': False}) == approved, lang
 
 

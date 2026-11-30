@@ -198,7 +198,7 @@ def test_flow_widget_height_for_width_in_vbox_layout():
 
 
 def test_an_exactly_full_row_does_not_wrap_its_last_item():
-    """Codex, #362: QRect.right() is inclusive, so the old comparison wrapped the
+    """QRect.right() is inclusive, so the old comparison wrapped the
     last item of a row that fit exactly, and heightForWidth(sizeHint().width())
     reported two rows for a one-row layout."""
     from desktop.widgets.flow_layout import FlowLayout

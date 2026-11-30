@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: the sidebar, the card of keyboard shortcuts, and the signed-out header
-(owner, 2026-11-05, before 9.14.0).
+"""Render-smoke: the sidebar, the card of keyboard shortcuts, and the signed-out header.
 
 - The sidebar has no section titles and lists the pages in the readers' order
   (PostHog, 30 days to 2026-11-05): the pages people work in, then the pages that
@@ -81,7 +80,7 @@ def test_the_sidebar_lists_the_pages_in_the_readers_order_without_titles():
 
 
 def test_every_row_keeps_its_name_in_the_rail_and_the_shortcuts_button_answers_space():
-    """Codex, PR #484: in the icon rail the labels are hidden, so each row carries its own
+    """In the icon rail the labels are hidden, so each row carries its own
     aria-label; the "Keyboard shortcuts" row is a button and opens on Space too."""
     async def driver(user):
         await user.open('/about')
@@ -103,7 +102,7 @@ def test_every_row_keeps_its_name_in_the_rail_and_the_shortcuts_button_answers_s
     _run_home_smoke(driver, lang='en')
 
 def test_every_page_row_is_a_link_the_browser_follows_itself():
-    """2026-11-11: a row's click went to the server, which then told the browser where to
+    """A row's click went to the server, which then told the browser where to
     go -- a round trip (half a second from Israel, seconds when the server was busy)
     before the next page even started. Each page row is now an <a href> with no server
     listener; the header's logo and Help button too."""
@@ -217,7 +216,7 @@ def test_signed_in_the_header_shows_the_account_icon_and_my_lists_in_its_menu():
 
 def test_the_rail_arrows_point_the_same_way_in_hebrew():
     """The sidebar is at the screen's left in both languages, so collapsing points left in
-    both; in Hebrew they were reversed (owner's screenshot, 2026-11-05)."""
+    both; in Hebrew they were reversed."""
     async def driver(user):
         await user.open('/about')
         toggle = _marked_element(user, 'nav-rail-toggle')

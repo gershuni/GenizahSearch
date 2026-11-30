@@ -3,8 +3,8 @@
 
 Word reads `jc="right"` on a right-to-left (`w:bidi`) paragraph as the END of
 the line -- the left margin -- so every Hebrew desktop export came out with
-right-to-left letters, flush left (owner, 2026-10-17; rendered through Word
-the same day). `shared.docx_export._set_paragraph_rtl` now leaves a Hebrew
+right-to-left letters, flush left.
+`shared.docx_export._set_paragraph_rtl` now leaves a Hebrew
 paragraph's alignment unset (it then starts at the right margin), keeps a
 Latin-only line left-to-right and aligned right, and inserts `w:bidi` /
 `w:bidiVisual` where the schema puts them.

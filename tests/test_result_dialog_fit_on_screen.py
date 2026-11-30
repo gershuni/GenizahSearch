@@ -1,4 +1,4 @@
-"""The Manuscript Viewer must open with its title bar on screen (user report, 2026-09-24).
+"""The Manuscript Viewer must open with its title bar on screen.
 
 A user on a short screen found the viewer opening with its top above the screen
 edge: the taskbar's "Move" did not help and only "Maximize" recovered it, every
@@ -133,7 +133,7 @@ def _populated(viewer):
 def test_real_viewer_with_every_button_fits_the_reported_screen(viewer):
     """Measured AFTER show(): every optional button, a long shelfmark and title.
 
-    Owner screenshot 4 (300% zoom): the viewer was wider than the screen because
+    At 300% zoom the viewer was wider than the screen because
     each button row was a QHBoxLayout whose minimum is the sum of its buttons
     (~1654 px here). The rows now overflow into menus and wrap instead.
     """
@@ -153,14 +153,14 @@ def test_narrow_viewer_keeps_result_navigation_and_moves_the_rest_to_menus(viewe
         assert pinned not in viewer.nav_bar.overflowed()
         assert viewer.nav_bar.rect().intersects(pinned.geometry())
     over = viewer.actions_row.overflowed()
-    assert viewer.btn_search_parallels in over          # owner: Parallels is rare
+    assert viewer.btn_search_parallels in over          # Parallels is rare
     assert viewer.btn_view_transcription not in over    # Browse, List, Cite stay
     assert viewer.btn_add_to_list not in over
     assert viewer.btn_cite not in over
 
 
 def test_sources_fold_into_a_menu_only_when_there_is_no_room(viewer):
-    """Owner, 2026-09-24: on a wide window each source is its own button, and
+    """On a wide window each source is its own button, and
     Info is never inside the Sources menu."""
     _populated(viewer)
     src = (viewer.btn_rd_bib_fjms, viewer.btn_rd_bib_nli, viewer.btn_rd_catalog,
@@ -224,7 +224,7 @@ def test_text_size_buttons_resize_both_panes_and_remember(viewer, monkeypatch):
 
 
 def test_a_fitted_viewer_keeps_a_margin_from_the_screen_edge(viewer):
-    """Windows' real frame is wider than Qt reports; flush to the edge, the owner's
+    """Windows' real frame is wider than Qt reports; flush to the edge, the
     viewer ended ~15 px past the right edge and the start of every row was cut."""
     viewer.fit_on_screen(QPoint(546, 290), _Screen(SHORT))
     m = rd.SCREEN_MARGIN
@@ -254,7 +254,7 @@ def test_a_confirmation_from_an_overflowed_button_anchors_to_its_row(viewer):
 
 
 def test_a_screen_too_short_for_the_full_header_opens_compact(viewer):
-    """Codex, #362: 1920x1080 at 300% is ~640x360 logical px; the full header does
+    """1920x1080 at 300% is ~640x360 logical px; the full header does
     not fit, so the viewer switches to its compact header rather than running off
     the bottom. A screen the full header fits keeps it."""
     _populated(viewer)

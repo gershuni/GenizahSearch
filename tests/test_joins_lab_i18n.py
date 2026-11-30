@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
-"""Permanent CI guard: Joins Lab i18n invariants (FND-07, SC#1, SC#3).
+"""Permanent CI guard: Joins Lab i18n invariants.
 
 Four checks in one file:
 
-1. test_no_raw_hebrew_literals — SC#3: no raw Hebrew literal outside tr() in the 8
-   full-scan files (with the D-04 allowlist for joins_builder.py operator tuples).
+1. test_no_raw_hebrew_literals — no raw Hebrew literal outside tr() in the 8
+   full-scan files (with the allowlist for joins_builder.py operator tuples).
 
-2. test_all_tr_keys_covered — SC#1: every tr("literal") key in the 8 full-scan files
+2. test_all_tr_keys_covered — every tr("literal") key in the 8 full-scan files
    resolves in TRANSLATIONS (catches future drift or additions without HE entries).
 
-3. test_badge_strings_covered — SC#1: the 3 badge_and_tooltip() strings (returned as
+3. test_badge_strings_covered — the 3 badge_and_tooltip() strings (returned as
    plain strings by shared/joins_lab.py and wrapped via tr(variable) at call sites —
    NOT catchable by the AST literal scanner) each resolve in TRANSLATIONS.
 
-4. test_entry_point_keys — SC#1 consistency: the scoped entry-point keys both
+4. test_entry_point_keys — consistency: the scoped entry-point keys both
    resolve in TRANSLATIONS AND appear as tr("key") in their host files.
 
 5. test_target_files_exist — guard: all 8 full-scan files exist.
@@ -30,7 +30,7 @@ import re
 
 REPO_ROOT = pathlib.Path(__file__).parent.parent
 
-# The 8 dedicated files for full-scan (D-05): only these are audited wholesale.
+# The 8 dedicated files for full-scan: only these are audited wholesale.
 # web/joins_executor.py is EXCLUDED: 0 tr() calls, no user-facing strings.
 FULL_SCAN_FILES = [
     'web/pages/joins_lab.py',
@@ -46,15 +46,15 @@ FULL_SCAN_FILES = [
 # Badge strings returned by shared/joins_lab.py::badge_and_tooltip() and passed
 # to tr() as VARIABLE arguments at candidate_grid.py:760 and compare_modal.py:470-471.
 # The AST literal scanner CANNOT detect these (tr(variable) not tr("literal")).
-# Analogous to GAP_ROUND_3_KEYS in tests/test_join_workbench_i18n.py (Q2 / REVIEWS #5).
+# Analogous to GAP_ROUND_3_KEYS in tests/test_join_workbench_i18n.py.
 BADGE_STRINGS = [
     'Anchor fragment',
     'Found via other side',
     'Visually similar',
 ]
 
-# Scoped entry-point keys (Q5): map each to its host file.
-# These are keys that appear in the 5 entry-point files (FND-04/05/D-19/ACT-02);
+# Scoped entry-point keys: map each to its host file.
+# These are keys that appear in the 5 entry-point files;
 # the host files are NOT in FULL_SCAN_FILES (they are large shared files).
 # The guard asserts: (a) key in TRANSLATIONS, (b) tr("key") appears in host file source.
 ENTRY_POINT_KEYS = {
@@ -64,10 +64,10 @@ ENTRY_POINT_KEYS = {
     'Open in Joins Lab': 'web/pages/lists.py',
 }
 
-# D-04 allowlist: the exact literal values from joins_builder.py:344-351.
+# Allowlist: the exact literal values from joins_builder.py:344-351.
 # These are syntax-legend operator tuples (Hebrew מילה = "word") — intentionally
 # bilingual-safe examples, NOT user-facing strings that need tr().
-# The allowlist must contain the EXACT string values (byte-for-byte match — Pitfall 2).
+# The allowlist must contain the EXACT string values (byte-for-byte match).
 HEBREW_LITERAL_ALLOWLIST = {
     '#מילה',
     'מילה#',
@@ -113,7 +113,7 @@ def _is_docstring_node(node: ast.Constant, tree: ast.AST) -> bool:
 
     A string is a docstring if its parent is an ast.Expr that is the FIRST
     statement in the body of a Module, FunctionDef, AsyncFunctionDef, or ClassDef.
-    This structurally excludes docstrings from the raw-Hebrew-literal check (Pitfall 3).
+    This structurally excludes docstrings from the raw-Hebrew-literal check.
     """
     par = getattr(node, '_parent', None)
     if not isinstance(par, ast.Expr):
@@ -130,16 +130,16 @@ def _is_docstring_node(node: ast.Constant, tree: ast.AST) -> bool:
 def _extract_raw_hebrew_literals(source: str) -> list:
     """Return [(value, lineno), ...] for every raw Hebrew literal OUTSIDE tr().
 
-    Exclusions (per D-02 / D-04 rules):
+    Exclusions:
     (a) The node is inside a tr() call (already wrapped — OK).
-    (b) The node is a docstring (structurally excluded — Pitfall 3).
-    (c) The value is in HEBREW_LITERAL_ALLOWLIST (D-04 intentional examples).
+    (b) The node is a docstring (structurally excluded).
+    (c) The value is in HEBREW_LITERAL_ALLOWLIST (intentional examples).
 
     The parent-link tagging approach follows _tmp/find_missing_tr2.py:65-80.
     """
     tree = ast.parse(source)
 
-    # Tag parent nodes so each child can find its parent (Pitfall 3 / Q3 approach).
+    # Tag parent nodes so each child can find its parent.
     for p in ast.walk(tree):
         for c in ast.iter_child_nodes(p):
             c._parent = p  # type: ignore[attr-defined]
@@ -166,7 +166,7 @@ def _extract_raw_hebrew_literals(source: str) -> list:
         if _is_docstring_node(node, tree):
             continue
 
-        # (c) Skip D-04 allowlist (intentional bilingual-safe operator examples).
+        # (c) Skip allowlist (intentional bilingual-safe operator examples).
         if node.value in HEBREW_LITERAL_ALLOWLIST:
             continue
 
@@ -193,14 +193,14 @@ def test_target_files_exist():
 
 
 # ---------------------------------------------------------------------------
-# Test 1: SC#3 — no raw Hebrew literals outside tr() in the 8 full-scan files
+# Test 1: no raw Hebrew literals outside tr() in the 8 full-scan files
 # ---------------------------------------------------------------------------
 
 def test_no_raw_hebrew_literals():
-    """SC#3: zero raw Hebrew literals outside tr() in the 8 full-scan files.
+    """Zero raw Hebrew literals outside tr() in the 8 full-scan files.
 
-    Allows the D-04 operator-tuple examples in joins_builder.py:344-351
-    and structurally excludes docstrings (Pitfall 2, Pitfall 3).
+    Allows the operator-tuple examples in joins_builder.py:344-351
+    and structurally excludes docstrings.
 
     To prove the guard bites: temporarily insert a raw Hebrew literal (e.g.
     x = "שלום") outside tr() in any full-scan file — this test will FAIL.
@@ -217,23 +217,23 @@ def test_no_raw_hebrew_literals():
             all_leaks.append((rel_path, lineno, value))
 
     assert not all_leaks, (
-        "SC#3 violation — raw Hebrew literals outside tr() detected:\n"
+        "Violation — raw Hebrew literals outside tr() detected:\n"
         + "\n".join(
             f"  {f}:{lineno}: {value!r}"
             for f, lineno, value in all_leaks
         )
         + "\n\nFix: wrap each literal with tr() in the source file, or add it to "
         "HEBREW_LITERAL_ALLOWLIST in tests/test_joins_lab_i18n.py if it is an "
-        "intentional bilingual-safe example (like the D-04 operator tuples)."
+        "intentional bilingual-safe example (like the operator tuples)."
     )
 
 
 # ---------------------------------------------------------------------------
-# Test 2: SC#1 — every tr("literal") key in the 8 files resolves in TRANSLATIONS
+# Test 2: every tr("literal") key in the 8 files resolves in TRANSLATIONS
 # ---------------------------------------------------------------------------
 
 def test_all_tr_keys_covered():
-    """SC#1: every tr("literal") key in the 8 full-scan files must be in TRANSLATIONS.
+    """Every tr("literal") key in the 8 full-scan files must be in TRANSLATIONS.
 
     Catches future additions of tr("new key") without a corresponding HE entry.
     BADGE_STRINGS (tr(variable) call sites) are covered by test_badge_strings_covered.
@@ -252,7 +252,7 @@ def test_all_tr_keys_covered():
                 all_missing.append((rel_path, lineno, key))
 
     assert not all_missing, (
-        "SC#1 violation — tr() keys in Joins Lab files not in TRANSLATIONS:\n"
+        "Violation — tr() keys in Joins Lab files not in TRANSLATIONS:\n"
         + "\n".join(
             f"  {f}:{lineno}: {key!r}"
             for f, lineno, key in all_missing
@@ -263,11 +263,11 @@ def test_all_tr_keys_covered():
 
 
 # ---------------------------------------------------------------------------
-# Test 3: SC#1 — badge strings from badge_and_tooltip() resolve in TRANSLATIONS
+# Test 3: badge strings from badge_and_tooltip() resolve in TRANSLATIONS
 # ---------------------------------------------------------------------------
 
 def test_badge_strings_covered():
-    """SC#1: every BADGE_STRINGS key resolves in TRANSLATIONS.
+    """Every BADGE_STRINGS key resolves in TRANSLATIONS.
 
     These 3 strings are returned by shared/joins_lab.py::badge_and_tooltip() and
     wrapped at web call sites via tr(tooltip_text) — a VARIABLE argument, so the
@@ -277,13 +277,13 @@ def test_badge_strings_covered():
 
     Both web call sites are covered:
     - candidate_grid.py:760: ui.icon(icon_name).tooltip(tr(tooltip_text))
-    - compare_modal.py:470-471: same pattern (REVIEWS #5)
+    - compare_modal.py:470-471: same pattern
     """
     from shared.genizah_translations import TRANSLATIONS
 
     missing = [k for k in BADGE_STRINGS if k not in TRANSLATIONS]
     assert not missing, (
-        f"SC#1 badge-string violation — badge_and_tooltip() keys absent from TRANSLATIONS: "
+        f"Badge-string violation — badge_and_tooltip() keys absent from TRANSLATIONS: "
         f"{missing}\n"
         "Fix: add each key to genizah_translations.TRANSLATIONS "
         "(they are returned by shared/joins_lab.py::badge_and_tooltip() and wrapped "
@@ -292,20 +292,20 @@ def test_badge_strings_covered():
 
 
 # ---------------------------------------------------------------------------
-# Test 4: SC#1 consistency — scoped entry-point keys resolve + are tr()-wrapped
+# Test 4: consistency — scoped entry-point keys resolve + are tr()-wrapped
 # ---------------------------------------------------------------------------
 
 def test_entry_point_keys():
-    """SC#1 consistency: scoped entry-point keys resolve in TRANSLATIONS AND
+    """Consistency: scoped entry-point keys resolve in TRANSLATIONS AND
     appear as tr("key") (or tr('key')) in their host files.
 
     The host files (joins_panel.py, lists.py) are large shared files with
     hundreds of pre-existing tr() calls — we do NOT full-scan them.  Instead,
-    this check asserts ONLY the specific Phase-120/121 entry-point keys are
+    this check asserts ONLY the specific entry-point keys are
     (a) present in TRANSLATIONS (translations exist), and
     (b) wrapped as tr("key") in the mapped host file (code uses the key).
 
-    For 'Open in Joins Lab' specifically, this pins the Pitfall-5 invariant:
+    For 'Open in Joins Lab' specifically, this pins the invariant:
     the key resolves AND tr('Open in Joins Lab') still appears in lists.py.
     """
     from shared.genizah_translations import TRANSLATIONS
@@ -338,7 +338,7 @@ def test_entry_point_keys():
             )
 
     assert not failures, (
-        "SC#1 entry-point key consistency violations:\n"
+        "Entry-point key consistency violations:\n"
         + "\n".join(failures)
         + "\n\nFix: ensure each key (a) has a HE entry in TRANSLATIONS and "
         "(b) is used as tr(\"key\") in the mapped host file."
@@ -347,7 +347,7 @@ def test_entry_point_keys():
 
 # Keys that have drifted before (duplicate definitions and/or glossary
 # inconsistency) and whose CORRECT resolved value must be pinned so a future
-# re-drift fails CI. Motivated by the Phase-121 HE-mode UAT: 'Add as Join' had
+# re-drift fails CI. Motivated by an HE-mode check: 'Add as Join' had
 # three duplicate definitions in genizah_translations.py and the wrong (last)
 # one shadowed the correct value (חיבור instead of the established צירוף
 # glossary). Pinning the *resolved* value guards the bug class regardless of
@@ -361,7 +361,7 @@ DRIFT_PINNED_VALUES = {
 
 
 def test_glossary_drift_values_pinned():
-    """Regression guard (Phase-121 UAT): drift-prone keys must resolve to their
+    """Regression guard: drift-prone keys must resolve to their
     corrected glossary value. Because TRANSLATIONS is a plain dict, a later
     duplicate definition silently shadows an earlier one — this pins the
     *resolved* value so reintroducing the wrong term (e.g. מעבדת החיבורים or

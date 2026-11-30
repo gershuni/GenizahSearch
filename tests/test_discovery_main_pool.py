@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Behavior + drift-guard test suite for `shared/discovery_main_pool.py`
-(Phase 136, plan 136-07, Task 1: `main_pool_decision`).
+(`main_pool_decision`).
 
 Fabrication discipline (matches the rest of this suite): every
 page_id/sys_id/work_id/evidence_id value below is a synthetic fixture
@@ -42,7 +42,7 @@ _SCHEMA_MAIN_POOL_REASON_VOCAB = frozenset({
 
 
 # ---------------------------------------------------------------------------
-# Task 1: one behavior test per <behavior> bullet in 136-07-PLAN.md.
+# One behavior test per behavior of the rule.
 # ---------------------------------------------------------------------------
 
 def test_no_same_work_claim_is_shared_wording():
@@ -134,7 +134,7 @@ def test_single_page_at_or_above_floor_is_main_full_coverage():
 def test_human_confirmed_overrides_every_gate_even_when_routing_demoted():
     """adjudication_status='human_confirmed' on any claim -> main,
     main_human_confirmed, evaluated BEFORE every gate -- including when
-    routing demoted it (D-13g) and even though every OTHER gate would have
+    routing demoted it and even though every OTHER gate would have
     rejected this identification."""
     ident = Identification(
         any_human_confirmed=True,
@@ -150,7 +150,7 @@ def test_human_confirmed_overrides_every_gate_even_when_routing_demoted():
 
 
 def test_below_short_evidence_threshold_is_insufficient_length():
-    """Below the ratified D-13c short-evidence threshold (150 matched
+    """Below the ratified short-evidence threshold (150 matched
     letters) -> not-main, insufficient_length -- even though coverage alone
     would have passed."""
     ident = Identification(
@@ -163,7 +163,7 @@ def test_below_short_evidence_threshold_is_insufficient_length():
 
 
 def test_short_evidence_exempt_via_multi_folio_agreement():
-    """D-13c's own exception: a short (< 150 matched letters) identification
+    """The short-evidence exception: a short (< 150 matched letters) identification
     that ALREADY qualifies as main via multi-folio agreement is NOT
     demoted -- multi-folio wins before length is ever consulted."""
     ident = Identification(
@@ -220,7 +220,7 @@ def test_gates_are_fixed_order_and_non_compensating():
 
 
 # ---------------------------------------------------------------------------
-# Task 1 acceptance criteria: vocabulary drift guard + no density + no
+# Vocabulary drift guard + no density + no
 # weighted-sum arithmetic + gate 2 delegation + cited/provisional constants.
 # ---------------------------------------------------------------------------
 
@@ -271,7 +271,7 @@ def test_gate2_delegates_to_is_default_eligible_no_local_band_allowlist():
 
 def test_constants_are_cited_and_state_provisional_status():
     source = MODULE_PATH.read_text(encoding="utf-8")
-    assert "136-GATE1-DECISIONS.md" in source
+    assert "RATIFIED / LOCKED" in source
     assert "SHORT_EVIDENCE_THRESHOLD_MATCHED_LETTERS = 150" in source
     assert "COVERAGE_FLOOR = 0.8" in source
     assert "PROVISIONAL" in source
@@ -280,10 +280,10 @@ def test_constants_are_cited_and_state_provisional_status():
 
 
 # ---------------------------------------------------------------------------
-# Task 3 (PANEL-01/PANEL-02): "One wording for the rule" -- main_pool_sentence,
+# "One wording for the rule" -- main_pool_sentence,
 # bucket_label, the parity assertion against web/pages/help.py's own
 # MAIN_POOL_SENTENCE constant, and the standing "no second bucket-membership
-# predicate" guard (T-136-07-01/02).
+# predicate" guard.
 # ---------------------------------------------------------------------------
 
 HELP_MODULE_PATH = REPO_ROOT / "web" / "pages" / "help.py"
@@ -293,7 +293,7 @@ _PROHIBITED_RELATION_WORDS = ("copy of", "quotes", "witness of")
 
 def test_main_pool_sentence_has_no_percent_or_prohibited_words():
     """main_pool_sentence('en')/('he') are non-empty and contain no `%` and
-    none of the prohibited relation words D-06/D-21 bar from every discovery
+    none of the prohibited relation words barred from every discovery
     surface."""
     for lang in ("en", "he"):
         sentence = main_pool_sentence(lang)
@@ -313,8 +313,8 @@ def _extract_help_page_main_pool_sentence():
     multiple adjacent string-literal lines in the source (Python's implicit
     string concatenation), so a plain substring search over the raw file
     text cannot locate the merged value. AST-based extraction reads the
-    file's own source text -- exactly what the plan's action text asks
-    for -- without ever executing or importing the module."""
+    file's own source text -- exactly what is wanted
+    -- without ever executing or importing the module."""
     source = HELP_MODULE_PATH.read_text(encoding="utf-8")
     tree = ast.parse(source)
     for node in ast.walk(tree):
@@ -346,7 +346,7 @@ def test_main_pool_sentence_parity_with_help_page():
 
 
 def test_bucket_label_returns_bilingual_names_and_is_sole_definition():
-    """`bucket_label` returns the two owner-named bilingual bucket labels,
+    """`bucket_label` returns the two named bilingual bucket labels,
     and is the ONLY definition of a function by this name anywhere under
     `shared/`."""
     assert bucket_label(True, "en") == "main pool"
@@ -376,7 +376,7 @@ def test_bucket_label_returns_bilingual_names_and_is_sole_definition():
 
 
 # ---------------------------------------------------------------------------
-# The standing "no second bucket-membership predicate" guard (T-136-07-01).
+# The standing "no second bucket-membership predicate" guard.
 # Scans `shared/` and `web/` for a LOCALLY-DEFINED predicate that decides
 # bucket membership by testing a band name against a hand-picked set of >= 2
 # confidence-band-name literals -- exactly the shape of sketch 003's
@@ -450,11 +450,11 @@ def _find_second_bucket_membership_predicates(roots):
     alternate implementation that re-derives bucket membership through its own
     gate logic without ever listing bands -- which is exactly the shape of the
     historical `scripts/discovery_gate1_evidence.py` duplicate, and why that
-    duplicate went unnoticed until an external review found it (Codex code
-    review 2026-08-03, finding 5). Adding `scripts/` to the scanned roots closes
+    duplicate went unnoticed until an external review found it.
+    Adding `scripts/` to the scanned roots closes
     the SCOPE gap; it does not close this DETECTION gap. The compensating
     control for the known duplicate is
-    `test_historical_classifier_predates_d13c` below.
+    a dedicated check of that classifier.
     """
     violations = []
     for root in roots:
@@ -510,8 +510,8 @@ def test_second_implementation_guard_catches_a_seeded_duplicate(tmp_path):
     never inside the tracked tree -- and assert the guard actually fails on
     it. The scratch file is removed at the end of this test (`finally:
     scratch_file.unlink()`), on top of pytest's own automatic `tmp_path`
-    teardown, so this is the seed-then-revert exercise the plan's own
-    acceptance criteria ask for, observed actually failing before being
+    teardown, so this is the seed-then-revert exercise,
+    observed actually failing before being
     reverted."""
     scratch_dir = tmp_path / "shared"
     scratch_dir.mkdir()

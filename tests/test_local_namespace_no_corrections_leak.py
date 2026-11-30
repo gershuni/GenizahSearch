@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 REQ-9: LOCAL sys_ids must not reach corrections_client cloud surface.
+"""LOCAL sys_ids must not reach corrections_client cloud surface.
 
 Tests that corrections_client.CorrectionsClient.create_correction() returns
 'local_corrections_disabled' for LOCAL sys_ids WITHOUT making any HTTP call.
@@ -29,7 +29,7 @@ def _make_client():
 # ---------------------------------------------------------------------------
 
 def test_corrections_submit_returns_local_corrections_disabled():
-    """REQ-9: create_correction() with a LOCAL sys_id returns immediately
+    """create_correction() with a LOCAL sys_id returns immediately
     with 'local_corrections_disabled' and makes NO HTTP call.
     """
     client = _make_client()
@@ -46,7 +46,7 @@ def test_corrections_submit_returns_local_corrections_disabled():
         f"Expected 'local_corrections_disabled' in message, got: {message!r}"
     )
     assert mock_request.call_count == 0, (
-        "REQ-9 gate FAILED: HTTP request was made for a LOCAL sys_id"
+        "Gate FAILED: HTTP request was made for a LOCAL sys_id"
     )
 
 

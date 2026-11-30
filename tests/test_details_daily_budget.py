@@ -1,4 +1,4 @@
-"""The manuscript-details route's own daily budget (owner decision D3, 2026-11-27).
+"""The manuscript-details route's own daily budget.
 
 The route already had a 30-a-minute limiter, so fast calls get 429 from that limiter alone.
 These tests replace the minute limiter with a pass-through, so each 429 asserted here can only

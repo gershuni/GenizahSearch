@@ -1,10 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Keyboard shortcuts on the website, and the card that lists them (owner, 2026-11-05).
+"""Keyboard shortcuts on the website, and the card that lists them.
 
-The owner asked which shortcuts work; the answer was that /browse had several (page
-arrows, zoom, full screen) and nothing said so, while readers clicked the same
-buttons hundreds of times a month (PostHog, 30 days to 2026-11-05: zoom + 427 clicks
-by 40 readers, full screen 444 by 55, the page arrows 406 by 48). So the shortcuts
+/browse has several shortcuts (page arrows, zoom, full screen). They
 are named where the buttons are (their tooltips) and listed in one card:
 
 - ``?`` on any page, or "Keyboard shortcuts" in the sidebar, opens the card
@@ -68,7 +65,7 @@ def sections(rtl: bool, dictionaries: bool) -> list[tuple[str, list[tuple[tuple[
         (('F',), 'Fullscreen Image'),
     ]
     if dictionaries:
-        # Owner, 2026-11-05: D or M tapped arms the next click (a held letter blocks a laptop
+        # D or M tapped arms the next click (a held letter blocks a laptop
         # touchpad), Alt + a click does the same, Esc closes the panel.
         browse += [
             (('D', 'or', 'M', 'then', 'click'), 'Look up a word in the dictionaries'),
@@ -139,7 +136,7 @@ def expression_dictionaries(editor: bool = False) -> dict[str, bool]:
     served (its sidecar carries the tokens by schema), Blau's only on a 1.1.0 sidecar
     (``BlauService.expressions_available``): a 1.0.0 file is served without it while the code
     is on the server ahead of the rebuilt file, and the Help page must not promise it then
-    (Codex on #488). All False when a service cannot be asked."""
+    All False when a service cannot be asked."""
     try:
         from shared.blau_service import get_blau_service
         from shared.friedman_service import get_friedman_service

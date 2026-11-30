@@ -1,7 +1,6 @@
 // The image credit after the viewer falls back to NLI, run by node against the real
-// web/static/manuscript_viewer.js with a small fake DOM (2026-11-11, Codex review of the
-// Quick View image change). Driven by tests/test_manuscript_viewer_js.py; exits non-zero
-// on the first failure.
+// web/static/manuscript_viewer.js with a small fake DOM. Driven by
+// tests/test_manuscript_viewer_js.py; exits non-zero on the first failure.
 //
 // A library image (Cambridge) loads as a 400-px thumbnail first and is upgraded to its
 // full size from data-full-src (progressiveLoad). When the thumbnail fails,
@@ -121,7 +120,7 @@ const checks = {
     },
     async 'an image drawn at full size is not fetched again'() {
         // The browse page's full screen writes the full URL as both src and data-full-src;
-        // the browser resolves img.src to an absolute URL (Codex on #64).
+        // the browser resolves img.src to an absolute URL.
         const page = makePage({}, {
             src: `http://localhost:8081${FULL}`,
             getAttribute(name) { return (name === 'data-full-src' || name === 'src') ? FULL : null; },
@@ -141,7 +140,7 @@ const checks = {
         assert.equal(page.img.src, FULL);
     },
     async 'an image that no source could show takes its credit away'() {
-        // Every source tried and failed (owner, 2026-11-23: a credit under "Image not available").
+        // Every source tried and failed: no credit may remain under "Image not available".
         const credit = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
         const card = { querySelector: (sel) => (sel === '.browse-image-credit' ? credit : null) };
         const parent = { innerHTML: 'img', appendChild() {} };
@@ -152,7 +151,7 @@ const checks = {
         assert.equal(credit.attrs.hidden, '', 'the credit stayed under no image');
     },
     async 'the image-unavailable message and the Bodleian link are in the reader\'s language'() {
-        // owner, 2026-11-23: "Image not available" and "Open in Bodleian Libraries" in English in Hebrew
+        // "Image not available" and "Open in Bodleian Libraries" must not be English in Hebrew
         const parent = { innerHTML: 'img', kids: [], appendChild(c) { this.kids.push(c); } };
         const page = makePage({ triedOxford: 'true', triedManifest: 'true', triedServerProxy: 'true',
                                 unavailableLabel: 'תמונה לא זמינה', oxfordDirectLabel: 'פתח בספריות הבודליאנה',

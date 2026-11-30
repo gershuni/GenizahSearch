@@ -1,22 +1,20 @@
 # -*- coding: utf-8 -*-
-"""PRIV-04 scrubber-unit tests: forbidden-field + forbidden-value + pre-consent zero-emit.
+"""Scrubber-unit tests: forbidden-field + forbidden-value + pre-consent zero-emit.
 
 Proves that no forbidden field (My-Library path, filename, query/search text,
 crash frame_locals/traceback_raw, hostname, username) can ever reach
 shared.posthog_server.enqueue_event — asserted BOTH at the key level AND as
-raw-VALUE absence over the serialized payload (PRIV-04 wording: "no paths,
+raw-VALUE absence over the serialized payload ("no paths,
 filenames, query/search text, usernames, or hostnames in the payload").
 
 Also proves ZERO events are enqueued before consent across all three public
-entry points (CONSENT-01 / D-02), and confirms the PRIV-03 AST guard still
-runs green (SC#1 — verified by running tests/test_telemetry_no_direct_posthog.py
+entry points, and confirms the AST guard still
+runs green (verified by running tests/test_telemetry_no_direct_posthog.py
 in the acceptance command; that file is NOT modified here).
 
-Design: D-01 (lightweight scrubber-unit level) + D-02 (pre-consent zero-emit).
+Design: lightweight scrubber-unit level plus pre-consent zero-emit.
 Fixture and patterns copied verbatim from tests/test_telemetry_review_fixes.py.
 No Qt producer-path harness; no heavy end-to-end rig.
-
-Phase 116 Plan 01 — PRIV-04 / PRIV-03 / CONSENT-01.
 """
 
 from __future__ import annotations
@@ -35,7 +33,7 @@ import shared.posthog_server as ph
 # Private capture queue. The autouse fixture intercepts `desktop.telemetry.enqueue_event`
 # so the scrubbed payload lands HERE — a queue the shared drain daemon never reads —
 # making the assertions deterministic regardless of any daemon a prior test file left
-# running (Codex 116 review MEDIUM). `_emit()` performs ALL scrubbing BEFORE calling
+# running. `_emit()` performs ALL scrubbing BEFORE calling
 # enqueue_event, so the captured `properties` are exactly what would reach the network.
 _CAPTURED: queue.Queue = queue.Queue()
 
@@ -63,7 +61,7 @@ def _reset_telemetry_state(monkeypatch):
     fresh_q: queue.Queue = queue.Queue(maxsize=10000)
     monkeypatch.setattr(ph, '_event_queue', fresh_q)
 
-    # Deterministic capture + production-POST guard (Codex 116 review WR-01 + MEDIUM):
+    # Deterministic capture + production-POST guard:
     # these tests call set_consent(True), which wires the REAL embedded publishable phc_
     # key. Intercept desktop.telemetry.enqueue_event so the (already-scrubbed) payload lands
     # in a PRIVATE queue (_CAPTURED) the shared drain daemon NEVER reads. This eliminates
@@ -108,11 +106,11 @@ def _serialized(payload: dict) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Task 1 — 8 forbidden-field / forbidden-value tests (D-01 / PRIV-04)
+# 8 forbidden-field / forbidden-value tests
 # ---------------------------------------------------------------------------
 
-def test_priv04_my_library_path_not_in_payload():
-    """PRIV-04: a Windows My-Library path passed on the forbidden 'path' key
+def test_my_library_path_not_in_payload():
+    """A Windows My-Library path passed on the forbidden 'path' key
     is dropped by the scrubber — key absent AND raw needle absent from the
     serialized payload. Allowed props search_mode/corpus_scope SURVIVE.
     """
@@ -132,10 +130,10 @@ def test_priv04_my_library_path_not_in_payload():
     serialized = _serialized(payload)
 
     assert 'path' not in props, (
-        "Forbidden key 'path' must be absent from the enqueued payload (PRIV-04)"
+        "Forbidden key 'path' must be absent from the enqueued payload"
     )
     assert needle not in serialized, (
-        f"Raw Windows path must not appear anywhere in the serialized payload (PRIV-04): {needle!r}"
+        f"Raw Windows path must not appear anywhere in the serialized payload: {needle!r}"
     )
     assert props.get('search_mode') == 'keyword', (
         "Allowed 'search_mode' must survive the scrubber"
@@ -145,8 +143,8 @@ def test_priv04_my_library_path_not_in_payload():
     )
 
 
-def test_priv04_filename_key_dropped():
-    """PRIV-04: a filename passed on the forbidden 'filename' key is dropped —
+def test_filename_key_dropped():
+    """A filename passed on the forbidden 'filename' key is dropped —
     key absent AND raw needle absent from the serialized payload.
     """
     import desktop.telemetry as tel
@@ -164,18 +162,18 @@ def test_priv04_filename_key_dropped():
     serialized = _serialized(payload)
 
     assert 'filename' not in props, (
-        "Forbidden key 'filename' must be absent from the enqueued payload (PRIV-04)"
+        "Forbidden key 'filename' must be absent from the enqueued payload"
     )
     assert needle not in serialized, (
-        f"Raw filename must not appear anywhere in the serialized payload (PRIV-04): {needle!r}"
+        f"Raw filename must not appear anywhere in the serialized payload: {needle!r}"
     )
     assert props.get('search_mode') == 'keyword', (
         "Allowed 'search_mode' must survive the scrubber"
     )
 
 
-def test_priv04_hebrew_query_context_unregistered():
-    """PRIV-04 / REVIEWS HIGH #2: a Hebrew string on the ALLOWED 'context' key
+def test_hebrew_query_context_unregistered():
+    """A Hebrew string on the ALLOWED 'context' key
     becomes 'unregistered' (NOT '[REDACTED]') because 'context' goes through
     _safe_context, not _scrub_value. The raw Hebrew needle is absent from the
     serialized payload.
@@ -196,7 +194,7 @@ def test_priv04_hebrew_query_context_unregistered():
 
     assert props.get('context') == 'unregistered', (
         f"Hebrew 'context' value must become 'unregistered' (via _safe_context, not '[REDACTED]'), "
-        f"got {props.get('context')!r} (REVIEWS HIGH #2)"
+        f"got {props.get('context')!r}"
     )
     assert needle not in serialized, (
         f"Raw Hebrew needle must not appear anywhere in the serialized payload: {needle!r}"
@@ -206,8 +204,8 @@ def test_priv04_hebrew_query_context_unregistered():
     )
 
 
-def test_priv04_hebrew_value_redacted_on_scrub_path():
-    """PRIV-04: a Hebrew string on a NON-context allowed free-text path that hits
+def test_hebrew_value_redacted_on_scrub_path():
+    """A Hebrew string on a NON-context allowed free-text path that hits
     _scrub_value (nested $set dict value) is redacted to '[REDACTED]'. This proves
     the _scrub_value Hebrew->[REDACTED] path, distinct from _safe_context's
     'context'->'unregistered' path.
@@ -228,16 +226,16 @@ def test_priv04_hebrew_value_redacted_on_scrub_path():
     nested = props.get('$set', {})
     assert nested.get('h') == '[REDACTED]', (
         f"Hebrew value in nested $set must be '[REDACTED]' (via _scrub_value), "
-        f"got {nested.get('h')!r} (PRIV-04)"
+        f"got {nested.get('h')!r}"
     )
     assert needle not in serialized, (
         f"Raw Hebrew needle must not appear anywhere in the serialized payload: {needle!r}"
     )
 
 
-def test_priv04_filename_shaped_context_not_leaked():
-    """PRIV-04: a filename-shaped string passed on the ALLOWED 'context' key
-    collapses to 'unregistered' (Task 0 _safe_context hardening). The raw
+def test_filename_shaped_context_not_leaked():
+    """A filename-shaped string passed on the ALLOWED 'context' key
+    collapses to 'unregistered'. The raw
     filename needle is absent from the serialized payload.
     """
     import desktop.telemetry as tel
@@ -255,7 +253,7 @@ def test_priv04_filename_shaped_context_not_leaked():
     serialized = _serialized(payload)
 
     assert props.get('context') == 'unregistered', (
-        f"Filename-shaped 'context' must collapse to 'unregistered' (PRIV-04 Task 0 hardening), "
+        f"Filename-shaped 'context' must collapse to 'unregistered', "
         f"got {props.get('context')!r}"
     )
     assert needle not in serialized, (
@@ -266,11 +264,11 @@ def test_priv04_filename_shaped_context_not_leaked():
     )
 
 
-def test_priv04_track_error_path_context_and_message_not_leaked():
-    """PRIV-04: track_error() with a path/query-shaped context + a path-bearing
+def test_track_error_path_context_and_message_not_leaked():
+    """track_error() with a path/query-shaped context + a path-bearing
     exception message leaks NEITHER the context value nor the message.
     - 'context' (path-shaped) collapses to 'unregistered' via _safe_context
-    - Exception message text is NEVER included (CRASH-04 — track_error only emits exc_type)
+    - Exception message text is NEVER included (track_error only emits exc_type)
     - Allowed 'exc_type' survives
     - Neither raw path needle appears in the serialized payload
     """
@@ -290,9 +288,9 @@ def test_priv04_track_error_path_context_and_message_not_leaked():
 
     assert props.get('context') == 'unregistered', (
         f"Path-shaped 'context' must collapse to 'unregistered' via _safe_context, "
-        f"got {props.get('context')!r} (PRIV-04)"
+        f"got {props.get('context')!r}"
     )
-    # Exception message text must never appear — CRASH-04: track_error only emits exc_type
+    # Exception message text must never appear: track_error only emits exc_type
     assert message_needle not in serialized, (
         f"Exception message path must not appear in the serialized payload: {message_needle!r}"
     )
@@ -304,8 +302,8 @@ def test_priv04_track_error_path_context_and_message_not_leaked():
     )
 
 
-def test_priv04_crash_forbidden_fields_dropped():
-    """PRIV-04: frame_locals and traceback_raw are forbidden keys — dropped by
+def test_crash_forbidden_fields_dropped():
+    """frame_locals and traceback_raw are forbidden keys — dropped by
     BOTH _scrub_props (banned key) AND _validate_props (not in _ALLOWED_PROPS).
     Allowed 'exc_type' survives. No raw forbidden needle appears in the payload.
     """
@@ -324,10 +322,10 @@ def test_priv04_crash_forbidden_fields_dropped():
     serialized = _serialized(payload)
 
     assert 'frame_locals' not in props, (
-        "Forbidden key 'frame_locals' must be absent from the enqueued payload (PRIV-04)"
+        "Forbidden key 'frame_locals' must be absent from the enqueued payload"
     )
     assert 'traceback_raw' not in props, (
-        "Forbidden key 'traceback_raw' must be absent from the enqueued payload (PRIV-04)"
+        "Forbidden key 'traceback_raw' must be absent from the enqueued payload"
     )
     assert props.get('exc_type') == 'ValueError', (
         "Allowed 'exc_type' must survive the scrubber"
@@ -340,8 +338,8 @@ def test_priv04_crash_forbidden_fields_dropped():
     )
 
 
-def test_priv04_hostname_username_dropped():
-    """PRIV-04: hostname and username are forbidden keys — dropped by both layers.
+def test_hostname_username_dropped():
+    """Hostname and username are forbidden keys — dropped by both layers.
     Allowed 'app_version' survives. Neither raw value appears in the payload.
     """
     import desktop.telemetry as tel
@@ -360,28 +358,28 @@ def test_priv04_hostname_username_dropped():
     serialized = _serialized(payload)
 
     assert 'hostname' not in props, (
-        "Forbidden key 'hostname' must be absent from the enqueued payload (PRIV-04)"
+        "Forbidden key 'hostname' must be absent from the enqueued payload"
     )
     assert 'username' not in props, (
-        "Forbidden key 'username' must be absent from the enqueued payload (PRIV-04)"
+        "Forbidden key 'username' must be absent from the enqueued payload"
     )
     assert props.get('app_version') is not None, (
         "Allowed 'app_version' must survive the scrubber"
     )
     assert 'examplepc' not in serialized, (
-        "Raw hostname 'examplepc' must not appear in the serialized payload (PRIV-04)"
+        "Raw hostname 'examplepc' must not appear in the serialized payload"
     )
     assert 'jane' not in serialized, (
-        "Raw username 'jane' must not appear in the serialized payload (PRIV-04)"
+        "Raw username 'jane' must not appear in the serialized payload"
     )
 
 
 # ---------------------------------------------------------------------------
-# Task 2 — Pre-consent zero-emit across all three entry points (D-02 / CONSENT-01)
+# Pre-consent zero-emit across all three entry points
 # ---------------------------------------------------------------------------
 
-def test_priv04_pre_consent_zero_emit_all_entry_points():
-    """CONSENT-01 / D-02: all three public entry points enqueue ZERO events
+def test_pre_consent_zero_emit_all_entry_points():
+    """All three public entry points enqueue ZERO events
     when consent has not been granted. The autouse fixture starts with an
     empty fake_config (no 'telemetry_enabled' key), so consent defaults to False.
     """
@@ -389,7 +387,7 @@ def test_priv04_pre_consent_zero_emit_all_entry_points():
 
     # Fixture leaves consent=False (no set_consent() call)
     assert not tel.is_enabled(), (
-        "is_enabled() must return False when consent has not been granted (CONSENT-01)"
+        "is_enabled() must return False when consent has not been granted"
     )
 
     # Exercise all three public entry points without consent
@@ -399,5 +397,5 @@ def test_priv04_pre_consent_zero_emit_all_entry_points():
 
     assert _CAPTURED.empty(), (
         "ZERO events must be enqueued before consent across all three entry points "
-        "(track / track_performance / track_error) — CONSENT-01 / D-02"
+        "(track / track_performance / track_error)"
     )

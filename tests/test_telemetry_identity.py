@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 111 Plan 02 — Identity mechanism tests (IDENT-03/04).
+"""Identity mechanism tests.
 
 Covers:
 - identify(): $identify event shape (no email/name), consent gate, install-id
@@ -57,13 +57,13 @@ def _reset_telemetry_state(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Test 1: IDENT-03 — identify() emits $identify with correct shape, no email/name
+# Test 1: identify() emits $identify with correct shape, no email/name
 # ---------------------------------------------------------------------------
 def test_identify_no_email_name():
     """identify() must emit $identify with user_id as distinct_id.
 
     Properties must include $anon_distinct_id = install_id.
-    Properties must NOT include 'email' or 'name' (D-08 hard rule).
+    Properties must NOT include 'email' or 'name' (hard rule).
     """
     import desktop.telemetry as tel
     tel.set_consent(True)
@@ -79,12 +79,12 @@ def test_identify_no_email_name():
     assert props.get('$anon_distinct_id') == install_id
     assert '$process_person_profile' in props
     assert props['$process_person_profile'] is True
-    assert 'email' not in props, "email must NEVER be in identify payload (D-08)"
-    assert 'name' not in props, "name must NEVER be in identify payload (D-08)"
+    assert 'email' not in props, "email must NEVER be in identify payload"
+    assert 'name' not in props, "name must NEVER be in identify payload"
 
 
 # ---------------------------------------------------------------------------
-# Test 2: IDENT-04 — identify() is consent-gated
+# Test 2: identify() is consent-gated
 # ---------------------------------------------------------------------------
 def test_identify_consent_gated():
     """With consent False, identify() must enqueue nothing."""
@@ -188,7 +188,7 @@ def test_identify_uses_enqueue_directly_not_track(monkeypatch):
     """identify() must bypass track()'s event-name validation and emit $identify.
 
     This proves identify() is the SOLE sanctioned emitter of $identify
-    (Pitfall 6 / REVIEWS MEDIUM): track() explicitly REJECTS $identify
+    as track() explicitly REJECTS $identify
     (test_track_rejects_identify_event in test_telemetry_allowlist.py),
     while identify() emits it by calling enqueue_event directly.
     """

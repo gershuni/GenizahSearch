@@ -1,4 +1,4 @@
-"""SEED-023 Part B — catalog "Browse by identification" PGP + Editions filters.
+"""Catalog "Browse by identification" PGP + Editions filters.
 
 Covers:
 - the new editions helpers (PGP ``%Edition%`` / FGP ``Digital Edition``), incl.
@@ -6,7 +6,7 @@ Covers:
 - the FJMS browse-query filter wiring (``_ensure_filter_temp`` + [NOT] EXISTS):
   ``total`` reflects the FULL filtered set, not the visible page; ``all`` is a no-op;
 - a source-level guard that the catalog page persists the two new filters through
-  the ``safe_storage`` chokepoint (Phase 87 invariant), not browser sessionStorage.
+  the ``safe_storage`` chokepoint, not browser sessionStorage.
 """
 
 from __future__ import annotations
@@ -190,11 +190,11 @@ def test_editions_union_matches_scholarly_transcriptions_stat():
     assert len(union) == CORPUS_STATS["scholarly_transcriptions"]
 
 
-# ── Page persistence guard (Phase 87 chokepoint) ────────────────────────────
+# ── Page persistence guard ────────────────────────────
 
 def test_catalog_page_persists_filters_via_safe_storage():
     """The two new filters must route through safe_user_set (the safe_storage
-    chokepoint), NOT browser sessionStorage — Phase 87 invariant."""
+    chokepoint), NOT browser sessionStorage."""
     import inspect
     import web.pages.catalog_browse as cb
 

@@ -1,11 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Phase 113 Plan 01 — CRASH-06 direct-send-bypasses-queue + lock-free assertions.
+"""Direct-send-bypasses-queue + lock-free assertions for crash events.
 
-Covers send_crash_event_direct (D-06) and the lock-free snapshot globals (D-05 /
-REVIEWS HIGH-1) added to shared/posthog_server.py.
+Covers send_crash_event_direct and the lock-free snapshot globals added to
+shared/posthog_server.py.
 
-No `qtbot` parameter is used anywhere in this file (repo is pytest-qt-FREE;
-REVIEWS MEDIUM-6).
+No `qtbot` parameter is used anywhere in this file (repo is pytest-qt-FREE).
 """
 
 import inspect
@@ -38,10 +37,10 @@ class _PostRecorder:
 
 
 # ---------------------------------------------------------------------------
-# CRASH-06 — send_crash_event_direct bypasses the FIFO queue
+# send_crash_event_direct bypasses the FIFO queue
 # ---------------------------------------------------------------------------
 def test_crash_send_bypasses_full_queue(monkeypatch):
-    """CRASH-06 D-06: send_crash_event_direct POSTs even when _event_queue is full."""
+    """send_crash_event_direct POSTs even when _event_queue is full."""
     # Fill a tiny queue to capacity
     tiny_q: queue.Queue = queue.Queue(maxsize=5)
     for i in range(5):
@@ -66,7 +65,7 @@ def test_crash_send_bypasses_full_queue(monkeypatch):
 
 
 def test_direct_send_does_not_touch_queue(monkeypatch):
-    """CRASH-06: send_crash_event_direct never puts to / gets from _event_queue."""
+    """send_crash_event_direct never puts to / gets from _event_queue."""
     # Use a tiny_q and a size sentinel to verify queue length unchanged
     tiny_q: queue.Queue = queue.Queue(maxsize=3)
     for i in range(2):
@@ -87,10 +86,10 @@ def test_direct_send_does_not_touch_queue(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# D-05 REVIEWS HIGH-1 — lock-free snapshot globals
+# Lock-free snapshot globals
 # ---------------------------------------------------------------------------
 def test_snapshot_globals_populated_by_setters():
-    """D-05: set_capture_api_key/set_capture_host write _crash_*_snapshot globals."""
+    """set_capture_api_key/set_capture_host write _crash_*_snapshot globals."""
     ph.set_capture_api_key('snap_key')
     ph.set_capture_host('https://snap.host')
 
@@ -103,7 +102,7 @@ def test_snapshot_globals_populated_by_setters():
 
 
 def test_snapshot_globals_reset_to_empty_by_reset():
-    """D-05: _reset_for_tests() clears _crash_*_snapshot globals back to ''."""
+    """_reset_for_tests() clears _crash_*_snapshot globals back to ''."""
     ph.set_capture_api_key('snap_key')
     ph.set_capture_host('https://snap.host')
     ph._reset_for_tests()
@@ -117,7 +116,7 @@ def test_snapshot_globals_reset_to_empty_by_reset():
 
 
 def test_direct_send_no_key_no_post(monkeypatch):
-    """D-05: send_crash_event_direct with no snapshot key makes zero POSTs."""
+    """send_crash_event_direct with no snapshot key makes zero POSTs."""
     recorder = _PostRecorder()
     monkeypatch.setattr(requests, 'post', recorder)
 
@@ -132,7 +131,7 @@ def test_direct_send_no_key_no_post(monkeypatch):
 
 
 def test_direct_send_payload_shape(monkeypatch):
-    """CRASH-06: the POSTed JSON has event, distinct_id, properties, and ISO timestamp."""
+    """the POSTed JSON has event, distinct_id, properties, and ISO timestamp."""
     recorder = _PostRecorder()
     monkeypatch.setattr(requests, 'post', recorder)
 
@@ -156,7 +155,7 @@ def test_direct_send_payload_shape(monkeypatch):
 
 
 def test_direct_send_never_raises_on_post_error(monkeypatch):
-    """CRASH-06: send_crash_event_direct never raises even if requests.post raises."""
+    """send_crash_event_direct never raises even if requests.post raises."""
     def _raise(*a, **kw):
         raise OSError("network error")
 
@@ -169,12 +168,12 @@ def test_direct_send_never_raises_on_post_error(monkeypatch):
 
 
 def test_direct_send_lock_free_static():
-    """REVIEWS HIGH-1 static: send_crash_event_direct body contains no lock-taking symbols.
+    """Static: send_crash_event_direct body contains no lock-taking symbols.
 
     Verifies that the CODE (non-docstring) of send_crash_event_direct does not
     call _resolve_api_key, _resolve_capture_url, reference _capture_config_lock,
     or touch _event_queue — all of which acquire locks or are the queue that must
-    be bypassed (D-05 / REVIEWS HIGH-1).
+    be bypassed.
     """
     import ast
     import textwrap

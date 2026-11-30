@@ -1,29 +1,28 @@
 # -*- coding: utf-8 -*-
-"""Discovery band display + precision presentation values module (Phase 135,
-plans 135-01, BAND-01/02/03/04, CERT-02).
+"""Discovery band display + precision presentation values module.
 
 THE contract this module renders is `docs/specs/discovery-band-labels-v1.md`
 -- tunable ONLY by versioning that file (same discipline as
 `docs/specs/discovery-budgets.md`). This module never hardcodes a competing
-string; every discovery surface (Phase 135 methods page, Phase 136 browse
+string; every discovery surface (the methods page, the browse
 panel + `/work/{id}`, the atlas, the public API, the internal inspection
 tool) renders bands/precision/eligibility THROUGH this module.
 
 Three things live here, all invariant-tested by
 `tests/test_discovery_band_labels.py`:
 
-1. **Band display labels + precision copy** (BAND-01/02, CERT-02) -- a
+1. **Band display labels + precision copy** -- a
    hand-typed, TOTAL values table over the frozen
    `scripts.discovery_ids.CONFIDENCE_BANDS_BY_SOURCE` enum, plus data-driven
    precision-copy rendering that FAILS CLOSED on a partial (one-sided)
    confidence interval and never shows a bare percentage for an unmeasured
    band.
-2. **The SC#1 band-inseparable claim serializer** (`serialize_banded_claim`)
+2. **The band-inseparable claim serializer** (`serialize_banded_claim`)
    -- makes band + review status structurally inseparable from any claim
    presentation: a row missing its band fields raises rather than silently
    omitting them.
-3. **The central D-18 default-eligibility predicate** (`is_default_eligible`)
-   -- FAILS CLOSED against the confidence interval (Codex #B3): a stored
+3. **The central default-eligibility predicate** (`is_default_eligible`)
+   -- FAILS CLOSED against the confidence interval: a stored
    `measured_pass` that contradicts its own `ci_low` (missing or below
    `STRICT_FLOOR`) can never default-show `tier_a`.
 
@@ -46,7 +45,7 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 import scripts.discovery_ids as ids
 
 # ---------------------------------------------------------------------------
-# D-07 Strict pass gate + the 135-05 stored measurement_status closed vocab.
+# Strict pass gate + the stored measurement_status closed vocab.
 # ---------------------------------------------------------------------------
 
 STRICT_FLOOR = 0.85
@@ -81,7 +80,7 @@ def _canon_band_key(band_key: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# BAND-01: the hand-typed, bilingual, TOTAL band display label table
+# The hand-typed, bilingual, TOTAL band display label table
 # (docs/specs/discovery-band-labels-v1.md §2). Keyed by
 # (evidence_source, canonical_band_key). Drift-guarded by
 # tests/test_discovery_band_labels.py against
@@ -166,7 +165,7 @@ def review_overlay(adjudication_status: Optional[str], lang: str = "en") -> str:
 
 
 # ---------------------------------------------------------------------------
-# BAND-02/CERT-02: data-driven precision presentation
+# Data-driven precision presentation
 # (docs/specs/discovery-band-labels-v1.md §3).
 # ---------------------------------------------------------------------------
 
@@ -182,9 +181,9 @@ _PRECISION_LABEL: Dict[str, str] = {
 
 # Distinct labels for the raw sample-size figures that MAY accompany a
 # precision number (numerator/denominator/draw-size) -- deliberately never
-# "population" (Codex #9/#B1: population is the runtime
+# "population" (population is the runtime
 # get_band_claim_counts() figure, a completely different, larger count).
-# Exposed as constants for future callers (Phase 136 certificate surfaces);
+# Exposed as constants for certificate surfaces;
 # not composed into format_precision_copy's return value here.
 NUMERATOR_LABEL: Dict[str, str] = {"en": "successes", "he": "הצלחות"}
 DENOMINATOR_LABEL: Dict[str, str] = {"en": "determinate graded", "he": "מדגם שהוכרע"}
@@ -232,22 +231,22 @@ def format_precision_copy(row: Mapping[str, Any], lang: str = "en") -> str:
 def band_measurement_status(row: Mapping[str, Any]) -> str:
     """A machine-readable status enum derived data-driven from a
     `band_precision`-shaped row, FAIL-CLOSED against the confidence
-    interval (Codex #B3):
+    interval:
 
     - "not_measured" when `precision` IS NULL/absent AND no stored
       `measurement_status` is present.
     - Otherwise PREFERS the row's own stored `measurement_status` (the
-      135-05 closed vocab) -- BUT DOWNGRADES a stored "measured_pass" to
+      closed vocab) -- BUT DOWNGRADES a stored "measured_pass" to
       "measured_fail" whenever `ci_low` is missing OR below `STRICT_FLOOR`
       (a spec that stamps measured_pass while contradicting its own CI can
       never surface as a pass).
     - Otherwise (precision present, no stored status -- the current v1
       pre-registered-estimate shape) derives the display-only
-      "measured_audit_pending" (parity with D-06's "expert-measured -
+      "measured_audit_pending" (the "expert-measured -
       independent audit pending" posture).
 
     This ONE status feeds BOTH `format_precision_copy` (indirectly, via
-    callers) AND `is_default_eligible`, so a BAND-02 status change requires
+    callers) AND `is_default_eligible`, so a status change requires
     NO code edit -- only a sidecar data change."""
     precision = row.get("precision")
     stored_status = row.get("measurement_status")
@@ -265,8 +264,8 @@ def band_measurement_status(row: Mapping[str, Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
-# The central D-18 default-eligibility predicate (band-labels-v1.md §4 +
-# CONTEXT.md D-18 + Codex #B3). FAILS CLOSED on a missing/sub-floor CI.
+# The central default-eligibility predicate (band-labels-v1.md §4).
+# FAILS CLOSED on a missing/sub-floor CI.
 # ---------------------------------------------------------------------------
 
 def is_default_eligible(
@@ -278,16 +277,16 @@ def is_default_eligible(
     ci_low: Optional[float] = None,
 ) -> bool:
     """Whether a claim shows on the DEFAULT (non-expanded, non-toggled)
-    surface. Implements docs/specs/discovery-band-labels-v1.md §4 + D-18 +
-    the Codex #B3 CI-fail-closed gate:
+    surface. Implements docs/specs/discovery-band-labels-v1.md §4 and
+    the CI-fail-closed gate:
 
     - `human_confirmed` -> True, unconditionally (any band, any routing).
     - Else `routing_status == 'review_only'` -> False.
     - Else the band is one of {screening_rb, screening_canon,
       not_evaluated} -> False (always behind the "show more" toggle).
     - Else `tier_a` -> True ONLY when `measurement_status == 'measured_pass'`
-      AND `ci_low is not None` AND `ci_low >= STRICT_FLOOR` (D-18: held
-      behind the toggle until its CERT-01 certificate passes; fails closed
+      AND `ci_low is not None` AND `ci_low >= STRICT_FLOOR` (held
+      behind the toggle until its certificate passes; fails closed
       on a missing or sub-floor lower confidence bound).
     - Else -> True (`high_confidence_algorithmic`/`expert_verified`,
       `corroborated`, `weak` -- already-shipped/measured bands).
@@ -369,7 +368,7 @@ def serialize_banded_claim(row: Mapping[str, Any], lang: str = "en") -> Dict[str
 
 
 # ---------------------------------------------------------------------------
-# D-11 / D-12: shared bilingual toggle + disclaimer constants.
+# Shared bilingual toggle + disclaimer constants.
 # ---------------------------------------------------------------------------
 
 SHOW_MORE_TOGGLE: Dict[str, str] = {

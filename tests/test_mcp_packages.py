@@ -1,4 +1,4 @@
-"""Distribution packages for the MCP server (build commit 8).
+"""Distribution packages for the MCP server.
 
 integrations/mcp/build_packages.py generates the Claude skill and the Gemini context from
 server_instructions.md, checks every manifest against the directories' documented limits,
@@ -86,7 +86,7 @@ def test_a_manifest_over_a_documented_limit_is_reported(tmp_path, monkeypatch, f
 
 
 @pytest.mark.parametrize('file,change,expected', [
-    # Codex (build 7-8 review): the package shipped without $schema and with a root `skills`.
+    # The package shipped without $schema and with a root `skills`.
     ('plugin.json', lambda m: m.pop('$schema'), "'$schema' is a required property"),
     ('plugin.json', lambda m: m.__setitem__('skills', './skills/'), "'skills' was unexpected"),
     ('plugin.json', lambda m: m['author'].__setitem__('phone', '1'), "'phone' was unexpected"),
@@ -108,7 +108,7 @@ def test_the_gemini_manifest_needs_a_name_and_version(tmp_path, monkeypatch, key
 
 
 @pytest.mark.parametrize('name,data', [('logo.ico', b'\x00\x01'),
-                                       ('payload.md', b'\x89PNG\r\n\x1a\n\x00\x00')])  # Codex: a binary named .md
+                                       ('payload.md', b'\x89PNG\r\n\x1a\n\x00\x00')])  # a binary named .md
 def test_a_binary_file_in_the_claude_bundle_is_reported(tmp_path, monkeypatch, name, data):
     plugin = copied_plugins(tmp_path, monkeypatch)
     (plugin / 'claude' / name).write_bytes(data)

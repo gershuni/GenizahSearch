@@ -142,7 +142,7 @@ def _cleanup_loop(loop: asyncio.AbstractEventLoop, teardown_timeout: float,
         pass
     # Not loop.shutdown_default_executor(): on 3.11 it ends in an untimed
     # thread.join(), so a blocked run_in_executor worker would hold the run
-    # past every bound here (Codex, PR #413). run_bounded installs its own
+    # past every bound here. run_bounded installs its own
     # default executor and shuts it down without waiting instead.
     return stuck
 

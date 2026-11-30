@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """web/keyboard_shortcuts.py::dictionaries_served asks the same three services /browse asks before
 it puts the dictionary panel on the page, so the shortcuts card and the Help page show the
-dictionary rows whenever a dictionary is served, Friedman's alone included (Codex on #487)."""
+dictionary rows whenever a dictionary is served, Friedman's alone included."""
 from __future__ import annotations
 
 import pytest
@@ -65,7 +65,7 @@ def test_served_dictionaries_are_named_in_the_panels_tab_order(monkeypatch):
 def test_the_expression_search_is_named_only_where_its_tokens_are(monkeypatch):
     """Blau's expression search needs the 1.1.0 sidecar; a 1.0.0 file is served without it while
     the code is on the server ahead of the rebuilt file, and the Help page must not promise it
-    then (Codex on #488). Friedman's has it whenever served."""
+    then. Friedman's has it whenever served."""
     import shared.blau_service as blau_module
     import shared.friedman_service as friedman_module
     from web.keyboard_shortcuts import expression_dictionaries

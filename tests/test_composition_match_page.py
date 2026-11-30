@@ -149,7 +149,7 @@ def test_a_bracketed_first_match_is_the_page_not_a_later_plain_one(rows):
     assert row["match_page_uid"] == _page_uid(66, 2)
     assert row["match_page_header"] == f"{SID}_{_page_uid(66, 2)}"
     # The row shows the occurrence it is placed by: every chunk's marked match is
-    # page 2's, with its brackets, not page 3's plain one (Codex review of PR #125).
+    # page 2's, with its brackets, not page 3's plain one.
     marked = [re.search(r"\*([^*]+)\*", hit[3]).group(1) for hit in row["chunk_hits"]]
     assert marked and all("[" in m for m in marked), marked
 

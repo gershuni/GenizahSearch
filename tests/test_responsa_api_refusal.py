@@ -1,9 +1,9 @@
 """A refused Responsa query is an API error with its code, never zero results
-(docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md: since Phase 3, a bare star; Phase 1 refused more).
+(a bare star is refused; a star inside a word or at its end is searched).
 
 The engine raises ResponsaQueryRefused (shared/responsa_match.py, code
 `responsa_unsupported_star`, or `responsa_query_too_large` for a query still over the
-guard's limit after every step down -- a 500 until 2026-10-22). The API answers it as a
+guard's limit after every step down -- once a 500). The API answers it as a
 400 with that code, on the synchronous route and as a job; the research worker carries it
 across the process.
 Joins Lab and the web highlight: tests/test_responsa_refusal_surfaces.py.

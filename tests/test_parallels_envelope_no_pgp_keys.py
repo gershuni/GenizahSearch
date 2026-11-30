@@ -1,11 +1,11 @@
-"""Phase 94 EXPORT-META-07 / D-10 regression test.
+"""Regression test: no search-side flags in the parallels envelope.
 
 Pins the negative invariant: ``_to_parallels_envelope_item`` output MUST NOT
 contain ``has_pgp`` / ``is_printed`` keys. The parallels envelope shape is a
 public contract via ``/api/parallels`` and ``/api/export/parallels/json``;
 silently inheriting search-side additive flags would break skill consumers.
 
-Defense in depth: even though MUST-FIX 94-02-B (opt-in semantics) ensures
+Defense in depth: even though the opt-in semantics ensure
 ``_serialize_item`` does NOT emit these keys when neither enrichment kwarg
 is provided, the parallels envelope builder also explicitly strips them
 (via .pop(..., None)) so that a future caller that does opt in cannot leak
@@ -40,10 +40,10 @@ def test_parallels_envelope_item_does_not_contain_has_pgp():
         catalog_batch={},
     )
     assert 'has_pgp' not in item, (
-        f"D-10 violation: parallels item leaked has_pgp key: {list(item.keys())}"
+        f"violation: parallels item leaked has_pgp key: {list(item.keys())}"
     )
     assert 'is_printed' not in item, (
-        f"D-10 violation: parallels item leaked is_printed key: {list(item.keys())}"
+        f"violation: parallels item leaked is_printed key: {list(item.keys())}"
     )
 
 
@@ -76,5 +76,5 @@ def test_parallels_envelope_item_keeps_existing_keys():
     # Pre-existing keys still present:
     assert 'uid' in item
     assert 'shelfmark' in item
-    assert 'is_synthetic' in item  # the other additive bool -- kept (Phase 85)
+    assert 'is_synthetic' in item  # the other additive bool -- kept
     assert 'matches' in item  # parallels-specific

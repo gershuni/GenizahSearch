@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-Helpers shared by search.py and search_results.py for Phase 77 Plan 06
-(gap closure). Kept in a separate module to avoid the search.py <->
-search_results.py circular-import surface that came up during Phase 72
-extraction.
+Helpers shared by search.py and search_results.py. Kept in a separate
+module to avoid the search.py <-> search_results.py circular-import
+surface.
 """
 from __future__ import annotations
 from typing import Optional, List
@@ -25,7 +24,7 @@ def selection_key(row) -> str:
     """A result's identity for the selection: its uid (one per page), else its manuscript.
 
     Not its position: the cards number the rows the filters leave, so a position in the
-    full list named another result whenever a filter hid an earlier row (Codex on #26).
+    full list named another result whenever a filter hid an earlier row.
     """
     if isinstance(row, dict):
         key = row.get('uid') or (row.get('display') or {}).get('id')
@@ -52,7 +51,7 @@ def compute_selected_uids(search_state) -> Optional[List[str]]:
 
     Returns None when no shown row is selected (preserves "export full set"
     behavior), else the selected shown rows' uids in the page's order
-    (`selected_rows`). Empty-uid items (metadata-only hits per D-04 locator
+    (`selected_rows`). Empty-uid items (metadata-only hits, per the locator
     semantics) are preserved as empty strings in the list and will
     naturally fail to match anything in the export handler.
 

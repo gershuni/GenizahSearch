@@ -1,9 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Tests for `shared/discovery_visibility.py` -- the VIS-01 two-axis
-public/private visibility derivation (Phase 136, plan 136-08, owner decision
-D-22). One test per `<behavior>` bullet in `136-08-PLAN.md` Task 1, plus the
-adversarial-input table and the no-raw-origin-id assertion the plan's
-acceptance criteria require explicitly.
+"""Tests for `shared/discovery_visibility.py` -- the two-axis public/private
+visibility derivation. One test per behavior of the derivation, plus the
+adversarial-input table and the no-raw-origin-id assertion.
 """
 from __future__ import annotations
 
@@ -74,7 +72,7 @@ def test_is_public_is_the_conjunction(assertion_vis, identity_vis, expected):
 
 def test_mislabelling_open_work_non_public_assertion_not_public():
     """A row whose WORK is open but whose displayed ASSERTION originates in
-    a non-public source corpus must NOT be public -- this is the exact D-22
+    a non-public source corpus must NOT be public -- this is the exact
     scenario a corpus-keyed (`works.source_corpus`-only) shortcut would
     mislabel as public."""
     assertion_vis = assertion_visibility({"assertion_source_corpus": "msource"})
@@ -195,7 +193,7 @@ def test_raw_id_shaped_origin_is_never_treated_as_open():
 
 # ---------------------------------------------------------------------------
 # Behavior 6: reconcile_launch_scope reports the disagreement between
-# VIS-01's launch-scope shortcut and the D-22 conjunction -- and resolves
+# the launch-scope shortcut and the two-axis conjunction -- and resolves
 # NOTHING.
 # ---------------------------------------------------------------------------
 
@@ -216,8 +214,8 @@ def test_reconcile_launch_scope_agreement_case():
     assert result["symmetric_difference_by_corpus_family"] == {}
 
 
-def test_reconcile_launch_scope_vis01_included_conjunction_excluded():
-    """A `propagated` row citing a work whose `source_corpus` is `msource`: VIS-01's shortcut
+def test_reconcile_launch_scope_shortcut_included_conjunction_excluded():
+    """A `propagated` row citing a work from a non-public source corpus: the launch-scope shortcut
     includes ALL propagated rows regardless of corpus, but the conjunction
     excludes it because identity_visibility is private. This is a genuine
     disagreement that must be REPORTED, not resolved."""
@@ -235,9 +233,9 @@ def test_reconcile_launch_scope_vis01_included_conjunction_excluded():
     assert result["symmetric_difference_by_corpus_family"] == {("msource", "propagated"): 1}
 
 
-def test_reconcile_launch_scope_conjunction_included_vis01_excluded():
+def test_reconcile_launch_scope_conjunction_included_shortcut_excluded():
     """A `track1_direct` row from the `ja` corpus, fully open on both axes:
-    the conjunction includes it (both axes public), but VIS-01's shortcut
+    the conjunction includes it (both axes public), but the launch-scope shortcut
     excludes it (the shortcut only admits `track1_direct` when
     `source_corpus == 'sefaria'`) -- the OPPOSITE disagreement direction."""
     rows = [

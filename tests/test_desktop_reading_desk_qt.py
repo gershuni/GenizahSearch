@@ -241,8 +241,7 @@ def _leave_desk(gui, host):
 
 
 def test_the_image_toggle_hides_and_shows_the_desks_images_in_every_view():
-    """It used to show Browse's own viewer beside the desk's images: two image panes (owner,
-    2026-11-22)."""
+    """It used to show Browse's own viewer beside the desk's images: two image panes."""
     gui, host = _browse()
     pane, _state, _lists = _open_desk(gui, host)
     toggle, viewer = host.btn_b_toggle_img, host.browse_viewer
@@ -447,7 +446,7 @@ def test_the_adjustments_reach_the_viewer_and_reset():
 
 
 def test_a_long_name_does_not_widen_the_image_side():
-    # The owner's rule for image controls: they never take the image's room. A shelfmark or a
+    # Image controls never take the image's room. A shelfmark or a
     # puzzle name cut in a narrow pane, not the pane pushed wider.
     def row_width(name):
         viewer = rdi.ZoomableScrollArea()
@@ -1054,8 +1053,7 @@ def test_the_document_is_asked_once_per_set_of_fragments_and_never_without_its_t
 def test_by_fragment_offers_this_documents_sources_and_the_fragments_own_never_another_documents(monkeypatch):
     """By fragment on a document's desk: each fragment's chooser and [Change version] hold this
     document's PGP sources and the fragment's own FGP and automatic transcriptions, never another
-    document's edition, which a choice made before (kept in the session) cannot bring back either
-    (Codex on #120)."""
+    document's edition, which a choice made before (kept in the session) cannot bring back either."""
     gui, host, state = _document_host(view='one')
     state.text_view = 'fragments'
     state.image_shown = '990001:0'
@@ -1100,7 +1098,7 @@ def _themed(dark):
 @pytest.mark.parametrize('dark', [False, True])
 def test_the_desks_rows_are_drawn_in_the_panes_theme(dark):
     """On the dark theme the attribution, the fragment names and the page breaks were light blocks
-    with light text on them (UAT of #120): each row now takes the pane's theme."""
+    with light text on them: each row now takes the pane's theme."""
     from desktop.reading_desk_text import _DARK, _LIGHT, desk_text_html
     gui, host, state = _document_host()
     document = host._browse_rd_document_desk()

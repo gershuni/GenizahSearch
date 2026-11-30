@@ -1,24 +1,24 @@
 # -*- coding: utf-8 -*-
-"""Tests for DMF dual-mode library filter — Phase 131 Plan 01 — Parallels Surface.
+"""Tests for the dual-mode library filter — Parallels surface.
 
 Coverage (mirrors the pure-mirror + AST-scan pattern of test_dual_mode_library_filter.py):
 
-  (1)  test_apply_parallels_show_only            — Show-only: keep rows IN codes (DMF-09)
-  (2)  test_apply_parallels_hide                 — Hide: keep rows NOT IN codes (DMF-09)
-  (3)  test_apply_parallels_empty_returns_all    — empty codes in either mode = show all (D-05/D-08)
-  (4)  test_parallels_migrate_list_to_show_only  — plain list -> show_only (DMF-09)
-  (5)  test_parallels_migrate_empty_to_hide      — empty list -> hide/[] (DMF-09)
+  (1)  test_apply_parallels_show_only            — Show-only: keep rows IN codes
+  (2)  test_apply_parallels_hide                 — Hide: keep rows NOT IN codes
+  (3)  test_apply_parallels_empty_returns_all    — empty codes in either mode = show all
+  (4)  test_parallels_migrate_list_to_show_only  — plain list -> show_only
+  (5)  test_parallels_migrate_empty_to_hide      — empty list -> hide/[]
   (6)  test_parallels_migrate_dict_roundtrip     — dict shape round-trips both modes
   (7)  test_parallels_migrate_bogus_mode         — unknown mode -> 'hide' fallback
-  (8)  test_parallels_local_absent_from_options  — LOCAL not in filter options (DMF-10)
+  (8)  test_parallels_local_absent_from_options  — LOCAL not in filter options
   (9)  test_ast_parallels_state_fields           — AST: ParallelsState defines library_filter + library_mode
   (10) test_ast_parallels_restore_has_isinstance_branches — AST: restore has list+dict branches
   (11) test_ast_parallels_restore_sanitizes      — AST: restore calls sanitize_library_codes
   (12) test_ast_parallels_apply_local_guard      — AST: dialog/apply carries c != 'LOCAL' guard
   (13) test_ast_parallels_library_codes_with_manuscripts — AST: dialog references library_codes_with_manuscripts
-  (14) test_ast_parallels_local_helper_no_search_import  — Codex N2: local helper, no search.py import
-  (15) test_ast_parallels_btn_pluralized_keys    — REAL Phase-130 button keys (DMF-10)
-  (16) test_ast_parallels_filter_before_export   — Codex #6: _apply_parallels_library_filter( before set_parallels_export(
+  (14) test_ast_parallels_local_helper_no_search_import  — Local helper, no search.py import
+  (15) test_ast_parallels_btn_pluralized_keys    — REAL button keys
+  (16) test_ast_parallels_filter_before_export   — _apply_parallels_library_filter( before set_parallels_export(
 """
 
 import ast
@@ -49,9 +49,9 @@ def _apply_parallels_library_filter(results_list: list, mode: str, codes: set) -
 
     Mode branch:
       - 'show_only': keep rows whose library_code (or display.library_code) IN codes;
-                     empty codes = show all (D-08).
+                     empty codes = show all.
       - 'hide'     : keep rows whose library_code (or display.library_code) NOT IN codes;
-                     empty codes = show all (D-05).
+                     empty codes = show all.
 
     Mirrors web/pages/search.py::_apply_library_filter (3830-3853).
     """
@@ -72,10 +72,10 @@ def _apply_parallels_library_filter(results_list: list, mode: str, codes: set) -
 def _migrate_library_filter(raw, valid_codes: set) -> dict:
     """Pure mirror of the parallels restore/migration path.
 
-    Branches (matching parallels.py restore block after Plan 05):
+    Branches (matching parallels.py restore block):
       - list  (legacy): non-empty -> show_only + sanitized; empty -> hide + []
       - dict  (new shape): validated mode + sanitized codes; unknown mode -> 'hide';
-               show_only + empty codes -> normalised to hide/[] (Codex HIGH fix).
+               show_only + empty codes -> normalised to hide/[].
       - else  (None/garbage): fresh default hide + []
     """
     def _sanitize(lst):
@@ -133,11 +133,11 @@ def _extract_function_lines(source: str, func_name: str, max_lines: int = 300) -
 
 
 # ---------------------------------------------------------------------------
-# (1) Show-only: keep rows IN codes (DMF-09)
+# (1) Show-only: keep rows IN codes
 # ---------------------------------------------------------------------------
 
 def test_apply_parallels_show_only():
-    """Show-only with codes={'CUL'} over [CUL, CUL, JTS] -> 2 CUL rows (DMF-09)."""
+    """Show-only with codes={'CUL'} over [CUL, CUL, JTS] -> 2 CUL rows."""
     results = [
         _make_parallels_result('CUL', 0),
         _make_parallels_result('CUL', 1),
@@ -156,11 +156,11 @@ def test_apply_parallels_show_only():
 
 
 # ---------------------------------------------------------------------------
-# (2) Hide: keep rows NOT IN codes (DMF-09)
+# (2) Hide: keep rows NOT IN codes
 # ---------------------------------------------------------------------------
 
 def test_apply_parallels_hide():
-    """Hide with codes={'RNL'} over [CUL, RNL, JTS] -> CUL+JTS rows (DMF-09)."""
+    """Hide with codes={'RNL'} over [CUL, RNL, JTS] -> CUL+JTS rows."""
     results = [
         _make_parallels_result('CUL', 0),
         _make_parallels_result('RNL', 1),
@@ -174,11 +174,11 @@ def test_apply_parallels_hide():
 
 
 # ---------------------------------------------------------------------------
-# (3) Empty codes in either mode = show all (D-05/D-08)
+# (3) Empty codes in either mode = show all
 # ---------------------------------------------------------------------------
 
 def test_apply_parallels_empty_returns_all():
-    """Empty codes in Show-only and Hide both return the full list (D-05/D-08)."""
+    """Empty codes in Show-only and Hide both return the full list."""
     results = [
         _make_parallels_result('CUL', 0),
         _make_parallels_result('RNL', 1),
@@ -194,11 +194,11 @@ def test_apply_parallels_empty_returns_all():
 
 
 # ---------------------------------------------------------------------------
-# (4) Migrate: plain list -> show_only (DMF-09)
+# (4) Migrate: plain list -> show_only
 # ---------------------------------------------------------------------------
 
 def test_parallels_migrate_list_to_show_only():
-    """Non-empty plain list ['CUL','JTS'] -> mode='show_only', codes=['CUL','JTS'] (DMF-09)."""
+    """Non-empty plain list ['CUL','JTS'] -> mode='show_only', codes=['CUL','JTS']."""
     result = _migrate_library_filter(['CUL', 'JTS'], _VALID_CODES)
     assert result['mode'] == 'show_only', (
         f"Non-empty list must migrate to show_only, got {result['mode']!r}"
@@ -207,11 +207,11 @@ def test_parallels_migrate_list_to_show_only():
 
 
 # ---------------------------------------------------------------------------
-# (5) Migrate: empty list -> hide/[] (DMF-09)
+# (5) Migrate: empty list -> hide/[]
 # ---------------------------------------------------------------------------
 
 def test_parallels_migrate_empty_to_hide():
-    """Empty plain list [] -> mode='hide', codes=[] (DMF-09)."""
+    """Empty plain list [] -> mode='hide', codes=[]."""
     result = _migrate_library_filter([], _VALID_CODES)
     assert result['mode'] == 'hide'
     assert result['codes'] == []
@@ -247,12 +247,12 @@ def test_parallels_migrate_bogus_mode():
 
 
 # ---------------------------------------------------------------------------
-# (8) LOCAL absent from filter options (DMF-10)
+# (8) LOCAL absent from filter options
 # ---------------------------------------------------------------------------
 
 def test_parallels_local_absent_from_options():
     """LOCAL is never present in the filter options when applied to a mock LIBRARY_CODES
-    that includes LOCAL (DMF-10 — pure function test, no production code)."""
+    that includes LOCAL (pure function test, no production code)."""
     # Mock LIBRARY_CODES-like set that includes LOCAL
     mock_codes = {'CUL', 'JTS', 'RNL', 'LOCAL'}
     valid_codes_excluding_local = mock_codes - {'LOCAL'}
@@ -270,14 +270,12 @@ def test_parallels_local_absent_from_options():
 
 
 # ---------------------------------------------------------------------------
-# (9) AST: ParallelsState defines library_filter + library_mode (DMF-09)
+# (9) AST: ParallelsState defines library_filter + library_mode
 # ---------------------------------------------------------------------------
 
 def test_ast_parallels_state_fields():
     """ParallelsState.__init__ must define self.library_filter and self.library_mode
-    with a 'hide' default (DMF-09 — D-05 fresh-user default).
-
-    NOTE: RED until Plan 05 lands — intended Wave-0 state.
+    with a 'hide' default (fresh-user default).
     """
     source = PARALLELS_PY.read_text(encoding='utf-8')
     # Extract ParallelsState.__init__ body (crude line scan)
@@ -302,61 +300,52 @@ def test_ast_parallels_state_fields():
     init_src = '\n'.join(init_lines)
 
     assert 'library_filter' in init_src, (
-        "ParallelsState.__init__ must define self.library_filter (DMF-09). RED until Plan 05."
+        "ParallelsState.__init__ must define self.library_filter."
     )
     assert 'library_mode' in init_src, (
-        "ParallelsState.__init__ must define self.library_mode (DMF-09). RED until Plan 05."
+        "ParallelsState.__init__ must define self.library_mode."
     )
     assert "'hide'" in init_src or '"hide"' in init_src, (
-        "ParallelsState.__init__ must set library_mode='hide' (D-05 default). RED until Plan 05."
+        "ParallelsState.__init__ must set library_mode='hide'."
     )
 
 
 # ---------------------------------------------------------------------------
-# (10) AST: restore has isinstance branches (DMF-09)
+# (10) AST: restore has isinstance branches
 # ---------------------------------------------------------------------------
 
 def test_ast_parallels_restore_has_isinstance_branches():
     """parallels.py restore region must have isinstance(_plib_raw, list)
-    AND isinstance(_plib_raw, dict) branches (D-06 migration — DMF-09).
-
-    NOTE: RED until Plan 05 lands.
+    AND isinstance(_plib_raw, dict) branches (migration).
     """
     source = PARALLELS_PY.read_text(encoding='utf-8')
     assert "isinstance(_plib_raw, list)" in source or "isinstance(_plib_raw, list)" in source, (
-        "parallels.py restore region must have isinstance(_plib_raw, list) branch. "
-        "RED until Plan 05."
+        "parallels.py restore region must have isinstance(_plib_raw, list) branch."
     )
     assert "isinstance(_plib_raw, dict)" in source, (
-        "parallels.py restore region must have isinstance(_plib_raw, dict) branch. "
-        "RED until Plan 05."
+        "parallels.py restore region must have isinstance(_plib_raw, dict) branch."
     )
 
 
 # ---------------------------------------------------------------------------
-# (11) AST: restore calls sanitize_library_codes (DMF-09)
+# (11) AST: restore calls sanitize_library_codes
 # ---------------------------------------------------------------------------
 
 def test_ast_parallels_restore_sanitizes():
     """parallels.py restore region must call sanitize_library_codes (delegates LOCAL guard).
-
-    NOTE: RED until Plan 05 lands.
     """
     source = PARALLELS_PY.read_text(encoding='utf-8')
     assert 'sanitize_library_codes' in source, (
-        "parallels.py must import and call sanitize_library_codes in the restore block. "
-        "RED until Plan 05."
+        "parallels.py must import and call sanitize_library_codes in the restore block."
     )
 
 
 # ---------------------------------------------------------------------------
-# (12) AST: dialog/apply carries c != 'LOCAL' guard (DMF-10)
+# (12) AST: dialog/apply carries c != 'LOCAL' guard
 # ---------------------------------------------------------------------------
 
 def test_ast_parallels_apply_local_guard():
     """The parallels dialog/apply function must carry the inline 'LOCAL' exclusion guard.
-
-    NOTE: RED until Plan 05 lands.
     """
     source = PARALLELS_PY.read_text(encoding='utf-8')
     fn_src = _extract_function_lines(source, '_open_parallels_library_filter_dialog', max_lines=300)
@@ -365,51 +354,44 @@ def test_ast_parallels_apply_local_guard():
         fn_src = source
     has_local_guard = "c != 'LOCAL'" in fn_src or 'c != "LOCAL"' in fn_src
     assert has_local_guard, (
-        "parallels.py dialog/apply must carry the inline 'c != LOCAL' guard (DMF-10). "
-        "RED until Plan 05."
+        "parallels.py dialog/apply must carry the inline 'c != LOCAL' guard."
     )
 
 
 # ---------------------------------------------------------------------------
-# (13) AST: dialog references library_codes_with_manuscripts (DMF-13)
+# (13) AST: dialog references library_codes_with_manuscripts
 # ---------------------------------------------------------------------------
 
 def test_ast_parallels_library_codes_with_manuscripts():
     """parallels.py dialog build must reference library_codes_with_manuscripts
-    (DMF-13: universe = libraries with actual manuscripts).
-
-    NOTE: RED until Plan 05 lands.
+    (universe = libraries with actual manuscripts).
     """
     source = PARALLELS_PY.read_text(encoding='utf-8')
     assert 'library_codes_with_manuscripts' in source, (
-        "parallels.py must reference library_codes_with_manuscripts (DMF-13). "
-        "RED until Plan 05."
+        "parallels.py must reference library_codes_with_manuscripts."
     )
 
 
 # ---------------------------------------------------------------------------
-# (14) Codex N2: local helper, no cross-module import of search.py's _library_apply_selection
+# (14) Local helper, no cross-module import of search.py's _library_apply_selection
 # ---------------------------------------------------------------------------
 
 def test_ast_parallels_local_helper_no_search_import():
     """The parallels Apply path must NOT import search.py's nested _library_apply_selection.
 
-    Codex N2 contract: parallels defines/uses its OWN local all-selected->[] normalization
+    Parallels defines/uses its OWN local all-selected->[] normalization
     (e.g. set(checked)==set(all_codes) sentinel) and does NOT reference the search.py-nested
     `_library_apply_selection` by an import.
-
-    NOTE: RED until Plan 05 (the negative assertion about the IMPORT will be green even now,
-    but the local-helper presence assertion is RED until Plan 05).
     """
     source = PARALLELS_PY.read_text(encoding='utf-8')
 
-    # Negative assertion (must pass now AND after Plan 05): no cross-module import
+    # Negative assertion: no cross-module import
     assert 'from web.pages.search import _library_apply_selection' not in source, (
         "parallels.py must NOT import _library_apply_selection from web.pages.search "
-        "(Codex N2 contract: define a local helper instead)."
+        "(define a local helper instead)."
     )
 
-    # Positive assertion (RED until Plan 05): the parallels source contains
+    # Positive assertion: the parallels source contains
     # its own all-selected normalization sentinel or named local helper
     has_local_norm = (
         'set(checked)' in source or
@@ -419,21 +401,19 @@ def test_ast_parallels_local_helper_no_search_import():
     )
     assert has_local_norm, (
         "parallels.py must define/use its own all-selected->[] normalization helper "
-        "(not imported from search.py). Codex N2 contract. RED until Plan 05."
+        "(not imported from search.py)."
     )
 
 
 # ---------------------------------------------------------------------------
-# (15) AST: button references REAL Phase-130 pluralized keys (DMF-10)
+# (15) AST: button references the REAL pluralized keys
 # ---------------------------------------------------------------------------
 
 def test_ast_parallels_btn_pluralized_keys():
     """The parallels library filter button updater must reference the REAL
-    Phase-130 pluralized template keys (NOT an invented label).
+    pluralized template keys (NOT an invented label).
 
     Mirrors test_dual_mode_library_filter.py:test_ast_update_library_btn_three_states.
-
-    NOTE: RED until Plan 05 lands.
     """
     source = PARALLELS_PY.read_text(encoding='utf-8')
     fn_src = _extract_function_lines(source, '_update_parallels_library_filter_btn', max_lines=120)
@@ -442,39 +422,32 @@ def test_ast_parallels_btn_pluralized_keys():
         fn_src = source
 
     assert "Showing {shown}/{total} library" in fn_src, (
-        "parallels button updater must reference 'Showing {shown}/{total} library' key. "
-        "RED until Plan 05."
+        "parallels button updater must reference 'Showing {shown}/{total} library' key."
     )
     assert "Showing {shown}/{total} libraries" in fn_src, (
-        "parallels button updater must reference 'Showing {shown}/{total} libraries' key. "
-        "RED until Plan 05."
+        "parallels button updater must reference 'Showing {shown}/{total} libraries' key."
     )
     assert "Hiding {n} library" in fn_src, (
-        "parallels button updater must reference 'Hiding {n} library' key. "
-        "RED until Plan 05."
+        "parallels button updater must reference 'Hiding {n} library' key."
     )
     assert "Hiding {n} libraries" in fn_src, (
-        "parallels button updater must reference 'Hiding {n} libraries' key. "
-        "RED until Plan 05."
+        "parallels button updater must reference 'Hiding {n} libraries' key."
     )
 
 
 # ---------------------------------------------------------------------------
-# (16) AST: _apply_parallels_library_filter( appears before set_parallels_export( (Codex #6)
+# (16) AST: _apply_parallels_library_filter( appears before set_parallels_export(
 # ---------------------------------------------------------------------------
 
 def test_ast_parallels_filter_before_export():
     """_apply_parallels_library_filter( must appear before set_parallels_export(
-    in the search-result block (finding #6 contract — export/storage rows are scoped).
-
-    NOTE: RED until Plan 05 lands.
+    in the search-result block (export/storage rows are scoped).
     """
     source = PARALLELS_PY.read_text(encoding='utf-8')
 
     # Check that _apply_parallels_library_filter exists
     assert '_apply_parallels_library_filter' in source, (
-        "parallels.py must define _apply_parallels_library_filter function. "
-        "RED until Plan 05."
+        "parallels.py must define _apply_parallels_library_filter function."
     )
 
     # Check ordering: _apply_parallels_library_filter( must appear before set_parallels_export(
@@ -484,22 +457,20 @@ def test_ast_parallels_filter_before_export():
 
     if apply_pos == -1:
         assert False, (
-            "_apply_parallels_library_filter( not found in parallels.py. RED until Plan 05."
+            "_apply_parallels_library_filter( not found in parallels.py."
         )
     if export_pos == -1:
         assert False, (
-            "set_parallels_export( not found in parallels.py (needed for ordering check). "
-            "RED until Plan 05."
+            "set_parallels_export( not found in parallels.py (needed for ordering check)."
         )
     assert apply_pos < export_pos, (
         f"_apply_parallels_library_filter( (pos {apply_pos}) must appear BEFORE "
-        f"set_parallels_export( (pos {export_pos}) so exports are scoped. "
-        "Finding #6 contract. RED until Plan 05."
+        f"set_parallels_export( (pos {export_pos}) so exports are scoped."
     )
 
 
 # ---------------------------------------------------------------------------
-# (17) Round 6 (Codex P2): the closure takes mode/codes explicitly.
+# (17) The closure takes mode/codes explicitly.
 # The pure mirror at the top of this file has carried this signature all
 # along -- the drift (the closure reading p_state live) is exactly what a
 # mirror cannot catch, so these pins watch the real source.

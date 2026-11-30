@@ -3,17 +3,17 @@
 The toast lives in `create_layout`, so it renders on nearly every page — which is
 exactly why it needs its own guard.
 
-REWRITTEN 2026-08-26. The toast used to advertise three surfaces: the guided
-introduction, the atlas, and computed identifications. All three shipped on
-2026-08-16, all three keep their own nav entry, and the owner replaced the
-toast's contents with the two new parallels features. These tests pinned the old
-contract exactly as they should have, and failed the moment it changed.
+The toast used to advertise three surfaces: the guided
+introduction, the atlas, and computed identifications. All three keep
+their own nav entry, and the toast's contents were replaced with the two new
+parallels features. These tests pinned the old contract exactly as they
+should have, and failed the moment it changed.
 
 What is pinned now:
 
 1. It advertises the letter-level parallels search, gated on its OWN
    availability predicate — the flag ANDed with an index that actually loaded.
-   (v9.7.0, owner 2026-10-18: the multi-witness entry was dropped with the
+   (v9.7.0, the multi-witness entry was dropped with the
    release texts, and the ungated v9.7.0 entry comes first.)
 2. It can be EMPTY, and that is correct. The old list opened with `/start`,
    which is registered unconditionally, so the toast always had something to
@@ -108,7 +108,7 @@ def _banner(elements):
 
 
 # The layout's own links (the sidebar's pages, the header's logo and Help button) are
-# <a href> since 2026-11-11 (web/client_nav.py); these tests are about the page's links.
+# <a href> (web/client_nav.py); these tests are about the page's links.
 _LAYOUT_LINK_CLASSES = {'nav-item', 'header-logo-link', 'help-btn-header'}
 
 
@@ -148,9 +148,9 @@ def test_toast_advertises_the_new_entry_and_letter_level_parallels():
         assert 'Better wildcard search in Responsa style' in text      # v9.9.0
         assert 'The Joins Lab and Personal Lists now fit a phone' in text      # v9.9.0
         assert 'Letter-level parallels search' in text
-        # Dropped with the v9.9.0 texts (2026-10-23).
+        # Dropped with the v9.9.0 texts.
         assert "shelfmarks in the NLI catalogue's style" not in text
-        # Dropped with the v9.7.0 texts (owner, 2026-10-18).
+        # Dropped with the v9.7.0 texts.
         assert 'textual witnesses' not in text
         assert 'further improvements to search quality' not in text
 
@@ -201,14 +201,14 @@ def test_the_parallels_entry_is_gated_on_its_own_predicate():
 
 
 def test_a_box_without_the_index_announces_only_what_it_actually_has():
-    """RE-AIMED, not deleted (2026-09-06). Read the history before changing it.
+    """RE-AIMED, not deleted. Read the history before changing it.
 
     This asserted that a box whose passage index did not open draws NO toast at
     all, and its docstring recorded why that mattered: while the list opened
     with an unconditionally-registered entry the `bool(_new_surfaces)` guard
     "was a formality", and gating every entry is what made it load-bearing.
 
-    The owner's v9.2.0 entry is ungated -- the print view and the citation
+    The v9.2.0 entry is ungated -- the print view and the citation
     button are on for every reader on every deployment, so there is no flag to
     hang it on. The empty list is therefore unreachable again, and a test whose
     precondition cannot occur is not a test.
@@ -297,13 +297,13 @@ def test_toast_is_translated_rather_than_leaking_english_into_the_hebrew_ui():
 
 
 # ---------------------------------------------------------------------------
-# The SHAPE of the announcement (2026-09-04)
+# The SHAPE of the announcement
 #
 # Everything above pins WHAT is announced and WHERE it is suppressed. These pin
-# HOW it is drawn, which changed on 2026-09-04: it used to be a fixed-position
+# HOW it is drawn, which changed: it used to be a fixed-position
 # card floating over the page with its own close button and a 30-second
 # self-destruct. On a first visit the homepage stacked four such overlays at
-# once, which is the popup overload the owner reported.
+# once, which is the popup overload that was reported.
 #
 # It is now a header button with an unread dot. The tests above still pass
 # unchanged — deliberately, because the announcement's CONTENT contract did not
@@ -439,7 +439,7 @@ def _key_with(*, shelf=True, catalogue=True, editions=True, dictionaries=True, p
 
 
 def test_the_key_names_every_older_line_that_is_not_shown():
-    """Codex on #57: with the catalogue line shown, the key named only it, so a reader who
+    """With the catalogue line shown, the key named only it, so a reader who
     dismissed What's New while the scholarly transcriptions' line was off (a sidecar that
     failed its check) got no dot when that line came back. Every older gated line that is not
     shown is now in the key; with all of them shown the keys are the plain ones, so readers
@@ -504,7 +504,7 @@ def test_a_line_that_comes_back_lights_the_dot_again():
 
 def test_the_shelf_line_is_shown_only_where_the_shelf_tree_is_served():
     """The 11.0.0 line leads to the shelf button, which exists only where the shelf tree is
-    served; in Hebrew it is the owner's sentence, not the English."""
+    served; in Hebrew it is the approved Hebrew sentence, not the English."""
     lines = {'en': "New: Pick from the shelf - choose manuscripts by library and collection",
              'he': "חדש: בחירה מהמדף - בחרו כתבי יד לפי ספריות ואוספים"}
 
@@ -524,7 +524,7 @@ def test_the_shelf_line_is_shown_only_where_the_shelf_tree_is_served():
 
 def test_the_quick_look_line_is_shown_only_where_the_shelf_tree_is_served():
     """The 11.2.0 line (Quick look, in Pick from the shelf) is gated like the shelf line; in
-    Hebrew its last sentence is the owner's own."""
+    Hebrew its last sentence is the approved one."""
     lines = {'en': "New: Quick look in Pick from the shelf - press Q on a shelfmark",
              'he': "לחצו על W כדי לפתוח את הבחירה מהמדף!"}
 
@@ -544,7 +544,7 @@ def test_the_quick_look_line_is_shown_only_where_the_shelf_tree_is_served():
 
 def test_the_catalogue_line_is_shown_only_where_the_catalogue_is_served():
     """The 10.1.0 line leads to the Catalog mode and its % sign, which exist only where the
-    catalogue text search is served; in Hebrew it is the owner's sentence, not the English."""
+    catalogue text search is served; in Hebrew it is the approved Hebrew sentence, not the English."""
     lines = {'en': "New: search the catalogue information about the manuscripts",
              'he': "חדש: חפשו במידע הקטלוגי על כתבי היד"}
 
@@ -584,7 +584,7 @@ def test_the_scholarly_transcriptions_line_is_shown_only_where_they_are_served()
 def test_the_dictionaries_line_is_shown_only_while_all_three_are_served():
     """The 10.0.0 dictionaries line names Blau's, Friedman's and Lane's dictionaries and the
     expression search, so one dictionary switched off, or a sidecar that failed its check,
-    hides it (Codex on #35); an editors-only preview never counts."""
+    hides it; an editors-only preview never counts."""
     dictionaries_line = "New: Judeo-Arabic dictionaries (Blau and Friedman)"
     every = {'blau': True, 'friedman': True, 'lane': True}
 

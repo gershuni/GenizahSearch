@@ -10,8 +10,7 @@ the very NLI image Browse shows for the page (``/api/nli_image_by_sysid`` at the
 
 Measured 2026-11-28 on 30 seeded single-volume Katz manuscripts (70 transcribed pages): the old
 ids and the current ids at the pages' places rise together in all 30; in 10 pages checked by eye
-NLI's image at the place and the Penn scan paired by place show the same side. The owner asked
-for it after seeing those pages.
+NLI's image at the place and the Penn scan paired by place show the same side.
 """
 from __future__ import annotations
 
@@ -42,7 +41,7 @@ def test_a_transcribed_page_with_a_stale_id_shows_the_scan_at_its_place():
 
 def test_switching_to_nli_asks_by_the_scan_s_place_not_its_cached_id():
     # The scans' ids come from a cached manifest (up to 30 days, shared/nli_metadata_store.py):
-    # one built before the renumbering hands out ids NLI no longer knows (Codex on #169). The
+    # one built before the renumbering hands out ids NLI no longer knows. The
     # scan's index is NLI's position of the same image, whichever ids the cache holds.
     got = _resolve(p_num=2, fl_id=STALE, active_source='nli', source_user_override=True)
     assert got['active_source'] == 'nli'
@@ -75,7 +74,7 @@ def test_the_viewers_fall_back_to_nli_by_the_scan_s_place():
     page = inspect.getsource(browse.create_browse_page)
     assert 'data-nli-fl' not in page
     assert "handleImageError(this, '{safe_sys_id}', {_fallback_page_idx}," in page
-    # the fullscreen editor's image too (Codex on #169)
+    # the fullscreen editor's image too
     assert "handleImageError(this, \\'{safe_sys_id}\\', {_fallback_page_idx}," in page
     assert "{page_idx}, {is_oxford_js}" not in page
 

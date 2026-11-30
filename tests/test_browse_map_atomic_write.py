@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 146 Task 2c: the FL-ID background thread's browse_map.pkl rewrite
+"""The FL-ID background thread's browse_map.pkl rewrite
 must be atomic.
 
 `_load_browse_map` runs off `SearchEngine._build_fl_id_index_thread`, a
@@ -46,7 +46,7 @@ def _fresh_engine(monkeypatch, browse_map_path, on_disk):
 
 
 def _leftover_tmp_siblings(browse_map_path):
-    # Phase 146 D4: the tmp sibling carries a per-writer uuid, not a fixed
+    # The tmp sibling carries a per-writer uuid, not a fixed
     # `.tmp` suffix, so a leftover check has to glob for any sibling rather
     # than the one literal name.
     return glob.glob(str(browse_map_path) + '.*.tmp')
@@ -175,7 +175,7 @@ def test_a_write_failure_leaves_the_original_file_untouched(tmp_path, monkeypatc
 
 
 def test_two_concurrent_writers_do_not_clobber_each_others_tmp_file(tmp_path, monkeypatch):
-    """Phase 146 D4: the class-level `_browse_map_lock` is process-local, so
+    """The class-level `_browse_map_lock` is process-local, so
     two DESKTOP PROCESSES racing this write are not serialized by it at all
     -- a fresh interpreter gets its own unlocked Lock() and its own None
     `_shared_browse_map`, exactly what this test hands writer B mid-flight

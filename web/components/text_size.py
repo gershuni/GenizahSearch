@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The reading text's size: A- and A+ beside the text, as the desktop app has them (owner, 2026-11-23).
+"""The reading text's size: A- and A+ beside the text, as the desktop app has them.
 
 One size per visitor, kept in their storage (``ui.text_scale``) and applied as one CSS variable,
 ``--gs-text-scale``, by which the transcriptions' font sizes are multiplied: Browse's page and its
@@ -8,9 +8,9 @@ keeps the new size for the next page; every text on the page follows at once.
 
 The steps are the desktop app's (``desktop/result_dialog.py``: 16pt, 9 to 40, steps of 2) as
 ratios of its default: 9/16 to 2.5, steps of 0.125, every size a whole desktop point (a sixteenth),
-so the desktop's own floor, 9pt, is a size here too (Codex on #108: it stopped at 10pt).
+so the desktop's own floor, 9pt, is a size here too.
 
-A visitor who has not chosen starts a step below the page's sizes (owner, 2026-11-23: the text a bit
+A visitor who has not chosen starts a step below the page's sizes (the text a bit
 smaller by default), as one press of A-: 14pt of the desktop's 16.
 """
 from __future__ import annotations

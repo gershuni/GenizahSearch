@@ -1,7 +1,7 @@
 """Release artifact content tests.
 
 Bumped at each release to assert version.py, CHANGELOG, and CLAUDE.md stay in sync.
-Originally a Phase 83 Wave 0 gate (PUBLIC-08) for v7.10.0; reused at each subsequent
+Originally a gate for v7.10.0; reused at each subsequent
 release.
 """
 from pathlib import Path

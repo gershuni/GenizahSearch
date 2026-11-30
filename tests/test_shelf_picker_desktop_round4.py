@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The desktop shelf picker's round 4: the shelfmarks' grid lays out where Qt lays it out (no endless
+"""The desktop shelf picker: the shelfmarks' grid lays out where Qt lays it out (no endless
 relayout as its scroll bar comes and goes, no blank first line), its rows as tall as the columns'; an
 unticked box shows on a dark theme; Go to opens Browse's picker, switch and all, and closes once that
 picker has opened several.
@@ -636,7 +636,7 @@ def test_the_desktop_never_makes_the_crossref_service_for_one_thread_only():
 
 
 def test_back_to_one_the_shelfmark_chosen_is_the_one_clicked_last(svc):
-    # Codex #87: A chosen, the switch on, B clicked, the switch off: the pane showed B, Open took A
+    # A chosen, the switch on, B clicked, the switch off: the pane showed B, Open took A
     a, b = SYS["as2"][0], SYS["as2"][2]
     dialog = _switch_picker(svc)
     try:

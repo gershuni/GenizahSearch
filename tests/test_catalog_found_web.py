@@ -61,7 +61,7 @@ def test_the_address_parameters_leave_the_default_switches_out():
 
 
 def test_browse_keeps_the_search_in_its_address_for_the_manuscript_it_opened():
-    """Codex review of #51: the page's own address update dropped cq, so a reload lost the panel."""
+    """The page's own address update dropped cq, so a reload lost the panel."""
     update = _function(ast.parse(_source("web/pages/browse.py")), "_update_browser_url")
     assert "address_params" in _called(update)
     src = ast.get_source_segment(_source("web/pages/browse.py"), update)
@@ -120,7 +120,7 @@ def test_nothing_where_the_catalogue_is_not_served(served, monkeypatch):
 
 
 def test_the_lookup_runs_off_the_event_loop():
-    """Codex review of #51: with near spellings a lookup builds and looks up each word's
+    """With near spellings a lookup builds and looks up each word's
     candidates; on the event loop a crafted Browse address could stall every visitor. The page
     side asks only the kept answers; the file is read in run.io_bound."""
     tree = ast.parse(_source("web/components/catalog_found.py"))
@@ -134,7 +134,7 @@ def test_the_lookup_runs_off_the_event_loop():
 
 
 def test_simultaneous_lookups_share_one_run(monkeypatch, empty_cache):
-    """Codex review of #51: callers of the same key while it runs (another visitor, Quick View
+    """Callers of the same key while it runs (another visitor, Quick View
     drawn again) wait for the first run instead of building the candidates again; a caller that
     goes away does not stop it."""
     import asyncio

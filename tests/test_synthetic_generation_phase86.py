@@ -1,19 +1,19 @@
-"""Phase 86 Plan 02: integration tests for CUDL-walked _build_qualifying_inventories.
+"""Integration tests for CUDL-walked _build_qualifying_inventories.
 
 NEVER touches real libraries.csv, real reports/, or real fist_data/ — uses
 in-memory sqlite seeds with the production-correct 3-table FIST join schema
-(dbo_InventorySignature -> dbo_Signature -> dbo_UnitCatalogRec) per Pass 2 HIGH-2.
+(dbo_InventorySignature -> dbo_Signature -> dbo_UnitCatalogRec).
 
 Coverage:
   - T-S NS 329.96 closure (originating user case)
-  - D-01a image-bearing-only invariant
-  - D-04a + HIGH #6: multi_inventory distinct from no_fist_match
-  - HIGH #7: alias-only Alma audit-only semantics (no synthetic emitted)
-  - HIGH #8: title_heb/genizah_title propagation through qualifying dict
-  - Codex MEDIUM: _classify_library_code Mosseri-prefix detection
-  - Pass 2 HIGH-1: idempotency when synthetic block already in csv_bank
-  - Pass 2 HIGH-1: _build_real_only_csv_bank strips synthetics + leaves input untouched
-  - Pass 3 shared MEDIUM (Codex + Gemini): idempotency test exercises the REAL
+  - image-bearing-only invariant
+  - multi_inventory distinct from no_fist_match
+  - alias-only Alma audit-only semantics (no synthetic emitted)
+  - title_heb/genizah_title propagation through qualifying dict
+  - _classify_library_code Mosseri-prefix detection
+  - idempotency when synthetic block already in csv_bank
+  - _build_real_only_csv_bank strips synthetics + leaves input untouched
+  - idempotency test exercises the REAL
     shared.shelfmark_bridge.build_alias_index against BOTH raw and synthetic-
     stripped variants and asserts contrasting lookup_cudl behaviour BEFORE
     invoking _build_qualifying_inventories.
@@ -30,7 +30,7 @@ from shared.synthetic_sys_id import encode_inventory_sys_id, is_synthetic_sys_id
 
 
 # ---------------------------------------------------------------------------
-# Local seed helpers (Pass 2 HIGH-2 schema: include dbo_Signature so tests
+# Local seed helpers (schema includes dbo_Signature so tests
 # exercise the production 3-table join the bridge SQL uses).
 # ---------------------------------------------------------------------------
 
@@ -38,7 +38,7 @@ from shared.synthetic_sys_id import encode_inventory_sys_id, is_synthetic_sys_id
 def _make_fist_seed(sql_script: str = "") -> sqlite3.Connection:
     """Build an in-memory FIST.db with the 5-table schema the bridge needs.
 
-    Pass 2 HIGH-2: dbo_Signature is included so build_fist_alias_index's
+    dbo_Signature is included so build_fist_alias_index's
     3-table join (InventorySignature -> Signature -> UnitCatalogRec) actually
     fires. The previous 2-table shortcut schema would silently produce empty
     title metadata against the real FIST.db.
@@ -81,7 +81,7 @@ def _make_nli_seed(classmarks: list) -> sqlite3.Connection:
     """Seed an in-memory nli_crossref.db with the production cambridge_manifests
     schema (label, manifest_url, normalized_shelfmark).
 
-    Codex MEDIUM: schema MUST be 3 columns — _build_qualifying_inventories
+    The schema MUST be 3 columns — _build_qualifying_inventories
     SELECTs all three.
     """
     conn = sqlite3.connect(":memory:")
@@ -104,13 +104,13 @@ def _make_nli_seed(classmarks: list) -> sqlite3.Connection:
 
 
 # ---------------------------------------------------------------------------
-# Module-state reset autouse fixture (FIST alias index + Phase 84 alias index).
+# Module-state reset autouse fixture (FIST alias index + CUDL alias index).
 # ---------------------------------------------------------------------------
 
 
 @pytest.fixture(autouse=True)
 def _reset_module_state():
-    """Clear FIST alias index between tests; reset Phase 84 CUDL index too so
+    """Clear FIST alias index between tests; reset the CUDL index too so
     tests that mutate it (e.g. idempotency test) don't bleed into others."""
     import shared.fist_cudl_bridge as fbridge
     import shared.shelfmark_bridge as sbridge
@@ -123,7 +123,7 @@ def _reset_module_state():
 
 
 # ---------------------------------------------------------------------------
-# Codex MEDIUM: monkeypatch the IMPORTED name in scripts.generate_synthetic_rows,
+# Monkeypatch the IMPORTED name in scripts.generate_synthetic_rows,
 # NOT shared.shelfmark_bridge.lookup_cudl. Production code does
 # `from shared.shelfmark_bridge import lookup_cudl` which binds the name into
 # the consuming module's namespace; monkeypatching the source module would NOT
@@ -133,7 +133,7 @@ def _reset_module_state():
 
 @pytest.fixture
 def empty_phase84_index(monkeypatch):
-    """Make lookup_cudl return None for all inputs (no Phase 84 hits)."""
+    """Make lookup_cudl return None for all inputs (no bridge hits)."""
     monkeypatch.setattr(
         "scripts.generate_synthetic_rows.lookup_cudl",
         lambda classmark: None,
@@ -147,7 +147,7 @@ def empty_phase84_index(monkeypatch):
 
 class TestCudlWalkedGeneration:
     def test_tsns_329_96_synthetic_emitted(self, empty_phase84_index):
-        """D-04 relax + CUDL-walk: T-S NS 329.96 closes (originating user case)."""
+        """CUDL-walk: T-S NS 329.96 closes."""
         from scripts.generate_synthetic_rows import _build_qualifying_inventories
 
         fist = _make_fist_seed(
@@ -160,15 +160,15 @@ class TestCudlWalkedGeneration:
         qualifying, residue = _build_qualifying_inventories(fist, nli)
 
         assert 65549106 in qualifying, (
-            "T-S NS 329.96 (D-04 multi_signature relax) failed to emit"
+            "T-S NS 329.96 (multi_signature relax) failed to emit"
         )
         rec = qualifying[65549106]
         assert rec["canonical_shelfmark"] == "T-S NS 329.96"
-        assert rec["has_cudl_manifest"] is True  # D-01a invariant
+        assert rec["has_cudl_manifest"] is True  # image-bearing-only invariant
         assert rec["library_code"] == "CUL"
 
     def test_synthetic_row_has_title_metadata(self, empty_phase84_index):
-        """Pass 1 HIGH #8 + Pass 2 HIGH-2: title metadata propagates through
+        """Title metadata propagates through
         the 3-table production-correct join (InventorySignature -> Signature
         -> UnitCatalogRec).
         """
@@ -195,7 +195,7 @@ class TestCudlWalkedGeneration:
         assert rec["has_fjms_metadata"] is True
 
     def test_all_emitted_have_cudl_manifest(self, empty_phase84_index):
-        """D-01a: every synthetic row HAS a CUDL manifest by construction."""
+        """Every synthetic row HAS a CUDL manifest by construction."""
         from scripts.generate_synthetic_rows import _build_qualifying_inventories
 
         fist = _make_fist_seed(
@@ -207,11 +207,11 @@ class TestCudlWalkedGeneration:
         nli = _make_nli_seed([])  # no CUDL manifest at all
         qualifying, _ = _build_qualifying_inventories(fist, nli)
         assert 200 not in qualifying, (
-            "Phase 86 D-01a: bib-only inclusion is FORBIDDEN"
+            "bib-only inclusion is FORBIDDEN"
         )
 
     def test_has_alma_skipped(self, empty_phase84_index):
-        """HIGH #7: rec.has_alma=True means libraries.csv row exists; alias-only audit-only."""
+        """rec.has_alma=True means libraries.csv row exists; alias-only audit-only."""
         from scripts.generate_synthetic_rows import _build_qualifying_inventories
 
         fist = _make_fist_seed(
@@ -229,7 +229,7 @@ class TestCudlWalkedGeneration:
         )
 
     def test_multi_inventory_ambiguity_kind_distinct(self, empty_phase84_index):
-        """Codex HIGH #6: multi_inventory MUST be distinct from no_fist_match."""
+        """multi_inventory MUST be distinct from no_fist_match."""
         from scripts.generate_synthetic_rows import _build_qualifying_inventories
 
         fist = _make_fist_seed(
@@ -254,7 +254,7 @@ class TestCudlWalkedGeneration:
         )
 
     def test_no_fist_match_ambiguity_kind(self, empty_phase84_index):
-        """HIGH #6 mirror: classmark with no FIST candidate -> ambiguity_kind='no_fist_match'."""
+        """Classmark with no FIST candidate -> ambiguity_kind='no_fist_match'."""
         from scripts.generate_synthetic_rows import _build_qualifying_inventories
 
         fist = _make_fist_seed("")  # no FIST rows
@@ -267,7 +267,7 @@ class TestCudlWalkedGeneration:
         )
 
     def test_parent_shadow_filter_applied(self, empty_phase84_index, monkeypatch):
-        """D-06: shelfmark in parent-shadow set is excluded from synthetic emission."""
+        """Shelfmark in parent-shadow set is excluded from synthetic emission."""
         from scripts import generate_synthetic_rows as gen
 
         monkeypatch.setattr(
@@ -311,7 +311,7 @@ class TestCudlWalkedGeneration:
         assert by_classmark["tsmisc1.131.1"] == "tsmisc_multi_segment"
 
     def test_nli_conn_required_raises(self):
-        """Phase 86 D-01 CUDL-walk: nli_conn is mandatory."""
+        """CUDL-walk: nli_conn is mandatory."""
         from scripts.generate_synthetic_rows import _build_qualifying_inventories
 
         fist = _make_fist_seed("")
@@ -335,7 +335,7 @@ class TestCudlWalkedGeneration:
         assert 603 not in qualifying  # no CUDL manifest, no emission
 
     def test_idempotent_when_synthetic_block_present_in_csv_bank(self):
-        """Pass 2 HIGH-1 + Pass 3 shared MEDIUM (Codex + Gemini): re-applying
+        """Re-applying
         with a prior synthetic block in csv_bank must NOT silently drop the
         same qualifying classmark on the next run.
 
@@ -385,18 +385,18 @@ class TestCudlWalkedGeneration:
         # --- Part 1: assert _build_real_only_csv_bank actually strips. ---
         stripped = _build_real_only_csv_bank(csv_bank)
         assert synthetic_sys_id not in stripped, (
-            "Pass 2 HIGH-1: synthetic sys_id must be stripped"
+            "synthetic sys_id must be stripped"
         )
         assert "12345" in stripped, (
-            "Pass 2 HIGH-1: real sys_id must survive stripping"
+            "real sys_id must survive stripping"
         )
         assert synthetic_sys_id in csv_bank, (
-            "Pass 2 HIGH-1: original csv_bank must remain untouched"
+            "original csv_bank must remain untouched"
         )
 
         # --- Part 2: build the REAL alias index over BOTH variants and
         # assert the contrasting lookup_cudl behaviour. This is the
-        # integration step the Pass 3 shared MEDIUM (Codex + Gemini) demanded:
+        # integration step:
         # it actually exercises shared.shelfmark_bridge.build_alias_index
         # with both inputs, instead of mocking lookup_cudl.
 
@@ -413,7 +413,7 @@ class TestCudlWalkedGeneration:
         build_alias_index(_build_real_only_csv_bank(csv_bank))
         stripped_hit = lookup_cudl("tsns329.96")
         assert stripped_hit is None, (
-            "Pass 3 shared MEDIUM: lookup_cudl built against "
+            "lookup_cudl built against "
             "_build_real_only_csv_bank(csv_bank) MUST return None for "
             "'tsns329.96' — otherwise the idempotency fix is not "
             "wired into the alias index and re-apply will silently drop "
@@ -436,14 +436,14 @@ class TestCudlWalkedGeneration:
         nli = _make_nli_seed(["tsns329.96"])
         qualifying, _ = _build_qualifying_inventories(fist, nli)
         assert 65549106 in qualifying, (
-            "Pass 2 HIGH-1: re-apply MUST re-emit the same synthetic row "
+            "re-apply MUST re-emit the same synthetic row "
             "for inventory 65549106 even when the prior synthetic block "
             "is present in csv_bank."
         )
 
 
 class TestClassifyLibraryCode:
-    """Codex MEDIUM — _classify_library_code Mosseri-prefix detection coverage."""
+    """_classify_library_code Mosseri-prefix detection coverage."""
 
     def test_canonical_moss(self):
         from scripts.generate_synthetic_rows import _classify_library_code
@@ -454,7 +454,7 @@ class TestClassifyLibraryCode:
         from scripts.generate_synthetic_rows import _classify_library_code
 
         assert _classify_library_code("Mosseri: Moss. IV,27.1") == "Mosseri", (
-            "Codex MEDIUM: 'Mosseri:' prefix must classify as Mosseri, not CUL"
+            "'Mosseri:' prefix must classify as Mosseri, not CUL"
         )
 
     def test_post_colon_moss(self):
@@ -469,7 +469,7 @@ class TestClassifyLibraryCode:
 
 
 class TestBuildRealOnlyCsvBank:
-    """Pass 2 HIGH-1 — synthetic-stripped csv_bank view: idempotency primitive."""
+    """Synthetic-stripped csv_bank view: idempotency primitive."""
 
     def test_strips_synthetic_sys_ids(self):
         from scripts.generate_synthetic_rows import _build_real_only_csv_bank

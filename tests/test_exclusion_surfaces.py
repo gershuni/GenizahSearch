@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Exclude Manuscripts is PER SURFACE: Search tab and Composition tab.
 
-Until 2026-09-03 there was ONE list. `btn_main_exclude` (Search) and
+There was once ONE list. `btn_main_exclude` (Search) and
 `btn_exclude` (Composition) opened the same dialog over the same
 `excluded_sys_ids` / `excluded_shelfmarks` / `excluded_raw_entries` /
 `exclusion_sources`, so:
@@ -357,7 +357,7 @@ def test_an_old_single_list_session_migrates_into_both_surfaces():
     )
 
 
-# The legacy/post-split decision, exercised directly. Codex P1 on PR #334: the
+# The legacy/post-split decision, exercised directly. The
 # first version tested the VALUES, so a composition list the user had
 # deliberately emptied ([] in a post-split snapshot) was read as legacy and the
 # Search list was copied back over it -- re-coupling the surfaces the split had
@@ -408,7 +408,7 @@ def test_the_composition_restore_runs_after_the_search_restore():
 
 
 # ---------------------------------------------------------------------------
-# The status label when there are exclusions but no SOURCE (Codex P2, PR #334)
+# The status label when there are exclusions but no SOURCE
 # ---------------------------------------------------------------------------
 #
 # set_excluded_entries -- the results-table "exclude this and work on it in
@@ -763,7 +763,7 @@ def test_the_printed_cycle_does_not_bring_an_excluded_row_back(window):
 
 
 def test_the_printed_cycle_shows_how_many_each_state_would_leave(window):
-    """_printed_filter_counts / _open_results_filter_dialog (the owner, 2026-11-29): the toast
+    """_printed_filter_counts / _open_results_filter_dialog: the toast
     says how many of the whole result list the new state leaves -- left off (never 0) until
     PrintedBadgeWorker has answered for these results, as 'all' itself never gets one (the
     same convention as the "Matched in" combo's own counts)."""
@@ -796,7 +796,7 @@ def test_an_exclusion_holds_across_searches_until_new(window):
     _search(w, [_res(A, 1), _res(B, 1)])
     w._exclude_word_search_result(A, _row_of(w, A)[0])
 
-    _search(w, [_res(C, 1), _res(A, 5), _res(B, 2)])   # a later search (owner ruling)
+    _search(w, [_res(C, 1), _res(A, 5), _res(B, 2)])   # a later search
     assert _visible(w, A) == 0, "a later search showed a manuscript excluded in an earlier one"
     assert w.status_label.text() == _showing(2, 3, excluded=1), (
         "the later search hides a row and its status line does not say so")
@@ -981,8 +981,8 @@ def test_the_all_terms_rerender_keeps_the_excluded_note(window, monkeypatch):
 
 
 def test_the_responsa_warning_stays_in_an_honest_line(window, monkeypatch):
-    """A Responsa downgrade stays in the status line with the results (plan §5.3:
-    it was a 5-second flash) -- after the honest summary, which it never replaces."""
+    """A Responsa downgrade stays in the status line with the results (it
+    was a 5-second flash) -- after the honest summary, which it never replaces."""
     timers = []
     monkeypatch.setattr(app.QTimer, "singleShot",
                         staticmethod(lambda ms, fn: timers.append((ms, fn))))
@@ -999,7 +999,7 @@ def test_the_responsa_warning_stays_in_an_honest_line(window, monkeypatch):
 @pytest.mark.parametrize("then", ["tag search", "error", "New", "a search with no rows"])
 def test_the_responsa_notes_go_with_their_results(window, monkeypatch, then):
     """The downgrade and the expanded-term count belong to the Responsa results: a later
-    tag search's line said the previous query's downgrade (Codex review of PR #433)."""
+    tag search's line said the previous query's downgrade."""
     import shared.document_service as ds
     import shared.transcription_service as ts
     monkeypatch.setattr(ts, "get_sys_ids_with_manual_transcriptions", lambda ids: set())
@@ -1172,7 +1172,7 @@ def test_a_restored_search_hides_what_the_restored_exclusions_exclude(restore):
 
 
 def test_a_saved_narrowed_transcriptions_choice_is_not_restored(restore):
-    """_apply_persistent_session_preferences (the owner, 2026-11-29): the Transcriptions choice
+    """_apply_persistent_session_preferences: the Transcriptions choice
     always starts at All on a new session -- a saved narrowed 'search_sources' is never carried
     over, unlike the corpus scope beside it (still restored as saved), and this applies even
     with restore_mode='never' (persistent prefs apply whether or not the rest restores)."""
@@ -1183,7 +1183,7 @@ def test_a_saved_narrowed_transcriptions_choice_is_not_restored(restore):
 
 
 # --------------------------------------------------------------------------
-# Catalogue criteria (PR 1c, docs/plans/CATALOGUE_CRITERIA_PLAN.md §6.4):
+# Catalogue criteria:
 # saved filters come back as they run today
 # --------------------------------------------------------------------------
 
@@ -1203,7 +1203,7 @@ class _IdleFilterWorker(QObject):
 
 
 def test_a_search_saved_with_the_old_measurement_bounds_shows_no_stale_rows(restore, monkeypatch):
-    """R2: the old bounds are not restored, so the rows they found are not shown
+    """The old bounds are not restored, so the rows they found are not shown
     either -- what is shown must be what runs. The query stays, to search again."""
     monkeypatch.setattr(app, "FilterCountWorker", _IdleFilterWorker)
     state = _session_state(results=[_res(A, 1), _res(C, 1)])
@@ -1212,12 +1212,12 @@ def test_a_search_saved_with_the_old_measurement_bounds_shows_no_stale_rows(rest
     w = restore(state, "always")
     assert w.results_table.rowCount() == 0, "rows found under a filter that is no longer shown"
     assert w.pre_search_filters == {"include_mode": True, "domains": ["Bible"]}
-    assert w._post_criteria == {}, "the old post-search bounds are not restored (R2)"
+    assert w._post_criteria == {}, "the old post-search bounds are not restored"
     assert w.query_input.text() == "word"
 
 
 def test_saved_dates_become_the_period_of_copy_and_keep_their_rows(restore, monkeypatch):
-    """D18: a saved date range and "include undated" are read into Period of
+    """A saved date range and "include undated" are read into Period of
     copy. The post-search criteria come back, within their sections."""
     monkeypatch.setattr(app, "FilterCountWorker", _IdleFilterWorker)
     state = _session_state(results=[_res(C, 1)])
@@ -1285,7 +1285,7 @@ def test_each_tabs_focus_search_survives_a_restart(window, restore, monkeypatch)
 
 
 def test_old_bounds_in_the_composition_filters_keep_the_search_rows(restore, monkeypatch):
-    """GS-13 (Codex on #144): with a scope per tab, the old measurement bounds in
+    """GS-13: with a scope per tab, the old measurement bounds in
     the Composition tab's saved filters discard only its rows: the Search tab's,
     found under its own filters, are shown."""
     monkeypatch.setattr(app, "FilterCountWorker", _IdleFilterWorker)
@@ -1309,9 +1309,9 @@ def test_a_session_saved_before_the_split_gives_its_filters_to_search(restore, m
 
 
 def test_the_restore_notices_outlive_session_restored(restore, monkeypatch):
-    """Codex, PR 1c round 1: "Session restored" replaced every notice of the
+    """The "Session restored" notice replaced every notice of the
     restore -- saved criteria the file cannot answer (pre-search, Catalog tab,
-    post-search) dropped silently, and the "search again" of R2 lost."""
+    post-search) dropped silently, and the "search again" lost."""
     import desktop.dialogs_filter as dialogs_filter
     import genizah_core
     monkeypatch.setattr(genizah_core, "CURRENT_LANG", "en")  # the messages are compared in English
@@ -1331,7 +1331,7 @@ def test_the_restore_notices_outlive_session_restored(restore, monkeypatch):
 
 
 def test_the_restore_notices_are_said_even_when_the_restore_fails(window, monkeypatch):
-    """Codex, PR 1c round 2: a restore that stops half-way had already dropped
+    """A restore that stops half-way had already dropped
     criteria; its notice was discarded with the restore."""
     import desktop.dialogs_filter as dialogs_filter
     import genizah_core
@@ -1360,18 +1360,18 @@ def test_the_restore_notices_are_said_even_when_the_restore_fails(window, monkey
 
 
 def test_a_saved_catalog_date_range_becomes_the_period(restore, monkeypatch):
-    """D18: a Catalog tab session from before the manuscript features."""
+    """A Catalog tab session from before the manuscript features."""
     monkeypatch.setattr(app.QTimer, "singleShot", staticmethod(lambda *a: None))
     state = _session_state()
     state["browse_catalog"] = {"date_from": 1000, "date_to": 1200, "include_undated": True,
                                "traits": {"script_places": ["Spanish"]}}
     w = restore(state, "always")
     assert w._catalog_criteria == {"period": {"min": 1000, "max": 1200, "not_recorded": True}}, (
-        "the unreleased 2.2 traits are not read (plan §6.4)")
+        "the unreleased 2.2 traits are not read")
 
 
 def test_post_search_criteria_hide_the_rows_they_do_not_keep(window):
-    """D20, the visibility pass (step E): once computed for these results, a
+    """Once computed for these results, a
     row whose manuscript the criteria do not keep is hidden."""
     w = window
     w._post_criteria = {"width": {"min": 10.0}}
@@ -1422,7 +1422,7 @@ def test_export_with_every_row_hidden_says_so_and_writes_nothing(window, monkeyp
     w._default_report_path = lambda q, name: str(tmp_path / "never.xlsx")
     w.export_results("csv")
     assert saves == [], "offered to save an export of a table whose every row is hidden"
-    # The export dialog counts as opened with or without data (MEDIUM-8),
+    # The export dialog counts as opened with or without data,
     # so the guard comes after that event and before the save dialog.
     assert events == [("opened", {"dialog_name": "export"}),
                       ("message", tr(NOTHING_TO_EXPORT), tr("OK"))], (
@@ -2015,7 +2015,7 @@ def test_the_load_more_label_has_a_hebrew_translation():
         "user-visible string without a Hebrew entry")
 
 
-# --- First paint (2026-09-30): the first FIRST_PAINT_ROWS rows are built before the
+# --- First paint: the first FIRST_PAINT_ROWS rows are built before the
 # handler returns; the rest of the first page follows on the next event-loop turn.
 
 def _drain_events():
@@ -2069,7 +2069,7 @@ def test_the_fill_leaves_an_all_terms_page_alone(window, monkeypatch):
     assert all(w.results_table.item(r, w.COL_SYS_ID).text() == A for r in range(60))
 
 
-# --- Search preview (2026-09-30): the first rows while the search still runs.
+# --- Search preview: the first rows while the search still runs.
 
 def test_a_preview_shows_rows_while_searching_and_the_result_replaces_it(window):
     w = window
@@ -2087,7 +2087,7 @@ def test_a_preview_shows_rows_while_searching_and_the_result_replaces_it(window)
 
 @pytest.mark.parametrize("final", ["the same rows", "no rows"])
 def test_sorting_comes_back_when_the_run_ends(window, final):
-    # Codex review (PR #375): the preview turns sorting off; the end of the run
+    # The preview turns sorting off; the end of the run
     # must turn it on again -- also when the preview already held every row, and
     # when the run ends with nothing (an error, or Stop before any result).
     w = window
@@ -2101,7 +2101,7 @@ def test_sorting_comes_back_when_the_run_ends(window, final):
 
 
 def test_a_preview_keeps_engine_order_under_a_column_sort(window):
-    # Codex review (PR #375): with a column sort chosen, load_next_batch turned
+    # With a column sort chosen, load_next_batch turned
     # sorting back on at its end, which re-sorted the preview at once; turning it
     # off again afterwards did not undo that.
     w = window
@@ -2118,7 +2118,7 @@ def test_a_preview_keeps_engine_order_under_a_column_sort(window):
 
 
 def test_an_error_after_a_preview_leaves_no_rows(window, monkeypatch):
-    # Codex review (PR #375): the preview's rows stayed as if they were the
+    # The preview's rows stayed as if they were the
     # failed run's results, with sorting off; a failed run delivers nothing.
     w = window
     w.search_thread = object()
@@ -2170,7 +2170,7 @@ def test_a_preview_that_does_not_extend_the_table_rebuilds_it(window):
 
 
 def test_a_preview_starts_no_shelfmark_fetch_and_the_result_does(window, monkeypatch):
-    # Codex review (PR #375): a preview's rows started a shelfmark fetch, and the
+    # A preview's rows started a shelfmark fetch, and the
     # next preview's start_metadata_loading cancelled it and waited on the GUI
     # thread for the NLI request in flight. The rows are rebuilt when the run
     # lands, and that rebuild fetches what they lack.
@@ -2230,7 +2230,7 @@ _SIDS = [f"99{n:016d}" for n in range(1, 61)]      # more than FIRST_PAINT_ROWS
 
 
 def test_the_first_rows_keep_their_shelfmark_fetch_when_the_rest_of_the_page_loads(window, monkeypatch):
-    # Codex review (PR #376): the landed search starts the fetch of its first
+    # The landed search starts the fetch of its first
     # FIRST_PAINT_ROWS rows, and the rest of the first page replaced it with a
     # fetch of its own ids: rows the first fetch had not reached stayed
     # "Loading..." for good. They now join the next fetch, ahead of its own.
@@ -2256,8 +2256,8 @@ def test_a_replaced_fetch_neither_reports_nor_drops_the_one_after_it(window, mon
     D = "990000000000400004"
     w.start_metadata_loading([A, B, D])
     w.meta_mgr.nli_cache = {A: {"shelfmark": "T-S 1", "title": "t"}}    # A came in before the cancel
-    # A and B still have search-results rows; D's view was replaced since (Codex
-    # review of PR #376: a rerun Composition clears its tree, not the loader).
+    # A and B still have search-results rows; D's view was replaced since:
+    # a rerun Composition clears its tree, not the loader.
     w.shelfmark_items_by_sid = {A: app.QTableWidgetItem(), B: app.QTableWidgetItem()}
     w.start_metadata_loading([C])
     first, second = _FakeLoader.made
@@ -2274,7 +2274,7 @@ def test_a_replaced_fetch_neither_reports_nor_drops_the_one_after_it(window, mon
     assert not any(t is second for t in _ORPHANED_WORKERS)
 
 
-# --- Refinement steps record what the run searched (D8 Phase 1, 2026-10-04) --------
+# --- Refinement steps record what the run searched --------
 # Both step builders read the widgets, which may have changed since the run, and kept
 # some fields at their defaults: the first step of a chain lost gap, NOT-words, position
 # and Responsa options, the committed step its NOT-words, both the corpus. A replay
@@ -2322,7 +2322,7 @@ def test_results_from_no_run_here_keep_the_widgets_values(window):
     assert _fields(w.refinement_chain[0]) == ("שלום", 0, [], None, "all")
 
 
-# --- "N+" counts (D8, 2026-10-04): the display keeps the 50,000-candidate cut-off
+# --- "N+" counts: the display keeps the 50,000-candidate cut-off
 # but says when a list was cut. The engine's signal reaches on_search_cutoff first.
 
 def test_a_cut_off_list_shows_its_count_with_a_plus(window):
@@ -2371,7 +2371,7 @@ def test_history_records_a_cut_off_count(window, monkeypatch):
     assert entries and entries[-1]["result_count_capped"] is True
 
 
-# --- Completing a cut-off chain first (D8 commit 6/7, 2026-10-04) --------------------
+# --- Completing a cut-off chain first --------------------
 # Search-within restricts the next search to a step's manuscripts, and the all-terms
 # filter intersects every step's pages. A step whose list was cut off at the
 # 50,000-candidate limit would make both miss true matches, so it is completed first
@@ -2582,7 +2582,7 @@ def test_a_failed_completion_keeps_the_chain(completing, monkeypatch):
     assert " 1+ " in w.refine_badge.text()
 
 
-# --- A preview is not judged by the previous run's enrichment (Codex review, round 5) ---
+# --- A preview is not judged by the previous run's enrichment ---
 # Domains and measurements arrive after a run ends; until then the previous run's maps
 # stood, so a preview row absent from them was hidden as "Uncategorized" or as "no
 # measurements, fetch complete", and the running search showed a blank table.
@@ -2618,7 +2618,7 @@ def test_the_standing_filters_survive_the_launch(window, monkeypatch):
     assert w._post_criteria_ids is None, "the previous run's matches must not judge this run's rows"
 
 
-# --- "Search completed in ..." leaves with its results (owner, 2026-10-04) ------------
+# --- "Search completed in ..." leaves with its results ------------
 # The status bar message has no timeout: it stood under the next search until that one
 # finished, describing results already gone.
 
@@ -2652,7 +2652,7 @@ def test_a_tag_search_clears_the_completed_message(load_more, monkeypatch):
     assert w.statusBar().currentMessage() == ""
 
 
-# --- Codex review round 6: a stopped completion, and actions during the restore replay ---
+# --- A stopped completion, and actions during the restore replay ---
 
 def test_a_stopped_completion_turns_the_all_terms_filter_off(completing):
     # The earlier step is still cut off: filtering with it would hide B's pages, which
@@ -2735,8 +2735,8 @@ def test_a_held_action_waits_out_a_search_that_is_running(completing):
     assert _CompletionThread.made == []
 
 
-# --- Each refinement step runs again with the variant settings it ran with (2026-10-06) --
-# Since 25ed814e the level and Num Changes (x1-x3) act on Variants search, and a search
+# --- Each refinement step runs again with the variant settings it ran with --
+# The level and Num Changes (x1-x3) act on Variants search, and a search
 # leaves them in the shared settings. Running a step again -- a chip removed, a session
 # restored, a cut-off or out-of-scope chain completed -- used whatever the last search
 # left there: a step searched at Basic x1 ran again at Maximum x3, another search. The
@@ -2870,7 +2870,7 @@ def test_completing_the_chain_runs_each_step_with_its_own_settings(completing, m
     settings = _two_variant_steps(w, monkeypatch)
     monkeypatch.setattr(app, "ChainCompletionThread", _Now)
     w._forget_chain_sets()          # the filter scope changed under the chain
-    w._enter_refine_mode()          # search within: every step runs again first (D8)
+    w._enter_refine_mode()          # search within: every step runs again first
     assert w.searcher.ran == [(_FIRST, 30, 1, True), (_SECOND, 150, 3, True)]
     assert w.searcher.shared_seen == [(150, 3), (150, 3)]
     assert (settings.variant_pairs_count, settings.variant_max_changes) == (150, 3)
@@ -2878,7 +2878,7 @@ def test_completing_the_chain_runs_each_step_with_its_own_settings(completing, m
 
 
 # --------------------------------------------------------------------------
-# Results grouped by page (a search with the scholarly transcriptions, editions plan 3.4)
+# Results grouped by page (a search with the scholarly transcriptions)
 # --------------------------------------------------------------------------
 
 def _grouped(sid, page, located=True):

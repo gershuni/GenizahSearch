@@ -91,19 +91,19 @@ class TestBrowseNavigation:
     def test_shelfmark_navigation_updates_url(self, screen):
         """Shelfmark navigation (Prev/Next) updates the browser URL bar.
 
-        This is the regression test for the Cat-1 asyncio.ensure_future fix (D-20).
+        This is the regression test for the asyncio.ensure_future fix.
         Before the fix: on_click=lambda: asyncio.ensure_future(navigate_shelfmark(...))
         returned a Task, bypassing NiceGUI's context-preserving awaitable path.
         history.replaceState was then called outside the client context and
         silently dropped by NiceGUI, leaving the URL bar stale.
 
-        After the Phase 74 Cat-1 sweep: on_click=lambda: navigate_shelfmark(...)
+        Now: on_click=lambda: navigate_shelfmark(...)
         returns a coroutine that NiceGUI schedules via handle_event under
         parent_slot, so history.replaceState reaches the correct client.
 
-        Selector reliability (review-revision: Codex HIGH #10):
+        Selector reliability:
         Uses the stable aria-label / data-action attributes added to the
-        shelfmark buttons in Task 0. No XPath chevron fallback - that fallback
+        shelfmark buttons. No XPath chevron fallback - that fallback
         would match page-nav chevrons at browse.py:3712/3765, not shelfmark
         navigation, and pass the test for the wrong reason.
         """
@@ -115,8 +115,8 @@ class TestBrowseNavigation:
         screen.wait(8.0)  # Allow page mount + initial load.
 
         initial_url = screen.selenium.current_url
-        # Extract initial sys_id from URL to compare later (Codex HIGH #11:
-        # strengthen assertion beyond "URL string changed").
+        # Extract initial sys_id from URL to compare later (strengthens the
+        # assertion beyond "URL string changed").
         initial_sys_id_match = re.search(r'sys_id=([0-9]+)', initial_url)
         assert initial_sys_id_match, f"Expected sys_id in initial URL: {initial_url}"
         initial_sys_id = initial_sys_id_match.group(1)
@@ -142,9 +142,9 @@ class TestBrowseNavigation:
         screen.wait(5.0)  # Allow async navigate_shelfmark + history.replaceState.
 
         updated_url = screen.selenium.current_url
-        # STRONGER assertion (Codex HIGH #11): verify sys_id CHANGED, not just
+        # STRONGER assertion: verify sys_id CHANGED, not just
         # that the URL string differs. A cache-buster or hash change would pass
-        # the naive "updated_url != initial_url" check while the Cat-1 bug
+        # the naive "updated_url != initial_url" check while the bug
         # remains unfixed.
         updated_sys_id_match = re.search(r'sys_id=([0-9]+)', updated_url)
         assert updated_sys_id_match, (

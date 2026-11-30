@@ -1,7 +1,7 @@
-"""Desktop pickers for shelfmarks that name several records (catalogue-shelfmark plan, gate 9).
+"""Desktop pickers for shelfmarks that name several records.
 
-Rows C (Puzzle add box), D (Joins dialog fragment B) and E (Share a Discovery) of
-docs/plans/CATALOGUE_SHELFMARK_FORMS_PLAN.md. The resolver worker is replaced by a fake
+The Puzzle add box, the Joins dialog fragment B and Share a Discovery.
+The resolver worker is replaced by a fake
 whose answer the test delivers, so each case is exact about what the user sees:
 two options call the picker with numbered labels, choosing adds the chosen record,
 cancel adds nothing, and a Puzzle lookup answered after New/Open adds nothing.
@@ -378,7 +378,7 @@ def test_exclude_dialog_apply_without_resolve_uses_it_too(monkeypatch):
 
 
 def test_exclude_dialog_never_looks_up_on_the_ui_thread(monkeypatch):
-    """Codex implementation round 2: a digit-only line the map misses reached the fallback
+    """A digit-only line the map misses reached the fallback
     synchronously on Resolve, and text edited during a lookup was looked up afterwards."""
     import threading
     dlg = _exclude_dialog(monkeypatch)

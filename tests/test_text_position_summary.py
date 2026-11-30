@@ -1,6 +1,6 @@
 """Regression: Text Position selection must not crash the search/summary path.
 
-Phase 118 hotfix. The Text Position ``ui.select`` uses dict options
+The Text Position ``ui.select`` uses dict options
 (``{key: label}``). Its handler stored the raw Quasar ``update:model-value``
 payload (``e.args``), which for a dict-options select is the option OBJECT
 ``{'label': ..., 'value': ...}`` — a dict. That dict landed in

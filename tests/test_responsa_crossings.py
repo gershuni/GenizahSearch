@@ -1,5 +1,5 @@
-"""Matches across a page break: plan §8 gate 4 (Responsa Phase 1, whole-manuscript docs;
-Literal's word windows). In Phase 2 the same cases run against seam documents.
+"""Matches across a page break: (whole-manuscript docs;
+Literal's word windows). The same cases run against seam documents.
 
 Each manuscript of the fixture is its pages, in physical order, joined into one whole-
 manuscript document as the indexer joins them (tests/responsa_fixture.py).
@@ -68,7 +68,7 @@ def test_a_span_over_two_breaks(eng):
 
 def test_one_flex_spaced_word_crosses_a_break(eng):
     # של | ום: with flex spacing שלום spans the break, so the lone word keeps the whole-
-    # manuscript docs (Codex review of PR #432); without it, it is two words.
+    # manuscript docs; without it, it is two words.
     row = _crossings(eng, "שלום", flex_spacing=True)["g1"]
     assert [h["uid"] for h in row["page_highlights"]] == ["g1", "g2"]
     assert "g1" not in _crossings(eng, "שלום")
@@ -77,7 +77,7 @@ def test_one_flex_spaced_word_crosses_a_break(eng):
 def test_a_bracketed_crossing_keeps_its_place_before_a_later_plain_match(eng):
     # כה[נים | גדולים is the occurrence the check accepted; the later page's plain כהנים
     # גדולים must not take its place, or the row is filed under h3 and its page row drops
-    # it (Codex review of PR #432). h3 is still found, as its own page row.
+    # it. h3 is still found, as its own page row.
     rows = eng.execute_search("כהנים גדולים", "literal", 0, responsa_options=R, corpus_scope="genizah")
     row = {r["uid"]: r for r in rows if r.get("cross_page")}["h1"]
     assert [h["uid"] for h in row["page_highlights"]] == ["h1", "h2"]

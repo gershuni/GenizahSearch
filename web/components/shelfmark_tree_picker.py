@@ -1,36 +1,36 @@
 # -*- coding: utf-8 -*-
 """The web "Pick from the shelf" dialog: library, collection, volume, shelfmark, as FGP's
-"find a fragment" screen has them (shelf tree picker plan §3.3, D10; mockup canvas "Main").
+"find a fragment" screen has them.
 
 Columns on a wide screen -- the last three levels of the path and the shelfmarks of the node
 chosen last -- and one level at a time on a phone (the same panels; the CSS shows only the
 last). Every column has a filter box and counts; a level with a single child is passed through.
 The breadcrumb goes back to any level.
 
-The contract (§10.4), which the desktop widget keeps too: ``on_pick`` receives
+The contract, which the desktop widget keeps too: ``on_pick`` receives
 ``{sys_id, shelfmark, placement_id}``; ``start`` is a ``sys_id``, a placement id, a node id or a
-typed prefix (``shared.shelfmark_tree_view.start_at``). Single choice (handoff DX21): a click (or
+typed prefix (``shared.shelfmark_tree_view.start_at``). Single choice: a click (or
 Enter / Space) on a shelfmark selects it, shown chosen, and the foot's button ("Open", or the
 host's own words) picks it and closes the dialog; a double click, or Enter on the selected one, is
 that button. Closing the dialog otherwise is "cancel".
 
-The pane at the end side of the columns (below them on a phone; DX25 as revised) shows the shelfmark
+The pane at the end side of the columns (below them on a phone) shows the shelfmark
 clicked last, in either mode, and what the manuscript has: ``shared.shelfmark_tree_details`` off the
 loop, its thumbnail after the text, then what only the community database knows (its joins, its
-public comments). Round 4: labelled fields -- the shelfmark and its other shelfmarks, the title, the
+public comments). Labelled fields -- the shelfmark and its other shelfmarks, the title, the
 text of every page in a box that scrolls, the field lines (``field_lines``), the joins and the links
 (the links right under the shelfmark on a phone). A join is a link that takes the dialog to that
 shelfmark, and has a box that chooses it as its box in the list would, turning the multiple choice
 on in a picker that has it. A shelfmark's row has its signs (``shared.shelfmark_tree_signs``: PGP, a
 scholarly transcription, a join), read once off the loop: rows are drawn without them until then.
-A shelfmark's tooltip has its title (DX24, ``leaf_tooltip``) and names its signs.
+A shelfmark's tooltip has its title (``leaf_tooltip``) and names its signs.
 
-Multiple choice (PR 4, plan §10.13): a box on every shelfmark, "Select all in <node>" over a
+Multiple choice: a box on every shelfmark, "Select all in <node>" over a
 node's shelfmarks (a box on every node below the libraries too only with ``node_boxes``: the
-search's exclusions; DX23), a chips bar with "+N more" (D11), a running count, Clear, Add to List
+search's exclusions), a chips bar with "+N more", a running count, Clear, Add to List
 and one confirm. What is chosen is a
 ``shared.shelfmark_tree_selection.Selection`` kept per reader and purpose until applied or cleared
-(D12, ``web/shelf_selection_store.py``); the host gets ``on_confirm(entries, label)``.
+(``web/shelf_selection_store.py``); the host gets ``on_confirm(entries, label)``.
 
 Data comes from ``shared.shelfmark_tree_service`` off the event loop; ``service`` is the one
 ``web.shelfmark_tree_assets.shelf_tree_service()`` answers (the caller checks it is served). What
@@ -424,7 +424,7 @@ def _name(text: str, more: Optional[str] = None):
 
 def _leaf_name(row: dict, marks: tuple = ()):
     """A shelfmark's name, its tooltip the shelfmark (with its Part or other call numbers) and the
-    manuscript's title on the next line (DX24, ``leaf_tooltip``), then the signs it has: the line
+    manuscript's title on the next line (``leaf_tooltip``), then the signs it has: the line
     breaks kept."""
     text, hint = row['label'], row.get('hint')
     tip = leaf_tooltip({'hint': f"{text} · {hint}" if hint else text, 'title': row.get('title') or ''})
@@ -499,7 +499,7 @@ def _meta_mgr():
 
 
 def _title_of(sys_id: str) -> str:
-    """A manuscript's title in ``libraries.csv`` ('' when unknown): the shelfmarks' tooltips (DX24)."""
+    """A manuscript's title in ``libraries.csv`` ('' when unknown): the shelfmarks' tooltips."""
     meta = _meta_mgr()
     try:
         row = meta.csv_bank.get(sys_id) if meta is not None else None
@@ -556,7 +556,7 @@ def _image_total(sys_id: str) -> int:
 
 
 def _key_tip(text: str, key: str) -> str:
-    """A button's tooltip with its key (owner, 2026-11-25): "Zoom in (+)"."""
+    """A button's tooltip with its key: "Zoom in (+)"."""
     return f"{tr(text)} ({key})"
 
 
@@ -711,7 +711,7 @@ window.__stpZoom = window.__stpZoom || {
 """
 
 
-#: The quick look (owner, 2026-11-25): one shelfmark's picture filling the window. ``show(id, low, page,
+#: The quick look: one shelfmark's picture filling the window. ``show(id, low, page,
 #: ahead)``: ``id`` the zoom box's element id, ``low`` a picture at hand shown at once ('' none), ``page``
 #: the image's address with ``__W__`` for its width, asked for at the width that fills the window
 #: (``shared.shelfmark_tree_details.look_width``: in steps, 400 to 1,600) and put in place when it has come;
@@ -851,7 +851,7 @@ window.__stpLook = window.__stpLook || (() => {
 """
 
 
-#: The picker's keyboard (owner, 2026-11-25), the desktop's map: every list is one Tab stop (its rows
+#: The picker's keyboard, the desktop's map: every list is one Tab stop (its rows
 #: tabindex -1 but one, the "roving" row: the one chosen, else the one last in focus, else the first),
 #: and in it the arrows, Home / End and PgUp / PgDn move (in the thumbnails and the wrapped grid the side
 #: arrows too); in a column the arrow forward (mirrored in Hebrew) opens the row and goes into the next
@@ -1301,7 +1301,7 @@ def _cells_html(row: dict, det: Optional[dict], marks: tuple, lang: str) -> str:
 def _tile_html(row: dict, det: Optional[dict], thumb: Optional[str], marks: tuple) -> str:
     """A thumbnail's tile: the image (its address in ``data-src``, set by ``_THUMBS_JS`` once the tile
     is in sight; a placeholder when there is none or it fails), the shelfmark and its signs under it,
-    then the start of the manuscript's title, two lines, readable at a glance (owner, 2026-11-22; the
+    then the start of the manuscript's title, two lines, readable at a glance (the
     row's title from the catalogue, at once, else the details' when they come)."""
     title = row.get('title') or (det or {}).get('title') or ''
     tip = _leaf_tip({**row, 'title': title}, marks)
@@ -1317,7 +1317,7 @@ def _tile_html(row: dict, det: Optional[dict], thumb: Optional[str], marks: tupl
             f'<div class="stp-ttitle" dir="auto" data-cell="title">{html.escape(title)}</div>')
 
 
-#: The table's columns resized by their headings' grips (owner, 2026-11-22): the widths, in pixels, become
+#: The table's columns resized by their headings' grips: the widths, in pixels, become
 #: the table's --stp-tcols in a style of their own (a server update of the table never wipes it), kept in
 #: this browser for the next time; a double click on a grip gives the columns back their first widths.
 _RESIZE_JS = """
@@ -1447,7 +1447,7 @@ def _page_count():
 _JOIN_SOURCES = {'pgp': 'PGP', 'fjms': 'FJMS', 'community': 'Community'}
 
 #: Each list's scroll is kept across a redraw: a click near the end of the libraries does not throw
-#: the list back to its top (owner, 2026-11-20).
+#: the list back to its top.
 _KEEP_SCROLL_JS = """
 if (!window.__stpScrollOn) {
   window.__stpScrollOn = true;
@@ -1459,7 +1459,7 @@ if (!window.__stpScrollOn) {
 """
 #: A row brought into sight within its own list only: ``scrollIntoView`` scrolled every box around it too,
 #: and on a narrow screen (the columns one under the other, in a box that scrolls) the pane's header --
-#: the view switch, the filter -- went out of sight above (owner, 2026-11-22).
+#: the view switch, the filter -- went out of sight above.
 _IN_LIST_JS = """
 window.__stpInList = window.__stpInList || ((el, center) => {
   const list = el && el.closest('.stp-list');
@@ -1479,7 +1479,7 @@ setTimeout(() => document.querySelectorAll('.stp-list[data-col]').forEach((el) =
 }), 30);
 """
 #: The shelfmarks are in as many columns as show every one of them whole: a column is as wide as the
-#: longest shelfmark shown (three columns, else two, else one; owner, 2026-11-20). Measured in the
+#: longest shelfmark shown (three columns, else two, else one). Measured in the
 #: browser, where the font is known; a phone keeps its one column (the CSS does not read the width).
 _FIT_GRID_JS = """
 setTimeout(() => document.querySelectorAll('.stp-grid').forEach((grid) => {
@@ -1492,7 +1492,7 @@ setTimeout(() => document.querySelectorAll('.stp-grid').forEach((grid) => {
   if (widest) { grid.style.setProperty('--stp-leaf', Math.max(140, widest + 24) + 'px'); }
 }), 30);
 """
-#: A phone draws the crumbs on one line that scrolls sideways (owner, 2026-11-23): its end, the level
+#: A phone draws the crumbs on one line that scrolls sideways: its end, the level
 #: shown, is the part in sight. A right-to-left box scrolls to its end with a negative offset.
 _CRUMBS_END_JS = """
 setTimeout(() => document.querySelectorAll('.stp-crumbs').forEach((c) => {
@@ -1501,10 +1501,10 @@ setTimeout(() => document.querySelectorAll('.stp-crumbs').forEach((c) => {
 """
 
 
-#: The chips the bar draws; the rest are only behind "+N more" (D11).
+#: The chips the bar draws; the rest are only behind "+N more".
 CHIPS_DRAWN = 40
-# The choices that stay ticked when their host takes them, until the reader clears them (owner, 2026-11-23:
-# "the picker should remember the user's choices until cleared"): the Reading Desk's, which a desk opened
+# The choices that stay ticked when their host takes them, until the reader clears them:
+# the Reading Desk's, which a desk opened
 # again takes as the same desk (one on the desk already counts as taken). An exclusion or a list's choice
 # leaves the picker when taken: its host keeps it, and taking it again would add it twice.
 KEEP_CHOSEN_PURPOSES = frozenset({'reading_desk'})
@@ -1513,7 +1513,7 @@ MODE_KEY = 'shelf_picker.multi.'
 _BOX = {'all': 'check_box', 'some': 'indeterminate_check_box', 'none': 'check_box_outline_blank'}
 _ARIA = {'all': 'true', 'some': 'mixed', 'none': 'false'}
 
-#: The chips bar shows the chips that fit on its one line and "+N more" for the rest (D11): chips are
+#: The chips bar shows the chips that fit on its one line and "+N more" for the rest: chips are
 #: hidden from the last while the bar overflows, in either direction of writing; measured again when
 #: the window is resized.
 _FIT_CHIPS_JS = """
@@ -1549,7 +1549,7 @@ _FIT_CHIPS_JS = """
 def _isolated(name: str) -> str:
     """A name set inside a sentence of the other direction (a Latin "Schoeyen" in "בחירת הכל ב־..."):
     isolated (FSI ... PDI), so the sentence keeps its own direction and the count after it its place
-    (owner, 2026-11-21: it was not right to left in Hebrew)."""
+    (it was not right to left in Hebrew)."""
     return f"\u2068{name}\u2069" if name else name
 
 
@@ -1574,7 +1574,7 @@ def _apply_change(fn, selection: Selection, service, track: bool = False, limit=
 
 def _code_of(sys_id: str) -> str:
     """A manuscript's own library code (``libraries.csv``), which names its chip: a library node may
-    hold several codes (Penn's "Katz" and "UPenn"; Codex on #80). '' when the catalogue is not loaded."""
+    hold several codes (Penn's "Katz" and "UPenn"). '' when the catalogue is not loaded."""
     try:
         from web.state import state as app_state
         meta = getattr(app_state, 'meta_mgr', None)
@@ -1584,7 +1584,7 @@ def _code_of(sys_id: str) -> str:
 
 
 def _chip_name(service, lang: str):
-    """A chip's name with its library's code first ("CUL T-S 32"; owner, 2026-11-21)."""
+    """A chip's name with its library's code first ("CUL T-S 32")."""
     def name_of(chip: Chip) -> str:
         return chip_name(service, chip, lang, code_of=_code_of)
     return name_of
@@ -1595,7 +1595,7 @@ def _selection_state(service, selection: Selection, node_ids: tuple, list_node: 
     manuscripts chosen, the chips with their counts, the state of each drawn node's box and of the
     "Select all" over the shelfmarks shown. A box shows what its click acts on: the node's
     manuscripts, wherever they were chosen (a catalogue's list of a chosen volume is ticked too,
-    and its click unticks them) -- never a guess from shelf positions (Codex, PR 4)."""
+    and its click unticks them) -- never a guess from shelf positions."""
     members_of = members_function(service)
     name_of = _chip_name(service, lang)
     chosen = selection.chosen_set(members_of)
@@ -1644,7 +1644,7 @@ def _read_lists(lists_mgr, context) -> dict:
 async def _load_list_options(lists_mgr) -> dict:
     """The reader's own lists for Add to List (``_list_options``), read off the event loop: the
     manager's ``data`` is a fresh database read, and a slow answer on the loop would hold every
-    reader on the server (Codex on #88). ``{}`` (a new list only) when the read fails."""
+    reader on the server. ``{}`` (a new list only) when the read fails."""
     try:
         worker_context = getattr(lists_mgr, '_worker_context', None)
         context = worker_context() if callable(worker_context) else None
@@ -1658,7 +1658,7 @@ def _list_options(data) -> dict:
     """The reader's own lists a choice can be added to, ``{list_id: name}`` (not the system lists,
     among them the recent list the site fills by itself), as the site's own Add to List offers them,
     from the lists ``data`` read once (``_load_list_options``): asking the manager about each list
-    would read them all again from the database, once per list (Codex on #88). On the loop: the
+    would read them all again from the database, once per list. On the loop: the
     names are translated for the reader."""
     try:
         lists = (data or {}).get('lists', {}) or {}
@@ -1685,20 +1685,20 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                       add_to: bool = False, node_boxes: bool = False):
     """Open the dialog.
 
-    Single choice (``mode='single'``; handoff DX21): a click on a shelfmark selects it, and the foot's
+    Single choice (``mode='single'``): a click on a shelfmark selects it, and the foot's
     button, ``pick_label`` (by default "Select"; "Open" where the pick opens the manuscript), calls
     ``on_pick({sys_id, shelfmark, placement_id})`` (awaited if async) and closes the dialog. A double
     click, or Enter on the selected row, is that button.
 
-    ``add_to`` (DX22, the hosts whose pick opens a manuscript): "Add to List" and "Add to Puzzle"
+    ``add_to`` (the hosts whose pick opens a manuscript): "Add to List" and "Add to Puzzle"
     beside that button, in both modes, on the selected shelfmark or the ticked ones. Add to List: the
     site's list chooser over the picker, which stays open (several: the picker's own, which adds to a
     list or makes one); Add to Puzzle: the Puzzle with them added (up to its 30), the picker closed.
     In the multiple choice both leave the ticks as they are: only the confirm takes them.
 
-    Multiple choice (``mode='multi'``, plan §10.13): shelfmarks and whole nodes are ticked into a
-    ``shared.shelfmark_tree_selection.Selection`` kept per reader and ``purpose`` (D12,
-    ``web/shelf_selection_store.py``) until it is applied or cleared; the chips bar shows it (D11).
+    Multiple choice (``mode='multi'``): shelfmarks and whole nodes are ticked into a
+    ``shared.shelfmark_tree_selection.Selection`` kept per reader and ``purpose``
+    (``web/shelf_selection_store.py``) until it is applied or cleared; the chips bar shows it.
     The confirm button calls ``on_confirm(entries, label)`` (awaited if async) with the entries
     ``[{sys_id, shelfmark, placement_id}]`` in the order chosen and a label naming the chips. It
     answers None when it took them all, else the ids it took (an empty list: none); what it did not
@@ -1707,17 +1707,17 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
     host took them all. ``lists_mgr``: offer "Save as a list".
 
     ``switch_label``: a switch in the header between the two modes, in this same dialog and at the
-    same place (Browse's "Open more than one", handoff DX16); ``mode`` is the one it opens in, and
+    same place (Browse's "Open more than one"); ``mode`` is the one it opens in, and
     the host gives what both need (``on_pick``, and ``purpose`` with ``on_confirm``). Not flipped
     while a confirm or a save is under way.
 
-    ``limit``: a ``shared.shelfmark_tree_limits.SelectionLimit`` asked before a tick is kept (owner,
-    2026-11-21): a tick that adds past it is not kept and the reader is told the limit; a node too big
+    ``limit``: a ``shared.shelfmark_tree_limits.SelectionLimit`` asked before a tick is kept:
+    a tick that adds past it is not kept and the reader is told the limit; a node too big
     for it is drawn faded and its box tells so instead of ticking (a ticked one unticks).
 
     ``node_boxes``: a box on every node below the libraries in the multiple choice, which ticks the
     whole node (the search's exclusions, where a whole collection is what is wanted). Elsewhere a
-    whole node is taken only by "Select all in <node>" over its shelfmarks (DX23)."""
+    whole node is taken only by "Select all in <node>" over its shelfmarks."""
     multi = mode == 'multi'
     both = bool(switch_label)                       # the switch: either mode, flipped in place
     if (multi or both) and (not purpose or on_confirm is None):
@@ -1725,7 +1725,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
     if both and on_pick is None:
         raise ValueError("the switch needs on_pick for its single choice")
     if both:
-        # The switch as the reader left it, for this purpose (owner, 2026-11-23: the header's and the home
+        # The switch as the reader left it, for this purpose (the header's and the home
         # page's "Open more than one" were off again at each opening)
         multi = bool(safe_user_get(MODE_KEY + purpose, multi))
     lang = get_language()
@@ -1740,7 +1740,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         ms['owner'] = store.current_owner()
         ms['sel'] = store.load_selection(purpose, ms['owner'])
     can_save = bool((multi or both) and lists_mgr is not None and GlobalAuthState.is_logged_in())
-    # the single choice's selected shelfmark (DX21), and the pane's shelfmark and its generation (DX25)
+    # the single choice's selected shelfmark, and the pane's shelfmark and its generation
     one = {'leaf': None, 'rows': {}}
     # ... the pane's contents as shown, the places of its join partners and the holders filled again
     pane = {'gen': 0, 'leaf': None, 'info': None, 'places': {}, 'lines': None, 'joins': None, 'open': False,
@@ -1781,7 +1781,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                 details = ui.element('div').classes('stp-details').props('role="region" data-testid="shelf-details"')
                 details.props['aria-label'] = tr('Details')
                 # A phone: the pane folded to this one line under the list, the shelfmark clicked last and a
-                # button that opens the pane over the list (owner, 2026-11-23; shown by the CSS there only).
+                # button that opens the pane over the list (shown by the CSS there only).
                 with ui.element('div').classes('stp-pbar').props('data-testid="shelf-details-bar"'):
                     bar_label = ui.label('').classes('stp-pbar-sm').props('dir="auto"')
                     bar_btn = ui.button(tr('Details'), icon='expand_less').props(
@@ -1793,7 +1793,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
                     count_label = ui.label('').classes('stp-total').props('aria-live="polite"')
                 ui.element('div').style('flex: 1 1 auto;')
                 # aria-label and a tooltip: a narrow screen's multiple choice shows these three as their icons
-                # alone (owner, 2026-11-23: no tooltips there)
+                # alone (no tooltips there)
                 if multi or both:
                     clear_btn = ui.button(tr('Clear'), icon='delete_sweep', on_click=lambda: clear_all()).props(
                         f'flat dense no-caps aria-label="{_attr(tr("Clear"))}"').classes('stp-clear').tooltip(
@@ -1923,7 +1923,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
             return
         await pick(one['leaf'])
 
-    # -- the pane: the shelfmark clicked last (DX25) ------------------------------------------
+    # -- the pane: the shelfmark clicked last ------------------------------------------
 
     def draw_empty_pane():
         details.clear()
@@ -1933,7 +1933,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
 
     def set_pane_open(on: bool):
         """A phone's pane over the list (``stp-pane-open`` on the main area), or folded. Kept here, not
-        in the browser: a pane emptied while open (a way back, a filter) folds with it (Codex #106),
+        in the browser: a pane emptied while open (a way back, a filter) folds with it,
         where a class set in the browser stayed, over the list, with its button gone."""
         pane['open'] = on
         if on:
@@ -1973,7 +1973,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         return el
 
     def draw_pane(info: dict):
-        """The pane as labelled fields (round 4): the shelfmark (and its other shelfmarks), the title,
+        """The pane as labelled fields: the shelfmark (and its other shelfmarks), the title,
         the text, the field lines, the joins and the links, the thumbnail above them. Answers the
         holder of the thumbnail, hidden until the image comes."""
         details.clear()
@@ -2103,7 +2103,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         pane['info'], pane['places'] = info, dict(places)
         thumb = draw_pane(info)
         # the tiles' address when they have it (the browser serves it from its cache: no new fetch), else
-        # one of the tiles' width, so a gallery drawn later takes it from the cache too (owner, 2026-11-22)
+        # one of the tiles' width, so a gallery drawn later takes it from the cache too
         url = known_thumb_url(leaf.sys_id)
         if url is None:
             url = await run.io_bound(_thumbnail_src, leaf.sys_id, leaf.shelfmark or leaf.label,
@@ -2201,7 +2201,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         pages, img = pane['pages'], pane['img']
         if 0 < page < len(pages) and pages[page] and img is not None and not img.is_deleted:
             # through the picture's own client: this runs in a background task too (load_pages), which has
-            # no page context for ui.run_javascript (owner's console, 2026-11-25)
+            # no page context for ui.run_javascript
             _run_js(img, f'(new Image()).src = {json.dumps(pages[page])};')
 
     def step_page(step: int):
@@ -2218,7 +2218,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         draw_page_nav()
         prefetch_page(page + step)
 
-    # -- the quick look (owner, 2026-11-25): one shelfmark's picture filling the window ---------------
+    # -- the quick look: one shelfmark's picture filling the window ---------------
 
     look = {'dlg': None, 'leaf': None, 'gen': 0, 'pages': [], 'page': 0, 'next': '', 'parts': None,
             'for_pick': False}
@@ -2398,7 +2398,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
 
     async def look_step(step: int):
         """The list's previous / next shelfmark; past its ends (or once outside it), the shelf's previous /
-        next manuscript, into the next or previous group (owner, 2026-11-25)."""
+        next manuscript, into the next or previous group."""
         rows, at = look_rows(), look_at()
         if 0 <= at + step < len(rows) and at >= 0:
             await look_show(rows[at + step])
@@ -2495,7 +2495,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         st['highlight'] = first.leaf.id
         one['leaf'] = first.leaf                    # in the multiple choice too: the switch back acts on it
         was_open = pane['open']                     # a phone's pane open over the list stays open: the
-        await draw()                                # drawing empties (and folds) it on the way (Codex #106)
+        await draw()                                # drawing empties (and folds) it on the way
         enable_actions()
         if sel == st['sel'] and not dialog.is_deleted:
             if was_open:
@@ -2543,7 +2543,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
             return changed
         await change(drop)
 
-    # -- Add to List, Add to Puzzle (DX22) ----------------------------------------------------
+    # -- Add to List, Add to Puzzle ----------------------------------------------------
 
     async def chosen_entries() -> list:
         """What the foot's buttons act on: the selected shelfmark, or the ticked ones in the order
@@ -2574,8 +2574,8 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         """The Puzzle with these added, handed over in this browser
         (``web.joins_lab_storage.stage_fragments_for_puzzle``), up to the Puzzle's limit; the Puzzle
         takes what fits its canvas and says what did not -- one as several, not by ``?add=``, which
-        takes it whatever the canvas holds (Codex on #88). The picker closes; the ticks stay."""
-        several = multi                             # the mode it was pressed in (Codex: a flip meanwhile)
+        takes it whatever the canvas holds. The picker closes; the ticks stay."""
+        several = multi                             # the mode it was pressed in (a flip meanwhile)
         if several and (ms['busy'] or not owner_ok()):
             return
         entries = await chosen_entries()
@@ -2633,8 +2633,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
 
     # ONE lock, ``lock``, for every change to the selection and for a confirm's start (the copy
     # sent to the host, the tracker begun) and end (the tracker read, what the host took taken
-    # out): no change is half made while either reads or writes ``ms['sel']`` or ``ms['since']``
-    # (Codex, PR #70 rounds 1-2).
+    # out): no change is half made while either reads or writes ``ms['sel']`` or ``ms['since']``.
 
     async def commit(fn) -> bool:
         """One change: ``fn(selection, members_of)`` on a copy, off the loop; the copy replaces
@@ -2644,7 +2643,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
         refused = done[2] if done and len(done) > 2 else None
         if refused is None and limit is not None and done and done[0] and len(done) > 4:
             # asked again here, with no wait before the commit: the host may have filled meanwhile
-            # (a desk's confirm landing while this tick was counted; Codex on #82)
+            # (a desk's confirm landing while this tick was counted)
             refused = limit.refusal(done[3], done[4])
         if refused is not None:
             ui.notify(refusal_message(refused, tr), type='warning')   # past the limit: not kept
@@ -2915,11 +2914,11 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
 
     def still_open() -> bool:
         """The multiple choice is still on and its picker still open: a read awaited meanwhile may
-        have outlived either (the reader closed the picker while the lists were read; Codex on #92)."""
+        have outlived either (the reader closed the picker while the lists were read)."""
         return bool(multi) and not dialog.is_deleted and bool(dialog.value)
 
     async def save_as_list():
-        """Add to List (D12, DX22): the choice into one of the reader's lists, or a new one named by
+        """Add to List: the choice into one of the reader's lists, or a new one named by
         its chips; it stays chosen. Up to a list's limit (``limit_for('lists')``), the rest named."""
         if not multi or not owner_ok():                 # not multi: clicked as the switch went off
             return
@@ -3010,10 +3009,10 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
 
     def leaf_el(leaf, base: str):
         """A shelfmark's element in any view (a list row, a table row, a tile), its contents for the
-        caller to add inside it. Single choice: a click selects it (DX21), a double click or Enter on
+        caller to add inside it. Single choice: a click selects it, a double click or Enter on
         the selected one acts, shown chosen through ``one['rows']`` (by placement). Multiple choice: a
         click, Enter or Space ticks it, its tick icon first inside it, painted through ``ms['ticks']``
-        (by sys_id). Either way the pane shows it (DX25)."""
+        (by sys_id). Either way the pane shows it."""
         on = leaf.id == st['highlight']
         if not multi:
             el = ui.element('div').classes(base + (' stp-on' if on else '')).props(
@@ -3166,7 +3165,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
 
     async def enter_several(leaf):
         """Enter in the multiple choice is the Open button (Space ticks): what is ticked opens; with
-        nothing ticked, the row Enter was pressed on is ticked first (owner, 2026-11-25)."""
+        nothing ticked, the row Enter was pressed on is ticked first."""
         state = ms['state'] or {}
         if not state.get('chosen'):
             await toggle_leaf(leaf)
@@ -3196,7 +3195,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
     def fill_nodes(col):
         """The rows of a column of nodes (and, under a filter with a number, of shelfmarks)."""
         depth = col['depth']
-        tickable = multi and node_boxes and not col.get('libs')   # DX23: elsewhere "Select all" only
+        tickable = multi and node_boxes and not col.get('libs')   # elsewhere "Select all" only
         for row in col['rows']:
             if 'sep' in row:
                 ui.label(row['sep']).classes('stp-sep')
@@ -3274,14 +3273,14 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
     def forget_left(view: dict, columns: list):
         """A shelfmark left behind (no longer in the lists drawn: ``leaf_in_view``, with ``columns`` the
         node columns the layout draws) is no longer in the pane, nor selected: the foot's button would act
-        on one the reader no longer sees (owner, 2026-11-22). Asked after every drawing, the whole dialog
-        or a list alone (a filter typed: Codex #99)."""
+        on one the reader no longer sees. Asked after every drawing, the whole dialog
+        or a list alone (a filter typed)."""
         if pane['leaf'] is not None and not leaf_in_view(view, pane['leaf'], columns):
             pane['gen'] += 1                       # what is still being read for it is not drawn
             pane.update(leaf=None, info=None, places={}, lines=None, joins=None)
             draw_empty_pane()
         if one['leaf'] is not None and not leaf_in_view(view, one['leaf'], columns):
-            if st['highlight'] == one['leaf'].id:  # its row is no longer drawn selected (Codex #99)
+            if st['highlight'] == one['leaf'].id:  # its row is no longer drawn selected
                 st['highlight'] = None
             one['leaf'] = None
             enable_actions()
@@ -3295,7 +3294,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
     async def draw(only: Optional[str] = None):
         """Draw the dialog for the path. ``only``: one list's filter or length changed, so that list
         alone is drawn again: its filter box stays as it is, with the caret and what is being typed
-        (a box drawn again loses both; owner, 2026-11-20)."""
+        (a box drawn again loses both)."""
         # a slower, older load (a broad filter) must not replace a newer one
         st['gen'] = gen = st.get('gen', 0) + 1
         if only is None:
@@ -3356,7 +3355,7 @@ def open_shelf_picker(container, service, on_pick: Optional[Callable[[dict], Any
 
             crumb(tr('All libraries'), lambda _e=None: go(()), 'stp-crumb')
             for k, (i, nid, name) in enumerate(view['crumbs']):
-                # one mirrored character: a right-to-left page draws it pointing left (DX19)
+                # one mirrored character: a right-to-left page draws it pointing left
                 ui.label(CRUMB_SEP).style('color: var(--text-secondary);').classes('stp-crumb-sep')
                 if k == len(view['crumbs']) - 1:
                     ui.label(name).classes('font-semibold').props('dir="auto"')

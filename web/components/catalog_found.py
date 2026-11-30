@@ -9,7 +9,7 @@ the search's words marked as the transcription marks them.
 
 The lookup runs off the event loop (``place_found_panel``): with near spellings it builds and
 looks up each word's candidates, up to a few tenths of a second a word, and a Browse address can
-ask for any query (Codex review of PR #51). Its answers are the catalogue's, the same for every
+ask for any query. Its answers are the catalogue's, the same for every
 visitor, so the last ones are kept for the whole server (``_CACHE``).
 """
 from __future__ import annotations
@@ -126,7 +126,7 @@ def run_lookup(lookup: tuple) -> tuple[list, int]:
 
 #: Lookups running now, by key (the event loop's thread only): a second caller for the same key
 #: -- another visitor, or Quick View drawn again -- waits for the first one's answer instead of
-#: building the same candidates again (Codex review of PR #51).
+#: building the same candidates again.
 _IN_FLIGHT: dict = {}
 
 

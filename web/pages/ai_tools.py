@@ -1,6 +1,6 @@
 """Welcoming, bilingual entry points for AI-assisted manuscript research.
 
-What is offered follows ``web.ai_listings`` (docs/plans/AI_LISTINGS_LAUNCH_PLAN.md): with no
+What is offered follows ``web.ai_listings``: with no
 listing live and the GPT still running, the page and the homepage strip are exactly what they
 were before the listings existed; each live listing (the ChatGPT plugin, the Claude connector)
 gets its own button, and from the GPT's retirement it is never offered.

@@ -182,7 +182,7 @@ def create_version_selector(
             If provided, enables multi-source display with multiple scholars and translations.
         must_contain: The phrase the user actually searched for, when known (a
             search-result -> /browse deep link; ordinary browsing omits it).
-            SEED-033 Option A: when set, the default cascade below prefers
+            When set, the default cascade below prefers
             whichever source (PGP edition -> FGP edition -> V0.8) actually
             CONTAINS it, so the reading view never silently shows a
             transcription that does not contain what was searched.
@@ -200,7 +200,7 @@ def create_version_selector(
     # Helper functions to separate editions and translations from all_sources.
     # PGP and FGP are split by the shared source-kind classifier so FGP editions
     # never fold into the green PGP group (they share 'Digital Edition'); FGP
-    # renders as its own additive group below (FGP-03/07).
+    # renders as its own additive group below.
     def get_editions(sources: List[Dict]) -> List[Dict]:
         """PGP Digital Editions with content (FGP excluded — own group)."""
         return group_transcription_sources(sources)['pgp_editions']
@@ -233,8 +233,8 @@ def create_version_selector(
             _notify_caller(text, info)
 
     with container:
-        # The version shown, and the chooser: its name opens the list of versions (owner, 2026-11-23:
-        # a separate "Version History" button beside a plain name was misleading). ``.text`` and
+        # The version shown, and the chooser: its name opens the list of versions (a separate "Version History" button beside a plain name was
+        # misleading). ``.text`` and
         # ``.style`` below name and colour the version shown, as they did the label.
         version_label = ui.button('V0.8').props(
             f'flat dense no-caps size={size} icon-right=arrow_drop_down data-testid="version-chooser"'
@@ -267,9 +267,9 @@ def create_version_selector(
             of which source — a PGP edition, an FGP edition, or V0.8 — defaults
             for this folio is made entirely by
             ``shared.fgp_service.choose_default_source`` (PGP-first
-            unconditionally; then FGP-vs-V0.8 coverage/text-match, SEED-030 +
-            debug/oxford-fgp-image-mismatch sub-issue D; with the optional
-            ``must_contain`` search-scoped override, SEED-033 Option A). This
+            unconditionally; then FGP-vs-V0.8 coverage/text-match,
+            with the optional
+            ``must_contain`` search-scoped override). This
             function only renders the returned decision.
             """
             if all_sources:
@@ -331,7 +331,7 @@ def create_version_selector(
                         _note_search()
                     # Same bilingual credit + translation labelling as the menu
                     # path, so the initial auto-loaded FGP source shows the same
-                    # metadata it would after the user reselects it (Codex #309 P2).
+                    # metadata it would after the user reselects it.
                     _attr = src.get('attribution') or src.get('source_scholar', 'FGP')
                     _credit = pick_fgp_credit(src, get_language()) or _attr
                     if on_version_change:
@@ -371,12 +371,12 @@ def create_version_selector(
                             })
                         return
                 elif decision.get('provider') == 'v08':
-                    # must_contain matched V0.8 specifically (SEED-033 Option A):
+                    # must_contain matched V0.8 specifically:
                     # the shared policy says the reading view must show V0.8.
                     # Re-render the original text explicitly and RETURN — the
                     # legacy ``pgp_transcription`` fallback below would otherwise
                     # re-apply the PGP edition on top of this decision (the
-                    # 2026-09-02 live check on Heid. Hebr. 18 fol. 1v showed the
+                    # live check on Heid. Hebr. 18 fol. 1v showed the
                     # Arabic PGP text under a V0.8 badge for exactly that reason).
                     version_label.text = 'V0.8'
                     if _note:
@@ -582,12 +582,12 @@ def create_version_selector(
                         ui.separator()
 
                     # FGP Transcriptions group — its own violet group/badge so it
-                    # is never mistaken for the green PGP group (FGP-07). Additive:
+                    # is never mistaken for the green PGP group. Additive:
                     # rendered after the PGP section, before V0.8.
                     fgp_sources = get_fgp_sources(all_sources) if all_sources else []
                     if fgp_sources:
                         # If the FGP edition was demoted below V0.8 for low folio
-                        # coverage (SEED-030), tag it so the reader knows why it is
+                        # coverage, tag it so the reader knows why it is
                         # not the default (phrased "shorter than V0.8" — the HTR
                         # baseline is imperfect, so we do not overclaim "partial").
                         # Scored on FGP-only sources (never all_sources) so a PGP
@@ -601,9 +601,9 @@ def create_version_selector(
                             ui.label(tr('FGP Transcriptions')).classes(
                                 'text-xs px-4 py-1 font-semibold'
                             ).style(f'color: {_FGP_COLOR};')
-                        # D2: several FGP entries on one page (MS heb. g.2: ~10)
+                        # Several FGP entries on one page (MS heb. g.2: ~10)
                         # are told apart by a number, never by text of the
-                        # transcription (owner, 2026-10-27; the desktop does the same).
+                        # transcription (the desktop does the same).
                         def _fgp_kind_label(src):
                             if source_relation_kind(src) == 'translation':
                                 return f"FGP {src.get('language') or ''} {tr('Translation')}".replace('  ', ' ').strip()
@@ -654,7 +654,7 @@ def create_version_selector(
                                         ui.label(credit).classes('text-xs').style(
                                             'color: var(--text-muted);'
                                         )
-                                        # SEED-030: demoted (partial) FGP edition.
+                                        # Demoted (partial) FGP edition.
                                         if _fgp_demoted and not _is_trans:
                                             ui.label(tr('shorter than V0.8')).classes(
                                                 'text-xs italic'

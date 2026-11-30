@@ -1,6 +1,6 @@
-"""Startup tips (desktop/startup_tips.py; owner, 2026-10-25).
+"""Startup tips (desktop/startup_tips.py).
 
-Pinned here: the 61 tips the owner approved, each with its Hebrew, in the chosen
+Pinned here: the 61 tips, each with its Hebrew, in the chosen
 order (the strongest five first, then the newest features); a tip is shown once a round, and not when its
 feature is already in use, and a new round starts when all have been; no tip on the first start, beside another notice bar, or once
 turned off; five closes in a row turn the tips off; a tip that needs the
@@ -40,13 +40,13 @@ def cfg(monkeypatch):
     return store
 
 
-def test_the_owners_tips_in_the_owners_order():
+def test_the_tips_in_the_chosen_order():
     assert len(TIPS) == 61
     assert len(TIPS_BY_KEY) == 61                     # keys are unique
     assert [t.key for t in TIPS[:5]] == [
         "go_to", "saved_searches", "letter_level", "witnesses", "responsa_star"]
-    # the catalogue search and Title's Fuzzy search (2026-11-18) come next, then the
-    # Manuscript features (2026-11-02), so tip readers meet the newest soon
+    # the catalogue search and Title's Fuzzy search come next, then the
+    # Manuscript features, so tip readers meet the newest soon
     assert [t.key for t in TIPS[5:8]] == ["catalog_search", "catalog_found", "title_fuzzy"]
     assert [t.requires for t in TIPS[5:8]] == ["catalog", "catalog", None]
     assert [t.key for t in TIPS[8:11]] == ["features_search", "features_browse", "features_joins"]
@@ -156,7 +156,7 @@ def test_no_tip_on_the_first_start_beside_whats_new_or_when_off(cfg, monkeypatch
 
 
 def test_a_new_round_when_every_tip_was_shown_or_is_in_use(cfg, monkeypatch):
-    """The owner's case (2026-11-02): 42 starts, every tip shown or its feature
+    """A case: 42 starts, every tip shown or its feature
     in use, so no tip at start, and Next tip closed the strip. A new round now
     starts; Next on a round's last tip goes on to another tip, never the same."""
     monkeypatch.setattr("shared.session_persistence.get_history", lambda *a: {"regular": [], "composition": []})
@@ -186,7 +186,7 @@ def test_a_new_round_when_every_tip_was_shown_or_is_in_use(cfg, monkeypatch):
 
 
 def test_show_all_tips_again_includes_the_features_in_use_for_one_round(cfg, monkeypatch):
-    """Settings > Show all tips again (owner, 2026-11-02): every tip from the
+    """Settings > Show all tips again: every tip from the
     first, those for features in use too, the tips on, the first on the strip at
     once; the round after it skips the features in use again."""
     from PyQt6.QtWidgets import QCheckBox

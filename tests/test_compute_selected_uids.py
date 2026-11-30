@@ -4,7 +4,7 @@ The search selection helpers (web/pages/search_helpers.py): a result is selected
 identity (`selection_key`: its uid, else its manuscript), and the selection is read against
 the rows the page shows (`displayed_results`), never by position in the full list -- the
 cards number the rows the filters leave, so a position there named another result whenever
-a filter hid an earlier row (Codex on #26).
+a filter hid an earlier row.
 
 compute_selected_uids maps that selection into the uid list the export handlers consume.
 """
@@ -45,7 +45,7 @@ def test_a_row_without_a_uid_is_selected_by_its_manuscript():
     row = {'display': {'id': '990000000000000001'}}
     assert selection_key(row) == '990000000000000001'
     ss = StubSearchState([{'uid': 'u0'}, row], {selection_key(row)})
-    # Empty-uid items (metadata-only hits per D-04) stay '' in the export's list.
+    # Empty-uid items (metadata-only hits) stay '' in the export's list.
     assert compute_selected_uids(ss) == ['']
 
 

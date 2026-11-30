@@ -2,7 +2,7 @@
 """
 Compatibility shim for the relocated Shared Export Utilities.
 
-SEED-018 (#44/M5): the implementation moved to ``shared/export_utils.py`` so the
+The implementation lives in ``shared/export_utils.py`` so the
 module lives under the ``shared/`` package alongside its siblings. This root-level
 module is retained as a thin re-export shim so the ~12 existing call sites that do
 ``import shared_export_utils`` or ``from shared_export_utils import X`` keep working

@@ -28,7 +28,7 @@ _SHELFMARK_KEYWORDS = {
 
 @dataclass
 class ResolvedEntry:
-    """Per-row resolution detail for the D-04 resolution report table."""
+    """Per-row resolution detail for the resolution report table."""
     original: str
     normalized: str
     sys_id: str | None
@@ -124,7 +124,7 @@ def resolve_shelfmarks(
     ``fallback`` (optional) is called ONCE with every line the map missed and returns
     ``{line: sys_id}`` for the lines it resolves to a single record -- normally
     ``catalog_fallback(meta_mgr)``, the shared resolver's exact-or-catalogue-form answer
-    (docs/plans/CATALOGUE_SHELFMARK_FORMS_PLAN.md, row F). Lines the map finds are never
+    (the catalogue-form fallback). Lines the map finds are never
     sent to it, so nothing found today changes.
 
     Returns:

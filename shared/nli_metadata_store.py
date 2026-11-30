@@ -21,7 +21,7 @@ sys_id and manifest suffix) in one SQLite file beside the NLI image proxy's FL-i
 * only a successful parse with content is written: an error page, a placeholder, or a
   record with nothing in it is never stored, so the fallback can never be an error.
 
-Synthetic sys_ids (Phase 85 D-14) never reach the store: the callers return before it,
+Synthetic sys_ids never reach the store: the callers return before it,
 and the store refuses them too. The file is a cache: deleting it is safe, it refills.
 The location is read from the environment on every call (a dict lookup), so tests point
 it at a temporary file per test (``tests/conftest.py``). Every error here is logged and

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Authoritative asset-state source for the Visual Atlas Preview (Phase 133, ATLAS-01).
+"""Authoritative asset-state source for the Visual Atlas Preview.
 
 This module is the SINGLE source of truth for two questions the rest of the web
 app asks about the atlas preview:
@@ -8,21 +8,21 @@ app asks about the atlas preview:
   2. "What bytes do I serve for the manifest / the content-hashed asset?"
      -> ``atlas_manifest_bytes()`` / ``atlas_plain_bytes()`` / ``atlas_br_bytes()`` ...
 
-HIGH-1 (structural): the baked asset lives in repo-root ``atlas_data/`` — OUTSIDE
+Structural: the baked asset lives in repo-root ``atlas_data/`` — OUTSIDE
 ``web/static/`` — so it can NEVER be served through the public ``/static`` mount
 and thereby bypass the ATLAS_PREVIEW_ENABLED flag. It is served ONLY through the
 dedicated, flag+readiness-gated data routes in ``web/main.py``.
 
-HIGH-2 / MEDIUM-6: the asset bytes are loaded ONCE at startup by
+The asset bytes are loaded ONCE at startup by
 ``load_atlas_state()`` (called from ``web/main.py``). ``atlas_preview_available()``
 = ``ATLAS_PREVIEW_ENABLED and <loaded successfully>``, and that SAME predicate
 gates the page route, the data routes, and the nav link — so those surfaces can
 never disagree (a flag-ON/asset-missing window hides cleanly everywhere rather
 than rendering broken chrome over a 404ing fetch). Deploy posture: the asset is
-scp'd asset-first, THEN the process restarts (133-06), so the startup load is
+scp'd asset-first, THEN the process restarts, so the startup load is
 authoritative — there is deliberately NO per-request ``os.path.exists``.
 
-MEDIUM-3: readiness requires the manifest parsed AND the plain ``.bin`` loaded
+Readiness requires the manifest parsed AND the plain ``.bin`` loaded
 (both REQUIRED). The ``.bin.br`` (Brotli) representation is OPTIONAL — absent
 does NOT block readiness, it only makes the brotli branch of the data route's
 Accept-Encoding negotiation unavailable, which is what makes the "no acceptable
@@ -63,7 +63,7 @@ except ImportError:  # pragma: no cover - brotli is a genuine runtime dep (see
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Binary header / section-table structural validation (MEDIUM-1). Mirrors the
+# Binary header / section-table structural validation. Mirrors the
 # FROZEN contract in docs/specs/atlas-asset-schema-v1.md sections 2-3 -- this
 # is header + section-table BOUNDS validation only (not a full decode): magic,
 # schema_version, and every section's dtype/elem_size/count/byte_offset/
@@ -134,7 +134,7 @@ def _validate_atlas_binary_header(data: bytes) -> None:
             )
         off += _SECTION_ENTRY_SIZE
 
-# Repo-root atlas_data/ — deliberately OUTSIDE web/static/ (HIGH-1). Computed as
+# Repo-root atlas_data/ — deliberately OUTSIDE web/static/. Computed as
 # the parent of this file's directory (web/) -> repo root -> atlas_data/.
 ATLAS_DATA_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -198,14 +198,14 @@ def load_atlas_state() -> bool:
         if not plain_bytes:
             raise ValueError("plain .bin payload is empty")
 
-        # MEDIUM-1: validate the binary header + section-table BOUNDS per
+        # Validate the binary header + section-table BOUNDS per
         # docs/specs/atlas-asset-schema-v1.md before trusting these bytes for
         # anything. Fail-closed on any structural violation (bad magic, an
         # unsupported schema_version, or a section whose dtype/count/offset/
         # length is internally inconsistent or falls outside the buffer).
         _validate_atlas_binary_header(plain_bytes)
 
-        # MEDIUM-2: the manifest MUST carry a content_hash, it MUST match
+        # The manifest MUST carry a content_hash, it MUST match
         # sha256(plain)[:12] (the schema-v1 filename derivation), AND
         # asset_basename MUST be exactly the canonical content-hashed form
         # "atlas-v1-<content_hash>" (schema §9) -- otherwise the 1-year
@@ -228,7 +228,7 @@ def load_atlas_state() -> bool:
             )
 
         # OPTIONAL brotli representation. Absent -> br branch simply unavailable.
-        # MEDIUM-3: a PRESENT .bin.br is never trusted blindly -- it must
+        # A PRESENT .bin.br is never trusted blindly -- it must
         # Brotli-decompress AND decompress to byte-identical content as the
         # plain payload, or it is dropped (readiness is unaffected either way;
         # only the brotli branch of the negotiation becomes unreachable).

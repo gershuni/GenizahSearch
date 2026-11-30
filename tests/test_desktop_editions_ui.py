@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""The desktop's visible part of the scholarly transcriptions in the search (editions plan
-section 3.5, PR 4b): the Transcriptions choice, results grouped by page in the table, the
+"""The desktop's visible part of the scholarly transcriptions in the search:
+the Transcriptions choice, results grouped by page in the table, the
 viewer and Browse opening on the edition with its match marked, lists, exports, Help.
 
 Small stand-ins borrow the real GenizahGUI / ResultDialog methods (as
@@ -154,8 +154,7 @@ def _chooser(*items):
 
 FGP_ITEM = ("FGP edition", {"source": "fgp_edition", "source_id": 5, "uid": "fgp:5", "content": ORIGINAL})
 PGP_ITEM = ("PGP edition", {"source": "pgp_edition", "source_id": 3, "content": "פירוש"})
-# A translation of the same hit the row names (fgp:5): decision 4 (opening a translation hit),
-# translations plan.
+# A translation of the same hit the row names (fgp:5).
 FGP_TRANSLATION_ITEM = ("FGP Translation", {"source": "fgp_translation", "source_id": 5, "uid": "fgp:5",
                                             "content": "In peace", "language": "English"})
 KEY = (SID, None, 1)
@@ -163,7 +162,7 @@ KEY = (SID, None, 1)
 
 def test_a_stale_edition_is_never_forced_among_the_page_sources(resolver):
     """keep_version resolves the hit first: a stale edition is not kept through the page
-    filter, where the default choice could then show it (Codex review of #28)."""
+    filter, where the default choice could then show it."""
     stale = EditionTarget.from_row(_edition_row(fp="0123456789ab"))
     assert stale.keep_version(KEY, _Engine()) == "" and stale.stale
     fresh = EditionTarget.from_row(_edition_row())
@@ -201,7 +200,7 @@ def test_an_unplaced_hit_says_its_page_is_not_known(resolver):
     assert t.notice() == UNPLACED_NOTICE and t.notice() is None
 
 
-# --- opening a translation hit (decision 4, translations plan) ------------------------------
+# --- opening a translation hit ------------------------------
 
 def test_choosing_a_translation_hit_selects_it_like_an_edition(resolver):
     """target.choose does not care whether the version it is looking for is an edition's or a
@@ -214,7 +213,7 @@ def test_choosing_a_translation_hit_selects_it_like_an_edition(resolver):
 
 def test_display_is_rtl_only_an_english_translation_is_left_to_right():
     """An edition is always right-to-left (Hebrew / Judeo-Arabic); a translation is
-    left-to-right only when its language is English (translations plan, the owner 2026-11-29)."""
+    left-to-right only when its language is English."""
     assert display_is_rtl("pgp_edition", None) is True
     assert display_is_rtl("fgp_edition", None) is True
     assert display_is_rtl("pgp_translation", "English") is False
@@ -374,7 +373,7 @@ def test_the_viewer_keeps_an_edition_rows_identity_on_its_folio():
 def test_after_leaving_the_hits_folio_the_viewer_follows_the_folio_shown_on_a_copy():
     """Navigation past the hit's folio -- to the next page, or across to another manuscript --
     makes the dialog's row the folio shown (Browse, lists and Composition read it), on a copy:
-    the results table's row keeps the edition's identity (Codex review of #28)."""
+    the results table's row keeps the edition's identity."""
     row = _edition_row()
     other = "990000000150205171"
     data = _aligned(row, [(SID, PAGE, 1), (SID, "IE14_P000002_FL142", 2), (other, "IE15_P000001_FL151", 1)])
@@ -389,7 +388,7 @@ def test_after_leaving_the_hits_folio_the_viewer_follows_the_folio_shown_on_a_co
 
 def test_coming_back_to_the_hits_folio_puts_the_edition_row_back():
     """The chooser shows the edition again on the hit's folio: the actions must act on it
-    again too (Codex review of #28)."""
+    again too."""
     row = _edition_row()
     back = _aligned(row, [(SID, PAGE, 1), (SID, "IE14_P000002_FL142", 2), (SID, PAGE, 1)])
     assert back is row and back["edition"]["version"] == "fgp:5"
@@ -410,8 +409,8 @@ class _Browse:
     def __init__(self, row, *items):
         self.browse_text = QTextBrowser()
         self.browse_version_combo = QComboBox()
-        # browse_load() clears the search context open_result_in_browse set (Codex review of
-        # #28): the edition's exact mark must stand on its own.
+        # browse_load() clears the search context open_result_in_browse set:
+        # the edition's exact mark must stand on its own.
         self.browse_highlight_pattern = None
         self.browse_highlight_data = []
         self.browse_find_input = SimpleNamespace(text=lambda: "")
@@ -475,7 +474,7 @@ def test_parallels_text_is_the_version_on_screen_but_never_a_translation():
 
 
 def test_the_parallels_link_cuts_the_text_before_encoding_it():
-    """A whole edition or manuscript made a link the server refused (Codex review of #33): the
+    """A whole edition or manuscript made a link the server refused: the
     website's link carries the first PARALLELS_URL_TEXT_LIMIT characters, cut before encoding."""
     from urllib.parse import parse_qs, urlparse
     from shared.edition_target import PARALLELS_URL_TEXT_LIMIT, parallels_url
@@ -608,7 +607,7 @@ def test_the_choice_defaults_to_all_and_is_remembered():
 
 
 def test_the_combo_is_framed_and_tinted_while_not_on_all():
-    """_update_sources_narrowed_style (the owner, 2026-11-29): like the website's own
+    """_update_sources_narrowed_style: like the website's own
     '.sources-narrowed' (web/static/common.css) -- framed and tinted while not on All, bold
     text -- but with Qt's own palette (QPalette.ColorRole.Highlight is this app's primary colour
     already: desktop/ui_widgets.py's active filter icon draws with it the same way) instead of a
@@ -650,7 +649,7 @@ def test_a_step_records_the_transcriptions_it_read():
 
 
 def test_the_combo_offers_the_translation_choices_only_once_the_index_holds_them():
-    """_refresh_sources_combo (the owner, 2026-11-29): five rows once translations_ready(), the
+    """_refresh_sources_combo: five rows once translations_ready(), the
     other three otherwise, the current choice kept when still offered -- and the choice falls
     back to 'all' (never left selected on a row the combo no longer lists) when it is not."""
     s = _Search(translations_ready=False)
@@ -719,10 +718,10 @@ def test_the_choice_is_laid_out_saved_and_restored():
     assert "self.sources_label = QLabel(tr('Transcriptions') + ':')" in tab
     start = _function_source("start_search")
     assert "_run_sources = getattr(self, '_pending_sources_override', None) or self._search_sources()" in start
-    # The thread, and the step's params (each also carries the catalogue switches since PR 3).
+    # The thread, and the step's params (each also carries the catalogue switches).
     assert start.count("sources=_run_sources, catalog_options=_run_catalog") == 2
     assert "'search_sources': getattr(self, '_search_sources_choice', 'all')" in _function_source("_save_session")
-    # The choice always starts at All (the owner, 2026-11-29): 'search_sources' is still saved,
+    # The choice always starts at All: 'search_sources' is still saved,
     # but the persistent-prefs restore no longer reads it back -- unlike the corpus scope just
     # above it, which still does (test_the_choice_always_starts_at_all below is the behavioural
     # proof; this is only that the old restore call is gone for good).
@@ -742,7 +741,6 @@ def test_the_choice_strings_are_translated():
                 "FGP edition", "PGP edition", "Page not identified", "in scholarly transcriptions",
                 "Search the automatic transcriptions, the scholarly transcriptions (FGP and PGP), or both",
                 STALE_NOTICE, UNPLACED_NOTICE,
-                # translations plan (the owner, 2026-11-29)
                 "Scholarly and translations", "Translations only", "Automatic only",
                 "Search the automatic transcriptions, the scholarly transcriptions (FGP and PGP), "
                 "their translations, or some of them",
@@ -765,7 +763,7 @@ def test_the_src_cell_names_every_text_that_matched():
 
 
 def test_translation_members_are_named_by_language_never_a_transcription():
-    """_match_member_label (translations plan, the owner 2026-11-29): "English Translation" /
+    """_match_member_label: "English Translation" /
     "Hebrew Translation" by the record's language, "Translation" when none is known -- never
     "FGP/PGP translation", which would call it a transcription."""
     english = {"edition": {"relation": "translation", "language": "English", "credit": {"en": "J. Doe"}}}
@@ -841,7 +839,7 @@ def test_the_count_line_says_how_many_matched_in_a_scholarly_transcription():
 
 
 def test_the_count_line_also_says_how_many_matched_in_translations():
-    """_editions_match_note (translations plan): "N in translations" beside "N in scholarly
+    """_editions_match_note: "N in translations" beside "N in scholarly
     transcriptions" when results grouped by page have a translation among their matches."""
     edition_only = {"uid": "p1", "members": [{"edition": {"relation": "edition"}}], "edition_match": True}
     translation_only = {"uid": "p2", "members": [{"edition": {"relation": "translation", "language": "English"}}],
@@ -856,8 +854,7 @@ def test_the_count_line_also_says_how_many_matched_in_translations():
 
 def test_the_status_line_says_when_a_run_was_restricted_to_translations():
     """_sources_restriction_note, and its wiring into _search_status_summary -- the notice a
-    run with the Transcriptions choice 'editions_translations' / 'translations' shows (decision
-    2: reused for the owner's English-query question run with 'translations' for one search)."""
+    run with the Transcriptions choice 'editions_translations' / 'translations' shows."""
     assert genizah_app._sources_restriction_note("translations") == \
         " · Search restricted to the translations (FGP and PGP)"
     assert genizah_app._sources_restriction_note("editions_translations") == \

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The desktop What's New bar follows its CONTENT, not the app version.
 
-9.6.0 has no desktop What's New (owner, 2026-10-07). The bar used to show
+9.6.0 has no desktop What's New. The bar used to show
 whenever the saved ``whats_new_seen`` differed from APP_VERSION, so every
 version bump showed the previous release's bar again. It now compares with
 ``WHATS_NEW_CONTENT_VERSION``: whoever dismissed that content sees nothing

@@ -4,8 +4,8 @@ Above 500 manuscripts the restriction used to be left out of the query: the sear
 ran over the whole corpus, kept its first Config.SEARCH_LIMIT hits by score, and only
 then dropped the hits outside the restriction -- so a match in a restricted
 manuscript that did not make that corpus-wide cut was lost (real index, ישראל then
-משה within it: about three quarters of the manuscripts). Owner decision D8
-(2026-10-04): combinations must not lose results to the cap.
+משה within it: about three quarters of the manuscripts).
+Combinations must not lose results to the cap.
 
 Here SEARCH_LIMIT is 3 and three louder pages outside the restriction outrank the
 target, so only an in-query restriction can reach it. Also: an Oxford part's match

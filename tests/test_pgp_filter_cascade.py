@@ -1,4 +1,4 @@
-"""Static cascade-coverage guard for the PGP filter (Phase 999.2 / MEDIUM-3 from reviews).
+"""Static cascade-coverage guard for the PGP filter.
 
 Every function in web/pages/search.py that calls _apply_printed_filter must also
 call _apply_pgp_filter — OR be on the documented exempt list below. This guard
@@ -7,7 +7,7 @@ branch that forgets to apply the PGP filter on top of printed_filter, this
 test fails with a specific function name so they can fix it before the bug
 ships to users.
 
-Pattern source: tests/test_no_raw_storage_access.py (the Phase 87 AST scanner).
+Pattern source: tests/test_no_raw_storage_access.py (the AST scanner).
 """
 import ast
 from pathlib import Path
@@ -40,7 +40,7 @@ def _iter_function_defs(tree):
 
 
 def test_every_printed_filter_caller_also_calls_pgp_filter():
-    """MEDIUM-3 invariant: cascade coverage — printed_filter ⇒ pgp_filter."""
+    """Invariant: cascade coverage — printed_filter ⇒ pgp_filter."""
     source = SEARCH_PY.read_text(encoding='utf-8')
     tree = ast.parse(source)
 
@@ -56,7 +56,7 @@ def test_every_printed_filter_caller_also_calls_pgp_filter():
             offenders.append((func.name, func.lineno))
 
     assert not offenders, (
-        f"Phase 999.2 cascade-coverage drift detected. The following functions in "
+        f"Cascade-coverage drift detected. The following functions in "
         f"web/pages/search.py call _apply_printed_filter but do NOT call _apply_pgp_filter:\n"
         + '\n'.join(f'  - {name} (line {lineno})' for name, lineno in offenders)
         + '\n\nFix: either add _apply_pgp_filter(...) immediately after the '
@@ -80,7 +80,7 @@ def test_apply_pgp_filter_dispatched_in_widened_elifs():
     """Defense-in-depth: every elif branch that dispatches to _apply_printed_filter_and_render
     on `printed_filter != 'all'` should ALSO fire on `pgp_filter != 'all'`.
 
-    This catches the bypass-by-design pattern the cross-AI review flagged (HIGH-1, HIGH-2, HIGH-3):
+    This catches the bypass-by-design pattern a review flagged:
     a function checks `if printed_filter != 'all':` but skips the dispatch when only PGP is active,
     falling through to a raw `render_results` that doesn't apply PGP.
     """
@@ -98,7 +98,7 @@ def test_apply_pgp_filter_dispatched_in_widened_elifs():
 
 
 def test_apply_pgp_filter_called_after_apply_printed_filter():
-    """Ordering invariant (D-11): in every function that applies both filters,
+    """Ordering invariant: in every function that applies both filters,
     _apply_pgp_filter is called AFTER _apply_printed_filter on the same list.
     """
     source = SEARCH_PY.read_text(encoding='utf-8')
@@ -115,6 +115,6 @@ def test_apply_pgp_filter_called_after_apply_printed_filter():
             or '_apply_printed_filter(results_list)' in window
         ), (
             f'Line {idx + 1}: _apply_pgp_filter is called but no _apply_printed_filter '
-            f'precedes it within 3 lines. Cascade ordering violated (D-11).\n'
+            f'precedes it within 3 lines. Cascade ordering violated.\n'
             f'Window:\n{window}'
         )

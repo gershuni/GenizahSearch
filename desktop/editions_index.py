@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The scholarly transcriptions' index on the desktop: built here, kept current, opened.
 
-Editions search plan (private repository), section 3.7 and decision D3: the desktop builds
+The desktop builds
 the editions index itself, from the FGP and PGP sidecars it ships with, the NLI crossref and
 the main index's browse map (shared/editions_indexer.py), instead of downloading it. A
 generation is about 270 MB and takes a minute or two to build.
@@ -263,7 +263,7 @@ class EditionsIndexWorker(QThread):
         parent = os.path.dirname(os.path.abspath(live)) or "."
         os.makedirs(parent, exist_ok=True)
         # A superseded or unfinished Editions.new, and a .prev a promotion could not delete,
-        # are never read again: their space counts as free (Codex review of PR #25).
+        # are never read again: their space counts as free.
         remove_dir(new)
         remove_dir(live + PREVIOUS_SUFFIX)
         if _free_bytes(parent) < BUILD_HEADROOM:
@@ -290,7 +290,7 @@ class EditionsIndexWorker(QThread):
             return {"kind": FAILED, "leaf": None, "path": None, "reason": f"the new build is not ready: {reason}"}
         # An input replaced while the build read it (a sidecar update): the build stamped the
         # inputs as they were when it started, so it is stale already. Not put in place; the
-        # lifecycle checks again and builds from the new files (Codex review of PR #25).
+        # lifecycle checks again and builds from the new files.
         changed = generation_changes(new, inputs, cache)
         if changed:
             remove_dir(new)
@@ -317,7 +317,7 @@ class EditionsIndexWorker(QThread):
         if error is not None:
             # The generation still at *live* was built from inputs since replaced (a promotion
             # follows a build, and a build follows a change): never reopened. The checked one
-            # stays at Editions.new for a later try (Codex review of PR #25).
+            # stays at Editions.new for a later try.
             LOGGER.error("The new scholarly transcriptions' index could not be put in place: %r", error)
             return {"kind": FAILED, "leaf": None, "path": new, "retry_promotion": True,
                     "reason": f"not put in place: {error!r}"}
@@ -410,7 +410,7 @@ class EditionsIndex(QObject):
         self._later = None                    # resume() checks, which finds the kept build
         # The main index's reopen at the end of its build must not reopen, on the UI thread,
         # the generation being made stale: the child open now keeps serving until then, and
-        # resume() installs one checked in the background (Codex review of PR #25).
+        # resume() installs one checked in the background.
         engine = self._engine()
         hold = getattr(engine, "set_editions_reopen", None)
         if callable(hold):
@@ -426,7 +426,7 @@ class EditionsIndex(QObject):
         """What *reason* named has ended: once nothing else is waited for, the generation
         open now -- built from the inputs just replaced -- is closed (:meth:`_retire_when_idle`),
         and the editions are checked against what is there now. Also when the start was
-        missed (a lifecycle made after the build began). Codex review of PR #25."""
+        missed (a lifecycle made after the build began)."""
         self._waiting_for.discard(reason)
         if self._waiting_for - {RETIRING}:
             return
@@ -478,7 +478,7 @@ class EditionsIndex(QObject):
         from desktop.gui_threads import _keep_until_finished
         # A later try of a failed promotion is superseded by any pass (a check finds the kept
         # build itself): its timer must not promote a build this pass may put in place or
-        # remove (Codex review of PR #25).
+        # remove.
         self._later = None
         before = getattr(engine, "_load_browse_map", None) if task == "check" else None
         ready = getattr(engine, "editions_ready", None)

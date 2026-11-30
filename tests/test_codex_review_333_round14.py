@@ -1,6 +1,6 @@
-"""Regression for the Codex finding in round 14 on PR #333 (2026-09-02).
+"""Regression for a review finding.
 
-P2 `web/pages/browse_enrichment.py` — the attribution block reads
+`web/pages/browse_enrichment.py` — the attribution block reads
 `attribution_nli` from `nli_cache` BEFORE `resolve_external_images()` triggers
 `enrich_metadata()`, which is what populates that field. On a first, uncached
 browse load the value was therefore empty, so the Oxford→NLI fallback showed the

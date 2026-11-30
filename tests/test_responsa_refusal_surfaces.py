@@ -1,6 +1,6 @@
 """A refused Responsa query is a message in Joins Lab, never zero results; and the web's
-full-text highlight matches before escaping (docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md,
-Phase 1). The engine and the API sides are tests/test_responsa_api_refusal.py.
+full-text highlight matches before escaping.
+The engine and the API sides are tests/test_responsa_api_refusal.py.
 """
 import pytest
 
@@ -45,7 +45,7 @@ def test_the_other_side_of_the_leaf_lets_a_refusal_through():
 
 
 def test_the_web_full_text_highlight_matches_before_escaping():
-    """`"` was `&quot;` when matched, so `ר"ת` was never marked (2026-10-21)."""
+    """`"` was `&quot;` when matched, so `ר"ת` was never marked."""
     from shared.search_engine import make_mark_tolerant_pattern
     import re
     from web.pages.search_results import highlight_full_text_html
@@ -72,7 +72,7 @@ def test_the_desktop_other_side_worker_reports_the_refusal():
     assert [c.page for c in done[0].candidates] == [3]   # this side's rows still show
 
 
-# --- A refused search leaves no candidates of the previous one (Codex review of PR #433) ---
+# --- A refused search leaves no candidates of the previous one ---
 
 def _stale_rows(n=3):
     return [{'display': {'id': f'9900000000999900{i:02d}', 'shelfmark': f'T-S STALE {i}', 'title': '',
@@ -108,7 +108,7 @@ def test_a_refused_web_search_does_not_bring_the_previous_cards_back(server, mon
     """The previous search's enrichment lands after the refusal and re-renders from the
     page's candidate lists: they must be empty by then. Nor may a saved snapshot be left
     for a back-navigation or a reload to restore under the refused query -- neither the
-    previous search's, nor one its late enrichment saves again (Codex review of PR #433)."""
+    previous search's, nor one its late enrichment saves again."""
     import asyncio
     import threading
 
@@ -174,8 +174,8 @@ def test_a_refused_web_search_does_not_bring_the_previous_cards_back(server, mon
 
 def test_a_superseded_refused_web_search_stays_quiet(server, monkeypatch):  # noqa: F811
     """A refusal that lands after a newer search took the page -- the cancel lost the
-    race -- must not clear that search's candidates or show its message (Codex review
-    of PR #433). The newer search is simulated: the generation check says superseded."""
+    race -- must not clear that search's candidates or show its message.
+    The newer search is simulated: the generation check says superseded."""
     import asyncio
 
     from nicegui import ui
@@ -210,7 +210,7 @@ def test_a_superseded_refused_web_search_stays_quiet(server, monkeypatch):  # no
 
 def test_a_superseded_refusal_of_the_other_side_stays_quiet(server, monkeypatch):  # noqa: F811
     """The other side's refusal landing after a newer search took the page must not apply
-    this run's candidates or say its message (Codex review of PR #433). The newer search
+    this run's candidates or say its message. The newer search
     is simulated: the generation check says superseded once the other side has run."""
     import asyncio
 
@@ -253,7 +253,7 @@ def test_a_superseded_refusal_of_the_other_side_stays_quiet(server, monkeypatch)
 
 def test_a_downgrade_stays_on_the_count_line_after_a_filter(page):  # noqa: F811
     """The guard's downgrade belongs to the results shown: a filter's re-render of the
-    count line dropped it (Codex review of PR #433)."""
+    count line dropped it."""
     from nicegui import ui
     queue = page({(WORD, False): ([dict(_row('M1'), responsa_warning='Spelling variants disabled'),
                                    _row('M2')], None)})
@@ -293,7 +293,7 @@ class _DowngradingQueue(AnsweringQueue):
 
 def test_a_downgrade_with_no_rows_stays_on_the_count_line(page, monkeypatch):  # noqa: F811
     """No rows, so no first row carries the downgrade: the page reads the engine's own
-    signal, which the worker sends with the result (Codex review of PR #433)."""
+    signal, which the worker sends with the result."""
     from web import research_jobs
     page({})
     queue = _DowngradingQueue({}, 'Spelling variants disabled')
@@ -317,7 +317,7 @@ def test_a_downgrade_with_no_rows_stays_on_the_count_line(page, monkeypatch):  #
 
 def test_a_downgrade_comes_back_with_its_results_after_a_reload(page):  # noqa: F811
     """A reload restores the results from the snapshot: their downgrade comes back with
-    them (Codex review of PR #433)."""
+    them."""
     queue = page({(WORD, False): ([dict(_row('M1'), responsa_warning='Spelling variants disabled')],
                                   None)})
 

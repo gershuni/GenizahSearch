@@ -109,7 +109,7 @@ def test_the_sample_manuscripts_pages_have_their_texts(real_web_state):
 
 
 # ---------------------------------------------------------------- every version, joins, Oxford parts
-# The three manuscripts the owner named on 2026-11-29, each for what its page did not say.
+# Three manuscripts, each for what its page did not say.
 
 NS_J22 = '990051749070205171'       # T-S NS J22: a PGP edition, an FGP edition and a Hebrew translation
 AS_151_33 = '990052164620205171'    # T-S AS 151.33: PGP's document joins it with T-S NS J384

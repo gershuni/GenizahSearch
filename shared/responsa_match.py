@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The Responsa word compiler: one meaning of a query on every search path.
 
-docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md, Phase 1 (§4, §5.1-5.3). Every Responsa
+Every Responsa
 pipeline -- the main search, the line-break search, My Library (LOCAL), both together
 (ALL) and the complete-match pass (``ids_only``) -- turns its parsed components into
 the same three things here:
@@ -11,7 +11,7 @@ the same three things here:
   always had), ORed with a bracket- and mark-tolerant ``regex_query`` of the same forms,
   so a page holding ``של[ו]ם`` is a candidate for ``שלום`` (§5.1);
 * **check**, the stage-2 pattern: every word bounded by Exact's whole-word predicate
-  (``_starts_word`` / ``_ends_word``), the first and last included (§4), inside each
+  (``_starts_word`` / ``_ends_word``), the first and last included, inside each
   ``AND`` lookahead and in both ``bidirectional`` branches; ``#X#``'s forms as
   length-grouped prefix trees (``_variant_alternation``), never the raw tree;
 * **highlight**, the pattern a row carries for the viewers: the same words with
@@ -29,7 +29,7 @@ lookahead, a ``[N]`` gap -- a place the predicate rejects would hide one it acce
 (the regex commits to one place and only ``accept`` sees the edge), so after such a
 rejection the text is searched on with the exact pattern (``_CheckPattern``).
 
-**Stars** (Phase 3, plan §4 and §7 "Phase 3, settled before building"): ``*`` is any
+**Stars**: ``*`` is any
 letters of any script inside one word, zero included, anywhere in the word and as often as
 typed (``*נים``, ``כ*נים``, ``*כ*ה*נ*ים``). A star word is a whole word bounded at both ends:
 the star takes the letters (and the looked-past marks, quotes and brackets) up to the
@@ -38,7 +38,7 @@ word's own edge, never a digit, ``_``, space or punctuation. Its letters between
 alternation per run, so a word's size is the sum of its runs' forms. Retrieval per form:
 a forward pattern when the word begins with a letter, the reversed-words field when it
 begins with a star and ends with a letter (format 2), else the slow ``.*`` pattern. Only a
-word made of stars alone is refused (``refuse_unsupported_stars``, decision 4).
+word made of stars alone is refused (``refuse_unsupported_stars``).
 """
 
 import functools
@@ -63,7 +63,7 @@ from shared.text_normalize import strip_search_diacritics
 
 
 # ==============================================================================
-#  Refused star shapes (decision 4) and short star words
+#  Refused star shapes and short star words
 # ==============================================================================
 
 STAR_REFUSAL_CODE = 'responsa_unsupported_star'
@@ -118,11 +118,11 @@ def _typed_or_raw(comp):
 
 def refuse_unsupported_stars(components):
     """Raise ResponsaQueryRefused for a star shape the engine does not search: a word
-    of stars alone, positive or negated, alone or in an OR group (decision 4: it
+    of stars alone, positive or negated, alone or in an OR group (it
     matches every word; the message suggests a gap such as ``[1]``), and a star word
     whose letters hold punctuation (a star never reaches past it, and the lookup reads
-    one index token per word). Every other position and number of stars is searched
-    (Phase 3; Phase 1 refused all but ``*X``, ``X*`` and ``*X*`` here)."""
+    one index token per word). Every other position and number of stars is searched.
+    """
     for comp in components:
         for form in _typed_or_raw(comp):
             if is_bare_star(form):
@@ -153,8 +153,7 @@ def _inline_forms(pattern, limit=None):
     order (an empty alternative is the group left out). Raises _OverLimit as soon as
     there are more than *limit* forms (default ``Config.MAX_EXPANDED_TERMS``): each
     group multiplies them, so ``a(a/b)(a/b)...`` within the 1,000-character query cap
-    spelt out would exhaust the process's memory before the guard counted it (Codex
-    review of PR #432)."""
+    spelt out would exhaust the process's memory before the guard counted it."""
     limit = Config.MAX_EXPANDED_TERMS if limit is None else limit
     forms = ['']
     i = 0
@@ -182,8 +181,7 @@ def _inline_forms(pattern, limit=None):
 
 def literal_forms(comp: ResponsaComponent, limit=None) -> List[str]:
     """The component's own words: an OR group's words, or an inline alternation spelt
-    out -- the compiler expands both on both sides (plan §4; today the inline branch
-    returned before every other expansion, Codex 2.16)."""
+    out -- the compiler expands both on both sides."""
     if comp.inline_pattern:
         return _inline_forms(comp.inline_pattern, limit)
     return [w for w in comp.words if w]
@@ -210,8 +208,8 @@ class StarForm:
     """One typed star word, expanded: per run of letters between its stars (in order;
     ``('',)`` for the empty run before a leading or after a trailing star), that run's
     forms. Its forms are every combination of one form per run, stars between; the
-    check and the lookup write them as one alternation per run (plan §7, Phase 3 point
-    2), so its cost is the sum of the runs' forms, not the product."""
+    check and the lookup write them as one alternation per run,
+    so its cost is the sum of the runs' forms, not the product."""
     typed: str
     runs: tuple
 
@@ -225,12 +223,12 @@ class StarForm:
 
     @property
     def own_letters(self):
-        """The characters typed besides the stars (decision 4's "letters of its own")."""
+        """The characters typed besides the stars (the "letters of its own")."""
         return len(self.typed.replace('*', ''))
 
     @property
     def cost(self):
-        """Stems in its pattern alternations: what the guard counts (plan §5.3)."""
+        """Stems in its pattern alternations: what the guard counts."""
         return sum(len(r) for r in self.runs if r != ('',))
 
     @property
@@ -244,7 +242,7 @@ class StarForm:
 
 def _expand_star_form(comp, typed, ja_on, variants_on, variant_mode, var_mgr, room):
     """*typed* (a form with stars) expanded run by run, in the order finite forms are
-    (plan §7, Phase 3 point 2): ``%`` and spelling variants on every run, ``#``'s
+    expanded: ``%`` and spelling variants on every run, ``#``'s
     prefixes and Judeo-Arabic on the first run when the word begins with a letter, its
     suffixes on the last when it ends with one -- a leading star already takes every
     prefix, a trailing one every suffix. Raises _OverLimit past *room* forms."""
@@ -315,8 +313,7 @@ def expand_stems(comp, variants_on, ja_on, variant_mode, var_mgr, budget=None):
     Every step stops (_OverLimit) as soon as the forms pass what is left of the
     guard's limit (*budget*; without one, ``Config.MAX_EXPANDED_TERMS``): each step
     multiplies them -- ``#X#`` by about 600 -- so ``#א(ב/ג)...#`` with 12 groups
-    (4,096 forms) built some 2.5 million before they were counted (Codex review of
-    PR #432)."""
+    (4,096 forms) built some 2.5 million before they were counted."""
     if budget is not None and budget.limit is not None:
         room = budget.limit - budget.used
     else:
@@ -371,18 +368,18 @@ def expand_stems(comp, variants_on, ja_on, variant_mode, var_mgr, budget=None):
 
 def term_cost(forms):
     """The terms *forms* put in the lookup: one per finite form, a StarForm's runs' forms
-    (plan §5.3: terms in a term set, stems in one pattern alternation)."""
+    (terms in a term set, stems in one pattern alternation)."""
     return sum(f.cost if isinstance(f, StarForm) else 1 for f in forms)
 
 
 def retrieval_terms(comp, stems):
-    """Every form the lookup asks for (finite forms and StarForms), once each. Phase 1
-    added a star word's fixed prefix or suffix list here; a star is a pattern now."""
+    """Every form the lookup asks for (finite forms and StarForms), once each.
+    A star word is a pattern, not a list of forms."""
     return list(dict.fromkeys(stems))
 
 
 # ==============================================================================
-#  The guard (plan §5.3): real cost, one cascade, every path
+#  The guard: real cost, one cascade, every path
 # ==============================================================================
 
 def expand_under_guard(components, variants_on, ja_on, variant_mode, var_mgr):
@@ -463,7 +460,7 @@ GUARD_REFUSAL_TEXT = (
 def guard_refusal(limit=None):
     """The query is over the guard's limit after every step down: refused with its
     message and its code -- a 400 on the API, not the 500 a plain ValueError became
-    there (Codex review of PR #432). Still a ValueError for the apps' handlers."""
+    there. Still a ValueError for the apps' handlers."""
     limit = Config.MAX_EXPANDED_TERMS if limit is None else limit
     return ResponsaQueryRefused(
         _tr(GUARD_REFUSAL_TEXT).format(limit=limit, count=f'{limit}+'),
@@ -550,9 +547,9 @@ def exact_start(first=None):
 
 @functools.lru_cache(maxsize=1)
 def star_class():
-    """What a star takes (plan §4): letters of any script and the looked-past
+    """What a star takes: letters of any script and the looked-past
     characters (marks, in-word quotes, brackets), over all of Unicode (the planes past
-    the first too: Codex review of PR #443), as one explicit class -- never a digit,
+    the first too), as one explicit class -- never a digit,
     ``_``, space or punctuation, which Exact's predicate would let a word go on through
     or end it at. The same in ``re`` and the ``regex`` module (their ``\\w`` differ).
     Built once, in about 0.1 s."""
@@ -565,8 +562,8 @@ def star_class():
     return _class(sorted(points))
 
 
-# A final letter and its medial form: a letter right before a star takes either (plan §7,
-# Phase 3 point 3): שלום* finds שלומות, שלומ* finds שלום.
+# A final letter and its medial form: a letter right before a star takes either:
+# שלום* finds שלומות, שלומ* finds שלום.
 _FINAL_MEDIAL = dict(list(_SOFIT_TO_NORMAL.items()) + [(v, k) for k, v in _SOFIT_TO_NORMAL.items()])
 
 
@@ -635,7 +632,7 @@ class WordPlan:
     def bounds(self):
         """(start bounded, end bounded): both, always. A star takes the letters up to
         the word's own edge, so ``*נים`` is a word that ends in נים and both its ends are
-        checked like any word's (plan §7, Phase 3 point 1)."""
+        checked like any word's."""
         return True, True
 
     @property
@@ -758,8 +755,7 @@ class CompiledResponsa:
 
     @property
     def pattern_count(self):
-        """The star words searched, each one pattern (the results line's "patterns",
-        plan §5.7)."""
+        """The star words searched, each one pattern (the results line's "patterns")."""
         return sum(len(p.starred) for p in self.plans)
 
     @property
@@ -769,7 +765,7 @@ class CompiledResponsa:
     @property
     def all_star(self):
         """Every word holds a star and none a finite form: the rows have no score to
-        order by (decision 2)."""
+        order by."""
         return bool(self.plans) and all(p.star and not p.finite for p in self.plans)
 
     def compile_check(self):
@@ -778,7 +774,7 @@ class CompiledResponsa:
         return _CheckPattern(self)
 
     def accept(self, text, m):
-        """Exact's whole-word predicate on every word the match holds (§5.2): the
+        """Exact's whole-word predicate on every word the match holds: the
         rows that exist. *m* is a match of the check pattern in *text*."""
         from shared.search_engine import _starts_word, _ends_word
         for name, bounded_start, bounded_end in self.groups:
@@ -803,7 +799,7 @@ class CompiledResponsa:
     def retrieval(self, index, field='content', has_content_search=False, flex_spacing=False,
                   bidirectional=False, within_document=False, reversed_field=None, fold_case=False,
                   position_fold_case=False):
-        """The lookup on *index* (its own schema; plan §5.1, Codex 2.4): per word its
+        """The lookup on *index* (its own schema): per word its
         scored terms ORed with a bracket- and mark-tolerant pattern of its forms, the
         words ANDed; a position *field* also requires its edge word there
         (retrieval_query). *reversed_field*: the index's reversed-words field, when it
@@ -824,7 +820,7 @@ class _CheckPattern(Pattern):
     are lenient), so nothing acceptable starts before its first match. Where it places
     a word itself -- a line's ``.*``, an ``AND`` lookahead, a ``[N]`` gap -- it commits
     to one place: a rejected one (``beta x[[[[beta``, a run of brackets longer than the
-    lookbehinds read) hid the acceptable ``beta`` before it (Codex review of PR #432).
+    lookbehinds read) hid the acceptable ``beta`` before it.
     So once ``accept`` rejects a match, the text is searched on from that match with
     the exact pattern, which backtracks past such a place. A sequence's first word is
     unbounded in both: the scan's next start reaches its next occurrence."""
@@ -855,7 +851,7 @@ def _bounded_forms(plans):
     """Refuse a query with a form longer than ``Config.MAX_RESPONSA_FORM_CHARS``:
     its tolerant lookup cannot be built (tantivy-fst's size limit), and without it
     the bare form's scored term misses its bracketed spellings, which the check
-    accepts -- zero rows, not the page (Codex review of PR #432). Checked when the
+    accepts -- zero rows, not the page. Checked when the
     query is compiled, before any handler that would turn an error into no rows."""
     if any((t.max_chars if isinstance(t, StarForm) else len(t)) > Config.MAX_RESPONSA_FORM_CHARS
            for p in plans for t in p.terms()):
@@ -865,8 +861,8 @@ def _bounded_forms(plans):
 def _bounded(*patterns):
     """Refuse a query whose patterns are too large to compile in good time
     (``Config.MAX_RESPONSA_PATTERN_CHARS``): compiling cannot be interrupted, and 500
-    one-letter words fit the query and term limits yet made 12 MB of pattern (Codex
-    review of PR #432). Checked after the strings are built (milliseconds), before
+    one-letter words fit the query and term limits yet made 12 MB of pattern.
+    Checked after the strings are built (milliseconds), before
     anything compiles them."""
     if max(len(p or '') for p in patterns) > Config.MAX_RESPONSA_PATTERN_CHARS:
         raise ResponsaQueryRefused(_tr(PATTERN_REFUSAL_TEXT), code=GUARD_REFUSAL_CODE)
@@ -985,9 +981,9 @@ def compile_components(components, responsa_options, var_mgr, max_gap, per_pair_
                        query_has_brackets=False):
     """Compile parsed *components* (one query, no line groups) into a CompiledResponsa.
 
-    Refuses a bare star (decision 4), splits off the negated words (letters to
+    Refuses a bare star, splits off the negated words (letters to
     exclude), and expands the rest under the guard. A star word is searched as typed:
-    ``*X*`` is no longer rewritten as ``#X#`` (Phase 1 did, with a warning)."""
+    ``*X*`` is no longer rewritten as ``#X#``."""
     from shared.search_engine import _make_flex_spacing_pattern
     opts = responsa_options or {}
     refuse_unsupported_stars(components)
@@ -1003,7 +999,7 @@ def compile_components(components, responsa_options, var_mgr, max_gap, per_pair_
     plans = []
     for comp, forms in zip(positive, stems):
         plan = WordPlan(component=comp, stems=forms)
-        # A star never reaches past a space (§4), so a star word has no split form.
+        # A star never reaches past a space, so a star word has no split form.
         if flex:
             plan.flex_patterns = [_make_flex_spacing_pattern(w) for w in plan.original_words]
         plans.append(plan)
@@ -1028,7 +1024,7 @@ def compile_components(components, responsa_options, var_mgr, max_gap, per_pair_
 
 def _line_word_separator(gap, flex=False):
     """Between two words of one line (never crosses a line break): whitespace, with
-    up to *gap* words between (CR HIGH-6, [N] word gaps in line mode); with flex
+    up to *gap* words between ([N] word gaps in line mode); with flex
     spacing and no gap, none at all (שלוםעולם, as _separator)."""
     if not gap:
         return r'[^\S\n]*' if flex else r'[^\S\n]+'
@@ -1046,7 +1042,7 @@ def compile_line_groups(line_groups, line_gaps, responsa_options, var_mgr, query
     same steps as compile_components: a bare star refused, star words searched as typed,
     negated words split off as letters to exclude, one guard over every word, and
     every word bounded by Exact's predicate -- each group's edges included, while a
-    ``|`` anchor still means the line's start or end (§4). Its pattern is MULTILINE.
+    ``|`` anchor still means the line's start or end. Its pattern is MULTILINE.
 
     *line_groups* are changed in place (negated components leave their group). A
     group left with no word drops out with the line gap before it."""
@@ -1080,7 +1076,7 @@ def compile_line_groups(line_groups, line_gaps, responsa_options, var_mgr, query
         opts.get('variant_mode', 'exact'), var_mgr)
     if guard_warning:
         warnings.append(guard_warning)
-    # Flex spacing holds in a line query too (Codex review of PR #432).
+    # Flex spacing holds in a line query too.
     flex = bool(opts.get('flex_spacing', False))
     plans = []
     for c, f in zip(positive, stems):
@@ -1175,8 +1171,8 @@ def build_line_patterns(line_groups, plans_by_group, line_gaps, query_has_bracke
 
 class StarExclusion(str):
     """A negated word with a star inside (``-כ*נים``): a page is excluded where letters
-    matching it stand anywhere, inside a word or not (decision 7's letters-anywhere
-    rule, the star as letters; plan §7, Phase 3 point 5). A str, so the lists of
+    matching it stand anywhere, inside a word or not (the letters-anywhere
+    rule, the star as letters). A str, so the lists of
     excluded words it travels in still print and join. *runs*: each run's forms (with
     ``%``, its plene/defective spellings), the typed run alone by default."""
 
@@ -1209,7 +1205,7 @@ def negated_words(components):
                 continue
             if '*' in core:
                 # %'s spellings on every run between the stars, as for a positive star
-                # word (point 2; Codex review of PR #443).
+                # word.
                 runs = [tuple(dict.fromkeys([seg] + (expand_plene_defective(seg)
                                                      if comp.plene_defective and seg else [])))
                         for seg in core.split('*')]
@@ -1229,8 +1225,7 @@ def component_query_string(comp, flex_spacing=False):
     """One component's scored clause, as the Responsa query string always had it: the
     typed word boosted x5, other-length forms x3, the typed word's edge-bracket forms,
     and with flex spacing its split pairs. '' when it has none. A star word's forms
-    are not here: its pattern finds them (``star_queries``; Phase 1 listed 24 prefixes
-    or 25 suffixes)."""
+    are not here: its pattern finds them (``star_queries``)."""
     from shared.search_engine import _add_bracket_variants
     tantivy_terms = comp.get('tantivy_terms', [])
     original_words = set(comp.get('original_words', []))
@@ -1276,10 +1271,10 @@ _T_CONTENT = (r'[\[\]֑-ׇֽֿׁׂׅׄ'
 # character is never one token, and its scored clause covers it.
 _TOKEN_RE = re.compile("[\\w֐-׿̀-ͯ'\"\\[\\]]+")
 _RUST_META = set('\\.+*?()|[]{}^$#&-~')
-# Pages the pattern alone reaches get this constant; the others keep BM25 (§5.1).
+# Pages the pattern alone reaches get this constant; the others keep BM25.
 PATTERN_SCORE = 0.5
 # The first chunk tried; one that exceeds tantivy-fst's 1,000 DFA states is halved
-# (one word's 600 #X# forms fit; 125 spelling variants do; §3.6.2).
+# (one word's 600 #X# forms fit; 125 spelling variants do).
 _PATTERN_CHUNK = 600
 
 
@@ -1338,12 +1333,12 @@ def star_pattern(sf, tolerance, fold=True, reverse=False):
     """The ``regex_query`` pattern of StarForm *sf* over whole tokens: each run's forms
     (a run a star follows also with its last letter's other form) with *tolerance*
     between letters, ``.*`` for a star -- wider than the check, which retrieval may be,
-    never narrower (§4) -- and *tolerance* at an end that is a letter. *fold*: folded as
+    never narrower -- and *tolerance* at an end that is a letter. *fold*: folded as
     ``content_search`` is. *reverse*: on the reversed-words field, every form written
     backwards and the runs in reverse order, so a leading star becomes a trailing one
-    and the term-dictionary walk is pruned by the word's last letters (§6.1 point 5).
+    and the term-dictionary walk is pruned by the word's last letters.
     Case-insensitive (``(?i)``), as the check is: the index keeps a token's case
-    (Codex review of PR #442; Hebrew has none, so its patterns are unchanged)."""
+    (Hebrew has none, so its patterns are unchanged)."""
     last = len(sf.runs) - 1
     pieces = []
     for i, run in enumerate(sf.runs):
@@ -1376,7 +1371,7 @@ def _split_largest_run(sf):
 
 
 def star_route(sf, reversed_field):
-    """How StarForm *sf* is looked up (plan §7, Phase 3 point 6): 'forward' when it
+    """How StarForm *sf* is looked up: 'forward' when it
     begins with a letter (the walk is pruned by it), 'reversed' when it begins with a
     star and ends with a letter and the index has the reversed-words field, else 'scan'
     (``.*`` first: the whole term dictionary; both ends starred, or no reversed field)."""
@@ -1390,7 +1385,7 @@ def star_route(sf, reversed_field):
 def star_queries(star_forms, schema, field, tolerance, reversed_field=None):
     """``regex_query``s that find every document holding a token one of *star_forms*
     can be, each within tantivy-fst's size limit: a form whose pattern is too large is
-    split by halving its largest run (decision 5: several queries, ORed by the caller).
+    split by halving its largest run (several queries, ORed by the caller).
     *field*: content_search (or content on an index without it); *reversed_field*: the
     index's reversed-words field (built from content_search), or None."""
     import tantivy
@@ -1446,7 +1441,7 @@ def retrieval_query(plans, index, field='content', has_content_search=False, fle
     on content when the index has no content_search field), and its star forms'
     patterns (``star_queries``; *reversed_field*: the index's reversed-words field,
     where a leading star is looked up, or None); the words ANDed. Star patterns score
-    a constant, so the finite words' scores order the rows (decision 2).
+    a constant, so the finite words' scores order the rows.
 
     A position search (*field* one of the position fields) also requires its edge
     word there: the first word at a start, the last at an end, either one when the
@@ -1454,8 +1449,8 @@ def retrieval_query(plans, index, field='content', has_content_search=False, fle
     or last token (כהנים גדולים opening a line: 3 rows -> 39 on the real index). A
     position field holds raw whitespace tokens (שלום, and של[ו]ם), so its pattern
     takes the form with what may stand beside it there (_FIRST_WORD_EDGES); the
-    position and the whole word are checked on each candidate (Codex review of PR
-    #432). The content lookup alone would read every page with the words: כהנים at
+    position and the whole word are checked on each candidate.
+    The content lookup alone would read every page with the words: כהנים at
     a page's end took 0.1 -> 15.7 s for the same 54 rows. A star word is not looked up
     on a position field: its pattern runs on the content field only."""
     import tantivy

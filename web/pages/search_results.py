@@ -2,7 +2,7 @@
 """
 Search Results Rendering Functions
 
-Extracted from web/pages/search.py (Phase 72, Plan 02).
+Extracted from web/pages/search.py.
 Contains the four main rendering functions (toggle_expansion, render_results,
 create_result_card, open_advanced_dialog) plus two standalone helpers
 (copy_result_text, show_add_to_list_dialog).
@@ -75,7 +75,7 @@ def highlight_full_text_html(text, pattern):
 
     The pattern runs over the RAW text and the result is escaped around the marks: run
     over escaped text, ``"`` and ``'`` were ``&quot;`` / ``&#x27;`` when matched, so the
-    mark-tolerant pattern for ``רת`` never marked ``ר"ת`` (2026-10-21, Codex). *stopped*:
+    mark-tolerant pattern for ``רת`` never marked ``ר"ת`` -- *stopped*:
     the highlighting hit its time limit; the text is then shown unmarked."""
     raw = text.replace(_HL_START, '').replace(_HL_END, '')
     if not pattern:
@@ -96,7 +96,7 @@ def highlight_full_text_html(text, pattern):
 
 
 # ---------------------------------------------------------------------------
-# SEED-033 Option A — search-scoped source selection
+# Search-scoped source selection
 # ---------------------------------------------------------------------------
 _SNIPPET_MATCH_RE = re.compile(r'\*([^*]+)\*')
 
@@ -104,7 +104,7 @@ _SNIPPET_MATCH_RE = re.compile(r'\*([^*]+)\*')
 def _browse_match_params(result, snippet: str) -> str:
     """The Browse address's part that carries what the search matched: a catalogue search's
     result carries that search, so Browse shows where it found the manuscript
-    (web/components/catalog_found.py); any other result its matched phrase (SEED-033)."""
+    (web/components/catalog_found.py); any other result its matched phrase."""
     from web.components.catalog_found import browse_params
     catalogue = browse_params(result)
     if catalogue:
@@ -152,7 +152,7 @@ def result_browse_url(result, meta_mgr) -> str:
         url += f'&volume_ie={ie_id}'
     if p_num:
         url += f'&page={p_num}'
-    # SEED-033 Option A: carry the matched phrase so the browse page's version chooser can
+    # Carry the matched phrase so the browse page's version chooser can
     # default to whichever source actually contains it.
     snippet = result.get('snippet', '')
     url += _browse_match_params(result, snippet)
@@ -194,7 +194,7 @@ def _snippet_match_phrase(snippet: str) -> str:
 
     Lets the browse page's version chooser prefer whichever source (PGP/FGP
     edition, or V0.8) actually CONTAINS what the user searched for, instead of
-    silently defaulting to a transcription that never mentions it (SEED-033).
+    silently defaulting to a transcription that never mentions it.
     Empty when the snippet carries no match markers.
     """
     if not snippet or '*' not in snippet:
@@ -206,7 +206,7 @@ def _snippet_match_phrase(snippet: str) -> str:
     # (SearchEngine.highlight renders '\n' as ' \u2016 ' for the results table).
     # Source texts have no such character, so leaving it in guarantees the
     # `must_contain` lookup misses -- on exactly the multi-line hits that most
-    # need it (Codex P2, 2026-09-02). Restore it to a plain space.
+    # need it. Restore it to a plain space.
     phrase = m.group(1).replace('\u2016', ' ')
     return re.sub(r'\s+', ' ', phrase).strip()
 
@@ -218,7 +218,7 @@ def _hit_scope_phrase(snippet, adv_state, page):
     Advanced View's Next/Previous re-renders the SAME search result, so ``snippet``
     still describes the original hit page. Passing its phrase on every folio let a
     whole-document source containing the old hit become the default on an unrelated
-    one (Codex P2, 2026-09-02). The first page rendered for a result claims the
+    one. The first page rendered for a result claims the
     scope; any other page gets None.
     """
     phrase = _snippet_match_phrase(snippet)
@@ -280,8 +280,8 @@ def _quick_view_has_reading_view(sys_id, page, current_text) -> bool:
     """Whether Quick View offers its version chooser, Edit, Comment and Joins for ``page``.
 
     As Browse (``web.pages.browse_state.page_has_reading_view``): a page without an automatic transcription gets
-    them too, its automatic text taken as empty, so an FGP or PGP edition of the page shows with the chooser
-    (owner, 2026-10-27); a synthetic catalogue-only record does not. ``current_text`` is the result's own text
+    them too, its automatic text taken as empty, so an FGP or PGP edition of the page shows with the chooser;
+    a synthetic catalogue-only record does not. ``current_text`` is the result's own text
     when the page could not be fetched (``page`` is None), as before.
     """
     return bool(sys_id) and (bool(current_text) or page_has_reading_view(page))
@@ -322,7 +322,7 @@ def quick_view_external_images(sys_id: str) -> dict:
 
 def quick_view_credits(ext: dict, library_code: str) -> tuple:
     """(the credit under the library's own image, under NLI's) for Quick View, by the rule both apps keep
-    (shared/metadata_manager.py; owner, 2026-11-23): Cambridge's and JTS's own images their library alone (a
+    (shared/metadata_manager.py): Cambridge's and JTS's own images their library alone (a
     JTS manifest has no credit: its label, the shelfmark, stood there), NLI's the catalogue's credit (the
     library and Ktiv). The NLI one is '' while unknown."""
     ext = ext or {}
@@ -366,14 +366,14 @@ def quick_view_image(sys_id, page_idx, *, page=None, fl_id=None, is_oxford=False
     Cambridge image, or Manchester / JTS / Oxford, before NLI.
 
     Quick View used to build the NLI URL itself, so T-S 12.782 opened on NLI's image
-    in Quick View and on Cambridge's in Browse (owner, 2026-11-11). ``external``: from
+    in Quick View and on Cambridge's in Browse. ``external``: from
     :func:`quick_view_external_images`, used only for the same ``sys_id``; ``page``: the
     BrowsePage, for its volumes and page count. Returns ``resolve_image_url``'s dict.
     """
     from web.components.image_resolution import resolve_image_url
     if is_synthetic_sys_id(sys_id or ''):
-        # A catalogue-only record keeps Quick View's metadata-only view (Phase 53): Browse
-        # pages through its library images, Quick View could show only the first (Codex).
+        # A catalogue-only record keeps Quick View's metadata-only view: Browse
+        # pages through its library images, Quick View could show only the first.
         return {'img_url': '', 'has_image': False, 'active_source': 'nli'}
     ext = external if external and external.get('sys_id') == sys_id else {}
     alignment = ext.get('cambridge_alignment')
@@ -421,7 +421,7 @@ def quick_view_img_html(img_url: str, sys_id: str, page_idx: int, *, is_oxford: 
         # is dead. Without data-nli-fl, handleImageError asks NLI by place.
     if nli_fl:
         fallback += f' data-nli-fl="{html.escape(str(nli_fl).removeprefix("FL"), quote=True)}"'
-    # what handleImageError says when no source's image loads, in the reader's language (owner, 2026-11-23)
+    # what handleImageError says when no source's image loads, in the reader's language
     fallback += (f' data-unavailable-label="{html.escape(tr("Image not available"), quote=True)}"'
                  f' data-oxford-direct-label="{html.escape(tr("Open in Bodleian Libraries"), quote=True)}"')
     return (
@@ -478,7 +478,7 @@ def _fgp_text_for_display(text) -> str:
     for every surface when it reads a row, so for sidecar text this is a no-op
     kept as a guard; the desktop no longer renders FGP text as Qt HTML (GS-275).
     It uses the service's own rule, one layer: a bare `html.unescape` also read
-    the semicolon-less `&deg&` of row 26994, which no other surface does (Codex).
+    the semicolon-less `&deg&` of row 26994, which no other surface does.
     """
     return decode_stored_entities(text, layers=1) if text else ''
 
@@ -564,7 +564,7 @@ def toggle_expansion(search_state, refs, index):
     """
     def _mark_card(ref, expanded: bool):
         # `is-expanded` on the card: common.css hides the snippet while the
-        # full text is open in its place (owner's mockup, 2026-10-22).
+        # full text is open in its place.
         card = getattr(getattr(ref, 'parent_slot', None), 'parent', None)
         if card is not None and not card.is_deleted:
             if expanded:
@@ -607,13 +607,13 @@ def toggle_expansion(search_state, refs, index):
 
 def render_results(search_state, refs, results, page=None, scroll_to_top=False, reset_expansion=True):
     refs.results_container.clear()
-    # Phase 55: Apply "all terms" post-filter if active
+    # Apply "all terms" post-filter if active
     if search_state._all_terms_filter and search_state.refinement_chain:
         common_uids = compute_all_terms_filter(search_state.refinement_chain)
         if common_uids is not None:
             results = [r for r in results if (r.get('uid') or r.get('display', {}).get('id')) in common_uids]
     search_state.displayed_results = results  # Track full filtered set for Advanced View navigation
-    # Phase 88: Sync per-session export payload with displayed (post-filter) results (singleton mirror removed).
+    # Sync per-session export payload with displayed (post-filter) results (singleton mirror removed).
     from web.export_state import update_search_export_results
     update_search_export_results(results)
 
@@ -646,7 +646,7 @@ def render_results(search_state, refs, results, page=None, scroll_to_top=False, 
 
     if not results:
         with refs.results_container:
-            # Phase 55: Zero-result refinement recovery (D-14a)
+            # Zero-result refinement recovery
             if getattr(search_state, '_zero_result_refine', False):
                 with ui.column().classes('w-full h-64 items-center justify-center'):
                     ui.label(tr('0 results within current scope')).classes('text-lg py-4 text-center w-full')
@@ -800,7 +800,7 @@ def render_results(search_state, refs, results, page=None, scroll_to_top=False, 
                     ui.button(tr('Clear All Exclusions'), icon='clear_all',
                               on_click=_clear_word_exclusions).props('flat dense no-caps size=sm')
 
-        # Phase 56: Collapsible manuscript excluded results section
+        # Collapsible manuscript excluded results section
         ms_excluded = search_state.manuscript_excluded_results
         if ms_excluded:
             with ui.expansion(
@@ -836,7 +836,7 @@ def render_results(search_state, refs, results, page=None, scroll_to_top=False, 
                         f"... {tr('and')} {len(ms_excluded) - MS_EXCL_LIMIT} {tr('more')}"
                     ).classes('text-sm py-2 px-2').style('color: var(--text-muted);')
 
-    # Phase 55: Update refinement UI after rendering results
+    # Update refinement UI after rendering results
     refs.update_search_within_btn()
     refs.update_refinement_strip()
 
@@ -876,7 +876,7 @@ def render_preview_results(search_state, refs, rows):
 def catalogue_source_text(result) -> str:
     """Where a catalogue search's row found its words, in the reader's language: "FJMS Catalog ·
     Free Description · automatic translation", "PGP description", "Library catalogue title",
-    and "Fuzzy" when it was found only through a near spelling (catalogue plan §4.3, §4.7). '' for
+    and "Fuzzy" when it was found only through a near spelling. '' for
     any other row. The desktop's Source column says the same (shared/catalog_text_rows.py)."""
     from shared.catalog_text_rows import source_label
     return source_label(result, tr)
@@ -961,7 +961,7 @@ def create_result_card(search_state, refs, index, result):
             # Checkbox for selection
             with ui.column().classes('justify-center'):
                 # By the result's identity, not its card number: the numbers count the
-                # rows the filters leave (Codex on #26). update_selection_ui also mirrors
+                # rows the filters leave. update_selection_ui also mirrors
                 # the selection to the export payload.
                 def toggle_card_selection(e, key=selection_key(result)):
                     if e.value:
@@ -992,8 +992,8 @@ def create_result_card(search_state, refs, index, result):
             search_state.expansion_toggle_refs[index] = _content_col
             _content_col.on('click', lambda idx=index, _ss=search_state, _r=refs: toggle_expansion(_ss, _r, idx))
             # Enter / Space activate, matching native button behavior. keydown.space.prevent
-            # stops the page from scrolling on Space. The `.self` modifier (GitHub Codex
-            # PR #300 P2) gates the handler on the wrapper being the event TARGET, so
+            # stops the page from scrolling on Space. The `.self` modifier
+            # gates the handler on the wrapper being the event TARGET, so
             # Enter/Space on a nested control (visual-similarity / title-swap button) does
             # NOT bubble up and toggle the card -- click is already shielded via click.stop
             # on those children, but keydown was not.
@@ -1001,7 +1001,7 @@ def create_result_card(search_state, refs, index, result):
             _content_col.on('keydown.space.self.prevent', lambda idx=index, _ss=search_state, _r=refs: toggle_expansion(_ss, _r, idx))
             with _content_col:
                 with ui.row().classes('items-center gap-2 flex-wrap result-badges'):
-                    # Shelfmark first (owner's mockup, 2026-10-22); the index chip
+                    # Shelfmark first; the index chip
                     # goes last through CSS order (`result-index`).
                     _isolated_label(shelfmark, classes='font-bold break-all result-shelfmark', style='color: var(--primary-700);')
                     ui.label(f"#{index + 1}").classes('text-xs px-2 py-0.5 rounded shrink-0 result-index').style(
@@ -1019,7 +1019,7 @@ def create_result_card(search_state, refs, index, result):
                         ui.label('PGP').classes('text-xs px-2 py-0.5 rounded shrink-0').style(
                             'background: var(--success-100); color: var(--success-700); font-weight: 600;'
                         ).tooltip(tr('Has PGP info'))
-                    # SEED-022: source-agnostic manual-transcription indicator (icon +
+                    # Source-agnostic manual-transcription indicator (icon +
                     # tooltip). Additive; sits beside the PGP badge with a distinct
                     # (amber) hue. Shown when the mss has any readable manual
                     # transcription/translation (PGP text ∪ FGP).
@@ -1057,7 +1057,7 @@ def create_result_card(search_state, refs, index, result):
                         ui.label(_plabel).classes('text-xs px-2 py-0.5 rounded shrink-0 font-medium').style(
                             f'background: {_bg}; color: {_fg};'
                         )
-                    # Phase 57 JOIN-03: Visual Similarity icon in badge row
+                    # Visual Similarity icon in badge row
                     _has_vs = sys_id and search_state.vs_availability.get(sys_id)
                     if _has_vs:
                         _vs_expanded_state = {'value': False, 'loaded': False}
@@ -1096,13 +1096,13 @@ def create_result_card(search_state, refs, index, result):
                             f'flat dense round size=xs aria-label="{tr("Visual similarity partners")}"'
                         ).style('color: #ef6c00;').tooltip(tr('Visual similarity partners'))
 
-                    # Phase 999.1 (FOLIO-01): page/image number chip after shelfmark for desktop parity.
+                    # Page/image number chip after shelfmark for desktop parity.
                     # Source: display['img'] — same field desktop COL_IMG renders (genizah_app.py:16111).
-                    # D-02 / D-02a: just the number, no prefix, no separator char; falsy → render nothing.
-                    # D-04 (revised 2026-05-15): chip styling IS allowed, but position stays after
+                    # Just the number, no prefix, no separator char; falsy → render nothing.
+                    # Chip styling IS allowed, but position stays after
                     # the shelfmark — must NOT be moved into the left-side colored-pill cluster.
                     # Theme-aware via existing CSS vars — adapts to light / parchment / dark modes.
-                    # D-05 (revised 2026-05-18 after Task 2 smoke check): descriptive tooltip is
+                    # A descriptive tooltip is
                     # allowed; still no click handler and no link.
                     _img_num = display.get('img')
                     if _img_num:
@@ -1111,14 +1111,14 @@ def create_result_card(search_state, refs, index, result):
                             'min-width: 2.4em; text-align: center;'
                         ).tooltip(tr('Image number'))
 
-                # Phase 57 JOIN-03: Partner container placed outside badge row, inside content column
+                # Partner container placed outside badge row, inside content column
                 if _has_vs:
                     _vs_partner_container = ui.column().classes('hidden w-full gap-0 py-1 px-2').style(
                         'background: #fff3e0; border-radius: 6px; margin-top: 4px;'
                     )
                     _vs_container_ref[0] = _vs_partner_container
 
-                # Title and optional translated description (Phase 46)
+                # Title and optional translated description
                 _show_trans = _safe_get('show_translations', False)
                 _title_info = search_state.title_translations.get(sys_id) if sys_id else None
                 if _title_info:
@@ -1250,7 +1250,7 @@ def create_result_card(search_state, refs, index, result):
                     if cat_count == 0:
                         cat_btn.disable()
 
-                # Joins icon (FND-04, D-20/D-21)
+                # Joins icon
                 if sys_id:
                     # Build deep link — reuse _card_ie_id parsed above (guarded inside Browse block at :587-598)
                     _joins_url = f'/joins-lab?sys_id={sys_id}'
@@ -1265,7 +1265,7 @@ def create_result_card(search_state, refs, index, result):
                     if _joins_ie_id:
                         _joins_url += f'&volume_ie={_joins_ie_id}'
 
-                    # WR-06: thread the result's pgpid through to create_joins_dialog
+                    # Thread the result's pgpid through to create_joins_dialog
                     # so fetch_connected_fragments does not have to resolve it from
                     # document_id via an extra Supabase round-trip on every open. Use
                     # the same translation_data lookup the rest of this module uses
@@ -1356,7 +1356,7 @@ def create_result_card(search_state, refs, index, result):
                             if _tv['suffix'] > 1:
                                 _thumb_suffix = f'&suffix={_tv["suffix"]}'
                             break
-            # Phase 85 D-06: synthetic sys_ids skip the NLI image proxy URL
+            # Synthetic sys_ids skip the NLI image proxy URL
             # so the search-result thumbnail doesn't try to load a 204 endpoint.
             if is_synthetic_sys_id(sys_id):
                 _img_url = None
@@ -1383,8 +1383,8 @@ def create_result_card(search_state, refs, index, result):
             # The full text takes the snippet's place (common.css hides the
             # snippet while the card `is-expanded`), a 150px thumbnail beside it
             # opens the quick view, and the actions sit on one line under them;
-            # on a phone the thumbnail drops under the text (owner's mockup,
-            # 2026-10-22). The old layout kept the snippet, spent a line on
+            # on a phone the thumbnail drops under the text.
+            # The old layout kept the snippet, spent a line on
             # Collapse alone and put a 250px thumbnail beside a 250px text box.
             # The region still carries an aria-label for screen readers (#26).
             _expand_row = ui.row().classes('w-full flex-wrap expand-row')
@@ -1415,8 +1415,8 @@ def create_result_card(search_state, refs, index, result):
                     # The same deep link as the card's menu_book icon: fl_id,
                     # volume_ie, page and the matched phrase. A bare sys_id
                     # opens the first folio of the first volume, which in a
-                    # multi-IE manuscript is not the one that matched (Codex
-                    # on #434; the comment at _card_browse_url says why).
+                    # multi-IE manuscript is not the one that matched (see
+                    # the comment at _card_browse_url).
                     with ui.link(target=_card_browse_url).classes('no-underline'):
                         ui.button(tr('Browse Full Manuscript'), icon='menu_book').props(
                             'outline dense no-caps size=sm color=primary'
@@ -1615,7 +1615,7 @@ def open_advanced_dialog(search_state, refs, index, result):
             # === Main Content (refreshable container) ===
             # `adv-scroll`: the scroll area's content box takes the dialog's
             # width (common.css); Quasar sizes it to its content otherwise, and
-            # on a phone the panels ran 48px past the right edge (2026-10-22).
+            # on a phone the panels ran 48px past the right edge.
             with ui.scroll_area().classes('flex-grow adv-scroll'):
                 adv_state.content_container = ui.column().classes('w-full max-w-6xl mx-auto px-4 py-2 gap-2 adv-content adv-tab-text')
 
@@ -1630,7 +1630,7 @@ def open_advanced_dialog(search_state, refs, index, result):
         """The dictionary panel's word is no longer on screen: hide the panel and make a lookup in
         flight stale. At the START of a change (another result or page while it loads, another tab,
         the dialog closing), not when its content is drawn: an answer arriving between the two would
-        open the panel over what the reader moved to (Codex on the Quick View PR). A lookup of
+        open the panel over what the reader moved to. A lookup of
         selected words leaves no marked word, so the click script sends no close for it."""
         if dict_popover is not None:
             dict_popover.hide()
@@ -1646,7 +1646,7 @@ def open_advanced_dialog(search_state, refs, index, result):
         new_idx = adv_state.current_result_idx + direction
         if 0 <= new_idx < len(adv_state.results):
             adv_state.current_result_idx = new_idx
-            # A different hit owns a different page: let it claim the scope (Codex P2).
+            # A different hit owns a different page: let it claim the scope.
             adv_state.hit_scope = None
             load_result(new_idx)
 
@@ -1661,7 +1661,7 @@ def open_advanced_dialog(search_state, refs, index, result):
 
         def late(count):
             # Still the page on screen, of the result still selected (Next/Previous result changes the
-            # selection before its own page arrives; Codex on #454), in a dialog still open: render it
+            # selection before its own page arrives), in a dialog still open: render it
             # again with its count.
             if (adv_state.current_page is page and page.sys_id == adv_state.current_sys_id
                     and (adv_state.current_result_idx, adv_state.current_sys_id) == selected
@@ -1678,7 +1678,7 @@ def open_advanced_dialog(search_state, refs, index, result):
         """The library images came after Quick View drew its image (QUICK_VIEW_EXTERNAL_WAIT_S):
         if they change the image, swap the image and its credit in place. Only those two: a
         full render_content would also rebuild the text and put back the default edition
-        the reader may have changed meanwhile (Codex review)."""
+        the reader may have changed meanwhile."""
         try:
             ext = await task
         except Exception:
@@ -1700,7 +1700,7 @@ def open_advanced_dialog(search_state, refs, index, result):
         if credit_el is not None and credit_el.is_deleted:
             credit_el = None
         # The credit first, even for the same image: NLI's, kept (misaligned library images), now has the
-        # catalogue's credit (Codex on #116).
+        # catalogue's credit.
         shown_credit = credit or (nli_credit if _nli_shown else '')
         if shown_credit and credit_el is not None:
             credit_el.text = shown_credit
@@ -1719,7 +1719,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                               page=img_args.get('page'))
         adv_state.image_choice = (sys_id, page_idx, img_args, new_url)
         # A new image to try: its credit back in sight, if the last image's failure hid it (manuscript_viewer.js
-        # sets `hidden` in the browser, where it is taken off too; Codex on #116).
+        # sets `hidden` in the browser, where it is taken off too).
         unhide = ''
         if credit_el is not None and credit_el.parent_slot is not None:
             row_id = credit_el.parent_slot.parent.html_id
@@ -1818,7 +1818,7 @@ def open_advanced_dialog(search_state, refs, index, result):
         # Fetch page data asynchronously
         async def fetch_and_render():
             # Next/Previous result may choose another result while this one loads: then that
-            # one's own load renders it, and this one stops (Codex on #454).
+            # one's own load renders it, and this one stops.
             selected = (adv_state.current_result_idx, adv_state.current_sys_id)
 
             def superseded():
@@ -1835,7 +1835,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                 ext_task = asyncio.ensure_future(
                     run.io_bound(quick_view_external_images, adv_state.current_sys_id))
                 # The wait counts from here, not from the end of the reads below: they would
-                # add their own time to it (Codex on #6).
+                # add their own time to it.
                 ext_deadline = asyncio.get_running_loop().time() + QUICK_VIEW_EXTERNAL_WAIT_S
 
             if adv_state.current_sys_id:
@@ -1920,7 +1920,7 @@ def open_advanced_dialog(search_state, refs, index, result):
         if page:
             await count_pages_without_text(page)
             if (adv_state.current_result_idx, adv_state.current_sys_id) != selected:
-                return  # another result was chosen meanwhile (Codex on #454)
+                return  # another result was chosen meanwhile
             adv_state.current_page = page
             adv_state.current_p_num = page.p_num
             adv_state.total_pages = page.total_pages
@@ -2060,7 +2060,7 @@ def open_advanced_dialog(search_state, refs, index, result):
         # text (`adv-info`), filled in below; the info bar's PGP / FJMS
         # buttons open them. On a phone those bars are the Info tab, so the
         # shortcut selects that tab first -- under 640px the old JS click
-        # toggled a hidden section and seemed to do nothing (Codex on #434).
+        # toggled a hidden section and seemed to do nothing.
         _info_sections = {}
 
         async def _open_info_section(key):
@@ -2099,21 +2099,21 @@ def open_advanced_dialog(search_state, refs, index, result):
         current_p_num = page.p_num if page else adv_state.current_p_num
         total_pages = page.total_pages if page else 1
         # The version chooser, Edit, Comment and Joins -- also on a page without an
-        # automatic transcription, whose text is then empty (as Browse, 2026-10-27).
+        # automatic transcription, whose text is then empty (as in Browse).
         reading_view = _quick_view_has_reading_view(sys_id, page, current_text)
 
         # Fetch PGP transcription data for Advanced View
         pgp_transcription = None
         pgp_metadata = None
         all_sources = None
-        _fgp_full_htr = None  # SEED-030: whole-MS HTR (set below only when needed)
+        _fgp_full_htr = None  # whole-MS HTR (set below only when needed)
         if sys_id:
             try:
                 all_sources_raw = get_all_sources_for_fragment(sys_id) or []
-                # Merge FGP transcriptions as additional, distinct sources (FGP-05).
+                # Merge FGP transcriptions as additional, distinct sources.
                 if web_fgp_enabled():
                     all_sources_raw = all_sources_raw + (get_fgp_sources_for_fragment(sys_id) or [])
-                # Centralized per-page filter (FGP-04.4): preserves PGP behavior;
+                # Centralized per-page filter: preserves PGP behavior;
                 # FGP rows are aligned to the displayed image by the EXACT FGP
                 # image number (c_number ↔ fgp_image_number_id), falling back to
                 # the folio label. Both multi-IE aware via total_pages.
@@ -2129,7 +2129,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                 all_sources = keep_target(all_sources_raw, all_sources,
                                           _hit_scope_version(result, adv_state, page)) or None
 
-                # SEED-030: whole-MS HTR for the FGP coverage check — only when a
+                # Whole-MS HTR for the FGP coverage check — only when a
                 # whole-document FGP edition is present (protects the hot path).
                 _fgp_full_htr = None
                 if all_sources and fgp_needs_full_htr(all_sources):
@@ -2210,7 +2210,7 @@ def open_advanced_dialog(search_state, refs, index, result):
         _ext_images = adv_state.external_images or {}
         _own_credit, _nli_credit = (quick_view_credits(_ext_images, library_code)
                                     if _ext_images.get('sys_id') == sys_id else ('', ''))
-        # (a page CUDL lacks: the Cambridge proxy serves NLI's image, under NLI's credit; Codex on #116)
+        # (a page CUDL lacks: the Cambridge proxy serves NLI's image, under NLI's credit)
         library_image_credit = (_own_credit if image_source not in ('nli', 'oxford') and not _img.get('nli_stand_in')
                                 else '')
 
@@ -2227,11 +2227,11 @@ def open_advanced_dialog(search_state, refs, index, result):
         snippet_text = snippet.replace('*', '') if (snippet and _on_result_page) else ''
 
         # Use PGP transcription content if available, otherwise fall back to original.
-        # PGP-first; then FGP only if it clears the SEED-030 coverage bar (a partial
+        # PGP-first; then FGP only if it clears the coverage bar (a partial
         # /selected FGP excerpt must not default over the V0.8/HTR — same policy as
         # the browse version chooser).
         if all_sources:
-            # RENDER-ONLY (SEED-033 Option A, 2026-09-02): PGP-first, the FGP
+            # RENDER-ONLY: PGP-first, the FGP
             # coverage/text-match rules and the search-scoped override all live
             # in ``choose_default_source``. The matched phrase IS known here (the
             # ``*...*`` snippet markers), so pass it -- this inline reader must
@@ -2320,10 +2320,10 @@ def open_advanced_dialog(search_state, refs, index, result):
                                 browse_url += f'&volume_ie={ie_id}'
                             if current_p_num:
                                 browse_url += f'&page={current_p_num}'
-                            # SEED-033 Option A: carry the matched phrase.
+                            # Carry the matched phrase.
                             browse_url += _browse_match_params(result, snippet)
                             # A scholarly transcription leading this result, on its own page: that
-                            # edition, its exact match marked (as the card's link; Codex review of #18).
+                            # edition, its exact match marked (as the card's link).
                             if _hit_scope_version(result, adv_state, page):
                                 browse_url = editions_browse_url(result, state.meta_mgr) or browse_url
                             # Use ui.link for full page reload to ensure browse page recreates with PGP data
@@ -2463,10 +2463,10 @@ def open_advanced_dialog(search_state, refs, index, result):
                                     browse_url += f'&volume_ie={ie_id}'
                                 if current_p_num:
                                     browse_url += f'&page={current_p_num}'
-                                # SEED-033 Option A: carry the matched phrase.
+                                # Carry the matched phrase.
                                 browse_url += _browse_match_params(result, snippet)
                                 # A scholarly transcription leading this result, on its own page: that
-                                # edition, its exact match marked (as the card's link; Codex review of #18).
+                                # edition, its exact match marked (as the card's link).
                                 if _hit_scope_version(result, adv_state, page):
                                     browse_url = editions_browse_url(result, state.meta_mgr) or browse_url
                                 with ui.link(target=browse_url).classes('no-underline').tooltip(tr('Browse Full Manuscript')):
@@ -2483,7 +2483,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                             ).style('color: var(--accent-amber);').tooltip(tr('In List') if adv_result_in_list else tr('Add to List'))
 
                             if WEB_PUZZLE_ENABLED:
-                                # Add to Puzzle button (Phase 49)
+                                # Add to Puzzle button
                                 def _make_puzzle_handler(sid=adv_result_sys_id, p_num=current_p_num, suffix=_vol_suffix):
                                     def handler():
                                         # By its place, not the locator's FL id (web/puzzle_add_link.py).
@@ -2598,7 +2598,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                 ui.icon('print').classes('text-xs')
                                 ui.label(_plabel).classes('text-xs font-medium')
 
-            # Phone (owner's mockup, 2026-10-22): one panel at a time -- Text,
+            # Phone: one panel at a time -- Text,
             # Image, Info -- from tabs that common.css shows under 640px only;
             # wider screens keep text and image side by side and never see them.
             _active_tab = getattr(adv_state, 'active_tab', 'text') or 'text'
@@ -2641,10 +2641,10 @@ def open_advanced_dialog(search_state, refs, index, result):
                     current_display_text = {'value': display_text, 'html': text_html, 'version': None}
 
                     def render_text_section(html_to_render: str):
-                        """Render pre-formatted HTML text content + optional line-number gutter (Phase 999.4).
+                        """Render pre-formatted HTML text content + optional line-number gutter.
 
                         Quick View always passes pre-built highlight HTML from the
-                        module-level _apply_highlight_marks (escaped by construction); per D-10 the line
+                        module-level _apply_highlight_marks (escaped by construction); the line
                         count is taken from the SOURCE text (current_display_text['value']),
                         not from the rendered HTML.
                         """
@@ -2654,9 +2654,9 @@ def open_advanced_dialog(search_state, refs, index, result):
                         if text_content_container is None:
                             return
                         # Every redraw of the text (a version, the line-number toggle) removes the word
-                        # the dictionary panel looked up: hide it and make its lookup stale (Codex on #21).
+                        # the dictionary panel looked up: hide it and make its lookup stale.
                         _dict_hide()
-                        # D-07: line numbers ON by default; coerced to bool against type drift.
+                        # Line numbers ON by default; coerced to bool against type drift.
                         show_ln = bool(safe_user_get('ui.show_line_numbers', True))
                         source_text = current_display_text.get('value') or ''
                         text_content_container.clear()
@@ -2757,7 +2757,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                             next_page_btn.set_enabled(current_p_num < total_pages)
 
                                     with ui.row().classes('gap-1'):
-                                        # Phase 999.4 — line-number toggle (D-08).
+                                        # Line-number toggle.
                                         def _toggle_quick_view_line_numbers():
                                             from web.safe_storage import safe_user_get, safe_user_set
                                             current = bool(safe_user_get('ui.show_line_numbers', True))
@@ -2829,7 +2829,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                 pgp_transcription=pgp_transcription,
                                 all_sources=all_sources,
                                 full_original_text=_fgp_full_htr,
-                                # SEED-033 Option A -- Codex P2 (2026-09-02): the SAME
+                                # The SAME
                                 # phrase the initial `display_text` decision above used.
                                 # Without it the selector's delayed loader re-ran the
                                 # chooser under plain PGP-first precedence and, ~0.1 s
@@ -2851,7 +2851,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                     dialog.close()
                                     ui.navigate.to(f'/browse?shelfmark={target_shelfmark}')
 
-                                # D-20: pass find_joins_url so Quick View button/dialog carry Lab link
+                                # Pass find_joins_url so Quick View button/dialog carry Lab link
                                 _qv_joins_url = f'/joins-lab?sys_id={sys_id}'
                                 if adv_state.volume_ie:
                                     _qv_joins_url += f'&volume_ie={adv_state.volume_ie}'
@@ -2868,7 +2868,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                     with ui.column().classes('flex-1 min-w-[300px] adv-image-col'):
                         with ui.card().classes('w-full').style('border-radius: 16px; overflow: hidden;'):
                             # Image controls header: one row; the sliders sit
-                            # behind the `tune` button (owner's mockup, 2026-10-22).
+                            # behind the `tune` button.
                             with ui.row().classes('w-full items-center justify-between p-3 adv-image-head').style(
                                 'background: #1a1a1a; border-radius: 8px 8px 0 0;'
                             ):
@@ -2888,7 +2888,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                             with ui.row().classes('w-full items-center gap-1.5 px-3 py-1 adv-image-adjust').style(
                                 'background: #1a1a1a; border-top: 1px solid #333;'
                             ) as _adv_adjust_row:
-                                # Free rotation (2026-11-18), whole degrees either way.
+                                # Free rotation, whole degrees either way.
                                 ui.icon('crop_rotate').classes('text-white text-sm').tooltip(tr('Rotation'))
                                 adv_state.rotation_sl = ui.slider(
                                     min=ROTATION_MIN, max=ROTATION_MAX, step=1, value=adv_state.rotation,
@@ -2947,10 +2947,10 @@ def open_advanced_dialog(search_state, refs, index, result):
                             # proxy), so the credit must be switchable, exactly as on the
                             # browse page -- otherwise an NLI image keeps the Bodleian
                             # credit. `switchImageCredit()` looks these attributes up by
-                            # `data-role="image-credit"` (Codex P2, 2026-09-02); there is
+                            # `data-role="image-credit"`; there is
                             # no link element here, and the helper tolerates its absence.
                             _adv_credit_nli = QUICK_VIEW_NLI_CREDIT
-                            if _nli_credit:  # NLI's image: the catalogue's credit once known (2026-11-23)
+                            if _nli_credit:  # NLI's image: the catalogue's credit once known
                                 _adv_credit_nli = _nli_credit
                             attribution = ''
                             if is_oxford:
@@ -2964,7 +2964,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                             else:
                                 attribution = _adv_credit_nli
                             # `browse-image-credit`: manuscript_viewer.js hides it (`hidden`, common.css) when no
-                            # source's image loads -- no image, no credit (owner, 2026-11-23)
+                            # source's image loads -- no image, no credit
                             with ui.row().classes('w-full items-center justify-center gap-2 py-2 browse-image-credit').style(
                                 'background: #2a2a2a; border-radius: 0 0 8px 8px;'
                             ):
@@ -2994,10 +2994,10 @@ def open_advanced_dialog(search_state, refs, index, result):
                             browse_url += f'&volume_ie={ie_id}'
                         if current_p_num:
                             browse_url += f'&page={current_p_num}'
-                        # SEED-033 Option A: carry the matched phrase.
+                        # Carry the matched phrase.
                         browse_url += _browse_match_params(result, snippet)
                         # A scholarly transcription leading this result, on its own page: that
-                        # edition, its exact match marked (as the card's link; Codex review of #18).
+                        # edition, its exact match marked (as the card's link).
                         if _hit_scope_version(result, adv_state, page):
                             browse_url = editions_browse_url(result, state.meta_mgr) or browse_url
                         # Use ui.link for full page reload to ensure browse page recreates with PGP data
@@ -3006,8 +3006,8 @@ def open_advanced_dialog(search_state, refs, index, result):
                             ui.label(tr('Browse Full Manuscript'))
 
                     # View mode: the version on screen -- a scholarly transcription the hit
-                    # opened on or the reader chose, not the page's automatic text (Codex review
-                    # of #33); a translation sends the page's text (parallels_text). Edit mode:
+                    # opened on or the reader chose, not the page's automatic text;
+                    # a translation sends the page's text (parallels_text). Edit mode:
                     # the page text the editor shows.
                     text_for_parallels = current_text or snippet.replace('*', '') or display_text
 
@@ -3017,7 +3017,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                                   current_display_text.get('version'))
                         else:
                             # Editing: the editor's text as typed (its textarea is bound to
-                            # adv_state.edit_text), not the page it started from (Codex review of #33).
+                            # adv_state.edit_text), not the page it started from.
                             text = parallels_text(page_text, getattr(adv_state, 'edit_text', None))
                         dialog.close()
                         # Cut the text, then encode it: a Hebrew letter is six characters encoded.
@@ -3043,7 +3043,7 @@ def open_advanced_dialog(search_state, refs, index, result):
 
     # Initial load (use current_result_idx which handles standalone mode)
 
-            # (moved below the panels, owner's mockup 2026-10-22: catalog info is a collapsed bar at the foot; on a phone it is the Info tab)
+            # (moved below the panels: catalog info is a collapsed bar at the foot; on a phone it is the Info tab)
             # === Expandable PGP Metadata (inside scroll area, collapsed) ===
             if pgp_metadata:
                 with ui.expansion(group='enrichment').classes('w-full pgp-expand adv-info').style(
@@ -3058,7 +3058,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                                 ui.label(tr('Document Type')).classes('text-xs font-bold').style('color: var(--text-secondary);')
                                 type_parts = [p for p in [doc_type, lang_primary, pgp_metadata.get('languages_secondary')] if p]
                                 _type_text = ' \u00b7 '.join(type_parts)
-                                # Phase 46-06: Show pre-computed document_type_he when UI is Hebrew
+                                # Show pre-computed document_type_he when UI is Hebrew
                                 _adv_type_he = None
                                 _pgpid_for_type = pgp_metadata.get('pgpid')
                                 _show_type_trans = _safe_get('show_translations', False)
@@ -3114,7 +3114,7 @@ def open_advanced_dialog(search_state, refs, index, result):
                     if description:
                         with ui.column().classes('gap-1 mt-2'):
                             ui.label(tr('Description')).classes('text-xs font-bold').style('color: var(--text-secondary);')
-                            # Phase 46: Show translated description when toggle is on and UI is Hebrew
+                            # Show translated description when toggle is on and UI is Hebrew
                             _show_trans_adv = _safe_get('show_translations', False)
                             _adv_pgpid = pgp_metadata.get('pgpid')
                             _adv_trans_he = None

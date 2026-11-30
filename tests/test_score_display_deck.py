@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Tests for `scripts/score_display_deck.py`, the IPW scorer for the
-stratified display-policy grading deck (external review, Codex 2026-08-21;
-stratified-bootstrap rewrite, 2026-08-21, second integration smoke).
+stratified display-policy grading deck (external review;
+stratified-bootstrap rewrite, second integration smoke).
 
 Every fixture is FABRICATED: opaque card/query/record/sys ids, never real
 research content. deck_key.json / deck_manifest.json / prereg.json are
@@ -216,7 +216,7 @@ def test_duplicate_photo_lowers_strict_but_reported_separately(tmp_path):
 
 
 def test_non_source_restricted_precision_uses_same_fixed_denominator(tmp_path):
-    """D3: 'restricted to non-source' filters the NUMERATOR only.
+    """'restricted to non-source' filters the NUMERATOR only.
 
     c1 (is_source=True) and c2 (is_source=False), one census stratum
     (weight=1.0, N_h=n_h=4 -- more design capacity than the 2 cards
@@ -588,7 +588,7 @@ def test_zero_graded_view_reports_insufficient(tmp_path):
 
 
 def test_zero_graded_non_source_column_is_insufficient_even_if_view_ok(tmp_path):
-    """D7: a view can be fine overall but INSUFFICIENT in its non-source
+    """A view can be fine overall but INSUFFICIENT in its non-source
     column specifically -- never a fabricated 0/1 for that column.
     """
     key_list = [

@@ -71,7 +71,7 @@ def test_the_chooser_tags_only_genuzot_transcriptions():
 
 
 def test_the_chooser_shows_no_text_of_a_transcription_and_numbers_alike_entries():
-    """Owner, 2026-10-27: the chooser named each entry by the transcription's opening words.
+    """The chooser named each entry by the transcription's opening words.
     Now there is no text of it at all; entries that would read alike are numbered."""
     gui = type("_G", (), {})()
     gui._browse_full_htr_text = lambda sid: ""
@@ -108,7 +108,7 @@ def test_browse_shows_the_button_for_a_genuzot_text_and_hides_it_for_v08():
 
 
 def test_cancelling_an_edit_of_a_genuzot_text_keeps_the_viewer_legend():
-    """Codex round 2: the viewer restored the text through _rd_display_text, which
+    """The viewer restored the text through _rd_display_text, which
     assumes V0.8 and hid the "?" while the chooser still held the Genuzot item."""
     d = type("_D", (), {})()
     d.text_ms = QTextBrowser()
@@ -157,7 +157,7 @@ def _pane_writers_without_sync(path, pane):
 
 
 def test_every_function_that_writes_the_text_pane_settles_the_legend_button():
-    """Codex round 1: a LOCAL page and the Reading Desk replaced a Genuzot text and left
+    """A LOCAL page and the Reading Desk replaced a Genuzot text and left
     its "?" up. Whatever writes the pane says whether the "?" belongs to what it wrote."""
     missing = (_pane_writers_without_sync("genizah_app.py", "browse_text")
                + _pane_writers_without_sync("desktop/result_dialog.py", "text_ms"))
@@ -174,7 +174,7 @@ def test_the_pane_guard_can_fail(tmp_path, monkeypatch):
 
 
 def test_the_similarity_preview_shows_its_text_as_plain_text():
-    """Codex round 1: the preview's QLabel guessed rich text, so `<...>` in a page vanished."""
+    """The preview's QLabel guessed rich text, so `<...>` in a page vanished."""
     src = inspect.getsource(GenizahGUI._show_vs_dialog)
     plain = src.index("_lbl.setTextFormat(Qt.TextFormat.PlainText)")
     assert plain < src.index("_lbl.setText(snippet)")

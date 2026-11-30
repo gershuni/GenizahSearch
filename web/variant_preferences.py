@@ -169,7 +169,7 @@ def default_search(mode: str, *, composition: bool = False) -> tuple[str, dict]:
     that visitor. The search page runs Extended and Maximum as their own engine
     modes, at their pair counts and their default x1-x3 (x2). The parallels page runs
     every level as engine mode 'variants' at the level's pair count and Basic's x1-x3
-    (owner ruling K-20). Fuzzy runs at x2 on both pages.
+    Fuzzy runs at x2 on both pages.
     """
     from shared.variants import DEFAULT_MAX_CHANGES_BY_PRESET
     settings = website_defaults()
@@ -190,7 +190,7 @@ def for_search(mode: str, pairs_count: int | None = None, changes: int | None = 
     Variant modes use *pairs_count* (the slider or the level's preset) and the
     level's x1-x3 (or *changes*). Fuzzy uses x2. Every other mode -- Responsa,
     composition, Joins -- uses the Basic level and Basic's x1-x3, with the visitor's
-    Settings-page preferences (owner ruling 2026-09-28).
+    Settings-page preferences.
     """
     settings = {**website_defaults(), **current()}
     if mode in PRESET_PAIRS or mode == 'fuzzy':

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Composition Search conditions: the strip, the dialog and the two result
-groups, on real widgets (gate G7 of docs/plans/COMPOSITION_CONDITIONS_PLAN.md).
+groups, on real widgets.
 
 GUI lane: run with `python scripts/run_gui_tests.py` (one file per process).
 Labels are compared with tr(), never with literal text, so the test holds in
@@ -31,8 +31,8 @@ def _ok(dlg):
 
 
 def test_dialog_round_trips_a_condition_with_versions():
-    # The requirement is fixed from the condition being edited (owner,
-    # 2026-10-14) -- there is no requirement combo any more.
+    # The requirement is fixed from the condition being edited -- there is
+    # no requirement combo any more.
     c = Condition(cq.REQ_MUST_NOT, cq.WHERE_ADJACENT, (LONG, LONG + LONG), 'HG')
     dlg = ConditionDialog(None, c, floor=40)
     try:
@@ -61,7 +61,7 @@ def test_dialog_title_and_help_line_follow_the_fixed_requirement():
 
 
 def test_must_not_dialog_defaults_to_the_same_image():
-    """Owner, 2026-10-14 (all four reviewers recommended it): "Quoting
+    """The "Quoting
     texts..." starts at "On the same image" -- the "own text" rule's common
     case; "Add condition..." keeps the old first-item default, which is the
     same place."""
@@ -120,7 +120,7 @@ def test_strip_rows_count_and_removal():
 
 
 def test_strip_stops_at_four_and_freezes_outside_letter_level():
-    # There is no "+ Add condition" button any more (owner, 2026-10-14): the
+    # There is no "+ Add condition" button any more: the
     # "Filter texts" menu asks `can_add` / `add_disabled_reason` instead.
     c = Condition(cq.REQ_MUST, cq.WHERE_SAME_IMAGE, (LONG,))
     strip = _strip([c] * 4)
@@ -154,8 +154,8 @@ def test_strip_is_hidden_with_no_conditions_and_shown_with_one():
 
 
 def test_editing_a_row_keeps_its_requirement(monkeypatch):
-    # A must condition's row edits through ConditionDialog (owner, 2026-10-15:
-    # a must_not row edits through QuotingTextsDialog instead -- see
+    # A must condition's row edits through ConditionDialog (a must_not row edits
+    # through QuotingTextsDialog instead -- see
     # test_strip_edit_routes_by_the_rows_own_requirement below).
     def rename_and_accept(dlg):
         # The user edits the row: a new name, the place changed.
@@ -179,7 +179,7 @@ def test_editing_a_row_keeps_its_requirement(monkeypatch):
 
 
 def test_strip_edit_routes_by_the_rows_own_requirement(monkeypatch):
-    """Owner, 2026-10-15: a must_not row's edit button opens QuotingTextsDialog,
+    """A must_not row's edit button opens QuotingTextsDialog,
     a must row's opens ConditionDialog -- `ConditionsStrip._edit` dispatches on
     the row's OWN stored requirement, never a fixed choice."""
     opened = []
@@ -304,7 +304,7 @@ def test_dialog_refuses_a_version_over_the_letter_limit():
         dlg.deleteLater()
 
 
-# -- the "Filter texts" menu (owner, 2026-10-14) ------------------------------
+# -- the "Filter texts" menu ------------------------------
 # One button on the Composition tab, one menu, three fixed-requirement entry
 # points, replacing the old "Filter Text" button and the strip's own
 # "+ Add condition". genizah_app.py's own methods are borrowed onto a real
@@ -408,7 +408,7 @@ def test_item_two_yields_a_must_not_condition_and_item_three_a_must_condition(mo
 
 
 def test_item_two_opens_quoting_texts_dialog_not_condition_dialog_and_edits_existing(monkeypatch):
-    """Owner, 2026-10-15: "Quoting texts..." never opens ConditionDialog, and
+    """Choosing "Quoting texts..." never opens ConditionDialog, and
     a second click edits the one must_not condition already there instead of
     adding a second."""
     opened = []

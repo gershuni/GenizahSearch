@@ -45,7 +45,7 @@ JOIN_SHELF_MAX = 30
 def _resolve_shelfmark_to_sys_id(member_shelfmark: str) -> Optional[str]:
     """Resolve a shelfmark string to a sys_id via the in-memory csv_bank.
 
-    CR-02/IN-01: this replaces a dead no-op resolution block that called
+    This replaces a dead no-op resolution block that called
     ``state.meta_mgr.get_meta_for_id(shelfmark)`` (which actually takes a
     sys_id, not a shelfmark) and discarded the result. That left community
     members with an empty sys_id, which corrupted the re-anchor pin.
@@ -210,10 +210,10 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
         pgpid: PGP document ID (avoids redundant Supabase lookup)
         force_refresh: Force cache bypass (pass True after an insert/delete to see
             the new join immediately without the ~30s cache delay).
-        confirmed_only: When True, use status='confirmed' filter (ANC-05 / D-17 / T-118-01)
+        confirmed_only: When True, use status='confirmed' filter
             and a separate ':confirmed' cache key so the Lab path result never contaminates
             the browse-dialog full-joins cache.
-            When False (the Lab path — ACT-01 D-02 override, Phase-120): all community
+            When False (the Lab path): all community
             joins (proposed + confirmed) are shown, consistent with the /browse behavior
             verified live by the user.
 
@@ -222,10 +222,10 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
         Each join dict includes a 'user_id' key (None for PGP/merged joins).
     """
     # Build cache key (include pgpid for proper cache separation).
-    # ANC-05 / D-17 / T-118-01: confirmed_only path uses a ':confirmed' suffix so it
+    # The confirmed_only path uses a ':confirmed' suffix so it
     # is stored in an isolated key — a confirmed-only result can NEVER poison the
     # browse-dialog full-joins cache (which uses the unconfirmed key).
-    # Phase-120 Lab path (confirmed_only=False) uses the non-':confirmed' key so
+    # The Lab path (confirmed_only=False) uses the non-':confirmed' key so
     # proposed joins inserted by the current user appear after a force_refresh.
     cache_key = _joins_cache_key(shelfmark, document_id, pgpid, confirmed_only)
 
@@ -237,9 +237,9 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
 
     try:
         # Fetch user joins from Supabase.
-        # confirmed_only (Lab ANC-05 path): pass status='confirmed' so that any
+        # confirmed_only (Lab path): pass status='confirmed' so that any
         # user's unconfirmed (proposed) joins are excluded at the query layer.
-        # confirmed_only=False (Phase-120 Lab ACT-01 D-02 path): fetch ALL community
+        # confirmed_only=False (Lab path): fetch ALL community
         # joins (proposed + confirmed) — consistent with the /browse show-all behavior
         # verified live. RLS is USING(true) — all rows are publicly readable.
         if document_id:
@@ -292,7 +292,7 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
                 'notes': j.get('notes', ''),
                 'created_by_username': j.get('created_by_username', ''),
                 'created_at': j.get('created_at', ''),
-                'user_id': j.get('user_id'),  # Phase-120 ACT-01/D-03: own-join detection
+                'user_id': j.get('user_id'),  # own-join detection
             })
 
         # --- Merge PGP document joins ---
@@ -425,9 +425,9 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
         except Exception as e:
             logger.error("FJMS joins merge error: %s", e)
 
-        # --- Merge community puzzle joins (ANC-04 / D-15 — Lab path only) ---
+        # --- Merge community puzzle joins (Lab path only) ---
         # Only on the confirmed_only path so the browse dialog community section
-        # (create_joins_dialog :671-742) is unaffected (T-118-09: is_published=True only).
+        # (create_joins_dialog :671-742) is unaffected (is_published=True only).
         if confirmed_only and WEB_PUZZLE_ENABLED and document_id:
             try:
                 client = get_client()
@@ -450,7 +450,7 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
                             # Skip the anchor itself
                             if member_shelfmark.upper() == anchor_upper:
                                 continue
-                            # CR-02/IN-01: resolve the member shelfmark → sys_id
+                            # Resolve the member shelfmark → sys_id
                             # via the in-memory csv_bank (NO Supabase round-trip).
                             # The previous block called get_meta_for_id(shelfmark)
                             # — which takes a sys_id, not a shelfmark — and discarded
@@ -493,7 +493,7 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
             fragments_set.add(shelfmark)
         # ... and among the details, first: a user's join names both its fragments, a PGP document all of
         # its own, but an FJMS group or a community puzzle only the others, so "View All Fragments" opened
-        # the desk without the fragment it was opened from (owner, 2026-11-23, ENA 2069.29: a desk of one).
+        # the desk without the fragment it was opened from (ENA 2069.29: a desk of one).
         if shelfmark and document_id and shelfmark.upper() not in details_upper:
             fragment_details.insert(0, {'shelfmark': shelfmark, 'document_id': document_id})
             details_upper.add(shelfmark.upper())
@@ -652,10 +652,10 @@ def create_joins_button(
         on_navigate: Callback when user clicks to navigate to another fragment
         on_view_all: Callback(fragment_details, pgpid) to enter joined view mode
         size: Button size (sm, md, lg)
-        find_joins_url: Optional deep link to /joins-lab (FND-04/05).
+        find_joins_url: Optional deep link to /joins-lab.
             When provided and joins exist: the dialog gains a "Find more joins" button.
             When provided and NO joins: the button recolors to neutral and clicking
-            goes straight to the Lab in a new tab (D-19).
+            goes straight to the Lab in a new tab.
 
     Returns:
         The button element
@@ -685,7 +685,7 @@ def create_joins_button(
                 # Joins exist — prominent green recolor; keep dialog-opening click
                 button_ref['btn'].props('color=green').classes('bg-green-100 ring-2 ring-green-500', remove='text-green-700')
             elif find_joins_url:
-                # No joins, but find_joins_url provided — D-19 recolor + tooltip.
+                # No joins, but find_joins_url provided — recolor + tooltip.
                 # The click stays bound to open_joins_panel (single handler — a
                 # second .on('click') would double-fire); the dialog's no-joins
                 # branch now carries the visible "Find Joins in the Joins Lab"
@@ -755,7 +755,7 @@ def create_joins_dialog(
         pgpid: PGP document ID (avoids redundant Supabase lookup)
         on_navigate: Callback when navigating to another fragment
         on_view_all: Callback(fragment_details, pgpid) to enter joined view mode
-        find_joins_url: Optional deep link to /joins-lab (FND-04/05).
+        find_joins_url: Optional deep link to /joins-lab.
             When provided and joins exist, adds a "Find more joins" button below
             "View All Fragments" so the user can continue searching in the Lab.
     """
@@ -822,12 +822,12 @@ def create_joins_dialog(
                         ui.icon('link_off', size='3rem').classes('text-gray-300')
                         ui.label(tr('No joins yet')).classes('text-gray-500 mt-2')
                         ui.label(f"{shelfmark}").classes('font-medium text-gray-700 mt-1')
-                        # FND-04/05 (D-19): never a dead-end — offer a visible Lab
+                        # Never a dead-end — offer a visible Lab
                         # entry point even with zero known joins.
                         if find_joins_url:
                             # A link: the browser opens the tab during the click. A
                             # window.open sent back from the server after a round trip
-                            # is stopped by popup blockers (2026-11-11).
+                            # is stopped by popup blockers.
                             lab_btn = ui.button(
                                 tr('Find Joins in the Joins Lab'), icon='science',
                                 on_click=dialog.close,
@@ -1078,7 +1078,7 @@ def create_joins_dialog(
                         on_click=handle_open_in_puzzle
                     ).props('outline color=green').classes('w-full')
 
-                # Find more joins button (D-19, FND-04/05) — only when Lab URL provided and joins exist
+                # Find more joins button — only when Lab URL provided and joins exist
                 if find_joins_url and total > 1:
                     # A link, as "Find Joins in the Joins Lab" above.
                     lab_btn = ui.button(
@@ -1634,7 +1634,7 @@ def create_joins_indicator(
                 ui.tooltip(tr('No joins'))
 
     async def _deferred_load_display():
-        # PERF (2026-07-30): `fetch_connected_fragments` is a BLOCKING Supabase
+        # PERF: `fetch_connected_fragments` is a BLOCKING Supabase
         # call. It used to be invoked as `await load_and_display()` on a plain
         # `def`, which (a) ran the whole blocking fetch ON the event loop --
         # stalling every other request, since uvicorn runs a single worker --

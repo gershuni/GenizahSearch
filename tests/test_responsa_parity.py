@@ -1,5 +1,5 @@
 """
-Tests for cross-app parity (XAPP-01): verify that both web and desktop apps
+Tests for cross-app parity: verify that both web and desktop apps
 produce identical Responsa search results by testing at the shared
 `execute_search()` interface.
 
@@ -103,11 +103,11 @@ def _make_search_engine_with_hits(content_texts, uid_prefix='uid'):
 
 
 # ============================================================================
-# Dict structure parity -- XAPP-01
+# Dict structure parity
 # ============================================================================
 
 class TestCrossAppParity:
-    """Verify XAPP-01: identical `responsa_options` dict structure and search
+    """Verify identical `responsa_options` dict structure and search
     results for the same Responsa query in both web and desktop apps."""
 
     @staticmethod

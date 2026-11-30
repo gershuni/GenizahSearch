@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""The desktop builds, promotes and opens the scholarly transcriptions' index (editions plan
-section 3.7, decision D3; PR 4a): desktop/editions_index.py, its QThread passes, and the
+"""The desktop builds, promotes and opens the scholarly transcriptions' index:
+desktop/editions_index.py, its QThread passes, and the
 main engine searching with ``sources`` once the index is installed.
 
 A small main index built by the real Indexer (tests/responsa_index_fixture.py), small FGP and
@@ -190,7 +190,7 @@ def test_installing_a_generation_calls_on_ready(world):
     """desktop/editions_index.py's EditionsIndex(on_ready=...): told every time this becomes
     the ready generation (current, or freshly installed) -- the desktop's Transcriptions combo
     refresh (genizah_app.py::_refresh_sources_combo), so a generation that newly holds the
-    translations offers them while the window stays open (translations plan)."""
+    translations offers them while the window stays open."""
     calls = []
     life = _lifecycle(world, on_ready=lambda: calls.append("called"))
     life.check()
@@ -287,7 +287,7 @@ def test_an_unchanged_input_is_not_read_again(world):
 def test_a_sidecar_replaced_during_the_build_is_not_put_in_place_and_is_built_again(world):
     """The build stamps the inputs as they were when it started; the PGP sidecar changes
     while it runs (a sidecar update). That build is stale already: removed, not promoted,
-    and the lifecycle builds again from the new file (Codex review of PR #25)."""
+    and the lifecycle builds again from the new file."""
     metas = []
 
     def build_then_update(out_dir, **kw):
@@ -321,7 +321,7 @@ def test_a_build_finished_in_an_earlier_session_is_promoted_without_building_aga
 
 def test_a_stale_build_does_not_count_against_the_free_space(world, monkeypatch):
     """An unfinished Editions.new (and a leftover .prev) are deleted before the free space is
-    measured: their space is what the new build needs (Codex review of PR #25)."""
+    measured: their space is what the new build needs."""
     new, prev = world["live"] + ".new", world["live"] + ".prev"
     for d in (new, prev):
         os.makedirs(os.path.join(d, "tantivy_db"))
@@ -438,7 +438,7 @@ def test_a_sidecar_update_during_a_main_index_build_waits_for_both(world):
 
 def test_the_end_of_a_main_index_build_checks_even_when_its_start_was_missed(world):
     """A lifecycle made after the build began never heard suspend(); the build's end must
-    still check the editions against the browse map it left (Codex review of PR #25)."""
+    still check the editions against the browse map it left."""
     life = _lifecycle(world)
     life.resume("main index")
     assert life.busy()
@@ -448,7 +448,7 @@ def test_the_end_of_a_main_index_build_checks_even_when_its_start_was_missed(wor
 def test_the_generation_built_from_replaced_inputs_is_closed_until_the_new_one_is_installed(world):
     """After a sidecar update (or a main-index rebuild) the open generation was built from the
     old files: a search asked for the editions must run without them and say so, not read the
-    old text, until the rebuilt one is installed (Codex review of PR #25)."""
+    old text, until the rebuilt one is installed."""
     life = _lifecycle(world)
     life.check()
     assert _settle(life) == "ready"
@@ -493,8 +493,7 @@ def test_the_previous_generation_closes_only_when_no_search_reads_it(world, monk
 def test_the_main_index_reopen_does_not_reopen_the_editions_while_suspended(world):
     """The end of a main-index build reopens the main index (reload_index) on the UI thread
     before it resumes this lifecycle: the editions generation, about to be closed as stale,
-    must not be reopened there; a background pass installs a checked one (Codex review of
-    PR #25)."""
+    must not be reopened there; a background pass installs a checked one."""
     import shared.editions_search as es
     life = _lifecycle(world)
     life.check()
@@ -563,8 +562,7 @@ def _failing_promotions(n):
 
 def test_a_failed_promotion_never_reopens_the_stale_generation_and_tries_again(world, monkeypatch):
     """After an input was replaced the generation at Editions is stale: a promotion whose
-    renames all fail must not reopen it; the checked build is kept and put in place later
-    (Codex review of PR #25)."""
+    renames all fail must not reopen it; the checked build is kept and put in place later."""
     monkeypatch.setattr(ei, "PROMOTE_RETRY_S", 0)
     monkeypatch.setattr(EditionsIndex, "PROMOTE_LATER_MS", 20)
     life = _lifecycle(world)
@@ -594,7 +592,7 @@ def test_a_failed_promotion_never_reopens_the_stale_generation_and_tries_again(w
 def test_a_later_try_is_dropped_when_another_pass_puts_the_build_in_place(world, monkeypatch, intervening):
     """A failed promotion's later try must not fire after a check (or a suspend and resume)
     has put the kept build in place meanwhile: it would close the good index and promote a
-    build that is gone (Codex review of PR #25)."""
+    build that is gone."""
     monkeypatch.setattr(ei, "PROMOTE_RETRY_S", 0)
     monkeypatch.setattr(EditionsIndex, "PROMOTE_LATER_MS", 400)
     promote, calls = _failing_promotions(ei.PROMOTE_ATTEMPTS)    # the first pass fails
@@ -737,7 +735,7 @@ def test_startup_schedules_the_first_check_and_never_runs_it_in_place():
     src = _window_function("on_startup_finished")
     assert "EditionsIndex(lambda: self.searcher, readers_busy=self._index_readers_busy" in src
     # Made before the "Index Missing" offer, which can start a main-index build that must
-    # suspend it (Codex review of PR #25).
+    # suspend it.
     assert src.index("EditionsIndex(") < src.index("self.run_indexing()")
     assert "QTimer.singleShot(self._EDITIONS_CHECK_DELAY_MS, self._editions_index.check)" in src
     assert "self._editions_index.check()" not in src
@@ -754,7 +752,7 @@ def test_the_search_sends_its_source_choice_and_its_results_keep_the_note():
     import genizah_app
     with open(genizah_app.__file__, encoding="utf-8") as f:
         src = f.read()
-    # The thread call ends with the catalogue's switches since the catalogue search (PR #48).
+    # The thread call ends with the catalogue's switches since the catalogue search.
     assert "_run_sources = getattr(self, '_pending_sources_override', None) or self._search_sources()" in src
     assert "sources=_run_sources, catalog_options=_run_catalog)" in src
     assert "self.search_thread.editions_signal.connect(_live(self._on_editions_unavailable))" in src

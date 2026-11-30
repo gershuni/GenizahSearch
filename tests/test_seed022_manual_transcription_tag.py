@@ -1,4 +1,4 @@
-"""SEED-022 — source-agnostic "has manual transcription" indicator.
+"""Source-agnostic "has manual transcription" indicator.
 
 Covers the new union primitive (PGP readable-text ∪ FGP) and proves it is DISTINCT
 from the existing PGP link-presence helper that feeds the unchanged PGP badge.
@@ -70,7 +70,7 @@ def test_include_user_flag_is_accepted_noop(monkeypatch):
     assert ts.get_sys_ids_with_manual_transcriptions(['a'], include_user=False) == {'a'}
 
 
-# --- web FGP kill-switch gating (GitHub Codex #303 P2) ---------------------
+# --- web FGP kill-switch gating ---------------------
 
 def test_web_manual_ids_respect_web_fgp_killswitch(monkeypatch):
     """On web, the manual-transcription union must drop FGP when WEB_FGP_ENABLED=0,

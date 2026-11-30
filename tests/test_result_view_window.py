@@ -35,7 +35,7 @@ def _many(n):
 
 
 def _r_grouped(i, sources, page=1):
-    """A result grouped by page (editions plan 3.4): offers_matched_in and the "Matched in"
+    """A result grouped by page: offers_matched_in and the "Matched in"
     filter (desktop/result_view.py::passes) read its 'members' / 'sources'."""
     row = _r(i, page=page)
     row['members'] = [{'edition': None}]
@@ -91,7 +91,7 @@ def test_ticked_rows_are_what_export_writes(window):  # noqa: F811 (the imported
 
 
 def test_a_loosened_filter_draws_again_and_keeps_the_ticks(window, monkeypatch):  # noqa: F811 (the imported fixture)
-    """Codex F4 on the plan: building the table again must not untick what was ticked."""
+    """Building the table again must not untick what was ticked."""
     monkeypatch.setattr(app, "BATCH_SIZE", 20)
     w = window
     w.results_filters = {w.COL_SNIPPET: {"text": "word* 1", "exclude": True}}   # results 1 and 10-19 out
@@ -109,7 +109,7 @@ def test_a_loosened_filter_draws_again_and_keeps_the_ticks(window, monkeypatch):
 
 
 def test_a_shelfmark_filter_waits_for_metadata_not_yet_fetched(window):  # noqa: F811 (the imported fixture)
-    """Codex F3 on the plan: a result whose shelfmark is not known yet passes, so it is
+    """A result whose shelfmark is not known yet passes, so it is
     drawn and its fetch starts; the fetched shelfmark then decides."""
     w = window
     unknown = {_sid(1), _sid(2)}
@@ -122,7 +122,7 @@ def test_a_shelfmark_filter_waits_for_metadata_not_yet_fetched(window):  # noqa:
     _search(w, _many(5))
     assert _drawn(w) == [_sid(1), _sid(2)], "a result with no metadata yet was dropped unfetched"
     assert w._results_to_export()[0] == [], "drawn rows not yet known to match were exported"
-    w.results_table.item(0, w.COL_CHECKBOX).setCheckState(Qt.CheckState.Checked)   # Codex round 2 on #150
+    w.results_table.item(0, w.COL_CHECKBOX).setCheckState(Qt.CheckState.Checked)
     assert w._results_to_export() == ([], True), "a ticked row still loading was exported"
     w.results_table.item(0, w.COL_CHECKBOX).setCheckState(Qt.CheckState.Unchecked)
     w.meta_mgr.nli_cache.update({_sid(1): {"shelfmark": "ENA 1"}, _sid(2): {"shelfmark": "T-S 2"}})
@@ -133,7 +133,7 @@ def test_a_shelfmark_filter_waits_for_metadata_not_yet_fetched(window):  # noqa:
 
 
 def test_a_result_not_loaded_whose_details_are_unknown_is_fetched_and_held_back(window):  # noqa: F811 (the imported fixture)
-    """Codex on #150: only a drawn row started a fetch, so a result beyond the loaded rows
+    """Only a drawn row started a fetch, so a result beyond the loaded rows
     whose shelfmark is unknown passed the filter for ever, counted and exported."""
     w = window
     late = _sid(900)
@@ -160,7 +160,7 @@ def test_a_result_not_loaded_whose_details_are_unknown_is_fetched_and_held_back(
 
 
 def test_a_running_load_is_never_cancelled_to_fetch_the_pending_ones(window, monkeypatch):  # noqa: F811 (the imported fixture)
-    """Codex round 3 on #150: starting a load cancels the running one and waits for it on the
+    """Starting a load cancels the running one and waits for it on the
     window's thread. The pending results wait for the running load to end instead."""
     from types import SimpleNamespace
     w = window
@@ -181,7 +181,7 @@ def test_a_running_load_is_never_cancelled_to_fetch_the_pending_ones(window, mon
 
 
 def test_the_side_numbers_count_the_shown_rows_only(window):  # noqa: F811 (the imported fixture)
-    """The owner's 143 matches ended at "638": Qt numbered the hidden rows too."""
+    """143 matches ended at "638": Qt numbered the hidden rows too."""
     w = window
     _search(w, _many(30))
     w.results_filters = {w.COL_SNIPPET: {"text": "word* 1", "exclude": True}}   # 1 and 10-19 hidden
@@ -217,7 +217,7 @@ def test_a_snippet_filter_looks_up_no_title(window, monkeypatch):  # noqa: F811 
 
 
 def test_the_translations_setting_filters_the_titles_again(window, monkeypatch):  # noqa: F811 (the imported fixture)
-    """Codex F5 on the plan."""
+    """The translations setting filters the titles again."""
     w = window
     config = {"show_translations": False}
     monkeypatch.setattr(app, "load_app_config", lambda: dict(config))
@@ -252,7 +252,7 @@ def test_all_terms_and_a_column_filter_together(window, monkeypatch):  # noqa: F
 def test_matched_in_filters_over_the_whole_list_and_names_itself_in_the_summary(window):  # noqa: F811 (the imported fixture)
     """GS-9: the "Matched in" filter (desktop/result_view.py::passes) decides over the whole
     list -- including a match beyond the loaded rows -- and the result line names the active
-    choice (owner, 2026-11-29), the way "Only results with all terms" does."""
+    choice, the way "Only results with all terms" does."""
     w = window
     results = _many(1200)
     results[900] = _r_grouped(900, sources=['fgp_edition'])      # the only scholarly match
@@ -279,7 +279,7 @@ def test_reset_clears_the_matched_in_filter(window):  # noqa: F811 (the imported
 
 
 def test_the_side_numbers_follow_rows_a_sorted_column_moves(window):  # noqa: F811 (the imported fixture)
-    """Codex on #151: a value changing in the sorted column (Domain arriving) moves the
+    """A value changing in the sorted column (Domain arriving) moves the
     row without a click on the header; the numbers must still run 1, 2, 3 down the side."""
     from PyQt6.QtWidgets import QApplication
     w = window

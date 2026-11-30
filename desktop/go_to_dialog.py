@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
-"""The Go to box (Ctrl+G, owner 2026-10-24): type a shelfmark or a system
+"""The Go to box (Ctrl+G): type a shelfmark or a system
 number to open the manuscript in Browse from anywhere in the window -- or
 Hebrew or Arabic words to search them. What the text is, is decided by
 ``shared/quick_open.py``, the same rule as the website's homepage box; the
 window acts on it (``GenizahGUI.go_to``). An FL number still works, but the
-box no longer offers it (owner, 2026-10-25: nobody types one).
+box no longer offers it (nobody types one).
 
 The shelfmark field offers the same completions as Browse's, from a completer
 of its own on the window's ``shelf_completer`` model (once the catalogue has
 loaded). Under it, the
-manuscripts opened last (owner, 2026-10-25), so going back to one is
+manuscripts opened last, so going back to one is
 Ctrl+G, Down, Enter; typing narrows that list, and what is highlighted in it
 is what opens.
 
@@ -207,7 +207,7 @@ class GoToDialog(QDialog):
         """A completer of its own on the shared one's model and settings. A
         QCompleter serves one widget at a time: borrowing Browse's left it
         attached to nothing once this box closed, and typing in Browse's
-        shelfmark field then crashed (Codex review of PR #448, 2026-10-25)."""
+        shelfmark field then crashed."""
         from desktop.widgets import ShelfmarkCompleter
         if isinstance(shared, ShelfmarkCompleter):
             own = ShelfmarkCompleter(shared.model(), self, valid_keys=shared.valid_keys)

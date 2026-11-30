@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 U-04 — View All incremental rendering (LD-10 lock).
+"""View All incremental rendering.
 
 Tests (AST-based — no Qt import required):
   T-E-6a  test_qtimer_singleshot_present — the View All code path in genizah_app.py
           contains at least one QTimer.singleShot(0, ...) call.
   T-E-6b  test_apply_line_numbered_text_called_per_batch — _append_next_view_all_batch
-          (or _render_view_all_batch) calls apply_line_numbered_text (LD-10 anti-bypass
+          (or _render_view_all_batch) calls apply_line_numbered_text (anti-bypass
           lock: the gutter helper must NOT be bypassed per batch).
 """
 import ast
@@ -60,15 +60,15 @@ def _contains_qtimer_singleshot_zero(tree: ast.AST) -> bool:
 def test_qtimer_singleshot_present():
     """genizah_app.py must contain at least one QTimer.singleShot(0, ...) call.
 
-    This is the Phase 97 U-04 LD-10 incremental render trigger. The View All
+    This is the incremental render trigger. The View All
     path renders the first 50 pages immediately, then schedules remaining
     batches via QTimer.singleShot(0, self._append_next_view_all_batch).
     """
     found = _contains_qtimer_singleshot_zero(_GENIZAH_APP_TREE)
     assert found, (
         "QTimer.singleShot(0, ...) not found in genizah_app.py. "
-        "Phase 97 U-04 incremental render requires QTimer.singleShot(0, callback) "
-        "to schedule batches without freezing the event loop (T-97E-05). "
+        "Incremental render requires QTimer.singleShot(0, callback) "
+        "to schedule batches without freezing the event loop. "
         "This test will pass after Task 3 implementation."
     )
 
@@ -80,7 +80,7 @@ def test_qtimer_singleshot_present():
 def test_apply_line_numbered_text_called_per_batch():
     """_render_view_all_batch (or _append_next_view_all_batch) must call apply_line_numbered_text.
 
-    LD-10 lock: apply_line_numbered_text owns the line-gutter painter + page-block
+    apply_line_numbered_text owns the line-gutter painter + page-block
     marking. Every incremental batch must go through this helper — bypassing it
     (e.g., calling setText directly) would break line numbering.
     """
@@ -89,7 +89,7 @@ def test_apply_line_numbered_text_called_per_batch():
 
     assert render_node is not None or append_node is not None, (
         "Neither _render_view_all_batch nor _append_next_view_all_batch found in genizah_app.py. "
-        "Phase 97 U-04 incremental render helpers are created in Task 3."
+        "The incremental render helpers are missing."
     )
 
     # Check that at least one of these functions calls apply_line_numbered_text
@@ -102,6 +102,6 @@ def test_apply_line_numbered_text_called_per_batch():
 
     assert found_in_render or found_in_append, (
         "Neither _render_view_all_batch nor _append_next_view_all_batch calls "
-        "apply_line_numbered_text. LD-10 requires each batch to use the gutter "
+        "apply_line_numbered_text. Each batch to use the gutter "
         "helper — do NOT bypass it with direct setText/setHtml calls."
     )

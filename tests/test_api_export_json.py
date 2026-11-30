@@ -1,18 +1,18 @@
 """
-Phase 77 Plan 04 - handler behavior tests for the new JSON download routes.
+Handler behavior tests for the JSON download routes.
 
-Covers VALIDATION.md rows EXPORT-01 (handler-empty) and EXPORT-02 (handler-empty)
-and the populated-state 200 paths for both /api/export/json and /api/export/parallels/json.
+Covers the empty-state handlers (400) and the populated-state 200 paths
+for both /api/export/json and /api/export/parallels/json.
 
-HIGH-08 (codex review): builds a bare FastAPI app per test fixture and registers
+Builds a bare FastAPI app per test fixture and registers
 routes onto it via init_api_routes(bare_app). The NiceGUI global app is not
 mutated -- calling init_api_routes() multiple times in a test session is safe
 because each call targets the bare-app passed in. Routes registered onto a
 test-scoped FastAPI instance are GC'd at fixture teardown.
 
-Updated 2026-05-13 (Phase 88 D-02/D-04): payload now read from per-session
+The payload is read from per-session
 ``web.export_state`` (formerly state.* singleton). Tests monkeypatch
-``web.safe_storage.app`` to a SimpleNamespace stub (Refinement 6) and use
+``web.safe_storage.app`` to a SimpleNamespace stub and use
 ``export_state.set_search_export(...)`` / ``set_parallels_export(...)`` to
 populate the per-session payload -- no state.X = ... fixture setup, no
 in-process backend shim.
@@ -28,7 +28,7 @@ from fastapi.testclient import TestClient
 def _make_stub(initial_storage: dict):
     """Instance-isolated stub mirroring app.storage.user surface.
 
-    Per Phase 88 review (Codex LOW, Refinement 6): each invocation returns
+    Each invocation returns
     a fresh SimpleNamespace tree -- no class-level state shared across tests.
     """
     return SimpleNamespace(storage=SimpleNamespace(user=initial_storage))
@@ -36,9 +36,9 @@ def _make_stub(initial_storage: dict):
 
 @pytest.fixture(scope='module')
 def bare_app_with_routes():
-    """Build a bare FastAPI app and register Phase 77 routes onto it.
+    """Build a bare FastAPI app and register the routes onto it.
 
-    HIGH-08: this fixture does NOT touch nicegui.app. Tests that depend on
+    This fixture does NOT touch nicegui.app. Tests that depend on
     NiceGUI session state are out of scope for this file; pure handler
     behavior is exercised through the same code path init_api_routes
     registers in production, just routed onto a disposable FastAPI app.
@@ -72,8 +72,8 @@ def mock_meta_mgr():
 def populated_search_state(mock_meta_mgr, monkeypatch):
     """Populate per-session search export payload via export_state helper.
 
-    Phase 88 D-02/D-04: monkeypatches web.safe_storage.app with a
-    SimpleNamespace stub (Refinement 6), then calls
+    Monkeypatches web.safe_storage.app with a
+    SimpleNamespace stub, then calls
     ``export_state.set_search_export(...)`` to round-trip the payload
     through ``safe_user_set``. No state.X = ... fixture setup.
     """
@@ -169,14 +169,14 @@ def empty_parallels_state(monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_export_json_handler_empty(client, empty_search_state):
-    """EXPORT-01: empty per-session storage -> 400 + body 'No results to export'."""
+    """Empty per-session storage -> 400 + body 'No results to export'."""
     r = client.get('/api/export/json')
     assert r.status_code == 400
     assert b'No results to export' in r.content
 
 
 def test_export_json_handler_populated(client, populated_search_state):
-    """EXPORT-01: populated state -> 200 + Content-Disposition + JSON body shape."""
+    """Populated state -> 200 + Content-Disposition + JSON body shape."""
     r = client.get('/api/export/json')
     assert r.status_code == 200, r.content
     assert r.headers.get('content-type', '').startswith('application/json')
@@ -190,8 +190,7 @@ def test_export_json_handler_populated(client, populated_search_state):
 
 def test_export_json_reads_each_rows_excerpt_again(client, mock_meta_mgr, monkeypatch):
     """The stored rows keep no text; the route reads each row's text again for its excerpt --
-    an edition's by version, a page's by uid -- instead of exporting it empty (Codex review
-    of PR #18)."""
+    an edition's by version, a page's by uid -- instead of exporting it empty."""
     from web.api import state
     from web import export_service, export_state
     monkeypatch.setattr(state, 'meta_mgr', mock_meta_mgr)
@@ -221,14 +220,14 @@ def test_export_json_reads_each_rows_excerpt_again(client, mock_meta_mgr, monkey
 
 
 def test_export_parallels_json_handler_empty(client, empty_parallels_state):
-    """EXPORT-02: empty parallels state -> 400 + body 'No parallels results to export'."""
+    """Empty parallels state -> 400 + body 'No parallels results to export'."""
     r = client.get('/api/export/parallels/json')
     assert r.status_code == 400
     assert b'No parallels results to export' in r.content
 
 
 def test_export_parallels_json_handler_populated(client, populated_parallels_state):
-    """EXPORT-02: populated parallels state -> 200 + Content-Disposition + JSON body shape."""
+    """Populated parallels state -> 200 + Content-Disposition + JSON body shape."""
     r = client.get('/api/export/parallels/json')
     assert r.status_code == 200, r.content
     assert r.headers.get('content-type', '').startswith('application/json')
@@ -242,7 +241,7 @@ def test_export_parallels_json_handler_populated(client, populated_parallels_sta
 
 
 def test_init_api_routes_does_not_mutate_nicegui_singleton():
-    """HIGH-08: calling init_api_routes(bare_app) does NOT mutate nicegui.app.
+    """Calling init_api_routes(bare_app) does NOT mutate nicegui.app.
 
     Sanity check that the app_override path actually targets the passed app,
     not the global. Construct a fresh bare app, register, and confirm the
@@ -257,7 +256,7 @@ def test_init_api_routes_does_not_mutate_nicegui_singleton():
     init_api_routes(app_override=bare)
     after = len(nicegui_app.routes) if hasattr(nicegui_app, 'routes') else 0
     assert after == before, \
-        f"NiceGUI singleton was mutated: routes {before} -> {after}. HIGH-08 regression."
+        f"NiceGUI singleton was mutated: routes {before} -> {after}."
     # And the bare app got the routes
     assert len(bare.routes) > 0, "Bare app got no routes -- app_override dispatch broken."
 

@@ -5,8 +5,6 @@ Lists Cloud Sync Module
 Provides bidirectional sync between local ListsManager (pickle file)
 and Supabase cloud storage. Enables cross-device sync of user lists
 between the desktop app and web app.
-
-Part of Phase 5: Desktop App Supabase Migration
 """
 import collections
 import json
@@ -218,7 +216,7 @@ def _keep_both(local, cloud):
         return local
     if _holds(cloud, local):
         return cloud
-    from shared.lists_manager import _tr  # noqa: PLC0415 - GUARD-01: no module-level genizah_core
+    from shared.lists_manager import _tr  # noqa: PLC0415 - no module-level genizah_core
     sep = "\n\n--- " + _tr(NOTE_MARK) + " ---\n"
     # A cloud text that is itself a kept note adds only the texts this one lacks, so two
     # computers that kept the same notes in another order converge instead of nesting them.
@@ -1412,8 +1410,8 @@ class ListsCloudSync:
                          only_item=None):
         """The item half of an upload, for the given (local list, cloud list) pairs.
 
-        Phase 1 reads every list and pairs rows with memberships, then confirms where
-        the remembered rows it did not see are; Phase 2 writes, list by list; Phase 3
+        The first step reads every list and pairs rows with memberships, then confirms where
+        the remembered rows it did not see are; the second writes, list by list; the third
         sends the deletes (a whole upload only). My Library (LOCAL) entries are
         skipped: no insert, update, move or record.
         """
@@ -1461,7 +1459,7 @@ class ListsCloudSync:
                 ask.update(r['id'] for _, r in _orphans(it))
         deletes = only_item is None and self._has_deletes(pass_, store)
         if deletes:
-            # Phase 3 needs to know where every pending removal and every moved row is
+            # The deletes step needs to know where every pending removal and every moved row is
             ask.update(e['id'] for e in self._pending(pass_, store))
             for it in list(items.values()):
                 ask.update(r['id'] for _, r in _orphans(it))
@@ -1947,7 +1945,7 @@ class ListsCloudSync:
             return pass_.client.table('list_items').insert(p).execute()
 
     # ------------------------------------------------------------------
-    # Upload, Phase 3: the deletes
+    # Upload, third step: the deletes
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -2024,7 +2022,7 @@ class ListsCloudSync:
         result['removals_failed'] += 1
 
     def _settle_moved_row(self, pass_, store, iid, it, key, rec, result):
-        """A moved row no membership took in Phase 2: gone, redundant, or waiting for its list.
+        """A moved row no membership took in the write step: gone, redundant, or waiting for its list.
 
         Redundant: its destination has its own row this pass. It is deleted where it was
         found, only as it was read and only while the entry holds its note and tags;
@@ -2842,9 +2840,9 @@ class ListsCloudSync:
 
     def sync_list_to_cloud(self, list_id: str) -> bool:
         """Push a specific list and its items to cloud."""
-        # ===== Phase 95 LOCAL gate (D-30 Codex P0, REQ-9) =====
+        # ===== LOCAL gate =====
         # Abort entire list sync if any item belonging to this list has a LOCAL sys_id.
-        # B2 — field names pinned from sync_to_cloud:619-635 canonical pattern.
+        # Field names follow the canonical pattern in sync_to_cloud.
         # Items are stored as a flat dict at self.lists_manager.data['items'].
         # Each item dict has a 'lists' list field holding the list_ids it belongs to.
         # The sys_id is in 'sys_id' (fallback item_id).
@@ -2903,13 +2901,12 @@ class ListsCloudSync:
 
     def sync_item_to_cloud(self, item_id: str, list_id: str) -> bool:
         """Push one membership (an item in one list) to cloud, as an upload would."""
-        # ===== Phase 95 LOCAL gate (D-30 Codex P0 + HIGH-2 review fix, REQ-9) =====
+        # ===== LOCAL gate =====
         # MUST run BEFORE _get_client() and sync_list_to_cloud() — both leak
         # cloud activity even though the natural sys_id lookup is at line ~762.
-        # HIGH-2: derive sys_id BEFORE the `if item_data:` branch so a LOCAL
-        # item_id with missing item_data is ALSO gated (the previous draft
-        # nested the derivation INSIDE the `if item_data:` body which let this
-        # case slip through).
+        # Derive sys_id BEFORE the `if item_data:` branch so a LOCAL
+        # item_id with missing item_data is ALSO gated (deriving it inside
+        # that branch would let this case slip through).
         # Lookup from in-memory self.lists_manager.data only (no network).
         item_data = self.lists_manager.data.get('items', {}).get(item_id)
         sys_id = item_data.get('sys_id', item_id) if item_data else item_id

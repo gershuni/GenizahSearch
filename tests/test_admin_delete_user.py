@@ -3,7 +3,7 @@
 
 It used to delete only the profiles row: the person could still sign in, with
 no profile -- no public name, never asked for one, My Profile unable to save
-(two such accounts found 2026-10-25). It now calls the admin-only
+(two such accounts were found). It now calls the admin-only
 `admin_delete_user` RPC (migrations/admin_delete_user.sql), which deletes from
 auth.users.
 """

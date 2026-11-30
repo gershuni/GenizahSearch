@@ -1,4 +1,4 @@
-"""VS-2: one search's Responsa downgrade signal must not reach another caller.
+"""One search's Responsa downgrade signal must not reach another caller.
 
 The signal is per thread, and the website's searches and /api/search wait on the
 same research-wait threads. A website search reads its warning from results[0]

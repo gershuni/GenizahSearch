@@ -151,7 +151,7 @@ def test_a_manuscript_the_whole_catalogue_does_not_have_gets_no_plain_page():
 @pytest.mark.parametrize('params', [{'shelfmark': SID}, {'q': SID}, {'shelfmark': ' ' + SID + ' '},
                                     {'sys_id': SID, 'shelfmark': SID}])
 def test_a_shelfmark_that_is_a_system_number_gets_the_manuscripts_own_head(params):
-    # Browse opens such a shelfmark as the system number it is; the head now says so too (Codex on #167)
+    # Browse opens such a shelfmark as the system number it is; the head now says so too
     status, page = _get(Catalogue({SID: ROW}), **params)
     assert status == 200
     canonical = re.findall(r'<link rel="canonical" href="([^"]*)">', page)

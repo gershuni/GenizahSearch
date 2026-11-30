@@ -1,4 +1,4 @@
-"""Phase 103 LEXP-03/04/05/07: Local Documents xlsx sheet tests.
+"""Local Documents xlsx sheet tests.
 
 Offline tests for the desktop xlsx-write logic — exercise
 :func:`genizah_app._build_search_results_xlsx_bytes` directly (no Qt deps)
@@ -10,7 +10,7 @@ Covers:
 - LOCAL rows excluded from Search Results / Manuscripts / Bibliography
 - LOCAL-only → EXACTLY [Local Documents, Credits and Info] (empty Genizah sheets ABSENT)
 - Bilingual (he/en) sheet names and headers
-- D-14 display.source PRIMARY discriminator over 97-prefix
+- display.source PRIMARY discriminator over 97-prefix
 - Genizah-only → unchanged 4-sheet workbook (non-regression)
 - Formula-injection safety on Filepath cells
 - Missing filepath → blank cells, no exception
@@ -185,7 +185,7 @@ class TestMixedExport:
 class TestLocalOnlyExport:
 
     def test_local_only_workbook_shape_exact(self, stub_dossier):
-        """D-05: LOCAL-only export must be EXACTLY [Local Documents, Credits and Info]."""
+        """LOCAL-only export must be EXACTLY [Local Documents, Credits and Info]."""
         wb = _wb(
             [_local_result(LOCAL_ID, 'a.pdf', 'x *y*', 'p. 1')],
             local_filepath_map=local_filepath_map,
@@ -197,7 +197,7 @@ class TestLocalOnlyExport:
         assert wb.active.title == 'Local Documents'
 
     def test_local_only_workbook_shape_exact_he(self, stub_dossier):
-        """D-05 + LEXP-07: LOCAL-only HE export has bilingual sheet names."""
+        """LOCAL-only HE export has bilingual sheet names."""
         wb = _wb(
             [_local_result(LOCAL_ID, 'a.pdf', 'x *y*', 'p. 1')],
             local_filepath_map=local_filepath_map,
@@ -210,7 +210,7 @@ class TestLocalOnlyExport:
         assert wb.active.title == 'מסמכים מקומיים'
 
     def test_local_only_partition_by_display_source(self, stub_dossier):
-        """D-14: display.source == 'LOCAL' is PRIMARY over 97-prefix.
+        """display.source == 'LOCAL' is PRIMARY over 97-prefix.
 
         A result with GEN_ID (not a 97-prefix) but display['source']=='LOCAL'
         must be treated as a LOCAL row.
@@ -235,7 +235,7 @@ class TestLocalOnlyExport:
 class TestGenizahOnlyExport:
 
     def test_genizah_only_unchanged(self, stub_dossier):
-        """LEXP-08 xlsx: Genizah-only export produces the unchanged 4-sheet workbook."""
+        """Genizah-only export produces the unchanged 4-sheet workbook."""
         wb = _wb([_gen_result(GEN_ID)])
         assert wb.sheetnames == [
             'Search Results', 'Manuscripts', 'Bibliography', 'Credits and Info',
@@ -250,7 +250,7 @@ class TestGenizahOnlyExport:
 class TestBilingualHeaders:
 
     def test_local_he_headers(self, stub_dossier):
-        """LEXP-07: HE sheet name and column headers for a mixed export."""
+        """HE sheet name and column headers for a mixed export."""
         wb = _wb(
             [_gen_result(GEN_ID), _local_result(LOCAL_ID, 'letter.pdf', 'a *b* c', 'p. 3')],
             local_filepath_map=local_filepath_map,
@@ -269,7 +269,7 @@ class TestBilingualHeaders:
 class TestFormulaSafety:
 
     def test_formula_injection_filepath_escaped(self, stub_dossier):
-        """T-103-04: a filepath beginning with '=' must be escaped by sanitize_fn."""
+        """A filepath beginning with '=' must be escaped by sanitize_fn."""
         from genizah_app import _build_search_results_xlsx_bytes
         injected_id = LOCAL_ID
         injected_filepath_map = {injected_id: '=cmd|calc'}

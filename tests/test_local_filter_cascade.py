@@ -1,11 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 REQ-6: LOCAL filter cascade discipline (static AST guard + unit tests).
+"""LOCAL filter cascade discipline (static AST guard + unit tests).
 
 Mirrors tests/test_pgp_filter_cascade.py pattern.
 Real implementation: genizah_app.py _apply_results_table_filters + _apply_comp_tree_filters
-(Wave 4, Plan 95-08).
 
-W4 RESOLVED: desktop has NO _apply_pgp_filter.
+Desktop has NO _apply_pgp_filter.
 The two desktop cascade joinpoints are:
   1. _apply_results_table_filters  (main search table)
   2. _apply_comp_tree_filters       (composition + parallels tree)
@@ -57,10 +56,10 @@ def _iter_function_defs(tree):
 
 
 def test_local_filter_applied_within_results_cascade():
-    """REQ-6: static AST confirms LOCAL filter is called within _apply_results_table_filters
+    """Static AST confirms LOCAL filter is called within _apply_results_table_filters
     and _apply_comp_tree_filters (the two desktop cascade joinpoints).
 
-    W4 RESOLVED: desktop has NO _apply_pgp_filter.  This test scans for both desktop
+    Desktop has NO _apply_pgp_filter.  This test scans for both desktop
     cascade joinpoints calling _apply_local_filter.
     """
     source = GENIZAH_APP_PY.read_text(encoding='utf-8')
@@ -85,11 +84,11 @@ def test_local_filter_applied_within_results_cascade():
             offenders.append((fname, func.lineno))
 
     assert not offenders, (
-        "Phase 95 LOCAL filter cascade-coverage drift detected.\n"
+        "LOCAL filter cascade-coverage drift detected.\n"
         "The following desktop cascade joinpoints do NOT call _apply_local_filter:\n"
         + '\n'.join(f'  - {name} (line {lineno})' for name, lineno in offenders)
         + '\n\nFix: add self._apply_local_filter(...) call inside each function, '
-        'or add an explicit delegation. See plan 95-08 for the pattern.'
+        'or add an explicit delegation.'
     )
 
 
@@ -99,12 +98,12 @@ def test_apply_local_filter_function_exists():
     tree = ast.parse(source)
     names = {f.name for f in _iter_function_defs(tree)}
     assert '_apply_local_filter' in names, (
-        'genizah_app.py is missing _apply_local_filter — it was not implemented in Task 2'
+        'genizah_app.py is missing _apply_local_filter — it was not implemented'
     )
 
 
 def test_no_op_when_no_local_hits():
-    """D-10 Codex P1: when result set has zero LOCAL hits AND state is Only-Local
+    """When result set has zero LOCAL hits AND state is Only-Local
     or No-Local, the filter is a no-op — all hits show, inactive chip flag is set.
 
     Uses a minimal stub object that implements only what _apply_local_filter needs.
@@ -140,11 +139,11 @@ def test_no_op_when_no_local_hits():
     # With 'only_local' state and zero LOCAL hits → NO-OP, all rows returned.
     filtered = stub._apply_local_filter([genizah_only_row], 'only_local')
     assert filtered == [genizah_only_row], (
-        "D-10 P1 violated: with zero LOCAL hits and state='only_local', "
+        "Violated: with zero LOCAL hits and state='only_local', "
         "filter should return all rows (NO-OP)"
     )
     assert stub._local_filter_inactive_chip_visible is True, (
-        "D-10 P1 violated: _local_filter_inactive_chip_visible should be True "
+        "Violated: _local_filter_inactive_chip_visible should be True "
         "when filter is a no-op due to zero LOCAL hits"
     )
 
@@ -152,14 +151,14 @@ def test_no_op_when_no_local_hits():
     stub._local_filter_inactive_chip_visible = False
     filtered2 = stub._apply_local_filter([genizah_only_row], 'no_local')
     assert filtered2 == [genizah_only_row], (
-        "D-10 P1 violated: with zero LOCAL hits and state='no_local', "
+        "Violated: with zero LOCAL hits and state='no_local', "
         "filter should return all rows (NO-OP)"
     )
     assert stub._local_filter_inactive_chip_visible is True
 
 
 def test_filter_cycle_all_only_no():
-    """REQ-6 D-10: filter cycles all → only_local → no_local → all.
+    """Filter cycles all → only_local → no_local → all.
 
     Tests the production _apply_local_filter logic directly.
     """
@@ -215,19 +214,19 @@ def test_filter_cycle_all_only_no():
 
 
 # ---------------------------------------------------------------------------
-# Phase 96 D-F1: opt-out filter cascade discipline
+# Opt-out filter cascade discipline
 # ---------------------------------------------------------------------------
 
 def test_optout_filter_applied_within_both_cascades():
-    """Phase 96 D-F1: static AST confirms _apply_local_optout_filter is called
+    """Static AST confirms _apply_local_optout_filter is called
     within BOTH _apply_results_table_filters and _apply_comp_tree_filters.
 
     Mirrors test_local_filter_applied_within_results_cascade -- same shape,
     different target method.
 
-    Status: this test is expected to FAIL on master until plan 96-05 lands the
+    Status: this test is expected to FAIL on master until the
     cascade wiring. Marked as pytest.skip so the suite doesn't turn red until
-    96-05 commits. Plan 96-05 will update the skip-guard to a real assertion.
+    wiring lands; the skip-guard then becomes a real assertion.
     """
     import pytest
     source = GENIZAH_APP_PY.read_text(encoding='utf-8')
@@ -236,29 +235,27 @@ def test_optout_filter_applied_within_both_cascades():
     target_functions = {'_apply_results_table_filters', '_apply_comp_tree_filters'}
     found = {f.name: f for f in _iter_function_defs(tree) if f.name in target_functions}
     if set(found.keys()) != target_functions:
-        pytest.skip("cascade joinpoint functions missing (Phase 95 regression?)")
+        pytest.skip("cascade joinpoint functions missing (regression?)")
     offenders = []
     for fname, func in found.items():
         if not _reaches_call(func, '_apply_local_optout_filter', all_funcs):
             offenders.append((fname, func.lineno))
     if offenders:
         pytest.skip(
-            "Phase 96 D-F1 not yet implemented (waiting for plan 96-05). "
+            "Not yet implemented. "
             "Missing _apply_local_optout_filter call in: "
             + ", ".join(f"{n} (line {l})" for n, l in offenders)
         )
 
 
 def test_apply_local_optout_filter_function_exists():
-    """Phase 96 D-F1: _apply_local_optout_filter method must exist on the app.
+    """_apply_local_optout_filter method must exist on the app.
 
-    Phase 96 D-F1 shipped in plan 96-05 (closed 2026-05-24).
-    BLOCKER 5 audit (96-09): skip converted to positive assertion.
+    The skip was converted to a positive assertion.
     """
     source = GENIZAH_APP_PY.read_text(encoding='utf-8')
     tree = ast.parse(source)
     names = {f.name for f in _iter_function_defs(tree)}
     assert '_apply_local_optout_filter' in names, (
-        "Phase 96 D-F1 regression: _apply_local_optout_filter must exist in genizah_app.py "
-        "(shipped by plan 96-05, closed 2026-05-24)"
+        "Regression: _apply_local_optout_filter must exist in genizah_app.py "
     )

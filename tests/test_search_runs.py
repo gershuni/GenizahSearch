@@ -43,12 +43,12 @@ def test_a_run_is_kept_for_its_browser_only():
 def test_running_attachable_done_and_failed():
     run = sr.start_run('b', 'c', {})
     # Preparing (no job yet): a Back follows it; the first page to reach the job
-    # starts it (Codex, PR #436, round 9).
+    # starts it.
     assert not run.running and run.attachable and not run.failed
     run.job = _Job(done=False)
     assert run.running and run.attachable and not run.failed
     # Ended with a result no page has saved yet: a Back takes it instead of
-    # searching again (Codex, PR #436, round 7).
+    # searching again.
     run.job = _Job(done=True)
     assert not run.running and run.attachable and not run.failed
     run.job = _Job(done=True, error=RuntimeError('worker died'))
@@ -150,8 +150,8 @@ def test_real_futures_drive_running_and_attachable():
 
 
 def test_a_saved_run_lets_go_of_its_job_and_page():
-    """Codex round 8 (P1): the finished job holds the full rows (a Task keeps its
-    result) and the owner its page; only the compact snapshot stays for 30 minutes."""
+    """The finished job holds the full rows (a Task keeps its
+    result) and the run its page; only the compact snapshot stays for 30 minutes."""
     run = sr.start_run('b', 'c', {})
     run.job, run.owner, run.watchers = _Job(done=True), object(), [object()]
     run.cutoff = {'capped': True}
@@ -164,7 +164,7 @@ def test_a_saved_run_lets_go_of_its_job_and_page():
 
 
 def test_a_scoped_run_is_never_followed():
-    """Codex round 10: a search within, or a visual-similarity set, is a scope the
+    """A search within, or a visual-similarity set, is a scope the
     address does not carry; a page reached by Back could not rebuild it."""
     run = sr.start_run('b', 'c', {}, scoped=True)
     assert not run.attachable

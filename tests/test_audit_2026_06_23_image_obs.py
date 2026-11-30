@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""SEED-021 — image-fetch observability + viewer-polish audit tests.
+"""Image-fetch observability + viewer-polish audit tests.
 
 Covers:
-  #23 — fetch_fl_ids_from_nli persists what it just resolved. Since 2026-10-21
-        it persists ONLY that entry (into the 30-day FL-id store), not a copy
+  fetch_fl_ids_from_nli persists what it just resolved.
+        It persists ONLY that entry (into the 30-day FL-id store), not a copy
         of the memory cache: the copy is what kept the old file at 5 minutes.
   #36 — nli_image logs non-200/non-429/non-5xx statuses (404 / unexpected 4xx)
         at debug for both the IIIF and Rosetta fetch handlers.
@@ -132,7 +132,7 @@ class TestNliImageStatusLogging:
 class TestPersistResolvedEntry:
     """A resolve persists the entry it resolved -- and only that one. Persisting a
     copy of the memory cache (5-minute entries) kept the "30-day" file at five
-    minutes' worth (2026-10-21; tests/test_nli_image_store.py has the scenario)."""
+    minutes' worth (tests/test_nli_image_store.py has the scenario)."""
 
     def test_persists_only_the_resolved_entry(self):
         captured = []

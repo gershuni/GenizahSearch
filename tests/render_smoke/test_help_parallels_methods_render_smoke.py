@@ -2,8 +2,8 @@
 """Render-smoke: the Parallels help section describes the method that is on.
 
 The section documented only chunk search while letter-level had been the
-DEFAULT since 2026-08-23, so a reader following the help would tune a chunk
-size the default method does not have (owner-reported, 2026-08-25). The fix
+DEFAULT, so a reader following the help would tune a chunk
+size the default method does not have. The fix
 adds two gated blocks per language, and gating is the part that can silently
 go wrong in both directions:
 
@@ -193,7 +193,7 @@ def _puzzle_cards_visible(lang: str, *, puzzle_on: bool) -> dict:
 @pytest.mark.parametrize('lang', ['en', 'he'])
 def test_puzzle_help_follows_the_web_puzzle_flag_in_both_languages(lang):
     """The Hebrew half used to show both cards with WEB_PUZZLE_ENABLED off while
-    its table of contents left them out (found 2026-10-18)."""
+    its table of contents left them out."""
     off = _puzzle_cards_visible(lang, puzzle_on=False)
     on = _puzzle_cards_visible(lang, puzzle_on=True)
     assert set(off) == set(on) == {'help-puzzle', 'help-community-publish'}
@@ -217,7 +217,7 @@ def _page_text_with_dictionaries(lang: str, served: bool) -> str:
 @pytest.mark.render_smoke
 @pytest.mark.parametrize('lang', ['en', 'he'])
 def test_the_shortcuts_and_side_menu_section_is_in_both_languages(lang):
-    """Owner, 2026-11-05: the Help Center said nothing about the keys, the icon rail or the
+    """The Help Center said nothing about the keys, the icon rail or the
     one sign-in button. A section after the Introduction, listed in the contents."""
     from web.pages.help import _SHORTCUTS_HELP
 
@@ -231,7 +231,7 @@ def test_the_shortcuts_and_side_menu_section_is_in_both_languages(lang):
 @pytest.mark.render_smoke
 @pytest.mark.parametrize('lang', ['en', 'he'])
 def test_the_dictionaries_help_follows_whether_a_dictionary_is_served(lang):
-    """The bullets are built from the dictionaries served (Codex, round 5 of #487): with Blau
+    """The bullets are built from the dictionaries served: with Blau
     and Lane the approved text, with none nothing."""
     from web.pages.help import dictionary_bullets
 
@@ -247,7 +247,7 @@ def test_the_dictionaries_help_follows_whether_a_dictionary_is_served(lang):
 @pytest.mark.render_smoke
 @pytest.mark.parametrize('lang', ['en', 'he'])
 def test_every_help_block_reads_a_list_under_a_line_as_a_list(lang):
-    """Found 2026-11-05: "**Features:**" with "- " lines under it and no blank line between
+    """Text such as "**Features:**" with "- " lines under it and no blank line between
     rendered as one paragraph, in some fifteen sections of both languages."""
     import markdown2
     from nicegui.elements.markdown import Markdown

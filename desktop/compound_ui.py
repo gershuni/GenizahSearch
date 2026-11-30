@@ -1,7 +1,7 @@
 """Composition Search conditions: the strip under the main text and the
-condition dialog (docs/plans/COMPOSITION_CONDITIONS_PLAN.md section 5).
+condition dialog.
 
-Owner decision 2026-10-14: conditions sit UNDER the main text, each with its
+Conditions sit UNDER the main text, each with its
 own requirement (must appear / must not appear) and place (same image,
 adjacent image, same manuscript). At most four short rows, so they stay on the
 main window; the texts themselves live in the dialog.
@@ -55,20 +55,19 @@ def condition_summary(cond: cq.Condition, words: int = 6) -> str:
             f"{_label_for(PLACE_LABELS, cond.where)} · {name}")
 
 
-# Owner decision 2026-10-14: the dialog's requirement is fixed by its entry
+# The dialog's requirement is fixed by its entry
 # point (the "Filter texts" menu's "Quoting texts..." / "Add condition..."),
 # never chosen in the dialog; the window title follows it, since "Condition"
-# was taken ("מצב") -- see docs/plans/COMPOSITION_CONDITIONS_PLAN.md section 12.
+# was taken ("מצב")
 _TITLE_FOR_REQUIREMENT = {
     cq.REQ_MUST: "Search condition",
     cq.REQ_MUST_NOT: "Quoting text",
 }
 # Only "Quoting texts..." (must-not) gets a non-default starting place; "Add
-# condition..." (must) keeps the first combo item, as before. Owner, 2026-10-14
-# (all four reviewers recommended it): now "On the same image" -- the default
-# used to be "Anywhere in the manuscript", wider than the "own text" rule
-# needs (docs/plans/COMPOSITION_CONDITIONS_PLAN.md section 12) for the common
-# case of a quoting work cited right where it is quoted.
+# condition..." (must) keeps the first combo item. The must-not default is
+# "On the same image", not "Anywhere in the manuscript": the "own text" rule
+# needs less than that for the common case of a quoting work cited right
+# where it is quoted.
 _DEFAULT_WHERE_FOR_REQUIREMENT = {
     cq.REQ_MUST_NOT: cq.WHERE_SAME_IMAGE,
 }
@@ -203,7 +202,7 @@ class ConditionDialog(QDialog):
 class ConditionsStrip(QWidget):
     """The rows under the main text: one per condition.
 
-    There is no "Add" button here any more (owner decision 2026-10-14): the
+    There is no "Add" button here: the
     Composition tab's "Filter texts" menu calls `add_condition` instead. The
     whole strip is hidden when there are no conditions.
 
@@ -273,7 +272,7 @@ class ConditionsStrip(QWidget):
     # -- actions -------------------------------------------------------------
     def _dialog_for(self, requirement: str, condition: Optional[cq.Condition] = None):
         """ConditionDialog for REQ_MUST, QuotingTextsDialog for REQ_MUST_NOT
-        (owner, 2026-10-15): must_not conditions are the "Quoting texts..."
+        -- must_not conditions are the "Quoting texts..."
         dialog, never the generic one, whether adding or editing. A lazy
         import -- desktop/quoting_texts_dialog.py reaches Sefaria over the
         network, and this module stays free of that (the back-edge guard,
@@ -315,7 +314,7 @@ class ConditionsStrip(QWidget):
         return self.add_disabled_reason()
 
     def open_quoting_texts(self) -> bool:
-        """"Quoting texts..." menu item (owner, 2026-10-15): edits the FIRST
+        """"Quoting texts..." menu item: edits the FIRST
         existing must_not condition if there is one, otherwise adds a new one
         -- the same cap and letter-level rule as `add_condition`, since this
         is just its must_not entry point with the "edit instead of

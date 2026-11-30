@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Phase 111 Plan 02 — Structural scrubber tests (PRIV-01).
+"""Structural scrubber tests.
 
 Tests _scrub_props() as a pure function. Covers banned-key stripping,
 path redaction, Hebrew redaction, length capping, and the critical
-REVIEWS MEDIUM regression: 'context' key must SURVIVE (not banned by
+Regression: 'context' key must SURVIVE (not banned by
 substring 'text') and 'traceback_scrubbed' must SURVIVE (not banned by
 substring 'traceback').
 
@@ -20,7 +20,7 @@ from desktop.telemetry import _scrub_props
 # ---------------------------------------------------------------------------
 
 def test_banned_keys_stripped():
-    """PRIV-01: query/filename/path are exact banned keys and must be dropped."""
+    """query/filename/path are exact banned keys and must be dropped."""
     result = _scrub_props({
         'query': 'some search text',
         'filename': 'a.pdf',
@@ -34,7 +34,7 @@ def test_banned_keys_stripped():
 
 
 def test_context_key_survives():
-    """REVIEWS MEDIUM regression: 'context' must NOT be banned by substring 'text'."""
+    """Regression: 'context' must NOT be banned by substring 'text'."""
     result = _scrub_props({'context': 'safe_constant', 'platform': 'desktop'})
     assert 'context' in result, (
         "'context' key must survive — it is allowlisted and must not be "
@@ -44,7 +44,7 @@ def test_context_key_survives():
 
 
 def test_traceback_scrubbed_survives():
-    """REVIEWS MEDIUM regression: 'traceback_scrubbed' must survive; 'traceback_raw' is banned."""
+    """Regression: 'traceback_scrubbed' must survive; 'traceback_raw' is banned."""
     result = _scrub_props({
         'traceback_scrubbed': 'frame1 frame2',
         'traceback_raw': 'raw stack trace',

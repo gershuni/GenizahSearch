@@ -138,7 +138,7 @@ def test_isolated_engine_hands_the_cut_off_to_the_calling_thread(page):
 @pytest.mark.parametrize('limited', [False, True])
 def test_isolated_engine_hands_a_partial_cut_off_to_the_calling_thread(page, limited):
     # Crossings a star search left out by rule travel from the worker with whether a
-    # candidate limit cut it too (Codex on PR #442, round 1).
+    # candidate limit cut it too.
     from shared.search_engine import consume_last_search_cutoff
     from web.state import state
     cutoff = {'capped': True, 'interrupted': False, 'partial': True, 'limited': limited}
@@ -197,7 +197,7 @@ def _search_within_button(user):
     # Only a shown one, as a person sees it: the page hides it while a search runs
     # and turns a click then away. A hidden one was found mid-search ("1+ Results"
     # is also the count's in-progress text) once the phone fold no longer held
-    # every search back for a second here (2026-10-28).
+    # every search back for a second here.
     from nicegui import ui
     with user._client:
         return next((e for e in user._client.elements.values()
@@ -207,7 +207,7 @@ def _search_within_button(user):
 
 async def _click_search_within(user):
     # The count label and the button are separate updates: the label can show
-    # first (CI, 2026-10-11: StopIteration right after "(partial)" appeared).
+    # first (CI: StopIteration right after "(partial)" appeared).
     from nicegui import events
     await _wait_for(lambda: _search_within_button(user) is not None, user=user)
     button = _search_within_button(user)
@@ -324,7 +324,7 @@ def test_completion_runs_the_search_that_ran_not_the_search_box(page):
     assert completion['ids_only'] is True
 
 
-# --- Review round 1 (Codex, 2026-10-06) ---------------------------------------
+# --- Follow-ups ---------------------------------------
 
 def _watched_job_class():
     from web.research_jobs import Job
@@ -426,7 +426,7 @@ def test_stopped_rows_are_cut_off_and_search_within_completes_them(page, monkeyp
         await wait_for_payloads(queue, 3)
 
     run(driver)
-    # GitHub review (Codex on #385, round 3): the count said "1 Results" after Stop.
+    # The count said "1 Results" after Stop.
     assert seen['count'].startswith('1+ Results'), seen['count']
     assert seen['button'] == 'Search within 1+ manuscripts'
     completion, within = queue.payloads[1], queue.payloads[2]
@@ -581,7 +581,7 @@ def test_a_step_saves_without_copying_its_runtime_sets(monkeypatch):
     assert saved['variant_settings'] is not step.variant_settings
 
 
-# --- The website's time limit (owner ruling 2026-09-28) ---------------------------
+# --- The website's time limit ---------------------------
 
 def _slow_engine(seen, escape=False):
     """A search engine that checks two rows per progress call, for up to 5 seconds
@@ -636,7 +636,7 @@ def test_the_worker_stops_at_its_time_limit_and_returns_what_it_checked(tmp_path
 
 
 def test_the_workers_limit_counts_from_when_the_job_left_the_queue(tmp_path, monkeypatch):
-    """GitHub review (Codex on #385): the worker's clock started just before the
+    """The worker's clock started just before the
     engine, so loading and the index-lease wait were not counted. A job that left
     the queue 10 s ago with a 3 s limit stops at its first check."""
     import time
@@ -729,7 +729,7 @@ def test_a_search_stopped_by_the_time_limit_shows_n_plus(page):
     run(driver)
 
 
-# --- Review round 2 (2026-10-07): every time-limited search says so ----------------
+# --- Every time-limited search says so ----------------
 
 TIME_LIMIT_NOTE = 'The search stopped after 3 minutes; showing the results found so far.'
 
@@ -768,7 +768,7 @@ def test_a_search_the_time_limit_stopped_shows_n_plus_and_says_why(page):
 
 
 def test_a_lab_search_the_time_limit_stopped_is_cut_off(page, monkeypatch):
-    """Review round 2, finding 1: a Lab search the time limit stopped returned its rows
+    """A Lab search the time limit stopped returned its rows
     with no cut-off signal, so the page showed "1 Results", "Search within 1
     manuscripts" and searched within the shown rows as if they were all. The time
     limit alone makes the list incomplete."""
@@ -799,7 +799,7 @@ def test_a_lab_search_the_time_limit_stopped_is_cut_off(page, monkeypatch):
 
 
 def test_searching_within_a_cut_off_line_break_search_says_it_cannot_be_completed(page):
-    """Review round 2, test gap (b): a cut-off Responsa line-break step cannot be
+    """A cut-off Responsa line-break step cannot be
     completed (that search has no ids-only path), so Search within says it searches
     within the shown results -- on the page, not only in the helper."""
     query = f'{WORD} | {WORD2}'
@@ -825,7 +825,7 @@ def test_searching_within_a_cut_off_line_break_search_says_it_cannot_be_complete
 
 
 def test_searching_within_a_star_search_that_left_crossings_out_does_not_run_it_again(page):
-    """Codex on PR #442, round 1: a Responsa star search that left matches across pages
+    """A Responsa star search that left matches across pages
     out by its own rule (past the seams' window, or too many manuscripts to read in time)
     is "N+", but reading every candidate would leave them out again: Search within says
     it searches within the shown results and does not run the step again."""
@@ -852,7 +852,7 @@ def test_searching_within_a_star_search_that_left_crossings_out_does_not_run_it_
 
 
 def test_a_step_searched_within_a_partial_step_is_not_run_again_either(page):
-    """Codex on PR #442, round 2: searched within a star step that left crossings out by
+    """Searched within a star step that left crossings out by
     its own rule, the next step is "+" too -- its restriction is incomplete -- and running
     it again with every candidate would give the same rows. Searching within it again
     runs nothing again: neither step is completed."""
@@ -920,7 +920,7 @@ def test_a_stopped_step_within_a_partial_step_is_completed(page, monkeypatch):
 
 
 def test_a_restored_history_entry_does_not_inherit_the_shown_searchs_partial_state(page):
-    """Codex round 3 on PR #442: after a star search that cannot be completed, an old
+    """After a star search that cannot be completed, an old
     history entry that kept its rows (and says they were cut) is its own search, which
     Search within completes."""
     from tests.test_web_variant_settings_per_visitor import (
@@ -974,7 +974,7 @@ def test_a_star_search_cut_by_its_page_limit_too_is_completed(page):
 
 
 def test_the_all_terms_filter_stays_off_over_a_line_break_step(page):
-    """GitHub review (Codex on #385, round 4): an earlier cut-off Responsa line-break
+    """An earlier cut-off Responsa line-break
     step cannot be completed (completing skips it and is not "interrupted"), so its
     page set stays partial; the all-terms filter over it would hide shown rows that
     have every term. The box comes back unchecked, as when completing fails."""
@@ -1014,7 +1014,7 @@ def test_the_all_terms_filter_stays_off_over_a_line_break_step(page):
 
 
 def test_a_restored_history_entry_is_not_the_shown_search(page):
-    """GitHub review (Codex on #385, round 5): restoring an old history entry that
+    """Restoring an old history entry that
     kept its rows replaced the results but kept the shown search's run and its "+":
     the count read "1+", and Search within completed the OTHER search (WORD) and
     restricted by it. The restored rows are their own search: no "+" (the entry
@@ -1071,7 +1071,7 @@ def _forced_stop(page, monkeypatch, early_rows):
 
 
 def test_a_forced_stop_keeps_the_rows_already_shown(page, monkeypatch):
-    """Review round 2, finding 4: when the web side has to stop a worker that did not
+    """When the web side has to stop a worker that did not
     stop itself, the rows it had already handed over are verified rows (the start of
     its list): they are kept, as Stop keeps them -- "+", partial, the time-limit
     notice -- instead of "0 Results" and an error."""
@@ -1120,7 +1120,7 @@ def test_a_forced_stop_with_nothing_shown_says_the_search_was_stopped(page, monk
 # --- The worker: a letter-level (passage) search checks the time limit -------------
 
 def test_the_worker_stops_a_letter_level_search_at_its_time_limit(tmp_path, monkeypatch):
-    """Review round 2, finding 3: the passage engine never called anything the worker's
+    """The passage engine never called anything the worker's
     time limit could stop, so the job ran on until the web side killed it 60 s past the
     limit, returning nothing. The worker hands it the limit as `checkpoint`; stopped,
     the real PassageSearcher returns what it had completed, marked partial."""
@@ -1165,7 +1165,7 @@ def test_the_worker_stops_a_letter_level_search_at_its_time_limit(tmp_path, monk
     assert stopped['cutoff']['interrupted'] is True
 
 
-# --- GitHub review (Codex on #385, 2026-10-07): one time limit for a chain -------
+# --- One time limit for a chain -------
 
 class _TimedQueue(AnsweringQueue):
     """Answers as AnsweringQueue does, each job after *seconds* of running."""

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: several manuscripts at once from the shelf, on the web hosts that take several
-(plan §10.13; handoff DX5, DX13, DX16): the Reading Desk (from its toolbar, and from Browse's
+"""Render-smoke: several manuscripts at once from the shelf, on the web hosts that take several:
+the Reading Desk (from its toolbar, and from Browse's
 one shelf button with its switch "Open more than one") and the Fragment Puzzle. The Lists page is driven in tests/test_lists_add_from_shelf.py.
 
 The picker is replaced by a stand-in (tests/render_smoke/test_shelf_pick_hosts_render_smoke.py)
@@ -9,7 +9,7 @@ that records how it was opened; the test confirms a choice as the picker's confi
 took, the rest staying chosen (``Selection.consume``).
 
 * Reading Desk: each through ``_add_sys_id_to_reading_desk``, one already there counted as taken,
-  what fits its limit with what it holds (owner, 2026-11-21: 30 manuscripts and 1,000 pages; the rest
+  what fits its limit with what it holds (30 manuscripts and 1,000 pages; the rest
   stay ticked and the reader is told which limit), a desk started with the manuscript shown when none
   was open, nothing for a desk left meanwhile; no picker from the desk's button without a manuscript.
 * Browse: one shelf button; its picker carries both modes and the switch between them (the switch
@@ -96,7 +96,7 @@ def _pages(monkeypatch, pages):
 
 
 def test_the_desk_adds_up_to_thirty_manuscripts_with_what_it_holds(tmp_path, monkeypatch, picker):
-    # owner, 2026-11-21: limited by its limit, not by 12 at a time; the desk's own count included
+    # Limited by its limit, not by 12 at a time; the desk's own count included
     from tests.render_smoke import test_reading_desk_document_render_smoke as rd
     extra = [f'990000000000000{n:03d}' for n in range(900, 940)]
     for sid in extra:
@@ -136,7 +136,7 @@ def test_the_desk_adds_up_to_a_thousand_pages_with_what_it_holds(tmp_path, monke
 
 
 def test_one_that_fails_to_load_leaves_its_room_to_the_next(tmp_path, monkeypatch, picker):
-    # Codex on #88: room for one more; the first chosen does not load, so the second takes its room
+    # Room for one more; the first chosen does not load, so the second takes its room
     from tests.render_smoke import test_reading_desk_document_render_smoke as rd
     broken, second, third = [f'990000000000000{n:03d}' for n in range(900, 903)]
     for sid in (broken, second, third):
@@ -205,15 +205,15 @@ def test_browse_has_one_shelf_button_whose_switch_opens_several_in_the_desk(tmp_
 
     async def driver(user, enter, desks):
         await _until(lambda: _by_testid(user, 'shelf-picker-open'))
-        assert _by_testid(user, 'browse-desk-shelf-pick') == []           # no second button (DX16)
+        assert _by_testid(user, 'browse-desk-shelf-pick') == []           # no second button
         _click(user, _by_testid(user, 'shelf-picker-open')[0])
         [one] = browse_picker.opened                       # one dialog, both modes (the switch in it)
         assert one['on_pick'] is not None and one.get('mode') is None      # opens as the single choice
         assert (one['switch_label'], one['purpose'], one['confirm_label']) == (
             'Open more than one', 'reading_desk', 'Open')
-        # "Open", with Add to List and Add to Puzzle beside it (DX21, DX22); a tick is limited by the
+        # "Open", with Add to List and Add to Puzzle beside it; a tick is limited by the
         # choice alone, not by what the desk holds (the manuscript shown is not counted): the desk's
-        # room is applied by "Open them in the Reading Desk" (Codex on the round-3 design)
+        # room is applied by "Open them in the Reading Desk"
         assert (one['pick_label'], one['add_to']) == ('Open', True)
         assert (one['limit'].max_items, one['limit'].max_pages, one['limit'].base()) == (30, 1000, frozenset())
         took = await _confirm(user, browse_picker, [_entry(SID_B, 'Frag B'), _entry(SID_C, 'Frag C')])
@@ -284,7 +284,7 @@ def test_nothing_shown_the_first_ticked_opens_and_the_others_begin_a_desk(tmp_pa
 
 
 def test_nothing_shown_the_first_counts_in_the_limit(tmp_path, monkeypatch, browse_picker):
-    # Codex on #77: the manuscript opened is one of this confirm's; the rest stay ticked
+    # The manuscript opened is one of this confirm's; the rest stay ticked
     from tests.render_smoke import test_reading_desk_document_render_smoke as rd
     extra = [f'990000000000000{n:03d}' for n in range(900, 940)]
     for sid in extra:
@@ -303,7 +303,7 @@ def test_nothing_shown_the_first_counts_in_the_limit(tmp_path, monkeypatch, brow
 
 
 def test_nothing_shown_a_first_past_the_pages_begins_no_desk(tmp_path, monkeypatch, browse_picker):
-    # Codex on #82: the first ticked (1,001 pages) opens here; nothing fits beside it, so no desk of
+    # The first ticked (1,001 pages) opens here; nothing fits beside it, so no desk of
     # one past the limit is begun, and the rest stay ticked with the limit named
     from tests.render_smoke.test_reading_desk_document_render_smoke import SID_B, SID_C
     _pages(monkeypatch, {SID_B: 1001, SID_C: 5})
@@ -372,7 +372,7 @@ class _NotifyNeedsAPage:
 
 
 def test_three_from_the_home_page_all_open_in_the_desk(tmp_path, monkeypatch):
-    # Owner, 2026-11-23: several from the home page opened one, and Browse later restored a desk of one.
+    # Several from the home page opened one, and Browse later restored a desk of one.
     # The list is opened in a task of its own, which had no page slot: the desk's first notice raised
     # ("Loading 2 manuscripts..." with three ticked; "... added" with two, after the desk was kept, so
     # the test of two above did not see it). Three: the first opens, the other two join it, the desk is
@@ -497,7 +497,7 @@ def test_the_puzzle_keeps_what_it_could_not_add(picker, monkeypatch):
 
 
 def test_the_puzzle_counts_fragments_not_manuscripts(picker, monkeypatch):
-    # Codex on #82: two folios of one manuscript are two fragments on the canvas. Each add here puts
+    # Two folios of one manuscript are two fragments on the canvas. Each add here puts
     # two on its way, so 15 manuscripts fill the 30 and the rest stay chosen.
     from tests.render_smoke.test_puzzle_export_render_smoke import _run
     from web.pages import puzzle
@@ -525,7 +525,7 @@ def test_the_puzzle_counts_fragments_not_manuscripts(picker, monkeypatch):
 
 
 def test_the_puzzle_asks_for_room_again_after_the_folio_lookup(picker, monkeypatch):
-    # Codex on #82: typed adds filled the canvas while the picker's fragment was looked up; it is not
+    # Typed adds filled the canvas while the picker's fragment was looked up; it is not
     # added (the add asks still_wanted after the lookup, with no wait before recording it)
     from tests.render_smoke.test_puzzle_export_render_smoke import _run
     from web.pages import puzzle
@@ -573,7 +573,7 @@ def test_the_puzzle_takes_nothing_for_a_canvas_replaced_meanwhile(picker, monkey
 
 
 def test_a_puzzle_replaced_after_some_images_drew_takes_none(picker, monkeypatch):
-    # Codex review of #71: one image drew, then the reader began another puzzle before the second
+    # One image drew, then the reader began another puzzle before the second
     # answered. The canvas shown holds neither: both stay chosen.
     from tests.render_smoke.test_puzzle_autosave_render_smoke import _fire
     from tests.render_smoke.test_puzzle_export_render_smoke import _click_button, _icon, _run

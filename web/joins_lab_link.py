@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 """The Joins Lab screen as a link: encode it into the URL, read it back safely.
 
-Owner decision 2026-10-19 (docs/plans/JOINS_LAB_VS_IMPROVEMENTS_PLAN.md, PR 2): a
-"Copy link" button, and an address bar that follows the screen, reopen the same
+A "Copy link" button, and an address bar that follows the screen, reopen the same
 Joins Lab screen for anyone. The anchor stays in the readable parameters the page
 already takes (``sys_id``, ``page``, ``fl_id``, ``volume_ie``), so a link whose
 state cannot be read still opens the right fragment. Everything else rides in one

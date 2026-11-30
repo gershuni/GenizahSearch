@@ -1,5 +1,4 @@
-"""shared/catalog_criteria.py: the criteria rules of
-docs/plans/CATALOGUE_CRITERIA_PLAN.md §6.1, on the small sidecar of
+"""shared/catalog_criteria.py: the criteria rules, on the small sidecar of
 tests/criteria_sidecar.py (each expectation is worked out by hand in that
 file's docstring)."""
 import os

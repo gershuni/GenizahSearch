@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: the head of Browse's text, and the reading text's size (owner, 2026-11-23).
+"""Render-smoke: the head of Browse's text, and the reading text's size.
 
 * The version chooser's row (line numbers, A- A+, the dictionary switch, then the chooser) heads the
   text pane. It sat under the text: below the fold at 1280x800, after the whole text on a phone.
@@ -32,7 +32,7 @@ from web.pages import browse_desk_document
 
 def test_the_sizes_are_the_desktop_apps_steps():
     assert text_size.clamp(1) == 1.0 and text_size.clamp('1.125') == 1.125
-    assert text_size.clamp(9) == 2.5 and text_size.clamp(0.1) == 0.5625     # 40pt and 9pt of 16 (Codex #108)
+    assert text_size.clamp(9) == 2.5 and text_size.clamp(0.1) == 0.5625     # 40pt and 9pt of 16
     assert text_size.clamp(1.03) == 1.0 and text_size.clamp(1.05) == 1.0625  # to the nearest whole point
     # down from the default as the desktop goes: 14, 12, 10, then its floor, 9
     sizes, size = [], 1.0
@@ -41,7 +41,7 @@ def test_the_sizes_are_the_desktop_apps_steps():
         sizes.append(size)
     assert sizes == [0.875, 0.75, 0.625, 0.5625, 0.5625]
     assert text_size.clamp(0.5625 + text_size.STEP) == 0.6875                # 11pt, as the desktop from 9
-    # anything else is the default: a step below the page's sizes (owner, 2026-11-23: a bit smaller)
+    # anything else is the default: a step below the page's sizes (a bit smaller)
     assert text_size.DEFAULT == 0.875
     assert text_size.clamp(None) == 0.875 and text_size.clamp('x') == 0.875 and text_size.clamp(float('nan')) == 0.875
     assert text_size.scaled('1.2rem') == 'calc(1.2rem * var(--gs-text-scale, 1))'
@@ -84,7 +84,7 @@ def test_the_version_row_heads_the_text_and_the_badge_is_gone():
 
 
 def test_the_line_numbers_change_the_text_in_place():
-    """Owner, 2026-11-23: the line numbers' button made the window jump up. The text was drawn again from
+    """The line numbers' button made the window jump up. The text was drawn again from
     nothing: the pane was empty for a moment, the page lost its height and the browser pulled a short
     page's scroll up. Now the text's element stays and its content changes."""
     seen = {}
@@ -163,7 +163,7 @@ def test_the_reading_desk_texts_have_a_minus_and_a_plus(tmp_path):
 
 def test_a_search_deep_link_rewrites_the_choosers_one_tooltip():
     """The chooser is a button with its tooltip, "Version". A search's deep link that showed the version
-    holding the phrase says so in that tooltip: one tooltip, its text changed, never a second (Codex #108)."""
+    holding the phrase says so in that tooltip: one tooltip, its text changed, never a second."""
     import asyncio
 
     from nicegui import core
@@ -199,7 +199,7 @@ def test_a_search_deep_link_rewrites_the_choosers_one_tooltip():
 
 
 def test_the_texts_tools_are_by_the_text():
-    """Owner, 2026-11-23: by the text, a copy of it with the citation "How to cite" gives the page; the print
+    """By the text, a copy of it with the citation "How to cite" gives the page; the print
     menu, its "this page" now three (image and text, image, text) beside every page's text; Edit; Send
     Comment. The green card: the shelfmark copied in one click, before Share."""
     from types import SimpleNamespace as _NS
@@ -229,7 +229,7 @@ def test_the_texts_tools_are_by_the_text():
             _click(user, copy)
             await _wait_until(lambda: len(copied) == 1)
         # the shelfmark is written in the click itself, in the browser (a phone's browser refuses a write
-        # after a round trip: Codex on #115); only the browser's answer comes back, for the toast (the card as
+        # after a round trip); only the browser's answer comes back, for the toast (the card as
         # it is now: the page is drawn again once its enrichment comes)
         [card_copy] = [e for e in _all_elements(user) if e.props.get('data-testid') == 'browse-copy-shelfmark']
         [listener] = [ls for ls in card_copy._event_listeners.values() if ls.type == 'click']
@@ -262,15 +262,15 @@ def test_the_print_rules_print_a_part_alone():
     styles = browse.VIEWER_STYLES
     assert 'body.gs-print-image .browse-print-text-body { display: none !important; }' in styles
     assert 'body.gs-print-text .viewer-panels > .browse-image-card { display: none !important; }' in styles
-    # an image hidden by Toggle Image comes back for its print (Codex on #115)
+    # an image hidden by Toggle Image comes back for its print
     assert 'body.gs-print-image .viewer-panels > .browse-image-card { display: block !important; }' in styles
     assert "window.addEventListener('afterprint'" in browse._print_js('image')
-    # the transcription's credit goes with its text (owner, 2026-11-23)
+    # the transcription's credit goes with its text
     assert 'body.gs-print-image .browse-print-text-credit { display: none !important; }' in styles
 
 
 def test_an_image_print_has_no_service_warning_and_no_transcription_credit():
-    """Owner, 2026-11-23, on a printed image: "Service not available" printed above it, and MiDRASH's
+    """"Service not available" printed above it, and MiDRASH's
     credit below it. The warning is never on paper; the transcription's credit is in its own block, which
     an image printed alone leaves out, and the site's line stays outside it."""
     import tests.render_smoke.test_browse_button_icons_render_smoke as icons
@@ -303,7 +303,7 @@ def test_an_image_print_has_no_service_warning_and_no_transcription_credit():
 
 
 def test_a_catalogue_only_record_offers_no_text_alone_to_print():
-    """Codex on #115: a catalogue-only record has no text to read, so its print menu (on the toolbar) has
+    """A catalogue-only record has no text to read, so its print menu (on the toolbar) has
     "Print this page text" disabled: its sheet would have been "No text available"."""
     from dataclasses import replace
     page = replace(OPEN_PAGE, sys_id='990001234560000000', text='')   # shared/synthetic_sys_id.py
@@ -330,7 +330,7 @@ def test_a_catalogue_only_record_offers_no_text_alone_to_print():
 
 
 def test_a_catalogue_only_record_with_an_image_prints_it_alone_from_the_phones_menu():
-    """Codex on #115: on a phone the ⋮ is a catalogue-only record's only print menu; it lacked the image alone."""
+    """On a phone the ⋮ is a catalogue-only record's only print menu; it lacked the image alone."""
     from dataclasses import replace
     from tests.render_smoke.test_browse_button_icons_render_smoke import SWITCH_PAGE
     page = replace(SWITCH_PAGE, sys_id='990001234560000000', text='')   # Cambridge's images, no text
@@ -352,7 +352,7 @@ def test_a_catalogue_only_record_with_an_image_prints_it_alone_from_the_phones_m
 
 
 def test_while_the_page_is_edited_its_print_stays_on_the_toolbar():
-    """Codex on #115: the text's line is drawn in view mode only, so in edit mode the print menu, every page's
+    """The text's line is drawn in view mode only, so in edit mode the print menu, every page's
     print with it, had gone from the page. It stays on the toolbar while the page is edited: "this page"
     disabled (the editor would print), every page's print as before."""
     seen = {}

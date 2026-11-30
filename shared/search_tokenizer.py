@@ -1,4 +1,4 @@
-"""SEED-006 — shared Hebrew-aware "hebword" Tantivy tokenizer.
+"""Shared Hebrew-aware "hebword" Tantivy tokenizer.
 
 This module is deliberately dependency-light (it imports only ``tantivy``) so
 BOTH the main Genizah search engine (``genizah_core``) and the desktop LOCAL

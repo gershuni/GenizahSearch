@@ -1,38 +1,37 @@
 # -*- coding: utf-8 -*-
-"""Phase 97.3 R97.3-A — _UnifiedFileTreeWidget async tree population tests.
+"""_UnifiedFileTreeWidget async tree population tests.
 
-Pins D-04 / D-05 / D-13 / D-20 / D-22 of the Wave 2 tree refactor:
+Pins the async tree population behaviour:
 
   test_tree_starts_collapsed_after_populate
-      D-04: After async populate, top-level item is NOT expanded.
+      After async populate, top-level item is NOT expanded.
 
   test_cancel_clears_tree
-      D-05: Selecting a different folder mid-populate clears the tree (no
+      Selecting a different folder mid-populate clears the tree (no
       partial-results state machine).
 
   test_stale_batch_dropped_by_token
-      D-13 UI side: manually invoking _on_tree_batch with a stale token
+      Manually invoking _on_tree_batch with a stale token
       leaves _displayed_paths unchanged.
 
   test_optout_tristate_preserved_across_async
-      D-20: pre-existing _local_file_optouts entries cause the matching
+      pre-existing _local_file_optouts entries cause the matching
       leaves to be Unchecked and the parent folder PartiallyChecked.
 
   test_populate_returns_within_100ms
-      D-22: 10K-file fixture; time.perf_counter() bracket; QTimer marker;
+      10K-file fixture; time.perf_counter() bracket; QTimer marker;
       QApplication.processEvents(); elapsed < 100ms.
 
   test_cancel_button_click_stops_tree_worker
-      Codex Critique #3 HIGH: _btn_cancel click while tree-worker is
+      _btn_cancel click while tree-worker is
       running stops the walk cleanly (no scan Discard/Keep modal).
 
   test_all_six_supported_extensions_appear_as_tree_leaves
-      Codex Critique #3 R97.3-N coverage: each supported extension
+      Each supported extension
       (case-insensitive) reaches the UI as a leaf.
 
-All 7 tests are RED against the synchronous populate_for_folder + expandAll()
-in the pre-Phase-97.3 code; Task 4 GREEN flips them by wiring an async
-FolderWalkWorker into _UnifiedFileTreeWidget.populate_for_folder.
+The tests pin an async populate_for_folder (a FolderWalkWorker wired into
+_UnifiedFileTreeWidget) instead of a synchronous populate with expandAll().
 """
 from __future__ import annotations
 
@@ -43,7 +42,7 @@ import time
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 # Path bootstrap so `desktop.my_library_tab` and `shared.*` are importable.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -125,11 +124,11 @@ def _walk_leaves(tree):
 
 
 # ---------------------------------------------------------------------------
-# D-04 — tree starts collapsed
+# tree starts collapsed
 # ---------------------------------------------------------------------------
 
 def test_tree_starts_collapsed_after_populate(tmp_path):
-    """D-04: After async populate completes, top-level item is NOT expanded."""
+    """After async populate completes, top-level item is NOT expanded."""
     folder = tmp_path / "small"
     folder.mkdir()
     (folder / "a.pdf").write_text("x")
@@ -144,16 +143,16 @@ def test_tree_starts_collapsed_after_populate(tmp_path):
     top = tree.topLevelItem(0)
     assert top is not None, "Top-level item should exist after populate"
     assert top.isExpanded() is False, (
-        "D-04: tree must NOT call expandAll(); top-level item should start collapsed."
+        "tree must NOT call expandAll(); top-level item should start collapsed."
     )
 
 
 # ---------------------------------------------------------------------------
-# D-05 — cancel-by-folder-switch clears tree
+# cancel-by-folder-switch clears tree
 # ---------------------------------------------------------------------------
 
 def test_cancel_clears_tree(tmp_path):
-    """D-05: Selecting a different folder mid-populate clears the tree.
+    """Selecting a different folder mid-populate clears the tree.
 
     Strategy: build a small first folder, populate, then switch to a tiny
     second folder; after the second worker finishes, assert the tree shows
@@ -179,16 +178,16 @@ def test_cancel_clears_tree(tmp_path):
     assert "only_b.txt" in basenames, f"folder_b's file should appear; got {basenames}"
     for b in basenames:
         assert not b.startswith("a_"), (
-            f"D-05: folder_a's files must NOT remain in the tree; got {basenames}"
+            f"folder_a's files must NOT remain in the tree; got {basenames}"
         )
 
 
 # ---------------------------------------------------------------------------
-# D-13 UI — stale-token batch dropped
+# stale-token batch dropped
 # ---------------------------------------------------------------------------
 
 def test_stale_batch_dropped_by_token(tmp_path):
-    """D-13 UI: _on_tree_batch with stale token does NOT mutate _displayed_paths."""
+    """_on_tree_batch with stale token does NOT mutate _displayed_paths."""
     folder = tmp_path / "empty"
     folder.mkdir()
 
@@ -204,18 +203,18 @@ def test_stale_batch_dropped_by_token(tmp_path):
     tree._on_tree_batch([("/tmp/ghost.pdf", "/tmp/ghost.pdf", 0, 0)], stale_token)
 
     assert tree._displayed_paths == before, (
-        "D-13: stale-token batches must be dropped — _displayed_paths must not change"
+        "stale-token batches must be dropped — _displayed_paths must not change"
     )
     assert "/tmp/ghost.pdf" not in tree._displayed_paths
     assert "/tmp/ghost.pdf" not in tree._leaf_by_path
 
 
 # ---------------------------------------------------------------------------
-# D-20 — opt-out tri-state preserved across async populate
+# opt-out tri-state preserved across async populate
 # ---------------------------------------------------------------------------
 
 def test_optout_tristate_preserved_across_async(tmp_path):
-    """D-20: pre-populated _local_file_optouts → leaves Unchecked; parent PartiallyChecked."""
+    """pre-populated _local_file_optouts → leaves Unchecked; parent PartiallyChecked."""
     folder = tmp_path / "mixed"
     folder.mkdir()
     a = folder / "opted_out.pdf"
@@ -248,19 +247,19 @@ def test_optout_tristate_preserved_across_async(tmp_path):
     # Parent folder node should be in PartiallyChecked state (ItemIsAutoTristate).
     top = tree.topLevelItem(0)
     assert top.checkState(0) == Qt.CheckState.PartiallyChecked, (
-        f"D-20: parent folder should be PartiallyChecked when some leaves are "
+        f"parent folder should be PartiallyChecked when some leaves are "
         f"opted out; got {top.checkState(0)}"
     )
 
 
 # ---------------------------------------------------------------------------
-# D-22 — 100ms responsiveness
+# 100ms responsiveness
 # ---------------------------------------------------------------------------
 
 def test_populate_returns_within_100ms(tmp_path):
-    """D-22: populate_for_folder returns < 100ms even for ~10K files.
+    """populate_for_folder returns < 100ms even for ~10K files.
 
-    Codex Critique #2 measurement contract:
+    Measurement contract:
       - time.perf_counter() brackets the call
       - QTimer.singleShot(0, marker) detects event-loop re-entry
       - QApplication.processEvents() drains pending events
@@ -289,12 +288,12 @@ def test_populate_returns_within_100ms(tmp_path):
     QApplication.processEvents()
 
     assert elapsed_ms < 100.0, (
-        f"D-22: populate_for_folder took {elapsed_ms:.1f}ms; target <100ms. "
+        f"populate_for_folder took {elapsed_ms:.1f}ms; target <100ms. "
         "The synchronous _populate_node walk on the UI thread is the freeze "
         "root cause (R97.3-A)."
     )
     assert marker_fired[0], (
-        "D-22: QTimer.singleShot(0) did NOT fire — event loop was blocked "
+        "QTimer.singleShot(0) did NOT fire — event loop was blocked "
         "during populate_for_folder."
     )
 
@@ -304,18 +303,18 @@ def test_populate_returns_within_100ms(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Codex Critique #3 HIGH — cancel button stops tree-worker
+# cancel button stops tree-worker
 # ---------------------------------------------------------------------------
 
 def test_cancel_button_click_stops_tree_worker(tmp_path, monkeypatch):
-    """Codex Critique #3 HIGH: Cancel button must stop tree-worker without
+    """Cancel button must stop tree-worker without
     showing the scan Discard/Keep/Resume modal.
 
     Build a real MyLibraryTab. Start a tree-worker on a 5K-file folder.
     While the worker is running, click _btn_cancel programmatically. Expect:
       - tree-worker exits cleanly
       - tree._tree_worker eventually becomes None (released)
-      - tree._displayed_paths is empty (D-05: cancel clears tree)
+      - tree._displayed_paths is empty (cancel clears tree)
       - no Discard/Keep/Resume modal shown
     """
     from genizah_core import Config
@@ -373,9 +372,9 @@ def test_cancel_button_click_stops_tree_worker(tmp_path, monkeypatch):
         worker.wait(2000)
         QApplication.processEvents()
 
-        # D-05: tree cleared on cancel
+        # tree cleared on cancel
         assert tab._unified_tree._displayed_paths == set(), (
-            "D-05: cancel must clear _displayed_paths"
+            "cancel must clear _displayed_paths"
         )
         # No Discard/Keep modal should have been shown (the patched .exec was
         # never called because the tree-only branch returns before mb.exec()).
@@ -396,11 +395,11 @@ def test_cancel_button_click_stops_tree_worker(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Codex Critique #3 R97.3-N coverage — 6 extensions reach UI as leaves
+# 6 extensions reach UI as leaves
 # ---------------------------------------------------------------------------
 
 def test_all_six_supported_extensions_appear_as_tree_leaves(tmp_path):
-    """Codex Critique #3 R97.3-N: each supported extension (case-insensitive)
+    """Each supported extension (case-insensitive)
     must appear as a leaf in the opt-out tree, including mixed-case .PDF/.Pdf.
     """
     folder = tmp_path / "all_exts"

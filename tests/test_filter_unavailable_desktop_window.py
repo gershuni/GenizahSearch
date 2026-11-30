@@ -217,7 +217,7 @@ def test_composition_does_not_run_while_its_filters_could_not_be_applied(warned)
 
 
 def test_saved_filters_without_a_catalog_block_the_search(warned, tmp_path, monkeypatch):
-    """Owner ruling: saved filters that cannot be checked at all (no catalog)
+    """Saved filters that cannot be checked at all (no catalog)
     block the search with a message. Drives the REAL FilterCountWorker
     through the window's own connection."""
     from desktop.gui_threads import FilterCountWorker
@@ -398,7 +398,7 @@ def test_each_tabs_focus_search_sets_its_own_scope_only(monkeypatch, warned, tab
         {'domains': ['Bible']}, {'990001'})
 
 
-# -- GitHub review (Codex on #387, 2026-10-07): replacing the filters cancels a waiting run --
+# -- Replacing the filters cancels a waiting run --
 
 def test_replacing_the_filters_cancels_a_waiting_search(monkeypatch, warned):
     """Search pressed while a lookup runs waits for it. When the filters are then
@@ -445,7 +445,7 @@ def test_removing_the_last_filter_cancels_a_waiting_composition(warned):
 
 
 def test_search_and_composition_each_wait_for_their_own_lookup(warned):
-    """GitHub review (Codex on #387, round 3), with one scope per tab (GS-13):
+    """With one scope per tab (GS-13):
     Search and Composition pressed while their lookups run both wait. Each runs
     when ITS lookup answers, and neither stays armed for a later one."""
     w = _search_window(None)
@@ -481,8 +481,8 @@ def test_search_and_composition_each_wait_for_their_own_lookup(warned):
 
 @pytest.mark.parametrize('reset, tab', [('_reset_search', SEARCH), ('_reset_composition', COMPOSITION)])
 def test_new_clears_its_own_tabs_filters_and_waiting_run_only(reset, tab):
-    """GitHub review (Codex on #387, round 4): New made a running lookup stale but
-    left a waiting run armed. GS-13: New on one tab clears that tab's Focus Search
+    """New makes a running lookup stale but
+    also disarms a waiting run. GS-13: New on one tab clears that tab's Focus Search
     only; the other tab's filters, scope and waiting run stay."""
     from unittest.mock import MagicMock
     w = MagicMock()

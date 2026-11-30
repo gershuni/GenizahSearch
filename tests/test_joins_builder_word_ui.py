@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Word-builder UI construction test (Phase 118-06, BLD-03).
+"""Word-builder UI construction test.
 
 Render/construct test — no mocks, real NiceGUI slot — for the word-box builder UI.
-Guards against NiceGUI render-construction crashes (Guardrail 6): headless parser
+Guards against NiceGUI render-construction crashes: headless parser
 tests that mock ui.* do NOT catch element-construction / API-misuse bugs.
 
 Tests:

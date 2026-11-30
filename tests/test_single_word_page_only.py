@@ -3,14 +3,13 @@
 A single word cannot span a page break, so an aggregate doc only repeated a page hit
 or, through its first-match-in-the-manuscript row, added a match INSIDE a longer word
 on some page (לשלום) -- found only when the same manuscript also had the plain word
-elsewhere. Owner decision 2026-09-30: Literal matches exact words. On the real index
-the aggregates were most of the load time (שלום 10.1 s -> 1.7 s uncapped); the
-real-index gate is described in docs/plans/SEARCH_UNCAPPED_STREAMING_PLAN.md.
+elsewhere. Literal matches exact words. On the real index
+the aggregates were most of the load time (שלום 10.1 s -> 1.7 s uncapped).
 
 The fast path must stay off for multi-word queries (cross-page matches), for text
 positions, for other modes, and for an index whose docs do not all carry a scope.
-Variants got the same path on 2026-10-01 (owner: Variants match whole words too), and Fuzzy
-on 2026-10-02 (near spellings, whole words: לשלום is one edit from שלום, so it is a match,
+Variants take the same path (Variants match whole words too), and Fuzzy
+(near spellings, whole words: לשלום is one edit from שלום, so it is a match,
 found on its own page).
 """
 import gc

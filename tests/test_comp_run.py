@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """GS-14, PR 5: the Composition tab's scan and grouping are never waited for on the UI
-thread and never terminated (desktop/search_run.py::comp_run_of; owner rulings D7, D8).
+thread and never terminated (desktop/search_run.py::comp_run_of).
 
 Stop during grouping drops the grouping and shows the ungrouped results at once, with
-the grouping slot cleared before they render (Codex F1). New, a new run and Close
+the grouping slot cleared before they render. New, a new run and Close
 discard and hold. At most one stopped worker may still be finishing when a run or a
-grouping starts, from every grouping caller (Codex F3). A held letter-level scan still
+grouping starts, from every grouping caller. A held letter-level scan still
 holds a close back, and every held worker holds the index install back.
 
 The workers are stand-ins with real Qt signals whose wait() and terminate() fail the
@@ -126,7 +126,7 @@ class _Host:
         return False
 
     def display_comp_results(self, *args):
-        # What Codex F1 is about: the slot is already clear when the results render.
+        # What matters here: the slot is already clear when the results render.
         self.shown.append((args, getattr(self, 'group_thread', 'unset')))
 
 
@@ -168,7 +168,7 @@ def _hold(host, n):
 @pytest.mark.parametrize('held, starts', [(0, True), (1, True), (2, False)])
 def test_a_grouping_start_admits_through_the_holder(monkeypatch, held, starts):
     """Every caller of start_grouping (the scan's end, a display-mode change, a header
-    click): with two stopped workers still finishing, a third is refused (Codex F3)."""
+    click): with two stopped workers still finishing, a third is refused."""
     made = []
     monkeypatch.setattr(genizah_app, 'GroupingThread',
                         lambda *a, **k: made.append(_Grouping()) or made[-1])
@@ -202,7 +202,7 @@ def test_a_grouping_restarted_over_a_running_one_discards_and_holds_it(monkeypat
 
 
 def test_a_grouping_progress_from_a_discarded_run_does_not_move_the_bar(monkeypatch):
-    """Codex F2: the progress connection carries the New guard too."""
+    """The progress connection carries the New guard too."""
     made = []
     monkeypatch.setattr(genizah_app, 'GroupingThread',
                         lambda *a, **k: made.append(_Grouping()) or made[-1])
@@ -276,7 +276,7 @@ def test_no_wait_on_the_threads_these_paths_give_up(method):
 
 
 def test_close_drops_what_the_scan_still_delivers():
-    """Codex on #156: the scan's result signal is guarded by the New generation, not cut
+    """The scan's result signal is guarded by the New generation, not cut
     by the holder, so Close moves the generation before it discards, as New does."""
     import inspect
     src = inspect.getsource(GenizahGUI.closeEvent)

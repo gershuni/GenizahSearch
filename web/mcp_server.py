@@ -1,6 +1,6 @@
 """Public MCP server at /mcp: a thin adapter over the /api/chatgpt facade.
 
-docs/plans/MCP_SERVER_PLAN.md. Tools call the facade's own routes in-process
+Tools call the facade's own routes in-process
 (httpx.ASGITransport into the /api sub-app) with the caller's resolved IP as the
 ASGI client, so the facade's mode gate, rate limits, validation and job admission
 see the real visitor. No corpus logic lives here.
@@ -145,7 +145,7 @@ def _gap_limit_message(search_mode: str, gap: int | None) -> str | None:
         # (invalid_combination: their gap must be 0), whatever the value.
         return None
     if gap > _MAX_GAP_TOKEN:
-        # re's repeat-count ceiling, every text mode (Codex, #395).
+        # re's repeat-count ceiling, every text mode.
         return f"gap is at most {_MAX_GAP_TOKEN} (got gap={gap})"
     if search_mode == 'responsa' or gap <= MAX_WORD_GAP:
         return None
@@ -218,7 +218,7 @@ async def _facade(target, client_ip: str, method: str, path: str, **kwargs) -> h
 
 # Request limits checked before the SDK sees a request. The SDK echoes a request's
 # id in every reply and an unknown tool's name in its error, so an oversized id or
-# name would carry an oversized response past the final guard (Codex, build review).
+# name would carry an oversized response past the final guard.
 MAX_REQUEST_BYTES = 64 * 1024     # the GPT facade's own request cap
 MAX_ID_CHARS = 128
 MAX_NAME_CHARS = 64
@@ -229,7 +229,7 @@ def _refusal(body: bytes, declared: dict) -> str | None:
 
     ``declared`` maps each tool to its argument names: the SDK silently drops an
     argument a tool does not declare, so a misspelt ``filter`` would run an
-    unfiltered search (Codex, build 5-6 review). Refused instead.
+    unfiltered search. Refused instead.
     """
     try:
         message = json.loads(body)
@@ -266,7 +266,7 @@ class _RequestGuard:
     """ASGI wrapper for POST /mcp. Before dispatch: body size, id, name and argument
     checks, refused with a small JSON-RPC error that echoes nothing. After: no reply
     over MCP_RESPONSE_BYTES leaves, whatever produced it -- including the SDK's own
-    argument-validation errors, which run before any tool (Codex, build 5-6 review).
+    argument-validation errors, which run before any tool.
     A class, because Starlette treats a plain function endpoint as a request handler
     rather than an ASGI app."""
 
@@ -327,7 +327,7 @@ class _ReplyCap:
     A JSON reply (all this server produces: stateless, JSON responses, no
     subscriptions, GET refused) is held until complete; if it is too large it is
     replaced by a small JSON-RPC error carrying the request id, its representation
-    headers rewritten. Anything else is never held (Codex, fix verification): a
+    headers rewritten. Anything else is never held: a
     streamed reply passes through as it comes, with a running byte count that ends
     the stream at the bound, and a non-body message (e.g. ``http.response.pathsend``)
     first releases the held start so ASGI ordering holds.
@@ -770,7 +770,7 @@ def build_server(facade_app) -> MCPServer:
             # Refused here, before a job is queued: the facade would reject the same request
             # (web/search_api.py::SearchRequest) only after admitting it as a job -- with the
             # facade's own code: a mode/gap combination, or an out-of-range value at re's
-            # ceiling (Codex, #395 round 3).
+            # ceiling.
             code = 'invalid_request' if gap > _MAX_GAP_TOKEN else 'invalid_combination'
 
             async def refuse(client_ip):

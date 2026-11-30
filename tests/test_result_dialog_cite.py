@@ -161,13 +161,13 @@ def test_there_is_still_only_one_vocabulary_translation():
 # ---------------------------------------------------------------------------
 
 def test_the_cite_button_is_a_single_cite_this_page_action():
-    """REPLACES a test asserting a two-entry menu (owner, 2026-09-06: the
+    """The
     viewer's button is the single cite-this-page action, as on the Browse
-    tab).
+    tab.
 
     THE CONSEQUENCE, recorded because it is not obvious: this dialog is
     application-modal, so the citation bar behind it is inert -- citing the
-    APPLICATION now means closing the dialog first. That is the owner's call;
+    APPLICATION now means closing the dialog first. That is a deliberate choice;
     the alternative was the only cite control in the app behaving differently
     from its twin.
     """
@@ -249,7 +249,7 @@ def test_the_shelfmark_actually_reaches_the_citation():
 
     The source test below proves the right SOURCE is read. It does not prove
     the value survives: keeping the read and then setting `shelfmark = None`
-    left it green (Codex review, confirmed by mutation). So this runs the real
+    left it green (confirmed by mutation). So this runs the real
     method and reads the citation it produces.
     """
     fn = _load('_rd_page_citation', src=RD, extra={

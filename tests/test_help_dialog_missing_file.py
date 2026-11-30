@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""HelpDialog when Help.html cannot be loaded (owner, 2026-10-18).
+"""HelpDialog when Help.html cannot be loaded.
 
 The old built-in help texts (SEARCH/COMP/BROWSE/SETTINGS_HELP_HTML and the
 English get_*_help_text methods) were months out of date and were removed.

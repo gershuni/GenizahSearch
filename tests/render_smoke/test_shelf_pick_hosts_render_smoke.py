@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: "Pick from the shelf" on the web hosts that name one manuscript (shelf tree
-picker PRs 5-6, web; plan §6 "test the call sites").
+"""Render-smoke: "Pick from the shelf" on the web hosts that name one manuscript.
 
 Each host's button opens the shared picker (``web.components.shelf_pick``); here the picker is
 replaced by a stand-in that records what it was opened with, and the test hands the host's
@@ -10,7 +9,7 @@ same function the host's typed box or list already reaches.
 * Puzzle and Reading Desk: several at once since the multiple choice
   (tests/render_smoke/test_shelf_pick_multi_hosts_render_smoke.py).
 * Joins Lab: ``load_anchor`` (the anchor viewer is built for the pick).
-* New join: one or several from the shelf (DX15: a join may hold many fragments); one is fragment B
+* New join: one or several from the shelf (a join may hold many fragments); one is fragment B
   through the form's one ``choose_fragment``, several are each joined to this fragment in one
   insert; the fragment itself and repeats are left out; more than ``JOIN_SHELF_MAX`` takes none.
 * Home: Browse at the pick, with its place (``?place=``), which Browse takes as the reader's.
@@ -244,7 +243,7 @@ def test_joins_lab_anchors_the_pick_as_load_anchor_does(picker, monkeypatch):
         [button] = _by_testid(user, 'joins-lab-shelf-pick')
         assert not button.props.get('unelevated')       # Load Anchor stays the unelevated one
         _click(user, button)
-        assert picker.opened[-1]['pick_label'] == 'Load Anchor'     # the host's own words (DX21)
+        assert picker.opened[-1]['pick_label'] == 'Load Anchor'     # the host's own words
         await picker.pick(user, sys_id=STUB_ANCHOR_SID, shelfmark='T-S 12.001')
         await _until(lambda: built)
         assert built == [STUB_ANCHOR_SID]
@@ -474,7 +473,7 @@ def test_home_opens_the_pick_in_browse_at_its_place(picker):
         await user.open('/')
         [button] = _by_testid(user, 'home-shelf-pick')
         _click(user, button)
-        # the pick opens the manuscript: "Open", with Add to List and Add to Puzzle beside it (DX21, DX22)
+        # the pick opens the manuscript: "Open", with Add to List and Add to Puzzle beside it
         assert (picker.opened[-1]['pick_label'], picker.opened[-1]['add_to']) == ('Open', True)
         with patch('nicegui.ui.navigate.to') as navigate:
             await picker.pick(user)

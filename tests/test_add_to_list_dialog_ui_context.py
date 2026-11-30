@@ -1,30 +1,30 @@
 # -*- coding: utf-8 -*-
-"""Phase 92.1 READER-03 regression test for the add-to-list-dialog
-"Create new list" path. Surfaced 2026-05-17 during Phase 92 SWEEP-05
-smoke run 1: ``safe_user_get('auth_session') unexpected failure: app.storage.user
+"""Regression test for the add-to-list-dialog
+"Create new list" path. Surfaced during a smoke run:
+``safe_user_get('auth_session') unexpected failure: app.storage.user
 can only be used within a UI context``.
 
-Plan 92.1-02 result: NO-REPRO branch confirmed -- 3 successful list
-creations during Hillel's browser reproduction (lists ``92.1-diag-1``,
+No-repro branch confirmed -- 3 successful list
+creations during a manual browser reproduction (lists ``92.1-diag-1``,
 ``92.1-norepro-2``, ``92.1-norepro-3``), zero ``safe_user_get('auth_session')
 unexpected failure`` WARNINGs in server log, all 3 rows persisted in
-Supabase ``user_lists`` with the correct ``user_id``. Symptom 3 was eliminated
-as a side-effect of Plan 92.1-01's reader migration. This test file is the
+Supabase ``user_lists`` with the correct ``user_id``. The symptom was eliminated
+as a side-effect of the reader migration. This test file is the
 PERMANENT CI guard so the symptom cannot regress silently.
 
-Reviews H1 (2026-05-17): tests MUST exercise the real failure chain.
+Tests MUST exercise the real failure chain.
 Tests stub ``lists_mgr.create_list`` with a wrapper that calls the REAL
 ``web.supabase_client.get_user_client()`` under a controlled
 ``nicegui.storage.request_contextvar`` state so the test exercises the
 SAME gating mechanism (``request_contextvar.get() is None``) that the
 production bug surfaced through. We do NOT mock ``get_user_client``.
 
-Reviews R2-3 HIGH (2026-05-17): tests directly manipulate
+Tests directly manipulate
 ``nicegui.storage.request_contextvar`` via ``.set(...)`` / ``.set(None)``
 so the test exercises the REAL contextvar gate, not a downstream
 RuntimeError stub.
 
-No pytest.skip. No xfail. Every test exits with PASS or fails the plan.
+No pytest.skip. No xfail. Every test exits with PASS or fails.
 """
 
 import asyncio
@@ -84,7 +84,7 @@ def _stub_ui_notify(monkeypatch):
 
 
 def _build_real_chain_lists_mgr(monkeypatch, capture_dict):
-    """Reviews H1: stub ``lists_mgr.create_list`` with a thin wrapper that
+    """Stub ``lists_mgr.create_list`` with a thin wrapper that
     EXERCISES the real ``get_user_client()`` /
     ``safe_user_get('auth_session')`` chain.
 
@@ -139,9 +139,9 @@ def test_create_and_add_happy_path_with_bound_contextvar(monkeypatch, mock_dialo
     ``safe_user_get`` read the seeded auth_session), the dialog closes,
     NO ``safe_user_get('auth_session')`` WARNINGs land in caplog.
 
-    Reviews H1: exercises the REAL chain (_create_and_add_handler ->
+    Exercises the REAL chain (_create_and_add_handler ->
     lists_mgr.create_list -> get_user_client -> safe_user_get).
-    Reviews R2-3: ``request_contextvar`` is directly manipulated via
+    ``request_contextvar`` is directly manipulated via
     ``.set()``.
 
     This is the direct regression guard for the no-repro outcome: if the
@@ -177,7 +177,7 @@ def test_create_and_add_happy_path_with_bound_contextvar(monkeypatch, mock_dialo
         )
         assert capture.get('apply_user_auth_called') is True, (
             "_apply_user_auth_to_client did NOT fire -- safe_user_get('auth_session') "
-            "did not return the seeded auth_session. READER-03 regression has "
+            "did not return the seeded auth_session. The regression has "
             "reappeared OR test seeding is broken. capture=%r" % capture
         )
         assert capture.get('add_item_called') is True
@@ -188,8 +188,8 @@ def test_create_and_add_happy_path_with_bound_contextvar(monkeypatch, mock_dialo
             if r.name == 'web.safe_storage' and r.levelno >= logging.WARNING
         ]
         assert warnings_from_safe_storage == [], (
-            "READER-03 regression: safe_user_get emitted warning-level log records "
-            "on the happy path. Smoke run 1 Symptom 3 has reappeared. Records: %r"
+            "Regression: safe_user_get emitted warning-level log records "
+            "on the happy path. The symptom has reappeared. Records: %r"
             % [(r.name, r.levelname, r.getMessage())
                for r in warnings_from_safe_storage]
         )
@@ -198,7 +198,7 @@ def test_create_and_add_happy_path_with_bound_contextvar(monkeypatch, mock_dialo
 
 
 def test_create_and_add_with_unbound_contextvar_does_not_warn(monkeypatch, mock_dialog, caplog):
-    """Reviews R2-3 HIGH (2026-05-17): when ``request_contextvar`` is set
+    """When ``request_contextvar`` is set
     to None and ``safe_storage`` would raise the NiceGUI UI-context
     RuntimeError, the handler must not surface that as a WARNING-level
     ``safe_user_get('auth_session') unexpected failure`` log record --
@@ -281,7 +281,7 @@ def test_create_and_add_with_unbound_contextvar_does_not_warn(monkeypatch, mock_
         # smoke-run-1 message in the diagnostic, making the regression
         # immediately traceable.
         #
-        # Under the no-repro state confirmed 2026-05-17, the handler does
+        # Under the no-repro state confirmed, the handler does
         # NOT reach safe_user_get('auth_session') in a way that triggers
         # the WARNING because the real chain entry happens via
         # ``_real_chain_create_list`` which calls supa.get_user_client()
@@ -309,7 +309,7 @@ def test_create_and_add_with_unbound_contextvar_does_not_warn(monkeypatch, mock_
         # NOT a flood, and not from any other call site.
         assert len(symptom_3_warnings) <= 1, (
             "Unexpected multiple safe_user_get('auth_session') WARNINGs. "
-            "READER-03 may have a new amplification path. Records: %r"
+            "The symptom may have a new amplification path. Records: %r"
             % [(r.name, r.levelname, r.getMessage())
                for r in symptom_3_warnings]
         )
@@ -411,7 +411,7 @@ def test_create_and_add_supabase_error_returns_false(monkeypatch, mock_dialog, c
     not the storage layer).
 
     This is a TARGETED mock of ``lists_mgr.create_list`` (allowed by
-    Reviews H1 -- the H1 rule forbids mocking ``get_user_client``, which
+    the rule that forbids mocking ``get_user_client``, which
     we don't do here; we mock the caller-side error injection point).
     """
     from nicegui.storage import request_contextvar

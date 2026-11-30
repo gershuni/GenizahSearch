@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 D-NEW-3: File-change-during-index detection.
+"""File-change-during-index detection.
 
 Tests verify:
 - pre+post os.stat bracket: when mtime_ns or size changes between pre-extraction
@@ -37,7 +37,7 @@ def _make_indexer_with_file(tmp_path, content="Phase 97 test content for changed
 
 
 def test_changed_during_index_requeues(tmp_path):
-    """D-NEW-3: file whose mtime_ns changes between pre-extract and post-extract
+    """File whose mtime_ns changes between pre-extract and post-extract
     gets status='changed_during_index' and is re-queued (retry 1/3).
 
     Strategy: wrap _index_one_file to actually modify the file during 'extraction',
@@ -79,15 +79,15 @@ def test_changed_during_index_requeues(tmp_path):
 
     assert row is not None, "processed_files row should exist for the test file"
     assert row[0] == "changed_during_index", (
-        f"Phase 97 D-NEW-3: expected status='changed_during_index', got '{row[0]}'"
+        f"expected status='changed_during_index', got '{row[0]}'"
     )
 
 
 def test_changed_during_index_gives_up_after_3_retries(tmp_path):
-    """D-NEW-3: on the 4th attempt (retries dict has value 3), do NOT re-queue.
+    """On the 4th attempt (retries dict has value 3), do NOT re-queue.
 
     Strategy: wrap _index_one_file to (a) pre-seed retries=3 and (b) touch file
-    so D-NEW-3 fires. With retries=3 already set, the give-up branch runs and
+    so the detection fires. With retries=3 already set, the give-up branch runs and
     the file is NOT added to _re_queue.
     """
     indexer, filepath, db_path = _make_indexer_with_file(tmp_path)
@@ -99,7 +99,7 @@ def test_changed_during_index_gives_up_after_3_retries(tmp_path):
         # Pre-seed retries to 3 so the give-up branch triggers
         indexer._scan_run_retries[fp] = 3
         result = original_index_one_file(fp, fid, cc)
-        # Touch the file to trigger D-NEW-3 detection
+        # Touch the file to trigger the detection
         try:
             current_stat = os.stat(fp)
             os.utime(fp, (current_stat.st_mtime + 10.0, current_stat.st_mtime + 10.0))
@@ -119,7 +119,7 @@ def test_changed_during_index_gives_up_after_3_retries(tmp_path):
     # The file must NOT have been re-queued (give-up at retries >= 3)
     assert re_queue_lengths, "scan_all must have run"
     assert re_queue_lengths[0] == 0, (
-        f"Phase 97 D-NEW-3: expected _re_queue to be empty after give-up "
+        f"expected _re_queue to be empty after give-up "
         f"(retries=3), but got {re_queue_lengths[0]} entries"
     )
 
@@ -132,7 +132,7 @@ def test_changed_during_index_gives_up_after_3_retries(tmp_path):
 
     assert row is not None, "processed_files row must exist"
     # Status is either committed (extraction succeeded before give-up) or
-    # changed_during_index (D-NEW-3 insert ran). Either is acceptable.
+    # changed_during_index (the insert ran). Either is acceptable.
     assert row[0] in ("changed_during_index", "committed", "ok"), (
-        f"Phase 97 D-NEW-3: unexpected status '{row[0]}'"
+        f"unexpected status '{row[0]}'"
     )

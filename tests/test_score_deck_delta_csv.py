@@ -10,7 +10,7 @@ it were the candidate. A candidate that LOST manuscripts still had their recall
 counted as its own, which makes a regression read as an improvement.
 
 That is the one output an evaluation instrument must never produce: a number
-indistinguishable from a real result. (Codex review of PR #328.)
+indistinguishable from a real result.
 
 Checked before fixing: every archived run in eval/antiochus/runs/ is JSON with
 no `presence` column, so no published figure came through this path.
@@ -205,7 +205,7 @@ def test_an_older_csv_cannot_answer_side_baseline_and_says_so():
     same reason: a file that does not contain the answer must say so rather
     than return a plausible wrong one.
 
-    Not hypothetical -- the owner's own m12s28.csv and names10.csv are in this
+    Not hypothetical -- real m12s28.csv and names10.csv files are in this
     format, with 55 shared rows between them.
     """
     from score_antiochus_deck import _select_side

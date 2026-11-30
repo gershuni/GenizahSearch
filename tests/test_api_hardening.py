@@ -1,19 +1,18 @@
 """
-Phase 78 Plan 01 (Wave 0 RED) — helper-level test scaffold for web/api_hardening.py.
+Helper-level tests for web/api_hardening.py.
 
-Tests fail at IMPORT time today because `web.api_hardening` and `shared.api_errors`
-do not yet exist. Plan 02 must produce these modules with the exact symbol names
-imported below — that is the contract this RED scaffold locks.
+These tests lock the contract of `web.api_hardening` and `shared.api_errors`:
+the symbols imported below must exist with exactly these names.
 
 Coverage:
-- Concern #1: _resolve_rate_limit_key vs _is_loopback_request distinct helpers
-- Concern #3: APIError imported from shared.api_errors (re-exported by web layer)
-- Concern #4: XFF spoof rejection — every XFF entry must be loopback
-- Concern #5: RateLimiter bucket TTL eviction
-- Concern #9: PostHog dropped event counter
-- D-01..D-14 surface: sliding-window rate limiter, retry-after, mode gate,
+- _resolve_rate_limit_key vs _is_loopback_request distinct helpers
+- APIError imported from shared.api_errors (re-exported by web layer)
+- XFF spoof rejection — every XFF entry must be loopback
+- RateLimiter bucket TTL eviction
+- PostHog dropped event counter
+- Surface: sliding-window rate limiter, retry-after, mode gate,
   IP-hash, latency/result-count buckets, capture_api_event sampling/non-blocking
-- R2-#2: RateLimiter.reset_for_tests() for test isolation
+- RateLimiter.reset_for_tests() for test isolation
 """
 
 import time
@@ -116,8 +115,8 @@ def test_is_loopback_request_direct_loopback_all_loopback_xff():
 
 
 def test_is_loopback_request_xff_spoof_127_then_external_rejected():
-    """Concern #4: classic spoof — peer is loopback, attacker prepends 127.0.0.1
-    to XFF. Plan 02 explicitly drops the .split(',')[0] rule and requires EVERY
+    """Classic spoof — peer is loopback, attacker prepends 127.0.0.1
+    to XFF. The code explicitly drops the .split(',')[0] rule and requires EVERY
     XFF entry to be loopback."""
     req = MagicMock()
     req.client.host = '127.0.0.1'
@@ -135,7 +134,7 @@ def test_is_loopback_request_external_peer_rejected():
 
 
 def test_is_loopback_request_rfc1918_peer_rejected():
-    """D-03: RFC1918 ranges (10.*, 192.168.*, 172.16-31.*) are NOT loopback."""
+    """RFC1918 ranges (10.*, 192.168.*, 172.16-31.*) are NOT loopback."""
     for peer in ('10.0.0.5', '192.168.1.10', '172.20.5.5'):
         req = MagicMock()
         req.client.host = peer
@@ -212,7 +211,7 @@ def test_rate_limiter_per_ip_isolation():
 
 
 def test_rate_limiter_env_reread(monkeypatch):
-    """SEARCH_API_RATE_LIMIT is re-read per call (D-02)."""
+    """SEARCH_API_RATE_LIMIT is re-read per call."""
     rl = RateLimiter(default_limit=2)
     monkeypatch.setenv('SEARCH_API_RATE_LIMIT', '2')
     rl.check('1.1.1.1')
@@ -350,7 +349,7 @@ def test_apierror_has_headers_attribute():
 
 
 # ---------------------------------------------------------------------------
-# IP-hash determinism (D-11)
+# IP-hash determinism
 # ---------------------------------------------------------------------------
 
 def test_hash_ip_deterministic():
@@ -359,7 +358,7 @@ def test_hash_ip_deterministic():
     b = hash_ip('1.2.3.4')
     assert a == b
     assert isinstance(a, str)
-    assert len(a) == 16  # D-11: hexdigest()[:16]
+    assert len(a) == 16  # hexdigest()[:16]
 
 
 def test_hash_ip_distinct_for_distinct_ips():
@@ -369,11 +368,11 @@ def test_hash_ip_distinct_for_distinct_ips():
 
 
 # ---------------------------------------------------------------------------
-# Bucket helpers (D-12)
+# Bucket helpers
 # ---------------------------------------------------------------------------
 
 def test_latency_bucket_boundaries():
-    """D-12: lt_100ms < 100ms; lt_500ms covers [100ms,500ms); etc."""
+    """lt_100ms < 100ms; lt_500ms covers [100ms,500ms); etc."""
     assert latency_bucket(0.05) == 'lt_100ms'
     assert latency_bucket(0.099) == 'lt_100ms'
     assert latency_bucket(0.1) == 'lt_500ms'
@@ -387,7 +386,7 @@ def test_latency_bucket_boundaries():
 
 
 def test_result_count_bucket_boundaries():
-    """D-12: zero / count_1_10 / count_11_50 / count_51_200."""
+    """Zero / count_1_10 / count_11_50 / count_51_200."""
     assert result_count_bucket(0) == 'zero'
     assert result_count_bucket(1) == 'count_1_10'
     assert result_count_bucket(10) == 'count_1_10'
@@ -433,7 +432,7 @@ def test_get_dropped_event_count_returns_non_negative_integer():
 # ---------------------------------------------------------------------------
 
 def test_capture_api_event_non_blocking(monkeypatch):
-    """capture_api_event must not block (returns quickly) — D-10."""
+    """capture_api_event must not block (returns quickly)."""
     monkeypatch.setenv('SEARCH_API_POSTHOG_SAMPLE_N', '1')
     t0 = time.monotonic()
     capture_api_event(
@@ -466,7 +465,7 @@ def test_capture_api_event_sampling(monkeypatch):
 
 
 def test_capture_api_event_does_not_log_query_or_filters(monkeypatch):
-    """HARDEN-05: the event payload MUST NOT include query, filters, gap, snippets, full_text."""
+    """The event payload MUST NOT include query, filters, gap, snippets, full_text."""
     monkeypatch.setenv('SEARCH_API_POSTHOG_SAMPLE_N', '1')
     captured = []
 
@@ -508,7 +507,7 @@ def test_loopback_ips_constant_is_set_with_127_and_ipv6():
 
 
 def test_error_codes_taxonomy_includes_locked_codes():
-    """D-07: stable error codes for the Phase 81 skill consumer."""
+    """Stable error codes for the skill consumer."""
     locked = {
         'invalid_request', 'invalid_mode', 'query_required', 'query_too_long',
         'limit_too_high', 'unknown_filter_key', 'unresolvable_filter_value',
@@ -523,8 +522,8 @@ def test_error_codes_taxonomy_includes_locked_codes():
 
 
 # ---------------------------------------------------------------------------
-# Phase 81A Plan 03 — capture_api_event extended with search_mode_value +
-# responsa_options_count properties (D-08).
+# capture_api_event extended with search_mode_value +
+# responsa_options_count properties.
 # ---------------------------------------------------------------------------
 
 def _capture_one_event(monkeypatch, **kwargs):
@@ -619,7 +618,7 @@ def test_capture_api_event_responsa_options_count_coerces_to_int(monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_apierror_imported_from_shared_api_errors_not_web():
-    """Plan 02 must move APIError to shared/api_errors.py (Concern #3 — fix shared→web inversion).
+    """APIError lives in shared/api_errors.py (no shared→web inversion).
     web/api_hardening.py re-exports it for legacy import paths, but the class object is the same."""
     from shared.api_errors import APIError as A
     from web.api_hardening import APIError as B
@@ -631,12 +630,12 @@ def test_apierror_imported_from_shared_api_errors_not_web():
 
 
 # ====================================================================
-# Round-2 revision: rate_limiter test-isolation reset (R2-#2)
+# rate_limiter test-isolation reset
 # ====================================================================
 
 def test_rate_limiter_reset_for_tests_clears_buckets():
-    """R2-#2: module-global _rate_limiter accumulates state across tests.
-    Plan 02 must expose _rate_limiter.reset_for_tests() (or equivalent)
+    """The module-global _rate_limiter accumulates state across tests.
+    It must expose _rate_limiter.reset_for_tests() (or equivalent)
     so test fixtures can clear bucket state between requests."""
     from web.api_hardening import RateLimiter
     rl = RateLimiter(default_limit=5)
@@ -645,15 +644,15 @@ def test_rate_limiter_reset_for_tests_clears_buckets():
             rl.check(ip)
     assert len(rl._buckets) == 2, rl._buckets
     assert hasattr(rl, 'reset_for_tests'), (
-        'RateLimiter.reset_for_tests() is required by Plan 02 for test isolation '
-        '(R2-#2). Without it, the module-global _rate_limiter pollutes test runs.'
+        'RateLimiter.reset_for_tests() is required for test isolation '
+        'Without it, the module-global _rate_limiter pollutes test runs.'
     )
     rl.reset_for_tests()
     assert len(rl._buckets) == 0, f'after reset, buckets should be empty, got {rl._buckets!r}'
 
 
 # ---------------------------------------------------------------------------
-# DailyBudget (2026-11-03 scrape limits): per-IP trailing 24 h budget shared
+# DailyBudget: per-IP trailing 24 h budget shared
 # by search, browse and parallels. Call-site tests: tests/test_search_api_v2.py.
 # ---------------------------------------------------------------------------
 
@@ -742,8 +741,8 @@ def test_daily_budget_window_expiry_frees_budget(monkeypatch):
 
 
 def test_daily_budget_retry_after_after_limit_lowered(monkeypatch):
-    """Lowering SEARCH_API_DAILY_LIMIT below a bucket's size (Codex round 3 on
-    PR #466): Retry-After must point at the entry whose expiry brings the
+    """Lowering SEARCH_API_DAILY_LIMIT below a bucket's size:
+    Retry-After must point at the entry whose expiry brings the
     bucket under the NEW limit, not at the oldest entry, whose expiry alone
     would leave the bucket at the limit and the next request a 429. Waiting
     exactly Retry-After seconds must then admit the request."""

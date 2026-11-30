@@ -1,12 +1,12 @@
-"""Regressions for the two Codex findings in round 12 on PR #333 (2026-09-02).
+"""Regressions for two review findings.
 
-P2 `desktop/widgets/__init__.py` — the folio anchor added in round 11 applied to
+`desktop/widgets/__init__.py` — the folio anchor added earlier applied to
 every source-list size. When BOTH sides expose whole-codex lists, switching at
 folio 27, paging within the destination to folio 28 and switching back still found
 the saved folio-27 entries and ignored the reader's current position. The anchor
 exists only for the position-less two-image case.
 
-P2 `shared/fgp_service.py` — the search-scoped override returned a phrase-matching
+`shared/fgp_service.py` — the search-scoped override returned a phrase-matching
 FGP row before any coverage check. For an HTR-backed hit the phrase is necessarily
 in V0.8 as well, and even a tiny excerpt can contain the same common word, so
 arriving from search promoted exactly the partial transcription that ordinary

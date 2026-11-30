@@ -100,7 +100,7 @@ def _marked(elements, marker):
 
 
 # The layout's own links (the sidebar's pages, the header's logo and Help button) are
-# <a href> since 2026-11-11 (web/client_nav.py); these tests are about the page's links.
+# <a href> (web/client_nav.py); these tests are about the page's links.
 _LAYOUT_LINK_CLASSES = {'nav-item', 'header-logo-link', 'help-btn-header'}
 
 
@@ -129,7 +129,7 @@ def _computed_id_section_text(user) -> str:
     scoped via its unique marker class (``_COMPUTED_ID_SECTION_CLASS``), so
     the honesty gate is not tripped by legitimate copy elsewhere on the Help
     page. Mirrors the pre-merge ``_confidence_section_text`` helper, re-pointed
-    at the card that now carries the discovery copy (the BAND-05 methods
+    at the card that now carries the discovery copy (the methods
     card it used to scope was retired and no longer renders at all)."""
     from web.pages.help import _COMPUTED_ID_SECTION_CLASS
     parts = []
@@ -152,7 +152,7 @@ def _computed_id_scoped_html_fragment(user) -> str:
     docstring) can run over it.
 
     Obtained the same way the pre-merge version of this suite obtained it for
-    the BAND-05 card: the NiceGUI ``User`` test client exposes no literal
+    the methods card: the NiceGUI ``User`` test client exposes no literal
     serialized HTML for a Vue-reactive page, so this reads the server-side
     element tree directly (``_computed_id_section_text`` above) and wraps the
     concatenated text in a synthetic class-scoped ``<div>``. That is faithful
@@ -181,11 +181,8 @@ def test_help_explains_current_computed_matches_pane_in_english():
         await user.should_see('View text match')
         await user.should_see('Does not correspond to the catalogue — not adjudicated')
         await user.should_see('algorithmic suggestions, not identifications reviewed by a scholar')
-        # ⟨REVERSED 2026-08-13, owner⟩ This asserted the BAND-05 methods section
-        # was ABSENT. It is back: REL-01 gates the public launch on that report
-        # being published and CERT-02 names it as where each tier's unit and
-        # status are recorded, so retiring it was not a free choice. Now pinned
-        # PRESENT, below this card.
+        # The Confidence Bands and Methods section is where each tier's unit and
+        # status are recorded, so it is pinned PRESENT, below this card.
         await user.should_see('Confidence Bands and Methods')
 
     _run('en', driver)
@@ -203,7 +200,6 @@ def test_help_explains_computed_matches_in_hebrew_rtl():
         await user.should_see('כולל דף זה')
         await user.should_see('הצגת התאמת הטקסט')
         await user.should_see('אינו מתאים לקטלוג — לא הוכרע')
-        # ⟨REVERSED 2026-08-13, owner⟩ see the English half.
         await user.should_see('דרגות ודאות ושיטות')
 
     _run('he', driver)
@@ -265,7 +261,7 @@ def test_help_tools_follow_their_independent_readiness_gates():
 
 
 # ---------------------------------------------------------------------------
-# Restored (2026-08-13): the retired BAND-05 section (and the ~700-line
+# The retired methods section (and the ~700-line
 # pre-merge version of this suite that exercised it) took seven tests down
 # with it that were never about that section -- they are the only coverage
 # of the shared discovery_honesty_gate. Group A below is verbatim (the gate's
@@ -274,15 +270,15 @@ def test_help_tools_follow_their_independent_readiness_gates():
 # renders at all -- at ``_COMPUTED_ID_SECTION_CLASS``, the card that now
 # carries the discovery copy (``help-computed-identifications``). They use
 # ``assert_discovery_honesty`` (the five-detector entry point), never
-# ``assert_surface_honesty``: that card encloses the owner-approved D-06a
-# limitations paragraph, whose qualitative rate wording legitimately trips the
+# ``assert_surface_honesty``: that card encloses the approved limitations
+# paragraph, whose qualitative rate wording legitimately trips the
 # sixth (accuracy) detector. That wording is DELIBERATELY not quoted here --
 # ``web/pages/help.py::_LIMITATIONS_TEXT`` is its only authority, and a comment
-# holding a stale copy of an owner-approved sentence is how the next reader is
-# misled about what the exemption covers. The D-06a exemption in
+# holding a stale copy of an approved sentence is how the next reader is
+# misled about what the exemption covers. The limitations exemption in
 # ``discovery_honesty_gate.D06A_QUALITATIVE_SCOPES`` is bound to the
 # PARAGRAPH's class (``discovery-methods-limitations``), not the card's --
-# see that module's docstring and its "D-06a's ONE named exception" section.
+# see that module's docstring.
 # ---------------------------------------------------------------------------
 
 def test_help_methods_honesty_gate_passes_on_real_render_en():
@@ -408,7 +404,7 @@ def test_discovery_honesty_gate_catches_negated_prohibited_wording():
 
 
 # ---------------------------------------------------------------------------
-# The /computed-identifications PAGE subsection (owner, 2026-08-13). The card
+# The /computed-identifications PAGE subsection. The card
 # documented the connections PANE and then linked to the page without saying
 # what is on it, so the corpus-wide surface -- the one that carries all the
 # controls -- was undocumented.
@@ -437,9 +433,8 @@ def _elements_with_class(user, class_name: str):
 
 
 # ---------------------------------------------------------------------------
-# The BAND-05 methods section, RESTORED 2026-08-13 (owner) after a merge
-# stopped it rendering. REL-01 gates the public launch on this report being
-# published and CERT-02 names it as where each tier's unit and status are
+# The Confidence Bands and Methods section, restored after a merge
+# stopped it rendering. It is where each tier's unit and status are
 # recorded, so its absence was a release-gate problem, not a tidy-up.
 # ---------------------------------------------------------------------------
 
@@ -457,7 +452,7 @@ def test_the_restored_band_section_renders_in_both_languages_and_stays_gated():
         await user.should_see(_CONFIDENCE_TOC_TITLE['en'])
         anchors = _anchor_names(_elements(user))
         assert 'help-confidence' in anchors
-        # The per-tier deep-link targets BAND-03's tooltips are specified to
+        # The per-tier deep-link targets the tooltips are specified to
         # link to. They went away with the section; assert they are back.
         assert 'help-confidence-tier_a' in anchors
         assert len(_elements_with_class(user, _CONFIDENCE_SECTION_CLASS)) == 1
@@ -482,7 +477,7 @@ def test_the_restored_band_section_renders_in_both_languages_and_stays_gated():
 
 
 def test_the_limitations_paragraph_renders_exactly_once_so_its_digest_pin_holds():
-    """A SECOND copy of the D-06a paragraph would break the wording pin.
+    """A SECOND copy of the limitations paragraph would break the wording pin.
 
     `LIMITATIONS_TEXT_SHA256` digests the text of EVERY element carrying
     `_LIMITATIONS_PARAGRAPH_CLASS`, so re-rendering the paragraph inside the
@@ -496,7 +491,7 @@ def test_the_limitations_paragraph_renders_exactly_once_so_its_digest_pin_holds(
         await user.open('/help')
         carriers = _elements_with_class(user, _LIMITATIONS_PARAGRAPH_CLASS)
         assert len(carriers) == 1, (
-            f'the D-06a limitations paragraph renders {len(carriers)} times; the '
+            f'the limitations paragraph renders {len(carriers)} times; the '
             'digest pin covers all of them concatenated, so more than one breaks '
             'it. It belongs in the practical card only.'
         )
@@ -506,7 +501,7 @@ def test_the_limitations_paragraph_renders_exactly_once_so_its_digest_pin_holds(
 
 
 def test_an_ungraded_tier_states_that_once_instead_of_four_placeholder_lines():
-    """The owner asked for concise. With no measurement in the artifact every
+    """With no measurement in the artifact every
     tier is ungraded, and what used to render was the status line plus FOUR more
     lines each reading "not yet measured" -- repetition that was most of the
     section's length. The status line is unconditional and says it once; the
@@ -537,8 +532,8 @@ def test_an_ungraded_tier_states_that_once_instead_of_four_placeholder_lines():
 
 def test_the_restored_band_section_passes_the_strict_honesty_gate():
     """SIX detectors, accuracy included -- the strictest scan available, and it
-    is available here precisely because the D-06a limitations paragraph is no
-    longer inside this section. This is the surface D-06a rewrote, so a
+    is available here precisely because the limitations paragraph is no
+    longer inside this section. This is the surface the limitations rewrite touched, so a
     percentage, an interval or a raw band key leaking back in is the exact
     regression to catch."""
     from web.pages.help import _CONFIDENCE_SECTION_CLASS

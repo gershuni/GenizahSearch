@@ -1,17 +1,14 @@
 # -*- coding: utf-8 -*-
 """Render-smoke test: NiceGUI User drives the live async render path for /joins-lab.
 
-Phase 119, Plan 08 — TEST-INFRA gap closure.
-
 Purpose
 -------
 Headless signature/contract tests (169 passing) never exercise the NiceGUI async
-render path — the same blind spot that hid the Phase-119 criticals AND all 9 UAT
-defects (G1-G5, G3-compare, A1-A4).  This harness uses NiceGUI's in-process
+render path — the same blind spot that hid many defects.  This harness uses NiceGUI's in-process
 ``User`` driver against ``/joins-lab`` with all heavy seams mocked so the test
 runs without Tantivy/DB/network.
 
-Task 1 decision: "manual" (no pytest-asyncio).  Tests are synchronous functions
+No pytest-asyncio: tests are synchronous functions
 that call ``asyncio.run(driver_coroutine)`` via the ``run_joins_lab_smoke`` helper
 provided by conftest.py.  The ``User`` is constructed over
 ``httpx.AsyncClient(transport=httpx.ASGITransport(core.app), base_url='http://test')``
@@ -19,19 +16,19 @@ mirroring ``nicegui/testing/user_plugin.py::create_user``.
 
 Assertions covered
 ------------------
-G1  — snippet card shows the REAL ``<b style='color:#dc2626'>`` highlight markup
-       (NOT ``<mark>`` — F-G1a verified).
-G4  — clicking the candidate image opens the Compare modal.
-G5  — after Compare opens both AnchorViewer panes leave skeleton state
-       (asserted via the ``anchor-viewer-image-pane`` marker — F-A3).
-G3  — triage button fill updates immediately on click (active style).
-G3-compare — Compare verdict button reflects the selected verdict.
-G2  — VS toggle changes the visible candidate set (count / shelfmarks differ).
-A2  — Grid/Table toggle reaches the table view (``ui.table`` rendered).
+- Snippet card shows the REAL ``<b style='color:#dc2626'>`` highlight markup
+  (NOT ``<mark>``).
+- Clicking the candidate image opens the Compare modal.
+- After Compare opens both AnchorViewer panes leave skeleton state
+  (asserted via the ``anchor-viewer-image-pane`` marker).
+- Triage button fill updates immediately on click (active style).
+- Compare verdict button reflects the selected verdict.
+- VS toggle changes the visible candidate set (count / shelfmarks differ).
+- Grid/Table toggle reaches the table view (``ui.table`` rendered).
 
-F-A1 (route-root): ``import web.main`` in conftest.py registers ``/joins-lab``
+Route root: ``import web.main`` in conftest.py registers ``/joins-lab``
       on ``core.app`` at import time; the route persists into the lifespan.
-F-A2 (no engine init): conftest.py clears ``core.app._startup_handlers`` and
+No engine init: conftest.py clears ``core.app._startup_handlers`` and
       patches ``initialize_engine`` / ``compact_export_storage_on_startup``
       before the lifespan is entered — the real SearchEngine is never built.
 """
@@ -95,9 +92,9 @@ def _get_visible_shelfmarks(user) -> list[str]:
 
 
 def _find_yes_triage_buttons(user) -> list:
-    """Find visible triage ✓ glyph buttons (G3 assertion, updated R2-4 / 119-10).
+    """Find visible triage ✓ glyph buttons.
 
-    R2-4: triage buttons now render the ✓/?/✗ glyph as the button label instead of
+    Triage buttons now render the ✓/?/✗ glyph as the button label instead of
     the text 'Yes'/'כן'.  This helper finds them by glyph content so test_g3 can
     still click the button and assert the active fill style.
     """
@@ -111,7 +108,7 @@ def _find_yes_triage_buttons(user) -> list:
 
 
 def _find_triage_glyph_buttons(user) -> list:
-    """Return all visible triage glyph buttons (✓, ?, ✗) on candidate cards (R2-4)."""
+    """Return all visible triage glyph buttons (✓, ?, ✗) on candidate cards."""
     from nicegui import ElementFilter, ui
     from shared.joins_lab import TRIAGE_ICONS
     glyphs = {v["glyph"] for v in TRIAGE_ICONS.values()}
@@ -220,7 +217,7 @@ async def _load_anchor_and_search(user) -> None:
                     break
 
     # --- Step 4: Click "Run Search" (unelevated button with icon=search) ---
-    # Not the header's search button (2026-11-04), which opens the go-to box.
+    # Not the header's search button, which opens the go-to box.
     with user._client:
         search_btns = [
             b for b in ElementFilter(kind=ui.button)
@@ -247,14 +244,14 @@ async def _load_anchor_and_search(user) -> None:
 # G1: Snippet + highlight markup on rendered cards
 # ---------------------------------------------------------------------------
 
-def test_g1_snippet_highlight_markup_on_cards(joins_lab_smoke_runner):
-    """G1 (LIVE OWNER): candidate cards render the real <b style='color:#dc2626'> markup.
+def test_snippet_highlight_markup_on_cards(joins_lab_smoke_runner):
+    """Candidate cards render the real <b style='color:#dc2626'> markup.
 
-    Drives the live NiceGUI async render path (F-A1/F-A2 solved by conftest).
-    Asserts the REAL highlight markup — NOT <mark> (F-G1a).
+    Drives the live NiceGUI async render path (set up by conftest).
+    Asserts the REAL highlight markup — NOT <mark>.
 
-    This is the co-required live owner for G1: Plan-05 proved the snippet_html()
-    call-site via source assertions; this test proves the rendered output.
+    Source assertions prove the snippet_html()
+    call-site; this test proves the rendered output.
     """
     async def driver(user):
         await user.open('/joins-lab')
@@ -266,7 +263,7 @@ def test_g1_snippet_highlight_markup_on_cards(joins_lab_smoke_runner):
             "G1 FAIL: no visible ui.html elements contain 'dc2626' (the <b style=...> "
             "highlight markup).  The snippet card is either not rendered or the "
             "highlight_pattern was not applied by snippet_html().  "
-            "Check candidate_grid.py _create_candidate_card and Plan-05."
+            "Check candidate_grid.py _create_candidate_card."
         )
         # Confirm it's the REAL markup, not <mark>
         content = html_els[0].content or ""
@@ -282,10 +279,10 @@ def test_g1_snippet_highlight_markup_on_cards(joins_lab_smoke_runner):
 # G3: Triage button fill updates immediately on click
 # ---------------------------------------------------------------------------
 
-def test_g3_triage_button_fill_updates_on_click(joins_lab_smoke_runner):
-    """G3: clicking a triage button updates the button fill immediately (no page rebuild).
+def test_triage_button_fill_updates_on_click(joins_lab_smoke_runner):
+    """Clicking a triage button updates the button fill immediately (no page rebuild).
 
-    The fix (Plan-05): _make_triage_handler now calls _btn.style(...) on click,
+    The fix: _make_triage_handler now calls _btn.style(...) on click,
     applying background:_TRIAGE_COLORS[verdict]; color:#fff to the active button
     and resetting the others (render-local _triage_btn_refs dict).
     """
@@ -322,7 +319,7 @@ def test_g3_triage_button_fill_updates_on_click(joins_lab_smoke_runner):
         assert has_active_style_after, (
             "G3 FAIL: triage button style did not update to the active state after click. "
             "Expected background:#15803d and color:#fff from _make_triage_handler / "
-            "_triage_btn_refs mechanism (Plan-05). "
+            "_triage_btn_refs mechanism. "
             f"Style before: {initial_style!r}, after: {updated_style!r}"
         )
 
@@ -333,14 +330,14 @@ def test_g3_triage_button_fill_updates_on_click(joins_lab_smoke_runner):
 # G4 + G5: image click → Compare opens; both panes leave skeleton state
 # ---------------------------------------------------------------------------
 
-def test_g4_g5_image_click_opens_compare_both_panes_load(joins_lab_smoke_runner):
-    """G4+G5 (LIVE OWNER): clicking the candidate image opens Compare; both panes load.
+def test_image_click_opens_compare_both_panes_load(joins_lab_smoke_runner):
+    """Clicking the candidate image opens Compare; both panes load.
 
-    G4: the image thumbnail element has a click handler that calls _open_compare
-        (Plan-05 added img_el.on('click', _make_compare_handler())).
-    G5 (LIVE OWNER): after Compare opens, both AnchorViewer panes leave skeleton state.
-        Asserted via the 'anchor-viewer-image-pane' marker (Plan-06 F-A3).
-        Plan-06 proved the coroutine contract via AsyncMock stubs; this test
+    The image thumbnail element has a click handler that calls _open_compare
+        (img_el.on('click', _make_compare_handler())).
+    After Compare opens, both AnchorViewer panes leave skeleton state.
+        Asserted via the 'anchor-viewer-image-pane' marker.
+        The coroutine contract is proven via AsyncMock stubs elsewhere; this test
         proves the end-to-end render path.
 
     Note: AnchorViewer.update_content is mocked (returns immediately) so the
@@ -379,11 +376,10 @@ def test_g4_g5_image_click_opens_compare_both_panes_load(joins_lab_smoke_runner)
             ]
         assert dialogs, (
             "G4 FAIL: Compare dialog did not open after clicking the candidate image. "
-            "Check candidate_grid.py img_el.on('click', _make_compare_handler()) "
-            "added by Plan-05."
+            "Check candidate_grid.py img_el.on('click', _make_compare_handler())."
         )
 
-        # G5 / F-A3: after the dialog's on('show') loader fires, the
+        # After the dialog's on('show') loader fires, the
         # anchor-viewer-image-pane marker should be present (skeleton removed)
         await asyncio.sleep(0.3)  # give show-loader time to run
         await user.should_see(marker="anchor-viewer-image-pane", retries=5)
@@ -392,11 +388,11 @@ def test_g4_g5_image_click_opens_compare_both_panes_load(joins_lab_smoke_runner)
 
 
 # ---------------------------------------------------------------------------
-# Issue B (UAT 2026-06-21): Add-as-Join button in the Compare modal header
+# Issue B: Add-as-Join button in the Compare modal header
 # ---------------------------------------------------------------------------
 
-def test_issue_b_compare_has_add_as_join_button(joins_lab_smoke_runner):
-    """Issue B (LIVE OWNER): the Compare modal header shows an Add-as-Join button.
+def test_compare_has_add_as_join_button(joins_lab_smoke_runner):
+    """The Compare modal header shows an Add-as-Join button.
 
     Opening Compare via image click must render a button with icon='add_link'
     (the Add-as-Join CTA, wired via on_add_as_join in _open_compare).
@@ -429,11 +425,11 @@ def test_issue_b_compare_has_add_as_join_button(joins_lab_smoke_runner):
 
 
 # ---------------------------------------------------------------------------
-# Issue D (UAT 2026-06-21): a verdict change restyles the grid triage buttons
+# Issue D: a verdict change restyles the grid triage buttons
 # ---------------------------------------------------------------------------
 
-def test_issue_d_verdict_restyles_grid_triage_buttons(joins_lab_smoke_runner):
-    """Issue D (LIVE OWNER): clicking a grid triage button fills it AND the restyle
+def test_verdict_restyles_grid_triage_buttons(joins_lab_smoke_runner):
+    """Clicking a grid triage button fills it AND the restyle
     path keeps button fills in sync.
 
     This drives the live render path through the render-scoped restyle fn that now
@@ -498,15 +494,15 @@ def test_issue_d_verdict_restyles_grid_triage_buttons(joins_lab_smoke_runner):
 # G3-compare: verdict buttons reflect the current candidate's verdict
 # ---------------------------------------------------------------------------
 
-def test_g3_compare_verdict_button_reflects_verdict(joins_lab_smoke_runner):
-    """G3-compare: Compare verdict buttons reflect the candidate's stored verdict.
+def test_compare_verdict_button_reflects_verdict(joins_lab_smoke_runner):
+    """Compare verdict buttons reflect the candidate's stored verdict.
 
-    Plan-06 Task 3: _verdict_btn_refs + _refresh_verdict_buttons(cand) called
+    _verdict_btn_refs + _refresh_verdict_buttons(cand) are called
     inside _fill_candidate.  After recording '✓' the button should be in the
     active style (unelevated + solid color) and the others in outline style.
 
-    Updated (Plan 119-11 Task 3): verdict buttons now carry glyph labels (✓/?/✗)
-    instead of Yes/Maybe/No text (R2-4).  Locator updated accordingly.
+    Updated: verdict buttons now carry glyph labels (✓/?/✗)
+    instead of Yes/Maybe/No text.  Locator updated accordingly.
     """
     async def driver(user):
         await user.open('/joins-lab')
@@ -524,7 +520,7 @@ def test_g3_compare_verdict_button_reflects_verdict(joins_lab_smoke_runner):
         _click_element(user, img_els[0])
         await asyncio.sleep(0.5)
 
-        # Find verdict buttons in the Compare modal by glyph content (R2-4 update).
+        # Find verdict buttons in the Compare modal by glyph content.
         # verdict buttons now render ✓/?/✗ — NOT Yes/Maybe/No.
         compare_glyphs = {v["glyph"] for v in TRIAGE_ICONS.values()}
         with user._client:
@@ -535,8 +531,8 @@ def test_g3_compare_verdict_button_reflects_verdict(joins_lab_smoke_runner):
 
         assert all_verdict_btns, (
             "G3-compare FAIL: no verdict glyph buttons (✓/?/✗) visible in Compare modal. "
-            "Check compare_modal.py _refresh_verdict_buttons / _verdict_btn_refs (Plan-06). "
-            "Buttons must use glyph labels since Plan 119-11 R2-4."
+            "Check compare_modal.py _refresh_verdict_buttons / _verdict_btn_refs. "
+            "Buttons must use glyph labels."
         )
 
         # Verify the verdict buttons have the expected outline style initially
@@ -575,20 +571,20 @@ def test_g3_compare_verdict_button_reflects_verdict(joins_lab_smoke_runner):
         assert post_advance_btns, (
             "G3-compare FAIL: verdict glyph buttons disappeared after auto-advance. "
             "The modal should still show the next candidate's verdict buttons. "
-            "Check _record_verdict auto-advance in compare_modal.py (Plan-06 Task 3)."
+            "Check _record_verdict auto-advance in compare_modal.py."
         )
 
     joins_lab_smoke_runner(driver)
 
 
 # ---------------------------------------------------------------------------
-# R2-7: Escape closes the Compare modal
+# Escape closes the Compare modal
 # ---------------------------------------------------------------------------
 
-def test_r2_7_esc_closes_compare(joins_lab_smoke_runner):
-    """R2-7 (LIVE OWNER): pressing Escape closes the Compare modal.
+def test_esc_closes_compare(joins_lab_smoke_runner):
+    """Pressing Escape closes the Compare modal.
 
-    Plan 119-11 Task 1 adds a ui.keyboard handler inside the dialog scope that
+    The dialog scope has a ui.keyboard handler that
     calls _handle_close() when Escape is pressed (keydown only).  The dialog is
     persistent (backdrop click won't close it) — Esc is the keyboard exit path.
 
@@ -609,7 +605,7 @@ def test_r2_7_esc_closes_compare(joins_lab_smoke_runner):
             img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
 
         if not img_els:
-            pytest.skip("R2-7: No images found — skipping (depends on G4)")
+            pytest.skip("No images found — skipping (needs candidate images)")
 
         _click_element(user, img_els[0])
         await asyncio.sleep(0.5)
@@ -621,7 +617,7 @@ def test_r2_7_esc_closes_compare(joins_lab_smoke_runner):
                 if e.visible and e._props.get('model-value')
             ]
         assert open_dialogs, (
-            "R2-7 PRE-CONDITION: Compare dialog did not open after clicking the image."
+            "PRE-CONDITION: Compare dialog did not open after clicking the image."
         )
 
         dialog = open_dialogs[0]
@@ -629,7 +625,7 @@ def test_r2_7_esc_closes_compare(joins_lab_smoke_runner):
         # Locate the _on_escape handler via the test seam set by compare_modal.py
         on_escape = getattr(dialog, '_on_escape', None)
         if on_escape is None:
-            pytest.skip("R2-7: dialog._on_escape test seam not found — handler not set")
+            pytest.skip("dialog._on_escape test seam not found — handler not set")
 
         # Synthesize an Escape keydown event (matches NiceGUI KeyEventArguments shape)
         from types import SimpleNamespace
@@ -649,23 +645,23 @@ def test_r2_7_esc_closes_compare(joins_lab_smoke_runner):
                 if e.visible and e._props.get('model-value')
             ]
         assert not still_open, (
-            "R2-7 FAIL: Compare dialog is still open after firing the Escape handler. "
-            "Check compare_modal.py _on_escape and _handle_close (Plan 119-11 Task 1)."
+            "FAIL: Compare dialog is still open after firing the Escape handler. "
+            "Check compare_modal.py _on_escape and _handle_close."
         )
 
     joins_lab_smoke_runner(driver)
 
 
 # ---------------------------------------------------------------------------
-# R2-4 Compare: verdict icon buttons (✓/?/✗) in the Compare modal
+# Compare: verdict icon buttons (✓/?/✗) in the Compare modal
 # ---------------------------------------------------------------------------
 
-def test_r2_4_compare_verdict_icon_buttons(joins_lab_smoke_runner):
-    """R2-4 Compare (LIVE OWNER): Compare verdict buttons carry ✓/?/✗ glyphs, not Yes/Maybe/No.
+def test_compare_verdict_icon_buttons(joins_lab_smoke_runner):
+    """Compare verdict buttons carry ✓/?/✗ glyphs, not Yes/Maybe/No.
 
-    Plan 119-11 Task 2 converts the Compare modal verdict buttons from text labels
-    (Yes/Maybe/No) to glyph buttons (✓/?/✗) using TRIAGE_ICONS, matching the
-    candidate grid buttons shipped in Plan 119-10.
+    The Compare modal verdict buttons are glyph buttons (✓/?/✗) using TRIAGE_ICONS,
+    not text labels (Yes/Maybe/No), matching the
+    candidate grid buttons.
 
     Assertions:
       (a) At least one visible button inside the Compare dialog has glyph label '✓'.
@@ -684,7 +680,7 @@ def test_r2_4_compare_verdict_icon_buttons(joins_lab_smoke_runner):
         with user._client:
             img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
         if not img_els:
-            pytest.skip("R2-4 Compare: No images found — skipping (depends on G4)")
+            pytest.skip("No images found — skipping (needs candidate images)")
 
         _click_element(user, img_els[0])
         await asyncio.sleep(0.5)
@@ -697,13 +693,13 @@ def test_r2_4_compare_verdict_icon_buttons(joins_lab_smoke_runner):
             ]
 
         assert glyph_btns, (
-            "R2-4 Compare FAIL: no visible verdict glyph buttons (✓/?/✗) found in Compare modal. "
-            "compare_modal.py verdict buttons must use TRIAGE_ICONS glyph (Plan 119-11 Task 2)."
+            "FAIL: no visible verdict glyph buttons (✓/?/✗) found in Compare modal. "
+            "compare_modal.py verdict buttons must use TRIAGE_ICONS glyph."
         )
 
         found_glyphs = {b._props.get('label', '') for b in glyph_btns}
         assert compare_glyphs.issubset(found_glyphs), (
-            f"R2-4 Compare FAIL: not all verdict glyphs rendered in Compare modal. "
+            f"FAIL: not all verdict glyphs rendered in Compare modal. "
             f"Expected all of {compare_glyphs!r}; found {found_glyphs!r}."
         )
 
@@ -715,23 +711,23 @@ def test_r2_4_compare_verdict_icon_buttons(joins_lab_smoke_runner):
                 if b.visible and b._props.get('label', '') in old_labels
             ]
         assert not old_btns, (
-            f"R2-4 Compare FAIL: found {len(old_btns)} visible buttons with old text labels "
+            f"FAIL: found {len(old_btns)} visible buttons with old text labels "
             f"(Yes/Maybe/No/כן/אולי/לא) in Compare modal. "
             f"Labels: {[b._props.get('label') for b in old_btns]}. "
-            "Compare verdict buttons must use glyph content (Plan 119-11 Task 2)."
+            "Compare verdict buttons must use glyph content."
         )
 
     joins_lab_smoke_runner(driver)
 
 
 # ---------------------------------------------------------------------------
-# R2-2: Compare counter label is LTR-isolated
+# Compare counter label is LTR-isolated
 # ---------------------------------------------------------------------------
 
-def test_r2_2_counter_is_ltr(joins_lab_smoke_runner):
-    """R2-2 (LIVE OWNER): the Compare flip-through counter label has direction:ltr.
+def test_compare_counter_is_ltr(joins_lab_smoke_runner):
+    """The Compare flip-through counter label has direction:ltr.
 
-    Plan 119-11 Task 1: the counter label (e.g. '5 / 118') must not be bidi-flipped
+    The counter label (e.g. '5 / 118') must not be bidi-flipped
     to '118 / 5' under the Hebrew RTL UI.  The fix adds direction:ltr +
     unicode-bidi:isolate to the counter label's inline style.
 
@@ -746,13 +742,13 @@ def test_r2_2_counter_is_ltr(joins_lab_smoke_runner):
         with user._client:
             img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
         if not img_els:
-            pytest.skip("R2-2: No images found — skipping (depends on G4)")
+            pytest.skip("No images found — skipping (needs candidate images)")
 
         _click_element(user, img_els[0])
         await asyncio.sleep(0.5)
 
         # Find the flip-through counter label via its stable marker.
-        # compare_modal.py marks the counter label 'compare-flip-counter' (R2-2 fix)
+        # compare_modal.py marks the counter label 'compare-flip-counter'
         # so we don't accidentally pick up AnchorViewer's folio navigation label
         # which also shows "N / M" formatted text but has no direction:ltr style.
         with user._client:
@@ -765,7 +761,7 @@ def test_r2_2_counter_is_ltr(joins_lab_smoke_runner):
 
         if counter_el is None:
             pytest.skip(
-                "R2-2: compare-flip-counter marker not found — "
+                "compare-flip-counter marker not found — "
                 "counter label may not have been built yet."
             )
 
@@ -776,23 +772,23 @@ def test_r2_2_counter_is_ltr(joins_lab_smoke_runner):
         style_str = ";".join(f"{k}:{v}" for k, v in counter_style.items())
 
         assert 'ltr' in style_str.lower(), (
-            f"R2-2 FAIL: Compare counter label does not have direction:ltr in its style. "
+            f"FAIL: Compare counter label does not have direction:ltr in its style. "
             f"_style dict: {counter_style!r}. "
             "The counter must use direction:ltr so '5 / 118' is not bidi-flipped "
-            "to '118 / 5' under the Hebrew RTL UI (Plan 119-11 Task 1)."
+            "to '118 / 5' under the Hebrew RTL UI."
         )
 
     joins_lab_smoke_runner(driver)
 
 
 # ---------------------------------------------------------------------------
-# R2-5: verdict border on the candidate pane after a verdict is recorded
+# Verdict border on the candidate pane after a verdict is recorded
 # ---------------------------------------------------------------------------
 
-def test_r2_5_verdict_border_on_candidate_pane(joins_lab_smoke_runner):
-    """R2-5 (LIVE OWNER): the candidate pane is built and marked for verdict-border updates.
+def test_verdict_border_on_candidate_pane(joins_lab_smoke_runner):
+    """The candidate pane is built and marked for verdict-border updates.
 
-    Plan 119-11 Task 2: compare_modal.py marks the candidate pane column with
+    compare_modal.py marks the candidate pane column with
     'compare-candidate-pane' so _refresh_pane_border can reliably locate it.
     The border-update logic (border: 2px solid {color} on verdict, neutral otherwise)
     is verified by test_compare_modal.py::TestPlan11R2Features unit tests.
@@ -808,7 +804,7 @@ def test_r2_5_verdict_border_on_candidate_pane(joins_lab_smoke_runner):
         with user._client:
             img_els = [e for e in ElementFilter(kind=ui.image) if e.visible]
         if not img_els:
-            pytest.skip("R2-5: No images found — skipping (depends on G4)")
+            pytest.skip("No images found — skipping (needs candidate images)")
 
         _click_element(user, img_els[0])
         await asyncio.sleep(0.5)
@@ -823,16 +819,16 @@ def test_r2_5_verdict_border_on_candidate_pane(joins_lab_smoke_runner):
             )
 
         assert pane_el is not None, (
-            "R2-5 FAIL: 'compare-candidate-pane' marker element not found in the live client "
+            "FAIL: 'compare-candidate-pane' marker element not found in the live client "
             "element tree after opening Compare. "
             "compare_modal.py must mark the candidate pane column with .mark('compare-candidate-pane') "
-            "for the _refresh_pane_border verdict-border mechanism (Plan 119-11 Task 2)."
+            "for the _refresh_pane_border verdict-border mechanism."
         )
 
         # The pane should start with a neutral border (no verdict recorded yet).
         pane_style = ";".join(f"{k}:{v}" for k, v in (pane_el._style or {}).items())
         assert 'border' in pane_style, (
-            f"R2-5 FAIL: candidate pane has no 'border' in its style. "
+            f"FAIL: candidate pane has no 'border' in its style. "
             f"Pane style: {pane_style!r}. "
             "The pane must be initialized with a neutral border style "
             "(border: 1px solid var(--border-light)) in compare_modal.py."
@@ -845,10 +841,10 @@ def test_r2_5_verdict_border_on_candidate_pane(joins_lab_smoke_runner):
 # G2: VS toggle changes the visible candidate set
 # ---------------------------------------------------------------------------
 
-def test_g2_vs_toggle_changes_candidate_set(joins_lab_smoke_runner):
-    """G2: toggling VS on/off changes the displayed candidate set.
+def test_vs_toggle_changes_candidate_set(joins_lab_smoke_runner):
+    """Toggling VS on/off changes the displayed candidate set.
 
-    Plan-07 fix: _raw_text_candidates as the pre-merge baseline; _compute_display_candidates()
+    _raw_text_candidates is the pre-merge baseline; _compute_display_candidates()
     recomputes from raw on every toggle so ON→INTERSECTION vs OFF→text-only.
 
     With mock_vs_raw = [{'alma_id': '990004444444444', 'rank': 1, 'svm_score': 0.92}]
@@ -887,7 +883,7 @@ def test_g2_vs_toggle_changes_candidate_set(joins_lab_smoke_runner):
             "G2 FAIL: VS toggle did not change the visible candidate set. "
             "Shelfmarks/count before and after toggle are identical. "
             "Check _raw_text_candidates baseline + _compute_display_candidates() "
-            "in joins_lab.py (Plan-07)."
+            "in joins_lab.py."
         )
 
         # Toggle VS back OFF
@@ -906,11 +902,11 @@ def test_g2_vs_toggle_changes_candidate_set(joins_lab_smoke_runner):
 # A2: Grid/Table toggle reaches the table view
 # ---------------------------------------------------------------------------
 
-def test_a2_grid_table_toggle_reaches_table(joins_lab_smoke_runner):
-    """A2: clicking the Grid/Table toggle button renders a table view.
+def test_grid_table_toggle_reaches_table(joins_lab_smoke_runner):
+    """Clicking the Grid/Table toggle button renders a table view.
 
-    Plan-07 Task 2: _render_candidates_surface branches on _view_mode['value'];
-    when 'table', calls create_candidate_table() (dead code before Plan-07).
+    _render_candidates_surface branches on _view_mode['value'];
+    when 'table', calls create_candidate_table().
     This test proves the branch is wired and create_candidate_table() actually
     renders a ui.table into the candidates_container.
     """
@@ -936,7 +932,7 @@ def test_a2_grid_table_toggle_reaches_table(joins_lab_smoke_runner):
 
         assert toggle_btns, (
             "A2 FAIL: no visible Table toggle button found after search. "
-            "Check joins_lab.py view_toggle_btn creation and _on_view_toggle_click (Plan-07)."
+            "Check joins_lab.py view_toggle_btn creation and _on_view_toggle_click."
         )
 
         # Click the Grid/Table toggle
@@ -948,7 +944,7 @@ def test_a2_grid_table_toggle_reaches_table(joins_lab_smoke_runner):
         assert tables_after, (
             "A2 FAIL: no visible ui.table elements found after clicking the Table toggle. "
             "Check _render_candidates_surface in joins_lab.py — it must call "
-            "create_candidate_table() when _view_mode['value'] == 'table' (Plan-07)."
+            "create_candidate_table() when _view_mode['value'] == 'table'."
         )
 
         # Switch back to grid
@@ -967,13 +963,13 @@ def test_a2_grid_table_toggle_reaches_table(joins_lab_smoke_runner):
 
 
 # ---------------------------------------------------------------------------
-# R2-4: triage icon-glyph buttons (✓/?/✗) on rendered candidate cards
+# Triage icon-glyph buttons (✓/?/✗) on rendered candidate cards
 # ---------------------------------------------------------------------------
 
-def test_r2_4_triage_icon_buttons_on_cards(joins_lab_smoke_runner):
-    """R2-4 (LIVE OWNER): candidate cards render ✓/?/✗ glyph buttons, NOT Yes/Maybe/No text.
+def test_triage_icon_buttons_on_cards(joins_lab_smoke_runner):
+    """Candidate cards render ✓/?/✗ glyph buttons, NOT Yes/Maybe/No text.
 
-    Plan 119-10 Task 1 converts the three text triage buttons to icon-glyph buttons
+    The three triage buttons are icon-glyph buttons
     whose _props['label'] equals the glyph ('✓', '?', '✗') from TRIAGE_ICONS.
 
     This test drives the live async render path and:
@@ -991,16 +987,16 @@ def test_r2_4_triage_icon_buttons_on_cards(joins_lab_smoke_runner):
         # (a) + (c) — find all triage glyph buttons
         glyph_btns = _find_triage_glyph_buttons(user)
         assert glyph_btns, (
-            "R2-4 FAIL: no visible triage glyph buttons (✓/?/✗) found after search. "
+            "FAIL: no visible triage glyph buttons (✓/?/✗) found after search. "
             "Cards may not have rendered or the triage buttons still have text labels. "
-            "Check candidate_grid.py _create_candidate_card (Plan 119-10 Task 1)."
+            "Check candidate_grid.py _create_candidate_card."
         )
 
         found_glyphs = {b._props.get('label', '') for b in glyph_btns}
         expected_glyphs = {v["glyph"] for v in TRIAGE_ICONS.values()}
         # Each card renders all 3 glyphs; with 2 stub candidates we expect all 3.
         assert expected_glyphs.issubset(found_glyphs), (
-            f"R2-4 FAIL: not all triage glyphs rendered. "
+            f"FAIL: not all triage glyphs rendered. "
             f"Expected all of {expected_glyphs!r}; found {found_glyphs!r}. "
             "Check TRIAGE_ICONS usage in candidate_grid.py."
         )
@@ -1022,25 +1018,24 @@ def test_r2_4_triage_icon_buttons_on_cards(joins_lab_smoke_runner):
         # Since compare_modal verdict buttons are inside a ui.dialog that is not
         # yet open at this point, old_text_btns should be empty.
         assert not old_text_btns, (
-            f"R2-4 FAIL: found {len(old_text_btns)} visible button(s) with old text "
+            f"FAIL: found {len(old_text_btns)} visible button(s) with old text "
             f"triage labels (Yes/Maybe/No/כן/אולי/לא). "
             f"Labels found: {[b._props.get('label') for b in old_text_btns]}. "
-            "Triage buttons must use glyph content (✓/?/✗) after Plan 119-10 Task 1."
+            "Triage buttons must use glyph content (✓/?/✗) after the change."
         )
 
     joins_lab_smoke_runner(driver)
 
 
 # ---------------------------------------------------------------------------
-# R2-9: browse + compare icon buttons in the same triage row
+# Browse + compare icon buttons in the same triage row
 # ---------------------------------------------------------------------------
 
-def test_r2_9_browse_compare_icon_buttons_in_triage_row(joins_lab_smoke_runner):
-    """R2-9 (LIVE OWNER): browse (menu_book) + compare (compare_arrows) are icon buttons
+def test_browse_compare_icon_buttons_in_triage_row(joins_lab_smoke_runner):
+    """Browse (menu_book) + compare (compare_arrows) are icon buttons
     on rendered candidate cards, present alongside the ✓/?/✗ triage glyph buttons.
 
-    Plan 119-10 Task 1 moves browse and compare controls from a separate bottom row
-    into the same control row as the triage glyph buttons.
+    Browse and compare controls sit in the same control row as the triage glyph buttons.
 
     Assertions:
       - A visible button with icon='compare_arrows' exists (compare action).
@@ -1061,8 +1056,8 @@ def test_r2_9_browse_compare_icon_buttons_in_triage_row(joins_lab_smoke_runner):
                 if e.visible and e._props.get('icon') == 'compare_arrows'
             ]
         assert compare_btns, (
-            "R2-9 FAIL: no visible button with icon='compare_arrows' found after search. "
-            "The compare action must be an icon button in the triage row (Plan 119-10 Task 1). "
+            "FAIL: no visible button with icon='compare_arrows' found after search. "
+            "The compare action must be an icon button in the triage row. "
             "Check candidate_grid.py _create_candidate_card."
         )
 
@@ -1073,16 +1068,16 @@ def test_r2_9_browse_compare_icon_buttons_in_triage_row(joins_lab_smoke_runner):
                 if e.visible and e._props.get('icon') == 'menu_book'
             ]
         assert browse_btns, (
-            "R2-9 FAIL: no visible button with icon='menu_book' found after search. "
-            "The browse action must be an icon button in the triage row (Plan 119-10 Task 1). "
+            "FAIL: no visible button with icon='menu_book' found after search. "
+            "The browse action must be an icon button in the triage row. "
             "Check candidate_grid.py _create_candidate_card."
         )
 
         # Glyph triage buttons are also present (all five controls co-exist)
         glyph_btns = _find_triage_glyph_buttons(user)
         assert glyph_btns, (
-            "R2-9 FAIL: no ✓/?/✗ glyph triage buttons visible — expected them to share "
-            "the same control row as the browse/compare icon buttons (Plan 119-10 Task 1)."
+            "FAIL: no ✓/?/✗ glyph triage buttons visible — expected them to share "
+            "the same control row as the browse/compare icon buttons."
         )
 
     joins_lab_smoke_runner(driver)
@@ -1118,16 +1113,16 @@ def test_card_browse_icon_is_a_new_tab_link(joins_lab_smoke_runner):
 
 
 # ---------------------------------------------------------------------------
-# Phase 120 Plan 02: SEED-008 / D-18 / D-11 render-smoke tests
+# Render-smoke tests: client-deleted guard, Sign-in dialog, Stop button
 # ---------------------------------------------------------------------------
 
 def test_client_deleted_guard_load_known_joins(joins_lab_smoke_runner):
-    """D-20 render-smoke (VALIDATION.md row): a simulated client disconnect during
+    """Render-smoke: a simulated client disconnect during
     _load_known_joins does NOT raise or crash the server.
 
-    Tests the SEED-008 guard from Phase 120 Plan 02 Task 1: the full body of the
+    Tests the client-deleted guard: the full body of the
     fire-and-forget coroutine is wrapped in try/except RuntimeError, including the
-    PRE-await UI mutations (M4 requirement).
+    PRE-await UI mutations.
 
     Simulation: we trigger _load_known_joins by loading an anchor (which schedules
     the known-joins coroutine) and then verify the page is still alive afterward.
@@ -1142,23 +1137,23 @@ def test_client_deleted_guard_load_known_joins(joins_lab_smoke_runner):
     async def driver(user):
         await user.open('/joins-lab')
 
-        # Verify the page is alive (F-A1 + F-A2)
+        # Verify the page is alive
         from nicegui import ElementFilter, ui
         with user._client:
             all_els = list(user._client.elements.values())
         assert len(all_els) >= 50, (
-            f"D-20 PRE-CONDITION FAIL: page rendered only {len(all_els)} elements. "
+            f"PRE-CONDITION FAIL: page rendered only {len(all_els)} elements. "
             "Expected at least 50 for a real /joins-lab page."
         )
 
         # Trigger an anchor load — this schedules _load_known_joins in ensure_future.
-        # _load_known_joins is wrapped in try/except RuntimeError (SEED-008 guard).
+        # _load_known_joins is wrapped in try/except RuntimeError (the client-deleted guard).
         # If the guard is missing, a RuntimeError from UI mutations would propagate
         # and crash the coroutine (and potentially the task loop).
         with user._client:
             all_inputs = list(ElementFilter(kind=ui.input))
         if len(all_inputs) < 2:
-            pytest.skip("D-20: not enough inputs to drive anchor load")
+            pytest.skip("not enough inputs to drive anchor load")
 
         anchor_inp = all_inputs[1]
         with user._client:
@@ -1170,10 +1165,10 @@ def test_client_deleted_guard_load_known_joins(joins_lab_smoke_runner):
                 if b._props.get('unelevated') and b.visible
             ]
         if not unelevated_btns:
-            pytest.skip("D-20: no unelevated buttons found to trigger anchor load")
+            pytest.skip("no unelevated buttons found to trigger anchor load")
 
         # Patch fetch_connected_fragments to raise RuntimeError — simulates
-        # client teardown mid-await; the SEED-008 outer guard must catch it.
+        # client teardown mid-await; the outer guard must catch it.
         # We use the module path where joins_lab imports it.
         with patch('web.pages.joins_lab.fetch_connected_fragments',
                    side_effect=RuntimeError('slot has been deleted')):
@@ -1193,21 +1188,21 @@ def test_client_deleted_guard_load_known_joins(joins_lab_smoke_runner):
         with user._client:
             els_after = list(user._client.elements.values())
         assert len(els_after) >= 50, (
-            "D-20 FAIL: page element count dropped significantly after a simulated "
-            "RuntimeError in _load_known_joins. The SEED-008 guard may not have "
+            "FAIL: page element count dropped significantly after a simulated "
+            "RuntimeError in _load_known_joins. The client-deleted guard may not have "
             "caught the exception — check the try/except RuntimeError wrapping in "
-            "web/pages/joins_lab.py (Phase 120 Plan 02 Task 1)."
+            "web/pages/joins_lab.py."
         )
 
     joins_lab_smoke_runner(driver)
 
 
 def test_signin_button_opens_dialog_not_navigate(joins_lab_smoke_runner):
-    """D-18 render-smoke (VALIDATION.md row): the anonymous Sign-in button in
+    """Render-smoke: the anonymous Sign-in button in
     the Joins Lab opens an in-page login dialog, NOT navigating to /settings.
 
-    Phase 120 Plan 02 Task 2: replaces `ui.navigate.to('/settings')` with
-    `create_login_dialog().open()` so Lab state is preserved.
+    The button opens `create_login_dialog().open()` instead of
+    `ui.navigate.to('/settings')`, so Lab state is preserved.
 
     Assertion strategy:
     - Static: confirms the source file does NOT contain `navigate.to('/settings')`
@@ -1224,7 +1219,7 @@ def test_signin_button_opens_dialog_not_navigate(joins_lab_smoke_runner):
         import pathlib
         src = pathlib.Path('web/pages/joins_lab.py').read_text(encoding='utf-8')
         assert "navigate.to('/settings')" not in src, (
-            "D-18 FAIL (static): web/pages/joins_lab.py still contains "
+            "FAIL (static): web/pages/joins_lab.py still contains "
             "`navigate.to('/settings')`. Replace with `create_login_dialog().open()`."
         )
 
@@ -1235,7 +1230,7 @@ def test_signin_button_opens_dialog_not_navigate(joins_lab_smoke_runner):
             all_els = list(user._client.elements.values())
         assert len(all_els) >= 50
 
-        # The sign-in button (D-18) is inside the action toolbar for anonymous users.
+        # The sign-in button is inside the action toolbar for anonymous users.
         # We verify its presence and that clicking it does NOT navigate away.
         # Since create_login_dialog() opens a dialog, after click a dialog should be visible.
         # (The login dialog itself is built by web.auth_state.create_login_dialog.)
@@ -1253,7 +1248,7 @@ def test_signin_button_opens_dialog_not_navigate(joins_lab_smoke_runner):
         if not signin_btns:
             # Page may not show Sign-in in this fixture state — skip gracefully
             pytest.skip(
-                "D-18: no Sign-in button visible in current fixture state "
+                "no Sign-in button visible in current fixture state "
                 "(user may appear as logged in or button has different label). "
                 "Static source assertion passed — render click skipped."
             )
@@ -1278,19 +1273,19 @@ def test_signin_button_opens_dialog_not_navigate(joins_lab_smoke_runner):
                 if e._props.get('model-value')
             ]
         assert open_dialogs, (
-            "D-18 FAIL: clicking the Sign-in button did not open a dialog. "
+            "FAIL: clicking the Sign-in button did not open a dialog. "
             "Expected create_login_dialog().open() to open an in-page dialog. "
-            "Check web/pages/joins_lab.py Sign-in button on_click (Phase 120 Plan 02 Task 2)."
+            "Check web/pages/joins_lab.py Sign-in button on_click."
         )
 
     joins_lab_smoke_runner(driver)
 
 
 def test_stop_button_visible_during_search(joins_lab_smoke_runner):
-    """D-11 render-smoke (VALIDATION.md row): a Stop button is visible during search
+    """Render-smoke: a Stop button is visible during search
     (swapping with Run Search slot) and is NOT visible before search starts.
 
-    Phase 120 Plan 02 Task 3: adds a Stop button that swaps with the Run Search button
+    A Stop button swaps with the Run Search button
     while a search is running; clicking Stop applies partial results.
 
     Assertion:
@@ -1304,8 +1299,8 @@ def test_stop_button_visible_during_search(joins_lab_smoke_runner):
 
         # Static assertion: Stop button is implemented (tr key present)
         assert 'stop_search' in src, (
-            "D-11 FAIL (static): web/pages/joins_lab.py does not contain the "
-            "'stop_search' tr() key. The Stop button (Phase 120 Plan 02 Task 3) "
+            "FAIL (static): web/pages/joins_lab.py does not contain the "
+            "'stop_search' tr() key. The Stop button "
             "must be implemented with tr('stop_search') label."
         )
 
@@ -1330,10 +1325,10 @@ def test_stop_button_visible_during_search(joins_lab_smoke_runner):
 
         # The Stop button must exist in the element tree (even if hidden after search)
         assert stop_btns, (
-            "D-11 FAIL (render): no Stop button element found in the client element tree "
+            "FAIL (render): no Stop button element found in the client element tree "
             "after a search completes. The Stop button must be created (even if hidden) "
             "as part of the Run Search / Stop swap slot. "
-            "Check web/pages/joins_lab.py Task 3 implementation (Phase 120 Plan 02). "
+            "Check web/pages/joins_lab.py Task 3 implementation. "
             "Expected a button with marker 'stop_search_btn' or icon='stop'/'stop_circle'."
         )
 
@@ -1341,13 +1336,13 @@ def test_stop_button_visible_during_search(joins_lab_smoke_runner):
 
 
 # ---------------------------------------------------------------------------
-# Sanity: the page renders WITHOUT the real engine (F-A2 guard)
+# Sanity: the page renders WITHOUT the real engine
 # ---------------------------------------------------------------------------
 
 def test_page_renders_without_real_engine(joins_lab_smoke_runner):
     """Sanity: /joins-lab renders without the real SearchEngine/MetadataManager.
 
-    Proves F-A1 (route reachable) + F-A2 (no engine init).  If initialize_engine
+    Proves the route is reachable and no engine is initialised.  If initialize_engine
     were NOT mocked, MetadataManager() would try to load libraries.csv (several
     seconds) and the test would be slow/flaky in CI.
 
@@ -1369,10 +1364,9 @@ def test_page_renders_without_real_engine(joins_lab_smoke_runner):
 
 
 # ---------------------------------------------------------------------------
-# Phase 120-03 PST-02/PST-03: Restore indicator + Clear/Reset control
+# Restore indicator + Clear/Reset control
 # (Static source assertions — not live render driver tests, since the
-#  render harness has a pre-existing stop_btn NoneType failure unrelated
-#  to Phase-120-03 changes.)
+#  render harness has a pre-existing stop_btn NoneType failure.)
 # ---------------------------------------------------------------------------
 
 
@@ -1384,22 +1378,22 @@ def _jl_source() -> str:
 
 
 def test_restore_indicator_element_present_in_source():
-    """PST-02 UI-SPEC §8: the restoring indicator row must be defined in the page source.
+    """The restoring indicator row must be defined in the page source.
 
     Verifies that _restore_indicator_ref is assigned (the element was created and
     stored so _bootstrap_anchor can show/hide it at runtime).
     """
     source = _jl_source()
     assert "_restore_indicator_ref" in source, (
-        "_restore_indicator_ref must be defined (PST-02 restoring indicator)"
+        "_restore_indicator_ref must be defined (restoring indicator)"
     )
     assert "Restoring your search" in source, (
-        "Restoring indicator text must be present (PST-02 UI-SPEC §8)"
+        "Restoring indicator text must be present"
     )
 
 
 def test_restore_indicator_hidden_on_cold_start():
-    """PST-02 UI-SPEC §8: restoring indicator must start hidden (display: none).
+    """The restoring indicator must start hidden (display: none).
 
     The indicator is shown ONLY when _bootstrap_anchor detects a persisted anchor;
     it must be hidden by default so cold-start users never see it.
@@ -1412,43 +1406,43 @@ def test_restore_indicator_hidden_on_cold_start():
 
 
 def test_stop_button_not_shown_during_restore():
-    """PST-02 D-11: auto-restore re-run must NOT show the Stop button.
+    """An auto-restore re-run must NOT show the Stop button.
 
     Verifies the code comment/pattern that prevents the Stop button from appearing
     during the auto-restore bootstrap path (user didn't initiate this search).
     """
     source = _jl_source()
-    # The plan mandates this is documented — check for the D-11 / auto-restore comment
+    # This must be documented — check for the auto-restore comment
     assert ("auto-restore" in source or "Stop NOT shown" in source), (
-        "joins_lab.py must document that Stop is not shown on auto-restore re-run (PST-02 D-11)"
+        "joins_lab.py must document that Stop is not shown on auto-restore re-run"
     )
 
 
 def test_clear_all_state_and_navigate_present():
-    """PST-03 D-16: Reset confirm path must call clear_joins_lab_state + navigate.to('/joins-lab').
+    """The Reset confirm path must call clear_joins_lab_state + navigate.to('/joins-lab').
 
     Static assertion that both operations appear in the page source; the live
     render test (when the harness is fixed) will exercise the actual dialog.
     """
     source = _jl_source()
     assert "clear_joins_lab_state" in source, (
-        "joins_lab.py must call clear_joins_lab_state() in the Reset confirm path (PST-03)"
+        "joins_lab.py must call clear_joins_lab_state() in the Reset confirm path"
     )
     assert "navigate.to('/joins-lab')" in source or 'navigate.to("/joins-lab")' in source, (
-        "joins_lab.py must call ui.navigate.to('/joins-lab') after clear (PST-03 cold reload)"
+        "joins_lab.py must call ui.navigate.to('/joins-lab') after clear (cold reload)"
     )
 
 
 # ---------------------------------------------------------------------------
-# Phase 120-06 ACT-03: Add-to-List anonymous login gate
+# Add-to-List anonymous login gate
 # ---------------------------------------------------------------------------
 
 
 def test_anon_add_list_gate(joins_lab_smoke_runner):
-    """ACT-03 V2-auth (VALIDATION.md row): anonymous 'Add to List' click opens the
+    """An anonymous 'Add to List' click opens the
     login dialog and does NOT call add_list_item.
 
-    SEED-008 (D-20): the _on_add_to_list_click handler is a sync function that opens
+    The _on_add_to_list_click handler is a sync function that opens
     a mini login-gate dialog when GlobalAuthState.is_logged_in() returns False.
     The handler must NOT call add_list_item for an anonymous user.
 
@@ -1469,18 +1463,18 @@ def test_anon_add_list_gate(joins_lab_smoke_runner):
     # (a)-(c) Static assertions — no render driver needed
     source = pathlib.Path('web/pages/joins_lab.py').read_text(encoding='utf-8')
     assert '_on_add_to_list_click' in source, (
-        "ACT-03 FAIL (static): _on_add_to_list_click not found in joins_lab.py"
+        "FAIL (static): _on_add_to_list_click not found in joins_lab.py"
     )
     assert 'GlobalAuthState.is_logged_in()' in source, (
-        "ACT-03 FAIL (static): _on_add_to_list_click must call "
+        "FAIL (static): _on_add_to_list_click must call "
         "GlobalAuthState.is_logged_in() to gate anonymous users"
     )
     assert 'add_list_item' in source, (
-        "ACT-03 FAIL (static): add_list_item must be imported/used in joins_lab.py "
+        "FAIL (static): add_list_item must be imported/used in joins_lab.py "
         "(logged-in path dispatches it off-loop)"
     )
     assert 'Sign in to add candidates to a list' in source, (
-        "ACT-03 FAIL (static): anonymous login-gate dialog must show "
+        "FAIL (static): anonymous login-gate dialog must show "
         "'Sign in to add candidates to a list' label"
     )
 
@@ -1501,7 +1495,7 @@ def test_anon_add_list_gate(joins_lab_smoke_runner):
 
         if not toggle_btns:
             pytest.skip(
-                "ACT-03: no Table toggle button visible — skipping render check "
+                "no Table toggle button visible — skipping render check "
                 "(static assertions passed)"
             )
 
@@ -1520,7 +1514,7 @@ def test_anon_add_list_gate(joins_lab_smoke_runner):
 
         if not add_list_btns:
             pytest.skip(
-                "ACT-03: no Add to List button visible — skipping render click "
+                "no Add to List button visible — skipping render click "
                 "(bulk bar requires ≥1 selection; static assertions passed)"
             )
 
@@ -1537,10 +1531,10 @@ def test_anon_add_list_gate(joins_lab_smoke_runner):
 
         # Assert add_list_item was NOT called (anonymous gate precedes it)
         assert call_count['n'] == 0, (
-            f"ACT-03 FAIL: add_list_item was called {call_count['n']} time(s) for an "
+            f"FAIL: add_list_item was called {call_count['n']} time(s) for an "
             "anonymous user. The _on_add_to_list_click handler must show the login-gate "
             "dialog and return BEFORE dispatching add_list_item "
-            "(Phase-92 RLS: list_items INSERT requires authentication)."
+            "(RLS: list_items INSERT requires authentication)."
         )
 
         # Assert a dialog is now open (the anonymous login-gate dialog)
@@ -1550,17 +1544,17 @@ def test_anon_add_list_gate(joins_lab_smoke_runner):
                 if e._props.get('model-value')
             ]
         assert open_dialogs, (
-            "ACT-03 FAIL: no dialog opened after clicking Add to List for an anonymous user. "
+            "FAIL: no dialog opened after clicking Add to List for an anonymous user. "
             "Expected the login-gate dialog to open with "
             "'Sign in to add candidates to a list' prompt. "
-            "Check _on_add_to_list_click in joins_lab.py (Phase 120 Plan 06 Task 1)."
+            "Check _on_add_to_list_click in joins_lab.py."
         )
 
     joins_lab_smoke_runner(driver)
 
 
 # ===========================================================================
-# Round 4 UAT (2026-06-21) — Joins Lab fixes 1-8
+# Joins Lab fixes
 # ===========================================================================
 
 
@@ -1613,8 +1607,8 @@ async def _click_export_and_capture_download(user, item_index: int):
     return dl[0] if dl else None
 
 
-def test_issue2_export_csv_triggers_download(joins_lab_smoke_runner):
-    """Issue 2 (LIVE OWNER): clicking the Export → CSV item triggers a download.
+def test_export_csv_triggers_download(joins_lab_smoke_runner):
+    """Clicking the Export → CSV item triggers a download.
 
     Regression for the dropdown_button rewrite: the item on_click must run the
     export COROUTINE inside the live client context (not as a detached Task) so
@@ -1640,8 +1634,8 @@ def test_issue2_export_csv_triggers_download(joins_lab_smoke_runner):
     joins_lab_smoke_runner(driver)
 
 
-def test_issue2_export_xlsx_triggers_download(joins_lab_smoke_runner):
-    """Issue 2 (LIVE OWNER): clicking the Export → XLSX item triggers a download.
+def test_export_xlsx_triggers_download(joins_lab_smoke_runner):
+    """Clicking the Export → XLSX item triggers a download.
 
     The XLSX payload is a zip (begins with 'PK') — distinct from the CSV BOM.
     """
@@ -1664,8 +1658,8 @@ def test_issue2_export_xlsx_triggers_download(joins_lab_smoke_runner):
 # --- Issue 3: Compare header carries the candidate TITLE + the FJMS info
 #     buttons sit ABOVE the panes (in each pane's fixed header). ----------------
 
-def test_issue3_compare_candidate_title_present(joins_lab_smoke_runner):
-    """Issue 3 (LIVE OWNER): Compare shows the candidate title (marked
+def test_compare_candidate_title_present(joins_lab_smoke_runner):
+    """Compare shows the candidate title (marked
     'compare-candidate-title') with non-empty text."""
     async def driver(user):
         await user.open('/joins-lab')
@@ -1697,8 +1691,8 @@ def test_issue3_compare_candidate_title_present(joins_lab_smoke_runner):
     joins_lab_smoke_runner(driver)
 
 
-def test_issue3_compare_outer_body_scrolls(joins_lab_smoke_runner):
-    """Round-5 (LIVE OWNER): the WHOLE area above the navigation scrolls as one —
+def test_compare_outer_body_scrolls(joins_lab_smoke_runner):
+    """The WHOLE area above the navigation scrolls as one —
     the two-pane body row is the scroll container (overflow-y:auto) and the panes
     themselves do NOT clip (everything inside is natural height)."""
     async def driver(user):
@@ -1722,7 +1716,7 @@ def test_issue3_compare_outer_body_scrolls(joins_lab_smoke_runner):
             pane_style = panes[0]._style or {}
             # The pane must NOT clip — the outer body scrolls instead.
             assert pane_style.get('overflow') != 'hidden', (
-                "round-5 FAIL: candidate pane must not clip (the outer body scrolls). "
+                "FAIL: candidate pane must not clip (the outer body scrolls). "
                 f"Style: {pane_style!r}"
             )
             # A two-pane body row must be the scroll container (overflow-y:auto).
@@ -1731,7 +1725,7 @@ def test_issue3_compare_outer_body_scrolls(joins_lab_smoke_runner):
                 if (e._style or {}).get('overflow-y') == 'auto'
             ]
         assert scroll_rows, (
-            "round-5 FAIL: the two-pane body row must be overflow-y:auto so the outer "
+            "FAIL: the two-pane body row must be overflow-y:auto so the outer "
             "layout above the navigation scrolls as one unit."
         )
 
@@ -1740,8 +1734,8 @@ def test_issue3_compare_outer_body_scrolls(joins_lab_smoke_runner):
 
 # --- Issue 4: Esc over a nested dialog must NOT close Compare -----------------
 
-def test_issue4_esc_with_nested_dialog_keeps_compare_open(joins_lab_smoke_runner):
-    """Issue 4 (LIVE OWNER): when a nested dialog is open over Compare, Compare's
+def test_esc_with_nested_dialog_keeps_compare_open(joins_lab_smoke_runner):
+    """When a nested dialog is open over Compare, Compare's
     Esc handler no-ops (Esc dismisses only the topmost dialog)."""
     async def driver(user):
         await user.open('/joins-lab')
@@ -1801,8 +1795,8 @@ def test_issue4_esc_with_nested_dialog_keeps_compare_open(joins_lab_smoke_runner
 
 # --- Issue 7: per-card / Compare-header Add-to-Puzzle stages [anchor, candidate] -
 
-def test_issue7_grid_card_has_add_to_puzzle(joins_lab_smoke_runner):
-    """Issue 7 (LIVE OWNER): each grid card shows an Add-to-Puzzle button (icon
+def test_grid_card_has_add_to_puzzle(joins_lab_smoke_runner):
+    """Each grid card shows an Add-to-Puzzle button (icon
     'extension') that stages [anchor, candidate] and navigates to /puzzle."""
     from unittest.mock import patch
 
@@ -1811,7 +1805,7 @@ def test_issue7_grid_card_has_add_to_puzzle(joins_lab_smoke_runner):
         await _load_anchor_and_search(user)
 
         from nicegui import ElementFilter, ui
-        # Round-5: target the PER-CARD button by its marker.  A page-level bulk
+        # Target the PER-CARD button by its marker.  A page-level bulk
         # "Add to Puzzle" (also icon='extension', marker 'bulk_add_to_puzzle')
         # now lives next to Export, so an icon-only filter is ambiguous.
         with user._client:
@@ -1858,8 +1852,8 @@ def test_issue7_grid_card_has_add_to_puzzle(joins_lab_smoke_runner):
     joins_lab_smoke_runner(driver)
 
 
-def test_issue7_compare_header_has_add_to_puzzle(joins_lab_smoke_runner):
-    """Issue 7 (LIVE OWNER): the Compare modal header shows an Add-to-Puzzle button
+def test_compare_header_has_add_to_puzzle(joins_lab_smoke_runner):
+    """The Compare modal header shows an Add-to-Puzzle button
     (marked 'compare-add-to-puzzle')."""
     async def driver(user):
         await user.open('/joins-lab')
@@ -1889,8 +1883,8 @@ def test_issue7_compare_header_has_add_to_puzzle(joins_lab_smoke_runner):
 
 # --- Issue 8: per-card selection checkbox flows into the page-level _selected set -
 
-def test_issue8_grid_card_checkbox_present_and_flows_to_selection(joins_lab_smoke_runner):
-    """Issue 8 (LIVE OWNER): grid cards have a selection checkbox; toggling it on
+def test_grid_card_checkbox_present_and_flows_to_selection(joins_lab_smoke_runner):
+    """Grid cards have a selection checkbox; toggling it on
     then opening the bulk Add-to-Puzzle (table view) sees the same selection."""
     from unittest.mock import patch
 
@@ -1965,10 +1959,10 @@ def test_issue8_grid_card_checkbox_present_and_flows_to_selection(joins_lab_smok
     joins_lab_smoke_runner(driver)
 
 
-# --- Round-5: selection bulk-action toolbar (next to Export) works in GRID view -
+# --- Selection bulk-action toolbar (next to Export) works in GRID view -
 
-def test_round5_grid_selection_bulk_add_to_puzzle(joins_lab_smoke_runner):
-    """Round-5: selecting a grid card surfaces the page-level bulk toolbar (next
+def test_grid_selection_bulk_add_to_puzzle(joins_lab_smoke_runner):
+    """Selecting a grid card surfaces the page-level bulk toolbar (next
     to Export) and its 'Add to Puzzle' (marker 'bulk_add_to_puzzle') stages
     [anchor, selected…] — WITHOUT having to switch to Table view (the gap the
     user reported: 'no bulk add-to-list/add-to-puzzle on selection')."""
@@ -1986,7 +1980,7 @@ def test_round5_grid_selection_bulk_add_to_puzzle(joins_lab_smoke_runner):
                 e for e in ElementFilter(kind=ui.checkbox)
                 if e.visible and e._props.get('dense')
             ]
-        assert checkboxes, "Round-5 FAIL: no per-card selection checkboxes on the grid."
+        assert checkboxes, "FAIL: no per-card selection checkboxes on the grid."
         cb = checkboxes[0]
         with user._client:
             cb.value = True
@@ -2005,7 +1999,7 @@ def test_round5_grid_selection_bulk_add_to_puzzle(joins_lab_smoke_runner):
                 b for b in ElementFilter(kind=ui.button, marker='bulk_add_to_puzzle')
             ]
         assert bulk_puzzle, (
-            "Round-5 FAIL: no page-level bulk 'Add to Puzzle' button next to Export "
+            "FAIL: no page-level bulk 'Add to Puzzle' button next to Export "
             "(marker 'bulk_add_to_puzzle'). The selection bulk bar must appear in "
             "BOTH grid and table view."
         )
@@ -2025,24 +2019,24 @@ def test_round5_grid_selection_bulk_add_to_puzzle(joins_lab_smoke_runner):
         payload = staged.get('puzzle_staging', {})
         frags = payload.get('fragments') or []
         assert frags and frags[0] == STUB_ANCHOR_SID and len(frags) >= 2, (
-            "Round-5 FAIL: grid-view bulk Add-to-Puzzle did not stage "
+            "FAIL: grid-view bulk Add-to-Puzzle did not stage "
             f"[anchor, selected…] from the toolbar. fragments={frags!r}"
         )
         assert navigated == ['/puzzle'], (
-            f"Round-5 FAIL: bulk Add-to-Puzzle must navigate to /puzzle; got {navigated!r}"
+            f"FAIL: bulk Add-to-Puzzle must navigate to /puzzle; got {navigated!r}"
         )
 
     joins_lab_smoke_runner(driver)
 
 
-# --- Round-5: results + builder restore across navigation (re-open /joins-lab) -
+# --- Results + builder restore across navigation (re-open /joins-lab) -
 
-def test_round5_results_restore_on_reopen(joins_lab_smoke_runner):
-    """Round-5: after a search, RE-OPENING /joins-lab (the back-from-puzzle case)
+def test_results_restore_on_reopen(joins_lab_smoke_runner):
+    """After a search, RE-OPENING /joins-lab (the back-from-puzzle case)
     restores the candidates AND the builder query — NOT an empty builder that
     errors with 'Enter at least one search line to run'.
 
-    Reproduces the user's UAT bug: persistence flattened the builder query on
+    Reproduces a reported bug: persistence flattened the builder query on
     save (_cap_rows schema mismatch) and the tab snapshot wasn't readable in the
     deferred bootstrap, so back-navigation came back empty. Now the per-user
     snapshot restores results instantly and builder_rows round-trip in word-model.
@@ -2056,7 +2050,7 @@ def test_round5_results_restore_on_reopen(joins_lab_smoke_runner):
         from nicegui import ElementFilter, ui
         with user._client:
             cards_before = [e for e in ElementFilter(kind=ui.card) if e.visible]
-        assert cards_before, "Round-5 precondition: first search rendered no cards."
+        assert cards_before, "Precondition: first search rendered no cards."
 
         # 2) Re-open /joins-lab in the SAME session (simulates returning from
         #    /puzzle or /browse). The deferred bootstrap restores from storage.
@@ -2069,7 +2063,7 @@ def test_round5_results_restore_on_reopen(joins_lab_smoke_runner):
         with user._client:
             cards_after = [e for e in ElementFilter(kind=ui.card) if e.visible]
         assert cards_after, (
-            "Round-5 FAIL: re-opening /joins-lab lost the results (no candidate "
+            "FAIL: re-opening /joins-lab lost the results (no candidate "
             "cards restored). The per-user results snapshot must repopulate the grid."
         )
 
@@ -2085,7 +2079,7 @@ def test_round5_results_restore_on_reopen(joins_lab_smoke_runner):
                 and i.value
             ]
         assert any('highlighted' in (v or '') for v in restored_terms), (
-            "Round-5 FAIL: builder query NOT restored on re-open (empty builder → "
+            "FAIL: builder query NOT restored on re-open (empty builder → "
             "'Enter at least one search line'). _cap_rows must preserve the "
             f"word-model lines_state. Restored builder terms: {restored_terms!r}"
         )
@@ -2129,7 +2123,7 @@ async def _wait_until(predicate, timeout: float = 15.0):
 
 
 def test_round5_triage_restored_on_reopen(joins_lab_smoke_runner):
-    """Round-5 UAT: Y/?/X triage verdicts must survive a re-open of /joins-lab.
+    """Y/?/X triage verdicts must survive a re-open of /joins-lab.
 
     Marks ✓ on a card, re-opens the page, and asserts a triage glyph button
     comes back rendered in its ACTIVE (filled) style — i.e. the persisted
@@ -2153,7 +2147,7 @@ def test_round5_triage_restored_on_reopen(joins_lab_smoke_runner):
         await user.open('/joins-lab')
         filled = await _wait_until(lambda: _filled_triage_glyph_backgrounds(user))
         assert filled, (
-            "Round-5 FAIL: triage verdict NOT restored on re-open — no triage "
+            "FAIL: triage verdict NOT restored on re-open — no triage "
             "glyph button came back in its active (filled) style. The persisted "
             f"verdict ({saved!r}) must be re-attached to _triage before the "
             "restore render."
@@ -2162,8 +2156,8 @@ def test_round5_triage_restored_on_reopen(joins_lab_smoke_runner):
     joins_lab_smoke_runner(driver)
 
 
-def test_round5_search_type_restored_on_reopen(joins_lab_smoke_runner):
-    """Round-5 UAT: the builder SEARCH TYPE must survive a re-open.
+def test_search_type_restored_on_reopen(joins_lab_smoke_runner):
+    """The builder SEARCH TYPE must survive a re-open.
 
     The harness searches in the default 'Responsa-style' type. Re-opening must
     bring back Responsa-style as the ACTIVE type (color=primary) — NOT 'Exact'.
@@ -2193,7 +2187,7 @@ def test_round5_search_type_restored_on_reopen(joins_lab_smoke_runner):
         resp_btns = _resp_buttons()
         assert resp_btns, "precondition: no Responsa-style type button found."
         assert active, (
-            "Round-5 FAIL: search type NOT restored — 'Responsa-style' is not the "
+            "FAIL: search type NOT restored — 'Responsa-style' is not the "
             "active type after re-open (a Responsa search reopened as Exact). "
             "_persist_state must persist search_type, not get_mode()."
         )
@@ -2202,16 +2196,16 @@ def test_round5_search_type_restored_on_reopen(joins_lab_smoke_runner):
 
 
 # ===========================================================================
-# Phase 121-02: SC#2 — RTL structural assertions in HE mode (D-01a)
+# RTL structural assertions in HE mode
 # ===========================================================================
 #
-# Asserts the two manual flex-row-reverse ordering choices from Phases 119/120:
+# Asserts the two manual flex-row-reverse ordering choices:
 #   1. Pagination row in candidate_grid.py:1363 (`_pg_dir`)
 #   2. Compare verdict/nav bar in compare_modal.py:792 (`_nav_dir_class`)
 #
 # Both are rendered when is_rtl() returns True.  set_language('he') must be
 # called BEFORE user.open('/joins-lab') so is_rtl() returns True during the
-# page's initial render (Pitfall 4 from RESEARCH.md).
+# page's initial render.
 #
 # The pagination row requires total_pages > 1 (candidate_grid.py:1349); with
 # _PAGE_SIZE = 24, we must pass ≥25 stub results so the grid renders a second
@@ -2255,7 +2249,7 @@ def test_rtl_flex_row_reverse_pagination_and_compare(joins_lab_smoke_runner):
       After opening Compare via image click, the verdict/nav row must carry
       'flex-row-reverse' AND 'justify-between' AND 'flex-wrap' in its _classes.
       This triple-token signature distinguishes the Compare bar from the pagination
-      row (which pairs with 'justify-center' — REVIEWS #3 MEDIUM).
+      row (which pairs with 'justify-center').
 
     Language restore:
       set_language('he') is called before user.open and restored in a finally
@@ -2289,7 +2283,7 @@ def test_rtl_flex_row_reverse_pagination_and_compare(joins_lab_smoke_runner):
                 ]
 
             assert pg_rows, (
-                "SC#2 / D-01a FAIL (Assertion 1): no visible ui.row with 'flex-row-reverse' "
+                "FAIL (Assertion 1): no visible ui.row with 'flex-row-reverse' "
                 "found in HE mode after _load_anchor_and_search (25 stub candidates). "
                 "Expected the pagination row (_pg_dir) to carry 'flex-row-reverse' in HE mode. "
                 "See candidate_grid.py:1363 `_pg_dir = 'flex-row-reverse' if is_rtl() else 'flex-row'`. "
@@ -2300,7 +2294,7 @@ def test_rtl_flex_row_reverse_pagination_and_compare(joins_lab_smoke_runner):
             # ──────────────────────────────────────────────────────────────────
             # Assertion 2: Compare nav/verdict bar (compare_modal.py:792)
             # identified by triple-token signature: flex-row-reverse AND
-            # justify-between AND flex-wrap (REVIEWS #3 — not-pagination heuristic
+            # justify-between AND flex-wrap (a not-pagination heuristic
             # would false-pass on the pagination row which pairs with justify-center).
             # ──────────────────────────────────────────────────────────────────
             with user._client:
@@ -2310,7 +2304,7 @@ def test_rtl_flex_row_reverse_pagination_and_compare(joins_lab_smoke_runner):
                 ]
 
             assert img_els, (
-                "SC#2 / D-01a FAIL (Assertion 2 pre-condition): no visible ui.image elements "
+                "FAIL (Assertion 2 pre-condition): no visible ui.image elements "
                 "found in HE mode. Cannot open Compare to test the nav bar RTL. "
                 "Candidate grid may not have rendered — check _load_anchor_and_search in HE mode."
             )
@@ -2322,7 +2316,7 @@ def test_rtl_flex_row_reverse_pagination_and_compare(joins_lab_smoke_runner):
             # Find the Compare nav/verdict row by its DISTINCT triple-token class signature:
             # 'flex-row-reverse' AND 'justify-between' AND 'flex-wrap'.
             # The pagination row pairs with 'justify-center' (not 'justify-between'),
-            # so this triple uniquely identifies the Compare bar (REVIEWS #3).
+            # so this triple uniquely identifies the Compare bar.
             with user._client:
                 compare_nav_rows = [
                     e for e in ElementFilter(kind=ui.row)
@@ -2333,14 +2327,14 @@ def test_rtl_flex_row_reverse_pagination_and_compare(joins_lab_smoke_runner):
                 ]
 
             assert compare_nav_rows, (
-                "SC#2 / D-01a FAIL (Assertion 2): no visible ui.row found with the Compare "
+                "FAIL (Assertion 2): no visible ui.row found with the Compare "
                 "nav/verdict bar triple-token class signature "
                 "('flex-row-reverse' AND 'justify-between' AND 'flex-wrap') in HE mode "
                 "after opening Compare via image click. "
                 "See compare_modal.py:792 "
                 "`_nav_dir_class = 'flex-row-reverse' if is_rtl() else 'flex-row'`. "
                 "Note: identify by the triple-token signature, NOT a 'not-pagination' heuristic "
-                "(the pagination row also carries 'flex-row-reverse' — REVIEWS #3 MEDIUM)."
+                "(the pagination row also carries 'flex-row-reverse')."
             )
         finally:
             # Restore language for test isolation (Pitfall 4).
@@ -2435,7 +2429,7 @@ def test_sort_and_filter_by_library_and_domain(joins_lab_smoke_runner):
             await asyncio.sleep(0.2)
             assert _card_domains(user) == ['Liturgy', 'Bible']
 
-            # Library and Domain sit in the toolbar (owner, 2026-10-19: in the
+            # Library and Domain sit in the toolbar (in the
             # Filter dialog nobody found them).
             lib_sel = _toolbar_select(user, 'joins-filter-library')
             dom_sel = _toolbar_select(user, 'joins-filter-domain')
@@ -2699,7 +2693,7 @@ def test_a_filter_kept_from_an_earlier_search_stays_visible_and_clearable(joins_
     these results, which then carry no domains at all. Each still shows in its
     toolbar list, with a zero count, and its clear button brings the cards back:
     dropped from the list, it would keep the grid empty with nothing to undo
-    (Codex on #416; More filters' Reset leaves Library and Domain alone)."""
+    (More filters' Reset leaves Library and Domain alone)."""
     from unittest.mock import AsyncMock, patch
 
     from nicegui import ElementFilter, ui
@@ -2748,7 +2742,7 @@ def test_a_filter_kept_from_an_earlier_search_stays_visible_and_clearable(joins_
 
 
 # ---------------------------------------------------------------------------
-# Card size (2026-10-19, PR 3 of docs/plans/JOINS_LAB_VS_IMPROVEMENTS_PLAN.md)
+# Card size
 # ---------------------------------------------------------------------------
 
 def test_card_size_resizes_the_grid_and_is_remembered(joins_lab_smoke_runner):
@@ -2811,7 +2805,7 @@ def test_card_size_is_hidden_when_a_link_opens_the_table(joins_lab_smoke_runner)
 
 
 # ---------------------------------------------------------------------------
-# Shared link (2026-10-19, PR 2 of docs/plans/JOINS_LAB_VS_IMPROVEMENTS_PLAN.md)
+# Shared link
 # ---------------------------------------------------------------------------
 
 _CAND_TEXT_SID = '990002222222222'   # STUB_CAND_TEXT: the first stub result, page 3
@@ -2911,7 +2905,7 @@ def test_a_link_opens_its_screen_and_its_marks_are_not_saved(joins_lab_smoke_run
         assert last['b']['rows'][0]['words'][0]['term'] == 'highlighted'
 
 # Compare window: visible Browse icons, copy buttons, info line + links, and
-# FJMS/PGP buttons that follow the shown candidate (2026-10-19)
+# FJMS/PGP buttons that follow the shown candidate
 # ---------------------------------------------------------------------------
 
 def _compare_details_stub(sys_id, page=None, *, meta_mgr=None):
@@ -3414,7 +3408,7 @@ def test_the_address_bar_follows_a_pinned_candidate(joins_lab_smoke_runner):
 
 
 # ---------------------------------------------------------------------------
-# Manuscript features in "More filters…" (2026-11-02), and the table's toolbar
+# Manuscript features in "More filters…", and the table's toolbar
 # ---------------------------------------------------------------------------
 
 _CAND_VS_SID = '990003333333333'     # STUB_RAW_VS: the second stub result
@@ -3525,8 +3519,8 @@ def test_a_failed_features_check_hides_no_candidate(joins_lab_smoke_runner):
 
 
 def test_applying_the_filters_again_retries_a_failed_features_check(joins_lab_smoke_runner):
-    """A check that failed is tried again when the filters are applied again
-    (Codex on #462): the same features over the same candidates are not left on
+    """A check that failed is tried again when the filters are applied again:
+    the same features over the same candidates are not left on
     the failed answer once the catalogue service is back."""
     from unittest.mock import patch
 
@@ -3565,8 +3559,7 @@ def test_applying_the_filters_again_retries_a_failed_features_check(joins_lab_sm
 def test_a_superseded_enrichment_failing_late_changes_nothing(joins_lab_smoke_runner):
     """The search is run again before its first enrichment batch finished; the
     newer batch lands, then the older one fails. The newer candidates keep their
-    enrichment and their Domain filter, with no "could not be read" notice
-    (Codex on #462)."""
+    enrichment and their Domain filter, with no "could not be read" notice."""
     from unittest.mock import patch
 
     from nicegui import ElementFilter, ui

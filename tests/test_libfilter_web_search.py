@@ -1,4 +1,4 @@
-"""Tests for LIBFILTER-01 — web /search library multi-select filter.
+"""Tests for the web /search library multi-select filter.
 
 Coverage:
   (1) test_library_filter_narrows_full_set              — filters FULL set BEFORE PAGE_SIZE slice
@@ -8,13 +8,13 @@ Coverage:
   (5) test_persistence_uses_safe_storage_chokepoint     — key search_library_filter + no raw access
   (6) test_label_uses_get_library_display               — labels via get_library_display, not raw code
   (7) test_chip_renders_when_library_only               — button-state path reachable library-only (AST)
-  (8) test_dialog_control_not_menu                      — GAP-B/C: dialog not menu (AST)
-  (9) test_button_visibility_mechanism_consistent       — GAP-A: _set_btn_visible not set_visibility
-  (10) test_library_apply_selection_mapping             — GAP-C: all-checked=>[], subset=>subset
-  (11) test_all_unchecked_guard                         — FINDING 1: Apply guarded against zero-checked
-  (12) test_chip_placement_post_search_container        — SEED-026 redesign: NO chips; state on button
-  (13) test_no_script_in_library_dialog_html            — BUG-B static guard: no <script> in ui.html
-  (14) test_library_btn_revealed_before_update_chain   — BUG-A static guard: reveal before _update_*
+  (8) test_dialog_control_not_menu                      — dialog not menu (AST)
+  (9) test_button_visibility_mechanism_consistent       — _set_btn_visible not set_visibility
+  (10) test_library_apply_selection_mapping             — all-checked=>[], subset=>subset
+  (11) test_all_unchecked_guard                         — Apply guarded against zero-checked
+  (12) test_chip_placement_post_search_container        — redesign: NO chips; state on button
+  (13) test_no_script_in_library_dialog_html            — static guard: no <script> in ui.html
+  (14) test_library_btn_revealed_before_update_chain   — static guard: reveal before _update_*
 """
 import ast
 import re
@@ -57,7 +57,7 @@ def _compute_library_facets_pure(results_list: list) -> Counter:
     )
 
 
-# Pure mapping helper — mirrors _library_apply_selection (Task 2 implementation).
+# Pure mapping helper — mirrors _library_apply_selection.
 # all-checked => [] (clear filter); strict subset => that subset.
 def _library_apply_selection_pure(checked_codes: list, all_codes: list) -> list:
     """Pure-Python version of _library_apply_selection for test verification.
@@ -197,7 +197,7 @@ def test_library_only_routes_through_filtering_helper():
     """AST guard: every routing predicate that gates the printed/pgp path must
     ALSO fire on bool(search_state.library_filter), so a library-only selection
     does not silently fall through to the bare render_results / measurement-only
-    fallback (the BLOCKER identified in the plan).
+    fallback.
 
     The six required predicate widening sites are:
       - _apply_manuscript_exclusions: lines 3418 and 3446
@@ -315,7 +315,7 @@ def test_facets_from_prefilter_full_set():
 # ---------------------------------------------------------------------------
 
 def test_persistence_uses_safe_storage_chokepoint():
-    """Phase 87 invariant: search_library_filter is persisted via persist_value
+    """Invariant: search_library_filter is persisted via persist_value
     and _safe_get, NOT via raw app.storage.user access.
     """
     source = SEARCH_PY.read_text(encoding='utf-8')
@@ -334,7 +334,7 @@ def test_persistence_uses_safe_storage_chokepoint():
     )
 
     # Confirm 'app.storage.user' does NOT appear in the library_filter context
-    # (the Phase 87 CI guard test_no_raw_storage_access.py covers this globally;
+    # (the CI guard test_no_raw_storage_access.py covers this globally;
     # this is an explicit grep near the library_filter keyword as defense-in-depth)
     lines = source.splitlines()
     for i, ln in enumerate(lines):
@@ -358,17 +358,17 @@ def test_label_uses_get_library_display():
     # get_library_display must be imported or used in search.py
     assert 'get_library_display' in source, (
         "get_library_display not referenced in web/pages/search.py. "
-        "Library labels must use get_library_display(code, short=False, lang=...) per D-01."
+        "Library labels must use get_library_display(code, short=False, lang=...)."
     )
 
     # short=False must appear in at least one call to get_library_display
-    # (short=True would return the raw code, violating D-01)
+    # (short=True would return the raw code)
     assert 'get_library_display' in source, "get_library_display missing"
 
     # Grep for short=False at a get_library_display call site
     assert re.search(r'get_library_display\([^)]*short=False', source), (
         "get_library_display is called without short=False in search.py. "
-        "Per D-01, full library names (not raw codes) must be shown."
+        "Full library names (not raw codes) must be shown."
     )
 
 
@@ -377,7 +377,7 @@ def test_label_uses_get_library_display():
 # ---------------------------------------------------------------------------
 
 def test_chip_renders_when_library_only():
-    """SEED-026 (smoke 2026-06-29 redesign): there are NO library chips. The
+    """There are NO library chips. The
     library filter STATE is carried on the button itself (red + a "shown/total"
     count) via _update_library_btn, and this state path must be reachable when
     library is the ONLY active filter — independent of printed/pgp.
@@ -419,10 +419,10 @@ def test_chip_renders_when_library_only():
         "_update_library_btn must read search_state.library_filter to decide "
         "whether the filter is active (independent of printed/pgp)."
     )
-    # Phase 130 (dual-mode): _update_library_btn now has THREE states, not one active label.
-    # UAT 2026-06-30: active labels use PLURALIZED format-template keys (singular/plural noun),
-    # not the bare tr('Showing')/tr('Hiding'). Assert the real template keys (Codex code-review
-    # R3 LOW: the old bare-key scan passed only because those strings linger in the docstring).
+    # Dual-mode: _update_library_btn now has THREE states, not one active label.
+    # Active labels use PLURALIZED format-template keys (singular/plural noun),
+    # not the bare tr('Showing')/tr('Hiding'). Assert the real template keys
+    # (a bare-key scan would pass only because those strings linger in the docstring).
     neutral_label_ok = "tr('Filter by library')" in update_btn_src
     showing_label_ok = "Showing {shown}/{total} librar" in update_btn_src
     hiding_label_ok = "Hiding {n} librar" in update_btn_src
@@ -431,23 +431,23 @@ def test_chip_renders_when_library_only():
         "tr('Filter by library') (neutral), the 'Showing {shown}/{total} library/libraries' "
         "template (Show-only active), and the 'Hiding {n} library/libraries' template (Hide active). "
         f"Neutral={neutral_label_ok}, Showing={showing_label_ok}, Hiding={hiding_label_ok}. "
-        "Phase 130 (dual-mode + pluralized noun)."
+        "(dual-mode + pluralized noun)."
     )
     # The button must also read library_mode to select the active branch.
     assert 'library_mode' in update_btn_src, (
         "_update_library_btn must read library_mode for the 3-state branch. "
-        "Phase 130 (dual-mode)."
+        "(dual-mode)."
     )
 
 
 # ---------------------------------------------------------------------------
-# Test 8 (GAP-B/C): dialog not menu — AST source-scan
+# Test 8: dialog not menu — AST source-scan
 # ---------------------------------------------------------------------------
 
 def test_dialog_control_not_menu():
-    """GAP-B closed: domain button opens ONLY the domain dialog (no library menu
+    """The domain button opens ONLY the domain dialog (no library menu
     in the shared button row).
-    GAP-C closed: library control is a checkbox dialog (_open_library_filter_dialog)
+    The library control is a checkbox dialog (_open_library_filter_dialog)
     with inclusion semantics, NOT a ui.menu.
 
     Assertions:
@@ -461,7 +461,7 @@ def test_dialog_control_not_menu():
     # Positive: dialog function defined
     assert '_open_library_filter_dialog' in source, (
         "_open_library_filter_dialog not found in web/pages/search.py. "
-        "GAP-C: library control must be a checkbox dialog, not a ui.menu."
+        "Library control must be a checkbox dialog, not a ui.menu."
     )
 
     # Positive: ui.dialog( is used (the dialog primitive)
@@ -473,12 +473,12 @@ def test_dialog_control_not_menu():
     # Negative: old menu apparatus must be gone
     assert '_rebuild_library_menu' not in source, (
         "_rebuild_library_menu still present in search.py. "
-        "GAP-C: the old ui.menu apparatus must be removed in favour of the dialog."
+        "The old ui.menu apparatus must be removed in favour of the dialog."
     )
 
     assert '_library_menu_ref' not in source, (
         "_library_menu_ref still present in search.py. "
-        "GAP-C: the old menu-reference dict must be removed."
+        "The old menu-reference dict must be removed."
     )
 
     # No bare ui.menu() for the library filter (the only remaining ui.menu calls
@@ -487,16 +487,16 @@ def test_dialog_control_not_menu():
     assert 'library_filter_btn.on(\'click\', lambda: _library_menu.open())' not in source and \
            'library_filter_btn.on("click", lambda: _library_menu.open())' not in source, (
         "library_filter_btn is still wired to a ui.menu.open() click handler. "
-        "GAP-C: it must instead open _open_library_filter_dialog()."
+        "It must instead open _open_library_filter_dialog()."
     )
 
 
 # ---------------------------------------------------------------------------
-# Test 9 (GAP-A): button visibility mechanism consistent
+# Test 9: button visibility mechanism consistent
 # ---------------------------------------------------------------------------
 
 def test_button_visibility_mechanism_consistent():
-    """GAP-A closed: library_filter_btn is revealed via _set_btn_visible (CSS
+    """library_filter_btn is revealed via _set_btn_visible (CSS
     visibility:hidden/visible, reserves layout space), NOT via set_visibility(False)
     (display:none / NiceGUI _visible flag) which conflicts with the reveal path.
 
@@ -510,14 +510,14 @@ def test_button_visibility_mechanism_consistent():
     # Negative: set_visibility(False) must not be used for library_filter_btn
     assert 'library_filter_btn.set_visibility(' not in source, (
         "library_filter_btn.set_visibility( found in search.py. "
-        "GAP-A: use _set_btn_visible(library_filter_btn, False) consistently. "
+        "Use _set_btn_visible(library_filter_btn, False) consistently. "
         "set_visibility uses display:none which conflicts with the CSS visibility reveal path."
     )
 
     # Positive: _set_btn_visible(library_filter_btn must appear
     assert '_set_btn_visible(library_filter_btn' in source, (
         "_set_btn_visible(library_filter_btn not found in search.py. "
-        "GAP-A: library_filter_btn must be hidden/revealed via _set_btn_visible "
+        "library_filter_btn must be hidden/revealed via _set_btn_visible "
         "at construction AND at the results-arrive reveal path (matching sibling buttons)."
     )
 
@@ -530,11 +530,11 @@ def test_button_visibility_mechanism_consistent():
 
 
 # ---------------------------------------------------------------------------
-# Test 10 (GAP-C): inclusion mapping — all-checked=>[], subset=>subset
+# Test 10: inclusion mapping — all-checked=>[], subset=>subset
 # ---------------------------------------------------------------------------
 
 def test_library_apply_selection_mapping():
-    """GAP-C: _library_apply_selection (or an equivalent pure helper) must implement
+    """_library_apply_selection (or an equivalent pure helper) must implement
     the correct inclusion mapping:
       - all checked ⇒ [] (clear filter / show all — the '[]' sentinel means 'show all')
       - strict subset checked ⇒ exactly that subset (inclusion filter)
@@ -567,21 +567,21 @@ def test_library_apply_selection_mapping():
     source = SEARCH_PY.read_text(encoding='utf-8')
     assert '_library_apply_selection' in source, (
         "_library_apply_selection not found in web/pages/search.py. "
-        "GAP-C: a pure testable mapping helper must be defined "
+        "A pure testable mapping helper must be defined "
         "(all-checked->[], subset->subset)."
     )
 
 
 # ---------------------------------------------------------------------------
-# Test 11 (FINDING 1): all-unchecked Apply guard
+# Test 11: all-unchecked Apply guard
 # ---------------------------------------------------------------------------
 
 def test_all_unchecked_guard():
-    """FINDING 1: applying with zero libraries checked in SHOW-ONLY mode must be blocked.
+    """Applying with zero libraries checked in SHOW-ONLY mode must be blocked.
 
-    Phase 130 (dual-mode): the guard is now SCOPED to Show-only mode.
+    Dual-mode: the guard is now SCOPED to Show-only mode.
       - Show-only + empty checked = would show NOTHING → blocked (Apply guard fires).
-      - Hide + empty checked = hide nothing = show all → VALID and applyable (D-08).
+      - Hide + empty checked = hide nothing = show all → VALID and applyable.
 
     The data layer uses [] to mean 'show all'. In SHOW-ONLY mode, an all-unchecked commit
     would produce [] which would be read as 'show all' — the OPPOSITE of the intended
@@ -589,8 +589,8 @@ def test_all_unchecked_guard():
     In HIDE mode, empty checked is intentionally allowed (libFilterUpdateApply reads
     data-libmode and only disables Apply when mode='show_only' AND n=0).
 
-    Phase 130 (dual-mode) scoping update:
-    1. 'Select None' IS present in the dialog (BUG-C fix) — unchecks without applying.
+    Scoping:
+    1. 'Select None' IS present in the dialog — unchecks without applying.
     2. The Apply guard is MODE-AWARE: blocks zero-checked ONLY in Show-only mode.
     3. The guard token (hint string or JS-disabled-Apply with mode check) must be present.
     4. The data-libmode approach correctly allows empty Hide.
@@ -598,7 +598,7 @@ def test_all_unchecked_guard():
     Assertions (source-scan):
     - A guard token is present: 'Select at least one library' OR guarded if-not-checked path
       (this guard is triggered ONLY for Show-only mode — see libFilterUpdateApply mode check)
-    - 'Select None' is present in the dialog (BUG-C fix)
+    - 'Select None' is present in the dialog
     - The Apply-enable JS reads data-libmode / library_mode for the mode-aware disable
     """
     source = SEARCH_PY.read_text(encoding='utf-8')
@@ -626,14 +626,14 @@ def test_all_unchecked_guard():
     )
     assert hint_present or js_guard_present, (
         "No Apply guard found for the SHOW-ONLY zero-checked state in search.py. "
-        "FINDING 1 (Phase 130 dual-mode scoping): the Apply guard must block zero-checked "
+        "Dual-mode scoping: the Apply guard must block zero-checked "
         "commits in Show-only mode ([] would mean 'show all' — opposite of intent). "
-        "Hide mode with empty checked is VALID (D-08) and must NOT be blocked. "
+        "Hide mode with empty checked is VALID and must NOT be blocked. "
         "Expected hint string 'Select at least one library' or guarded if-not-checked path "
         "in the Show-only branch."
     )
 
-    # Phase 130 (dual-mode): verify the JS Apply-enable is MODE-AWARE (data-libmode).
+    # Dual-mode: verify the JS Apply-enable is MODE-AWARE (data-libmode).
     # libFilterUpdateApply must read data-libmode and disable Apply ONLY for show_only+0.
     # This is what makes empty Hide valid while empty Show-only is blocked.
     mode_aware_js_present = (
@@ -641,14 +641,14 @@ def test_all_unchecked_guard():
         or 'show_only' in source  # mode-aware branch in the JS
     )
     assert mode_aware_js_present, (
-        "Phase 130 (dual-mode): Apply-enable JS must be mode-aware "
+        "Dual-mode: Apply-enable JS must be mode-aware "
         "(data-libmode attribute). Empty Hide must NOT disable Apply."
     )
 
-    # BUG-C fix: 'Select None' IS now present in the library dialog as a CLEAR-CHECKBOXES
+    # 'Select None' IS now present in the library dialog as a CLEAR-CHECKBOXES
     # convenience (unchecks all without applying). OK/Apply stay DISABLED in Show-only at
     # zero checked (mode-aware libFilterUpdateApply JS + Python if-not-checked guard).
-    # Phase 130 (dual-mode): empty Hide IS valid after 'Select None' + Apply in Hide mode.
+    # Dual-mode: empty Hide IS valid after 'Select None' + Apply in Hide mode.
     lines = source.splitlines()
     in_lib_dialog = False
     lib_dialog_body_lines = []
@@ -662,28 +662,28 @@ def test_all_unchecked_guard():
 
     lib_dialog_src = '\n'.join(lib_dialog_body_lines)
 
-    # 'Select None' must appear in the dialog (BUG-C fix)
+    # 'Select None' must appear in the dialog
     assert 'Select None' in lib_dialog_src or "tr('Select None')" in lib_dialog_src, (
-        "BUG-C: 'Select None' affordance missing from _open_library_filter_dialog. "
+        "'Select None' affordance missing from _open_library_filter_dialog. "
         "It should uncheck all without applying (Apply stays disabled in Show-only at 0 checked)."
     )
 
     # The all-unchecked Show-only Apply guard MUST also be present to keep '[] = show-all' safe.
     # 'Select None' is only safe because Apply is disabled in Show-only while zero are checked.
-    # Phase 130 (dual-mode): guard is now mode-scoped, not universal.
+    # Dual-mode: guard is now mode-scoped, not universal.
     assert hint_present or js_guard_present, (
         "The Show-only Apply guard (Python if-not-checked short-circuit or JS disabled-Apply) "
-        "must remain alongside the 'Select None' button (FINDING 1 invariant, "
-        "Phase 130 dual-mode scoped to Show-only)."
+        "must remain alongside the 'Select None' button ("
+        "Dual-mode scoped to Show-only)."
     )
 
 
 # ---------------------------------------------------------------------------
-# Test 12 (SEED-026 smoke 2026-06-29 redesign): NO library chips — state on button
+# Test 12: NO library chips — state on button
 # ---------------------------------------------------------------------------
 
 def test_chip_placement_post_search_container():
-    """SEED-026 (smoke 2026-06-29 redesign): there are NO library chips at all.
+    """There are NO library chips at all.
     The per-library chip row proved noisy when many libraries were selected, so
     the filter state now lives entirely on library_filter_btn (red +
     "Filter Libraries (shown/total)"). This test (kept under its original name
@@ -706,12 +706,12 @@ def test_chip_placement_post_search_container():
     # Negative: the chip row + its render function must be GONE.
     assert 'library_chip_row' not in source, (
         "library_chip_row still present in search.py. "
-        "SEED-026 redesign: the post-search library chip row was removed; "
+        "Redesign: the post-search library chip row was removed; "
         "filter state now lives on library_filter_btn (_update_library_btn)."
     )
     assert '_update_library_chips' not in source, (
         "_update_library_chips still present in search.py. "
-        "SEED-026 redesign: the chip render function was removed."
+        "Redesign: the chip render function was removed."
     )
 
     # Find the _update_chip_bar function body
@@ -730,14 +730,14 @@ def test_chip_placement_post_search_container():
     # Negative: account_balance (old library chip icon) must NOT be in _update_chip_bar
     assert 'account_balance' not in update_chip_bar_src, (
         "'account_balance' (library chip icon) still appears inside _update_chip_bar. "
-        "SEED-026: there are no library chips; the pre-search chip_bar_container "
+        "There are no library chips; the pre-search chip_bar_container "
         "must not render any library chip."
     )
 
     # Negative: has_any line must NOT OR bool(search_state.library_filter)
     assert 'or bool(search_state.library_filter)' not in update_chip_bar_src, (
         "_update_chip_bar has_any line still ORs bool(search_state.library_filter). "
-        "SEED-026: the library filter has no chip, so chip_bar_container's visibility "
+        "The library filter has no chip, so chip_bar_container's visibility "
         "must not consider library_filter."
     )
 
@@ -745,36 +745,36 @@ def test_chip_placement_post_search_container():
     # (domain chips: 'filter_domains', 'category' icon or domain chip block)
     assert 'filter_domains' in update_chip_bar_src or 'domain' in update_chip_bar_src.lower(), (
         "Domain chip block appears to be missing from _update_chip_bar. "
-        "GAP-D: only the library chip block must be removed; all other chip types must remain."
+        "Only the library chip block must be removed; all other chip types must remain."
     )
 
     # Criteria chips (the "Manuscript features" panel, PR 1b of the criteria plan;
     # they replaced the measurement chips): 'criteria_control.chips'
     assert 'criteria_control.chips' in update_chip_bar_src, (
         "Criteria chip block appears to be missing from _update_chip_bar. "
-        "GAP-D: only the library chip block must be removed; all other chip types must remain."
+        "Only the library chip block must be removed; all other chip types must remain."
     )
 
     # Text-position chips: 'text_position' or 'anywhere'
     assert 'text_position' in update_chip_bar_src or 'anywhere' in update_chip_bar_src, (
         "Text-position chip block appears to be missing from _update_chip_bar. "
-        "GAP-D: only the library chip block must be removed; all other chip types must remain."
+        "Only the library chip block must be removed; all other chip types must remain."
     )
 
 
 # ---------------------------------------------------------------------------
-# Test 13 (BUG-B): no <script> inside ui.html in the library filter dialog
-# STATIC GUARD — would have caught BUG-B (ValueError from NiceGUI when dialog opened).
+# Test 13: no <script> inside ui.html in the library filter dialog
+# STATIC GUARD — catches the ValueError from NiceGUI when the dialog opens.
 # NiceGUI raises ValueError: "HTML elements must not contain <script> tags" when
 # ui.html() content contains '<script'. This guard prevents regression.
 # ---------------------------------------------------------------------------
 
 def test_no_script_in_library_dialog_html():
-    """BUG-B static guard: _open_library_filter_dialog must NOT pass a string
+    """Static guard: _open_library_filter_dialog must NOT pass a string
     containing '<script' to ui.html().
 
     This is a static (source-scan) test that substitutes for a live-render test.
-    It catches the exact class of bug that caused BUG-B: JS functions defined inside
+    It catches the exact class of bug that raised a ValueError when the dialog opened: JS functions defined inside
     ui.html() raise ValueError at dialog-open time in the live NiceGUI runtime.
 
     The correct pattern (matching the domain filter) is:
@@ -810,8 +810,8 @@ def test_no_script_in_library_dialog_html():
     #
     # Strategy: check non-comment, non-docstring lines within the function body.
     # Comments (#) and docstrings (triple-quoted) may legitimately mention '<script>'
-    # as documentation (e.g. "BUG-B: NO <script> inside ui.html()"). Only code lines matter.
-    # Phase 130 (dual-mode): the redesigned dialog docstring documents the BUG-B requirement
+    # as documentation (e.g. "NO <script> inside ui.html()"). Only code lines matter.
+    # The redesigned dialog docstring documents the requirement
     # inline, so the docstring filter is now required to avoid false positives.
     in_docstring = False
     non_comment_fn_lines = []
@@ -844,11 +844,11 @@ def test_no_script_in_library_dialog_html():
 
     # Positive: the page-level ui.add_head_html must define the libFilter JS functions.
     assert 'libFilterGetChecked' in source, (
-        "BUG-B: libFilterGetChecked JS function not found in search.py. "
+        "libFilterGetChecked JS function not found in search.py. "
         "It must be defined in ui.add_head_html() at page setup."
     )
     assert 'libFilterUpdateApply' in source, (
-        "BUG-B: libFilterUpdateApply JS function not found in search.py."
+        "libFilterUpdateApply JS function not found in search.py."
     )
     # These must appear in a ui.add_head_html block, not inside _open_library_filter_dialog.
     # The simplest check: the function appears in source BEFORE _open_library_filter_dialog.
@@ -857,18 +857,18 @@ def test_no_script_in_library_dialog_html():
     assert add_head_idx != -1, "libFilterGetChecked not found in search.py"
     assert dialog_fn_idx != -1, "_open_library_filter_dialog not found in search.py"
     assert add_head_idx < dialog_fn_idx, (
-        "BUG-B: libFilterGetChecked definition appears AFTER _open_library_filter_dialog. "
+        "libFilterGetChecked definition appears AFTER _open_library_filter_dialog. "
         "It must be in a page-level ui.add_head_html block defined BEFORE the dialog function."
     )
 
 
 # ---------------------------------------------------------------------------
-# Test 14 (BUG-A): library button revealed BEFORE the _update_* call chain
-# STATIC GUARD — would have caught BUG-A (button never visible if _update_* aborts).
+# Test 14: library button revealed BEFORE the _update_* call chain
+# STATIC GUARD — catches the button never becoming visible if _update_* aborts.
 # ---------------------------------------------------------------------------
 
 def test_library_btn_revealed_before_update_chain():
-    """BUG-A static guard: in _apply_enrichment_to_ui, the _set_btn_visible call
+    """Static guard: in _apply_enrichment_to_ui, the _set_btn_visible call
     for library_filter_btn must appear BEFORE _update_pgp_filter_btn,
     _update_domain_filter_btn, and _update_exclude_btn.
 
@@ -915,7 +915,7 @@ def test_library_btn_revealed_before_update_chain():
             exclude_update_line = i
 
     assert lib_reveal_line is not None, (
-        "BUG-A: _set_btn_visible(library_filter_btn...) not found in the first 40 lines "
+        "_set_btn_visible(library_filter_btn...) not found in the first 40 lines "
         "of _apply_enrichment_to_ui. The library button must be revealed in this function."
     )
 
@@ -927,7 +927,7 @@ def test_library_btn_revealed_before_update_chain():
     ]:
         if update_line is not None:
             assert lib_reveal_line < update_line, (
-                f"BUG-A: _set_btn_visible(library_filter_btn) (body-line {lib_reveal_line}) "
+                f"_set_btn_visible(library_filter_btn) (body-line {lib_reveal_line}) "
                 f"appears AFTER {update_name} (body-line {update_line}) in "
                 f"_apply_enrichment_to_ui. The reveal must come FIRST so an exception "
                 f"in the update chain cannot suppress the button reveal."
@@ -935,7 +935,7 @@ def test_library_btn_revealed_before_update_chain():
 
 
 # ---------------------------------------------------------------------------
-# Test 15 (regression 2026-06-29): _compute_library_facets defined BEFORE the
+# Test 15 (regression): _compute_library_facets defined BEFORE the
 # first _update_library_btn() call. STATIC GUARD for a 500 crash.
 #
 # Root cause caught: _update_library_btn() now derives a (shown/total) count via

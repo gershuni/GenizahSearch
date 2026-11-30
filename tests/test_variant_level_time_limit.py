@@ -1,4 +1,4 @@
-"""Extended and Maximum stop at the time limit, and their regex is fast (2026-10-11).
+"""Extended and Maximum stop at the time limit, and their regex is fast.
 
 A Maximum search on the real index ran past the website's 180 s limit and its 60 s
 grace, so the research worker was killed. Measured: compiling the one regex took
@@ -386,7 +386,7 @@ def test_a_composition_chunk_with_slow_documents_reaches_the_time_limit(engine):
 def test_a_chunk_that_cannot_be_prepared_fails_the_composition_search(engine, tmp_path, scope):
     # Prepared lazily, a My Library chunk is built inside the LOCAL block, whose
     # broad handler logs and reports empty results. A build error must still fail
-    # the search, as when every chunk was prepared first (Codex review, 2026-10-11).
+    # the search, as when every chunk was prepared first.
     local = _build_index(str(tmp_path / "local"), [("l1", f"אבג {W} דהו", "page", "")])
     saved = (getattr(engine, "local_index", None), getattr(engine, "local_searcher", None))
     engine.local_index, engine.local_searcher = local, local.searcher()

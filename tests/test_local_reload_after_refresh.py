@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 HIGH-1 review fix: SearchEngine.reload_local_indexes() picks up
+"""SearchEngine.reload_local_indexes() picks up
 newly committed docs without app restart.
 
 Also covers:
   - reload_local_lab_index() for LAB side-index
   - No-op / graceful fallback when dir is missing or index fails to open
-  - MEDIUM-1 (Option B deferred): query semantics parity tests marked xfail
+  - query semantics parity tests marked xfail
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ import tantivy
 # from the developer's index and call this MagicMock meta once per page, holding the
 # class browse-map lock and the GIL for seconds after the test ended -- which failed
 # tests/test_browse_map_atomic_write.py and the 1-second waits of
-# tests/test_search_load_control.py when they shared a runner chunk (2026-10-04).
+# tests/test_search_load_control.py when they shared a runner chunk.
 
 
 def _make_engine_no_local():
@@ -43,7 +43,7 @@ def _make_engine_no_local():
 
 def _write_marker(index_dir: str) -> None:
     """Write the .schema_version marker so SearchEngine opens the index without
-    triggering the Phase 97.2 schema-mismatch rebuild path (which, on Windows,
+    triggering the schema-mismatch rebuild path (which, on Windows,
     fails to rename a still-open index dir). Production always writes this marker
     via LocalIndexer; the manual test builds must do the same."""
     from shared.local_indexer import (
@@ -58,7 +58,7 @@ def _build_local_index(index_dir: str, docs: list[dict]) -> None:
     from shared.search_tokenizer import register_search_tokenizers
     schema = build_local_schema()
     index = tantivy.Index(schema, path=index_dir)
-    register_search_tokenizers(index)  # SEED-006: content uses the hebword tokenizer
+    register_search_tokenizers(index)  # content uses the hebword tokenizer
     writer = index.writer(heap_size=15_000_000)
     for doc in docs:
         writer.add_document(tantivy.Document(
@@ -81,11 +81,11 @@ def _build_local_index(index_dir: str, docs: list[dict]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Test: reload picks up newly committed docs (HIGH-1 load-bearing)
+# Test: reload picks up newly committed docs (load-bearing)
 # ---------------------------------------------------------------------------
 
 def test_reload_local_indexes_picks_up_new_docs_without_restart(tmp_path):
-    """HIGH-1: after calling reload_local_indexes(), a newly committed doc
+    """After calling reload_local_indexes(), a newly committed doc
     becomes visible in the search session without app restart.
     """
     import genizah_core
@@ -125,7 +125,7 @@ def test_reload_local_indexes_picks_up_new_docs_without_restart(tmp_path):
     }])
 
     # WITHOUT reload, still returns 0 (Tantivy searcher is snapshotted at open time)
-    # (This is the bug HIGH-1 flags — can't easily test "no reload → no result" due to
+    # (This is the bug being guarded — can't easily test "no reload → no result" due to
     # Tantivy's internal caching, but we test that AFTER reload, the new doc IS found.)
 
     # Call reload_local_indexes() to pick up new commit
@@ -148,7 +148,7 @@ def test_reload_local_indexes_picks_up_new_docs_without_restart(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_reload_local_indexes_no_op_when_dir_missing(tmp_path):
-    """HIGH-1 + D-37: when LOCAL_INDEX_DIR does not exist, reload_local_indexes()
+    """When LOCAL_INDEX_DIR does not exist, reload_local_indexes()
     leaves local_searcher = None and does NOT raise.
     """
     import genizah_core
@@ -170,8 +170,8 @@ def test_reload_local_indexes_no_op_when_dir_missing(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_reload_local_indexes_recovers_from_transient_lock_error(tmp_path):
-    """HIGH-1 + D-37: when tantivy.Index raises on reload, local_searcher is set
-    to None (defensive — same D-37 fallback semantics on reload as at init).
+    """When tantivy.Index raises on reload, local_searcher is set
+    to None (defensive — same fallback semantics on reload as at init).
     """
     import genizah_core
 
@@ -187,7 +187,7 @@ def test_reload_local_indexes_recovers_from_transient_lock_error(tmp_path):
                 engine.reload_local_indexes()
 
     assert engine.local_searcher is None, (
-        "On open failure during reload, local_searcher must be None (D-37 fallback)"
+        "On open failure during reload, local_searcher must be None (fallback)"
     )
 
 
@@ -208,7 +208,7 @@ def test_reload_local_lab_index_no_op_when_dir_missing(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Phase 95-05 MEDIUM-1 RESOLVED: Responsa operators now work over the LOCAL index.
+# Responsa operators now work over the LOCAL index.
 # ---------------------------------------------------------------------------
 # The LOCAL path previously used a simplified parse_query that stripped operator
 # metacharacters (#, *, %, |, (a/b)) — so Responsa queries returned nothing in

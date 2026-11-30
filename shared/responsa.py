@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Responsa query parsing and expansion for Hebrew manuscript search.
 
-Phase 123: Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
+Extracted from genizah_core.py.
 genizah_core.py retains a permanent same-object re-export shim so all
 existing ``from genizah_core import ResponsaComponent, parse_responsa_query, ...``
 callers continue working unchanged.
@@ -18,10 +18,10 @@ def _tr(text: str) -> str:
     """Translate text if current language is Hebrew.
 
     Mirrors genizah_core.tr() — lazy import of CURRENT_LANG inside the
-    function body so we always see the live value (Pitfall 2 of Phase 123).
-    GUARD-01-safe: the import is function-body-only, not module-level.
+    function body so we always see the live value.
+    Import-safe: the import is function-body-only, not module-level.
     """
-    from genizah_core import CURRENT_LANG  # noqa: PLC0415 — intentional lazy; GUARD-01 safe
+    from genizah_core import CURRENT_LANG  # noqa: PLC0415 — intentional lazy
     if CURRENT_LANG == 'he':
         return TRANSLATIONS.get(text, text)
     return text
@@ -94,7 +94,7 @@ def parse_responsa_query(query_str: str) -> List[ResponsaComponent]:
     - Suffix wildcard: "שלום*" -> wildcard='suffix'
     - Prefix wildcard: "*נדר" -> wildcard='prefix'
     - Character pattern: any other star -- "כ*נים", "*כהנ*", "*פ*ט*ר*פ*" -> wildcard='pattern'
-      (Phase 3: a star is any letters inside one word, zero included)
+      (a star is any letters inside one word, zero included)
     - Grammatical prefixes: "#שלום" -> grammatical_prefixes=True
     - Grammatical suffixes: "שלום#" -> grammatical_suffixes=True
     - Both prefix+suffix: "#שלום#" -> grammatical_prefixes=True, grammatical_suffixes=True
@@ -140,7 +140,7 @@ _GAP_TOKEN_RE = re.compile(r'^\[(\d+)\]$')
 # Regex for matching [|N] line-gap tokens like [|2], [|0]
 _LINE_GAP_TOKEN_RE = re.compile(r'^\[\|(\d+)\]$')
 
-# Responsa gaps have no policy limit (owner, 2026-10-12: a longer gap is allowed
+# Responsa gaps have no policy limit (a longer gap is allowed
 # when wanted); only re's own repeat-count ceiling applies -- one more and re.compile
 # raises OverflowError, which the builders do not catch.
 _MAX_GAP_TOKEN = 4_294_967_294
@@ -198,7 +198,7 @@ class LineGroup:
     line_end: bool = False     # Last word must be at end of line
     # Per-pair word gaps WITHIN the line: word_gaps[i] is the gap (from a [N]
     # token) between component i and component i+1; None/0 = adjacent. len ==
-    # len(components) - 1 when populated (CR HIGH-6).
+    # len(components) - 1 when populated.
     word_gaps: List[Optional[int]] = field(default_factory=list)
 
 
@@ -232,7 +232,7 @@ def _parse_line_break_query(query_str: str):
         if not current_tokens:
             return
         # Parse tokens through Responsa pipeline. [N] word-gap tokens are captured
-        # as the gap between the previous and next word (CR HIGH-6) — previously
+        # as the gap between the previous and next word — previously
         # they were dropped, so word gaps silently had no effect in line mode.
         comps = []
         word_gaps = []          # gap BEFORE each component after the first
@@ -592,7 +592,7 @@ def _parse_single_token(token: str) -> ResponsaComponent:
 
     # Wildcard detection. A star at one end only (any number of them there) is the
     # prefix or suffix wildcard; every other star -- inside the word, at both ends,
-    # several -- is a character pattern (Phase 3: any letters, as often as typed).
+    # several -- is a character pattern (any letters, as often as typed).
     wildcard = None
     wildcard_pattern = None
     stripped = token
@@ -694,7 +694,7 @@ def expand_judeo_arabic(word: str) -> List[str]:
 # Search normalization: diacritics stripping and mark-tolerant patterns
 # --------------------------------------------------------------------------
 # COMBINING_DIACRITICALS_PATTERN, strip_search_diacritics moved to shared/text_normalize.py
-# (Phase 123). Re-exported above via shim.
+# Re-exported above via shim.
 
 
 # Hebrew final-letter to regular-letter mapping (sofit → normal)

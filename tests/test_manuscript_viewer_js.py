@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The viewer's zoom arithmetic, run under node (2026-11-03).
+"""The viewer's zoom arithmetic, run under node.
 
 ``tests/js/manuscript_viewer_zoom_check.js`` loads the real
 ``web/static/manuscript_viewer.js`` into a small fake DOM and checks the
@@ -44,9 +44,9 @@ CREDIT_CHECK = REPO / 'tests' / 'js' / 'manuscript_viewer_credit_check.js'
 
 def test_the_viewer_credit_checks_pass_under_node():
     """After a fall-back to NLI the full-size upgrade must not put the library image back
-    under the NLI credit (Codex review, 2026-11-11); a thumbnail that loaded from the cache
+    under the NLI credit; a thumbnail that loaded from the cache
     before the viewer started is still upgraded; an image drawn at full size (browse's
-    full screen) is not fetched a second time (Codex on #64, 2026-11-20). A failed Penn
+    full screen) is not fetched a second time. A failed Penn
     image falls back to the matching NLI scan even when its page number differs."""
     run = subprocess.run([_node(), str(CREDIT_CHECK)], capture_output=True, text=True, cwd=str(REPO), timeout=120)
     sys.stdout.write(run.stdout)
@@ -59,7 +59,7 @@ PROGRESSIVE_CHECK = REPO / 'tests' / 'js' / 'manuscript_viewer_progressive_check
 
 
 def test_the_viewer_progressive_checks_pass_under_node():
-    """The preview and the full image are asked for together (2026-11-22): a full image
+    """The preview and the full image are asked for together: a full image
     that arrives first wins, a failed one leaves the preview, a fallback is never
     overridden, an image that left the page is neither swapped nor kept downloading, and
     Save-Data or 2G keeps the old one-after-the-other order."""

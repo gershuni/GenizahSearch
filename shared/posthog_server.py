@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """Server-side PostHog event emission — safe from ANY thread context.
 
-Factored out of web/api_hardening.py:524-567 (Phase 78 server-side capture
+Factored out of web/api_hardening.py (server-side capture
 idiom) so non-web modules can emit telemetry without depending on web/.
 
 Consumers:
-- shared/nli_circuit_breaker.py (Phase 98 Plan 02) — breaker open/close events
-- desktop/telemetry.py (Phase 111) — desktop capture via set_capture_api_key + key setters
+- shared/nli_circuit_breaker.py — breaker open/close events
+- desktop/telemetry.py — desktop capture via set_capture_api_key + key setters
 - Future: any background-thread or Qt-main-loop telemetry needs
 
 Design contract:
@@ -15,27 +15,26 @@ Design contract:
 - POSTHOG_API_KEY unset → events silently dropped at drain time (still queued)
 - Daemon thread starts lazily on first enqueue_event() call
 
-Phase 98 REVIEWS.md Issue 5 (Option A chosen): this module does NOT replace
+This module does NOT replace
 web/api_hardening.py's queue. The web layer keeps its own _event_queue +
 _dropped_events for backward compatibility with the 5 monkeypatches in
 tests/test_api_hardening.py and tests/test_search_api_v2.py. The trade-off
 is two separate queues + two drop counters; operators must monitor BOTH
 web.api_hardening.get_dropped_event_count() AND
 shared.posthog_server.get_dropped_event_count(). A future cleanup plan
-could migrate api_hardening to consume this module — out of scope for
-Phase 98.
+could migrate api_hardening to consume this module.
 
 DO NOT use web/analytics.posthog_capture() from background threads — that
 helper depends on ui.run_javascript() which silently no-ops outside a
-NiceGUI client context (see Pitfall 1 in 98-RESEARCH.md).
+NiceGUI client context.
 
-Phase 111 neutral additions (backward-compatible):
+Neutral additions (backward-compatible):
 - set_default_distinct_id: inject default distinct_id for desktop events
 - register_scrub_hook: optional defence-in-depth scrub hook (before queue put)
-- set_capture_api_key: desktop key override (NO os.environ mutation — D-04)
+- set_capture_api_key: desktop key override (NO os.environ mutation)
 - set_capture_host: host override for non-default EU PostHog endpoint
 - _flush_before_exit: bounded synchronous drain+POST for crash/atexit paths
-- _drain_and_discard: drain queue without sending (CONSENT-08 opt-out)
+- _drain_and_discard: drain queue without sending (opt-out)
 """
 
 import logging
@@ -61,7 +60,7 @@ _drain_thread_started = threading.Event()
 _dropped_events: int = 0
 _dropped_events_lock = threading.Lock()
 
-# Phase 111 neutral additions — guarded by dedicated locks
+# Neutral additions — guarded by dedicated locks
 # (same pattern as _dropped_events_lock above)
 _default_distinct_id: str | None = None
 _default_distinct_id_lock = threading.Lock()
@@ -70,7 +69,7 @@ _scrub_hook: Callable[[dict], 'dict | None'] | None = None
 _scrub_hook_lock = threading.Lock()
 
 # Transport config overrides — desktop sets these; web never calls these setters
-# so web behavior (POSTHOG_API_KEY from env) is completely unchanged (D-04).
+# so web behavior (POSTHOG_API_KEY from env) is completely unchanged.
 _api_key_override: str | None = None
 _host_override: str | None = None
 _capture_config_lock = threading.Lock()
@@ -80,7 +79,7 @@ _capture_config_lock = threading.Lock()
 # source so a developer is not counted as a user. Web never sets it.
 _delivery_blocked: bool = False
 
-# Phase 113 crash-path snapshot globals (D-05 / REVIEWS HIGH-1).
+# Crash-path snapshot globals.
 # These are PLAIN module globals — written under _capture_config_lock by the
 # two setters below, but READ WITHOUT ANY LOCK by send_crash_event_direct().
 # This is intentional: the crash path must never acquire a lock that a failing
@@ -94,8 +93,8 @@ def get_dropped_event_count() -> int:
     """Return the count of events dropped due to queue saturation (queue.Full).
 
     Monotonic — does not reset across process lifetime. Use for diagnostics.
-    Note: this counter is DISTINCT from web.api_hardening.get_dropped_event_count()
-    (Phase 98 REVIEWS.md Issue 5 Option A). Operators must monitor both.
+    Note: this counter is DISTINCT from web.api_hardening.get_dropped_event_count().
+    Operators must monitor both.
     """
     with _dropped_events_lock:
         return _dropped_events
@@ -132,13 +131,13 @@ def set_capture_api_key(key: str | None) -> None:
 
     Desktop installs its embedded GENIZAH_TELEMETRY_KEY here; this does NOT
     mutate os.environ so the web server's POSTHOG_API_KEY environment variable
-    is completely unaffected (D-04 / REVIEWS HIGH-1). The transport resolves
+    is completely unaffected. The transport resolves
     the key as (_api_key_override or os.environ.get('POSTHOG_API_KEY', '')).
 
     Pass None to revert to the env-variable-only resolution (web behavior).
     Thread-safe via _capture_config_lock.
 
-    Phase 113 (D-05): also writes _crash_api_key_snapshot so the lock-free
+    Also writes _crash_api_key_snapshot so the lock-free
     crash path always sees a current value without acquiring any lock.
     """
     global _api_key_override, _crash_api_key_snapshot
@@ -164,12 +163,12 @@ def set_delivery_blocked(blocked: bool) -> None:
 def set_capture_host(host: str | None) -> None:
     """Set the PostHog capture host override.
 
-    Desktop GENIZAH_TELEMETRY_HOST path (D-03). None falls back to POSTHOG_HOST.
+    Desktop GENIZAH_TELEMETRY_HOST path. None falls back to POSTHOG_HOST.
     Does NOT affect the web server which hard-codes eu.i.posthog.com in its own
     client-side JS init.
     Thread-safe via _capture_config_lock.
 
-    Phase 113 (D-05): also writes _crash_capture_url_snapshot so the lock-free
+    Also writes _crash_capture_url_snapshot so the lock-free
     crash path always sees a current URL without acquiring any lock.
     """
     global _host_override, _crash_capture_url_snapshot
@@ -213,13 +212,13 @@ def enqueue_event(
         - On queue.Full, increments _dropped_events (visible via get_dropped_event_count)
         - On any other exception, silently catches and logs at DEBUG
 
-    Phase 111 additions (signature unchanged — D-04):
+    Additions (signature unchanged):
         - If distinct_id == 'system' and _default_distinct_id is set, the default
           is substituted (web callers always pass explicit distinct_id, so unaffected)
         - Optional _scrub_hook called BEFORE queue put (raw data never enters queue)
     """
     global _dropped_events
-    # Phase 111: resolve distinct_id from module default if caller passed 'system'
+    # Resolve distinct_id from module default if caller passed 'system'
     if distinct_id == 'system':
         with _default_distinct_id_lock:
             if _default_distinct_id is not None:
@@ -232,8 +231,8 @@ def enqueue_event(
             'properties': dict(properties) if properties else {},
             'timestamp': datetime.now(timezone.utc).isoformat(),
         }
-        # Phase 111: optional scrub hook (defence-in-depth; primary scrubbing in desktop/telemetry.py)
-        # Hook runs BEFORE _event_queue.put_nowait so raw data NEVER enters the queue (Pitfall 3).
+        # Optional scrub hook (defence-in-depth; primary scrubbing in desktop/telemetry.py)
+        # Hook runs BEFORE _event_queue.put_nowait so raw data NEVER enters the queue.
         with _scrub_hook_lock:
             hook = _scrub_hook
         if hook is not None:
@@ -255,7 +254,7 @@ def enqueue_event(
 def _drain_posthog_queue() -> None:
     """Daemon thread loop: drain _event_queue, POST each event to PostHog.
 
-    Phase 111: key and URL are resolved per-iteration via _resolve_api_key() and
+    Key and URL are resolved per-iteration via _resolve_api_key() and
     _resolve_capture_url() so a key set via set_capture_api_key() after the
     daemon started still applies (important for desktop startup ordering).
     """
@@ -297,7 +296,7 @@ def _drain_and_discard() -> None:
     """Empty the in-memory queue WITHOUT sending events to PostHog.
 
     Called by desktop/telemetry.py::set_consent(False) to purge already-queued
-    events when the user opts out (CONSENT-08, Phase 112). A drain on an empty
+    events when the user opts out. A drain on an empty
     queue is a no-op. Does NOT reset _dropped_events (unlike _reset_for_tests).
     Not called by any web code.
     """
@@ -317,7 +316,7 @@ def _flush_before_exit(timeout: float = 0.5) -> None:
     - atexit handler (clean exits)
     NOT called by web code — web is a long-lived process that doesn't need exit flush.
 
-    Respects a TRULY bounded wall-time deadline (REVIEWS MEDIUM): computes
+    Respects a TRULY bounded wall-time deadline: computes
     remaining = deadline - time.monotonic() before each POST and stops POSTing
     (drain-only) once the budget is exhausted. Per-POST timeout = min(remaining, 2.0).
 
@@ -351,7 +350,7 @@ def _flush_before_exit(timeout: float = 0.5) -> None:
 
 
 def _reset_for_tests() -> None:
-    """Test seam — drain queue + reset drop counter + clear Phase 111/113 globals.
+    """Test seam — drain queue + reset drop counter + clear the added globals.
 
     NOT for production use. Clears: _dropped_events, _default_distinct_id,
     _scrub_hook, _api_key_override, _host_override, _crash_api_key_snapshot,
@@ -371,7 +370,7 @@ def _reset_for_tests() -> None:
             break
     with _dropped_events_lock:
         _dropped_events = 0
-    # Phase 111 additions: clear new globals under their locks (REVIEWS HIGH-2)
+    # Clear the added globals under their locks
     with _default_distinct_id_lock:
         _default_distinct_id = None
     with _scrub_hook_lock:
@@ -379,7 +378,7 @@ def _reset_for_tests() -> None:
     with _capture_config_lock:
         _api_key_override = None
         _host_override = None
-    # Phase 113 additions: clear crash-path snapshot globals (plain assignment, no lock needed)
+    # Clear crash-path snapshot globals (plain assignment, no lock needed)
     _crash_api_key_snapshot = ''
     _crash_capture_url_snapshot = ''
 
@@ -390,13 +389,13 @@ def send_crash_event_direct(
     distinct_id: str,
     timeout: float = 0.5,
 ) -> None:
-    """Synchronous, priority POST for crash events (D-06 / CRASH-06).
+    """Synchronous, priority POST for crash events.
 
     Bypasses _event_queue entirely — crash events are NEVER subject to FIFO
     ordering or daemon-thread drain timing. Even if the queue is saturated
     with older events, this function delivers the crash event immediately.
 
-    LOCK-FREE end-to-end (D-05 / REVIEWS HIGH-1):
+    LOCK-FREE end-to-end:
     Reads api_key and url from _crash_api_key_snapshot / _crash_capture_url_snapshot
     as PLAIN global reads — no lock, no _resolve_api_key(), no _resolve_capture_url().
     These snapshots are written by set_capture_api_key() / set_capture_host() under
@@ -410,10 +409,10 @@ def send_crash_event_direct(
     Never raises — all exceptions are swallowed (fire-and-forget in crash context).
     """
     try:
-        api_key = _crash_api_key_snapshot   # plain global read — no lock (D-05)
+        api_key = _crash_api_key_snapshot   # plain global read — no lock
         if not api_key:
             return
-        url = _crash_capture_url_snapshot   # plain global read — no lock (D-05)
+        url = _crash_capture_url_snapshot   # plain global read — no lock
         if not url:
             return
         payload = {
@@ -436,7 +435,7 @@ def send_selftest_event_sync(timeout: float = 2.0) -> str:
       'SSL_FAIL'     — any exception (SSLError, ConnectionError, Timeout, etc.)
                        OR a non-2xx HTTP status code; leading token is always 'SSL_FAIL'
       'NO_KEY'       — no phc_ key is configured; returns WITHOUT any network call
-                       (distinct signal from a real SSL failure — Pitfall 4 / REVIEWS HIGH #1)
+                       (distinct signal from a real SSL failure)
 
     Design contract:
       - NEVER raises — returns the failure token instead.
@@ -448,16 +447,15 @@ def send_selftest_event_sync(timeout: float = 2.0) -> str:
       - This is a self-test UTILITY, not a new telemetry producer.  There is no
         chokepoint machinery, no scrub hook, no queue — one POST, one return.
 
-    Phase 116: used by genizah_app.py --telemetry-selftest to prove certifi/SSL
-    ships inside the frozen binary (ROADMAP SC#3).  The HUMAN-UAT on a clean
-    no-Python Windows VM (Task 3 / D-06) is the gold-standard proof.
+    Used by genizah_app.py --telemetry-selftest to prove certifi/SSL
+    ships inside the frozen binary. A manual run on a clean
+    no-Python Windows VM is the gold-standard proof.
     """
     api_key = _resolve_api_key()
     # NO_KEY means "no usable phc_ ingestion key" (per the docstring contract). Reject an
     # empty key AND any non-phc_ token (e.g. a stray POSTHOG_API_KEY=phx_ personal key that
     # _resolve_api_key would otherwise fall back to) WITHOUT a network call — never POST a
-    # non-ingestion key in the payload. Mirrors _wire_transport_config's phc_-only gate
-    # (Codex 116 review HIGH).
+    # non-ingestion key in the payload. Mirrors _wire_transport_config's phc_-only gate.
     if not api_key or not api_key.startswith('phc_'):
         return 'NO_KEY'
     url = _resolve_capture_url()
@@ -487,15 +485,15 @@ __all__ = [
     'get_dropped_event_count',
     'set_delivery_blocked',
     '_reset_for_tests',
-    # Phase 111 neutral additions:
+    # Neutral additions:
     'set_default_distinct_id',
     'register_scrub_hook',
     'set_capture_api_key',
     'set_capture_host',
     '_flush_before_exit',
     '_drain_and_discard',
-    # Phase 113 addition:
+    # Crash-path addition:
     'send_crash_event_direct',
-    # Phase 116 addition:
+    # Self-test addition:
     'send_selftest_event_sync',
 ]

@@ -1,5 +1,4 @@
-"""Timed regressions for native matching (docs/plans/DESKTOP_NATIVE_MATCHING_PLAN.md
-section 4, gate 5).
+"""Timed regressions for native matching.
 
 A native (stdlib re) call holds the GIL and cannot be stopped, so each case runs
 in a child process under an external timeout: a regression that makes a call

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Desktop Joins Lab: Manuscript features in the Filter dialog (2026-11-02).
+"""Desktop Joins Lab: Manuscript features in the Filter dialog.
 
 The features filter the candidates already found, per manuscript (every page of
 a manuscript they keep stays), with the candidates as the universe (D20); their
@@ -134,7 +134,7 @@ def test_results_with_no_corpus_manuscript_are_answered_at_once(svc, workers):
     """No corpus manuscript to ask about (only LOCAL "My Library" ids): the answer
     is empty and final on the same pass -- no worker, no "Checking" left on the
     status line, and the LOCAL candidates (no catalogue data) do not pass the
-    features (Codex on #462)."""
+    features."""
     pane = _pane(rows=(("970000000000000001", 1), ("970000000000000002", 4)))
     pane._criteria = dict(VELLUM)
     pane.apply_filters()
@@ -163,7 +163,7 @@ def test_a_failed_check_hides_nothing_and_says_so(svc, workers, monkeypatch):
 def test_a_failed_check_is_not_restarted_by_the_open_dialog(svc, workers, monkeypatch):
     """A check that fails while the Filter dialog is open recounts the dialog;
     the recount must not start the same check again (a lasting failure would loop
-    worker -> recount -> worker until the dialog closed: Codex on #462). Apply
+    worker -> recount -> worker until the dialog closed). Apply
     tries it again."""
     import desktop.join_workbench as jw
     from PyQt6.QtWidgets import QPushButton
@@ -294,7 +294,7 @@ def test_a_5_0_0_file_drops_the_features_it_cannot_answer_and_says_so(
         tmp_path, monkeypatch, workers):
     """A feature the open (5.0.0) file cannot answer is dropped on restore, and
     the restore says so: with the main window's restore notices, and in the Joins
-    Lab's status line until the filters are next applied (Codex on #462)."""
+    Lab's status line until the filters are next applied."""
     import desktop.join_workbench as jw
     import genizah_core
     from shared import fjms_service

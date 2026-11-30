@@ -6,7 +6,7 @@ the search awaits that needs the page's socket -- an awaited ``ui.run_javascript
 waits, with no limit, for ``client.connected()`` in NiceGUI 3 -- holds the search
 until the browser has loaded the page and connected: ~1.6 s of server time on top
 of every link-opened search, measured in production as ux_timing ``nav`` 2.9 s
-against 1.2 s typed (2026-10-24..29, fixed by bde98fb7 in v9.11.1). The typed
+against 1.2 s typed (measured 2026-10-24..29). The typed
 search waited one browser round trip at the same await.
 
 Both are pinned here on the real page, in a NiceGUI User simulation whose socket
@@ -46,8 +46,8 @@ from web.state import state as _web_state  # noqa: E402
 QUERY = 'שבת קודש'
 # The engine must be reached this soon after the page response (URL open) or the
 # click (typed): measured 0.06-0.12 s locally, so this also rejects a fixed wait
-# or a timed-out round trip of half a second, not only a wait for the socket
-# (Codex round 2). A browser needs longer than this to load the page and connect.
+# or a timed-out round trip of half a second, not only a wait for the socket.
+# A browser needs longer than this to load the page and connect.
 DISPATCH_WITHIN = 0.5
 
 

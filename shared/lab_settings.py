@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Lab Mode scoring-weights configuration with JSON persistence.
 
-Phase 125: Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
+Extracted from genizah_core.py (v8.3.0 God-File Decomposition).
 genizah_core.py retains a permanent same-object re-export shim so all
 existing ``from genizah_core import LabSettings`` callers continue working.
 """

@@ -1,11 +1,9 @@
-"""Phase 94 EXPORT-META-09: desktop xlsx 3-sheet structure parity.
+"""Desktop xlsx multi-sheet structure parity.
 
 Offline tests for the desktop xlsx-write logic. The xlsx-write logic is
 factored into a module-level helper :func:`genizah_app._build_search_results_xlsx_bytes`
 that returns bytes (no Qt UI dependencies); these tests exercise it directly
 with fake meta_resolver + sanitize_fn + stubbed dossier helpers.
-
-Wave 4 Task 1 of phase 94 (plan 94-04).
 """
 from io import BytesIO
 
@@ -92,9 +90,9 @@ def _find_header_row(ws):
 
 
 def test_workbook_has_4_sheets_in_order(stub_dossier):
-    # MUST-FIX 94-04-A: sheet name is ENGLISH-LOCKED 'Search Results' on
-    # both apps (matches web for EXPORT-META-09 parity).
-    # Smoke verification round 2 (2026-05-21): a 4th 'Credits and Info'
+    # Sheet name is ENGLISH-LOCKED 'Search Results' on
+    # both apps (matches the web).
+    # A 4th 'Credits and Info'
     # sheet was added; main sheet is still default-active.
     content = _build([_make_result('99001234567890')])
     wb = _load(content)
@@ -144,7 +142,7 @@ def test_domains_pipe_joined(stub_dossier):
 
 
 def test_image_url_populated(stub_dossier):
-    # Phase 94.1 LIFTED D-13. Column 12 now holds a per-folio proxy URL.
+    # Column 12 holds a per-folio proxy URL.
     content = _build([_make_result('A')])
     wb = _load(content)
     ws = wb['Search Results']
@@ -202,7 +200,7 @@ def test_bibliography_has_row_when_entries(stub_dossier):
 
 
 def test_conditional_rtl_he(stub_dossier):
-    """D-04 REVISED (2026-05-20): sheet titles are bilingual when lang='he'."""
+    """Sheet titles are bilingual when lang='he'."""
     from shared.export_dossier import sheet_titles
     content = _build([_make_result('A')], lang='he')
     wb = _load(content)
@@ -230,7 +228,7 @@ def test_rich_snippet_renders(stub_dossier):
 
 
 def test_main_headers_english_when_caller_pins_english_list(stub_dossier):
-    # D-04 REVISED (2026-05-20): MUST-FIX 94-04-B is SUPERSEDED. The helper
+    # The helper
     # accepts an explicit ``headers_main`` kwarg for back-compat; when the
     # caller passes a literal English list (as the parity-test fixture does),
     # the resulting workbook reflects exactly those literals regardless of
@@ -252,7 +250,7 @@ def test_main_headers_english_when_caller_pins_english_list(stub_dossier):
 
 
 def test_full_text_fetcher_hydrates_when_missing(stub_dossier):
-    # MUST-FIX 94-04-D: when the result row lacks full_text /
+    # When the result row lacks full_text /
     # full_text_excerpt, the helper invokes full_text_fetcher(uid).
     from genizah_app import _build_search_results_xlsx_bytes
     results = [{
@@ -280,7 +278,7 @@ def test_full_text_fetcher_hydrates_when_missing(stub_dossier):
 
 
 def test_full_text_fetcher_none_means_empty_cell(stub_dossier):
-    # MUST-FIX 94-04-D: when fetcher is None and stored text is empty,
+    # When fetcher is None and stored text is empty,
     # Full Text cell renders as empty (no exception).
     from genizah_app import _build_search_results_xlsx_bytes
     results = [{
@@ -314,10 +312,10 @@ def test_manuscripts_headers_match_shared_constants(stub_dossier):
 
 
 def test_he_lang_produces_hebrew_sheet_titles_and_headers(stub_dossier):
-    """D-04 REVISED (2026-05-20): when no explicit headers_main is passed
+    """When no explicit headers_main is passed
     and lang='he', the desktop helper produces Hebrew sheet titles AND
-    Hebrew header rows on all sheets. Smoke verification round 2
-    (2026-05-21): 4-sheet expectation (added Credits and Info).
+    Hebrew header rows on all sheets.
+    Four sheets, including Credits and Info.
     """
     from genizah_app import _build_search_results_xlsx_bytes
     from shared.export_dossier import sheet_titles, main_header_row, manuscript_header_row, bibliography_header_row
@@ -356,7 +354,7 @@ def _find_header_row_he(ws):
 def test_en_lang_produces_english_sheet_titles_and_headers_default(stub_dossier):
     """Symmetric back-compat for en. When headers_main is omitted, defaults
     to main_header_row('en'); sheet titles stay English.
-    Smoke verification round 2 (2026-05-21): 4-sheet expectation."""
+    Four sheets, including Credits and Info."""
     from genizah_app import _build_search_results_xlsx_bytes
     from shared.export_dossier import main_header_row, manuscript_header_row, bibliography_header_row
     content = _build_search_results_xlsx_bytes(
@@ -375,9 +373,9 @@ def test_en_lang_produces_english_sheet_titles_and_headers_default(stub_dossier)
 
 
 def test_credit_text_and_search_info_text_ignored_on_main_sheet(stub_dossier):
-    """Smoke verification round 2 (2026-05-21): the desktop helper used to
+    """The desktop helper used to
     render ``credit_text`` and ``search_info_text`` above the main-sheet
-    header row. Round-2 moved both to the dedicated 'Credits and Info'
+    header row. Both now live on the dedicated 'Credits and Info'
     sheet via the new per-field kwargs. The legacy kwargs are still
     accepted (for back-compat with older test fixtures + the desktop
     call site mid-migration) but are IGNORED on the main sheet — the
@@ -391,7 +389,7 @@ def test_credit_text_and_search_info_text_ignored_on_main_sheet(stub_dossier):
     wb = _load(content)
     ws = wb['Search Results']
     # Header row is now row 1 because the credit_text/search_info_text args
-    # are IGNORED. Compare the pre-round-2 assertion `header_row > 1`.
+    # are IGNORED.
     header_row = _find_header_row(ws)
     assert header_row == 1, f"header row should be row 1; got {header_row}"
     # Row 1 should be the header row; 'Credit line 1' must NOT appear on
@@ -405,8 +403,7 @@ def test_credit_text_and_search_info_text_ignored_on_main_sheet(stub_dossier):
 
 # ---------------------------------------------------------------------------
 # Full Text is the page's text, and line breaks do not glue words
-# (OPEN_ISSUES P2 "Desktop Excel export: 'Full Text' holds the whole
-# manuscript, and line breaks are deleted", 2026-10-21). The website writes the
+# The website writes the
 # page (get_full_text_by_id(uid)) through clean_text_single_line, and the
 # snippet's line breaks as ' ‖ ' (web/export_service.py).
 # ---------------------------------------------------------------------------

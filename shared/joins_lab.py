@@ -53,7 +53,7 @@ class SideQuery:
     Fields:
       rows           -- ordered tuple of BuilderRows (top to bottom)
       variants       -- True → engine uses variant expansion ('variants' mode)
-      page_position  -- 'start' | 'end' | None (D-08, whole-query page anchor)
+      page_position  -- 'start' | 'end' | None (whole-query page anchor)
                         'start': first line of the manuscript page must contain
                         the first row's match (engine text_position='start').
                         'end': last line must contain the last row's match.
@@ -80,8 +80,7 @@ class Candidate:
     """A normalized search result candidate for the Joins Lab.
 
     Produced by normalize_candidate() — the SINGLE dict→Candidate source of truth.
-    frozen=True forbids mutation; downstream merge uses dataclasses.replace()
-    (Plan 02 adds `import dataclasses` for that usage).
+    frozen=True forbids mutation; downstream merge uses dataclasses.replace().
 
     Fields:
       sys_id            -- Alma/long system-number ID (99000… format)
@@ -94,7 +93,7 @@ class Candidate:
       snippet           -- highlighted text fragment from engine
       highlight_pattern -- regex pattern string for client-side re-highlight
       score             -- Tantivy relevance score; None when result carries no score
-                          (line-break results carry no score — Codex VERIFIED)
+                          (line-break results carry no score)
       scope             -- result scope string ('page' | 'system' | 'genizah' | ...)
       via_text          -- True if result came from a text search
       via_vs            -- True if result came from or matched VS look-alikes
@@ -112,7 +111,7 @@ class Candidate:
     full_text: str = ""
     snippet: str = ""
     highlight_pattern: Optional[str] = None
-    score: Optional[float] = None   # None == result carried no score (line-break results) — Codex VERIFIED
+    score: Optional[float] = None   # None == result carried no score (line-break results)
     scope: str = ""
     via_text: bool = False
     via_vs: bool = False
@@ -121,7 +120,7 @@ class Candidate:
     vs_rank: Optional[int] = None
     vs_score: Optional[float] = None   # None == "no VS data" (NOT 0.0 dissimilar) — RESEARCH Pitfall 6
     # Multi-IE volume id (NLI). Forwarded to get_browse_page so cross-side page
-    # totals / neighbor text resolve against the correct volume (CR HIGH-4).
+    # totals / neighbor text resolve against the correct volume.
     volume_ie: Optional[str] = None
 
     @property
@@ -142,7 +141,7 @@ class Candidate:
 
 @dataclass(frozen=True)
 class MergeResult:
-    """Result of a text/VS candidate merge operation (Plan 02).
+    """Result of a text/VS candidate merge operation.
 
     frozen=True: downstream annotation uses dataclasses.replace(), never
     attribute assignment.
@@ -162,8 +161,8 @@ class MergeResult:
 class SearchExecutor(Protocol):
     """Narrow adapter Protocol over the search engine.
 
-    Implementations: desktop wraps SearchEngine + MetadataManager (Phase 107+);
-    web wraps the web engine or its API (later phase).  All four methods are
+    Implementations: desktop wraps SearchEngine + MetadataManager;
+    web wraps the web engine or its API.  All four methods are
     thin passthroughs — no per-app normalizer.
 
     Callers of execute_search for Joins Lab pass corpus_scope='genizah' explicitly
@@ -240,7 +239,7 @@ def _r_lib(res: dict) -> str:
 def page_of(res: dict) -> Optional[int]:
     """Best-effort 1-based page/image number for a result dict.
 
-    Extraction order (sketch L84-95):
+    Extraction order:
     1. display.img via _to_int if truthy.
     2. Re-search '_P0*(\\d+)' in uid field.
     3. None (covers VS-only uid='{sid}|vs' and missing data).
@@ -260,12 +259,12 @@ def page_of(res: dict) -> Optional[int]:
 def normalize_candidate(res: dict) -> Candidate:
     """Normalize a raw engine result dict to a Candidate.
 
-    Single source of truth for dict→Candidate conversion (D-02, D-04).
+    Single source of truth for dict→Candidate conversion.
     All fields are read via .get() with safe defaults so a partial/malformed
-    dict cannot raise KeyError or produce a wrong-typed page (T-106-02 mitigation).
+    dict cannot raise KeyError or produce a wrong-typed page.
 
     'score' is read via .get('score') with default None — line-break results
-    carry no score key, so Candidate.score stays None for those (Codex VERIFIED).
+    carry no score key, so Candidate.score stays None for those.
     """
     d = res.get("display") or {}
     return Candidate(
@@ -304,7 +303,7 @@ def resolve_other_side_pages(page: int, total_pages: Optional[int]) -> frozenset
 
     total_pages=None means unknown upper bound; the lower clamp (drop < 1) still applies.
 
-    Pure function — no I/O (D-06).
+    Pure function — no I/O.
     """
     neighbors = set()
     for n in (page - 1, page + 1):
@@ -322,7 +321,7 @@ def cross_side_membership(
     combine: str,
     totals: dict,
 ) -> set:
-    """Pure AND/OR set logic for cross-side filtering (transplanted from sketch L400-428).
+    """Pure AND/OR set logic for cross-side filtering.
 
     base_keys: set of (sys_id, page) tuples from the this-side search.
     b_set:     set of (sys_id, page) tuples from the other-side search.
@@ -333,7 +332,7 @@ def cross_side_membership(
     OR:  start from base_keys; for each (sid, q) in b_set add neighbor pages (q±1)
          that are in-bounds and not already in the set.
 
-    Pure function — no I/O (D-06).
+    Pure function — no I/O.
     """
     if combine == "AND":
         return {
@@ -374,9 +373,9 @@ def apply_cross_side(
          page whose adjacent page is not already represented.
 
     Failure in any executor call degrades gracefully to fewer/no candidates rather than
-    raising (T-106-05 mitigation). corpus_scope='genizah' is passed explicitly.
+    raising. corpus_scope='genizah' is passed explicitly.
 
-    progress_callback (CR HIGH-3): forwarded to the query-B execute_search so a
+    progress_callback: forwarded to the query-B execute_search so a
     superseded cross-side scan is cooperatively cancellable (the engine catches the
     InterruptedError the callback raises and returns early, freeing the worker
     thread). None for the desktop path, which does not supersede mid-scan.
@@ -408,7 +407,7 @@ def apply_cross_side(
 
     b_set = set()
     # Learn each sid's volume_ie so get_browse_page resolves the right volume for
-    # multi-IE manuscripts (CR HIGH-4). Prefer query-B results, fall back to base.
+    # multi-IE manuscripts. Prefer query-B results, fall back to base.
     vol_by_sid: dict = {}
     for r in bres:
         c = normalize_candidate(r)
@@ -430,7 +429,7 @@ def apply_cross_side(
                 page_data = executor.get_browse_page(sid, 1, volume_ie=vol_by_sid.get(sid))
                 if page_data is not None:
                     raw = page_data.get("total_pages")
-                    # CR HIGH-4: total_pages<=0 (or missing) means "unknown", NOT a
+                    # total_pages<=0 (or missing) means "unknown", NOT a
                     # cap of zero. Treating 0 as a hard upper bound dropped EVERY OR
                     # neighbor (n >= 1 > 0), silently disabling OR synthesis.
                     t = raw if (isinstance(raw, int) and raw > 0) else None
@@ -533,7 +532,7 @@ def dedup_candidates(
     - Returns (deduped_list, anchor_matched) where anchor_matched=True means
       at least one raw result belonged to the anchor fragment itself.
 
-    Pure function — no I/O (D-06).
+    Pure function — no I/O.
     """
     seen: set = set()
     out: list = []
@@ -563,15 +562,15 @@ def merge_candidates(text_cands: list, vs_cands: list) -> list:
 
     Transplanted from sketch _maybe_assemble (L1156-1174).
 
-    Takes already-fetched lists (D-05/D-06 — VS is fetched by the caller via
+    Takes already-fetched lists (VS is fetched by the caller via
     get_vs_service(), never by this function). Frozen Candidates are annotated
-    via dataclasses.replace() — never attribute mutation (T-106-06 mitigation).
+    via dataclasses.replace() — never attribute mutation.
 
     Ordering: tier 0 (both via_text AND via_vs) → tier 1 (text-only) →
     tier 2 (VS-only). Within tier 2, sorted by vs_rank ascending.
     Within tiers 0 and 1 the relative order from text_cands is preserved (stable sort).
 
-    Pure function — no I/O (D-06).
+    Pure function — no I/O.
     """
     if not vs_cands:
         return list(text_cands)
@@ -585,11 +584,11 @@ def merge_candidates(text_cands: list, vs_cands: list) -> list:
     for r in text_cands:
         v = vs_by_sid.get(r.sys_id)
         if v is not None:
-            # Carry vs_score through too (WR-02): dropping it would re-stamp the
+            # Carry vs_score through too: dropping it would re-stamp the
             # candidate as via_vs=True with vs_score=None, which the Candidate
-            # docstring defines as "no VS data (NOT 0.0)" — Pitfall 6.
-            # Don't clobber an existing real score with None (WR-02 follow-up,
-            # Codex LOW): a rank-only VS candidate (vs_score=None) must not erase
+            # docstring defines as "no VS data (NOT 0.0)".
+            # Don't clobber an existing real score with None:
+            # a rank-only VS candidate (vs_score=None) must not erase
             # a vs_score the text candidate already carries.
             vs_score = v.vs_score if v.vs_score is not None else r.vs_score
             r = dataclasses.replace(r, via_vs=True, vs_rank=v.vs_rank, vs_score=vs_score)
@@ -615,7 +614,7 @@ def merge_candidates(text_cands: list, vs_cands: list) -> list:
 def detect_self_match(raw_results: list, anchor_sid: str) -> bool:
     """Report whether the anchor's own sys_id appears in a fetched result list.
 
-    This is a sys_id SET-MEMBERSHIP check over an already-fetched result list (D-06).
+    This is a sys_id SET-MEMBERSHIP check over an already-fetched result list.
     It reports whether the anchor's own sys_id appears among the results the engine
     returned for the composed query — i.e. the anchor itself satisfied the query as
     evidenced by the engine returning it.
@@ -627,19 +626,19 @@ def detect_self_match(raw_results: list, anchor_sid: str) -> bool:
     It does NOT, and must not be read to, prove that the line-break engine path
     returns bracket-prefixed line-start hits — the line-break Tantivy candidate
     expansion does not add bracket variants, so that end-to-end guarantee is OUT
-    of Phase 106's scope (RESEARCH R-02, corrected 2026-06-03 per Codex review).
+    of scope here.
 
     The caller obtains raw_results from execute_search; the "include anchor itself"
-    UI toggle (Phase 108) consumes this boolean together with dedup_candidates'
+    UI toggle consumes this boolean together with dedup_candidates'
     include_self parameter.
 
-    Pure function — no I/O (D-06). Transplanted from sketch _anchor_matched (L1100).
+    Pure function — no I/O.
     """
     return any(_r_sid(r) == anchor_sid for r in raw_results)
 
 
-# R2-4: single source of truth for triage icon rendering — consumed by
-# web/components/candidate_grid.py (119-10) and web/components/compare_modal.py (119-11)
+# Single source of truth for triage icon rendering — consumed by
+# web/components/candidate_grid.py and web/components/compare_modal.py
 # so both render identical ✓/?/✗ icon buttons with matching glyphs, tooltip keys and colors.
 # Colors are desktop-parity: join_workbench.py:434 glyphs + candidate_grid._TRIAGE_COLORS hexes.
 # Tooltip values are English tr() keys (already present in TRANSLATIONS → translate in HE UI).
@@ -681,7 +680,7 @@ def _match_line(lines: list, pattern: Optional[str]) -> int:
 
     Case-insensitive match (re.IGNORECASE).
 
-    Pure function — no I/O (D-06). Transplanted from sketch L113-123.
+    Pure function — no I/O.
     """
     if not pattern:
         return -1
@@ -710,9 +709,9 @@ MARK_B = "\x02"   # marks the end of a regex highlight region
 def htmlify(text: str, pattern: Optional[str] = None) -> str:
     """Escape corpus text to HTML, optionally highlighting pattern matches.
 
-    Processing order (T-106-08 XSS mitigation):
+    Processing order (XSS mitigation):
     0. Strip any raw MARK_A/MARK_B sentinel bytes already present in the input,
-       so untrusted corpus content can never forge a highlight region (WR-01).
+       so untrusted corpus content can never forge a highlight region.
     1. Substitute match regions with NUL-byte sentinels (MARK_A/MARK_B).
     2. html.escape() the whole text (including any '<'/'>'/'&') — corpus content
        is fully escaped and cannot inject markup.
@@ -721,7 +720,7 @@ def htmlify(text: str, pattern: Optional[str] = None) -> str:
        own tag survives the escape pass.
     5. Wrap in a right-to-left div.
 
-    Pure function — no I/O (D-06). Transplanted from sketch L98-110.
+    Pure function — no I/O.
     """
     text = (text or "").replace(MARK_A, "").replace(MARK_B, "")
     if pattern:
@@ -747,7 +746,7 @@ def snippet_html(text: str, pattern: Optional[str], max_lines: int = 8) -> str:
     Returns an RTL-wrapped, HTML-escaped string with the match highlighted in
     red-bold (via htmlify). max_lines controls the window size (default 8).
 
-    Pure function — no I/O (D-06). Transplanted from sketch L126-135.
+    Pure function — no I/O.
     """
     lines = (text or "").split("\n")
     hit = _match_line(lines, pattern)
@@ -766,7 +765,7 @@ def snippet_plain(text: str, pattern: Optional[str], max_chars: int = 220) -> st
     whitespace. Truncates to max_chars with a trailing '…' when over the cap.
     When no match is found, uses the first 3 non-blank lines instead.
 
-    Pure function — no I/O (D-06). Transplanted from sketch L138-148.
+    Pure function — no I/O.
     """
     lines = (text or "").split("\n")
     hit = _match_line(lines, pattern)
@@ -793,7 +792,7 @@ def compose(side: SideQuery) -> tuple:
     responsa_options:  dict for execute_search(responsa_options=...).
     page_position:     'start' | 'end' | None — pass as execute_search(text_position=...).
                        The caller is responsible for forwarding this to execute_search.
-                       Placement constraint enforced here (D-08):
+                       Placement constraint enforced here:
                        'start' requires a non-empty first row;
                        'end' requires a non-empty last row.
 
@@ -807,9 +806,9 @@ def compose(side: SideQuery) -> tuple:
       - page_position='end'   and last  row has no non-empty content
       - (SideQuery.__post_init__ handles the value-domain check for page_position)
 
-    Pure function — no I/O (D-06).
+    Pure function — no I/O.
     """
-    # Step 1: D-08 placement constraint — validate BEFORE the empty short-circuit.
+    # Step 1: placement constraint — validate BEFORE the empty short-circuit.
     if side.page_position == "start":
         if not side.rows or not side.rows[0].term.strip():
             raise ValueError(

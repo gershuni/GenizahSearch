@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 146 Task 11 (non-gui lane): the desktop letter-level gate and the
+"""The non-gui lane: the desktop letter-level gate and the
 persistence validators.
 
 Deliberately Qt-FREE. Every function under test is a method on GenizahGUI
@@ -199,8 +199,8 @@ class _Win:
 def _unannounced(w):
     """Cut a stub window off from the real `config.pkl`.
 
-    The one-shot announcements live in the owner's own app config, so a test
-    that let them read it would pass or fail by whether the owner had ever
+    The one-shot announcements live in the user's own app config, so a test
+    that let them read it would pass or fail by whether the user had ever
     seen the badge -- green here, red on a fresh machine, and neither result
     about the code. Both caches are pre-seeded: allowed, and already
     written, so nothing reaches the disk in either direction.
@@ -428,8 +428,8 @@ def test_a_missing_axis_widget_still_yields_its_default():
 
 
 # ---------------------------------------------------------------------------
-# Source-anchored: the choke point is actually used at every site the plan
-# names. These are the checks that catch a caller quietly growing its own
+# Source-anchored: the choke point is actually used at every site that needs it.
+# These are the checks that catch a caller quietly growing its own
 # copy of the predicate.
 # ---------------------------------------------------------------------------
 
@@ -465,8 +465,8 @@ def _app_source():
 # off by the number of disagreements. `str.splitlines` breaks on characters
 # Python's tokenizer treats as ordinary whitespace -- form feed most plausibly,
 # since it is legal in Python source and some tools emit it as a page break --
-# so _EXTRA_SPLIT_CHARS is asserted absent rather than assumed absent. Codex
-# raised this on PR #337; the file has none today, and the assertion is what
+# so _EXTRA_SPLIT_CHARS is asserted absent rather than assumed absent.
+# The file has none today, and the assertion is what
 # makes that a checked fact instead of a lucky one.
 _EXTRA_SPLIT_CHARS = '\v\f\x1c\x1d\x1e\x85  '
 
@@ -606,7 +606,7 @@ def test_the_stop_paths_all_route_through_the_one_guard():
         seg = _function_source(name)
         assert '_refuse_stop_during_passage_scan()' in seg, (
             name, 'does not consult the passage stop guard')
-    # New is not a Stop (GS-14, PR 5, owner D7): it clears the tab at once and the scan
+    # New is not a Stop (GS-14): it clears the tab at once and the scan
     # ends in the background, held; tests/test_new_keeps_session_file.py has the behaviour.
     assert '_refuse_stop_during_passage_scan()' not in _function_source('_reset_composition')
 
@@ -632,7 +632,7 @@ def test_the_telemetry_method_prop_is_allowlisted_and_emitted():
 
 
 # ---------------------------------------------------------------------------
-# Shared vocabulary. Owner directive 2026-08-26: the web already has strings
+# Shared vocabulary: the web already has strings
 # for this feature -- use them, and if we change one, change both. Both
 # surfaces read the SAME genizah_translations.TRANSLATIONS, so identical
 # English is what makes that true mechanically rather than by discipline.
@@ -744,7 +744,7 @@ def test_the_desktop_and_web_say_the_same_thing(shared):
 def test_the_desktop_help_line_is_per_method_not_one_tooltip():
     """A single tooltip on a two-option control describes BOTH options --
     which is how the web ended up explaining letter-level search to someone
-    hovering "Chunk search" (owner-reported 2026-08-25). The desktop combo
+    hovering "Chunk search". The desktop combo
     has the same flaw, so it uses the same fix: a live line that shows the
     selected method's own text."""
     seg = _function_source('_method_help_text')
@@ -773,17 +773,17 @@ def test_the_depth_tooltip_keeps_the_shared_sentence_separate():
 
 
 # ---------------------------------------------------------------------------
-# Task 10: the Hebrew gate. Both directions, because both fail silently --
+# The Hebrew gate. Both directions, because both fail silently --
 # an untranslated string shows English inside a Hebrew UI, and a dead entry
 # is a string someone renamed on one side only.
 # ---------------------------------------------------------------------------
 
-_PHASE146_BLOCK_MARKER = '# --- Phase 146: desktop letter-level (passage) search'
+_PHASE146_BLOCK_MARKER = '# --- Desktop letter-level (passage) search'
 _HEBREW = re.compile(r'[\u0590-\u05FF]')
 
 
 def _phase146_translation_keys():
-    """The keys of the Phase 146 block in genizah_translations.py, read from
+    """The keys of the letter-level block in genizah_translations.py, read from
     the source rather than by diffing against a base commit -- this has to
     keep working long after the branch is merged."""
     src = io.open(os.path.join(REPO_ROOT, 'shared/genizah_translations.py'),
@@ -796,9 +796,9 @@ def _phase146_translation_keys():
                                                call.args[0].values)]
 
 
-def test_every_phase146_string_has_real_hebrew():
+def test_every_letter_level_string_has_real_hebrew():
     pairs = _phase146_translation_keys()
-    assert len(pairs) >= 30, ('the Phase 146 block shrank unexpectedly: %d'
+    assert len(pairs) >= 30, ('the letter-level block shrank unexpectedly: %d'
                               % len(pairs))
     for en, he in pairs:
         assert _HEBREW.search(he), (
@@ -828,7 +828,7 @@ def test_the_placeholder_counts_match():
 
 
 def test_the_disk_check_runs_before_the_confirmation():
-    """Owner directive 2026-08-26: check the drive first. The worker's own
+    """Check the drive first. The worker's own
     preflight is authoritative but runs AFTER the user has approved an 11 GB
     build, so being refused there means being asked to consent to something
     that could never start."""
@@ -1244,7 +1244,7 @@ def test_an_explicit_click_overrides_dont_ask_again():
         "'don't ask again' still suppresses an explicit click")
 
 
-def test_the_offer_says_what_the_owner_asked_it_to_say():
+def test_the_offer_says_what_it_should_say():
     seg = _function_source('_maybe_offer_passage_build')
     for phrase in ('a new way to find parallels', 'Composition Search tab',
                    'much faster', 'far fewer unrelated results'):
@@ -1284,7 +1284,7 @@ def test_the_method_row_leads_the_panel():
     seg = _function_source('create_composition_tab')
     method = seg.index('in_l.addLayout(method_row)')
     boundary = seg.index('in_l.addLayout(boundary_row)')
-    passage = seg.index('in_l.addWidget(self.comp_passage_row)')  # wraps since 2026-09-24
+    passage = seg.index('in_l.addWidget(self.comp_passage_row)')  # wraps
     assert method < boundary, (
         'the paragraph controls come before the method that selects them')
     assert method < passage < boundary, (
@@ -1548,7 +1548,7 @@ def _tr(s):
 
 
 def test_a_letter_level_report_names_no_chunk_setting():
-    """The owner's report: a letter-level export carried "Chunk: 5 / Max
+    """A letter-level export carried "Chunk: 5 / Max
     Freq: 10 / Search Mode: Exact / Filter > 5 / Lab Mode: Off". None of
     those five numbers took part in the search."""
     lines = _export_window(method='passage', width='widest-40',
@@ -1693,7 +1693,7 @@ def test_a_restored_snapshot_carries_its_own_provenance():
 
 
 # ---------------------------------------------------------------------------
-# Codex review round 1 (PR #331). Three P2 findings, all real.
+# Three review findings, all real.
 # ---------------------------------------------------------------------------
 
 class _Worker:
@@ -1860,7 +1860,7 @@ def test_an_unknown_control_has_no_preference():
 
 @pytest.mark.parametrize('fn', ['_save_session', '_add_comp_search_to_history'])
 def test_neither_persistence_surface_stores_a_forced_value(fn):
-    """Both write chunk PREFERENCES. Codex named the session; the history
+    """Both write chunk PREFERENCES. The session is one surface; the history
     entry does the same thing two hundred lines away, and the in-memory
     cache that would have restored either dies with the process."""
     seg = _function_source(fn)
@@ -1874,7 +1874,7 @@ def test_neither_persistence_surface_stores_a_forced_value(fn):
 
 
 # ---------------------------------------------------------------------------
-# Codex review round 2 (PR #331).
+# Review fixes.
 # ---------------------------------------------------------------------------
 
 _SNAPSHOT = {'results': [{'x': 1}], 'filtered_results': [],
@@ -1988,7 +1988,7 @@ def test_history_applies_the_recorded_method_before_re_running():
 
 
 # ---------------------------------------------------------------------------
-# Codex review round 3 (PR #331).
+# Review fixes.
 # ---------------------------------------------------------------------------
 
 class _Signal:
@@ -2083,7 +2083,7 @@ def test_history_takes_the_scope_from_the_same_stamp_as_the_method():
 
 
 # ---------------------------------------------------------------------------
-# Stop, at the witness boundary (owner ruling 2026-08-27).
+# Stop, at the witness boundary.
 #
 # A multi-witness batch CAN be stopped -- its loop checkpoints between
 # witnesses. It still cannot be KILLED: the witness in flight may be ~19s from
@@ -2188,7 +2188,7 @@ def test_a_chunk_search_is_untouched_by_any_of_this():
 
 
 # ---------------------------------------------------------------------------
-# The announcements are ONE-SHOT (owner, 2026-08-28).
+# The announcements are ONE-SHOT.
 #
 # An orange accent that returns every launch stops reading as "this is new"
 # and starts reading as "this control is in a warning state". Stored in
@@ -2210,7 +2210,7 @@ class _CurrentTab:
 
 def _announce_window(monkeypatch, seen=False, raises=False, method='chunk'):
     """A window whose announcement store is a dict in this test, not the
-    owner's real config."""
+    user's real config."""
     reads, writes = [], []
     # STATEFUL, because that is the only shape in which a re-read can be
     # caught: a store that forgets every write makes a badge that re-reads
@@ -2307,8 +2307,8 @@ def test_the_store_is_read_once_per_launch(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Letter-level search is the DEFAULT once an index exists (owner,
-# 2026-08-28) -- but a stored method is a decision and outranks it, `chunk`
+# Letter-level search is the DEFAULT once an index exists
+# -- but a stored method is a decision and outranks it, `chunk`
 # included. The correction that shapes this: never override the last search
 # state.
 # ---------------------------------------------------------------------------
@@ -2353,7 +2353,7 @@ def test_the_default_does_not_fire_where_letter_level_would_refuse(
 
 
 def test_a_stored_chunk_choice_outranks_the_new_default(monkeypatch):
-    """The owner's correction, and the whole reason this is not simply a new
+    """The whole reason this is not simply a new
     initial index: do not override the last search state -- when it WAS a
     choice, which the session records as `comp_method_chosen`."""
     w = _default_window(monkeypatch)
@@ -2367,7 +2367,7 @@ def test_a_stored_chunk_choice_outranks_the_new_default(monkeypatch):
 
 
 def test_an_autosaved_chunk_nobody_chose_does_not_block_the_default(monkeypatch):
-    """Owner, 2026-09-17: Composition Search must open on letter-level search
+    """Composition Search must open on letter-level search
     IF AND ONLY IF an index is ready. It did not, for anyone: the autosave
     writes the live combo on every save, so every session since v9.1.0 held a
     `chunk` nobody picked, and the restore read it as a decision."""
@@ -2402,7 +2402,7 @@ def test_the_session_records_whether_the_method_was_chosen():
 
 def test_a_session_with_no_stored_method_leaves_the_default_standing(
         monkeypatch):
-    """A pre-Phase-146 session stores no method at all. Restoring it must not
+    """A session saved before letter-level search existed stores no method at all. Restoring it must not
     write `chunk` over a default the load race already applied."""
     w = _default_window(monkeypatch, method='passage')
     w._refresh_comp_method_enabled = lambda: None
@@ -2515,9 +2515,9 @@ def test_the_restore_re_enters_the_default_on_every_path():
 #
 # Both accents shipped naming a light `background` and no `color`, so the
 # text kept the palette's own near-white and the control read as pale text on
-# cream. The Witnesses button was reported with a screenshot (owner,
-# 2026-08-28); the Text Position selector had been doing it silently since
-# Phase 45, and only when set to a non-default position -- which is exactly
+# cream. The Witnesses button was reported with a screenshot;
+# the Text Position selector had been doing it silently since
+# an earlier release, and only when set to a non-default position -- which is exactly
 # when the highlight exists to be read.
 # ---------------------------------------------------------------------------
 
@@ -2626,7 +2626,7 @@ def test_the_default_position_clears_the_accent_rather_than_repainting_it():
 
 
 # ---------------------------------------------------------------------------
-# Codex review round 12. Three findings, all real, all introduced by the
+# Three review findings, all real, all introduced by the
 # letter-level default and its one-shot markers.
 # ---------------------------------------------------------------------------
 
@@ -2721,14 +2721,14 @@ def test_a_stored_chunk_survives_a_session_restore_that_never_ran():
 
 
 def test_an_autosaved_chunk_on_that_path_is_still_no_preference():
-    """Owner, 2026-09-17: the flag, not the value, is what marks a choice --
+    """The flag, not the value, is what marks a choice --
     on this early-return path exactly as on the full restore."""
     w = _persist_window('chunk')
     assert getattr(w, '_comp_method_user_choice_seen', False) is False
 
 
 def test_a_stored_passage_survives_it_too():
-    """Same footing as the corpus scope (Phase 110): a preference has to
+    """Same footing as the corpus scope: a preference has to
     outlive `restore_mode='never'`. The index has not loaded yet, so it goes
     through the same deferral the full restore uses."""
     w = _persist_window('passage', chosen=True)
@@ -2781,13 +2781,13 @@ def test_arriving_on_the_tab_spends_what_is_showing():
 
 
 # ---------------------------------------------------------------------------
-# Round 13: the DEFERRAL'S LIFETIME.
+# The DEFERRAL'S LIFETIME.
 #
 # `_comp_method_deferred` has three writers (a restore, the persistent-
 # preference path, an explicit click) and two consumers (the startup load, a
 # finished build). Two findings, one rule: a deferral lives until it is
 # HONOURED or until a newer method decision SUPERSEDES it. Nothing else may
-# end it -- and until round 13 the load ended it just by running.
+# end it -- and the load once ended it just by running.
 # ---------------------------------------------------------------------------
 
 def test_a_deferral_survives_a_load_that_found_no_index(monkeypatch):
@@ -2879,7 +2879,7 @@ def test_picking_chunk_by_hand_cancels_it_too(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Round 14, and the first finding on this branch that does NOT hold.
+# A review finding that does NOT hold.
 #
 # The proposal: the index finishes loading before the 200 ms restore timer,
 # `_on_passage_loaded` selects passage as the default, a restore that then
@@ -2890,7 +2890,7 @@ def test_picking_chunk_by_hand_cancels_it_too(monkeypatch):
 # `_restoring_session = True` before it builds any UI at all, and the load's
 # slot cannot run until `__init__` has returned to the event loop -- so
 # `_apply_default_comp_method` refuses for the whole startup window. That
-# guard was added in round 12 for an unrelated reason (the chunk-knob cache),
+# guard was added for an unrelated reason (the chunk-knob cache),
 # and it closes this too.
 #
 # These two tests exist so that reasoning cannot quietly stop being true.
@@ -2917,7 +2917,7 @@ def test_the_restore_window_opens_before_any_ui_exists():
 
 
 def test_a_fast_index_load_then_an_autosaved_chunk_still_gets_the_default(monkeypatch):
-    """Owner, 2026-09-17: same startup sequence, but the stored chunk carries no
+    """Same startup sequence, but the stored chunk carries no
     `comp_method_chosen` -- the autosave wrote it. That is no preference, so
     the `finally` default must land on letter-level."""
     monkeypatch.setattr(pl, 'passage_available', lambda: True)
@@ -3002,7 +3002,7 @@ def test_the_same_ordering_still_reaches_a_user_with_no_stored_method(
 
 
 # ---------------------------------------------------------------------------
-# Owner report, 2026-09-17: in the Composition tab, choosing letter-level
+# In the Composition tab, choosing letter-level
 # search and then switching back to chunk search leaves the search-type
 # combo and the frequency spinner disabled. Both are FORCED off while
 # letter-level is selected (`_PASSAGE_FORCED_CONTROLS`), and both are ALSO
@@ -3065,7 +3065,7 @@ def _revert_window(lab=False):
 
 
 def test_reverting_from_letter_level_re_enables_the_lab_owned_controls():
-    """The owner's report, reproduced directly: Lab Mode is OFF, so nothing
+    """The report, reproduced directly: Lab Mode is OFF, so nothing
     legitimately holds these two down once letter-level is deselected."""
     w = _revert_window(lab=False)
     APP._apply_passage_mode_ui(w, True)
@@ -3111,7 +3111,7 @@ def test_the_single_owner_controls_are_unaffected_by_lab_mode():
 
 
 def test_a_save_before_the_index_loads_keeps_the_letter_level_choice(monkeypatch):
-    """Owner, 2026-09-24: letter-level chosen, app closed, reopened -> chunk.
+    """Letter-level chosen, app closed, reopened -> chunk.
     During startup the combo is parked on chunk while the restored choice
     waits in `_comp_method_deferred`; a save in that window (an autosave, or
     closing before the index finished loading) wrote chunk as CHOSEN, and the
@@ -3134,7 +3134,7 @@ def test_a_save_before_the_index_loads_keeps_the_letter_level_choice(monkeypatch
 
 
 def test_the_restore_honours_a_parked_letter_level_choice():
-    """Owner, 2026-09-24 (reproduced in the real app): the index loads at
+    """Reproduced in the real app: the index loads at
     ~3.0 s, BEFORE the session restore (~3.2 s), so the restore's parked
     letter-level choice was never applied -- `_on_passage_loaded` had already
     run. The restore's own `finally` must honour it, and before the default,

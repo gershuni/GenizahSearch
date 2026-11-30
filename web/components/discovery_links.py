@@ -9,7 +9,7 @@ questions: which manuscript, and which folio. Before this module they answered
 them three times, in three modules, and drifted:
 
 * the findings preview named no folio at all, so it opened folio 1 of every
-  manuscript (owner report, 2026-08-08);
+  manuscript;
 * the expansion rows named no folio either;
 * the candidate-alignment rows named a folio and NOT its volume, which is worse
   than naming neither -- see `browse_url` below.
@@ -44,8 +44,7 @@ def browse_target_is_a_folio(page: Any, volume_ie: Any) -> bool:
     cannot answer it differently. That is not hypothetical: on the findings page
     the note asked "is there a folio?" while the URL asked "is there a folio AND
     a volume?", so a row carrying one without the other printed a sentence
-    promising the matched folio above a link that opened the manuscript (Codex
-    review, 2026-08-08).
+    promising the matched folio above a link that opened the manuscript.
     """
     return isinstance(page, int) and page > 0 and bool(volume_ie)
 

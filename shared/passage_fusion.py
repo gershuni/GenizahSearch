@@ -86,7 +86,7 @@ _RRF_K = 60
 # multi-witness field this module writes onto a row is a flat scalar.
 _ID_SEP = ','
 
-# The owner's own splitter for a bulk paste: witnesses separated by a blank
+# The splitter for a bulk paste: witnesses separated by a blank
 # line, tolerating a lone `*` on the separator line (the shape of the
 # hand-maintained Birkat Hamazon witness file that motivated this feature).
 _PASTE_SPLIT_RE = re.compile(r"\n\s*(?:\*\s*)?\n")

@@ -2,8 +2,7 @@
 
 web/variant_preferences.py::default_search is what the API runs; for_search is what
 the two website pages run (web/pages/search.py and web/pages/parallels.py call it as
-below). With empty visitor storage the two must agree for every mode on both pages
-(docs/plans/MCP_CHUNK_AND_VARIANT_LEVELS_PLAN.md, section 3).
+below). With empty visitor storage the two must agree for every mode on both pages.
 """
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 146 Task 2b: cancel_check plumbing in the corpus hasher.
+"""cancel_check plumbing in the corpus hasher.
 
 A full SHA-256 pass over the ~1.47 GB corpus is otherwise uninterruptible,
 which would defeat both the build Cancel button and the app-close drain.

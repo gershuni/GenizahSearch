@@ -9,10 +9,10 @@ in ``tests/test_sys_id_patterns.py`` fails CI if a new site hand-rolls one.
 Two namespaces, deliberately disjoint
 -------------------------------------
 ``99`` is the **Genizah corpus** namespace -- Alma MMS ids (mostly the NLI
-institution suffix ``0205171``) plus the Phase-85 synthetics
+institution suffix ``0205171``) plus the synthetics
 (``99 + InventoryId.zfill(10) + 000000``).
 
-``97`` is the **LOCAL "My Library" namespace** (Phase 95,
+``97`` is the **LOCAL "My Library" namespace** (see
 ``shared/local_sys_id.py``): ``97 + machine_id(8) + content_hash(8)``, generated
 client-side on the DESKTOP app for a user's own files. It is not a Genizah
 record and never enters the corpus.
@@ -26,7 +26,7 @@ Evidence (re-measure before changing any of this; the corpus grows)
   * 255,723 begin ``99``; ZERO begin ``97``
   * every one is exactly 18 digits
   * that includes all 473 ``NLI``-library rows -- NLI is NOT a source of ``97``
-The owner's measurement of the live Tantivy index (759,224 records) likewise
+A measurement of the live Tantivy index (759,224 records) likewise
 found zero ``97``. Re-run ``scripts/check_sys_id_prefixes.py`` to re-verify.
 
 Why the leading ``(?<!\\d)`` boundary is load-bearing

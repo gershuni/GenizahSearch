@@ -2,17 +2,17 @@
 """
 Connections Atlas (Visual Atlas Preview) — Dicta Genizah Search
 
-Phase 133 (ATLAS-01). A claim-free, offline-baked overview of the textual
+A claim-free, offline-baked overview of the textual
 connections across the connected Cairo Genizah corpus, rendered as a Canvas 2D
-"galaxy". This module owns ONLY the page chrome (shared-shell embedded, Pattern
-1 — the RESOLVED architecture decision): a Beta badge, the standing honesty
-banner (D-15), a one-line intro, and a CLS-reserved canvas container with a
+"galaxy". This module owns ONLY the page chrome (shared-shell embedded): a Beta
+badge, the standing honesty
+banner, a one-line intro, and a CLS-reserved canvas container with a
 documented JS injection point.
 
 The actual Canvas 2D renderer (zoom/pan, title+shelfmark search, domain<->library
 color toggle, library hide/solo, click-a-region focus constellation,
-click-through to /browse, reduced-motion-aware bloom-in intro — D-08) is filled
-in by plan 133-04 against the contract this module establishes: it fetches
+click-through to /browse, reduced-motion-aware bloom-in intro) is filled
+in by the client script against the contract this module establishes: it fetches
 ``/atlas-data/manifest.json`` (mutable pointer, revalidated), reads the
 content-hashed ``asset_basename`` from it, fetches ``/atlas-data/<asset_basename>.bin``
 (immutable, Brotli-negotiated), decodes it per docs/specs/atlas-asset-schema-v1.md,
@@ -32,12 +32,12 @@ from web.translations import tr, is_rtl, get_language
 from web.components.typography import h1
 
 # Canvas dimensions — reserved up front so the (later-injected) renderer never
-# shifts layout when it attaches (CLS-safe, D-10). The height is an explicit
+# shifts layout when it attaches (CLS-safe). The height is an explicit
 # resolvable value, NOT a max-height, so the box occupies its full space before
 # any draw.
 #
 # EVERY pointer-driven layout keeps the original flat 720px. TOUCH-primary
-# devices cap the box at a fraction of the viewport (2026-07-29): the height was
+# devices cap the box at a fraction of the viewport: the height was
 # a FLAT 720px on every viewport, which on a phone is taller than the visible
 # area — and because the renderer sets `touch-action: none` on the canvas to own
 # pan/pinch, the canvas then swallowed every vertical swipe. Mobile users (two
@@ -99,14 +99,14 @@ _ATLAS_HEIGHT_CAP_STYLE = (
 #        Content-Encoding: br transparently) — NEVER an inline blob (Pitfall #3)
 #     3. decodes the ArrayBuffer per docs/specs/atlas-asset-schema-v1.md
 #        (BigUint64Array for NODE_SYS_ID — never Number(), §7)
-#     4. draws into the '#atlas-canvas' element reserved below and wires the D-08
+#     4. draws into the '#atlas-canvas' element reserved below and wires the
 #        interactions (zoom/pan, title+shelfmark search, domain<->library color
 #        toggle, library filter, focus constellation, reduced-motion intro,
 #        click-through to /browse). Positions are baked — no request-time layout.
 #   ``_inject_atlas_renderer()`` loads the module + hands it a tr()'d, language-
 #   aware config; the module (not Python) owns all drawing + DOM building, and
-#   builds every catalogue-derived DOM node XSS-safely (createElement/textContent
-#   — HIGH-7), never via innerHTML string interpolation.
+#   builds every catalogue-derived DOM node XSS-safely (createElement/textContent),
+#   never via innerHTML string interpolation.
 # ---------------------------------------------------------------------------
 
 # The decoder/renderer module, served from the public /static mount (it carries
@@ -120,9 +120,9 @@ _ATLAS_DATA_BASE = '/atlas-data/'
 
 def _renderer_labels() -> dict:
     """tr()'d UI strings handed to the client renderer. Every catalogue-derived
-    label the JS paints/builds is selected from this dict (D-15 bilingual) so no
+    label the JS paints/builds is selected from this dict (bilingual) so no
     English leaks under a Hebrew UI. All keys are pre-registered in
-    genizah_translations.py (133-03)."""
+    genizah_translations.py."""
     return {
         'searchPlaceholder': tr('Search by title or shelfmark…'),
         'colorByDomain': tr('Color by domain'),
@@ -168,12 +168,12 @@ def _inject_atlas_renderer() -> None:
         'manifestUrl': _ATLAS_MANIFEST_URL,
         'dataBase': _ATLAS_DATA_BASE,
         'canvasId': 'atlas-canvas',
-        # Reserved-box + loading-placeholder ids (Codex MEDIUM-2/-3 hardening):
+        # Reserved-box + loading-placeholder ids:
         # the renderer hides #atlas-loading on a successful first draw AND
         # before showing the load-error overlay (never a stuck "Loading…"
         # under either the canvas or the error state), and falls back to
         # #atlas-canvas-box (or document.body) to surface the error UI if the
-        # canvas itself never mounts within the poll window (MEDIUM-3).
+        # canvas itself never mounts within the poll window.
         'loadingId': 'atlas-loading',
         'boxId': 'atlas-canvas-box',
         'lang': get_language(),
@@ -305,7 +305,7 @@ def create_atlas_page() -> None:
                 'background: var(--primary-600); color: white; letter-spacing: 0.05em;'
             )
 
-        # --- Intro / how-to (elaborated 2026-07-21) — describes the map, its
+        # --- Intro / how-to — describes the map, its
         #     interactions, and how to read it to spot connections. Two paragraphs.
         ui.label(
             tr("A graphical view of textual connections between manuscripts across the Genizah. Manuscripts containing similar text are grouped together into clusters, and connections between manuscripts are marked with a thin line. Alongside the clusters and manuscripts, catalogue information from the National Library and the Friedberg Genizah Project is shown. You can zoom in and out, focus on a particular cluster, and open a preview of a specific manuscript to read it. For the best experience on a phone, tap Full screen — there you can pan and zoom the map freely; a larger screen simply shows more of it at once.")
@@ -314,7 +314,7 @@ def create_atlas_page() -> None:
             tr("Use the atlas to get an overall sense of the structure of the Genizah corpus and the connections within it, and to discover new, previously unknown connections. For example, if within a cluster of linguistics manuscripts you find a manuscript identified as 'Biblical fragments,' this manuscript too may be a work of linguistics.")
         ).classes('text-sm').style('color: var(--text-secondary); line-height: 1.7;')
 
-        # --- Standing honesty banner (D-15) --------------------------------
+        # --- Standing honesty banner --------------------------------
         # Positions & clusters are algorithmic; proximity is not physical
         # provenance. This banner stands regardless of any interaction.
         with ui.element('div').classes('w-full px-4 py-3 flex items-start gap-3 rounded-lg').style(
@@ -351,10 +351,10 @@ def create_atlas_page() -> None:
             ).classes(_ATLAS_HEIGHT_CAP_CLASS).style(
                 f'display:block; width:100%; {_ATLAS_CANVAS_HEIGHT_CSS}'
             )
-            # Loading placeholder (centered), shown until 133-04's renderer draws.
+            # Loading placeholder (centered), shown until the renderer draws.
             # The JS renderer removes this element (by id) on a successful first
             # draw AND before showing the load-error overlay, so it never sits
-            # stuck over either state (Codex MEDIUM-2).
+            # stuck over either state.
             with ui.element('div').classes('flex items-center justify-center').style(
                 'position: absolute; inset: 0; pointer-events: none;'
             ).props('id="atlas-loading"'):
@@ -363,6 +363,6 @@ def create_atlas_page() -> None:
                 )
 
     # Load + start the client-side Canvas 2D renderer (fetch manifest -> asset ->
-    # decode per the frozen schema -> draw + D-08 interactions). All drawing and
+    # decode per the frozen schema -> draw + interactions). All drawing and
     # catalogue-derived DOM building happens client-side in atlas_decode.js.
     _inject_atlas_renderer()

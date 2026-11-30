@@ -84,11 +84,10 @@ _Config.LANGUAGE_FILE = os.path.join(_PERSONAL_STATE_AT_IMPORT, "lang.pkl")
 
 
 # ---------------------------------------------------------------------------
-# Skip Phase 97.3 / 100 / 97.2 desktop tests on CI runners (D-F15).
+# Skip the threaded desktop tests (folder walk, PDF image, Tantivy failure shim) on CI runners.
 #
-# Phase 97.3 (2026-05-26) introduced the FolderWalkWorker QThread + heavily
-# threaded MyLibraryTab tests; Phase 100 (2026-05-27) added PdfImageController
-# + PdfRenderWorker QThread; Phase 97.2 added a Tantivy FailingWriter shim.
+# They use the FolderWalkWorker QThread and heavily threaded MyLibraryTab tests, the
+# PdfImageController + PdfRenderWorker QThread, and a Tantivy FailingWriter shim.
 #
 # These tests pass in isolation on local Windows but fail in CI on BOTH
 # Ubuntu (SIGSEGV under offscreen Qt) AND Windows-latest (access violation
@@ -101,7 +100,7 @@ _Config.LANGUAGE_FILE = os.path.join(_PERSONAL_STATE_AT_IMPORT, "lang.pkl")
 # still exercise these tests directly via `pytest tests/test_X.py`. CI just
 # skips them at collection time — same set of tests, both runners.
 #
-# Proper fix lands in v7.16 (D-F15 in docs/OPEN_ISSUES.md): audit the
+# A proper fix would audit the
 # FolderWalkWorker + PdfRenderWorker cleanup paths so QThread.quit() + wait()
 # completes deterministically before the parent QWidget destructor runs.
 #
@@ -154,7 +153,7 @@ _GUI_TEST_FILES = {
 
 
 # ---------------------------------------------------------------------------
-# Phase 85 (Plan 85-03 + 85-02): pin `scripts` to the root namespace package.
+# Pin `scripts` to the root namespace package.
 #
 # Both `C:/Genizahsearch/scripts/` (root, namespace package) and
 # `C:/Genizahsearch/skills/cairo-genizah-research/scripts/__init__.py`
@@ -183,7 +182,7 @@ _pin_root_scripts_namespace()
 
 
 # ---------------------------------------------------------------------------
-# Phase 97 Wave E (Plan 97-05): --run-scale flag for @pytest.mark.scale tests.
+# --run-scale flag for @pytest.mark.scale tests.
 # Scale tests synthesise large corpora (50K+ files) and are excluded by default.
 # Enable with:  pytest tests/test_50k_scale_smoke.py --run-scale -x
 # ---------------------------------------------------------------------------
@@ -216,7 +215,7 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(_pytest.mark.render_smoke)
         elif item.get_closest_marker("render_smoke") is not None:
             outside_the_lane.append(item.nodeid)
-        # Auto-apply `atlas_bake` to tests under tests/atlas_bake/ (Phase 133 ATLAS-01).
+        # Auto-apply `atlas_bake` to tests under tests/atlas_bake/.
         # These require the pinned bake-time deps in requirements-atlas-bake.txt
         # (networkx/python-louvain/Brotli), NOT installed in the main `tests` job
         # (requirements-lock.txt only) — the test module itself self-skips there via
@@ -286,8 +285,7 @@ _register_skill_package()
 
 
 # ---------------------------------------------------------------------------
-# Phase 95 (Plan 95-01 Wave 0): shared fixtures for LOCAL indexer tests.
-# Used by Wave 1-3 plans (02-08).
+# Shared fixtures for LOCAL indexer tests.
 # ---------------------------------------------------------------------------
 import itertools
 import os
@@ -298,7 +296,7 @@ import pytest
 
 @pytest.fixture
 def temp_local_index_dir(tmp_path, monkeypatch):
-    """Isolated LOCAL_INDEX_DIR + LOCAL_LAB_INDEX_DIR for indexer tests (D-14)."""
+    """Isolated LOCAL_INDEX_DIR + LOCAL_LAB_INDEX_DIR for indexer tests."""
     local = tmp_path / "LocalIndex"
     lab = tmp_path / "LocalLabIndex"
     local.mkdir()
@@ -312,7 +310,7 @@ def temp_local_index_dir(tmp_path, monkeypatch):
 
 @pytest.fixture
 def mock_supabase_client():
-    """Mock Supabase client for cloud-write gate tests (REQ-9).
+    """Mock Supabase client for cloud-write gate tests.
 
     Used by test_local_namespace_no_lists_leak.py and
     test_local_namespace_no_corrections_leak.py. Any call to
@@ -331,13 +329,11 @@ def local_indexer_fixtures_dir():
 
 
 # ---------------------------------------------------------------------------
-# Phase 98 (Plan 02 Wave 2): autouse fixture for NLI circuit breaker state reset.
+# Autouse fixture for NLI circuit breaker state reset.
 #
 # Module-level state in shared/nli_circuit_breaker.py persists across test
 # functions in the same pytest process. Without this fixture, test A that
 # trips the breaker would pollute test B (and CI green local → red on rerun).
-#
-# See 98-RESEARCH.md Pitfall 6 for the full rationale.
 # ---------------------------------------------------------------------------
 @pytest.fixture(autouse=True)
 def _reset_nli_breaker_state():
@@ -363,7 +359,7 @@ def _reset_nli_breaker_state():
 
 
 # ---------------------------------------------------------------------------
-# Cross-test NiceGUI/asyncio pollution guard (SEED-006 CI fix).
+# Cross-test NiceGUI/asyncio pollution guard.
 #
 # Many tests drive async handlers via asyncio.run(...) (test_auth_callback_resilience,
 # test_anchor_viewer, test_compare_modal, test_joins_lab, test_add_to_list_dialog_*,
@@ -443,8 +439,7 @@ def _nicegui_loop_and_slot_isolation():
 
 
 # ---------------------------------------------------------------------------
-# Phase 101 D-09 (USER-DEC-3, REVISED per REVIEWS round 2 HIGH #2):
-# autouse fixture insulating tests/test_local_indexer.py from importlib.reload
+# Autouse fixture insulating tests/test_local_indexer.py from importlib.reload
 # pollution by sibling tests (test_mupdf_warnings_suppressed.py reloads
 # shared.local_indexer in 3 of its tests).
 #
@@ -453,7 +448,7 @@ def _nicegui_loop_and_slot_isolation():
 # After a sibling test reloads shared.local_indexer, the module's __dict__ is
 # rebuilt with NEW class/function objects, but the names in
 # test_local_indexer.py's namespace still point to the OLD objects. The
-# specific failure mode (Codex round-2): old `extract_txt` (closed over old
+# specific failure mode: old `extract_txt` (closed over old
 # globals) raises the NEW EncodingError, while `pytest.raises(EncodingError)`
 # at the test site still references the OLD class -- so pytest sees "DID NOT
 # RAISE expected exception".
@@ -468,10 +463,10 @@ def _nicegui_loop_and_slot_isolation():
 # ---------------------------------------------------------------------------
 @pytest.fixture(autouse=True)
 def _refresh_local_indexer_for_local_indexer_tests(request):
-    """D-09 fix: reload shared.local_indexer AND rebind its imported aliases
+    """Reload shared.local_indexer AND rebind its imported aliases
     in the test module's namespace before each test in tests/test_local_indexer.py.
 
-    SEED-006: the reload above (and test_mupdf_warnings_suppressed.py's reloads)
+    The reload above (and test_mupdf_warnings_suppressed.py's reloads)
     rebuild shared.local_indexer.__dict__ with NEW class objects and LEAVE the
     module in that reloaded state. tests/test_local_schema_rebuild_deferral.py
     imports identity-sensitive names (LocalIndexerError, LocalIndexer, ...) at
@@ -482,7 +477,7 @@ def _refresh_local_indexer_for_local_indexer_tests(request):
     "DID NOT RAISE". Rebind that file's aliases to the LIVE module objects before
     each of its tests (rebind only -- no extra reload needed) so identity stays
     consistent regardless of any prior sibling reload. Platform-independent bug;
-    without this the SEED-006 deferral tests fail on CI too.
+    without this the schema-rebuild deferral tests fail on CI too.
     """
     fspath = str(request.node.fspath)
     if 'test_local_indexer.py' in fspath:
@@ -511,7 +506,7 @@ def _refresh_local_indexer_for_local_indexer_tests(request):
         # collection has the same stale-alias hazard once a sibling reloaded
         # it: test_phase_97_2_sqlite_vs_tantivy_consistency.py's
         # `pytest.raises(LocalIndexerError)` let the NEW class through when a
-        # chunk ran test_local_indexer.py first (PR #419, 2026-10-20). Which
+        # chunk ran test_local_indexer.py first. Which
         # files share a process follows the chunk plan, so rebind any stale
         # alias rather than listing files.
         live = sys.modules.get('shared.local_indexer')
@@ -604,7 +599,7 @@ def _isolate_nli_image_store(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Phase 113 (Plan 01): crash-LOCAL reset fixture (NOT global autouse — REVIEWS MEDIUM-5).
+# Crash-LOCAL reset fixture (NOT global autouse).
 #
 # This fixture is NON-autouse and OPT-IN.  Crash test files request it via a
 # small module-level autouse wrapper:
@@ -626,7 +621,7 @@ def _isolate_nli_image_store(monkeypatch):
 # ---------------------------------------------------------------------------
 @pytest.fixture
 def crash_telemetry_state(monkeypatch):
-    """Crash-test-LOCAL state reset (non-global, opt-in). See Phase 113 Plan 01."""
+    """Crash-test-LOCAL state reset (non-global, opt-in)."""
     import queue as _queue
 
     fake_config: dict = {}
@@ -723,7 +718,7 @@ def _gui_app_keeper(request):
 
 @pytest.fixture(autouse=True)
 def _reset_api_daily_budget():
-    """2026-11-03: the public API's per-address daily budget is a module
+    """The public API's per-address daily budget is a module
     singleton (web.search_api._daily_budget, default 2,000 a day). A chunk of
     API test files in one process could spend it, so clear it around every
     test -- without importing web.search_api for tests that never load it."""
@@ -738,7 +733,7 @@ def _reset_api_daily_budget():
 
 @pytest.fixture(autouse=True)
 def _reset_manuscript_limits():
-    """2026-11-27: the manuscript-details counters are module singletons shared by the
+    """The manuscript-details counters are module singletons shared by the
     details route and the plain record page (web/manuscript_limits.py). Cleared around
     every test, without importing the module for tests that never load it."""
     mod = sys.modules.get('web.manuscript_limits')

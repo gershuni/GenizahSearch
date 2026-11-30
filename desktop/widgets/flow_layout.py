@@ -205,7 +205,7 @@ class FlowLayout(QLayout):
             next_x = x + item_size.width() + h_space
 
             # The item's right edge is next_x - h_space - 1 (QRect.right() is
-            # inclusive): an exactly-full row must not wrap its last item (Codex, #362).
+            # inclusive): an exactly-full row must not wrap its last item.
             if next_x - h_space - 1 > effective_rect.right() and line_height > 0:
                 flush_row(y, line_height)
                 row_items = []

@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Phase 97 U-01 — _PhaseAwareETA: 4-phase EWMA smoothing with sum composition.
+"""_PhaseAwareETA: 4-phase EWMA smoothing with sum composition.
 
 Tests:
   T-E-1a  test_four_phases_tracked_independently — each phase has its own
            EWMA smoothing; recording bytes on one phase does not affect another.
   T-E-1b  test_compose_overall_eta_is_sum — compose_overall_eta() returns the
-           SUM of per-phase ETAs (sequential phases, Codex MEDIUM #5 resolution).
+           SUM of per-phase ETAs (sequential phases).
 """
 def _make_eta():
     from shared.local_indexer import _PhaseAwareETA
@@ -56,7 +56,7 @@ def test_four_phases_tracked_independently():
 
 
 # ---------------------------------------------------------------------------
-# T-E-1b (Codex MEDIUM #5 resolution: SUM composition)
+# T-E-1b (SUM composition)
 # ---------------------------------------------------------------------------
 
 def test_compose_overall_eta_is_sum():

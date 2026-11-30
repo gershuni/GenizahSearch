@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 86 Plan 03: deterministic tests for the bridge-aware residue
+"""Deterministic tests for the bridge-aware residue
 patterns ranker in `scripts/build_residue_patterns_artifact.py`.
 
 Builds small in-memory FIST.db schemas mirroring the 3-table production
@@ -7,9 +7,9 @@ join (Inventory + InventorySignature + Signature + UnitCatalogRec) and
 exercises `nearest_fist_candidates` end to end.
 
 Coverage:
-  - Pass 2 MEDIUM-1: bridge-aware ranker prioritises exact bridge-key
+  - bridge-aware ranker prioritises exact bridge-key
     matches over shared-prefix matches over unrelated candidates.
-  - Pass 3 MED-86-03: prefetched buckets file noisy-prefix records via
+  - prefetched buckets file noisy-prefix records via
     post-rsplit(':', 1)[1] tail; cache is built once and reused.
 
 The ranker's module-level prefetch cache `_FIST_CANDIDATE_BUCKETS` is
@@ -33,7 +33,7 @@ if str(_PROJECT_ROOT) not in sys.path:
 def _seed_fist_schema(conn: sqlite3.Connection) -> None:
     """Create the minimum FIST schema needed by the prefetch query.
 
-    Mirrors the 3-table production join shape (Pass 2 HIGH-2):
+    Mirrors the 3-table production join shape:
     Inventory -> InventorySignature -> Signature -> UnitCatalogRec.
     """
     conn.executescript(
@@ -48,7 +48,7 @@ def _seed_fist_schema(conn: sqlite3.Connection) -> None:
 
 
 class TestResiduePatternRanker:
-    """Pass 2 MEDIUM-1: bridge-aware ranker correctness."""
+    """Bridge-aware ranker correctness."""
 
     def test_ranker_prioritizes_exact_bridge_match(self):
         """Seed 3 candidates: 1 exact bridge-key match, 1 shared-prefix, 1 unrelated.
@@ -98,7 +98,7 @@ class TestResiduePatternRanker:
             )
 
     def test_ranker_prefetch_handles_noisy_prefix(self):
-        """Pass 3 MED-86-03 (Codex): a FIST.Shelfmark with a noisy leading
+        """A FIST.Shelfmark with a noisy leading
         prefix (e.g. 'AIU: CUL: Or.1080 1.5') still lands in the right
         family bucket because the prefetch helper also files candidates
         by their post-rsplit(':', 1)[1] tail."""
@@ -123,12 +123,12 @@ class TestResiduePatternRanker:
         results = nearest_fist_candidates("or1080.1.5", db, limit=3)
         inv_ids = {r["inventory_id"] for r in results}
         assert 901 in inv_ids, (
-            f"Pass 3 MED-86-03: noisy-prefix record must reach the or1080 "
+            f"noisy-prefix record must reach the or1080 "
             f"bucket via the post-colon tail; got {inv_ids}"
         )
 
     def test_ranker_prefetch_runs_only_once(self):
-        """Pass 3 MED-86-03: subsequent calls reuse the cache instead of
+        """Subsequent calls reuse the cache instead of
         issuing another SQL query."""
         import scripts.build_residue_patterns_artifact as art
         from scripts.build_residue_patterns_artifact import nearest_fist_candidates
@@ -152,5 +152,5 @@ class TestResiduePatternRanker:
         # Second call MUST NOT rebuild (object identity unchanged).
         nearest_fist_candidates("tsns329.96", db, limit=3)
         assert art._FIST_CANDIDATE_BUCKETS is cached, (
-            "Pass 3 MED-86-03: prefetch cache should be reused across calls"
+            "prefetch cache should be reused across calls"
         )

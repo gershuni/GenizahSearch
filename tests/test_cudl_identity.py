@@ -1,6 +1,6 @@
 """Structural CUDL identity (shared/cudl_identity.py) and the one Cambridge decision.
 
-Reported 2026-10-29: T-S Misc.36.180 had no Cambridge link on the desktop (the cached
+Fixed: T-S Misc.36.180 had no Cambridge link on the desktop (the cached
 NLI name "Ms. T-S Loan Collection 180" was the only name tried); T-S Ar.18(1).6 and
 Or.1080 3.45 had none anywhere (the lossy normalized key differs on the two sides);
 T-S NS 318.41 opened T-S NS 318.4.1 (two items, one key); AIU and JTS records opened
@@ -54,7 +54,7 @@ REAL_LABELS = [
     "MS-OR-01081-00002-00051", "MS-TS-K-00025-00240", "MS-TS-F-00001-00001-00114",
     "MS-TS-MISC-00001-00131-00001", "MS-MOSSERI-II-00259-00004", "MS-MOSSERI-II-00259-00005",
     "MS-TS-NS-J-MINUTE-FRAGMENTS", "MS-TS-00006-JA-00001",
-    # Phase 84's CUDL-form classmarks (slash + leading zero, Mosseri label, Or. J):
+    # CUDL-form classmarks (slash + leading zero, Mosseri label, Or. J):
     "MS-TS-F-00008-00002", "MS-MOSSERI-III-00027-A", "MS-OR-01080-J-00015",
 ]
 # CONSTRUCTED (not a CUDL item): a second label with the structure of MS-TS-00006-JA-00001,
@@ -381,7 +381,7 @@ def test_browse_builds_no_cudl_url_from_a_shelfmark():
     assert "cudl.lib.cam.ac.uk/view/{" not in src
 
 
-# --- review of 94f3954: the cache problems -------------------------------------------------
+# --- The cache problems -------------------------------------------------
 
 def test_a_concurrent_reader_never_sees_the_new_decision_beside_the_old_images(svc):
     """enrich_metadata publishes the entry whole. Mutated in place, the entry carried the
@@ -446,7 +446,7 @@ def test_every_puzzle_external_image_url_carries_the_decision_revision():
     assert "PUZZLE_CANVAS_JS.replace('__EXT_IMAGE_VERSION__', EXT_IMAGE_VERSION)" in src
 
 
-# --- review of a85b805: the decision is checked on the entry the images come from --------
+# --- The decision is checked on the entry the images come from --------
 
 _OLD_ITEM, _NEW_ITEM = "MS-TS-NS-00318-00004-00001", "MS-TS-NS-00318-00041"
 
@@ -557,7 +557,7 @@ def test_the_image_routes_never_serve_or_keep_the_old_item_under_the_new_decisio
         pis.reset_puzzle_image_service()
 
 
-# --- review of 7b17f2c: thumbnail writes and provisional images ---------------------------
+# --- Thumbnail writes and provisional images ---------------------------
 
 def test_a_thumbnail_write_never_puts_back_an_entry_replaced_meanwhile():
     """get_thumbnail sets its fields on the entry current at the moment of writing, in one

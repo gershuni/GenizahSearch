@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The release's local lane and the CI's timing record (health assessment 2026-11-23, 1.3 and 1.4).
+"""The release's local lane and the CI's timing record.
 
 Two things replaced a ~15,000-test local run at release time:
 
@@ -178,7 +178,7 @@ def _registry(tests=(), whole=()):
 
 
 def test_the_local_data_lane_fails_on_an_entry_that_matched_no_test():
-    """A test renamed while its file stayed: its entry marks nothing (Codex, PR #123)."""
+    """A test renamed while its file stayed: its entry marks nothing."""
     ran = {1: _result(["tests/test_a.py"], 1.0, {
         "seconds": {}, "skipped": [],
         "tests": [["tests/test_a.py", "test_x[1]"], ["tests/test_a.py", "TestK::test_y"],

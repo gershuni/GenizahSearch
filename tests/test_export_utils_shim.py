@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SEED-018 (#44/M5): verify the root ``shared_export_utils`` compatibility shim
+"""Verify the root ``shared_export_utils`` compatibility shim
 re-exports the same public surface as the relocated ``shared.export_utils``.
 
 The implementation moved under ``shared/`` and the root module became a thin

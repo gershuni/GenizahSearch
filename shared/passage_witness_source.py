@@ -43,7 +43,7 @@ def witness_sys_id(row) -> str:
     halves of that argument were wrong:
 
     * **97 is not a corpus prefix at all.** It is the LOCAL "My Library"
-      namespace (Phase 95, `shared/local_sys_id.py`) -- a user's own files,
+      namespace (`shared/local_sys_id.py`) -- a user's own files,
       generated on the DESKTOP, never a Genizah record. Measured on
       `libraries.csv`: 255,723 of 255,723 corpus records begin 99.
     * **Wide was not the safe direction.** `re.search` scans anywhere, so a
@@ -176,7 +176,7 @@ def collect_witness_texts(sys_ids, rows, fetch_header,
     * **The matched pages' own `raw_header`s are the PRIMARY source.** The
       first version used `get_full_manuscript(sys_id)`, which resolves through
       `Config.BROWSE_MAP` -- an auxiliary pickle with no guarantee of holding
-      an arbitrary manuscript. Owner-reported: every promotion failed, because
+      an arbitrary manuscript. Every promotion failed, because
       that map held two entries. `fetch_header` is the same fetcher the engine
       just used to render those rows, so it cannot fail for a row on screen.
     * **Every matched page, not the best one.** A result GROUP spans several

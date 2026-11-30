@@ -9,20 +9,20 @@ legend, so a reader can tell a mark from the text (GS-274, option A). Nothing
 here changes the text: search, copy and export are untouched. Drawing the marks
 is GS-274 option B, deferred.
 
-THE TWO LISTS (owner, 2026-10-27)
----------------------------------
+THE TWO LISTS
+-------------
 The team has a list for each kind of fragment, and the legend shows both,
 headed and nothing else: the sidecar cannot tell which a row follows (23,218 of
 the 35,639 Genuzot rows have no domain, and the Talmud list's marks occur
 outside the rows marked Talmud too).
 
 * ``PRAYER_MARKS`` -- prayer and piyyut fragments: "סיגלה אקדמית" (2024), an
-  image-only PDF the owner holds, row by row. A ``?`` is never a plain question
+  image-only PDF, row by row. A ``?`` is never a plain question
   mark.
 * ``TALMUD_MARKS`` -- Talmud fragments, transcribed for Hachi Garsinan: the
   2014 Word table "סיגלה עיונית וסיגלה חזותית", its academic column, every row
   with a mark that plain text can carry (rows 1-2 are fonts only), and, from the
-  owner, ``@`` around a letter: something unusual about it.
+  the team, ``@`` around a letter: something unusual about it.
 
 The meanings follow each list's own wording. Like ``shared/transcription_credits.py``
 this takes ``lang`` explicitly and imports nothing beyond the standard library
@@ -119,7 +119,7 @@ TALMUD_MARKS: Tuple[Mark, ...] = (
     Mark("<<…>>", "the start of the next line or page is torn or missing",                  # 26
          "תחילת השורה הבאה או העמוד הבא קרועה או איננה"),
     Mark("²", "a non-standard end of paragraph", "סוף פסקה לא סטנדרטי"),                    # 27
-    # Not in the 2014 table: the owner, 2026-10-27 (in the prayer list `@` is a piyyut).
+    # Not in the 2014 table (in the prayer list `@` is a piyyut).
     Mark("@א@", "something unusual about the letter", "חריגות באות"),
 )
 
@@ -213,7 +213,7 @@ def uses_genuzot_marks(source: Optional[Mapping[str, Any]]) -> bool:
     # The per-row credits decide. The legacy `source_credit` is only a fallback
     # for a sidecar without them: in the 2026-06 sidecar it aggregates every
     # team that touched the shelfmark, so row 38 (Yad Harav Herzog) names
-    # Genuzot there too (Codex round 1, 2026-10-27).
+    # Genuzot there too.
     credits = [source.get("source_credit_en"), source.get("source_credit_he")]
     if not any(credits):
         credits = [source.get("source_credit")]

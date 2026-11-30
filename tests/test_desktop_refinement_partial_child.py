@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Desktop search-within: a step searched within a step that completing cannot fix (a
-Responsa star search that left crossings out by its own rule, plan §7 Phase 3 point 8) is
-"+" and cannot be completed either, unless its own candidate limit cut it (Codex round 2 on
-PR #442). Pattern: the unbound GenizahGUI method bound to a stub, no QApplication.
+Responsa star search that left crossings out by its own rule) is
+"+" and cannot be completed either, unless its own candidate limit cut it.
+Pattern: the unbound GenizahGUI method bound to a stub, no QApplication.
 """
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def test_a_first_step_has_only_its_own_marks():
 
 @pytest.mark.parametrize('cutoff, partial', [(PARTIAL, True), (STOPPED_PARTIAL, False), (CLEAN, False)])
 def test_a_stopped_star_search_can_be_completed(cutoff, partial):
-    # Codex round 3 on PR #443: a star search that left crossings out and was then
+    # A star search that left crossings out and was then
     # stopped kept result_partial, so Search within did not run it again, though the
     # stop left out candidates completing reads. The chain's first step
     # (_run_only_partial) and a step within it (_new_step_marks) both say so.
@@ -79,14 +79,14 @@ class _Session:
     (CLEAN, 6, {'capped': True, 'interrupted': False}),
 ])
 def test_the_session_keeps_whether_completing_can_fix_the_list(cutoff, rows, saved):
-    # Codex round 3 on PR #442: a restored star search kept only "+", so a search within
+    # A restored star search kept only "+", so a search within
     # it ran it again with every candidate.
     from shared.refinement import saved_cutoff
     assert saved_cutoff(cutoff, rows, 5) == saved
 
 
 def test_the_pattern_count_goes_with_the_other_responsa_notes():
-    # Codex round 3 on PR #442: a tag search's line after an all-star search spoke of the
+    # A tag search's line after an all-star search spoke of the
     # star search's patterns.
     host = _Session()
     host._responsa_warning, host._responsa_expanded_count, host._responsa_pattern_count = 'w', 3, 2

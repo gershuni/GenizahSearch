@@ -6,7 +6,7 @@ The Genizah letter-level index is built from the transcriptions file
 the LOCAL SQLite sidecar (`local_pages.cached_text`, zstd), which is also
 what the LOCAL Tantivy index is rebuilt from -- so reading it here gives the
 passage index exactly the text the LOCAL index stores and displays
-(`cached_text == content`, `shared/local_indexer.py` D-06).
+(`cached_text == content`, `shared/local_indexer.py`).
 
 Everything here is READ-ONLY with respect to the LOCAL index. The SQLite
 sidecar is opened with `mode=ro`, nothing is written to it or to LocalIndex,
@@ -191,7 +191,7 @@ def iter_local_records(db_path: str, *,
     """Yield (record_id, text) for every committed LOCAL page, in
     (sys_id, page) order, splitting an over-budget page into segments.
 
-    A page with no cached text (a pre-Phase-97 row, re-extracted only by a
+    A page with no cached text (an older row, re-extracted only by a
     LOCAL re-index) is skipped: re-extracting a source file is the LOCAL
     indexer's job, never this reader's. `on_page(n_pages_read)` reports
     progress; `cancel_check` is polled every CANCEL_CHECK_ROWS pages, so a

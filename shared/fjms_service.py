@@ -12,8 +12,7 @@ degrades gracefully (is_available() returns False, all queries return empty).
 The exceptions are get_filter_sys_ids and Catalog Browse
 (get_browse_results, get_browse_library_facets): an active filter they
 cannot evaluate raises FilterUnavailable, because an empty result there
-would mean "no manuscript matches" and None would mean "no filter" (#17;
-docs/plans/CATALOGUE_CRITERIA_PLAN.md rule 9).
+would mean "no manuscript matches" and None would mean "no filter".
 
 Thread-safe: uses per-thread SQLite connections via ThreadLocalConnection
 so concurrent NiceGUI run.io_bound() calls each get their own connection.
@@ -42,8 +41,8 @@ from shared.catalog_criteria import SECTIONS as _CRITERIA_SECTIONS
 from shared.catalog_criteria import criteria_chips as _criteria_chips
 from shared.catalog_criteria import recorded_count as _recorded_count
 from shared.thread_local_db import ThreadLocalConnection
-# Phase 78 (Concern #3): APIError from neutral shared module — NOT from web layer.
-# Plan 03 R2-#3: validate_filter_values uses APIError to fail closed when
+# APIError from neutral shared module — NOT from web layer.
+# validate_filter_values uses APIError to fail closed when
 # filter vocabulary cannot be loaded.
 from shared.api_errors import APIError
 
@@ -109,7 +108,7 @@ def _measurement_conditions(width_min=None, width_max=None, height_min=None, hei
                             text_density_min=None, text_density_max=None,
                             measurement_material=None):
     """(conditions, params) restricting ``c.AlmaId`` by manuscript_measurements;
-    no conditions when no bound is set. Reversed min/max are swapped (D-19)."""
+    no conditions when no bound is set. Reversed min/max are swapped."""
     width_min, width_max = _normalize_range(width_min, width_max)
     height_min, height_max = _normalize_range(height_min, height_max)
     line_count_min, line_count_max = _normalize_range(line_count_min, line_count_max)
@@ -554,11 +553,11 @@ def unqualify_domain_name(qualified: str) -> tuple[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# Phase 78 Plan 03 (R2-#3): fail-closed filter validation helpers.
+# Fail-closed filter validation helpers.
 # ---------------------------------------------------------------------------
 
 def _domain_vocabulary_is_loadable() -> bool:
-    """R2-#3 predicate: returns False when the FJMS domain vocabulary cannot
+    """Predicate: returns False when the FJMS domain vocabulary cannot
     be loaded (sidecar absent, conn None, query raises, or table empty).
 
     Used by validate_filter_values to choose between rejecting an unknown
@@ -578,13 +577,13 @@ def _domain_vocabulary_is_loadable() -> bool:
 
 
 def is_valid_domain_token(token: str) -> bool:
-    """R2-#3: returns True iff `token` is a domain value that get_filter_sys_ids
+    """Returns True iff `token` is a domain value that get_filter_sys_ids
     would accept. Canonicalizes through unqualify_domain_name and checks BOTH
     Domain and ParentDomain columns of the domains table — matching the UNION
     used in get_filter_sys_ids on bare tokens.
 
-    Round-2 fix: previous validator only checked get_all_domains() bare values,
-    which falsely rejected qualified domain forms like "Other (Bible)" and
+    A check of get_all_domains() bare values alone would falsely reject
+    qualified domain forms like "Other (Bible)" and
     parent-domain tokens like "Liturgy".
 
     Returns False for empty input or when the sidecar connection is None.
@@ -649,7 +648,7 @@ def _is_int(value) -> bool:
 def _normalize_range(vmin, vmax):
     """Normalize reversed min/max bounds. Returns (min, max) tuple.
     If min > max, swaps them. Handles None values gracefully.
-    Review concern #3/#9: backend guard for reversed bounds (D-19).
+    Backend guard for reversed bounds.
     """
     if vmin is not None and vmax is not None and vmin > vmax:
         return vmax, vmin
@@ -934,7 +933,7 @@ class FjmsService:
         # reads a replaced file only after a process restart.
         self._measurement_columns: Optional[frozenset] = None
         self._measurement_probe_failed = False
-        # R2-#3: cache of distinct catalog_fields.FieldValue for FragmentMaterial.
+        # Cache of distinct catalog_fields.FieldValue for FragmentMaterial.
         # None = not yet computed. Empty set = computed but vocabulary is empty
         # (which validate_filter_values treats as fail-closed, NOT allow-all).
         self._materials_cache: Optional[set] = None
@@ -948,11 +947,11 @@ class FjmsService:
         # time PER KEY (_build_once), so a visitor who asks while the
         # server-start warm-up is still building that key waits for the build
         # instead of running the same corpus-wide query beside it, and other
-        # keys still build side by side (GitHub Codex on PR 461). Taken inside
+        # keys still build side by side. Taken inside
         # _criteria_vocabulary_lock, never around it.
         self._criteria_key_locks: dict = {}
         self._criteria_key_locks_guard = threading.Lock()
-        # SEED-023: per-thread registry of populated catalog-filter TEMP tables
+        # Per-thread registry of populated catalog-filter TEMP tables
         # (name -> token). The PGP/edition membership sets are static per process,
         # so each thread's TEMP table is built once and reused across requests.
         self._filter_temp_local = threading.local()
@@ -1279,7 +1278,7 @@ class FjmsService:
         text_all: list[str] = None,
         text_any: list[str] = None,
         text_not: list[str] = None,
-        # Measurement filters (D-15, D-21)
+        # Measurement filters
         width_min: float = None, width_max: float = None,
         height_min: float = None, height_max: float = None,
         line_count_min: int = None, line_count_max: int = None,
@@ -1323,10 +1322,10 @@ class FjmsService:
                 it (``MetadataManager.corpus_sys_ids``, called only when
                 needed, so a search without such filters never waits for
                 libraries.csv). With it, uncatalogued manuscripts can match: criteria such as
-                "not recorded" select them (D14), and when every older filter
+                "not recorded" select them, and when every older filter
                 set is an exclusion (Exclude domains/authors/works/material,
                 text "not") they pass it, since nothing says they belong to
-                what is excluded (D17). Without it the older filters answer
+                what is excluded. Without it the older filters answer
                 for catalogued manuscripts only, as before, and criteria that
                 need it raise FilterUnavailable('corpus_unavailable').
 
@@ -1636,7 +1635,7 @@ class FjmsService:
                         like_pat = f"%{term}%"
                         params.extend([_fts_escape(term), like_pat, like_pat])
 
-            # Measurement filters (D-15, D-21) — subquery on manuscript_measurements
+            # Measurement filters — subquery on manuscript_measurements
             if _has_measurement_filter:
                 mm_conds, mm_params = _measurement_conditions(
                     width_min, width_max, height_min, height_max,
@@ -1673,16 +1672,15 @@ class FjmsService:
                                     'the catalog filter lookup failed') from e
 
     # ------------------------------------------------------------------
-    # Phase 78 Plan 03 (D-17, API-07, R2-#3): fail-closed filter validation.
+    # Fail-closed filter validation.
     # ------------------------------------------------------------------
 
     def _discover_valid_materials(self) -> set:
         """Return the set of distinct FragmentMaterial values present in
         catalog_fields. Cached after first call. Returns empty set if
         self._conn is None — caller (validate_filter_values) MUST treat
-        empty as fail-closed (R2-#3); previously the implementation
-        degraded to allow-all when valid_materials was empty, which is
-        the API-07 regression the round-2 review flagged.
+        empty as fail-closed; degrading to allow-all when
+        valid_materials is empty would be a bug.
         """
         if getattr(self, '_materials_cache', None) is not None:
             return self._materials_cache
@@ -1703,7 +1701,7 @@ class FjmsService:
             return self._materials_cache
 
     # ------------------------------------------------------------------
-    # Catalogue criteria (docs/plans/CATALOGUE_CRITERIA_PLAN.md, PR 1a)
+    # Catalogue criteria
     # ------------------------------------------------------------------
 
     def catalogued_ids(self) -> frozenset:
@@ -1808,7 +1806,7 @@ class FjmsService:
         matched = self.get_filter_sys_ids(criteria=criteria, universe=universe)
         out = {'total': None if matched is None else len(matched), 'not_recorded': {}}
         for key, spec in criteria.items():
-            # Attributes have no "not recorded" (D5 follow-up): nothing to say.
+            # Attributes have no "not recorded": nothing to say.
             if spec.get('mode') != 'except' or not _CRITERIA_BY_KEY[key].not_recordable:
                 continue
             missing = self.get_filter_sys_ids(
@@ -1934,7 +1932,7 @@ class FjmsService:
         return sep.join(text for _key, text in self.criteria_chips(criteria, lang, cached_only))
 
     def match_result_criteria(self, criteria, sys_ids) -> Optional[set]:
-        """The post-search filters (D20): which of a search's result
+        """The post-search filters: which of a search's result
         ``sys_ids`` the criteria keep, by the panel's rules -- the result is
         the universe, so "not recorded" and "all except" are counted within
         it. None when no criterion is active. Cached for the last few calls
@@ -1967,22 +1965,21 @@ class FjmsService:
         return set(matched)
 
     def validate_filter_values(self, filters: dict, universe=None) -> None:
-        """Probe each filter value against FJMS lookup tables (R2-#3 policy).
+        """Probe each filter value against FJMS lookup tables.
 
         - Unknown token in a loaded vocabulary → APIError(http_status=400,
           code='unresolvable_filter_value').
         - Vocabulary cannot be loaded (sidecar absent / loader raises /
           empty set when shouldn't be) → APIError(http_status=503,
           code='filter_vocabulary_unavailable').
-        - The historical "if vocabulary empty, allow all" pattern is GONE
-          (was the API-07 regression).
+        - There is no "if vocabulary empty, allow all" fallback.
 
         Args:
             filters: dict with optional keys 'domains', 'authors', 'works',
                      'library', 'library_filter_mode', 'materials',
-                     'date_from', 'date_to', 'criteria' (D-15 shape,
+                     'date_from', 'date_to', 'criteria' (shape,
                      post-Pydantic validation; 'criteria' cleaned).
-                     'library' is validated against LIBRARY_CODES (Phase 129).
+                     'library' is validated against LIBRARY_CODES.
                      'library_filter_mode' is intentionally not validated here —
                      it is a Pydantic Literal field with no server-side vocabulary
                      table; it is consumed by _intersect_library_filter.
@@ -2091,7 +2088,7 @@ class FjmsService:
                         http_status=400,
                     )
 
-        # ---- Library (SEED-026): codes validated against the static LIBRARY_CODES
+        # ---- Library: codes validated against the static LIBRARY_CODES
         # set (no FJMS sidecar dependency, so no 503 path). Unknown code -> 400, so a
         # typo never silently falls through to an unfiltered (fail-open) result.
         library = filters.get('library')
@@ -2105,7 +2102,7 @@ class FjmsService:
                         http_status=400,
                     )
 
-        # ---- Materials: R2-#3 — empty vocabulary MUST fail closed, NOT allow-all.
+        # ---- Materials: empty vocabulary MUST fail closed, NOT allow-all.
         materials = filters.get('materials')
         if materials:
             try:
@@ -2118,7 +2115,7 @@ class FjmsService:
                 ) from exc
             if not valid_materials:
                 # PREVIOUS BUG: `if valid_materials and v not in valid_materials`
-                # no-oped here. R2-#3 fix: empty vocabulary is fail-closed.
+                # no-oped here. Empty vocabulary is fail-closed.
                 raise APIError(
                     'filter_vocabulary_unavailable',
                     'Materials filter vocabulary is unavailable or empty',
@@ -2132,7 +2129,7 @@ class FjmsService:
                         http_status=400,
                     )
 
-        # ---- Catalogue criteria (PR 2 of docs/plans/CATALOGUE_CRITERIA_PLAN.md).
+        # ---- Catalogue criteria.
         criteria = filters.get('criteria')
         if criteria:
             self._validate_criteria_values(criteria, universe)
@@ -2437,7 +2434,7 @@ class FjmsService:
                 logger.error(f"FjmsService.get_domain_hierarchy error: {e}")
                 return {}
 
-    # ── Catalog Browse Methods (Phase 41: BROWSE-01..05) ──────────
+    # ── Catalog Browse Methods ────────────────────────────────────
 
     def get_browse_authors(self, domain: str = None) -> list[dict]:
         """
@@ -2706,7 +2703,7 @@ class FjmsService:
             for row in cursor
         ]
 
-    # SEED-023/SEED-026: catalog-filter TEMP table names (fixed allowlist — never
+    # Catalog-filter TEMP table names (fixed allowlist — never
     # interpolated from caller input). Each maps a sys_id set onto AlmaId.
     # PGP and Editions sets are static, corpus-wide (token = len is stable).
     # The library filter (_browse_filter_library) is a DYNAMIC multi-select set;
@@ -2908,7 +2905,7 @@ class FjmsService:
                 like_pat = f"%{term}%"
                 params.extend([_fts_escape(term), like_pat, like_pat])
 
-        # SEED-023: PGP / editions membership filters. Each materializes a
+        # PGP / editions membership filters. Each materializes a
         # per-thread TEMP table of AlmaIds and adds an [NOT] EXISTS clause
         # (no bound params) so it flows into BOTH the count and the paged
         # results query via the shared WHERE. If the set is missing or the
@@ -2975,18 +2972,18 @@ class FjmsService:
             text_all: Terms that must ALL appear (AND). Matched across all text fields.
             text_any: Terms where ANY must appear (OR). Matched across all text fields.
             text_not: Terms that must NOT appear. Excluded across all text fields.
-            pgp_filter: SEED-023 3-state PGP filter -- ``'has_pgp'`` / ``'no_pgp'``
+            pgp_filter: 3-state PGP filter -- ``'has_pgp'`` / ``'no_pgp'``
                 (None or ``'all'`` = no-op). Applied BEFORE COUNT/pagination so
                 ``total`` reflects the filtered set.
             pgp_sys_ids: Full corpus set of sys_ids with a PGP link
                 (``document_service.get_all_pgp_link_sys_ids()``); required when
                 ``pgp_filter`` is active. Intersected on ``c.AlmaId == sys_id``.
-            editions_filter: SEED-023 3-state editions filter --
+            editions_filter: 3-state editions filter --
                 ``'has_edition'`` / ``'no_edition'`` (None or ``'all'`` = no-op).
             edition_sys_ids: Full corpus set of sys_ids with a scholarly edition
                 (PGP ``%Edition%`` ∪ FGP ``Digital Edition``); required when
                 ``editions_filter`` is active.
-            library_codes: SEED-026 list of selected library codes (e.g.
+            library_codes: list of selected library codes (e.g.
                 ``['CUL', 'JTS']``); used as the content token source (UI state) and
                 for chip rendering by callers. None or empty list = no-op (all results
                 returned). Must be accompanied by ``library_sys_ids``.
@@ -3006,12 +3003,12 @@ class FjmsService:
                 (fail-safe, today's behaviour).
             criteria: Catalogue criteria (shared/catalog_criteria.py).
             universe: The set of every corpus sys_id. With it the list is the
-                whole corpus (D16): catalogued manuscripts first, then those
-                with no catalogue record (D22), which pass the PGP, edition,
+                whole corpus: catalogued manuscripts first, then those
+                with no catalogue record, which pass the PGP, edition,
                 library and criteria filters like any manuscript, and every
                 older filter that only excludes, but no filter that picks
-                something in (domain, author, work, date, text all/any;
-                D17). Without it, catalogued manuscripts only.
+                something in (domain, author, work, date, text all/any).
+                Without it, catalogued manuscripts only.
 
         Returns:
             Dict with keys:
@@ -3053,22 +3050,22 @@ class FjmsService:
             matched = self._browse_criteria_condition(criteria, universe, conditions)
             self._browse_universe_condition(universe, conditions)
 
-            # SEED-026: library filter.  The token is CONTENT-derived from the
+            # Library filter.  The token is CONTENT-derived from the
             # selection (not len) so that two same-size-but-different library
             # selections on the same thread correctly rebuild the TEMP table and
-            # return distinct result sets (Codex REQUIRED CHANGE 1).
+            # return distinct result sets.
             library_active = False
             if library_codes and library_sys_ids:
-                # Content-derived token (Codex REQUIRED CHANGE 1 / SEED-026):
+                # Content-derived token:
                 # same-size but different selections get different tokens.
                 # Use the sorted tuple directly (not hash()) to eliminate the
-                # hash-collision class entirely (WR-03).
+                # hash-collision class entirely.
                 _lib_token = tuple(sorted(library_codes))
                 if self._ensure_filter_temp(
                     "_browse_filter_library", library_sys_ids, _lib_token
                 ):
                     library_active = True
-                    # Dual-mode (DMF-07/08): 'hide' flips to NOT EXISTS so the
+                    # Dual-mode: 'hide' flips to NOT EXISTS so the
                     # total and pagination are over the denylist-excluded set.
                     # Any unrecognised mode falls back to 'show_only' (fail-safe).
                     _exists_kw = "NOT EXISTS" if library_mode == "hide" else "EXISTS"
@@ -3079,7 +3076,7 @@ class FjmsService:
             elif library_codes and not library_sys_ids:
                 # Selected-but-resolved-to-empty: fail open rather than returning 0
                 # results. This path is reached when all selected codes were invalid
-                # or the csv_bank was not yet loaded (Codex REQUIRED CHANGE 2).
+                # or the csv_bank was not yet loaded.
                 logger.warning(
                     "library filter selected (%d code(s): %s) but resolved to an "
                     "empty sys_id set — skipping filter (fail-open). "
@@ -3098,8 +3095,8 @@ class FjmsService:
             )
             catalogued_total = self._conn.execute(count_sql, params).fetchone()["total"]
 
-            # D16: the manuscripts with no catalogue record, after the
-            # catalogued ones (D22).
+            # The manuscripts with no catalogue record, after the
+            # catalogued ones.
             uncatalogued = self._browse_uncatalogued(
                 universe, matched,
                 inclusion=self._browse_inclusion_active(
@@ -3179,13 +3176,13 @@ class FjmsService:
             logger.error("FjmsService.get_browse_results error: %s", e, exc_info=True)
             raise FilterUnavailable('query_failed', 'the catalog browse query failed') from e
 
-    # -- Catalog Browse over the corpus (D16, D17, D22) -------------------
+    # -- Catalog Browse over the corpus -------------------
 
     @staticmethod
     def _browse_inclusion_active(domain, author, work, date_from, date_to,
                                  text_all, text_any) -> bool:
         """A browse filter that picks something IN: a manuscript with no
-        catalogue record cannot pass it (D17)."""
+        catalogue record cannot pass it."""
         return bool(domain is not None or author is not None or work is not None
                     or date_from is not None or date_to is not None
                     or text_all or text_any)
@@ -3241,7 +3238,7 @@ class FjmsService:
 
     def _copy_span_columns(self) -> str:
         """SELECT terms SpanFrom / SpanTo: a manuscript's copy span over its
-        records (D18: an earlier or missing CopyToDate = the start year)."""
+        records (an earlier or missing CopyToDate = the start year)."""
         has_end = getattr(self, "_has_copy_to_date", None)
         if has_end is None:
             try:
@@ -3722,7 +3719,7 @@ class FjmsService:
             logger.error(f"FjmsService.get_catalog_records error for {sys_id}: {e}")
             return []
 
-    # ── Bibliography & Catalog Refs (Phase 33: META-03) ─────────────
+    # ── Bibliography & Catalog Refs ─────────────────────────────────
 
     # Reference module-level constant for backward compatibility
     _GENERIC_SOURCE_NAMES = GENERIC_SOURCE_NAMES
@@ -4162,7 +4159,7 @@ class FjmsService:
         """Get all measurement data for a manuscript.
 
         Returns dict with keys: catalog_sizes, computed, extra_info, blank_images, summary.
-        Flagged records are excluded per D-11.
+        Flagged records are excluded.
         Gracefully handles missing tables (old sidecars).
         """
         if self._conn is None:
@@ -4183,7 +4180,7 @@ class FjmsService:
         except Exception:
             pass  # Table may not exist in old sidecars
 
-        # Catalog sizes (exclude flagged per D-11/D-13)
+        # Catalog sizes (exclude flagged)
         try:
             cursor = self._conn.execute(
                 "SELECT AlmaId, UnitCatalogRecId, SizeX_cm, SizeY_cm, "
@@ -4196,7 +4193,7 @@ class FjmsService:
         except Exception:
             pass  # Measurement query failed; try next source
 
-        # Computed measurements (exclude all 4 flags per D-11)
+        # Computed measurements (exclude all 4 flags)
         try:
             cursor = self._conn.execute(
                 "SELECT FGP, Image_Side, Component_Num, Bifolio_Side, "
@@ -4679,7 +4676,7 @@ def reset_fjms_service():
 def validate_filter_values(filters: dict, universe=None) -> None:
     """Module-level shorthand for FjmsService.validate_filter_values.
 
-    Phase 78 Plan 03 (D-17, API-07, R2-#3 fail-closed). Uses the
+    Fails closed. Uses the
     thread-safe singleton — see FjmsService.validate_filter_values
     for the policy contract.
     """
@@ -4689,7 +4686,7 @@ def validate_filter_values(filters: dict, universe=None) -> None:
 def get_filter_sys_ids(**kwargs):
     """Module-level shorthand for FjmsService.get_filter_sys_ids.
 
-    Phase 78 Plan 03: callers in web/search_api.py invoke through this
+    Callers in web/search_api.py invoke through this
     function (rather than the bound method) so test fixtures can
     monkeypatch shared.fjms_service.get_filter_sys_ids to inject empty
     intersections without spinning up the real FJMS sidecar.

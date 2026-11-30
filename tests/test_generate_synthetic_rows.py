@@ -1,15 +1,15 @@
-"""Phase 85 SYNTH-02 + SYNTH-03 regeneration script tests.
+"""Regeneration script tests.
 
 Covers:
   - csv_bank marker-block tolerance (TestLoaderMarkerTolerance)
   - generate_synthetic_rows.py: idempotency, collision-detection, ambiguity
     residue (multi-inventory + multi-signature), CSV-injection fail-loud,
-    D-02 EXPANDED predicate, deterministic ordering, manifest authority,
-    SYNTH-03 narrowed to Title/Shelfmark search modes.
+    the qualifying predicate, deterministic ordering, manifest authority,
+    synthetic rows narrowed to Title/Shelfmark search modes.
 
-Per Phase 84 lesson (Round 3 Codex MEDIUM): NEVER mutate real libraries.csv,
+NEVER mutate real libraries.csv,
 real reports/, or real fist_data/ from tests. Use tmp_path fixture for all writes.
-Connections injected per Gemini LOW (no monkeypatching sqlite3.connect).
+Connections are injected (no monkeypatching sqlite3.connect).
 """
 from __future__ import annotations
 
@@ -92,7 +92,7 @@ class TestLoaderMarkerTolerance:
         assert len(mm.csv_bank) == 5
 
     def test_loader_synthetic_rows_have_shelfmark(self, tmp_path, monkeypatch):
-        """SYNTH-03: csv_bank entries for synthetic IDs have populated shelfmark + title (Pitfall 5)."""
+        """csv_bank entries for synthetic IDs have populated shelfmark + title."""
         from genizah_core import Config, MetadataManager
         from shared.synthetic_sys_id import is_synthetic_sys_id
 
@@ -180,10 +180,9 @@ def _make_nli_seed(classmarks: list[str] | None = None) -> sqlite3.Connection:
     """Seed an in-memory nli_crossref.db with the production cambridge_manifests
     schema (label, manifest_url, normalized_shelfmark).
 
-    Phase 86 Plan 02 (Rule 1 fix): the CUDL-walked _build_qualifying_inventories
-    SELECTs all three columns; the prior single-column schema produces a
-    `no such column: label` OperationalError. Helper now mirrors the Phase 86
-    test helper in tests/test_synthetic_generation_phase86.py.
+    The CUDL-walked _build_qualifying_inventories SELECTs all three columns;
+    a single-column schema produces a `no such column: label` OperationalError.
+    Mirrors the test helper in tests/test_synthetic_generation_phase86.py.
     """
     conn = sqlite3.connect(":memory:")
     conn.execute(
@@ -206,29 +205,25 @@ def _make_nli_seed(classmarks: list[str] | None = None) -> sqlite3.Connection:
 
 
 class TestQualifyingInventories:
-    """Unit tests for _build_qualifying_inventories (D-02 EXPANDED, D-05a STRICT)."""
+    """Unit tests for _build_qualifying_inventories."""
 
-    # NOTE (Phase 86 Plan 02 Rule 1 deviation): the two Phase 85 D-02 EXPANDED
-    # predicate tests (test_d02_expanded_predicate_includes_bibliography and
+    # NOTE: the two tests for the expanded predicate
+    # (test_d02_expanded_predicate_includes_bibliography and
     # test_d02_expanded_predicate_includes_free_desc) were removed because
-    # Phase 86 D-01a image-bearing-only inverted the predicate: bibliography /
+    # the image-bearing-only predicate inverted it: bibliography /
     # free-description / full-text / measurement signals on their own NO LONGER
     # qualify a synthetic row. Only inventories whose shelfmark resolves to a
-    # cambridge_manifests classmark are emitted. The dropped behaviour was the
-    # over-inclusive predicate Phase 85 was reverted for; see plan must_have
-    # truth "Phase 85's FJMS-only inclusion is DROPPED" and 85-VERIFICATION.md
-    # (5,035 bib-only rows). The csv-injection guard is now exercised inside
-    # the CUDL-walk path (see test_csv_injection_fail_loud_phase86 below) and
+    # cambridge_manifests classmark are emitted. The csv-injection guard is now
+    # exercised inside the CUDL-walk path (see test_csv_injection_fail_loud below) and
     # by tests/test_synthetic_generation_phase86.py.
 
     def test_ambiguity_residue_multi_inventory_logged(self):
-        """Phase 86 D-04a / Codex HIGH #6: multi-inventory ambiguity is logged
+        """Multi-inventory ambiguity is logged
         when the CUDL classmark resolves to >1 distinct FIST InventoryId.
 
-        Updated from Phase 85 (Rule 1 fix): the test now seeds a CUDL manifest
-        so the CUDL-walked _build_qualifying_inventories actually visits the
-        classmark; the prior empty _make_nli_seed([]) caused the walker to skip
-        the inventories entirely under Phase 86 semantics.
+        The test seeds a CUDL manifest so the CUDL-walked
+        _build_qualifying_inventories actually visits the classmark; an empty
+        _make_nli_seed([]) would make the walker skip the inventories entirely.
         """
         from scripts.generate_synthetic_rows import _build_qualifying_inventories
 
@@ -245,7 +240,7 @@ class TestQualifyingInventories:
                 (111, 10110, 'B', NULL);
             """
         )
-        # Phase 86 Rule 1: seed CUDL manifest so the walker visits 'ts12.345'.
+        # Seed CUDL manifest so the walker visits 'ts12.345'.
         nli = _make_nli_seed(["ts12.345"])
         qualifying, residue = _build_qualifying_inventories(fist, nli)
         assert 10 not in qualifying
@@ -253,18 +248,17 @@ class TestQualifyingInventories:
         kinds = {r["ambiguity_kind"] for r in residue}
         assert "multi_inventory" in kinds
 
-    # NOTE (Phase 86 Plan 02 Rule 1 deviation): test_ambiguity_residue_multi_signature_logged
-    # was removed. Phase 86 D-04 relaxes the multi_signature exclusion (the
-    # originating user case T-S NS 329.96 has 13 SignatureIds on one InventoryId
-    # and MUST resolve via 'single' status). Multi-signature within one Inventory
-    # is no longer a residue category; only multi-INVENTORY ambiguity is.
+    # NOTE: test_ambiguity_residue_multi_signature_logged was removed. The
+    # multi_signature exclusion is relaxed (the originating user case T-S NS 329.96
+    # has 13 SignatureIds on one InventoryId and MUST resolve via 'single' status).
+    # Multi-signature within one Inventory is no longer a residue category; only
+    # multi-INVENTORY ambiguity is.
 
     def test_csv_injection_fail_loud(self):
-        """REVIEWS-MODE Codex MEDIUM: leading =/+/-/@ in title excludes the row.
+        """Leading =/+/-/@ in title excludes the row.
 
-        Updated for Phase 86 Plan 02 (Rule 1 fix): seed CUDL manifest so the
-        CUDL-walked path reaches the injection guard. Under Phase 86 the guard
-        also covers title_heb / genizah_title (Gemini suggestion fold-in).
+        The CUDL manifest is seeded so the CUDL-walked path reaches the injection
+        guard, which also covers title_heb / genizah_title.
         """
         from scripts.generate_synthetic_rows import _build_qualifying_inventories
 
@@ -277,7 +271,7 @@ class TestQualifyingInventories:
                 (310, 30100, '=HYPERLINK("evil")', NULL);
             """
         )
-        # Phase 86 Rule 1: seed CUDL manifest so the walker visits the classmark.
+        # Seed CUDL manifest so the walker visits the classmark.
         nli = _make_nli_seed(["tsns600.1"])
         qualifying, residue = _build_qualifying_inventories(fist, nli)
         assert 30 not in qualifying
@@ -285,9 +279,9 @@ class TestQualifyingInventories:
         assert "csv_injection_leader" in kinds
 
     def test_csv_injection_excludes_row(self, tmp_path):
-        """Sub-feature 6 acceptance: row with leading =/+/-/@ in title NOT emitted to libraries.csv.
+        """Row with leading =/+/-/@ in title NOT emitted to libraries.csv.
 
-        Updated for Phase 86 Plan 02 (Rule 1 fix): seed CUDL manifest.
+        The CUDL manifest is seeded.
         """
         from scripts import generate_synthetic_rows as gen
 
@@ -300,7 +294,7 @@ class TestQualifyingInventories:
                 (311, 31100, '+CMD evil', NULL);
             """
         )
-        # Phase 86 Rule 1: seed CUDL manifest so the walker visits the classmark.
+        # Seed CUDL manifest so the walker visits the classmark.
         nli = _make_nli_seed(["tsns600.2"])
         qualifying, residue = gen._build_qualifying_inventories(fist, nli)
         assert 31 not in qualifying
@@ -346,11 +340,10 @@ class TestRegenerateScript:
     def _seed_fist_nli(self):
         """Seed: inv 1 has Alma; inv 2 + 3 are synthetic-eligible.
 
-        Phase 86 Plan 02 (Rule 1 fix): both inv 2 ('T-S NS 329.96') and inv 3
+        Both inv 2 ('T-S NS 329.96') and inv 3
         ('T-S NS 330.10') need a cambridge_manifests entry for the CUDL-walked
-        _build_qualifying_inventories to visit and emit them. Phase 85 only
-        seeded one because the FIST-walked predicate could qualify via FJMS
-        metadata alone; Phase 86 D-01a requires a CUDL manifest by construction.
+        _build_qualifying_inventories to visit and emit them: a synthetic row
+        requires a CUDL manifest by construction.
         """
         fist = _make_fist_seed(
             """
@@ -405,7 +398,7 @@ class TestRegenerateScript:
         gen.main()
 
     def test_idempotent_regeneration(self, setup_paths, monkeypatch):
-        """D-04a: --apply twice produces byte-identical libraries.csv AND manifest.json."""
+        """--apply twice produces byte-identical libraries.csv AND manifest.json."""
         ctx = setup_paths
         gen = ctx["gen"]
 
@@ -417,9 +410,9 @@ class TestRegenerateScript:
         second_csv = ctx["csv"].read_bytes()
         second_manifest = ctx["manifest"].read_bytes()
 
-        assert first_csv == second_csv, "D-04a violation: libraries.csv not idempotent"
+        assert first_csv == second_csv, "libraries.csv not idempotent"
         assert first_manifest == second_manifest, (
-            "D-04a violation: manifest.json not byte-identical (Codex HIGH ORDER BY)"
+            "manifest.json not byte-identical (ORDER BY)"
         )
 
     def test_idempotency_byte_identity(self, setup_paths, monkeypatch):
@@ -479,7 +472,7 @@ class TestRegenerateScript:
             assert "library_code" in r
 
     def test_no_collision_with_real_alma(self, setup_paths, monkeypatch):
-        """D-01a: every real-Alma row in libraries.csv classifies as NOT synthetic after regen."""
+        """Every real-Alma row in libraries.csv classifies as NOT synthetic after regen."""
         from shared.synthetic_sys_id import is_synthetic_sys_id
 
         ctx = setup_paths
@@ -524,7 +517,7 @@ class TestRegenerateScript:
             INSERT INTO dbo_UnitCatalogRec VALUES (20, 2000, 'מילון', NULL);
             """
         )
-        # Phase 86 Rule 1 fix: seed CUDL manifest so the CUDL-walked path
+        # Seed CUDL manifest so the CUDL-walked path
         # visits inv 2's classmark; otherwise no synthetic row is emitted and
         # the collision check never fires.
         nli = _make_nli_seed(["tsns329.96"])
@@ -558,7 +551,7 @@ class TestRegenerateScript:
         assert "D-01a COLLISION" in str(excinfo.value)
 
     def test_synthetic_block_structure(self, setup_paths, monkeypatch):
-        """Synthetic rows have call_numbers, library_code ∈ {CUL, Mosseri}, title populated per D-09."""
+        """Synthetic rows have call_numbers, library_code ∈ {CUL, Mosseri}, title populated."""
         ctx = setup_paths
         gen = ctx["gen"]
         self._run_apply(gen, monkeypatch, ctx["csv"].parent)
@@ -618,9 +611,9 @@ class TestRegenerateScript:
 
 
 class TestCoverageReport:
-    """Verify the coverage.md report content for the Phase 86 cross-link."""
+    """Verify the coverage.md report content for the audit cross-link."""
 
-    def test_coverage_has_phase_86_cross_link(self, tmp_path):
+    def test_coverage_has_audit_cross_link(self, tmp_path):
         from scripts.generate_synthetic_rows import _write_coverage
 
         qualifying = {
@@ -684,9 +677,9 @@ class TestResidueWriter:
 
 
 class TestSynth03ModeNarrowing:
-    """SYNTH-03: synthetic rows discoverable in Title/Shelfmark only.
+    """Synthetic rows discoverable in Title/Shelfmark only.
 
-    Verifies that genizah_core.py:7372-7373 still routes only those modes
+    Verifies that genizah_core still routes only those modes
     to _execute_metadata_search. Text/Responsa would require Tantivy stubs
     (deferred — see coverage.md).
     """

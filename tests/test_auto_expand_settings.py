@@ -1,6 +1,6 @@
 """Auto-expand must not depend on the Witnesses dialog having been opened.
 
-Owner UAT 2026-09-03, "Full Recursive Search" in letter-level mode:
+"Full Recursive Search" in letter-level mode:
 
     File "genizah_app.py", line 25315, in run_recursive_composition
       self._run_auto_expand()

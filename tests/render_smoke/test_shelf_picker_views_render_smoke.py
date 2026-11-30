@@ -383,7 +383,7 @@ def test_ticks_in_the_table_and_the_thumbnails(tmp_path, monkeypatch):
     finally:
         svc.close()
     assert seen['multi_class'] and seen['icon'] == ['check_box'] and seen['kept'] == 'true'
-    # Codex on #94: a blank heading over the tick boxes, so "Shelfmark" stands over the shelfmarks
+    # A blank heading over the tick boxes, so "Shelfmark" stands over the shelfmarks
     assert seen['head'][0].startswith('<span class="stp-c" data-head="box"></span><span class="stp-c" data-head="shelfmark"')
     assert CONFIRMED == [[a, b]]
 
@@ -418,7 +418,7 @@ def test_a_failing_details_read_leaves_the_rows(tmp_path, monkeypatch):
 
 
 def test_the_pane_shows_the_tiles_picture_without_asking_for_it_again(tmp_path, monkeypatch):
-    """Owner, 2026-11-22: a picture the tiles have is the pane's at once (the same address: the browser
+    """A picture the tiles have is the pane's at once (the same address: the browser
     serves it from its cache), not asked for again."""
     from web.components import shelfmark_tree_picker as picker
     monkeypatch.setattr(picker, 'row_details', _fake_rows)

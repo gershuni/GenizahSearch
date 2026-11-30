@@ -8,7 +8,7 @@ that column is CHECK-constrained to ('page', 'manuscript', 'general'), so 4 of
 derives `scope` from `page_number` presence (matching the web client) instead
 of from the dropdown value — i.e. dropdown choice never leaks into `scope`.
 
-Persisting the category proper is a Phase 87 follow-up (add a `category` TEXT
+Persisting the category proper is a follow-up (add a `category` TEXT
 CHECK column to the comments table).
 """
 from __future__ import annotations

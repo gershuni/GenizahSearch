@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Render-smoke: the Browse page's text buttons carry an icon (owner, 2026-10-19).
+"""Render-smoke: the Browse page's text buttons carry an icon.
 
-The owner's rules: website only; an icon goes next to the text, and may stand
+The rules: website only; an icon goes next to the text, and may stand
 in for it only where the text would widen a row on a phone. Every control here
 keeps its text in the render tree. Where the phone CSS hides that text
 (``browse-icon-collapse``), the button keeps its name through ``aria-label``,
@@ -143,7 +143,7 @@ def _assert_collapsing(button, icon, text):
 
 
 def test_the_lookup_go_button_carries_an_icon_and_keeps_its_text():
-    """The lookup's Go. The page's own Go is gone (owner, 2026-11-23): its arrow, alone on a phone,
+    """The lookup's Go. The page's own Go is gone: its arrow, alone on a phone,
     read as forward; the page is chosen from a list (tests/render_smoke/test_browse_phone_top_render_smoke.py)."""
     async def driver(user):
         await _open_browse(user, lambda texts: 'Edit' in texts)
@@ -191,7 +191,7 @@ def _js_click_handlers(element):
 
 
 def test_library_viewer_chips_open_in_the_browser_without_a_round_trip():
-    """2026-11-11 ("the NLI / CUDL buttons sometimes do nothing"): they asked the server,
+    """The NLI / CUDL buttons sometimes did nothing: they asked the server,
     which sent back window.open after a round trip -- late enough for a popup blocker.
     Cambridge is now a link; NLI opens its tab during the click, then fetches the FL id."""
     async def driver(user):
@@ -344,7 +344,7 @@ def test_the_phone_rules_ship_with_the_page():
 
 
 def test_the_image_source_chips_keep_their_own_colours():
-    """Owner, 2026-11-23: the Cambridge chip shown read green on blue (light) and grey on blue (dark). Quasar's
+    """The Cambridge chip shown read green on blue (light) and grey on blue (dark). Quasar's
     `.text-primary` is `!important` and beat the chip's own `color`; the chips and their links carry none."""
     seen = {}
 

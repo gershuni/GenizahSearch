@@ -6,15 +6,15 @@ No QApplication. No PyQt6 import. Pure logic exercised through:
   - genizah_core: parse_responsa_query
 
 Tests pin the contracts:
-  RR-1:  OR boxes compose to (w1/w2) slash-group, NOT | — verified via the parser.
-  RR-13: Modifiers are PER-ROW and HOISTED OUTSIDE the OR group.
+  OR boxes compose to (w1/w2) slash-group, NOT | — verified via the parser.
+  Modifiers are PER-ROW and HOISTED OUTSIDE the OR group.
          Single-box → decorate the lone token (#שלום / שלום* / -עץ).
          Multi-box  → build the group (a/b) THEN hoist mods outside:
                       #(a/b) / %(a/b) / -(a/b) / (a/b)# / (a/b)*.
          wildcard-PREFIX is NOT hoistable onto a multi-box group (single-box only).
 
-The `build_term` helper here IS the exact logic the Wave-2 widget's build_side_query
-will inline per RR-13 (genizah_core.py:6014-6027 single-token decoration order).
+The `build_term` helper here IS the exact logic the widget's build_side_query
+will inline (single-token decoration order).
 """
 import pytest
 
@@ -26,7 +26,7 @@ from genizah_core import parse_responsa_query
 
 
 def build_term(tokens: list[str], mods: dict) -> str:
-    """Reproduce the Wave-2 build_side_query PER-ROW HOIST (RR-13).
+    """Reproduce the widget's build_side_query PER-ROW HOIST.
 
     `tokens` = non-empty cleaned box texts for the row.
     `mods`   = the row's single mods dict (keys: negation, plene, prefix, suffix,
@@ -125,11 +125,11 @@ class TestEmptyAndBare:
         assert query_str == "שלום"
 
 
-# ── OR slash-group (RR-1) ─────────────────────────────────────────────────────
+# ── OR slash-group ─────────────────────────────────────────────────────
 
 
 class TestOrSlashGroup:
-    """RR-1: OR boxes must produce (w1/w2) slash-groups, not | strings."""
+    """OR boxes must produce (w1/w2) slash-groups, not | strings."""
 
     def test_two_boxes_produce_slash_group_term(self):
         """Two no-mod boxes → BuilderRow.term == '(פירוש/פירש)' (slash-group, no spaces)."""
@@ -154,11 +154,11 @@ class TestOrSlashGroup:
         assert sorted(comps[0].words) == sorted(["עץ", "אילן"])
 
     def test_parser_level_or_regression(self):
-        """RR-1 REGRESSION: the composed (פירוש/פירש) term parses as an OR group
+        """REGRESSION: the composed (פירוש/פירש) term parses as an OR group
         with words=[פירוש, פירש] — NOT as a single word with a | separator.
 
         This is the load-bearing parser-level assertion (a compose()-only | test
-        would lock in the bug per RR-1).
+        would lock in the bug).
         """
         side = side_from_rows([
             (["פירוש", "פירש"], {}, False, False, 0),
@@ -170,20 +170,20 @@ class TestOrSlashGroup:
         comps = parse_responsa_query(query_str)
         or_comps = [c for c in comps if len(c.words) > 1]
         assert or_comps, (
-            f"RR-1: parse_responsa_query({query_str!r}) returned no OR component. "
+            f"parse_responsa_query({query_str!r}) returned no OR component. "
             f"Components: {comps}"
         )
         or_comp = or_comps[0]
         assert sorted(or_comp.words) == sorted(["פירוש", "פירש"]), (
-            f"RR-1: OR component words {or_comp.words!r} != ['פירוש','פירש']"
+            f"OR component words {or_comp.words!r} != ['פירוש','פירש']"
         )
 
 
-# ── Single-box modifier round-trip (RR-13 single-box) ────────────────────────
+# ── Single-box modifier round-trip ────────────────────────
 
 
 class TestSingleBoxModifiers:
-    """RR-13: single-box rows decorate the lone token and the parser recognizes it."""
+    """Single-box rows decorate the lone token and the parser recognizes it."""
 
     def test_prefix_mod_single_box(self):
         """prefix mod on ['שלום'] → build_term == '#שלום'."""
@@ -262,17 +262,16 @@ class TestSingleBoxModifiers:
         )
 
 
-# ── Multi-box HOISTED group modifier (RR-13 multi-box) ───────────────────────
+# ── Multi-box HOISTED group modifier ───────────────────────
 
 
 class TestMultiBoxHoistedModifiers:
-    """RR-13: multi-box rows hoist mods OUTSIDE the OR group.
+    """Multi-box rows hoist mods OUTSIDE the OR group.
 
     Assert the HOISTED forms (#(a/b), %(a/b), -(a/b), (a/b)#, (a/b)*) round-trip
     through parse_responsa_query to the correct group-level flags.
 
-    The round-2 per-box (# a/%b) design is NOT tested here — that is the parser-broken
-    form that RR-13 supersedes.
+    The per-box (# a/%b) design is NOT tested here — it is parser-broken.
     """
 
     def test_prefix_hoist_build_term(self):
@@ -438,7 +437,7 @@ class TestPagePosition:
         assert pp == "start"
 
     def test_page_position_end_empty_first_row_raises(self):
-        """Pitfall 7: compose() raises ValueError when page_position='end' but last row is empty."""
+        """compose() raises ValueError when page_position='end' but last row is empty."""
         side = SideQuery(
             rows=(BuilderRow(term=""),),
             page_position="end",
@@ -447,7 +446,7 @@ class TestPagePosition:
             compose(side)
 
     def test_page_position_start_empty_first_row_raises(self):
-        """Pitfall 7: compose() raises ValueError when page_position='start' but first row is empty."""
+        """compose() raises ValueError when page_position='start' but first row is empty."""
         side = SideQuery(
             rows=(BuilderRow(term=""),),
             page_position="start",
@@ -459,18 +458,18 @@ class TestPagePosition:
 # ── Self-check: no old | OR assertion ────────────────────────────────────────
 
 def test_no_pipe_or_assertion_in_this_file():
-    """RR-1 self-check: this file must NOT contain the old |.join() OR test pattern.
+    """Self-check: this file must NOT contain the old |.join() OR test pattern.
 
     Parsed as a raw string so the assertion itself doesn't trigger the guard.
     """
     import pathlib
     src = pathlib.Path(__file__).read_text(encoding="utf-8")
     # The forbidden pattern: joining boxes with a literal pipe as OR
-    # (the pre-RR-1 design that locked in the bug)
+    # (the old design that locked in the bug)
     forbidden = ['"|\\"'.replace("\\'", "'") + ".join", "'|'" + ".join"]
     # Use a character-level check to avoid the pattern matching the guard itself
     pipe_join = chr(0x22) + "|" + chr(0x22) + ".join"
     assert pipe_join not in src, (
-        "RR-1 self-check: test file contains a |.join OR assertion "
-        "that would lock in the pre-RR-1 bug"
+        "Self-check: test file contains a |.join OR assertion "
+        "that would lock in the bug"
     )

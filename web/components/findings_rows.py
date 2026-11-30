@@ -1,21 +1,20 @@
 # -*- coding: utf-8 -*-
-"""The findings page's launch headline and its result rows (Phase 136, plan
-136-18, NOVEL-01 / NOVEL-02 / PANEL-02).
+"""The findings page's launch headline and its result rows.
 
-`web/pages/findings.py` (plan 136-16) owns the page SHELL -- header, reserved
+`web/pages/findings.py` owns the page SHELL -- header, reserved
 headline slot, caveat, mode strip, filter bar, result bar, pager and the four
 service states. This module owns what goes INSIDE two of those places: the
-launch headline ruling U reserved, and the anatomy of one result row in each of
+launch headline, and the anatomy of one result row in each of
 the three shipped units.
 
 WHAT THIS MODULE MAY NOT DO, stated as prohibitions because each one has a test:
 
-* **No launch figure as a literal, in any form** (ruling U constraint 2). Every
+* **No launch figure as a literal, in any form**. Every
   number in the headline is read from `web.discovery.get_launch_stats_enveloped`
-  at request time and formatted through a placeholder. Plan 136-22 ships a
+  at request time and formatted through a placeholder. A
   repo-level guard that globs this module and fails on a figure appearing as a
   string, a numeric constant, a formatted expression or constant-folded
-  arithmetic; plan 136-18's own render-smoke suite additionally drives the
+  arithmetic; the render-smoke suite additionally drives the
   headline from a SENTINEL envelope no artifact contains, which is what covers
   the shapes a static scan cannot see (a figure assembled across statements,
   imported, or read from a file).
@@ -38,19 +37,19 @@ WHAT THIS MODULE MAY NOT DO, stated as prohibitions because each one has a test:
   them is ever rendered.
 * **No row treatment keyed on novelty, and no demotion of a second-bucket row.**
   The findings-page reference records that the sketch README claimed a
-  row-level accent rule the CSS does not have, and that adding one needs a D-24
+  row-level accent rule the CSS does not have, and that adding one needs a
   check first because a row treatment keyed on novelty is close to the styling
   the requirement prohibits. A second-bucket row therefore renders with exactly
   the anatomy and exactly the classes of a main-pool row: the bucket means
   there was not enough evidence for the main-pool rule, never that the
   identification is probably wrong.
 * **No CSS.** Every visual class here (`row`, `side`, `rel`, `nov`,
-  `nov unknown`, `chip`, `dnote`) is one plan 136-10 landed in
+  `nov unknown`, `chip`, `dnote`) is one that lives in
   `web/static/common.css` under `.gs-discovery`; the page root carries that
   class or none of it applies. `web/static/common.css` is not modified by this
   module and two tests assert so.
 
-  ONE exception, added 2026-08-04 with the owner's layout verdict: the launch
+  ONE exception: the launch
   headline's own container carries an inline rule + tint so it reads as one
   designed block rather than as loose prose lines. It is INLINE (no stylesheet
   rule, no new class to keep in sync) and every directional property in it is
@@ -61,8 +60,8 @@ WHAT THIS MODULE MAY NOT DO, stated as prohibitions because each one has a test:
 
 WHERE THE STRINGS COME FROM
 ---------------------------
-The claim vocabulary is `shared/discovery_display_strings.py`. Ruling U's
-headline wording, the three contribution-shade labels and the row's count
+The claim vocabulary is `shared/discovery_display_strings.py`.
+The headline wording, the three contribution-shade labels and the row's count
 phrases exist in neither that module nor `tr()`, and both files are outside
 this plan's `files_modified` -- so they live in `_COPY` below, bilingual, and
 this plan's suite sweeps every one of them through the SAME shared honesty gate
@@ -113,21 +112,21 @@ LAUNCH_CLASS = "gs-findings-launch"
 LAUNCH_LEDE_CLASS = "gs-findings-launch-lede"
 LAUNCH_POOL_TOTAL_CLASS = "gs-findings-launch-pool-total"
 LAUNCH_POOL_LABEL_CLASS = "gs-findings-launch-pool-label"
-#: The APPROVED lede (owner ruling, 2026-08-05): fragments and works, then the
+#: The lede: fragments and works, then the
 #: all-in-all match count, then the pool split. Every figure is its own element
 #: for the same reason the main-pool lede's is -- a Latin-digit run and a
 #: Hebrew phrase concatenated into one string can reorder at the boundary --
 #: and each half of the split carries its own bucket name, because a number
 #: with no bucket beside it is a number a reader has to guess the basis of.
-#: NO `LAUNCH_LEDE_ROW_CLASS`. It existed for a few hours on 2026-08-06 as the
+#: NO `LAUNCH_LEDE_ROW_CLASS`. It was once the
 #: wrapper that put the fragment lede and the work count on ONE LINE, and the
-#: STAT-CARD BAND that replaced it the same day does that job better: each figure
+#: STAT-CARD BAND that replaced it does that job better: each figure
 #: is a bounded card in `LAUNCH_STATS_BAND_CLASS`, so the pair share a row by
 #: construction. The constant went with the element rather than lingering as a
 #: marker a test could still assert against -- a selector for something nothing
 #: renders is a guard that can only ever pass.
-#: THE STAT-CARD BAND (owner ruling, 2026-08-06: the top figures sit in neat
-#: cards). The band and one card inside it.
+#: THE STAT-CARD BAND: the top figures sit in neat
+#: cards. The band and one card inside it.
 #:
 #: The card treatment is `web/pages/home.py`'s corpus-stats band, VERBATIM -- the
 #: same border, radius, tint, min-width and flex basis -- because this site
@@ -138,7 +137,7 @@ LAUNCH_POOL_LABEL_CLASS = "gs-findings-launch-pool-label"
 #: premature.
 LAUNCH_STATS_BAND_CLASS = "gs-findings-launch-stats"
 LAUNCH_STAT_CARD_CLASS = "gs-findings-launch-stat"
-#: A card's decorative glyph (owner, 2026-08-06: the cards get icons). Its own
+#: A card's decorative glyph. Its own
 #: class so a test can assert it is DECORATIVE -- `aria-hidden`, outside the
 #: figure/label pair -- rather than a fact a reader depends on. An icon that
 #: carried meaning here would be information available only to sighted readers.
@@ -147,7 +146,7 @@ LAUNCH_STAT_ICON_CLASS = "gs-findings-launch-stat-icon"
 #: the dotted rule. Deliberately NOT `LAUNCH_STATS_BAND_CLASS`: those figures
 #: count every bucket and every shade, these count the main pool only after shade
 #: filtering, and a card grid implies its cells are comparable. Two bands, one
-#: basis each, is what keeps ruling U's "one stated basis" true in a layout that
+#: basis each, is what keeps the "one stated basis" rule true in a layout that
 #: cards everything.
 LAUNCH_CONTRIB_BAND_CLASS = "gs-findings-launch-contrib"
 LAUNCH_FRAGMENTS_CLASS = "gs-findings-launch-fragments"
@@ -172,14 +171,14 @@ ROW_NOVELTY_CLASS = "gs-findings-row-novelty"
 ROW_DIVERGENCE_CLASS = "gs-findings-row-divergence"
 ROW_PAGES_CLASS = "gs-findings-row-pages"
 ROW_COVERAGE_CLASS = "gs-findings-row-coverage"
-#: NO `ROW_BUCKET_CLASS`. The per-row bucket chip was removed from BOTH pools on
-#: 2026-08-06 (see `_render_row_meta`), and its class constant went with it
+#: NO `ROW_BUCKET_CLASS`. The per-row bucket chip was removed from BOTH pools (see
+#: `_render_row_meta`), and its class constant went with it
 #: rather than lingering as a marker a test could still assert against -- a
 #: selector for an element nothing renders is a guard that can only ever pass.
 ROW_SHELFMARK_CLASS = "gs-findings-row-shelfmark"
 ROW_ANNOTATION_CLASS = "gs-findings-row-annotation"
 ROW_REPORT_CLASS = "gs-findings-row-report"
-#: THE ADMIN HIDE CONTROL (owner ruling, 2026-08-06). Its own class so a test can
+#: THE ADMIN HIDE CONTROL. Its own class so a test can
 #: assert it is ABSENT for a non-admin -- the property that matters, and one a
 #: scan of rendered text cannot see, because an absent button renders no text.
 ROW_SUPPRESS_CLASS = "gs-findings-row-suppress"
@@ -192,8 +191,8 @@ ROW_CATALOGUE_TITLE_CLASS = "gs-findings-row-catalogue-title"
 #: (`display_author`/`author`), NEVER the catalogue's.
 #:
 #: ITS OWN LINE, ABOVE the shelfmark line, and that placement is a CORRECTNESS fix
-#: rather than a layout preference (owner report, 2026-08-07: the name beside the
-#: id read as if it came from the catalogue). It previously rendered as the last
+#: rather than a layout preference: the name beside the
+#: id read as if it came from the catalogue. It previously rendered as the last
 #: element of the same flex row that carries "Catalogued as: <title>", so a reader
 #: scanning left-to-right met `Catalogued as: ספר השרשים (קטע). נתן בן יחיאל מרומי`
 #: and read the name as part of the quotation -- i.e. as the LIBRARY's attribution.
@@ -206,7 +205,7 @@ ROW_CATALOGUE_TITLE_CLASS = "gs-findings-row-catalogue-title"
 #: something a scan of rendered text can see.
 ROW_AUTHOR_CLASS = "gs-findings-row-author"
 
-#: THE EXPANSION (owner-approved, 2026-08-05): a manuscript or work row opens
+#: THE EXPANSION: a manuscript or work row opens
 #: IN PLACE onto the identifications underneath it. Its own classes, because the
 #: children are `ROW_CLASS` rows and a scan scoped to the parent's class would
 #: otherwise be unable to tell a parent from its child.
@@ -228,8 +227,8 @@ def preview_targets_a_folio(item: Mapping[str, Any]) -> bool:
     """Whether this row's preview opens ON a matched folio rather than on the
     manuscript's first page.
 
-    ONE PREDICATE, USED BY BOTH THE NOTE AND THE LINK (Codex review,
-    2026-08-08). The note lives here and the URL is built in `web/pages/
+    ONE PREDICATE, USED BY BOTH THE NOTE AND THE LINK.
+    The note lives here and the URL is built in `web/pages/
     findings.py`, so before this existed each asked its own question -- the note
     "is there a folio?" and the URL "is there a folio AND a volume?" -- and a row
     carrying one without the other made the note promise what the link did not
@@ -248,12 +247,12 @@ def preview_targets_a_folio(item: Mapping[str, Any]) -> bool:
 
 NOVELTY_HELP_CLASS = "gs-findings-novelty-help"
 
-#: U+05BE HEBREW PUNCTUATION MAQAF -- D-21 fixes the Hebrew compound hyphen at
+#: U+05BE HEBREW PUNCTUATION MAQAF -- the Hebrew compound hyphen is fixed at
 #: this codepoint. Composed in as an escape so a copy/paste through a tool that
 #: normalizes punctuation cannot substitute an ASCII hyphen.
 _MAQAF = "־"
 
-#: U+00B7 MIDDLE DOT -- D-21's row separator, and the separator
+#: U+00B7 MIDDLE DOT -- the row separator, and the separator
 #: `row_headline` appends the coverage clause behind.
 _DOT = "·"
 
@@ -265,7 +264,7 @@ _DOT = "·"
 # ---------------------------------------------------------------------------
 
 _COPY: Dict[str, Dict[str, str]] = {
-    # -- ruling U's headline. NO NUMBER is written here; `{count}` is the only
+    # -- the headline. NO NUMBER is written here; `{count}` is the only
     # -- substitution, and it is filled from the artifact-backed envelope.
     #
     # "The finding aids did not already have it" is a claim about the AIDS, not
@@ -273,12 +272,12 @@ _COPY: Dict[str, Dict[str, str]] = {
     # often the identification is right. The wording carries no rate word and no
     # quantity word, so it cannot be read as an accuracy statement and cannot
     # trip the honesty gate's rate detector beside its own four numbers.
-    # H2 -- THE REPORT AFFORDANCE (owner ruling, 2026-08-05, recorded in
-    # `136-FLAG-ON-READINESS.md`). Wrong attributions are SYSTEMATIC rather than
-    # incidental -- CERT-01's per-stratum precision runs 1.000 down to 0.471 --
+    # THE REPORT AFFORDANCE.
+    # Wrong attributions are SYSTEMATIC rather than
+    # incidental -- per-stratum precision runs 1.000 down to 0.471 --
     # so the correction mechanism at scale is the next data bake, NOT a
     # per-item takedown list. Reports feed the bake. This was originally the
-    # email-only channel; the Phase-137 beta now keeps the same version-bound
+    # email-only channel; the beta now keeps the same version-bound
     # message solely as the structured review dialog's fallback.
     #
     # THE WORDING PROMISES NOTHING. It invites a report; it does not commit to a
@@ -289,8 +288,8 @@ _COPY: Dict[str, Dict[str, str]] = {
         "en": "Report a problem",
         "he": "דיווח על בעיה",
     },
-    # THE ADMIN HIDE CONTROL's accessible name (owner ruling, 2026-08-06: an X on
-    # each identification that an admin clicks to hide it).
+    # THE ADMIN HIDE CONTROL's accessible name: an X on
+    # each identification that an admin clicks to hide it.
     #
     # It says HIDE, not "delete" or "reject": the row is removed from the surface
     # and nothing about the underlying identification changes -- the artifact is
@@ -298,7 +297,7 @@ _COPY: Dict[str, Dict[str, str]] = {
     # promise a permanence this mechanism does not have, and "reject" would claim
     # an adjudication, which is the one thing no surface in this phase does.
     #
-    # Bilingual even though only the owner sees it: an admin reading the Hebrew
+    # Bilingual even though only an admin sees it: an admin reading the Hebrew
     # interface should not meet an English control, and the cost of the second
     # string is nil.
     "suppress_row": {
@@ -335,9 +334,9 @@ _COPY: Dict[str, Dict[str, str]] = {
             "Data version: {version}\n\n"
         ),
     },
-    # OWNER WORDING, 2026-08-06: "not found in available catalogs".
+    # The first wording proposed was "not found in available catalogs".
     #
-    # Applied with ONE substantive change to the owner's phrasing, flagged rather
+    # Applied with ONE substantive change to that phrasing, flagged rather
     # than made silently: "the catalogues we checked", not "available catalogs".
     #
     # The reason is that "available" is a claim we cannot support and the honest
@@ -350,7 +349,7 @@ _COPY: Dict[str, Dict[str, str]] = {
     # that nothing in the scholarly literature records this identification. That
     # is a much stronger statement than the data supports, on the most prominent
     # line of the page, and it is the direction the whole surface leans away
-    # from. "We checked" keeps the owner's plainer word ("catalogues" for
+    # from. "We checked" keeps the plainer word ("catalogues" for
     # "finding aids") while keeping the scope the check really has.
     #
     # The claim SHAPE is unchanged and that is what matters for the honesty gate:
@@ -363,7 +362,7 @@ _COPY: Dict[str, Dict[str, str]] = {
         "en": "{count} identifications not found in the catalogues we checked",
         "he": "{count} זיהויים שלא נמצאו בקטלוגים שבדקנו",
     },
-    # Ruling U constraint 1: ONE basis, STATED IN WORDS. `{bucket}` is
+    # ONE basis, STATED IN WORDS. `{bucket}` is
     # `bucket_name(True, lang)` -- the shared bucket vocabulary, never a second
     # name for the same pool.
     "launch_basis": {
@@ -374,7 +373,7 @@ _COPY: Dict[str, Dict[str, str]] = {
         "en": "Across {count} fragments in the {bucket}.",
         "he": "על פני {count} קטעים ב{bucket}.",
     },
-    # -- THE LEDE (2026-08-05). The headline led with the SUBSET: `total` is the
+    # -- THE LEDE. The headline led with the SUBSET: `total` is the
     # -- shade-filtered contribution figure, and the release's own size -- every
     # -- main-pool identification, whatever its novelty shade -- was not in the
     # -- envelope at all until `meta.main_pool_total` was added beside it.
@@ -395,12 +394,12 @@ _COPY: Dict[str, Dict[str, str]] = {
         "en": "Across {count} fragments.",
         "he": "על פני {count} קטעים.",
     },
-    # -- THE APPROVED LEDE (owner ruling, 2026-08-05). The headline led with the
+    # -- THE LEDE. The headline led with the
     # -- MAIN POOL, a subset: the number a reader met first was smaller than the
     # -- release, and the second pool appeared nowhere in the headline at all.
     #
     # The first draft of the fix led with the all-in-all identification count
-    # alone, and the owner chose against it from a rendered comparison, for a
+    # alone, and it was rejected after a rendered comparison, for a
     # measured reason: 81% of fragments (31,158 of 38,431) carry exactly one
     # identification, so a reader's one-fragment-one-identification model is
     # right most of the time -- which makes "53,581 identifications on 38,431
@@ -416,7 +415,7 @@ _COPY: Dict[str, Dict[str, str]] = {
         "en": "fragments",
         "he": "קטעים",
     },
-    # OWNER WORDING, 2026-08-06: "555 known works matched", not "matched to 555
+    # THE WORDING: "555 known works matched", not "matched to 555
     # known works".
     #
     # The card put the figure ABOVE its words, and the old phrasing was written for
@@ -435,7 +434,7 @@ _COPY: Dict[str, Dict[str, str]] = {
     },
     # WORDING NOTE, raised rather than resolved silently: this line says
     # "matches" while the line below it says "identifications" and the page is
-    # titled "Computed Identifications". The owner approved this wording; the
+    # titled "Computed Identifications". This wording is approved; the
     # alternative would have meant editing a ratified string, which is not a
     # change to make in passing. Flagged for a vocabulary ruling.
     "launch_matches_in_all": {
@@ -444,9 +443,9 @@ _COPY: Dict[str, Dict[str, str]] = {
     },
     # THE POOL SPLIT, directly under the lede that sums it. It is what makes the
     # second pool visible as a real, comparable body of work rather than a word
-    # on a chip -- the owner's stated reason for leading with the sum.
+    # on a chip -- the reason for leading with the sum.
     #
-    # RULING T IS UNTOUCHED: it forbids a count on the bucket CONTROL, and this
+    # THE BUCKET CONTROL NEVER CARRIES A COUNT, and this
     # is the headline. The figures must never be mirrored onto the chips.
     #
     # The Hebrew does NOT open with the figure: a Latin-digit run at the start
@@ -484,16 +483,16 @@ _COPY: Dict[str, Dict[str, str]] = {
         "en": "On {pages} pages with at least one match.",
         "he": "ב" + _MAQAF + "{pages} דפים עם התאמה אחת לפחות.",
     },
-    # -- the three contribution shades, match-framed (ruling U constraint 4).
+    # -- the three contribution shades, match-framed.
     #    Each says what the CATALOGUES DID record; none says a catalogue was
     #    wrong.
     #
-    # "THE CATALOGUES WE CHECKED", NOT "the aid" (owner ruling, 2026-08-06: "the
+    # "THE CATALOGUES WE CHECKED", NOT "the aid". ("the
     # aid" goes, for "available catalogs"). Two changes in one:
     #
     # 1. "aid" is jargon. "Finding aid" is a library-science term of art, and on a
     #    card with three words of room it reads as a typo for "the aid" in the
-    #    humanitarian sense. The owner is right that no reader outside the field
+    #    humanitarian sense. No reader outside the field
     #    parses it.
     # 2. "we checked", not "available". Applied with the same correction as
     #    `launch_total` above and for the same reason -- the check consults a
@@ -516,16 +515,16 @@ _COPY: Dict[str, Dict[str, str]] = {
     # would read -- to the gate and to a reader -- as an accuracy claim about
     # the match rather than a statement about granularity.
     #
-    # "פירוט רב יותר", not "פירוט עדין יותר" (owner, 2026-08-07: the latter
-    # reads badly). `עדין` is *delicate/subtle* -- an aesthetic word about
+    # "פירוט רב יותר", not "פירוט עדין יותר" -- the latter
+    # reads badly. `עדין` is *delicate/subtle* -- an aesthetic word about
     # texture, which is not what a granularity comparison means; `רב יותר` is
     # plainly *more* detail, the same comparative the English "finer than" makes.
     #
-    # "שנבדקו", not "שבדקנו" (owner, 2026-08-07). The passive drops the
+    # "שנבדקו", not "שבדקנו" -- the passive drops the
     # first-person: the sentence is about WHICH catalogues were consulted, not
     # about who did the consulting, and "we checked" put a speaker into a row
     # that otherwise has none. The English "we checked" is unchanged -- it reads
-    # naturally there, and the owner corrected only the Hebrew.
+    # naturally there, and only the Hebrew was changed.
     "shade_refines_granularity": {
         "en": "finer than the catalogues we checked",
         "he": "פירוט רב יותר מהקטלוגים שנבדקו",
@@ -584,8 +583,8 @@ _COPY: Dict[str, Dict[str, str]] = {
     # statement: this much of that many, and here is how to see more.
     #
     # IT NAMES WHAT IT LOADS, and a bare "Show more" is exactly what it must not
-    # be (external review, 2026-08-06). The pool invitation on the same page is
-    # labelled "Show more possible matches" (`SHOW_MORE_TOGGLE`, a ratified D-11
+    # be. The pool invitation on the same page is
+    # labelled "Show more possible matches" (`SHOW_MORE_TOGGLE`, a ratified
     # constant pinned byte-for-byte by `tests/test_discovery_band_labels.py`, so
     # THIS is the string that moves). In English "Show more" was a strict PREFIX
     # of it, so anything matching a control by text matched both -- and the two
@@ -603,7 +602,7 @@ _COPY: Dict[str, Dict[str, str]] = {
     # -- THE PREVIEW, on the identification leaf only. "Preview" rather than
     #    "open": it does not leave the page, and a reader who expects to leave
     #    and does not is a reader who lost their filters.
-    #    "כתב היד", not "הכתב" (owner, 2026-08-07). `הכתב` on its own is *the
+    #    "כתב היד", not "הכתב" -- `הכתב` on its own is *the
     #    handwriting* or *the script* -- a palaeographic word, and exactly the
     #    wrong one on a surface where readers do compare hands. The manuscript is
     #    `כתב היד`; only the full construct says the object rather than its
@@ -619,8 +618,8 @@ _COPY: Dict[str, Dict[str, str]] = {
     # The preview is a VIEWER, not a verdict. It shows the manuscript; it says
     # nothing about whether the match is right, because nothing here does.
     #
-    # TWO NOTES, BECAUSE THE AFFORDANCE NOW HAS TWO OUTCOMES (owner report,
-    # 2026-08-08). It USED to have one: it opened the manuscript at folio 1
+    # TWO NOTES, BECAUSE THE AFFORDANCE NOW HAS TWO OUTCOMES.
+    # It USED to have one: it opened the manuscript at folio 1
     # always, and the note named that limit on the stated basis that "a findings
     # row carries `page_count` and NO folio identifier, so there is nothing here
     # to target a page with", with the folio deferred to a future bake. The
@@ -645,7 +644,7 @@ _COPY: Dict[str, Dict[str, str]] = {
     #     is usually no single matched folio to be definite about.
     #   * "the first" -- the folio is chosen by ordering page ids, which orders
     #     by inventory-entry id before folio number. THAT IS NOT AN AUTHORITATIVE
-    #     VOLUME ORDER (Codex review, 2026-08-08): inventory-entry ids are 7, 8
+    #     VOLUME ORDER: inventory-entry ids are 7, 8
     #     and 9 digits long in the served artifact, so their order is neither
     #     numeric nor the shelf order of the volumes, and on 163 of the 988
     #     multi-volume identifications a numeric reading would name a different
@@ -676,14 +675,14 @@ _COPY: Dict[str, Dict[str, str]] = {
         "en": "Domain of the identified work",
         "he": "תחום החיבור המזוהה",
     },
-    # NO `novelty_as_of` STRING, AND NO DATE ANYWHERE IN THIS AFFORDANCE (owner
-    # ruling, 2026-08-06). Deleted rather than reworded, twice over, and the
+    # NO `novelty_as_of` STRING, AND NO DATE ANYWHERE IN THIS AFFORDANCE.
+    # Deleted rather than reworded, twice over, and the
     # second attempt is why it is gone rather than fixed.
     #
     # The line rendered `data_as_of` from the artifact's meta. It first read
-    # "Sources checked as of {date}", which the owner rejected because it implied
+    # "Sources checked as of {date}", which was rejected because it implied
     # the LIVE catalogues were consulted; it was reworded to "Checked against a
-    # snapshot of the sources taken {date}", and the owner rejected that too, for
+    # snapshot of the sources taken {date}", and that was rejected too, for
     # a harder reason: `data_as_of` is the BAKE's date, not the snapshot's. The
     # novelty check ran against the sidecars this website already had -- FJMS,
     # NLI, PGP, FGP copies refreshed on their own schedules, each already older
@@ -724,7 +723,7 @@ _COPY: Dict[str, Dict[str, str]] = {
             "שמועמד כבר מתועד שם."
         ),
     },
-    # -- the catalogue-title attribution (2026-08-05, coordinator ruling: ship
+    # -- the catalogue-title attribution (shown
     #    beside the shelfmark, verbatim, one language -- see `_render_shelfmark`
     #    for the reasoning). This is OUR text, introducing THEIR words, so it
     #    alone is bilingual; the title it introduces is not translated.
@@ -832,14 +831,14 @@ def _plural(base: str, count: Any, lang: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# THE LAUNCH HEADLINE (ruling U).
+# THE LAUNCH HEADLINE
 # ---------------------------------------------------------------------------
 
 
 def render_launch_headline(
     envelope: Mapping[str, Any], lang: str = "en", *, on_retry=None
 ) -> None:
-    """Ruling U's headline: the main-pool contribution total, its three shades
+    """The headline: the main-pool contribution total, its three shades
     and the context figures -- every number read from `envelope`.
 
     An OUTAGE renders a named temporary condition with a retry and NO number.
@@ -848,7 +847,7 @@ def render_launch_headline(
     exists to prevent; that is why this branches on the status rather than on
     whether `items` happens to be empty.
 
-    LAYOUT (2026-08-04, owner verdict): the same figures, the same wording and
+    LAYOUT: the same figures, the same wording and
     the same elements -- read as four stacked prose lines followed by three more
     stacked lines. They now sit in one bounded block: the total leads at display
     size, the two basis lines and the context line share a wrapping row of small
@@ -858,7 +857,7 @@ def render_launch_headline(
     at request time, which is what the sentinel fixture in this plan's suite
     proves.
 
-    LEAD (2026-08-05, owner ruling): the headline gives the total number of
+    LEAD: the headline gives the total number of
     computed identifications, the main number to highlight -- the lede was the MAIN POOL, a subset, and the second pool
     was not in the headline at all. The approved block ledes with the FRAGMENT
     count and the WORK count (two different kinds of thing, so no ratio is
@@ -867,11 +866,11 @@ def render_launch_headline(
     rather than as a word on a chip. The contribution figure and its shades
     keep their wording, their classes and their basis line; only their rank
     moved. THREE blocks now, and each is the previous one's fallback: no
-    `main_pool_total` renders the 2026-08-04 block, no `identification_total`
-    renders the earlier 2026-08-05 lede block, and a missing key never becomes
+    `main_pool_total` renders the original block, no `identification_total`
+    renders the earlier lede block, and a missing key never becomes
     a rendered zero.
 
-    RANK (2026-08-05, earlier the same day): the block LED WITH THE SUBSET.
+    RANK: the block LED WITH THE SUBSET.
     `total` is the
     shade-filtered contribution figure -- what the release adds to the finding
     aids -- and the release's own size, every main-pool identification whatever
@@ -886,7 +885,7 @@ def render_launch_headline(
 
     IT DEGRADES. When `meta.main_pool_total` is absent -- an older sidecar, or
     any caller with an envelope built before that key existed -- the block below
-    is EXACTLY the one shipped on 2026-08-04, element for element. A missing key
+    is EXACTLY the original block, element for element. A missing key
     must never become a rendered zero: a headline reading "0" is the same class
     of falsehood as a hardcoded one.
     """
@@ -918,7 +917,7 @@ def render_launch_headline(
 
 #: The stat card's own geometry and chrome, from `web/pages/home.py`'s band.
 #:
-#: MOBILE-FRIENDLY BY FLEX, not by a media query (owner, 2026-08-06), and the
+#: MOBILE-FRIENDLY BY FLEX, not by a media query, and the
 #: numbers here are the whole mechanism. `flex: 1 1 140px` with `min-width:
 #: 140px` means the cards fill the line they are on and wrap when they cannot:
 #: five across on a desktop, two across on a phone, with nothing to maintain and
@@ -943,27 +942,27 @@ _STAT_CARD_CLASSES = (
     "px-3 py-3 gap-0"
 )
 
-#: EVERY FIGURE IS BIG (owner ruling, 2026-08-06: all numbers are big). One
+#: EVERY FIGURE IS BIG: all numbers are big. One
 #: constant, so "big" cannot come to mean three different sizes across five
 #: cards.
 #:
 #: `text-3xl` for the supporting figures and `text-4xl` for the lede, which is
-#: the ONE hierarchy kept: the owner chose the fragment count as the lede on
-#: 2026-08-05 from a rendered comparison, and a test enforces its size. Making
-#: every figure identical would have quietly overruled that ratified decision
+#: the ONE hierarchy kept: the fragment count is the lede,
+#: and a test enforces its size. Making
+#: every figure identical would have quietly overruled that decision
 #: while implementing a layout request. A hero stat beside big supporting stats
 #: is still "all numbers big".
 _STAT_FIGURE_CLASSES = "text-3xl font-bold"
 _STAT_FIGURE_STYLE = "color: var(--primary-700); line-height: 1.15;"
 #: The noun under a figure. Small and quiet ON PURPOSE -- it is the label, and
-#: the figure is what the owner asked to make big.
+#: the figure is what is meant to be big.
 _STAT_LABEL_CLASSES = "text-xs text-center"
 _STAT_LABEL_STYLE = "color: var(--text-secondary);"
 
 
 def _render_launch_v1(items, meta: Mapping[str, Any], total: Any,
                       main_pool_name: str, lang: str) -> None:
-    """The 2026-08-04 block, unchanged, for an envelope with no lede figure.
+    """The original block, unchanged, for an envelope with no lede figure.
 
     Kept as its own function rather than as branches inside the new one: the
     fallback's whole job is to be BYTE-IDENTICAL to what shipped, and a shared
@@ -1009,7 +1008,7 @@ def _render_launch_v2(items, meta: Mapping[str, Any], total: Any,
     `meta.main_pool_total_manuscript_count` -- an UNCONDITIONAL main-pool
     population, deliberately NOT `total` (shade filtered) and deliberately NOT
     `main_pool_manuscript_count` (also shade filtered). Pairing one basis's
-    figure with the other's is the mixed-basis defect ruling U was issued over,
+    figure with the other's is the mixed-basis defect the headline rule exists to prevent,
     which is why the two lede figures are read from the pair that belongs
     together and the contribution keeps its own basis line unchanged.
 
@@ -1047,15 +1046,15 @@ def _render_launch_v2(items, meta: Mapping[str, Any], total: Any,
         "margin-block-start: 6px; padding-block-start: 6px;"
     )
 
-    # LEVEL 2 -- THE CONTRIBUTION, and it is carded too (owner, 2026-08-06:
-    # the rest of the text gets the same treatment).
+    # LEVEL 2 -- THE CONTRIBUTION, and it is carded too:
+    # the rest of the text gets the same treatment.
     #
     # IN ITS OWN BAND, and that separation is the one thing this layout may not
     # collapse. The five figures above count EVERY bucket and EVERY shade; these
     # count the main pool only, after shade filtering. A card grid says "these
     # cells are comparable", so putting the two sets in one band would assert a
     # comparison between figures on two different bases -- the mixed-basis defect
-    # ruling U was issued over, made this time by a layout rather than by a
+    # the headline rule exists to prevent, made this time by a layout rather than by a
     # sentence. Two bands, one basis each, with the dotted rule and the basis
     # line between them. A test asserts the contribution never enters the band
     # above.
@@ -1106,7 +1105,7 @@ def _stat_card(figure: Any, label: str, *, figure_marker: str = "",
                figure_classes: str = "", icon: Optional[str] = None,
                note: Optional[str] = None, note_marker: str = "") -> None:
     """ONE stat card in `web/pages/home.py`'s shape: icon, BIG FIGURE, small noun
-    under it (owner, 2026-08-06 -- the homepage's style, with icons).
+    under it (the homepage's style, with icons).
 
     That shape is the whole reason every figure here can be big. The ratified
     strings are SENTENCES with the figure inside them ("matched to {count} known
@@ -1195,9 +1194,9 @@ def _sentence_label(template: str, lang: str, **fields: Any) -> str:
 
 def _render_launch_v3(items, meta: Mapping[str, Any], total: Any,
                       main_pool_name: str, lang: str) -> None:
-    """THE APPROVED BLOCK (owner ruling, 2026-08-05), as TWO CARD BANDS.
+    """THE APPROVED BLOCK, as TWO CARD BANDS.
 
-    LAYOUT (owner, 2026-08-06): the top figures in neat cards, every number
+    LAYOUT: the top figures in neat cards, every number
     big, the style of the homepage corpus-stats band, icons, the same for the
     rest of the text, and a layout that works on a phone. Every figure below is now a card with a decorative glyph, a
     big number and its noun beneath -- the homepage's own shape, so the two
@@ -1215,7 +1214,7 @@ def _render_launch_v3(items, meta: Mapping[str, Any], total: Any,
     EVERY shade; `LAUNCH_CONTRIB_BAND_CLASS` holds the shade-filtered main-pool
     contribution. A card grid asserts that its cells are comparable, so one band
     holding both would claim a comparison between two different bases -- the
-    mixed-basis defect ruling U was issued over, expressed by a layout instead of
+    mixed-basis defect the headline rule exists to prevent, expressed by a layout instead of
     by a sentence. The dotted rule and the basis line sit between them, and a
     test asserts the contribution never enters the first band.
 
@@ -1256,8 +1255,8 @@ def _render_launch_v3(items, meta: Mapping[str, Any], total: Any,
         f"{LAUNCH_STATS_BAND_CLASS} w-full gap-3 flex-wrap items-stretch"
     ):
         # THE LEDE, at `text-4xl` where the others are `text-3xl`, and a test
-        # enforces it: the owner chose the fragment count as the lede on
-        # 2026-08-05 from a rendered comparison. Making all numbers big is a
+        # enforces it: the fragment count is the lede.
+        # Making all numbers big is a
         # request about SIZE, not licence to flatten a ratified reading order --
         # so every figure got big and the lede stayed biggest.
         if fragments is not None:
@@ -1357,7 +1356,7 @@ def _render_launch_v3(items, meta: Mapping[str, Any], total: Any,
 #: all describe WHAT the aid said, never how likely our match is to be right --
 #: the same discipline the shade WORDING already follows. A star, a tick or a
 #: warning triangle here would be a confidence signal in a glyph, which is what
-#: D-24 forbids in a colour.
+#: the surface forbids in a colour.
 #: `folder_open` and not `inventory_2` for `container_predicts`: the pool card in
 #: the band above already uses `inventory_2`, and one glyph appearing on two cards
 #: that mean different things is worse than no glyph at all -- a reader who has
@@ -1376,7 +1375,7 @@ def _render_launch_shade(item: Mapping[str, Any], lang: str) -> None:
     Same string, same figure, same `LAUNCH_SHADE_CLASS`, same
     `launch_shade_label` -- so the stored shade value still never reaches markup
     and the raw-vocabulary guard is unaffected. What changed is the container
-    (owner, 2026-08-06: card the rest of the text, make all numbers big).
+    (the rest of the text is carded, and all numbers are big).
 
     The count is `text-3xl` like every other figure in the block. It was
     `font-semibold` body text, which is what made these three read as a wrapping
@@ -1423,7 +1422,7 @@ def render_novelty_help(lang: str = "en", *, as_of: Optional[str] = None) -> Non
     rather than a confirmed find, and the STALENESS WARNING. Both come from data
     or from the shared vocabulary; neither is composed here.
 
-    NO DATE IS RENDERED (owner ruling, 2026-08-06). `as_of` is still ACCEPTED and
+    NO DATE IS RENDERED. `as_of` is still ACCEPTED and
     deliberately IGNORED -- see `_COPY` for the full reasoning: the value callers
     pass is `data_as_of`, the BAKE's date, while the novelty check ran against
     this website's own FJMS/NLI/PGP/FGP sidecars, each already older than the bake
@@ -1481,7 +1480,7 @@ def novelty_badge(item: Mapping[str, Any], lang: str = "en") -> Optional[Tuple[s
 
 
 # ---------------------------------------------------------------------------
-# COVERAGE -- the one permitted percentage on a discovery surface (D-08/D-21).
+# COVERAGE -- the one permitted percentage on a discovery surface.
 # ---------------------------------------------------------------------------
 
 
@@ -1536,10 +1535,10 @@ def coverage_clause(item: Mapping[str, Any], lang: str = "en") -> Optional[str]:
 
 
 def _work_title(item: Mapping[str, Any], lang: str) -> str:
-    """Ruling R: every work title a reader sees routes through
+    """Every work title a reader sees routes through
     `display_work_title`. A surface formatting `neutral_title` directly
     silently opts out of the curation and prints a halakhic work's name over
-    pages the owner ruled are mostly liturgy."""
+    pages that are mostly liturgy."""
     raw = item.get("neutral_title")
     if not raw:
         return ds.missing_title(lang)
@@ -1553,7 +1552,7 @@ def _render_shelfmark(item: Mapping[str, Any], lang: str = "en",
     MATCHED FOLIO where the row knows one -- and, beside it, the catalogue's OWN
     title for the same manuscript.
 
-    `/work/{id}` does not exist until Phase 136.1, so work titles render as
+    `/work/{id}` does not exist yet, so work titles render as
     plain text; the manuscript page does exist and a reader needs to reach it
     from the row.
 
@@ -1567,8 +1566,8 @@ def _render_shelfmark(item: Mapping[str, Any], lang: str = "en",
     module is not in a position to make.
 
     THE TITLE ITSELF IS RENDERED VERBATIM, IN ONE LANGUAGE, NEVER TRANSLATED --
-    a deliberate departure from this page's usual bilingual discipline, ruled
-    on 2026-08-05. This element is a QUOTATION of what the library said about
+    a deliberate departure from this page's usual bilingual discipline.
+    This element is a QUOTATION of what the library said about
     the manuscript, and the whole point of showing it here is to let a reader
     weigh that claim against the computed identification beside it -- on
     ~23.6% of rows (`divergence_marker`) the two disagree. A machine
@@ -1592,7 +1591,7 @@ def _render_shelfmark(item: Mapping[str, Any], lang: str = "en",
         ui.label(str(library)).classes("chip")
     if not shelfmark:
         return
-    # THE FOLIO, WHEN THE ROW KNOWS ONE (owner report, 2026-08-09). This link
+    # THE FOLIO, WHEN THE ROW KNOWS ONE. This link
     # opened the manuscript's first page while the preview two lines below it
     # opened the matched folio -- so the SAME row offered two destinations for
     # the same claim and the more prominent one was the less useful.
@@ -1642,7 +1641,7 @@ def divergence_marker(item: Mapping[str, Any], lang: str = "en") -> Optional[Tup
 
     NEUTRAL, and the neutrality is structural: one string, one tooltip, no
     branch on WHICH divergence shade produced it. There is nothing here to
-    colour-code by kind and no tier to key a row treatment on (D-24), which is
+    colour-code by kind and no tier to key a row treatment on, which is
     the same discipline `render_finding_row` already applies to the bucket.
     """
     if not item.get("divergent"):
@@ -1710,11 +1709,11 @@ def _render_row_meta(item: Mapping[str, Any], lang: str, unit: str,
             text, classes = badge
             ui.label(text).classes(f"{classes} {ROW_NOVELTY_CLASS}")
 
-        # Ruling F's row marker. A PLAIN `.chip` -- the same neutral treatment
+        # The row marker. A PLAIN `.chip` -- the same neutral treatment
         # the relation vocabulary and the manuscript pane already use -- rather
         # than a new visual language: these rows are reached only by a reader
         # who deliberately opened the axis, and a louder styling would be the
-        # page taking the side ruling F says nobody has taken. The full
+        # page taking a side nobody has taken. The full
         # two-sentence statement rides on the chip's own tooltip.
         divergence = divergence_marker(item, lang)
         if divergence is not None:
@@ -1729,10 +1728,10 @@ def _render_row_meta(item: Mapping[str, Any], lang: str, unit: str,
         if coverage:
             ui.label(coverage).classes(f"{ROW_COVERAGE_CLASS} dnote text-xs")
 
-        # NO BUCKET NAME ON THE ROW (owner ruling, 2026-08-06), and the reason is
+        # NO BUCKET NAME ON THE ROW, and the reason is
         # that it could not vary. The page offers exactly two buckets and no
         # union between them (`_OFFERED_BUCKETS` deliberately excludes the
-        # all-bucket sentinel, ruling U constraint 1), and an expansion's
+        # all-bucket sentinel), and an expansion's
         # children inherit their parent's bucket -- so this label was measured
         # to be CONSTANT across every row of all six unit x bucket combinations.
         # It repeated, up to fifty times a page, exactly what the result bar
@@ -1741,9 +1740,9 @@ def _render_row_meta(item: Mapping[str, Any], lang: str, unit: str,
         # It was also the only item on a meta line of ~5.3 that told the reader
         # nothing about the row it sat on.
         #
-        # D-24 IS SATISFIED MORE CLEANLY, not bypassed: removing it from BOTH
-        # pools leaves the two anatomies identical, which is what D-24 asks for.
-        # Removing it from one would be the demotion D-24 forbids -- so if this
+        # THE NO-DEMOTION RULE IS SATISFIED MORE CLEANLY, not bypassed: removing it from BOTH
+        # pools leaves the two anatomies identical, which is what that rule asks for.
+        # Removing it from one would be the demotion it forbids -- so if this
         # ever comes back, it comes back for both or not at all. The bucket name
         # itself keeps its single definition
         # (`shared.discovery_main_pool.bucket_label`, via `ds.bucket_name`),
@@ -1752,7 +1751,7 @@ def _render_row_meta(item: Mapping[str, Any], lang: str, unit: str,
             ui.label(copy_text("multi_work", lang)).classes(
                 f"{ROW_ANNOTATION_CLASS} dnote text-xs")
 
-        # The Phase-137 beta replaces the email-only report with a structured,
+        # The beta replaces the email-only report with a structured,
         # moderated assessment. It remains leaf-only and version-bound for the
         # same reproducibility reason as the old link. The dialog retains the
         # mailto as a fallback if its migration or service is unavailable.
@@ -1796,7 +1795,7 @@ def _render_row_meta(item: Mapping[str, Any], lang: str, unit: str,
 #: read -- `get_manuscript_works_enveloped` takes no bucket, novelty or
 #: divergence filter at all -- would show a reader children their own parent
 #: says do not exist.
-#: MANUSCRIPT WAS DELIBERATELY ABSENT UNTIL 2026-08-07, and the reason it is now
+#: MANUSCRIPT WAS DELIBERATELY ABSENT AT FIRST, and the reason it is now
 #: present is that the missing half was supplied rather than that the caution was
 #: wrong. `_build_findings_filter` had NO `sys_id` axis, so a manuscript expansion
 #: would have passed a keyword the read silently IGNORES -- opening the row onto
@@ -1807,13 +1806,13 @@ def _render_row_meta(item: Mapping[str, Any], lang: str, unit: str,
 #:
 #: What that safety cost was the whole unit: a reader grouping by manuscript saw a
 #: shelfmark and a work count with no way through to the identifications underneath
-#: (owner report, 2026-08-07: One Row Per Manuscript showed no computed
+#: (One Row Per Manuscript showed no computed
 #: identifications at all). So `di.sys_id = ?` now exists in the shared predicate,
 #: and the pair below is admitted BY THE SAME DERIVED CHECK that previously refused
 #: it -- `EXPANSION_SUPPORTED_AXES` reads the builder's signature, so this table
 #: cannot claim an axis the query lacks.
 #:
-#: MOVED to `shared/discovery_service.py` on 2026-08-21 and imported here. The
+#: DEFINED in `shared/discovery_service.py` and imported here. The
 #: findings EXPORT has to flatten the same grouping this table expands, and it
 #: lives below the layering guard that forbids `shared/` importing `web/`. The
 #: name, the value and the checks below are unchanged -- this is one object with
@@ -1911,12 +1910,12 @@ def render_finding_row(item: Mapping[str, Any], lang: str = "en",
     lang = _lang_key(lang)
     unit = item.get("unit") or FINDINGS_UNIT_IDENTIFICATION
 
-    # A HAIRLINE BETWEEN ROWS (owner report, 2026-08-06: the list items ran
-    # together). Applied to EVERY row identically, in both pools and at both
-    # levels -- which is what keeps it clear of D-24: a separator is not a row
+    # A HAIRLINE BETWEEN ROWS: the list items ran
+    # together. Applied to EVERY row identically, in both pools and at both
+    # levels -- which is what keeps it clear of the no-treatment rule: a separator is not a row
     # TREATMENT, because it carries no information about the row it sits under
     # and cannot be read as a verdict on it. The moment it varied by pool, novelty
-    # or band it would become exactly the styling D-24 prohibits.
+    # or band it would become exactly the styling that rule prohibits.
     #
     # Inline and side-neutral: `border-block-end` is the block axis, so it needs
     # no RTL mirror, and this module adds no stylesheet rule (a test asserts
@@ -1999,9 +1998,9 @@ def _render_expansion(item: Mapping[str, Any], lang: str, load_children,
     reader looking at an opened, empty expander -- indistinguishable from "this
     row has no matches underneath it", and one of those is an outage.
     """
-    #: THE TOGGLE IS CREATED FIRST, AND THAT ORDER IS THE WHOLE FIX (owner
-    #: report, 2026-08-06: after expanding, collapsing the list took a long
-    #: scroll down).
+    #: THE TOGGLE IS CREATED FIRST, AND THAT ORDER IS THE WHOLE FIX:
+    #: after expanding, collapsing the list took a long
+    #: scroll down.
     #:
     #: The button already retitles itself to "Hide the individual matches" the
     #: moment it opens -- that was never the defect. The defect was DOM ORDER:
@@ -2030,7 +2029,7 @@ def _render_expansion(item: Mapping[str, Any], lang: str, load_children,
     #: exactly below the chrome when the `reveal` header is showing and 64px down
     #: from the top when it has slid away -- visible in both states, which is the
     #: property that matters. (The number is a LAYOUT constant, not a discovery
-    #: figure; ruling U's no-literals rule is about artifact-derived counts.)
+    #: figure; the no-literals rule is about artifact-derived counts.)
     #:
     #: Applied INLINE and only here: this module adds no stylesheet rule (a test
     #: asserts it injects no CSS), and every property is side-neutral --
@@ -2132,11 +2131,11 @@ def _render_expansion(item: Mapping[str, Any], lang: str, load_children,
                     # nothing under it, and passing one would build a tree.
                     # The child is a LEAF, so it gets the ✕ too: a wrong row
                     # inside an expanded work is exactly as visible as one at the
-                    # top level, and the owner should not have to change the row
+                    # top level, and an admin should not have to change the row
                     # unit to hide it.
-                    # `catalogue_title` IS PASSED DOWN (owner report, 2026-08-07:
+                    # `catalogue_title` IS PASSED DOWN:
                     # the "Catalogued as:" line was missing from a work row's
-                    # children). It was the one injected affordance the child did
+                    # children. It was the one injected affordance the child did
                     # not receive, so every child rendered with `None` -- which
                     # means "render nothing", so the absence was silent. That is
                     # the WORST place to lose it: a work row's children are its
@@ -2287,7 +2286,7 @@ def _compose_excerpt_piece(text: str, intervals, ja_braces: bool,
     {...} Hebrew-word mark) -- are painted onto a character array and then
     chunked into runs, the way the research decks render mixed states: runs
     can overlap freely and the output can never produce mis-nested tags.
-    Brace characters themselves are DROPPED (the owner's ruling: color the
+    Brace characters themselves are DROPPED (color the
     content, remove the marks); an orphan brace -- a pair split across the
     piece boundary by the offset slice -- is dropped without coloring, so a
     truncation artifact never paints a claim. Newlines pass through untouched
@@ -2346,7 +2345,7 @@ def _raw_html(content: str):
     NiceGUI 3.x sanitizes `ui.html` content in the BROWSER by default
     (setHTML/DOMPurify), and that sanitizer strips `class` attributes -- so
     the excerpt markup arrived with its span structure intact and every
-    highlight class silently removed (owner report, 2026-08-13; confirmed
+    highlight class silently removed (confirmed
     against the live DOM with a headless browser, the one place a server-side
     render test is structurally blind to). This content is trusted BY
     CONSTRUCTION: `_compose_excerpt_piece` escapes every text segment itself
@@ -2366,14 +2365,14 @@ def _render_excerpt(item: Mapping[str, Any], lang: str, load_excerpt) -> None:
     The excerpt is fetched on FIRST OPEN (a page of 50 rows must not issue 50
     sidecar reads nobody asked for), through the INJECTED `load_excerpt` --
     this module renders; it does not read. Failure is NAMED and retryable
-    (the preview's silent no-render is a pattern the 2026-08-13 pre-flight
+    (the preview's silent no-render is a pattern the pre-flight
     flagged, not one to copy). An ok-empty envelope is the honest "no
     excerpts for this identification", which is a different sentence from an
     outage and gets different copy.
 
     The six pieces arrive as PLAIN TEXT from the sidecar and are escaped here
     before entering markup; the highlight is ONE class, identical for every
-    row, relation kind, band and novelty status -- D-24 leaves no room for a
+    row, relation kind, band and novelty status -- the no-styling rule leaves no room for a
     per-anything variant of it.
     """
     strings = ds.excerpt_strings(lang)
@@ -2391,7 +2390,7 @@ def _render_excerpt(item: Mapping[str, Any], lang: str, load_excerpt) -> None:
         word-level alignment intervals (`frag_hl`/`work_hl`, char offsets
         into the span piece) -- fuzzy on the bake side, so an HTR miscopy
         still pairs with its edition word. `None` intervals (no work side to
-        be parallel to, or a pre-round-2 asset) fall back to highlighting the
+        be parallel to, or an older asset) fall back to highlighting the
         whole span, which is the claim the offsets themselves make.
 
         `work_markup == 'ja_braces'` turns the J-corpus {...} Hebrew-word
@@ -2482,7 +2481,7 @@ def _render_excerpt(item: Mapping[str, Any], lang: str, load_excerpt) -> None:
     button.on("click", _toggle)
 
 
-#: Public name for the browse connections panel (owner, 2026-08-13): the SAME
+#: Public name for the browse connections panel: the SAME
 #: disclosure on the panel's identification rows, one component for both
 #: surfaces so the two can never drift apart.
 render_excerpt_disclosure = _render_excerpt

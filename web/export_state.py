@@ -3,15 +3,15 @@
 
 Reads/writes export payloads through ``web.safe_storage`` chokepoint helpers
 (``safe_user_get`` / ``safe_user_set`` / ``safe_user_pop``), which route to
-``app.storage.user`` per NiceGUI session. The Phase 87 chokepoint provides:
+``app.storage.user`` per NiceGUI session. The chokepoint provides:
 
   - prune-race protection (AssertionError absorbed -> default/no-op)
   - aliased-import enforcement (lint scanner verifies no raw access)
   - sole legal access pattern for per-user state outside the allowlist
 
-Phase 88 (this rewrite) removed the pre-Phase-88 test-backend shim and
-its production-code selector helper. Tests now monkeypatch
-``web.safe_storage.app`` directly (mirrors the Phase 87 pattern in
+There is no test-backend shim and
+no production-code selector helper. Tests monkeypatch
+``web.safe_storage.app`` directly (mirrors the pattern in
 tests/test_browse_state.py), so production-code shims are no longer
 required.
 
@@ -21,7 +21,7 @@ Update functions adopt:
   - copy-on-update (``payload = dict(payload)``) before reassigning
     (defends against shared-reference races between same-session requests)
 
-Read functions adopt (Phase 88 D-11 extension, Refinement 4 -- Codex review):
+Read functions adopt:
   - ``isinstance(payload, dict)`` guard on return -- returns None if storage
     holds a non-dict value at the key (defends callers from
     ``payload.get('results')`` TypeError on poisoned storage).
@@ -46,7 +46,7 @@ _PARALLELS_KEY = 'export_parallels_payload'
 # Capping by row count was not enough by itself: a handful of rows can still
 # weigh many MB when each carries a full manuscript transcription.
 #
-# SEED-002 (2026-05-19, fixup 2026-05-19): the row compactors use explicit
+# The row compactors use explicit
 # allowlists storing query-specific fields plus the minimal identity fields
 # needed to rehydrate display metadata at export/serialize time:
 #   - search:    {uid, sys_id, sort_score, snippet, match_terms, raw_header}
@@ -89,7 +89,7 @@ _PARALLELS_KEY = 'export_parallels_payload'
 #
 # Why the 7 live-UI scalars (final_score, has_boundary_matches,
 # boundary_quality, boundary_match_count, filter_reason, is_text_filtered,
-# is_filtered) are kept on parallels rows (Codex round-2 catch + self-audit):
+# is_filtered) are kept on parallels rows:
 #   - compact_parallels_result_rows() at web/pages/parallels.py:2338-2339
 #     overwrites main_results / filtered_results with the compacted version
 #     BEFORE assigning into p_state.results. The live UI then reads:
@@ -114,7 +114,7 @@ _PARALLELS_CHUNK_TEXT_STORAGE_CHARS = 1000
 
 # Allowlists: only these keys are kept in stored / live-state rows.
 #
-# Phase 94 MUST-FIX 94-03-A (2026-05-20): 'img' + 'source' added so Wave 3's
+# 'img' + 'source' are kept so the
 # main-sheet Image/Page + Source columns (web/export_service.py
 # export_search_results_excel restructure) render non-empty cells for
 # compacted rows. Without these keys top-level, the display dict is dropped
@@ -122,9 +122,9 @@ _PARALLELS_CHUNK_TEXT_STORAGE_CHARS = 1000
 # a session-storage round-trip. Cost: ~tens of bytes per row (short scalar
 # strings like '1r' / 'ms' / 'pgp'). Synthesis from display.img /
 # display.source happens BEFORE allowlist filtering in
-# _compact_search_result_row, mirroring the SEED-002 sys_id synthesis at
+# _compact_search_result_row, mirroring the sys_id synthesis at
 # _extract_sys_id_from_row.
-#: A member's snippet as kept in a search export's snapshot (editions plan section 3.5).
+#: A member's snippet as kept in a search export's snapshot.
 _MEMBER_SNIPPET_CHARS = 300
 _SEARCH_ROW_ALLOWLIST = frozenset((
     'uid', 'sys_id', 'sort_score', 'snippet', 'match_terms', 'raw_header',
@@ -196,7 +196,7 @@ def _extract_sys_id_from_row(row: Dict[str, Any]) -> str:
 def _compact_chunk_hit(hit: Any) -> Tuple[Any, bool]:
     """Compact one parallels chunk_hit while preserving tuple/list shape.
 
-    Restored from ed6f89c4 for SEED-002 fixup. chunk_hits tuples are
+    chunk_hits tuples are
     (chunk_index, source_chunk_text, score, manuscript_snippet); indices 1
     and 3 are strings capped at ``_PARALLELS_CHUNK_TEXT_STORAGE_CHARS``.
     """
@@ -223,8 +223,8 @@ def _compact_chunk_hit(hit: Any) -> Tuple[Any, bool]:
 def _stored_edition(edition: Dict[str, Any]) -> Dict[str, Any]:
     """An edition record as a stored export row keeps it: its public fields, and its match's
     span and fingerprint, so the export reads the edition's text again only while it is the
-    text the search matched (web/export_service.py::_edition_unchanged; Codex review of PR
-    #18). The JSON serializer still writes the public fields alone."""
+    text the search matched (web/export_service.py::_edition_unchanged). The JSON
+    serializer still writes the public fields alone."""
     from shared.search_serializer import public_edition
     kept = public_edition(edition)
     span = edition.get('span')
@@ -237,7 +237,7 @@ def _stored_edition(edition: Dict[str, Any]) -> Dict[str, Any]:
 def _compact_search_result_row(row: Any) -> Tuple[Any, bool]:
     """Return an allowlist-pruned search result row plus a changed flag.
 
-    SEED-002 fixup (2026-05-19): kept keys are the allowlist intersection of
+    Kept keys are the allowlist intersection of
     the input dict, plus a synthesized ``sys_id`` extracted from
     ``display.id`` / ``raw_header`` / ``uid`` BEFORE the display dict is
     dropped. All other fields (display, full_text, full_text_excerpt,
@@ -259,11 +259,11 @@ def _compact_search_result_row(row: Any) -> Tuple[Any, bool]:
     if synth_sys_id and not kept.get('sys_id'):
         kept['sys_id'] = synth_sys_id
 
-    # Phase 94 MUST-FIX 94-03-A: synthesize img + source from display BEFORE
+    # Synthesize img + source from display BEFORE
     # the display dict is dropped. Top-level values (already copied into
     # `kept` via the allowlist loop above) win; synthesis only kicks in when
-    # the top-level key is absent. Mirrors the SEED-002 sys_id synthesis
-    # pattern. Wave 3's main-sheet Image/Page + Source columns read these
+    # the top-level key is absent. Mirrors the sys_id synthesis
+    # pattern. The main-sheet Image/Page + Source columns read these
     # via the bounded fallback `display.get(...) or res.get(...)` so cells
     # are non-empty regardless of compaction state.
     display = row.get('display')
@@ -283,7 +283,7 @@ def _compact_search_result_row(row: Any) -> Tuple[Any, bool]:
     if isinstance(row.get('sources'), list):
         kept['sources'] = [str(s) for s in row['sources']]
     if row.get('page_identified') is False:
-        # An edition hit with no page named: the JSON export must not claim one (Codex, #18).
+        # An edition hit with no page named: the JSON export must not claim one.
         kept['page_identified'] = False
     if isinstance(row.get('edition'), dict):
         kept['edition'] = _stored_edition(row['edition'])
@@ -311,9 +311,9 @@ def _compact_search_result_row(row: Any) -> Tuple[Any, bool]:
 def _compact_parallels_result_row(row: Any) -> Tuple[Any, bool]:
     """Return an allowlist-pruned parallels result row plus a changed flag.
 
-    SEED-002 fixup (2026-05-19): kept keys are the allowlist intersection of
+    Kept keys are the allowlist intersection of
     the input dict; ``source_ctx`` and ``text`` retain the 4000-char
-    truncation cap from ed6f89c4. ``chunk_hits`` is kept (capped at
+    truncation cap. ``chunk_hits`` is kept (capped at
     ``_PARALLELS_CHUNK_HITS_CAP`` entries x
     ``_PARALLELS_CHUNK_TEXT_STORAGE_CHARS`` chars per index, matching
     ed6f89c4) because the public ``/api/export/parallels/json`` serializer
@@ -487,7 +487,7 @@ def compact_user_storage_export_payloads(storage_payload: Any) -> bool:
     return changed
 
 
-# Age-based retention for on-disk NiceGUI storage-user files (2026-07-08).
+# Age-based retention for on-disk NiceGUI storage-user files.
 # NiceGUI prunes in-memory storage but never deletes on-disk files, so
 # one-visit anonymous/bot sessions accumulate forever (53K files / 260 MB on
 # prod when this shipped). mtime is refreshed on every session LOAD
@@ -604,7 +604,7 @@ def set_search_export(
     filters: Optional[Dict[str, Any]] = None,
     warnings: Optional[List[str]] = None,
     selected_uids: Optional[List[str]] = None,
-    # Phase 94 EXPORT-META-06: enrichment signals for the xlsx + JSON export
+    # Enrichment signals for the xlsx + JSON export
     # pipeline. Defaults to empty containers -- search.py post-enrichment
     # site calls update_search_export_enrichment(...) once the live values
     # are computed. Accept set or list; cast to sorted list internally for
@@ -612,8 +612,7 @@ def set_search_export(
     transcription_sys_ids: Optional[Any] = None,
     printed_ids: Optional[Any] = None,
     result_domains: Optional[Dict[str, List[str]]] = None,
-    # Smoke verification round 2 (2026-05-21):
-    # qualified-EN-name -> HE-display-name dict for the xlsx Hebrew domain
+    # Qualified-EN-name -> HE-display-name dict for the xlsx Hebrew domain
     # substitution. Built at search time in
     # ``web/pages/search.py:_process_domain_data`` from FJMS sidecar
     # ``domain_heb`` / ``parent_domain_heb`` columns. None / empty means no
@@ -627,14 +626,14 @@ def set_search_export(
     searches. ``truncated`` and ``total_count`` are emitted so downstream
     consumers can surface a "showing first N of M" hint if they choose.
 
-    Phase 94 EXPORT-META-06 added 3 enrichment signal kwargs
+    The 3 enrichment signal kwargs
     (``transcription_sys_ids``, ``printed_ids``, ``result_domains``) which
     propagate into the xlsx and JSON export pipelines. All three default
     to empty containers; the post-enrichment site in
     ``web/pages/search.py`` calls ``update_search_export_enrichment(...)``
     once the live values are computed.
 
-    Smoke verification round 2 (2026-05-21) added a 4th additive kwarg
+    The 4th additive kwarg
     ``domain_name_map`` (qualified-EN-name -> HE-display-name). When the
     xlsx is exported with ``lang='he'``, the main-sheet Domains column
     substitutes names through this map; English exports ignore it.
@@ -643,7 +642,7 @@ def set_search_export(
         results,
         _compact_search_result_row,
     )
-    # Phase 94 EXPORT-META-06: cast sets to sorted lists for JSON-safety
+    # Cast sets to sorted lists for JSON-safety
     # (NiceGUI storage round-trips through JSON).
     _trans_list = sorted(set(transcription_sys_ids)) if transcription_sys_ids else []
     _printed_list = sorted(set(printed_ids)) if printed_ids else []
@@ -659,11 +658,11 @@ def set_search_export(
         'selected_uids': selected_uids,
         'truncated': truncated,
         'total_count': original,
-        # Phase 94 EXPORT-META-06 -- enrichment signals
+        # Enrichment signals
         'transcription_sys_ids': _trans_list,
         'printed_ids': _printed_list,
         'result_domains': _domains_dict,
-        # Smoke verification round 2 (2026-05-21) -- Hebrew domain substitution.
+        # Hebrew domain substitution.
         'domain_name_map': _domain_name_map,
     })
 
@@ -671,7 +670,7 @@ def set_search_export(
 def get_search_export() -> Optional[Dict[str, Any]]:
     """Read this session's search export payload, or None if unset/pruned.
 
-    Phase 88 D-11 extension (Codex review): returns None if storage holds a
+    Returns None if storage holds a
     non-dict at the key (poisoned-shape defense). Callers in web/api.py do
     ``payload.get('results')`` and would crash on a non-dict; this guard makes
     the contract explicit -- return type is dict-or-None, never list/str/etc.
@@ -693,8 +692,8 @@ def update_search_export_results(results: List[Dict[str, Any]]) -> None:
     """
     payload = safe_user_get(_SEARCH_KEY, None)
     if not isinstance(payload, dict):
-        return  # D-11: poisoned-shape or missing payload
-    payload = dict(payload)  # D-12: copy-on-update
+        return  # poisoned-shape or missing payload
+    payload = dict(payload)  # copy-on-update
     capped, truncated, original, _changed = _compact_results(
         results,
         _compact_search_result_row,
@@ -723,25 +722,25 @@ def update_search_export_enrichment(
 ) -> None:
     """Patch enrichment fields after async post-search enrichment completes.
 
-    Phase 94 EXPORT-META-06. Called from web/pages/search.py after the
+    Called from web/pages/search.py after the
     Stage-1 visible-page enrichment block and after the Stage-2 background-
     chunk loop. Each kwarg is patched independently -- passing None for a
     field leaves the existing value untouched (so the Stage-2 call can
     re-emit all 3 fields without clobbering Stage-1 state for a field that
     somehow regressed between stages).
 
-    Smoke verification round 2 (2026-05-21) added the ``domain_name_map``
+    The ``domain_name_map``
     kwarg (qualified-EN-name -> HE-display-name) for the xlsx-export Hebrew
     domain substitution path. Same opt-in semantics: passing None leaves
     the existing map untouched.
 
-    Follows the Phase 88 D-11 (isinstance guard) + D-12 (copy-on-update)
+    Follows the isinstance-guard and copy-on-update
     invariants -- same pattern as update_search_export_selection.
     """
     payload = safe_user_get(_SEARCH_KEY, None)
     if not isinstance(payload, dict):
-        return  # D-11: poisoned-shape or missing payload (silent no-op)
-    payload = dict(payload)  # D-12: copy-on-update
+        return  # poisoned-shape or missing payload (silent no-op)
+    payload = dict(payload)  # copy-on-update
     if transcription_sys_ids is not None:
         payload['transcription_sys_ids'] = sorted(set(transcription_sys_ids))
     if printed_ids is not None:
@@ -771,7 +770,7 @@ def set_parallels_export(
 
     The ``meta`` dict carries ``source_text`` plus envelope-echo metadata
     (chunk_size, mode, max_freq, filters, boundary_options, warnings).
-    Per Phase 88 D-13, ``source_text`` is folded into ``meta`` instead of
+    ``source_text`` is folded into ``meta`` instead of
     living in a separate ``app.storage.user['parallels_source_text']`` key.
 
     Both ``results`` and ``filtered`` are independently capped to
@@ -798,7 +797,7 @@ def set_parallels_export(
 def get_parallels_export() -> Optional[Dict[str, Any]]:
     """Read this session's parallels export payload, or None.
 
-    Phase 88 D-11 extension (Codex review): see get_search_export() -- same
+    See get_search_export() -- same
     poisoned-shape defense applies. Returns dict-or-None invariant.
     """
     payload = safe_user_get(_PARALLELS_KEY, None)
@@ -814,7 +813,7 @@ def _same_parallels_search(existing_meta: Dict[str, Any],
                            offered_meta: Dict[str, Any]) -> bool:
     """One identity rule for "is this payload from the SAME search?".
 
-    PR #325 review round 2 (Codex P2): source_text alone is too weak -- two
+    source_text alone is too weak -- two
     tabs of one user can search identical text with different widths, modes
     or filters, and app.storage.user holds whichever tab wrote last, so a
     source_text-only match let one tab's restore preserve (or recover) the
@@ -822,14 +821,14 @@ def _same_parallels_search(existing_meta: Dict[str, Any],
     stable hash over text + engine + width + chunk/mode/freq + filters);
     when BOTH sides carry one, the fingerprints decide. The source_text
     fallback survives only when BOTH sides predate the fingerprint; a pair
-    with exactly one fails closed (round 6 -- see the inline comment).
+    with exactly one fails closed (see the inline comment).
     """
     a = (existing_meta or {}).get('search_fingerprint')
     b = (offered_meta or {}).get('search_fingerprint')
     if a and b:
         return a == b
     if a or b:
-        # Mixed pair (round 6, Codex P2): every post-fingerprint writer
+        # Mixed pair: every post-fingerprint writer
         # stamps one -- fresh searches, the history restore, and the legacy
         # bootstrap (which folds in the sibling
         # `parallels_results_fingerprint` key when its fallback rows were
@@ -899,7 +898,7 @@ def _canonical_witnesses(witnesses) -> list:
 
 
 # What every search ran with before variant preferences were kept per visitor
-# (the server's settings file, read 2026-09-28), written out in full so that a
+# (the server's settings file), written out in full so that a
 # later change to the website defaults cannot change which old fingerprints a
 # search matches.
 _SETTINGS_BEFORE_PER_VISITOR = {
@@ -1021,21 +1020,21 @@ def compute_parallels_search_fingerprint(
     if witnesses:
         payload['witnesses'] = sorted(_canonical_witnesses(witnesses))
     # `length` (the letter-level passage-length profile) joined this
-    # signature on 2026-08-24 and enters the payload ONLY when it is not the
+    # signature later and enters the payload ONLY when it is not the
     # default. Two searches differing in it are genuinely different searches
     # and must not collide -- but every fingerprint recorded before the
     # parameter existed has to keep matching, or a stored composition-history
     # entry stops recognising its own results.
     if length not in (None, 'normal'):
         payload['length'] = length
-    # `depth` (the letter-level search-depth profile) joined the same day,
+    # `depth` (the letter-level search-depth profile) joined the signature too,
     # under the same rule: absent at its default so every earlier
     # fingerprint keeps matching, present whenever the search genuinely ran
     # with bigger budgets.
     if depth not in (None, 'normal'):
         payload['depth'] = depth
-    # The visitor's Settings-page variant preferences (per visitor since
-    # 2026-10-06) enter only when they differ from what every earlier search ran
+    # The visitor's Settings-page variant preferences (kept per visitor)
+    # enter only when they differ from what every earlier search ran
     # with -- the website defaults with Aggressive Mode on (the server's settings
     # until then) -- under the same rule: an old fingerprint keeps matching a
     # search with the same settings, and only that. Only the preferences the
@@ -1077,7 +1076,7 @@ def recover_richer_parallels_rows(
     existing = get_parallels_export()
     if isinstance(existing, dict) and _same_parallels_search(
             existing.get('meta') or {}, meta or {}):
-        # Round 4 (Codex P2): compare BOTH buckets. Main-only missed the
+        # Compare BOTH buckets. Main-only missed the
         # 400-main/800-filtered case -- equal mains, so recovery skipped
         # the 300 filtered rows the payload already held. Same-search
         # lists are prefixes of the same full lists, so a combined sum
@@ -1097,7 +1096,7 @@ def parallels_restore_shortfall(
 ) -> tuple:
     """-> (shown, recorded_total) across BOTH buckets.
 
-    PR #325 round 2 (Codex P2): the restore notice compared only
+    The restore notice compared only
     results_total, so a search whose FILTERED bucket lost its tail to the
     snapshot cap was announced as complete. One helper owns the arithmetic
     so the both-buckets rule is unit-testable instead of living inline in a
@@ -1116,7 +1115,7 @@ def preserve_or_set_parallels_export(
 ) -> bool:
     """RESTORE-path writer: keep an existing richer payload for the SAME search.
 
-    PR #325 review (Codex P2). The page's display snapshot is capped at 500
+    The page's display snapshot is capped at 500
     rows by design (the 778 MB search_history.json lesson), but the export
     payload persists up to 5,000 rows in app.storage.user and SURVIVES a
     reload intact. The restore path used to call set_parallels_export() with
@@ -1135,7 +1134,7 @@ def preserve_or_set_parallels_export(
     """
     existing = get_parallels_export()
     if isinstance(existing, dict):
-        # Round 4 (Codex P2): richness is BOTH buckets here too, mirroring
+        # Richness is BOTH buckets here too, mirroring
         # recover_richer_parallels_rows -- a payload with equal mains but a
         # longer filtered tail must be preserved, not overwritten.
         existing_total = (len(existing.get('results') or [])

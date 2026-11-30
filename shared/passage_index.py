@@ -485,7 +485,7 @@ def diagnose_index(index_dir: str) -> str:
     cleanly rather than announce its internals. That is the right production
     behaviour and it is not changed here. But it leaves an operator running a
     CLI tool with "index failed to open" and no next step, which is how this
-    function came to exist (2026-08-24).
+    function exists.
 
     Read-only and never raises: it re-walks the same checks in the same order
     and describes the FIRST one that fails, so the answer always names an

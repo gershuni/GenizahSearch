@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Phase 103 (D-10/D-11): reusable per-result DOCX block writer.
+"""Reusable per-result DOCX block writer.
 
 Module-level (no GenizahGUI / Qt dependency) so both genizah_app.py::export_results
-and Phase 104's export_comp_report can render one result as a "research handout"
+and export_comp_report can render one result as a "research handout"
 block instead of a cramped table row.
 """
 from __future__ import annotations
@@ -66,8 +66,7 @@ def _set_paragraph_rtl(paragraph, align_latin_right: bool = True):
     alignment of its own: a right-to-left paragraph starts at the right
     margin by default. Word reads `jc="right"` on such a paragraph as the END
     of its line -- the left margin -- which is how every Hebrew export came
-    out: right-to-left letters, flush left (rendered through Word,
-    2026-10-17).
+    out: right-to-left letters, flush left (rendered through Word).
 
     A paragraph of Latin script only (the MiDRASH citation, a URL, a
     shelfmark) stays left-to-right, its own punctuation in order. It is
@@ -129,7 +128,7 @@ def _genizah_url_for(sys_id):
 
 
 def _page_label(result_dict):
-    """D-02: use ``chunk_locator`` VERBATIM (already e.g. 'p. 3'); only the raw
+    """Use ``chunk_locator`` VERBATIM (already e.g. 'p. 3'); only the raw
     ``p_num`` fallback gets a synthesized 'p. ' label. Never double-prefix."""
     locator = result_dict.get("chunk_locator")
     if locator:
@@ -141,7 +140,7 @@ def _page_label(result_dict):
 
 
 def write_docx_result_block(doc, result_dict, filepath: str = "", lang: str = "en", full_text: str = "") -> None:
-    """Write one per-result block to a python-docx Document (Phase 103 D-10/D-11).
+    """Write one per-result block to a python-docx Document.
 
     Block layout (both Genizah and LOCAL):
       - Heading paragraph (bold): ``{Shelfmark} — {Title}`` (Genizah) or
@@ -149,20 +148,20 @@ def write_docx_result_block(doc, result_dict, filepath: str = "", lang: str = "e
       - Metadata line: ``{Library} · {Image/Page} · {Source}`` (Genizah) or
         ``{full filepath} · {page locator} · LOCAL`` (LOCAL)
       - Matched-text paragraph with bold-red ``*``-highlights
-      - URL line: GenizahSearch URL (Genizah) or full filepath (LOCAL) (D-11)
+      - URL line: GenizahSearch URL (Genizah) or full filepath (LOCAL)
       - A thin separator paragraph
 
     ``filepath`` is the pre-resolved LOCAL filepath (caller resolves via the
     batch-primed cache; never looked up here). ``lang='he'`` applies RTL.
-    The page segment uses ``chunk_locator`` VERBATIM (D-02) — no double-prefix.
-    Designed to be reusable by Phase 104 export_comp_report.
+    The page segment uses ``chunk_locator`` VERBATIM — no double-prefix.
+    Designed to be reusable by export_comp_report.
     """
     import os
 
     d = result_dict.get("display") or {}
     is_local = d.get("source") == "LOCAL"
     raw_hl = result_dict.get("raw_file_hl", "") or result_dict.get("snippet", "") or ""
-    # EXPUX-04: expand to the fuller matched passage (capped + highlighted) when
+    # Expand to the fuller matched passage (capped + highlighted) when
     # full_text is available; otherwise keep the ±60-char snippet. Expand BEFORE
     # newline-collapsing so the matched-term recovery sees the original markers.
     if full_text:
@@ -173,7 +172,7 @@ def write_docx_result_block(doc, result_dict, filepath: str = "", lang: str = "e
     # compatible …". Covers the expanded-context AND the ±60 fallback paths.
     from shared_export_utils import strip_xml_illegal_chars
     raw_hl = strip_xml_illegal_chars(str(raw_hl).replace("\n", " ").replace("\r", " "))
-    # D-02 page label (chunk_locator verbatim; p_num fallback only).
+    # Page label (chunk_locator verbatim; p_num fallback only).
     page = _page_label(result_dict)
 
     paras = []
@@ -182,7 +181,7 @@ def write_docx_result_block(doc, result_dict, filepath: str = "", lang: str = "e
         filename = d.get("shelfmark") or sid
         parent = os.path.basename(os.path.dirname(filepath)) if filepath else ""
         heading_text = f"{filename} — {parent}" if parent else f"{filename}"
-        # page is already 'p. 3' (D-02) — use verbatim, do NOT wrap in 'page {..}'.
+        # page is already 'p. 3' — use verbatim, do NOT wrap in 'page {..}'.
         meta_text = " · ".join([p for p in [filepath, page, "LOCAL"] if p])
         url_text = filepath or ""
     else:

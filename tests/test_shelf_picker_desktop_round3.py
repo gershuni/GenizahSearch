@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The desktop shelf picker's round 3 (DX19-DX28 and Codex's amendments): one breadcrumb separator in
+"""The desktop shelf picker: one breadcrumb separator in
 both languages; the columns from the start edge with the details pane at the end (and away when the
 window is narrow); a click chooses a shelfmark and a button takes it ("Open" where it opens a
 manuscript), double-click and Enter too; "Add to List" (the picker stays open) and "Add to Puzzle"
@@ -104,7 +104,7 @@ def _click_item(dialog, item, double=False):
         QTest.mouseClick(grid.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point)
 
 
-# -- DX19 the breadcrumb ----------------------------------------------------------------------------
+# -- the breadcrumb ----------------------------------------------------------------------------
 
 @pytest.mark.parametrize("lang", ["en", "he"])
 def test_the_breadcrumb_arrow_points_the_way_each_language_reads(svc, monkeypatch, lang):
@@ -121,7 +121,7 @@ def test_the_breadcrumb_arrow_points_the_way_each_language_reads(svc, monkeypatc
         _close(dialog)
 
 
-# -- DX26 the columns from the start, DX25 the pane at the end --------------------------------------
+# -- the columns from the start, the pane at the end --------------------------------------
 
 @pytest.mark.parametrize("rtl", [False, True])
 def test_the_columns_start_at_the_start_edge_and_the_pane_sits_at_the_end(svc, rtl):
@@ -154,7 +154,7 @@ def test_a_narrow_window_leaves_the_pane_out(svc):
         _close(dialog)
 
 
-# -- DX21 a click chooses, a button takes --------------------------------------------------------------
+# -- a click chooses, a button takes --------------------------------------------------------------
 
 def test_a_click_chooses_and_the_button_takes_it(svc):
     dialog = _open(svc, start="vol:100", act_label="Open")
@@ -220,7 +220,7 @@ def test_a_single_choice_host_says_its_own_words(svc, monkeypatch):
     assert 'act_label=tr("Add")' in src                                     # Share a Discovery's references
 
 
-# -- DX22 Add to List and Add to Puzzle -----------------------------------------------------------------
+# -- Add to List and Add to Puzzle -----------------------------------------------------------------
 
 def _actions(log):
     return [picker.ShelfAction("list", "Add to List", keep_open=True,
@@ -315,7 +315,7 @@ def test_the_window_adds_to_a_list_within_its_limit_and_to_the_puzzle(svc, monke
 
 
 def test_the_puzzle_s_hand_off_waits_for_a_batch_still_loading_and_takes_it_after(monkeypatch):
-    # Codex #87: the picker has closed, so a batch handed over while another loads is queued, never dropped
+    # The picker has closed, so a batch handed over while another loads is queued, never dropped
     from desktop import puzzle as puzzle_module
     from desktop.puzzle import PuzzleCanvasWindow
     calls, timers = [], []
@@ -334,7 +334,7 @@ def test_the_puzzle_s_hand_off_waits_for_a_batch_still_loading_and_takes_it_afte
     assert len(timers) == retries + 1 and timers[-1][0] == 0                 # ... the queue is asked at once
     timers[-1][1]()
     assert calls[-1] == ("take", ["a", "b"]) and win._shelf_queued is None
-    # Codex #87: one queued for a canvas replaced since (a new puzzle, another join) is dropped
+    # One queued for a canvas replaced since (a new puzzle, another join) is dropped
     win._shelf_waiting = {"y": (1, None, None, time.monotonic())}
     assert win.take_entries_from_shelf([{"sys_id": "c"}], object()) is False
     taken = len([c for c in calls if c[0] == "take"])
@@ -343,7 +343,7 @@ def test_the_puzzle_s_hand_off_waits_for_a_batch_still_loading_and_takes_it_afte
     assert len([c for c in calls if c[0] == "take"]) == taken and win._shelf_queued is None
 
 
-# -- DX23 no node boxes but in the exclusions ----------------------------------------------------------
+# -- no node boxes but in the exclusions ----------------------------------------------------------
 
 @pytest.mark.parametrize("node_boxes", [False, True])
 def test_node_rows_have_boxes_only_in_the_exclusion_pickers(svc, node_boxes):
@@ -362,7 +362,7 @@ def test_node_rows_have_boxes_only_in_the_exclusion_pickers(svc, node_boxes):
     assert "node_boxes=True" in src                                         # the exclusion picker
 
 
-# -- DX24 the title in the tooltip ---------------------------------------------------------------------
+# -- the title in the tooltip ---------------------------------------------------------------------
 
 def test_a_shelfmark_s_tooltip_carries_its_title(svc, monkeypatch):
     monkeypatch.setattr(picker, "title_of", lambda sid: f"A long title of {sid}")
@@ -374,7 +374,7 @@ def test_a_shelfmark_s_tooltip_carries_its_title(svc, monkeypatch):
         _close(dialog)
 
 
-# -- DX25 the details pane -------------------------------------------------------------------------
+# -- the details pane -------------------------------------------------------------------------
 
 def _field(pane, key):
     """A labelled field line of the pane, as read ("Pages: 7 · With text: 5")."""
@@ -407,7 +407,7 @@ def test_the_pane_shows_the_shelfmark_clicked_last_and_its_image(svc, monkeypatc
         _click_item(dialog, _item_of(dialog, SYS["as2"][2]))               # ... when a newer click wins
         assert _wait(lambda: pane.text is not None and pane.text["sys_id"] == SYS["as2"][2])
         assert "T-S AS 2.3" in pane.shelfmark.text()
-        assert _field(pane, "pages") == "Pages: 7"                         # round 4: labelled fields
+        assert _field(pane, "pages") == "Pages: 7"                         # labelled fields
         assert "place" not in pane.fields                                   # the reader is in the picker
         assert _wait(lambda: len(images) == 2, timeout=3)
         _wait(lambda: False, timeout=0.3)
@@ -433,7 +433,7 @@ def test_the_pane_follows_the_row_clicked_last_in_the_multiple_choice(svc):
         _close(dialog)
 
 
-# -- DX27 Go to's icon button, DX28 Ctrl+W --------------------------------------------------------
+# -- Go to's icon button, Ctrl+W --------------------------------------------------------
 
 def test_go_to_s_shelf_is_an_icon_button_at_the_end_of_its_box(svc, monkeypatch):
     from desktop.go_to_dialog import GoToDialog
@@ -505,7 +505,7 @@ def test_the_pane_shows_a_preview_and_adds_the_community_s_joins_and_comments(sv
     try:
         pane = dialog.details
         _click_item(dialog, _item_of(dialog, own))
-        # round 4: the text box, not a preview (tests/test_shelf_picker_desktop_round4.py)
+        # The text box, not a preview (tests/test_shelf_picker_desktop_round4.py)
         assert _wait(lambda: pane.text is not None and pane.textbox.isVisibleTo(dialog))
         assert "שורה ראשונה" in pane.textbox.toPlainText()
         assert _wait(lambda: _field(pane, "comments") == "Comments: 3")     # drawn again when they arrive

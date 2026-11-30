@@ -1,4 +1,4 @@
-"""Tests for Phase 53 FIST gap fill: CSV format, normalization, library codes, search guard.
+"""Tests for FIST gap fill: CSV format, normalization, library codes, search guard.
 
 Tests cover:
 1. fist_gap_rows.csv structural integrity (column count, dedup, library codes)

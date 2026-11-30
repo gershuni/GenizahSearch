@@ -15,20 +15,20 @@ recogniser -- says the input is:
 
 except that Latin text with a digit the recogniser calls text is first looked up
 in the catalogue (``has_shelfmark``; the pages pass ``catalogue_has_shelfmark``):
-no set of rules knows every catalogue form (``Mingana 9``, ``P. Mich. Inv. 531``;
-Codex on #476), and before 2026-11-04 every such string reached Browse.
+no set of rules knows every catalogue form (``Mingana 9``, ``P. Mich. Inv. 531``),
+so such a string is not sent straight to Browse.
 
-Until 2026-11-04 everything without a Hebrew or Arabic letter went to
-``/browse?shelfmark=``, so wrong-layout Hebrew and English words ended on
-"No manuscript found" (PostHog review 2026-11-03) and never reached /search,
-which offers "Did you mean <Hebrew>?" for the first (PR #469).
+Text without a Hebrew or Arabic letter is not sent to
+``/browse?shelfmark=`` by default, since wrong-layout Hebrew and English words would end on
+"No manuscript found" and never reach /search,
+which offers "Did you mean <Hebrew>?" for the first.
 
-The owner asked for numbers that end with 99; corpus sys_ids BEGIN with 99
+Corpus sys_ids BEGIN with 99
 (255,723 of 255,723 in ``libraries.csv``, and none ends with 99), so the test is
 the canonical ``CORPUS_SYS_ID_RE`` -- the same namespace ``/browse`` itself
 treats as a sys_id.
 
-A search-mode sign and a space come first (2026-11-18): ``$ שלום`` opens
+A search-mode sign and a space come first: ``$ שלום`` opens
 ``/search?q=שלום&mode=Title``, as typing it into the /search box chooses Title there.
 The signs are ``shared/search_mode_signs.py``'s, one table for every box; ``%`` (the
 catalogue text search) only where the page says that search is served (``catalog_served``).
@@ -36,7 +36,7 @@ The one sign that is a letter, ``R`` (Responsa), begins 33 libraries.csv shelfma
 (``R 15`` Mosseri, ``R II 5`` Turin): text of that shape (``R_SHELFMARK_RE``) is routed as
 before, decided from the text alone, whether or not the catalogue's shelfmark index is
 ready yet; any other text after ``R`` is a Responsa query, digits only too
-(``R 99 [3] 100``) (Codex review of PR #52).
+(``R 99 [3] 100``).
 
 The shelfmark branch hands the string to ``/browse`` unchanged, so the browse
 page's own lookup (``search_shelfmark`` in ``web/pages/browse.py``) decides what
@@ -57,7 +57,7 @@ from shared.search_box_input import go_to_kind, has_hebrew_or_arabic_letter  # n
 from shared.search_mode_signs import split_mode_sign
 
 #: The shape of every libraries.csv shelfmark that begins with ``R `` -- the Responsa sign --
-#: (``R 1`` .. ``R 34`` Mosseri, ``R II 5`` Turin; 33 on 2026-11-18): an optional Roman
+#: (``R 1`` .. ``R 34`` Mosseri, ``R II 5`` Turin; 33 of them): an optional Roman
 #: numeral, then a number. ``tests/test_home_query_routing.py`` checks it against the file.
 R_SHELFMARK_RE = re.compile(r'R (?:[IVXLC]+ )?\d+[A-Za-z]?')
 
@@ -97,7 +97,7 @@ def mode_sign_target(text: Optional[str], *, catalog_served: bool = False) -> Op
     (``R_SHELFMARK_RE``: ``R 15``, ``R II 5``) is None, so it is routed as any other input;
     any other text after ``R`` is a Responsa query, digits only too (``R 99 [3] 100``).
     Decided from the text alone, never from the catalogue lookup, which says False until
-    its index is built (Codex review of PR #52)."""
+    its index is built."""
     mode, query = split_mode_sign((text or '').lstrip(), catalog_served=catalog_served)
     if mode is None:
         return None

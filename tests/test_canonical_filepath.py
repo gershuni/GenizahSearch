@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-42: _canonical_filepath() helper normalization tests.
+"""_canonical_filepath() helper normalization tests.
 
 Tests:
   - Drive-letter casing normalization (Windows: C: == c:)
@@ -23,7 +23,7 @@ _IS_WINDOWS = platform.system() == "Windows"
 
 
 def test_drive_letter_casing():
-    """D-42: C:/x/y.pdf and c:/x/y.pdf produce the same canonical path (normcase)."""
+    """C:/x/y.pdf and c:/x/y.pdf produce the same canonical path (normcase)."""
     if not _IS_WINDOWS:
         pytest.skip("Drive-letter casing test only meaningful on Windows")
     upper = _canonical_filepath("C:/Users/x/y.pdf")
@@ -32,7 +32,7 @@ def test_drive_letter_casing():
 
 
 def test_separator_normalization():
-    """D-42: Forward slashes and backslashes resolve to the same canonical path."""
+    """Forward slashes and backslashes resolve to the same canonical path."""
     if not _IS_WINDOWS:
         pytest.skip("Separator normalization test only meaningful on Windows")
     fwd = _canonical_filepath("C:/Users/x/y.pdf")
@@ -41,13 +41,13 @@ def test_separator_normalization():
 
 
 def test_relative_to_absolute():
-    """D-42: Relative path is resolved to an absolute path string."""
+    """Relative path is resolved to an absolute path string."""
     result = _canonical_filepath("foo.pdf")
     assert os.path.isabs(result), f"Expected absolute path, got: {result!r}"
 
 
 def test_strict_false_handles_missing_files():
-    """D-42: Missing files do not raise (Path.resolve(strict=False))."""
+    """Missing files do not raise (Path.resolve(strict=False))."""
     try:
         result = _canonical_filepath("/does/not/exist/at/all.pdf")
     except FileNotFoundError:
@@ -56,7 +56,7 @@ def test_strict_false_handles_missing_files():
 
 
 def test_unc_path():
-    """D-42: UNC paths (\\\\server\\share\\file.pdf) normalize consistently."""
+    """UNC paths (\\\\server\\share\\file.pdf) normalize consistently."""
     if not _IS_WINDOWS:
         pytest.skip("UNC path test only meaningful on Windows")
     unc = _canonical_filepath("\\\\server\\share\\file.pdf")
@@ -68,7 +68,7 @@ def test_unc_path():
 
 
 def test_junction_idempotent(tmp_path):
-    """D-42: junction-linked path and target path resolve to the same canonical string.
+    """junction-linked path and target path resolve to the same canonical string.
 
     Skipped if junction creation requires admin privileges or fails for any reason.
     """

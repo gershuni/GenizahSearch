@@ -9,7 +9,7 @@ edge, which for Hebrew is the END of the snippet. The engine cuts the snippet
 60 characters either side of the match (`SearchEngine._highlight_by_span`), so
 the match sat in the middle of the string and was visible only while the whole
 string was under twice the cell's width. In the app's font it seldom was: the
-match stood at the cell's right edge, cut, or beyond it (owner, 2026-10-23, a
+match stood at the cell's right edge, cut, or beyond it (a
 three-word Responsa search: 14 of the 19 rows on screen showed no red at all).
 
 THE DEFECT (Composition). The two context cells were `HiddenScrollArea`, a
@@ -310,7 +310,7 @@ def test_the_wheel_slides_the_context_text_no_further_than_its_ends():
     QApplication.sendEvent(cell, _wheel_up(cell, notches=50))
     assert cell.label().geometry().x() == 0, "slid past the text's start"
     # Wheeling on past the end banked nothing: one turn back moves the text
-    # at once (Codex on PR #445: the old scrollbar clamped its value too).
+    # at once (the old scrollbar clamped its value too).
     QApplication.sendEvent(cell, _wheel_up(cell, notches=-1))
     assert cell.label().geometry().x() == -120
     QApplication.sendEvent(cell, _wheel_up(cell, notches=1))

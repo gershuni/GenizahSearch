@@ -88,7 +88,7 @@ def _cached_meta_needs_enrichment(meta_mgr, sys_id, cached_meta) -> bool:
 
 class _ReadingTextSize(QObject):
     """The transcription text size, one for the Manuscript Viewer and the Browse
-    tab (owner, 2026-10-24: the text size is adjustable): saved under
+    tab (the text size is adjustable): saved under
     VIEWER_TEXT_PT_KEY and announced, so a view that is open follows a change
     made in the other -- the viewer is a window of its own beside the main one."""
 
@@ -138,8 +138,7 @@ def fit_window_geometry(available: QRect, want: QSize, minimum: QSize,
 
     Before v9.2.1 Qt's own QDialog placement guaranteed this; the explicit move()
     that centres the unparented viewer turned that placement off, and on a short
-    screen the 850 px viewer opened with its title bar above the top edge
-    (user report, 2026-09-24).
+    screen the 850 px viewer opened with its title bar above the top edge.
     """
     fx, fy = frame.left() + frame.right(), frame.top() + frame.bottom()
     w = max(min(want.width(), available.width() - fx), minimum.width())
@@ -159,7 +158,7 @@ class ResultDialog(QDialog):
     thumb_resolved = pyqtSignal(str, object)
 
     def __init__(self, parent, all_results, current_index, meta_mgr, searcher):
-        # The viewer is an INDEPENDENT top-level window (2026-09-17): no Qt
+        # The viewer is an INDEPENDENT top-level window: no Qt
         # parent, non-modal, its own taskbar button. Parented to the main
         # window it was a Win32 OWNED window -- always above its owner, no
         # taskbar button of its own -- and .exec() made it application-modal,
@@ -177,9 +176,9 @@ class ResultDialog(QDialog):
             self.windowFlags()
             | Qt.WindowType.WindowMinMaxButtonsHint
             | Qt.WindowType.WindowCloseButtonHint)
-        # D-03: result_detail feature_opened — single canonical construction site (covers all 6
+        # result_detail feature_opened — single canonical construction site (covers all 6
         # ResultDialog(...) construction sites in genizah_app.py). Routed through the host's gated
-        # _emit_feature_opened() (WR-01 / T-114-03): a ResultDialog opened in the ~700ms startup
+        # _emit_feature_opened(): a ResultDialog opened in the ~700ms startup
         # window before the telemetry coordinator fires must NOT emit an orphan event with
         # session_id='' — the host's _telemetry_ready() gate + correct session_id apply there.
         try:
@@ -187,16 +186,16 @@ class ResultDialog(QDialog):
         except Exception:
             pass  # telemetry is best-effort; never block ResultDialog init
 
-        # Phase 100 (REVIEWS HIGH-1): per-dialog controller scope so this dialog's
+        # Per-dialog controller scope so this dialog's
         # PDF render state is isolated from Browse's on the shared PdfImageController.
         self._pdf_scope = id(self)
-        # Phase 100 (REVIEWS-R2-2): guarantee scope teardown on EVERY dialog-finish
+        # Guarantee scope teardown on EVERY dialog-finish
         # path (accept/reject/done/Esc) — closeEvent alone misses reject/accept/done.
         self.finished.connect(self._on_pdf_dialog_finished)
         # Esc / reject / accept / done never reach closeEvent, and since the
-        # viewer became unparented (2026-09-17) its host deleteLater()s it
+        # viewer became unparented, its host deleteLater()s it
         # right after `finished` -- so the workers must be stopped HERE too,
-        # or a late image callback lands on deleted widgets (Codex, PR #343).
+        # or a late image callback lands on deleted widgets.
         self.finished.connect(self._on_dialog_finished_teardown)
 
         self.all_results = all_results
@@ -229,7 +228,7 @@ class ResultDialog(QDialog):
         self.load_result_by_index(self.current_result_idx)
 
     def _install_shortcuts(self):
-        """The window's keys (owner, 2026-10-30): Ctrl+arrow the next / previous
+        """The window's keys: Ctrl+arrow the next / previous
         result, Ctrl+Shift+arrow the next / previous manuscript -- the arrows
         mirrored in Hebrew -- Ctrl+PgDown / Ctrl+PgUp the next / previous image,
         Ctrl+B Browse, Ctrl+F the Find box, Ctrl+= / Ctrl+- / Ctrl+0 the text
@@ -272,7 +271,7 @@ class ResultDialog(QDialog):
 
     def _focus_find(self):
         """Ctrl+F: the cursor in "Find in text", its text selected -- the text
-        brought back first when its toggle hid it beside the image (Codex review)."""
+        brought back first when its toggle hid it beside the image."""
         if not self.btn_toggle_text.isChecked():
             self.btn_toggle_text.setChecked(True)
         self.find_ms_input.setFocus(Qt.FocusReason.ShortcutFocusReason)
@@ -307,12 +306,12 @@ class ResultDialog(QDialog):
         # A margin inside the screen edge: Windows' real frame (DWM shadow and
         # resize borders) is a few pixels wider than the one Qt reports, so a
         # window fitted flush to the edge ended about 15 px past it -- the start
-        # of every row cut off in the Hebrew UI (owner screenshot, 2026-09-24).
+        # of every row cut off in the Hebrew UI.
         m = SCREEN_MARGIN
         inner = avail.adjusted(m, m, -m, -m) if avail.width() > 4 * m and avail.height() > 4 * m else avail
         # Too short even for the full header (1920x1080 at 300% leaves ~360 px):
         # switch to the compact header, which the reader can expand again with the
-        # toggle, instead of letting the window run off the bottom (Codex, #362).
+        # toggle, instead of letting the window run off the bottom.
         # Measured on the laid-out window only -- before show() Qt reports an
         # understated minimum -- so a screen the full header fits keeps it.
         if (self.isVisible() and not self.btn_compact_toggle.isChecked()
@@ -334,7 +333,7 @@ class ResultDialog(QDialog):
         
         # --- Top Bar (Result Nav) ---
         self.btn_res_prev = QPushButton(tr("◀ Prev Result")); self.btn_res_prev.clicked.connect(lambda: self.navigate_results(-1))
-        # Phase 96 bug #3 fix: prevent btn_res_prev from capturing Enter keypress.
+        # Prevent btn_res_prev from capturing Enter keypress.
         # QPushButton in a QDialog defaults to autoDefault=True, which means pressing
         # Enter activates the focused button. When the user types a page number into
         # spin_page and presses Enter, the focused button (Prev Result) fires instead
@@ -371,8 +370,7 @@ class ResultDialog(QDialog):
         # the result-list filters that shaped this list (a snapshot taken when
         # the viewer opened, so frozen too) and the way back to change them.
         # They share the navigation row rather than a row of their own: on a
-        # short screen every row is reading height (owner screenshots at 300%,
-        # 2026-09-24).
+        # short screen every row is reading height (seen at 300%).
         self.lbl_res_category = QLabel()
         self.lbl_res_category.setStyleSheet("font-weight: bold; color: palette(highlight);")
         self.lbl_res_category.setVisible(False)
@@ -428,7 +426,7 @@ class ResultDialog(QDialog):
         compact_layout.addWidget(QLabel(tr("Image:")))
         self.btn_compact_pg_prev = QPushButton("<")
         self.btn_compact_pg_prev.setFixedWidth(25)
-        self.btn_compact_pg_prev.setAutoDefault(False)  # Phase 96 fix-3: prevent Enter interception
+        self.btn_compact_pg_prev.setAutoDefault(False)  # prevent Enter interception
         self.btn_compact_pg_prev.clicked.connect(lambda: self.load_page(offset=-1))
         compact_layout.addWidget(self.btn_compact_pg_prev)
 
@@ -439,7 +437,7 @@ class ResultDialog(QDialog):
 
         self.btn_compact_pg_next = QPushButton(">")
         self.btn_compact_pg_next.setFixedWidth(25)
-        self.btn_compact_pg_next.setAutoDefault(False)  # Phase 96 fix-3: prevent Enter interception
+        self.btn_compact_pg_next.setAutoDefault(False)  # prevent Enter interception
         self.btn_compact_pg_next.clicked.connect(lambda: self.load_page(offset=1))
         compact_layout.addWidget(self.btn_compact_pg_next)
 
@@ -514,7 +512,7 @@ class ResultDialog(QDialog):
         self.btn_compact_cite.clicked.connect(self._rd_copy_page_citation)
         self.compact_actions.add(self.btn_compact_cite, 0)
 
-        # Website twins (Codex, #362): compact mode hides the header, which holds
+        # Website twins: compact mode hides the header, which holds
         # "Open on the website" and "Copy link"; like Cite and PGP they need a
         # compact counterpart, driven by the same handlers and hidden together
         # for a My Library document.
@@ -589,12 +587,12 @@ class ResultDialog(QDialog):
         self.lbl_rd_printed.setStyleSheet("color: #dc2626; font-weight: bold; font-size: 11px;")
         self.lbl_rd_printed.setVisible(False)
 
-        # The page on genizahsearch.com (owner, 2026-09-24): open it, or copy its
+        # The page on genizahsearch.com: open it, or copy its
         # address. shared/web_links.py builds the website's own locator for the
         # page on screen; a My Library document has none, so both hide for it.
         # "Open" sits beside Go to Ktiv, with the app's own icon (it IS
         # genizahsearch.com; the globe already means Ktiv and translations).
-        # "Copy link" is an icon beside Cite, like Cite itself (owner, 2026-09-24).
+        # "Copy link" is an icon beside Cite, like Cite itself.
         self.btn_rd_open_web = QPushButton(tr("Open on the website"))
         self.btn_rd_open_web.setIcon(QApplication.windowIcon())
         self.btn_rd_open_web.setToolTip(tr("Open this page on genizahsearch.com"))
@@ -608,7 +606,7 @@ class ResultDialog(QDialog):
         self.btn_rd_copy_web.clicked.connect(self._rd_copy_web_link)
 
         # Composition Search conditions: what each text established on the
-        # image shown (docs/plans/COMPOSITION_CONDITIONS_PLAN.md section 5).
+        # image shown.
         self.lbl_rd_compound = QLabel("")
         self.lbl_rd_compound.setStyleSheet("color: #16a085; font-size: 11px;")
         self.lbl_rd_compound.setWordWrap(True)
@@ -662,7 +660,7 @@ class ResultDialog(QDialog):
         self.btn_add_to_puzzle.setToolTip(tr("Add to Fragment Puzzle"))
         self.btn_add_to_puzzle.clicked.connect(self._add_to_puzzle)
 
-        # Find joins button (Phase 107 JWB-02)
+        # Find joins button
         self.btn_rd_find_joins = QPushButton(f"\U0001F517 {tr('Find joins')}")
         self.btn_rd_find_joins.setToolTip(tr("Find joins"))
         self.btn_rd_find_joins.setAccessibleName(tr("Find joins"))
@@ -687,8 +685,8 @@ class ResultDialog(QDialog):
         # Deprecated: btn_external_view replaced/merged logic
         self.btn_external_view = self.btn_toggle_image
 
-        # Text toggle, the twin of the image toggle beside it (owner,
-        # 2026-09-24): pressed = the text pane is shown; released, the image has
+        # Text toggle, the twin of the image toggle beside it:
+        # pressed = the text pane is shown; released, the image has
         # the whole window -- on a short or narrow screen side-by-side leaves a
         # few lines of text and a thumbnail. Offered only while the image pane
         # is shown, and the text comes back whenever the image goes away, so the
@@ -737,7 +735,7 @@ class ResultDialog(QDialog):
         self.btn_rd_translations.toggled.connect(self._rd_toggle_translations)
 
 
-        # Phase 95 smoke-fix (E): "Open file" button for LOCAL hits.
+        # "Open file" button for LOCAL hits.
         # Visible only when current result is a LOCAL file. Calls os.startfile().
         self.btn_rd_open_file = QPushButton(tr("Open file"))
         self.btn_rd_open_file.setToolTip(tr("Open the source file in the default OS application"))
@@ -842,14 +840,14 @@ class ResultDialog(QDialog):
         self.btn_joins.setMenu(self.rd_joins_menu)
         community_row.add(self.btn_joins, 1)
 
-        # ONE button, "Cite this page", matching the Browse tab's `btn_b_cite`
-        # (owner, 2026-09-06). It replaced a two-entry menu that also offered
+        # ONE button, "Cite this page", matching the Browse tab's `btn_b_cite`.
+        # It replaced a two-entry menu that also offered
         # the application citation.
         #
         # THE CONSEQUENCE, since it is not obvious: this dialog is
         # application-modal, so the citation bar behind it is inert -- citing
         # the application now means closing the dialog first. One Escape away,
-        # and the owner's call; the alternative was the only cite control in
+        # and a deliberate choice; the alternative was the only cite control in
         # the app that behaved differently from its twin.
         self.btn_cite = QToolButton()
         self.btn_cite.setText("\u201c\u201d")
@@ -861,7 +859,7 @@ class ResultDialog(QDialog):
 
         # The action row, built now that the Cite button exists. What does not fit
         # shrinks to its icon, then moves into a menu, lowest priority first
-        # (owner, 2026-09-24: Browse, List and Cite stay; Parallels is rare
+        # (Browse, List and Cite stay; Parallels is rare
         # enough to leave first). Info is its own button. The bibliographies,
         # Catalog and Measurements are separate buttons while there is room and
         # fold into one "Sources" menu -- with their counts -- only when there is
@@ -935,8 +933,8 @@ class ResultDialog(QDialog):
         self.find_ms_nav = FindNavigator(self.find_ms_input)
         ms_find_row.addWidget(self.find_ms_nav)
 
-        # Text size, for the manuscript and the source-context panes together
-        # (owner, 2026-09-24). Saved, so the next viewer opens at the same size.
+        # Text size, for the manuscript and the source-context panes together.
+        # Saved, so the next viewer opens at the same size.
         self.btn_text_smaller = QToolButton()
         # Left-to-right marks: in the Hebrew UI a bare "A-" displays as "-A".
         self.btn_text_smaller.setText("‎A−‎")
@@ -951,7 +949,7 @@ class ResultDialog(QDialog):
         for _b in (self.btn_text_smaller, self.btn_text_larger):
             ms_find_row.addWidget(_b)
 
-        # Phase 999.4 — Line-number gutter toggle (shared config key with Browse tab)
+        # Line-number gutter toggle (shared config key with Browse tab)
         self.btn_rd_line_numbers = QPushButton(tr("# Lines"))
         self.btn_rd_line_numbers.setCheckable(True)
         self.btn_rd_line_numbers.setChecked(is_line_numbers_enabled())
@@ -979,7 +977,7 @@ class ResultDialog(QDialog):
         self.text_ms = QTextBrowser(); self.text_ms.setFont(QFont("SBL Hebrew", self._text_pt)); self.text_ms.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         ms_text_layout.addWidget(self.text_ms)
         self.find_ms_nav.attach(self.text_ms)
-        # Phase 999.4: attach line-number gutter as sibling widget (D-04 selection-safe).
+        # Attach line-number gutter as sibling widget (selection-safe).
         # First real render at _rd_display_text / browse_render_page will populate.
         apply_line_numbered_text(self.text_ms, "", source_text="", is_html=True)
 
@@ -992,7 +990,7 @@ class ResultDialog(QDialog):
         src_layout.addWidget(self.lbl_src_heading)
         self.text_src = QTextBrowser()
         self.text_src.setFont(QFont("SBL Hebrew", self._text_pt))
-        # A viewer reopened at a saved limit shows which way is left (Codex, #362).
+        # A viewer reopened at a saved limit shows which way is left.
         self.btn_text_smaller.setEnabled(self._text_pt > TEXT_PT_MIN)
         self.btn_text_larger.setEnabled(self._text_pt < TEXT_PT_MAX)
         # A change made in the Browse tab (or another viewer) reaches this one.
@@ -1019,7 +1017,7 @@ class ResultDialog(QDialog):
         ext_layout = QVBoxLayout(self.external_pane); ext_layout.setContentsMargins(0,0,0,0)
 
         self.lbl_ext_attr = QLabel(tr("External Viewer"))
-        # Phase 100 UAT: palette-aware header so the bar adapts to dark mode
+        # Palette-aware header so the bar adapts to dark mode
         # (previously hardcoded light #ecf0f1, which read as a white bar in dark theme).
         _ext_dark = self.palette().color(QPalette.ColorRole.Window).lightness() < 128
         if _ext_dark:
@@ -1050,7 +1048,7 @@ class ResultDialog(QDialog):
 
         main_layout.addWidget(self.main_splitter, 1)
 
-        # Item 3 (Codex): fully suppress all dialog-default button behavior.
+        # Fully suppress all dialog-default button behavior.
         # setAutoDefault(False) prevents Qt from auto-promoting any button to
         # "default" when the current default is hidden; setDefault(False) clears
         # any explicitly-set default. Both are required together — either alone
@@ -1063,7 +1061,7 @@ class ResultDialog(QDialog):
             _btn.setDefault(False)
 
     def _commit_spin_page_jump(self):
-        """Item 1 (Codex): Enter-only spin_page commit handler.
+        """Enter-only spin_page commit handler.
 
         Connected to spin_page.lineEdit().returnPressed so that ONLY an explicit
         Enter key press triggers a page jump — focus-loss (editingFinished) no
@@ -1145,8 +1143,7 @@ class ResultDialog(QDialog):
 
         A button that moved into a row's More menu is parked outside the row
         (desktop/widgets/overflow_row.py), so a tooltip mapped from it would
-        open off-screen -- "Link copied" chosen from More showed nothing
-        (Codex, #362).
+        open off-screen -- "Link copied" chosen from More showed nothing.
         """
         row = widget.parentWidget()
         if row is not None and not row.rect().intersects(widget.geometry()):
@@ -1181,7 +1178,7 @@ class ResultDialog(QDialog):
         if not isinstance(cat, dict):
             # Not a composition result -- e.g. a joined fragment load_by_shelfmark
             # appended. The filters did not select it, so neither the filters nor
-            # "Back to results" describes it (Codex, #360).
+            # "Back to results" describes it.
             self.lbl_res_category.setText('')
             self.lbl_res_category.setVisible(False)
             self.lbl_res_count.setToolTip('')
@@ -1346,7 +1343,7 @@ class ResultDialog(QDialog):
         """The page as the viewer shows it: the version chosen in its chooser (an FGP or PGP
         edition, a correction, a reader's version), else the automatic transcription; a
         translation sends the page's own text (shared/edition_target.py::parallels_text). While
-        editing, the text in the editor, whatever the chooser showed before (Codex review of #33)."""
+        editing, the text in the editor, whatever the chooser showed before."""
         from shared.edition_target import parallels_text
         if getattr(self, '_rd_edit_mode', False):
             return parallels_text(self.current_page_text, self.text_ms.toPlainText())
@@ -1413,9 +1410,9 @@ class ResultDialog(QDialog):
         self.close()
 
     def _open_join_workbench(self):
-        """Entry point: open/re-anchor the Join Workbench with the live page state. D-03 #1.
+        """Entry point: open/re-anchor the Join Workbench with the live page state.
         Builds the anchor from self.data (the live result dict) + the live current_* page attrs
-        (CODEX-VERIFIED must-fix #1: self.current_result does NOT exist - use self.data)."""
+        (self.current_result does NOT exist - use self.data)."""
         res = dict(self.data) if getattr(self, "data", None) else {}
         # overlay the live page sys_id / page so the anchor matches what the scholar is viewing
         sid = getattr(self, "current_sys_id", None)
@@ -1435,14 +1432,14 @@ class ResultDialog(QDialog):
         app = getattr(self, "_app", None) or self.parent()
         if app is not None and hasattr(app, "open_joins_workbench"):
             app.open_joins_workbench(res)
-        self.close()   # ResultDialog closes after launching the workbench (iteration B / D-03 #1)
+        self.close()   # ResultDialog closes after launching the workbench
 
     def _rd_search_visual_similarity(self):
-        """REROUTED (Phase 109, D-10): open the Join Workbench with the Visual source auto-loaded."""
-        # DEPRECATED — marked removable (Phase 109 G-07, D-11 one-cycle soft-retire). The ResultDialog
-        # Visual-Similarity button that called this was removed in G-07; "Find Joins" is now the
+        """REROUTED: open the Join Workbench with the Visual source auto-loaded."""
+        # DEPRECATED — marked removable. The ResultDialog
+        # Visual-Similarity button that called this was removed; "Find Joins" is now the
         # single ResultDialog entry into the Join Workbench. RETAINED one cycle as a safety net.
-        # No live caller remains. Do not add new callers. Removable once the parity UAT signs off.
+        # No live caller remains. Do not add new callers. Removable once parity is confirmed.
         sys_id = self.current_sys_id
         if not sys_id:
             return
@@ -2007,7 +2004,7 @@ class ResultDialog(QDialog):
         source_id = version_data.get('source_id')
 
         # Build cache key. FGP renders like PGP but namespaced (fgp_/pgp_) so the
-        # shared integer source_id never collides across the two sidecars (FGP-06).
+        # shared integer source_id never collides across the two sidecars.
         if source in ('pgp_edition', 'pgp_translation', 'fgp_edition', 'fgp_translation'):
             prefix = 'fgp' if source.startswith('fgp') else 'pgp'
             cache_key = f"{prefix}_{source_id}" if source_id else source
@@ -2094,7 +2091,7 @@ class ResultDialog(QDialog):
         transcription keeps the edition's identity while its own folio shows (editions plan
         section 3.4); once navigation leaves that folio the dialog follows the folio shown on a
         copy, so the results table's row keeps the edition's identity, and coming back to the
-        folio puts the row back (Codex review of #28)."""
+        folio puts the row back."""
         if self.data is None:
             return
         target = getattr(self, '_rd_edition_target', None)
@@ -2148,8 +2145,7 @@ class ResultDialog(QDialog):
 
         "Already marked" is decided by text_has_pattern_markers, not by the
         presence of an asterisk: an edition carrying a literal one of its own
-        would otherwise be taken for marked text and never highlighted
-        (Codex P2, PR #334).
+        would otherwise be taken for marked text and never highlighted.
         """
         pattern_str = (getattr(self, 'data', None) or {}).get('highlight_pattern')
         if not text or text_has_pattern_markers(text, pattern_str):
@@ -2160,7 +2156,7 @@ class ResultDialog(QDialog):
         """Display text in the manuscript viewer."""
         if text:
             text = self._mark_search_hits(text)
-            # Phase 999.4: route through gutter helper (source_text = raw `text`)
+            # Route through gutter helper (source_text = raw `text`)
             apply_line_numbered_text(
                 self.text_ms, self._htmlify(text), source_text=text, is_html=True,
             )
@@ -2174,7 +2170,7 @@ class ResultDialog(QDialog):
         direction = 'rtl' if is_rtl else 'ltr'
         layout_dir = Qt.LayoutDirection.RightToLeft if is_rtl else Qt.LayoutDirection.LeftToRight
         self.text_ms.setLayoutDirection(layout_dir)
-        # SEED-033 picks the source that CONTAINS the searched phrase, and then
+        # The search picks the source that CONTAINS the searched phrase, and then
         # this path rendered it with no highlighting whatsoever. Mark it the
         # same way V0.8 is marked (no-op when the phrase isn't in this edition).
         # The edition a scholarly-transcription hit opened on: its match itself, mapped
@@ -2190,13 +2186,13 @@ class ResultDialog(QDialog):
         # was opened from a search iff the result carries a pattern. Outside
         # one, an edition's own `*note*` is source text, and converting it
         # would delete the stars and show the word as a red hit nobody
-        # searched for (Codex P2, PR #334). The Browse twin is
+        # searched for. The Browse twin is
         # GenizahGUI._browse_markers_are_ours, which documents the residue.
         # The exact mark of a scholarly-transcription hit is a search marker too, with or
-        # without a pattern on the row (Codex review of #28).
+        # without a pattern on the row.
         if '*' in text and (exact is not None or (getattr(self, 'data', None) or {}).get('highlight_pattern')):
             html_text = markers_to_bold_html(html_text)
-        # Phase 999.4: route through gutter helper (source_text = raw `text`)
+        # Route through gutter helper (source_text = raw `text`)
         apply_line_numbered_text(
             self.text_ms,
             f"<div dir='{direction}'>{html_text}</div>",
@@ -2249,7 +2245,7 @@ class ResultDialog(QDialog):
             return
 
         # Populate combo with PGP items (clears and rebuilds: PGP Editions > Translations > V0.8).
-        # Pass THIS dialog's context (sys_id + V0.8 text) so the SEED-030 coverage
+        # Pass THIS dialog's context (sys_id + V0.8 text) so the coverage
         # check uses the dialog's manuscript, not the Browse tab's.
         has_pgp = parent._populate_pgp_combo(
             self.rd_version_combo, sources, pgp_doc,
@@ -2272,8 +2268,8 @@ class ResultDialog(QDialog):
                 self._rd_original_text = current_text
 
             # Auto-select first PGP edition and display it (dialog's own context).
-            # must_contain: the search-hit phrase for THIS page (SEED-033 Option
-            # A) — None on a page with no search-hit markers (e.g. reached via
+            # must_contain: the search-hit phrase for THIS page
+            # — None on a page with no search-hit markers (e.g. reached via
             # manuscript nav rather than a matched search).
             # A hit in a scholarly transcription opens on that edition (its folio only);
             # otherwise, or when it is stale, the default choice.
@@ -2637,7 +2633,7 @@ class ResultDialog(QDialog):
             self._rd_display_text(self._rd_original_edit_text)
             # The restored text is what was on screen, and the chooser still holds
             # its item: that, not _rd_display_text's V0.8 assumption, decides the
-            # legend "?" (Codex round 2).
+            # legend "?".
             sync_marks_legend_button(getattr(self, 'btn_rd_marks_legend', None),
                                      getattr(self, 'rd_version_combo', None))
         self._rd_exit_edit_mode()
@@ -2911,7 +2907,7 @@ class ResultDialog(QDialog):
                 _btn.setVisible(bool(url))
 
     def _rd_open_local_file(self):
-        """Phase 95 smoke-fix (E): launch the LOCAL source file in the OS default app.
+        """Launch the LOCAL source file in the OS default app.
 
         v7.16: delegates to ``desktop.file_actions.open_local_file``, which gates
         on the shared ``_SUPPORTED_EXTENSIONS`` single source of truth (the prior
@@ -2929,7 +2925,7 @@ class ResultDialog(QDialog):
     def _htmlify(self, text):
         """Convert plain LOCAL file text to safe HTML for QTextBrowser.
 
-        Phase 96 fix-7 (Codex P1.3): HTML-escape raw file content BEFORE
+        HTML-escape raw file content BEFORE
         applying newline→<br> and *...*→<b> substitutions, matching the
         Browse panel pattern in _open_local_browse_page.  Raw `<`, `>`, `&`
         in user files can no longer inject markup into ResultDialog.
@@ -3026,7 +3022,7 @@ class ResultDialog(QDialog):
         # The row itself, put back whenever the hit's own folio shows again.
         self._rd_edition_row = data if self._rd_edition_target is not None else None
 
-        # Phase 95 smoke-fix (E): show "Open file" button for LOCAL hits only.
+        # Show "Open file" button for LOCAL hits only.
         try:
             from shared.local_sys_id import is_local_sys_id as _is_local
             _src_id = (data.get('display', {}) or {}).get('id', '')
@@ -3054,7 +3050,7 @@ class ResultDialog(QDialog):
             self.btn_rd_open_file.setVisible(False)
             self.btn_rd_open_file_location.setVisible(False)
 
-        # Phase 100 (REVIEWS HIGH-2/HIGH-3): if the newly-shown result is NOT a LOCAL PDF
+        # If the newly-shown result is NOT a LOCAL PDF
         # (non-LOCAL, or LOCAL non-PDF), cancel any in-flight render for this dialog's scope
         # and hide the pane. LOCAL PDF results are rendered by load_local_page's trigger; we
         # do NOT request here (avoids duplicate-on-open). cancel (not discard_scope) — the
@@ -3102,7 +3098,7 @@ class ResultDialog(QDialog):
         except Exception:
             pass
 
-        # Phase 96 fix-8 (Issue 3): disable Genizah-only community buttons for
+        # Disable Genizah-only community buttons for
         # LOCAL hits.  These actions have no meaning for user-owned LOCAL files
         # (no Friedberg/NLI catalog entries, no community corrections/comments).
         # They are re-enabled when a non-LOCAL result is shown (see else branch).
@@ -3149,7 +3145,7 @@ class ResultDialog(QDialog):
         self.current_metadata_only = data.get('metadata_only', False)
         try: p = int(ids['p_num'])
         except (ValueError, TypeError, KeyError): p = 1
-        # Phase 96 fix-4: for LOCAL hits, raw_header is empty so ids['p_num']
+        # For LOCAL hits, raw_header is empty so ids['p_num']
         # is always None → p stays 1. Use 'img' or 'p_num' from the result
         # dict directly (both hold the page/chunk number for LOCAL hits).
         try:
@@ -3163,7 +3159,7 @@ class ResultDialog(QDialog):
         except Exception:
             pass
 
-        # Extract volume_ie from result header for multi-IE manuscripts (Phase 60)
+        # Extract volume_ie from result header for multi-IE manuscripts
         ie_from_header = ids.get('ie_id')
         if self.current_sys_id != prev_sys_id:
             # New manuscript — reset and re-extract
@@ -3196,7 +3192,7 @@ class ResultDialog(QDialog):
             except re.error as _re_exc:
                 logger.debug("result_dialog: invalid highlight regex %r: %s", pattern_str, _re_exc)
 
-        # Phase 999.4: route through gutter helper (source_text = raw `ms_raw`)
+        # Route through gutter helper (source_text = raw `ms_raw`)
         apply_line_numbered_text(
             self.text_ms, self._htmlify(ms_raw), source_text=ms_raw, is_html=True,
         )
@@ -3404,7 +3400,7 @@ class ResultDialog(QDialog):
         ``current_volume_ie`` is reset to None when page navigation crosses into
         another manuscript or opens one by shelfmark, while the page number is
         still counted within ONE volume -- so a link without the volume would
-        open the same number in the website's default volume (Codex, #362). The
+        open the same number in the website's default volume. The
         page's own header names its volume; the Browse tab re-reads it the
         same way on every page (``browse_render_page``).
         """
@@ -3457,7 +3453,7 @@ class ResultDialog(QDialog):
 
     def load_page(self, offset=0, target=None):
         if not self.current_sys_id: return
-        # Phase 96 NEW-2 dispatch: LOCAL hits use a separate primitive
+        # Dispatch: LOCAL hits use a separate primitive
         # (get_local_browse_page vs get_browse_page). Branch BEFORE
         # cancel_image_thread() because LOCAL has no IIIF image to cancel.
         try:
@@ -3468,7 +3464,7 @@ class ResultDialog(QDialog):
             pass  # Fall through to Genizah path on import failure (defensive)
         # A LOCAL document disables the image buttons at its first or last page;
         # here they always work, since get_browse_page answers None at the ends
-        # (Codex review: after a one-page LOCAL result in an all-sources list,
+        # (after a one-page LOCAL result in an all-sources list,
         # a Genizah result's image buttons, and their keys, stayed dead).
         self._set_local_page_nav_enabled(prev=True, nxt=True)
         self.cancel_image_thread()
@@ -3542,11 +3538,11 @@ class ResultDialog(QDialog):
 
         # --- Render Text ---
         raw_text = page_data['text']
-        clean_text = raw_text  # BEFORE manual annotation markers (Codex P2, below)
+        clean_text = raw_text  # BEFORE manual annotation markers (see below)
         raw_text = self._apply_manual_highlights_to_text(raw_text, self.current_page_uid)
         pattern_str = self._pattern_for_current_page()
 
-        # 260902 (SEED-033 Option A) — Codex P2: derive the search phrase from the
+        # Derive the search phrase from the
         # CLEAN page text and `highlight_pattern`, never from `raw_text`. A page
         # with saved `page_highlights` already carries `*...*` markers from
         # `_apply_manual_highlights_to_text`, and a `*...*` scan of `raw_text`
@@ -3581,7 +3577,7 @@ class ResultDialog(QDialog):
         # results-table snippet is built from the SAME regex, so if the snippet
         # carries `*...*` markers and this page render produced none, the two
         # disagree and the reader sees a hit in the table but not in the pane
-        # (owner UAT 2026-09-03, an Oxford manuscript, while ordinary searches
+        # (seen on an Oxford manuscript, while ordinary searches
         # highlight fine). Silent in every healthy case, including a dialog
         # opened from Browse, which has no snippet markers to begin with.
         _snippet = (self.data or {}).get('snippet') or ''
@@ -3603,7 +3599,7 @@ class ResultDialog(QDialog):
         # as clean HTR text for PGP-edition coverage-ratio matching).
         self._rd_original_marked_text = raw_text
 
-        # Phase 999.4: route through gutter helper (source_text = raw `raw_text`)
+        # Route through gutter helper (source_text = raw `raw_text`)
         apply_line_numbered_text(
             self.text_ms, self._htmlify(raw_text), source_text=raw_text, is_html=True,
         )
@@ -3671,9 +3667,9 @@ class ResultDialog(QDialog):
         self._update_rd_domain_label()
 
     def load_local_page(self, offset=0, target=None):
-        """Phase 96 NEW-2: LOCAL analog to load_page.
+        """LOCAL analog to load_page.
 
-        Page identity contract (Codex Item 4):
+        Page identity contract:
           - p_num   : physical page number in the source file (sparse for PDFs —
                       blank pages are skipped by the indexer; PDFs can have
                       p_num=1552 with only 1529 indexed pages before it).
@@ -3683,19 +3679,19 @@ class ResultDialog(QDialog):
         The spinbox always shows and accepts p_num (physical page number).
         current_idx is kept only to evaluate whether prev/next are possible.
 
-        Calls SearchEngine.get_local_browse_page (plan 96-03) and applies the
+        Calls SearchEngine.get_local_browse_page and applies the
         same state-update code Genizah hits use. The engine primitive returns
-        None at file boundaries — we disable prev/next accordingly (D-12: no
-        wrap). Returns None for a p_num not present in the index (Item 5:
+        None at file boundaries — we disable prev/next accordingly (no
+        wrap). Returns None for a p_num not present in the index (
         fall-through on missing page — spinner stays on last valid value).
 
-        PINNED widget identifiers (BLOCKER 2):
+        PINNED widget identifiers:
           - self.text_ms, self.btn_compact_pg_{prev,next}, self.btn_pg_{prev,next},
             self.spin_page, self.lbl_total.
         Render via apply_line_numbered_text + self._htmlify to preserve v7.12.0
-        gutter AND HTML-escape file content (W11 + Codex HIGH #4).
-        Skip cancel_image_thread() — Genizah-image-specific (W9).
-        No setFocus() — Item 2: focus hack removed; Enter-only commit is now
+        gutter AND HTML-escape file content.
+        Skip cancel_image_thread() — Genizah-image-specific.
+        No setFocus() — focus hack removed; Enter-only commit is now
         handled by _commit_spin_page_jump via returnPressed (Item 1).
         """
         if not self.current_sys_id:
@@ -3707,7 +3703,7 @@ class ResultDialog(QDialog):
         self.btn_external_link.hide()
         self.btn_compact_library_link.hide()
 
-        # Fetch the page dict from the engine primitive (plan 96-03).
+        # Fetch the page dict from the engine primitive.
         if target is not None:
             try:
                 p = int(target)
@@ -3723,7 +3719,7 @@ class ResultDialog(QDialog):
             )
 
         if not page_data:
-            # D-12: no wrap at boundaries; also None for unknown p_num (Item 5).
+            # No wrap at boundaries; also None for unknown p_num.
             # Disable the offending direction button. PINNED identifiers.
             if offset > 0:
                 self._set_local_page_nav_enabled(prev=None, nxt=False)
@@ -3759,8 +3755,8 @@ class ResultDialog(QDialog):
             except Exception:
                 pass
 
-        # Render via apply_line_numbered_text — preserves v7.12.0 gutter (W11).
-        # self._htmlify HTML-escapes the text (Codex HIGH #4 closure — same
+        # Render via apply_line_numbered_text — preserves v7.12.0 gutter.
+        # self._htmlify HTML-escapes the text (same
         # escape path the Genizah render uses; raw `<`, `&` in file content
         # cannot inject markup).
         # PINNED: self.text_ms is the text widget.
@@ -3793,15 +3789,15 @@ class ResultDialog(QDialog):
         if hasattr(self, 'lbl_compact_page') and self.compact_bar.isVisible():
             self.lbl_compact_page.setText(f"{self.current_p_num} {self.lbl_total.text()}")
 
-        # Phase 100 (PDFIMG-03 / D-06): render the LOCAL page image for the now-shown page.
-        # This is the SINGLE render trigger (REVIEWS HIGH-3): both initial open and
+        # Render the LOCAL page image for the now-shown page.
+        # This is the SINGLE render trigger: both initial open and
         # prev/next RESULT reach here via load_result_by_index -> load_page -> load_local_page,
         # and within-document prev/next PAGE also lands here. Placed on the success path so the
         # early-return at boundary/unknown pages does NOT request a render.
         self._render_local_pdf_image()
 
     def _set_local_page_nav_enabled(self, prev=None, nxt=None):
-        """Item 6 (Codex): shared update path for BOTH full-size and compact nav buttons.
+        """Shared update path for BOTH full-size and compact nav buttons.
 
         Calling convention: pass True/False to set, None to leave unchanged.
         Updates self.btn_pg_prev / self.btn_pg_next (full-size header nav, Item 6)
@@ -4116,9 +4112,9 @@ class ResultDialog(QDialog):
         if not self._rd_catalog_detail:
             return
         shelf = self.meta_mgr.get_meta_for_id(self.current_sys_id)[0] if self.current_sys_id else ''
-        # D-03: FJMS catalog feature_opened — ResultDialog open path (REVIEWS MEDIUM-6).
+        # FJMS catalog feature_opened — ResultDialog open path.
         # The Browse-tab path emits from _show_fjms_catalog_dialog in genizah_app.py.
-        # Routed through the host's gated _emit_feature_opened() (WR-01 / T-114-03) so the
+        # Routed through the host's gated _emit_feature_opened() so the
         # _telemetry_ready() gate + correct session_id apply (no orphan empty-session events).
         try:
             self._app._emit_feature_opened(dialog_name='fjms_catalog')
@@ -4488,11 +4484,11 @@ class ResultDialog(QDialog):
         termination path: closeEvent (the X button, close()) AND `finished`
         (Esc, reject, accept, done), which never reaches closeEvent.
 
-        Until 2026-09-17 the main window owned this dialog, so a worker that
+        The main window used to own this dialog, so a worker that
         outlived an Esc was harmless -- the C++ object lived until app exit.
         Now the host deleteLater()s the viewer right after `finished`, and a
         manuscript-image callback arriving afterwards would touch deleted
-        widgets (Codex, PR #343)."""
+        widgets."""
         if getattr(self, '_workers_torn_down', False):
             return
         self._workers_torn_down = True
@@ -4533,7 +4529,7 @@ class ResultDialog(QDialog):
             logger.exception("ResultDialog: could not stop the manuscript viewer")
 
         try:
-            # Phase 100 (REVIEWS HIGH-2 + R2-2 + R2-3): fully discard this dialog's transient
+            # Fully discard this dialog's transient
             # render scope so a late worker result cannot write into the closed dialog's ms_viewer,
             # the retained callbacks (closing over this dialog + viewer) are released, AND the
             # scope's debounce/watchdog QTimer dict entries are removed (not just stopped -- they
@@ -4549,7 +4545,7 @@ class ResultDialog(QDialog):
         self._teardown_workers()
 
     # ------------------------------------------------------------------
-    # Phase 100 (PDFIMG-03/05): LOCAL PDF image rendering helpers
+    # LOCAL PDF image rendering helpers
     # ------------------------------------------------------------------
 
     def _pdf_controller(self):
@@ -4570,11 +4566,11 @@ class ResultDialog(QDialog):
             return False
 
     def _render_local_pdf_image(self):
-        """Phase 100 (PDFIMG-03/05): if the current hit is a LOCAL PDF, reveal the
+        """If the current hit is a LOCAL PDF, reveal the
         external pane and request a render of the current page.
 
         Called from load_local_page's SUCCESS path only (single source of truth
-        for the shown LOCAL page — REVIEWS HIGH-3 de-dup). Does NOT cancel;
+        for the shown LOCAL page). Does NOT cancel;
         non-PDF/non-LOCAL cancellation is handled by load_result_by_index +
         dialog teardown.
         """
@@ -4584,12 +4580,12 @@ class ResultDialog(QDialog):
             return  # non-LOCAL or non-PDF LOCAL: nothing to render (cancel handled elsewhere)
         sys_id = self.current_sys_id
         page_num = self.current_p_num or 1
-        # Reveal the pane (D-08) and keep the toggle usable for PDFs.
+        # Reveal the pane and keep the toggle usable for PDFs.
         self.external_pane.setVisible(True)
         self.btn_toggle_image.setVisible(True)
         self.btn_toggle_image.setChecked(True)
-        # v7.15.0 UAT: hide the "External Viewer" header label (matches the
-        # Genizah image path at line 2939). The page image speaks for itself;
+        # Hide the "External Viewer" header label (matches the
+        # Genizah image path). The page image speaks for itself;
         # the redundant header was the only thing distinguishing the LOCAL
         # PDF pane from the Genizah image pane.
         self.lbl_ext_attr.setVisible(False)
@@ -4605,7 +4601,7 @@ class ResultDialog(QDialog):
         )
 
     def _cancel_local_pdf_image(self):
-        """Phase 100 (REVIEWS HIGH-2): invalidate any in-flight render for THIS dialog
+        """Invalidate any in-flight render for THIS dialog
         so a late success cannot write a stale image into ms_viewer, and hide the pane.
 
         Uses cancel (not discard_scope) because the dialog scope is still live and
@@ -4621,7 +4617,7 @@ class ResultDialog(QDialog):
             pass
 
     def _on_pdf_dialog_finished(self, _result):
-        """Phase 100 (REVIEWS-R2-2/R2-3): on any dialog termination (accept/reject/done/Esc),
+        """On any dialog termination (accept/reject/done/Esc),
         fully discard this dialog's transient render scope so a late worker result cannot
         write into the closed dialog's ms_viewer AND the scope's debounce/watchdog QTimer
         dict entries are removed (not just stopped). Idempotent with the closeEvent discard.
@@ -4634,12 +4630,12 @@ class ResultDialog(QDialog):
                 pass
 
     def open_catalog(self):
-        # Phase 85 D-06: synthetic sys_ids skip the NLI catalog page (no Alma record)
+        # Synthetic sys_ids skip the NLI catalog page (no Alma record)
         if self.current_sys_id and not is_synthetic_sys_id(self.current_sys_id):
             QDesktopServices.openUrl(QUrl(f"https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts/itempage?vid=KTIV&scope=KTIV&docId=PNX_MANUSCRIPTS{self.current_sys_id}"))
 
     def open_viewer(self):
-        # Phase 85 D-06: synthetic sys_ids skip the NLI viewer (no Alma record)
+        # Synthetic sys_ids skip the NLI viewer (no Alma record)
         if self.current_sys_id and not is_synthetic_sys_id(self.current_sys_id):
             # Use docid query param (not hash fragment) — hash-based URLs fail on direct navigation
             docid = f"PNX_MANUSCRIPTS{self.current_sys_id}-1"

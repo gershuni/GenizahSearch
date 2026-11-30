@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Browse's bibliographies (FJMS, Ktiv) in the dark theme (owner, 2026-11-23: their tables stayed white).
+"""Browse's bibliographies (FJMS, Ktiv) in the dark theme (their tables stayed white).
 
 Each dialog's table carries ``bibliography-table``, which common.css themes as it does the joins candidate
 table; the detail panel under it takes the theme's colours (its ``--surface-variant`` is defined nowhere, so

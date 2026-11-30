@@ -1,27 +1,22 @@
 # -*- coding: utf-8 -*-
-"""Post-rebuild ("Amendment 2026-08-02") discovery sidecar fixture builder.
+"""Post-rebuild discovery sidecar fixture builder.
 
-Phase 136, plan 136-20.
-
-⟨AMENDED 2026-08-03, plan 136-12⟩ **This module used to rely on the committed
-golden fixture BEING pre-rebuild.** That was true only because plans 136-11 and
-136-12 had not yet regenerated it: the golden carried neither ``meta.audience``
-nor the two new tables nor the new columns, so "the pre-rebuild shape" and "the
-golden fixture" were the same file. 136-12's Task 3 refreshes the golden so it
-exercises every field the rebuild adds -- which makes that coincidence false.
+**This module does not rely on the committed golden fixture BEING pre-rebuild.**
+The golden carries ``meta.audience``, the two new tables and the new columns,
+so "the pre-rebuild shape" and "the golden fixture" are different files.
 
 Relying on a fixture's STALENESS is not a contract, so this module no longer
-does. It now derives its own v1-shaped base by STRIPPING the Amendment
-2026-08-02 additions from the golden (``_write_v1_shaped_copy``), and both
+does. It now derives its own v1-shaped base by STRIPPING the post-rebuild
+additions from the golden (``_write_v1_shaped_copy``), and both
 entry points build up from that base. Every ``omit_*`` knob therefore behaves
 exactly as it did before the refresh, and no consumer test needed changing.
 
 This module does two jobs:
 
-  1. ``materialize_pre_rebuild_sidecar()`` -- the v1-shaped (pre-Amendment)
+  1. ``materialize_pre_rebuild_sidecar()`` -- the v1-shaped (pre-rebuild)
      asset, as the rollback/pre-rebuild case.
   2. ``materialize_sidecar()`` -- the same v1-shaped base, UPGRADED in place to
-     the Amendment 2026-08-02 shape (new columns, the two new tables,
+     the post-rebuild shape (new columns, the two new tables,
      ``meta.audience`` and the two new release-contract count keys), so the
      existing ready-path tests (and the audience tests) have a sidecar the
      post-rebuild loader actually accepts.
@@ -50,11 +45,11 @@ GOLDEN_MANIFEST = GOLDEN_DIR / "manifest.json"
 GOLDEN_BASENAME = "discovery-v1-fixture"
 GOLDEN_SIDECAR_VERSION = "discovery-v1-synthetic-fixture"
 
-# Columns the Amendment 2026-08-02 adds to tables that ALREADY EXIST in the
-# v1 asset. `works.genre` is deliberately absent here: the amendment's section
-# (C) is explicit that `genre` already exists on `works` and is NOT added by a
-# migration -- only populated. It is still part of the loader's required-column
-# contract, which is why the v1 fixture already satisfies it.
+# Columns the post-rebuild shape adds to tables that ALREADY EXIST in the
+# v1 asset. `works.genre` is deliberately absent here: `genre` already exists on
+# `works` and is NOT added by a migration -- only populated. It is still part of
+# the loader's required-column contract, which is why the v1 fixture already
+# satisfies it.
 ADDED_COLUMNS_ON_EXISTING_TABLES: Dict[str, Tuple[Tuple[str, str], ...]] = {
     "discovery_evidence": (
         ("coverage_ppm", "INTEGER"),
@@ -70,9 +65,8 @@ ADDED_COLUMNS_ON_EXISTING_TABLES: Dict[str, Tuple[Tuple[str, str], ...]] = {
     ),
 }
 
-# Tables the Amendment 2026-08-02 adds, plus `discovery_routing_audit` (added
-# by the 2026-07-24 amendment, after the golden fixture was built -- the
-# amendment's section (F) makes its `demoted_work_id` column contractual, so a
+# Tables the post-rebuild shape adds, plus `discovery_routing_audit` (added after
+# the golden fixture was built -- its `demoted_work_id` column is contractual, so a
 # post-rebuild-shaped fixture must carry it).
 NEW_TABLE_COLUMNS: Dict[str, Tuple[Tuple[str, str], ...]] = {
     "discovery_identification": (
@@ -86,11 +80,11 @@ NEW_TABLE_COLUMNS: Dict[str, Tuple[Tuple[str, str], ...]] = {
         ("page_count", "INTEGER NOT NULL"),
         ("max_coverage_ppm", "INTEGER"),
         ("relation_kind", "TEXT NOT NULL"),
-        # ⟨ADDED 2026-08-12, C-track step 3c⟩ Strictly a column of the LATER
-        # Amendment 2026-08-12, and it sits in this 2026-08-02-shaped list on
+        # Strictly a column of the LATER CD-batch shape, and it sits in this
+        # post-rebuild-shaped list on
         # purpose: the loader now requires it UNCONDITIONALLY (three read paths
         # select it), so "the shape the loader accepts" -- which is what this
-        # helper exists to build -- includes it regardless of amendment. A
+        # helper exists to build -- includes it regardless of shape. A
         # DEFAULT so every existing row-writer keeps working, and the
         # fail-closed state as that default, because a fixture row that invented
         # `direct_witness` would be a fixture asserting a relation nobody
@@ -121,7 +115,7 @@ NEW_TABLE_COLUMNS: Dict[str, Tuple[Tuple[str, str], ...]] = {
     ),
 }
 
-# The two release-contract count meta keys the amendment's section (C1) adds,
+# The two release-contract count meta keys the post-rebuild shape adds,
 # keyed by the table each one counts.
 NEW_COUNT_META_KEY_BY_TABLE: Dict[str, str] = {
     "discovery_identification": "expected_rows_discovery_identification",
@@ -129,12 +123,12 @@ NEW_COUNT_META_KEY_BY_TABLE: Dict[str, str] = {
 }
 
 # ---------------------------------------------------------------------------
-# CD batch (schema Amendment 2026-08-12): the seven tables, the two
+# CD batch: the seven tables, the two
 # discovery_identification columns, and the meta keys the batch adds ON TOP of
-# the Amendment 2026-08-02 shape. Column lists MIRROR the amendment's DDL
+# the post-rebuild shape. Column lists MIRROR the schema's DDL
 # (drift against the builder is guarded by test). The v1 strip removes all of
 # it (the golden fixture is regenerated post-batch), `upgrade_db_to_post_
-# rebuild` deliberately does NOT re-add it (its shape stays 2026-08-02, which
+# rebuild` deliberately does NOT re-add it (its shape stays post-rebuild, which
 # the loader accepts as a PRE-batch asset -- no marker, no requirement), and
 # `upgrade_db_to_cd_batch` re-adds it with the same defect-knob pattern.
 # ---------------------------------------------------------------------------
@@ -225,9 +219,9 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-# Meta keys the Amendment 2026-08-02 build writes and a v1-shaped asset must
-# NOT carry. `audience` and the two count keys are the amendment's own (C1);
-# the three provenance pins are written by 136-12's curated/verdict loads.
+# Meta keys the post-rebuild build writes and a v1-shaped asset must
+# NOT carry. `audience` and the two count keys are part of the shape itself;
+# the three provenance pins are written by the curated/verdict loads.
 _POST_REBUILD_META_KEYS: Tuple[str, ...] = (
     "audience",
     "expected_rows_discovery_identification",
@@ -240,9 +234,9 @@ _POST_REBUILD_META_KEYS: Tuple[str, ...] = (
 
 def _write_v1_shaped_copy(dest_db: Path) -> None:
     """Copy the golden fixture to ``dest_db`` and STRIP it back to the
-    pre-Amendment-2026-08-02 (v1) shape, in place.
+    pre-rebuild (v1) shape, in place.
 
-    Needed since 136-12 refreshed the golden fixture: "the pre-rebuild shape"
+    Needed since the golden fixture was refreshed: "the pre-rebuild shape"
     used to be "the golden fixture, untouched", which was only ever true
     because the golden was stale. Deriving the v1 shape explicitly makes the
     pre-rebuild case a STATED contract rather than an accident that a
@@ -278,7 +272,7 @@ def _write_v1_shaped_copy(dest_db: Path) -> None:
             conn.execute(f'ALTER TABLE "{table}__v1" RENAME TO "{table}"')
         for table in NEW_TABLE_COLUMNS:
             conn.execute(f'DROP TABLE IF EXISTS "{table}"')
-        # CD batch (Amendment 2026-08-12): the regenerated golden also carries
+        # CD batch: the regenerated golden also carries
         # the batch's tables, columns and meta keys -- the v1 shape has none of
         # them. (The two identification COLUMNS go with the table drop above.)
         for table in CD_BATCH_TABLE_COLUMNS:
@@ -314,7 +308,7 @@ def upgrade_db_to_post_rebuild(
     meta_overrides: Optional[Mapping[str, str]] = None,
     omit_meta_keys: Sequence[str] = (),
 ) -> None:
-    """Upgrade a v1-shaped sidecar at ``db_path`` to the Amendment 2026-08-02
+    """Upgrade a v1-shaped sidecar at ``db_path`` to the post-rebuild
     shape, in place.
 
     ``omit_tables``      -- table names NOT to create (partial-asset cases).
@@ -418,7 +412,7 @@ def materialize_pre_rebuild_sidecar(
     ``discovery_identification``/``manuscript_display``, none of the new
     columns. The post-rebuild readiness contract must leave it not-ready.
 
-    ⟨AMENDED 2026-08-03, plan 136-12⟩ Derived by ``_write_v1_shaped_copy``
+    Derived by ``_write_v1_shaped_copy``
     rather than by handing back the golden untouched -- since the golden was
     refreshed it carries the full post-rebuild shape, so "untouched" would now
     return an asset the readiness contract ACCEPTS, silently inverting every
@@ -477,8 +471,8 @@ def upgrade_db_to_cd_batch(
     meta_overrides: Optional[Mapping[str, str]] = None,
     omit_meta_keys: Sequence[str] = (),
 ) -> None:
-    """Upgrade a post-rebuild (Amendment 2026-08-02) sidecar to the CD-batch
-    (Amendment 2026-08-12) shape, in place -- the seven new tables, the two
+    """Upgrade a post-rebuild sidecar to the CD-batch
+    shape, in place -- the seven new tables, the two
     ``discovery_identification`` columns, the ``locus_schema_version`` marker
     and the seven count keys. Same defect-knob pattern as
     ``upgrade_db_to_post_rebuild``; ``omit_marker`` builds the deliberate
@@ -551,7 +545,7 @@ def materialize_cd_batch_sidecar(
     post_rebuild_kwargs: Optional[Mapping] = None,
     **cd_batch_kwargs,
 ) -> Path:
-    """The full CD-batch (Amendment 2026-08-12) presentation: v1 base ->
+    """The full CD-batch presentation: v1 base ->
     post-rebuild upgrade -> CD-batch upgrade -> manifest written LAST, so the
     loader's content-hash check never masks the defect under test."""
     dest_dir.mkdir(parents=True, exist_ok=True)

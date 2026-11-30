@@ -1,6 +1,6 @@
-"""Page citations for MCP browse results (build commit 5).
+"""Page citations for MCP browse results.
 
-docs/plans/MCP_SERVER_PLAN.md section 5.3 and section 8: how_to_cite comes from
+how_to_cite comes from
 shared/transcription_credits.py, decided by what text was actually served
 (text_source), on real browse shapes from the public API's own serializer; the
 helper's new no-transcription option leaves every existing citation byte-identical.
@@ -43,7 +43,7 @@ CASES = [None, {'source': 'original'},
          {'source': 'fgp', 'is_translation': True, 'language': 'English', 'source_credit': 'FGP translation'},
          {'source': 'translation', 'language': 'Hebrew', 'attribution': 'Translator Y'},
          {'source': 'user', 'author': 'Reader Z'}, {'source': 'pending'}, {'source': 'unknown-thing'}]
-# Re-recorded 2026-11-16 when the Hebrew headings moved from תעתוק to תעתיק: that substitution
+# Re-recorded when the Hebrew headings moved from תעתוק to תעתיק: that substitution
 # reversed on the new output gives the old digest (b48148bb...) exactly, in 6 of the 40 rows.
 REFERENCE_DIGEST = 'de8c39dc4639f5c2b0820490328bb1f24f0843f8e084ba92a4cf6e8ea5e28815'
 

@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-09 + D-38: LOCAL LAB index invalidation on weights change.
+"""LOCAL LAB index invalidation on weights change.
 
 Tests:
-  Task 1 — shared/local_indexer.py build_lab_side_index + meta.json
-  Task 2 — genizah_core.py lab_composition_search + search_composition_logic
+  shared/local_indexer.py build_lab_side_index + meta.json
+  genizah_core.py lab_composition_search + search_composition_logic
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ import pytest
 # ---------------------------------------------------------------------------
 
 def _make_dummy_callbacks():
-    """Return trivial callback stubs for Option C (W5)."""
+    """Return trivial callback stubs."""
     def fingerprint_dyn_fn(content: str, dynamic_rank_map) -> str:
         return " ".join(content.split()[:5]) if content else ""
 
@@ -69,13 +69,13 @@ def _index_small_txt(indexer, tmp_dir: str) -> tuple[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# Task 1 tests — build_lab_side_index + .meta.json
+# build_lab_side_index + .meta.json tests
 # ---------------------------------------------------------------------------
 
 class TestBuildLabSideIndex:
 
     def test_lab_meta_json_written_on_build(self, tmp_path):
-        """build_lab_side_index writes .meta.json with required keys (D-38)."""
+        """build_lab_side_index writes .meta.json with required keys."""
         indexer, index_dir, lab_index_dir, db_path = _make_local_indexer(str(tmp_path))
         try:
             fp_dyn, fp_static, normalize = _make_dummy_callbacks()
@@ -179,23 +179,23 @@ class TestBuildLabSideIndex:
             indexer.close()
 
     def test_build_lab_side_index_callback_signature_option_c(self):
-        """W5 LOCKED: build_lab_side_index must have keyword-only callback params."""
+        """build_lab_side_index must have keyword-only callback params."""
         from shared.local_indexer import LocalIndexer
         sig = inspect.signature(LocalIndexer.build_lab_side_index)
         params = dict(sig.parameters)
         # Must have all three callback parameters
-        assert "fingerprint_dyn_fn" in params, "fingerprint_dyn_fn missing (W5 Option C)"
-        assert "fingerprint_static_fn" in params, "fingerprint_static_fn missing (W5 Option C)"
-        assert "normalize_text_fn" in params, "normalize_text_fn missing (W5 Option C)"
+        assert "fingerprint_dyn_fn" in params, "fingerprint_dyn_fn missing"
+        assert "fingerprint_static_fn" in params, "fingerprint_static_fn missing"
+        assert "normalize_text_fn" in params, "normalize_text_fn missing"
         # All three must be keyword-only (after the * separator)
         from inspect import Parameter
         for name in ("fingerprint_dyn_fn", "fingerprint_static_fn", "normalize_text_fn"):
             assert params[name].kind == Parameter.KEYWORD_ONLY, (
-                f"{name} must be keyword-only (W5 — use * separator)"
+                f"{name} must be keyword-only (use * separator)"
             )
 
     def test_lab_rebuild_after_source_file_deleted(self, tmp_path):
-        """HIGH-4 (option b): LAB rebuild reads from main LOCAL Tantivy stored content.
+        """LAB rebuild reads from main LOCAL Tantivy stored content.
 
         After source file is deleted, LOCAL doc is still in LAB (durable snapshot).
         After explicit _delete_file + LAB rebuild, LOCAL doc is absent from LAB.
@@ -237,7 +237,7 @@ class TestBuildLabSideIndex:
                 normalize_text_fn=normalize,
                 lab_schema_version=1,
             )
-            # HIGH-4: meta still written = LAB rebuilt from durable Tantivy snapshot
+            # Meta still written = LAB rebuilt from durable Tantivy snapshot
             assert os.path.exists(meta_path), "LAB must rebuild even when source file deleted"
 
             # Verify the page is still in local_pages (not deleted by LAB rebuild)
@@ -263,11 +263,11 @@ class TestBuildLabSideIndex:
         finally:
             indexer.close()
 
-    def test_lab_rebuild_after_folder_unavailable_d40(self, tmp_path):
-        """HIGH-4 companion: D-40 folder unavailable → LAB doc still present.
+    def test_lab_rebuild_after_folder_unavailable(self, tmp_path):
+        """Companion: folder unavailable → LAB doc still present.
 
         The LAB rebuild reads content from main LOCAL Tantivy, not source files.
-        Making a folder unavailable (D-40) does not remove rows from local_pages.
+        Making a folder unavailable does not remove rows from local_pages.
         """
         try:
             import tantivy  # noqa
@@ -293,9 +293,9 @@ class TestBuildLabSideIndex:
             meta_path = os.path.join(lab_index_dir, ".meta.json")
             assert os.path.exists(meta_path)
 
-            # Simulate D-40: make folder unavailable by removing it
+            # Simulate an unavailable folder by removing it
             shutil.rmtree(folder_path)
-            # Mark folder status = 'unavailable' in SQLite (mirrors scan_all D-40 path)
+            # Mark folder status = 'unavailable' in SQLite (mirrors scan_all path)
             indexer._conn.execute(
                 "UPDATE folders SET status = 'unavailable' WHERE path = ?",
                 (folder_path,)
@@ -310,16 +310,16 @@ class TestBuildLabSideIndex:
                 normalize_text_fn=normalize,
                 lab_schema_version=1,
             )
-            # D-40: rows are preserved when folder unavailable
+            # Rows are preserved when folder unavailable
             page_rows = indexer._conn.execute(
                 "SELECT uid FROM local_pages WHERE sys_id = ?", (sys_id,)
             ).fetchall()
-            assert len(page_rows) > 0, "D-40: local_pages rows must be preserved when folder unavailable"
+            assert len(page_rows) > 0, "local_pages rows must be preserved when folder unavailable"
         finally:
             indexer.close()
 
     def test_lab_rebuild_is_replace_not_append(self, tmp_path):
-        """Codex 2026-05-27: build_lab_side_index reuses the LAB dir, so a rebuild
+        """build_lab_side_index reuses the LAB dir, so a rebuild
         must CLEAR existing docs first (delete_all_documents) — not append.
 
         Covers all three halves of the original finding:
@@ -401,7 +401,7 @@ class TestBuildLabSideIndex:
             indexer.close()
 
     def test_lab_rebuild_aborts_on_empty_source_preserves_index(self, tmp_path):
-        """Codex 2026-05-27 MEDIUM: delete_all_documents() queues a wipe, so if the
+        """delete_all_documents() queues a wipe, so if the
         main LOCAL source can't be read (_iterate_lab_source_rows yields nothing)
         while pages still exist, committing would publish an EMPTY index stamped
         'fresh'. The guard must roll back and leave the prior index + .meta.json
@@ -475,7 +475,7 @@ class TestBuildLabSideIndex:
 
 
 # ---------------------------------------------------------------------------
-# Task 2 tests — genizah_core.py lab_composition_search + search_composition_logic
+# genizah_core.py lab_composition_search + search_composition_logic tests
 # ---------------------------------------------------------------------------
 
 class TestLabCompositionSearchLocalLab:
@@ -494,7 +494,7 @@ class TestLabCompositionSearchLocalLab:
         pass
 
     def test_reload_registers_tokenizers_so_fingerprint_query_parses(self, tmp_path, monkeypatch):
-        """Phase 110 UAT BLOCKER regression (root cause of "Lab+Local returns nothing").
+        """Regression (root cause of "Lab+Local returns nothing").
 
         reload_local_lab_index opens the LOCAL LAB index but MUST register the
         'simple'/'whitespace' tokenizers the schema's fingerprint / fingerprint_dyn
@@ -546,7 +546,7 @@ class TestLabCompositionSearchLocalLab:
             indexer.close()
 
     def test_weights_hash_mismatch_triggers_stale_flag(self):
-        """D-38: when stored weights_hash != current LAB weights hash,
+        """When stored weights_hash != current LAB weights hash,
         local_lab_searcher_stale is set True and local_lab_searcher is bypassed.
         """
         try:
@@ -571,7 +571,7 @@ class TestLabCompositionSearchLocalLab:
         assert engine.local_lab_searcher_stale is True, "local_lab_searcher_stale must be True on mismatch"
 
     def test_weights_hash_match_local_freshness_true(self):
-        """D-38: when stored weights_hash matches current hash, freshness=True."""
+        """When stored weights_hash matches current hash, freshness=True."""
         try:
             from genizah_core import SearchEngine
         except ImportError:
@@ -595,7 +595,7 @@ class TestLabCompositionSearchLocalLab:
         assert engine.local_lab_searcher_stale is False
 
     def test_check_freshness_no_searcher_returns_false(self):
-        """D-37 mirror: no searcher → freshness=False (not stale, just absent)."""
+        """Mirror: no searcher → freshness=False (not stale, just absent)."""
         try:
             from genizah_core import SearchEngine
         except ImportError:
@@ -617,7 +617,7 @@ class TestLabCompositionSearchLocalLab:
     def test_search_engine_has_required_attrs(self):
         """SearchEngine must declare local_lab_searcher, local_lab_searcher_stale, _lab_local_meta.
 
-        GUARD-03 retarget (Phase 125-04): SearchEngine moved to shared/search_engine.py.
+        SearchEngine moved to shared/search_engine.py.
         """
         src_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "shared", "search_engine.py")
         if not os.path.exists(src_path):
@@ -634,14 +634,14 @@ class TestLabCompositionSearchLocalLab:
         assert "_current_lab_weights_hash" in source, "_current_lab_weights_hash method missing"
 
     def test_rebuild_local_lab_index_method_exists(self):
-        """SearchEngine.rebuild_local_lab_index must exist with Option C callback wire-up."""
+        """SearchEngine.rebuild_local_lab_index must exist with callback wire-up."""
         try:
             from genizah_core import SearchEngine
         except ImportError:
             pytest.skip("genizah_core not importable")
 
         assert hasattr(SearchEngine, "rebuild_local_lab_index"), (
-            "SearchEngine.rebuild_local_lab_index method required (W5 Option C wire-up)"
+            "SearchEngine.rebuild_local_lab_index method required"
         )
         src_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "shared", "search_engine.py")
         if not os.path.exists(src_path):
@@ -649,16 +649,16 @@ class TestLabCompositionSearchLocalLab:
         with open(src_path, "r", encoding="utf-8") as f:
             source = f.read()
         assert "fingerprint_dyn_fn=" in source, (
-            "Option C callback wire-up missing: fingerprint_dyn_fn= not found in shared/search_engine.py"
+            "Callback wire-up missing: fingerprint_dyn_fn= not found in shared/search_engine.py"
         )
 
     def test_search_composition_logic_extends_regular_local_query(self):
-        """Phase 110 design correction (supersedes the original I14 LOCAL-LAB hook):
+        """Design correction (supersedes the original LOCAL-LAB hook):
         STANDARD search_composition_logic extends the REGULAR My-Library index
         (``self.local_searcher`` / ``self.local_index``), NOT the LAB side-index. The
         LAB side-index is Lab-Mode-only (see lab_composition_search). So the standard
         path must reference ``self.local_searcher`` and must NOT reference
-        ``local_lab_searcher`` (that routing was the UAT bug the re-point fixed)."""
+        ``local_lab_searcher`` (routing there was a bug that the re-point fixed)."""
         src_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "shared", "search_engine.py")
         if not os.path.exists(src_path):
             pytest.skip("shared/search_engine.py not found")
@@ -680,18 +680,18 @@ class TestLabCompositionSearchLocalLab:
 
         assert found_fn, "search_composition_logic function not found in shared/search_engine.py"
         assert uses_regular, (
-            "search_composition_logic does not reference self.local_searcher — Phase 110: "
+            "search_composition_logic does not reference self.local_searcher — "
             "standard composition must extend the REGULAR LOCAL index"
         )
         assert not uses_lab, (
-            "search_composition_logic must NOT reference local_lab_searcher — Phase 110 "
+            "search_composition_logic must NOT reference local_lab_searcher — "
             "design correction: the LAB side-index is Lab-Mode-only"
         )
 
     def test_lab_composition_search_extends_local_lab_query(self):
-        """D-09: lab_composition_search contains the LOCAL LAB extension hook.
+        """lab_composition_search contains the LOCAL LAB extension hook.
 
-        GUARD-03 retarget (Phase 125-03): lab_composition_search moved to
+        lab_composition_search moved to
         shared/lab_engine.py — scan that file instead of genizah_core.py.
         """
         src_path = (pathlib.Path(__file__).parent.parent / "shared" / "lab_engine.py")
@@ -712,13 +712,13 @@ class TestLabCompositionSearchLocalLab:
 
         assert found_fn, "lab_composition_search function not found in shared/lab_engine.py"
         assert found_local_lab, (
-            "lab_composition_search does not reference local_lab_searcher (D-09 extension missing)"
+            "lab_composition_search does not reference local_lab_searcher (extension missing)"
         )
 
     def test_no_rrf_in_lab_scoring(self):
-        """D-09: LAB scoring path must NOT use RRF (custom fingerprint scoring preserved).
+        """LAB scoring path must NOT use RRF (custom fingerprint scoring preserved).
 
-        GUARD-03 retarget (Phase 125-03): LabEngine moved to shared/lab_engine.py —
+        LabEngine moved to shared/lab_engine.py —
         scan that file instead of genizah_core.py.
         """
         src_path = (pathlib.Path(__file__).parent.parent / "shared" / "lab_engine.py")
@@ -730,19 +730,19 @@ class TestLabCompositionSearchLocalLab:
         # Ensure no rrf_merge call near "lab" context
         matches = _re.findall(r"_rrf_merge.*lab|lab.*_rrf_merge", source, _re.IGNORECASE)
         assert len(matches) == 0, (
-            f"D-09: RRF must not be used for LAB scoring; found: {matches}"
+            f"RRF must not be used for LAB scoring; found: {matches}"
         )
 
 
 # ---------------------------------------------------------------------------
-# CR-01 regression — _current_lab_weights_hash must NOT raise on real
+# Regression — _current_lab_weights_hash must NOT raise on real
 # SearchEngine instances (which do NOT have dynamic_rank_map / settings attrs).
 # Previously the existing tests masked the bug by hand-attaching attributes
 # via object.__new__ + manual setattr.
 # ---------------------------------------------------------------------------
 
 class TestCR01CurrentLabWeightsHashNoCrash:
-    """CR-01: _current_lab_weights_hash must use getattr defaults so it does
+    """_current_lab_weights_hash must use getattr defaults so it does
     not crash on plain SearchEngine objects that lack LabEngine state."""
 
     def test_no_attrs_does_not_raise(self):
@@ -783,7 +783,7 @@ class TestCR01CurrentLabWeightsHashNoCrash:
         engine.local_lab_searcher = MagicMock()  # not None — exercises the hash path
         engine.local_lab_searcher_stale = False
         engine._lab_local_meta = {"weights_hash": "deadbeef" * 8, "lab_schema_version": 1}
-        # Deliberately do NOT set dynamic_rank_map / settings (CR-01 invariant).
+        # Deliberately do NOT set dynamic_rank_map / settings.
 
         result = engine._check_local_lab_freshness()
         assert isinstance(result, bool)
@@ -793,14 +793,14 @@ class TestCR01CurrentLabWeightsHashNoCrash:
 
 
 # ---------------------------------------------------------------------------
-# CR-02 regression — LabEngine must have its own LOCAL LAB attributes +
+# Regression — LabEngine must have its own LOCAL LAB attributes +
 # _check_local_lab_freshness so lab_composition_search actually surfaces
 # LOCAL hits in LAB mode (previously the getattr(...) guard returned None
 # and the entire LOCAL LAB hook was silently skipped).
 # ---------------------------------------------------------------------------
 
 class TestCR02LabEngineHasLocalLabHook:
-    """CR-02: REQ-6 — LAB Composition Search must surface LOCAL hits."""
+    """LAB Composition Search must surface LOCAL hits."""
 
     def test_lab_engine_has_check_local_lab_freshness(self):
         """LabEngine must define _check_local_lab_freshness as a method."""
@@ -810,7 +810,7 @@ class TestCR02LabEngineHasLocalLabHook:
             pytest.skip("genizah_core not importable")
 
         assert hasattr(LabEngine, "_check_local_lab_freshness"), (
-            "CR-02: LabEngine._check_local_lab_freshness must exist so "
+            "LabEngine._check_local_lab_freshness must exist so "
             "lab_composition_search's getattr guard activates the LOCAL LAB hook"
         )
         # Must be callable (a real bound-method, not just a stub attribute).
@@ -820,7 +820,7 @@ class TestCR02LabEngineHasLocalLabHook:
         """LabEngine __init__ must set local_lab_searcher, _local_lab_index,
         _lab_local_meta, local_lab_searcher_stale.
 
-        GUARD-03 retarget (Phase 125-03): LabEngine moved to shared/lab_engine.py —
+        LabEngine moved to shared/lab_engine.py —
         scan that file instead of genizah_core.py.
         """
         try:
@@ -856,7 +856,7 @@ class TestCR02LabEngineHasLocalLabHook:
             "local_lab_searcher_stale",
         ):
             assert required in attr_names, (
-                f"CR-02: LabEngine.__init__ must assign self.{required}"
+                f"LabEngine.__init__ must assign self.{required}"
             )
 
     def test_lab_engine_has_reload_local_lab_index(self):
@@ -867,7 +867,7 @@ class TestCR02LabEngineHasLocalLabHook:
             pytest.skip("genizah_core not importable")
 
         assert hasattr(LabEngine, "reload_local_lab_index"), (
-            "CR-02: LabEngine.reload_local_lab_index must exist so "
+            "LabEngine.reload_local_lab_index must exist so "
             "MyLibraryTab can wire LAB-side reloads after Refresh/Add/Remove"
         )
 
@@ -883,19 +883,19 @@ class TestCR02LabEngineHasLocalLabHook:
         with open(my_lib_path, "r", encoding="utf-8") as f:
             source = f.read()
         assert "lab_engine.reload_local_lab_index" in source, (
-            "CR-02: MyLibraryTab must call lab_engine.reload_local_lab_index "
+            "MyLibraryTab must call lab_engine.reload_local_lab_index "
             "so LAB-mode Composition Search sees newly indexed LOCAL files"
         )
 
 
 # ---------------------------------------------------------------------------
-# WR-08 regression — MyLibraryTab must wire rebuild_local_lab_index so
-# D-38 weights_hash invalidation actually triggers a rebuild end-to-end.
+# Regression — MyLibraryTab must wire rebuild_local_lab_index so
+# weights_hash invalidation actually triggers a rebuild end-to-end.
 # ---------------------------------------------------------------------------
 
 class TestWR08RebuildLabWiring:
-    """WR-08: rebuild_local_lab_index was dead code — never called from any
-    UI entry point. D-38's invalidation triggers were unimplemented.
+    """rebuild_local_lab_index was dead code — never called from any
+    UI entry point. The invalidation triggers were unimplemented.
     """
 
     def test_my_library_tab_has_rebuild_helper(self):
@@ -908,10 +908,10 @@ class TestWR08RebuildLabWiring:
         with open(my_lib_path, "r", encoding="utf-8") as f:
             source = f.read()
         assert "_maybe_rebuild_lab_if_stale" in source, (
-            "WR-08: MyLibraryTab must define _maybe_rebuild_lab_if_stale"
+            "MyLibraryTab must define _maybe_rebuild_lab_if_stale"
         )
         assert "rebuild_local_lab_index" in source, (
-            "WR-08: MyLibraryTab must call SearchEngine.rebuild_local_lab_index"
+            "MyLibraryTab must call SearchEngine.rebuild_local_lab_index"
         )
 
     def test_my_library_tab_wires_rebuild_on_worker_finished(self):
@@ -936,7 +936,7 @@ class TestWR08RebuildLabWiring:
                 break
         assert found_fn, "_on_worker_finished function not found"
         assert found_call, (
-            "WR-08: _on_worker_finished must call _maybe_rebuild_lab_if_stale "
+            "_on_worker_finished must call _maybe_rebuild_lab_if_stale "
             "so a Refresh after weights change rebuilds the LAB index"
         )
 
@@ -961,7 +961,7 @@ class TestWR08RebuildLabWiring:
                 break
         assert found_fn, "_on_startup_recovery_completed function not found"
         assert found_call, (
-            "WR-08: _on_startup_recovery_completed must call "
+            "_on_startup_recovery_completed must call "
             "_maybe_rebuild_lab_if_stale so a weights change between sessions "
             "is picked up at startup"
         )

@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Phase 79 D-23 -- pure-data enrichment fan-out for /api/browse.
+"""Pure-data enrichment fan-out for /api/browse.
 
 Mirrors web/pages/browse_enrichment.py:load_enrichment but returns data
 instead of mutating per-page UI state. Importable from shared/ -- does NOT import
 nicegui or any UI module.
 
-Layering contract (SEED-016 #3):
+Layering contract:
 - This module lives in shared/ and MUST NOT import from web/ at runtime. The
   core-fetch path used to do `from web.services import get_service` inline,
   which inverted the layering (shared -> web). The dependency is now INVERTED:
@@ -15,37 +15,33 @@ Layering contract (SEED-016 #3):
 - The only `web.*` symbol referenced here is the `BrowsePage` return type, kept
   under `TYPE_CHECKING` so it never runs at import or call time.
 
-Statelessness contract (D-22):
+Statelessness contract:
 - The injected provider is the process-singleton WebDataService (a structural
   BrowsePageProvider). MUST NOT touch any per-session/refinement state (last
   results, current query, browser storage, request cookies, or any UI-coupled
   state object).
 
-Per-source policy (D-15, D-16, R-01):
+Per-source policy:
 - Core fetch is mandatory; timeout -> APIError('core_timeout', http_status=504).
-  Previously timeout-exempt; R-01 added the timeout to prevent executor
-  starvation under a hung Tantivy reader (R-09).
+  The timeout prevents executor starvation under a hung Tantivy reader.
 - Three enrichment sources (PGP, FJMS, NLI) run in parallel via asyncio.gather.
 - Per-source timeout -> null slot + structured warning entry; response stays 200.
 - Per-source exception -> null slot + 'enrichment_failed' warning; logged via
   logger.exception. Response stays 200.
 
-R-PR-02 (cross-AI review 2026-04-29): _fetch_core uses the injected
-BrowsePageProvider (WebDataService in production) so the returned BrowsePage is
-fully hydrated with shelfmark/title/library_code/library_name/fl_id/volume_ie/
-volumes -- fields Plan 01's serialize_browse_payload reads via attribute access.
-Earlier draft called the raw core resolver directly, which returns a minimal
-dict from genizah_core.py:8246 missing all metadata; that path was a guaranteed
-500-on-success bug.
+_fetch_core uses the injected BrowsePageProvider (WebDataService in production)
+so the returned BrowsePage is fully hydrated with
+shelfmark/title/library_code/library_name/fl_id/volume_ie/volumes -- fields
+serialize_browse_payload reads via attribute access. The raw core resolver
+returns a minimal dict missing all metadata, so it is not called directly.
 
-R-PR-05 (cross-AI review 2026-04-29): per-source helpers (_pgp_sync,
-_fjms_sync, _nli_sync) DO NOT contain try/except blocks that swallow
-exceptions. _wrap_with_timeout owns ALL warning emission -- both timeout
-(enrichment_timeout) and exception (enrichment_failed). Earlier draft hid
-real service errors as silent nulls, breaking D-16's partial-failure
-visibility contract.
+Per-source helpers (_pgp_sync, _fjms_sync, _nli_sync) DO NOT contain
+try/except blocks that swallow exceptions. _wrap_with_timeout owns ALL
+warning emission -- both timeout (enrichment_timeout) and exception
+(enrichment_failed). Hiding real service errors as silent nulls would break
+the partial-failure visibility contract.
 
-Bounded executor (SEED-016 #29): the enrichment + core fan-out runs sync sidecar
+Bounded executor: the enrichment + core fan-out runs sync sidecar
 I/O on a MODULE-LEVEL NAMED ThreadPoolExecutor (`_BROWSE_EXECUTOR`), not the
 event loop's default executor. asyncio.wait_for() cancels the awaiting coroutine
 but NOT the underlying executor thread doing sync sidecar I/O, so a genuinely
@@ -83,8 +79,8 @@ logger = logging.getLogger(__name__)
 
 
 # Defaults read on every call so production env-flips take effect without restart.
-DEFAULT_BROWSE_TIMEOUT = 1.0       # D-17, R-01: lowered 2.0 -> 1.0
-DEFAULT_BROWSE_CORE_TIMEOUT = 2.0  # D-17 NEW per R-01
+DEFAULT_BROWSE_TIMEOUT = 1.0
+DEFAULT_BROWSE_CORE_TIMEOUT = 2.0
 # 260902: the FIRST core resolution in a fresh process pays the cold browse-map
 # load (18 s measured on the dev box: 133 MB pickle + repair scan; the Tantivy
 # text fetch itself is 30 ms). A request arriving in that window used to burn the
@@ -108,7 +104,7 @@ def _read_int_env(env_var: str, default: int, *, minimum: int = 1) -> int:
         return max(minimum, default)
 
 
-# SEED-016 #29: bounded named executor sizing. Read once at module import for the
+# Bounded named executor sizing. Read once at module import for the
 # pool (a ThreadPoolExecutor cannot be resized live); the per-request source
 # concurrency cap is derived from the same default. Keep workers modest -- one
 # browse request fans out to at most core(1) + 3 enrichment sources, and the
@@ -121,7 +117,7 @@ BROWSE_SOURCE_CONCURRENCY = max(1, BROWSE_EXECUTOR_MAX_WORKERS - 1)
 
 
 class BrowsePageProvider(Protocol):
-    """Structural type for the injected core-fetch provider (SEED-016 #3).
+    """Structural type for the injected core-fetch provider.
 
     WebDataService (web/services.py) satisfies this without importing it here.
     Only the two methods _fetch_core needs are declared.
@@ -139,7 +135,7 @@ class BrowsePageProvider(Protocol):
 
 
 # ---------------------------------------------------------------------------
-# Module-level named bounded executor (SEED-016 #29)
+# Module-level named bounded executor
 # ---------------------------------------------------------------------------
 
 _executor_lock = threading.Lock()
@@ -219,7 +215,7 @@ def _read_timeout(env_var: str, default: float) -> float:
 
 
 async def _run_sync(func, *args):
-    """Run blocking sync work on the NAMED bounded browse executor (SEED-016 #29).
+    """Run blocking sync work on the NAMED bounded browse executor.
 
     Replaces the previous run_in_executor(None, ...) which used the event loop's
     default (unbounded-ish, app-shared) ThreadPoolExecutor.
@@ -232,7 +228,7 @@ def _submit_sync(func, *args):
     """Submit blocking sync work to the named bounded pool; return the underlying
     concurrent.futures.Future.
 
-    SEED-016 #29 fix: callers can hang a done-callback on the returned future so
+    Callers can hang a done-callback on the returned future so
     a resource (e.g. the source-concurrency semaphore slot) is released only when
     the EXECUTOR THREAD actually finishes -- not merely when an asyncio.wait_for
     on the awaiting coroutine times out. asyncio.wait_for cancels the await; it
@@ -260,7 +256,7 @@ def _provider_is_warm(service) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Core fetch (R-01: now timed; R-PR-02: uses injected provider for hydration)
+# Core fetch (timed; uses the injected provider for hydration)
 # ---------------------------------------------------------------------------
 
 async def _fetch_core(
@@ -271,7 +267,7 @@ async def _fetch_core(
     fl_id: Optional[str],
     timeout: float,
 ) -> Optional['BrowsePage']:
-    """Resolve core BrowsePage via the injected provider (R-PR-02 / SEED-016 #3).
+    """Resolve core BrowsePage via the injected provider.
 
     Returns the hydrated `web.services.BrowsePage` dataclass (with shelfmark,
     title, library_code, library_name, fl_id, volume_ie, volumes populated)
@@ -315,7 +311,7 @@ async def _fetch_core(
         )
 
     # The provider returns a hydrated BrowsePage dataclass instance OR None.
-    # No attribute-access shim wrapping -- Plan 01's serializer reads
+    # No attribute-access shim wrapping -- the serializer reads
     # dataclass attributes directly off the BrowsePage.
     return result
 
@@ -326,11 +322,11 @@ class BrowseEnrichmentBundle:
 
     `page` is a hydrated `web.services.BrowsePage` dataclass instance with
     shelfmark/title/library_code/library_name/fl_id/volume_ie/volumes
-    populated by the provider's get_browse_page (R-PR-02). It is the
+    populated by the provider's get_browse_page. It is the
     dataclass directly -- not a dict and not an attribute-access shim.
     """
     page: Optional['BrowsePage']  # web.services.BrowsePage | None
-    pgp: Optional[dict]   # Plus key 'page_section_text' for serializer D-10.
+    pgp: Optional[dict]   # Plus key 'page_section_text' for the serializer.
     fjms: Optional[dict]  # {source_names, has_measurements, has_visual_suggestions}
     nli: Optional[dict]   # {physical_metadata, folio}
 
@@ -338,9 +334,9 @@ class BrowseEnrichmentBundle:
 # ---------------------------------------------------------------------------
 # Per-source enrichment helpers (sync bodies invoked via _run_sync)
 #
-# R-PR-05: NO inner try/except. Exceptions propagate to _wrap_with_timeout
-# which converts them to enrichment_failed warnings. Earlier draft swallowed
-# exceptions and returned None silently -- broke D-16 visibility.
+# NO inner try/except. Exceptions propagate to _wrap_with_timeout
+# which converts them to enrichment_failed warnings; swallowing them and
+# returning None would hide failures.
 # ---------------------------------------------------------------------------
 
 def _pgp_sync(sys_id: str, p_num: int) -> Optional[dict]:
@@ -384,7 +380,7 @@ def _pgp_sync(sys_id: str, p_num: int) -> Optional[dict]:
 
 
 def _fjms_sync(sys_id: str) -> Optional[dict]:
-    """Fetch slim FJMS subset (D-08): source_names, has_measurements, has_visual_suggestions."""
+    """Fetch slim FJMS subset: source_names, has_measurements, has_visual_suggestions."""
     from shared.fjms_service import get_fjms_service
     fjms = get_fjms_service(thread_safe=True)
     if not fjms or not fjms.is_available():
@@ -407,9 +403,9 @@ def _fjms_sync(sys_id: str) -> Optional[dict]:
 
 
 def _nli_sync(sys_id: str, p_num: int, fl_id: Optional[str] = None) -> Optional[dict]:
-    """Fetch slim NLI crossref subset (D-09): physical_metadata + active-page folio.
+    """Fetch slim NLI crossref subset: physical_metadata + active-page folio.
 
-    Active folio resolution prefers `fl_id` match (R-05 -- safer for multi-IE
+    Active folio resolution prefers `fl_id` match (safer for multi-IE
     manuscripts) and falls back to `folio_images[p_num - 1]` index when fl_id
     is not provided or doesn't match.
     """
@@ -445,7 +441,7 @@ def _nli_sync(sys_id: str, p_num: int, fl_id: Optional[str] = None) -> Optional[
 
 
 # ---------------------------------------------------------------------------
-# Per-source timeout wrapper (D-16) -- R-PR-05: SOLE owner of warning emission.
+# Per-source timeout wrapper -- SOLE owner of warning emission.
 # ---------------------------------------------------------------------------
 
 async def _wrap_with_timeout(
@@ -456,11 +452,11 @@ async def _wrap_with_timeout(
     cap. On timeout/exception, append a structured warning to warnings_list and
     return None.
 
-    SEED-016 #29: the dispatch is gated by the module-level source-concurrency
+    The dispatch is gated by the module-level source-concurrency
     semaphore so a single browse request's fan-out cannot consume the whole
     named pool.
 
-    SEED-016 #29 FIX (Codex REQUEST-CHANGES): the semaphore slot is held until the
+    The semaphore slot is held until the
     underlying EXECUTOR FUTURE actually completes -- NOT merely until the awaiting
     coroutine's asyncio.wait_for times out. `wait_for` only cancels the await; it
     cannot stop a thread already running in the pool. Releasing the slot on
@@ -475,7 +471,7 @@ async def _wrap_with_timeout(
         returns promptly on timeout; the slot just stays occupied until the real
         work returns).
 
-    R-PR-05: this is the SOLE place that catches inner sync-helper failures.
+    This is the SOLE place that catches inner sync-helper failures.
     `_pgp_sync` / `_fjms_sync` / `_nli_sync` no longer have inner try/except
     blocks -- they let exceptions propagate so this wrapper can emit
     'enrichment_failed' warnings (instead of silently nulling out the source).
@@ -483,7 +479,7 @@ async def _wrap_with_timeout(
     loop = asyncio.get_event_loop()
     sem = _get_browse_semaphore()
 
-    # SEED-016 #29 FIX-2 (GitHub Codex P1): bound the slot wait itself. Because the
+    # Bound the slot wait itself. Because the
     # slot is held for the worker thread's TRUE lifetime (see below), a plain
     # unbounded `sem.acquire()` here would block this task OUTSIDE any timeout once
     # every slot is occupied by timed-out-but-still-running sidecar calls -- turning
@@ -569,19 +565,19 @@ async def fetch_browse_bundle(
 ) -> tuple[BrowseEnrichmentBundle, list]:
     """Fan out: core + PGP + FJMS + NLI. Pure-data return.
 
-    SEED-016 #3: `service` is an injected BrowsePageProvider (WebDataService in
+    `service` is an injected BrowsePageProvider (WebDataService in
     production). This module no longer imports web.services -- the caller owns
     the dependency. This keeps shared/ from importing web/.
 
-    R-PR-04: signature does NOT accept a `uid` parameter. Plan 03's
-    `_validate_locator` parses uid into effective `{p_num, volume_ie, fl_id}`
+    The signature does NOT accept a `uid` parameter. `_validate_locator`
+    parses uid into effective `{p_num, volume_ie, fl_id}`
     BEFORE calling this function. The handler is the sole owner of uid
     parsing.
 
-    R-PR-09 note: `text_cap` is NOT a parameter here either -- the serializer
+    `text_cap` is NOT a parameter here either -- the serializer
     applies the cap at envelope-build time, not at fetch time.
 
-    SEED-016 #29 note: sync sidecar I/O runs on the named, bounded
+    Sync sidecar I/O runs on the named, bounded
     _BROWSE_EXECUTOR with a source-concurrency cap. asyncio.wait_for cancels the
     await but NOT the executor thread; the bounded pool + cap stop one hung
     source from starving the others.

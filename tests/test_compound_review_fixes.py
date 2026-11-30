@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Composition Search conditions: the fixes from Codex's first code review of
-feat/composition-conditions (docs/plans/COMPOSITION_CONDITIONS_PLAN.md §12).
+"""Composition Search conditions: the fixes from a code review.
 One test (or a few) per finding; each is shown red by a named mutation.
 Qt-free: window methods are borrowed onto stubs.
 """
@@ -106,7 +105,7 @@ def test_the_viewer_opens_the_clicked_row_and_shares_one_page_map():
     assert "_entry['compound_page_patterns'] = _all_patterns" in src
 
 
-# -- M2: a rendering failure never costs the verified hits ------------------------------
+# -- A rendering failure never costs the verified hits ------------------------------
 
 def test_a_render_failure_keeps_every_verified_hit(tmp_path):
     from shared.passage_builder import build_index
@@ -131,7 +130,7 @@ def test_a_render_failure_keeps_every_verified_hit(tmp_path):
     assert found.as_version_search().cut == cq.CUT_NONE
 
 
-# -- M3: a stored outcome cannot claim an unproven absence ---------------------------------
+# -- A stored outcome cannot claim an unproven absence ---------------------------------
 
 @pytest.mark.parametrize('bad', [
     {'category': 'main', 'states': ['satisfied'], 'evidence': [[]], 'reasons': ['stopped']},
@@ -144,7 +143,7 @@ def test_contradictory_outcomes_are_refused(bad):
         cq.PageOutcome.from_dict(bad, 1)
 
 
-# -- M4: no republish while conditions are SET ---------------------------------------------
+# -- No republish while conditions are SET ---------------------------------------------
 
 def test_removing_a_witness_with_conditions_set_never_republishes(monkeypatch):
     class _W:
@@ -175,7 +174,7 @@ def test_removing_a_witness_with_conditions_set_never_republishes(monkeypatch):
     assert w.notes
 
 
-# -- M5: a plain result shown after a compound one carries none of its groups -------------
+# -- A plain result shown after a compound one carries none of its groups -------------
 
 def test_showing_a_plain_result_clears_the_last_compound_one():
     class _W:
@@ -191,7 +190,7 @@ def test_showing_a_plain_result_clears_the_last_compound_one():
         assert 'self._clear_compound_results()' in inspect.getsource(fn), fn.__name__
 
 
-# -- M6: Exclude Manuscripts keeps every page of a manuscript ------------------------------
+# -- Exclude Manuscripts keeps every page of a manuscript ------------------------------
 
 def test_excluding_a_manuscript_keeps_its_pages_from_every_group():
     class _W:
@@ -207,7 +206,7 @@ def test_excluding_a_manuscript_keeps_its_pages_from_every_group():
     assert item['pages'][1]['compound']['category'] == cq.CAT_REMOVED
 
 
-# -- M8: Add selected to List takes the two condition groups too -----------------------------
+# -- Add selected to List takes the two condition groups too -----------------------------
 
 def test_add_selected_to_list_includes_the_condition_groups():
     class _W:
@@ -223,7 +222,7 @@ def test_add_selected_to_list_includes_the_condition_groups():
     assert [p['raw_header'] for p in _W()._collect_selected_comp_pages()] == ['r', 'u']
 
 
-# -- M9: grouping lands only for its own run; no deferred restore over a new search ----------
+# -- Grouping lands only for its own run; no deferred restore over a new search ----------
 
 def test_grouping_results_land_only_for_the_run_they_grouped():
     class _W:
@@ -269,7 +268,7 @@ def test_no_deferred_restore_over_a_search_started_since_launch():
             load_slot)
 
 
-# -- M10: a failed main text is an error, stopped or not -------------------------------------
+# -- A failed main text is an error, stopped or not -------------------------------------
 
 def test_a_failed_seed_is_an_error_even_when_the_run_was_stopped():
     import tests.test_compound_worker as tw
@@ -282,7 +281,7 @@ def test_a_failed_seed_is_an_error_even_when_the_run_was_stopped():
     assert w.scan_finished_signal.calls == [] and w.error_signal.calls
 
 
-# -- M11/M16: left-out pages come from the judged build, adjacency included ------------------
+# -- Left-out pages come from the judged build, adjacency included ------------------
 
 def test_the_worker_records_the_judged_builds_left_out_pages(monkeypatch):
     import tests.test_compound_worker as tw
@@ -316,7 +315,7 @@ def test_the_viewer_line_names_a_neighbour_that_could_not_be_searched():
     assert w._unsearchable_pages(S1) == 3 and w._unsearchable_pages(S2) == 0
 
 
-# -- M12: two conditions on one page highlight both --------------------------------------------
+# -- Two conditions on one page highlight both --------------------------------------------
 
 def test_the_worker_merges_two_conditions_on_one_page():
     import tests.test_compound_worker as tw
@@ -337,7 +336,7 @@ def test_the_worker_merges_two_conditions_on_one_page():
     assert [t['condition'] for t in row['compound_evidence']] == [0, 1]
 
 
-# -- M14: the two groups are results ---------------------------------------------------------------
+# -- The two groups are results ---------------------------------------------------------------
 
 def test_a_result_of_only_removed_pages_is_a_result():
     class _W:
@@ -349,7 +348,7 @@ def test_a_result_of_only_removed_pages_is_a_result():
     assert _W()._has_comp_results() is True
 
 
-# -- M15: exports record the dispatched conditions in full ------------------------------------
+# -- Exports record the dispatched conditions in full ------------------------------------
 
 def test_the_report_names_each_dispatched_condition_and_its_versions():
     from genizah_core import tr
@@ -368,7 +367,7 @@ def test_the_report_names_each_dispatched_condition_and_its_versions():
     assert 'self._comp_export_condition_lines()' in src
 
 
-# -- review §5: gaps in the existing tests -------------------------------------------------------
+# -- Gaps in the existing tests -------------------------------------------------------
 
 def test_a_failure_inside_the_lease_keeps_no_frame_holding_the_index(monkeypatch):
     """The fresh exception must carry no traceback frame whose locals reach
@@ -417,7 +416,7 @@ def test_grouping_keeps_each_pages_stored_outcome():
     assert item['pages'][0]['compound']['category'] == cq.CAT_REMOVED
 
 
-# -- Codex code review round 2 -----------------------------------------------------------
+# -- Code review fixes -----------------------------------------------------------
 
 def test_a_grouping_error_lands_only_for_its_run():
     class _W:
@@ -529,10 +528,10 @@ def test_csv_and_txt_record_the_dispatched_text_and_conditions(tmp_path, monkeyp
     text = out.read_text(encoding='utf-8-sig')
     assert 'the dispatched text' in text and 'edited after the search' not in text
     assert tr("Condition {}").format(1) in text and 'the forbidden text' in text
-# -- PR #399 review: a main witness that failed is said, not hidden ---------------------
+# -- A main witness that failed is said, not hidden ---------------------
 
 def test_a_failed_witness_is_marked_failed_and_left_out_of_the_provenance():
-    """Codex, PR #399 (P2): a non-seed main witness whose search raised was
+    """A non-seed main witness whose search raised was
     recorded only in the run's steps. The run looked complete, the pages
     only it would have found were silently missing, and exports and history
     still named it. Now the window marks it Failed in the Witnesses panel
@@ -576,7 +575,7 @@ def test_a_failed_witness_is_marked_failed_and_left_out_of_the_provenance():
     assert 'self._absorb_compound_main_steps(' in inspect.getsource(
         APP.on_comp_scan_finished)
 def test_a_compound_result_reports_how_many_witnesses_were_searched():
-    """Codex, PR #399 (P2): the window reads `witnesses_searched` to keep
+    """The window reads `witnesses_searched` to keep
     the fused order and the witness column. The compound payload omitted it,
     so a run with conditions and witnesses read as zero contributors. A
     witness that failed is not counted."""

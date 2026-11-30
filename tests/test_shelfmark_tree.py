@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
-"""The shelf tree: builder (matching rules O1-O5), verifier (must be able to fail) and service.
+"""The shelf tree: builder (its matching rules), verifier (must be able to fail) and service.
 
-Plan: docs/plans/SHELFMARK_TREE_PICKER_PLAN.md (private repository), §3.1-§3.2, §10.
 Runs on the small fixture of tests/shelfmark_tree_fixture.py, never on the real FGP dump.
 """
 from __future__ import annotations
@@ -67,13 +66,13 @@ def test_exact_step_sits_beside_its_row(svc):
 
 
 def test_number_boundaries_are_kept(svc):
-    # T-S AS 29 is not T-S AS 2.9: the collection head places it, outside any volume (O4)
+    # T-S AS 29 is not T-S AS 2.9: the collection head places it, outside any volume
     assert _places(svc, "boundary") == [("collection", ["Cambridge University Library", "T-S AS"])]
 
 
 def test_collection_head(svc):
     assert _places(svc, "by_head") == [("collection", ["Cambridge University Library", "Or."])]
-    # placed at its collection, then in the volume its name leads with (plan §10.15)
+    # placed at its collection, then in the volume its name leads with
     assert _places(svc, "inactive_row") == [("collection", ["Cambridge University Library", "T-S AS", "T-S AS 2"])]
 
 
@@ -116,7 +115,7 @@ def test_cancelled_and_undefined_are_not_places(svc):
 
 
 def test_a_null_cancellation_flag_is_active(tmp_path):
-    # PR review: FIST exports treat IsCanceledCode NULL as active (scripts/export_fist_enrichment.py)
+    # FIST exports treat IsCanceledCode NULL as active (scripts/export_fist_enrichment.py)
     fist = make_fist(tmp_path / "FIST.db")
     con = sqlite3.connect(str(fist))
     con.execute("UPDATE CODE_Library SET IsCanceledCode = NULL WHERE LibraryId = 2")
@@ -142,7 +141,7 @@ def test_moved_rows_stop_the_build(tmp_path):
 
 
 def test_an_input_changed_during_the_build_stops_it(tmp_path, monkeypatch):
-    # PR review: an input edited between its read and the fingerprint must not be published
+    # An input edited between its read and the fingerprint must not be published
     fist = make_fist(tmp_path / "FIST.db")
     libraries = make_libraries(tmp_path / "libraries.csv")
     real = builder.build_tree
@@ -245,7 +244,7 @@ def _mutated(built, tmp_path, sql):
     ("wrong schema version", "UPDATE meta SET value = '0.9' WHERE key = 'version'", "meta.version"),
     ("a placed leaf in Other", f"UPDATE leaf SET how = 'collection' WHERE sys_id = '{SYS['foreign']}'",
      "Other shelfmarks"),
-    # Codex review of PR 1: a range under Other, a parent cycle, the libraries' own order
+    # A range under Other, a parent cycle, the libraries' own order
     ("a placed leaf in a range under Other",
      "INSERT INTO node SELECT 'rng:other:lib:1:1', id, 'range', level + 1, 'r', '', '', 0, 0, lo, hi, "
      "manuscripts, direct_leaves, 0 FROM node WHERE id = 'other:lib:1'; "
@@ -256,7 +255,7 @@ def _mutated(built, tmp_path, sql):
     ("a parent cycle", "UPDATE node SET parent_id = 'col:10' WHERE id = 'lib:1'", "ancestry loops"),
     ("libraries reordered", "UPDATE node SET sort_key = 0 WHERE parent_id IS NULL", "libraries"),
     ("an alias on a volume", "INSERT INTO node_alias VALUES ('vol:100', 'x')", "alias"),
-    # PR review: the auxiliary tables' layouts are checked too
+    # The auxiliary tables' layouts are checked too
     ("library_code with one column",
      "DROP TABLE library_code; CREATE TABLE library_code (code TEXT)", "library_code columns"),
     ("node_alias with other columns",
@@ -289,7 +288,7 @@ def test_verifier_canary_catches_a_reordered_volume(built, tmp_path):
 
 
 def test_verifier_fails_after_libraries_csv_changes_a_shelfmark(built):
-    # PR review: same rows, one shelfmark changed -> the tree is stale and must not pass
+    # Same rows, one shelfmark changed -> the tree is stale and must not pass
     db, libraries, meta = built
     text = libraries.read_text(encoding="utf-8").replace("Or. 77", "Or. 777")
     libraries.write_text(text, encoding="utf-8", newline="\n")
@@ -298,7 +297,7 @@ def test_verifier_fails_after_libraries_csv_changes_a_shelfmark(built):
 
 
 def test_verifier_checks_the_fgp_dump_when_given(built, tmp_path):
-    # PR review: a refreshed dump with the old tree must fail where the dump is at hand
+    # A refreshed dump with the old tree must fail where the dump is at hand
     db, libraries, meta = built
     fist = tmp_path / "FIST.db"
     assert verifier.verify(str(db), int(meta["leaves_total"]), libraries, canaries=CANARIES, fist=fist) == []
@@ -392,7 +391,7 @@ def test_locate(svc):
 
 
 def test_locate_keeps_other_libraries_with_an_equally_long_name(tmp_path):
-    # Codex review of PR 1: a deeper node in one library must not hide another library's
+    # A deeper node in one library must not hide another library's
     # collection of the same name (CUL's collection Add. and a Westminster volume Add.).
     db, _libraries, _meta = build_fixture(tmp_path)
     con = sqlite3.connect(str(db))
@@ -424,7 +423,7 @@ def test_locate_keeps_other_libraries_with_an_equally_long_name(tmp_path):
 
 
 def test_locate_by_a_collections_shelfmark_heads(tmp_path):
-    # PR review: CUL's collection "Oriental" holds "Or. ..." shelfmarks; locate must find it.
+    # CUL's collection "Oriental" holds "Or. ..." shelfmarks; locate must find it.
     fist = make_fist(tmp_path / "FIST.db")
     con = sqlite3.connect(str(fist))
     con.execute("UPDATE CODE_Collection SET CollectionName = 'Oriental' WHERE CollectionId = 12")
@@ -458,7 +457,7 @@ def test_selection_contract(svc):
                                          "placement_id": f"sys:{SYS['exact']}"}
 
 
-# -- the arrangement (owner, 2026-11-19): names, merges, labels, groups -----------------------------
+# -- the arrangement: names, merges, labels, groups -----------------------------
 
 def test_clean_label_prefers_a_plain_call_number():
     assert builder.clean_label(["The National Library of Russia Box D.7", "Box_k_f_186r_color.tif"]) == "Box D.7"
@@ -498,7 +497,7 @@ def test_volumes_grouped_by_fgp_ranges_prefix_and_number(tmp_path, monkeypatch):
         assert s.node(vol.parent_id).name_en == "T-S AS 1-5"
         # a reader who knows the shelfmark: found below the groups
         assert [n.name_en for n in s.search_nodes("col:10", "AS 10")] == ["T-S AS 10"]
-        # a filter reaches every kind a column shows: "Other shelfmarks" too (PR review)
+        # A filter reaches every kind a column shows: "Other shelfmarks" too
         assert "Other shelfmarks" in [n.name_en for n in s.search_nodes("lib:1", "Other")]
         leaves, total = s.search_leaves("col:10", "2.4")
         # two manuscripts on one row: the second is marked
@@ -540,7 +539,7 @@ def test_a_filtered_column_offers_the_matches_past_its_first_page(tmp_path, monk
 
 
 def test_a_shelfmark_is_in_view_while_its_list_or_a_filter_row_is_drawn(svc):
-    """The pane and the single choice follow the place (owner, 2026-11-22): a shelfmark is in a view
+    """The pane and the single choice follow the place: a shelfmark is in a view
     while its own list is drawn, whatever that list's filter hides, or while a column's filter found it;
     elsewhere (another list, the libraries alone) it is not."""
     from shared.shelfmark_tree_columns import leaf_in_view, load_view
@@ -562,7 +561,7 @@ def test_a_shelfmark_is_in_view_while_its_list_or_a_filter_row_is_drawn(svc):
     found = load_view(svc, at, {f"n:{parent}": leaf.label or leaf.shelfmark}, {}, "en", labels)
     assert any(r.get("leaf") is not None and r["leaf"].id == leaf.id for c in found["columns"] for r in c["rows"])
     assert leaf_in_view(found, leaf)
-    # ... only while that column is on screen (the layout draws the last three, or the last one): Codex #99
+    # ... only while that column is on screen (the layout draws the last three, or the last one)
     finder = [c for c in found["columns"] if c["parent"] == parent]
     assert leaf_in_view(found, leaf, finder) and not leaf_in_view(found, leaf, [])
     assert not leaf_in_view(found, leaf, [c for c in found["columns"] if c["parent"] != parent])
@@ -586,7 +585,7 @@ def test_other_shelfmarks_divided_by_prefix(tmp_path, monkeypatch):
 
 
 def test_volume_names_keep_their_shelfmarks_punctuation():
-    # Owner, 2026-11-19: FGP writes AIU "IA", "IVB"; the shelfmarks are "I.A.1", "IV.B.3".
+    # FGP writes AIU "IA", "IVB"; the shelfmarks are "I.A.1", "IV.B.3".
     assert builder.volume_display_name("IA", ["I.A.1", "I.A.2"]) == "I.A"
     assert builder.volume_display_name("IVB", ["IV.B.1", "IV.B.17"]) == "IV.B"
     assert builder.volume_display_name("Glass", ["L-G Glass.2", "L-G Glass.3"]) == "Glass"   # differs: kept
@@ -595,7 +594,7 @@ def test_volume_names_keep_their_shelfmarks_punctuation():
 
 def test_a_record_naming_another_holding_library_is_shown_there(tmp_path, monkeypatch):
     # The Vernadsky records coded CUL are Kyiv's: shown in Kyiv's one collection, not CUL's; a
-    # record its long form gives to the library is written as that library writes it (2026-11-20:
+    # record its long form gives to the library is written as that library writes it (e.g.
     # a Harkavy record that is the NLI's "Ms. Heb. 1151.3=4")
     monkeypatch.setattr(builder, "INSTITUTION_LIBRARY", {"vernadsky national library of ukraine": 3})
     fist = make_fist(tmp_path / "FIST.db")
@@ -621,7 +620,7 @@ def test_a_record_naming_another_holding_library_is_shown_there(tmp_path, monkey
 
 
 def test_a_merged_librarys_codes_answer_for_the_library_it_joins(tmp_path, monkeypatch):
-    # PR review: library_code rows of a merged library must point at the library it joins.
+    # library_code rows of a merged library must point at the library it joins.
     monkeypatch.setattr(builder, "MERGE_INTO", {2: (1, "Strasbourg (inside)", "שטרסבורג בפנים")})
     db, _libraries, _meta = build_fixture(tmp_path)
     s = ShelfmarkTreeService(str(db))
@@ -634,7 +633,7 @@ def test_a_merged_librarys_codes_answer_for_the_library_it_joins(tmp_path, monke
         s.close()
 
 
-# -- coherence rules (owner's review, 2026-11-20; plan §10.15) ------------------------------------
+# -- coherence rules ------------------------------------
 
 def test_roman_numerals_sort_as_numbers_and_letters_as_letters():
     mosseri = ["Moss. IV", "Moss. I", "Moss. IX", "Moss. Ia", "Moss. IXa", "Moss. II", "Moss. X", "Moss. V"]
@@ -707,7 +706,7 @@ def test_cohere_places_rewrites_and_holds_back(monkeypatch):
 
 
 def test_a_filtered_match_of_one_child_opens_below_it(tmp_path, monkeypatch):
-    # PR review: a match with one child and no shelfmarks of its own is no choice; like a click on it,
+    # A match with one child and no shelfmarks of its own is no choice; like a click on it,
     # it opens below (its child column is not drawn, so the path must not end at it).
     from shared import shelfmark_tree_columns as picker
     monkeypatch.setattr(builder, "PREFIX_GROUP_MIN", 1)
@@ -733,7 +732,7 @@ def test_a_filtered_match_of_one_child_opens_below_it(tmp_path, monkeypatch):
 
 
 def test_a_collections_rewrite_reaches_the_librarys_other_shelfmarks():
-    # owner, 2026-11-20: "Brumer is Rab": FGP writes JTS "Catalogue Brumer Rab. 18" as "MS R18"
+    # "Brumer is Rab": FGP writes JTS "Catalogue Brumer Rab. 18" as "MS R18"
     N = builder.Node
     nodes = {
         "lib:1": N("lib:1", "library", None, "JTS", children=["col:1", "other:lib:1"]),
@@ -750,7 +749,7 @@ def test_a_collections_rewrite_reaches_the_librarys_other_shelfmarks():
 
 
 def test_aliases_place_a_shelfmark_and_are_searched(tmp_path):
-    # owner, 2026-11-20: libraries.csv's other call numbers place a shelfmark its label cannot
+    # libraries.csv's other call numbers place a shelfmark its label cannot
     # ("Ms. II 137" is "Ms. 5440" too: MS 5440), and a filter finds a shelfmark by any of them
     N = builder.Node
     nodes = {
@@ -782,7 +781,7 @@ def test_aliases_place_a_shelfmark_and_are_searched(tmp_path):
 
 
 def test_a_long_list_of_unnumbered_volumes_groups_by_stem_without_failing():
-    # PR review: a collection of more than VOLUME_RANGE_MIN volumes, none numbered, must not abort
+    # A collection of more than VOLUME_RANGE_MIN volumes, none numbered, must not abort
     # the build; the stem fallback groups them ("Box A ..." -> "Box A")
     N = builder.Node
     nodes = {"col:1": N("col:1", "collection", None, "Boxes")}
@@ -795,7 +794,7 @@ def test_a_long_list_of_unnumbered_volumes_groups_by_stem_without_failing():
 
 
 def test_every_volume_is_named_as_its_shelfmarks_are_written():
-    # PR review: the renaming ran on one collection only
+    # The renaming ran on one collection only
     N = builder.Node
     nodes = {"lib:1": N("lib:1", "library", None, "L", children=["col:1", "col:2"])}
     for c in (1, 2):
@@ -808,7 +807,7 @@ def test_every_volume_is_named_as_its_shelfmarks_are_written():
 
 
 def test_the_csv_places_a_code_librarys_shelfmarks_and_an_alias_in_a_collections_form():
-    # owner, 2026-11-20 ("use the csv"): records coded "Lutzki" are JTS MS Lutzki's, by the rewrite its
+    # Records coded "Lutzki" are JTS MS Lutzki's, by the rewrite its
     # own records show; "Ms. II 573" is also "Ms. 10617", so JTS MS
     N = builder.Node
     nodes = {
@@ -833,14 +832,14 @@ def test_the_csv_places_a_code_librarys_shelfmarks_and_an_alias_in_a_collections
 
 
 def test_a_path_never_ends_at_a_level_that_is_no_choice(svc):
-    # PR review: Strasbourg (lib:2) holds one collection and no shelfmarks of its own
+    # Strasbourg (lib:2) holds one collection and no shelfmarks of its own
     from shared.shelfmark_tree_columns import settle as _settle
     assert _settle(svc, ("lib:2",), ("lib:2", "col:20")) == ()            # back: past it
     assert _settle(svc, ("lib:2",), ()) == ("lib:2", "col:20")            # forward: below it
     assert _settle(svc, ("lib:1",), ("lib:1", "col:10")) == ("lib:1",)    # a real level stays
 
 
-# -- FGP's arrangement and the audit's rules (owner's notes and the tree audit, 2026-11-20) ---------
+# -- FGP's arrangement and the audit's rules ---------
 
 def _volume(nodes, vid, col, name, fgp=None, leaves=()):
     part = builder._ob_part
@@ -931,7 +930,7 @@ def test_a_call_number_after_a_colon_is_the_shelfmark():
 
 
 def test_an_alias_places_what_its_label_only_names_the_collection_of():
-    # owner, 2026-11-20: FGP's "ENA 2b" (its "Unspecified volume") is also "Ms. ENA 2557.1"
+    # FGP's "ENA 2b" (its "Unspecified volume") is also "Ms. ENA 2557.1"
     N = builder.Node
     nodes = {"lib:1": N("lib:1", "library", None, "JTS", children=["col:1"]),
              "col:1": N("col:1", "collection", "lib:1", "ENA")}
@@ -943,7 +942,7 @@ def test_an_alias_places_what_its_label_only_names_the_collection_of():
 
 
 def test_a_shelfmark_goes_to_the_volume_its_label_names():
-    # owner, 2026-11-20: FGP's "F" of "RNL Boxes" holds "F 1" and "D 37"; our records are "Box D.7" ...
+    # FGP's "F" of "RNL Boxes" holds "F 1" and "D 37"; our records are "Box D.7" ...
     N = builder.Node
     nodes = {"lib:1": N("lib:1", "library", None, "RNL", children=["col:1", "col:2"]),
              "col:1": N("col:1", "collection", "lib:1", "RNL Boxes"),
@@ -1068,7 +1067,7 @@ def _with_catalogue(tmp_path):
 
 
 def test_a_catalogue_is_a_second_way_into_a_collection(tmp_path):
-    # owner, 2026-11-20: Oxford in FGP is also listed 'By "Neubauer - Cowley" catalog'
+    # Oxford in FGP is also listed 'By "Neubauer - Cowley" catalog'
     db, libraries, meta = _with_catalogue(tmp_path)
     s = ShelfmarkTreeService(str(db))
     try:
@@ -1087,7 +1086,7 @@ def test_a_catalogue_is_a_second_way_into_a_collection(tmp_path):
         first_entry = s.leaves(entries[0].id)[0][0]
         prev, nxt = s.neighbours(first_entry.id)
         assert prev is None and nxt.how == "catalogue" and nxt.label == "T-S NS 5.2"
-        # PR review: "Or. 1" sits in its collection outside any volume, so the collection's list is
+        # "Or. 1" sits in its collection outside any volume, so the collection's list is
         # written before it; its place on the shelf is still its first, and a filter over the
         # collection still finds it once
         listed = next(c for c in s.children("col:12") if c.kind == "group")
@@ -1095,12 +1094,12 @@ def test_a_catalogue_is_a_second_way_into_a_collection(tmp_path):
         assert [p.leaf.how for p in s.path_of(SYS["or"][0])] == ["fist", "catalogue"]
         assert [lf.how for lf in s.search_leaves("col:12", "Or. 1")[0]] == ["fist"]
         assert [lf.how for lf in s.search_leaves(listed.id, "Or. 1")[0]] == ["catalogue"]
-        # PR review: a catalogue place is found by the record's other call numbers, as its shelf place is
+        # A catalogue place is found by the record's other call numbers, as its shelf place is
         on_shelf, in_list = (p.leaf for p in s.path_of(SYS["or"][0]))
         assert in_list.aliases == on_shelf.aliases != ""
         other_number = on_shelf.aliases.split(" | ")[0]
         assert [lf.id for lf in s.search_leaves(listed.id, other_number)[0]] == [in_list.id]
-        # PR review: a library with two lists: stepping stays in the list it began in
+        # A library with two lists: stepping stays in the list it began in
         last_listed = s.leaves(entries[-1].id, 0, 50)[0][-1]
         assert s.neighbours(last_listed.id)[1] is None
         assert s.neighbours(s.path_of(SYS["or"][0])[1].leaf.id) == (None, None)
@@ -1109,7 +1108,7 @@ def test_a_catalogue_is_a_second_way_into_a_collection(tmp_path):
         on_shelf = s.path_of(SYS["or"][0])[0].leaf
         assert position(s, on_shelf) == Position(1, len(s.leaves("col:12", 0, 50)[0]))
         assert position(s, s.path_of(SYS["or"][0])[1].leaf) == Position(1, 1)
-        # PR review: the picker reopens at a catalogue placement as it does at one on the shelf
+        # The picker reopens at a catalogue placement as it does at one on the shelf
         from shared.shelfmark_tree_view import start_at
         again = start_at(s, first_entry.id)
         assert again.leaf.id == first_entry.id and again.path[-1] == entries[0].id
@@ -1122,7 +1121,7 @@ def test_a_catalogue_is_a_second_way_into_a_collection(tmp_path):
 
 
 def test_a_record_left_out_has_no_place_and_the_gate_does_not_ask_for_one(tmp_path, monkeypatch):
-    # owner, 2026-11-20: a record with nothing in it at any library is not shown
+    # A record with nothing in it at any library is not shown
     monkeypatch.setattr(builder, "LEFT_OUT", {SYS["no_code"]: "nothing in it"})
     db, libraries, meta = build_fixture(tmp_path)
     s = ShelfmarkTreeService(str(db))
@@ -1157,7 +1156,7 @@ def test_one_place_per_node_manuscript_and_label(tmp_path):
 
 
 def test_a_collection_shown_as_fgps_groups_alone(monkeypatch):
-    # owner, 2026-11-20: instead of "T-S Bound", its two groups "T-S 6F - 8K" and "T-S 10C - 18K"
+    # Instead of "T-S Bound", its two groups "T-S 6F - 8K" and "T-S 10C - 18K"
     monkeypatch.setattr(builder, "FGP_IN_PLACE", frozenset({102, 103}))
     N = builder.Node
     nodes = {"lib:1": N("lib:1", "library", None, "CUL", children=["col:101", "col:102", "col:103"]),
@@ -1211,7 +1210,7 @@ def test_fgps_slips_in_a_volumes_number_are_read_from_its_shelfmarks():
     assert nodes["vol:l1"].name_en == "Lit I" and nodes["vol:137"].name_en == "ENA II 137"
 
 
-# -- the owner's answers of 2026-11-20 (second round) and the small fixes ---------------------------
+# -- more arrangement rules and the small fixes ---------------------------
 
 def test_two_records_of_one_shelfmark_stay_two_rows_the_second_marked():
     N = builder.Node
@@ -1297,7 +1296,7 @@ def test_the_oxford_part_is_called_a_part_in_the_tooltip():
 
 
 def test_a_record_without_call_number_or_code_stands_in_the_library_named_for_it(tmp_path, monkeypatch):
-    # owner, 2026-11-20: 11 records libraries.csv gives no code or call number are placed by the
+    # 11 records libraries.csv gives no code or call number are placed by the
     # library the catalogue's notes name; they are shown by their system number, not their title
     fist = make_fist(tmp_path / "FIST.db")
     libraries = make_libraries(tmp_path / "libraries.csv")
@@ -1331,7 +1330,7 @@ def test_a_record_without_call_number_or_code_stands_in_the_library_named_for_it
 
 
 def test_the_hebrew_library_names_are_written_one_way():
-    # owner, 2026-11-20: one geresh character (U+0027, the one a keyboard types, so a filter finds
+    # One geresh character (U+0027, the one a keyboard types, so a filter finds
     # the name), single spaces, and "City, Library" for a library FGP has
     given = {lid: he for lid, (_en, he) in builder.LIBRARY_NAMES.items() if he}
     names = list(given.values()) + list(builder.CODE_NAMES_HE.values()) + [
@@ -1386,7 +1385,7 @@ def test_series_are_one_however_written():
 
 
 def test_a_library_of_one_collection_is_shown_by_its_series(tmp_path, monkeypatch):
-    # owner, 2026-11-20: Lehmann's FGP collection "Lehman" holds four of the library's shelfmarks,
+    # Lehmann's FGP collection "Lehman" holds four of the library's shelfmarks,
     # of its "Ms. FR"; the library's records, coded by a collector's code, stood in "Other
     # shelfmarks". They go together, by series, one level up.
     from shared.shelfmark_tree_view import Position, crumbs, position
@@ -1422,7 +1421,7 @@ def test_a_library_of_one_collection_is_shown_by_its_series(tmp_path, monkeypatc
         (place,) = s.path_of(sids["Fr. 27/26"])
         assert [n.name_en for n in crumbs(place)] == ["New York, M. Lehmann Collection", "Ms. FR"]
         assert position(s, place.leaf) == Position(3, 3)                  # in "Ms. FR", as shown
-        # a typed shelfmark opens its series (PR review)
+        # A typed shelfmark opens its series
         from shared.shelfmark_tree_view import start_at
         assert [n.id for n in s.locate("Ms. FR 12").nodes] == [series[0].id]
         assert start_at(s, "Ms. FR 12").path[-1] == series[0].id
@@ -1432,7 +1431,7 @@ def test_a_library_of_one_collection_is_shown_by_its_series(tmp_path, monkeypatc
 
 
 def test_a_collection_divided_by_volume_number(tmp_path, monkeypatch):
-    # owner, 2026-11-20: Toronto's "Friedberg MSS 9-004/1" .. "9-004/32" are in "9-004", beside
+    # Toronto's "Friedberg MSS 9-004/1" .. "9-004/32" are in "9-004", beside
     # "9-001", "9-002", "9-003"
     from shared.shelfmark_tree_view import Position, crumbs, position
     assert builder._volume_of("Friedberg MSS 9-004/30b") == "Friedberg MSS 9-004"
@@ -1469,9 +1468,9 @@ def test_a_collection_divided_by_volume_number(tmp_path, monkeypatch):
             "Friedberg MSS 9-004/1", "Friedberg MSS 9-004/2", "Friedberg MSS 9-004/10", "Friedberg MSS 9-004/30b"]
         (place,) = s.path_of(sids["Ms. FR 9-004/2"])
         assert [n.name_en for n in crumbs(place)] == ["Toronto, Friedberg Collection", "Friedberg MSS 9-004"]
-        # its position counts the volume it is shown in, not the volumes before it (PR review)
+        # Its position counts the volume it is shown in, not the volumes before it
         assert position(s, place.leaf) == Position(2, 4)
-        # a typed shelfmark opens its volume (PR review)
+        # A typed shelfmark opens its volume
         assert [n.id for n in s.locate("Friedberg MSS 9-004/2").nodes] == [volumes[2].id]
     finally:
         s.close()
@@ -1498,7 +1497,7 @@ def test_a_record_held_back_stays_out_of_a_library_shown_by_series(tmp_path, mon
 
 
 def test_a_catalogue_keeps_its_own_order(tmp_path):
-    # PR review: FGP's OrderBy is the catalogue's order; Oxford's "2723.A" ... "2723.I" stand so,
+    # FGP's OrderBy is the catalogue's order; Oxford's "2723.A" ... "2723.I" stand so,
     # where natural order reads the "I" as a Roman one and puts it first. An entry without one is last.
     fist = make_fist(tmp_path / "FIST.db")
     con = sqlite3.connect(str(fist))
@@ -1526,7 +1525,7 @@ def test_a_catalogue_keeps_its_own_order(tmp_path):
 
 
 def test_a_whole_collection_is_taken_in_shelf_order_not_its_lists(tmp_path):
-    # PR review: "Or." holds its shelfmarks and a catalogue's list of them, written before them; the
+    # "Or." holds its shelfmarks and a catalogue's list of them, written before them; the
     # whole collection's manuscripts are in shelf order, the list's in the list's
     fist = make_fist(tmp_path / "FIST.db")
     con = sqlite3.connect(str(fist))
@@ -1554,7 +1553,7 @@ def test_a_whole_collection_is_taken_in_shelf_order_not_its_lists(tmp_path):
 
 
 def test_a_shelfmark_without_its_series_letter_stands_in_the_series_its_number_falls_in(monkeypatch):
-    # owner, 2026-11-20: FGP's "Yevr. III 1155" belongs in "Yevr. III B 1001 - 1200", not in a range
+    # FGP's "Yevr. III 1155" belongs in "Yevr. III B 1001 - 1200", not in a range
     # of its own beside the series "A" and "B": B ends at 1154, A at 13
     monkeypatch.setattr(builder, "FAMILY_MIN", 3)
     monkeypatch.setattr(builder, "RANGE_SIZE", 6)
@@ -1575,7 +1574,7 @@ def test_a_shelfmark_without_its_series_letter_stands_in_the_series_its_number_f
 
 
 def test_the_empty_records_left_out():
-    # owner, 2026-11-20: RNL Box D.37 and D.38 each had an empty record beside the right one; so do
+    # RNL Box D.37 and D.38 each had an empty record beside the right one; so do
     # 109 more ("Remove all empty records"). Each names the record of its shelfmark that stays.
     import csv
 
@@ -1590,7 +1589,7 @@ def test_the_empty_records_left_out():
 
 
 def test_a_catalogue_against_its_numbers_is_divided_as_it_stands(tmp_path, monkeypatch):
-    # PR review: a catalogue whose order runs against its numbers ("3", "2", "1") is not re-sorted
+    # A catalogue whose order runs against its numbers ("3", "2", "1") is not re-sorted
     # by the ranges; Oxford's never does, and keeps its number ranges
     monkeypatch.setattr(builder, "VOLUME_RANGE_SIZE", 2)
     fist = make_fist(tmp_path / "FIST.db")
@@ -1620,7 +1619,7 @@ def test_a_catalogue_against_its_numbers_is_divided_as_it_stands(tmp_path, monke
 
 
 def test_a_catalogue_keeps_an_entry_without_a_number_in_its_place(tmp_path, monkeypatch):
-    # PR review: "1, Appendix A, 101, 201": the entry without a number stays where the catalogue has it
+    # "1, Appendix A, 101, 201": the entry without a number stays where the catalogue has it
     monkeypatch.setattr(builder, "VOLUME_RANGE_SIZE", 2)
     fist = make_fist(tmp_path / "FIST.db")
     con = sqlite3.connect(str(fist))
@@ -1693,7 +1692,7 @@ def _catalogue_build(tmp_path, rows):
 
 
 def test_a_catalogue_entry_without_a_number_at_its_end_stays_at_the_end(tmp_path, monkeypatch):
-    # PR review: "1, 101, 201, Appendix A": the entry without a number came before the ranges
+    # "1, 101, 201, Appendix A": the entry without a number came before the ranges
     monkeypatch.setattr(builder, "VOLUME_RANGE_SIZE", 2)
     out, libraries, meta = _catalogue_build(tmp_path, [(1301, "1", 1), (1302, "101", 2), (1303, "201", 3),
                                                        (1304, "Appendix A", 4)])
@@ -1709,7 +1708,7 @@ def test_a_catalogue_entry_without_a_number_at_its_end_stays_at_the_end(tmp_path
 
 
 def test_two_catalogue_entries_written_alike_keep_a_place_each(tmp_path):
-    # PR review: one row under "2603.1" and "2603-1" (alike but for punctuation) made one id twice and
+    # One row under "2603.1" and "2603-1" (alike but for punctuation) made one id twice and
     # the build failed
     out, libraries, meta = _catalogue_build(tmp_path, [(1301, "2603.1", 1), (1301, "2603-1", 2)])
     s = ShelfmarkTreeService(str(out))

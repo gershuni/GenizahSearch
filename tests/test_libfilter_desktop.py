@@ -1,14 +1,14 @@
-"""SEED-026 desktop parity — catalog 'Browse by Identification' library filter.
+"""Desktop parity — catalog 'Browse by Identification' library filter.
 
-Pins the new desktop-side wiring for LIBFILTER-03:
+Pins the new desktop-side wiring:
   * ``_CatalogRefreshWorker`` accepts ``library_filter`` (list[str]) AND an
-    explicit ``meta_mgr`` ctor arg (OQ-2 resolution).
+    explicit ``meta_mgr`` ctor arg.
   * ``resolve_library_sys_ids`` is called INSIDE ``run()`` on the worker thread,
     never on the UI thread.
   * Empty / None ``library_filter`` passes ``library_codes=None`` and
-    ``library_sys_ids=None`` to ``get_browse_results`` (Pitfall 5).
+    ``library_sys_ids=None`` to ``get_browse_results``.
 
-GAP-G / GAP-H / FINDING 1 / FINDING 2 (129-07 gap-closure) — additional tests:
+Additional tests:
   * ``LibraryFilterDialog`` is a checkbox QDialog (no QMenu/QAction): importable
     from desktop.dialogs_filter, LOCAL not offered, OK guarded when zero checked.
   * ``library_apply_selection`` maps all-checked -> [] (show-all sentinel) and
@@ -19,14 +19,11 @@ GAP-G / GAP-H / FINDING 1 / FINDING 2 (129-07 gap-closure) — additional tests:
   * ``FilterCountWorker`` (with meta_mgr) intersects filters['library'] into the
     recomputed set so chip-removal does not drop the library restriction.
 
-Phase 131 Plan 01 (DMF-07/DMF-13) extensions:
+Dual-mode:
   * LibraryFilterDialog dual-mode tests: mode='show_only' / mode='hide', get_mode(),
-    D-04 mode-flip reset, mode-aware OK guard, fresh-default 'hide'.
+    Mode-flip reset, mode-aware OK guard, fresh-default 'hide'.
   * Source scans: _catalog_library_mode='hide' init, library_codes_with_manuscripts
     in dialogs_filter.py.
-  * REVISED: existing inclusion-only tests carry mode='show_only' (Codex R1 BLOCKER #1).
-  * REVISED + ADDED: _catalog_build_browse_filters handoff tests for Show-only / Hide
-    (Codex R2 N3).
 
 GUI-marked (constructs QApplication for the QThread worker); runs in gui-tests.
 """
@@ -88,7 +85,7 @@ def _run_worker_with_library_filter(monkeypatch, *, library_filter, meta_mgr=Non
 
 
 def test_worker_threads_library_filter_into_get_browse_results(monkeypatch):
-    """LIBFILTER-03: worker passes library_codes + resolved library_sys_ids to get_browse_results."""
+    """Worker passes library_codes + resolved library_sys_ids to get_browse_results."""
     fake_meta = _make_fake_meta_mgr(library_code="CUL", sys_ids=["990001", "990002"])
     captured = _run_worker_with_library_filter(
         monkeypatch, library_filter=["CUL"], meta_mgr=fake_meta
@@ -104,7 +101,7 @@ def test_worker_threads_library_filter_into_get_browse_results(monkeypatch):
 
 
 def test_worker_empty_library_filter_passes_none(monkeypatch):
-    """Pitfall 5: empty library_filter -> library_codes=None, library_sys_ids=None (no 0-row filter)."""
+    """Empty library_filter -> library_codes=None, library_sys_ids=None (no 0-row filter)."""
     for empty_val in ([], None):
         captured = _run_worker_with_library_filter(
             monkeypatch, library_filter=empty_val
@@ -120,7 +117,7 @@ def test_worker_empty_library_filter_passes_none(monkeypatch):
 
 
 def test_worker_resolution_uses_shared_helper(monkeypatch):
-    """OQ-2: resolution runs via resolve_library_sys_ids called on the worker thread (inside run())."""
+    """Resolution runs via resolve_library_sys_ids called on the worker thread (inside run())."""
     import genizah_app
     import shared.fjms_service as fjms_mod
     import shared.fjms_service as fjms_service_mod
@@ -171,23 +168,23 @@ def test_worker_resolution_uses_shared_helper(monkeypatch):
     assert captured.get("library_sys_ids") == {"999-fake-sid"}
 
 
-# ── GAP-G: LibraryFilterDialog ─────────────────────────────────────────────
+# ── LibraryFilterDialog ─────────────────────────────────────────────
 
 @pytest.mark.gui
 def test_library_filter_dialog_importable():
-    """GAP-G: LibraryFilterDialog is importable from desktop.dialogs_filter."""
+    """LibraryFilterDialog is importable from desktop.dialogs_filter."""
     from desktop.dialogs_filter import LibraryFilterDialog  # noqa: F401
 
 
 @pytest.mark.gui
 def test_library_filter_dialog_local_not_offered():
-    """GAP-G: LOCAL ('My Library') is never an option in LibraryFilterDialog.
+    """LOCAL ('My Library') is never an option in LibraryFilterDialog.
 
-    Phase 131 Plan 01 REVISION (Codex R1 BLOCKER #1):
+    Notes:
       - Construct with mode='show_only' so the OLD inclusion-only Show-only
-        semantics are explicitly expressed (Plan 03 changes the default to 'hide').
+        semantics are explicitly expressed (the dialog default is 'hide').
       - Universe expectation updated to set(library_codes_with_manuscripts()) - {'LOCAL'}
-        (DMF-13 — Plan 03 swaps _all_codes to library_codes_with_manuscripts()).
+        (_all_codes is library_codes_with_manuscripts()).
         Under the fail-open default that frozenset equals frozenset(LIBRARY_CODES), so
         comparing against the with-manuscripts set is correct in BOTH the populated and
         fail-open cases.
@@ -195,7 +192,7 @@ def test_library_filter_dialog_local_not_offered():
     from desktop.dialogs_filter import LibraryFilterDialog
     from shared.browse_map_utils import library_codes_with_manuscripts
 
-    # REVISED: explicit mode='show_only' (Plan 03 default becomes 'hide')
+    # Explicit mode='show_only' (the default is 'hide')
     dlg = LibraryFilterDialog(mode='show_only', selected_codes=[])
     codes_in_list = []
     for i in range(dlg.list_widget.count()):
@@ -206,10 +203,10 @@ def test_library_filter_dialog_local_not_offered():
     # At least a few library codes must be offered
     assert len(codes_in_list) > 0, "LibraryFilterDialog must offer at least one library"
 
-    # REVISED: universe is now library_codes_with_manuscripts() - {'LOCAL'} (DMF-13)
+    # Universe is library_codes_with_manuscripts() - {'LOCAL'}
     expected_codes = set(library_codes_with_manuscripts()) - {'LOCAL'}
     assert expected_codes == set(codes_in_list), (
-        f"LibraryFilterDialog codes must match library_codes_with_manuscripts()-LOCAL (DMF-13).\n"
+        f"LibraryFilterDialog codes must match library_codes_with_manuscripts()-LOCAL.\n"
         f"Missing: {expected_codes - set(codes_in_list)}\n"
         f"Extra: {set(codes_in_list) - expected_codes}"
     )
@@ -217,15 +214,15 @@ def test_library_filter_dialog_local_not_offered():
 
 @pytest.mark.gui
 def test_library_filter_dialog_get_checked_codes():
-    """GAP-G: get_checked_codes() returns list of checked codes.
+    """get_checked_codes() returns list of checked codes.
 
-    Phase 131 Plan 01 REVISION (Codex R1 BLOCKER #1):
+    Notes:
       - Construct with mode='show_only' so the OLD inclusion-only semantics are
         explicit (all-checked-by-default is Show-only semantics).
     """
     from desktop.dialogs_filter import LibraryFilterDialog
 
-    # REVISED: explicit mode='show_only' (all-checked-by-default is Show-only semantics)
+    # Explicit mode='show_only' (all-checked-by-default is Show-only semantics)
     # All checked by default when selected_codes is empty (Show-only: empty = show all)
     dlg = LibraryFilterDialog(mode='show_only', selected_codes=[])
     codes = dlg.get_checked_codes()
@@ -241,13 +238,13 @@ def test_library_filter_dialog_get_checked_codes():
 
 @pytest.mark.gui
 def test_library_filter_dialog_select_none_present_ok_still_guarded():
-    """BUG-C fix: LibraryFilterDialog now provides a 'Select None' clear-checkboxes
-    convenience button, BUT OK must remain DISABLED at zero checked (FINDING 1 guard).
+    """LibraryFilterDialog provides a 'Select None' clear-checkboxes
+    convenience button, BUT OK must remain DISABLED at zero checked.
 
     'Select None' unchecks all items without applying. The _update_ok_button and
     _on_accept guards ensure the all-unchecked state cannot be committed via OK.
 
-    Phase 131 Plan 01 REVISION (Codex R1 BLOCKER #1):
+    Notes:
       - Construct with mode='show_only' so the OLD zero-checked -> OK-disabled guard
         still holds (in Hide mode, zero-checked is valid = show all; see
         test_library_filter_dialog_ok_guard_mode_aware for the Hide counterpart).
@@ -255,10 +252,10 @@ def test_library_filter_dialog_select_none_present_ok_still_guarded():
     from desktop.dialogs_filter import LibraryFilterDialog
     from PyQt6.QtWidgets import QPushButton
 
-    # REVISED: explicit mode='show_only' — "OK disabled after Select None" is Show-only semantics
+    # Explicit mode='show_only' — "OK disabled after Select None" is Show-only semantics
     dlg = LibraryFilterDialog(mode='show_only', selected_codes=[])
 
-    # 'Select None' button must be present (BUG-C fix)
+    # 'Select None' button must be present
     btn_texts = [b.text() for b in dlg.findChildren(QPushButton)]
     # The button label comes from tr("Select None") which may be translated; check the
     # source text too (translations.py has "Select None": "בטל בחירה")
@@ -267,7 +264,7 @@ def test_library_filter_dialog_select_none_present_ok_still_guarded():
         for t in btn_texts
     )
     assert has_select_none, (
-        f"BUG-C: 'Select None' button missing from LibraryFilterDialog. "
+        f"'Select None' button missing from LibraryFilterDialog. "
         f"Button texts found: {btn_texts!r}"
     )
 
@@ -275,7 +272,7 @@ def test_library_filter_dialog_select_none_present_ok_still_guarded():
     dlg._select_none()
     assert not dlg.ok_button.isEnabled(), (
         "OK must remain DISABLED after 'Select None' in Show-only mode "
-        "(zero checked — FINDING 1 guard)"
+        "(zero checked — guard)"
     )
 
     # 'deselect' (as in a 'Deselect All' variant) must NOT appear (guard against
@@ -288,23 +285,23 @@ def test_library_filter_dialog_select_none_present_ok_still_guarded():
 
 @pytest.mark.gui
 def test_library_filter_dialog_ok_disabled_when_zero_checked():
-    """FINDING 1 guard: OK button must be disabled when zero items are checked (Show-only).
+    """Guard: OK button must be disabled when zero items are checked (Show-only).
 
-    Phase 131 Plan 01 REVISION (Codex R1 BLOCKER #1):
+    Notes:
       - Construct with mode='show_only' so this guard remains valid.
       - The Hide-mode counterpart (zero-checked -> OK ENABLED) is in
-        test_library_filter_dialog_ok_guard_mode_aware (new in Phase 131).
+        test_library_filter_dialog_ok_guard_mode_aware.
     """
     from desktop.dialogs_filter import LibraryFilterDialog
     from PyQt6.QtCore import Qt
 
-    # REVISED: explicit mode='show_only' — zero-checked is only invalid in Show-only
+    # Explicit mode='show_only' — zero-checked is only invalid in Show-only
     dlg = LibraryFilterDialog(mode='show_only', selected_codes=[])
     # Uncheck all items programmatically
     for i in range(dlg.list_widget.count()):
         dlg.list_widget.item(i).setCheckState(Qt.CheckState.Unchecked)
 
-    # The OK button must be disabled in Show-only mode (FINDING 1 guard)
+    # The OK button must be disabled in Show-only mode
     assert not dlg.ok_button.isEnabled(), (
         "OK button must be disabled when zero libraries are checked (Show-only mode)"
     )
@@ -312,7 +309,7 @@ def test_library_filter_dialog_ok_disabled_when_zero_checked():
 
 @pytest.mark.gui
 def test_library_apply_selection_all_checked_returns_empty():
-    """GAP-G mapping: all-checked => [] (show-all sentinel); subset => subset list."""
+    """Mapping: all-checked => [] (show-all sentinel); subset => subset list."""
     from desktop.dialogs_filter import library_apply_selection
     from genizah_core import LIBRARY_CODES
 
@@ -335,18 +332,18 @@ def test_library_apply_selection_all_checked_returns_empty():
     # (the plan says library_apply_selection is only ever called with non-empty checked)
 
 
-# ── GAP-H: search-within threading ────────────────────────────────────────
+# ── search-within threading ────────────────────────────────────────
 
 @pytest.mark.gui
 def test_catalog_build_browse_filters_includes_library(monkeypatch):
-    """GAP-H: _catalog_build_browse_filters adds filters['library'] when active (Show-only mode).
+    """_catalog_build_browse_filters adds filters['library'] when active (Show-only mode).
 
-    Phase 131 Plan 01 REVISION (Codex R2 N3):
-      - Add fake_self._catalog_library_mode = 'show_only' so that after Plan 03
+    Notes:
+      - Add fake_self._catalog_library_mode = 'show_only' so that the handoff, which
         gates filters['library'] on mode == 'show_only', this test still asserts
         the include-handoff in Show-only mode.
       - Without this line, MagicMock auto-creates _catalog_library_mode as a Mock
-        object, so _catalog_library_mode != 'show_only' evaluates truthy, and Plan 03's
+        object, so _catalog_library_mode != 'show_only' evaluates truthy, and the
         gate would (correctly) suppress filters['library'], failing this test for the
         wrong reason.
     """
@@ -355,7 +352,7 @@ def test_catalog_build_browse_filters_includes_library(monkeypatch):
     # Build a minimal fake instance with _catalog_library_filter set
     fake_self = MagicMock()
     fake_self._catalog_library_filter = ['CUL', 'JTS']
-    # REVISED: set mode explicitly so Plan 03's Show-only gate passes (Codex N3)
+    # Set mode explicitly so the Show-only gate passes
     fake_self._catalog_library_mode = 'show_only'
     fake_self._catalog_current_domain = None
     fake_self._catalog_current_author = None
@@ -375,7 +372,7 @@ def test_catalog_build_browse_filters_includes_library(monkeypatch):
 
 @pytest.mark.gui
 def test_catalog_build_browse_filters_omits_library_when_empty(monkeypatch):
-    """GAP-H: _catalog_build_browse_filters omits 'library' when filter is empty (show all)."""
+    """_catalog_build_browse_filters omits 'library' when filter is empty (show all)."""
     import genizah_app
 
     fake_self = MagicMock()
@@ -392,11 +389,11 @@ def test_catalog_build_browse_filters_omits_library_when_empty(monkeypatch):
     )
 
 
-# ── FINDING 2: recompute-preserves-library ─────────────────────────────────
+# ── recompute-preserves-library ─────────────────────────────────
 
 @pytest.mark.gui
 def test_filter_count_worker_intersects_library_with_meta_mgr(monkeypatch):
-    """FINDING 2: FilterCountWorker with meta_mgr intersects filters['library'] into result set."""
+    """FilterCountWorker with meta_mgr intersects filters['library'] into result set."""
     from desktop.gui_threads import FilterCountWorker
 
     # CUL sys_ids (smaller set)
@@ -440,7 +437,7 @@ def test_filter_count_worker_intersects_library_with_meta_mgr(monkeypatch):
 
 @pytest.mark.gui
 def test_filter_count_worker_no_meta_mgr_is_safe_noop(monkeypatch):
-    """FINDING 2 (no-meta_mgr path): FilterCountWorker without meta_mgr must not raise."""
+    """(no-meta_mgr path): FilterCountWorker without meta_mgr must not raise."""
     from desktop.gui_threads import FilterCountWorker
 
     broader_set = {'990001', '990002', '990003'}
@@ -471,16 +468,14 @@ def test_filter_count_worker_no_meta_mgr_is_safe_noop(monkeypatch):
     )
 
 
-# ── Phase 131 Plan 01: Dual-mode DMF-07 tests ─────────────────────────────
-# These tests are RED until Plan 03 adds mode/get_mode/_on_mode_changed/
-# _catalog_library_mode and the Show-only-gated handoff (intended Wave-0 state).
+# ── Dual-mode tests ─────────────────────────────
+# These tests cover mode/get_mode/_on_mode_changed/
+# _catalog_library_mode and the Show-only-gated handoff.
 # Use real assertions — NOT pytest.skip.
 
 @pytest.mark.gui
 def test_library_filter_dialog_mode_show_only():
-    """(1) DMF-07: LibraryFilterDialog(mode='show_only') -> get_mode() returns 'show_only'.
-
-    RED until Plan 03 adds the mode param + get_mode() method.
+    """(1) LibraryFilterDialog(mode='show_only') -> get_mode() returns 'show_only'.
     """
     from desktop.dialogs_filter import LibraryFilterDialog
     dlg = LibraryFilterDialog(mode='show_only', selected_codes=['CUL'])
@@ -492,9 +487,7 @@ def test_library_filter_dialog_mode_show_only():
 
 @pytest.mark.gui
 def test_library_filter_dialog_mode_hide():
-    """(2) DMF-07: LibraryFilterDialog(mode='hide') -> get_mode() returns 'hide'.
-
-    RED until Plan 03 adds the mode param + get_mode() method.
+    """(2) LibraryFilterDialog(mode='hide') -> get_mode() returns 'hide'.
     """
     from desktop.dialogs_filter import LibraryFilterDialog
     dlg = LibraryFilterDialog(mode='hide', selected_codes=[])
@@ -506,12 +499,10 @@ def test_library_filter_dialog_mode_hide():
 
 @pytest.mark.gui
 def test_library_filter_dialog_mode_flip_resets():
-    """(3) D-04: mode flip resets the checked set (prevents silent inversion of intent).
+    """(3) mode flip resets the checked set (prevents silent inversion of intent).
 
     Construct in Show-only with CUL checked; programmatically check the Hide radio button;
     assert ALL list-widget items become Unchecked.
-
-    RED until Plan 03 adds _rb_show_only/_rb_hide + _on_mode_changed.
     """
     from desktop.dialogs_filter import LibraryFilterDialog
     from PyQt6.QtCore import Qt
@@ -525,7 +516,7 @@ def test_library_filter_dialog_mode_flip_resets():
     ]
     assert any(checked_before), "At least one item (CUL) should be checked before mode flip"
 
-    # Simulate clicking the Hide radio button (D-04 reset)
+    # Simulate clicking the Hide radio button (reset)
     dlg._rb_hide.setChecked(True)
 
     # After mode flip, ALL items must be Unchecked
@@ -534,19 +525,17 @@ def test_library_filter_dialog_mode_flip_resets():
         for i in range(dlg.list_widget.count())
     ]
     assert not any(checked_after), (
-        "D-04: mode flip must uncheck ALL items in the list widget "
+        "Mode flip must uncheck ALL items in the list widget "
         f"(checked after flip: {sum(checked_after)})"
     )
 
 
 @pytest.mark.gui
 def test_library_filter_dialog_ok_guard_mode_aware():
-    """(4) D-05/D-08: Mode-aware OK guard.
+    """(4) Mode-aware OK guard.
 
     Hide + zero checked -> OK ENABLED (empty hide-set = show all).
     Show-only + zero checked -> OK DISABLED (zero-checked Show-only is blocked).
-
-    RED until Plan 03 makes _update_ok_button mode-aware.
     """
     from desktop.dialogs_filter import LibraryFilterDialog
     from PyQt6.QtCore import Qt
@@ -556,40 +545,36 @@ def test_library_filter_dialog_ok_guard_mode_aware():
     for i in range(dlg_hide.list_widget.count()):
         dlg_hide.list_widget.item(i).setCheckState(Qt.CheckState.Unchecked)
     assert dlg_hide.ok_button.isEnabled(), (
-        "Hide mode + zero checked must have OK ENABLED (empty hide-set = show all, D-05/D-08)"
+        "Hide mode + zero checked must have OK ENABLED (empty hide-set = show all)"
     )
 
-    # Show-only + zero checked -> OK must be DISABLED (FINDING 1 guard)
+    # Show-only + zero checked -> OK must be DISABLED
     dlg_show = LibraryFilterDialog(mode='show_only', selected_codes=[])
     for i in range(dlg_show.list_widget.count()):
         dlg_show.list_widget.item(i).setCheckState(Qt.CheckState.Unchecked)
     assert not dlg_show.ok_button.isEnabled(), (
-        "Show-only mode + zero checked must have OK DISABLED (FINDING 1 guard)"
+        "Show-only mode + zero checked must have OK DISABLED"
     )
 
 
 @pytest.mark.gui
 def test_library_filter_dialog_fresh_default_hide():
-    """(5) D-05: LibraryFilterDialog() with no mode arg -> get_mode() returns 'hide'.
-
-    RED until Plan 03 changes the default from (implicit/no-mode) to mode='hide'.
+    """(5) LibraryFilterDialog() with no mode arg -> get_mode() returns 'hide'.
     """
     from desktop.dialogs_filter import LibraryFilterDialog
     dlg = LibraryFilterDialog()  # No mode arg — fresh default
     assert dlg.get_mode() == 'hide', (
-        f"Fresh LibraryFilterDialog() must default to mode='hide' (D-05), "
+        f"Fresh LibraryFilterDialog() must default to mode='hide', "
         f"got {dlg.get_mode()!r}"
     )
 
 
 def test_catalog_library_mode_default_source():
-    """(6a) DMF-07 source scan: genizah_app.py must initialise _catalog_library_mode = 'hide'
+    """(6a) source scan: genizah_app.py must initialise _catalog_library_mode = 'hide'
     in the catalog init block.
 
     This avoids constructing a full GenizahGUI. We scan the source for the literal
     `self._catalog_library_mode = 'hide'` in the init region.
-
-    RED until Plan 03 adds the _catalog_library_mode field.
     """
     import genizah_app
     from pathlib import Path
@@ -597,38 +582,32 @@ def test_catalog_library_mode_default_source():
     assert "self._catalog_library_mode = 'hide'" in source or \
            'self._catalog_library_mode = "hide"' in source, (
         "genizah_app.py must initialise self._catalog_library_mode = 'hide' "
-        "in the catalog init block (D-05 default). RED until Plan 03."
+        "in the catalog init block (default)."
     )
 
 
 def test_dialog_uses_with_manuscripts_universe_source():
-    """(6b) DMF-13 source scan: desktop/dialogs_filter.py must reference
+    """(6b) source scan: desktop/dialogs_filter.py must reference
     library_codes_with_manuscripts where the _all_codes list is built.
-
-    RED until Plan 03 updates LibraryFilterDialog._all_codes to use
-    library_codes_with_manuscripts().
     """
     from pathlib import Path
     dialogs_filter_py = Path(__file__).parent.parent / 'desktop' / 'dialogs_filter.py'
     source = dialogs_filter_py.read_text(encoding='utf-8')
     assert 'library_codes_with_manuscripts' in source, (
         "desktop/dialogs_filter.py must reference library_codes_with_manuscripts "
-        "where _all_codes is built (DMF-13). RED until Plan 03."
+        "where _all_codes is built.."
     )
 
 
-# ── Phase 131 Plan 01: Hide-mode handoff tests (Codex R2 N3) ──────────────
-# Tests (C): REVISED + ADDED handoff tests for _catalog_build_browse_filters.
-# RED until Plan 03 adds the Show-only-gated handoff.
+# ── Hide-mode handoff tests ──────────────
+# Handoff tests for _catalog_build_browse_filters.
 
 @pytest.mark.gui
 def test_catalog_build_browse_filters_hide_omits_library(monkeypatch):
-    """(C) Codex HIGH #4: Hide mode does NOT hand off filters['library'].
+    """(C) Hide mode does NOT hand off filters['library'].
 
     _catalog_build_browse_filters with mode='hide' and a non-empty filter must
     NOT add 'library' to the result (Hide = complement, handled post-fetch).
-
-    RED until Plan 03 gates filters['library'] on mode=='show_only'.
     """
     import genizah_app
 
@@ -644,18 +623,17 @@ def test_catalog_build_browse_filters_hide_omits_library(monkeypatch):
     result = genizah_app.GenizahGUI._catalog_build_browse_filters(fake_self)
     assert 'library' not in result, (
         f"_catalog_build_browse_filters with mode='hide' must NOT add filters['library'] "
-        f"(Codex HIGH #4 contract). RED until Plan 03. Got: {result!r}"
+        f"(contract). Got: {result!r}"
     )
 
 
 @pytest.mark.gui
 def test_catalog_search_in_results_hide_no_restrict_and_notice(monkeypatch):
-    """(C) Codex N3: Hide mode in _catalog_search_in_results / _catalog_parallels_in_results
+    """(C) Hide mode in _catalog_search_in_results / _catalog_parallels_in_results
     must NOT intersect resolve_library_sys_ids into pre_search_restrict_sys_ids,
     AND must fire a Hide-suppression notice.
 
     This test covers the _catalog_search_in_results path (the recompute path).
-    RED until Plan 03 adds the Hide-suppression branch.
     """
     import genizah_app
     import shared.fjms_service as fjms_mod
@@ -689,7 +667,7 @@ def test_catalog_search_in_results_hide_no_restrict_and_notice(monkeypatch):
     # Return an empty restrict set (so the test verifies no library intersection added)
     fake_self.meta_mgr = MagicMock()
 
-    # The hand-off runs in two steps since GitHub Codex on #458: its worker
+    # The hand-off runs in two steps: its worker
     # computes the scope (and resolves a Show-only library list), then the UI
     # thread installs it. Drive both: in Hide mode the worker must NOT call
     # resolve_library_sys_ids, and the install must fire a notice.
@@ -713,7 +691,7 @@ def test_catalog_search_in_results_hide_no_restrict_and_notice(monkeypatch):
     # Assert: resolve_library_sys_ids was NOT called for a library restriction
     assert len(resolve_calls) == 0, (
         f"_catalog_search_in_results in Hide mode must NOT call resolve_library_sys_ids "
-        f"(no library allowlist restriction in Hide mode). Codex N3. RED until Plan 03. "
+        f"(no library allowlist restriction in Hide mode). "
         f"Calls: {resolve_calls}"
     )
 
@@ -722,18 +700,17 @@ def test_catalog_search_in_results_hide_no_restrict_and_notice(monkeypatch):
     assert len(status_messages) > 0 or fake_status_bar.showMessage.called or \
            fake_self.statusBar.called, (
         "_catalog_search_in_results in Hide mode must fire a Hide-suppression notice. "
-        "Codex N3. RED until Plan 03."
     )
 
 
-# ── Phase 131 Plan 06: Facet counts (DMF-07/DMF-12 desktop) ──────────────
+# ── Facet counts (desktop) ──────────────
 # Five tests cover: count rendering, dynamic PGP-only counts, name-only fallback,
 # LOCAL exclusion, and the off-UI-thread contract.
 
 
 @pytest.mark.gui
 def test_dialog_renders_facet_counts():
-    """(1) DMF-07/DMF-12: LibraryFilterDialog renders 'Name (count)' when facets supplied.
+    """(1) LibraryFilterDialog renders 'Name (count)' when facets supplied.
 
     - CUL row text must contain '(1,234)' (localized thousands separator).
     - A code present in the universe but absent from facets renders name-only (no count).
@@ -776,7 +753,7 @@ def test_dialog_renders_facet_counts():
 
 @pytest.mark.gui
 def test_dialog_facets_none_fallback():
-    """(2) DMF-07/DMF-12: LibraryFilterDialog with facets=None (or no kwarg) renders name-only.
+    """(2) LibraryFilterDialog with facets=None (or no kwarg) renders name-only.
 
     - Both calling forms produce name-only rows.
     - get_checked_codes() still returns bare codes after selecting with show_only + CUL.
@@ -804,7 +781,7 @@ def test_facet_worker_dynamic_pgp_filter(monkeypatch):
     """(3) DYNAMIC: _CatalogFacetWorker.run() passes pgp_filter + pgp_sys_ids + resolver
     when pgp_filter='has_pgp' is active.
 
-    Proves that counts honor an active PGP-only filter set (DMF-12 dynamic counts).
+    Proves that counts honor an active PGP-only filter set (dynamic counts).
     """
     import genizah_app
     import shared.fjms_service as fjms_mod
@@ -843,7 +820,7 @@ def test_facet_worker_dynamic_pgp_filter(monkeypatch):
     )
     assert recorded_kwargs.get('sys_id_to_library') is meta_mgr.get_library_for_id, (
         "Worker must pass meta_mgr.get_library_for_id as sys_id_to_library "
-        "(full-corpus resolver, WR-05)"
+        "(full-corpus resolver)"
     )
 
 
@@ -852,7 +829,7 @@ def test_dialog_excludes_local_even_in_facets():
     """(4) LOCAL never rendered: LibraryFilterDialog universe excludes 'LOCAL' even when
     facets includes a 'LOCAL' key.
 
-    The dialog _all_codes is library_codes_with_manuscripts() minus 'LOCAL' (DMF-13),
+    The dialog _all_codes is library_codes_with_manuscripts() minus 'LOCAL',
     so 'LOCAL' can never appear as a row regardless of what facets contains.
     """
     from desktop.dialogs_filter import LibraryFilterDialog
@@ -864,7 +841,7 @@ def test_dialog_excludes_local_even_in_facets():
         code = item.data(Qt.ItemDataRole.UserRole)
         assert code != 'LOCAL', (
             f"'LOCAL' must never appear as a row in LibraryFilterDialog "
-            f"(DMF-13); found at index {i}"
+            f"; found at index {i}"
         )
 
 
@@ -925,7 +902,7 @@ def test_facet_computation_off_ui_thread():
     )
 
 
-# ── Phase 131 Plan 07: Search box + sort toggle (DMF-07 desktop parity) ──────
+# ── Search box + sort toggle (desktop parity) ──────
 # Six tests cover: search hides non-matching rows while preserving check state;
 # get_checked_codes returns hidden-but-checked codes; By-count orders by facets desc;
 # A-Z orders by display name asc; By-count falls back to A-Z when facets empty;
@@ -1164,7 +1141,7 @@ def test_select_all_ignores_active_search_filter():
         )
 
 
-# ── GAP-131-08: Hebrew-UI code appended to library row labels ────────────────
+# ── Hebrew-UI code appended to library row labels ────────────────
 
 
 def _find_cul_item(dlg):
@@ -1215,7 +1192,7 @@ def test_he_label_contains_code_and_count(monkeypatch):
 
 @pytest.mark.gui
 def test_en_label_contains_code(monkeypatch):
-    """(c) GAP-131-09: English-UI CUL row also contains '(CUL)' after the EN name.
+    """(c) English-UI CUL row also contains '(CUL)' after the EN name.
 
     131-08 only added the code to Hebrew UI; 131-09 extends it to English UI too
     (with_code is now always-on regardless of language).
@@ -1230,15 +1207,15 @@ def test_en_label_contains_code(monkeypatch):
     assert item is not None, "CUL must appear in the dialog universe"
     text = item.text()
 
-    # GAP-131-09: both EN and HE UI append '(CODE)' after the library name.
+    # Both EN and HE UI append '(CODE)' after the library name.
     assert '(CUL)' in text, (
-        f"GAP-131-09: English-UI CUL row must contain '(CUL)'; got {text!r}"
+        f"English-UI CUL row must contain '(CUL)'; got {text!r}"
     )
 
 
 @pytest.mark.gui
 def test_en_search_matches_code(monkeypatch):
-    """(c2) GAP-131-09: English-UI: typing 'CUL' in search_input keeps the Cambridge row visible."""
+    """(c2) English-UI: typing 'CUL' in search_input keeps the Cambridge row visible."""
     import genizah_core
     from desktop.dialogs_filter import LibraryFilterDialog
     from PyQt6.QtCore import Qt

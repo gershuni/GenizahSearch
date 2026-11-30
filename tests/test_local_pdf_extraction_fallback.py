@@ -1,23 +1,22 @@
 # -*- coding: utf-8 -*-
-"""Phase 96 D-F4 → Phase 102: rawdict-primary PDF extraction tests.
+"""Rawdict-primary PDF extraction tests.
 
-REVISION 2026-05-29 (Phase 102-02 M1 / MED-6): Phase 102 makes rawdict the
-PRIMARY extraction path. The old blocks path survives ONLY as the D-03
-LTR-damage guard (comparison/fallback net). This module is updated to reflect
-the rawdict-primary contract, while preserving all valid RTL helper tests.
+Rawdict is the PRIMARY extraction path. The old blocks path survives ONLY as the
+LTR-damage guard (comparison/fallback net). The tests follow the
+rawdict-primary contract and keep all valid RTL helper tests.
 
-Key changes from Phase 96/101 version:
+Key points:
   - Primary path now calls get_text("rawdict", ...) — NOT get_text("blocks").
-  - The blocks path still runs internally as the D-03 comparison net.
+  - The blocks path still runs internally as the comparison net.
   - The sort=True fallback is still called from inside the blocks comparison
     net (via _extract_blocks_text → _fix_sort_true_rtl_page for pathological
     single-word-per-line pages that the LTR-damage guard routes to).
   - _FakePdfPage.get_text("rawdict") now returns {"blocks": []} so the rawdict
-    path produces empty text → D-03 fires → falls back to blocks path output.
+    path produces empty text → the LTR-damage guard fires → falls back to blocks path output.
     Tests that relied on this fallback path continue to exercise the correct
-    behavior via the D-03 net.
+    behavior via the comparison net.
 
-Fixture notes (REVISION 2026-05-24 discovery preserved):
+Fixture notes:
   - `single_word_per_line.pdf` — blocks mode ratio >= 0.70 (pathological).
   - `clean_sample.pdf` — blocks mode ratio 0.0 (normal multi-word paragraphs).
   - `hebrew_sample.pdf` — generated Hebrew prose, one word per text object (see
@@ -33,7 +32,7 @@ HEBREW_PDF = os.path.join(FIXTURES_DIR, "hebrew_sample.pdf")
 
 
 def _import_indexer_helpers():
-    """Import the Phase 96 detection helper + extractor."""
+    """Import the detection helper + extractor."""
     from shared.local_indexer import (
         extract_pdf_pages,
         _detect_single_word_per_line,
@@ -42,23 +41,23 @@ def _import_indexer_helpers():
 
 
 def test_pathological_pdf_uses_fallback():
-    """D-F4 (Phase 102): single_word_per_line.pdf must produce paragraph-shaped text.
+    """single_word_per_line.pdf must produce paragraph-shaped text.
 
-    Phase 102 primary path is rawdict. For pathological letter-spaced PDFs, the
+    The primary path is rawdict. For pathological letter-spaced PDFs, the
     rawdict de-space/reorder pipeline should produce paragraph-shaped output
-    (multiple words per line). If rawdict output is damaged (D-03 guard fires),
+    (multiple words per line). If rawdict output is damaged (guard fires),
     the blocks path fallback via sort=True also produces paragraph-shaped text.
     Either way, the final output must NOT be one-word-per-line.
 
     Fixture: `single_word_per_line.pdf` — a pathological PDF where words are
     placed at distinct x-positions but in scrambled content-stream order.
-    REVISION 2026-05-29: now asserts rawdict is the primary call; blocks is
-    the D-03 fallback net (called internally, not the primary path).
+    Asserts rawdict is the primary call; blocks is
+    the fallback net (called internally, not the primary path).
     """
     extract_pdf_pages, _ = _import_indexer_helpers()
     if not os.path.exists(SINGLE_WORD_PDF):
         pytest.fail(
-            "Phase 96 Wave 0 fixture missing: " + SINGLE_WORD_PDF + "\n"
+            "fixture missing: " + SINGLE_WORD_PDF + "\n"
             "Run scripts/generate_single_word_fixture.py to regenerate."
         )
     pages = list(extract_pdf_pages(SINGLE_WORD_PDF))
@@ -69,20 +68,20 @@ def test_pathological_pdf_uses_fallback():
         pytest.skip("Sample too small for ratio check")
     single = sum(1 for ln in lines if len(ln.split()) <= 1)
     ratio = single / len(lines)
-    # After rawdict de-space/reorder (or D-03 fallback via sort=True),
+    # After rawdict de-space/reorder (or fallback via sort=True),
     # ratio should drop well below the 0.70 trigger threshold.
     assert ratio < 0.50, (
-        f"Rawdict path (or D-03 fallback) did NOT produce paragraph-shaped text "
+        f"Rawdict path (or fallback) did NOT produce paragraph-shaped text "
         f"(single_word_ratio={ratio:.2f}, expected < 0.50)"
     )
 
 
 def test_good_pdf_stays_blocks():
-    """D-F4 regression-direction-two: clean_sample.pdf (a synthetic PDF with
+    """Regression direction two: clean_sample.pdf (a synthetic PDF with
     proper multi-word paragraphs) must NOT trip the single-word detector.
 
-    REVISION 2026-05-24: changed control fixture from hebrew_sample.pdf to
-    clean_sample.pdf. The hebrew_sample.pdf fixture places each word as its own
+    The control fixture is clean_sample.pdf, not hebrew_sample.pdf. The
+    hebrew_sample.pdf fixture places each word as its own
     text object, as real Hebrew PDFs do, so it cannot serve as the clean
     control. clean_sample.pdf is a synthetic fixture created by insert_text()
     calls that produce proper multi-word blocks (ratio 0.0 in blocks mode).
@@ -91,7 +90,7 @@ def test_good_pdf_stays_blocks():
     extract_pdf_pages, detect = _import_indexer_helpers()
     if not os.path.exists(CLEAN_PDF):
         pytest.fail(
-            "Phase 96 clean_sample.pdf fixture missing: " + CLEAN_PDF + "\n"
+            "clean_sample.pdf fixture missing: " + CLEAN_PDF + "\n"
             "Run scripts/generate_single_word_fixture.py to regenerate."
         )
     pages = list(extract_pdf_pages(CLEAN_PDF))
@@ -106,8 +105,8 @@ def test_good_pdf_stays_blocks():
 
 
 def test_small_sample_skipped():
-    """D-F4: detection heuristic returns False when < 5 non-empty lines
-    (small-sample guard per RESEARCH §2)."""
+    """detection heuristic returns False when < 5 non-empty lines
+    (small-sample guard)."""
     _, detect = _import_indexer_helpers()
     # 4 single-word lines: below the threshold sample size — must NOT trip.
     text = "one\ntwo\nthree\nfour\n"
@@ -117,17 +116,16 @@ def test_small_sample_skipped():
 
 
 def test_good_pdf_does_not_invoke_fallback_mode():
-    """Phase 102 rawdict-primary: clean_sample.pdf must call get_text("rawdict").
+    """rawdict-primary: clean_sample.pdf must call get_text("rawdict").
 
-    REVISION 2026-05-29 (Phase 102 M1): Phase 102 makes rawdict the PRIMARY
-    extraction path. The old assertion ("blocks must be called as primary") is
-    replaced by the new reality: "rawdict must be called as primary."
+    Rawdict is the PRIMARY
+    extraction path, so the assertion is "rawdict must be called as primary."
 
-    The D-03 LTR-damage guard internally calls get_text("blocks") for comparison,
+    The LTR-damage guard internally calls get_text("blocks") for comparison,
     but "blocks" is no longer the PRIMARY path — it's the fallback net.
 
     The sort=True fallback path must NOT be invoked for clean PDFs (this invariant
-    is preserved; the D-03 net only calls sort=True when blocks detects single-
+    is preserved; the net only calls sort=True when blocks detects single-
     word-per-line, which clean_sample.pdf does NOT exhibit).
 
     Fixture: clean_sample.pdf (synthetic, ratio 0.0 in blocks mode).
@@ -154,15 +152,15 @@ def test_good_pdf_does_not_invoke_fallback_mode():
 
     assert len(pages) > 0, "clean_sample.pdf should extract at least 1 page"
 
-    # Phase 102: PRIMARY path is rawdict — confirm it was called.
+    # PRIMARY path is rawdict — confirm it was called.
     modes_called = [c[0] for c in invoked_calls]
     assert "rawdict" in modes_called, (
-        "Phase 102 rawdict-primary regression: get_text('rawdict') was never "
+        "rawdict-primary regression: get_text('rawdict') was never "
         f"invoked as the primary extraction path. Modes called: {modes_called}"
     )
 
     # The sort=True fallback must NOT be invoked for clean PDFs.
-    # (Even inside the D-03 blocks comparison net, clean_sample.pdf has
+    # (Even inside the blocks comparison net, clean_sample.pdf has
     # multi-word blocks and must not trigger the sort=True branch.)
     fallback_invocations = [
         i for i, (m, s) in enumerate(invoked_calls)
@@ -170,14 +168,14 @@ def test_good_pdf_does_not_invoke_fallback_mode():
     ]
     assert not fallback_invocations, (
         f"Regression: clean_sample.pdf (a synthetic clean PDF) triggered the "
-        f"get_text('text', sort=True) fallback (inside the D-03 blocks net). "
+        f"get_text('text', sort=True) fallback (inside the blocks net). "
         f"The detection heuristic is over-triggering. "
         f"All invocations: {invoked_calls}"
     )
 
 
 # ---------------------------------------------------------------------------
-# Phase 101: sort=True RTL word-order fix tests (Wave 0 RED)
+# sort=True RTL word-order fix tests
 # ---------------------------------------------------------------------------
 
 HEBREW_RTL_FIXTURE_PDF = os.path.join(FIXTURES_DIR, "hebrew_rtl_fixture.pdf")
@@ -192,10 +190,10 @@ def _import_phase101_helpers():
     return _fix_sort_true_rtl_line, _fix_sort_true_rtl_page, extract_pdf_pages
 
 
-# ----- USER-DEC-1 (S-1 directional-run reversal) ---------------------------
+# ----- Directional-run reversal ---------------------------------------------
 
 def test_sort_true_rtl_pure_hebrew_word_order_fixed():
-    """D-01/D-03: pure-RTL line (single RTL run) reverses ALL word tokens."""
+    """pure-RTL line (single RTL run) reverses ALL word tokens."""
     _, fix_page, _ = _import_phase101_helpers()
     wrong = "האישי בארכיונו עיור בעקבות"
     fixed = fix_page(wrong)
@@ -207,7 +205,7 @@ def test_sort_true_rtl_pure_hebrew_word_order_fixed():
 
 
 def test_sort_true_rtl_directional_runs_preserve_shelfmarks():
-    """USER-DEC-1 / S-1: directional-run reversal keeps Latin shelfmarks adjacent.
+    """directional-run reversal keeps Latin shelfmarks adjacent.
 
     Input as sort=True would emit it (LTR visual order):
     'האישי T-S 12.123 בארכיונו' — three runs: [Hebrew], [Latin shelfmark],
@@ -219,16 +217,16 @@ def test_sort_true_rtl_directional_runs_preserve_shelfmarks():
     toks = out.split()
     # T-S and 12.123 must remain adjacent (within-run order preserved).
     assert toks.index("T-S") + 1 == toks.index("12.123"), (
-        f"S-1: T-S must stay adjacent to 12.123 in {toks!r}"
+        f"T-S must stay adjacent to 12.123 in {toks!r}"
     )
     # Run sequence reversed: the trailing Hebrew word now precedes the Latin run.
     assert toks.index("בארכיונו") < toks.index("T-S"), (
-        f"S-1: trailing RTL run must come before LTR run in {toks!r}"
+        f"trailing RTL run must come before LTR run in {toks!r}"
     )
 
 
 def test_sort_true_rtl_digits_run_with_hebrew():
-    """S-1: digit tokens form non-RTL singleton runs between Hebrew tokens.
+    """Digit tokens form non-RTL singleton runs between Hebrew tokens.
 
     Input runs: [פרק][5][עמוד][42] = [R, L, R, L]. Reversed run sequence
     yields [42, עמוד, 5, פרק] (each run is one token so within-run order
@@ -238,12 +236,12 @@ def test_sort_true_rtl_digits_run_with_hebrew():
     inp = "פרק 5 עמוד 42"
     out = fix_page(inp)
     assert out.split() == ["42", "עמוד", "5", "פרק"], (
-        f"S-1 digit interleave: got {out.split()!r}"
+        f"digit interleave: got {out.split()!r}"
     )
 
 
 def test_sort_true_ltr_noop():
-    """D-05: _fix_sort_true_rtl_page is a no-op on pure-LTR/numeric/empty text."""
+    """_fix_sort_true_rtl_page is a no-op on pure-LTR/numeric/empty text."""
     _, fix_page, _ = _import_phase101_helpers()
     assert fix_page("hello world\nfoo bar baz") == "hello world\nfoo bar baz"
     assert fix_page("1234 5678") == "1234 5678"
@@ -251,10 +249,10 @@ def test_sort_true_ltr_noop():
     assert fix_page("page 3 of 10") == "page 3 of 10"
 
 
-# ----- Claude C-7 (boundary _rtl_ratio cases) ------------------------------
+# ----- Boundary _rtl_ratio cases -------------------------------------------
 
 def test_sort_true_rtl_boundary_below_threshold_noop():
-    """C-7 (TIGHTENED per REVIEWS round 2 Codex MEDIUM #9): _rtl_ratio JUST
+    """_rtl_ratio JUST
     BELOW 0.4 must no-op. The candidate is tuned so its computed ratio is
     within ±0.05 of the 0.4 threshold so future drift in _rtl_ratio's
     numerator/denominator semantics actually catches the threshold gate.
@@ -271,12 +269,12 @@ def test_sort_true_rtl_boundary_below_threshold_noop():
         f"Retune the candidate."
     )
     assert fix_page(candidate) == candidate, (
-        f"C-7 below-threshold: {ratio:.3f} <= 0.4 must no-op; got transformed output"
+        f"below-threshold: {ratio:.3f} <= 0.4 must no-op; got transformed output"
     )
 
 
 def test_sort_true_rtl_boundary_above_threshold_reverses():
-    """C-7 (TIGHTENED per REVIEWS round 2 Codex MEDIUM #9): _rtl_ratio JUST
+    """_rtl_ratio JUST
     ABOVE 0.4 triggers directional-run reversal. Candidate tuned to be within
     ±0.05 of the 0.4 threshold so the gate proximity is actually exercised.
     """
@@ -292,25 +290,25 @@ def test_sort_true_rtl_boundary_above_threshold_reverses():
     )
     out = fix_page(candidate)
     assert out != candidate, (
-        f"C-7 above-threshold: {ratio:.3f} > 0.4 must transform; got passthrough {out!r}"
+        f"above-threshold: {ratio:.3f} > 0.4 must transform; got passthrough {out!r}"
     )
 
 
-# ----- Claude S-8 (xfail residual-edge-case guard) -------------------------
+# ----- xfail residual-edge-case guard --------------------------------------
 
 @pytest.mark.xfail(
-    strict=True,   # REVIEWS round 2 Codex LOW #10: strict=True so an XPASS
+    strict=True,   # strict so an XPASS
                    # actually fails CI and forces the re-review the docstring
                    # describes. strict=False let CI go green on accidental fix.
     reason=(
-        "S-8: documents the residual edge case where the directional-run "
+        "documents the residual edge case where the directional-run "
         "algorithm still has imperfect output for pathological mixed scripts "
-        "with attached punctuation. XPASS = the S-1 algorithm has expanded "
+        "with attached punctuation. XPASS = the algorithm has expanded "
         "to handle this case — STRICT failure forces re-review (was strict=False)."
     ),
 )
 def test_sort_true_rtl_pathological_mixed_script():
-    """S-8: pathological mixed-script case kept as a known-limitation marker."""
+    """Pathological mixed-script case kept as a known-limitation marker."""
     _, fix_page, _ = _import_phase101_helpers()
     # Parens/brackets attached to words are a known limitation of pure token-
     # based directional-run reversal (the full Unicode Bidi Algorithm handles
@@ -321,16 +319,15 @@ def test_sort_true_rtl_pathological_mixed_script():
     assert out == "[42] text (שלום)"
 
 
-# ----- REV-2a (branch-integration tests for extract_pdf_pages) -------------
+# ----- Branch-integration tests for extract_pdf_pages ----------------------
 
 class _FakePdfPage:
-    """Minimal fitz.Page surrogate for REV-2a branch-integration tests.
+    """Minimal fitz.Page surrogate for branch-integration tests.
 
-    REVISION 2026-05-29 (Phase 102-02 M1): Phase 102 makes rawdict the PRIMARY
-    path. get_text("rawdict") now returns {"blocks": []} (empty rawdict dict)
-    so the rawdict pipeline produces empty text, triggering the D-03 LTR-damage
+    get_text("rawdict") returns {"blocks": []} (empty rawdict dict)
+    so the rawdict pipeline produces empty text, triggering the LTR-damage
     guard which falls back to the blocks path output. This preserves existing
-    test coverage: the sort=True RTL fix is still exercised via the D-03 net's
+    test coverage: the sort=True RTL fix is still exercised via the net's
     internal blocks path → sort=True fallback for pathological PDFs.
     """
 
@@ -341,8 +338,8 @@ class _FakePdfPage:
         self.number = 0
 
     def get_text(self, mode, sort=False, **_kwargs):
-        # Phase 102: PRIMARY path is get_text("rawdict") — return empty dict so
-        # the D-03 LTR-damage guard fires and falls back to the blocks path.
+        # PRIMARY path is get_text("rawdict") — return empty dict so
+        # the LTR-damage guard fires and falls back to the blocks path.
         if mode == "rawdict":
             return {"blocks": []}
         if mode == "blocks":
@@ -403,17 +400,16 @@ def _install_fake_fitz(monkeypatch, page: _FakePdfPage):
 
 
 def test_extract_pdf_pages_applies_rtl_fix_in_sort_true_fallback(monkeypatch):
-    """REV-2a (Phase 102 revision): proves the RTL fix runs via the D-03 net.
+    """Proves the RTL fix runs via the blocks-fallback net.
 
-    REVISION 2026-05-29 (Phase 102-02 M1): Phase 102 makes rawdict PRIMARY.
     The fake page returns {"blocks": []} for rawdict → empty rawdict text →
-    D-03 guard fires → falls back to _extract_blocks_text() which calls
+    guard fires → falls back to _extract_blocks_text() which calls
     get_text("blocks") → single-word-per-line → triggers sort=True fallback →
     _fix_sort_true_rtl_page reverses to logical reading order.
 
     The end result is the same: extract_pdf_pages produces the RTL-corrected
     text for pathological single-word-per-line RTL pages. The RTL fix now runs
-    inside the D-03 blocks-fallback net rather than as the primary path.
+    inside the blocks-fallback net rather than as the primary path.
     """
     _, _, extract_pdf_pages = _import_phase101_helpers()
     # Single-word-per-line text triggers the fallback gate (ratio == 1.0).
@@ -431,30 +427,30 @@ def test_extract_pdf_pages_applies_rtl_fix_in_sort_true_fallback(monkeypatch):
     _page_num, text, _title = pages[0]
     # Hard assertion: the emitted text is the directional-run-reversed form,
     # NOT the raw sort=True fixture. This proves _fix_sort_true_rtl_page ran
-    # (via the D-03 blocks-fallback net → sort=True path).
+    # (via the blocks-fallback net → sort=True path).
     assert text.strip() == expected_after_fix, (
-        f"REV-2a: D-03 fallback net must apply _fix_sort_true_rtl_page; "
+        f"fallback net must apply _fix_sort_true_rtl_page; "
         f"got {text.strip()!r}, expected {expected_after_fix!r}"
     )
     assert text.strip() != sort_true_text, (
-        "REV-2a: emitted text must DIFFER from the raw sort=True fixture"
+        "emitted text must DIFFER from the raw sort=True fixture"
     )
 
 
 def test_extract_pdf_pages_blocks_path_untouched(monkeypatch):
-    """REV-2a companion (Phase 102 revision): D-03 blocks net does not corrupt
+    """Companion: the blocks net does not corrupt
     already-correct multi-word RTL text.
 
-    REVISION 2026-05-29 (Phase 102-02 M1): rawdict returns empty → D-03 net
+    Rawdict returns empty → the guard
     fires → blocks extraction runs → multi-word blocks (ratio < 0.70) → sort=True
     NOT invoked → TRAP sentinel must not appear in output.
 
-    The token set of the blocks text must be preserved (D-03 blocks fallback
+    The token set of the blocks text must be preserved (blocks fallback
     passes multi-word text through without reversing it).
     """
     _, _, extract_pdf_pages = _import_phase101_helpers()
     # Multi-word-per-line RTL text — _detect_single_word_per_line (>= 0.70)
-    # does NOT fire, so sort=True is NOT called from the D-03 net.
+    # does NOT fire, so sort=True is NOT called from the net.
     blocks_text = (
         "בעקבות עיור בארכיונו האישי\n"
         "שלום עליכם חברים טובים\n"
@@ -473,22 +469,22 @@ def test_extract_pdf_pages_blocks_path_untouched(monkeypatch):
     _page_num, text, _title = pages[0]
     # Hard assertion: TRAP sentinel must NOT appear in output.
     assert "TRAP" not in text, (
-        "REV-2a: sort=True fallback must NOT run when D-03 blocks net "
+        "sort=True fallback must NOT run when blocks net "
         "gives multi-word lines (single_word_ratio < 0.70)"
     )
-    # The D-03 blocks fallback preserves original tokens.
+    # The blocks fallback preserves original tokens.
     in_toks = set(blocks_text.split())
     out_toks = set(text.split())
     assert in_toks == out_toks, (
-        f"REV-2a: D-03 blocks fallback must preserve token set; "
+        f"blocks fallback must preserve token set; "
         f"missing={in_toks - out_toks!r}, extra={out_toks - in_toks!r}"
     )
 
 
 # ---------------------------------------------------------------------------
-# Phase 101 follow-up (2026-05-28): intra-block newline collapse tests
+# Intra-block newline collapse tests
 # ---------------------------------------------------------------------------
-# Bug origin: Hillel's UAT 2026-05-28 — PyMuPDF blocks output of a Hebrew
+# Bug origin: PyMuPDF blocks output of a Hebrew
 # scholarly book put individual characters/commas/quote marks on their own
 # '\n'-delimited lines INSIDE a single block, producing fragmented prose like:
 #   הכרעת רבי העומדת במרכז ה
@@ -523,7 +519,7 @@ def test_collapse_intra_block_newlines_strips_outer_whitespace():
 
 
 def test_collapse_intra_block_newlines_collapses_internal_newlines():
-    """Hillel UAT 2026-05-28: fragmented Hebrew bidi output joins back to prose."""
+    """Fragmented Hebrew bidi output joins back to prose."""
     fn = _import_collapse_helper()
     fragmented = (
         "הכרעת רבי העומדת במרכז ה\n"
@@ -543,7 +539,7 @@ def test_collapse_intra_block_newlines_collapses_runs_of_whitespace_around_newli
 
 
 def test_collapse_intra_block_newlines_no_sentence_boundary_preserved():
-    """Per Hillel: 'Join is better than divide' — sentence-final punctuation
+    """Join rather than divide: sentence-final punctuation
     inside a block does NOT preserve the break. Block boundaries (set by
     PyMuPDF) are the only paragraph signal."""
     fn = _import_collapse_helper()
@@ -554,8 +550,8 @@ class _MultilineBlocksFakePage:
     """Variant of _FakePdfPage where get_text('blocks') returns blocks whose
     text bodies contain internal '\\n'. Used to test the intra-block collapse.
 
-    REVISION 2026-05-29 (Phase 102-02 M1): returns {"blocks": []} for rawdict
-    so the D-03 LTR-damage guard fires and falls back to the blocks path, which
+    Returns {"blocks": []} for rawdict
+    so the LTR-damage guard fires and falls back to the blocks path, which
     exercises the intra-block newline collapse via _collapse_intra_block_newlines.
     """
 
@@ -565,7 +561,7 @@ class _MultilineBlocksFakePage:
 
     def get_text(self, mode, sort=False, **_kwargs):
         if mode == "rawdict":
-            return {"blocks": []}  # Phase 102: empty rawdict → D-03 fires → blocks fallback
+            return {"blocks": []}  # empty rawdict → guard fires → blocks fallback
         if mode == "blocks":
             return [
                 (0.0, float(i), 100.0, float(i + 1), body, i, 0)
@@ -614,10 +610,10 @@ def test_extract_pdf_pages_collapses_intra_block_newlines(monkeypatch):
     assert paras[1] == "לעומת זאת , נראה שמרכז ה סוגיא"
 
 
-# ----- D-06 real fixture ---------------------------------------------------
+# ----- real fixture ---------------------------------------------------
 
 def test_sort_true_rtl_real_hebrew_fixture():
-    """D-06: A Hebrew PDF laid out like a real one (right-to-left words, nikud)
+    """A Hebrew PDF laid out like a real one (right-to-left words, nikud)
     extracts non-empty text. Generated by
     tests/scripts/build_hebrew_sample_fixtures.py; see
     tests/fixtures/local_indexer/README.md.

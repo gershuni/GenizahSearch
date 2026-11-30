@@ -5,13 +5,13 @@ Part 1 (desktop/result_view.py) made Export write every result the filters keep,
 from the index). Here:
 
 - ``ExportJob``: everything the file needs, taken on the window's thread before the build
-  starts (Codex F2 on the plan), so a new search or New during the build cannot mix into it.
+  starts, so a new search or New during the build cannot mix into it.
 - ``ExportThread``: builds the file's bytes off the window's thread above
-  ``EXPORT_IN_BACKGROUND`` rows (owner ruling D5), with progress and Cancel. The save, its
+  ``EXPORT_IN_BACKGROUND`` rows, with progress and Cancel. The save, its
   locked-file question and the result message stay on the window's thread; the window lists
-  the thread as an index reader while it runs (Codex F1).
+  the thread as an index reader while it runs.
 - ``export_order``: the order of a whole-list export while the table is sorted by a column
-  (owner ruling D4): the table's own sort, over every result.
+  -- the table's own sort, over every result.
 """
 from __future__ import annotations
 

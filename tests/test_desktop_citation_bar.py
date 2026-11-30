@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """The desktop citation bar must credit whoever actually wrote the text.
 
-THE DEFECT THIS FIXES, so it is not re-introduced. Until 2026-09-04 the bar at
-the bottom of every desktop tab showed ONE hardcoded MiDRASH/Zenodo citation
+THE DEFECT THIS FIXES, so it is not re-introduced. The bar at
+the bottom of every desktop tab once showed ONE hardcoded MiDRASH/Zenodo citation
 with no awareness of the version combo, and "Copy Citation" handed that to the
 reader. `_auto_select_pgp_edition` is PGP-FIRST unconditionally, so a reader on
 the Browse tab is usually looking at a Princeton or Friedberg edition -- meaning
@@ -173,7 +173,7 @@ def test_the_hardcoded_citation_is_gone_from_the_app_module():
     SCOPED TO THE BAR. `_get_credit_header` -- the credit on desktop's DOCX/TXT
     exports -- held its own hardcoded MiDRASH text that had drifted from
     `shared/export_utils.MIDRASH_CREDIT_LINES` ("Dataset available at:" for
-    "Dataset:", and the full author line dropped). Closed 2026-10-17: it now
+    "Dataset:", and the full author line dropped). It now
     reads `shared.export_dossier.credits_lines`
     (tests/test_desktop_export_rtl_and_credits.py).
     """
@@ -379,8 +379,8 @@ def test_the_site_citation_names_this_site_as_well_as_midrash(lang):
 
     RENAMED from `test_the_strip_names_...`: it calls `site_citation` directly,
     so it tests the shared formatter and says nothing about what the strip
-    displays. Replacing the strip's text with a literal left it green (Codex
-    review, confirmed by mutation). The strip's own wiring is asserted in
+    displays. Replacing the strip's text with a literal left it green (confirmed by mutation).
+    The strip's own wiring is asserted in
     `test_the_strip_is_built_from_the_site_citation_with_no_date` below.
     """
     text = site_citation(lang=lang).text
@@ -407,8 +407,8 @@ def test_the_strip_is_built_from_the_site_citation_with_no_date():
     """THE TWO CLAIMS THE RENAMED TESTS ABOVE DO NOT MAKE.
 
     Both of those call `site_citation` directly, so a strip showing a literal
-    string, or a strip stamped with a start-up date, left them green -- found by
-    the Codex review and confirmed by running both mutations.
+    string, or a strip stamped with a start-up date, left them green.
+    Confirmed by running both mutations.
 
     Why the date matters: the bar is built ONCE, at start-up, and the app may
     stay open for days. A date painted then is quietly wrong by the next
@@ -439,7 +439,7 @@ def test_the_strip_elides_visibly_and_never_hands_out_the_cut_string():
     (which clips in silence), or copying `text()` -- the elided form -- instead
     of `full_text`.
 
-    With the owner's full 17-author citation the strip is ~428 characters on one
+    With the full 17-author citation the strip is ~428 characters on one
     fixed 30px line, so it cannot all fit at any ordinary window width; the only
     question is whether the reader can SEE that.
     """
@@ -458,10 +458,10 @@ def test_the_strip_elides_visibly_and_never_hands_out_the_cut_string():
 
 
 def test_the_bar_cites_the_SITE_and_offers_no_page_citation():
-    """THE SPLIT (owner, 2026-09-05).
+    """THE SPLIT.
 
     REPLACES a test asserting the bar carried a two-entry menu. That design was
-    wrong for a reason the owner spotted: this bar spans the whole window, so a
+    wrong for a reason: this bar spans the whole window, so a
     "Citation for this page" entry on it was offered on the Search tab, on
     Personal Lists, on Community -- for a folio the reader had left.
 
@@ -488,7 +488,7 @@ def test_cite_this_page_is_on_the_browse_toolbar():
     assert 'self.btn_b_cite = QPushButton(' in code, (
         'the Browse toolbar has no cite button, so the page citation removed '
         'from the bar has nowhere to live')
-    assert 'nav_bar.add(self.btn_b_cite, 1)' in code, (  # an overflow row since 2026-09-24
+    assert 'nav_bar.add(self.btn_b_cite, 1)' in code, (  # an overflow row
         'the cite button is not on the Browse toolbar')
     assert 'self.btn_b_cite.clicked.connect(self.copy_page_citation)' in code
     assert 'self.btn_b_cite.setEnabled(False)' in code, (
@@ -535,11 +535,11 @@ def test_the_cite_sync_does_not_consult_the_tab_gate():
 
 
 # ---------------------------------------------------------------------------
-# 4. The desktop cites SOFTWARE, not a website (owner, 2026-09-05)
+# 4. The desktop cites SOFTWARE, not a website
 # ---------------------------------------------------------------------------
 
 def test_the_desktop_does_not_cite_the_website():
-    """THE DEFECT the owner reported.
+    """THE DEFECT.
 
     Both desktop citations named the site, its address and a retrieval date --
     all three false for a reader who never opened a browser. A reader working in
@@ -594,7 +594,7 @@ def test_the_web_citation_is_unchanged():
 
 
 def test_a_version_is_required_for_the_clause_to_carry_one():
-    """The owner asked for the version specifically. A blank one must degrade to
+    """The clause carries the version. A blank one must degrade to
     the bare name rather than printing a dangling "V"."""
     from shared.export_utils import desktop_software_clause
 

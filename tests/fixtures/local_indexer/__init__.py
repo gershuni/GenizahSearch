@@ -1,1 +1,1 @@
-# Phase 97 — fixtures package marker for local_indexer test fixtures.
+# Fixtures package marker for local_indexer test fixtures.

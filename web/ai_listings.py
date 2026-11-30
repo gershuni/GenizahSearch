@@ -1,6 +1,6 @@
 """Which AI listings are live, from production settings.
 
-docs/plans/AI_LISTINGS_LAUNCH_PLAN.md. Each listing (the ChatGPT plugin, the Claude connector) is
+Each listing (the ChatGPT plugin, the Claude connector) is
 switched on by putting its public listing URL in production ``.env`` and restarting; with no
 setting the site shows what it showed before the listings existed. Settings are read per call, so
 a test can render every combination without a restart. No NiceGUI import: ``web/main.py`` reads

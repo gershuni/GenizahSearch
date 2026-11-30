@@ -1,27 +1,24 @@
-"""Phase 89 — Lists Cache Per-Request behavior tests (LISTS-04).
+"""Lists Cache Per-Request behavior tests.
 
-Replaces the Phase 87-era atomic-tuple cache tests with behavior assertions
+Replaces the older atomic-tuple cache tests with behavior assertions
 against the new design:
 
-  1. ``state.lists_mgr`` is a per-access factory (D-01, D-02): every read
+  1. ``state.lists_mgr`` is a per-access factory: every read
      returns a fresh ``UserListsManager`` instance.
-  2. ``UserListsManager._get_cached_data`` is stateless (D-03, D-04): each
+  2. ``UserListsManager._get_cached_data`` is stateless: each
      authenticated call hits Supabase fresh — no user-id-keyed cache lookup
      possible, no TTL window during which a cross-user leak could occur.
      This holds for BOTH factory-fresh managers AND captured-into-closure
-     managers (the R1 review addition proves the latter case directly).
-  3. ``UserListsManager.invalidate_cache`` is a compatibility no-op (D-05):
+     managers (a dedicated test proves the latter case directly).
+  3. ``UserListsManager.invalidate_cache`` is a compatibility no-op:
      ~10 internal callers in mutation paths (create_list, update_list,
      add_item, etc.) keep calling it byte-unchanged.
 
-The cross-user leak class that Phase 87's test guarded against (singleton
+The cross-user leak class that the earlier test guarded against (singleton
 cache returning User A's data to User B within the TTL window) is now
 structurally impossible: there is no cache to leak from. The companion
-static AST guard in Plan 89-02 (tests/test_no_deleted_lists_state_references.py)
+static AST guard (tests/test_no_deleted_lists_state_references.py)
 is the permanent CI lint against re-introducing the cache fields.
-
-Decision rationale: phase 89, D-01..D-11; review item R1 covers the
-captured-manager test.
 """
 from unittest.mock import patch
 
@@ -40,12 +37,12 @@ def bootstrapped_state():
     None — the wrapper passes it through untouched and the tests do not
     exercise the metadata path.
 
-    Note: the factory property (web/state.py post-Plan-89-01) reads only
+    Note: the factory property (web/state.py) reads only
     _local_lists_mgr when deciding whether to return None vs construct
     a wrapper, so we do NOT need to mutate _user_lists_mgr here.
-    Plan 89-02 deletes that field entirely; touching it here would also
-    cause Plan 89-02's static AST scanner to flag this test file as a
-    violation (D-10), which we avoid by simply not referencing the field.
+    That field is deleted entirely; touching it here would also cause the
+    static AST scanner to flag this test file as a violation, which we
+    avoid by simply not referencing the field.
     """
     state = AppState()
     # Save and restore so other tests in the suite aren't perturbed.
@@ -74,7 +71,7 @@ def _fake_get_user_lists(user_id):
 
 
 def test_two_accesses_get_distinct_managers(bootstrapped_state):
-    """Per-ACCESS factory contract (D-01, D-02): each read of
+    """Per-ACCESS factory contract: each read of
     ``state.lists_mgr`` constructs a new ``UserListsManager``.
 
     Two consecutive reads must be distinct Python objects. This is the
@@ -85,25 +82,25 @@ def test_two_accesses_get_distinct_managers(bootstrapped_state):
     mgr_b = bootstrapped_state.lists_mgr
     assert mgr_a is not mgr_b, (
         "state.lists_mgr returned the same object across two accesses. "
-        "Phase 89 D-01/D-02 require a fresh UserListsManager per access."
+        "A fresh UserListsManager is required per access."
     )
     assert isinstance(mgr_a, UserListsManager)
     assert isinstance(mgr_b, UserListsManager)
 
 
 def test_authenticated_fetch_does_not_leak_across_users(bootstrapped_state):
-    """Cross-user fetch isolation — FACTORY-ACCESS case (LISTS-04).
+    """Cross-user fetch isolation — FACTORY-ACCESS case.
 
     Two fresh ``state.lists_mgr`` accesses, one per user. With the cache
     deleted, each fresh manager's first ``_get_cached_data`` call invokes
-    ``get_user_lists(user_id)`` directly. Pre-Phase-89 the 10s TTL cache
+    ``get_user_lists(user_id)`` directly. Formerly the 10s TTL cache
     on the shared singleton could return User A's data to User B within
-    the TTL window; post-Phase-89 each fresh manager has no state to
+    the TTL window; now each fresh manager has no state to
     return.
 
     This test proves the FACTORY behavior across the user switch. The
     companion test ``test_captured_manager_does_not_serve_stale_data_after_user_switch``
-    proves the CAPTURED-MANAGER case (D-03 — the actual review-flagged bug).
+    proves the CAPTURED-MANAGER case.
     """
     auth_state = {'user_id': 'user-A'}
 
@@ -124,7 +121,7 @@ def test_authenticated_fetch_does_not_leak_across_users(bootstrapped_state):
         a_names = {lst['name'] for lst in data_a}
         assert a_names == {'user-A-list-0'}, f"User A got {a_names}"
 
-        # User B — freshly-accessed manager (different from mgr_a per D-01).
+        # User B — freshly-accessed manager (different from mgr_a).
         auth_state['user_id'] = 'user-B'
         mgr_b = bootstrapped_state.lists_mgr
         assert mgr_b is not mgr_a, "factory contract broken"
@@ -132,8 +129,8 @@ def test_authenticated_fetch_does_not_leak_across_users(bootstrapped_state):
         b_names = {lst['name'] for lst in data_b}
         assert b_names == {'user-B-list-0'}, (
             f"CROSS-USER LEAK (factory case): User B received {b_names!r} "
-            f"— expected only user-B-list-0. Pre-Phase-89 the cache could "
-            f"return A's data here; post-Phase-89 must not."
+            f"— expected only user-B-list-0. A cache could "
+            f"return A's data here; it must not."
         )
 
         # Both fetches hit Supabase — no cache short-circuit.
@@ -150,17 +147,17 @@ def test_authenticated_fetch_does_not_leak_across_users(bootstrapped_state):
 
 
 def test_captured_manager_does_not_serve_stale_data_after_user_switch():
-    """Cross-user fetch isolation — CAPTURED-MANAGER case (D-03 / R1).
+    """Cross-user fetch isolation — CAPTURED-MANAGER case.
 
-    This is the test that proves the actual D-03 review-flagged bug class:
+    This is the test that proves the actual bug class:
     UI dialog callbacks capture ``UserListsManager`` references into closures
     (see web/components/add_to_list_dialog.py:84-243). The captured manager
-    outlives the request that constructed it. Pre-Phase-89, per-instance
+    outlives the request that constructed it. Per-instance
     ``_cache_entry`` memoization in such a captured manager would serve
-    stale data indefinitely. Post-Phase-89, the manager is stateless and
+    stale data indefinitely. The manager is stateless and
     must produce fresh-per-call results even on the SAME instance.
 
-    Test shape (per REVIEWS.md R1):
+    Test shape:
       1. Construct ONE ``mgr = UserListsManager(ListsManager(None), None)``
          directly (simulating capture into a closure — no factory re-access).
       2. Patch logged-in=True, user_id='user-A'. Call ``mgr.get_all_lists()``.
@@ -168,10 +165,10 @@ def test_captured_manager_does_not_serve_stale_data_after_user_switch():
       4. Call ``mgr.get_all_lists()`` again on the SAME ``mgr`` instance.
       5. Assert Supabase was called twice with distinct user_ids.
 
-    Pre-Phase-89 this would have failed: step 4 would return cached
+    With a cache this would fail: step 4 would return cached
     user-A data because the (user_id='user-A', timestamp, data) cache
     tuple was still valid in mgr._cache_entry within the 10s TTL window.
-    Post-Phase-89 there is no cache to memoize from.
+    There is no cache to memoize from.
     """
     mgr = UserListsManager(ListsManager(None), None)
     auth_state = {'user_id': 'user-A'}
@@ -201,9 +198,9 @@ def test_captured_manager_does_not_serve_stale_data_after_user_switch():
         assert b_names == {'user-B-list-0'}, (
             f"CROSS-USER LEAK (captured-manager case): A captured "
             f"UserListsManager served {b_names!r} for User B — expected "
-            f"only user-B-list-0. Pre-Phase-89 this was the D-03 bug class "
+            f"only user-B-list-0. This is the bug class "
             f"(per-instance _cache_entry on captured dialog managers). "
-            f"Post-Phase-89 the manager is stateless and must always fetch fresh."
+            f"The manager is stateless and must always fetch fresh."
         )
 
         # Both calls hit Supabase — no cache short-circuit on the captured mgr.
@@ -220,11 +217,11 @@ def test_captured_manager_does_not_serve_stale_data_after_user_switch():
 
 
 def test_invalidate_cache_is_compatibility_no_op(bootstrapped_state):
-    """invalidate_cache() must remain callable as a no-op (D-05).
+    """invalidate_cache() must remain callable as a no-op.
 
     ~10 internal mutation paths in UserListsManager (create_list, update_list,
     add_item, delete_list, etc.) call ``self.invalidate_cache()`` on success.
-    Phase 89 reduced the method to ``pass`` so those call sites stay
+    The method is reduced to ``pass`` so those call sites stay
     byte-unchanged; the method must still exist and must not raise.
     """
     mgr = bootstrapped_state.lists_mgr

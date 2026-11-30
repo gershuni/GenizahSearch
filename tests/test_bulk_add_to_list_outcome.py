@@ -8,7 +8,7 @@ dialog. ``_bulk_add_items`` now re-checks sign-in, counts the writes that
 succeeded, and toasts a failure (nothing added), a warning (some added) or a
 success (all added); the dialog closes only when something was added.
 
-2026-10-21: the writes are one ``await lists_mgr.add_items(...)`` (one insert
+The writes are one ``await lists_mgr.add_items(...)`` (one insert
 in a worker thread), so ``_bulk_add_items`` and both callbacks are async.
 """
 from __future__ import annotations
@@ -105,7 +105,7 @@ def test_bulk_add_is_async_and_awaits_the_batched_manager_write():
 def test_a_second_click_during_a_bulk_add_adds_nothing(closure):
     """The insert runs off the loop now, so a second click on Add All / Create and
     Add would run while the first is in flight and insert the batch twice
-    (list_items has no unique key; Codex on #430). Both handlers share one
+    (list_items has no unique key). Both handlers share one
     in-flight flag: checked first, set before the await, cleared in a finally."""
     fn = _bulk_add_closures()[closure]
     first = fn.body[0]

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """What `search_mode="shelfmark"` matches is said where a client reads it, and is true.
 
-An AI agent's trial of the public API (2026-11-29) took every result of a Shelfmark search
+An AI agent's trial of the public API took every result of a Shelfmark search
 for the manuscript asked for, and mixed eleven fragments: `T-S NS J22` returns T-S NS J22 and
 T-S NS J220 to J229, and the OpenAPI text called the mode only a "call number lookup". The API
 reference (docs/SEARCH_API.md), the OpenAPI text (web/search_api.py) and the MCP tool's modes
@@ -83,7 +83,7 @@ def test_a_shelfmark_that_begins_with_the_query_or_holds_its_parts_in_order(mana
 
 
 def test_any_part_may_begin_a_longer_one_but_a_number_before_the_last_is_whole(manager):
-    # Codex review of PR #178: a part before the last may be a prefix too, not the last only.
+    # A part before the last may be a prefix too, not the last only.
     assert 'T-S AS 12.123' in _found(manager, 'T-S A 12.12')
     found = _found(manager, 'T-S 1.12')
     assert 'T-S 10H3.12' in found and 'T-S 12.12' not in found
@@ -99,7 +99,7 @@ def test_the_documented_rule_names_the_examples_checked_here():
     assert 'T-S A 12.12 finds T-S AS 12.123' in mcp_server.SEARCH_MODES
 
 
-# Codex review of PR #178: two readings the rules above do not describe, tried when they find nothing.
+# Two readings the rules above do not describe, tried when they find nothing.
 FALLBACKS = {'MS-MOSSERI-III-00027-O': 'Ms. III 27O',                               # a CUDL classmark
              'Cambridge University Library, Ms. T-S K 08.026': 'T-S K8.26'}        # a catalogue's form
 
@@ -115,7 +115,7 @@ def test_the_fallback_readings_are_documented():
 
 
 def test_matches_through_the_nli_cache_are_documented():
-    # Codex review of PR #178: the rules also run on the NLI cache's shelfmark of a record
+    # The rules also run on the NLI cache's shelfmark of a record
     # (MetadataManager.search_by_meta; tests/test_shelfmark_search_path.py covers the matching).
     section = ' '.join(SEARCH_API_MD.split('### Shelfmark search: what it matches', 1)[1].split('\n### ', 1)[0].split())
     assert "the server's cache of NLI catalogue records" in section

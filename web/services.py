@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from genizah_core import (
     get_library_display,
 )
-from shared.synthetic_sys_id import is_synthetic_sys_id  # noqa: F401  Phase 85 D-06/D-08/D-14: imported as defensive marker for Phase 86 AUDIT-03. Synthetic-aware page-count plumbing flows through web/pages/browse_enrichment.py:250 (Phase B cambridge_images population) — NOT through this file. The plan's pseudo-code expected a dict-with-canvases shape from get_cambridge_manifest_with_bridge, but that function returns a single manifest URL string.
+from shared.synthetic_sys_id import is_synthetic_sys_id  # noqa: F401  Imported as a defensive marker. Synthetic-aware page-count plumbing flows through web/pages/browse_enrichment.py (cambridge_images population) — NOT through this file. get_cambridge_manifest_with_bridge returns a single manifest URL string, not a dict with canvases.
 from web.state import state
 from shared.sys_id_patterns import CORPUS_SYS_ID_PATTERN
 from shared.metadata_manager import OXFORD_IMAGE_CREDIT_EN
@@ -139,15 +139,14 @@ class BrowsePage:
 
 @dataclass
 class ManuscriptPageIds:
-    """A manuscript's discovery `page_id` list (Phase 136, plan 136-14).
+    """A manuscript's discovery `page_id` list.
 
     `resolved` is the load-bearing field. An EMPTY `page_ids` means one of two
     completely different things -- "this manuscript has no resolvable pages"
     (the browse map is absent, the sys_id is unknown, no header parsed) or
     "there is nothing here" -- and the discovery panel must be able to tell
     them apart, because querying an empty page set and rendering a zero would
-    present a resolution failure as a fact about the manuscript
-    (T-136-14-11).
+    present a resolution failure as a fact about the manuscript.
     """
     sys_id: str
     page_ids: List[str] = field(default_factory=list)
@@ -207,7 +206,7 @@ def build_iiif_image_url(base_url: str, size: str = 'full') -> str:
 
 
 # ============================================================================
-# Discovery page-ID resolution (Phase 136, plan 136-14, D-09)
+# Discovery page-ID resolution
 # ============================================================================
 
 #: A multi-volume manuscript can carry many pages (the largest in the corpus
@@ -222,7 +221,7 @@ DISCOVERY_PAGE_ID_LIMIT = 500
 #: All four components are REQUIRED: a LOCAL ("My Library") header carries an
 #: `F####` component instead of an `IE` one and is not a Genizah page at all,
 #: so it must never resolve here.
-#: NARROWED to the CORPUS namespace (2026-08-25): the sys_id group used to
+#: NARROWED to the CORPUS namespace: the sys_id group used to
 #: accept 97 as well, which contradicted the note above -- a LOCAL record is
 #: not a Genizah page and must never resolve here. Do not re-widen; see
 #: shared/sys_id_patterns.py.
@@ -295,7 +294,7 @@ def get_oxford_direct_image_url(shelfmark: str = '', page_idx: int = 0, folio_of
     return f"https://hebrew.bodleian.ox.ac.uk/fragments/full/MS_HEB_{letter}_{volume}_{folio_num}{side}.jpg"
 
 # ============================================================================
-# Shelfmark lookup that says how it matched (AI traffic PR 3a)
+# Shelfmark lookup that says how it matched
 # ============================================================================
 
 #: How resolve_shelfmark found its manuscripts. 'exact', 'catalogue_form' and 'alias' name
@@ -313,7 +312,7 @@ class ShelfmarkMatch:
 
 
 def _alias_lookups(text: str) -> Tuple[Tuple[str, str], ...]:
-    """``(lookup, spelling)`` pairs for the alias step (AI traffic PR 3b): the candidates of
+    """``(lookup, spelling)`` pairs for the alias step: the candidates of
     ``shared/shelfmark_alias.py::alias_candidates`` for the input, then for the input without a
     library's name in front (``CUL L-G Bible 6.26``). A candidate of the second kind is looked up
     with that name in front again (``CUL L-G Bib. VI 26``), so the resolver keeps the library it
@@ -401,7 +400,7 @@ def resolve_shelfmark(query: str, limit: int = SHELFMARK_LOOKUP_LIMIT, *,
 
     1. ``MetadataManager.resolve_catalog_form``: an exact match, or a catalogue form, with the
        full count (so one record is told from one of several);
-    2. the alias (PR 3b), only where step 1 found nothing: the spellings of
+    2. the alias, only where step 1 found nothing: the spellings of
        ``alias_spellings``, checked together, and only one the resolver answers exactly
        (kind ``alias``, ``spelling`` the one it answered). An alias changes how a shelfmark is
        written, never which manuscript is meant: it replaces only the suggestions of step 3;
@@ -450,7 +449,7 @@ def resolve_shelfmark(query: str, limit: int = SHELFMARK_LOOKUP_LIMIT, *,
 
 def shelfmark_search_retry(query: str) -> Optional[Tuple[str, frozenset]]:
     """``(spelling, sys_ids)`` to search again with, for a Shelfmark search that found nothing
-    (the API's and MCP's, ``web/search_api.py``; AI traffic PR 3b), or None.
+    (the API's and MCP's, ``web/search_api.py``), or None.
 
     Tried: the alias spellings (``_alias_lookups``), then the input without a library's name in
     front (``CUL L-G Bib. VI 26``: the resolver strips the name, the Shelfmark search does not).
@@ -522,7 +521,7 @@ class GenizahService:
 
         Where the resolver names no single manuscript and the alias rewrites the input
         (``alias_spellings``), ``resolve_shelfmark`` is asked for an alias answer before the
-        suggestions are kept (AI traffic PR 3b): its answer is then what the catalogue's
+        suggestions are kept: its answer is then what the catalogue's
         spelling gives here, one manuscript opened and several listed. An exact match or a
         catalogue form still comes first, there as here.
 
@@ -669,7 +668,7 @@ class GenizahService:
         self, sys_id: str, volume_ie: Optional[str] = None,
         limit: Optional[int] = None,
     ) -> ManuscriptPageIds:
-        """A manuscript's discovery `page_id` list (Phase 136, plan 136-14).
+        """A manuscript's discovery `page_id` list.
 
         NEW plumbing, and the reason it is needed: the discovery panel's
         manuscript scope is served by `page_id IN (...)` -- `discovery_evidence`
@@ -688,7 +687,7 @@ class GenizahService:
 
         NEVER raises. An unresolvable manuscript comes back as
         `resolved=False`, which is a DIFFERENT fact from an empty result, and
-        the panel must render it differently (T-136-14-11).
+        the panel must render it differently.
         """
         bound = DISCOVERY_PAGE_ID_LIMIT if limit is None else max(1, int(limit))
         empty = ManuscriptPageIds(sys_id=sys_id)
@@ -732,7 +731,7 @@ class GenizahService:
         Returns None if sys_id is not in csv_bank.
         fl_id, images, and enrichment data are populated by Phase B.
 
-        Phase 86: when caller passes a p_num (e.g. user clicked Next on a
+        When the caller passes a p_num (e.g. user clicked Next on a
         synthetic row), preserve it on the returned BrowsePage. Phase B
         enrichment derives total_pages from cambridge_images and clamps
         p_num to that range.

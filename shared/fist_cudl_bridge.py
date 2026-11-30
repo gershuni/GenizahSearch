@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Bidirectional FIST<->CUDL shelfmark bridge (Phase 86).
+"""Bidirectional FIST<->CUDL shelfmark bridge.
 
-Reverse-direction sibling to shared/shelfmark_bridge.py (Phase 84):
-- Phase 84: libraries.csv <-> CUDL  (cudl_normalize, lookup_cudl)
-- Phase 86: FIST.dbo_Inventory.Shelfmark <-> CUDL (this module)
+Reverse-direction sibling to shared/shelfmark_bridge.py:
+- shelfmark_bridge: libraries.csv <-> CUDL  (cudl_normalize, lookup_cudl)
+- this module: FIST.dbo_Inventory.Shelfmark <-> CUDL
 
 Used ONLY by scripts/generate_synthetic_rows.py at generation time --
-NOT a runtime hot path. NORM-04 keeps shelfmark_bridge.py byte-clean;
+NOT a runtime hot path. shelfmark_bridge.py stays byte-clean;
 this module imports cudl_normalize from it but does not mutate it.
 
 Public API:
@@ -17,18 +17,18 @@ Public API:
 
 The explain_ variant exposes the disambiguation status ('not_found',
 'single', 'multi_inventory_ambiguous') so generation can classify
-residue rows with the correct ambiguity_kind (Codex review HIGH #6).
+residue rows with the correct ambiguity_kind.
 
-SQL contract: title-metadata join MUST go through dbo_Signature (Pass 2
-HIGH-2 fix). Reference: scripts/export_fist_enrichment.py uses the same
-3-table path; the previous shortcut
+SQL contract: title-metadata join MUST go through dbo_Signature.
+Reference: scripts/export_fist_enrichment.py uses the same
+3-table path; the shortcut
 ``dbo_UnitCatalogRec.SignatureId = dbo_InventorySignature.SetSignatureId``
 is incorrect against the real database schema.
 
-D-02a normalization patterns:
-  1. Mosseri Roman expansion (BOTH dotted and concat forms per Pitfall 1)
+Normalization patterns:
+  1. Mosseri Roman expansion (BOTH dotted and concat forms)
   2. FIST data-noise prefix-strip after LAST colon
-  3. (N) series-suffix strip -- prefix-gated to T-S F / T-S Ar (Codex MEDIUM)
+  3. (N) series-suffix strip -- prefix-gated to T-S F / T-S Ar
   4. Or. multi-segment dot-fix (or1080/or1081 letter-digit boundary)
 """
 from __future__ import annotations
@@ -55,11 +55,11 @@ _MOSSERI_FIST_RE = re.compile(
     re.IGNORECASE,
 )
 
-# (N) series-suffix strip -- Codex MEDIUM: prefix-gated to T-S F and T-S Ar
+# (N) series-suffix strip -- prefix-gated to T-S F and T-S Ar
 # so we don't create spurious aliases on Add./Or./other families that
 # happen to carry parentheticals.
 #
-# MAINTENANCE NOTE (Pass 2 LOW -- Gemini): If CUDL adds parenthetical series
+# MAINTENANCE NOTE: If CUDL adds parenthetical series
 # digits to non-TS-F/TS-Ar families in the future (e.g., Add. (1) starts
 # appearing in cambridge_manifests.normalized_shelfmark), update this tuple
 # to include the new family prefix. Until then, family-gating prevents
@@ -73,7 +73,7 @@ _FIST_ALIAS_INDEX: Optional[Dict[str, List["InventoryRecord"]]] = None
 
 
 # ---------------------------------------------------------------------------
-# InventoryRecord dataclass (Gemini HIGH #8 -- title metadata)
+# InventoryRecord dataclass (with title metadata)
 # ---------------------------------------------------------------------------
 
 
@@ -84,7 +84,7 @@ class InventoryRecord:
     Fields:
       inventory_id    -- FIST dbo_Inventory.InventoryId (int, opaque)
       fist_shelfmark  -- FIST dbo_Inventory.Shelfmark verbatim
-      has_alma        -- True iff dbo_InventoryAlma row exists (Phase 85 SYNTH-04 gate)
+      has_alma        -- True iff dbo_InventoryAlma row exists (the synthetic-row gate)
       title_heb       -- dbo_UnitCatalogRec.Title (deterministic MIN(UnitCatalogRecId)
                           row per inventory) or None when no UCR row exists
       genizah_title   -- dbo_UnitCatalogRec.GenizahTitleText (same row) or None
@@ -97,22 +97,22 @@ class InventoryRecord:
 
 
 # ---------------------------------------------------------------------------
-# fist_to_cudl_keys -- D-02a candidate-key generator
+# fist_to_cudl_keys -- candidate-key generator
 # ---------------------------------------------------------------------------
 
 
 def fist_to_cudl_keys(fist_shelfmark: str) -> Set[str]:
-    """Generate candidate CUDL keys from a FIST shelfmark (D-02a patterns).
+    """Generate candidate CUDL keys from a FIST shelfmark.
 
     Returns a set of normalized keys that may match dbo_Inventory.Shelfmark
     to a CUDL classmark. Empty / None input returns empty set.
 
     Patterns applied:
       1. Mosseri Roman expansion with BOTH dotted and concat forms
-         (HIGH #1 -- CUDL stores BOTH 'mosseriiii27.1' AND 'mosseriiii271')
+         (CUDL stores BOTH 'mosseriiii27.1' AND 'mosseriiii271')
       2. Prefix-strip after LAST colon (FIST data-noise: 'AIU: CUL: ...')
       3. (N) series-suffix strip -- FAMILY-GATED to T-S F / T-S Ar
-         (Codex MEDIUM -- prevent spurious aliases on Add./Or.)
+         (prevents spurious aliases on Add./Or.)
       4. Or. multi-segment dot-fix ('Or.1080 1.5' -> 'or1080.1.5'/'or1080.15')
     """
     keys: Set[str] = set()
@@ -128,13 +128,12 @@ def fist_to_cudl_keys(fist_shelfmark: str) -> Set[str]:
             candidates.append(after_colon)
 
     for c in candidates:
-        # Base normalize via Phase 84 normalizer.
+        # Base normalize via the shelfmark_bridge normalizer.
         base = cudl_normalize(c)
         if base:
             keys.add(base)
 
-        # Pattern 1: Mosseri Roman expansion (BOTH dotted and concat forms
-        # per Pitfall 1 / RESEARCH.md / reviewers' HIGH concern #1).
+        # Pattern 1: Mosseri Roman expansion (BOTH dotted and concat forms).
         m = _MOSSERI_FIST_RE.match(c)
         if m:
             roman = m.group(1).lower()
@@ -144,7 +143,7 @@ def fist_to_cudl_keys(fist_shelfmark: str) -> Set[str]:
                 keys.add(f"mosseri{roman}{rest_norm.replace('.', '')}")  # concat form
 
         # Pattern 3: (N) series-suffix strip -- FAMILY-GATED to T-S F / T-S Ar
-        # (Codex MEDIUM -- prevent spurious aliases on Add. and other families).
+        # (prevents spurious aliases on Add. and other families).
         c_lower = c.lower().strip()
         if any(c_lower.startswith(p) for p in _SERIES_N_FAMILY_PREFIXES):
             m2 = _SERIES_N_RE.match(c)
@@ -172,9 +171,9 @@ def build_fist_alias_index(fist_conn: sqlite3.Connection) -> None:
 
     LEFT JOIN dbo_InventoryAlma to detect has_alma.
     LEFT JOIN dbo_InventorySignature -> dbo_Signature -> dbo_UnitCatalogRec
-    (3-table production-correct path per Pass 2 HIGH-2 -- matches
+    (the 3-table production-correct path -- matches
     scripts/export_fist_enrichment.py join shape) to capture title_heb /
-    genizah_title metadata for synthetic-row title fallback (Gemini HIGH #8).
+    genizah_title metadata for synthetic-row title fallback.
     Tie-break: MIN(UnitCatalogRecId) for determinism.
     """
     global _FIST_ALIAS_INDEX
@@ -182,13 +181,13 @@ def build_fist_alias_index(fist_conn: sqlite3.Connection) -> None:
     # SQL: one row per Inventory; pick the lowest-UnitCatalogRecId per
     # inventory to keep the result deterministic and avoid fanout.
     #
-    # 3-table join path (Pass 2 HIGH-2 fix -- was 2-table shortcut):
+    # 3-table join path (not the 2-table shortcut):
     #   dbo_InventorySignature.SetSignatureId
     #     -> dbo_Signature.SetSignatureId
     #     -> dbo_Signature.SignatureId
     #     -> dbo_UnitCatalogRec.SignatureId
     #
-    # MED-86-01 (Pass 3 Codex): the previous shape used
+    # A query shaped like
     # ``SELECT cat.Title, MIN(cat.UnitCatalogRecId) ... GROUP BY isig.InventoryId``
     # which is non-deterministic -- SQLite permits it, but the non-aggregated
     # title fields are NOT guaranteed to come from the MIN(UnitCatalogRecId)
@@ -240,7 +239,7 @@ def build_fist_alias_index(fist_conn: sqlite3.Connection) -> None:
 
 
 # ---------------------------------------------------------------------------
-# explain_fist_by_cudl -- status-aware lookup (Codex HIGH #6)
+# explain_fist_by_cudl -- status-aware lookup
 # ---------------------------------------------------------------------------
 
 
@@ -249,11 +248,11 @@ def explain_fist_by_cudl(classmark: str) -> Tuple[str, List[InventoryRecord]]:
 
     Status values:
       'not_found'                  -- key absent from alias index
-      'single'                     -- one distinct InventoryId resolved (D-04 relax)
-      'multi_inventory_ambiguous'  -- 2+ distinct InventoryIds (D-04a exclude)
+      'single'                     -- one distinct InventoryId resolved
+      'multi_inventory_ambiguous'  -- 2+ distinct InventoryIds (excluded)
 
     The entries list contains all matching InventoryRecord objects (in
-    InventoryId order). Generation/Plan 02 uses this to differentiate
+    InventoryId order). Generation uses this to differentiate
     residue ambiguity_kind values (no_fist_match vs multi_inventory).
     """
     if not _FIST_ALIAS_INDEX or not classmark:
@@ -283,8 +282,8 @@ def lookup_fist_by_cudl(classmark: str) -> Optional[InventoryRecord]:
     """Convenience wrapper: return single InventoryRecord or None.
 
     Returns the record when explain_fist_by_cudl status is 'single';
-    None for 'not_found' (D-02b residue) or 'multi_inventory_ambiguous'
-    (D-04a exclude). Use explain_fist_by_cudl when you need to disambiguate.
+    None for 'not_found' (residue) or 'multi_inventory_ambiguous'
+    (excluded). Use explain_fist_by_cudl when you need to disambiguate.
     """
     status, entries = explain_fist_by_cudl(classmark)
     if status == "single" and entries:

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Bake invariant tests for scripts/build_atlas_asset.py (Phase 133 ATLAS-01).
+"""Bake invariant tests for scripts/build_atlas_asset.py."
 
 These tests drive the bake in --smoke/--golden (synthetic, fabricated) mode
 so they run without the ~2.9 GB gitignored research DB. They require the
@@ -10,8 +10,8 @@ louvain/Brotli) -- NOT installed in the main `tests` CI job
 in the dedicated `atlas-bake-tests` CI job (see .github/workflows/ci.yml).
 
 The absolute node-count assertion against the REAL research DB (currently
-~62,645 eligible, floor >= 62,414 per 133-CONTEXT.md D-09) is a PHASE-EXIT
-check (plan 133-06), run manually against the real DB -- not here. These
+~62,645 eligible, floor >= 62,414) is a release-exit
+check, run manually against the real DB -- not here. These
 tests lock the underlying LOGIC that check must rely on: exact
 eligible==placed set equality, no-discovery-fields, byte budget, sys_id
 precision + invalid-fails, determinism, content-hash invalidation, and a
@@ -43,7 +43,7 @@ _FORBIDDEN_SUBSTRINGS = ("discovery", "gold_candidate", "gold_star", "is_discove
 
 
 # ---------------------------------------------------------------------------
-# 1. test_no_discovery_fields (D-04)
+# 1. test_no_discovery_fields
 # ---------------------------------------------------------------------------
 
 def test_no_discovery_fields():
@@ -69,7 +69,7 @@ def test_no_discovery_fields():
 
 
 # ---------------------------------------------------------------------------
-# 2. test_exact_node_set_equality (D-09 / HIGH-5 -- no ">=" fudge)
+# 2. test_exact_node_set_equality (no ">=" fudge)
 # ---------------------------------------------------------------------------
 
 def test_exact_node_set_equality():
@@ -86,8 +86,8 @@ def test_exact_node_set_equality():
     placed_ids = {node[6] for node in result.nodes}
     assert placed_ids == eligible_ids
 
-    # The manifest records both counts (this test's own -- the absolute
-    # 62,645/floor-62,414 check against the real DB is plan 133-06's job).
+    # The manifest records both counts (this test's own; the absolute
+    # 62,645/floor-62,414 check against the real DB is run separately).
     encoded = bake.encode_asset(result)
     manifest = bake.build_manifest(result, encoded, "x", "atlas-v1-x", "test-source")
     assert manifest["eligible_count"] == manifest["placed_count"] == len(eligible_ids)
@@ -96,7 +96,7 @@ def test_exact_node_set_equality():
 
 
 # ---------------------------------------------------------------------------
-# 2b. test_edge_class_semantics (HIGH-1 -- FROZEN schema §4 id 11 polarity:
+# 2b. test_edge_class_semantics (FROZEN schema §4 id 11 polarity:
 #     0 = continuation (same-work), 1 = island (citation/quotation))
 # ---------------------------------------------------------------------------
 
@@ -129,7 +129,7 @@ def test_edge_class_semantics():
 
 
 # ---------------------------------------------------------------------------
-# 2c. test_mixed_sys_id_key_types_canonicalized (HIGH-2 -- one canonical int
+# 2c. test_mixed_sys_id_key_types_canonicalized (one canonical int
 #     representation for pair endpoints AND metadata keys)
 # ---------------------------------------------------------------------------
 
@@ -182,7 +182,7 @@ def test_mixed_sys_id_key_types_canonicalized():
 
 
 # ---------------------------------------------------------------------------
-# 2c-bis. test_metadata_canonical_key_collision_merges (HIGH-2 real bug --
+# 2c-bis. test_metadata_canonical_key_collision_merges (a real bug --
 #     _canonicalize_meta() used to be last-write-wins on a canonical-key
 #     collision, silently DROPPING one source's data. Here the SAME sys_id
 #     appears as BOTH `100` (int) and `"100"` (str) in the SAME metadata
@@ -238,10 +238,10 @@ def test_metadata_canonical_key_collision_merges():
 
 
 # ---------------------------------------------------------------------------
-# 2d. test_bake_rejects_node_set_mismatch (HIGH-3 -- exact set equality is
+# 2d. test_bake_rejects_node_set_mismatch (exact set equality is
 #     ENFORCED, not merely reported)
 #
-# HIGH-3 writer-boundary hardening: assert_bake_complete() no longer trusts
+# Writer-boundary hardening: assert_bake_complete() no longer trusts
 # the cached result.missing/result.extra/result.placed_count scalar fields --
 # it RE-DERIVES the missing/extra/duplicate sets from the ACTUAL node
 # collection (result.nodes) against result.eligible_ids. So this test mutates
@@ -298,7 +298,7 @@ def test_bake_rejects_node_set_mismatch(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 3. test_byte_budget (D-10 / PERF-01)
+# 3. test_byte_budget
 # ---------------------------------------------------------------------------
 
 def test_byte_budget():
@@ -333,7 +333,7 @@ def test_sys_id_roundtrip():
 
 
 # ---------------------------------------------------------------------------
-# 5. test_sys_id_invalid_fails_bake (Codex NEW LOW -- no fallback)
+# 5. test_sys_id_invalid_fails_bake (no fallback)
 # ---------------------------------------------------------------------------
 
 def test_sys_id_invalid_fails_bake():
@@ -366,7 +366,7 @@ def test_determinism():
 
 
 # ---------------------------------------------------------------------------
-# 7. test_content_hash_changes (MEDIUM-4 -- no stale immutable-URL reuse)
+# 7. test_content_hash_changes (no stale immutable-URL reuse)
 # ---------------------------------------------------------------------------
 
 def test_content_hash_changes():
@@ -420,7 +420,7 @@ def test_golden_python_decode():
     assert decoded["flows"] == expected["flows"]
     assert decoded["cluster_labels"] == expected["cluster_labels"]
 
-    # MEDIUM-2: the golden dataset is sized so at least one cluster clears
+    # The golden dataset is sized so at least one cluster clears
     # LABEL_MIN_N -- otherwise the CLUSTER_LABEL_* sections pass vacuously.
     # Assert the label sections are non-empty AND field-correct.
     labels = decoded["cluster_labels"]
@@ -444,14 +444,14 @@ def test_golden_python_decode():
 
 
 # ---------------------------------------------------------------------------
-# 8b. test_golden_encoder_output_locked (MEDIUM-1 -- lock the ENCODER, not
+# 8b. test_golden_encoder_output_locked (lock the ENCODER, not
 #     just the committed bytes' decodability, so encoder drift fails the test)
 # ---------------------------------------------------------------------------
 
 def test_golden_encoder_output_locked():
     # Rebuild the canonical golden input in-test and assert the encoder
     # reproduces the committed golden bytes EXACTLY. Without this, encode_asset
-    # could silently drift (e.g. the EDGE_CLASS polarity flip in HIGH-1) while
+    # could silently drift (e.g. the EDGE_CLASS polarity flip) while
     # test_golden_python_decode stays green, because that test only decodes the
     # already-committed binary.
     ms_pairs, sys_meta, domains, _ids = bake.golden_dataset()

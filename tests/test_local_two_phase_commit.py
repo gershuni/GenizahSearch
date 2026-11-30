@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Phase 95 D-21 + HIGH-3: two-phase commit protocol + crash-safe delete recovery.
+"""Two-phase commit protocol + crash-safe delete recovery.
 
 Tests:
-- test_crash_between_tantivy_and_sqlite_recovers: D-21 fault injection
-- test_crash_between_pending_delete_and_tantivy_commit_recovers: HIGH-3 new test
-- test_crash_between_tantivy_commit_and_sqlite_final_delete_recovers: HIGH-3 new test
+- test_crash_between_tantivy_and_sqlite_recovers: fault injection
+- test_crash_between_pending_delete_and_tantivy_commit_recovers
+- test_crash_between_tantivy_commit_and_sqlite_final_delete_recovers
 """
 import os
 import sqlite3
@@ -37,14 +37,14 @@ def _make_indexer_with_file(tmp_path):
 
 
 def test_crash_between_tantivy_and_sqlite_recovers(tmp_path):
-    """D-21 Codex P1: simulate crash between Tantivy writer.commit() and SQLite
+    """Simulate crash between Tantivy writer.commit() and SQLite
     UPDATE (status='committed'). On app-restart, startup_recovery() re-extracts
     the pending files. No doubled or missing docs.
 
     Fault injection: after a successful scan+commit, we directly flip the
     processed_files.status back to 'pending' to simulate the state that would
     exist if the process crashed after Tantivy commit but before SQLite UPDATE.
-    This is the canonical crash state for D-21 recovery to handle.
+    This is the canonical crash state for recovery to handle.
     """
     indexer, folder, filepath, db_path, index_dir, lab_dir = _make_indexer_with_file(tmp_path)
 
@@ -95,7 +95,7 @@ def test_crash_between_tantivy_and_sqlite_recovers(tmp_path):
 
 
 def test_crash_between_pending_delete_and_tantivy_commit_recovers(tmp_path):
-    """HIGH-3 review fix — NEW test: simulate crash after step 1 (pending_delete=1
+    """Simulate crash after step 1 (pending_delete=1
     marked in SQLite) but BEFORE step 2 (Tantivy delete).
 
     Recovery at next startup: _recover_pending_deletes() must:
@@ -160,7 +160,7 @@ def test_crash_between_pending_delete_and_tantivy_commit_recovers(tmp_path):
 
 
 def test_crash_between_tantivy_commit_and_sqlite_final_delete_recovers(tmp_path):
-    """HIGH-3 review fix — NEW test: simulate crash after step 1 (pending_delete=1)
+    """Simulate crash after step 1 (pending_delete=1)
     AND step 2 (Tantivy delete committed), but BEFORE step 3 (SQLite final cleanup).
 
     Recovery at next startup: _recover_pending_deletes() re-runs step 2 (idempotent —

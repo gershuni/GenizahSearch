@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""``MetadataManager.has_shelfmark`` -- the go-to boxes' catalogue check (Codex on #476).
+"""``MetadataManager.has_shelfmark`` -- the go-to boxes' catalogue check.
 
 The website's homepage and header boxes ask it about Latin text with a digit
 that the rule-based recogniser calls text (``Mingana 9``), so a catalogue
@@ -53,7 +53,7 @@ def test_an_index_of_another_catalogue_is_not_used():
 
 
 def test_a_records_other_call_numbers_are_found_too():
-    """Codex on #476: libraries.csv 990053779870205171 stores its Gaster number
+    """libraries.csv 990053779870205171 stores its Gaster number
     second; Browse resolves it, so the go-to boxes must open Browse for it."""
     mm = _manager('T-S 12.123', alternates={
         '990053779870205171': ('Gaster 61', 'Gaster, Moses Collection Printed series 61'),
@@ -65,7 +65,7 @@ def test_a_records_other_call_numbers_are_found_too():
 
 
 def test_a_shelfmark_only_the_nli_cache_holds_is_found():
-    """Codex on #476: Browse also resolves the NLI cache's shelfmark and
+    """Browse also resolves the NLI cache's shelfmark and
     shelfmark_alt (tests/test_catalog_shelfmark.py, 'Alt 7' -> NLIONLY)."""
     mm = _manager('T-S 12.123')
     mm.nli_cache = {'NLIONLY': {'shelfmark': 'Prim 3', 'shelfmark_alt': 'Alt 7'}}

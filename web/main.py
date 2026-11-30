@@ -38,14 +38,14 @@ apply_all_patches()
 
 
 # ---------------------------------------------------------------------------
-# Phase 92.2 D-VER-01: ASGI middleware — canonical total_wall_clock_ms source
+# ASGI middleware — canonical total_wall_clock_ms source
 #
 # _ListsPerfRouteTimingMiddleware times the /lists request from entry to
 # http.response.body with more_body=False (the ASGI body-flush boundary).
-# This is the canonical D-VER-02 wall-clock source: "request received →
-# response body flushed." Previous plan-revision wrapped only
-# render_lists_sidebar() which missed create_layout(), render_list_content(),
-# and the actual flush time (Reviews MUST-FIX 4).
+# This is the canonical wall-clock source: "request received →
+# response body flushed." Timing only
+# render_lists_sidebar() would miss create_layout(), render_list_content(),
+# and the actual flush time.
 #
 # Dormant unless GS_LISTS_PERF_INSTRUMENTATION=1 (checks _INSTRUMENTATION_ENABLED
 # from web.supabase_client AFTER the path check — zero overhead for non-/lists
@@ -82,11 +82,11 @@ class _ListsPerfRouteTimingMiddleware:
         import uuid as _uuid
 
         _inst_reset()
-        # Reviews Round-2 MEDIUM-3: per-request correlation ID. Short
+        # Per-request correlation ID. Short
         # (12-hex-char prefix of a UUID4) disambiguates concurrent /lists
         # requests. Set the ContextVar so downstream emitters
         # (lists_sidebar_decomposition, lists_task_probe) can read it via
-        # `_inst_request_id.get()` and Task 3 + Plan 02 Task 9 can pair
+        # `_inst_request_id.get()` and pair
         # log lines by `request_id` instead of fragile timestamp proximity.
         request_id = _uuid.uuid4().hex[:12]
         _inst_set_request_id(request_id)
@@ -107,7 +107,7 @@ class _ListsPerfRouteTimingMiddleware:
                         'phase': '92.2',
                         'event': 'lists_perf_baseline',
                         'source': 'asgi_request_body_flush',
-                        'request_id': request_id,  # Reviews Round-2 MEDIUM-3
+                        'request_id': request_id,
                         'request': {'path': '/lists', 'method': scope.get('method')},
                         'response': {
                             'status_code': status_code,
@@ -133,7 +133,7 @@ class _ListsPerfRouteTimingMiddleware:
                 'phase': '92.2',
                 'event': 'lists_perf_baseline',
                 'source': 'asgi_request_exception',
-                'request_id': request_id,  # Reviews Round-2 MEDIUM-3
+                'request_id': request_id,
                 'request': {'path': '/lists', 'method': scope.get('method')},
                 'response': {'body_flushed': False},
                 'totals': {'total_wall_clock_ms': elapsed_ms, **_inst_snapshot()},
@@ -166,8 +166,7 @@ async def _inject_font_display_swap(request, call_next):
         return response
     # Only rewrite 200 responses with a body. For 304/206/4xx/5xx we must pass
     # the original response through untouched: a 304 has no body to mutate, and
-    # returning 200 with our CSS would break HTTP cache semantics. (Reported by
-    # Codex code review, 2026-04-13.)
+    # returning 200 with our CSS would break HTTP cache semantics.
     if response.status_code != 200:
         return response
     body = b''
@@ -211,7 +210,7 @@ async def _inject_font_display_swap(request, call_next):
 async def _mark_non_document_paths_noindex(request, call_next):
     """Keep implementation-detail URLs out of search and archive indexes."""
     path = str(request.url.path)
-    # Defense-in-depth behind the nginx UA block (2026-07-08): SEO-tool
+    # Defense-in-depth behind the nginx UA block: SEO-tool
     # crawlers get a cheap 403 before any page render; robots.txt stays
     # reachable so they can read their Disallow group (a 4xx robots.txt
     # means "allow all" per RFC 9309 and they would keep probing forever).
@@ -259,7 +258,7 @@ app.add_middleware(SlowRequestTimingMiddleware)
 
 # ---------------------------------------------------------------------------
 # Debug endpoint: /_internal/memstat — diagnostic RssAnon/VmRSS probe
-# Added 2026-04-19 for leak-investigation baseline tracking post-v7.9.0 deploy.
+# Leak-investigation baseline tracking.
 # Gated by MEMSTAT_SECRET header; returns 503 if the env var is unset.
 # ---------------------------------------------------------------------------
 from fastapi import Header, HTTPException
@@ -316,8 +315,8 @@ def _memstat_endpoint(x_memstat_secret: str = Header(default='')):
 
 # ---------------------------------------------------------------------------
 # Debug endpoint: /_internal/objgraph — concrete-class heap attribution
-# Added 2026-05-19 after the field-strip fix (commit ed6f89c4) bounded
-# app.storage.user export payloads but RSS kept climbing — the leak is
+# For RSS that keeps climbing although app.storage.user export payloads
+# are bounded — the leak is
 # in the Python heap, not in storage. objgraph names the leaking classes.
 # Gated by the same MEMSTAT_SECRET header as /_internal/memstat.
 # ---------------------------------------------------------------------------
@@ -556,7 +555,7 @@ def _walk_referrers(obj, max_depth: int) -> list:
 
 # ---------------------------------------------------------------------------
 # Debug endpoint: /_internal/tracemalloc — allocator-level heap attribution
-# Added 2026-05-19 (same context as /_internal/objgraph). Where objgraph
+# Same context as /_internal/objgraph. Where objgraph
 # tells us WHICH CLASSES are growing, tracemalloc tells us WHICH FILE:LINE
 # allocated the bytes. Both complement each other.
 # Gated by the same MEMSTAT_SECRET header.
@@ -754,12 +753,12 @@ from web.atlas_assets import (
     atlas_manifest_bytes,
     atlas_manifest_etag,
 )
-from web.discovery_assets import load_discovery_state, discovery_available  # noqa: F401 -- discovery_available is the Phase 135+ gating predicate; no surface calls it yet in Phase 134 (NO discovery UI ships this phase), imported now so downstream plans wire it without touching this import block
-from web.passage_assets import load_passage_state, passage_available  # Phase 145: passage-matching parallels search
+from web.discovery_assets import load_discovery_state, discovery_available  # noqa: F401 -- discovery_available is the gating predicate, imported here so the discovery surfaces can use it from this module
+from web.passage_assets import load_passage_state, passage_available  # passage-matching parallels search
 from web.start_content import demo_url, load_start_content  # the /start page's own prepared parallels demo, reused by the What's New toast
 from web.ai_listings import (current as ai_listings_current, page_description as ai_page_description,  # the live AI listings
-                             whats_new_suffix as ai_whats_new_suffix)  # (docs/plans/AI_LISTINGS_LAUNCH_PLAN.md)
-from web.discovery import (  # Phase 135 (BAND-05): /help methods-section wiring — noindex predicate + band-precision/claim-count readers (patched as web.main.* in the render-smoke test)
+                             whats_new_suffix as ai_whats_new_suffix)
+from web.discovery import (  # /help methods-section wiring — noindex predicate + band-precision/claim-count readers (patched as web.main.* in the render-smoke test)
     discovery_methods_noindex,
     get_all_band_precision,
     get_band_claim_counts,
@@ -769,7 +768,7 @@ from genizah_core import MetadataManager, VariantManager, SearchEngine, LabEngin
 # App configuration
 APP_TITLE = "Dicta Genizah Search | חיפוש גניזת קהיר"
 from version import APP_VERSION
-# Pinned, NOT APP_VERSION (2026-08-20). The desktop release line moved to 8.6.0
+# Pinned, NOT APP_VERSION. The desktop release line moved to 8.6.0
 # while this still describes the 9.0.0 WEB features, and the seen-check is a
 # STRING equality against the per-user 'whats_new_dismissed' value -- so
 # following a desktop bump would light the unread dot again for every web
@@ -777,7 +776,7 @@ from version import APP_VERSION
 # content itself changes.
 # Names the CONTENT wave, not a release: the seen flag is stored per browser
 # as this exact string, so it must change whenever the announcement does, and
-# "9.0.0" was already spent on the 2026-08-16 web release.
+# "9.0.0" was already used by an earlier web release.
 WHATS_NEW_VERSION = "11.2.0-quicklook"
 # The keys before it, newest first. 11.2.0's key (Quick look) took the place of 11.0.0's
 # ("11.0.0-shelf"): both lines are about Pick from the shelf and share its gate, so one key
@@ -812,8 +811,8 @@ def whats_new_content_key() -> str:
 
     The newest key whose line is shown, and ``-no-<line>`` for each older gated line that is
     not (a sidecar that failed its check, a switch off). When that line comes back the key
-    changes, so a reader who dismissed What's New without it gets the unread dot again (Codex
-    on #57). With every older line shown the key is the plain one, as before.
+    changes, so a reader who dismissed What's New without it gets the unread dot again.
+    With every older line shown the key is the plain one, as before.
     """
     gates = _whats_new_gates()
     for at, (_name, key, shown) in enumerate(gates):
@@ -832,7 +831,7 @@ APP_PORT = int(os.environ.get('GENIZAH_PORT', 8081))
 # Initialize API routes (Image Proxy, Export)
 init_api_routes()
 
-# Phase 83: OpenAPI sub-mount (D-07).
+# OpenAPI sub-mount.
 # NiceGUI ships app.docs_url=None, app.openapi_url=None -- FastAPI auto-docs are
 # DISABLED on the NiceGUI singleton and cannot be enabled post-construction.
 # Solution: build a dedicated sub-app with docs enabled and mount it at /api.
@@ -840,14 +839,14 @@ init_api_routes()
 # the sub-app; after mount at /api they are accessible at /api/search etc.
 # /api/docs and /api/openapi.json are built-in FastAPI routes on the sub-app --
 # they are NOT wrapped by @wrap_endpoint and are therefore excluded from the
-# rate limiter (D-07 requirement).
+# rate limiter.
 #
-# servers=[{"url": "/api"}] (Codex MEDIUM): the sub-app's path keys in the
+# servers=[{"url": "/api"}]: the sub-app's path keys in the
 # OpenAPI spec are /search, /browse, /parallels. The servers entry tells
 # OpenAPI consumers (Swagger UI, generated SDKs) that the operational base
 # URL is /api, so they invoke /api/search at runtime.
 #
-# version=APP_VERSION (Codex MEDIUM): pulled from version.py source-of-truth
+# version=APP_VERSION: pulled from version.py source-of-truth
 # rather than hard-coding "7.10.0" so future bumps don't go stale.
 from fastapi import FastAPI as _SearchHelperFastAPI
 from version import APP_VERSION as _APP_VERSION
@@ -875,7 +874,7 @@ app.on_shutdown(_search_helper_app.state.shutdown_research_api_jobs)
 app.mount("/api", _search_helper_app)
 
 
-# The addresses agents guess for the API's documentation (AI traffic plan, PR 3d). NiceGUI
+# The addresses agents guess for the API's documentation. NiceGUI
 # leaves /docs and /openapi.json free at the root; /api/ is the mounted application's own /.
 @app.get('/openapi.json', include_in_schema=False)
 def _openapi_guess():
@@ -892,7 +891,7 @@ def _api_root_guess():
     return RedirectResponse('/api/docs', status_code=307)
 
 
-# Public MCP server (docs/plans/MCP_SERVER_PLAN.md): exact POST /mcp, registered
+# Public MCP server: exact POST /mcp, registered
 # before the page routes below; no route at all unless MCP_ENABLED and the facade.
 from web.mcp_server import register_mcp_server
 register_mcp_server(app, _search_helper_app)
@@ -905,25 +904,24 @@ register_public_pages(app)
 STATIC_DIR = os.path.join(os.path.dirname(__file__), 'static')
 app.add_static_files('/static', STATIC_DIR)
 
-# Phase 133 (ATLAS-01): load the baked Visual Atlas Preview asset ONCE at
+# Load the baked Visual Atlas Preview asset ONCE at
 # startup from repo-root atlas_data/ (web.atlas_assets.ATLAS_DATA_DIR), which is
-# deliberately OUTSIDE STATIC_DIR (HIGH-1) so the asset is NEVER reachable via
+# deliberately OUTSIDE STATIC_DIR so the asset is NEVER reachable via
 # the public /static mount above. It is served ONLY through the flag+readiness-
 # gated /atlas-data/* routes registered below. Fail-closed: a missing/broken
 # asset just leaves atlas_preview_available() False and the beta hides cleanly.
 load_atlas_state()
 
-# Phase 134 (DATA-07/DATA-08): load + fully validate the discovery.db sidecar
+# Load + fully validate the discovery.db sidecar
 # ONCE at startup from repo-root discovery_data/ (web.discovery_assets.
 # DISCOVERY_DATA_DIR), deliberately OUTSIDE STATIC_DIR -- the sidecar is NEVER
-# reachable via the public /static mount and, this phase, is not served by any
-# route at all (NO discovery UI ships in Phase 134). Fail-closed, mirroring the
+# reachable via the public /static mount. Fail-closed, mirroring the
 # atlas load above: a missing/corrupt/incompatible sidecar just leaves
 # discovery_available() False and every future discovery surface hides
 # cleanly; the rest of the app is completely untouched.
 load_discovery_state()
 
-# Phase 145: load + validate the passage-matching index ONCE at startup from
+# Load + validate the passage-matching index ONCE at startup from
 # repo-root passage_index/current/ (web.passage_assets.PASSAGE_DATA_DIR),
 # deliberately OUTSIDE STATIC_DIR. Fail-closed, mirroring the two loads
 # above (the atlas one and the one right before this comment): a
@@ -934,7 +932,7 @@ load_passage_state()
 
 
 def _negotiate_encoding(accept_encoding_header: str, have_br: bool, have_plain: bool):
-    """Phase 133 (ATLAS-01, MEDIUM-3/MEDIUM-4): pick the response encoding for
+    """Pick the response encoding for
     the atlas asset route by parsing Accept-Encoding tokens AND q-values over
     br, identity, and the wildcard ``*``, then selecting the representation
     with the HIGHEST non-zero effective q-value (RFC 9110 §12.5.3) rather than
@@ -1002,7 +1000,7 @@ def _register_atlas_data_routes(target_app):
     onto a bare FastAPI so they can exercise the negotiation/cache behavior
     without the full NiceGUI startup. Both routes are gated on the single
     ``atlas_preview_available()`` predicate and return 404 while the flag is OFF
-    or the asset is not loaded (HIGH-1: the asset is NEVER reachable then, and
+    or the asset is not loaded (the asset is NEVER reachable then, and
     no ``/static/atlas/*`` URL exists).
     """
 
@@ -1011,7 +1009,7 @@ def _register_atlas_data_routes(target_app):
         # The manifest is the MUTABLE pointer to the content-hashed asset:
         # no-cache + must-revalidate + ETag (NOT immutable), so after a rebake a
         # client revalidates and picks up the new asset_basename instead of
-        # requesting a stale old hash that would 404 (T-133-05).
+        # requesting a stale old hash that would 404.
         if not atlas_preview_available():
             return _StarletteResponse(status_code=404)
         etag = atlas_manifest_etag()
@@ -1032,10 +1030,10 @@ def _register_atlas_data_routes(target_app):
     @target_app.get('/atlas-data/{asset_name}')
     def atlas_asset_route(asset_name: str, accept_encoding: str = Header(default='')):
         # Content-hashed asset: immutable 1-year cache is safe because the
-        # filename changes on any payload byte change (MEDIUM-4).
+        # filename changes on any payload byte change.
         if not atlas_preview_available():
             return _StarletteResponse(status_code=404)
-        # Path-traversal mitigation (T-133-04): the untrusted segment ONLY ever
+        # Path-traversal mitigation: the untrusted segment ONLY ever
         # gates a whitelist comparison against the pre-loaded in-memory bin name;
         # it is never used to build a filesystem path.
         if asset_name != atlas_bin_name():
@@ -1066,7 +1064,7 @@ def _register_atlas_data_routes(target_app):
                 },
             )
         # No acceptable representation (e.g. identity;q=0 / *;q=0 with no br) ->
-        # a REACHABLE 406, never an invalid/empty 200 (T-133-14).
+        # a REACHABLE 406, never an invalid/empty 200.
         return _StarletteResponse(status_code=406, headers={'Vary': 'Accept-Encoding'})
 
 
@@ -1186,14 +1184,13 @@ from web.analytics import posthog_capture  # noqa: F401 — re-export
 
 
 # ============================================================================
-# Password Recovery Fragment Interceptor (debug session
-# password-reset-link-dead-end, 2026-07-28)
+# Password Recovery Fragment Interceptor
 # ============================================================================
 # Root cause: Supabase's `reset_password_for_email` (used by BOTH the
 # desktop app and the new web "Forgot password?" link -- see
 # supabase_client.request_password_reset) never registers a PKCE
 # code_challenge, so Supabase always redirects the recovery link to the
-# Site URL (confirmed bare `https://genizahsearch.com` via the 2026-07-28
+# Site URL (confirmed bare `https://genizahsearch.com` via the
 # dashboard read-back) with session tokens in the URL FRAGMENT
 # (`#access_token=...&refresh_token=...&type=recovery`), or -- for an
 # expired/consumed/invalid token -- an error fragment
@@ -1255,10 +1252,10 @@ async def _complete_password_recovery_session(access_token: str, refresh_token: 
     """Establish the recovery session and persist it via safe_storage.
 
     Factored out of the `/` page's recovery-fragment handler (mirrors the
-    Phase 91 AUTHW-02 `_oauth_complete_login` extraction) so the
+    `_oauth_complete_login` extraction) so the
     session-establishment + multi-write atomicity logic is unit-testable
     without a NiceGUI render harness. Reuses `set_session_from_url()`
-    (`web/supabase_client.py`) -- the ONLY call site the Phase 90 D-15
+    (`web/supabase_client.py`) -- the ONLY call site the
     static AST guard (`tests/test_no_set_session_outside_oauth.py`)
     allowlists for `set_session`, already anticipated for exactly this
     scenario but with zero callers before this fix.
@@ -1302,7 +1299,7 @@ async def _complete_password_recovery_session(access_token: str, refresh_token: 
         posthog_capture('password_recovery_failed', {'error_code': 'auth_state_storage_unavailable'})
         return {'error': 'auth_state_storage_unavailable'}
 
-    # Codex review 2026-07-28 HIGH-2: the browser-side payload was already
+    # The browser-side payload was already
     # read-and-DELETED (and the fragment scrubbed) before we got here, so
     # until this flag exists there is NO durable record that a recovery is
     # in progress. If the tab reloads or the websocket drops between the JS
@@ -1382,7 +1379,7 @@ def _render_password_recovery_handler():
     vanishingly small fraction of loads. Building three dialogs (with
     inputs, buttons and their event handlers) eagerly on every homepage
     render is pure waste, and this site has a documented history of RSS
-    pressure driven by bot traffic on `/` (see the 2026-07-08 allocator-
+    pressure driven by bot traffic on `/` (see the allocator-
     ratchet remediation). Eagerly we create exactly ONE hidden anchor
     `<div>`; everything else is deferred behind the JS check, so an
     ordinary homepage load costs a single `ui.run_javascript` round-trip
@@ -1396,7 +1393,7 @@ def _render_password_recovery_handler():
     # does not affect the dialogs themselves.
     anchor = ui.element('div').style('display: none;')
 
-    # ROOT CAUSE of the 2026-07-28 live failure (found via prod [pwreset] logs):
+    # ROOT CAUSE of a live failure:
     # NiceGUI keys its slot stack PER asyncio TASK. `asyncio.ensure_future`
     # below starts a NEW task whose slot stack is empty, so ANY `ui.context.*`
     # lookup from inside it raises
@@ -1469,7 +1466,7 @@ def _render_password_recovery_handler():
                         set_pw_error.classes('visible', remove='hidden')
                         return
                     from web.supabase_client import change_password as supabase_change_password
-                    # Codex review 2026-07-28 BLOCKER-1: read the token HERE,
+                    # Read the token HERE,
                     # on the NiceGUI event-loop thread where the UI context
                     # (and therefore app.storage.user) actually exists, and
                     # hand it to the worker. Letting change_password() do its
@@ -1501,7 +1498,7 @@ def _render_password_recovery_handler():
                         await asyncio.sleep(0.3)
                         ui.navigate.reload()
                     else:
-                        # Codex review 2026-07-28 MEDIUM-4: NEVER surface the
+                        # NEVER surface the
                         # raw Supabase/httpx error text -- it is English-only
                         # (leaks into the Hebrew UI, violating the i18n
                         # invariant) and exposes backend operational detail.
@@ -1565,7 +1562,7 @@ def _render_password_recovery_handler():
         else:
             logger.warning("[pwreset] expired-link dialog NOT opened — build returned {}")
 
-    # Codex review 2026-07-28 HIGH-2 (resume path): a recovery that already
+    # Resume path: a recovery that already
     # established its session but never finished the password change is
     # re-offered here, WITHOUT needing the fragment or the (single-use, now
     # spent) email link again. Covers the reload / websocket-drop / >5s
@@ -1577,7 +1574,7 @@ def _render_password_recovery_handler():
         return  # the fragment is long gone on a resume; skip the JS probe
 
     async def _deferred_check():
-        # Observability (2026-07-28 reopen): the original `except Exception ->
+        # Observability: the original `except Exception ->
         # logger.debug` made a production failure leave NO trace at the default
         # INFO level, which is exactly why the first live failure could not be
         # diagnosed from the logs. Never swallow this path silently again.
@@ -1610,7 +1607,7 @@ def _render_password_recovery_handler():
         # The dispatch itself was previously OUTSIDE any try/except, so an
         # exception in the session exchange or dialog construction became an
         # unhandled asyncio task exception -- invisible, and indistinguishable
-        # from "nothing happened". This is a prime suspect for the 2026-07-28
+        # from "nothing happened". This is a prime suspect for the
         # live failure, so it gets its own guard and a loud log.
         try:
             # Inside the page: this task has none, and the dispatch's PostHog
@@ -1630,7 +1627,7 @@ def _render_password_recovery_handler():
 # Cache-buster: the stylesheet URL carries a content hash, so a deploy (or a
 # dev-server restart) that changes common.css is picked up on the next normal
 # page load instead of waiting out the browser's heuristic cache. Root cause of
-# the 2026-08-13 invisible-highlight report: the bare URL kept serving CSS from
+# an invisible-highlight report: the bare URL kept serving CSS from
 # before the rule existed. Computed ONCE at import — the file does not change
 # under a running server.
 def _common_css_version() -> str:
@@ -1651,7 +1648,7 @@ def _resolve_ui_language() -> str:
     A visitor with no saved choice gets their browser's language: Hebrew if
     the browser's first choice is Hebrew, English otherwise -- the same rule
     ``get_language()`` applies to a request (``translations.visitor_language``).
-    Until 2026-10-20 ``get_language()`` was one process-wide value, last set
+    ``get_language()`` used to be one process-wide value, last set
     by whichever visitor's page rendered before this one, and falling back to
     it showed every new visitor the previous visitor's language.
 
@@ -1666,7 +1663,7 @@ def _resolve_ui_language() -> str:
 # Layout Components
 # ============================================================================
 
-# The sidebar's icon rail (owner, 2026-11-05): the visitor's choice, the class on <body> while
+# The sidebar's icon rail: the visitor's choice, the class on <body> while
 # it is collapsed, and the class of the tooltips that name each icon there (common.css shows
 # them only while the body has the class: in the full sidebar the label is beside the icon).
 NAV_MINI_KEY = 'drawer_mini'
@@ -1691,9 +1688,9 @@ _HEADER_SEARCH_CLOSE_JS = (
 
 def create_layout():
     """Create the main application layout with modern Header and Sidebar."""
-    # Phase 87 FOUND-01 (B1 in 87-REVIEWS.md): mint _session_uuid on first
+    # Mint _session_uuid on first
     # page render of every session. ensure_session_uuid() is idempotent and
-    # returns False harmlessly on prune-race. Downstream code (Phases 88+)
+    # returns False harmlessly on prune-race. Downstream code
     # can rely on _session_uuid being present in storage after this point.
     ensure_session_uuid()
 
@@ -1776,12 +1773,10 @@ def create_layout():
 
     # === "What's New" — the DATA, resolved before the header is built ===
     #
-    # Moved above `render_header_right` on 2026-09-04. It used to be computed
-    # further down, next to a fixed-position toast; the toast is gone (owner:
-    # the homepage showed FOUR overlays at once and the news was one of them),
-    # and what replaced it is a header button that has to exist by the time the
-    # header renders. The gating, the wording and the suppression rule are
-    # UNCHANGED — only where the result is drawn.
+    # Resolved above `render_header_right`, because the header button that shows
+    # it has to exist by the time the header renders (a fixed-position toast would
+    # make the homepage show four overlays at once). The gating, the wording and
+    # the suppression rule decide whether it is shown; this is only where the result is drawn.
     #
     # v9.0.0 announces the two beta research surfaces, so they are resolved BEFORE
     # the control is built rather than inside it. Three conditions, each load-bearing:
@@ -1798,13 +1793,13 @@ def create_layout():
     #    bug, and it is what made `/start`'s "exactly one /atlas href" render-smoke
     #    guard fail: the guard was right, the second link was mine.
     #
-    #    `/` is NOT suppressed (owner, 2026-08-16). The announcement's whole point
+    #    `/` is NOT suppressed. The announcement's whole point
     #    is the reader ARRIVING at the site, and that arrival is normally the
     #    homepage; a homepage suppression meant the one visitor it was written for
     #    never saw it.
     #
-    # REPLACED 2026-08-26 (owner). This listed the introduction, the atlas and
-    # the identifications; all three shipped on 2026-08-16, all three keep their
+    # The earlier entry listed the introduction, the atlas and
+    # the identifications, all three keep their
     # own nav entry, and none of them is the news any more. The news is the
     # parallels search, so it carries that and nothing else.
     #
@@ -1812,14 +1807,14 @@ def create_layout():
     # somewhere different. They are two distinct features on one page, and naming
     # them separately is what makes the second one discoverable at all.
     #
-    # WATCH THE LENGTH HERE. These are owner-worded (2026-08-26) and they are
+    # WATCH THE LENGTH HERE. These are approved wordings and they are
     # sentences, not names. If the panel has to shrink, shorten the text; do not
     # introduce a third entry.
-    # /whats-new is every version's news itself (2026-11-05).
+    # /whats-new is every version's news itself.
     _WHATS_NEW_SUPPRESSED_ON = ('/parallels', '/help', '/whats-new')
 
     # Both entries land on a PREFILLED search rather than an empty form
-    # (owner, 2026-08-26). A reader who has just been told a new search
+    # A reader who has just been told a new search
     # method exists and is then shown a blank textarea has to go and find
     # something to paste into it before the announcement means anything.
     #
@@ -1843,7 +1838,7 @@ def create_layout():
 
     _new_surfaces = []
     # v9.7.0 (2026-10-18): the 9.6.1 and 9.6.0 search entries and the
-    # multi-witness entry were dropped with the release texts (owner), so the
+    # multi-witness entry were dropped with the release texts, so the
     # list is the new entry (inserted first, below), the AI one and this one.
     # v9.8.0 (2026-10-19): the 9.8.0 entry goes in above the 9.7.0 one.
     if passage_available():
@@ -1851,7 +1846,7 @@ def create_layout():
             (tr("Letter-level parallels search — faster and more precise"),
              _parallels_demo_target))
 
-    # v9.2.0, and it is UNGATED -- the owner's decision, and the only honest
+    # v9.2.0, and it is UNGATED -- a deliberate decision, and the only honest
     # shape for it: the print view and the citation button are on for every
     # reader on every deployment, so there is no flag to hang it on.
     #
@@ -1869,7 +1864,7 @@ def create_layout():
     # occurs. See the two rewritten tests in that file.
     # v9.2.1 (2026-09-18): the GPT is live for every reader, so this entry is
     # ungated too, and it points at the page that explains all three ways in.
-    # 2026-10-11 (docs/plans/AI_LISTINGS_LAUNCH_PLAN.md): once the ChatGPT plugin or
+    # Once the ChatGPT plugin or
     # the Claude connector is live (a production setting), the newest entry names it
     # and the GPT entry goes; the GPT entry also goes when OpenAI retires GPTs.
     _ai = ai_listings_current()
@@ -1879,7 +1874,7 @@ def create_layout():
         _new_surfaces.append(
             (tr("New: ask the Genizah in ChatGPT - the GenizahSearch GPT, a research "
                 "skill for other AI assistants, and the public API, from the AI tools page."), '/ai'))
-    # v9.9.0 (2026-10-23), ungated, both in the owner's own Hebrew: the phone layout
+    # v9.9.0 (2026-10-23), ungated, both in the approved Hebrew: the phone layout
     # of the Joins Lab and Personal Lists, then the Responsa stars on top.
     _new_surfaces.insert(0, (tr("The Joins Lab and Personal Lists now fit a phone: Compare shows "
                                 "the anchor and the candidate together, and the anchor stays in "
@@ -1887,14 +1882,14 @@ def create_layout():
     _new_surfaces.insert(0, (tr("Better wildcard search in Responsa style (the * operator): "
                                 "the site now finds fuller results"), '/search'))
     # v9.11.0 (2026-10-28), ungated like the FGP transcriptions themselves: the
-    # owner-approved line, leading to Browse, where the version chooser shows them.
+    # approved line, leading to Browse, where the version chooser shows them.
     _new_surfaces.insert(0, (tr("New: about 14,600 more Friedberg Genizah Project transcriptions, "
                                 "and cleaner text in about 27,800 more."), '/browse'))
-    # v9.11.1 (2026-10-30), ungated: the owner's own Hebrew line, above the FGP one.
+    # v9.11.1 (2026-10-30), ungated: the approved Hebrew line, above the FGP one.
     _new_surfaces.insert(0, (tr("New: corrected and added links to the Cambridge Digital Library (CUDL)"),
                              '/browse'))
     # v9.13.0 (2026-11-01), ungated: the Manuscript features, leading to Browse by
-    # Identification. The 9.8.0 Joins Lab entry went to make room (owner).
+    # Identification. The 9.8.0 Joins Lab entry went to make room.
     _new_surfaces.insert(0, (tr("New: find manuscripts by their features — script, region, period, "
                                 "vocalization, lines, size, material and more — with the Manuscript "
                                 "features button, on Browse by Identification and in Search only in..."),
@@ -1910,7 +1905,7 @@ def create_layout():
     # theme line is ungated. The dictionaries line replaces 9.14.0's and 9.15.0's (Blau and
     # Lane, then Friedman). It names all three and the expression search, so it is shown only
     # while all three are served to every reader: one switched off, or a sidecar that failed
-    # its check, hides it (Codex on #35); Friedman's, served, always has the expression
+    # its check, hides it; Friedman's, served, always has the expression
     # search. The scholarly transcriptions line is gated like the key: switch and index.
     from web.keyboard_shortcuts import served_dictionaries as _public_dictionaries
     from web.editions_assets import served_to as _editions_served_to
@@ -1935,7 +1930,7 @@ def create_layout():
         _new_surfaces.insert(0, (tr('New: search the catalogue information about the manuscripts. '
                                     'Choose Catalog search, or type % and a space.'),
                                  '/search?mode=Catalog'))
-    # v11.0.0 (2026-11-22), approved with the release texts (the owner's own Hebrew), newest on
+    # v11.0.0 (2026-11-22), approved with the release texts, newest on
     # top. Gated like the key: the shelf button exists only where the shelf tree is served.
     if shelf_tree_available():
         _new_surfaces.insert(0, (tr('New: Pick from the shelf - choose manuscripts by library and '
@@ -1974,15 +1969,15 @@ def create_layout():
         return section
 
     def render_header_center():
-        """Render center section: the go-to box (2026-11-04).
+        """Render center section: the go-to box.
 
         The homepage box's routing (``web/home_query.py::home_query_target``):
         a sys_id or a shelfmark opens Browse, anything else is searched. It
         replaces the old "Quick search..." box, which ran every input as text
         and was hidden below 768px. On every page, ``/`` and ``/search`` too
-        (owner, 2026-11-04: it is how a reader jumps to any manuscript from
+        (it is how a reader jumps to any manuscript from
         anywhere). The field sits in the header while the bar has 150px for
-        it, narrowing with the bar (2026-11-11); with less, a search button
+        it, narrowing with the bar; with less, a search button
         opens it across the header (``header-search`` rules in
         common.css). Opening and closing are client-side: no round trip.
         """
@@ -2005,17 +2000,17 @@ def create_layout():
                 ).classes('header-search-input').on('keydown.enter', _go).on(
                     'keydown.esc', js_handler=_HEADER_SEARCH_CLOSE_JS
                 ).mark('header-search')
-                # The on-screen Hebrew keyboard (web/hebrew_keyboard.py; owner,
-                # 2026-11-16): its keys open over the page under the box.
+                # The on-screen Hebrew keyboard (web/hebrew_keyboard.py):
+                # Its keys open over the page under the box.
                 hebrew_keyboard.attach(header_box, hebrew_keyboard.HEADER_FIELD, tr,
                                        floating=True, dark=True)
                 ui.button(icon='close').props(
                     f'flat round dense text-color=white aria-label="{tr("Close")}"'
                 ).classes('header-search-close').on('click', js_handler=_HEADER_SEARCH_CLOSE_JS)
-            # Pick from the shelf beside the box (owner, 2026-11-21): on every page. Beside the field, not
-            # in it, so a phone shows it beside the search button too, the field closed (owner,
-            # 2026-11-23). The pick opens in Browse at the place it was picked at, as the home page's
-            # does; Add to List and Add to Puzzle beside Open (handoff DX22). Browse's picker: "Open more
+            # Pick from the shelf beside the box: on every page. Beside the field, not
+            # in it, so a phone shows it beside the search button too, the field closed.
+            # The pick opens in Browse at the place it was picked at, as the home page's
+            # does; Add to List and Add to Puzzle beside Open. Browse's picker: "Open more
             # than one" opens the ticked ones in Browse's Reading Desk (web/reading_desk_handoff.py).
             # .has-shelf: the field's room leaves the button's (common.css), absent without the tree
             shelf_button = shelf_pick_button(
@@ -2084,7 +2079,7 @@ def create_layout():
 
             # Language Toggle
             # Switch from the language THIS page was rendered in, captured here
-            # (Codex review of #378: two open pages can differ).
+            # (two open pages can differ).
             def toggle_lang():
                 new_lang = 'en' if resolved_lang == 'he' else 'he'
                 safe_user_set('ui_language', new_lang)
@@ -2139,7 +2134,7 @@ def create_layout():
             # This used to be a fixed-position card over the page. On a first
             # visit the homepage stacked FOUR overlays at once (this, the OCR
             # caveat, the citation footer, and a blocking citation modal), which
-            # is the popup overload the owner reported on 2026-09-04.
+            # is the popup overload.
             # A header button costs no page area, never covers the hero, and —
             # unlike the toast — the news stays REACHABLE after it is read
             # instead of being destroyed by a 30-second timer.
@@ -2183,7 +2178,7 @@ def create_layout():
                                     'text-sm font-semibold text-primary hover:underline'
                                 ).style('display: block; margin-top: 10px; line-height: 1.5; '
                                         'text-align: center; text-wrap: balance;')
-                            # Every version's news, on its own page (2026-11-05).
+                            # Every version's news, on its own page.
                             ui.link(tr("What's New in every version"), '/whats-new').classes(
                                 'text-sm text-secondary hover:underline'
                             ).style('display: block; margin-top: 14px; text-align: center;').mark(
@@ -2222,14 +2217,14 @@ def create_layout():
     # reveal: hide header on scroll down, show on scroll up (mobile-friendly)
     # No vertical padding, inline: `q-py-none` loses to the header's own 16px
     # (measured 2026-11-05), and the 64px row below then sat 16px low -- the
-    # 40px go-to box hung over the page under the header (owner's screenshot).
+    # 40px go-to box hung over the page under the header.
     with ui.header().classes('q-py-none header-reveal-mobile').props('reveal').style(
             'height: 64px; padding-top: 0; padding-bottom: 0;'):
         # wrap=False: a NiceGUI row wraps by default, and this one sits in a
         # 64px header. In the English UI at 390px (Hebrew at 360px) the auth
         # group no longer fit beside the logo, wrapped to a second line and
-        # rendered OUTSIDE the header, as grey text over the page (owner's
-        # phone screenshots, 2026-10-22). `phone-icon-only` (common.css) on
+        # rendered OUTSIDE the header, as grey text over the page.
+        # `phone-icon-only` (common.css) on
         # Login and Register makes the groups fit; no-wrap makes the failure
         # mode clipping rather than a ghost row.
         with ui.row(wrap=False).classes('w-full h-full items-center justify-between px-6 app-header'):
@@ -2265,9 +2260,9 @@ def create_layout():
 
     # Set drawer side based on RTL mode - Quasar will handle page padding correctly
     drawer_side = 'right' if rtl_mode else 'left'
-    # breakpoint=899 (768 until 2026-10-22, then 1023): a portrait tablet and half a laptop's screen get
+    # breakpoint=899: a portrait tablet and half a laptop's screen get
     # the overlay drawer and keep the width for the page; from 900px the sidebar pushes the page aside
-    # (owner, 2026-11-23: at two thirds of the screen, ~1009px at 125%, it covered the text it could push).
+    # (at two thirds of the screen, ~1009px at 125%, it covered the text it could push).
     main_drawer = (
         ui.drawer(side=drawer_side, value=False, bordered=True)
         .classes('shadow-xl gs-main-drawer')
@@ -2284,8 +2279,7 @@ def create_layout():
     # shortcuts" calls the same function. Built on first use, once per page.
     # The key script is loaded HERE, with the trigger, not shared: the few routes
     # without this layout (/privacy-extension, /reset-hints, /auth/callback) have
-    # neither the card nor a search box, so there "?" and "/" are the browser's
-    # (Codex, PR #484).
+    # neither the card nor a search box, so there "?" and "/" are the browser's.
     from web.keyboard_shortcuts import SHORTCUT_EVENT, TRIGGER_CLASS, build_card
     from web.keyboard_shortcuts import dictionaries_served as _shortcut_dictionaries_served
     from web.keyboard_shortcuts import head_html as _shortcuts_head_html
@@ -2321,7 +2315,7 @@ def create_layout():
     if 'menu_btn' in refs:
         refs['menu_btn'].on('click', toggle_drawer)
 
-    # The sidebar (owner, 2026-11-05): no section titles, denser rows, and an icon rail
+    # The sidebar: no section titles, denser rows, and an icon rail
     # (Quasar's `mini`) the reader can collapse it to, remembered per visitor like
     # `drawer_open`. Below the drawer's breakpoint it is the overlay drawer, where
     # Quasar ignores `mini`. The order is the readers' (PostHog, 30 days to
@@ -2332,8 +2326,8 @@ def create_layout():
         main_drawer.props('mini')
         ui.query('body').classes(add=NAV_MINI_BODY_CLASS)
     # The sidebar sits at the screen's LEFT edge in both languages (Quasar flips the
-    # Hebrew page's right-side drawer), so collapsing points left in both: the owner's
-    # screenshot (2026-11-05) showed `chevron_right` drawn as is, not mirrored, in Hebrew.
+    # Hebrew page's right-side drawer), so collapsing points left in both:
+    # `chevron_right` is drawn as is, not mirrored, in Hebrew.
     _collapse_icon = 'chevron_left'
     _expand_icon = 'chevron_right'
 
@@ -2350,12 +2344,12 @@ def create_layout():
             row = ui.row(wrap=False).classes(f'nav-item {"active" if active else ""}').props(
                 'role=button tabindex=0')
         # The row's own name: in the icon rail the label is hidden, and with it the name a
-        # screen reader announced (Codex, PR #484). The badge (Beta) stays visible text.
+        # screen reader announced. The badge (Beta) stays visible text.
         row.props['aria-label'] = label
         if on_click is not None:
             row.on('click', on_click).on('keydown.enter', on_click)
             if is_button:
-                # A button answers Space too; without .prevent the page scrolls (Codex, PR #484).
+                # A button answers Space too; without .prevent the page scrolls.
                 row.on('keydown.space.prevent', on_click)
         if mark:
             row.mark(mark)
@@ -2403,7 +2397,7 @@ def create_layout():
                     ('/catalog-browse', 'category', tr('Browse by Identification'), None),
                     ('/joins-lab', 'join_inner', tr('Joins Lab'), None),
                 ]
-                # Phase 136 (NOVEL-01/PANEL-02, plan 136-16): the corpus-wide
+                # The corpus-wide
                 # "Computed Identifications" findings page. Gated on the SAME
                 # discovery_available() predicate as its route (the flag ANDed
                 # with the sidecar's startup-loaded readiness, never the flag
@@ -2421,7 +2415,7 @@ def create_layout():
                         tr('Computed Identifications'),
                         tr('Beta'),
                     ))
-                # Phase 133 (ATLAS-01, MEDIUM-6): gate on the SAME availability
+                # Gate on the SAME availability
                 # predicate as the /atlas route + data routes (NOT just the flag)
                 # so a flag-ON/asset-missing window never advertises a broken
                 # link. "The Genizah Atlas" / "Beta" — never "Discoveries"
@@ -2513,9 +2507,8 @@ def create_layout():
                 # Creator Credit
                 ui.label(tr('Created by Hillel Gershuni')).classes('text-xs text-center opacity-50 mt-1')
 
-    # The sticky citation FOOTER lived here until 2026-09-04. It is replaced by
-    # the always-visible "How to cite" chip (`web/citation_chip.py`), on the
-    # owner's instruction.
+    # The sticky citation FOOTER was replaced by
+    # the always-visible "How to cite" chip (`web/citation_chip.py`).
     #
     # What went with it, deliberately: a full-width band on every page, a 10
     # second auto-collapse timer, a blocking head <script> that read two storage
@@ -2532,14 +2525,14 @@ def create_layout():
     # people -- the same defect the printed sheet had, fixed the same way, from
     # the same `shared/transcription_credits` decision.
     #
-    # NOTE the honesty trade the owner accepted: the MiDRASH citation was
+    # NOTE the honesty trade accepted: the MiDRASH citation was
     # previously visible on every page without interaction and is now one click
     # away. The CC-BY-4.0 obligation the /help page states binds PUBLICATION,
     # not on-screen display, and the chip carries the copy button that was the
     # footer's real use.
     render_citation_chip(lang=resolved_lang)
 
-    # REMOVED 2026-09-04 (owner): the one-time citation reminder MODAL.
+    # There is NO one-time citation reminder MODAL.
     #
     # It opened `persistent` over every page on a first visit and had to be
     # clicked away before anything else could be touched — on the homepage it
@@ -2749,7 +2742,7 @@ def dashboard_page():
     </script>
     ''')
     # Structured data: FAQPage — curated Q&As eligible for Google rich snippets.
-    # The visible FAQ accordion on /home is lang-gated 2026-05-21; emit the
+    # The visible FAQ accordion on /home is lang-gated; emit the
     # matching language's Q&A payload so the JSON-LD stays byte-aligned to the
     # visible page text (Google's rich-result requirement).
     _faq_lang = _resolve_ui_language()
@@ -2917,7 +2910,7 @@ def ai_tools_route():
 
 @ui.page('/whats-new', title="What's New | מה חדש — Dicta Genizah Search")
 def whats_new_route():
-    """What's New in every version (shared/whats_new_history.py; owner, 2026-11-05)."""
+    """What's New in every version (shared/whats_new_history.py)."""
     safe_user_set('current_page', '/whats-new')
     ui.add_head_html(page_meta(
         '/whats-new',
@@ -3017,7 +3010,7 @@ def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = No
                       version: str = None, span: str = None, fp: str = None,
                       cq: str = None, cnear: str = None, ctr: str = None, place: str = None, desk: str = None,
                       trail: str = None, r: str = None, q: str = None, query: str = None, search: str = None):
-    # The names agents tried for a shelfmark (AI traffic plan, PR 3d): with no sys_id and no
+    # The names agents tried for a shelfmark: with no sys_id and no
     # shelfmark, the first of q, query, search that holds a value is the shelfmark. text and
     # term are not read; fl_id stays the page locator. A blank sys_id is dropped with it, or
     # Browse would try to open it before the shelfmark.
@@ -3025,7 +3018,7 @@ def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = No
         alias = next((value.strip() for value in (q, query, search) if (value or '').strip()), None)
         if alias:
             sys_id, shelfmark = None, alias
-    # R2-1 discovery-review iframe: ?embed=1 renders a bare viewer (no nav shell,
+    # Discovery-review iframe: ?embed=1 renders a bare viewer (no nav shell,
     # no snapshot write, no current_page write) so it can be framed inside the
     # standalone discovery-review deck without stomping normal browse state.
     _embed = (embed or '').strip().lower() in ('1', 'true', 'yes', 'on')
@@ -3042,13 +3035,13 @@ def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = No
     # reach the head only through web/browse_head.py: a sys_id that is not a system number
     # gets the generic tags, and no value can close a JSON-LD block.
     # If shelfmark param looks like a sys_id (starts with 99, all digits), use it directly: before the
-    # head, so the head names the manuscript Browse opens (Codex on #167)
+    # head, so the head names the manuscript Browse opens
     if not sys_id and shelfmark and shelfmark.strip().isdigit() and shelfmark.strip().startswith('99'):
         sys_id = shelfmark.strip()
     _tag_sys_id = tag_sys_id(sys_id)
     _record, _library_name = None, ''  # the catalogue's row as the plain record reads it, and its library
     # The manuscript's plain record (web/record_page.py), for a fetcher that runs no scripts and so gets
-    # nothing of this page (AI traffic plan, PR 3a). None for a manuscript the catalogue, read to the end,
+    # nothing of this page. None for a manuscript the catalogue, read to the end,
     # does not have: its record page answers 404. A shelfmark alone is not resolved here, on the event
     # loop: it gets the record page's own lookup.
     _plain_page = plain_page_path(_tag_sys_id, shelfmark)
@@ -3131,7 +3124,7 @@ def joins_lab_page_route(
 ):
     """Joins Lab vertical spine page route.
 
-    FND-08 URL contract:
+    URL contract:
       - sys_id:     Primary anchor identifier (Alma system number, e.g. '990001234').
                     When present, the page loads this manuscript as the anchor directly.
       - shelfmark:  Human-readable shelfmark (e.g. 'T-S 12.123').  Resolved to sys_id
@@ -3141,8 +3134,8 @@ def joins_lab_page_route(
       - page:       Optional 1-based page/image number hint — forwarded to AnchorViewer.
       - volume_ie:  Optional volume IE identifier for multi-volume manuscripts.
 
-      - state:      Optional shared-link screen (web/joins_lab_link.py, owner
-                    decision 2026-10-19): the builder inputs, options, Visual
+      - state:      Optional shared-link screen (web/joins_lab_link.py):
+                    the builder inputs, options, Visual
                     Similarity, filter, view, grid page, the Compare pair and,
                     only when the sender chose to include them, the sender's
                     marks. The page re-runs the search from it, and keeps the
@@ -3204,7 +3197,7 @@ def catalog_browse_page_route(
     content = create_layout()
     with content:
         from web.pages.catalog_browse import create_catalog_browse_page, criteria_from_address
-        # One parameter per catalogue criterion (D8), read from the registry.
+        # One parameter per catalogue criterion, read from the registry.
         _request = getattr(ui.context.client, 'request', None)
         _criteria, _dropped = criteria_from_address(
             _request.query_params if _request is not None else {})
@@ -3278,13 +3271,13 @@ def puzzle_page_route(add: str = None, doc: str = None):
 
 @ui.page('/atlas', title='The Visual Genizah Atlas | אטלס הגניזה החזותי — Dicta Genizah Search')
 def atlas_page_route():
-    """Phase 133 (ATLAS-01): the Visual Atlas Preview beta page.
+    """The Visual Atlas Preview beta page.
 
     Gated on the single authoritative atlas_preview_available() predicate (flag
     ON *and* the baked asset loaded). When unavailable — flag OFF (default) OR
     the asset is not loaded — the page clean-hides with a "temporarily
-    unavailable" card and NEVER delegates to create_atlas_page (D-12/D-13).
-    noindex until the REL-01 gate (D-16).
+    unavailable" card and NEVER delegates to create_atlas_page.
+    noindex until the public release.
     """
     safe_user_set('current_page', '/atlas')
     ui.add_head_html(page_meta(
@@ -3331,7 +3324,7 @@ def atlas_page_route():
 @ui.page('/computed-identifications', title='Computed Identifications | זיהויים מחושבים — Dicta Genizah Search',
          response_timeout=ASYNC_PAGE_RESPONSE_TIMEOUT)
 async def findings_page_route():
-    """Phase 136 (NOVEL-01/PANEL-02, plan 136-16): the corpus-wide findings page.
+    """The corpus-wide findings page.
 
     Gated on the single authoritative discovery_available() predicate — the
     DISCOVERY_ENABLED flag ANDed with the sidecar's startup-loaded, fail-closed
@@ -3341,8 +3334,8 @@ async def findings_page_route():
     page module is not even IMPORTED on that path (the import is deferred into
     the available branch).
 
-    noindex until the Phase-139 REL-01 release gate: the pre-release surface
-    must not be crawled (T-136-16-02).
+    noindex until the release gate: the pre-release surface
+    must not be crawled.
 
     The nav entry is gated on the SAME predicate in create_layout(), so the link
     and the page can never disagree.
@@ -3424,7 +3417,7 @@ def privacy_extension_route():
 @ui.page('/reset-hints')
 def reset_hints_route():
     """Hidden utility route to reset all feature discovery hints."""
-    ensure_session_uuid()  # Fix 1 in 87-REVIEWS.md iter 3 (Codex B1-residual): mint UUID before storage pops
+    ensure_session_uuid()  # mint UUID before storage pops
     # The dictionaries switch is new again only while the lookup is off (blau_panel.switch_is_new).
     from web.components.blau_panel import SEEN_KEY as dictionaries_seen
     from web.components.new_mark import KEYS as new_mark_keys
@@ -3452,7 +3445,7 @@ async def help_page_route():
     safe_user_set('current_page', '/help')
     # noindex the /help page ONLY while the pre-release discovery methods section
     # is shown (discovery_available AND NOT DISCOVERY_PUBLIC_RELEASED); flips to
-    # indexed at the Phase-139 REL-01 gate (Codex #18). False (indexed) when
+    # indexed at the release gate. False (indexed) when
     # discovery is unavailable — the section is absent, nothing to hide.
     ui.add_head_html(page_meta(
         '/help',
@@ -3597,19 +3590,18 @@ def download_page_route():
 
 
 async def _oauth_complete_login(user, profile, session, status_label, show_error_fn):
-    """OAuth complete-login helper (factored out of auth_callback_route in
-    Phase 91 AUTHW-02 / D-06 + pattern-mapper finding 1).
+    """OAuth complete-login helper (factored out of auth_callback_route).
 
     Multi-write rollback discipline: every safe_user_set is checked. On
     partial-write failure, roll back any successful writes (DEFENSIVELY
-    across all 3 auth keys at the caller level per Revision MUST-2 — Codex
-    HIGH catch in 91-REVIEWS.md) and surface a user-visible error via
+    across all 3 auth keys at the caller level)
+    and surface a user-visible error via
     show_error_fn so the user doesn't reload into a half-logged-in state.
     The OAuth code has already been consumed by exchange_code_for_session
     so there is no auto-retry path -- the user must restart the OAuth flow
     from the login button.
 
-    NEW-M1 wording note: this helper performs DEFENSIVE 3-key cleanup
+    Note: this helper performs DEFENSIVE 3-key cleanup
     (auth_session + auth_user + auth_profile). set_auth itself performs
     SYMMETRIC 2-key rollback (USER_KEY + PROFILE_KEY). The two layers
     overlap on user/profile so that set_auth's own SYMMETRIC rollback
@@ -3622,13 +3614,13 @@ async def _oauth_complete_login(user, profile, session, status_label, show_error
         status_label: NiceGUI label widget bound to the "Completing login..."
             text. Mutated to "Login successful! Redirecting..." on happy path.
         show_error_fn: Callable taking a message string. In production this
-            is the auth_callback_route's `show_error` closure (audited per
-            Revision MUST-4 -- encapsulates spinner hide, status_label hide,
+            is the auth_callback_route's `show_error` closure (it
+            encapsulates spinner hide, status_label hide,
             error_label show, home_btn show, AND posthog_capture('login_failed', ...)
             emission). All UI-recovery state lives inside show_error_fn, so
             this helper is intentionally UI-agnostic beyond status_label.
     """
-    # D-06: session token write FIRST (no user-visible side-effect yet).
+    # Session token write FIRST (no user-visible side-effect yet).
     if session:
         if not safe_user_set('auth_session', {
             'access_token': session.get('access_token'),
@@ -3641,10 +3633,10 @@ async def _oauth_complete_login(user, profile, session, status_label, show_error
             show_error_fn('Session storage unavailable. Please try again.')
             return
     # User + profile next (use set_auth's built-in SYMMETRIC 2-key rollback;
-    # Revision MUST-2 ensures auth_user AND auth_profile are popped on
+    # It ensures auth_user AND auth_profile are popped on
     # any partial-write failure inside set_auth).
     if not GlobalAuthState.set_auth(user, profile):
-        # DEFENSIVE 3-key cleanup at the CALLER level (Revision MUST-2):
+        # DEFENSIVE 3-key cleanup at the CALLER level:
         # set_auth's own SYMMETRIC 2-key rollback should have handled
         # user/profile, but we also pop all 3 keys defensively in case
         # set_auth's internal rollback also failed (prune race during
@@ -3672,9 +3664,9 @@ async def auth_callback_route(code: str = None, error: str = None, error_descrip
     Supabase redirects here after Google login with ?code= parameter (PKCE flow).
     Also handles ?error= / ?error_description= from cancelled or failed OAuth attempts.
     """
-    ensure_session_uuid()  # Fix 1 in 87-REVIEWS.md iter 3 (Codex B1-residual): mint UUID before OAuth atomic writes / telemetry
+    ensure_session_uuid()  # mint UUID before OAuth atomic writes / telemetry
     from web.supabase_client import get_profile, exchange_code_for_session
-    # Phase 91 NEW-H1: GlobalAuthState now imported at module top so the
+    # GlobalAuthState is imported at module top so the
     # factored _oauth_complete_login helper can resolve it; the previous
     # local-scope import here is removed (ruff F401 — would be unused).
 
@@ -3691,8 +3683,8 @@ async def auth_callback_route(code: str = None, error: str = None, error_descrip
     async def complete_login(user, profile, session=None):
         """Inner thin-shim around the module-level _oauth_complete_login helper.
 
-        Phase 91 AUTHW-02 + pattern-mapper finding 1: extraction makes the
-        multi-write atomicity logic unit-testable (AUTHW-05 T-A/T-B/T-E)
+        The extraction makes the
+        multi-write atomicity logic unit-testable
         without spinning up the full NiceGUI page-render harness.
         """
         await _oauth_complete_login(user, profile, session, status_label, show_error)
@@ -3716,7 +3708,7 @@ async def auth_callback_route(code: str = None, error: str = None, error_descrip
 
         # PKCE flow - code in query parameter
         if code:
-            # SECURITY (Codex review 2026-07-29, HIGH latent): never log the
+            # SECURITY: never log the
             # exchange result or the code itself. `result['session']` carries a
             # LIVE access_token + refresh_token (see supabase_client.
             # _session_to_dict), so the previous `logger.info(f"Code exchange
@@ -3937,7 +3929,7 @@ async def open_blau_sidecar_on_startup():
     except Exception as e:
         print(f"[init] Blau dictionary sidecar check failed (non-fatal): {e}", flush=True)
     # Lane's Lexicon (shared/arabic_service.py) sits in Blau's panel: open its 74 MB sidecar here
-    # too, so its quick_check and table loads never run inside the first /browse render (Codex on #480).
+    # too, so its quick_check and table loads never run inside the first /browse render.
     from shared.arabic_service import get_arabic_service
     try:
         lane = await run.io_bound(get_arabic_service)

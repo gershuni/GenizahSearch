@@ -1,4 +1,4 @@
-"""The database hardening of 2026-09-25 lives in SQL the app never runs, so nothing else
+"""The database hardening lives in SQL the app never runs, so nothing else
 would notice if it drifted. These checks pin the parts a later edit is most likely to break:
 the migration installs all four guards in one transaction, the provisioning scripts do not
 recreate the any-status correction DELETE policy, and the verification script still runs

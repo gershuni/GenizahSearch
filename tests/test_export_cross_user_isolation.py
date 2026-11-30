@@ -1,6 +1,6 @@
 """Cross-user isolation regression test for the export pipeline.
 
-Bug 2026-05-12: User A's search query name appeared as the suggested
+Bug: User A's search query name appeared as the suggested
 xlsx filename in User B's export dialog. They were on totally different
 devices and networks; both shared the production process. Root cause:
 ``state.last_results`` / ``state.current_search_query`` / ``state.last_selected_uids``
@@ -13,13 +13,13 @@ Fix: handlers now read from ``web.export_state`` which routes through
 simulates two sessions with distinct storage dicts and asserts their
 filenames + result counts are independent.
 
-IMPORTANT (per Phase 88 D-03): this is SEQUENTIAL simulation, not true
+IMPORTANT: this is SEQUENTIAL simulation, not true
 concurrent coverage. We monkeypatch ``web.safe_storage.app`` to a stub
 whose ``storage.user`` is a plain dict, swap the dict between requests
 to model two sessions sharing one Python process, and verify
 isolation. Real concurrency (two NiceGUI processes or fully-instantiated
 ``app.storage.user`` per request via the NiceGUI test harness) is
-deferred to Phase 92 SWEEP-05 production smoke-test (two browser sessions,
+deferred to a production smoke-test (two browser sessions,
 manual checklist).
 """
 from types import SimpleNamespace
@@ -31,7 +31,7 @@ from unittest.mock import MagicMock
 def _make_stub(initial_storage: dict):
     """Instance-isolated stub mirroring app.storage.user surface.
 
-    Per Phase 88 review (Codex LOW, Refinement 6): each invocation returns
+    Each invocation returns
     a fresh SimpleNamespace tree -- no class-level state shared across tests.
     """
     return SimpleNamespace(storage=SimpleNamespace(user=initial_storage))
@@ -238,7 +238,7 @@ def test_parallels_cross_user_isolation(monkeypatch):
 
 
 def test_parallels_source_text_cannot_leak_via_deleted_fallback(monkeypatch):
-    """Phase 88 D-15 (strengthened per Codex review, Refinement 2) -- prove the
+    """Prove the
     legacy source_text fallback is dead via a POSITIVE export path.
 
     Setup:
@@ -250,17 +250,17 @@ def test_parallels_source_text_cannot_leak_via_deleted_fallback(monkeypatch):
         (simulates the worst case where a leftover legacy write polluted
         storage, OR where a future regression re-introduced the fallback).
 
-    Before Phase 88 D-14: /api/export/parallels/json would have read
+    Before the fallback was removed: /api/export/parallels/json would have read
     ``meta.get('source_text') or safe_user_get('parallels_source_text', '')``,
     so the bait would have surfaced in User B's exported JSON envelope.
 
-    After Phase 88 D-14: the fallback is gone; source_text comes exclusively
+    Now the fallback is gone; source_text comes exclusively
     from User B's own ``meta['source_text']``, which is empty. The exported
     envelope must NOT contain the bait even when results EXIST so the handler
     reaches the code branch that USED to read it.
 
-    Why this is stronger than the previous empty-storage 400 test
-    (Refinement 2, Codex MEDIUM): A reintroduced fallback could pass the
+    Why this is stronger than the previous empty-storage 400 test:
+    A reintroduced fallback could pass the
     400-path test if it sits BEHIND a ``if not parallels_results and not
     filtered_results: return 400`` early return -- the bait would never be
     touched in the 400 path. This POSITIVE-path test ensures results EXIST so
@@ -296,7 +296,7 @@ def test_parallels_source_text_cannot_leak_via_deleted_fallback(monkeypatch):
                     'filters': None, 'boundary_options': None, 'warnings': [],
                 },
             },
-            # Legacy key -- must NOT be read by the export handler post-D-14.
+            # Legacy key -- must NOT be read by the export handler.
             'parallels_source_text': 'alpha-leak-bait',
         }
         monkeypatch.setattr('web.safe_storage.app', _make_stub(user_b_storage))
@@ -308,7 +308,7 @@ def test_parallels_source_text_cannot_leak_via_deleted_fallback(monkeypatch):
         body_bytes = r.content
         assert b'alpha-leak-bait' not in body_bytes, (
             "LEAK: legacy source_text fallback is still being read. "
-            "Phase 88 D-14 deleted it; if this fires, the fallback was reintroduced. "
+            "The fallback was deleted; if this fires, the fallback was reintroduced. "
             "source_text should come exclusively from meta['source_text']."
         )
         # Also assert source_text in the response envelope is empty (no bait,

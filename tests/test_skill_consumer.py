@@ -1,11 +1,7 @@
-"""RED tests for Phase 81B Claude Skill Consumer.
+"""Tests for the Claude Skill Consumer.
 
-Covers SKILL-04 (honesty annotations), SKILL-05 (known-witness flag/exclude policy),
-and SKILL-02 (merge-by-uid staged discovery).
-
-These tests fail at collection time with ModuleNotFoundError until Plan 03 lands
-format_output.py, normalize_shelfmark.py, and stage.py in the skill source tree.
-That is the intended RED state — Plan 03's acceptance criteria flips them GREEN.
+Covers honesty annotations, known-witness flag/exclude policy,
+and merge-by-uid staged discovery.
 
 text_source mapping: the API has no 'full' value. 'pgp_transcription' and the
 scholarly editions read with browse version= ('fgp_edition', 'pgp_edition') are
@@ -22,11 +18,11 @@ from skills.cairo_genizah_research.scripts.stage import merge_results
 
 
 # ---------------------------------------------------------------------------
-# SKILL-04: Honesty annotation tests
+# Honesty annotation tests
 # ---------------------------------------------------------------------------
 
 def test_honesty_annotation_pgp_full_returns_empty():
-    """pgp_transcription text_source = 'full' per R2 mapping — no annotation."""
+    """pgp_transcription text_source = 'full' per the mapping — no annotation."""
     browse = load_fixture("browse_pgp_full.json")
     result = honesty_annotation(browse)
     assert result == ""
@@ -61,11 +57,11 @@ def test_honesty_annotation_text_source_none_treated_as_not_full():
     assert "(full text unavailable" in result
 
 
-def test_honesty_annotation_maps_pgp_transcription_as_full_per_R2():
-    """Locks R2 decision: pgp_transcription → full; NO 'full text unavailable' annotation.
+def test_honesty_annotation_maps_pgp_transcription_as_full():
+    """Locks the decision: pgp_transcription → full; NO 'full text unavailable' annotation.
 
-    Phase 79 D-10 enum is pgp_transcription|snippet|none — no 'full' value.
-    Skill maps pgp_transcription → 'full' per planner decision (RESEARCH.md §4, R2).
+    The API's enum is pgp_transcription|snippet|none — no 'full' value.
+    The skill maps pgp_transcription → 'full'.
     """
     browse = load_fixture("browse_pgp_full.json")
     assert browse["text_source"] == "pgp_transcription", "fixture must use pgp_transcription"
@@ -135,7 +131,7 @@ def test_render_library_unknown_only_when_absent():
 
 
 # ---------------------------------------------------------------------------
-# SKILL-05: Known-witness policy tests
+# Known-witness policy tests
 # ---------------------------------------------------------------------------
 
 def test_apply_known_witness_policy_flag_marks_known():
@@ -174,7 +170,7 @@ def test_apply_known_witness_policy_unknown_raises_valueerror():
 
 
 # ---------------------------------------------------------------------------
-# SKILL-05: Shelfmark normalization tests
+# Shelfmark normalization tests
 # ---------------------------------------------------------------------------
 
 def test_normalize_shelfmark_collapses_whitespace():
@@ -194,7 +190,7 @@ def test_normalize_shelfmark_idempotent():
 
 
 # ---------------------------------------------------------------------------
-# SKILL-02: merge-by-uid staged discovery tests
+# Merge-by-uid staged discovery tests
 # ---------------------------------------------------------------------------
 
 def _make_result(uid: str, score: float = 0.5) -> dict:

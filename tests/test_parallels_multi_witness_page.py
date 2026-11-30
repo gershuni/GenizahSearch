@@ -295,7 +295,7 @@ def test_promotion_state_lives_in_p_state_not_on_the_widget():
 
 def test_promotion_reads_the_matched_pages_not_the_browse_map():
     """`get_full_manuscript` resolves through Config.BROWSE_MAP, which is not
-    guaranteed to be populated for an arbitrary manuscript -- owner-reported,
+    guaranteed to be populated for an arbitrary manuscript -- once,
     every promotion failed because that map held two entries.
 
     The primary source is the matched pages' own `raw_header`s through
@@ -427,7 +427,7 @@ def test_promotion_survives_a_fetcher_that_raises():
 
 
 def test_promotion_reports_failures_once_and_by_name():
-    """Fifteen identical toasts naming no manuscript was the owner's first
+    """Fifteen identical toasts naming no manuscript was a poor first
     experience of this feature."""
     src = _func_source('_promote_checked')
     assert 'Could not load text for {n} manuscripts: {names}' in src
@@ -746,7 +746,7 @@ def test_find_parallels_resets_every_witness_of_this_text_to_pending():
 
 
 def test_a_witness_of_a_different_source_text_is_not_searched():
-    """Owner-reported: pasting Birkat Hamazon over the Antiochus source text
+    """Pasting Birkat Hamazon over the Antiochus source text
     and searching also searched the fifteen Antiochus witnesses, fusing one
     work's witnesses into another work's results. A witness belongs to the
     work it was gathered for."""
@@ -1024,7 +1024,7 @@ def test_ids_are_renumbered_over_the_survivors():
 
 def test_the_seed_stamp_survives_the_round_trip():
     """Without it every restored witness looks like it belongs to whatever
-    text is in the box -- the bug the owner hit with Antiochus witnesses
+    text is in the box -- the bug seen with Antiochus witnesses
     sitting under a Birkat Hamazon query."""
     got = _restore([{'id': 'w1', 'kind': 'pasted', 'text': 'aleph bet gimel',
                      'seed_digest': 'deadbeefcafe0001'}])
@@ -1279,9 +1279,6 @@ def test_the_bulk_paste_drop_is_reported_from_a_real_guard():
     assert _guard_reports('_open_add_witness_dialog', 'skipped')
 
 
-# ---------------------------------------------------------------------------
-# PR #329 review round 1.
-# ---------------------------------------------------------------------------
 
 
 def _parallels_ast():
@@ -1648,9 +1645,6 @@ def test_promotion_says_when_it_drops_manuscripts_over_the_cap():
     )
 
 
-# ---------------------------------------------------------------------------
-# PR #329 review round 2.
-# ---------------------------------------------------------------------------
 
 
 def _calls_to(node, name):
@@ -1873,7 +1867,7 @@ def test_nothing_to_fuse_from_never_wipes_the_rows_on_screen():
 
 
 def test_the_page_dedupes_witness_texts_like_the_api_does():
-    """Codex reported duplicate witnesses against the API. The same mistake
+    """The API already guards duplicate witnesses. The same mistake
     was available here and unguarded: the page deduped promotion by `sys_id`
     and nothing by TEXT, so the same text pasted twice, a paste identical to
     the SEED, or a promoted manuscript repeating a pasted witness each counted
@@ -1933,9 +1927,6 @@ def test_a_skipped_duplicate_is_reported_not_dropped():
     )
 
 
-# ---------------------------------------------------------------------------
-# PR #329 review round 5.
-# ---------------------------------------------------------------------------
 
 def test_witness_headers_for_selects_only_the_matched_pages():
     """A promoted witness is NOT a function of its sys_id: it is the
@@ -2041,7 +2032,7 @@ def test_restore_tolerates_a_snapshot_without_headers():
 
 
 def test_a_removal_that_cannot_strip_its_rows_says_so():
-    """The round-4 guard stopped `_fuse_and_store` wiping a restored result
+    """The earlier guard stopped `_fuse_and_store` wiping a restored result
     set -- real data loss -- and traded it for a quieter fault: after a reload
     the per-witness caches are deliberately empty, so nothing can be re-fused
     and the rows keep the removed witness's contributions while the panel

@@ -1,4 +1,4 @@
-"""Precedence tests for browse bootstrap (Phase 74, D-19).
+"""Precedence tests for browse bootstrap.
 
 Mirrors tests/test_search_bootstrap.py. The resolver is a pure function -
 no fixtures, no mocks, no NiceGUI imports. Inputs are plain dicts;
@@ -90,7 +90,7 @@ def test_fl_id_trumps_everything():
     assert result['fl_id'] == 'T-S 12.1.1r'
 
 
-# Codex MEDIUM #7: side-effect coverage for volume_ie + shelfmark pass-through.
+# Side-effect coverage for volume_ie + shelfmark pass-through.
 # The dispatch in browse.py restore_position branch must re-apply
 # state.shelfmark_query and volume_ie from saved_position. These tests assert
 # the resolver's result dict carries those values forward.
@@ -132,5 +132,5 @@ def test_restore_position_handles_none_volume_ie():
     )
     assert result['action'] == 'restore_position'
     assert result['volume_ie'] is None
-    # (caller's live-code volume validation is tested by the manual D-22 web
+    # (caller's live-code volume validation is tested by the manual web
     # smoke - the resolver is pure and does not query get_volumes_for_sys_id.)

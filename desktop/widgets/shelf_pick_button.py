@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """The "Pick from the shelf" button each desktop host puts beside its typed shelfmark box (shelf
 tree picker, the desktop hosts of PRs 5-7: the Reading Desk, the Puzzle, the Join Workbench, the
-Joins dialog, Share a Discovery). Browse and the Go to box have their own (PR 3).
+Joins dialog, Share a Discovery). Browse and the Go to box have their own.
 
 One button, one rule for all of them: shown only while the shelf tree is offered
 (``shelfmark_tree_picker.shelf_tree_service()``: ``SHELFMARK_TREE_ENABLED`` AND the file opened and
 checked), so a host never shows a button that opens nothing; a click opens the picker
 (``pick_from_shelf``, modal, single choice) at ``start()``; a pick that is not a corpus manuscript is
-dropped (the tree never holds a LOCAL ``97`` id, plan §10.4), any other goes to the host's
+dropped (the tree never holds a LOCAL ``97`` id), any other goes to the host's
 ``on_pick(selection)``, which hands it to the method the host's typed path ends in.
 
 A button built before the tree was opened (the Reading Desk's toolbar is built with the window)
@@ -68,7 +68,7 @@ class ShelfPickButton(QPushButton):
                  on_several: Optional[Callable[[object], object]] = None, act_label: Optional[str] = None):
         super().__init__(text or ICON, parent)
         self._on_pick = on_pick
-        self._act_label = act_label                # the picker's button that takes the shelfmark (DX21)
+        self._act_label = act_label                # the picker's button that takes the shelfmark
         self._on_several = on_several
         self._start = start
         self.setAutoDefault(False)

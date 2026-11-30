@@ -201,7 +201,7 @@ def test_make_snippet_on_text_without_a_match():
     assert make_snippet("", parse_query("x"), expand_prefixes=False) == ""
 
 
-# --- near spellings (plan §4.7) ---------------------------------------------------------
+# --- near spellings ---------------------------------------------------------
 
 def test_near_spellings_are_off_unless_asked(service):
     result = service.search("כתובה")
@@ -295,7 +295,7 @@ def test_near_forms_are_shown_with_their_final_letters():
     assert display_form("saadya") == "saadya" and display_form("מ") == "מ"
 
 
-# --- the inputs drifting (plan §4.6) ---------------------------------------------------
+# --- the inputs drifting ---------------------------------------------------
 
 def test_input_drift_names_what_changed(service):
     assert service.input_drift({"input_fjms_version": "5.1.0", "input_pgp_upstream_commit": "abc123"}) == []

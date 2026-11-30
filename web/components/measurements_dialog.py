@@ -72,7 +72,7 @@ async def show_measurements_dialog(sys_id: str, shelfmark: str, fjms_service=Non
                     if summary:
                         _render_summary_section(summary, is_heb)
 
-                    # Section 2: Catalog Sizes (per D-09, show all with source attribution)
+                    # Section 2: Catalog Sizes (show all with source attribution)
                     if catalog_sizes:
                         _render_catalog_sizes_section(catalog_sizes, is_heb)
 
@@ -174,7 +174,7 @@ def _render_summary_section(summary: dict, is_heb: bool):
         if range_str:
             _kv_row(tr("Computed Dimensions"), range_str, is_heb)
 
-    # Material (only if not None per D-12)
+    # Material (only if not None)
     material = summary.get("material")
     if material:
         _kv_row(tr("Material"), tr(str(material)), is_heb)
@@ -216,7 +216,7 @@ def _render_summary_section(summary: dict, is_heb: bool):
 
 
 def _render_catalog_sizes_section(catalog_sizes: list, is_heb: bool):
-    """Render catalog sizes section with source attribution per D-09."""
+    """Render catalog sizes section with source attribution."""
     _section_header(tr("Catalog Dimensions"))
 
     for sz in catalog_sizes:

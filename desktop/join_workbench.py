@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Desktop Join Workbench — anchor-pinned join-hunting shell (Phase 107).
+"""Desktop Join Workbench — anchor-pinned join-hunting shell.
 
-This module holds the pure helpers (Plan 01) and the JoinWorkbenchWindow shell (Plan 02).
+This module holds the pure helpers and the JoinWorkbenchWindow shell.
 Pure helpers are import-safe without a QApplication so they can be unit-tested headlessly.
 """
 from genizah_core import CURRENT_LANG, get_logger, load_app_config, save_app_config, tr  # noqa: F401
 from html import escape as _html_escape
 
 from shared.fragment_details import domain_labels, fetch_fragment_details, info_line
-from shared.joins_lab import htmlify, page_of, snippet_html, snippet_plain  # D-18: reuse Phase 106
+from shared.joins_lab import htmlify, page_of, snippet_html, snippet_plain  # reuse the Joins Lab helpers
 from shared.joins_lab import (
     domain_hebrew_names, domain_label, domain_path_of, facet_rows, filter_passes,
     normalize_order, order_candidates, path_passes, primary_domain,
@@ -21,7 +21,7 @@ from desktop.widgets.tab_order import chain_layouts
 logger = get_logger(__name__)
 
 __all__ = [
-    # Phase 106 re-exports (D-18)
+    # Joins Lab re-exports
     "htmlify",
     "page_of",
     "snippet_html",
@@ -37,7 +37,7 @@ __all__ = [
     "meta_brief",
     "badge_for_source",
     "dedup_join_rows",
-    # Plan 02 pure helpers (testable headlessly)
+    # Pure helpers (testable headlessly)
     "_clamp_zoom",
     "_image_url_for_idx",
     "CARD_SIZES",
@@ -47,14 +47,14 @@ __all__ = [
     "_other_member_of",
     "build_known_join_rows",
     "puzzle_add_targets",
-    # SEED-024 mode parity + candidate export pure helpers
+    # Mode parity + candidate export pure helpers
     "JOINS_LAB_MODE_KEYS",
     "core_mode_for_join_mode",
     "build_candidate_export_rows",
     "normalize_shelfmark_for_filename",
-    # Plan 02 window class
+    # Window class
     "JoinWorkbenchWindow",
-    # Plan 03 (108-02) query builder + executor adapter
+    # Query builder + executor adapter
     "JoinQueryBuilder",
     "_DesktopSearchExecutor",
 ]
@@ -84,9 +84,9 @@ def _force_rtl_right_align(browser) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Result-dict accessors — transplanted verbatim from the spike sketch.
+# Result-dict accessors.
 # These are part of the workbench's PUBLIC test surface (the private _r_*
-# twins in shared.joins_lab are NOT imported here — D-18 only applies to the
+# twins in shared.joins_lab are NOT imported here — that only applies to the
 # shared pure functions; the workbench accessors are new public API).
 # ---------------------------------------------------------------------------
 
@@ -120,7 +120,6 @@ def r_lib(res):
 
 # ---------------------------------------------------------------------------
 # iiif_full — build a full-resolution IIIF image URL from a base URL.
-# Source: spike sketch join_workbench.py.txt:151-157 (D-05 / RESEARCH verified).
 # ---------------------------------------------------------------------------
 
 
@@ -139,7 +138,7 @@ def iiif_full(base_url, width=2000):
 
 # ---------------------------------------------------------------------------
 # meta_brief — one-line summary for the anchor panel (library · N img · title).
-# tr('img') is bootstrapped in Plan-01 Task-1 (the closed i18n set).
+# tr('img') is part of the closed i18n set.
 # ---------------------------------------------------------------------------
 
 
@@ -153,9 +152,9 @@ def meta_brief(meta: dict, shelfmark: str = "") -> str:
 
 
 # ---------------------------------------------------------------------------
-# badge_for_source — source-provenance badge (D-09).
+# badge_for_source — source-provenance badge.
 #
-# CODEX-VERIFIED (107-REVIEWS.md must-fix #9): do NOT store tr("User") /
+# Do NOT store tr("User") /
 # tr("Community") / tr("Known join") at IMPORT time — that freezes the label
 # in whatever language was active at import, so a later CURRENT_LANG switch
 # (en <-> he) would not be reflected.  Instead store SOURCE KEYS in the config
@@ -192,7 +191,7 @@ def badge_for_source(source: str, is_dark: bool) -> tuple:
     """
     cfg = _BADGE_CONFIG.get(source or "")
     if cfg is None:
-        # Generic fallback (D-09); tr("Known join") resolved at call time.
+        # Generic fallback; tr("Known join") resolved at call time.
         return tr("Known join"), ("#9ca3af" if is_dark else "#6b7280")
     label_kind, light_bg, dark_bg = cfg
     return _label_for_source(label_kind), (dark_bg if is_dark else light_bg)
@@ -201,7 +200,7 @@ def badge_for_source(source: str, is_dark: bool) -> tuple:
 # ---------------------------------------------------------------------------
 # dedup_join_rows — merge join dicts from multiple sources, dedup by
 # order-insensitive (a, b) pair.  Mirrors corrections_ui.py:3607
-# _merge_fjms_joins_into_display (PATTERNS.md § "Known-joins dedup pattern").
+# _merge_fjms_joins_into_display (known-joins dedup).
 # ---------------------------------------------------------------------------
 
 
@@ -223,7 +222,7 @@ def dedup_join_rows(join_lists: list) -> list:
 
 
 # ---------------------------------------------------------------------------
-# Plan 02 — pure module-level helpers (testable headlessly without QApplication)
+# Pure module-level helpers (testable headlessly without QApplication)
 # ---------------------------------------------------------------------------
 
 
@@ -233,7 +232,7 @@ def _clamp_zoom(z):
 
 
 def _rotated_pixmap(pix, degrees):
-    """Return ``pix`` rotated ``degrees`` clockwise via QTransform (SEED-017 #10 desktop).
+    """Return ``pix`` rotated ``degrees`` clockwise via QTransform.
 
     Qt pixmap rotation is an instantaneous re-render (no CSS-style animation), so a
     signed angle (-90) and its %360 equivalent (270) look identical — we pass the
@@ -296,7 +295,7 @@ def _save_card_size(size: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Plan 01 — VS→Candidate adapter shim (pure, testable; no Qt)
+# VS→Candidate adapter shim (pure, testable; no Qt)
 # ---------------------------------------------------------------------------
 
 
@@ -307,22 +306,22 @@ def _normalize_vs_row(row: dict, shelfmark: str = "", title: str = "",
     VS service output: {'alma_id': str, 'svm_score': float, 'rank': int}
     Key renames: alma_id -> display.id, rank -> vs_rank (normalize_candidate reads 'vs_rank').
     display.img = None -> page_of() returns None -> Candidate.page = None (VS is
-    manuscript-level; RR-12 None-page guard relies on this).
+    manuscript-level; the None-page guard relies on this).
     _via_vs = True -> Candidate.via_vs = True.
 
-    Review #5: shelfmark MUST never be empty. _EnrichWorker does NOT populate
-    shelfmark/title (verified join_workbench.py:1530-1598), and CandidateCard reads
-    c.shelfmark with NO fallback (verified :1668) -> a blank shim shelfmark renders a
-    blank bold card label. Plan 02 passes a readable shelfmark from meta_mgr.csv_bank;
+    Shelfmark MUST never be empty. _EnrichWorker does NOT populate
+    shelfmark/title, and CandidateCard reads c.shelfmark with NO fallback
+    -> a blank shim shelfmark renders a blank bold card label. The caller
+    passes a readable shelfmark from meta_mgr.csv_bank;
     when none is available, fall back to str(alma_id) so the card is never blank.
 
-    Named without a _vs_ prefix so the no_private AST guard (D-18) does not flag callers.
+    Named without a _vs_ prefix so the no_private AST guard does not flag callers.
     """
     alma_id = row["alma_id"]
     return {
         "display": {
             "id": alma_id,
-            "shelfmark": shelfmark or str(alma_id),   # review #5: never blank
+            "shelfmark": shelfmark or str(alma_id),   # Never blank
             "title": title,
             "library_code": library_code,
             "img": None,
@@ -337,16 +336,16 @@ def _normalize_vs_row(row: dict, shelfmark: str = "", title: str = "",
 
 
 # ---------------------------------------------------------------------------
-# Plan 03 — candidate_to_result_dict adapter (pure, testable; no Qt)
+# candidate_to_result_dict adapter (pure, testable; no Qt)
 # ---------------------------------------------------------------------------
 
 
 def candidate_to_result_dict(c) -> dict:
-    """Thin adapter: Candidate dataclass -> raw result-dict shape for Phase-107 host methods.
+    """Thin adapter: Candidate dataclass -> raw result-dict shape for the Workbench host methods.
 
     Used ONLY at host-method boundaries (browse / add-to-list / image pump).
     Do NOT use this on Candidate attributes inside the pane/workers — read the
-    dataclass fields directly (RR-2).
+    dataclass fields directly.
     """
     return {
         "display": {
@@ -367,20 +366,19 @@ def candidate_to_result_dict(c) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Plan 06 — pick_callback helper (pure, testable, no Qt)
+# pick_callback helper (pure, testable, no Qt)
 # ---------------------------------------------------------------------------
 
 
 def _invoke_pick(callback, c) -> bool:
-    # MARKED REMOVABLE (Phase 109 G-08, D-11 one-cycle soft-retire): with the JoinsDialog pick-back
-    # retired (G-08 reverses G-05), this pick-callback machinery has no live caller. RETAINED one
-    # cycle as a safety net; tests (test_invoke_pick_forwards_sysid_shelfmark,
-    # test_set_pick_callback_rerenders) keep it green. Removable once the parity UAT signs off.
+    # Retained as a safety net: with the JoinsDialog pick-back retired, this pick-callback
+    # machinery has no live caller. Tests (test_invoke_pick_forwards_sysid_shelfmark,
+    # test_set_pick_callback_rerenders) keep it green; it can be removed.
     """Pick-mode: forward a chosen Candidate's (sys_id, shelfmark) to the JoinsDialog callback.
 
     Returns True and calls callback(c.sys_id, c.shelfmark) when a callback is set.
     Returns False without calling callback when callback is None.
-    Named without a _vs_ prefix so the no_private AST guard (D-18) does not flag callers.
+    Named without a _vs_ prefix so the no_private AST guard does not flag callers.
     """
     if callback is None:
         return False
@@ -389,7 +387,7 @@ def _invoke_pick(callback, c) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Plan 02 — four-source known-joins data layer (pure, testable)
+# Four-source known-joins data layer (pure, testable)
 # ---------------------------------------------------------------------------
 
 
@@ -408,7 +406,7 @@ def normalize_join_source(j: dict) -> str:
 def _other_member_of(j: dict, anchor_sid: str, anchor_shelf: str):
     """Return (other_sid, other_shelf) — the member of a join dict that is NOT the anchor.
 
-    CODEX-VERIFIED must-fix #5: resolve by sys_id FIRST (the join dict carries
+    Resolve by sys_id FIRST (the join dict carries
     document_id_a/_b), falling back to shelfmark when ids are absent (PGP carries
     document_id_b; FJMS we add it; the transitive-closure user joins carry
     document_id_a/_b; community has neither -> shelfmark only).
@@ -479,7 +477,7 @@ def build_known_join_rows(user_joins, pgp_joins, fjms_joins, community_joins,
 def puzzle_add_targets(anchor_sid, member_sids):
     """Return the ordered, de-duplicated list of sys_ids to add to the puzzle.
 
-    UAT contract: "adding to puzzle automatically adds the anchor; if the anchor
+    Contract: "adding to puzzle automatically adds the anchor; if the anchor
     is already there it is not added again."  The anchor is ALWAYS first and
     appears EXACTLY once, even if it also shows up among ``member_sids``.  Empty
     / falsy sids are dropped.  The puzzle canvas itself further dedups by
@@ -496,12 +494,12 @@ def puzzle_add_targets(anchor_sid, member_sids):
 
 
 # ---------------------------------------------------------------------------
-# Feature 9 — material_display: Hebrew material terms in HE UI
+# material_display: Hebrew material terms in HE UI
 # Pure helper (no Qt) so cards/table/compare/filter can all call it.
 # ---------------------------------------------------------------------------
 
 # Triage glyphs — language-neutral (avoids leaking English yes/maybe/no into HE UI)
-# Round-4 UAT: ✓ / ? / ✗ (was Y / ? / N) to match the triage buttons.
+# ✓ / ? / ✗ (was Y / ? / N) to match the triage buttons.
 _TRIAGE_GLYPH = {"yes": "✓", "maybe": "?", "no": "✗"}
 
 
@@ -509,10 +507,10 @@ def _candidate_shelf_badge(c):
     """Shared provenance-badge text + eye tooltip for a Candidate.
 
     Used by the candidate TABLE row and the COMPARE candidate pane so the 👁 visual-similarity
-    badge (G-06) and the ⚓ self / ⇄ other-side badges render IDENTICALLY to the grid card across
-    all three surfaces (round-4 UAT: eye must appear in compare + table too).
+    badge and the ⚓ self / ⇄ other-side badges render IDENTICALLY to the grid card across
+    all three surfaces (the eye must appear in compare + table too).
 
-    Precedence (G-06.4): anchor-self > other-side > visual look-alike. Text-only candidates are
+    Precedence: anchor-self > other-side > visual look-alike. Text-only candidates are
     unbadged. Returns (shelf_text, eye_tooltip) where eye_tooltip is the tr() tooltip for a visual
     look-alike or None.
 
@@ -571,7 +569,7 @@ def _restored_criteria(raw) -> tuple:
 
 
 # ---------------------------------------------------------------------------
-# SEED-024 — search-mode parity + candidate xlsx export (pure helpers).
+# Search-mode parity + candidate xlsx export (pure helpers).
 # Defined at module level (no Qt) so the mode mapping and the export-row
 # assembly are unit-testable headlessly, independent of the Qt builder/pane.
 # ---------------------------------------------------------------------------
@@ -629,7 +627,7 @@ def build_candidate_export_rows(cands):
 
 
 def normalize_shelfmark_for_filename(shelf: str) -> str:
-    """Normalize a shelfmark for use in an export filename (SEED-024 follow-up).
+    """Normalize a shelfmark for use in an export filename.
 
     Whitespace/slashes/colons → underscores; keeps letters (incl. Hebrew), digits,
     dot and hyphen; collapses repeats and trims stray underscores. Returns '' for
@@ -646,7 +644,7 @@ def normalize_shelfmark_for_filename(shelf: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Plan 02 — Qt imports and QThread workers.
+# Qt imports and QThread workers.
 # These are placed BELOW the pure helpers so the module can still be imported
 # headlessly (the Qt imports themselves are safe, but worker subclasses require
 # QApplication to be running only when instantiated, not at import time).
@@ -810,7 +808,7 @@ if _QT_AVAILABLE:
             anchor_shelf = self.anchor_shelf
 
             # 1. User / transitive joins via JoinsManager
-            # CODEX-VERIFIED: get_connected_fragments_by_id returns a DICT
+            # get_connected_fragments_by_id returns a DICT
             user_joins = []
             try:
                 cached = (self.wb.joins_mgr.get_connected_fragments_by_id(anchor_sid) or {})
@@ -897,7 +895,7 @@ if _QT_AVAILABLE:
             self.done.emit(self._gen, rows)
 
     class ThumbBatchWorker(QThread):
-        """Batched thumbnail fetch — ONE worker thread for all known-join rows (D-10).
+        """Batched thumbnail fetch — ONE worker thread for all known-join rows.
 
         Emits QImage (NOT QPixmap — must-fix #8: QPixmap must be constructed on GUI thread).
         Signal: resolved(int gen, int row_index, object qimage_or_none)
@@ -917,7 +915,7 @@ if _QT_AVAILABLE:
         def run(self):
             import requests
             import genizah_core
-            # SEED-015: same breaker + host TLS policy as desktop/image_loader.py.
+            # Same breaker + host TLS policy as desktop/image_loader.py.
             from shared.nli_circuit_breaker import (
                 NLI_CONNECT_TIMEOUT,
                 NLI_IMAGE_READ_TIMEOUT,
@@ -974,7 +972,7 @@ if _QT_AVAILABLE:
     class _PannableScrollArea(QScrollArea):
         """QScrollArea whose content can be dragged with the mouse (hand-pan).
 
-        UAT: when the anchor image is zoomed larger than the viewport the scholar
+        When the anchor image is zoomed larger than the viewport the scholar
         drags it into view instead of fishing for scrollbars. Mouse events that
         the inner QLabel ignores propagate up to this widget.
         """
@@ -1016,9 +1014,9 @@ if _QT_AVAILABLE:
             super().mouseReleaseEvent(e)
 
     # -------------------------------------------------------------------------
-    # JoinQueryBuilder — reusable multi-row query builder widget (Plan 03/108-02).
-    # Each row = a horizontal strip of single-token OR word-boxes (RR-1) with
-    # PER-ROW modifiers HOISTED outside the slash-group (RR-13).
+    # JoinQueryBuilder — reusable multi-row query builder widget.
+    # Each row = a horizontal strip of single-token OR word-boxes with
+    # PER-ROW modifiers HOISTED outside the slash-group.
     # -------------------------------------------------------------------------
 
     class JoinQueryBuilder(QWidget):
@@ -1035,18 +1033,18 @@ if _QT_AVAILABLE:
 
         Modifiers are PER-ROW (one mods dict per row, hoisted outside the slash-group).
         Global search options (variants/ja/flex/bidir) live in self._global_opts dict
-        and are edited via INLINE checkboxes on the controls row (SEED-024 — replaced
+        and are edited via INLINE checkboxes on the controls row (replaced
         the old "Search options ▾" dialog; mirrors the main-search responsa sub-row).
         build_side_query() composes a SideQuery → compose() 3-tuple.
 
-        SEED-024: when allow_modes=True (anchor/main builder), a mode selector offers
+        When allow_modes=True (anchor/main builder), a mode selector offers
         Responsa-style + Exact/Variants/Fuzzy/Regex (web parity). Responsa-style shows
         the structured row builder + inline options; the other modes swap to a single
         free-text line (self._single_edit) and hide the Responsa-only widgets.
 
-        RR-5: allow_page_position=True (anchor side) / False (other side).
-        RR-13: wildcard-prefix disabled on multi-box rows (enforced in ⚙ dialog).
-        RR-14: _responsa_opts() exposes ja/flex_spacing/bidirectional for Plan 03 merge.
+        allow_page_position=True (anchor side) / False (other side).
+        Wildcard-prefix disabled on multi-box rows (enforced in ⚙ dialog).
+        _responsa_opts() exposes ja/flex_spacing/bidirectional for the search merge.
         """
 
         def __init__(self, on_search, first_hint: str,
@@ -1056,7 +1054,7 @@ if _QT_AVAILABLE:
             self._on_search_cb = on_search
             self._first_hint = first_hint
             self._allow_page_position = allow_page_position
-            # SEED-024: anchor/main builder exposes the 5-mode selector (web parity);
+            # anchor/main builder exposes the 5-mode selector (web parity);
             # the other-side builder stays Responsa-style only (allow_modes=False).
             self._allow_modes = allow_modes
             self.mode_combo = None  # created in _init_ui when allow_modes
@@ -1085,7 +1083,7 @@ if _QT_AVAILABLE:
             outer.setSpacing(2)
             outer.setContentsMargins(0, 0, 0, 0)
 
-            # SEED-024: mode selector row (anchor/main builder only — web parity).
+            # Mode selector row (anchor/main builder only — web parity).
             # Always visible; _apply_mode_visibility() swaps the structured builder
             # for a single free-text line in the non-Responsa modes.
             if self._allow_modes:
@@ -1110,7 +1108,7 @@ if _QT_AVAILABLE:
             else:
                 self.mode_combo = None
 
-            # SEED-024: single free-text query line — shown only in non-Responsa modes.
+            # Single free-text query line — shown only in non-Responsa modes.
             self._single_widget = QWidget()
             single_row = QHBoxLayout(self._single_widget)
             single_row.setContentsMargins(0, 0, 0, 0)
@@ -1147,7 +1145,7 @@ if _QT_AVAILABLE:
             ctrl_row.addStretch()
             outer.addWidget(self._addline_widget)
 
-            # SEED-024: inline global search options (replaces the old "Search
+            # Inline global search options (replaces the old "Search
             # options ▾" dialog) — mirrors the main-search responsa sub-row.
             self._opts_widget = QWidget()
             opts_row = QHBoxLayout(self._opts_widget)
@@ -1163,7 +1161,7 @@ if _QT_AVAILABLE:
             opts_row.addStretch()
             outer.addWidget(self._opts_widget)
 
-            # Page-position control (anchor side only — RR-5); applies to all modes.
+            # Page-position control (anchor side only); applies to all modes.
             if self._allow_page_position:
                 pp_row = QHBoxLayout()
                 pp_row.addWidget(QLabel(tr("Position:") + " "))
@@ -1236,7 +1234,7 @@ if _QT_AVAILABLE:
             row_layout.setSpacing(2)
             row_layout.setContentsMargins(0, 0, 0, 0)
 
-            # ⓘ typed-sign legend tooltip button (D-04: tooltip only, no parsing)
+            # ⓘ typed-sign legend tooltip button (tooltip only, no parsing)
             info_btn = QPushButton("ⓘ")
             info_btn.setFixedWidth(22)
             info_btn.setFlat(True)
@@ -1349,7 +1347,7 @@ if _QT_AVAILABLE:
         def add_or_box(self, entry: dict):
             """Append a new OR-alternative word-box to an existing row.
 
-            When a second box is added, wildcard_prefix is cleared (RR-13) because
+            When a second box is added, wildcard_prefix is cleared because
             the parser can't hoist a leading '*' onto an OR group.
             """
             new_box = self._make_box(entry, tr("or…"))
@@ -1363,7 +1361,7 @@ if _QT_AVAILABLE:
             )
             entry["boxes_strip_layout"].addWidget(rm_box_btn)
             new_box["rm_btn"] = rm_box_btn
-            # Clear stale wildcard_prefix on multi-box row (RR-13)
+            # Clear stale wildcard_prefix on multi-box row
             if len(entry["boxes"]) > 1:
                 entry["mods"]["wildcard_prefix"] = False
                 self._update_row_indicator(entry)
@@ -1379,7 +1377,7 @@ if _QT_AVAILABLE:
             rm_btn.setParent(None)
             rm_btn.deleteLater()
             entry["boxes"].remove(box)
-            # Clear stale wildcard_prefix when row now has 1 box (RR-13)
+            # Clear stale wildcard_prefix when row now has 1 box
             if len(entry["boxes"]) == 1:
                 entry["mods"]["wildcard_prefix"] = False
             self._update_row_indicator(entry)
@@ -1407,7 +1405,7 @@ if _QT_AVAILABLE:
                 e["gap"].setVisible(i < len(self.rows) - 1)
 
         # ------------------------------------------------------------------
-        # SEED-024 — search mode + inline global options (replaced the dialog)
+        # Search mode + inline global options (replaced the dialog)
         # ------------------------------------------------------------------
 
         def get_mode(self) -> str:
@@ -1474,11 +1472,11 @@ if _QT_AVAILABLE:
             chk_suffix = QCheckBox(tr("Suffixes _#"))
             chk_suffix.setChecked(mods.get("suffix", False))
 
-            # Wildcard prefix: disabled + cleared when row has >1 OR box (RR-13)
+            # Wildcard prefix: disabled + cleared when row has >1 OR box
             chk_wp = QCheckBox(tr("Wildcard *_"))
             if multi_box:
                 chk_wp.setEnabled(False)
-                chk_wp.setChecked(False)  # cleared — no stale True (RR-13)
+                chk_wp.setChecked(False)  # cleared — no stale True
                 chk_wp.setToolTip(tr("Wildcard-prefix disabled for multi-box OR lines"))
             else:
                 chk_wp.setChecked(mods.get("wildcard_prefix", False))
@@ -1568,13 +1566,13 @@ if _QT_AVAILABLE:
             return self.page_pos.currentData()
 
         def _responsa_opts(self) -> dict:
-            """Return the GLOBAL search options dict for Plan 03 to merge (RR-14).
+            """Return the GLOBAL search options dict to merge into the search.
 
             Reads from self._global_opts dict (persists across dialog open/close).
             NOTE: PER-ROW token modifiers (negation/plene/prefix/suffix/wildcards) are
-            NOT in here — they are baked into the term by build_side_query's hoist (RR-13).
+            NOT in here — they are baked into the term by build_side_query's hoist.
             ja/flex_spacing/bidirectional are exposed here because compose() hardcodes them
-            False and SideQuery can't carry them — Plan 03's do_search merges them into ro.
+            False and SideQuery can't carry them — do_search merges them into ro.
             """
             v = self._global_opts.get("variants", False)
             return {
@@ -1587,7 +1585,7 @@ if _QT_AVAILABLE:
             }
 
         def build_side_query(self):
-            """Build a SideQuery from all rows using the PER-ROW HOIST rule (RR-13).
+            """Build a SideQuery from all rows using the PER-ROW HOIST rule.
 
             Returns a SideQuery, or None if is_empty().
 
@@ -1599,7 +1597,7 @@ if _QT_AVAILABLE:
               - Multiple non-empty boxes → build the slash-group THEN HOIST row mods outside:
                   negation → '-(group)'
                   else: plene → prefix → suffix-append → wildcard_suffix
-                  wildcard-PREFIX is NOT hoisted on multi-box (parser limitation, RR-13).
+                  wildcard-PREFIX is NOT hoisted on multi-box (parser limitation).
             """
             from shared.joins_lab import BuilderRow, SideQuery
             if self.is_empty():
@@ -1633,7 +1631,7 @@ if _QT_AVAILABLE:
                             t = t + "*"
                         term = t
                 else:
-                    # Multi-box: build the group then HOIST row mods outside (RR-13)
+                    # Multi-box: build the group then HOIST row mods outside
                     group = "(" + "/".join(tokens) + ")"
                     if mods.get("negation"):
                         term = "-" + group
@@ -1645,7 +1643,7 @@ if _QT_AVAILABLE:
                             t = "#" + t
                         if mods.get("suffix"):
                             t = t + "#"
-                        # wildcard-PREFIX not hoistable on group — skip it (RR-13)
+                        # wildcard-PREFIX not hoistable on group — skip it
                         if mods.get("wildcard_suffix"):
                             t = t + "*"
                         term = t
@@ -1666,7 +1664,7 @@ if _QT_AVAILABLE:
         def _update_preview(self):
             """Update the read-only Preview QLineEdit with the composed query string."""
             from shared.joins_lab import compose
-            # SEED-024: the preview is a Responsa-style artifact only; the single-line
+            # The preview is a Responsa-style artifact only; the single-line
             # modes show their own free-text box (no composed-query preview).
             if self.get_mode() != "responsa":
                 return
@@ -1691,7 +1689,7 @@ if _QT_AVAILABLE:
                 self._on_search_cb()
 
         # ------------------------------------------------------------------
-        # Session persistence (Feature 7) — INPUT state only; no results.
+        # Session persistence — INPUT state only; no results.
         # ------------------------------------------------------------------
 
         def to_state(self) -> dict:
@@ -1718,7 +1716,7 @@ if _QT_AVAILABLE:
                 "rows": rows_state,
                 "global_opts": dict(self._global_opts),
                 "page_pos_idx": page_pos_idx,
-                # SEED-024: persist the search mode + the single-line free-text query.
+                # Persist the search mode + the single-line free-text query.
                 "mode_idx": mode_idx,
                 "single_text": self._single_edit.text(),
             }
@@ -1788,7 +1786,7 @@ if _QT_AVAILABLE:
                 if 0 <= idx < self.page_pos.count():
                     self.page_pos.setCurrentIndex(idx)
 
-            # SEED-024: sync the inline option checkboxes from the restored
+            # Sync the inline option checkboxes from the restored
             # _global_opts (wired at construction — block signals so the sync does
             # not re-fire _on_opts_changed), then restore the mode + single-line text.
             for _chk, _k in (
@@ -1808,16 +1806,16 @@ if _QT_AVAILABLE:
             self._update_preview()
 
     # -------------------------------------------------------------------------
-    # _DesktopSearchExecutor — thin SearchExecutor Protocol adapter (D-22, Plan 03).
+    # _DesktopSearchExecutor — thin SearchExecutor Protocol adapter.
     # Wraps self.searcher (SearchEngine) + self.meta_mgr (MetadataManager).
     # -------------------------------------------------------------------------
 
     class _DesktopSearchExecutor:
-        """Concrete adapter satisfying the Phase-106 SearchExecutor Protocol.
+        """Concrete adapter satisfying the SearchExecutor Protocol.
 
-        Thin passthrough — no per-app normalizer (Phase-106 D-01).
+        Thin passthrough — no per-app normalizer.
         Instantiated as self._executor in JoinWorkbenchWindow.__init__.
-        Plan 03 passes self._executor into the candidate pane.
+        The window passes self._executor into the candidate pane.
         """
 
         def __init__(self, searcher, meta_mgr):
@@ -1882,24 +1880,24 @@ if _QT_AVAILABLE:
             return self._meta_mgr.get_library_for_id(sys_id) or ""
 
     # -------------------------------------------------------------------------
-    # Plan 03 — QThread workers (Candidate-typed; RR-2)
+    # QThread workers (Candidate-typed)
     # -------------------------------------------------------------------------
 
     # Colour constants shared by CandidateCard and JoinCandidatePane.
     # All cards use these palette values regardless of dark-mode.
     _META_COLOR = "#64748b"
     _DIM_COLOR = "#94a3b8"
-    # Feature 5 (Polish 3): muted/desaturated tones at 2px — easier on the eye.
+    # muted/desaturated tones at 2px — easier on the eye.
     _TRI_COLOR = {
         None: "#94a3b8",
         "yes": "#4d9e6a",    # softer green  (was #16a34a)
         "maybe": "#c4853a",  # softer amber  (was #d97706)
         "no": "#c05050",     # softer red    (was #dc2626)
     }
-    _MAX_CONCURRENT_IMG = 5   # bounded image-loader pool (PATTERNS "5 slots")
+    _MAX_CONCURRENT_IMG = 5   # bounded image-loader pool (5 slots)
 
     class ThumbResolver(QThread):
-        """Resolve NLI thumbnail URLs for candidate cards (manuscript-level, RR-7 note).
+        """Resolve NLI thumbnail URLs for candidate cards (manuscript-level).
 
         Grid card THUMBNAILS are manuscript-level (get_thumbnail is fine here);
         the per-page matched image is resolved via _image_url_for_idx in the
@@ -1937,7 +1935,7 @@ if _QT_AVAILABLE:
         """Run cross-side AND/OR membership check off the UI thread.
 
         Receives an ALREADY-MERGED b_ro (the pane merges the other_builder's
-        ja/flex/bidir into it before starting this worker — RR-14).
+        ja/flex/bidir into it before starting this worker).
 
         Signals: done(MergeResult); refused(message) when the other side's query is
         refused (a star shape not searched yet), before done with this side's rows.
@@ -1952,7 +1950,7 @@ if _QT_AVAILABLE:
             self.executor = executor
             self.base = list(base_candidates)   # list of Candidate
             self.b_query = b_query              # SideQuery (other side)
-            self.b_ro = b_ro                    # MERGED responsa_options (RR-14)
+            self.b_ro = b_ro                    # MERGED responsa_options
             self.combine = combine              # 'AND' | 'OR'
             self.a_pattern = a_pattern
             self._cancel = False
@@ -2021,8 +2019,8 @@ if _QT_AVAILABLE:
         """Batch-enrich all candidates: measurements + snippets + size-mismatch hints.
 
         Emits a dict keyed by (sys_id, page) — c.key — so the same sys_id at
-        different pages does not overwrite each other's snippet (RR-2 per-page key).
-        Triage is SEPARATELY keyed by sys_id (R-05 deliberate split — a physical
+        different pages does not overwrite each other's snippet.
+        Triage is SEPARATELY keyed by sys_id (a deliberate split — a physical
         fragment shares triage regardless of which page it was found at).
 
         Signal: enriched({(sys_id, page): {...}})
@@ -2033,7 +2031,7 @@ if _QT_AVAILABLE:
         def __init__(self, fjms_svc, candidates: list, anchor_meas):
             super().__init__()
             self.fjms_svc = fjms_svc
-            self.candidates = list(candidates)  # list of Candidate (RR-2)
+            self.candidates = list(candidates)  # list of Candidate
             self.anchor_meas = anchor_meas or {}
             self._cancel = False
 
@@ -2042,11 +2040,11 @@ if _QT_AVAILABLE:
 
         def run(self):
             from shared.joins_lab import snippet_html, snippet_plain
-            # Batch measurement fetch — ONE IN-query, never per-card (D-21, Pitfall 3)
-            sys_ids = [c.sys_id for c in self.candidates]   # Candidate attribute (RR-2)
+            # Batch measurement fetch — ONE IN-query, never per-card
+            sys_ids = [c.sys_id for c in self.candidates]   # Candidate attribute
             meas = {}
             try:
-                meas = self.fjms_svc.get_measurement_summaries_batch(sys_ids)  # RR-6
+                meas = self.fjms_svc.get_measurement_summaries_batch(sys_ids)
             except Exception as exc:
                 logger.warning("_EnrichWorker.get_measurement_summaries_batch: %s", exc)
             # Domains for the Library/Domain filter and Sort, in the same batch pass
@@ -2059,19 +2057,19 @@ if _QT_AVAILABLE:
             except Exception as exc:
                 logger.warning("_EnrichWorker.get_domains_for_sys_ids: %s", exc)
 
-            out = {}   # keyed by (sys_id, page) == c.key (RR-2)
+            out = {}   # keyed by (sys_id, page) == c.key
             for c in self.candidates:
                 if self._cancel:
                     return
                 # Measurements are per-manuscript (one size per sys_id)
                 m = meas.get(c.sys_id) or {}
-                # Read EXISTING key names from get_measurement_summaries_batch (RR-6)
+                # Read EXISTING key names from get_measurement_summaries_batch
                 width_cm = m.get("width_cm")
                 height_cm = m.get("height_cm")
                 material = m.get("material")
                 avg_num_lines = m.get("avg_num_lines")
                 size_category = m.get("size_category")
-                # Size-mismatch flag: ratio > 1.4 when both anchor and candidate width known (D-13)
+                # Size-mismatch flag: ratio > 1.4 when both anchor and candidate width known
                 mismatch = False
                 a_w = self.anchor_meas.get("width_cm") if self.anchor_meas else None
                 if width_cm and a_w:
@@ -2083,7 +2081,7 @@ if _QT_AVAILABLE:
                 # Snippet generation — pure, safe off-thread
                 snip_h = snippet_html(c.full_text, c.highlight_pattern, max_lines=6)
                 snip_p = snippet_plain(c.full_text, c.highlight_pattern, max_chars=220)
-                # Key by c.key = (sys_id, page) — per-page (RR-2)
+                # Key by c.key = (sys_id, page) — per-page
                 out[c.key] = {
                     "width_cm": width_cm,
                     "height_cm": height_cm,
@@ -2099,7 +2097,7 @@ if _QT_AVAILABLE:
             self.enriched.emit(out)
 
     # -------------------------------------------------------------------------
-    # Plan 03 — _tag helper (section label) used by JoinCandidatePane
+    # _tag helper (section label) used by JoinCandidatePane
     # -------------------------------------------------------------------------
 
     def _tag(text: str, color: str) -> QLabel:
@@ -2113,14 +2111,14 @@ if _QT_AVAILABLE:
         return lbl
 
     # -------------------------------------------------------------------------
-    # Plan 03 — CandidateCard (QFrame) — one card per Candidate in the grid view
+    # CandidateCard (QFrame) — one card per Candidate in the grid view
     # -------------------------------------------------------------------------
 
     class CandidateCard(QFrame):
         """A fixed-width card for one Candidate in the grid view (UI-SPEC Surface 2).
 
-        Reads Candidate attributes directly (RR-2).  Triage border colour is driven
-        by wb.triage[sys_id] (sys_id-keyed per R-05).
+        Reads Candidate attributes directly.  Triage border colour is driven
+        by wb.triage[sys_id] (sys_id-keyed).
         Action buttons are icon-only with tr() tooltips (adapted_decision 9).
         Per-card checkbox reads from pane._selected_keys on render (adapted_decision 6).
         Right-click context menu: same actions + Y/?/N triage (adapted_decision 9).
@@ -2129,9 +2127,9 @@ if _QT_AVAILABLE:
         def __init__(self, pane, c, global_idx: int, enrich: dict):
             super().__init__()
             self.pane = pane            # JoinCandidatePane
-            self.c = c                  # Candidate dataclass (RR-2)
+            self.c = c                  # Candidate dataclass
             self.global_idx = global_idx
-            self.sid = c.sys_id         # read Candidate attribute directly (RR-2)
+            self.sid = c.sys_id         # read Candidate attribute directly
             self._ckey = pane._candidate_key(c)  # stable key for selection set
             card_w, thumb_w, thumb_h, _cols = CARD_SIZES[pane.card_size]
             self.setFixedWidth(card_w)
@@ -2186,20 +2184,20 @@ if _QT_AVAILABLE:
             elif c.via_other_side:
                 shelf_text += tr("  ⇄ other side")
             elif c.via_vs:
-                # G-06: ONE eye badge for any visual look-alike (intersection OR pure-VS).
-                # G-09: no rank. ★both / ⊙VS#rank are gone.
+                # ONE eye badge for any visual look-alike (intersection OR pure-VS).
+                # No rank. ★both / ⊙VS#rank are gone.
                 shelf_text += "  👁"
                 eye_badge = True
-            # G-06.4 / review #6: text-only candidates render UNBADGED.
+            # Text-only candidates render UNBADGED.
             shelf_lbl = QLabel(shelf_text)
             shelf_lbl.setStyleSheet("font-weight:bold;font-size:12px;")
             shelf_lbl.setWordWrap(True)
             if eye_badge:
-                shelf_lbl.setToolTip(tr("visual similarity"))   # G-06.2 (HE: דמיון חזותי, pre-seeded)
+                shelf_lbl.setToolTip(tr("visual similarity"))   # (HE: דמיון חזותי, pre-seeded)
             lay.addWidget(shelf_lbl)
 
-            # 3. Dimension / material evidence line (from pre-fetched enrich dict, RR-6)
-            m = enrich.get(c.key) or {}   # c.key = (sys_id, page) — RR-2 per-page key
+            # 3. Dimension / material evidence line (from pre-fetched enrich dict)
+            m = enrich.get(c.key) or {}   # c.key = (sys_id, page) — per-page key
             width_cm = m.get("width_cm")
             height_cm = m.get("height_cm")
             material = m.get("material")
@@ -2211,7 +2209,7 @@ if _QT_AVAILABLE:
             elif size_category:
                 dim_parts.append(str(size_category))
             if material:
-                dim_parts.append(material_display(str(material)))  # Feature 9: HE material
+                dim_parts.append(material_display(str(material)))  # HE material
             if avg_num_lines:
                 dim_parts.append(f"~{avg_num_lines:.0f} ln")
             if dim_parts:
@@ -2235,23 +2233,23 @@ if _QT_AVAILABLE:
                 lay.addWidget(facet_lbl)
 
             # 4. Snippet (pre-fetched HTML)
-            # Feature 1: save as self.snip so folio-flip can update the text.
+            # Save as self.snip so folio-flip can update the text.
             self.snip = QTextBrowser()
             self.snip.setFixedHeight(72)
             self.snip.setReadOnly(True)
             self.snip.setHtml(m.get("snippet_html") or "")
             _force_rtl_right_align(self.snip)
             lay.addWidget(self.snip)
-            # Feature 1: folio-flip text token (the workers themselves are held by the keeper)
+            # Folio-flip text token (the workers themselves are held by the keeper)
             self._card_text_gen = 0
 
-            # 5. Combined folio-nav + triage row (G-11): [▶ p.N ◀]  …(stretch)…  [Y][?][N]
-            # RR-12: None-page guard — default to 1 if c.page is None.
+            # 5. Combined folio-nav + triage row: [▶ p.N ◀]  …(stretch)…  [Y][?][N]
+            # None-page guard — default to 1 if c.page is None.
             self._card_page = max(1, c.page or 1)
             row = QHBoxLayout()
             row.setSpacing(2)
 
-            # --- folio nav (Feature 7): glyphs point OUTWARD per language.
+            # --- folio nav: glyphs point OUTWARD per language.
             # RTL (HE): prev=▶ (right), next=◀ (left); LTR (EN): prev=◀, next=▶ ---
             _is_rtl = (CURRENT_LANG == "he")
             self._folio_prev_btn = QPushButton("▶" if _is_rtl else "◀")
@@ -2351,15 +2349,14 @@ if _QT_AVAILABLE:
             )
             arow.addWidget(reanchor_btn)
 
-            # Plan 06 — pick mode: "Select as partner" button (G-05 / D-18).
+            # Pick mode: "Select as partner" button.
             # Only created when a pick_callback is active on the Workbench window.
             # Because set_pick_callback/clear_pick_callback call _rerender_candidate_cards(),
-            # a callback set AFTER the first render still produces this button (HIGH-4).
-            # Named _on_pick_partner — no _vs_ prefix to keep D-18 no-private guard green.
-            # MARKED REMOVABLE (Phase 109 G-08, D-11 one-cycle soft-retire): with the JoinsDialog pick-back
-            # retired (G-08 reverses G-05), this pick-callback machinery has no live caller. RETAINED one
-            # cycle as a safety net; tests (test_invoke_pick_forwards_sysid_shelfmark,
-            # test_set_pick_callback_rerenders) keep it green. Removable once the parity UAT signs off.
+            # a callback set AFTER the first render still produces this button.
+            # Named _on_pick_partner — no _vs_ prefix, to keep the no-private guard green.
+            # Retained as a safety net: with the JoinsDialog pick-back retired, this pick-callback
+            # machinery has no live caller. Tests (test_invoke_pick_forwards_sysid_shelfmark,
+            # test_set_pick_callback_rerenders) keep it green; it can be removed.
             if self.pane.wb._pick_callback is not None:
                 pick_btn = QPushButton(tr("Select as partner"))
                 pick_btn.setToolTip(tr("Select as partner"))
@@ -2381,7 +2378,7 @@ if _QT_AVAILABLE:
             self.setFixedWidth(max(card_w, self.minimumSizeHint().width()))
 
         def mouseDoubleClickEvent(self, event):
-            """Feature 2: double-click opens Compare (skip if on checkbox/buttons)."""
+            """Double-click opens Compare (skip if on checkbox/buttons)."""
             child = self.childAt(event.position().toPoint())
             # Don't open compare when clicking a checkbox or push-button
             if child is not None and isinstance(child, (QCheckBox, QPushButton)):
@@ -2436,7 +2433,7 @@ if _QT_AVAILABLE:
         def _restyle(self):
             """Update card border based on triage/selection state."""
             if self.c.is_anchor_self:
-                # Feature 5: 2px softer teal for anchor-self (was 3px)
+                # 2px softer teal for anchor-self (was 3px)
                 self.setStyleSheet("QFrame{border:2px solid #4db8a6;border-radius:4px;}")
                 return
             # Show selection outline when in _selected_keys
@@ -2448,7 +2445,7 @@ if _QT_AVAILABLE:
                 return
             tri = self.pane.wb.triage.get(self.sid)
             color = _TRI_COLOR.get(tri, _TRI_COLOR[None])
-            # Feature 5: 2px border (was 3px)
+            # 2px border (was 3px)
             self.setStyleSheet(f"QFrame{{border:2px solid {color};border-radius:4px;}}")
 
         def set_pixmap(self, pix):
@@ -2464,7 +2461,7 @@ if _QT_AVAILABLE:
                 else:
                     self.img.setText(tr("(no image)"))
             except RuntimeError:
-                pass   # widget deleted — standard Phase 107 guard
+                pass   # widget deleted — standard guard
 
         def _card_folio_prev(self):
             """Step to the previous folio image and text for this card (Features 3+1)."""
@@ -2486,7 +2483,7 @@ if _QT_AVAILABLE:
         def _refresh_card_image(self):
             """Re-enqueue the image for the current _card_page via the window's resolver.
 
-            RR-12: _enqueue_image_for_pane guards None internally; page is always int here.
+            _enqueue_image_for_pane guards None internally; page is always int here.
             """
             try:
                 self._folio_lbl.setText(f"p.{self._card_page}")
@@ -2552,8 +2549,8 @@ if _QT_AVAILABLE:
         def _refresh_card_text(self):
             """Fetch the page text for the current _card_page on a background worker.
 
-            Feature 1: folio flip also updates the snippet.
-            RR-12: page is always int here (guard was applied in _card_folio_prev/next).
+            Folio flip also updates the snippet.
+            Page is always int here (guard was applied in _card_folio_prev/next).
             A local _card_text_gen token ensures stale results are dropped. The card keeps
             no reference to the worker: the keeper holds it until it finishes, so neither
             a newer flip nor a page turn (which deletes the card) drops a running QThread.
@@ -2588,9 +2585,9 @@ if _QT_AVAILABLE:
                 pass
 
         def load_vs_text(self):
-            """G-02: page-lazy fetch of a VS candidate's transcription (manuscript first page).
+            """Page-lazy fetch of a VS candidate's transcription (manuscript first page).
 
-            Mirrors _refresh_card_text but for via_vs rows with no full_text. D-09 page-lazy.
+            Mirrors _refresh_card_text but for via_vs rows with no full_text.
             Called from _render_grid_page for each visible page card — never for the full ≤200 set.
             For non-VS or already-texted cards this is a no-op (the guard below).
             The done handler ALWAYS sets the snippet (even to "") so it never stays "loading…".
@@ -2624,7 +2621,7 @@ if _QT_AVAILABLE:
                 pass
 
     # -------------------------------------------------------------------------
-    # Plan 03 — JoinCandidatePane (QWidget) — right-pane candidate hunt surface
+    # JoinCandidatePane (QWidget) — right-pane candidate hunt surface
     # -------------------------------------------------------------------------
 
     _PER_PAGE = 20
@@ -2703,12 +2700,12 @@ if _QT_AVAILABLE:
         return combo
 
     class JoinCandidatePane(QWidget):
-        """Candidate-hunt surface in the Workbench right pane (Plan 03, JWB-07/10/11/12).
+        """Candidate-hunt surface in the Workbench right pane.
 
         Owns:
         - anchor-side JoinQueryBuilder (this side)
         - other-side collapsible JoinQueryBuilder (other-side builder, allow_page_position=False)
-        - source selector (Text/Visual-disabled/Combined-disabled, D-14)
+        - source selector (Text/Visual-disabled/Combined-disabled)
         - refine bar (text/material/dimensions/triage/size filters)
         - status label + self-match readout + view-toggle + pagination
         - grid (QScrollArea + QGridLayout, default) and table (QTableWidget, toggle)
@@ -2722,7 +2719,7 @@ if _QT_AVAILABLE:
 
             # Internal state
             self._text_cands = None   # list[Candidate] after dedup
-            self._enrich: dict = {}   # {(sys_id, page): {...}} — per-page key (RR-2)
+            self._enrich: dict = {}   # {(sys_id, page): {...}} — per-page key
             self._anchor_matched = None  # bool or None
             self.results: list = []   # list[Candidate] — post-merge
             self.cards: dict = {}     # {global_idx: CandidateCard}
@@ -2735,7 +2732,7 @@ if _QT_AVAILABLE:
             self._enrich_worker = None
             self._retired_workers = []  # crash-safety: running _EnrichWorkers awaiting finished() (0xC0000409)
             # Manuscript features (shared.catalog_criteria), chosen in the Filter
-            # dialog; their answer for the results' manuscripts (D20) comes from a
+            # dialog; their answer for the results' manuscripts comes from a
             # CriteriaMatchWorker: _criteria_answers {(token, ids): set} keeps the
             # last few, _criteria_state is 'idle' | 'pending' | 'ready' | 'failed'
             # for the applied ones, and _criteria_tag drops a superseded answer.
@@ -2749,16 +2746,16 @@ if _QT_AVAILABLE:
             self._dialog_recount = None           # the open Filter dialog's recount
             self._dropped_notice = False          # a restore dropped saved features
             self._search_thread = None
-            # SEED-024 follow-up: Stop-search toggle state (parity with main search)
+            # Stop-search toggle state (parity with main search)
             self._is_searching = False
             self._search_cancelled = False
             self._search_was_partial = False  # tags the result count as partial
             self._search_gen = 0              # latest-wins guard for late thread results
-            # Phase 109 VS source state (G-04 toggle model)
+            # VS source state (toggle model)
             self._vs_cands = None         # list[Candidate] from VS load, or None
-            self._vs_on = False           # G-04: the single toggle's checked state (bool)
-            self._vs_loaded_sid = None    # HIGH-1: anchor sys_id _vs_cands was loaded FOR (staleness key)
-            self._pending_vs = None       # bool|None — toggle request deferred until new anchor's VS is known (BLOCKER A)
+            self._vs_on = False           # The single toggle's checked state (bool)
+            self._vs_loaded_sid = None    # Anchor sys_id _vs_cands was loaded FOR (staleness key)
+            self._pending_vs = None       # bool|None — toggle request deferred until new anchor's VS is known
 
             self._build_ui()
 
@@ -2768,10 +2765,10 @@ if _QT_AVAILABLE:
             rv.setSpacing(4)
 
             # --- Anchor (this-side) builder ---
-            # SEED-024: allow_modes=True surfaces the 5-mode selector (web parity);
+            # allow_modes=True surfaces the 5-mode selector (web parity);
             # the other-side builder below stays Responsa-style only.
             self.builder = JoinQueryBuilder(
-                self._on_find_clicked,  # SEED-024 fu: Enter routes through the Find/Stop toggle
+                self._on_find_clicked,  # Enter routes through the Find/Stop toggle
                 first_hint=tr("word(s) on this line…"),
                 allow_modes=True,
             )
@@ -2782,7 +2779,7 @@ if _QT_AVAILABLE:
             self.other_enable = QCheckBox(
                 tr("search also on the other side of the leaf (p ±1)")
             )
-            # Feature 6: tooltip without Latin AND/OR
+            # Tooltip without Latin AND/OR
             self.other_enable.setToolTip(
                 tr("Narrow: keep only candidates whose adjacent page also matches. Widen: include adjacent pages as extra candidates.")
             )
@@ -2790,7 +2787,7 @@ if _QT_AVAILABLE:
                 lambda v: self.other_box.setVisible(v)
             )
             os_row.addWidget(self.other_enable)
-            # Feature 6: combo items without Latin AND/OR
+            # Combo items without Latin AND/OR
             self.combine_combo = QComboBox()
             self.combine_combo.addItem(tr("Narrow"))
             self.combine_combo.addItem(tr("Widen"))
@@ -2802,26 +2799,26 @@ if _QT_AVAILABLE:
             ob = QVBoxLayout(self.other_box)
             ob.setContentsMargins(16, 0, 0, 0)
             ob.setSpacing(2)
-            # RR-5: allow_page_position=False on the other-side builder
+            # allow_page_position=False on the other-side builder
             self.other_builder = JoinQueryBuilder(
-                self._on_find_clicked,  # SEED-024 fu: Enter routes through the Find/Stop toggle
+                self._on_find_clicked,  # Enter routes through the Find/Stop toggle
                 first_hint=tr("word(s) required on the OTHER side…"),
                 allow_page_position=False,
             )
             ob.addWidget(self.other_builder)
-            self.other_box.setVisible(False)  # collapsed by default (D-01)
+            self.other_box.setVisible(False)  # collapsed by default
             rv.addWidget(self.other_box)
 
-            # --- Find Candidates action row (Phase 109: source selector + btn_find) ---
+            # --- Find Candidates action row (source selector + btn_find) ---
             src_row = QHBoxLayout()
             src_row.setSpacing(4)
 
-            # Phase 109 G-04: single checkable "Visual Similarity" toggle (replaces 3 radios)
-            # G-06.3: eye glyph prefix makes the toggle share the same visual vocabulary as the badge
+            # Single checkable "Visual Similarity" toggle (replaces 3 radios)
+            # Eye glyph prefix makes the toggle share the same visual vocabulary as the badge
             self.btn_vs_toggle = QPushButton("👁 " + tr("Visual Similarity"))
             self.btn_vs_toggle.setCheckable(True)
-            # G-12.1: explicit :checked style so ON is unmistakable vs OFF (heavier border, faint shade,
-            # no full accent fill — Hillel's explicit choice; bare native sunken state is NOT sufficient)
+            # Explicit :checked style so ON is unmistakable vs OFF (heavier border, faint shade,
+            # no full accent fill — a deliberate choice; bare native sunken state is NOT sufficient)
             self.btn_vs_toggle.setStyleSheet(
                 "QPushButton:checked {"
                 "  border: 2px solid #475569;"
@@ -2840,7 +2837,7 @@ if _QT_AVAILABLE:
             # Find Candidates button (always visible; with toggle ON + term, user presses Find
             # to run the text search; toggle ON + empty box auto-assembles on toggle)
             self.btn_find = QPushButton(tr("Find Candidates"))
-            # SEED-024 follow-up: green like the main-search button; toggles to a red
+            # Green like the main-search button; toggles to a red
             # "Stop" while a search is running (parity with the main desktop search).
             self.btn_find.setStyleSheet(
                 "background-color: #27ae60; color: white; font-weight: bold;"
@@ -2858,8 +2855,7 @@ if _QT_AVAILABLE:
             )
 
             # Material and size (and "Has dimensions", which went with them) are
-            # Manuscript features (self._criteria; owner, 2026-11-02: one place for
-            # each filter).
+            # Manuscript features (self._criteria: one place for each filter).
 
             # Library / Domain: the chosen library codes / domain keys (none = any),
             # each shown only or hidden. The Filter dialog lists the results' values
@@ -2908,7 +2904,7 @@ if _QT_AVAILABLE:
             self.btn_browse_results.clicked.connect(self._browse_results)
             res_toolbar.addWidget(self.btn_browse_results)
 
-            # SEED-024: export candidate results to a 4-sheet xlsx (selection, else all)
+            # Export candidate results to a 4-sheet xlsx (selection, else all)
             self.btn_export = QPushButton("⬇ " + tr("Export XLSX"))
             self.btn_export.setToolTip(
                 tr("Export candidates to an Excel workbook — checked rows, or all shown if none checked")
@@ -2916,7 +2912,7 @@ if _QT_AVAILABLE:
             self.btn_export.clicked.connect(self._export_xlsx)
             res_toolbar.addWidget(self.btn_export)
 
-            # "Clear" button — resets lab + clears persisted join_lab session state (Feature 5)
+            # "Clear" button — resets lab + clears persisted join_lab session state
             self.btn_clear_lab = QPushButton(tr("Clear"))
             self.btn_clear_lab.setToolTip(
                 tr("Clear anchor, builders, candidates, triage and session state")
@@ -2995,7 +2991,7 @@ if _QT_AVAILABLE:
             # --- Pagination row (hidden until filtered > _PER_PAGE) ---
             pag_row = QHBoxLayout()
             pag_row.setSpacing(4)
-            # Feature 7: RTL-correct glyphs — Prev points right (→), Next points left (←)
+            # RTL-correct glyphs — Prev points right (→), Next points left (←)
             self.btn_prev = QPushButton(tr("Prev →"))
             self.btn_prev.setFixedWidth(60)
             self.btn_prev.setVisible(False)  # hidden until needed
@@ -3015,7 +3011,7 @@ if _QT_AVAILABLE:
             pag_row.addStretch()
             rv.addLayout(pag_row)
 
-            # G-13.1: distinct subtly-styled hint line near the grid (separate from the {n}/{m} counter).
+            # Distinct subtly-styled hint line near the grid (separate from the {n}/{m} counter).
             # Shown only when toggle ON + results; hidden when toggle OFF or empty intersection.
             self.vs_hint = QLabel("👁 " + tr("Turn off Visual Similarity to see more results"))
             self.vs_hint.setStyleSheet("font-size:10px;color:#64748b;font-style:italic;")
@@ -3032,7 +3028,7 @@ if _QT_AVAILABLE:
             rv.addWidget(self.grid_scroll, 1)
 
             # --- Table view (hidden by default) ---
-            # Feature 10: Source column removed (always "text" in Phase 108).
+            # Source column removed (always "text").
             # Column layout: 0 checkbox, 1 Shelfmark, 2 Score, 3 Snippet,
             #                4 Material, 5 Dimensions, 6 Page, 7 Triage  (8 cols total)
             _headers = [
@@ -3059,14 +3055,14 @@ if _QT_AVAILABLE:
             self.table.setVisible(False)
             rv.addWidget(self.table, 1)
 
-        # --- RR-14: global ja/flex/bidir merge helper ---
+        # --- global ja/flex/bidir merge helper ---
 
         def _merge_globals(self, builder, ro: dict) -> dict:
             """Merge builder's ja/flex_spacing/bidirectional into ro.
 
             compose() hardcodes ja/flex/bidir=False in the returned ro; this step
             pulls the actual UI-toggle values back in so the global Search-Options
-            actually reach the engine (RR-14). variants flows correctly via
+            actually reach the engine. variants flows correctly via
             SideQuery.variants -> compose -> ro so it is NOT re-merged here.
             """
             overrides = {
@@ -3080,7 +3076,7 @@ if _QT_AVAILABLE:
         # --- Search flow ---
 
         def _set_find_button_searching(self, searching: bool):
-            """Toggle the Find/Stop button label + colour (SEED-024 follow-up)."""
+            """Toggle the Find/Stop button label + colour."""
             try:
                 if searching:
                     self.btn_find.setText(tr("Stop"))
@@ -3133,7 +3129,7 @@ if _QT_AVAILABLE:
             if terminated:
                 # Bump the generation so any results the killed thread queued in the
                 # tiny race window before terminate() are dropped by _on_results' guard
-                # (Codex nit) — they'd otherwise overwrite "Search stopped." untagged.
+                # — they'd otherwise overwrite "Search stopped." untagged.
                 self._search_gen += 1
                 self._retire_cross_worker()
                 # No results will be delivered — reset button + status here (the
@@ -3147,9 +3143,9 @@ if _QT_AVAILABLE:
                     pass
 
         def do_search(self):
-            """Build and launch the main search (R-01 — ONE engine call per find).
+            """Build and launch the main search (ONE engine call per find).
 
-            SEED-024: the builder's mode selector chooses between the structured
+            The builder's mode selector chooses between the structured
             Responsa-style path (mode='exact' + responsa_options) and the single
             free-text modes (Exact/Variants/Fuzzy/Regex → 'literal'/'variants'/
             'fuzzy'/'Regex', no responsa_options). Web parity with the anchor-side
@@ -3178,7 +3174,7 @@ if _QT_AVAILABLE:
                     except RuntimeError:
                         pass
                     return
-                # RR-14: merge the builder's real ja/flex/bidir into the composed ro
+                # Merge the builder's real ja/flex/bidir into the composed ro
                 # (compose hardcodes them False at :745-747 in joins_lab.py)
                 self._merge_globals(self.builder, ro)
             else:
@@ -3201,7 +3197,7 @@ if _QT_AVAILABLE:
             # Clear selection on new search (adapted_decision 6)
             self._selected_keys.clear()
             self._update_bulk_bar()
-            # SEED-024 follow-up: enter the searching state — the Find button becomes
+            # Enter the searching state — the Find button becomes
             # a red Stop (cancellable), rather than just being disabled.
             self._is_searching = True
             self._search_cancelled = False
@@ -3232,8 +3228,8 @@ if _QT_AVAILABLE:
             # late result would overwrite this search's candidates.
             self._retire_cross_worker()
 
-            # R-01: page_position forwarded as text_position; genizah scope only.
-            # SEED-024: core_mode is the mode-aware string (was hardcoded "exact").
+            # page_position forwarded as text_position; genizah scope only.
+            # core_mode is the mode-aware string (was hardcoded "exact").
             self._search_thread = SearchThread(
                 self.wb.searcher,
                 query_str,
@@ -3256,7 +3252,7 @@ if _QT_AVAILABLE:
         def _on_search_error(self, message: str, gen=None):
             """The search raised (SearchThread.error_signal): leave the searching
             state, drop the previous search's candidates -- they do not answer this
-            query (Codex review of PR #433) -- and show the message in the status
+            query -- and show the message in the status
             line."""
             if gen is not None and gen != self._search_gen:
                 return
@@ -3274,7 +3270,7 @@ if _QT_AVAILABLE:
         def _on_results(self, raw: list, gen=None):
             """Handle raw engine results; dedup and optionally start cross-side worker."""
             from shared.joins_lab import compose, detect_self_match, dedup_candidates
-            # SEED-024 follow-up: drop stale results from a superseded/cancelled search.
+            # Drop stale results from a superseded/cancelled search.
             if gen is not None and gen != self._search_gen:
                 return
             # Leave the searching state (Stop → Find Candidates).
@@ -3306,7 +3302,7 @@ if _QT_AVAILABLE:
                     except ValueError:
                         self._maybe_assemble()
                         return
-                    # RR-14: merge the OTHER builder's ja/flex/bidir into b_ro
+                    # Merge the OTHER builder's ja/flex/bidir into b_ro
                     self._merge_globals(self.other_builder, b_ro)
 
                     combine = (
@@ -3322,7 +3318,7 @@ if _QT_AVAILABLE:
                         self.executor,
                         self._text_cands,
                         b_side,
-                        b_ro,        # MERGED b_ro (RR-14)
+                        b_ro,        # MERGED b_ro
                         combine,
                         a_pattern,
                     )
@@ -3412,16 +3408,16 @@ if _QT_AVAILABLE:
                 self._reap_enrich_worker(old)
 
         # ------------------------------------------------------------------ #
-        # Phase 109 G-04 — VS toggle helpers (replaces 3-radio model)      #
+        # VS toggle helpers (replaces 3-radio model)      #
         # ------------------------------------------------------------------ #
 
         def _on_vs_toggle(self, checked: bool):
-            """Handle the VS toggle button toggled signal (G-04 — boolean state machine).
+            """Handle the VS toggle button toggled signal (boolean state machine).
 
-            ON:  load/refresh the CURRENT anchor's VS set (D-01 auto-load), then assemble.
+            ON:  load/refresh the CURRENT anchor's VS set (auto-load), then assemble.
                  assemble handles both the empty-box pure-VS case and the with-term
                  intersection case from self._vs_on + has_term.
-            OFF: keep self._vs_cands (HIGH-1 — OFF-mode ★both badges still need the set);
+            OFF: keep self._vs_cands (OFF-mode ★both badges still need the set);
                  reassemble text-only-with-badges.
             """
             self._vs_on = bool(checked)
@@ -3430,11 +3426,11 @@ if _QT_AVAILABLE:
                 self._maybe_assemble()
             else:
                 # Do NOT null _vs_cands — keep the CURRENT anchor's set for OFF-mode badges
-                # (HIGH-1 / G-04 bullet 4). Re-render text-only-with-badges.
+                # Re-render text-only-with-badges.
                 self._maybe_assemble()
 
         def _ensure_vs_loaded_for_anchor(self, silent: bool = False):
-            """HIGH-1: load + memoize the CURRENT anchor's VS set so OFF-mode badges are
+            """Load + memoize the CURRENT anchor's VS set so OFF-mode badges are
             computed from the current anchor (not a stale prior anchor). Idempotent per
             wb._anchor_sid."""
             sid = self.wb._anchor_sid
@@ -3444,7 +3440,7 @@ if _QT_AVAILABLE:
                 return
             if self._vs_loaded_sid == sid and self._vs_cands is not None:
                 return  # already loaded for this exact anchor
-            self._vs_cands = self._load_visual_candidates(sid)  # [] when no VS (D-08) — fine
+            self._vs_cands = self._load_visual_candidates(sid)  # [] when no VS — fine
             self._vs_loaded_sid = sid
             if not silent:
                 try:
@@ -3456,10 +3452,10 @@ if _QT_AVAILABLE:
                     pass
 
         def _load_visual_candidates(self, anchor_sid, service=None):
-            """Fetch + adapt the anchor's VS look-alikes into list[Candidate] (D-01/D-05).
+            """Fetch + adapt the anchor's VS look-alikes into list[Candidate].
 
-            Review #3: the D-14a parity invariant drives THIS helper (inject `service` in tests).
-            Review #5: shelfmark/title/library_code are batch-enriched from meta_mgr.csv_bank
+            The parity invariant drives THIS helper (inject `service` in tests).
+            shelfmark/title/library_code are batch-enriched from meta_mgr.csv_bank
             (O(1) dict lookups, no network/SQL per candidate) and fall back to str(alma_id) in
             the shim when csv_bank lacks the row -> cards never render blank.
             """
@@ -3470,12 +3466,12 @@ if _QT_AVAILABLE:
                 from shared.visual_similarity_service import get_vs_service
                 service = get_vs_service()  # thread_safe=True default — safe; cheap local SQL
             if not service.is_available() or not service.has_suggestions(anchor_sid):
-                return []                           # D-08 — no VS data
-            raw = service.get_suggestions(anchor_sid, 200)   # D-05: full set, no cap, no floor
+                return []                           # No VS data
+            raw = service.get_suggestions(anchor_sid, 200)   # Full set, no cap, no floor
             csv_bank = {}
             try:
                 if getattr(self.wb, "meta_mgr", None) is not None:
-                    csv_bank = self.wb.meta_mgr.csv_bank or {}  # review #5 batch source
+                    csv_bank = self.wb.meta_mgr.csv_bank or {}  # batch source
             except Exception:
                 csv_bank = {}
             out = []
@@ -3490,16 +3486,16 @@ if _QT_AVAILABLE:
             return out
 
         def _load_vs(self):
-            """D-01: store the anchor's VS look-alikes on self._vs_cands + update status.
+            """Store the anchor's VS look-alikes on self._vs_cands + update status.
 
             Now delegates to _ensure_vs_loaded_for_anchor (centralises load + staleness key).
             """
             self._ensure_vs_loaded_for_anchor(silent=False)
 
         def _on_anchor_set(self):
-            """Enable/disable the VS toggle based on whether the anchor has VS data (D-08),
-            apply any pending source request (HIGH-3 / BLOCKER A), and reassemble for the
-            new anchor (HIGH-2)."""
+            """Enable/disable the VS toggle based on whether the anchor has VS data,
+            apply any pending source request, and reassemble for the
+            new anchor."""
             from shared.visual_similarity_service import get_vs_service
             svc = get_vs_service()
             has_vs = (
@@ -3514,24 +3510,24 @@ if _QT_AVAILABLE:
                     self._vs_on = False
             except RuntimeError:
                 pass
-            # HIGH-1: load the CURRENT anchor's VS whenever available, even toggle OFF, for badges.
+            # Load the CURRENT anchor's VS whenever available, even toggle OFF, for badges.
             if has_vs:
                 self._ensure_vs_loaded_for_anchor(silent=True)
-            # HIGH-3 / BLOCKER A: apply any pending source request now that VS availability is
+            # Apply any pending source request now that VS availability is
             # known for THIS anchor, and clear the pending flag ONLY if it was actually applied.
             pending = self._pending_vs
             if pending is not None:
                 applied = self.apply_source("visual" if pending else "text")
                 if applied:
                     self._pending_vs = None   # clear ONLY after the request was actually applied
-            # HIGH-2: reassemble for the NEW anchor under the current toggle (re-anchor reload).
+            # Reassemble for the NEW anchor under the current toggle (re-anchor reload).
             self._maybe_assemble()
 
         def apply_source(self, source: str) -> bool:
             """Switch the candidate source to 'source'. Returns True iff actually applied.
 
-            HIGH-3: queries has_suggestions() directly for 'anchor HAS VS' — NOT btn_vs_toggle.isEnabled().
-            set_source uses the return value to guard the pending-clear (BLOCKER A).
+            Queries has_suggestions() directly for 'anchor HAS VS' — NOT btn_vs_toggle.isEnabled().
+            set_source uses the return value to guard the pending-clear.
             'combined' is a synonym for 'visual' (maps to toggle ON) for forward-caller compatibility.
             """
             want_on = source in ("visual", "combined")
@@ -3544,7 +3540,7 @@ if _QT_AVAILABLE:
                     and svc.has_suggestions(self.wb._anchor_sid)
                 )
                 if not has_vs:
-                    # D-08: new anchor has no VS — stay OFF (toggle greyed by _on_anchor_set)
+                    # New anchor has no VS — stay OFF (toggle greyed by _on_anchor_set)
                     try:
                         if self.btn_vs_toggle.isChecked():
                             self.btn_vs_toggle.setChecked(False)
@@ -3569,35 +3565,35 @@ if _QT_AVAILABLE:
                 return True
 
         # ------------------------------------------------------------------ #
-        # End Phase 109 VS helpers                                           #
+        # End VS helpers                                           #
         # ------------------------------------------------------------------ #
 
         def _maybe_assemble(self):
             """Merge sources based on the boolean VS toggle and assemble results.
 
-            G-04 toggle model (Task 1/2):
+            Toggle model:
               - toggle ON  + empty box -> pure VS (merge_candidates([], vs))
               - toggle ON  + term      -> INTERSECTION only (👁 eye: via_text AND via_vs)
               - toggle OFF             -> text-with-VS-badges; VS-only rows excluded
-            Tracks _empty_intersection flag for MEDIUM-1 empty-state message in apply_filters.
+            Tracks _empty_intersection flag for the empty-state message in apply_filters.
             """
             from shared.joins_lab import merge_candidates
             text = self._text_cands or []
             vs = self._vs_cands or []
             has_term = (not self.builder.is_empty()) or bool(text)
-            self._empty_intersection = False  # MEDIUM-1: drives the empty-state message in apply_filters
+            self._empty_intersection = False  # Drives the empty-state message in apply_filters
             if self._vs_on and not has_term:
-                # toggle ON + empty box -> pure VS look-alikes (G-04 bullet 1)
+                # toggle ON + empty box -> pure VS look-alikes
                 merged = list(merge_candidates([], vs))
             elif self._vs_on and has_term:
-                # toggle ON + term -> INTERSECTION only (★both); NOT the old union (G-04 bullets 2,3)
+                # toggle ON + term -> INTERSECTION only (★both); NOT the old union
                 merged_all = merge_candidates(text, vs)
                 merged = [c for c in merged_all if c.via_text and c.via_vs]
                 if not merged:
-                    self._empty_intersection = True   # MEDIUM-1
+                    self._empty_intersection = True
             else:
                 # toggle OFF -> text-only rows, but text candidates that are ALSO VS look-alikes keep
-                # the VS/👁 eye badge (G-04 bullet 4). merge_candidates annotates via_vs on text rows
+                # the VS/👁 eye badge. merge_candidates annotates via_vs on text rows
                 # that appear in vs; we then DROP VS-only rows.
                 merged_all = merge_candidates(text, vs)
                 merged = [c for c in merged_all if c.via_text]  # text-only + ★both, never VS-only
@@ -3704,14 +3700,14 @@ if _QT_AVAILABLE:
                 self._enrich_worker.enriched.connect(self._on_enriched)
                 self._enrich_worker.start()
             else:
-                # G-03: empty intersection renders an empty state here (apply_filters sets the
+                # Empty intersection renders an empty state here (apply_filters sets the
                 # 'no matches' label) — never a perpetual spinner. No fjms service OR empty results.
                 self._enrich = {}
                 self._refresh_facet_filters()
                 self.apply_filters()
 
         def _on_enriched(self, enrich: dict):
-            """Handle enrichment result (keyed by (sys_id, page) — RR-2)."""
+            """Handle enrichment result (keyed by (sys_id, page))."""
             self._enrich = enrich
             self._refresh_facet_filters()
             self.apply_filters()
@@ -3797,7 +3793,7 @@ if _QT_AVAILABLE:
             return facet_rows(self.results, library_ok, domain_ok, rest_ok, self._path_of,
                               CURRENT_LANG == "he")
 
-        # -- Manuscript features: their answer for the results (D20) ---------------
+        # -- Manuscript features: their answer for the results ---------------
 
         def _criteria_universe(self) -> frozenset:
             """The results' manuscripts the features are checked over: corpus ones
@@ -3837,7 +3833,7 @@ if _QT_AVAILABLE:
                     return None   # tried again when the features are applied again
                 self._criteria_state = "pending"
                 self._start_criteria_check(self._criteria, key)
-            if key in self._criteria_answers:   # known, or answered at once (Codex on #462)
+            if key in self._criteria_answers:   # known, or answered at once
                 self._criteria_state = "ready"
                 return self._criteria_answers[key]
             return None
@@ -3849,7 +3845,7 @@ if _QT_AVAILABLE:
 
         def _start_criteria_check(self, criteria, key):
             # A failed check is not started again by a re-render or a recount (a
-            # lasting failure would loop through the open dialog: Codex on #462).
+            # lasting failure would loop through the open dialog).
             if key in self._criteria_pending.values() or key in self._criteria_failed:
                 return
             if not key[1]:
@@ -4015,16 +4011,16 @@ if _QT_AVAILABLE:
 
             try:
                 if getattr(self, "_empty_intersection", False) and not filtered:
-                    # G-13.3: combined empty-intersection message takes precedence (no bare "0/0 shown",
-                    # no never-resolving spinner — MEDIUM-1). The bare key is retained as a fallback
+                    # Combined empty-intersection message takes precedence (no bare "0/0 shown",
+                    # no never-resolving spinner). The bare key is retained as a fallback
                     # reference so test_empty_intersection_status_message stays green.
-                    _ = tr("No look-alikes match this search")  # MEDIUM-1 fallback key retained  # noqa: F841
+                    _ = tr("No look-alikes match this search")  # fallback key retained  # noqa: F841
                     self.status.setText(
                         tr("No look-alikes match this search — turn off Visual Similarity to see all results")
                     )
                     self.vs_hint.setVisible(False)   # combined message already carries "turn off" advice
                 else:
-                    # SEED-024 fu: tag the count as partial after a user Stop.
+                    # Tag the count as partial after a user Stop.
                     _partial = (
                         " (" + tr("Partial results") + ")"
                         if getattr(self, "_search_was_partial", False) else ""
@@ -4035,7 +4031,7 @@ if _QT_AVAILABLE:
                         f"{len(filtered)}/{len(self.results)} " + tr("shown") + _partial
                         + _notices
                     )
-                    # G-13.2: hint whenever toggle is ON and results are shown (pure-VS OR intersection).
+                    # Hint whenever toggle is ON and results are shown (pure-VS OR intersection).
                     self.vs_hint.setVisible(bool(getattr(self, "_vs_on", False)) and bool(filtered))
             except RuntimeError:
                 pass
@@ -4071,7 +4067,7 @@ if _QT_AVAILABLE:
                 enrich = self._enrich
                 card = CandidateCard(self, c, gidx, enrich)
                 self.cards[gidx] = card
-                card.load_vs_text()   # G-02: page-lazy VS card text fetch (no-op for non-VS / already-texted)
+                card.load_vs_text()   # Page-lazy VS card text fetch (no-op for non-VS / already-texted)
                 self.grid_layout.addWidget(card, i // cols, i % cols)
                 items_for_thumbs.append((gidx, c.sys_id))
 
@@ -4120,10 +4116,10 @@ if _QT_AVAILABLE:
         def _render_table(self):
             """Render all filtered candidates into the table view.
 
-            Feature 10: Source column removed (was col 6; always "text" in Phase 108).
+            Source column removed (was col 6; always "text").
             Column layout: 0 checkbox, 1 Shelfmark, 2 Score, 3 Snippet,
                            4 Material, 5 Dimensions, 6 Page, 7 Triage  (8 cols total)
-            Feature 12: Snippet column uses QLabel with highlight markup (col 3).
+            Snippet column uses QLabel with highlight markup (col 3).
             """
             self.table.setRowCount(0)
             for c in self.wb.filtered:
@@ -4141,16 +4137,16 @@ if _QT_AVAILABLE:
                 )
                 self.table.setItem(row, 0, chk_item)
 
-                # Data columns (offset +1); Source column removed (Feature 10)
-                # Round-4: shelfmark carries the same 👁 / ⚓ / ⇄ badge as the grid card.
+                # Data columns (offset +1); Source column removed
+                # Shelfmark carries the same 👁 / ⚓ / ⇄ badge as the grid card.
                 shelf_text, eye_tip = _candidate_shelf_badge(c)
                 shelf_item = QTableWidgetItem(shelf_text)
                 if eye_tip:
-                    shelf_item.setToolTip(eye_tip)   # G-06.2 "visual similarity"
+                    shelf_item.setToolTip(eye_tip)   # "visual similarity"
                 self.table.setItem(row, 1, shelf_item)
                 score_str = f"{c.score:.3f}" if c.score is not None else ""
                 self.table.setItem(row, 2, QTableWidgetItem(score_str))
-                # Feature 12: snippet with highlight markup via QLabel
+                # Snippet with highlight markup via QLabel
                 snip_html = m.get("snippet_html") or ""
                 snip_plain = m.get("snippet_plain") or ""
                 if snip_html:
@@ -4308,7 +4304,7 @@ if _QT_AVAILABLE:
                 self.render_results()
 
         def _clear_lab(self):
-            """Clear anchor, builders, candidates, triage, selection, filter (Feature 5).
+            """Clear anchor, builders, candidates, triage, selection, filter.
 
             Also wipes the persisted join_lab session state so a subsequent restore is empty.
             """
@@ -4342,7 +4338,7 @@ if _QT_AVAILABLE:
                     "flex_spacing": False,
                     "bidirectional": False,
                 }
-                # SEED-024: sync the inline option checkboxes to the reset dict,
+                # Sync the inline option checkboxes to the reset dict,
                 # clear the single-line query, and return to Responsa-style mode.
                 for _chk in (builder.chk_variants, builder.chk_ja,
                              builder.chk_flex, builder.chk_bidir):
@@ -4533,7 +4529,7 @@ if _QT_AVAILABLE:
             lay.addWidget(dlg_filter_in)
 
             # Manuscript features: material, size, script, ... in their own window
-            # (owner, 2026-11-02: one place for each filter). The draft waits for Apply.
+            # (one place for each filter). The draft waits for Apply.
             draft = {"criteria": dict(self._criteria)}
             dlg_features = QPushButton()
             lay.addWidget(dlg_features)
@@ -4704,7 +4700,7 @@ if _QT_AVAILABLE:
         # ------------------------------------------------------------------
 
         def _export_xlsx(self):
-            """Export candidate results to a 4-sheet xlsx (SEED-024 / SEED-019 #5).
+            """Export candidate results to a 4-sheet xlsx.
 
             Scope: the checked candidates if any are selected, else all currently
             shown (filtered) candidates. Reuses the main-search 4-sheet dossier
@@ -4779,7 +4775,7 @@ if _QT_AVAILABLE:
             n = sum(1 for v in triage.values() if v == "no")
             mode_info = f"Joins Lab — {mode_label} (✓{y} ?{m} ✗{n})"
 
-            # SEED-024 follow-up: default filename includes the normalized anchor
+            # Default filename includes the normalized anchor
             # shelfmark, e.g. joins_candidates_T-S_NS_324.11.xlsx.
             _anchor_shelf = r_shelf(self.wb._anchor_res) if getattr(self.wb, "_anchor_res", None) else ""
             _norm = normalize_shelfmark_for_filename(_anchor_shelf)
@@ -4913,12 +4909,12 @@ if _QT_AVAILABLE:
             self.open_compare(start_idx)
 
         def open_compare(self, global_idx: int):
-            """Open the side-by-side CompareDialog for a candidate (JWB-08).
+            """Open the side-by-side CompareDialog for a candidate.
 
             Creates a modeless CompareDialog and shows it; keeps a reference so it
             is not garbage-collected while open.
             """
-            # WR-01: close any previous dialog first so its closeEvent waits on running
+            # Close any previous dialog first so its closeEvent waits on running
             # _PageTextWorker QThreads before it is dropped (avoids destroying one mid-fetch).
             prev = getattr(self, "_compare", None)
             if prev is not None:
@@ -4930,19 +4926,19 @@ if _QT_AVAILABLE:
             self._compare.show()
 
     # -------------------------------------------------------------------------
-    # Plan 04 — CompareDialog (QDialog) — two-pane side-by-side compare (JWB-08).
+    # CompareDialog (QDialog) — two-pane side-by-side compare.
     # -------------------------------------------------------------------------
 
     class CompareDialog(QDialog):
         """Modeless two-pane compare dialog: anchor (left) vs candidate (right).
 
-        D-16: carries its OWN anchor pane — the Phase-107 pinned pane is NOT reused,
+        Carries its OWN anchor pane — the Workbench's pinned pane is NOT reused,
         so the workbench stays usable behind the dialog.
-        RR-2: the filtered list holds Candidate dataclasses; reads candidate.* attributes
-        directly.  The anchor (wb._anchor_res) is the raw Phase-107 DICT — read with r_*.
-        RR-12: c.page (Optional[int]) is passed STRAIGHT to _enqueue_image_for_pane, which
+        The filtered list holds Candidate dataclasses; reads candidate.* attributes
+        directly.  The anchor (wb._anchor_res) is the raw result DICT — read with r_*.
+        c.page (Optional[int]) is passed STRAIGHT to _enqueue_image_for_pane, which
         guards None internally — no page-1 arithmetic here.
-        D-20: all actions route through Phase-107 public methods (no _vs_* calls).
+        All actions route through the Workbench's public methods (no _vs_* calls).
         """
 
         def __init__(self, wb, start_idx: int):
@@ -5045,8 +5041,8 @@ if _QT_AVAILABLE:
         def _pane(self) -> dict:
             """Factory: build one compare pane (VBoxLayout + widgets + folio + zoom).
 
-            Feature 3: zoom − / + controls.  Feature 7: folio glyphs RTL-corrected.
-            2026-10-19: a copy button beside the shelfmark, one info line (library ·
+            Zoom − / + controls; folio glyphs RTL-corrected.
+            A copy button beside the shelfmark, one info line (library ·
             domain · date · size · material, shared.fragment_details -- the web
             Compare window's rule) and a links row (Ktiv, the library's viewer, PGP,
             genizahsearch.com), kept to two short lines.
@@ -5089,7 +5085,7 @@ if _QT_AVAILABLE:
             links_lbl.setVisible(False)
 
             # Per-pane folio browse + zoom row (Features 4+3)
-            # Feature 7: glyphs point OUTWARD per language —
+            # Glyphs point OUTWARD per language —
             # RTL (HE): prev=▶ (right), next=◀ (left); LTR (EN): prev=◀, next=▶
             _is_rtl = (CURRENT_LANG == "he")
             ctrl_row = QHBoxLayout()
@@ -5108,7 +5104,7 @@ if _QT_AVAILABLE:
             ctrl_row.addWidget(folio_lbl)
             ctrl_row.addWidget(folio_next)
             ctrl_row.addStretch()
-            # Feature 3: zoom controls
+            # Zoom controls
             btn_zoom_out = QPushButton("-")
             btn_zoom_out.setFixedSize(26, 22)
             btn_zoom_out.setToolTip(tr("Zoom out"))
@@ -5129,7 +5125,7 @@ if _QT_AVAILABLE:
             ctrl_row.addWidget(zoom_lbl)
             ctrl_row.addWidget(btn_zoom_in)
 
-            # SEED-017 (#10): rotate + reset + fullscreen — same controls as the
+            # Rotate + reset + fullscreen — same controls as the
             # ResultDialog viewer (↺ ↻ ↩ ⛶), NOT brightness/contrast/gamma. Wired
             # below once pane_dict exists (captured by reference like the zoom buttons).
             btn_rot_left = QPushButton("↺")
@@ -5156,7 +5152,7 @@ if _QT_AVAILABLE:
             img = QLabel(tr("…"))
             img.setAlignment(Qt.AlignmentFlag.AlignCenter)
             img.setStyleSheet("background:#e2e8f0;color:#64748b;")
-            # Round-4: a zoomed image overflows its pane — host it in a pannable scroll area
+            # A zoomed image overflows its pane — host it in a pannable scroll area
             # (drag to pan) so zoom in/out is actually visible (was downscaled-to-label before).
             img_scroll = _PannableScrollArea()
             img_scroll.setWidgetResizable(False)
@@ -5197,7 +5193,7 @@ if _QT_AVAILABLE:
                 "sys_id": "",
                 "page": 1,
                 "zoom": 1.0,
-                "rotation": 0,  # SEED-017 (#10): degrees CW; reset on each fresh load
+                "rotation": 0,  # Degrees CW; reset on each fresh load
                 "full_pix": None,
             }
             copy_btn.clicked.connect(
@@ -5209,7 +5205,7 @@ if _QT_AVAILABLE:
             # Wire zoom — capture pane_dict by reference
             btn_zoom_out.clicked.connect(lambda _=False, pd=pane_dict: self._pane_zoom(pd, 1/1.25))
             btn_zoom_in.clicked.connect(lambda _=False, pd=pane_dict: self._pane_zoom(pd, 1.25))
-            # SEED-017 (#10): wire rotate / reset / fullscreen — capture pane_dict by reference
+            # Wire rotate / reset / fullscreen — capture pane_dict by reference
             btn_rot_left.clicked.connect(lambda _=False, pd=pane_dict: self._pane_rotate(pd, -90))
             btn_rot_right.clicked.connect(lambda _=False, pd=pane_dict: self._pane_rotate(pd, 90))
             btn_view_reset.clicked.connect(lambda _=False, pd=pane_dict: self._pane_reset_view(pd))
@@ -5217,12 +5213,12 @@ if _QT_AVAILABLE:
             return pane_dict
 
         def _pane_zoom(self, pane: dict, factor: float):
-            """Feature 3 / round-4: apply a zoom factor to a compare pane image.
+            """Apply a zoom factor to a compare pane image.
 
             Client-side scale of the cached full-resolution pixmap (mirrors the main anchor
             image's _apply_zoom), clamped to [0.25, 4.0]. The previous implementation re-fetched
             at a larger width but then _pump_images downscaled it back to the label size, so zoom
-            had NO visible effect (round-4 UAT). No network on a zoom click now.
+            had NO visible effect. No network on a zoom click now.
             """
             pane["zoom"] = _clamp_zoom(pane.get("zoom", 1.0) * factor)
             self._render_pane_image(pane)
@@ -5243,7 +5239,7 @@ if _QT_AVAILABLE:
             if pix is None or lbl is None:
                 return
             try:
-                # SEED-017 (#10): rotate the cached pixmap first, then scale.
+                # Rotate the cached pixmap first, then scale.
                 base = _rotated_pixmap(pix, pane.get("rotation", 0))
                 scaled = base.scaled(
                     max(1, int(base.width() * z)),
@@ -5257,19 +5253,19 @@ if _QT_AVAILABLE:
                 pass
 
         def _pane_rotate(self, pane: dict, delta: int):
-            """SEED-017 (#10): rotate a compare pane image by ±90° (signed accumulation)."""
+            """Rotate a compare pane image by ±90° (signed accumulation)."""
             pane["rotation"] = pane.get("rotation", 0) + delta
             self._render_pane_image(pane)
 
         def _pane_reset_view(self, pane: dict):
-            """SEED-017 (#10): reset a compare pane to rotation 0 + fit-to-view zoom."""
+            """Reset a compare pane to rotation 0 + fit-to-view zoom."""
             pix = pane.get("full_pix")
             if pix is not None:
                 # _set_pane_pix re-fits zoom AND resets rotation to 0, then renders.
                 self._set_pane_pix(pane, pix)
 
         def _open_pane_fullscreen(self, pane: dict):
-            """SEED-017 (#10): open this pane's image in the shared FullscreenImageWindow
+            """Open this pane's image in the shared FullscreenImageWindow
             (desktop.viewers — same as ResultDialog), with the current rotation baked in."""
             pix = pane.get("full_pix")
             if pix is None:
@@ -5290,7 +5286,7 @@ if _QT_AVAILABLE:
             Fit-to-view never upscales past native (min(ratio, 1.0)) — same rule as the main
             anchor image — so a fresh image fills the pane and the user zooms IN from there."""
             pane["full_pix"] = pix
-            pane["rotation"] = 0  # SEED-017 (#10): a fresh image starts unrotated
+            pane["rotation"] = 0  # A fresh image starts unrotated
             vw = vh = 0
             try:
                 scroll = pane.get("img_scroll")
@@ -5324,7 +5320,7 @@ if _QT_AVAILABLE:
 
         def _load_pane_page_text(self, pane: dict, highlight):
             """Fetch the (sys_id, page) folio transcription for a pane on a background worker
-            and render it line-numbered. Round-4: the text below each image must be the TEXT OF
+            and render it line-numbered. The text below each image must be the TEXT OF
             THAT PAGE — the anchor pane had none, and the candidate pane showed the WHOLE
             manuscript (c.full_text) instead of the matched page."""
             sid = pane.get("sys_id")
@@ -5355,7 +5351,7 @@ if _QT_AVAILABLE:
                 if not hasattr(self, "_pane_text_workers"):
                     self._pane_text_workers = []
                 self._pane_text_workers.append(worker)
-                # WR-01 (same 0xC0000409 class as _EnrichWorker): reap on finished so the list
+                # (same 0xC0000409 class as _EnrichWorker): reap on finished so the list
                 # does not grow unbounded; closeEvent below waits on any still-running worker so
                 # its QThread is never destroyed mid-run when the modeless dialog is torn down.
                 # The slot captures the worker's id, never the worker: worker -> slot -> worker
@@ -5373,7 +5369,7 @@ if _QT_AVAILABLE:
                 pass
 
         def closeEvent(self, event):
-            """Crash-safety (WR-01 / 0xC0000409): the modeless CompareDialog may be torn down
+            """Crash-safety (0xC0000409): the modeless CompareDialog may be torn down
             (closed, or replaced when open_compare reassigns self._compare) while a _PageTextWorker
             QThread is still fetching page text. Wait — bounded — for any running page-text worker
             to finish before teardown so its C++ QThread is not destroyed mid-run. get_browse_page
@@ -5387,9 +5383,9 @@ if _QT_AVAILABLE:
             super().closeEvent(event)
 
         def _fill_anchor(self, pane: dict, res_dict: dict):
-            """Fill the anchor pane from the raw result DICT (read with r_* helpers, RR-2).
+            """Fill the anchor pane from the raw result DICT (read with r_* helpers).
 
-            The anchor is the Phase-107 pinned result dict — never a Candidate.
+            The anchor is the pinned result dict — never a Candidate.
             """
             shelf = r_shelf(res_dict)
             try:
@@ -5397,7 +5393,7 @@ if _QT_AVAILABLE:
             except RuntimeError:
                 return
             pane["shelf_plain"] = shelf
-            # Track pane identity for per-pane folio browse (Feature 4) BEFORE loading text/image.
+            # Track pane identity for per-pane folio browse BEFORE loading text/image.
             p = page_of(res_dict)
             pane["sys_id"] = r_sid(res_dict)
             pane["page"] = max(1, p or 1)
@@ -5427,35 +5423,35 @@ if _QT_AVAILABLE:
                 return
             pane["info_base"] = (
                 r_lib(res_dict), width_cm, height_cm,
-                material_display(str(material)) if material else "",  # Feature 9
+                material_display(str(material)) if material else "",
             )
             pane["details"] = None
             self._render_pane_info(pane)
             self._load_pane_details(pane)
-            # Round-4 #2: the anchor pane had no text. Fetch the matched PAGE's transcription
+            # Fetch the matched PAGE's transcription
             # (the same page shown in the image) on a background worker, like folio nav does.
             self._load_pane_page_text(pane, res_dict.get("highlight_pattern"))
-            # Image: per-page (RR-7); page may be None for synthetic anchor — pump guards None.
+            # Image: per-page; page may be None for synthetic anchor — pump guards None.
             self._load_pane_image(pane, r_sid(res_dict), p)
 
         def _fill_candidate(self, pane: dict, c):
-            """Fill the candidate pane from a Candidate dataclass (RR-2).
+            """Fill the candidate pane from a Candidate dataclass.
 
             Reads c.* attributes directly — never r_sid(c)/r_text(c)/page_of(c).
-            RR-12: passes c.page (Optional[int]) straight to _enqueue_image_for_pane;
+            Passes c.page (Optional[int]) straight to _enqueue_image_for_pane;
             the pump's None-page guard handles VS-only / None-page rows — no page-1
             arithmetic here.
             """
-            # Round-4: the compare candidate pane carries the same 👁 / ⚓ / ⇄ badge as the card.
+            # The compare candidate pane carries the same 👁 / ⚓ / ⇄ badge as the card.
             shelf_text, eye_tip = _candidate_shelf_badge(c)
             try:
                 pane["shelf"].setText(shelf_text)
-                pane["shelf"].setToolTip(eye_tip or "")   # G-06.2 "visual similarity" (cleared if none)
+                pane["shelf"].setToolTip(eye_tip or "")   # "visual similarity" (cleared if none)
             except RuntimeError:
                 return
             pane["shelf_plain"] = c.shelfmark or ""
-            # Track pane identity for per-pane folio browse (Feature 4) BEFORE loading text/image.
-            # RR-12: c.page is Optional[int]; pane["page"] is clamped to ≥1.
+            # Track pane identity for per-pane folio browse BEFORE loading text/image.
+            # c.page is Optional[int]; pane["page"] is clamped to ≥1.
             pane["sys_id"] = c.sys_id
             pane["page"] = max(1, c.page or 1)
             try:
@@ -5465,11 +5461,11 @@ if _QT_AVAILABLE:
             # Title line + "other side matched"; the library moved to the info line.
             meta_parts = [c.title[:60]] if c.title else []
             if c.via_other_side:
-                meta_parts.append(tr("other side matched"))   # D-18 / R-06 label
+                meta_parts.append(tr("other side matched"))
             enrich = self.wb._candidate_pane._enrich if hasattr(
                 self.wb, "_candidate_pane"
             ) else {}
-            m = enrich.get(c.key) or {}   # c.key = (sys_id, page) per RR-2
+            m = enrich.get(c.key) or {}   # c.key = (sys_id, page)
             material = m.get("material")
             try:
                 pane["meta"].setText("   ·   ".join(b for b in meta_parts if b))
@@ -5478,15 +5474,15 @@ if _QT_AVAILABLE:
                 return
             pane["info_base"] = (
                 c.library_code, m.get("width_cm"), m.get("height_cm"),
-                material_display(str(material)) if material else "",  # Feature 9
+                material_display(str(material)) if material else "",
             )
             pane["details"] = None
             self._render_pane_info(pane)
             self._load_pane_details(pane)
-            # Round-4 #3: show the matched PAGE's transcription (the page shown in the image),
+            # Show the matched PAGE's transcription (the page shown in the image),
             # NOT c.full_text (the whole manuscript). Fetch page text on a background worker.
             self._load_pane_page_text(pane, c.highlight_pattern)
-            # Image: matched page (RR-7). c.page may be None — pump/loader guard None.
+            # Image: matched page. c.page may be None — pump/loader guard None.
             self._load_pane_image(pane, c.sys_id, c.page)
 
         def _render_pane_info(self, pane: dict):
@@ -5545,7 +5541,7 @@ if _QT_AVAILABLE:
                 worker = _PaneDetailsWorker(self.wb, sid, page)
                 worker.done.connect(_on_details)
                 # Same retention, reaping and closeEvent wait as the page-text workers
-                # (WR-01): one list, so closeEvent covers both kinds.
+                # One list, so closeEvent covers both kinds.
                 if not hasattr(self, "_pane_text_workers"):
                     self._pane_text_workers = []
                 self._pane_text_workers.append(worker)
@@ -5555,7 +5551,7 @@ if _QT_AVAILABLE:
                 pass
 
         def paint(self):
-            """Refresh both panes, position label, and compare border (Feature 4)."""
+            """Refresh both panes, position label, and compare border."""
             if not self.wb.filtered:
                 return
             cand = self.wb.filtered[self.idx]
@@ -5568,9 +5564,9 @@ if _QT_AVAILABLE:
                 )
             except RuntimeError:
                 return
-            # Feature 4: update compare border color to reflect current candidate's triage
+            # Update compare border color to reflect current candidate's triage
             self._restyle_compare(tri)
-            # Anchor pane stays static (D-18) — re-filled on every paint
+            # Anchor pane stays static — re-filled on every paint
             self._fill_anchor(self.left, self.wb._anchor_res)
             # Candidate pane reflects the current candidate
             self._fill_candidate(self.right, cand)
@@ -5583,13 +5579,13 @@ if _QT_AVAILABLE:
             self.paint()
 
         def _cur(self):
-            """Return the current Candidate (Candidate dataclass, RR-2)."""
+            """Return the current Candidate (Candidate dataclass)."""
             return self.wb.filtered[self.idx]
 
         def _mark(self, val: str):
-            """Mark current candidate, refresh label, and color the compare border (Feature 4).
+            """Mark current candidate, refresh label, and color the compare border.
 
-            G-10 / round-4: wb.mark() TOGGLES (a second click on the same value clears the triage).
+            wb.mark() TOGGLES (a second click on the same value clears the triage).
             paint() re-reads the ACTUAL post-toggle triage and restyles the border accordingly, so
             we must NOT re-color with the clicked `val` afterwards — doing that left the border stuck
             on the clicked colour after a toggle-off (the "triage doesn't work in compare" report)."""
@@ -5597,7 +5593,7 @@ if _QT_AVAILABLE:
             self.paint()
 
         def _restyle_compare(self, triage_val):
-            """Feature 4: apply triage-colored border to the compare window (gentle 2px)."""
+            """Apply triage-colored border to the compare window (gentle 2px)."""
             color = _TRI_COLOR.get(triage_val, _TRI_COLOR[None])
             try:
                 self.setStyleSheet(
@@ -5615,8 +5611,8 @@ if _QT_AVAILABLE:
             """Step pane image AND text to the adjacent folio (Features 4+1).
 
             Independent of the candidate-list prev/next (which steps candidates).
-            RR-12: pane["page"] is always int (≥1); guard against going below 1.
-            Feature 1: also fetches page text via _PageTextWorker (background, never UI-thread).
+            pane["page"] is always int (≥1); guard against going below 1.
+            Also fetches page text via _PageTextWorker (background, never UI-thread).
             """
             new_page = max(1, pane["page"] + delta)
             pane["page"] = new_page
@@ -5631,7 +5627,7 @@ if _QT_AVAILABLE:
             highlight = None
             if self.wb.filtered and 0 <= self.idx < len(self.wb.filtered):
                 highlight = getattr(self.wb.filtered[self.idx], "highlight_pattern", None)
-            # Round-4: reuse the shared page-text + zoomable-image helpers so folio nav matches
+            # Reuse the shared page-text + zoomable-image helpers so folio nav matches
             # the initial fill (page-scoped text + client-side zoom).
             self._load_pane_page_text(pane, highlight)
             self._load_pane_image(pane, pane["sys_id"], new_page)
@@ -5641,15 +5637,15 @@ if _QT_AVAILABLE:
             self._load_pane_details(pane)
 
     # -------------------------------------------------------------------------
-    # JoinWorkbenchWindow — the main modeless QDialog shell (Plan 02, JWB-01).
+    # JoinWorkbenchWindow — the main modeless QDialog shell.
     # -------------------------------------------------------------------------
 
     class JoinWorkbenchWindow(QDialog):
         """Modeless anchor-pinned join-hunting shell.
 
-        D-01: modeless (setModal(False)); opened with show(), not exec().
-        D-02: single reusable instance; set_anchor(res) re-anchors without spawning a second window.
-        JWB-01: window exposes set_anchor(res) and _reload_known_joins() as public API.
+        Modeless (setModal(False)); opened with show(), not exec().
+        Single reusable instance; set_anchor(res) re-anchors without spawning a second window.
+        Window exposes set_anchor(res) and _reload_known_joins() as public API.
         """
 
         def __init__(self, parent, app):
@@ -5658,7 +5654,7 @@ if _QT_AVAILABLE:
             self._app = app
             self.meta_mgr = app.meta_mgr
             # Every Joins search -- the anchor side, the other side, a restored one --
-            # runs with Basic's Num Changes (owner ruling 2026-09-28), not with what the
+            # runs with Basic's Num Changes, not with what the
             # last main-window search left in the shared value (x3 after Maximum x3).
             self.searcher = basic_changes_searcher(
                 app.searcher,
@@ -5666,7 +5662,7 @@ if _QT_AVAILABLE:
             self.joins_mgr = app.joins_mgr
             self.corrections_client = getattr(app, "corrections_client", None)
 
-            # Phase-106 SearchExecutor adapter — Plan 03 passes this to the candidate pane.
+            # SearchExecutor adapter — passed to the candidate pane.
             self._executor = _DesktopSearchExecutor(self.searcher, self.meta_mgr)
 
             # Generation token — monotonically increasing, bumped on every set_anchor.
@@ -5679,9 +5675,9 @@ if _QT_AVAILABLE:
             self._anchor_images = []
             self._anchor_idx = 0
             self._zoom = 1.0
-            self._rotation = 0  # SEED-017 (#10): degrees CW; reset on fresh anchor
+            self._rotation = 0  # Degrees CW; reset on fresh anchor
             self._anchor_full_pix = None
-            # UAT follow-up: fit-the-whole-fragment-to-view on each fresh anchor image
+            # Fit-the-whole-fragment-to-view on each fresh anchor image
             self._fit_pending = False
             # Known-join rows (cached for the joins-context dropdown) + per-row checkboxes
             self._known_join_rows = []
@@ -5707,14 +5703,14 @@ if _QT_AVAILABLE:
             palette = self.palette()
             self.is_dark = palette.color(QPalette.ColorRole.Window).lightness() < 128
 
-            # Plan 03 — triage state (sys_id-keyed per R-05; reset on re-anchor per D-10).
+            # Triage state (sys_id-keyed; reset on re-anchor).
             # Deliberate split from the (sys_id, page) enrichment key: a physical fragment
             # is triaged once regardless of which page image was found at.
             self.triage: dict = {}
-            # Plan 03 — post-filter candidate list (populated by JoinCandidatePane)
+            # Post-filter candidate list (populated by JoinCandidatePane)
             self.filtered: list = []
 
-            # Plan 03 — bounded image-loader pool state (5-slot, PATTERNS block)
+            # Bounded image-loader pool state (5-slot)
             self._img_queue: list = []
             self._img_active: list = []
             self._img_threads: list = []
@@ -5722,11 +5718,10 @@ if _QT_AVAILABLE:
             # pool's count, so a pool image (card flip, Compare pane) never waits for them.
             self._grid_img_threads: list = []
 
-            # Plan 06 — pick-mode callback (None = normal Workbench; set via set_pick_callback).
-            # MARKED REMOVABLE (Phase 109 G-08, D-11 one-cycle soft-retire): with the JoinsDialog pick-back
-            # retired (G-08 reverses G-05), this pick-callback machinery has no live caller. RETAINED one
-            # cycle as a safety net; tests (test_invoke_pick_forwards_sysid_shelfmark,
-            # test_set_pick_callback_rerenders) keep it green. Removable once the parity UAT signs off.
+            # Pick-mode callback (None = normal Workbench; set via set_pick_callback).
+            # Retained as a safety net: with the JoinsDialog pick-back retired, this pick-callback
+            # machinery has no live caller. Tests (test_invoke_pick_forwards_sysid_shelfmark,
+            # test_set_pick_callback_rerenders) keep it green; it can be removed.
             self._pick_callback = None
 
             self._init_ui()
@@ -5791,7 +5786,7 @@ if _QT_AVAILABLE:
             btn_zoom_in.clicked.connect(self._zoom_in)
             toolbar.addWidget(btn_zoom_in)
 
-            # SEED-017 (#10): rotate + reset + fullscreen — same controls as the
+            # Rotate + reset + fullscreen — same controls as the
             # ResultDialog viewer (glyphs ↺ ↻ ↩ ⛶), NOT the brightness/contrast/gamma
             # sliders. Fullscreen reuses desktop.viewers.FullscreenImageWindow.
             btn_rot_left = QPushButton("↺")
@@ -5824,7 +5819,7 @@ if _QT_AVAILABLE:
 
             toolbar.addStretch()
 
-            # Feature 7: glyphs point OUTWARD per language —
+            # Glyphs point OUTWARD per language —
             # RTL (HE): prev=► (right), next=◄ (left); LTR (EN): prev=◄, next=►
             _is_rtl = (CURRENT_LANG == "he")
             self.btn_folio_prev = QPushButton("►" if _is_rtl else "◄")
@@ -5845,7 +5840,7 @@ if _QT_AVAILABLE:
 
             layout.addLayout(toolbar)
 
-            # 5. Image area — pannable scroll (UAT: drag to move a zoomed image).
+            # 5. Image area — pannable scroll (drag to move a zoomed image).
             # widgetResizable=False so a zoomed pixmap overflows the viewport and
             # becomes scrollable/pannable; the scroll area centers small images.
             self.anchor_img_scroll = _PannableScrollArea()
@@ -5865,8 +5860,8 @@ if _QT_AVAILABLE:
             self.anchor_text_browser.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
 
             # 7. Image / text / joins in a vertical splitter so each is resizable
-            # (UAT). The known-joins section lives UNDER the text on the LEFT;
-            # the right pane is reserved for the Phase-108 candidate hunt.
+            # The known-joins section lives UNDER the text on the LEFT;
+            # the right pane is reserved for the candidate hunt.
             self.left_split = QSplitter(Qt.Orientation.Vertical)
             self.left_split.addWidget(self.anchor_img_scroll)
             self.left_split.addWidget(self.anchor_text_browser)
@@ -5926,7 +5921,7 @@ if _QT_AVAILABLE:
             layout.setContentsMargins(8, 8, 8, 8)
             layout.setSpacing(6)
 
-            # 1. Cold-start row (Entry point #3, D-03)
+            # 1. Cold-start row
             coldstart_row = QHBoxLayout()
             self.coldstart_input = QLineEdit()
             self.coldstart_input.setPlaceholderText(tr("Enter shelfmark…"))
@@ -5951,13 +5946,13 @@ if _QT_AVAILABLE:
             coldstart_row.addWidget(self.btn_coldstart_shelf)
             layout.addLayout(coldstart_row)
 
-            # 2. (Phase 108) candidate-hunt surface — JoinCandidatePane (Plan 03).
+            # 2. candidate-hunt surface — JoinCandidatePane.
             self._candidate_pane = JoinCandidatePane(self, self._executor)
             layout.addWidget(self._candidate_pane, 1)
             return pane
 
         def _build_joins_panel(self) -> QWidget:
-            """Build the known-joins panel (UAT round 2).
+            """Build the known-joins panel.
 
             Collapsed by default: only the clickable "Known Joins (N)" header
             shows; clicking it expands a resizable body (controls + scrollable
@@ -6054,18 +6049,17 @@ if _QT_AVAILABLE:
                 split.setSizes([int(total * 0.5), int(total * 0.5), 1])
 
         def _toggle_joins_body(self):
-            """Header click — flip the joins section open/closed (UAT)."""
+            """Header click — flip the joins section open/closed."""
             self._set_joins_expanded(not self._joins_expanded)
 
         # ------------------------------------------------------------------
-        # Phase 109 — public source selector
+        # Public source selector
         # ------------------------------------------------------------------
 
         def set_source(self, source: str):
-            """Public: switch the candidate source (e.g. 'visual') after open. Used by reroutes
-            (Plan 03 / Plan 06).
+            """Public: switch the candidate source (e.g. 'visual') after open. Used by reroutes.
 
-            BLOCKER A (HIGH-3): stash the request as pane._pending_vs and clear it ONLY when
+            Stash the request as pane._pending_vs and clear it ONLY when
             apply_source() returns True (actually applied). On a reused window whose previous anchor
             had no VS, apply_source returns False -> we MUST keep _pending_vs so _on_anchor_set
             re-applies it for the NEW anchor once its VS availability is known. (The old code swallowed
@@ -6079,27 +6073,26 @@ if _QT_AVAILABLE:
             try:
                 applied = pane.apply_source(source)
             except (RuntimeError, AttributeError):
-                # pane not fully ready yet — _on_anchor_set will apply pending after grey-out (review #2)
+                # pane not fully ready yet — _on_anchor_set will apply pending after grey-out
                 return
             if applied:
                 pane._pending_vs = None   # clear ONLY after the request was actually applied
             # else: leave pane._pending_vs set; _on_anchor_set applies it once the new anchor's VS is known
 
         # ------------------------------------------------------------------
-        # Plan 06 — pick-mode callback (G-05 / HIGH-4)
-        # MARKED REMOVABLE (Phase 109 G-08, D-11 one-cycle soft-retire): with the JoinsDialog pick-back
-        # retired (G-08 reverses G-05), this pick-callback machinery has no live caller. RETAINED one
-        # cycle as a safety net; tests (test_invoke_pick_forwards_sysid_shelfmark,
-        # test_set_pick_callback_rerenders) keep it green. Removable once the parity UAT signs off.
+        # Pick-mode callback
+        # Retained as a safety net: with the JoinsDialog pick-back retired, this pick-callback
+        # machinery has no live caller. Tests (test_invoke_pick_forwards_sysid_shelfmark,
+        # test_set_pick_callback_rerenders) keep it green; it can be removed.
         # ------------------------------------------------------------------
 
         def set_pick_callback(self, cb):
             """Enter pick mode: store the callback and re-render visible cards so the
             'Select as partner' button appears on current-page cards immediately.
 
-            HIGH-4: call BEFORE set_anchor/set_source so the FIRST rendered card page already
+            Call BEFORE set_anchor/set_source so the FIRST rendered card page already
             reflects pick mode. The pre-anchor re-render paints the OLD anchor's cards — that is
-            safe because the immediately-following set_anchor (Plan 05 BLOCKER B) clears the grid
+            safe because the immediately-following set_anchor clears the grid
             before the NEW anchor repaints, so no stale-anchor pick card survives.
             """
             self._pick_callback = cb
@@ -6109,7 +6102,7 @@ if _QT_AVAILABLE:
             """Leave pick mode: clear the callback and re-render visible cards so any stale
             'Select as partner' buttons are removed immediately (normal-open safety net).
 
-            HIGH-4: call BEFORE set_anchor on a normal (non-pick) open so the first rendered
+            Call BEFORE set_anchor on a normal (non-pick) open so the first rendered
             card page already has no pick button.
             """
             self._pick_callback = None
@@ -6135,7 +6128,7 @@ if _QT_AVAILABLE:
         def set_anchor(self, res: dict):
             """Set or replace the anchor fragment.
 
-            D-02: single reusable instance — re-anchors without spawning a second window.
+            Single reusable instance — re-anchors without spawning a second window.
             must-fix #7: bumps generation token FIRST so in-flight workers become stale.
             """
             # Bump generation BEFORE cancelling so any in-flight worker is stale immediately
@@ -6159,18 +6152,18 @@ if _QT_AVAILABLE:
 
             self._anchor_idx = max(0, page - 1)
             self._zoom = 1.0
-            self._rotation = 0  # SEED-017 (#10): reset rotation on fresh anchor
+            self._rotation = 0  # Reset rotation on fresh anchor
             self._fit_pending = True  # fit the whole fragment to view on first image
             self._anchor_full_pix = None
             self._anchor_images = []
             self._set_joins_expanded(False)  # joins collapse on each fresh anchor
-            # D-10: triage reset on re-anchor (sys_id-keyed; cleared so old marks
+            # Triage reset on re-anchor (sys_id-keyed; cleared so old marks
             # from a previous anchor don't bleed into the new session).
             self.triage = {}
 
-            # HIGH-2 + NEW-HIGH (BLOCKER B): invalidate per-anchor candidate DATA and clear the
+            # Invalidate per-anchor candidate DATA and clear the
             # stale rendered CARD WIDGETS so the NEW anchor reloads cleanly and no previous-anchor
-            # cards (incl. any "Select as partner" pick buttons in the Plan-06 pick flow) linger.
+            # cards (incl. any "Select as partner" pick buttons in the pick flow) linger.
             pane = getattr(self, "_candidate_pane", None)
             if pane is not None:
                 # An other-side search still running was computed for the OLD anchor.
@@ -6230,7 +6223,7 @@ if _QT_AVAILABLE:
 
             self._load_current_image()
 
-            # Phase 109: update grey-out + apply pending source after anchor is known (D-08/review #2)
+            # Update grey-out + apply pending source after anchor is known
             try:
                 self._candidate_pane._on_anchor_set()
             except (RuntimeError, AttributeError):
@@ -6282,7 +6275,7 @@ if _QT_AVAILABLE:
             if req is not None and req != self._img_req:
                 return  # an earlier folio's image
             self._anchor_full_pix = QPixmap.fromImage(qimage)
-            # UAT: show the ENTIRE fragment by default. Fit once per fresh anchor
+            # Show the ENTIRE fragment by default. Fit once per fresh anchor
             # image; folio nav / manual zoom keep the user's current zoom.
             if self._fit_pending:
                 self._fit_to_view()
@@ -6322,7 +6315,7 @@ if _QT_AVAILABLE:
             """Rescale the cached full pixmap by the current zoom factor (and rotation)."""
             if not self._anchor_full_pix:
                 return
-            # SEED-017 (#10): rotate the cached pixmap first, then scale the result.
+            # Rotate the cached pixmap first, then scale the result.
             base = _rotated_pixmap(self._anchor_full_pix, getattr(self, "_rotation", 0))
             scaled = base.scaled(
                 max(1, int(base.width() * self._zoom)),
@@ -6347,18 +6340,18 @@ if _QT_AVAILABLE:
             self._apply_zoom()
 
         def _rotate_anchor(self, delta):
-            """SEED-017 (#10): rotate the anchor image by ±90° (signed accumulation)."""
+            """Rotate the anchor image by ±90° (signed accumulation)."""
             self._rotation = getattr(self, "_rotation", 0) + delta
             self._apply_zoom()
 
         def _reset_anchor_view(self):
-            """SEED-017 (#10): reset rotation to 0 and fit the whole fragment to view."""
+            """Reset rotation to 0 and fit the whole fragment to view."""
             self._rotation = 0
             self._fit_to_view()
             self._apply_zoom()
 
         def _open_anchor_fullscreen(self):
-            """SEED-017 (#10): open the current anchor image in the shared fullscreen
+            """Open the current anchor image in the shared fullscreen
             viewer (desktop.viewers.FullscreenImageWindow — same as ResultDialog),
             with the current rotation already baked in. The window carries its own
             zoom/rotate controls and Escape-to-close."""
@@ -6376,7 +6369,7 @@ if _QT_AVAILABLE:
             self._fs_window.showFullScreen()
 
         def _folio_prev(self):
-            """Navigate to the previous folio image (same anchor, D-07)."""
+            """Navigate to the previous folio image (same anchor)."""
             if self._anchor_idx <= 0:
                 return
             self._anchor_idx -= 1
@@ -6384,7 +6377,7 @@ if _QT_AVAILABLE:
             self._load_current_image()
 
         def _folio_next(self):
-            """Navigate to the next folio image (same anchor, D-07)."""
+            """Navigate to the next folio image (same anchor)."""
             if self._anchor_idx >= len(self._anchor_images) - 1:
                 return
             self._anchor_idx += 1
@@ -6425,7 +6418,7 @@ if _QT_AVAILABLE:
                 pass
 
         def _right_align_anchor_text(self):
-            """Force every block of the anchor transcription to right-align (RTL UAT).
+            """Force every block of the anchor transcription to right-align (RTL).
 
             htmlify emits an RTL div; applying the block format directly guarantees
             physical right alignment regardless of how Qt renders the wrapper. Shared
@@ -6454,7 +6447,7 @@ if _QT_AVAILABLE:
         def closeEvent(self, event):
             """Invalidate generation + retire the per-anchor workers on close.
 
-            The window is only hidden (D-02: open_join_workbench shows it again), so the
+            The window is only hidden (open_join_workbench shows it again), so the
             grid's thumbnails are NOT cancelled here: they keep loading and are there
             when the Lab is reopened. Their threads stay referenced by the window. That
             alone is not exit-safe (PyQt's exit handler destroys the hidden window and a
@@ -6471,11 +6464,11 @@ if _QT_AVAILABLE:
             super().closeEvent(event)
 
         # ------------------------------------------------------------------
-        # Plan 03 — triage state (D-10 / R-05)
+        # Triage state
         # ------------------------------------------------------------------
 
         def mark(self, sys_id: str, val: str):
-            """Record a triage decision for a fragment (sys_id-keyed, R-05).
+            """Record a triage decision for a fragment (sys_id-keyed).
 
             val: 'yes' | 'maybe' | 'no'.
             Triage is keyed by sys_id (physical fragment), not (sys_id, page) — the
@@ -6483,7 +6476,7 @@ if _QT_AVAILABLE:
             page 3 is immediately visible when the scholar looks at page 4 of the same
             manuscript. See test_join_workbench_triage.py for the contract.
             """
-            # G-10.1: idempotent per-state toggle. If the current triage already equals val,
+            # Idempotent per-state toggle. If the current triage already equals val,
             # clear it; otherwise set it. (Clicking Y then Y clears; clicking Y then N sets N.)
             if self.triage.get(sys_id) == val:
                 self.triage.pop(sys_id, None)
@@ -6497,12 +6490,12 @@ if _QT_AVAILABLE:
                 pass
 
         # ------------------------------------------------------------------
-        # Plan 03 — public action delegators (D-20: zero _vs_ calls)
+        # Public action delegators (zero _vs_ calls)
         # One Candidate -> one host-method call via the PUBLIC API.
         # ------------------------------------------------------------------
 
         def open_result_in_browse(self, c):
-            """Open a candidate Candidate in Browse (Phase-107 host method)."""
+            """Open a candidate Candidate in Browse (host method)."""
             self._app.open_result_in_browse_from_table(candidate_to_result_dict(c))
 
         def open_result_in_puzzle(self, c):
@@ -6512,7 +6505,7 @@ if _QT_AVAILABLE:
             self._app.open_anchors_in_puzzle(sids)
 
         def open_result_in_list(self, c, anchor_widget=None):
-            """Add a candidate to a personal list (Phase-107 host method)."""
+            """Add a candidate to a personal list (host method)."""
             self._app.show_add_to_list_menu(
                 [{"sys_id": c.sys_id, "fl_id": "", "img": c.page or 1}],
                 source="join_workbench",
@@ -6522,7 +6515,7 @@ if _QT_AVAILABLE:
         def open_result_as_join(self, c):
             """Open JoinsDialog pre-filled with anchor as A and candidate as B.
 
-            Calls the EXTENDED public open_anchor_as_join (RR-3, D-17, D-20).
+            Calls the EXTENDED public open_anchor_as_join.
             No _vs_ private calls.
             """
             if not self._anchor_res:
@@ -6535,8 +6528,8 @@ if _QT_AVAILABLE:
             )
 
         # ------------------------------------------------------------------
-        # Plan 03 — bounded image-loader pool (5 slots, PATTERNS block)
-        # _enqueue_image_for_pane resolves per-page IIIF URL (RR-7/RR-12).
+        # Bounded image-loader pool (5 slots)
+        # _enqueue_image_for_pane resolves per-page IIIF URL.
         # ------------------------------------------------------------------
 
         def _enqueue_image(self, label, url, target=None, on_pixmap=None):
@@ -6544,7 +6537,7 @@ if _QT_AVAILABLE:
 
             on_pixmap (optional): callback(QPixmap) invoked on the GUI thread with the FULL
             loaded pixmap. When set, the default label-fit scaling is skipped so the caller can
-            render the pixmap itself (used by CompareDialog for client-side zoom — round-4)."""
+            render the pixmap itself (used by CompareDialog for client-side zoom)."""
             if not url:
                 try:
                     label.setText(tr("(no image)"))
@@ -6587,7 +6580,7 @@ if _QT_AVAILABLE:
                         else:
                             lbl.setText(tr("(no image)"))
                     except RuntimeError:
-                        pass   # widget deleted — standard Phase 107 guard
+                        pass   # widget deleted — standard guard
                 loader.image_loaded.connect(_on_loaded)
                 loader.load_failed.connect(
                     lambda lbl=label: self._try_setText(lbl, tr("(no image)"))
@@ -6604,14 +6597,14 @@ if _QT_AVAILABLE:
                 pass
 
         def _enqueue_image_for_pane(self, label, sys_id: str, page, width: int = 1400, on_pixmap=None):
-            """Resolve and enqueue the MATCHED PAGE image for a candidate (RR-7, RR-12).
+            """Resolve and enqueue the MATCHED PAGE image for a candidate.
 
             Uses the per-page _image_url_for_idx path (NOT meta_mgr.get_thumbnail()).
-            RR-12 GUARD: Candidate.page is Optional[int]; a None page is treated as
+            GUARD: Candidate.page is Optional[int]; a None page is treated as
             page 1 (first page) before the page-1 arithmetic.
             on_pixmap (optional): see _enqueue_image — lets CompareDialog do client-side zoom.
             """
-            # RR-12: guard None page BEFORE any page-1 arithmetic
+            # Guard None page BEFORE any page-1 arithmetic
             if page is None:
                 page = 1
             images = None
@@ -6642,7 +6635,7 @@ if _QT_AVAILABLE:
                 pane._resolver = None
 
         # ------------------------------------------------------------------
-        # Session persistence (Feature 7) — INPUT only; never saves results.
+        # Session persistence — INPUT only; never saves results.
         # ------------------------------------------------------------------
 
         def to_state(self) -> dict:
@@ -6764,7 +6757,7 @@ if _QT_AVAILABLE:
                 pane._criteria, dropped = _restored_criteria(state.get("criteria"))
                 if dropped:
                     # Said in the Joins Lab's status line, and with the main window's
-                    # other restore notices (Codex on #462: not silently)
+                    # other restore notices (not silently)
                     pane._note_dropped_criteria()
                     restore_notice = getattr(self._app, "_restore_notice", None)
                     if callable(restore_notice):
@@ -6844,7 +6837,7 @@ if _QT_AVAILABLE:
             except RuntimeError:
                 pass
 
-            # D-11: panel hidden entirely when empty
+            # Panel hidden entirely when empty
             try:
                 self.joins_panel.setVisible(count > 0)
             except RuntimeError:
@@ -6864,7 +6857,7 @@ if _QT_AVAILABLE:
                 )
                 sids.append(row.get("other_sid") or "")
 
-            # Fire ONE ThumbBatchWorker for all rows (D-10 batch constraint)
+            # Fire ONE ThumbBatchWorker for all rows (batch constraint)
             if sids:
                 self._thumb_worker = ThumbBatchWorker(self, gen, sids)
                 self._thumb_worker.resolved.connect(self._on_thumb_resolved)
@@ -6905,7 +6898,7 @@ if _QT_AVAILABLE:
             h.setSpacing(4)
             h.setContentsMargins(4, 2, 4, 2)
 
-            # Per-row select checkbox (UAT: "add selected to puzzle"). Carries the
+            # Per-row select checkbox ("add selected to puzzle"). Carries the
             # member sys_id/shelfmark so _add_selected_to_puzzle can collect picks.
             chk = QCheckBox()
             chk.setProperty("member_sid", other_sid)
@@ -6972,7 +6965,7 @@ if _QT_AVAILABLE:
             btn_puzzle.setFixedWidth(28)
             btn_puzzle.setToolTip(tr("Add to Puzzle"))
             btn_puzzle.setAccessibleName(tr("Add to Puzzle"))
-            # UAT: adding a single member also pins the anchor (dedup-safe).
+            # Adding a single member also pins the anchor (dedup-safe).
             btn_puzzle.clicked.connect(
                 lambda checked=False, sid=other_sid: self._add_member_to_puzzle_with_anchor(sid)
             )
@@ -7010,7 +7003,7 @@ if _QT_AVAILABLE:
             return widget
 
         # ------------------------------------------------------------------
-        # Known-joins puzzle / selection / context callbacks (UAT follow-up)
+        # Known-joins puzzle / selection / context callbacks
         # ------------------------------------------------------------------
 
         def _add_to_puzzle_targets(self, member_sids):
@@ -7024,11 +7017,11 @@ if _QT_AVAILABLE:
                 self._app.open_anchor_in_puzzle(sid)
 
         def _add_member_to_puzzle_with_anchor(self, member_sid):
-            """Single-member add — pins the anchor too (UAT)."""
+            """Single-member add — pins the anchor too."""
             self._add_to_puzzle_targets([member_sid])
 
         def _add_selected_to_puzzle(self):
-            """Add every checked known-join row (plus the anchor) to the puzzle (UAT)."""
+            """Add every checked known-join row (plus the anchor) to the puzzle."""
             picks = []
             for chk in self._join_row_checks:
                 try:
@@ -7128,11 +7121,11 @@ if _QT_AVAILABLE:
             self._reload_known_joins(self._gen)
 
         # ------------------------------------------------------------------
-        # Cold-start entry point (Entry point #3, D-03)
+        # Cold-start entry point
         # ------------------------------------------------------------------
 
         def _pick_from_list(self):
-            """Pick a fragment from a personal list and set it as the anchor (UAT).
+            """Pick a fragment from a personal list and set it as the anchor.
 
             Mirrors the JoinsDialog list-picker (corrections_ui._show_list_picker).
             """
@@ -7248,7 +7241,7 @@ if _QT_AVAILABLE:
         def _cold_start_open(self):
             """Resolve a shelfmark string and set it as the anchor.
 
-            CODEX-VERIFIED must-fix #12: handle options length 1 / no top-level sys_id.
+            Handle options length 1 / no top-level sys_id.
             """
             q = self.coldstart_input.text().strip()
             if not q:

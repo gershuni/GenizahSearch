@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Are the scholarly editions searched on this website, and for whom (editions plan §3.6)?
+"""Are the scholarly editions searched on this website, and for whom?
 
 The switch (``EDITIONS_SEARCH_ENABLED``: off / on / ``editors``, shared/editions_search.py)
 AND the web process's own engine holding a coherent editions generation, never the switch
 alone. The generation is opened beside the engine once, at startup (``attach_at_startup``):
 rows found in an edition are read again through it (copy, exports, the browse endpoint). A
-deploy stops the service before it promotes a new generation (plan §3.7), so the startup
+deploy stops the service before it promotes a new generation, so the startup
 check is the one that counts; each research worker checks it again for its own request.
 """
 import logging

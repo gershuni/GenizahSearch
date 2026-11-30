@@ -1,11 +1,10 @@
 # -*- coding: utf-8 -*-
-"""The ONE shared discovery-surface honesty gate (Phase 136, plan 136-02).
+"""The ONE shared discovery-surface honesty gate.
 
 `assert_discovery_honesty(rendered_html, *, scope_selector, lang)` is the
-single implementation of the D-06 / D-06a "no numbers" posture (see
-`docs/specs/discovery-band-labels-v1.md` Amendment 2026-08-02 and the
-phase 136 context record). The methods-page suite (this plan) is its FIRST caller;
-every later Phase-136 surface suite (the browse-page panel, `/work/{id}`,
+single implementation of the "no numbers" posture (see
+`docs/specs/discovery-band-labels-v1.md`). The methods-page suite is its FIRST caller;
+every later discovery surface suite (the browse-page panel, `/work/{id}`,
 the corpus-wide findings page, `/catalog-browse`) imports this SAME function
 rather than re-implementing the rule, so the rule can drift in exactly one
 place if it ever changes, and never silently diverges across surfaces.
@@ -13,18 +12,18 @@ place if it ever changes, and never silently diverges across surfaces.
 What it checks, over the text of the scoped subtree ONLY:
 
 1. No percent-formatted figure that could read as a precision estimate --
-   EXCEPT the one legitimate exception (matched-letter coverage, D-08/D-21:
+   EXCEPT the one legitimate exception (matched-letter coverage:
    "Matches <work> - 68% of page"), which is permitted ONLY in its qualified
    form (the percentage must sit next to the coverage qualifier). A bare
    percentage is always rejected.
 2. No bracketed confidence interval (``[0.9084, 0.9644]`` or ``[87.5%,
    96.8%]``-shaped).
-3. No human-review badge string, in either language (the D-13f/Note-2
+3. No human-review badge string, in either language (the
    "Expert-reviewed" / "נבדק בידי
-   מומחה" markers -- no Phase-136 surface renders
+   מומחה" markers -- no discovery surface renders
    the review overlay at all).
 4. None of the prohibited relation words ``copy of`` / ``quotes`` /
-   ``witness of`` (D-21), matched case-insensitively with word boundaries so
+   ``witness of``, matched case-insensitively with word boundaries so
    a NEGATED use ("not... a copy of...") still fails -- exactly the trap the
    findings-page sketch fell into (see
    ``.claude/skills/sketch-findings-genizahsearch/references/
@@ -101,7 +100,7 @@ class DiscoveryHonestyScopeError(ValueError):
 
 class DiscoveryHonestyViolation(AssertionError):
     """Raised when the scoped text of a rendered discovery surface fails the
-    D-06/D-06a honesty rules (a percentage/interval/review-badge/prohibited-
+    honesty rules (a percentage/interval/review-badge/prohibited-
     wording/raw-vocab-key leak was found)."""
 
 
@@ -179,7 +178,7 @@ def _extract_scoped_text(rendered_html: str, scope_selector: str) -> str:
 
 # ---------------------------------------------------------------------------
 # Check 1 -- percent-formatted figures, with the qualified matched-letter
-# coverage exception (D-08/D-21).
+# coverage exception.
 # ---------------------------------------------------------------------------
 
 _PERCENT_RE = re.compile(r"\d+(?:\.\d+)?\s*%")
@@ -187,13 +186,13 @@ _PERCENT_RE = re.compile(r"\d+(?:\.\d+)?\s*%")
 #: The SAME quantity spelled as a WORD. `91%` failed every detector while
 #: `accuracy is 91 percent` passed all six -- the sign is not the claim, and a
 #: surface that writes the word instead of the glyph makes exactly the assertion
-#: D-06 prohibits (round 12, finding 3).
+#: the standing rule prohibits.
 #:
 #: A NUMBER is required immediately before the word, and that requirement is
 #: load-bearing in both languages. Bare "percentage" is honest prose the shipped
 #: methods page already carries -- "in words, never as a percentage or an
 #: interval" / "לא כאחוז או כטווח" -- and a detector that fires on it would turn
-#: an owner-approved page red on the sentence that promises no percentage.
+#: an approved page red on the sentence that promises no percentage.
 _PERCENT_WORD_RE = re.compile(
     r"\d+(?:\.\d+)?\s*(?:percentage\s+points?|percent|per\s+cent|pct"
     r"|אחוזים|אחוזי|אחוז)",
@@ -240,7 +239,7 @@ def _find_bracketed_intervals(text: str) -> List[str]:
 
 
 # ---------------------------------------------------------------------------
-# Check 3 -- human-review badge strings (D-13f / band-labels-v1.md Note 2).
+# Check 3 -- human-review badge strings (band-labels-v1.md Note 2).
 # ---------------------------------------------------------------------------
 
 _REVIEW_BADGE_EN = "expert-reviewed"
@@ -257,7 +256,7 @@ def _find_review_badges(text: str) -> List[str]:
 
 
 # ---------------------------------------------------------------------------
-# Check 4 -- prohibited relation wording (D-21), negation-proof.
+# Check 4 -- prohibited relation wording, negation-proof.
 # ---------------------------------------------------------------------------
 
 _PROHIBITED_PHRASES = ("copy of", "quotes", "witness of")
@@ -285,7 +284,7 @@ def _find_prohibited_phrases(text: str) -> List[str]:
 def _collect_prohibited_vocab_keys() -> frozenset:
     """Every stored vocabulary a discovery surface may NOT echo raw.
 
-    Plan 136-17 (gap A) added `NOVELTY_STATUSES` and `MAIN_POOL_REASONS`. They
+    `NOVELTY_STATUSES` and `MAIN_POOL_REASONS` are in the set. They
     were not an oversight of taste: the projection carries `novelty_status` on
     `SURFACE_CLAIM_FIELDS`/`SURFACE_FINDING_FIELDS` and `main_pool_reason` on
     both, and measurement against the public sidecar found an underscore-bearing
@@ -324,7 +323,7 @@ def _find_raw_vocab_keys(text: str) -> List[str]:
 
 
 # ---------------------------------------------------------------------------
-# Check 6 (plan 136-17, gap B) -- an ACCURACY / RATE claim.
+# Check 6 -- an ACCURACY / RATE claim.
 #
 # The standing rule prohibits accuracy rates on every surface, envelopes and
 # error paths included. Measured against the five detectors above, `accuracy
@@ -338,8 +337,7 @@ def _find_raw_vocab_keys(text: str) -> List[str]:
 #      NOT "any number": a methods surface may legitimately write "measured on
 #      400 cards", and a detector that fires on that is one the next person
 #      deletes. A rate-shaped quantity includes a percentage spelled as a WORD
-#      ("91 percent" / "91 אחוז"), which is the form that escaped every detector
-#      until round 12.
+#      ("91 percent" / "91 אחוז"), which is a form that once escaped every detector.
 #   2. a bare decimal fraction in [0, 1] with two or more decimal places, which
 #      is never legitimate discovery prose.
 #
@@ -361,7 +359,7 @@ _RATE_WORDS_HE: Tuple[str, ...] = (
 
 #: Quantity words that are themselves RATE-SHAPED. `minority` and `single-digit`
 #: are here rather than among the rate words on purpose: putting all four of
-#: D-06a's words on the rate side would leave that sentence with no rate-shaped
+#: the limitations sentence's words on the rate side would leave it with no rate-shaped
 #: quantity at all, and positive control 12 could then never fire -- which makes
 #: the control inert rather than the exception bounded.
 _QUANTITY_WORDS_EN: Tuple[str, ...] = (
@@ -379,7 +377,7 @@ _VERSION_TOKEN_RE = re.compile(r"(?:(?<![\w])[vV]|version\s*|גרסה\s*|גיר�
 #: otherwise read as the fraction `.57`, in [0, 1] with two decimal places, and
 #: rule 2 would reject a legitimate shelfmark. The absence of a lookbehind is
 #: what keeps `accuracy score0.9` IN: excluding a decimal preceded by any word
-#: character was the previous revision's own defect (round 9, finding 6), and
+#: character was the previous revision's own defect, and
 #: the version exclusion below is the ONLY exclusion this detector has.
 _DECIMAL_RE = re.compile(r"\d+\.\d+")
 _N_OUT_OF_M_RE = re.compile(r"\b\d+\s*(?:out of|in|/|מתוך)\s*\d+\b", re.IGNORECASE)
@@ -390,7 +388,7 @@ def _strip_version_tokens(text: str) -> str:
 
     Bounded to `v`/`V` at a word boundary or an explicit `version` word: a
     glued alphanumeric prefix that is not `v`/`V` is NOT a version, so
-    `accuracy score0.9` still fails (round 9, finding 6). Replaced by spaces of
+    `accuracy score0.9` still fails. Replaced by spaces of
     the same length so every offset in the caller's text is preserved.
     """
     return _VERSION_TOKEN_RE.sub(lambda m: " " * len(m.group(0)), text)
@@ -400,7 +398,7 @@ def _rate_shaped_spans(text: str) -> List[Tuple[int, int, str]]:
     """Every rate-SHAPED quantity in `text`, as `(start, end, what)`."""
     spans: List[Tuple[int, int, str]] = []
     # BOTH spellings of a percentage. `_iter_percentages` is the shared
-    # authority: adding a form there arms check 1, this detector and the D-06a
+    # authority: adding a form there arms check 1, this detector and the limitations
     # words-only test at once, which is what stops the three drifting apart.
     for m in _iter_percentages(text):
         spans.append((m.start(), m.end(), f"percentage {m.group(0).strip()!r}"))
@@ -460,13 +458,13 @@ def _find_accuracy_rates(text: str, lang: str = "en") -> List[str]:
 
 
 # ---------------------------------------------------------------------------
-# D-06a's ONE named exception, bound to ONE registered ELEMENT.
+# The limitations paragraph's ONE named exception, bound to ONE registered ELEMENT.
 #
 # Prose characterising how OFTEN the system is wrong in WORDS ONLY -- no number,
 # no percentage, no interval -- is compliant INSIDE the one element where the
-# owner approved it, and is a VIOLATION everywhere else. The live instance is
+# it was approved, and is a VIOLATION everywhere else. The live instance is
 # the methods page's limitations paragraph (`web/pages/help.py::_LIMITATIONS_TEXT`),
-# the D-06a rewrite plan 136-02 delivered, whose own render test requires the
+# whose own render test requires the
 # wording.
 #
 # The class is held here as a LITERAL rather than imported: this module is
@@ -493,7 +491,7 @@ def _is_words_only_rate_statement(text: str) -> bool:
     stripped = _strip_version_tokens(text)
     if _BRACKET_INTERVAL_RE.search(stripped):
         return False
-    # A WORD-spelled percentage is a number-shaped rate too, so the D-06a
+    # A WORD-spelled percentage is a number-shaped rate too, so the limitations
     # exemption never reaches it: "wrong in a minority of cases" is words-only,
     # "wrong 9 percent of the time" is not.
     for _m in _iter_percentages(stripped):
@@ -519,7 +517,7 @@ def assert_discovery_honesty(
     check_accuracy: bool = False,
 ) -> None:
     """Assert that the text of the ``scope_selector``-scoped subtree of
-    ``rendered_html`` carries none of the D-06/D-06a dishonesty patterns.
+    ``rendered_html`` carries none of the dishonesty patterns.
 
     Raises ``DiscoveryHonestyScopeError`` if ``scope_selector`` is falsy or
     matches nothing. Raises ``DiscoveryHonestyViolation`` (with every
@@ -542,11 +540,11 @@ def assert_discovery_honesty(
     violations.extend(_find_prohibited_phrases(text))
     violations.extend(_find_raw_vocab_keys(text))
     if check_accuracy:
-        # Exception (3): D-06a-sanctioned QUALITATIVE error-rate language,
+        # Exception (3): sanctioned QUALITATIVE error-rate language,
         # available to the MARKUP scan ONLY, and only when this scan's mandatory
-        # `scope_selector` is a registered D-06a element AND the statement is
+        # `scope_selector` is a registered limitations element AND the statement is
         # words-only. The envelope and error-path scans have no scope and can
-        # never receive it; 136-18's findings markup scopes to its own selectors
+        # never receive it; the findings markup scopes to its own selectors
         # and therefore never receives it either.
         exempt = scope_selector in D06A_QUALITATIVE_SCOPES and \
             _is_words_only_rate_statement(text)
@@ -561,24 +559,23 @@ def assert_discovery_honesty(
 
 
 def assert_surface_honesty(rendered_html: str, *, scope_selector: str, lang: str) -> None:
-    """THE entry point for every Phase-136 reader SURFACE (the browse-page
+    """THE entry point for every discovery reader SURFACE (the browse-page
     connections panel, the corpus-wide findings page, `/work/{id}`): all SIX
     detectors, accuracy included.
 
     Separate from `assert_discovery_honesty` because that function's five-detector
     contract is what two ALREADY-SHIPPED suites call, over flattened
-    card-scoped text that includes the owner-approved D-06a limitations
+    card-scoped text that includes the approved limitations
     sentence. Wiring the sixth detector into it unconditionally would turn
     `tests/render_smoke/test_help_methods_render_smoke.py` red on wording the
-    owner approved -- and that file is outside plan 136-17's `files_modified`.
-    See that plan's summary, "the one criterion pair in tension".
+    approved text carries.
     """
     assert_discovery_honesty(
         rendered_html, scope_selector=scope_selector, lang=lang, check_accuracy=True)
 
 
 # ===========================================================================
-# THE CLASSIFICATION (plan 136-17, gap A, second half).
+# THE CLASSIFICATION.
 #
 # `_ALL_ALLOWLISTS` already IS the authority on which fields a surface may
 # receive. The classification below is an EXACT PARTITION of that union, and
@@ -590,7 +587,7 @@ def assert_surface_honesty(rendered_html: str, *, scope_selector: str, lang: str
 # is unclassified") by SAMPLING a value corpus with an escape list beside it,
 # and each time the enumeration was short in a new place -- `novelty_status`,
 # `main_pool_reason`, then `routing_reason` / `coverage_status` /
-# `eligibility_basis`, then 136-22's `shade`. Enumeration is not the mechanism;
+# `eligibility_basis`, then `shade`. Enumeration is not the mechanism;
 # the equality is.
 # ===========================================================================
 
@@ -604,8 +601,8 @@ _ALL_CONFIDENCE_BANDS: frozenset = frozenset(
 )
 
 #: Two carriers with NO exported frozen constant anywhere. Declared here because
-#: this module is the only file plan 136-17 owns that can hold them; exporting
-#: both properly to `shared/` is OWED FOLLOW-UP. Each is PINNED to its authority
+#: this module is the only file that can hold them; exporting
+#: both properly to `shared/` is still to do. Each is PINNED to its authority
 #: by a test that READS that authority at test time -- a hand-copied set that
 #: cannot fail when its producer changes is the same defect in a smaller box.
 #:
@@ -615,7 +612,7 @@ COVERAGE_STATUSES: frozenset = frozenset({"measured", "no_denominator", "not_app
 #: `eligibility_basis`: the `CASE ... END AS eligibility_basis` literals in
 #: `shared/discovery_service.py`.
 ELIGIBILITY_BASES: frozenset = frozenset({"shipped", "human_confirmed", "review_opt_in"})
-#: `work_source` / `work_markup` (excerpt-v1, 2026-08-13): the offline
+#: `work_source` / `work_markup`: the offline
 #: verifier's `check_excerpt_vocabulary` literals in
 #: the sidecar-verify script, which pin the served asset to
 #: exactly these members (plus NULL) on every release.
@@ -636,14 +633,14 @@ TEXT_LAYERS: frozenset = frozenset({"htr", "fgp", "pgp"})
 #: vocabulary-prohibition assertion vacuous, and is exempted from strict
 #: scanning -- a broken implementation passing the stated gate.
 MACHINE_VOCABULARY_FIELDS: Mapping[str, frozenset] = {
-    #: ⟨REMOVED 2026-08-12 -- C-track steps 3b/3c/3d⟩ `relation_kind` and
+    #: `relation_kind` and
     #: `claim_type` used to be classified here. They are gone because no
     #: allowlist carries them any more, and this map must be an EXACT partition
     #: of the allowlist union -- the gate names a leftover entry a DEAD ENTRY and
     #: fails on it, which is right: a classification for a field no surface has
     #: is a rule nothing exercises, and it would silently pre-approve the field
     #: if it ever came back for a different reason.
-    #: ⟨ADDED 2026-08-12 -- C-track⟩ Contract 1's stored matrix output. Declared
+    #: The relation matrix's stored matrix output. Declared
     #: as a MACHINE carrier, not reader text, precisely because that is what
     #: prohibits its underscore-bearing values (`direct_witness`,
     #: `shared_text`, `quotes_this_work`, `work_quotes_page`) from appearing raw
@@ -651,7 +648,7 @@ MACHINE_VOCABULARY_FIELDS: Mapping[str, frozenset] = {
     #: chip a reader sees comes from `relation_chip`, and the stored token must
     #: never reach the markup that carries it.
     "rendered_relation": frozenset(ids.RENDERED_RELATIONS),
-    #: ⟨CHANGED 2026-08-12 -- C-track step 3d⟩ The expansion pane's two relation
+    #: The expansion pane's two relation
     #: carriers are now the RENDERED pair, capped per matrix-spec §3.2. The
     #: stored `claim_type` / `anchor_claim_type` left `SURFACE_EXPANSION_FIELDS`
     #: with that step (the pane rendered them, which is what made it the last
@@ -674,7 +671,7 @@ MACHINE_VOCABULARY_FIELDS: Mapping[str, frozenset] = {
     "shade": frozenset(LAUNCH_CONTRIBUTION_SHADES),
     "unit": frozenset(FINDINGS_UNITS),
     "level": frozenset(FACET_LEVELS),
-    #: ⟨ADDED 2026-08-13 -- excerpt-v1⟩ the excerpt row's three stored
+    #: The excerpt row's three stored
     #: vocabularies. Machine carriers, not reader text: the renderer keys the
     #: reprojected note, the HTR qualifier and the {...} transform on them,
     #: and none of the tokens may reach a surface raw ('ja_braces' is the one
@@ -765,7 +762,7 @@ READER_TEXT_FIELDS: Mapping[str, str] = {
     "novelty_offered": "boolean: whether the novelty axis is offered, shared/discovery_service.py::get_findings_enveloped",
     "divergent": "boolean: MAX(novelty_status IN the hidden-by-default shades) over the row's group, shared/discovery_service.py::_divergence_flag_sql",
     "multi_work_annotation": "boolean: work_count > 1, DiscoveryService findings query",
-    # -- excerpt-v1 (2026-08-13), the excerpt-bake script ----------
+    # -- excerpt-v1, the excerpt-bake script ----------
     "a_page_id": "identity: the excerpted page's corpus header, discovery_excerpt.a_page_id",
     "frag_before": "reader text: the manuscript excerpt's leading context piece, scripts/bake_discovery_excerpts.py::pieces",
     "frag_span": "reader text: the manuscript excerpt's matched span piece, scripts/bake_discovery_excerpts.py::pieces",
@@ -785,15 +782,15 @@ READER_TEXT_FIELDS: Mapping[str, str] = {
 #: assertion that all of them appear in the OBSERVED values.
 #:
 #: `rendered_relation`, `anchor_rendered_relation`, `displayed_evidence_source`
-#: and `displayed_confidence_band` come from plan 136-21's
-#: `SURFACE_EXPANSION_FIELDS`, and `shade` from 136-22's
+#: and `displayed_confidence_band` come from
+#: `SURFACE_EXPANSION_FIELDS`, and `shade` from
 #: `SURFACE_LAUNCH_SHADE_FIELDS`; both are registered in `_ALL_ALLOWLISTS`
 #: before this gate runs. If a member is ever missing from the union, establish
 #: which namespace it belongs to BEFORE deleting it -- dropping a name because
 #: an assertion failed is how a real carrier gets exempted, which is the failure
 #: this whole mechanism exists to prevent.
 #:
-#: ⟨CHANGED 2026-08-12 -- C-track steps 3b/3c/3d⟩ `relation_kind`, `claim_type`
+#: `relation_kind`, `claim_type`
 #: and `anchor_claim_type` are OUT, and this is the one place where removing a
 #: name is the correct move rather than the failure mode above: they are no
 #: longer on any allowlist at all. Every surface now carries the RENDERED
@@ -808,7 +805,7 @@ KNOWN_CARRIER_FLOOR: frozenset = frozenset({
     "adjudication_status", "routing_status", "routing_reason",
     "measurement_status", "novelty_status", "main_pool_reason",
     "coverage_status", "eligibility_basis", "shade",
-    # excerpt-v1 (2026-08-13), SURFACE_EXCERPT_FIELDS
+    # excerpt-v1, SURFACE_EXCERPT_FIELDS
     "work_source", "work_markup", "text_layer",
 })
 
@@ -979,8 +976,8 @@ def _numeric_rate_violation(value: Any) -> bool:
       system reports is integral.
 
     The previous revision additionally required MORE THAN ONE significant
-    decimal place, which let `{"quality": 0.9}` and `{"score": 0.9}` through
-    (round 12, finding 3). One place is a rate as surely as four are -- and a
+    decimal place, which let `{"quality": 0.9}` and `{"score": 0.9}` through.
+    One place is a rate as surely as four are -- and a
     rate rounded to one place is the likelier way an estimate gets "softened"
     onto a surface, not a less likely one.
     """
@@ -1081,7 +1078,7 @@ def assert_error_path_honesty(
     egress class that reaches a log and a reader without passing through either
     the markup scan or the envelope scan.
 
-    The D-06a exemption is UNAVAILABLE here: it is bound to a rendered element,
+    The limitations exemption is UNAVAILABLE here: it is bound to a rendered element,
     and an error path has none.
     """
     text = message if isinstance(message, str) else str(message)

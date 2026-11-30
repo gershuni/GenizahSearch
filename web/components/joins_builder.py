@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Joins Lab line-builder widget (web, Phase 118 BLD-03).
+"""Joins Lab line-builder widget (web).
 
 Provides:
   _apply_modifiers_to_term(term, mods) -> str
       Pure helper: applies per-word modifier flags to a user-typed term before
-      constructing a BuilderRow. Desktop parity (RR-13): wildcard_prefix is NOT
+      constructing a BuilderRow. Desktop parity: wildcard_prefix is NOT
       applied to slash-groups (multi-token terms containing '/').
 
   build_side_query(lines_state, variants, page_position) -> Optional[SideQuery]
@@ -26,11 +26,11 @@ Provides:
         get_summary()         -> str (human-readable for collapsed summary bar)
         is_empty()            -> bool
         container             (NiceGUI element - mount point for the page)
-        get_state()           -> dict  (Phase 120-03 B1: plain-dict snapshot)
-        set_state(state)      -> None  (Phase 120-03 B1: restore + visual sync)
-        on_change(cb)         -> None  (Phase 120-03 B1: register mutation callback)
+        get_state()           -> dict  (plain-dict snapshot)
+        set_state(state)      -> None  (restore + visual sync)
+        on_change(cb)         -> None  (register mutation callback)
 
-No raw app.storage.user access. All per-user state is closure-local (Phase 87 invariant).
+No raw app.storage.user access. All per-user state is closure-local.
 """
 from __future__ import annotations
 
@@ -43,15 +43,15 @@ from web.translations import tr
 
 
 # ---------------------------------------------------------------------------
-# Pure modifier-hoist helper (BLD-03)
+# Pure modifier-hoist helper
 # ---------------------------------------------------------------------------
 
 def _apply_modifiers_to_term(term: str, mods: dict) -> str:
     """Apply per-word modifier flags to a user-typed term.
 
-    Desktop parity: desktop/join_workbench.py:1272-1347 (RR-13 rules).
+    Desktop parity: desktop/join_workbench.py:1272-1347.
 
-    The web builder accepts a single text field (D-04 Responsa syntax):
+    The web builder accepts a single text field (Responsa syntax):
       - space = token sequence, a/b = OR-alternatives
       - '/' inside a term makes it a slash-group (wrapped in parens)
 
@@ -61,7 +61,7 @@ def _apply_modifiers_to_term(term: str, mods: dict) -> str:
         plene         -> '%' prefix
         prefix        -> '#' prefix
         suffix        -> '#' suffix (appended)
-        wildcard_prefix -> '*' prefix  (ONLY when NOT a slash-group - RR-13)
+        wildcard_prefix -> '*' prefix  (ONLY when NOT a slash-group)
         wildcard_suffix -> '*' suffix (appended)
 
     line_start / line_end are NOT text transforms - they become BuilderRow flags
@@ -74,8 +74,8 @@ def _apply_modifiers_to_term(term: str, mods: dict) -> str:
     # Determine if this is a slash-group (multi-token alternative expression).
     # has_slash_group: ANY '/' makes it a slash group — including an ALREADY-wrapped
     # '(א/ב)'. is_group (whether WE need to add parens) excludes the pre-wrapped
-    # form. The wildcard-prefix RR-13 guard must key off has_slash_group, not
-    # is_group, or '*' wrongly applies to a pre-wrapped '(א/ב)' (CR LOW).
+    # form. The wildcard-prefix guard must key off has_slash_group, not
+    # is_group, or '*' wrongly applies to a pre-wrapped '(א/ב)'
     has_slash_group = '/' in t
     is_group = has_slash_group and not t.startswith('(')
     wrapped = f'({t})' if is_group else t
@@ -89,7 +89,7 @@ def _apply_modifiers_to_term(term: str, mods: dict) -> str:
         wrapped = f'#{wrapped}'
     if mods.get('suffix'):
         wrapped = f'{wrapped}#'
-    # wildcard_prefix NOT supported on slash-groups (RR-13 parity - parser limitation)
+    # wildcard_prefix NOT supported on slash-groups (parity - parser limitation)
     if mods.get('wildcard_prefix') and not has_slash_group:
         wrapped = f'*{wrapped}'
     if mods.get('wildcard_suffix'):
@@ -184,7 +184,7 @@ def _toggle_line_anchor(line: dict, which: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Lines-with-words -> SideQuery converter (word-level model, Phase 118-06)
+# Lines-with-words -> SideQuery converter (word-level model)
 # ---------------------------------------------------------------------------
 
 def build_side_query(
@@ -260,7 +260,7 @@ def build_side_query(
 # NiceGUI widget factory
 # ---------------------------------------------------------------------------
 
-# WR-03: Text Position labels must be resolved at REQUEST time (inside
+# Text Position labels must be resolved at REQUEST time (inside
 # create_joins_builder), NOT at module import. tr() reads the visitor's
 # language, set per page by web/main.py; a module-level dict freezes the
 # labels at the import-time default ('he'), so an English visitor would see
@@ -278,7 +278,7 @@ _TEXT_POSITION_LABEL_KEYS = {
 
 
 def _text_position_options() -> dict:
-    """Build the Text Position {value: label} options at request time (WR-03)."""
+    """Build the Text Position {value: label} options at request time."""
     return {k: tr(_TEXT_POSITION_LABEL_KEYS[k]) for k in _TEXT_POSITION_KEYS}
 
 
@@ -298,7 +298,7 @@ def _coerce_text_position(v) -> str:
     return v if v in _TEXT_POSITION_KEYS else 'anywhere'
 
 
-# Per-WORD modifier symbol table (BLD-03 symbol indicators)
+# Per-WORD modifier symbol table
 # Each entry: (mod_key, symbol, tr_label_key, tr_tooltip_key)
 _WORD_MOD_TABLE = [
     ('prefix',          '#_',  lambda: tr('Prefix'),           lambda: tr('May carry a prefix')),
@@ -316,10 +316,10 @@ _LINE_MOD_TABLE = [
     ('line_end',   '⊣', lambda: tr('Line end (⊣)'),   lambda: tr('Line ends here')),
 ]
 
-# Search-type selector (D-Q1 redesign). 'responsa' shows the structured
+# Search-type selector. 'responsa' shows the structured
 # multi-line word builder (Responsa-style, with a Variants toggle); the others
 # collapse to a single free-text line that runs the STANDARD search path (so
-# Fuzzy is real edit-distance and Regex is a real regex — see CR HIGH-7).
+# Fuzzy is real edit-distance and Regex is a real regex).
 _SEARCH_TYPES = ['responsa', 'exact', 'variants', 'fuzzy', 'regex']
 _SEARCH_TYPE_LABEL_KEYS = {
     'responsa': 'Responsa-style',
@@ -371,7 +371,7 @@ def create_joins_builder(
 ) -> dict:
     """Factory: creates and mounts the Joins Lab word-box line-builder widget.
 
-    show_search_type (D-Q1): when True (the main anchor-side builder) the widget
+    show_search_type: when True (the main anchor-side builder) the widget
     shows the segmented search-type selector (Responsa-style | Exact | Variants |
     Fuzzy | Regex). When False (the other-side builder) the type is fixed to
     'responsa' (structured builder + Variants checkbox only — no single-line modes).
@@ -387,11 +387,11 @@ def create_joins_builder(
       get_summary()       - human-readable summary string for the collapsed bar
       is_empty()          - True when all builder rows are blank
 
-    When allow_page_position=False (other side, D-13 parity):
+    When allow_page_position=False (other side):
       - Text Position control is hidden
       - build_side_query() always passes page_position=None
 
-    Word model (Phase 118-06 BLD-03):
+    Word model:
       lines_state is a list of LINE dicts; each line has:
         - 'words': list of word dicts {'term': str, 'mods': dict, 'gap_to_next_word': int}
         - 'line_start': bool (line anchor - line start ⊢)
@@ -411,7 +411,7 @@ def create_joins_builder(
         ' { direction: rtl !important; text-align: right !important; }'
     )
 
-    # Mutable in-memory state (closure-local, not app.storage.user - Phase 87 invariant)
+    # Mutable in-memory state (closure-local, not app.storage.user)
     lines_state: list = [_default_line()]
     # search_type: 'responsa' (structured builder) | single-line standard modes.
     search_type_state: dict = {'type': 'responsa'}
@@ -419,7 +419,7 @@ def create_joins_builder(
     single_query_state: dict = {'text': ''}     # the single free-text line query
     text_position_state: dict = {'value': 'anywhere'}
 
-    # Phase 120-03 B1: registered on_change callbacks (persistence / page hooks).
+    # Registered on_change callbacks (persistence / page hooks).
     # Fired at END of each user-mutation handler (not from set_state / reset).
     _on_change_cbs: list = []
 
@@ -460,7 +460,7 @@ def create_joins_builder(
         return True
 
     def _get_summary() -> str:
-        # WR-04: every literal here must go through tr() - the collapsed summary
+        # Every literal here must go through tr() - the collapsed summary
         # bar is shown after EVERY search (joins_lab._collapse_builder), and the
         # default UI is Hebrew.
         t = search_type_state['type']
@@ -503,7 +503,7 @@ def create_joins_builder(
         return build_side_query(lines_state, variants_state['on'], page_pos)
 
     def _build_query() -> dict:
-        """Unified query descriptor (D-Q1).
+        """Unified query descriptor.
 
         responsa -> {'kind': 'responsa', 'side': SideQuery | None}
         simple   -> {'kind': 'simple', 'mode': <engine mode>, 'query': str}
@@ -526,7 +526,7 @@ def create_joins_builder(
         """Render all lines inside parent_el, clearing it first.
 
         Only called on STRUCTURAL changes (add/remove word or line).
-        Do NOT call this on every keystroke (Guardrail 3 - WR-05).
+        Do NOT call this on every keystroke.
         """
         parent_el.clear()
         # LOW (CR): drop stale symbol-row references from the prior render so the
@@ -663,11 +663,11 @@ def create_joins_builder(
         # A lone word on the line gets a WIDE box (type a full sentence); once a
         # second word is added the boxes trim to word-width. The explanatory
         # placeholder shows ONLY on the lone wide box and is dropped once there are
-        # multiple word boxes (UAT: box sizing + alt-text).
+        # multiple word boxes.
         single_word = len(lines_state[li]['words']) == 1
         # A lone box takes the FULL row width (flex-basis 100%) so the long
-        # explanatory placeholder is never clipped (UAT: "alt-text partially not
-        # seen"); the "+ Add word" button wraps below it. Once a second word is
+        # explanatory placeholder is never clipped;
+        # the "+ Add word" button wraps below it. Once a second word is
         # added the boxes trim to word-width.
         col_style = (
             'flex: 1 1 100%; min-width: 280px; max-width: 100%;' if single_word
@@ -676,7 +676,7 @@ def create_joins_builder(
         with ui.column().classes('items-center gap-0').style(col_style):
             # Word text input (RTL). The lone box shows the short "Search in Responsa
             # syntax" placeholder; the detailed syntax help lives in the tooltip
-            # below (UAT: shorter alt-text + explanatory tooltip).
+            # below.
             placeholder = tr('Search in Responsa syntax') if single_word else ''
             # RTL: `input-style` targets the inner <input> so typed Hebrew flows
             # right-to-left (a wrapper-level `style(direction:rtl)` alone does NOT
@@ -691,7 +691,7 @@ def create_joins_builder(
             term_input.value = word.get('term', '')
 
             def _on_term_change(v, i=li, j=wi):
-                # WR-05: update ONLY state; do NOT re-render (Guardrail 3)
+                # Update ONLY state; do NOT re-render
                 lines_state[i]['words'][j]['term'] = v
                 _fire_on_change()
 
@@ -817,7 +817,7 @@ def create_joins_builder(
             )
 
             def _on_word_gap_change(v, i=li, j=wi, el=gap_input):
-                # WR-05: update state + gap border only (no full re-render)
+                # Update state + gap border only (no full re-render)
                 try:
                     gap = int(v or 0)
                 except (TypeError, ValueError):
@@ -931,7 +931,7 @@ def create_joins_builder(
             #  shown only in Responsa-style mode.)
 
             # Text Position — applies to ALL types (full join workflow is kept in
-            # single-line modes too, D-Q1).
+            # single-line modes too).
             if allow_page_position:
                 with ui.column().classes('gap-1'):
                     ui.label(tr('Text Position')).classes('text-xs font-bold uppercase').style(
@@ -944,7 +944,7 @@ def create_joins_builder(
                     # Read the element's normalized `.value` (the option KEY), NOT the
                     # raw `update:model-value` payload — for a dict-options select that
                     # is the Quasar option object {'label','value'}, a dict, which breaks
-                    # _TEXT_POSITION_LABEL_KEYS.get(tp). Coerce as belt-and-braces (WR-03).
+                    # _TEXT_POSITION_LABEL_KEYS.get(tp). Coerce as belt-and-braces.
                     def _on_text_pos_change():
                         text_position_state.update(
                             value=_coerce_text_position(text_pos_select.value)
@@ -1019,7 +1019,7 @@ def create_joins_builder(
         variants_state['on'] = bool(on)
         _fire_on_change()
 
-    # ---- Phase 120-03 B1: state snapshot / restore / on_change API ------
+    # ---- State snapshot / restore / on_change API ------
 
     def _get_state() -> dict:
         """Return a plain-dict snapshot of the builder's current input state.
@@ -1145,7 +1145,7 @@ def create_joins_builder(
         'is_empty': _is_empty,
         'reset': _reset,
         'set_variants': _set_variants,
-        # Phase 120-03 B1 additions
+        # State API additions
         'get_state': _get_state,
         'set_state': _set_state,
         'on_change': _on_change,

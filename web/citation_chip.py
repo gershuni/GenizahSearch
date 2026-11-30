@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 """The "How to cite" chip — a small, always-visible floating control.
 
-REPLACES the sticky citation footer (owner, 2026-09-04). That footer was a
+REPLACES the sticky citation footer. That footer was a
 full-width strip carrying the MiDRASH citation, an auto-collapse timer, two
 dismiss buttons and a pair of storage keys; it cost a band of every page, and
 its wording could not follow what a reader was actually looking at.
 
 WHAT THE CHIP SHOWS, AND WHY THERE ARE TWO CITATIONS
 ----------------------------------------------------
-Owner: most readers will cite their use of the website as a whole, having
+Most readers will cite their use of the website as a whole, having
 found many things there, so the regular chip names only Dicta's Genizah
 Search, the site's address and the Zenodo citation.
 
@@ -143,8 +143,8 @@ def render_citation_chip(*, lang: str = 'en') -> None:
         ).classes('citation-chip-btn'):
             ui.label(tr('How to cite')).classes('citation-chip-label')
 
-            # A MENU, opened by click or keyboard -- not a hover popup. The
-            # owner's "hovering chip" meant floating-and-always-visible, which
+            # A MENU, opened by click or keyboard -- not a hover popup.
+            # "Hovering chip" here means floating-and-always-visible, which
             # is the chip itself; the panel still has to be reachable by tap and
             # by keyboard. The site's own accessibility statement claims
             # keyboard navigability, and both existing floating-control
@@ -203,7 +203,7 @@ def render_citation_chip(*, lang: str = 'en') -> None:
                 _render_entry(site_citation(lang=lang, retrieved_on=stamp))
 
                 # WHY citing matters -- the grant/funding argument, which is the
-                # part of the removed citation modal the owner wanted kept. It
+                # part of the removed citation modal, kept here. It
                 # moved to `/about#citing-midrash`, and until this link existed
                 # NOTHING pointed at that anchor: the footer that was supposed to
                 # link it was removed by this same chip. A reader asking how to

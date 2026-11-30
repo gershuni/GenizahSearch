@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""What's New in every version (shared/whats_new_history.py, 2026-11-05): the entries, the
+"""What's New in every version (shared/whats_new_history.py): the entries, the
 reader functions, GET /api/whats-new, and the desktop dialog's HTML.
 
 The release gate: every release adds its entry, so ``version.APP_VERSION`` must be listed.
@@ -38,7 +38,7 @@ def test_the_entries_are_sound():
 
 
 def test_the_current_version_has_its_entry():
-    """Each release adds its entry with its release texts (owner, 2026-11-05)."""
+    """Each release adds its entry with its release texts."""
     assert APP_VERSION in [r['version'] for r in wnh.releases()], (
         f'shared/whats_new_data.py has no entry for {APP_VERSION}')
 
@@ -97,7 +97,7 @@ def test_releases_newest_first_and_by_app(fake_history):
 
 
 def test_a_version_newer_than_the_app_is_not_shown(fake_history, monkeypatch):
-    """Codex, PR #482: an entry written before the bump is not announced until the app is
+    """An entry written before the bump is not announced until the app is
     that version -- on every surface, since they all read releases()."""
     monkeypatch.setattr(wnh, 'current_version', lambda: '9.2.0')
     assert [r['version'] for r in wnh.releases()] == ['9.2.0', '9.1.0']

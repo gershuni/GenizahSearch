@@ -145,7 +145,7 @@ def test_mode_gate_still_blocks_polling(monkeypatch):
     async def handler(request: Request):
         return JSONResponse({})
     app, _ = make_app(monkeypatch, handler)
-    # register_chatgpt_jobs keeps the owner callable; change its behavior via request.
+    # register_chatgpt_jobs keeps its owner callable; change its behavior via request.
     app2 = FastAPI()
     from web.chatgpt_jobs import register_chatgpt_jobs
     async def prepare(kind, request):

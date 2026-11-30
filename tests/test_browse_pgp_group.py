@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """/api/browse's PGP group as pgp.db holds it: the languages as names, and a join's fragments.
 
-An AI agent's trial of the public API (2026-11-29) found two things wrong in
+An AI agent's trial of the public API found two things wrong in
 `metadata.pgp`:
 
 - `languages_primary` and `languages_secondary` came back as single letters
@@ -204,7 +204,7 @@ def test_the_mcp_citation_says_nothing_of_a_join_when_the_text_is_not_pgps(clien
     assert 'scope' not in mcp_server.how_to_cite(body, TODAY)
 
 
-# --- a PGP edition read by its version (Codex review of PR #178) ---------------------------
+# --- a PGP edition read by its version ---------------------------
 
 EDITION = 'pgp:1738'
 

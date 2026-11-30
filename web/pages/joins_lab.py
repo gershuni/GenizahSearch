@@ -1,44 +1,41 @@
 # -*- coding: utf-8 -*-
-"""Joins Lab page — /joins-lab (Phase 117 spine + Phase 118 full builders).
+"""Joins Lab page — /joins-lab (spine + full builders).
 
-Phase 118 extends the Phase-117 vertical spine with:
-  - _merge_globals_web (BLD-04): re-injects flex_spacing + bidirectional into
+Extends the vertical spine with:
+  - _merge_globals_web: re-injects flex_spacing + bidirectional into
     compose()-produced ``ro`` dicts on BOTH the anchor side and the other side.
-  - create_joins_builder (BLD-03): replaces the Phase-117 textarea with the
+  - create_joins_builder: replaces the textarea with the
     row-based line-builder widget (Text Position + Exact/Variants/Fuzzy mode).
-  - Other-side builder (BLD-02): second create_joins_builder inside Advanced
+  - Other-side builder: second create_joins_builder inside Advanced
     search options; drives apply_cross_side over the web page contract (p_num
     not internal_index, total_pages=0→None, multi-IE volume_ie) off the loop.
-  - Known-joins group (ANC-04): fetch_connected_fragments(confirmed_only=True)
+  - Known-joins group: fetch_connected_fragments(confirmed_only=True)
     dispatched via run.io_bound from load_anchor; renders via
     render_known_joins_group below the transcription in the sticky pane.
-  - Auto-collapse summary bar (D-14): on non-empty Run Search, the builder
+  - Auto-collapse summary bar: on non-empty Run Search, the builder
     collapses to a summary bar; Edit button re-expands it.
-
-Requirements satisfied: FND-02, FND-03, FND-08, BLD-01..BLD-05, CND-01,
-ANC-04, ANC-05.
 
 SECURITY & MULTITENANT INVARIANTS
 -----------------------------------
 - Zero raw ``app.storage.user`` access — all per-user state through
-  ``web.joins_lab_storage`` helpers (Phase 87 CI guard, allowlist ``[]``).
-- All image fetches through existing per-provider proxy endpoints + Phase-98
-  NLI circuit breaker — never a direct IIIF URL (ANC-02, D-11).
+  ``web.joins_lab_storage`` helpers (CI guard, allowlist ``[]``).
+- All image fetches through existing per-provider proxy endpoints +
+  NLI circuit breaker — never a direct IIIF URL.
 - Off-loop: ``executor.execute_search`` ONLY inside the sync
   ``run_search_core`` closure and ``apply_cross_side`` ONLY inside the sync
   ``run_cross_side_core`` closure, both dispatched via ``run.io_bound``
-  (MEDIUM-4, SC#3; ``tests/test_joins_lab_off_loop.py`` enforces this
+  (``tests/test_joins_lab_off_loop.py`` enforces this
   statically).
-- ``asyncio.wait_for`` timeout bounds each search (HIGH-3, T-117-12).
+- ``asyncio.wait_for`` timeout bounds each search.
 - Latest-wins cancellation: a new Run Search click cancels the in-flight
-  asyncio.Task so rapid re-runs show only the latest result (HIGH-3).
+  asyncio.Task so rapid re-runs show only the latest result.
 - Stale-generation discard: ``_should_apply_results`` ensures a
-  cooperatively-cancelled run's partial results never update the UI (HIGH-3).
+  cooperatively-cancelled run's partial results never update the UI.
 - Cooperative worker cancellation: the per-generation ``_make_progress_cb``
   raises ``InterruptedError`` when superseded, aborting the core scan loop
   early (MEDIUM, mirroring search.py:4055-4058 and parallels.py:2143).
 
-NOTE — "Choose from my lists" login gate (D-06, LOCKED DECISION)
+NOTE — "Choose from my lists" login gate
 -----------------------------------------------------------------
 An anonymous web visitor's ``UserListsManager.data`` USED to fall back to
 the local ``ListsManager`` that ``web/main.py`` wires process-wide
@@ -47,8 +44,8 @@ server-side pkl shared across ALL anonymous sessions — not per-user, not
 per-session.  Improvement sweep C2 removed the fallback everywhere: the
 manager is now Supabase-only and anonymous visitors have no lists.
 Surfacing that store as "My Lists" would mix data across users (the very
-reason Phase 87–89 moved per-user state to Supabase / safe_storage).
-D-06 (locked) therefore gates "Choose from my lists" on
+reason per-user state moved to Supabase / safe_storage).
+This locked decision therefore gates "Choose from my lists" on
 login: "my lists" routes ONLY to the per-user Supabase lists.  An explicit
 login-prompt dialog is shown for anonymous visitors — NOT a silent failure,
 NOT the shared local store.
@@ -139,8 +136,8 @@ def _is_recent_system_list(lst: dict) -> bool:
 _SEARCH_TIMEOUT_SECONDS = 120
 """Per-search asyncio.wait_for budget (seconds).
 
-Matches the interactive search tier.  Tune via this constant;
-Phase 118+ can expose it as an env knob if needed.
+Matches the interactive search tier.  Tune via this constant; it can be
+exposed as an env knob if needed.
 """
 
 _CARD_SIZE_STORAGE_KEY = 'joins_lab_card_size'   # the visitor's grid card size (S/M/L)
@@ -148,33 +145,33 @@ _ANCHOR_STRIP_HEAD = '<script src="/static/js/joins_lab_anchor_strip.js" defer><
 _PENDING_ACTION_TTL_SECONDS = 900  # 15 minutes — pending Add-as-Join expires after this
 """TTL for the 'joins_lab_pending' add-as-join descriptor stored before login.
 
-Phase-120 R2-M2: descriptors older than this are cleared without replaying
+Descriptors older than this are cleared without replaying
 (prevents a stale descriptor from executing against a different anchor).
 """
 
 _EXPORT_CANDIDATE_CAP = 500
-"""Maximum number of candidates exported per D-06 (matches SEARCH_API_FUZZY_MAX_LIMIT).
+"""Maximum number of candidates exported (matches SEARCH_API_FUZZY_MAX_LIMIT).
 
 Aligns with the search API's fuzzy result-cap ceiling so a researcher can always
 export the full visible candidate pool in one pass.
 """
 
 _EXPORT_TEXT_CAP = 4000
-"""Per-cell transcription text cap in characters (D-06 / SEARCH_API_BROWSE_TEXT_CAP).
+"""Per-cell transcription text cap in characters (SEARCH_API_BROWSE_TEXT_CAP).
 
 Prevents single-cell text from bloating the export file.  4000 chars ≈ one page
 of dense manuscript transcription.
 """
 
 _EXPORT_BATCH_SIZE = 10
-"""Number of candidates fetched per off-loop batch during export text fetch (D-06).
+"""Number of candidates fetched per off-loop batch during export text fetch.
 
 Small batches keep the per-batch I/O latency manageable and give the cancel check
 a chance to fire between batches.
 """
 
 _PREFETCH_SLOTS = 5
-"""Max concurrent image prefetch tasks (D-10/M3).
+"""Max concurrent image prefetch tasks.
 
 Mirrors desktop join_workbench.py _pump_images 5-slot bounded pool.
 """
@@ -190,9 +187,9 @@ def _merge_globals_web(ro: dict, global_opts: dict) -> dict:
 
     compose() at shared/joins_lab.py:741-749 hardcodes ja/flex_spacing/
     bidirectional=False. This step pulls the actual UI-toggle state back in
-    (BLD-04 / D-11 / RR-14 parity with desktop/join_workbench.py:2475-2489).
+    (parity with desktop/join_workbench.py:2475-2489).
 
-    ja intentionally excluded — stays False per D-10 (user decision to drop JA).
+    ja intentionally excluded — stays False (user decision to drop JA).
     variants flows via SideQuery.variants and is NOT touched here.
 
     Applied to BOTH the anchor ro (after compose(anchor_side)) and the other-side
@@ -223,7 +220,7 @@ def build_collapsed_summary(
     other_summary: Optional[str],
     combine_mode: str,
 ) -> str:
-    """Compose the collapsed summary-bar text (D-14), incl. the other side.
+    """Compose the collapsed summary-bar text, incl. the other side.
 
     When the other-side search is enabled AND has content, append a compact
     other-side segment (combine mode + the other-side builder's own summary) so
@@ -267,7 +264,7 @@ def decide_initial_anchor(
     initial_shelfmark: Optional[str],
     stored: Optional[dict],
 ) -> Optional[dict]:
-    """Decide which anchor to load on page entry (D-13: URL wins over storage).
+    """Decide which anchor to load on page entry (URL wins over storage).
 
     Args:
         initial_sys_id:    sys_id URL param (wins over everything else).
@@ -297,7 +294,7 @@ def decide_initial_anchor(
 
 
 def lines_to_side_query(text: str) -> SideQuery:
-    """Map a multi-line textarea string to a SideQuery (D-08/D-09, spine builder).
+    """Map a multi-line textarea string to a SideQuery (spine builder).
 
     Each non-empty stripped line becomes a BuilderRow(term=<line>).  Blank
     lines are dropped.  Spine defaults: ``variants=False``, ``line_start=False``,
@@ -306,7 +303,7 @@ def lines_to_side_query(text: str) -> SideQuery:
     Returns a SideQuery (may have zero rows if all lines are blank).
 
     Kept for import-compat with tests/test_joins_lab_page.py that may import it.
-    The Phase-118 builder replaces its usage in execute_joins_search.
+    The builder replaces its usage in execute_joins_search.
     """
     rows = tuple(
         BuilderRow(term=line.strip())
@@ -347,7 +344,7 @@ def _make_progress_cb(my_gen: int, gen_ref: dict, stop_ref: Optional[dict] = Non
     (genizah_core.py:9005/:9071).  The caller's stale-generation guard
     (``_should_apply_results``) then discards those partial results.
 
-    D-11 Stop-with-partials: when ``stop_ref`` is provided and its ``value`` is
+    Stop-with-partials: when ``stop_ref`` is provided and its ``value`` is
     True, raises ``InterruptedError('joins-lab search stopped by user')`` BEFORE
     the generation check.  Because the generation is NOT bumped on a user Stop,
     ``_should_apply_results(my_gen, gen_ref)`` returns True after the await —
@@ -359,13 +356,13 @@ def _make_progress_cb(my_gen: int, gen_ref: dict, stop_ref: Optional[dict] = Non
     cancellation is achieved HERE via the per-generation InterruptedError raise.
 
     Also implements the dual-protocol guard from parallels.py:2140-2154 to
-    prevent the 2026-06-12 TypeError prod bug: if arg1 is a string status
+    prevent a TypeError: if arg1 is a string status
     message, the callback returns silently (not superseded logic).
 
     Module-level for testability.
     """
     def progress_cb(arg1, arg2=None):
-        # D-11 STOP-WITH-PARTIALS: check the user Stop flag FIRST, before the
+        # STOP-WITH-PARTIALS: check the user Stop flag FIRST, before the
         # generation check.  stop_ref is NOT bumped on user Stop, so
         # _should_apply_results(my_gen, gen_ref) will still return True →
         # partial results are applied (not discarded) after the InterruptedError.
@@ -375,7 +372,7 @@ def _make_progress_cb(my_gen: int, gen_ref: dict, stop_ref: Optional[dict] = Non
         # has started, abort the old scan loop early to free the worker thread.
         if my_gen != gen_ref['value']:
             raise InterruptedError('joins-lab search superseded')
-        # DUAL-PROTOCOL GUARD (2026-06-12): core may call cb('Scanning...')
+        # DUAL-PROTOCOL GUARD: core may call cb('Scanning...')
         # as a single-string status; ignore to prevent TypeError.
         if isinstance(arg1, str):
             return
@@ -385,12 +382,12 @@ def _make_progress_cb(my_gen: int, gen_ref: dict, stop_ref: Optional[dict] = Non
 
 
 # ---------------------------------------------------------------------------
-# Phase 119 — VS adapter, enrichment batch, conditional merge (pure + off-loop)
+# VS adapter, enrichment batch, conditional merge (pure + off-loop)
 # ---------------------------------------------------------------------------
 
 
 def _map_vs_suggestions_to_candidates(raw: list) -> list:
-    """Map raw get_suggestions output to Candidate objects (D-05, VSM-01).
+    """Map raw get_suggestions output to Candidate objects.
 
     Each ``{'alma_id': str, 'svm_score': float, 'rank': int}`` dict is the PARTNER
     sys_id (alma_id_b from the DB query ``SELECT alma_id_b WHERE alma_id_a = ?``).
@@ -423,7 +420,7 @@ def _apply_vs_merge(
     vs_on: bool,
     builder_has_query: bool,
 ) -> list:
-    """Apply the D-04 conditional VS merge model.
+    """Apply the conditional VS merge model.
 
     Conditional model (desktop parity join_workbench.py:2788-2802):
       ON + builder has query  → INTERSECTION: keep only (via_text AND via_vs)
@@ -453,7 +450,7 @@ def _get_enrichment_sys_ids(candidates: list) -> list:
     """Extract unique sys_ids from a candidate list for the enrichment batch.
 
     Covers the FULL filtered set (not just the current page) so material/dims
-    filter predicates evaluate correctly for candidates on later pages (D-16).
+    filter predicates evaluate correctly for candidates on later pages.
     Module-level and pure so tests can import directly.
     """
     seen = set()
@@ -480,7 +477,7 @@ def _check_vs_service_available() -> bool:
 
 
 async def _fetch_vs_candidates(anchor_sid: str) -> list:
-    """Fetch VS look-alikes for *anchor_sid* off the event loop (D-05, VSM-01).
+    """Fetch VS look-alikes for *anchor_sid* off the event loop.
 
     Dispatches via run.io_bound — LOCAL visual_similarity.db SQLite read.
     No NLI circuit breaker (only thumbnail image fetches need the breaker).
@@ -509,7 +506,7 @@ class CatalogueUnavailable(Exception):
 
 
 async def _enrich_candidates(sys_ids: list) -> dict:
-    """Batch-enrich candidates with material/dimensions data off the event loop (D-16).
+    """Batch-enrich candidates with material/dimensions data off the event loop.
 
     Dispatches via run.io_bound — LOCAL fjms_enrichment.db SQLite read.
     No NLI circuit breaker (only thumbnail image fetches need the breaker).
@@ -569,13 +566,13 @@ def create_joins_lab_page(
     screen -- inputs, Visual Similarity, filter, view, grid page, the Compare pair
     and, when the sender included them, the sender's marks for this visit only.
 
-    Entry points (FND-03, FND-08, D-13):
-      - ``?sys_id=<N>``      — deep-link to a known anchor (URL wins, D-13).
+    Entry points:
+      - ``?sys_id=<N>``      — deep-link to a known anchor (URL wins).
       - ``?shelfmark=<S>``   — cold-start by shelfmark (URL wins when sys_id absent).
-      - bare ``/joins-lab``  — restore last anchor from safe_storage (D-13), or
+      - bare ``/joins-lab``  — restore last anchor from safe_storage, or
                                show empty state when no anchor is stored.
 
-    Phase 87 invariant: zero raw ``app.storage.user`` — all per-user state
+    Invariant: zero raw ``app.storage.user`` — all per-user state
     through ``web.joins_lab_storage`` helpers.
     """
     # Inject the manuscriptViewer JS/CSS at PAGE-BUILD time (initial render) so
@@ -602,23 +599,23 @@ def create_joins_lab_page(
     _anchor_generation: dict = {'value': 0}
     _is_running: dict = {'value': False}
     _current_task: dict = {'task': None}  # in-flight asyncio.Task (for cancel)
-    # D-11 Stop-with-partials: set True on explicit Stop click (does NOT bump
+    # Stop-with-partials: set True on explicit Stop click (does NOT bump
     # _search_generation so _should_apply_results returns True → partials applied).
     # Reset to False at the start of every new search.
     _stop_requested: dict = {'value': False}
 
-    # Global options toggles — shared between both sides (D-11)
+    # Global options toggles — shared between both sides
     # Mutable dict so closures see current values.
     _global_opts: dict = {'flex_spacing': False, 'bidirectional': False}
 
-    # Other-side state (D-13, UI-SPEC §3)
+    # Other-side state
     _other_side: dict = {'enabled': False, 'builder': None, 'combine': 'AND'}
 
     # -----------------------------------------------------------------------
-    # Phase 119 candidate surface state (in-memory page state — NOT safe_storage)
-    # MUST NEVER be written to app.storage.user (Phase-87 invariant).
+    # Candidate surface state (in-memory page state — NOT safe_storage)
+    # MUST NEVER be written to app.storage.user (invariant).
     # -----------------------------------------------------------------------
-    _triage: dict = {}            # sys_id → 'yes'|'maybe'|'no' (D-11)
+    _triage: dict = {}            # sys_id → 'yes'|'maybe'|'no'
     _selected: set = set()        # table multi-select sys_ids
     _filter_state: dict = {       # filter dialog state
         'criteria': {},               # Manuscript features (shared.catalog_criteria)
@@ -631,19 +628,19 @@ def create_joins_lab_page(
         'domains_mode': 'show_only',  # 'show_only' | 'hide' those domains
         'order': 'rank',              # 'rank' | 'library' | 'domain' (the Sort control)
     }
-    _enrichment: dict = {}        # sys_id → {width_cm, height_cm, material, ...} (D-16)
+    _enrichment: dict = {}        # sys_id → {width_cm, height_cm, material,...}
     _enrichment_ready: dict = {'value': False}
     # The catalogue data could not be read: the filters that read the enrichment
     # are not applied (compute_filtered's catalogue_ok), and the page says so.
     _catalogue_failed: dict = {'value': False}
     _enrich_gen: dict = {'value': 0}   # bumped per enrichment batch and per new anchor
     # The Manuscript features' answer for the candidates now shown: which of their
-    # manuscripts the features keep (FjmsService.match_result_criteria, D20), for
+    # manuscripts the features keep (FjmsService.match_result_criteria), for
     # 'key' = (criteria token, those manuscripts). 'state': 'idle' (no feature
     # chosen) | 'pending' | 'ready' | 'failed'; 'gen' drops a superseded answer.
     _criteria_match: dict = {'key': None, 'ids': None, 'state': 'idle', 'gen': 0}
     _view_mode: dict = {'value': 'grid'}      # 'grid' | 'table'
-    # The visitor's card size in the grid (owner, 2026-10-19): Small / Medium /
+    # The visitor's card size in the grid: Small / Medium /
     # Large, remembered per visitor (candidate_grid.CARD_SIZES; Medium by default).
     _card_size: dict = {'value': normalize_card_size(safe_user_get(_CARD_SIZE_STORAGE_KEY))}
     _current_page: dict = {'value': 0}        # 0-indexed page for pagination
@@ -651,7 +648,7 @@ def create_joins_lab_page(
     _all_candidates: list = []                # current DISPLAY set (post-merge, derived)
     _filtered_candidates: list = []           # after compute_filtered
 
-    # VS toggle state (D-04/D-06) — MUST NEVER be written to storage
+    # VS toggle state — MUST NEVER be written to storage
     _vs_on: dict = {'value': False}           # 👁 toggle ON/OFF
     _vs_candidates: list = []                 # cached VS look-alike Candidate objects
     _vs_anchor_sid: dict = {'value': None}    # anchor sid used for _vs_candidates
@@ -661,17 +658,17 @@ def create_joins_lab_page(
     # Late-bound UI refs (populated after UI is built)
     _vs_switch_ref: dict = {'el': None}       # the ui.switch element
     _vs_status_ref: dict = {'el': None}       # inline VS status label
-    # Round-5: SELECTION-scoped bulk-action toolbar (Add-to-List / Add-to-Puzzle).
+    # SELECTION-scoped bulk-action toolbar (Add-to-List / Add-to-Puzzle).
     # Shown next to Export when ≥1 candidate is selected; works in grid + table.
     _bulk_bar_ref: dict = {'bar': None, 'label': None}
-    # Phase 120-03 PST-02: restoring indicator (shown during auto-restore re-run)
+    # Restoring indicator (shown during auto-restore re-run)
     _restore_indicator_ref: dict = {'el': None}
 
     # Enter-to-search: the builders are created before execute_joins_search is
     # defined, so wire the word-box Enter key through a mutable ref set later.
     _submit_ref: dict = {'fn': None}
 
-    # Phase-120 ACT-03: Export state (D-06).
+    # Export state.
     # _export_ref: late-bound ref to _export_candidates coroutine (set after definition).
     # _export_cancel_ref: set True to cancel an in-flight export text-fetch loop.
     # _export_progress_ref: reference to the inline progress card element.
@@ -679,7 +676,7 @@ def create_joins_lab_page(
     _export_cancel_ref: dict = {'value': False}
     _export_progress_ref: dict = {'el': None}
 
-    # Phase-120 D-10: Compare image prefetch — silent bounded 5-slot pool.
+    # Compare image prefetch — silent bounded 5-slot pool.
     # _prefetch_cache: {sys_id → img_url} — resolved proxy URL per candidate.
     # _prefetch_running: {sys_id} — currently in-flight prefetch tasks.
     # _prefetch_anchor_gen: generation token — bumped on re-anchor so stale
@@ -688,7 +685,7 @@ def create_joins_lab_page(
     _prefetch_running: set = set()
     _prefetch_anchor_gen: dict = {'value': 0}
 
-    # Shared link (web/joins_lab_link.py, PR 2 of JOINS_LAB_VS_IMPROVEMENTS_PLAN).
+    # Shared link (web/joins_lab_link.py).
     # _link_state: the decoded `state` URL parameter (None: absent or unreadable).
     # _link_marks: the marks a link brought -- shown for this visit, never saved:
     #   _own_marks() leaves them out of what _persist_state writes.
@@ -709,7 +706,7 @@ def create_joins_lab_page(
     _include_marks_ref: dict = {'el': None}
     _link_marks_note_ref: dict = {'el': None}
 
-    # Round-5 (PST): per-tab results-snapshot bridge.  Keeps the candidate result
+    # Per-tab results-snapshot bridge.  Keeps the candidate result
     # set INTACT across an in-tab Browse / Add-to-Puzzle round-trip (the page is
     # destroyed + rebuilt on navigation), mirroring how /search restores results
     # from app.storage.tab (persist_search_active_snapshot).  The snapshot itself
@@ -723,7 +720,7 @@ def create_joins_lab_page(
     # True from a refused search until a search's results are shown or New Search:
     # the page then holds no result set, and a restore must search again (and say
     # why) rather than show the previous query's candidates, or none, under the
-    # refused query (Codex review of PR #433).
+    # refused query.
     _refused: dict = {'value': False}
 
     def _persist_results_snapshot() -> None:
@@ -747,7 +744,7 @@ def create_joins_lab_page(
             enrichment=_enrichment,
         )
 
-    # Round-5: SELECTION bulk-action toolbar helpers.  _selected is fed by BOTH
+    # SELECTION bulk-action toolbar helpers.  _selected is fed by BOTH
     # the grid per-card checkboxes and the table multi-select; both call
     # _refresh_bulk_toolbar() so the bar (next to Export) shows/hides + counts.
     def _refresh_bulk_toolbar() -> None:
@@ -773,7 +770,7 @@ def create_joins_lab_page(
             await _submit_ref['fn']()
 
     def _cancel_current_search() -> None:
-        """Supersede any in-flight search (CR HIGH-1).
+        """Supersede any in-flight search.
 
         Bumps the generation counter (so a still-running run's results are
         discarded by ``_should_apply_results``), cancels the in-flight task, and
@@ -789,7 +786,7 @@ def create_joins_lab_page(
         _current_task['task'] = None
         if _is_running['value']:
             _is_running['value'] = False
-            # D-11: also restore the Stop/Run Search swap if Stop was showing.
+            # Also restore the Stop/Run Search swap if Stop was showing.
             stop_btn.set_visibility(False)
             stop_btn.props(remove='loading disabled')
             stop_btn.set_text(tr('Stop'))
@@ -797,18 +794,18 @@ def create_joins_lab_page(
             _stop_requested['value'] = False
 
     # -----------------------------------------------------------------------
-    # Phase 119: Candidate surface helpers (close over page state)
-    # All state is in-memory — NEVER written to app.storage.user (Phase-87).
+    # Candidate surface helpers (close over page state)
+    # All state is in-memory — NEVER written to app.storage.user.
     # -----------------------------------------------------------------------
 
     def _on_triage_verdict(sys_id: str, verdict: str) -> None:
-        """Record a verdict into the shared triage dict + restyle (D-11).
+        """Record a verdict into the shared triage dict + restyle.
 
-        Keyed by sys_id (D-11); called from grid card buttons, table triage
+        Keyed by sys_id; called from grid card buttons, table triage
         column, bulk-triage bar, and Compare verdict callback.
         """
         _triage[sys_id] = verdict
-        # Since TriageState._data IS _triage (CR-01 backing dict), ts.set() is
+        # Since TriageState._data IS _triage (backing dict), ts.set() is
         # redundant but kept for safety (validates the verdict string).
         ts = _triage_state_ref.get('obj')
         if ts is not None:
@@ -816,18 +813,18 @@ def create_joins_lab_page(
                 ts.set(sys_id, verdict)
             except Exception:
                 pass
-        # WR-01: call render-scoped restyle so card borders update immediately.
+        # Call render-scoped restyle so card borders update immediately.
         rf = _triage_state_ref.get('restyle')
         if rf is not None:
             try:
                 rf(sys_id, _triage)
             except Exception:
                 pass
-        # PST-01: persist triage change (on event loop — not inside run.io_bound)
+        # Persist triage change (on event loop — not inside run.io_bound)
         _persist_state()
 
     def _on_compare_verdict(sys_id: str, verdict: str) -> None:
-        """Compare verdict callback — writes shared triage + restyle (D-03, WR-01)."""
+        """Compare verdict callback — writes shared triage + restyle."""
         _triage[sys_id] = verdict
         ts = _triage_state_ref.get('obj')
         if ts is not None:
@@ -835,19 +832,19 @@ def create_joins_lab_page(
                 ts.set(sys_id, verdict)
             except Exception:
                 pass
-        # WR-01: restyle the card grid so the verdict border updates behind the modal.
+        # Restyle the card grid so the verdict border updates behind the modal.
         rf = _triage_state_ref.get('restyle')
         if rf is not None:
             try:
                 rf(sys_id, _triage)
             except Exception:
                 pass
-        # PST-01: persist triage change
+        # Persist triage change
         _persist_state()
 
     # Late-bound reference to the TriageState object + render-scoped restyle fn.
     # _restyle_fn is set inside _render_candidates_surface to the closure returned
-    # by _make_restyle_fn — it captures the per-render card_refs dict (CR-04).
+    # by _make_restyle_fn — it captures the per-render card_refs dict.
     _triage_state_ref: dict = {'obj': None, 'restyle': None}
 
     def _compute_display_candidates() -> list:
@@ -869,16 +866,16 @@ def create_joins_lab_page(
         )
 
     def _on_set_as_anchor(sys_id: str) -> None:
-        """D-07: re-anchor the workbench to the chosen candidate (no confirm dialog).
+        """Re-anchor the workbench to the chosen candidate (no confirm dialog).
 
-        Calls the existing load_anchor() re-anchor flow (which clears _triage per
-        Phase-119 D-11). Dispatched as fire-and-forget via asyncio.ensure_future
+        Calls the existing load_anchor() re-anchor flow (which clears _triage).
+        Dispatched as fire-and-forget via asyncio.ensure_future
         so it can be used as a sync callback from the candidate grid.
         """
         asyncio.ensure_future(load_anchor(sys_id))
 
     def _metadata_prefetcher_sync(sys_id: str) -> dict:
-        """D-09/H3: Sync fetcher for per-pane Compare metadata (catalog + bibliography).
+        """Sync fetcher for per-pane Compare metadata (catalog + bibliography).
 
         Called via run.io_bound by compare_modal's _on_show show-handler so it
         executes off the event loop.  Returns a dict with:
@@ -889,7 +886,7 @@ def create_joins_lab_page(
         ``source_names`` is the catalog-presence signal mirroring the Browse
         enrichment path (browse_enrichment.py:97/551): get_catalog_detail() does
         NOT carry a 'source_names' key, so the Compare info-button "has catalog"
-        gate MUST use this separately-fetched list (UAT 2026-06-21 — without it the
+        gate MUST use this separately-fetched list (without it the
         FJMS Catalog button never rendered because catalog_detail.get('source_names')
         was always empty).
         """
@@ -921,7 +918,7 @@ def create_joins_lab_page(
         return fetch_fragment_details(sys_id, page, meta_mgr=state.meta_mgr)
 
     def _prefetch_image_sync(sys_id: str) -> Optional[str]:
-        """D-10/M3: Sync image resolver for off-loop prefetch via run.io_bound.
+        """Sync image resolver for off-loop prefetch via run.io_bound.
 
         Uses the RICH resolver path AnchorViewer uses:
           service.get_browse_page() + resolve_external_images() + resolve_image_url()
@@ -929,7 +926,7 @@ def create_joins_lab_page(
 
         DO NOT use executor.get_browse_page() — that narrow text dict does NOT
         enrich images (joins_executor.py:87-94, M3 note).
-        All image traffic routes through proxy + Phase-98 NLI circuit breaker.
+        All image traffic routes through proxy + NLI circuit breaker.
         """
         from web.components.image_resolution import resolve_external_images, resolve_image_url
         try:
@@ -963,17 +960,17 @@ def create_joins_lab_page(
         except Exception:
             return None
 
-    # Round-4 Issue 5: client captured when a Compare flip schedules prefetch, so
+    # Client captured when a Compare flip schedules prefetch, so
     # _prefetch_one can warm the BROWSER image cache from its fire-and-forget task.
     _prefetch_client_ref: dict = {'client': None}
 
     async def _prefetch_one(sys_id: str, my_gen: int) -> None:
-        """D-10: Fire-and-forget prefetch coroutine for a single candidate image.
+        """Fire-and-forget prefetch coroutine for a single candidate image.
 
-        SEED-008 guarded (entire body) + generation-guarded (stale results
+        Guarded (entire body) + generation-guarded (stale results
         from before a re-anchor are discarded).
 
-        Round-4 Issue 5 (root cause): resolving the proxy URL alone did nothing —
+        Root cause: resolving the proxy URL alone did nothing —
         the candidate-pane AnchorViewer re-resolves its own URL and renders
         ``<img src=...>``, so the only thing that makes a flip feel instant is the
         BROWSER's HTTP cache for that proxy URL.  After resolving the URL we now
@@ -1001,18 +998,18 @@ def create_joins_lab_page(
                     except Exception:
                         pass  # JS warm-up is best-effort; never crash the flip
         except RuntimeError:
-            return  # SEED-008: NiceGUI client disconnected
+            return  # NiceGUI client disconnected
         finally:
             _prefetch_running.discard(sys_id)
 
     def _schedule_image_prefetch(center_idx: int) -> None:
-        """D-10: Schedule prefetch of adjacent candidates around center_idx.
+        """Schedule prefetch of adjacent candidates around center_idx.
 
         Fires fire-and-forget coroutines for offsets -2,-1,+1,+2 relative
         to center_idx, bounded to _PREFETCH_SLOTS concurrent tasks.
         Already-cached or in-flight candidates are skipped.
 
-        Round-4 Issue 5: captures the live client here (this runs in the click /
+        Captures the live client here (this runs in the click /
         flip handler context) so _prefetch_one can warm the browser image cache.
         """
         candidates = _filtered_candidates
@@ -1037,13 +1034,13 @@ def create_joins_lab_page(
             asyncio.ensure_future(_prefetch_one(sid, gen))
 
     def _open_compare(cand) -> None:
-        """Open the Compare modal for a clicked candidate (F2, D-02).
+        """Open the Compare modal for a clicked candidate.
 
         Receives the FULL candidate object (not sys_id alone — same sys_id can
         appear on multiple folios, Candidate.key == (sys_id, page), Pitfall 6).
         Passes the full candidate list (filtered) so flip-through works correctly.
 
-        D-10: schedules image prefetch for adjacent candidates on open, and wires
+        Schedules image prefetch for adjacent candidates on open, and wires
         on_candidate_change so flips also trigger prefetch.
         """
         anchor_sid = _anchor_state.get('sys_id') or ''
@@ -1053,7 +1050,7 @@ def create_joins_lab_page(
         # Fall back to 1 / '' only when load_anchor hasn't resolved them yet.
         anchor_page_num = _anchor_state.get('page') or 1
         anchor_shelfmark = _anchor_state.get('shelfmark') or ''
-        # CR-03: Candidate has no fl_id field — it's an anchor-pane concept stored
+        # Candidate has no fl_id field — it's an anchor-pane concept stored
         # in _anchor_state. The AnchorViewer inside create_compare_modal resolves
         # the folio independently from sys_id + page. Remove the spurious kwarg.
         anchor_cand = Candidate(
@@ -1064,14 +1061,14 @@ def create_joins_lab_page(
             volume_ie=anchor_vol,
             is_anchor_self=True,
         )
-        # D-10: schedule prefetch of adjacent candidates for the initial candidate.
+        # Schedule prefetch of adjacent candidates for the initial candidate.
         try:
             initial_idx = list(_filtered_candidates).index(cand)
         except (ValueError, AttributeError):
             initial_idx = 0
         _schedule_image_prefetch(initial_idx)
 
-        # The URL names the pair Compare shows (shared link, PR 2): set on open,
+        # The URL names the pair Compare shows (shared link): set on open,
         # follow every flip, cleared on close.
         cands_at_open = list(_filtered_candidates)
         _compare_open['key'] = (cand.sys_id, cand.page)
@@ -1099,7 +1096,7 @@ def create_joins_lab_page(
             on_candidate_change=_on_compare_candidate_change,
             on_close=_on_compare_close,
             on_add_as_join=_on_add_as_join_click,
-            # Round-4 Issue 7: Add-to-Puzzle (anchor + current candidate) in header
+            # Add-to-Puzzle (anchor + current candidate) in header
             on_add_to_puzzle=_on_add_candidate_to_puzzle_click,
             on_copy_link=_copy_share_link,
             details_fetcher=_details_fetcher_sync,
@@ -1116,13 +1113,13 @@ def create_joins_lab_page(
         A3: includes the anchor sys_id in the batch so _enrichment[anchor_sid]
         is populated and is_size_mismatch() has the anchor's width/height.
 
-        SEED-008 (D-20): the WHOLE body is wrapped in ``try/except RuntimeError``
+        The WHOLE body is wrapped in ``try/except RuntimeError``
         so a client-deleted teardown does not propagate out of the task.
 
         Only the newest batch lands (_enrich_gen): an older one -- a search run
         again, or a new anchor, before it finished -- neither overwrites the newer
         candidates' enrichment nor, failing late, marks their catalogue data
-        unreadable (Codex on #462).
+        unreadable.
         """
         try:
             if not candidates_snap:
@@ -1155,14 +1152,14 @@ def create_joins_lab_page(
             _catalogue_failed['value'] = False
             # Re-render the surface so material/dims populate (same render path)
             _re_render_candidates_surface()
-            # Round-5 (PST): re-persist now that enrichment is populated, so a
+            # Re-persist now that enrichment is populated, so a
             # back-navigation restores the FULL result set (incl. dims/material).
             _persist_results_snapshot()
         except RuntimeError:
-            return  # client/tab deleted mid-fetch — benign teardown (SEED-008 D-20)
+            return  # client/tab deleted mid-fetch — benign teardown
 
     def _criteria_universe(candidates) -> frozenset:
-        """The manuscripts of *candidates* the features are checked over (D20):
+        """The manuscripts of *candidates* the features are checked over:
         corpus ones only -- a LOCAL id has no catalogue data, and as "not
         recorded" it would pass every "all except"."""
         return frozenset(c.sys_id for c in candidates
@@ -1263,7 +1260,7 @@ def create_joins_lab_page(
 
         A2 fix: branches on _view_mode['value'] — calls create_candidate_table when
         'table', create_candidate_grid when 'grid'. Both share the same _triage dict
-        and _open_compare handler (D-10: triage is never reset on view switch).
+        and _open_compare handler (triage is never reset on view switch).
         """
         # When the filters leave none, the grid and the table still show the toolbar,
         # so they can be undone.
@@ -1274,15 +1271,15 @@ def create_joins_lab_page(
             return
 
         # Build the TriageState wrapper (shared with grid/table/Compare).
-        # CR-01: pass _triage as the backing dict so both share the SAME object —
+        # Pass _triage as the backing dict so both share the SAME object —
         # verdicts set via either _triage[sid] or triage_obj.set(sid, v) are
-        # instantly visible to the other path (fixes WR-01/WR-02 at the source).
+        # instantly visible to the other path.
         from web.components.candidate_grid import TriageState
         triage_obj = TriageState(backing=_triage)
         _triage_state_ref['obj'] = triage_obj
 
         def _on_restyle_ready(restyle_fn) -> None:
-            """Store the render-scoped restyle fn so Compare verdicts can update cards (WR-01)."""
+            """Store the render-scoped restyle fn so Compare verdicts can update cards."""
             _triage_state_ref['restyle'] = restyle_fn
 
         sort_mode = 'vs_rank' if _vs_on['value'] else 'score'
@@ -1298,15 +1295,15 @@ def create_joins_lab_page(
 
         # A2: branch on _view_mode to reach the table (not just the grid)
         if _view_mode['value'] == 'table':
-            # Phase-120 H2: wire table selection to the page _selected set so
+            # Wire table selection to the page _selected set so
             # SELECTION-scoped bulk actions (Add-to-Puzzle / Add-to-List) see it.
             def _on_table_selection_change(sids: list) -> None:
                 _selected.clear()
                 _selected.update(sids)
-                # Round-5: reflect selection in the Export-adjacent bulk bar.
+                # Reflect selection in the Export-adjacent bulk bar.
                 _refresh_bulk_toolbar()
 
-            # The same toolbar as the grid's (it had none: owner, 2026-11-02)
+            # The same toolbar as the grid's (it had none)
             candidates_toolbar(
                 len(_filtered_candidates), all_candidates=_all_candidates,
                 filter_state=_filter_state, enrichment=_enrichment,
@@ -1332,13 +1329,13 @@ def create_joins_lab_page(
                 on_add_to_puzzle=_on_add_to_puzzle_click,
                 on_add_to_list=_on_add_to_list_click,
                 on_add_as_join=_on_add_as_join_click,
-                # Round-5: persist triage verdicts so they survive a session restore
+                # Persist triage verdicts so they survive a session restore
                 # (the table mutates _triage locally; this is the persist hook).
                 on_triage_change=lambda *_a: _persist_state(),
             )
         else:
-            # Render the Phase-02 grid surface
-            # Round-4 Issue 8: per-card selection toggles the shared page-level
+            # Render the grid surface
+            # Per-card selection toggles the shared page-level
             # _selected set (same set the table feeds), so SELECTION-scoped bulk
             # actions (Add-to-Puzzle / Add-to-List) work from the grid too.
             def _on_card_select(sys_id: str, is_selected: bool) -> None:
@@ -1346,7 +1343,7 @@ def create_joins_lab_page(
                     _selected.add(sys_id)
                 else:
                     _selected.discard(sys_id)
-                # Round-5: reflect selection in the Export-adjacent bulk bar.
+                # Reflect selection in the Export-adjacent bulk bar.
                 _refresh_bulk_toolbar()
 
             create_candidate_grid(
@@ -1364,12 +1361,12 @@ def create_joins_lab_page(
                 on_restyle_ready=_on_restyle_ready,
                 on_set_as_anchor=_on_set_as_anchor,
                 on_add_as_join=_on_add_as_join_click,
-                # Round-4 Issue 7: per-card Add-to-Puzzle (anchor + this candidate)
+                # Per-card Add-to-Puzzle (anchor + this candidate)
                 on_add_to_puzzle=_on_add_candidate_to_puzzle_click,
-                # Round-4 Issue 8: per-card selection → shared _selected set
+                # Per-card selection → shared _selected set
                 on_card_select=_on_card_select,
                 selected_sys_ids=_selected,
-                # Round-5: persist triage verdicts so they survive a session restore
+                # Persist triage verdicts so they survive a session restore
                 # (the grid mutates _triage locally; this is the persist hook).
                 on_triage_change=lambda *_a: _persist_state(),
                 order=_filter_state.get('order', 'rank'),
@@ -1398,13 +1395,13 @@ def create_joins_lab_page(
         _persist_state()
 
     def _on_page_change(page: int) -> None:
-        """Page nav callback — changes page WITHOUT resetting triage (D-08)."""
+        """Page nav callback — changes page WITHOUT resetting triage."""
         _current_page['value'] = page
         _re_render_candidates_surface()
 
     def _on_filter_open() -> None:
-        """Open the More filters… dialog (D-14) with enrichment-ready gate (Pitfall 7)."""
-        # CR-02: open_filter_dialog signature is (filter_state, enrichment,
+        """Open the More filters… dialog with enrichment-ready gate."""
+        # open_filter_dialog signature is (filter_state, enrichment,
         # enrichment_ready, on_apply, on_reset).  Library and Domain are in the
         # toolbar, not the dialog.
         # The on_apply contract is no-arg (filter_state is mutated in place by
@@ -1413,23 +1410,23 @@ def create_joins_lab_page(
         def _on_filter_apply() -> None:
             # filter_state was already mutated in place by the dialog.
             if _criteria_match['state'] == 'failed':
-                _criteria_match['key'] = None   # applied again: checked again (Codex on #462)
+                _criteria_match['key'] = None   # applied again: checked again
             _current_page['value'] = 0  # reset to page 0 on filter change
             _re_render_candidates_surface()
-            # PST-01: persist filter change (on event loop; filter dialog runs synchronously)
+            # Persist filter change (on event loop; filter dialog runs synchronously)
             _persist_state()
 
         def _on_filter_reset() -> None:
             # filter_state was already reset to defaults by the dialog.
             _current_page['value'] = 0
             _re_render_candidates_surface()
-            # PST-01: persist filter reset
+            # Persist filter reset
             _persist_state()
 
         from web.components.filter_panel import corpus_universe
         # In a host the re-renders never clear: built in the toolbar, the dialog
         # (and the features window inside it) would vanish when a late answer
-        # re-renders the candidates (Codex on the features plan, 2026-11-02).
+        # re-renders the candidates.
         with filter_dialog_host:
             open_filter_dialog(
                 filter_state=_filter_state,
@@ -1443,13 +1440,13 @@ def create_joins_lab_page(
             )
 
     # One WebSearchExecutor per page render (used for SEARCH only —
-    # NOT for anchor image data; AnchorViewer resolves its own rich BrowsePage,
-    # HIGH-1). It carries this visitor's variant settings (Basic level).
+    # NOT for anchor image data; AnchorViewer resolves its own rich BrowsePage).
+    # It carries this visitor's variant settings (Basic level).
     from web import variant_preferences
     executor = WebSearchExecutor(variant_settings=variant_preferences.for_search('variants'))
 
     # -----------------------------------------------------------------------
-    # Direction-aware layout (D-01 / D-02)
+    # Direction-aware layout
     # -----------------------------------------------------------------------
     direction_class = 'flex-row-reverse' if is_rtl() else 'flex-row'
 
@@ -1473,14 +1470,14 @@ def create_joins_lab_page(
             )
 
             # -- Work column (flex: 1, min-width: 0) --
-            # D-04: plain ui.column with NO hardcoded child structure so Phase
-            # 118/119 can insert panels (known-joins, other-side builder, table)
+            # Plain ui.column with NO hardcoded child structure so later
+            # changes can insert panels (known-joins, other-side builder, table)
             # without forcing a re-layout.
             work_column = ui.column().classes('gap-4 p-4 joins-lab-work').style(
                 'flex: 1; min-width: 0;'
             )
 
-        # The narrow-screen anchor strip (owner, 2026-10-23). Under 1024px the
+        # The narrow-screen anchor strip. Under 1024px the
         # anchor pane stacks above the work column and scrolls away with the
         # candidates; once it has left the screen this strip holds the anchor's
         # thumbnail and shelfmark under the header, and a tap scrolls back up.
@@ -1539,13 +1536,13 @@ def create_joins_lab_page(
             with ui.row().classes('gap-2'):
                 load_btn = ui.button(tr('Load Anchor')).props('color=primary unelevated')
 
-                # D-06 "Choose from my lists" — login-gated for anonymous web visitors.
+                # "Choose from my lists" — login-gated for anonymous web visitors.
                 # See module-level NOTE for the full rationale.
                 lists_btn = ui.button(tr('Choose from my lists')).props('flat').tooltip(
                     tr('Sign in to access your saved research lists')
                 )
 
-                # Pick from the shelf (shelf tree picker, PR 6): the anchor is set as Load Anchor
+                # Pick from the shelf: the anchor is set as Load Anchor
                 # sets it, by its sys_id (not looked up again). Not unelevated: Load Anchor is.
                 shelf_pick_button(lambda selection: load_anchor(selection['sys_id']),
                                   props='flat no-caps', confirm_label=tr('Load Anchor'),
@@ -1554,7 +1551,7 @@ def create_joins_lab_page(
         builder_area = ui.column().classes('w-full gap-3')
         builder_area.set_visibility(False)
 
-        # Phase-120 ACT-03 D-06: Export progress indicator (hidden by default).
+        # Export progress indicator (hidden by default).
         # Shown below the toolbar while the text-fetch batch runs; hidden on complete/cancel.
         # Must be created here so the element exists when the export handler runs.
         export_progress_container = ui.column().classes('w-full gap-2')
@@ -1571,23 +1568,23 @@ def create_joins_lab_page(
     # -----------------------------------------------------------------------
     with anchor_pane:
         anchor_viewer_container = ui.column().classes('w-full gap-2 anchor-viewer-container')
-        # Known-joins group (ANC-04) — below the transcription in the sticky pane
+        # Known-joins group — below the transcription in the sticky pane
         # (UI-SPEC §4)
         known_joins_container = ui.column().classes('w-full')
 
-    # The D-03 narrow-screen anchor strip was never built as designed: its label
+    # The narrow-screen anchor strip was never built as designed: its label
     # rendered empty below the page, then the sys_id in monospace once an anchor
     # loaded. Narrow screens now stack the real pane (see two_col above) and
     # keep the anchor in anchor_strip once the pane has scrolled off.
 
     # -----------------------------------------------------------------------
-    # Builder: row-based builder (BLD-03) + Advanced options + Run Search
+    # Builder: row-based builder + Advanced options + Run Search
     # Built inside builder_area (populated after anchor load).
     # -----------------------------------------------------------------------
     with builder_area:
         # "Change anchor" — return to the cold-start picker to load a DIFFERENT
         # fragment (without this, the smart box is hidden once an anchor loads
-        # and there is no way to switch). Full clear/reset is Phase 120.
+        # and there is no way to switch). Full clear/reset is separate.
         change_anchor_btn = ui.button(
             tr('Change anchor'), icon='swap_horiz'
         ).props('flat dense').classes('self-start')
@@ -1602,7 +1599,7 @@ def create_joins_lab_page(
             if el is not None:
                 el.set_visibility(t == 'responsa')
 
-        # Anchor builder (BLD-03) — replaces Phase-117 textarea (:333-340).
+        # Anchor builder — replaces the plain textarea.
         # create_joins_builder() builds its container with `with ui.column() as
         # container:`, so calling it inside this `with builder_area:` block mounts
         # the container here automatically — no manual reparenting needed.
@@ -1612,7 +1609,7 @@ def create_joins_lab_page(
             on_type_change=_on_search_type_change,
         )
 
-        # Summary bar (D-14) — shown when builder is collapsed after a search
+        # Summary bar — shown when builder is collapsed after a search
         # Tracks visibility state in a mutable dict so the close-over callbacks
         # can update it.
         _builder_vis: dict = {'expanded': True}
@@ -1630,7 +1627,7 @@ def create_joins_lab_page(
                 icon='edit', on_click=lambda: _expand_builder()
             ).props('flat dense size=sm').tooltip(tr('Edit search'))
 
-            # Phase 120-03 PST-03: Clear/Reset control (D-16).
+            # Clear/Reset control.
             # Appears at the trailing end of the collapsed summary bar ONLY (not on
             # cold start — summary_bar_container is hidden until first search runs).
             def _on_reset_click() -> None:
@@ -1664,7 +1661,7 @@ def create_joins_lab_page(
             ).on('click', _on_reset_click)
 
         def _collapse_builder(summary_text: str) -> None:
-            """Collapse the builder to the summary bar (D-14).
+            """Collapse the builder to the summary bar.
 
             Also hides the inline Advanced options (#2) so the other-side search
             compacts away with the anchor builder — the summary bar carries the
@@ -1677,13 +1674,13 @@ def create_joins_lab_page(
             _builder_vis['expanded'] = False
 
         def _expand_builder() -> None:
-            """Re-expand the builder from the summary bar (D-14 Edit button)."""
+            """Re-expand the builder from the summary bar (Edit button)."""
             summary_bar_container.set_visibility(False)
             anchor_builder['container'].set_visibility(True)
             advanced_options_container.set_visibility(True)
             _builder_vis['expanded'] = True
 
-        # Search options (D-12, UI-SPEC §3) — INLINE, not hidden in an expansion
+        # Search options — INLINE, not hidden in an expansion
         # (#1): the global toggles + other-side toggle fit on a compact wrap-row, so
         # they are always visible. The whole container collapses with the builder
         # after a search (see _collapse_builder, #2).
@@ -1710,7 +1707,7 @@ def create_joins_lab_page(
                         _ob = _other_side.get('builder')
                         if _ob is not None and 'set_variants' in _ob:
                             _ob['set_variants'](on)
-                        # PST-01: variants is already fired via set_variants → on_change
+                        # Variants is already fired via set_variants → on_change
                         # (Task 1 B1 wires _persist_state via anchor_builder on_change);
                         # but if it doesn't fire (e.g. cached value), persist explicitly.
                         _persist_state()
@@ -1773,9 +1770,9 @@ def create_joins_lab_page(
                     combine_select.on_value_change(_on_combine_change)
 
                 # Other-side builder: its OWN Text Position selector, independent of
-                # the anchor side (allow_page_position=True; UAT). Built inside this
+                # the anchor side (allow_page_position=True). Built inside this
                 # `with other_side_controls:` block, so its container mounts here
-                # automatically. Responsa-style only — show_search_type=False (D-Q1).
+                # automatically. Responsa-style only — show_search_type=False.
                 other_builder = create_joins_builder(
                     allow_page_position=True,
                     on_submit=_trigger_search,
@@ -1789,12 +1786,12 @@ def create_joins_lab_page(
                 enabled = bool(other_side_cb.value)
                 _other_side['enabled'] = enabled
                 other_side_controls.set_visibility(enabled)
-                # PST-01: persist other-side enabled/disabled change
+                # Persist other-side enabled/disabled change
                 _persist_state()
 
             other_side_cb.on_value_change(_on_other_side_toggle)
 
-        # Phase 120-03 PST-02: restoring indicator — shown during auto-restore re-run.
+        # Restoring indicator — shown during auto-restore re-run.
         # Hidden by default (cold start); shown in _bootstrap_anchor when a persisted
         # anchor is restored; hidden again once the first search results render.
         _restore_indicator = ui.row().classes('items-center gap-2 px-2 py-1 rounded').style(
@@ -1812,7 +1809,7 @@ def create_joins_lab_page(
 
         with ui.row().classes('gap-2 items-center flex-wrap'):
             search_btn = ui.button(tr('Run Search')).props('color=primary unelevated icon=search')
-            # D-11 Stop button — occupies the SAME slot as Run Search (replaces it
+            # Stop button — occupies the SAME slot as Run Search (replaces it
             # while a user-initiated search is in flight).  Hidden by default; swap
             # visibility with search_btn during execute_joins_search.
             # NOT shown during auto-restore re-run (_bootstrap_anchor path).
@@ -1836,7 +1833,7 @@ def create_joins_lab_page(
                 'color: var(--text-secondary); display: none;'
             )
 
-            # Phase 119 — 👁 Visual Similarity toggle (D-04/D-06, VSM-01)
+            # 👁 Visual Similarity toggle
             # This switch is defined here so it close over all page state; the
             # on_value_change handler is wired after execute_joins_search is defined.
             vs_switch = ui.switch(tr('Visual Similarity')).props('icon=visibility').style(
@@ -1850,9 +1847,9 @@ def create_joins_lab_page(
             _vs_status_ref['el'] = vs_status_label
 
             # A2: Grid/Table view toggle — flips _view_mode and re-renders WITHOUT
-            # resetting _triage or _current_page (D-10: triage/page survive a view switch).
+            # resetting _triage or _current_page (triage/page survive a view switch).
             def _on_view_toggle_click() -> None:
-                """Toggle between Grid and Table view without resetting triage/page (D-10)."""
+                """Toggle between Grid and Table view without resetting triage/page."""
                 if _view_mode['value'] == 'grid':
                     _view_mode['value'] = 'table'
                     view_toggle_btn.set_text(tr('Grid'))
@@ -1862,7 +1859,7 @@ def create_joins_lab_page(
                 card_size_toggle.set_visibility(_view_mode['value'] == 'grid')
                 # Re-render without clearing _triage or resetting _current_page
                 _re_render_candidates_surface()
-                # PST-01: persist view mode change
+                # Persist view mode change
                 _persist_state()
 
             view_toggle_btn = ui.button(tr('Table')).props('flat dense').tooltip(
@@ -1870,7 +1867,7 @@ def create_joins_lab_page(
             )
             view_toggle_btn.on('click', _on_view_toggle_click)
 
-            # Card size (owner, 2026-10-19): Small fits more cards per row, Large
+            # Card size: Small fits more cards per row, Large
             # shows bigger thumbnails. Grid view only; remembered per visitor.
             def _on_card_size_change(e) -> None:
                 _card_size['value'] = normalize_card_size(e.value)
@@ -1884,7 +1881,7 @@ def create_joins_lab_page(
             card_size_toggle.set_visibility(_view_mode['value'] == 'grid')
             card_size_toggle.on_value_change(_on_card_size_change)
 
-            # Phase-120 ACT-03 D-06 R2-H2: Export — PERSISTENT toolbar control.
+            # Export — PERSISTENT toolbar control.
             # Operates on the FULL filtered/sorted candidate set (≤500), NOT the
             # table selection.  Visible in both Grid and Table view.
             # _on_export_click is defined below after all handlers are defined;
@@ -1894,8 +1891,8 @@ def create_joins_lab_page(
             # earlier bare ui.button + sibling ui.menu, whose q-menu parent-click
             # listener popped open whenever any sibling toolbar control (Run
             # Search / the VS toggle) was clicked, and whose nested-in-button
-            # variant didn't open at all (UAT 2026-06-21).
-            # Round-4 Issue 2 (root cause): the item on_click previously wrapped the
+            # variant didn't open at all.
+            # Root cause: the item on_click previously wrapped the
             # export coroutine in `lambda: asyncio.ensure_future(...)`, which returns
             # an asyncio.Task.  NiceGUI's handle_event EXCLUDES asyncio.Task from its
             # "await the awaitable inside the parent slot" path (events.py:
@@ -1921,8 +1918,8 @@ def create_joins_lab_page(
                 ui.item(tr('CSV'), on_click=_on_export_csv)
                 ui.item(tr('Excel (XLSX)'), on_click=_on_export_xlsx)
 
-            # Shared link (PR 2): copies a link that reopens this screen. Marks go
-            # in only when "Include my marks" is ticked (off by default, owner).
+            # Shared link: copies a link that reopens this screen. Marks go
+            # in only when "Include my marks" is ticked (off by default).
             async def _on_copy_link_click() -> None:
                 await _copy_share_link()
 
@@ -1941,7 +1938,7 @@ def create_joins_lab_page(
                 'joins-link-marks-note'
             ).style('color: var(--text-secondary); display: none;')
 
-            # Round-5: SELECTION-scoped bulk actions — appear NEXT TO Export when
+            # SELECTION-scoped bulk actions — appear NEXT TO Export when
             # ≥1 candidate is selected (grid checkboxes OR table multi-select feed
             # the shared _selected set).  Works in BOTH Grid and Table view.
             # _on_add_to_list_click / _on_add_to_puzzle_click are defined below;
@@ -2003,7 +2000,7 @@ def create_joins_lab_page(
         """Resolve a shelfmark or sys_id string to ONE sys_id (the first candidate).
 
         Kept for the `/joins-lab?shelfmark=` deep link, which loads the first match
-        as before (catalogue-shelfmark plan, owner question 3). Returns None when
+        as before. Returns None when
         not found, and ``io_bound_result.INTERRUPTED`` (falsy) when the lookup gave
         no answer -- which is not "not found".
         """
@@ -2013,14 +2010,14 @@ def create_joins_lab_page(
         return found[0]['sys_id'] if found else None
 
     # -----------------------------------------------------------------------
-    # Phase-120 ACT-01: Add-as-Join login gate + pending-action replay (H4)
+    # Add-as-Join login gate + pending-action replay
     # -----------------------------------------------------------------------
 
     def _on_add_as_join_click(candidate_sys_id: str, candidate_shelfmark: str) -> None:
         """Handle "Add as Join" click on a candidate card/row.
 
         Logged-in: show confirm dialog → create_fragment_join (no status kwarg) off-loop
-          → force-refresh known-joins so proposed join appears immediately (D-02).
+          → force-refresh known-joins so proposed join appears immediately.
         Anonymous: persist pending descriptor to safe_storage and open login dialog (H4).
           After login, the page reloads and _bootstrap_anchor replays the pending action.
         """
@@ -2065,7 +2062,7 @@ def create_joins_lab_page(
                 'color: var(--text-secondary); max-width: 360px;'
             )
 
-            # Round-4 Issue 1: match the "regular" join dialog (joins_panel.py) —
+            # Match the "regular" join dialog (joins_panel.py) —
             # offer a relationship/join-type radio + a free-text notes box, and pass
             # both to create_fragment_join.  The radio VALUE maps to join_type
             # ('' → 'uncertain', else the option key); notes are passed verbatim.
@@ -2095,7 +2092,7 @@ def create_joins_lab_page(
                 ) -> None:
                     """Off-loop Supabase write; force-refresh known-joins on success."""
                     try:
-                        # Round-4 Issue 1: read join-type + notes BEFORE closing the
+                        # Read join-type + notes BEFORE closing the
                         # dialog (the elements are torn down on close).
                         _join_type = relationship_select.value or 'uncertain'
                         _notes = (notes_input.value or '').strip()
@@ -2110,17 +2107,17 @@ def create_joins_lab_page(
                                 fragment_b_shelfmark=_csm,
                                 join_type=_jt,
                                 notes=_nt,
-                                # NO status kwarg — stays 'proposed' (D-02 LOCKED)
+                                # NO status kwarg — stays 'proposed'
                             )
 
                         # Authenticated write — MUST run on the event loop, NOT
                         # via run.io_bound: app.storage.user auth context is
                         # contextvar-scoped and does not reach thread-pool
                         # workers, so an off-loop write hits RLS as the anon
-                        # client and is denied (UAT 2026-06-21).
+                        # client and is denied.
                         result = _run_create()
                         if result.get('success'):
-                            # D-02: force-refresh so proposed join shows immediately
+                            # Force-refresh so proposed join shows immediately
                             await _load_known_joins(
                                 _asid, _asm,
                                 anchor_gen=_anchor_generation['value'],
@@ -2135,14 +2132,14 @@ def create_joins_lab_page(
                             )
                             logger.warning('create_fragment_join error: %s', err)
                     except RuntimeError:
-                        return  # SEED-008 D-20: client/tab deleted mid-fetch
+                        return  # client/tab deleted mid-fetch
 
                 ui.button(tr('Add as Join'), on_click=_do_add_join).props('color=primary unelevated')
 
         confirm_dialog.open()
 
     # -----------------------------------------------------------------------
-    # Phase-120 D-03: Remove-my-join — self-scoped delete on own joins only
+    # Remove-my-join — self-scoped delete on own joins only
     # -----------------------------------------------------------------------
 
     def _on_remove_join_click(join_id: int) -> None:
@@ -2179,7 +2176,7 @@ def create_joins_lab_page(
 
                         # Authenticated delete — on the event loop, NOT
                         # run.io_bound (off-loop loses the user's auth context;
-                        # RLS would deny as anon). UAT 2026-06-21.
+                        # RLS would deny as anon). .
                         result = _run_delete()
                         if result.get('success'):
                             # Force-refresh so the removed join disappears immediately
@@ -2198,14 +2195,14 @@ def create_joins_lab_page(
                             ui.notify(msg, type='negative', timeout=8000)
                             logger.warning('delete_fragment_join error: %s', err)
                     except RuntimeError:
-                        return  # SEED-008 D-20: client/tab deleted mid-fetch
+                        return  # client/tab deleted mid-fetch
 
                 ui.button(tr('Remove'), on_click=_do_remove).props('color=negative unelevated')
 
         remove_dialog.open()
 
     # -----------------------------------------------------------------------
-    # Phase-120 ACT-02: Bulk Add-to-Puzzle — anchor + selected candidates
+    # Bulk Add-to-Puzzle — anchor + selected candidates
     # -----------------------------------------------------------------------
 
     def _on_add_to_puzzle_click() -> None:
@@ -2216,10 +2213,10 @@ def create_joins_lab_page(
         IN ADDITION to the selected candidates.
 
         Builds a ``puzzle_staging`` payload (schema_version=1, capped at
-        anchor + 20 candidates), writes it via ``safe_user_set`` (Phase-87
+        anchor + 20 candidates), writes it via ``safe_user_set`` (the
         chokepoint — never raw app.storage.user), then navigates to /puzzle.
-        The puzzle page pops + validates the key one-shot on load (T-120-stale /
-        Pitfall 6) and schedules deferred sequential adds via auto_add_bulk.
+        The puzzle page pops + validates the key one-shot on load and
+        schedules deferred sequential adds via auto_add_bulk.
         """
         anchor_sys_id = _anchor_state.get('sys_id') or ''
         if not anchor_sys_id:
@@ -2247,12 +2244,12 @@ def create_joins_lab_page(
         ui.navigate.to('/puzzle')
 
     def _on_add_candidate_to_puzzle_click(candidate_sys_id: str) -> None:
-        """Round-4 Issue 7: stage ANCHOR + this ONE candidate into the puzzle.
+        """Stage ANCHOR + this ONE candidate into the puzzle.
 
         Per-card / Compare-header action (acts on a single candidate, not the
         selection set).  Mirrors the bulk handler but the fragments payload is
         exactly ``[anchor, candidate]``.  Writes a ``puzzle_staging`` descriptor
-        via ``safe_user_set`` (Phase-87 chokepoint) and navigates to /puzzle, which
+        via ``safe_user_set`` (the chokepoint) and navigates to /puzzle, which
         pops + validates the key one-shot on load and adds the fragments.
         """
         anchor_sys_id = _anchor_state.get('sys_id') or ''
@@ -2272,7 +2269,7 @@ def create_joins_lab_page(
         ui.navigate.to('/puzzle')
 
     # -----------------------------------------------------------------------
-    # Phase-120 ACT-03/D-05: Add-to-List — login-gated cloud write (selection-scoped)
+    # Add-to-List — login-gated cloud write (selection-scoped)
     # -----------------------------------------------------------------------
 
     def _on_add_to_list_click() -> None:
@@ -2284,7 +2281,7 @@ def create_joins_lab_page(
         Logged-in: opens a single-level list-picker sub-dialog; on list pick all
         selected candidates are written via add_list_item off-loop.
 
-        SEED-008 (D-20): the whole coroutine body is wrapped in ``except RuntimeError``
+        The whole coroutine body is wrapped in ``except RuntimeError``
         so a client teardown at any point does not propagate out of the task.
         """
         if not GlobalAuthState.is_logged_in():
@@ -2318,7 +2315,7 @@ def create_joins_lab_page(
             handler's slot context (like confirm_dialog / remove_dialog above) is
             what makes it actually mount and open — an ensure_future task runs on a
             later tick after the slot context is gone, so its dialog mounts nowhere
-            and .open() silently no-ops (the D-17 picker hit exactly this). UAT 2026-06-21.
+            and .open() silently no-ops (the picker hit exactly this).
             """
             try:
                 user = GlobalAuthState.get_user()
@@ -2332,7 +2329,7 @@ def create_joins_lab_page(
                 # worker, so get_user_client() would fall back to the anon client
                 # and RLS would return 0 rows ("no lists found"). counts are
                 # best-effort (the get_list_item_counts_for_user RPC may be
-                # denied -> Postgres 42501). UAT 2026-06-21.
+                # denied -> Postgres 42501). .
                 user_lists = get_user_lists(user_id)
                 try:
                     counts = get_list_item_counts()
@@ -2394,7 +2391,7 @@ def create_joins_lab_page(
                                                 continue
                                             # Authenticated write — on the event
                                             # loop, NOT run.io_bound (off-loop ->
-                                            # anon -> RLS denies). UAT 2026-06-21.
+                                            # anon -> RLS denies). .
                                             result = add_list_item(
                                                 _lid,
                                                 c.sys_id,
@@ -2440,7 +2437,7 @@ def create_joins_lab_page(
         _open_list_picker()
 
     # -----------------------------------------------------------------------
-    # Phase-120 ACT-03/D-06: Export — flat CSV/XLSX with off-loop batched text fetch
+    # Export — flat CSV/XLSX with off-loop batched text fetch
     # -----------------------------------------------------------------------
 
     async def _export_candidates(fmt: str) -> None:
@@ -2450,21 +2447,21 @@ def create_joins_lab_page(
         set), NOT on ``_selected`` (the table selection).  This is a PERSISTENT action
         available in both Grid and Table view regardless of selection state.
 
-        D-06 off-loop discipline: transcription text is fetched via
+        Off-loop discipline: transcription text is fetched via
         ``run.io_bound(fetch_text_batch, batch)`` (never a blocking loop on the event
         loop).  A cancel flag is checked between batches so the user can abort.
 
-        SEED-008 (D-20): the whole body is wrapped in ``except RuntimeError: return``
+        The whole body is wrapped in ``except RuntimeError: return``
         so a client teardown at any point does not crash the server.
         """
         try:
-            # Snapshot the filtered set (not _selected) at click time (R2-H2 / D-06)
+            # Snapshot the filtered set (not _selected) at click time
             candidates_snapshot = list(_filtered_candidates)
             if not candidates_snapshot:
                 ui.notify(tr('No candidates to export'), type='info', timeout=3000)
                 return
 
-            # Cap at 500 (D-06 / _EXPORT_CANDIDATE_CAP)
+            # Cap at 500 (_EXPORT_CANDIDATE_CAP)
             show_cap_notice = len(candidates_snapshot) > _EXPORT_CANDIDATE_CAP
             candidates_snapshot = candidates_snapshot[:_EXPORT_CANDIDATE_CAP]
             total = len(candidates_snapshot)
@@ -2657,7 +2654,7 @@ def create_joins_lab_page(
             ui.download(content, filename=filename, media_type=media_type)
 
         except RuntimeError:
-            # SEED-008 D-20: client teardown at any point — swallow silently
+            # Client teardown at any point — swallow silently
             return
         except Exception as exc:
             # Any OTHER failure must NOT vanish as an unretrieved task exception
@@ -2683,22 +2680,22 @@ def create_joins_lab_page(
         """Fetch all community joins (proposed + confirmed) for the anchor; render
         in known_joins_container.
 
-        Phase-120 ACT-01 D-02 override: uses confirmed_only=False so both proposed
+        Override: uses confirmed_only=False so both proposed
         and confirmed community joins appear in the Lab (parity with /browse).
         Pass force_refresh=True after an insert/delete so the new join appears
         immediately (bypasses the ~30s cache).
 
-        ANC-04: the fetch is I/O-bound (Supabase + SQLite) so it MUST be dispatched
+        The fetch is I/O-bound (Supabase + SQLite) so it MUST be dispatched
         via run.io_bound.
 
         MED (CR): this is fire-and-forget; ``anchor_gen`` is the anchor generation
         captured at dispatch. Every UI mutation below is guarded so a slow fetch for
         a PRIOR anchor cannot clear/render under a newer one.
 
-        Re-anchor callback: calls load_anchor (does NOT reset builder state — D-16).
+        Re-anchor callback: calls load_anchor (does NOT reset builder state).
         Open-in-browse callback: navigates to /browse?shelfmark=... (same tab).
 
-        SEED-008 (D-20): the WHOLE coroutine body is wrapped in ``try/except
+        The WHOLE coroutine body is wrapped in ``try/except
         RuntimeError`` so a client-deleted teardown at ANY point (including the PRE-await
         spinner clear/render at the top of this function) does not propagate out of the
         task.  M4 requires the ``try`` to open BEFORE the first UI mutation — the spinner
@@ -2718,7 +2715,7 @@ def create_joins_lab_page(
                     shelfmark=shelfmark,
                     document_id=sys_id,
                     pgpid=pgpid,
-                    confirmed_only=False,  # Phase-120 D-02: show proposed + confirmed
+                    confirmed_only=False,  # Show proposed + confirmed
                     force_refresh=force_refresh,
                 )
             except Exception:
@@ -2744,10 +2741,10 @@ def create_joins_lab_page(
                 return
 
             def _on_reanchor(member_sys_id: str, member_shelfmark: str) -> None:
-                """Re-anchor to a known-join member (D-16: does NOT clear builder state)."""
+                """Re-anchor to a known-join member (does NOT clear builder state)."""
                 asyncio.ensure_future(load_anchor(member_sys_id, show_restored_toast=False))
 
-            # Phase-120 D-03: get current user_id for own-join detection.
+            # Get current user_id for own-join detection.
             # None when anonymous — no remove button rendered.
             _user = GlobalAuthState.get_user() if GlobalAuthState.is_logged_in() else None
             _current_uid = _user['id'] if _user else None
@@ -2763,7 +2760,7 @@ def create_joins_lab_page(
                     current_user_id=_current_uid,
                 )
         except RuntimeError:
-            return  # client/tab deleted mid-fetch — benign teardown (SEED-008 D-20)
+            return  # client/tab deleted mid-fetch — benign teardown
 
     async def load_anchor(
         sys_id: str,
@@ -2772,19 +2769,19 @@ def create_joins_lab_page(
         volume_ie: Optional[str] = None,
         show_restored_toast: bool = False,
     ) -> None:
-        """Set sys_id as the current anchor, swap UI, and persist (D-13).
+        """Set sys_id as the current anchor, swap UI, and persist.
 
         Instantiates AnchorViewer inside anchor_viewer_container, awaits
         update_content() (it is async — new-HIGH; resolves the rich BrowsePage
         via service.get_browse_page() + resolve_external_images() off-loop).
 
-        HIGH-1: AnchorViewer resolves its own rich BrowsePage via
+        AnchorViewer resolves its own rich BrowsePage via
         service.get_browse_page() — do NOT pass executor or image data here.
 
-        ANC-04: after building the AnchorViewer, fetches and renders the
+        After building the AnchorViewer, fetches and renders the
         confirmed-only known-joins group (via _load_known_joins).
         """
-        # CR-02: defensive guard — never re-anchor to an empty sys_id. A
+        # Defensive guard — never re-anchor to an empty sys_id. A
         # community known-join member that could not be resolved to a sys_id
         # would otherwise set _anchor_state['sys_id']='', build an
         # AnchorViewer(sys_id=''), and persist write_anchor('') — corrupting the
@@ -2792,7 +2789,7 @@ def create_joins_lab_page(
         # (known_joins_group._render_member_row), so this is belt-and-braces.
         if not sys_id:
             return
-        # CR HIGH-1: an anchor swap supersedes any search in flight for the old
+        # An anchor swap supersedes any search in flight for the old
         # anchor (the candidate grid is cleared below; without this a slow prior
         # search could repopulate it under the new anchor).
         _cancel_current_search()
@@ -2808,10 +2805,10 @@ def create_joins_lab_page(
         empty_state.set_visibility(False)
         builder_area.set_visibility(True)
 
-        # WR-02: on every anchor swap (including the known-joins re-anchor pin),
+        # On every anchor swap (including the known-joins re-anchor pin),
         # clear the stale candidate grid from the PREVIOUS anchor and restore the
         # builder to its expanded state (hiding the collapsed summary bar left
-        # behind by the previous search). Per D-16 we preserve the TYPED builder
+        # behind by the previous search). We preserve the TYPED builder
         # rows — this only resets candidate output + builder visibility, never the
         # row content. (_on_change_anchor resets the same state on the manual
         # "Change anchor" path; the re-anchor path previously did not.)
@@ -2821,12 +2818,12 @@ def create_joins_lab_page(
         _builder_vis['expanded'] = True
         search_status.style('display: none;')
 
-        # Phase 119: D-11 triage resets on re-anchor; D-06 VS invalidates (D-11)
+        # Triage resets on re-anchor; VS invalidates
         _triage.clear()
         _link_marks.clear()   # a shared link's marks belong to the screen it opened
         _compare_open['key'] = None   # a new anchor: no Compare pair in the URL
         _raw_text_candidates.clear()  # G2: clear RAW baseline on re-anchor
-        # D-10: bump prefetch generation + clear stale cache on re-anchor.
+        # Bump prefetch generation + clear stale cache on re-anchor.
         # Any in-flight _prefetch_one coroutines will see the new generation
         # and discard their results without writing to _prefetch_cache.
         _prefetch_anchor_gen['value'] += 1
@@ -2840,7 +2837,7 @@ def create_joins_lab_page(
         _enrich_gen['value'] += 1   # a batch for the old anchor lands nowhere
         _current_page['value'] = 0
 
-        # Phase 119 D-06: VS invalidate on re-anchor — clear cached look-alikes
+        # VS invalidate on re-anchor — clear cached look-alikes
         # and schedule a re-fetch if the toggle is currently ON.
         _vs_candidates.clear()
         _vs_anchor_sid['value'] = None
@@ -2856,20 +2853,20 @@ def create_joins_lab_page(
                 fl_id=fl_id,
                 p_num=page,
                 volume_ie=volume_ie,
-                # HIGH-1: NO executor= / browse-dict image arg — AnchorViewer
+                # NO executor= / browse-dict image arg — AnchorViewer
                 # self-resolves the rich BrowsePage via service.get_browse_page()
             )
             # update_content() is async — must be awaited (new-HIGH; I/O runs
             # off the event loop via run.io_bound inside AnchorViewer)
             await viewer.update_content(p_num=page)
 
-        # Persist the anchor (D-13) — only identity fields, no blobs
+        # Persist the anchor — only identity fields, no blobs
         write_anchor(sys_id, anchor_fl_id=fl_id, anchor_volume_ie=volume_ie)
 
         if show_restored_toast:
             ui.notify(tr('Restored your last anchor'), timeout=4000, type='info')
 
-        # ANC-04: resolve the shelfmark for known-joins (best-effort)
+        # Resolve the shelfmark for known-joins (best-effort)
         # Prefer whatever AnchorViewer may have surfaced; fall back to executor.
         shelfmark: str = ''
         try:
@@ -2878,8 +2875,7 @@ def create_joins_lab_page(
             # guard can verify this call is correctly dispatched via run.io_bound.
             # CORRECT await precedence: await the coroutine FIRST, THEN unpack
             # the (shelfmark, meta) tuple (do NOT write `await run.io_bound(...)[0]`
-            # which subscripts the coroutine before awaiting it — Plan 04 precedence
-            # bug flagged by Codex).
+            # which subscripts the coroutine before awaiting it).
             def run_get_meta_for_anchor():
                 return executor.get_meta_for_id(sys_id)
             meta_result = await run.io_bound(run_get_meta_for_anchor)
@@ -2901,18 +2897,18 @@ def create_joins_lab_page(
         # discarded if a newer anchor is loaded before it returns (MED, CR).
         asyncio.ensure_future(_load_known_joins(sys_id, shelfmark, anchor_gen=_my_anchor_gen))
 
-        # D-12/L1: fire-and-forget VS-data probe — hide the VS toggle when the
+        # Fire-and-forget VS-data probe — hide the VS toggle when the
         # anchor has zero look-alikes (not just disable — set_visibility(False)).
         asyncio.ensure_future(_probe_vs_data_and_update_toggle(sys_id, _my_anchor_gen))
 
         _sync_address_bar()
 
     # -----------------------------------------------------------------------
-    # Phase 120 D-12: VS toggle visibility probe
+    # VS toggle visibility probe
     # -----------------------------------------------------------------------
 
     async def _probe_vs_data_and_update_toggle(anchor_sid: str, my_anchor_gen: int) -> None:
-        """D-12/L1: Probe VS data availability for anchor_sid and hide/show the toggle.
+        """Probe VS data availability for anchor_sid and hide/show the toggle.
 
         Called fire-and-forget from load_anchor (each re-anchor triggers a fresh probe).
 
@@ -2923,11 +2919,11 @@ def create_joins_lab_page(
         Generation guard: if the anchor changed while the probe was in flight, the result
         is stale — we discard it and do NOT mutate the VS toggle for the new anchor.
 
-        SEED-008: the entire body is wrapped in try/except RuntimeError: return.
+        The entire body is wrapped in try/except RuntimeError: return.
 
         Behaviour:
           empty result  → set_visibility(False) — toggle removed from flex row (no placeholder)
-          non-empty     → set_visibility(True)  — toggle rendered normally (Phase-119 contract)
+          non-empty     → set_visibility(True)  — toggle rendered normally
         """
         try:
             if my_anchor_gen != _anchor_generation['value']:
@@ -2951,10 +2947,10 @@ def create_joins_lab_page(
             vs_el.set_visibility(has_vs_data)
 
         except RuntimeError:
-            return  # SEED-008: NiceGUI client disconnected
+            return  # NiceGUI client disconnected
 
     # -----------------------------------------------------------------------
-    # Phase 119: VS toggle helpers (D-04/D-06/VSM-01)
+    # VS toggle helpers
     # -----------------------------------------------------------------------
 
     def _update_vs_status_label() -> None:
@@ -3000,7 +2996,7 @@ def create_joins_lab_page(
             label_el.style('display: inline; color: var(--text-secondary);')
 
     async def _do_vs_fetch_and_update(anchor_sid: str) -> None:
-        """Fetch VS candidates off-loop and update the display (D-06).
+        """Fetch VS candidates off-loop and update the display.
 
         Used by the toggle ON handler and by re-anchor invalidation when VS is ON.
         After fetch: recomputes _apply_vs_merge, updates _filtered_candidates,
@@ -3010,7 +3006,7 @@ def create_joins_lab_page(
         (_check_vs_service_available). When unavailable: disables the switch +
         surfaces tr('Visual similarity unavailable') INSTEAD of silently returning [].
 
-        SEED-008 (D-20): the WHOLE body is wrapped in ``try/except RuntimeError``
+        The WHOLE body is wrapped in ``try/except RuntimeError``
         so a client-deleted teardown (tab closed mid-fetch) does not propagate out.
         """
         try:
@@ -3044,7 +3040,7 @@ def create_joins_lab_page(
                 return  # stale fetch — discard
 
             # A4: enrich VS-only candidates with shelfmark/title/library_code off-loop.
-            # R2-8: also fetch the transcription BEGINNING (first ~200 chars via get_browse_page)
+            # Also fetch the transcription BEGINNING (first ~200 chars via get_browse_page)
             # so VS-only card snippet is non-blank instead of empty.
             # VS suggestions carry only sys_id/rank/score (page=None, page-agnostic by design
             # — F-A4-api). Resolve metadata via the PAGE-LOCAL executor (F-A4-scope: the
@@ -3055,7 +3051,7 @@ def create_joins_lab_page(
             if vs_cands:
                 def run_vs_meta_core():
                     import dataclasses
-                    _TRANSCRIPTION_PREFIX_LEN = 200  # R2-8: show the beginning, not the full text
+                    _TRANSCRIPTION_PREFIX_LEN = 200  # Show the beginning, not the full text
                     meta_by_sid = {}
                     for c in vs_cands:
                         try:
@@ -3066,7 +3062,7 @@ def create_joins_lab_page(
                             library_code_v = executor.get_library_for_id(c.sys_id)
                         except Exception:
                             library_code_v = ''
-                        # R2-8: fetch transcription beginning (dict key "text")
+                        # Fetch transcription beginning (dict key "text")
                         # get_browse_page returns a DICT (or None) — read via .get()
                         # NOT .text (it's not a BrowsePage object here, just a narrow dict).
                         transcription_prefix = ''
@@ -3113,7 +3109,7 @@ def create_joins_lab_page(
             _vs_candidates.clear()
             _vs_candidates.extend(vs_cands)
             _vs_anchor_sid['value'] = anchor_sid
-            # Round-5 (PST): VS look-alikes changed — refresh the tab snapshot.
+            # VS look-alikes changed — refresh the tab snapshot.
             _persist_results_snapshot()
 
             vs_switch_el = _vs_switch_ref.get('el')
@@ -3147,10 +3143,10 @@ def create_joins_lab_page(
                             ).style('color: var(--text-secondary);')
             _update_vs_status_label()
         except RuntimeError:
-            return  # client/tab deleted mid-fetch — benign teardown (SEED-008 D-20)
+            return  # client/tab deleted mid-fetch — benign teardown
 
     def _on_vs_toggle_change() -> None:
-        """Handle 👁 VS toggle ON/OFF (D-04/D-06)."""
+        """Handle 👁 VS toggle ON/OFF."""
         vs_switch_el = _vs_switch_ref.get('el')
         if vs_switch_el is None:
             return
@@ -3167,7 +3163,7 @@ def create_joins_lab_page(
             _current_page['value'] = 0
             _re_render_candidates_surface()
             _update_vs_status_label()
-            # Round-5 (PST): VS toggle OFF — persist the new vs_on state.
+            # VS toggle OFF — persist the new vs_on state.
             _persist_results_snapshot()
             _sync_address_bar()
             return
@@ -3184,7 +3180,7 @@ def create_joins_lab_page(
             _current_page['value'] = 0
             _re_render_candidates_surface()
             _update_vs_status_label()
-            # Round-5 (PST): VS toggle ON (cached) — persist the new vs_on state.
+            # VS toggle ON (cached) — persist the new vs_on state.
             _persist_results_snapshot()
         _sync_address_bar()
 
@@ -3215,36 +3211,36 @@ def create_joins_lab_page(
             load_btn.props(remove='loading disabled')
 
     def _on_lists_btn_click() -> None:
-        """D-06 / D-17: anonymous users see a login-prompt dialog; logged-in users
+        """Anonymous users see a login-prompt dialog; logged-in users
         get a two-level drill-down picker (lists → fragments) that loads the chosen
         fragment as the anchor.
 
         "My lists" routes ONLY to the per-user Supabase lists (login required).
-        See the module-level NOTE for the full D-06 rationale.
+        See the module-level NOTE for the full rationale.
 
-        D-17: the two-level picker replaces the old "Go to Lists" placeholder.
+        The two-level picker replaces the old "Go to Lists" placeholder.
         Level 1 = list selection (filterable); Level 2 = fragment selection within
         the chosen list (filterable, back-button preserves Level-1 filter).
         On fragment click: close dialog + call load_anchor(sys_id).
 
-        SEED-008 (D-20): off-loop fetches inside fire-and-forget are wrapped in
+        Off-loop fetches inside fire-and-forget are wrapped in
         ``except RuntimeError: return`` so client-deleted teardowns are benign.
         """
         if not GlobalAuthState.is_logged_in():
-            # Anonymous visitor — open the canonical in-page login overlay (D-18).
-            # D-18: replaced the old custom dialog (which lost Lab state by routing
+            # Anonymous visitor — open the canonical in-page login overlay.
+            # Replaced the old custom dialog (which lost Lab state by routing
             # the user away) with create_login_dialog().open() — an in-page overlay.
             create_login_dialog().open()
             return
 
-        # Logged-in path — open the two-level drill-down picker (D-17).
+        # Logged-in path — open the two-level drill-down picker.
         def _open_picker() -> None:
-            """Build + open the choose-from-lists picker dialog (D-17).
+            """Build + open the choose-from-lists picker dialog.
 
             Level 1: user's lists. Level 2: fragments in the chosen list.
             Fragment click → load_anchor(sys_id) + close dialog.
 
-            T-119-09 / client-context regression rule: the dialog is built
+            Client-context rule: the dialog is built
             SYNCHRONOUSLY here so it mounts in the live NiceGUI client slot, and
             the off-loop lists/counts fetch runs in the async ``_on_show`` handler
             wired via ``picker_dialog.on('show', ...)`` below — NOT in a naked
@@ -3252,7 +3248,7 @@ def create_joins_lab_page(
             first detaches the slot, so ``ui.dialog()`` mounts nowhere and
             ``.open()`` silently does nothing (this is the compare_modal pattern).
 
-            SEED-008: the async loaders below are wrapped in ``except RuntimeError: return``.
+            The async loaders below are wrapped in ``except RuntimeError: return``.
             """
             try:
                 user = GlobalAuthState.get_user()
@@ -3412,7 +3408,7 @@ def create_joins_lab_page(
                         The "Recently Viewed" system list reads from recent_items, not
                         list_items (W2) — get_list_items(id) would be empty.
 
-                        SEED-008: wrapped in ``except RuntimeError: return``.
+                        Wrapped in ``except RuntimeError: return``.
                         """
                         try:
                             list_container.clear()
@@ -3442,7 +3438,7 @@ def create_joins_lab_page(
 
                             _render_level2_items(items, list_name)
                         except RuntimeError:
-                            return  # SEED-008: client/tab deleted mid-fetch
+                            return  # client/tab deleted mid-fetch
 
                     def _render_level2_items(items: list, list_name: str) -> None:
                         """Render Level-2 fragment rows (filtered by level_state['frag_filter'])."""
@@ -3481,7 +3477,7 @@ def create_joins_lab_page(
                                         picker_dialog.close()
                                         await load_anchor(sid)
                                     except RuntimeError:
-                                        return  # SEED-008
+                                        return  # client/tab deleted
                                 return _on_frag_click
 
                             with list_container:
@@ -3534,7 +3530,7 @@ def create_joins_lab_page(
                             items = level_state.get('items_cache') or []
                             _render_level2_items(items, list_name)
                         except RuntimeError:
-                            return  # SEED-008
+                            return  # client/tab deleted
 
                     filter_input.on('update:model-value', _on_filter_change)
 
@@ -3543,7 +3539,7 @@ def create_joins_lab_page(
                     with list_container:
                         ui.spinner(size='sm').style('color:var(--primary-700,#047857);')
 
-                # T-119-09: fetch lists+counts off-loop when the dialog mounts in
+                # Fetch lists+counts off-loop when the dialog mounts in
                 # the LIVE client context (via on('show')) — never before the
                 # dialog exists. Counts are best-effort (get_list_item_counts()
                 # re-raises on a denied RPC), so isolate exceptions and degrade.
@@ -3560,7 +3556,7 @@ def create_joins_lab_page(
                         # contextvar-scoped and does not reach thread-pool
                         # workers, so off-loop get_user_client() would fall back
                         # to the anon client and RLS would return 0 rows ("no
-                        # lists found"). UAT 2026-06-21.
+                        # lists found").
                         try:
                             user_lists = get_user_lists(user_id)
                         except Exception as _lists_err:
@@ -3619,13 +3615,13 @@ def create_joins_lab_page(
                         pdata['recent_count'] = recent_count
                         _render_level1()
                     except RuntimeError:
-                        return  # SEED-008: client/tab deleted mid-fetch
+                        return  # client/tab deleted mid-fetch
 
                 picker_dialog.on('show', _on_show)
                 picker_dialog.open()
 
             except RuntimeError:
-                return  # SEED-008: client/tab deleted before dialog could open
+                return  # client/tab deleted before dialog could open
 
         _open_picker()
 
@@ -3634,10 +3630,10 @@ def create_joins_lab_page(
         """Return to the cold-start picker so the user can load a DIFFERENT anchor.
 
         Re-shows the empty-state smart box and hides the builder/candidates.
-        Does NOT clear the persisted anchor (D-13) — picking a new one overwrites
-        it via load_anchor. Full clear/reset is Phase 120.
+        Does NOT clear the persisted anchor — picking a new one overwrites
+        it via load_anchor. Full clear/reset is separate.
         """
-        # CR HIGH-1: cancel any in-flight search before tearing down the builder.
+        # Cancel any in-flight search before tearing down the builder.
         _cancel_current_search()
         anchor_input.value = ''
         error_label.style('display: none;')
@@ -3660,12 +3656,12 @@ def create_joins_lab_page(
         candidate grid — but KEEPS the loaded anchor. Use "Change anchor" to
         switch fragments. Mirrors the restart_alt reset on /search.
         """
-        # CR HIGH-1: supersede any in-flight search so its results cannot land in
+        # Supersede any in-flight search so its results cannot land in
         # the freshly-cleared grid.
         _cancel_current_search()
 
         # A New Search supersedes any auto-restore — clear the "restoring last
-        # session" indicator (UAT 2026-06-21: it otherwise lingered).
+        # session" indicator (it otherwise lingered).
         _ri = _restore_indicator_ref.get('el')
         if _ri is not None:
             _ri.style('display: none;')
@@ -3698,7 +3694,7 @@ def create_joins_lab_page(
         # Results + builder visibility (anchor_builder.reset() restored type to
         # Responsa-style, so the responsa-only options row is shown again).
         candidates_container.clear()
-        # Round-5 (PST): a New Search wipes results — drop the per-tab snapshot
+        # A New Search wipes results — drop the per-tab snapshot
         # (same anchor, so the restore anchor-match guard would NOT catch it) and
         # clear the selection + bulk toolbar.
         clear_results_snapshot()
@@ -3718,7 +3714,7 @@ def create_joins_lab_page(
         search_status.style('display: none;')
 
     def _on_stop_click() -> None:
-        """D-11 Stop-with-partials: request cooperative search abort.
+        """Stop-with-partials: request cooperative search abort.
 
         Sets ``_stop_requested['value'] = True`` (checked by the progress_cb
         inside run.io_bound) WITHOUT bumping ``_search_generation``.  Because
@@ -3728,7 +3724,7 @@ def create_joins_lab_page(
 
         The UI immediately transitions to the "Stopping…" affordance so the user
         knows the stop was registered. The actual UI switch back to Run Search
-        happens in execute_joins_search's outer ``finally`` block (WR-01), which
+        happens in execute_joins_search's outer ``finally`` block, which
         fires once the run.io_bound worker thread has been cooperatively aborted.
 
         NOT called during auto-restore re-run (stop_btn is never shown during
@@ -3750,13 +3746,12 @@ def create_joins_lab_page(
 
     # -----------------------------------------------------------------------
     # Off-loop search with timeout + cancellation + latest-wins + stale-gen
-    # (BLD-05, CND-01, HIGH-3, MEDIUM-4)
     # -----------------------------------------------------------------------
 
     async def execute_joins_search() -> None:
         """Run the Joins Lab search off the event loop.
 
-        HIGH-3 implementation (all three SC#3 legs):
+        Implementation (all three legs):
           1. TIMEOUT: asyncio.wait_for(..., timeout=_SEARCH_TIMEOUT_SECONDS)
           2. CANCELLATION / LATEST-WINS: prev task is cancelled before the new
              one starts; a new click supersedes in-flight search.
@@ -3769,20 +3764,20 @@ def create_joins_lab_page(
         InterruptedError when superseded, aborting the core scan loop early and
         freeing the run.io_bound worker THREAD (not just the asyncio wrapper).
 
-        BLD-03/BLD-04 additions:
-          - Reads from anchor_builder (not the Phase-117 textarea)
+        Additions:
+          - Reads from anchor_builder (not the textarea)
           - Text Position routing: 'line_start'/'line_end' go directly to
             execute_search(text_position=...) — NOT into SideQuery (would raise
             ValueError at shared/joins_lab.py:67-71)
           - _merge_globals_web(ro, _global_opts) applied after compose() to
-            re-inject flex_spacing + bidirectional (BLD-04)
+            re-inject flex_spacing + bidirectional
 
-        BLD-02 addition (cross-side block):
+        Addition (cross-side block):
           - Other-side builder drives apply_cross_side via run_cross_side_core
             dispatched via run.io_bound (CI guard; literal function name)
           - _merge_globals_web applied to b_ro inside run_cross_side_core too
         """
-        # CR HIGH-2: validate / build / compose BEFORE bumping the generation or
+        # Validate / build / compose BEFORE bumping the generation or
         # cancelling the in-flight task. An early return here (empty input, engine
         # not ready, compose() ValueError) must NOT supersede a running search —
         # otherwise the older run's finally would see a stale generation and never
@@ -3795,18 +3790,18 @@ def create_joins_lab_page(
         if anchor_builder['is_empty']():
             if _vs_on['value']:
                 # VS-ONLY branch: fetch look-alikes and render merge_candidates([], vs)
-                # WR-04: cancel any in-flight search before starting this branch so
+                # Cancel any in-flight search before starting this branch so
                 # the prior task's cooperative-cancel fires immediately and frees the
                 # worker thread (the generation bump alone was sufficient for result
                 # gating, but explicit cancel avoids resource waste).
                 _cancel_current_search()
                 anchor_sid_f1 = _anchor_state.get('sys_id') or ''
-                # D-11: reset stop flag before this user-initiated VS-only search.
+                # Reset stop flag before this user-initiated VS-only search.
                 _stop_requested['value'] = False
                 _search_generation['value'] += 1
                 my_gen_f1 = _search_generation['value']
                 _is_running['value'] = True
-                # D-11: swap Run Search → Stop (VS-only is user-initiated).
+                # Swap Run Search → Stop (VS-only is user-initiated).
                 search_btn.set_visibility(False)
                 stop_btn.set_text(tr('Stop'))
                 stop_btn.props(remove='loading disabled')
@@ -3850,7 +3845,7 @@ def create_joins_lab_page(
                 finally:
                     if _is_running['value'] and my_gen_f1 == _search_generation['value']:
                         _is_running['value'] = False
-                        # D-11: swap Stop → Run Search.
+                        # Swap Stop → Run Search.
                         stop_btn.set_visibility(False)
                         stop_btn.props(remove='loading disabled')
                         stop_btn.set_text(tr('Stop'))
@@ -3868,7 +3863,7 @@ def create_joins_lab_page(
             ui.notify(tr('Engine not ready.'), type='warning')
             return
 
-        # D-Q1: unified query descriptor — Responsa-style structured side, or a
+        # Unified query descriptor — Responsa-style structured side, or a
         # single-line standard-mode query (Exact/Variants/Fuzzy/Regex).
         q = anchor_builder['build_query']()
 
@@ -3884,7 +3879,7 @@ def create_joins_lab_page(
                 return
             # Responsa-style: variant expansion driven by the Variants checkbox.
             mode_str = 'variants' if side.variants else 'exact'
-            # CR-01: compose() raises ValueError when page_position='start'/'end'
+            # compose() raises ValueError when page_position='start'/'end'
             # but the anchoring (first/last) row is empty.
             try:
                 query_str, ro, page_position = compose(side)
@@ -3895,7 +3890,7 @@ def create_joins_lab_page(
                     type='warning',
                 )
                 return
-            # BLD-04: re-inject flex_spacing + bidirectional from the UI toggles
+            # Re-inject flex_spacing + bidirectional from the UI toggles
             # (compose() hardcodes both to False at shared/joins_lab.py:741-749).
             _merge_globals_web(ro, _global_opts)
             # line_start/line_end go direct; start/end already live in page_position.
@@ -3905,13 +3900,13 @@ def create_joins_lab_page(
         else:
             # Single-line standard search — NO responsa_options (responsa_mode off);
             # behaves like the main search bar. Here Fuzzy is real edit-distance and
-            # Regex is a real regex (CR HIGH-7).
+            # Regex is a real regex.
             query_str = q['query']
             if not query_str:
                 ui.notify(tr('Enter a search query to run'), type='warning')
                 return
-            # Exact is the website's whole-word Exact, the engine's 'literal'
-            # (2026-10-21, owner). The Responsa-style branch above keeps 'exact'.
+            # Exact is the website's whole-word Exact, the engine's 'literal'.
+            # The Responsa-style branch above keeps 'exact'.
             mode_str = engine_mode(q['mode'])
             ro = None
             # All non-default positions map straight to execute_search(text_position=).
@@ -3922,12 +3917,12 @@ def create_joins_lab_page(
         if not query_str:
             return
 
-        # Step 2 (CR HIGH-2): a real search WILL start — NOW supersede any in-flight
+        # Step 2: a real search WILL start — NOW supersede any in-flight
         # run (latest-wins). prev.cancel() cancels the asyncio.wait_for wrapper only;
         # the already-running run.io_bound worker thread is aborted cooperatively via
         # the bumped _search_generation making the OLD search's progress_cb raise
         # InterruptedError (see _make_progress_cb).
-        # D-11: reset the user Stop flag so a prior Stop cannot bleed into the new search.
+        # Reset the user Stop flag so a prior Stop cannot bleed into the new search.
         _stop_requested['value'] = False
         _search_generation['value'] += 1
         my_gen = _search_generation['value']
@@ -3935,8 +3930,8 @@ def create_joins_lab_page(
         if prev and not prev.done():
             prev.cancel()
 
-        # Step 4: UI — loading state; collapse builder to summary bar (D-14)
-        # D-11: swap Run Search → Stop (user-initiated search; NOT auto-restore path).
+        # Step 4: UI — loading state; collapse builder to summary bar
+        # Swap Run Search → Stop (user-initiated search; NOT auto-restore path).
         _is_running['value'] = True
         search_btn.set_visibility(False)
         stop_btn.set_text(tr('Stop'))
@@ -3946,7 +3941,7 @@ def create_joins_lab_page(
         search_status.set_text(tr('Searching...'))
         search_status.style('display: block;')
 
-        # D-14 (#2): auto-collapse the builder to the summary bar, showing the
+        # Auto-collapse the builder to the summary bar, showing the
         # ACTUAL composed responsa query string the engine will run — anchor side,
         # then the other side after ' || ' when enabled. `query_str` is the anchor
         # query composed above; compose the other side here for display.
@@ -3962,14 +3957,14 @@ def create_joins_lab_page(
                 _other_query = _bq or None
         _collapse_builder(build_collapsed_query_text(query_str, _other_query))
 
-        # WR-01: a SINGLE outer try/finally wraps BOTH the anchor leg and the
+        # A SINGLE outer try/finally wraps BOTH the anchor leg and the
         # cross-side leg so the loading affordance (button + _is_running) is held
         # for the full duration of the search and is restored on every exit path
         # (return / exception). Previously the button was re-enabled in the inner
         # finally after the FIRST await, leaving it clickable for up to
         # _SEARCH_TIMEOUT_SECONDS while the cross-side leg still ran.
         try:
-            # Step 5: Build the sync closure (MEDIUM-4: execute_search appears ONLY
+            # Step 5: Build the sync closure (execute_search appears ONLY
             # here, inside the synchronous function that is passed to run.io_bound).
             # CI guard (tests/test_joins_lab_off_loop.py): the LITERAL name
             # "run_search_core" MUST be the first positional arg to run.io_bound.
@@ -3978,7 +3973,7 @@ def create_joins_lab_page(
                     query_str,
                     mode=mode_str,
                     gap=0,
-                    # D-11: pass stop_ref so user-clicked Stop raises InterruptedError
+                    # Pass stop_ref so user-clicked Stop raises InterruptedError
                     # BEFORE the generation check — partials are applied (not discarded).
                     progress_callback=_make_progress_cb(
                         my_gen, _search_generation, stop_ref=_stop_requested
@@ -4018,14 +4013,13 @@ def create_joins_lab_page(
 
             except ResponsaQueryRefused as exc:
                 # A newer search owns the page: a refusal that lost the race to the
-                # cancel stays quiet, as a superseded result does (Codex review of
-                # PR #433).
+                # cancel stays quiet, as a superseded result does.
                 if not _should_apply_results(my_gen, _search_generation):
                     return
                 # A query shape the engine does not search yet: say so, never show it
                 # as no results (shared/responsa_match.py). The previous search's
                 # candidates go: its enrichment, landing later, or a filter change
-                # re-renders from them, under this message (Codex review of PR #433).
+                # re-renders from them, under this message.
                 # So does the saved snapshot, which a back-navigation or a reload
                 # would restore under the refused query.
                 _refused['value'] = True
@@ -4048,7 +4042,7 @@ def create_joins_lab_page(
             finally:
                 # Clean up the task reference if this is still the current task.
                 # (The button/_is_running restore now lives in the OUTER finally so
-                # it also covers the cross-side leg — WR-01.)
+                # it also covers the cross-side leg.)
                 if _current_task['task'] is not None and _current_task['task'].done():
                     _current_task['task'] = None
 
@@ -4063,7 +4057,7 @@ def create_joins_lab_page(
             base_candidates, anchor_matched = dedup_candidates(raw_results, anchor_sid)
 
             # ---------------------------------------------------------------
-            # BLD-02: Cross-side block — if other-side builder is enabled and
+            # Cross-side block — if other-side builder is enabled and
             # has content, run apply_cross_side via run_cross_side_core off the
             # event loop (CI guard: literal name "run_cross_side_core" MUST be
             # the first positional arg to run.io_bound).
@@ -4091,7 +4085,7 @@ def create_joins_lab_page(
                     # closure so the full b_ro lifecycle is off the event loop.
                     def run_cross_side_core():
                         b_query, b_ro, b_page_position = compose(_other_sq_snap)
-                        # CR-05: compose() returns (None, None, None) when all other-side
+                        # compose() returns (None, None, None) when all other-side
                         # rows have whitespace-only terms.  _merge_globals_web(None, ...)
                         # would raise TypeError.  Guard: treat as "no other-side query"
                         # and return the base snapshot unchanged.
@@ -4101,7 +4095,7 @@ def create_joins_lab_page(
                                 candidates=tuple(_base_snapshot),
                                 note='b_query empty — all other-side rows were whitespace',
                             )
-                        # BLD-04: re-inject flex_spacing + bidirectional into b_ro
+                        # Re-inject flex_spacing + bidirectional into b_ro
                         # (Pitfall 2 — compose() hardcodes flex/bidir=False on b_ro also)
                         _merge_globals_web(b_ro, _global_opts_snap)
                         # Other-side Text Position: line_start/line_end go direct;
@@ -4117,9 +4111,9 @@ def create_joins_lab_page(
                             b_query,
                             b_ro,
                             _combine_mode_snap,
-                            # CR HIGH-3: make the query-B scan cooperatively
+                            # Make the query-B scan cooperatively
                             # cancellable when a newer search supersedes this run.
-                            # D-11: also pass stop_ref so user-clicked Stop propagates
+                            # Also pass stop_ref so user-clicked Stop propagates
                             # through the cross-side leg too.
                             progress_callback=_make_progress_cb(
                                 my_gen, _search_generation, stop_ref=_stop_requested
@@ -4144,7 +4138,7 @@ def create_joins_lab_page(
                         final_candidates = list(merge_result.candidates)
                     except asyncio.TimeoutError:
                         if not _should_apply_results(my_gen, _search_generation):
-                            return   # a newer search owns the page (Codex review of PR #433)
+                            return   # a newer search owns the page
                         # MED (CR): the final render hides search_status immediately,
                         # so surface the other-side timeout as a persistent notify
                         # instead (otherwise the user sees base candidates with no clue
@@ -4158,14 +4152,14 @@ def create_joins_lab_page(
                         return
                     except ResponsaQueryRefused as exc:
                         if not _should_apply_results(my_gen, _search_generation):
-                            return   # a newer search owns the page (Codex review of PR #433)
+                            return   # a newer search owns the page
                         # The other side's query is refused: this side's results, and why.
                         ui.notify(tr(str(exc)), type='warning', close_button=True)
                         final_candidates = list(base_candidates)
                     except Exception as exc:
                         logger.exception('Joins Lab cross-side error: %s', exc)
                         if not _should_apply_results(my_gen, _search_generation):
-                            return   # a newer search owns the page (Codex review of PR #433)
+                            return   # a newer search owns the page
                         ui.notify(
                             tr('Could not resolve the other side of this leaf. '
                                'Try navigating to a specific folio first.'),
@@ -4190,17 +4184,17 @@ def create_joins_lab_page(
             _all_candidates.clear()
             _all_candidates.extend(display_candidates)
 
-            # D-11: triage resets on new search; D-13: detect_self_match runs (silently)
+            # Triage resets on new search; detect_self_match runs (silently)
             _triage.clear()
             _link_marks.clear()
-            # Round-5: a fresh result set invalidates the prior selection — clear
+            # A fresh result set invalidates the prior selection — clear
             # it (and the bulk bar) so stale sys_ids don't linger in _selected.
             _selected.clear()
             _refresh_bulk_toolbar()
             _self_matched = detect_self_match(raw_results, anchor_sid_step9)
-            # D-13: self-match is detected but not surfaced in Phase 119. Phase 120
-            # exposes it as a UI badge.  Captured to prevent accidental removal as
-            # "dead code" — the call has observability value for future callers.
+            # Self-match is detected but not surfaced in the UI.  Captured to prevent
+            # accidental removal as "dead code" — the call has observability value
+            # for future callers.
             _ = _self_matched  # noqa: F841
 
             # Compute initial filtered list and reset pagination
@@ -4215,14 +4209,14 @@ def create_joins_lab_page(
             with candidates_container:
                 _render_candidates_surface()
 
-            # Round-5 (PST): persist the fresh result set immediately (enrichment
+            # Persist the fresh result set immediately (enrichment
             # is still in flight — _do_enrich_and_update re-persists with dims once
             # it lands).  A back-navigation now restores candidates without a
             # slow fuzzy/variants re-run.
             _refused['value'] = False
             _persist_results_snapshot()
 
-            # Fire enrichment off-loop for ALL candidates (D-16, Pitfall 7) -- not
+            # Fire enrichment off-loop for ALL candidates -- not
             # the filtered set: a Domain or Material filter carried over from the
             # session would drop every not-yet-enriched candidate, and they would
             # never be enriched (or shown, or offered in the Filter dialog).
@@ -4235,18 +4229,17 @@ def create_joins_lab_page(
         finally:
             # Always clear the "restoring last session" indicator once ANY search
             # run finishes (the auto-restore re-run OR a user-initiated search) —
-            # even if the run raised. Otherwise it lingers forever (UAT
-            # 2026-06-21: it "never stops, even after a new search").
+            # even if the run raised. Otherwise it lingers forever.
             _ri = _restore_indicator_ref.get('el')
             if _ri is not None:
                 _ri.style('display: none;')
-            # WR-01: restore the loading affordance for the WHOLE search (both the
+            # Restore the loading affordance for the WHOLE search (both the
             # anchor leg AND the cross-side leg), only if this run is still the
             # current generation. A superseding run owns the UI and must not have
             # its loading state cleared by an older run's finally.
             if _is_running['value'] and my_gen == _search_generation['value']:
                 _is_running['value'] = False
-                # D-11: swap Stop → Run Search and reset the stop flag.
+                # Swap Stop → Run Search and reset the stop flag.
                 stop_btn.set_visibility(False)
                 stop_btn.props(remove='loading disabled')
                 stop_btn.set_text(tr('Stop'))  # reset label from 'Stopping…' if set
@@ -4261,13 +4254,13 @@ def create_joins_lab_page(
     vs_switch.on_value_change(_on_vs_toggle_change)
 
     # -----------------------------------------------------------------------
-    # Phase 120-03 PST-01: Persistence — save full state on every input/triage/
+    # Persistence — save full state on every input/triage/
     # filter/view change.  All calls to _persist_state are on the event loop
     # (never inside run.io_bound — Pitfall 4).
     # -----------------------------------------------------------------------
 
     # -----------------------------------------------------------------------
-    # Shared link: the screen as a URL (web/joins_lab_link.py, PR 2)
+    # Shared link: the screen as a URL (web/joins_lab_link.py)
     # -----------------------------------------------------------------------
 
     def _own_marks() -> dict:
@@ -4329,7 +4322,7 @@ def create_joins_lab_page(
         )
 
     def _sync_address_bar() -> None:
-        """Keep the address bar on the current screen, marks left out (owner), with
+        """Keep the address bar on the current screen, marks left out, with
         history.replaceState, so working in the Lab adds no history entries."""
         if _link_replay['active']:
             return  # a shared link is still being opened: keep its URL until then
@@ -4457,7 +4450,7 @@ def create_joins_lab_page(
         """Gather the full joins_lab blob and write it via write_full_state.
 
         Persists INPUTS + TRIAGE only — never candidate lists, full_text, or
-        images (D-13; avoids the search-history payload-bloat bug class).
+        images (avoids the search-history payload-bloat bug class).
 
         Called from:
           - anchor_builder on_change (builder word/mode/gap/anchor mutations)
@@ -4484,7 +4477,7 @@ def create_joins_lab_page(
             # Anchor identity
             anchor_sys_id=anchor_sys_id,
             anchor_fl_id=anchor_fl_id,
-            # Builder inputs (D-13): rows, search-TYPE, variants, single text, position.
+            # Builder inputs: rows, search-TYPE, variants, single text, position.
             # builder_mode persists the UI SEARCH TYPE ('responsa'|'exact'|'variants'|
             # 'fuzzy'|'regex') — NOT get_mode() (the engine mode), which collapses
             # Responsa→'exact'/'variants' and so restored a Responsa search as Exact.
@@ -4501,7 +4494,7 @@ def create_joins_lab_page(
             other_side_rows=ob_state.get('lines_state', []) if ob_state else [],
             other_side_combine=_other_side.get('combine', 'AND'),
             other_side_text_position=(ob['get_text_position']() if ob_state else 'anywhere'),
-            # Triage (sys_id keyed verdicts — no result blobs or images, D-13).
+            # Triage (sys_id keyed verdicts — no result blobs or images).
             # Only the visitor's own: marks a shared link brought are not saved.
             triage=_own_marks(),
             # Filter + view
@@ -4516,7 +4509,7 @@ def create_joins_lab_page(
     other_builder['on_change'](_persist_state)
 
     # -----------------------------------------------------------------------
-    # Initial anchor resolution / restore (D-13: URL wins over storage)
+    # Initial anchor resolution / restore (URL wins over storage)
     # -----------------------------------------------------------------------
 
     def _restore_from_snapshot(snapshot: Optional[dict], anchor_sid: str,
@@ -4525,7 +4518,7 @@ def create_joins_lab_page(
 
         True when the snapshot was for *anchor_sid* and restored; False otherwise
         (the caller then re-runs the search). *triage_to_attach* goes on before
-        the first render so verdict borders appear at once (D-15).
+        the first render so verdict borders appear at once.
         """
         if not snapshot or snapshot.get('anchor_sys_id') != anchor_sid:
             return False
@@ -4582,7 +4575,7 @@ def create_joins_lab_page(
             el.style('display: none;')
 
     async def _open_from_link(sys_id: str, link: dict) -> None:
-        """Open the screen a shared link describes (owner decisions, PR 2).
+        """Open the screen a shared link describes.
 
         Inputs are applied, then the search runs again -- unless this tab's
         snapshot already holds the results of the same search for the same anchor
@@ -4665,7 +4658,7 @@ def create_joins_lab_page(
     async def _bootstrap_anchor() -> None:
         """Resolve and load the initial anchor (deferred off the page handler).
 
-        Phase 120-03 PST-02 extension: when the source is 'stored', read the
+        Extension: when the source is 'stored', read the
         full persisted blob (read_full_state) and perform a full state restore:
           1. Show restoring indicator (slim bar).
           2. Load anchor + restore builder via set_state.
@@ -4698,7 +4691,7 @@ def create_joins_lab_page(
                     page=initial_page,
                     volume_ie=initial_volume_ie,
                 )
-            # Phase-120 H4: replay pending add-as-join if present (url-anchor path)
+            # Replay pending add-as-join if present (url-anchor path)
             await _replay_pending_action()
 
         elif decision['source'] == 'url_shelfmark':
@@ -4714,14 +4707,14 @@ def create_joins_lab_page(
                     page=initial_page,
                     volume_ie=initial_volume_ie,
                 )
-                # Phase-120 H4: replay pending add-as-join if present (url-shelfmark path)
+                # Replay pending add-as-join if present (url-shelfmark path)
                 await _replay_pending_action()
             # else: fall through to empty state (shelfmark not found)
 
         elif decision['source'] == 'stored':
-            # --- PST-02: full restore flow ---
+            # --- full restore flow ---
             full_state = read_full_state()  # returns dict or None
-            # Round-5 (PST): read the per-tab results snapshot UP-FRONT (before
+            # Read the per-tab results snapshot UP-FRONT (before
             # load_anchor) so we can restore candidates instantly without a re-run.
             snapshot = read_results_snapshot()
 
@@ -4753,15 +4746,15 @@ def create_joins_lab_page(
             # only when there is no usable snapshot (cold tab, schema/anchor
             # mismatch, or a deserialise error).  This is what lets a Browse /
             # Add-to-Puzzle round-trip return with results intact instead of
-            # vanishing for a slow fuzzy/variants re-run (round-5 PST).
+            # vanishing for a slow fuzzy/variants re-run.
             restored_from_snapshot = _restore_from_snapshot(
                 snapshot, decision['sys_id'] or '', stored_triage,
             )
 
             if not restored_from_snapshot:
                 # No usable snapshot — re-run the search (Stop NOT shown on the
-                # auto-restore path, D-11).  execute_joins_search resets _triage
-                # to {} so we re-attach the persisted verdicts afterwards (D-15).
+                # auto-restore path).  execute_joins_search resets _triage
+                # to {} so we re-attach the persisted verdicts afterwards.
                 await execute_joins_search()
                 if stored_triage:
                     _triage.update(stored_triage)
@@ -4784,11 +4777,11 @@ def create_joins_lab_page(
             if ind_el is not None:
                 ind_el.style('display: none;')
 
-            # Phase-120 H4: replay pending add-as-join if present (stored-anchor path)
+            # Replay pending add-as-join if present (stored-anchor path)
             await _replay_pending_action()
 
     # -----------------------------------------------------------------------
-    # Phase-120 H4: pending-action replay helper (one-shot safe_user_pop)
+    # Pending-action replay helper (one-shot safe_user_pop)
     # -----------------------------------------------------------------------
 
     async def _replay_pending_action() -> None:
@@ -4866,15 +4859,15 @@ def create_joins_lab_page(
                     fragment_a_shelfmark=anchor_shelfmark,
                     fragment_b_sys_id=candidate_sys_id,
                     fragment_b_shelfmark=candidate_shelfmark,
-                    # NO status kwarg — stays 'proposed' (D-02 LOCKED)
+                    # NO status kwarg — stays 'proposed'
                 )
 
             # Authenticated write — on the event loop, NOT run.io_bound (the
             # off-loop worker has no app.storage.user auth context -> anon ->
-            # RLS denies the INSERT). UAT 2026-06-21.
+            # RLS denies the INSERT).
             result = _run_create()
             if result.get('success'):
-                # D-02: force-refresh so proposed join shows immediately
+                # Force-refresh so proposed join shows immediately
                 await _load_known_joins(
                     anchor_sys_id, anchor_shelfmark,
                     anchor_gen=_anchor_generation['value'],
@@ -4889,9 +4882,9 @@ def create_joins_lab_page(
                 )
                 logger.warning('_replay_pending_action create_fragment_join error: %s', err)
         except RuntimeError:
-            return  # SEED-008 D-20: client/tab deleted mid-fetch
+            return  # client/tab deleted mid-fetch
 
-    # Round-5: pre-empt the "Pin an Anchor Fragment" FLASH.  The async bootstrap
+    # Pre-empt the "Pin an Anchor Fragment" FLASH.  The async bootstrap
     # (load_anchor + restore) is deferred ~0.05s + the anchor fetch, during which
     # the empty-state panel would otherwise show.  Decide synchronously at build
     # time whether an anchor will be restored (URL param or stored), and if so

@@ -6,7 +6,7 @@ prove the DECISIONS are still encoded in the handlers. They cannot prove the
 page renders -- and this page has a recorded history of exactly that failure:
 `_apply_restored_search_config()` was once called above the widgets it sets,
 which took the whole page down with a build-time NameError that no headless
-test could see (owner-reported, 2026-08-23).
+test could see.
 
 The witness feature adds three more chances to repeat it -- constants read
 during the snapshot restore before the helpers exist, a panel whose lambdas
@@ -157,8 +157,8 @@ def _marked(user: User, marker: str):
 
 
 def test_letter_level_hides_the_paragraph_settings_and_lab_mode():
-    """Both are chunk-only, and both were on screen under letter-level search
-    (owner-reported 2026-08-25). The paragraph controls were already
+    """Both are chunk-only, and both were on screen under letter-level search.
+    The paragraph controls were already
     force-set and DISABLED -- that is what stops the UI ever sending a value
     `web/search_api.py` would reject with 400 `passage_option_unsupported` --
     but a greyed-out control still reads as an option you might have.

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Phase 111 Plan 02 — Consent gate + config.pkl persistence + install-id lifecycle tests.
+"""Consent gate + config.pkl persistence + install-id lifecycle tests.
 
-Covers: CONSENT-01/05/06/07, IDENT-04 gate, REVIEWS HIGH-1 (transport key/host wiring).
+Covers: the consent gate, the identify gate and the transport key/host wiring.
 
 Autouse fixture pattern from tests/test_posthog_server.py lines 33-46.
 """
@@ -69,7 +69,7 @@ def test_is_enabled_false_on_absent_key():
 
 
 # ---------------------------------------------------------------------------
-# Test 2: CONSENT-01 — no events enqueued before consent is given
+# Test 2: no events enqueued before consent is given
 # ---------------------------------------------------------------------------
 def test_no_events_before_consent():
     import desktop.telemetry as tel
@@ -103,7 +103,7 @@ def test_uuid_minted_on_opt_in_only(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Test 4: CONSENT-05 — minted ID is uuid4
+# Test 4: minted ID is uuid4
 # ---------------------------------------------------------------------------
 def test_install_id_is_uuid4():
     import desktop.telemetry as tel
@@ -115,7 +115,7 @@ def test_install_id_is_uuid4():
 
 
 # ---------------------------------------------------------------------------
-# Test 5: CONSENT-06 — opt-out retains install_id
+# Test 5: opt-out retains install_id
 # ---------------------------------------------------------------------------
 def test_opt_out_retains_install_id():
     import desktop.telemetry as tel
@@ -131,7 +131,7 @@ def test_opt_out_retains_install_id():
 
 
 # ---------------------------------------------------------------------------
-# Test 6: CONSENT-07 — consent persists across reload
+# Test 6: consent persists across reload
 # ---------------------------------------------------------------------------
 def test_consent_persists_across_reload():
     import desktop.telemetry as tel
@@ -162,7 +162,7 @@ def test_consent_audit_fields_written():
 
 
 # ---------------------------------------------------------------------------
-# Test 8: opt-out drains the queue (CONSENT-08)
+# Test 8: opt-out drains the queue
 # ---------------------------------------------------------------------------
 def test_opt_out_drains_queue():
     import desktop.telemetry as tel
@@ -179,7 +179,7 @@ def test_opt_out_drains_queue():
 
 
 # ---------------------------------------------------------------------------
-# Test 9: is_enabled() never raises — CRASH-05 cached-no-throw contract
+# Test 9: is_enabled() never raises — cached-no-throw contract
 # ---------------------------------------------------------------------------
 def test_is_enabled_never_raises(monkeypatch):
     import desktop.telemetry as tel
@@ -202,7 +202,7 @@ def test_is_enabled_never_raises(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Test 10: REVIEWS HIGH-1 — transport key wired into posthog_server on import
+# Test 10: transport key wired into posthog_server on import
 # ---------------------------------------------------------------------------
 def test_transport_key_wired_on_import(monkeypatch):
     import desktop.telemetry as tel

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """`desktop.export_save.write_export`: saving an export over a file that
-Word or Excel holds open (owner, 2026-10-17). Qt-free: the question and the
+Word or Excel holds open. Qt-free: the question and the
 Save As dialog are passed in."""
 from __future__ import annotations
 

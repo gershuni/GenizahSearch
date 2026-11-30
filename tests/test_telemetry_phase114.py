@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Phase 114 Plan 01 — Identity lifecycle, session foundation, and Wave-0 scaffold.
+"""Identity lifecycle and session foundation.
 
 Covers:
-- Task 1: ACTIVE_PING enum member + consent gate
-- Task 2: Startup identity coordinator (identity-sync split from one-shot session_start)
+- ACTIVE_PING enum member + consent gate
+- Startup identity coordinator (identity-sync split from one-shot session_start)
           + mid-session opt-in re-identify + producer gate
-- Task 3: Login/logout/register identity wiring + best-effort session_end + shutdown flag
+- Login/logout/register identity wiring + best-effort session_end + shutdown flag
 
 Autouse fixture resets module state before/after each test (same pattern as
 test_telemetry_identity.py).
@@ -18,7 +18,7 @@ import queue
 import pytest
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only -- Qt in the mixed non-GUI run
-# segfaults after thousands of NiceGUI/asyncio tests share the process (2026-08-21).
+# segfaults after thousands of NiceGUI/asyncio tests share the process.
 
 import shared.posthog_server as ph
 from desktop.telemetry import DesktopEvent
@@ -31,7 +31,7 @@ from desktop.telemetry import DesktopEvent
 def _reset_telemetry_state(monkeypatch):
     """Reset desktop.telemetry + posthog_server state before/after each test.
 
-    Drain-thread isolation strategy (Phase 114 task 2):
+    Drain-thread isolation strategy:
     The posthog_server drain daemon thread starts lazily and once started, reads
     _event_queue as a module-level global on every iteration.  When the autouse
     fixture monkeypatches _event_queue → fresh_q, the running daemon thread will
@@ -75,7 +75,7 @@ def _reset_telemetry_state(monkeypatch):
 
 
 # ===========================================================================
-# Task 1: ACTIVE_PING enum member + Wave-0 scaffold
+# ACTIVE_PING enum member
 # ===========================================================================
 
 def test_active_ping_enum_member():
@@ -103,7 +103,7 @@ def test_active_ping_consent_gated():
 
 
 # ===========================================================================
-# Task 2: Startup identity coordinator + producer gate
+# Startup identity coordinator + producer gate
 # ===========================================================================
 
 class _FakeUser:
@@ -169,7 +169,7 @@ def test_coordinator_consent_off_emits_nothing(monkeypatch, _reset_telemetry_sta
 def test_coordinator_identify_uuid_not_int_id(monkeypatch, _reset_telemetry_state):
     """Coordinator calls identify(_uuid) — NEVER .id — when user is logged in.
 
-    D-10 hard rule: distinct_id must be _uuid (raw Supabase UUID string),
+    Hard rule: distinct_id must be _uuid (raw Supabase UUID string),
     NEVER current_user.id (int hash).
     """
     import desktop.telemetry as tel
@@ -220,8 +220,8 @@ def test_coordinator_session_start_props_allowlisted(monkeypatch, _reset_telemet
 def test_coordinator_idempotent_session_start(monkeypatch, _reset_telemetry_state):
     """Calling the coordinator twice must yield exactly one desktop_session_start.
 
-    _telemetry_session_started guards the one-shot session_start (D-14).
-    Identity-sync still re-runs on the second call (HIGH-4).
+    _telemetry_session_started guards the one-shot session_start.
+    Identity-sync still re-runs on the second call.
     """
     import desktop.telemetry as tel
     tel.set_consent(True)
@@ -240,7 +240,7 @@ def test_coordinator_idempotent_session_start(monkeypatch, _reset_telemetry_stat
 def test_coordinator_stale_identity_triggers_reset(monkeypatch, _reset_telemetry_state):
     """Stale persisted IDENTIFIED_USER_KEY + no live user → reset_identity(), NOT identify().
 
-    D-12 stale-identity fix.
+    Stale-identity fix.
     """
     import desktop.telemetry as tel
     tel.set_consent(True)
@@ -259,7 +259,7 @@ def test_coordinator_stale_identity_triggers_reset(monkeypatch, _reset_telemetry
 
 
 def test_reopt_in_reidentifies_without_second_session_start(monkeypatch, _reset_telemetry_state):
-    """HIGH-4: mid-session opt-out→opt-in re-identifies logged-in _uuid.
+    """Mid-session opt-out→opt-in re-identifies logged-in _uuid.
 
     Sequence:
     1. consent ON → coordinator runs → identify(_uuid) + session_start fire
@@ -320,7 +320,7 @@ def test_reopt_in_reidentifies_without_second_session_start(monkeypatch, _reset_
 
 
 def test_telemetry_ready_gate(monkeypatch, _reset_telemetry_state):
-    """MEDIUM-9: _telemetry_ready() is False before coordinator runs; True after (consent ON)."""
+    """_telemetry_ready() is False before coordinator runs; True after (consent ON)."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -339,7 +339,7 @@ def test_telemetry_ready_gate(monkeypatch, _reset_telemetry_state):
 
 
 # ===========================================================================
-# Task 3: Login/logout/register identity wiring + session_end + shutdown flag
+# Login/logout/register identity wiring + session_end + shutdown flag
 # ===========================================================================
 
 class _FakeGui:
@@ -366,7 +366,7 @@ class _FakeGui:
     def closeEvent_telemetry_part(self):
         """Execute only the telemetry parts of closeEvent (not the Qt thread teardown).
 
-        CR-114-04: mirrors the gated session_end block — only emits when
+        mirrors the gated session_end block — only emits when
         _telemetry_ready() is True AND _session_id is truthy.
         """
         self._app_shutting_down = True
@@ -389,7 +389,7 @@ class _FakeGui:
 def test_login_calls_identify_with_uuid(monkeypatch, _reset_telemetry_state):
     """After successful login, _sync_telemetry_identity() emits $identify with _uuid.
 
-    D-10: distinct_id must be current_user._uuid.
+    distinct_id must be current_user._uuid.
     """
     import desktop.telemetry as tel
     tel.set_consent(True)
@@ -454,7 +454,7 @@ def test_session_end_exactly_once_guard(monkeypatch, _reset_telemetry_state):
 
 
 # ===========================================================================
-# Task 1 (Wave 2): desktop_tab_activated — user-only, hardcoded tab_name enum
+# desktop_tab_activated — user-only, hardcoded tab_name enum
 # ===========================================================================
 
 def _make_tab_gui_stub(monkeypatch):
@@ -507,7 +507,7 @@ def test_tab_activated_user_switch_emits_correct_tab_name(monkeypatch, _reset_te
 
 
 def test_tab_activated_suppressed_during_restore(monkeypatch, _reset_telemetry_state):
-    """_restoring_session=True suppresses desktop_tab_activated (D-02)."""
+    """_restoring_session=True suppresses desktop_tab_activated."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -521,7 +521,7 @@ def test_tab_activated_suppressed_during_restore(monkeypatch, _reset_telemetry_s
 
 
 def test_tab_activated_suppressed_programmatic(monkeypatch, _reset_telemetry_state):
-    """_programmatic_tab_change=True suppresses desktop_tab_activated (REVIEWS MEDIUM-5)."""
+    """_programmatic_tab_change=True suppresses desktop_tab_activated."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -535,7 +535,7 @@ def test_tab_activated_suppressed_programmatic(monkeypatch, _reset_telemetry_sta
 
 
 def test_tab_activated_suppressed_when_not_ready(monkeypatch, _reset_telemetry_state):
-    """_telemetry_ready()=False suppresses desktop_tab_activated (REVIEWS MEDIUM-9)."""
+    """_telemetry_ready()=False suppresses desktop_tab_activated."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -566,12 +566,12 @@ def test_set_active_tab_helper_exists(monkeypatch, _reset_telemetry_state):
     """GenizahGUI._set_active_tab method exists for programmatic tab change suppression."""
     import genizah_app as app
     assert hasattr(app.GenizahGUI, '_set_active_tab'), (
-        "_set_active_tab must exist on GenizahGUI for REVIEWS MEDIUM-5 guard"
+        "_set_active_tab must exist on GenizahGUI for the guard"
     )
 
 
 # ===========================================================================
-# Task 2: Per-run search state object + _emit_search_telemetry
+# Per-run search state object + _emit_search_telemetry
 # ===========================================================================
 
 def _make_search_emit_stub(monkeypatch, *, telemetry_ready=True, app_shutting_down=False,
@@ -638,7 +638,7 @@ def test_search_emit_bucket_mapping(monkeypatch, _reset_telemetry_state):
 
 
 def test_search_emit_cancelled_no_bucket(monkeypatch, _reset_telemetry_state):
-    """Cancelled run emits action='cancelled' with NO result_count_bucket (D-08)."""
+    """Cancelled run emits action='cancelled' with NO result_count_bucket."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -651,12 +651,12 @@ def test_search_emit_cancelled_no_bucket(monkeypatch, _reset_telemetry_state):
     props = search_events[0]['properties']
     assert props['action'] == 'cancelled'
     assert 'result_count_bucket' not in props, (
-        "cancelled run must NOT include result_count_bucket (D-08)"
+        "cancelled run must NOT include result_count_bucket"
     )
 
 
 def test_search_emit_exactly_once(monkeypatch, _reset_telemetry_state):
-    """Second call on same run is suppressed by the emitted guard (D-09)."""
+    """Second call on same run is suppressed by the emitted guard."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -672,7 +672,7 @@ def test_search_emit_exactly_once(monkeypatch, _reset_telemetry_state):
 
 
 def test_search_emit_shutdown_guard(monkeypatch, _reset_telemetry_state):
-    """_emit_search_telemetry emits NOTHING when _app_shutting_down=True (REVIEWS HIGH-2)."""
+    """_emit_search_telemetry emits NOTHING when _app_shutting_down=True."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -682,12 +682,12 @@ def test_search_emit_shutdown_guard(monkeypatch, _reset_telemetry_state):
     events = _drain_all_events()
     search_events = [e for e in events if e['event'] == 'desktop_search_executed']
     assert len(search_events) == 0, (
-        "first-line _app_shutting_down guard must suppress emit during app shutdown (REVIEWS HIGH-2)"
+        "first-line _app_shutting_down guard must suppress emit during app shutdown"
     )
 
 
 def test_search_emit_ready_gate(monkeypatch, _reset_telemetry_state):
-    """_emit_search_telemetry emits NOTHING when _telemetry_ready() False (REVIEWS MEDIUM-9)."""
+    """_emit_search_telemetry emits NOTHING when _telemetry_ready() False."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -697,7 +697,7 @@ def test_search_emit_ready_gate(monkeypatch, _reset_telemetry_state):
     events = _drain_all_events()
     search_events = [e for e in events if e['event'] == 'desktop_search_executed']
     assert len(search_events) == 0, (
-        "_emit_search_telemetry must not emit before _telemetry_ready() (REVIEWS MEDIUM-9)"
+        "_emit_search_telemetry must not emit before _telemetry_ready()"
     )
 
 
@@ -728,11 +728,10 @@ def test_search_emit_mode_is_hardcoded_enum(monkeypatch, _reset_telemetry_state)
 
 
 # ===========================================================================
-# Task 3: Wire _emit_search_telemetry into on_search_finished + stop_search
+# Wire _emit_search_telemetry into on_search_finished + stop_search
 # ===========================================================================
 # These tests use a spy to confirm that on_search_finished and stop_search
 # ACTUALLY call _emit_search_telemetry with the correct arguments.
-# They fail (RED) before wiring because no call happens.
 
 def _make_wiring_stub(monkeypatch):
     """Stub for on_search_finished / stop_search wiring tests.
@@ -763,8 +762,6 @@ def _make_wiring_stub(monkeypatch):
 
 def test_on_search_finished_wires_emit_for_empty_cancelled(monkeypatch, _reset_telemetry_state):
     """on_search_finished([]) with _search_was_cancelled=True calls _emit_search_telemetry('cancelled').
-
-    Fails RED because on_search_finished doesn't call _emit_search_telemetry yet.
     """
     gui = _make_wiring_stub(monkeypatch)
     gui._search_was_cancelled = True
@@ -786,7 +783,7 @@ def test_on_search_finished_wires_emit_for_empty_cancelled(monkeypatch, _reset_t
 
 def test_on_search_finished_zero_result_completed_not_cancelled(monkeypatch, _reset_telemetry_state):
     """ZERO-result completed search: on_search_finished([]) with was_cancelled=False
-    calls _emit_search_telemetry('completed', 0) — NOT 'cancelled' (WARNING-4 / D-07)."""
+    calls _emit_search_telemetry('completed', 0) — NOT 'cancelled'."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -808,8 +805,6 @@ def test_on_search_finished_zero_result_completed_not_cancelled(monkeypatch, _re
 
 def test_stop_search_wires_emit_cancelled(monkeypatch, _reset_telemetry_state):
     """stop_search calls _emit_search_telemetry('cancelled') (user-stop path).
-
-    Fails RED because stop_search doesn't call _emit_search_telemetry yet.
     """
     import genizah_app as app
 
@@ -822,12 +817,12 @@ def test_stop_search_wires_emit_cancelled(monkeypatch, _reset_telemetry_state):
     import inspect
     stop_src = inspect.getsource(app.GenizahGUI.stop_search)
     assert '_emit_search_telemetry' in stop_src, (
-        "stop_search MUST call self._emit_search_telemetry('cancelled') after wiring (Task 3)"
+        "stop_search MUST call self._emit_search_telemetry('cancelled') after wiring"
     )
 
 
 def test_on_search_finished_shutdown_guard_via_emit(monkeypatch, _reset_telemetry_state):
-    """REVIEWS HIGH-2: _emit_search_telemetry suppresses emit when _app_shutting_down=True."""
+    """_emit_search_telemetry suppresses emit when _app_shutting_down=True."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -849,12 +844,12 @@ def test_on_search_finished_shutdown_guard_via_emit(monkeypatch, _reset_telemetr
     events = _drain_all_events()
     search_events = [e for e in events if e['event'] == 'desktop_search_executed']
     assert len(search_events) == 0, (
-        "REVIEWS HIGH-2: _emit_search_telemetry first-guard must suppress emit during shutdown"
+        "_emit_search_telemetry first-guard must suppress emit during shutdown"
     )
 
 
 # ===========================================================================
-# Task 4: PGP-Tags search telemetry (_execute_tag_search / _on_tag_search_results)
+# PGP-Tags search telemetry (_execute_tag_search / _on_tag_search_results)
 # ===========================================================================
 
 def _make_pgp_tag_stub(monkeypatch, *, telemetry_ready=True, app_shutting_down=False):
@@ -878,10 +873,10 @@ def _make_pgp_tag_stub(monkeypatch, *, telemetry_ready=True, app_shutting_down=F
 
 
 def test_pgp_tag_search_telemetry_method_exists(monkeypatch, _reset_telemetry_state):
-    """_emit_pgp_tag_search_telemetry must exist on GenizahGUI (RED before Task 4 GREEN)."""
+    """_emit_pgp_tag_search_telemetry must exist on GenizahGUI."""
     import genizah_app as app
     assert hasattr(app.GenizahGUI, '_emit_pgp_tag_search_telemetry'), (
-        "_emit_pgp_tag_search_telemetry must exist on GenizahGUI (REVIEWS HIGH-1)"
+        "_emit_pgp_tag_search_telemetry must exist on GenizahGUI"
     )
 
 
@@ -891,10 +886,10 @@ def test_pgp_tag_search_run_initialized(monkeypatch, _reset_telemetry_state):
     import inspect
     execute_src = inspect.getsource(app.GenizahGUI._execute_tag_search)
     assert '_current_pgp_tag_search_run' in execute_src, (
-        "_execute_tag_search must create self._current_pgp_tag_search_run (RED before Task 4)"
+        "_execute_tag_search must create self._current_pgp_tag_search_run"
     )
     assert "'pgp_tags'" in execute_src, (
-        "_current_pgp_tag_search_run must have mode='pgp_tags' (hardcoded D-05)"
+        "_current_pgp_tag_search_run must have mode='pgp_tags' (hardcoded)"
     )
 
 
@@ -911,7 +906,7 @@ def test_pgp_tag_emit_success_path(monkeypatch, _reset_telemetry_state):
     assert len(search_events) == 1
     props = search_events[0]['properties']
     assert props['search_mode'] == 'pgp_tags', (
-        "PGP-tags emit must use hardcoded 'pgp_tags' mode (D-05 / REVIEWS HIGH-1)"
+        "PGP-tags emit must use hardcoded 'pgp_tags' mode"
     )
     assert props['corpus_scope'] == 'genizah', (
         "PGP-tags corpus is always 'genizah' (no corpus selector on this path)"
@@ -921,7 +916,7 @@ def test_pgp_tag_emit_success_path(monkeypatch, _reset_telemetry_state):
 
 
 def test_pgp_tag_emit_no_tag_text_in_props(monkeypatch, _reset_telemetry_state):
-    """The tag search term must NEVER appear in any telemetry property (D-04 / REVIEWS HIGH-1)."""
+    """The tag search term must NEVER appear in any telemetry property."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -937,12 +932,12 @@ def test_pgp_tag_emit_no_tag_text_in_props(monkeypatch, _reset_telemetry_state):
     props = search_events[0]['properties']
     for key, val in props.items():
         assert val != sensitive_tag, (
-            f"Tag text '{sensitive_tag}' must NOT appear in telemetry props (D-04)"
+            f"Tag text '{sensitive_tag}' must NOT appear in telemetry props"
         )
 
 
 def test_pgp_tag_emit_zero_result_completed(monkeypatch, _reset_telemetry_state):
-    """No-results tag search emits action='completed' bucket='0' (D-07)."""
+    """No-results tag search emits action='completed' bucket='0'."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -958,7 +953,7 @@ def test_pgp_tag_emit_zero_result_completed(monkeypatch, _reset_telemetry_state)
 
 
 def test_pgp_tag_emit_exactly_once(monkeypatch, _reset_telemetry_state):
-    """emitted guard prevents double-emit on same _current_pgp_tag_search_run (D-09)."""
+    """emitted guard prevents double-emit on same _current_pgp_tag_search_run."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -974,7 +969,7 @@ def test_pgp_tag_emit_exactly_once(monkeypatch, _reset_telemetry_state):
 
 
 def test_pgp_tag_emit_ready_gate(monkeypatch, _reset_telemetry_state):
-    """_emit_pgp_tag_search_telemetry emits nothing when _telemetry_ready() False (REVIEWS MEDIUM-9)."""
+    """_emit_pgp_tag_search_telemetry emits nothing when _telemetry_ready() False."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -989,7 +984,7 @@ def test_pgp_tag_emit_ready_gate(monkeypatch, _reset_telemetry_state):
 
 
 # ===========================================================================
-# Task 5: Composition + parallels telemetry (run_composition / on_comp_scan_finished)
+# Composition + parallels telemetry (run_composition / on_comp_scan_finished)
 # ===========================================================================
 
 def _make_comp_emit_stub(monkeypatch, *, telemetry_ready=True, app_shutting_down=False,
@@ -1012,10 +1007,10 @@ def _make_comp_emit_stub(monkeypatch, *, telemetry_ready=True, app_shutting_down
 
 
 def test_comp_emit_method_exists(monkeypatch, _reset_telemetry_state):
-    """_emit_comp_search_telemetry must exist on GenizahGUI (RED before Task 5 GREEN)."""
+    """_emit_comp_search_telemetry must exist on GenizahGUI."""
     import genizah_app as app
     assert hasattr(app.GenizahGUI, '_emit_comp_search_telemetry'), (
-        "_emit_comp_search_telemetry must exist on GenizahGUI (Task 5)"
+        "_emit_comp_search_telemetry must exist on GenizahGUI"
     )
 
 
@@ -1058,7 +1053,7 @@ def test_comp_mode_mapping(monkeypatch, _reset_telemetry_state):
 
 
 def test_comp_emit_cancelled_no_bucket(monkeypatch, _reset_telemetry_state):
-    """Cancelled comp run emits action='cancelled' with NO result_count_bucket (D-08)."""
+    """Cancelled comp run emits action='cancelled' with NO result_count_bucket."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -1071,12 +1066,12 @@ def test_comp_emit_cancelled_no_bucket(monkeypatch, _reset_telemetry_state):
     props = search_events[0]['properties']
     assert props['action'] == 'cancelled'
     assert 'result_count_bucket' not in props, (
-        "cancelled comp run must NOT include result_count_bucket (D-08)"
+        "cancelled comp run must NOT include result_count_bucket"
     )
 
 
 def test_comp_emit_exactly_once(monkeypatch, _reset_telemetry_state):
-    """emitted guard prevents double-emit on same _current_comp_search_run (D-09)."""
+    """emitted guard prevents double-emit on same _current_comp_search_run."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -1092,7 +1087,7 @@ def test_comp_emit_exactly_once(monkeypatch, _reset_telemetry_state):
 
 
 def test_comp_emit_shutdown_guard(monkeypatch, _reset_telemetry_state):
-    """_emit_comp_search_telemetry emits NOTHING when _app_shutting_down=True (REVIEWS HIGH-2).
+    """_emit_comp_search_telemetry emits NOTHING when _app_shutting_down=True.
 
     This covers the cooperative-interrupt window where closeEvent requestsInterruption(),
     the comp thread finishes, emits scan_finished_signal → on_comp_scan_finished fires,
@@ -1112,7 +1107,7 @@ def test_comp_emit_shutdown_guard(monkeypatch, _reset_telemetry_state):
 
 
 def test_comp_emit_ready_gate(monkeypatch, _reset_telemetry_state):
-    """_emit_comp_search_telemetry emits nothing when _telemetry_ready() False (REVIEWS MEDIUM-9)."""
+    """_emit_comp_search_telemetry emits nothing when _telemetry_ready() False."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -1130,10 +1125,10 @@ def test_run_composition_creates_comp_run_object(monkeypatch, _reset_telemetry_s
     import inspect
     run_src = inspect.getsource(app.GenizahGUI.run_composition)
     assert '_current_comp_search_run' in run_src, (
-        "run_composition must create self._current_comp_search_run (Task 5 RED)"
+        "run_composition must create self._current_comp_search_run"
     )
     assert '_COMP_SEARCH_MODE_ENUM' in run_src or "'comp_exact'" in run_src, (
-        "run_composition must use hardcoded comp_* mode enum (D-05)"
+        "run_composition must use hardcoded comp_* mode enum"
     )
 
 
@@ -1143,12 +1138,12 @@ def test_on_comp_scan_finished_wires_emit(monkeypatch, _reset_telemetry_state):
     import inspect
     finished_src = inspect.getsource(app.GenizahGUI.on_comp_scan_finished)
     assert '_emit_comp_search_telemetry' in finished_src, (
-        "on_comp_scan_finished must call self._emit_comp_search_telemetry (Task 5 RED)"
+        "on_comp_scan_finished must call self._emit_comp_search_telemetry"
     )
 
 
 # ===========================================================================
-# Wave 3, Task 1: desktop_feature_opened producers (D-03 surfaces)
+# desktop_feature_opened producers
 # ===========================================================================
 
 def _make_feature_emit_stub(monkeypatch, *, telemetry_ready=True):
@@ -1172,10 +1167,10 @@ def _make_feature_emit_stub(monkeypatch, *, telemetry_ready=True):
 
 
 def test_emit_feature_opened_method_exists(monkeypatch, _reset_telemetry_state):
-    """_emit_feature_opened must exist on GenizahGUI (Task 1 RED)."""
+    """_emit_feature_opened must exist on GenizahGUI."""
     import genizah_app as app
     assert hasattr(app.GenizahGUI, '_emit_feature_opened'), (
-        "_emit_feature_opened must exist on GenizahGUI (D-03 centralized helper)"
+        "_emit_feature_opened must exist on GenizahGUI (centralized helper)"
     )
 
 
@@ -1250,7 +1245,7 @@ def test_emit_feature_opened_visual_similarity(monkeypatch, _reset_telemetry_sta
 
 
 def test_emit_feature_opened_ready_gate(monkeypatch, _reset_telemetry_state):
-    """With _telemetry_ready() False, _emit_feature_opened emits nothing (REVIEWS MEDIUM-9)."""
+    """With _telemetry_ready() False, _emit_feature_opened emits nothing."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -1260,14 +1255,14 @@ def test_emit_feature_opened_ready_gate(monkeypatch, _reset_telemetry_state):
     events = _drain_all_events()
     feature_events = [e for e in events if e['event'] == 'desktop_feature_opened']
     assert len(feature_events) == 0, (
-        "_emit_feature_opened must not emit before _telemetry_ready() (REVIEWS MEDIUM-9)"
+        "_emit_feature_opened must not emit before _telemetry_ready()"
     )
 
 
 def test_both_puzzle_paths_emit_in_source(monkeypatch, _reset_telemetry_state):
     """Both _open_puzzle_window AND add_to_puzzle must call _emit_feature_opened (source check).
 
-    REVIEWS MEDIUM-7: both open paths must emit feature_name='fragment_puzzle'.
+    both open paths must emit feature_name='fragment_puzzle'.
     """
     import genizah_app as app
     import inspect
@@ -1280,7 +1275,7 @@ def test_both_puzzle_paths_emit_in_source(monkeypatch, _reset_telemetry_state):
     add_src = inspect.getsource(app.GenizahGUI.add_to_puzzle)
     assert '_emit_feature_opened' in add_src, (
         "add_to_puzzle must call self._emit_feature_opened(feature_name='fragment_puzzle') "
-        "(REVIEWS MEDIUM-7: second live open path)"
+        "(second live open path)"
     )
 
 
@@ -1330,7 +1325,7 @@ def test_vs_source_text_emits_joins_lab_not_vs(monkeypatch, _reset_telemetry_sta
 def test_fjms_catalog_result_dialog_path_in_source(monkeypatch, _reset_telemetry_state):
     """desktop/result_dialog.py _show_rd_catalog must contain 'fjms_catalog' emit (source check).
 
-    REVIEWS MEDIUM-6: both Browse-tab AND ResultDialog paths must emit fjms_catalog.
+    both Browse-tab AND ResultDialog paths must emit fjms_catalog.
     """
     from pathlib import Path
 
@@ -1339,7 +1334,7 @@ def test_fjms_catalog_result_dialog_path_in_source(monkeypatch, _reset_telemetry
     src = rd_path.read_text(encoding='utf-8')
     assert 'fjms_catalog' in src, (
         "desktop/result_dialog.py must emit dialog_name='fjms_catalog' in _show_rd_catalog "
-        "(REVIEWS MEDIUM-6: second live FJMS catalog open path)"
+        "(second live FJMS catalog open path)"
     )
 
 
@@ -1358,7 +1353,7 @@ def test_result_detail_in_result_dialog_init(monkeypatch, _reset_telemetry_state
 def test_export_dialog_emit_placement_in_source(monkeypatch, _reset_telemetry_state):
     """export_results and export_comp_report must contain 'export' emit and action emit (source check).
 
-    REVIEWS MEDIUM-8: dialog emit BEFORE save dialog, action emit AFTER path chosen (no cancel count).
+    dialog emit BEFORE save dialog, action emit AFTER path chosen (no cancel count).
     """
     import genizah_app as app
     import inspect
@@ -1378,7 +1373,7 @@ def test_export_dialog_emit_placement_in_source(monkeypatch, _reset_telemetry_st
 
 
 def test_export_action_map_helper(monkeypatch, _reset_telemetry_state):
-    """_EXPORT_ACTION_BY_FMT class attribute must map all 4 formats to action constants (D-04)."""
+    """_EXPORT_ACTION_BY_FMT class attribute must map all 4 formats to action constants."""
     import genizah_app as app
 
     # The static map must exist on GenizahGUI and contain all 4 formats
@@ -1404,7 +1399,7 @@ def test_emit_feature_opened_consent_gate(monkeypatch, _reset_telemetry_state):
 
 
 # ===========================================================================
-# Wave 3, Task 2: Focus-aware daily active-user heartbeat (desktop_active_ping)
+# Focus-aware daily active-user heartbeat (desktop_active_ping)
 # ===========================================================================
 
 def _make_ping_stub(monkeypatch, *, telemetry_ready=True, app_active=True,
@@ -1462,19 +1457,19 @@ def test_active_ping_method_exists(monkeypatch, _reset_telemetry_state):
     """_setup_active_ping, _on_app_state_changed, _maybe_emit_active_ping must exist."""
     import genizah_app as app
     assert hasattr(app.GenizahGUI, '_setup_active_ping'), (
-        "_setup_active_ping must exist on GenizahGUI (Task 2)"
+        "_setup_active_ping must exist on GenizahGUI"
     )
     assert hasattr(app.GenizahGUI, '_on_app_state_changed'), (
-        "_on_app_state_changed must exist on GenizahGUI (Task 2 focus-awareness)"
+        "_on_app_state_changed must exist on GenizahGUI (focus-awareness)"
     )
     assert hasattr(app.GenizahGUI, '_maybe_emit_active_ping'), (
-        "_maybe_emit_active_ping must exist on GenizahGUI (Task 2)"
+        "_maybe_emit_active_ping must exist on GenizahGUI"
     )
 
 
 def test_active_ping_fires_when_conditions_met(monkeypatch, _reset_telemetry_state):
     """_maybe_emit_active_ping emits ACTIVE_PING when all 3 guards pass:
-    - today != session_start_date_utc (D-16)
+    - today != session_start_date_utc
     - _last_ping_date_utc != today (at-most-once-per-day)
     - app is active (ApplicationActive)
     """
@@ -1502,7 +1497,7 @@ def test_active_ping_fires_when_conditions_met(monkeypatch, _reset_telemetry_sta
 
 
 def test_active_ping_not_on_session_start_day(monkeypatch, _reset_telemetry_state):
-    """D-16: heartbeat must NOT fire on the same UTC day as session_start."""
+    """heartbeat must NOT fire on the same UTC day as session_start."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -1519,7 +1514,7 @@ def test_active_ping_not_on_session_start_day(monkeypatch, _reset_telemetry_stat
     events = _drain_all_events()
     ping_events = [e for e in events if e['event'] == 'desktop_active_ping']
     assert len(ping_events) == 0, (
-        "_maybe_emit_active_ping must NOT emit on same UTC day as session_start (D-16)"
+        "_maybe_emit_active_ping must NOT emit on same UTC day as session_start"
     )
 
 
@@ -1568,7 +1563,7 @@ def test_active_ping_not_when_app_inactive(monkeypatch, _reset_telemetry_state):
 
 
 def test_active_ping_ready_gate(monkeypatch, _reset_telemetry_state):
-    """_maybe_emit_active_ping emits NOTHING when _telemetry_ready() False (REVIEWS MEDIUM-9)."""
+    """_maybe_emit_active_ping emits NOTHING when _telemetry_ready() False."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -1585,7 +1580,7 @@ def test_active_ping_ready_gate(monkeypatch, _reset_telemetry_state):
     events = _drain_all_events()
     ping_events = [e for e in events if e['event'] == 'desktop_active_ping']
     assert len(ping_events) == 0, (
-        "_maybe_emit_active_ping must not emit before _telemetry_ready() (REVIEWS MEDIUM-9)"
+        "_maybe_emit_active_ping must not emit before _telemetry_ready()"
     )
 
 
@@ -1612,14 +1607,14 @@ def test_active_ping_consent_gate(monkeypatch, _reset_telemetry_state):
 def test_applicationstate_changed_wired_in_source(monkeypatch, _reset_telemetry_state):
     """_setup_active_ping must wire applicationStateChanged (focus/resume awareness).
 
-    D-16: NOT a naive 24h QTimer — must respond to focus/resume.
+    NOT a naive 24h QTimer — must respond to focus/resume.
     """
     import genizah_app as app
     import inspect
 
     setup_src = inspect.getsource(app.GenizahGUI._setup_active_ping)
     assert 'applicationStateChanged' in setup_src, (
-        "_setup_active_ping must connect applicationStateChanged (D-16 focus/resume awareness)"
+        "_setup_active_ping must connect applicationStateChanged (focus/resume awareness)"
     )
     assert '_maybe_emit_active_ping' in setup_src, (
         "_setup_active_ping must connect QTimer timeout to _maybe_emit_active_ping"
@@ -1627,15 +1622,15 @@ def test_applicationstate_changed_wired_in_source(monkeypatch, _reset_telemetry_
 
 
 # ===========================================================================
-# Phase 114 Plan 04: CR-114-01..06 gap-closure regression tests
+# Gap-closure regression tests
 # ===========================================================================
 
 # ---------------------------------------------------------------------------
-# CR-114-01: PGP-tag per-run token guard (stale-slot cannot mutate live run)
+# PGP-tag per-run token guard (stale-slot cannot mutate live run)
 # ---------------------------------------------------------------------------
 
 def _make_pgp_tag_token_stub(monkeypatch):
-    """Stub for CR-114-01 token-guard tests.
+    """Stub for token-guard tests.
 
     Sets up _current_pgp_tag_search_run with a token so _emit_pgp_tag_search_telemetry
     can be called in token-guard tests.
@@ -1659,7 +1654,7 @@ def _make_pgp_tag_token_stub(monkeypatch):
 
 
 def test_pgp_tag_stale_slot_does_not_mark_new_run_emitted(monkeypatch, _reset_telemetry_state):
-    """CR-114-01: a stale _on_tag_search_results slot carries the OLD run's token (bound at
+    """A stale _on_tag_search_results slot carries the OLD run's token (bound at
     connect time via lambda capture). When it fires AFTER a newer run is installed, the emit
     helper compares the SLOT's token to the live _pgp_tag_active_token and returns early — it
     must NOT emit and must NOT mark the live (new) run emitted, so the new run's real completion
@@ -1668,7 +1663,7 @@ def test_pgp_tag_stale_slot_does_not_mark_new_run_emitted(monkeypatch, _reset_te
     This exercises the REAL production mechanism (passed-in slot token vs live active token),
     not the impossible run['token'] != active desync the prior version hand-constructed —
     in production _current_pgp_tag_search_run IS the live run, so its own token always equals
-    the active token (Codex CR-114-01: the old run['token'] guard was dead code).
+    the active token (the old run['token'] guard was dead code).
     """
     import desktop.telemetry as tel
     tel.set_consent(True)
@@ -1696,23 +1691,23 @@ def test_pgp_tag_stale_slot_does_not_mark_new_run_emitted(monkeypatch, _reset_te
     events = _drain_all_events()
     search_events = [e for e in events if e['event'] == 'desktop_search_executed']
     assert len(search_events) == 0, (
-        "CR-114-01: stale slot (bound token 1 != live active 2) must NOT emit"
+        "stale slot (bound token 1 != live active 2) must NOT emit"
     )
     assert gui._current_pgp_tag_search_run['emitted'] is False, (
-        "CR-114-01: stale slot must NOT mark the live run['emitted']=True"
+        "stale slot must NOT mark the live run['emitted']=True"
     )
 
     # The live slot for run B then fires with its matching bound token=2 → emits exactly once.
     gui._emit_pgp_tag_search_telemetry('completed', 5, token=2)
     live_events = [e for e in _drain_all_events() if e['event'] == 'desktop_search_executed']
     assert len(live_events) == 1, (
-        "CR-114-01: live slot (matching token) must emit exactly once after the stale skip"
+        "live slot (matching token) must emit exactly once after the stale skip"
     )
     assert gui._current_pgp_tag_search_run['emitted'] is True
 
 
 def test_pgp_tag_token_match_emits_exactly_once(monkeypatch, _reset_telemetry_state):
-    """CR-114-01: when the slot's bound token matches the active token, exactly one event fires."""
+    """When the slot's bound token matches the active token, exactly one event fires."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -1723,7 +1718,7 @@ def test_pgp_tag_token_match_emits_exactly_once(monkeypatch, _reset_telemetry_st
     events = _drain_all_events()
     search_events = [e for e in events if e['event'] == 'desktop_search_executed']
     assert len(search_events) == 1, (
-        "CR-114-01: matching token must emit exactly one desktop_search_executed"
+        "matching token must emit exactly one desktop_search_executed"
     )
     props = search_events[0]['properties']
     assert props['search_mode'] == 'pgp_tags', "search_mode must always be 'pgp_tags'"
@@ -1731,7 +1726,7 @@ def test_pgp_tag_token_match_emits_exactly_once(monkeypatch, _reset_telemetry_st
 
 
 def test_pgp_tag_execute_drains_previous_worker_before_run_object(monkeypatch, _reset_telemetry_state):
-    """CR-114-01: _execute_tag_search source must drain/disconnect the previous worker
+    """_execute_tag_search source must drain/disconnect the previous worker
     BEFORE installing the new run object — so the stale slot can never mutate the live run.
 
     Source assertion: 'finished.disconnect' must appear BEFORE '_current_pgp_tag_search_run = '
@@ -1742,23 +1737,23 @@ def test_pgp_tag_execute_drains_previous_worker_before_run_object(monkeypatch, _
 
     src = inspect.getsource(app.GenizahGUI._execute_tag_search)
     assert 'finished.disconnect' in src, (
-        "CR-114-01: _execute_tag_search must disconnect the previous worker's .finished signal"
+        "_execute_tag_search must disconnect the previous worker's .finished signal"
     )
     assert '_pgp_tag_active_token' in src or '_pgp_tag_run_seq' in src, (
-        "CR-114-01: _execute_tag_search must set the active token for run-token tracking"
+        "_execute_tag_search must set the active token for run-token tracking"
     )
     # Drain (disconnect) must come BEFORE the new run object assignment
     disconnect_pos = src.index('finished.disconnect')
     run_obj_pos = src.index('_current_pgp_tag_search_run =')
     assert disconnect_pos < run_obj_pos, (
-        "CR-114-01: previous-worker drain (disconnect) must precede new run-object assignment"
+        "previous-worker drain (disconnect) must precede new run-object assignment"
     )
 
 
 def test_pgp_tag_connect_binds_token_and_slot_threads_it(monkeypatch, _reset_telemetry_state):
-    """CR-114-01 (wiring): the connect site must bind the run token into a lambda and
+    """Wiring: the connect site must bind the run token into a lambda and
     _on_tag_search_results must thread that token into the emit helper — otherwise the
-    token guard is dead code (the defect Codex flagged: comparing the live run's own token
+    token guard is dead code (the defect: comparing the live run's own token
     is a no-op). Proves the mechanism is reachable end-to-end, not just present in the helper.
     """
     import genizah_app as app
@@ -1769,27 +1764,27 @@ def test_pgp_tag_connect_binds_token_and_slot_threads_it(monkeypatch, _reset_tel
     # binding `t=`), NOT a bare bound-method connect (which would read the live token at
     # call time and never distinguish a stale slot).
     assert 'lambda' in exec_src and '_on_tag_search_results' in exec_src, (
-        "CR-114-01: _execute_tag_search must connect .finished via a token-capturing lambda"
+        "_execute_tag_search must connect .finished via a token-capturing lambda"
     )
     assert '_pgp_tag_active_token' in exec_src and 't=' in exec_src, (
-        "CR-114-01: the connect lambda must bind the active token (t=...) at connect time"
+        "the connect lambda must bind the active token (t=...) at connect time"
     )
 
     slot_src = inspect.getsource(app.GenizahGUI._on_tag_search_results)
     assert 'token=token' in slot_src, (
-        "CR-114-01: _on_tag_search_results must thread its bound token into "
+        "_on_tag_search_results must thread its bound token into "
         "_emit_pgp_tag_search_telemetry(..., token=token)"
     )
 
     emit_src = inspect.getsource(app.GenizahGUI._emit_pgp_tag_search_telemetry)
     assert 'token != getattr(self' in emit_src or 'token != self._pgp_tag_active_token' in emit_src, (
-        "CR-114-01: emit helper must compare the PASSED-IN token to the live active token, "
+        "emit helper must compare the PASSED-IN token to the live active token, "
         "not the live run's own token (dead-code guard)"
     )
 
 
 # ---------------------------------------------------------------------------
-# CR-114-02: regular Search _reset_search emits cancelled exactly once
+# regular Search _reset_search emits cancelled exactly once
 # ---------------------------------------------------------------------------
 
 def _make_reset_search_stub(monkeypatch):
@@ -1811,7 +1806,7 @@ def _make_reset_search_stub(monkeypatch):
 
 
 def test_reset_search_cancel_emits_cancelled_once(monkeypatch, _reset_telemetry_state):
-    """CR-114-02: _reset_search-style cancel (isRunning branch) emits exactly ONE
+    """_reset_search-style cancel (isRunning branch) emits exactly ONE
     desktop_search_executed action='cancelled', no result_count_bucket.
     """
     import desktop.telemetry as tel
@@ -1825,17 +1820,17 @@ def test_reset_search_cancel_emits_cancelled_once(monkeypatch, _reset_telemetry_
     events = _drain_all_events()
     search_events = [e for e in events if e['event'] == 'desktop_search_executed']
     assert len(search_events) == 1, (
-        f"CR-114-02: _reset_search cancel must emit exactly one desktop_search_executed, got {len(search_events)}"
+        f"_reset_search cancel must emit exactly one desktop_search_executed, got {len(search_events)}"
     )
     props = search_events[0]['properties']
-    assert props['action'] == 'cancelled', "CR-114-02: action must be 'cancelled'"
+    assert props['action'] == 'cancelled', "action must be 'cancelled'"
     assert 'result_count_bucket' not in props, (
-        "CR-114-02: cancelled run must NOT include result_count_bucket (D-08)"
+        "cancelled run must NOT include result_count_bucket"
     )
 
 
 def test_reset_search_cancel_no_double_emit(monkeypatch, _reset_telemetry_state):
-    """CR-114-02: after _reset_search emits 'cancelled', a subsequent on_search_finished
+    """After _reset_search emits 'cancelled', a subsequent on_search_finished
     does NOT double-emit (emitted guard prevents phantom 'completed' action='completed').
     """
     import desktop.telemetry as tel
@@ -1851,15 +1846,15 @@ def test_reset_search_cancel_no_double_emit(monkeypatch, _reset_telemetry_state)
     events = _drain_all_events()
     search_events = [e for e in events if e['event'] == 'desktop_search_executed']
     assert len(search_events) == 1, (
-        f"CR-114-02: emitted guard must prevent double-emit after _reset_search cancel, got {len(search_events)}"
+        f"emitted guard must prevent double-emit after _reset_search cancel, got {len(search_events)}"
     )
     assert search_events[0]['properties']['action'] == 'cancelled', (
-        "CR-114-02: the only event must be the 'cancelled' one, not a phantom 'completed'"
+        "the only event must be the 'cancelled' one, not a phantom 'completed'"
     )
 
 
 def test_reset_search_source_sets_cancelled_flag(monkeypatch, _reset_telemetry_state):
-    """CR-114-02: _reset_search source code must set _search_was_cancelled=True
+    """_reset_search source code must set _search_was_cancelled=True
     and call _emit_search_telemetry('cancelled') inside the isRunning() cancel branch
     — mirrors stop_search exactly.
     """
@@ -1868,19 +1863,19 @@ def test_reset_search_source_sets_cancelled_flag(monkeypatch, _reset_telemetry_s
 
     src = inspect.getsource(app.GenizahGUI._reset_search)
     assert '_search_was_cancelled = True' in src, (
-        "CR-114-02: _reset_search must set _search_was_cancelled=True (mirrors stop_search)"
+        "_reset_search must set _search_was_cancelled=True (mirrors stop_search)"
     )
     assert "_emit_search_telemetry('cancelled')" in src, (
-        "CR-114-02: _reset_search must call _emit_search_telemetry('cancelled')"
+        "_reset_search must call _emit_search_telemetry('cancelled')"
     )
 
 
 # ---------------------------------------------------------------------------
-# CR-114-03: composition _reset_composition emits cancelled exactly once
+# composition _reset_composition emits cancelled exactly once
 # ---------------------------------------------------------------------------
 
 def test_reset_composition_cancel_emits_cancelled_once(monkeypatch, _reset_telemetry_state):
-    """CR-114-03: _reset_composition cancel branch emits exactly ONE
+    """_reset_composition cancel branch emits exactly ONE
     desktop_search_executed action='cancelled', no result_count_bucket.
     """
     import desktop.telemetry as tel
@@ -1894,17 +1889,17 @@ def test_reset_composition_cancel_emits_cancelled_once(monkeypatch, _reset_telem
     events = _drain_all_events()
     search_events = [e for e in events if e['event'] == 'desktop_search_executed']
     assert len(search_events) == 1, (
-        f"CR-114-03: _reset_composition cancel must emit exactly one event, got {len(search_events)}"
+        f"_reset_composition cancel must emit exactly one event, got {len(search_events)}"
     )
     props = search_events[0]['properties']
-    assert props['action'] == 'cancelled', "CR-114-03: action must be 'cancelled'"
+    assert props['action'] == 'cancelled', "action must be 'cancelled'"
     assert 'result_count_bucket' not in props, (
-        "CR-114-03: cancelled comp run must NOT include result_count_bucket (D-08)"
+        "cancelled comp run must NOT include result_count_bucket"
     )
 
 
 def test_reset_composition_cancel_no_double_emit_via_on_comp_finished(monkeypatch, _reset_telemetry_state):
-    """CR-114-03: after _reset_composition emits 'cancelled', a cooperative
+    """After _reset_composition emits 'cancelled', a cooperative
     on_comp_scan_finished does NOT double-emit (emitted guard prevents second event).
     """
     import desktop.telemetry as tel
@@ -1919,12 +1914,12 @@ def test_reset_composition_cancel_no_double_emit_via_on_comp_finished(monkeypatc
     events = _drain_all_events()
     search_events = [e for e in events if e['event'] == 'desktop_search_executed']
     assert len(search_events) == 1, (
-        f"CR-114-03: emitted guard must prevent double-emit after _reset_composition cancel, got {len(search_events)}"
+        f"emitted guard must prevent double-emit after _reset_composition cancel, got {len(search_events)}"
     )
 
 
 def test_reset_composition_no_active_thread_emits_nothing(monkeypatch, _reset_telemetry_state):
-    """CR-114-03: _reset_composition with no active comp run emits nothing.
+    """_reset_composition with no active comp run emits nothing.
 
     The fix calls _emit_comp_search_telemetry only inside the isRunning() branch.
     When there is no run object, the emit helper returns early (run is None guard).
@@ -1951,12 +1946,12 @@ def test_reset_composition_no_active_thread_emits_nothing(monkeypatch, _reset_te
     events = _drain_all_events()
     search_events = [e for e in events if e['event'] == 'desktop_search_executed']
     assert len(search_events) == 0, (
-        "CR-114-03: with no _current_comp_search_run, _emit_comp_search_telemetry must emit nothing"
+        "with no _current_comp_search_run, _emit_comp_search_telemetry must emit nothing"
     )
 
 
 def test_reset_composition_source_calls_emit_cancelled(monkeypatch, _reset_telemetry_state):
-    """CR-114-03: _reset_composition source must call _emit_comp_search_telemetry('cancelled')
+    """_reset_composition source must call _emit_comp_search_telemetry('cancelled')
     inside the comp_thread isRunning() cancel branch.
     """
     import genizah_app as app
@@ -1964,22 +1959,22 @@ def test_reset_composition_source_calls_emit_cancelled(monkeypatch, _reset_telem
 
     src = inspect.getsource(app.GenizahGUI._reset_composition)
     assert "_emit_comp_search_telemetry('cancelled')" in src, (
-        "CR-114-03: _reset_composition must call _emit_comp_search_telemetry('cancelled')"
+        "_reset_composition must call _emit_comp_search_telemetry('cancelled')"
     )
 
 
 # ---------------------------------------------------------------------------
-# CR-114-04: session_end gated on _telemetry_ready() AND truthy _session_id
+# session_end gated on _telemetry_ready() AND truthy _session_id
 # ---------------------------------------------------------------------------
 
 class _FakeGuiWithReadyGate(_FakeGui):
-    """Extends _FakeGui to support _telemetry_ready() for CR-114-04 tests."""
+    """Extends _FakeGui to support _telemetry_ready() for these tests."""
 
     def _telemetry_ready(self) -> bool:
         return bool(getattr(self, '_telemetry_session_started', False))
 
     def closeEvent_telemetry_part(self):
-        """Replicate the CR-114-04-fixed closeEvent session_end block."""
+        """Replicate the fixed closeEvent session_end block."""
         self._app_shutting_down = True
         try:
             import desktop.telemetry as tel
@@ -1998,7 +1993,7 @@ class _FakeGuiWithReadyGate(_FakeGui):
 
 
 def test_session_end_gated_emits_with_ready_and_session_id(monkeypatch, _reset_telemetry_state):
-    """CR-114-04: session_end fires when _telemetry_ready()=True AND _session_id truthy."""
+    """session_end fires when _telemetry_ready()=True AND _session_id truthy."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -2011,13 +2006,13 @@ def test_session_end_gated_emits_with_ready_and_session_id(monkeypatch, _reset_t
     events = _drain_all_events()
     session_end_events = [e for e in events if e['event'] == 'desktop_session_end']
     assert len(session_end_events) == 1, (
-        "CR-114-04: session_end must fire exactly once when telemetry ready + session_id present"
+        "session_end must fire exactly once when telemetry ready + session_id present"
     )
     assert session_end_events[0]['properties']['session_id'] == 'gated-session-xyz'
 
 
 def test_session_end_suppressed_when_not_ready(monkeypatch, _reset_telemetry_state):
-    """CR-114-04: session_end must NOT fire if _telemetry_ready()=False
+    """session_end must NOT fire if _telemetry_ready()=False
     (coordinator hasn't run yet — startup window).
     """
     import desktop.telemetry as tel
@@ -2032,12 +2027,12 @@ def test_session_end_suppressed_when_not_ready(monkeypatch, _reset_telemetry_sta
     events = _drain_all_events()
     session_end_events = [e for e in events if e['event'] == 'desktop_session_end']
     assert len(session_end_events) == 0, (
-        "CR-114-04: session_end must NOT fire when _telemetry_ready()=False (orphan prevention)"
+        "session_end must NOT fire when _telemetry_ready()=False (orphan prevention)"
     )
 
 
 def test_session_end_suppressed_when_session_id_empty(monkeypatch, _reset_telemetry_state):
-    """CR-114-04: session_end must NOT fire if _session_id is empty/missing,
+    """session_end must NOT fire if _session_id is empty/missing,
     even when _telemetry_ready()=True — prevents orphan session_id='' event.
     """
     import desktop.telemetry as tel
@@ -2052,12 +2047,12 @@ def test_session_end_suppressed_when_session_id_empty(monkeypatch, _reset_teleme
     events = _drain_all_events()
     session_end_events = [e for e in events if e['event'] == 'desktop_session_end']
     assert len(session_end_events) == 0, (
-        "CR-114-04: session_end must NOT fire when _session_id is empty (no orphan event)"
+        "session_end must NOT fire when _session_id is empty (no orphan event)"
     )
 
 
 def test_session_end_gated_exactly_once_guard_preserved(monkeypatch, _reset_telemetry_state):
-    """CR-114-04: the _session_end_emitted exactly-once guard still works after the gate."""
+    """The _session_end_emitted exactly-once guard still works after the gate."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -2071,12 +2066,12 @@ def test_session_end_gated_exactly_once_guard_preserved(monkeypatch, _reset_tele
     events = _drain_all_events()
     session_end_count = sum(1 for e in events if e['event'] == 'desktop_session_end')
     assert session_end_count == 1, (
-        f"CR-114-04: _session_end_emitted guard must prevent double-emit, got {session_end_count}"
+        f"_session_end_emitted guard must prevent double-emit, got {session_end_count}"
     )
 
 
 def test_closeEvent_session_end_source_has_telemetry_ready_gate(monkeypatch, _reset_telemetry_state):
-    """CR-114-04: GenizahGUI.closeEvent source must contain _telemetry_ready()
+    """GenizahGUI.closeEvent source must contain _telemetry_ready()
     guard around the SESSION_END track.
     """
     import genizah_app as app
@@ -2084,20 +2079,20 @@ def test_closeEvent_session_end_source_has_telemetry_ready_gate(monkeypatch, _re
 
     src = inspect.getsource(app.GenizahGUI.closeEvent)
     assert '_telemetry_ready()' in src, (
-        "CR-114-04: closeEvent must gate session_end on _telemetry_ready() (WR-01 analog)"
+        "closeEvent must gate session_end on _telemetry_ready()"
     )
     assert 'SESSION_END' in src, (
-        "CR-114-04: closeEvent must still emit SESSION_END"
+        "closeEvent must still emit SESSION_END"
     )
 
 
 # ---------------------------------------------------------------------------
-# CR-114-05: restore-suppressed joins_lab feature_opened
-# CR-114-06: interrupted-comp resume uses _set_active_tab
+# restore-suppressed joins_lab feature_opened
+# interrupted-comp resume uses _set_active_tab
 # ---------------------------------------------------------------------------
 
 def test_open_join_workbench_restore_suppress_emits_nothing(monkeypatch, _reset_telemetry_state):
-    """CR-114-05: open_join_workbench(emit_telemetry=False) must emit NO desktop_feature_opened."""
+    """open_join_workbench(emit_telemetry=False) must emit NO desktop_feature_opened."""
     import desktop.telemetry as tel
     tel.set_consent(True)
 
@@ -2131,16 +2126,16 @@ def test_open_join_workbench_restore_suppress_emits_nothing(monkeypatch, _reset_
     import inspect
     src = inspect.getsource(app.GenizahGUI.open_join_workbench)
     assert 'emit_telemetry' in src, (
-        "CR-114-05: open_join_workbench must accept emit_telemetry param"
+        "open_join_workbench must accept emit_telemetry param"
     )
     # And the _emit_feature_opened call must be gated on emit_telemetry
     assert 'if emit_telemetry' in src or 'emit_telemetry and' in src or 'emit_telemetry:' in src, (
-        "CR-114-05: _emit_feature_opened call inside open_join_workbench must be gated on emit_telemetry"
+        "_emit_feature_opened call inside open_join_workbench must be gated on emit_telemetry"
     )
 
 
 def test_open_join_workbench_normal_still_emits(monkeypatch, _reset_telemetry_state):
-    """CR-114-05: open_join_workbench called normally (no suppression) still emits
+    """open_join_workbench called normally (no suppression) still emits
     exactly one desktop_feature_opened feature_name='joins_lab'.
 
     Source check: _restore_join_lab must call open_join_workbench(emit_telemetry=False).
@@ -2151,7 +2146,7 @@ def test_open_join_workbench_normal_still_emits(monkeypatch, _reset_telemetry_st
     # Check that the restore call passes emit_telemetry=False
     restore_src = inspect.getsource(app.GenizahGUI._restore_session)
     assert 'open_join_workbench(emit_telemetry=False)' in restore_src, (
-        "CR-114-05: _restore_join_lab (inside _restore_session) must call "
+        "_restore_join_lab (inside _restore_session) must call "
         "open_join_workbench(emit_telemetry=False)"
     )
 
@@ -2160,15 +2155,15 @@ def test_open_join_workbench_normal_still_emits(monkeypatch, _reset_telemetry_st
     sig = inspect.signature(app.GenizahGUI.open_join_workbench)
     param = sig.parameters.get('emit_telemetry')
     assert param is not None, (
-        "CR-114-05: open_join_workbench must have an emit_telemetry parameter"
+        "open_join_workbench must have an emit_telemetry parameter"
     )
     assert param.default is True, (
-        "CR-114-05: emit_telemetry default must be True so normal callers still emit"
+        "emit_telemetry default must be True so normal callers still emit"
     )
 
 
 def test_comp_resume_uses_set_active_tab(monkeypatch, _reset_telemetry_state):
-    """CR-114-06: the interrupted-composition resume tab switch must use _set_active_tab
+    """The interrupted-composition resume tab switch must use _set_active_tab
     (not bare setCurrentWidget) so _on_tab_changed does not count it as a user activation.
 
     Source assertion: _set_active_tab(self.composition_tab) must appear in _restore_session;
@@ -2179,22 +2174,22 @@ def test_comp_resume_uses_set_active_tab(monkeypatch, _reset_telemetry_state):
 
     src = inspect.getsource(app.GenizahGUI._restore_session)
     assert '_set_active_tab(self.composition_tab)' in src, (
-        "CR-114-06: interrupted-comp resume must use _set_active_tab(self.composition_tab)"
+        "interrupted-comp resume must use _set_active_tab(self.composition_tab)"
     )
     # The bare setCurrentWidget call must be gone from this method for the resume block
     # (there could be other bare setCurrentWidget calls in the method for other purposes,
     # but 'self.tabs.setCurrentWidget(self.composition_tab)' specifically must not appear)
     assert 'self.tabs.setCurrentWidget(self.composition_tab)' not in src, (
-        "CR-114-06: bare self.tabs.setCurrentWidget(self.composition_tab) must be removed "
+        "bare self.tabs.setCurrentWidget(self.composition_tab) must be removed "
         "from _restore_session (replaced by _set_active_tab)"
     )
 
 
 def test_programmatic_tab_switch_suppressed_by_set_active_tab(monkeypatch, _reset_telemetry_state):
-    """CR-114-06: _set_active_tab sets _programmatic_tab_change=True so _on_tab_changed
+    """_set_active_tab sets _programmatic_tab_change=True so _on_tab_changed
     emits NO desktop_tab_activated for the programmatic switch.
 
-    This reuses the existing _set_active_tab suppression logic verified in Plan 02.
+    This reuses the existing _set_active_tab suppression logic.
     """
     import desktop.telemetry as tel
     tel.set_consent(True)
@@ -2207,7 +2202,7 @@ def test_programmatic_tab_switch_suppressed_by_set_active_tab(monkeypatch, _rese
     events = _drain_all_events()
     tab_events = [e for e in events if e['event'] == 'desktop_tab_activated']
     assert len(tab_events) == 0, (
-        "CR-114-06: programmatic tab switch (_programmatic_tab_change=True) must NOT "
+        "programmatic tab switch (_programmatic_tab_change=True) must NOT "
         "emit desktop_tab_activated"
     )
 
@@ -2217,5 +2212,5 @@ def test_programmatic_tab_switch_suppressed_by_set_active_tab(monkeypatch, _rese
     events2 = _drain_all_events()
     tab_events2 = [e for e in events2 if e['event'] == 'desktop_tab_activated']
     assert len(tab_events2) == 1, (
-        "CR-114-06: genuine user tab switch (no programmatic flag) must emit desktop_tab_activated"
+        "genuine user tab switch (no programmatic flag) must emit desktop_tab_activated"
     )

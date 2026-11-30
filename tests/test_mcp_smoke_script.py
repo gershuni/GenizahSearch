@@ -1,4 +1,4 @@
-"""integrations/mcp/smoke_test.py's own behaviour (Codex, build 7-8 review).
+"""integrations/mcp/smoke_test.py's own behaviour.
 
 A pending job is polled to the facade's deadline and reported as a timeout, never as
 "no result"; details_pending is retried; a missing page number is reported, never
