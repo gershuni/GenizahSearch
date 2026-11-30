@@ -4,7 +4,7 @@
 - **Date:** 2026-11-27
 - **Source:** the repository health review of 2026-11-23 (recommendations 8 and 9: extract by
   feature, together with its state, while fixing bugs in that area), and the desktop
-  search-run work that followed it (dev #143, #144, #147, #150, #151).
+  search-run work that followed it.
 
 ## Decision
 

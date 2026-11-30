@@ -8,10 +8,9 @@
 ## (a) Project and namespace separation
 
 Desktop telemetry events go to the **existing shared web PostHog project** (id **134161**, EU region,
-endpoint `eu.i.posthog.com`). There is **no separate desktop project** — this posture was
-reversed on 2026-06-14 after discovering the web app already identifies logged-in users by
-`user.id`, enabling real cross-surface (web↔desktop) journey tracking with zero web-side changes.
-The full reversal rationale is kept in the private planning record.
+endpoint `eu.i.posthog.com`). There is **no separate desktop project**: the web app already identifies
+logged-in users by `user.id`, which enables real cross-surface (web↔desktop) journey tracking with
+zero web-side changes.
 
 **How desktop events are separated from web events inside the shared project:**
 
@@ -85,7 +84,7 @@ web.api_hardening.get_dropped_event_count()
 
 Growth in EITHER counter signals **queue saturation** — events are being enqueued faster than the
 background daemon thread can drain them, causing `queue.Full` drops. The two-queue split is
-intentional (Phase 98 REVIEWS.md Issue 5 Option A): `web.api_hardening` handles `search_api_request`
+intentional: `web.api_hardening` handles `search_api_request`
 events; `shared.posthog_server` handles all other events including breaker telemetry. Both must be
 monitored independently.
 
@@ -134,7 +133,7 @@ event loop). It toggles consent in-memory for the duration of the probe (does **
 `config.pkl`). On a clean no-Python Windows VM, `SSL_OK` proves that `certifi`'s `cacert.pem` is
 correctly bundled into the frozen binary by PyInstaller's `requests` hook — the standard
 `GenizahSearchPro.spec` has no explicit `certifi` entry; PyInstaller bundles it automatically, but
-the clean-VM run (D-06, Phase 116) is the only condition that proves it.
+the clean-VM run is the only condition that proves it.
 
 **Offline arm:**
 
@@ -151,8 +150,7 @@ indefinite delay) with all telemetry activity bounded by the transport's `reques
 **Use in release engineering:**
 
 - Run `--telemetry-selftest` on a **clean Windows VM with NO Python installed** once per release to
-  confirm SSL cert bundling (D-06 / Phase 116 HUMAN-UAT). This same run closes the Phase 114
-  "live PostHog event delivery" UAT item.
+  confirm SSL cert bundling and live PostHog event delivery.
 - Set `GENIZAH_TELEMETRY_KEY` for staging/rotation testing; run `--telemetry-selftest` to confirm the
   new key resolves and delivers before revoking the old one.
 
@@ -166,8 +164,8 @@ When a user opts out via the Settings/About consent toggle:
    before anything reaches the queue.
 2. `_drain_and_discard()` is called to drain and discard any events already in the queue; nothing
    buffered before opt-out is transmitted.
-3. The **per-install ID** (`uuid4` stored in `config.pkl`) is **retained on disk** (CONSENT-06). It
-   is NOT deleted. This is by user decision: re-opting in preserves installation continuity (the same
+3. The **per-install ID** (`uuid4` stored in `config.pkl`) is **retained on disk**. It
+   is NOT deleted, deliberately: re-opting in preserves installation continuity (the same
    person's pre- and post-gap sessions can be correlated in PostHog).
 4. On re-opt-in, emission resumes with the same install ID already on disk.
 
@@ -176,21 +174,20 @@ The opt-out is effective immediately and persists across launches — it is stor
 
 ---
 
-## Milestone-exit regression gate (D-10)
+## Pre-release regression gate
 
-The full telemetry / crash / PostHog regression suite (~290 tests accumulated across Phases 111-116)
-**MUST be green on both Ubuntu and Windows** before v8.1.0 ships. This suite includes:
+The full telemetry / crash / PostHog regression suite (~290 tests)
+**MUST be green on both Ubuntu and Windows** before a release ships. This suite includes:
 
-- **PRIV-03 AST guard** (Phase 111-03) — `tests/test_telemetry_no_direct_posthog.py`: enforces that
+- **AST guard** — `tests/test_telemetry_no_direct_posthog.py`: enforces that
   `shared/posthog_server.enqueue_event` is reached only through the desktop chokepoint.
-- **D-17 dynamic-string guard** — `tests/test_no_dynamic_telemetry_strings.py`: enforces no dynamic
+- **Dynamic-string guard** — `tests/test_no_dynamic_telemetry_strings.py`: enforces no dynamic
   event names.
-- **PRIV-04 scrubber tests** (Phase 116-01) — `tests/test_telemetry_priv04.py`: asserts representative
+- **Scrubber tests** — `tests/test_telemetry_priv04.py`: asserts representative
   crash / search / My-Library scenarios never emit forbidden fields, and nothing emits before consent.
-- **SC#3 synchronous self-test** (Phase 116-02) — `tests/test_telemetry_selftest.py`: asserts
+- **Synchronous self-test** — `tests/test_telemetry_selftest.py`: asserts
   `--telemetry-selftest` flag wiring and `send_selftest_event_sync()` behavior.
-- All other `test_telemetry*.py` and `test_no_direct*.py` / `test_no_dynamic*.py` tests from
-  Phases 111-115.
+- All other `test_telemetry*.py` and `test_no_direct*.py` / `test_no_dynamic*.py` tests.
 
 **Exact regression command (run on both OSes before release):**
 
@@ -199,5 +196,4 @@ pytest tests/test_telemetry*.py tests/test_no_direct*.py tests/test_no_dynamic*.
 ```
 
 The existing CI `tests` job already runs `pytest tests/ -m "not gui"` on **both** `ubuntu-latest`
-and `windows-latest` (SC#1 already satisfied — no new CI job needed). This milestone-exit gate is
-also recorded in the private planning record.
+and `windows-latest`, so no new CI job is needed for this gate.

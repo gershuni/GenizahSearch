@@ -1,4 +1,4 @@
-# Passage Index — Build Measurements (Phase 142, part 1)
+# Passage Index — Build Measurements
 
 **Status:** measured. Supersedes the size and cost estimates in the plan.
 **Machine:** 24 cores, 67.8 GB RAM, 146 GB free. Dev box, not the web server.
@@ -105,7 +105,7 @@ region of it. The full-corpus figure must be measured, not carried over.
   4-core laptop will be slower; the RAM figures should carry across, since
   they are set by the tunable batch and slice rather than by the machine.
 - **DF cap and stride.** Both are implemented and tested but not yet swept for
-  their recall cost, which is the Phase 142 decision they exist for.
+  their recall cost, which is the decision they exist for.
 
 ---
 
@@ -122,7 +122,7 @@ region of it. The full-corpus figure must be measured, not carried over.
 | scratch | ~4.6 GB | **4.4 GB** |
 | peak RSS | ~1 GB | **3.5 GB** — the spool sort holds one whole partition (594M/8 × 8 B plus sort workspace); P=16 halves it. A desktop build should use more partitions, not more RAM. |
 
-## 7. Query latency (Phase 142, part 2) — the caps were pure waste
+## 7. Query latency — the caps were pure waste
 
 All measurements warm, on the full index, 12 deterministic self-retrieval
 queries per length (each query is a cut of a real record, so its own record is

@@ -202,7 +202,7 @@ def main() -> int:
 
     ledger = EvalLedger(args.ledger) if args.ledger else None
 
-    # Holdout discipline (external review, Codex #1/#2/#5). All of it runs
+    # Holdout discipline: all of it runs
     # BEFORE the first query: the old order evaluated first and let the
     # ledger refuse only after the holdout had already been consumed.
     retrievers = build_retrievers(args.configs, args.index,
@@ -221,7 +221,7 @@ def main() -> int:
             raise SystemExit(f'refusing to overwrite existing outcome dump '
                              f'{args.dump_outcomes} on a holdout run')
         qs_name = os.path.basename(args.queries)
-        # All-or-nothing (PR #324 review). Looping `reserve()` wrote each
+        # All-or-nothing. Looping `reserve()` wrote each
         # config as it went, so a duplicate at position N left 1..N-1
         # permanently marked as having consumed the write-once holdout --
         # before a single query had run, and with a retry then refused.

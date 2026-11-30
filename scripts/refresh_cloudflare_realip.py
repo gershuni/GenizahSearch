@@ -30,7 +30,7 @@ still holds enough valid networks, when no snippet is installed yet to compare w
 is why the first install compares --dry-run with the reviewed copy in the repo.
 
 Standard library only; runs with the system python3 on the server (as root, because it
-writes under /etc/nginx and reloads nginx). Read the owner steps in the operations guide
+writes under /etc/nginx and reloads nginx). Read the operations guide's steps
 first.
 
     sudo python3 refresh_cloudflare_realip.py --dry-run     # fetch, validate, print; no write

@@ -622,7 +622,7 @@ def step5_manuscript_measurements(conn):
         ) bi_agg ON alma.AlmaId = bi_agg.AlmaId
     """)
 
-    # Create indexes for Phase 55 filtering
+    # Create indexes for dimension range filtering
     conn.execute("CREATE INDEX IF NOT EXISTS idx_ms_cat_width ON manuscript_measurements(catalog_width_cm)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_ms_cat_height ON manuscript_measurements(catalog_height_cm)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_ms_comp_max_width ON manuscript_measurements(max_computed_width_cm)")

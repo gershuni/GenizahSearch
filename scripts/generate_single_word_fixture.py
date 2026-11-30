@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Phase 96 D-F4: generate test fixtures for the detect-then-fallback PDF tests.
+"""Generate test fixtures for the detect-then-fallback PDF tests.
 
 Generates two PDF fixtures in tests/fixtures/local_indexer/:
 

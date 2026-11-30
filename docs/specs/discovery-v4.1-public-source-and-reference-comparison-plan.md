@@ -2,12 +2,12 @@
 
 ## Purpose and release boundary
 
-V4.1 is a candidate-only follow-up to merged Discovery V4 (PR #320). It adds
+V4.1 is a candidate-only follow-up to merged Discovery V4. It adds
 ten explicitly mapped, publicly licensed reference streams and
 evaluates an additional private reference set only as an offline same-work competitor. It does
 not publish that set's text, ids, titles, matches, excerpts, hashes, or source metadata.
 
-The work ends with a hash-verified, loader-ready candidate and an owner review
+The work ends with a hash-verified, loader-ready candidate and a review
 packet. Uploading, manifest switching, or restarting production requires a
 separate approval.
 
@@ -43,7 +43,7 @@ stream.
   edition above is the reference stream.
 - Do not add Seder Eliyahu Rabbah or Zuta: existing licensed Sefaria streams
   already cover them. Put the two private/public same-work pairs into the
-  owner-review reconciliation queue; add no new reference unless that review
+  reconciliation review queue; add no new reference unless that review
   rejects the existing edition.
 - Quarantine Bamidbar Rabbah from Sefaria and Rabbeinu Chananel on Shabbat
   until their licence metadata is unambiguously allowlisted. Do not use the
@@ -79,7 +79,7 @@ stream.
    run content-safety, SQLite integrity, foreign-key, source-attribution, excerpt
    replay, and real-loader checks.
 
-## Ratified amendment (owner, 2026-08-16): combined bake with V4.2
+## Ratified amendment (2026-08-16): combined bake with V4.2
 
 The acceptance gate "exactly ten new REF5 works" now means **exactly ten REF5
 reference inputs, evaluated inside the final combined competitor set** of the
@@ -100,8 +100,8 @@ references (6 sefaria + 4 hewikisource, 2,658,587 normalized letters, 7 with
 locus units + 3 whole-work fallbacks), chained byte-stably onto the pinned V4
 corpus; outputs and hashes in
 `discovery_builds/discovery_v4_1/REF5-APPEND-RUNBOOK.md` (corpus v5
-`e6041360…27eae`, masks v5 `9333666c…bd17c`). Step 4 (REF6) awaits the owner
-sitting; 5–6 are governed by the combined-bake amendment above.
+`e6041360…27eae`, masks v5 `9333666c…bd17c`). Step 4 (REF6) awaits
+review; 5–6 are governed by the combined-bake amendment above.
 
 The ten records were copied from the reviewed probe maps in
 `discovery_builds/discovery_v4/{source,wikisource}_probe_map.json` rather than
@@ -124,7 +124,7 @@ manifest exactly, in order.
 **The V4 source-map hash pin was broken on this checkout and is now fixed.**
 `scripts/discovery_v4_sources.json` is pinned by SHA-256 in the V4 acquisition
 and reference manifests (`6f21efcd…`), but the repo had no `.gitattributes` and
-the owner's git runs `core.autocrlf=true`, so the working tree held a CRLF copy
+one checkout's git ran `core.autocrlf=true`, so the working tree held a CRLF copy
 hashing `ba3f413a…` — the V4 reference-build script (kept in the private repository) would have
 refused its own inputs with "acquisition manifest source-map hash mismatch". A narrow
 `.gitattributes` now holds both source maps at LF, and a test pins the V4 hash.
@@ -139,13 +139,13 @@ Two items to settle before or during the later steps:
   acquisition side.
 - **`REF5:bamidbar_rabbah` has no `locus_title_he`**, matching its probe record,
   so its chapter labels will fall back to the private work's `neutral_title`.
-  Worth an owner glance at step 4 if that title is not the expected
+  Worth a check at step 4 if that title is not the expected
   `במדבר רבה`.
 
 ## Internal reference-set comparison (private)
 
 A second, private reference set is compared offline against the public candidates, after
-canonical same-work groups are applied, strictly as a decision aid for the owner — never an
+canonical same-work groups are applied, strictly as a decision aid for release review — never an
 input to the public reference corpus, the candidate database, or any automatic
 suppression/deployment rule. The comparison emits only aggregate counts and opaque page/work
 buckets; it must contain no identifiers, titles, excerpts, or text-derived hashes from that set,
@@ -163,6 +163,6 @@ and its output is stored only in the private review location, never the deployed
   in the private review location.
 - The handoff packet contains candidate counts, affected-page aggregates,
   source attribution, known exclusions, representative UI checks, and the two
-  separate owner decisions: public V4.1 promotion and any policy on the internal comparison.
+  separate decisions still needed: public V4.1 promotion and any policy on the internal comparison.
 
 No merge, production data change, or deployment follows from this plan alone.

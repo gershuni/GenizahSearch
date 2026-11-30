@@ -60,7 +60,7 @@ GENIZAH_STORAGE_SECRET=
 GENIZAH_PORT=8081
 GENIZAH_FJMS_DB_PATH=  # optional absolute fjms_enrichment.db path; from a git worktree point it at the main checkout's file, never a junction (docs/guides/ENV_VARS.md)
 WEB_PUZZLE_ENABLED=true   # enables web puzzle page (set false to hide)
-ATLAS_PREVIEW_ENABLED=false  # Phase 133 Visual Atlas Preview beta (/atlas); default OFF, ANDed with baked-asset readiness
+ATLAS_PREVIEW_ENABLED=false  # Visual Atlas Preview beta (/atlas); default OFF, ANDed with baked-asset readiness
 PUZZLE_UPLOAD_SECRET=xxx  # HMAC secret for puzzle upload tokens (auto-generated if unset)
 NLI_DISK_CACHE_TTL=2592000  # how long the NLI image-id store (nli_fl_ids.db) keeps an entry, seconds (default 30 days)
 NLI_MAX_CONCURRENT_FETCHES=4  # concurrent NLI manifest fetch cap
@@ -252,10 +252,6 @@ first = engine.execute_search('שלום', mode='variants', gap=2, max_rows=100)
 
 See **[`ENV_VARS.md`](ENV_VARS.md)** — the single source of truth for every variable.
 
-The partial table that used to sit here was a second copy of the same information and had
-already drifted from it (it still gave `NLI_SEMAPHORE_TIMEOUT` a default of 20, changed to 1
-in Phase 98). One file, so there is nothing to keep in step.
-
 ---
 
 ## Troubleshooting
@@ -376,7 +372,7 @@ ruff check .
 ruff check --fix .
 ```
 
-Current ruleset (Phase 63): syntax errors (`E9xx`) and import hygiene (`F401`, `F811`, `F821`). The ruleset will expand in future milestones.
+Current ruleset: syntax errors (`E9xx`) and import hygiene (`F401`, `F811`, `F821`). The ruleset will expand over time.
 
 Configuration is in `ruff.toml` at the project root. Key settings:
 - `line-length = 120` (not enforced yet, future-friendly default)

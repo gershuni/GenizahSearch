@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Measure a passage-index build. Feeds the Phase 142 acceptance table.
+"""Measure a passage-index build. Feeds the acceptance table.
 
-The plan's size and build-cost numbers are projections from a measured letter
+The declared size and build-cost numbers are projections from a measured letter
 count, and the two constructions were deliberately NOT ranked in advance. This
 produces the evidence to rank them, plus the per-letter rates needed to project
 the full corpus from a slice rather than guess it.
@@ -11,7 +11,7 @@ Usage:
   python scripts/bench_passage_build.py --records 50000 --compare
   python scripts/bench_passage_build.py --records 200000 --partitions 16
 
-Dev-box / owner-machine only. Never run it on the web server.
+Dev-box only. Never run it on the web server.
 """
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ def run_one(records_factory, out_dir, args, construction) -> dict:
     if os.path.isdir(out_dir):
         shutil.rmtree(out_dir)
     t0 = time.time()
-    # Fingerprint the corpus into the manifest (PR #324 round 3). This bench
+    # Fingerprint the corpus into the manifest. This bench
     # is also the shipped way to BUILD a real artifact (--keep on the full
     # corpus is exactly how the production index was made), and without
     # `source_manifest` it wrote `corpus.sources: []` -- an artifact that

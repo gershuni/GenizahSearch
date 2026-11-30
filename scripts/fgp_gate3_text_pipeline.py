@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Gate 3 of the FGP source-folders plan: the unified text pipeline on a separate output DB.
+"""Gate 3 of the FGP source-folders pipeline: the unified text pipeline on a separate output DB.
 
-WHY THIS EXISTS (docs/plans/FGP_SOURCE_FOLDERS_ASSESSMENT.md, section 8, gate 3)
--------------------------------------------------------------------------------
+WHY THIS EXISTS
+---------------
 Today's ``fgp_transcriptions`` text was extracted from PDFs and loses the part of a line
 before a gershayim, catchword lines, final letters and vocalised letters (left as control
 characters), mirrors brackets, doubles backslashes and re-wraps lines. The delivered
@@ -12,7 +12,7 @@ folders hold the same editions as structured text: folder B's line text (B1 ``N.
 reads every row's text from the best source *its own FIST record links to*, diffs it line
 by line against today's text, classifies every changed block into declared artefact
 classes, and writes the result to ``gate3.db`` -- never into the sidecar. A row's text is
-replaced only when every changed block falls in an accepted class (or an owner approval
+replaced only when every changed block falls in an accepted class (or an approval
 names it); everything else is held and listed for review.
 
 THE RULES, IN SHORT
@@ -149,7 +149,7 @@ DIGITS_RE = re.compile(r"\d+")
 DIGITS_ONLY_RE = re.compile(r"^\d{1,3}$")
 ASCII_ALNUM_RE = re.compile(r"[0-9A-Za-z]")
 FOOTNOTE_SEPARATOR = "\n\n"
-# a footnote reference is a superscript digit on its word (the owner's ruling of 2026-10-26): the hebword
+# a footnote reference is a superscript digit on its word: the hebword
 # tokenizer drops superscripts, so the word stays searchable, where a plain digit would be kept in the token
 SUPERSCRIPT_DIGITS = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 SUPERSCRIPT_TO_DIGITS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
@@ -161,12 +161,12 @@ BLANK_LINES_RE = re.compile(r"\n[ \t]*\n+")
 # proves the edition and nothing is replaced.
 VERIFY_ONLY_CLASSES = frozenset(("sigla_rendering", "extra_line"))
 
-# Owner's ruling of 2026-10-28 (docs/plans/FGP_TEAM_1350001_MARKINGS_PLAN.md, rules §10): one team's Word files mark
+# One team's Word files mark
 # completions with the cursive font Guttman Yad, doubtful letters with Word's outline effect and letters the scribe
 # deleted with strikethrough. Read with those marks, its Word text replaces today's PDF text by the letter check below,
-# since the PDF lost the doubtful letters (drawn as strokes) and garbles the rest. The owner's answers of the same day:
-# superscript letters are interlinear additions, written \אומרין/ (Leiden); the Rashi font marks something the owner
-# cannot name, so its letters are set apart by a pair no FGP text uses, saying nothing more. 2026-10-29: the team typed
+# since the PDF lost the doubtful letters (drawn as strokes) and garbles the rest. Also:
+# superscript letters are interlinear additions, written \אומרין/ (Leiden); the Rashi font marks something that
+# cannot be named, so its letters are set apart by a pair no FGP text uses, saying nothing more. The team also typed
 # Latin shelfmarks in right-to-left mode -- digits, spaces and dots in runs Word marks right-to-left (w:rtl) between
 # left-to-right words -- which Word shows as B.M. Or. 6581,2 and plain text as .Or .M.B; such a stretch is kept
 # right-to-left by an RLM at each edge, only in a paragraph that mixes it with a Latin word.
@@ -546,8 +546,8 @@ def _marked_spans(chars: list, k: int) -> list:
 
 
 def apply_markings(text: str, st=None) -> str:
-    """A paragraph read with the marking sentinels -> its text with the team's marks (the owner's ruling of
-    2026-10-28): a completion in square brackets (not a span that is only a lacuna marker, and not doubled where the
+    """A paragraph read with the marking sentinels -> its text with the team's marks:
+    a completion in square brackets (not a span that is only a lacuna marker, and not doubled where the
     span already sits in brackets), each doubtful letter followed by U+05AF after its own points, a deleted span in
     double brackets, an interlinear addition in ``\\ /`` and a set-apart span in half brackets (these two only where
     the span holds a letter). Marks never cross a line; spaces stay outside them; spans that start and end together
@@ -1457,8 +1457,8 @@ def build(inp: dict, nopos: str, withpos: str, today_files: str, approvals: dict
     yard_cache: dict = {}
 
     def yardstick(key, unit, f, ut):
-        """A new DOCX unit's rendering diffed against FGP's PDF of the same file (the owner's ruling of
-        2026-10-26: every new Word row is checked, through the same classes as today's rows); None without
+        """A new DOCX unit's rendering diffed against FGP's PDF of the same file (every new Word row
+        is checked, through the same classes as today's rows); None without
         a PDF text (five files have no PDF, 125 are scans)."""
         if key in yard_cache:
             return yard_cache[key]
@@ -1562,7 +1562,7 @@ def build(inp: dict, nopos: str, withpos: str, today_files: str, approvals: dict
             approval = approvals.get((akey, out["today_hash"], new_hash))
             if approval:
                 break
-        # a marking team's Word text against today's PDF text: by letters, not lines (the owner's ruling of 2026-10-28)
+        # a marking team's Word text against today's PDF text: by letters, not lines
         team = team_letters(content, new_text) if ut.markings and not verify_only else None
         if team is not None:
             out["team_letters"] = _j(team)
@@ -1655,7 +1655,7 @@ def build(inp: dict, nopos: str, withpos: str, today_files: str, approvals: dict
                     # a verify-only agreement (letters and digits equal under typed sigla) never replaces a text,
                     # but a new row has none to replace: it confirms the rendering as it verifies an XML row
                     out["status"] = "checked" if yd["held_blocks"] == 0 else "pdf_held"
-                    if yard["team"] is not None:  # a marking team's file: by letters (the owner's ruling of 2026-10-28)
+                    if yard["team"] is not None:  # a marking team's file: by letters
                         out["team_letters"] = _j(yard["team"])
                         C["team_markings.new_rows"] += 1
                         if out["status"] == "pdf_held" and yard["team"]["passed"]:
@@ -1753,7 +1753,7 @@ def glyph_reread_step(text_rows: list, unit_texts: dict, today: dict, final_rows
                       work_dir: str | None, C) -> dict:
     """GS-276 (``FGP_TEXT_PIPELINE_RULES.md`` §9): re-read the PDF of every row kept with today's text through its
     fonts' glyph names, in a fresh working folder of this run (``scripts/fgp_glyph_reread.py``, steps 1-5). An
-    accepted row, or a held row the owner's approved patterns cover, ships the re-read text (gate 4); every other
+    accepted row, or a held row the approved patterns cover, ships the re-read text (gate 4); every other
     row keeps today's text with the vocabulary repair. Counts go to ``glyph_reread.*`` (checks T11-T14)."""
     empty = {"rows": [], "map": [], "exceptions": [], "digest": "", "summary": None}
     finals = {f["today_id"]: f["text"] for f in final_rows}
@@ -2124,12 +2124,12 @@ def main(argv=None) -> int:
     ap.add_argument("--today-files", default=DEFAULT_TODAY_FILES, help="today's copied PDFs (rel_path root)")
     ap.add_argument("--no-glyph-reread", action="store_true",
                     help="skip the glyph re-read (§9); every kept row then keeps today's text with the vocabulary repair")
-    ap.add_argument("--approvals", default=DEFAULT_APPROVALS, help="owner approvals JSON (absent = none)")
+    ap.add_argument("--approvals", default=DEFAULT_APPROVALS, help="approvals JSON (absent = none)")
     ap.add_argument("--out-dir", default=DEFAULT_OUT)
     ap.add_argument("--new-rows-policy", choices=("hold", "plain"), default="hold",
                     help="hold: no new row is accepted; plain: folder-B text by rule, and a DOCX whose rendering is "
                          "clean against FGP's PDF of the file (or has no PDF text) and whose tables are one-column "
-                         "line blocks (the owner's rulings of 2026-10-26)")
+                         "line blocks")
     ap.add_argument("--pdf-cache", default=os.path.join(DEFAULT_OUT, "pdf_text_cache.db"),
                     help="PDF-text cache by file hash shared by the two runs ('' disables it)")
     ap.add_argument("--previous-summary", metavar="PATH", help="a previous run's gate3_summary.json (T01)")

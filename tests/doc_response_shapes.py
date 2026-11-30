@@ -103,7 +103,6 @@ _NON_RESPONSE_BLOCKS = (
     ('"text": "<the composition text', "parallels request example"),
     ('"method": "passage",\n  "witnesses": [', "multi-witness request example"),
     ('"witness_fusion": {', "multi-witness response fragment (no fixture yet)"),
-    ('"sys_id": "990001234560205171",\n  "volume_ie"', "drill-down locator fragment"),
     ('"code": "invalid_combination"', "error envelope example"),
     ('"warnings": ["query_downgraded', "warnings-array worked example"),
     ('"filters": {\n    "criteria": {', "filters.criteria request example"),

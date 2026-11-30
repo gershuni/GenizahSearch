@@ -1,14 +1,13 @@
-# Discovery relation matrix v1 — the A0a-2 artifact
+# Discovery relation matrix v1
 
-*Status: **semantics FROZEN 2026-08-12** (plan phase A0a-2, `_tmp/PLAN-granularity-ship.md`
-v10). Population counts are measured on `discovery-v3-PUBLIC` (55,377 identifications,
-28,464 main-pool rows) and are **ratified — or amended — in A0b**, once the CD schema batch
-locks the pre-withholding population. The reader vocabulary is owner-ruled (2026-08-11).
-This document freezes MEANING; it deliberately fixes no threshold the owner has not ruled.*
+*Status: **semantics FROZEN 2026-08-12**. Population counts are measured on `discovery-v3-PUBLIC` (55,377 identifications,
+28,464 main-pool rows) and are **ratified — or amended —** once the CD schema batch
+locks the pre-withholding population. The reader vocabulary was fixed on 2026-08-11.
+This document freezes MEANING; it deliberately fixes no threshold that has not been decided.*
 
-*What this artifact is for: Contract 1's implementation (C-track) renders relations from
-this matrix and nothing else; B's replay harness scores rendered assertions against grades
-through §4's crosswalk and nothing else; Contract 3's audit uses §4's vocabulary. A change
+*What this artifact is for: the matrix's implementation renders relations from
+this matrix and nothing else; a replay harness scores rendered assertions against grades
+through §4's crosswalk and nothing else; the audit process uses §4's vocabulary. A change
 to any table here is a dated amendment to this file, not a code comment.*
 
 ---
@@ -24,10 +23,10 @@ verdict about one identification (one manuscript × one work): `routing_status`,
 | `direct_witness` | מתאים לחיבור | Matches this work | a text claim, not an identity claim |
 | `shared_text` | חולק טקסט | Shares text with this work | |
 | `quotes_this_work` | כולל ציטוט | Includes a quotation | |
-| `work_quotes_page` | — | — | renders ONLY where a validated direction signal supports it; **no such signal exists today**, so this state always falls to `shared_text`. Assigning its strings is an owner item deferred until a signal ships. |
+| `work_quotes_page` | — | — | renders ONLY where a validated direction signal supports it; **no such signal exists today**, so this state always falls to `shared_text`. Assigning its strings is deferred until a signal ships. |
 | `uncertain` | דורש בדיקה | Needs review | the fail-closed state |
 
-This is the owner's **softer register** ruling (2026-08-11): it retires `Direct match` /
+This is a **softer register** choice (2026-08-11): it retires `Direct match` /
 `התאמה ישירה` — today's constant on 28,462 of 28,464 main-pool rows — and it fixes a
 misnomer, because `quotes_this_work` currently renders as "Partial match". The C-track
 change lands in `shared/discovery_display_strings.py::_RELATION_CHIP`; every string goes
@@ -71,13 +70,13 @@ open cards are excluded. Today's baseline for comparison: `direct_witness` 28,46
   the load-bearing input: 7 of the 11 known false-direct rows are structurally unreachable
   by any per-unit flag (`_tmp/REGION-SWEEP-findings.md` §3). It stays in the matrix as a
   cheap, correct demotion, not as the fix.
-- **Step 4's threshold T is a parameter, not part of the frozen semantics.** The owner has
-  ruled that no threshold ships in deploy 1. The one priced candidate worth an owner
+- **Step 4's threshold T is a parameter, not part of the frozen semantics.** It has been
+  decided that no threshold ships in deploy 1. The one priced candidate worth
   discussion is T=60 **on the expansion pane only**: 20.7% false reduction at 3.2% recall
   loss (A0c resolved read). On the findings page every setting fails (best useful point
   costs 21.7% recall) because that surface's false rows are Bible-quotation rows QUOTER
   cannot reach.
-- **Step 4's curated list** is a versioned, owner-ruled list of known quoter works whose
+- **Step 4's curated list** is a versioned, manually-ruled list of known quoter works whose
   rows render `quotes_this_work` regardless of divergence. It ships EMPTY until ruled.
   Priced candidate: ילקוט שמעוני על נ"ך — 4/4 false in A0c, 0/57 `correct` in the 1,402
   blind grades, 101 main-pool rows.
@@ -104,9 +103,9 @@ build). The region map and the curated list are versioned sidecar tables written
 schema batch — never a JSON on someone's disk. Contract 0's coordinate-basis hash equality
 (bake's reference-corpus hash = locus build's) is a precondition of the same batch.
 
-**Deploy-1 parameterization (owner ruling, 2026-08-11):** steps 1, 2, 5 active; step 3
+**Deploy-1 parameterization (decided 2026-08-11):** steps 1, 2, 5 active; step 3
 NOT activated (its census is priced: findings 9.1% reduction at 0.9% loss, expansion 9.1%
-at 14.3% loss — an A0b decision, and the expansion number says it is not free); step 4
+at 14.3% loss, and the expansion number says it is not free); step 4
 empty (no threshold, empty curated list). Deploy 1 is a fail-closed correction plus the
 surface-grain unification of §3, claims no measured improvement, and is gated by B on
 no-regression only.
@@ -152,7 +151,7 @@ matrix's fail-closed state; the row itself remains on every surface and in every
   *(⟨CORRECTED 2026-08-12c⟩ The §3 table cited `web/components/discovery_panel.py:786` for
   this pane's chip. That line is `_render_generic_group`, a different surface: the manuscript
   pane rendered **no relation at all** — the model composed the chip and the renderer dropped
-  it, so every work on the pane read as an identification. Owner ruled the same day that the
+  it, so every work on the pane read as an identification. It was decided the same day that the
   pane should show a relation; step 3c renders it, and the citation above now names the
   function rather than a line that had drifted onto another one.)*
 
@@ -163,7 +162,7 @@ fourteen lines). A function name survives an edit above it; a line number is a c
 short shelf life.*
 
 **§3.1a The manuscript-summary group provably cannot span two identifications** *(added
-2026-08-12c, from Codex's review of step 3c)*. §3.1's "multi-identification groups assert
+2026-08-12c, from a review of step 3c)*. §3.1's "multi-identification groups assert
 nothing" rule and its "manuscript-summary is identification grain" rule would conflict if that
 pane's `GROUP BY w.canonical_work_id` could gather two identifications. It cannot:
 `discovery_identification` carries a UNIQUE constraint on `(sys_id, canonical_work_id)`, and the
@@ -193,7 +192,7 @@ fidelity review, each fact cited to code)*:
   surface. The 'more matches' bucket is a first-class, always-visible toggle.
 
 **§3.2 The member-grain cap rule** *(drafted here — the plan left member-grain semantics
-to this table; A0b ratifies. Dated amendment 2026-08-12, Codex pre-flight finding 7: the
+to this table; A0b ratifies. Dated amendment 2026-08-12, pre-flight finding 7: the
 rule applies to RENDERED member-grain assertions only — panel claim rows and the
 expansion pane's REPRESENTATIVE chip. Witness-unit members are not individually rendered
 on the pane (§3.1b) and therefore carry no assertion to cap; capping them would invent a
@@ -253,7 +252,7 @@ the claim surface now carries one relation field, exactly as the findings surfac
 with no consumer is a field a renderer eventually prints — which is precisely how this pane came
 to be the last surface asserting "Direct match" on 35,754 router-declined rows.
 
-**§3.2b `work_quotes_page` fails closed on either side of the cap.** It has no owner-assigned
+**§3.2b `work_quotes_page` fails closed on either side of the cap.** It has no assigned
 reader strings (§1), so a member rendering it would raise in `relation_chip`; and giving it a
 rank in the strength order would invent the very semantics §1 defers. It is therefore absent
 from the rank table rather than ranked, and either side carrying it renders `uncertain`.
@@ -318,13 +317,13 @@ pane's n=33 meets the floor.
 6. The bar itself: a REACHABLE point on the measured frontier per class × surface — the
    inherited −50%/≤2-point pair is retired by measurement.
 
-Adjacent owner items riding the same sitting (not matrix parameters): the expansion-pane
+Adjacent items decided in the same sitting (not matrix parameters): the expansion-pane
 honesty cue (catalogue-disagree rows are ~two-in-three false — the yardstick stays OUT of
-adjudication either way), and A0b's Contract-2/3 floor ratifications.
+adjudication either way), and the Contract-2/3 floor ratifications.
 
-**⟨ADDED 2026-08-12b, then RULED the same day⟩ The expansion pane keeps every row; the
-matrix labels them.** The question was first posed as "should the pane apply D-13g
-eligibility", i.e. hide rows whose *display* evidence is `review_only`. **Owner ruling
+**The expansion pane keeps every row; the
+matrix labels them.** The question was first posed as "should the pane apply the eligibility
+filter", i.e. hide rows whose *display* evidence is `review_only`. **Decided
 2026-08-12: no — publication is not gated on human review.** That settles the eligibility
 axis: `_build_work_witnesses_ranked_cte_sql` keeps `ELIGIBILITY_ALL`, and the numbers below
 are recorded as the cost of the road NOT taken, not as pending work.
@@ -336,7 +335,7 @@ removed them.
 
 Measured on the served asset (`discovery-v3-PUBLIC`, 2026-08-12):
 
-| | today | under D-13g |
+| | today | under the eligibility filter |
 |---|---:|---:|
 | CTE rows | 222,972 | 142,254 |
 | (work, unit) pairs — the pane's real grain | 88,337 | 48,701 |
@@ -377,8 +376,8 @@ half; A0b ratifies the wording, not the semantics.
 asserts about the SHIPPING configuration, which is why they are recorded here rather than
 in a code comment.*
 
-**1. Step 4's curated list is no longer empty.** §2 says it "ships EMPTY until ruled". The
-owner ruled it on 2026-08-12: **both** ילקוט שמעוני works, tracked at
+**1. Step 4's curated list is no longer empty.** §2 says it "ships EMPTY until ruled". It was
+decided on 2026-08-12: **both** ילקוט שמעוני works, tracked at
 `docs/specs/discovery-curated-quoter-v1.json` (`quoter-v1`). So deploy 1's step 4 has one
 LIVE arm — the curated arm, which needs no threshold — while the divergence arm stays off
 (no T). Consequences, stated plainly:
@@ -447,10 +446,10 @@ cannot tell them apart, but a reader asking WHY a row did not demote must not be
 told "I placed it in distinctive text" when the truth is "I could not place it".
 
 **3. Deploy 1 is UNCHANGED.** `DEPLOY_1_PARAMETERIZATION` still carries
-`region_active=False`; the owner's 2026-08-11 ruling stands and this amendment does
+`region_active=False`; the 2026-08-11 decision stands and this amendment does
 not revisit it. The capability ships dark and is priced offline over a copy
 (`_tmp/make_region_band_variant.py`), the same way the QUOTER threshold was. Whether
-to activate step 3, and on which bands, is an owner decision this amendment
+to activate step 3, and on which bands, is a decision this amendment
 deliberately does not make. Pinned by a region-band test
 (`test_bands_present_but_region_off_change_nothing`) kept in the private repository.
 
@@ -468,7 +467,7 @@ public surface at all; the public effect of these two bands is `תנא דבי א
 alone. The claim this amendment makes is therefore about the MECHANISM, not about
 these two rows: §2 called region "the load-bearing" input and the plan blocked it
 behind a multi-week import, and it is now computable from stored columns.
-`_tmp/band_candidates.py` ranks the corpus for the owner's naming pass.
+`_tmp/band_candidates.py` ranks the corpus for the manual naming pass.
 
 **5. Precedence is unaffected but now observable.** With bands present, step 3 fires
 ahead of steps 4, 5 and 6, so rows that previously rendered `quotes_this_work` (step
@@ -483,9 +482,9 @@ semantics; it makes a ruling on either one shippable.*
 
 `DEPLOY_1_PARAMETERIZATION` was named as a CONSTANT in two independent places —
 the materializer (`populate_discovery_identification`) and the meta writer
-(`amendment_2026_08_12_meta_rows`). So §5's whole "what A0b ratifies" section
-priced parameters that no build could carry: **whichever way the owner rules on
-the QUOTER threshold, shipping it needed this knob first.** Now:
+(`amendment_2026_08_12_meta_rows`). So §5's whole "what gets ratified" section
+priced parameters that no build could carry: **whichever way the
+QUOTER threshold is decided, shipping it needed this knob first.** Now:
 
 - `--quoter-threshold RATIO` and `--region-active` are build inputs; both default
   to deploy 1, so an existing caller is byte-for-byte unchanged (verified: the
@@ -520,5 +519,5 @@ unreachability) · `_tmp/A0C-findings.md` (public-population grades, baselines, 
 tables) · `_tmp/PREFLIGHT-granularity.md` (denominators, floors, too-broad cells). All
 gitignored working reports; the tracked narrative record is `docs/OPEN_ISSUES.md`
 (entries of 2026-08-11/12). Scripts: `same_work_spike/probe/scripts/region_matrix_sweep.py`,
-`a0c_analyse.py`. Owner rulings: 2026-08-11 (vocabulary, no-threshold-yet, A0c approval,
-Bible chapter grain).
+`a0c_analyse.py`. Decided 2026-08-11: vocabulary, no-threshold-yet, A0c approval,
+Bible chapter grain.

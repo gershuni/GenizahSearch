@@ -112,7 +112,7 @@ were 0.920/0.935/0.918 s. This compares the two arms of this run; the absolute
 times should not be compared directly with the earlier run under different load.
 These fixes do not establish end-to-end production latency or concurrency safety.
 
-## Codex review follow-up
+## Further review follow-up
 
 The mixed-class alternation allowed the dependency's optimization to apply case
 folding across the nonword predicate: `[\Wİ]` with IGNORECASE could omit U+0345.

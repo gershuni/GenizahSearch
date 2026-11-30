@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Build a BLINDED relation-grading deck comparing two retrieval methods.
 
-Adapts the SEED-029 review tool (`same_work_spike/probe/scripts/
-prep_review_tool.py`): same 8-option relation vocabulary, same bilingual
+Adapts the review tool at `same_work_spike/probe/scripts/
+prep_review_tool.py`: same 8-option relation vocabulary, same bilingual
 keyboard grading, same RTL side-by-side card with the matched span marked and
 context in gray, same localStorage + JSON export.
 
@@ -213,7 +213,7 @@ def neutral_span(query_text: str, record_text: str) -> dict:
     }
 
 
-# The SEED-029 relation vocabulary, verbatim. The numbering has a gap at 2
+# The original relation vocabulary, verbatim. The numbering has a gap at 2
 # because that scale merged verbatim/near_verbatim into same_text; the key
 # bindings preserve the original aliasing so muscle memory carries over.
 GRADES = [

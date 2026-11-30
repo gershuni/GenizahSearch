@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Gate for the editions search on the real indexes (editions search plan, §3.8, PR 2 checks).
+"""Gate for the editions search on the real indexes.
 
     python scripts/verify_editions_search.py --gen <generation dir> [--records N] [--no-timing]
     python scripts/verify_editions_search.py --gen <generation dir> --self-test
@@ -20,11 +20,11 @@ The checks run ``SearchEngine.execute_search`` on the main index with the genera
   search with editions, its parts timed apart (each the fastest of three runs, after a warm-up):
   what the editions leg and the grouping add to the main leg, at the median and at the 90th
   percentile of the mode's queries. In this process the legs run one after the other, as on the
-  desktop: this is the desktop's cost, which the owner accepted on 2026-11-15, and it is reported,
+  desktop: this is the desktop's cost, which is accepted, and it is reported,
   not judged. The 20% limit applies to the website's wall-clock time, with the editions leg in a
   research worker of its own beside the main one (``--web-timing``). ``--timing-limit 0.2`` makes
   this check fail above a limit all the same.
-* **web timing** (``--web-timing``, editions plan §3.8, PR 3) -- the same queries through the
+* **web timing** (``--web-timing``) -- the same queries through the
   website's route (web/research_jobs.py): real research workers on the real indexes, the
   automatic transcriptions alone in one worker against a search with editions, its two legs in
   two workers at once and merged in this process; every run on warm workers (a site at rest),
@@ -59,8 +59,8 @@ from verify_editions_index import _HEB_WORD, Result, _span, content_records, exp
 
 R = {"responsa_mode": True}
 FIND_MODES = (("Exact", "literal", None), ("Variants", "variants", None), ("Responsa", "literal", R))
-#: Timing queries per mode: common and rare words and phrases (owner-visible numbers are not
-#: claims; the threshold is the plan's).
+#: Timing queries per mode: common and rare words and phrases (the reported numbers are not
+#: claims; they are measurements against a declared threshold).
 TIMING = {
     "literal": ["שלום", "ברוך אתה", "בית דין", "אמר רבי יוחנן", "משה רבנו", "דינרים", "ירושלים", "כתב ידי"],
     "variants": ["שלום", "בית דין", "משה רבנו", "ירושלים", "דינרים"],
@@ -245,10 +245,10 @@ def _wait_warm(queue, timeout: float = 300.0) -> None:
 def check_web_timing(gen_dir: str, limit: Optional[float], rounds: int = 3,
                      modes: Optional[List[str]] = None) -> Result:
     """Per mode, the website's wall-clock time of a search with editions -- its two legs in two
-    research workers at once, merged in this process (web/research_jobs.py, the owner's parallel
+    research workers at once, merged in this process (web/research_jobs.py's parallel
     worker) -- against the same search of the automatic transcriptions alone, one worker: the real
     worker route on the real indexes, every run on warm workers, each the fastest of *rounds*.
-    Fails above *limit* (the plan's 20%) at the median or the 90th percentile of a mode's queries,
+    Fails above *limit* (20%) at the median or the 90th percentile of a mode's queries,
     and when the editions leg did not run."""
     os.environ["GENIZAH_EDITIONS_DIR"] = gen_dir
     os.environ["EDITIONS_SEARCH_ENABLED"] = "1"

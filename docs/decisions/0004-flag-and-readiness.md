@@ -1,7 +1,7 @@
 # 0004 -- An asset-backed feature flag is necessary but never sufficient
 
 - **Status:** binding
-- **Date:** 2026-07 (Phase 133/134 discovery launch work); restated in CLAUDE.md "Environment Variables"
+- **Date:** 2026-07 (discovery launch work); restated in CLAUDE.md "Environment Variables"
 - **Source:** the predicates themselves -- `discovery_available()` in
   [web/discovery_assets.py](../../web/discovery_assets.py), `passage_available()` in
   [web/passage_assets.py](../../web/passage_assets.py), `atlas_preview_available()` in
@@ -28,8 +28,8 @@ making it vanish. `tests/test_discovery_panel_browse_wiring.py` pins that distin
 ## Why
 
 Deploys are not atomic (assets go by `scp`, code by `git push`), and a flag can be flipped ahead of
-its data or its gate -- the discovery beta was flipped on in production on 2026-08-08 ahead of the
-REL-01 gate. Fail-closed readiness turns that window into "not shown" instead of an error page.
+its data or its gate -- the discovery beta was flipped on in production on 2026-08-08 ahead of its
+own readiness gate. Fail-closed readiness turns that window into "not shown" instead of an error page.
 
 ## Consequences
 

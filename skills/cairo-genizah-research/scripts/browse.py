@@ -3,23 +3,24 @@
 `--sys-id` is required (the API refuses a request without it): copy a result's
 `locator.sys_id`. It names the manuscript; the page is named by one of:
 
-    python browse.py --sys-id 990001234560205171 --uid IE12345_P1_FL999
-    python browse.py --sys-id 990001234560205171 --p-num 1 [--volume-ie IE12345]
-    python browse.py --sys-id 990001234560205171 --fl-id FL999
-    python browse.py --sys-id 990001234560205171          # page 1
+    python browse.py --sys-id 990053090560205171 --uid IE149740278_P000002_FL149740284
+    python browse.py --sys-id 990053090560205171 --p-num 2 [--volume-ie IE149740278]
+    python browse.py --sys-id <sys_id> --fl-id <fl_id>      # a browse locator's fl_id
+    python browse.py --sys-id 990053090560205171          # page 1
+
+(990053090560205171 is ENA 1628.38; its second page is the uid above.)
 
 A scholarly edition (a search result's `edition.version`, `fgp:<id>` / `pgp:<id>`,
 with that result's sys_id); a page locator may be added, else the edition's own page:
 
-    python browse.py --sys-id 990001234560205171 --version fgp:123
+    python browse.py --sys-id <sys_id> --version fgp:<id>   # both from one result
 
 Optional: --text-cap N (100..10000; default server-side 4000)
           --base-url URL
 
 Copy every value from a result: never build a uid from a shelfmark.
 
-Per SKILL-01 / D-09: GENIZAH_API_BASE env var overrides --base-url.
-This INVERTS the typical CLI convention — env wins.
+The GENIZAH_API_BASE environment variable, when set, overrides --base-url.
 """
 from __future__ import annotations
 import argparse
@@ -112,7 +113,7 @@ def call_browse(
     pgp_edition, or fgp_translation / pgp_translation.
 
     Always returns a dict — never raises.
-    GENIZAH_API_BASE env var overrides base_url per D-09.
+    The GENIZAH_API_BASE env var, when set, overrides base_url.
     """
     if system_number(sys_id) is None:
         return {

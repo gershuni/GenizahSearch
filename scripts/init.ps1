@@ -134,7 +134,7 @@ if ($NoGates) {
     $alertsColor = if ($alertsExit -eq 0) { 'Green' } elseif ($alertsExit -eq 2) { 'Yellow' } else { 'Red' }
     $alerts | ForEach-Object { Write-Host $_ -ForegroundColor $alertsColor }
     if ($alertsExit -ne 0) {
-        Write-Host "  Tell the owner, whatever this session is about: nothing else reports these." -ForegroundColor $alertsColor
+        Write-Host "  Flag this to a maintainer, whatever this session is about: nothing else reports these." -ForegroundColor $alertsColor
     }
 }
 

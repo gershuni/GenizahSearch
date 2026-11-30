@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Phase 78 D-22 form 2: live soak test against /api/search.
+"""Live soak test against /api/search.
 
 Hits a live deployment at a sustained rate, observes 429 + Retry-After end-to-end
 (through nginx, exercising the X-Forwarded-For loopback resolution). Run manually
-as part of phase-gate verification; not part of CI.
+as part of release verification; not part of CI.
 
 Usage (pass the URL of the deployment to soak):
     python scripts/soak_search_api.py --url http://127.0.0.1:8081/api/search \\
@@ -21,7 +21,7 @@ import requests
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description='Live soak test for Phase 78 /api/search rate limiter.')
+    p = argparse.ArgumentParser(description='Live soak test for the /api/search rate limiter.')
     p.add_argument('--url', required=True,
                    help='Full URL of /api/search to soak, e.g. a deployment behind nginx.')
     p.add_argument('--rate', type=int, default=60,

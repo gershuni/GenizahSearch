@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Gate 2 of the FGP source-folders plan: identity, credit, visibility and refresh rules.
+"""Gate 2 of the FGP source-folders pipeline: identity, credit, visibility and refresh rules.
 
-WHY THIS EXISTS (docs/plans/FGP_SOURCE_FOLDERS_ASSESSMENT.md, section 8, gate 2)
--------------------------------------------------------------------------------
+WHY THIS EXISTS
+---------------
 Every one of today's ``fgp_transcriptions`` rows is public: its integer id is the
 ``fgp:<id>`` the web chooser saves as a reader's selection and the MCP detail section
 lists. Before the sidecar is rebuilt from the FIST file store, each row needs an explicit
 outcome -- kept, re-sourced or retired-with-alias -- under rules that never let a public
 id change meaning, never publish a row whose credit is unresolved, whose manuscript
 association is ambiguous, or whose FIST visibility flag is set, and say how a later
-delivery refreshes the rows. The rules are written out in
-docs/plans/FGP_IDENTITY_CREDIT_VISIBILITY_RULES.md; this script applies them to the gate-1
-inventory and today's sidecar and fails when any row escapes them.
+delivery refreshes the rows. This script applies the identity, credit and visibility
+rules below to the gate-1 inventory and today's sidecar and fails when any row escapes them.
 
 THE RULES, IN SHORT
 -------------------
@@ -33,7 +32,7 @@ manuscript's DataSource part for that team when present), the Genuzos / Herzog
 infrastructure credit, the catalogue (CODE_Catalog) or the book (CODE_Title); for the
 sources in ``DATASOURCE_PART_TOKENS`` the single DataSource part that names the
 contributor; anything else is *unresolved* (a DataSource aggregate is recorded as
-``datasource_only`` but counts as unresolved until the owner rules). FIST copyright text on the unit is carried verbatim
+``datasource_only`` but counts as unresolved until it is ruled on). FIST copyright text on the unit is carried verbatim
 beside the credit as an acknowledgment, never as the credit. The generic "Friedberg
 Genizah Project" attribution is reported as a second, looser publishable count, never
 used by the strict flag.
@@ -295,8 +294,7 @@ def build_bibref_map(fist: sqlite3.Connection, ref_ids) -> dict:
 # A FIST unit whose free-text Comment says it must not be published until read against the source
 # ("אין לפרסם עד לקריאה מול מקור", "לא לפרסם") is held. A comment that only says the transcription was
 # not checked against the source ("לא נבדק מול המקור", usually with a writing stage) is a quality note
-# on a finished transcription FGP itself shows, not an instruction: the owner first held both
-# (2026-10-26, after the drafts check) and narrowed the hold to the explicit instruction the same day.
+# on a finished transcription FGP itself shows, not an instruction, so it does not hold the row.
 NO_PUBLISH_COMMENT_RE = re.compile(r"אין לפרסם|לא לפרסם")
 
 
@@ -733,7 +731,7 @@ def main(argv=None) -> int:
     ap.add_argument("--fist", default=DEFAULT_FIST)
     ap.add_argument("--out-dir", default=DEFAULT_OUT)
     ap.add_argument("--credit-policy", choices=("strict", "generic"), default="generic",
-                    help="generic (the owner's ruling, 2026-10-25): a row whose FIST source has no verified credit "
+                    help="generic: a row whose FIST source has no verified credit "
                          "is published under the generic Friedberg Genizah Project attribution; strict: it is held")
     ap.add_argument("--generic-site-user-credit", action="store_true",
                     help="run without the private site-user table: site-user and personal-list rows take the "

@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Ground truth for Responsa search on the real data (docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md,
-section 8, gate 1), one query set per phase.
+"""Ground truth for Responsa search on the real data, one query set per phase.
 
 The oracle here is independent of the engine: it does not import build_regex_pattern or the
 word compiler (shared/responsa_match.py), and it never runs the engine's patterns. It reads
 Transcriptions.txt page by page, folds each page as the index does (strip_search_diacritics),
-takes a bracket-free query's text with its brackets out (the one bracket rule, plan section 4),
-cuts the page into whole words by Exact's predicate (letters, decimal digits and connector
+takes a bracket-free query's text with its brackets out (the one bracket rule), cuts the page
+into whole words by Exact's predicate (letters, decimal digits and connector
 punctuation go on a word; marks, in-word quotes and brackets are passed over; any other
 character ends it) -- not into index tokens -- and applies the contract's word rules: every
 word a whole word, the first and last included; `#` the grammatical lists; `[N]` up to N
@@ -19,7 +18,7 @@ The engine runs the same queries (SearchEngine.execute_search, corpus_scope 'gen
 production worker's stdlib-re route, SEARCH_LIMIT raised so nothing is cut). Witnesses are
 compared in both directions: a missing witness fails, an extra one fails, a wrong span on a
 page that also has a valid match fails. Differences of a documented kind are listed by count
-and do not fail (plan section 4: maqaf and sof pasuq, kept inside a token, where Exact's
+and do not fail: maqaf and sof pasuq, kept inside a token, where Exact's
 predicate ends a word; a foreign mark inside a Hebrew word; and the whole-manuscript
 documents' kinds -- an AND whose words sit on different pages.
 
@@ -32,7 +31,7 @@ line break -- a crossing row only where the first page has no match of its own (
 The engine's crossing rows are compared both ways; the rows a whole-manuscript document makes at
 a junction the seams do not hold (into the V0.7 copy, between pages that do not follow each
 other) and a match over more than two pages are listed by count. A crossing the engine lacks
-fails for a star query, and on an index with seams for finite words too (decision 10: they read
+fails for a star query, and on an index with seams for finite words too (they read
 the seams); on an index without seams, finite words read whole manuscripts, first match only,
 and it is listed.
 
@@ -146,7 +145,7 @@ def suffix_forms(word):
     return list(dict.fromkeys(out))
 
 
-# A star (plan §4, Phase 3): any letters of any script, and the marks between them -- the
+# A star: any letters of any script, and the marks between them -- the
 # folded, bracket-free text has no quotes or brackets left to look past -- never a digit,
 # `_`, space or punctuation. Written here from the contract, not taken from the compiler.
 _STAR = r'[\p{L}\p{M}]*'
@@ -261,15 +260,14 @@ PHASE1 = [
     Query('line-start', '|כהנים גדולים'),
     Query('negation', 'כהנים גדולים -אהרן'),
 ]
-# Phase 3 (plan §7, "Phase 3, settled before building"): a star anywhere in a word -- at its
-# end or inside it (the first PR), at its start and at both ends (the second).
+# Phase 3: a star anywhere in a word -- at its
+# end or inside it, at its start and at both ends.
 PHASE3 = PHASE1 + [
     Query('star-end-pair', 'מאמ* קור*'),
     Query('star-end', 'כהנ* גדול*'),
     Query('star-inside', 'כ*נים גדולים'),
     Query('star-several', 'כ*ה*נ*ים גדולים'),
-    # A gap: a crossing from an earlier page must not hide the next page's own (Codex
-    # review of PR #443).
+    # A gap: a crossing from an earlier page must not hide the next page's own.
     Query('star-gap', 'כהנ* [1] גדול*'),
     Query('star-start', '*כהנים *גדולים'),
     Query('star-start-endings', '*נים *לים'),
@@ -387,7 +385,7 @@ def page_key(header):
 
 def follows(prev_header, header):
     """*header*'s page comes right after *prev_header*'s in one volume of one manuscript
-    (the seams' junctions, plan §6.1 point 3; the oracle reads V0.8 only)."""
+    (the seams' junctions; the oracle reads V0.8 only)."""
     a, b = page_key(prev_header), page_key(header)
     return bool(a and b and a[0] == b[0] and a[1] == b[1] and b[2] == a[2] + 1)
 
@@ -550,7 +548,7 @@ def oracle_scan(corpus_file, queries, log):
         found['_terms_' + name] = pages_terms
     for name, pairs in crossings.items():
         # A page with a match of its own shows that match: its crossing is no row (first
-        # wins, plan §5.4).
+        # wins).
         found['_cross_' + name] = {uid: v for uid, v in pairs.items() if uid not in found[name]}
     return found
 

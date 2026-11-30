@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Materialize a loader-ready SYNTHETIC discovery sidecar for CI.
 
-Phase 136. Used by the ``findings-browser-check`` job in
+Used by the ``findings-browser-check`` job in
 ``.github/workflows/ci.yml``.
 
 WHY THIS EXISTS

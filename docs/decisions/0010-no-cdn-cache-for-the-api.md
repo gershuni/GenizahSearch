@@ -2,16 +2,15 @@
 
 - **Status:** binding
 - **Date:** 2026-10-20
-- **Source:** owner decision (2026-10-20: the gain does not justify it) on the API part of the
+- **Source:** a decision (2026-10-20: the gain does not justify it) on the API part of the
   `docs/OPEN_ISSUES.md` row "Cloudflare caches no page or API response". It followed an
-  investigation with a working prototype: branch `claude/api-cdn-cache-prototype`, commit
-  `95cd351`.
+  investigation with a working prototype.
 
 ## Decision
 
 No `/api/*` data route skips the session middleware or gets a cacheable `Cache-Control` so
 that Cloudflare can keep it. The only `/api/*` routes Cloudflare may cache stay the six
-library image proxies (`_is_public_image_route`, PR #409). The rest of the tracker row
+library image proxies (`_is_public_image_route`). The rest of the tracker row
 (page HTML, `/robots.txt`, `/sitemap.xml`, the atlas manifest, 404s) is unaffected.
 
 ## Why
@@ -44,7 +43,7 @@ cookie.
 |---|---|---|---|
 | `/api/search`, `/api/parallels`, `/api/chatgpt/search`, `/api/chatgpt/parallels` | POST | no | cannot be cached (POST) |
 | `/api/{search,parallels}/jobs`, `/api/research/jobs/*`, `/api/chatgpt/*/jobs`, `/api/chatgpt/jobs/{id}` | POST/GET/DELETE | owned by one caller | never (already `no-store`) |
-| `/api/browse`, `/api/chatgpt/browse` | GET | no: query string only (D-22 statelessness); rate limited 120/min | safe, but only complete answers (see the caveats below) |
+| `/api/browse`, `/api/chatgpt/browse` | GET | no: query string only (stateless by design); rate limited 120/min | safe, but only complete answers (see the caveats below) |
 | `/api/capabilities`, `/api/chatgpt/capabilities` | GET | no, but reports live flags, limits and concurrency that change without a restart | at most a short lifetime; cheap anyway |
 | `/api/chatgpt/manuscript-details` | GET | snapshot paging; page budget differs for MCP | never (already `no-store`) |
 | `/api/openapi.json`, `/api/docs`, `/api/redoc`, `/api/chatgpt/openapi.json`, `/api/chatgpt/privacy` | GET | no | safe; negligible value |
@@ -52,7 +51,7 @@ cookie.
 | `/api/oxford_debug`, `/api/browse_debug/{id}` | GET | no | debug output; not cached |
 | `/api/visual_suggestions/batch_check`, `/api/puzzle_process`, `/api/puzzle_export` | POST | the puzzle routes are per visitor | never |
 | `/api/puzzle_image` | GET | a signed-out upload is served only to its own browser (`web/puzzle_image_access.py`) | never |
-| `/api/puzzle_ext_image` | GET | no: query string only; already sends `public, max-age=3600`, but still sets the cookie, so Cloudflare bypasses it | public in principle; left out of #409 with the other `/api/puzzle_*` routes; puzzle-canvas only, so not part of this decision's value question |
+| `/api/puzzle_ext_image` | GET | no: query string only; already sends `public, max-age=3600`, but still sets the cookie, so Cloudflare bypasses it | public in principle; left out with the other `/api/puzzle_*` routes; puzzle-canvas only, so not part of this decision's value question |
 | `/api/proxy_image` | GET | no: an allowlisted-domain proxy keyed on a full `url=` parameter | public in principle; not cached: the key is an arbitrary URL, and nothing in the repository calls it (2026-10-20 grep) |
 | `/api/export/*` | GET | the visitor's stored results, language, sign-in | never |
 
@@ -73,7 +72,7 @@ cookie.
   a wildcard over `/api/*`. The query string is part of the key, so the same parameters in a
   different order are a separate entry.
 
-**The prototype** (`claude/api-cdn-cache-prototype`) does the following:
+**The prototype** does the following:
 
 - adds `_is_public_api_read_route` in `web/framework_patches.py`;
 - adds `API_BROWSE_HTTP_MAX_AGE` (3600) in `web/search_api.py`;

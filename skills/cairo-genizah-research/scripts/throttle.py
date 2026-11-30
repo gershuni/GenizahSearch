@@ -1,6 +1,7 @@
 """Token-bucket throttle with cross-process state persistence.
 
-Per SKILL-06: separate buckets per endpoint, default ≤24 req/min, burst 5.
+Separate buckets per endpoint; the rate and burst come from _config.get_rpm() and
+_config.get_burst() (default 96 req/min, burst 5) unless a caller passes its own.
 Each Python process invocation reads, decrements, and writes the shared
 state file under an exclusive file lock so sequential `python scripts/X.py`
 calls in the same skill run accumulate properly.
@@ -11,7 +12,7 @@ Design notes:
   on each process start — cross-process persistence requires wall clock).
 - Block-by-sleep when tokens insufficient; return wait_seconds for caller
   observability.
-- Corrupt state recovers as empty (T-81B-05 / R3 mitigation).
+- Corrupt state recovers as empty.
 """
 from __future__ import annotations
 import json
@@ -41,7 +42,7 @@ def _read_state(path_or_file: Union[Path, Any]) -> dict[str, Any]:
     - A pathlib.Path pointing to the state *directory* (used by tests to
       inspect persisted state after acquire calls).
 
-    Returns empty dict on missing or corrupt JSON (R3 mitigation).
+    Returns empty dict on missing or corrupt JSON.
     """
     if isinstance(path_or_file, Path):
         # Called with a directory path — read throttle.json from it
@@ -77,7 +78,7 @@ def acquire(bucket: str, rpm: int | None = None, burst: int | None = None) -> fl
     """Block until one token is available for `bucket`. Returns total wait_seconds.
 
     Uses an exclusive file lock so concurrent skill script invocations cannot
-    race on the shared state file (T-81B-05 mitigation).
+    race on the shared state file.
     """
     if rpm is None:
         rpm = _config.get_rpm()

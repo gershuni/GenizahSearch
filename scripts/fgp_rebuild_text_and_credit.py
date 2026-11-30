@@ -1,20 +1,20 @@
 # -*- coding: utf-8 -*-
 """Rebuild FGP transcription text quality + populate per-source credit.
 
-Fixes two FGP data-quality issues found in UAT (2026-06-21):
+Fixes two FGP data-quality issues:
 
-* **Text quality (C):** the original ``fgp_extract.py`` PyMuPDF extraction
+* **Text quality:** the original ``fgp_extract.py`` PyMuPDF extraction
   detached Hebrew abbreviation marks (gershayim/geresh) and parens onto their
   own lines and mis-ordered them (RTL). This rebuild replaces ``content`` with:
     1. the pristine source **XML** (``<col><row><t><w>``) where a row's
        ``c_number`` has one (gold path), else
-    2. a **Phase-102 RTL re-extraction** of the local PDF
+    2. an **RTL re-extraction** of the local PDF
        (``shared.local_indexer.extract_pdf_pages``), else
     3. the original content (guard: also kept if a re-extraction regresses /
        comes back empty).
   Provenance is recorded in a new ``text_source`` column ('xml'|'pdf_rtl'|'original').
 
-* **Credit (A):** populates a new ``source_credit`` column from
+* **Credit:** populates a new ``source_credit`` column from
   ``fgp_shelfmark_meta.raw_json -> DataSource`` (the FGP team-leader credit,
   e.g. "יעקב זוסמן, ראש צוות FGP לספרות תלמודית"), joined by ``mms_id``.
 
@@ -189,7 +189,7 @@ def build_credit_index(conn: sqlite3.Connection) -> dict:
 
 
 def _collapse_blanks(text: str) -> str:
-    """Collapse Phase-102's block-separating blank lines — FGP single-image
+    """Collapse the re-extraction's block-separating blank lines — FGP single-image
     transcriptions are continuous lines, so the extra blanks are spurious."""
     return re.sub(r"\n[ \t]*\n+", "\n", text).strip() if text else text
 

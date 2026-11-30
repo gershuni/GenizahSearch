@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Export every work with its title and author, for the owner to correct.
+"""Export every work with its title and author, for review and correction.
 
 One row per `work_id` in the review db. **Edit `work_author` and `work_title`
 in place**: change the text to correct it, or CLEAR the cell to say the work has
@@ -59,7 +59,7 @@ _STRIP = re.compile(r"[֑-ׇ׳״\"'()\[\]\s.,־-]")
 _GLOSS = re.compile(r"מיוחס|נתחבר|נכתב|המאה|במאות|סביב|לפני|אחרי|\d")
 _RELATION = re.compile(r"^\s*(תלמיד|תלמידי|בני|בן|חוג|בית מדרש)\b")
 # A parenthetical is NOT suspicious by itself: "full name + acronym" -- e.g.
-# משה בן מימון (רמב״ם) -- is the owner's ruled canonical form, and flagging the
+# משה בן מימון (רמב״ם) -- is the ruled canonical form, and flagging the
 # 249 works that use it would bury the handful whose parenthetical is really a
 # TITLE sitting in the author field. So the flag fires only when the
 # parenthetical names a WORK.
@@ -129,7 +129,7 @@ def export(db_path, out_path, say=print):
             "NOTE": ""})
     con.close()
     # flagged first, then works that have an author at all, then by weight:
-    # the rows worth an owner's minutes are at the top of the file
+    # the rows most worth reviewing are at the top of the file
     rows.sort(key=lambda d: (not d["FLAG"], not d["work_author"],
                              -d["evidence_rows"], d["work_id"]))
     try:

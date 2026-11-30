@@ -1,7 +1,7 @@
 # 0006 -- `scripts/` is a flat namespace package; the skill's `scripts/` collides and is pinned
 
 - **Status:** binding
-- **Date:** 2026-05-08 (Phase 85, plan 85-03; commit `5188119c`)
+- **Date:** 2026-05-08
 - **Source:** [tests/conftest.py](../../tests/conftest.py), `_pin_root_scripts_namespace()`, and
   the `python_files` comment in [pyproject.toml](../../pyproject.toml).
 
@@ -29,9 +29,9 @@ import behaviour.
 
 - New tooling goes in `scripts/` (flat); it may not be imported by `shared/`. The one known
   exception is `scripts/discovery_ids.py`, imported at module level by seven `shared/discovery_*`
-  modules and by `web/discovery.py`; moving it under `shared/` is a Round 2 item.
-- Scripts that import siblings do so through `sys.path` insertion; a `scripts/` regrouping is a
-  Round 2 item with its own blast-radius list.
+  modules and by `web/discovery.py`; moving it under `shared/` has been proposed but not done.
+- Scripts that import siblings do so through `sys.path` insertion; a `scripts/` regrouping has its
+  own blast-radius list and has not been done either.
 
 ## Supersedes
 

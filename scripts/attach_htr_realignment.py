@@ -4,7 +4,7 @@ by alignment, and store the HTR text of every substituted page.
 
 WHY. 18,982 of the corpus's 667,411 pages were searched as a HUMAN
 transcription (FGP or PGP) that a gate judged fuller and more accurate than the
-HTR (same_work_spike/probe/scripts/mapv2_stage0.py, owner ruling 2026-07-10).
+HTR (same_work_spike/probe/scripts/mapv2_stage0.py).
 The HTR text of every one of those pages still stands in Transcriptions.txt; it
 was replaced as search text, never deleted. The review rows on those pages
 (26,180 of 519,382 at the time of writing) therefore carry page offsets into a

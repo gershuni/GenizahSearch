@@ -2,8 +2,8 @@
 
 Web transcription, lab, and parallels searches run in disposable subprocesses.
 Every job a worker runs -- an interactive search, a completion, a replay, an API
-background job -- stops after `Config.WEB_SEARCH_TIME_LIMIT` (180 s; owner ruling
-2026-09-28) and returns what it had checked: the worker's progress callback raises
+background job -- stops after `Config.WEB_SEARCH_TIME_LIMIT` (180 s, set 2026-09-28)
+and returns what it had checked: the worker's progress callback raises
 the engine's Stop, the engine returns its verified rows with the cut-off signal
 `interrupted`, the page shows the count as "N+" with "stopped after 3 minutes",
 and the API adds `results_cut_off` (on `/api/search`, and on `/api/parallels` when
@@ -98,7 +98,7 @@ Each query still runs in a fresh worker, released with its memory and native
 threads when it ends. But a worker spent ~6 s (measured in a 4-CPU dev container)
 loading the catalogue (`libraries.csv`, the CUDL alias index, the Oxford parts)
 before it could search, on every query -- the likely gap between 19 s on the
-website and 13 s on the desktop for the same search (owner, 2026-10-05). Now each slot starts its next worker as soon as the previous one ends
+website and 13 s on the desktop for the same search. Now each slot starts its next worker as soon as the previous one ends
 (and at server start): it loads the catalogue and waits for its input, which the
 parent hands over by renaming `input.pkl` into its directory. The index itself is
 opened per search, under the index lease. Measured on a synthetic 60,000-page

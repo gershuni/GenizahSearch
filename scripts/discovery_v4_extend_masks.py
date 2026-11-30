@@ -32,8 +32,8 @@ except ModuleNotFoundError:  # direct invocation
 #: Works whose text, when quoted inside an edited work, is blanked there so a
 #: fragment of the QUOTED text is never credited to the QUOTING work.
 #:
-#: "Liturgy" joined the set on 2026-08-17 (owner ruling
-#: liturgy-is-a-masking-authority). Without it a prayer-book compendium acts as
+#: "Liturgy" joined the set as a masking authority.
+#: Without it a prayer-book compendium acts as
 #: a proxy for generic liturgy: מחזור ויטרי earned 6,869 live matches across
 #: 6,227 manuscripts with ~84% of them in its order-of-prayer divisions, and it
 #: SHADOWED 6,948 rows -- more than it earned -- including 220 belonging to the
@@ -41,7 +41,7 @@ except ModuleNotFoundError:  # direct invocation
 #: `Liturgy` references, so this is attribution capture, not a coverage gap.
 #:
 #: NOT in the set, and the same class of shared known text: `Targum` (42
-#: works). Raised with the owner, deliberately not ruled on yet.
+#: works). Deliberately not ruled on yet.
 CANONICAL_CATEGORIES = {"Bible", "Mishnah", "Tosefta", "Bavli", "Yerushalmi", "Liturgy"}
 
 #: Which category set produced a mask artifact. Recorded in the report because

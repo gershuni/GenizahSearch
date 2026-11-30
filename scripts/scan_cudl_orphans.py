@@ -30,7 +30,7 @@ LIBRARIES_CSV = ROOT / "libraries.csv"
 NLI_CROSSREF = ROOT / "nli_data" / "nli_crossref.db"
 REPORTS_DIR = ROOT / "reports"
 
-# Phase 84: import from shared.shelfmark_bridge — one source of truth (site #4, D-08).
+# Import from shared.shelfmark_bridge — one source of truth.
 import sys as _sys
 if str(ROOT) not in _sys.path:
     _sys.path.insert(0, str(ROOT))

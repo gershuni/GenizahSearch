@@ -131,10 +131,10 @@ python scripts/details.py --sys-id RETURNED_SYS_ID --section fjms_bibliography
 ```
 
 Follow `next_offset` and `snapshot` for more records. No ChatGPT account is needed;
-the newer `/api/chatgpt/manuscript-details` endpoint must be deployed. NLI coverage
-is limited to the site's existing cache. See SKILL.md and references/api_contract.md
-for source interpretation and missing-data handling. Rebuild the installation ZIP
-to include this new script when distributing an updated skill.
+the server must serve `/api/chatgpt/manuscript-details` (a 404 means it does not).
+NLI coverage is limited to the site's existing cache. See SKILL.md and
+references/api_contract.md for source interpretation and missing-data handling.
+Rebuild the installation ZIP whenever you distribute an updated skill.
 
 ## Editions, catalogue search and manuscript features
 

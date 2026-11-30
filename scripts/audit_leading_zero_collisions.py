@@ -1,11 +1,11 @@
-"""Audit CUL libraries.csv variants for leading-zero collapse collisions (Phase 84 D-06).
+"""Audit CUL libraries.csv variants for leading-zero collapse collisions.
 
 Walks every CUL row in libraries.csv. For each shelfmark variant, computes BOTH:
   base_key = _normalize_without_zero_collapse(variant)
   full_key = cudl_normalize(variant)
 
 The DELTA -- entries where (base_key != full_key) AND multiple distinct sys_ids
-collapse onto the same full_key -- is the actual D-06 risk: collisions INTRODUCED
+collapse onto the same full_key -- is the actual risk: collisions INTRODUCED
 by the leading-zero rule. These keys MUST be excluded from the runtime alias index.
 
 Two output files:

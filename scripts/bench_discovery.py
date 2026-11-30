@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""PERF-01 benchmark probe for the Discovery Data Spine (Phase 134, plan 134-08).
+"""Benchmark probe for the Discovery Data Spine.
 
 Measures, over the REAL ``discovery.db`` sidecar (the EXACT manifest-resolved
-filename -- never a shell ``*`` glob, N6) *through* the async
+filename -- never a shell ``*`` glob) *through* the async
 ``shared.discovery_service.DiscoveryService`` chokepoint:
 
   1. p95 query latency of a browse-enrichment-scale read
@@ -11,13 +11,13 @@ filename -- never a shell ``*`` glob, N6) *through* the async
   2. the added RSS of loading + warm-querying the sidecar (RSS sampled before
      the sidecar load and after a warm query burst; the delta is reported).
 
-Flag-bypass (F14): the benchmark injects a BENCHMARK-ONLY availability
+Flag-bypass: the benchmark injects a BENCHMARK-ONLY availability
 predicate ``lambda: web.discovery_assets._state.ready`` -- i.e. the loader's
-readiness WITHOUT the ``DISCOVERY_ENABLED`` UI flag (which is OFF this phase).
-This bypasses the flag WITHOUT ever setting or monkeypatching it, so the
-benchmark exercises REAL query work even though no UI ships in Phase 134.
+readiness WITHOUT the ``DISCOVERY_ENABLED`` UI flag. This bypasses the flag
+WITHOUT ever setting or monkeypatching it, so the benchmark exercises REAL
+query work regardless of whether the UI flag is on.
 
-Nonzero-result assertion (F14): every measured query is driven with a KNOWN
+Nonzero-result assertion: every measured query is driven with a KNOWN
 key drawn live from the real DB (a page_id / work_id that provably has shipped
 rows), and each call is asserted to return NONZERO rows -- so the benchmark can
 never silently measure an empty no-op. Executed-query counts + nonzero-row
@@ -322,20 +322,20 @@ def pick_live_keys(db_path: str, sample: int) -> Dict[str, List[Any]]:
 
 
 # ---------------------------------------------------------------------------
-# 136-11 Task 3: the corpus-wide findings page ("Computed Identifications").
+# The corpus-wide findings page ("Computed Identifications").
 #
 # Measured DIRECTLY against the built asset rather than through
-# ``DiscoveryService``: the findings read path does not exist on the service yet
-# (it is wired later in Phase 136), so what is benchmarked here is the SQL the
+# ``DiscoveryService``: the findings read path does not exist on the service yet,
+# so what is benchmarked here is the SQL the
 # surface will issue against the materialized ``discovery_identification`` grain.
 #
 # This probe exists because the pre-materialization shape was MEASURED to fail:
 # see ``_PRIOR_ORDERING_MEASUREMENT`` / ``_PRIOR_COUNT_MEASUREMENT`` below.
 # ---------------------------------------------------------------------------
 
-# docs/specs/discovery-budgets.md §5 (Amendment 2026-08-02). READ, never
+# docs/specs/discovery-budgets.md §5. READ, never
 # rewritten by this script: a shape that exceeds its cap is reported and the run
-# fails -- relaxing a cap requires versioning the budget artifact (T-136-11-06).
+# fails -- relaxing a cap requires versioning the budget artifact.
 FINDINGS_ORDERING_CAP_MS = 1500.0
 FINDINGS_COUNT_CAP_MS = 500.0
 
@@ -439,9 +439,9 @@ def pick_findings_filters(conn: sqlite3.Connection) -> Dict[str, Any]:
         "SELECT di.relation_kind, COUNT(*) n FROM discovery_identification di "
         "WHERE {predicate} GROUP BY di.relation_kind ORDER BY n DESC",
     )
-    # D-19/A-6: the domain facet cascades on the IDENTIFIED WORK's domain, never
+    # The domain facet cascades on the IDENTIFIED WORK's domain, never
     # the manuscript's catalogue domain. `works.genre` is NULL corpus-wide until
-    # the 136-09 curation pass lands, so this shape skips cleanly until then.
+    # a curation pass lands, so this shape skips cleanly until then.
     out["domain"] = _pick(
         "SELECT w.genre, COUNT(*) n FROM discovery_identification di "
         "JOIN works w ON w.work_id = di.display_work_id "
@@ -1203,10 +1203,10 @@ def _findings_combination_specs(conn, *, page_size: int, deep_page: int,
         # that pairs it with a domain or an author really can be empty in this
         # asset, and that is a genuine asset fact rather than a probe bug.
         #
-        # `suppressed` and `sys_id` ARE picked values and belong here. They were
-        # missing until 2026-08-20, so a state turning either of them on alone
-        # fell through the single-axis carve-out below completely unverified:
-        # `_coherent_bucket_pick` can legitimately return `None` for both (the
+        # `suppressed` and `sys_id` ARE picked values and belong here: without them, a
+        # state turning either on alone falls through the single-axis carve-out below
+        # completely unverified. `_coherent_bucket_pick` can legitimately return `None`
+        # for both (the
         # sys_id pick is guarded on `sys_id IS NOT NULL AND sys_id != ''`, and an
         # asset with no identifications in the bucket yields no suppressed id),
         # and a `None` there builds a predicate that excludes nothing or selects
@@ -2059,18 +2059,16 @@ def _write_budgets(
     with the measured dev-box actuals (prod-box RSS stays a PENDING human step).
 
     Rewrites the §4 header + §4.1 (this script's own dev-box measurement) and
-    the §4.4 findings block, and NOTHING ELSE. Two bugs are fixed here
-    (T-136-11-06 -- a benchmark must never edit a cap, nor destroy a
-    measurement):
+    the §4.4 findings block, and NOTHING ELSE: a benchmark must never edit a
+    cap, nor destroy a measurement.
 
-      * the replacement used to run to the next `\\n---\\n`, which since the
-        2026-08-02 amendment sits AFTER §5 -- so a `--write-budgets` run would
-        have silently DELETED the findings-page CAP section this probe measures
+      * the replacement must not run to the next `\\n---\\n` beyond §5 -- doing so
+        would silently DELETE the findings-page CAP section this probe measures
         against;
-      * the replacement block also re-wrote §4.2 as "PENDING", which would have
-        destroyed the human-recorded prod-box actuals of 2026-07-28.
+      * the replacement block must not re-write §4.2 as "PENDING", which would
+        destroy the human-recorded prod-box actuals.
 
-    §4.2 and §4.3 are now left byte-identical."""
+    §4.2 and §4.3 are left byte-identical."""
     path = os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "docs", "specs", "discovery-budgets.md",
@@ -2141,7 +2139,7 @@ def _upsert_findings_block(text: str, block: str) -> str:
     the next top-level heading) when it does not exist yet.
 
     Never touches §5 or any other cap section -- a benchmark that can silently
-    rewrite the number it is measured against is not a gate (T-136-11-06)."""
+    rewrite the number it is measured against is not a gate."""
     start = text.find("### 4.4")
     if start != -1:
         rest = text[start + len("### 4.4"):]

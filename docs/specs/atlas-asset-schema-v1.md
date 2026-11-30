@@ -1,19 +1,19 @@
 # Atlas Asset Binary Schema v1 (FROZEN)
 
 **Status:** FROZEN. This document is authored BEFORE the encoder implementation
-(`scripts/build_atlas_asset.py`) so that a downstream decoder (Phase 133 plan
-133-04, and this same plan's own Python reference decoder used by the golden
+(`scripts/build_atlas_asset.py`) so that a downstream decoder (and this same
+reference decoder's own Python implementation, used by the golden
 test) can be implemented field-for-field against a stable contract. Any change
 to this layout MUST bump `schema_version` and the content-hashed asset
 filename (see "Versioning" below) — never silently reinterpret an existing
 `schema_version=1` file.
 
-**Scope:** This is the binary contract for the Phase 133 Visual Atlas Preview
-static asset (ATLAS-01). It carries ONLY display-safe, claim-free data: `sys_id`,
+**Scope:** This is the binary contract for the Visual Atlas Preview
+static asset. It carries ONLY display-safe, claim-free data: `sys_id`,
 positions, algorithmic cluster/domain/library indices, catalogue titles and
 shelfmarks (our own `libraries.csv` data), and FJMS domain labels. It carries
 **no discovery-overlay fields** (no gold candidates, no discovery counts, no
-identification claims) — see D-04 in `133-CONTEXT.md`.
+identification claims).
 
 ## 1. File Layout Overview
 
@@ -198,7 +198,7 @@ does not belong in the byte-optimized binary payload:
 | `libraries` | Bake-discovered list of library codes, index-matched to `NODE_LIBRARY` |
 | `sections` | The full section table, human-readable: list of `{id, name, dtype, elem_size, count, byte_offset, byte_length}` |
 
-**No discovery-overlay fields anywhere in this manifest** (D-04) — no gold
+**No discovery-overlay fields anywhere in this manifest** — no gold
 candidate counts, no identification scores, no claim-level statements.
 
 ## 9. Versioning & Cache Invalidation
@@ -207,7 +207,7 @@ The shipped filename is `atlas-v1-<content_hash>.bin` / `.bin.br`, where
 `<content_hash>` is derived from the plain (uncompressed) payload bytes.
 **Any byte change to the payload changes `content_hash`, which changes the
 filename** — a rebake can never be served under a URL a browser has already
-cached under `Cache-Control: immutable` (MEDIUM-4). A schema-breaking change
+cached under `Cache-Control: immutable`. A schema-breaking change
 (new/removed/reordered sections, a changed dtype convention) additionally
 bumps `schema_version` and this document's own filename suffix (e.g. a future
 `atlas-asset-schema-v2.md`), so an old decoder can detect and refuse an

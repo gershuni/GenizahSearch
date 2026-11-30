@@ -15,8 +15,8 @@ corpus logic lives in the adapter.
 
 In front of the SDK a request guard refuses oversized or malformed requests (64 KiB body, ids,
 names, undeclared arguments) and a reply cap keeps every reply within 100,000 bytes. Pages built for
-MCP are sized by their escaped form (`web/chatgpt_pagination.py`), because the 2026-07-28 serializer
-escapes non-ASCII. `/mcp` never touches browser sessions (`web/framework_patches.py`).
+MCP are sized by their escaped form (`web/chatgpt_pagination.py`), because the SDK's serializer for
+protocol version 2026-07-28 escapes non-ASCII. `/mcp` never touches browser sessions (`web/framework_patches.py`).
 
 | File | What it is |
 | --- | --- |
@@ -24,7 +24,7 @@ escapes non-ASCII. `/mcp` never touches browser sessions (`web/framework_patches
 | `acceptance-tests.md` | Prompts to run in each real client after a deploy, and the submission test cases. |
 | `smoke_test.py` | An MCP client run against a deployment. |
 | `terms.html`, `support.html` | Served at `/terms` and `/support` (`web/public_pages.py`). |
-| `TERMS_DRAFT.md` | The owner-approved terms text; `tests/test_public_pages.py` checks `/terms` carries it word for word. |
+| `TERMS_DRAFT.md` | The source text of the terms; `tests/test_public_pages.py` checks `/terms` carries it word for word. |
 | `plugin/openai/` | The ChatGPT plugin manifest (`plugin.json`) and server reference (`mcp.json`). |
 | `plugin/claude/` | The Claude plugin bundle (`.claude-plugin/plugin.json`, `.mcp.json`, skill, README). |
 | `plugin/gemini/` | The Gemini CLI extension. |
@@ -90,7 +90,7 @@ Copy `dist/genizahsearch-ai-plugins` into the distribution repository and push i
   the icon; the five positive and three negative test cases in `acceptance-tests.md`; a demo video;
   domain verification by setting `OPENAI_APPS_CHALLENGE` to the value OpenAI gives (served at
   `/.well-known/openai-apps-challenge`); after approval, publish explicitly.
-- **Anthropic:** from the owner's personal Pro/Max account (a Team/Enterprise listing belongs to that
+- **Anthropic:** from the publisher's personal Pro/Max account (a Team/Enterprise listing belongs to that
   organization), at `claude.ai/directory/manage`: the server as an MCP connector, then optionally the
   plugin bundle from the distribution repository with plugin path `claude-plugin`.
 - **Gemini CLI gallery:** add the GitHub topic `gemini-cli-extension` to the distribution repository;

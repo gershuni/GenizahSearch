@@ -2,10 +2,9 @@
 """The depth probe: how far down the OTHER method's list an exclusive find
 actually sits, at both grains.
 
-Codex review: "no reproducible depth-probe implementation is named or
-frozen." C4 (complementarity, docs/specs/parallels-holdout-prereg.md) needs
+Complementarity (docs/specs/parallels-holdout-prereg.md) needs
 the depth probe to be a committed, deterministic script rather than a
-one-off used in the 2026-08-21 re-examination and never checked in.
+one-off used for a re-examination and never checked in.
 
 Method. Take every GRADED card whose deck_key.json entry has exactly one
 method (an "exclusive" find -- the other method's ranked list for that

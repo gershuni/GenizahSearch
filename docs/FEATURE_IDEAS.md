@@ -1,11 +1,9 @@
 # Feature Ideas — Dicta Genizah Search Pro
 
-> **The single hub for "what should we build next."** Created 2026-06-01. Covers the
-> v8.0-headline discussion and the longer backlog. Sources: internal ideation, the Codex
-> "get wild" pass, parked todos and seeds (kept in the private planning record), and the
-> OPEN_ISSUES deferred list.
+> **The single hub for "what should we build next."** Covers the
+> v8.0-headline discussion and the longer backlog.
 >
-> Decision context: ship the rebrand + Phase-105 export + i18n pass as **v7.17.0**, or add one
+> Decision context: ship the rebrand, export and i18n work as **v7.17.0**, or add one
 > headline feature and call it **v8.0**? "Major" here =
 > a headline a **scholar** notices, not engineering size.
 
@@ -13,7 +11,7 @@
 
 ## ★ Leading v8.0 candidate — Assisted Join Workbench  *(spike done — FEASIBLE, ~1 phase / M)*
 
-**Vision (Hillel, 2026-06-01):** an interactive **join-hunting workbench**, not a black-box
+**Vision (2026-06-01):** an interactive **join-hunting workbench**, not a black-box
 auto-finder. The scholar keeps **one anchor manuscript in view** (image + transcription) and,
 while it stays on screen, drives the app's existing search tools to hunt for the fragments that
 physically join it:
@@ -54,12 +52,12 @@ canvas in one place).
 | # | Candidate | Effort | Headline | Why cheap (or not) |
 |---|-----------|--------|----------|--------------------|
 | 1 | **One-click scholarly citations** (BibTeX · RIS/Zotero · Chicago · plain) | **Low** | **High** | Fields already assembled for the xlsx Bibliography sheet (`shared/export_dossier.py`); pure string-templating, no data/auth/network. |
-| 2 | Unified bilingual metadata search | Med | Med-High | Wire PGP descriptions + libraries titles + FJMS translations into the filter (today only `catalog_fts`). Parked: todo `2026-03-09`. |
+| 2 | Unified bilingual metadata search | Med | Med-High | Wire PGP descriptions + libraries titles + FJMS translations into the filter (today only `catalog_fts`). |
 | 3 | Shareable collection links (public read-only list / Reading Desk URL) | Med | High | Reuses Supabase + the puzzle publish/HMAC pattern; needs a public route + RLS + render page. |
-| 4 | Server-side search + email notification | Med-High | High | Real user ask; needs a background job queue + email + server-side result persistence. Parked: todo `2026-03-07`. |
+| 4 | Server-side search + email notification | Med-High | High | Real user ask; needs a background job queue + email + server-side result persistence. |
 | 5 | AI assistant (translate / explain a passage) | High | Highest | On-brand for Dicta; heavy (API-key handling in the desktop EXE, cost, eval). |
 
-## Wild / ambitious (Codex pass — `_tmp/codex-v8-wild-ideas.md`)
+## Wild / ambitious ideas
 
 | # | Idea | Headline | Effort |
 |---|------|----------|--------|
@@ -74,24 +72,14 @@ canvas in one place).
 | 9 | **Discovery Radar** | A daily queue of machine-suggested discoveries to Accept/Reject/Discuss | M |
 | 10 | **Reproducible Research Notebook** | Reading Desk → full dossier (queries, fragments, notes, images, citations) | M |
 
-- **Codex Top 3:** Join Discovery Studio · Knowledge Graph Atlas · Critical Edition Builder.
+- **Top 3:** Join Discovery Studio · Knowledge Graph Atlas · Critical Edition Builder.
 - **Secretly cheap (high wow-to-effort):** Knowledge Graph Atlas MVP (FJMS entities, no graph DB) ·
   Discovery Radar MVP (only "text + visual agree" candidates) · Synopsis Lite.
 - **True moonshots:** full-corpus Join Discovery · Scribal-Hand Atlas · production Ask-the-Corpus.
 
-> The Assisted Join Workbench (top) is the human-in-the-loop, de-risked scoping of Codex's #1
+> The Assisted Join Workbench (top) is the human-in-the-loop, de-risked scoping of idea #1 above
 > (Join Discovery Studio): same Genizah-native headline, far lower risk because the scholar drives
 > and confirms, and the algorithmic core is already prototyped.
-
-## Parked backlog
-
-- **Todos**: unified metadata search (`2026-03-09`), server-side
-  search + email (`2026-03-07`), fill +38K manuscripts from FIST (`2026-03-18`), reading-desk UX,
-  desktop corrections-fetch refactor, NLI MARC crawl.
-- **Seeds**: SEED-001 server IIIF image cache (reliability), SEED-003 opt-in
-  OCR extension for image-only PDFs.
-- **Deferred** (`docs/OPEN_ISSUES.md`): D-F2 (OCR), D-F12 (~8s search latency — quality angle),
-  D-F17 (LOCAL export shape).
 
 ## Recommendation snapshot
 

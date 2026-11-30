@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Build ``catalog_data/catalog_text.db``, the catalogue text search sidecar.
 
-Plan: ``docs/plans/CATALOGUE_TEXT_SEARCH_PLAN.md`` (§4.1). It is a DERIVED file. Every row comes
+It is a DERIVED file. Every row comes
 from four read-only inputs the apps already carry, and the build changes none of them:
 
 - the FJMS sidecar (``fist_data/fjms_enrichment.db``): work titles, titles, comments, colophons,
@@ -13,7 +13,7 @@ from four read-only inputs the apps already carry, and the build changes none of
   manuscript whose catalogue record carries that title or author (``ENTITY_KEYED_TRANSLATIONS``);
 - the PGP sidecar (``pgp_data/pgp.db``): each document's English description, for every
   manuscript the document lies on (``document_fragments.sys_id``). PGP's Hebrew translations are
-  NOT read: they are withheld by the owner's decision of 2026-09-21
+  NOT read: they are withheld
   (``docs/plans/PGP_TRANSLATION_QUALITY.md``);
 - ``libraries.csv``: the Hebrew title (column 7, ``titles_non_placeholder``);
 - ``libraries_translations.db``: the automatic English title.

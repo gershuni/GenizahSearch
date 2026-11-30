@@ -1,9 +1,8 @@
 """Configuration helpers for the cairo-genizah-research skill.
 
-D-09 precedence: GENIZAH_API_BASE env var > --base-url CLI flag > default.
-This INVERTS the typical CLI convention (CLI usually wins) — see SKILL.md
-for rationale: the env var is the operator-level override for pointing the
-skill at a local development server without modifying every script invocation.
+Base URL precedence: the GENIZAH_API_BASE environment variable, then the
+--base-url flag, then the default. The variable points every script at another
+server (a local development server, say) without changing each invocation.
 """
 from __future__ import annotations
 import os
@@ -13,7 +12,7 @@ DEFAULT_BASE_URL = "https://genizahsearch.com"
 
 
 def resolve_base_url(cli_arg: str | None) -> str:
-    """Return the effective base URL per D-09 precedence.
+    """Return the effective base URL.
 
     Precedence order (highest first):
     1. GENIZAH_API_BASE environment variable
@@ -54,9 +53,8 @@ def state_path(filename: str) -> Path:
 def get_rpm() -> int:
     """Effective requests-per-minute per bucket.
 
-    Default 96 — leaves 24 rpm headroom under the server's 120 rpm ceiling
-    (Phase 78 HARDEN-01; raised from 24/30 in 2026-06 to support API-driven
-    research). Override via GENIZAH_SKILL_REQ_PER_MIN env var.
+    Default 96 — leaves 24 rpm headroom under the server's 120 rpm ceiling.
+    Override via GENIZAH_SKILL_REQ_PER_MIN env var.
     """
     return int(os.environ.get("GENIZAH_SKILL_REQ_PER_MIN", "96"))
 

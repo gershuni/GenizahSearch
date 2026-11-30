@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Build ``arabic_data/arabic.db``, the Arabic dictionary sidecar (phase A: Lane).
+"""Build ``arabic_data/arabic.db``, the Arabic dictionary sidecar (Lane).
 
-Plan: ``docs/plans/ARABIC_DICTIONARY_LAYER_PLAN.md`` §7 phase A, with the owner's rulings of
-2026-11-04 (§8): Lane first; credit and licence terms at the minimum each source requires;
+Rulings: Lane first; credit and licence terms at the minimum each source requires;
 Ephraim Meiri's parsed files may be used; the frequency count over every primary, non-OCR
 OpenITI text of 250-650 AH, dictionaries excluded; a closed-class table.
 
@@ -84,7 +83,7 @@ EMEIRI_SHARDS = 1024
 LANE_SOURCE_NOTE = ("Ephraim Meiri's parse (semitic.lang.emeiri.org) of quranic-research/lexicon_xml (2019), "
                     "itself a restructuring of the laneslexicon/lexicon_xml master files: the Perseus Digital "
                     "Library's TEI of E. W. Lane, An Arabic-English Lexicon (London 1863-1893)")
-#: The Perseus TEI header's availability statement and credit line, verbatim (plan §2.1). The
+#: The Perseus TEI header's availability statement and credit line, verbatim. The
 #: build checks the source's own copy against them; every Lane surface shows ``PERSEUS_CREDIT``.
 PERSEUS_CREDIT = ("Text provided by Perseus Digital Library, with funding from The U.S. Department of "
                   "Education and The Max Planck Society.")

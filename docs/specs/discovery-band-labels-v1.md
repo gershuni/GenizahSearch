@@ -1,37 +1,22 @@
-# Discovery Band Labels & Precision Presentation — Contract v1 (BAND-01/BAND-04)
+# Discovery Band Labels & Precision Presentation — Contract v1
 
-**Status:** ACTIVE. Version 1, created 2026-07-23 (Phase 134 remediation; the
-"(B) band-label honesty" lane of the discovery-spine / SEED-029 split).
-Amended 2026-07-23: §4 gains the **multi-register invariant** (a page may carry
-N shipped witnesses; the band filter must never suppress a shipped co-register) —
-surfaced by SEED-029 live adjudication of multi-register targum MSS. §3 gained the
-**decision-unit caveat** (Codex) then its **resolution**: the page-level
-catalogue-blind deck PASSED (200 `(page, work)` grades), so band precision is
-now citeable at the routed unit from the frozen `track1_pagelevel_manifest.json`
-and **Lever-1 coverage page-routing is re-enabled** (ship cov ≥ 0.45, route
-cov < 0.45 → `review_only`; cliff at 0.45). See §3.1. The ~6% high-coverage
-quoted-works residual remains for Lever 2 (after S1).
-Amended 2026-07-24 (Phase 135, plan 135-05): §4 gains the **D-18 default-shown
-sequencing** dated amendment (tier_a held behind the toggle until its CERT-01
-gate passes); §5 gains the **asset/bake-level atomicity** dated amendment (the
-frozen-enum "one commit / one bake" contract is redefined at asset/bake level,
-not per-git-commit — Codex #8).
+**Status:** ACTIVE.
 
 **Tunable ONLY by versioning this artifact** (same discipline as
 `docs/specs/discovery-budgets.md`). This file is the SINGLE source of truth for
 how confidence bands and precision numbers are WORDED on every discovery
-surface (the Phase 135 methods page, the Phase 136 browse panel + `/work/{id}`,
+surface (the methods page, the browse panel + `/work/{id}`,
 the atlas, the public API, and the internal inspection tool). Code renders
 labels from a values module generated from this file — it never hardcodes a
 competing string.
 
 ## 0. Why this exists
 
-Owner review of the `discovery-v1` frame found the band vocabulary
+Review of the `discovery-v1` frame found the band vocabulary
 **overclaims**: the stored band `expert_verified` reads as "a human verified this
 identification," but it is populated with **121 `human_confirmed` + 1,067
 `unreviewed`** rows, and `tier_a` is **238,618 rows, all `unreviewed`** (~89% of
-the spine). The owner approved **only neutral titles** (134-07), never
+the spine). Only neutral titles were approved, never
 individual identifications. A sampled band-precision estimate (0.889) was, in
 effect, stamped onto a ~10× larger unreviewed population as if it were per-item
 confidence. This contract fixes the wording so no surface ever calls an
@@ -87,13 +72,13 @@ per-item probabilities. Present them under these rules:
    FORBIDDEN).
 2. Never apply a band's sampled estimate to an individual row as its confidence.
 3. All current numbers are **pre-registered / prior-adjudication estimates**,
-   explicitly **provisional pending the Phase 135 owner grading** (CERT-01 /
-   BAND-02), which MEASURES them on a fresh stratified draw and MAY reband.
-4. **Decision-unit validation (RESOLVED 2026-07-23) — page-level deck PASSED.**
-   The earlier hold (band precision was calibrated on `(manuscript, work)` grades
-   while the spine routes/displays `(page, work)`) is **lifted**: SEED-029 ran a
+   explicitly **provisional pending independent grading**, which MEASURES them
+   on a fresh stratified draw and MAY reband.
+4. **Decision-unit validation — page-level deck PASSED.**
+   Band precision was originally calibrated on `(manuscript, work)` grades
+   while the spine routes/displays `(page, work)`; that gap is now closed: a
    catalogue-blind validation deck of **200 grades on an independent
-   `(page, work)` set** from the launch3 shipped frame, re-measuring the bands at
+   `(page, work)` set** re-measured the bands at
    the routed unit. Page-level band precision is now citeable as **"estimated
    band precision [CI]"** sourced from the frozen `track1_pagelevel_manifest.json`
    — see §3.1 for the numbers + the validated **Lever-1** routing rule. The
@@ -104,10 +89,10 @@ per-item probabilities. Present them under these rules:
 | scope | band | estimated precision | note |
 |---|---|---|---|
 | collection (propagated witness) | corroborated ∪ weak | **0.926 [0.875, 0.968]** | the only measured propagated number; corroborated/weak carry NO separate band interval |
-| band (track1_direct) | high_confidence_algorithmic (was expert_verified) | **0.889** (pre-registered; CI pending Ph135) | band-population estimate, NOT per-item |
+| band (track1_direct) | high_confidence_algorithmic (was expert_verified) | **0.889** (pre-registered; CI pending) | band-population estimate, NOT per-item |
 | band (track1_direct) | tier_a | *not yet measured* | 89% of the spine; no estimate exists — must be shown as "precision not yet measured" |
-| band (track1_direct) | screening_rb | **0.859** (pre-registered; CI pending Ph135) | screening tier |
-| band (track1_direct) | screening_canon | **0.647** (pre-registered; CI pending Ph135) | screening tier — genuinely low by design |
+| band (track1_direct) | screening_rb | **0.859** (pre-registered; CI pending) | screening tier |
+| band (track1_direct) | screening_canon | **0.647** (pre-registered; CI pending) | screening tier — genuinely low by design |
 
 ### 3.1 Page-level validated bands + Lever-1 routing (`track1_pagelevel_manifest.json`)
 
@@ -132,15 +117,15 @@ between the two is pinned producer-side at the v2 bake.
 - **Residual → Lever 2:** the ~6% error remaining at high coverage is the
   **quoted-works class** (a page whose high-coverage match is to a work that
   merely quotes its actual text). Routing that out is **Lever 2** — the
-  direction-aware ref-subspan router — which lands after S1; until then a small
+  direction-aware ref-subspan router — which lands in a later rebuild; until then a small
   quoted-works residual persists in the high band and is not yet routed out.
   §4's "show all shipped is safe" statement is therefore true modulo this
   documented high-band residual until Lever 2 ships.
 
-## 4. Default-shown policy (BAND-03 precursor)
+## 4. Default-shown policy
 
 **Multi-register invariant (frame-level, NOT an edge case).** A page can
-legitimately carry MULTIPLE shipped witnesses at once — owner-confirmed on real
+legitimately carry MULTIPLE shipped witnesses at once — confirmed on real
 Genizah targum MSS: Bible + Targum verse-after-verse (two), Bible + Onkelos +
 Judeo-Arabic Tafsir (three), all correct, occupying different non-overlapping
 spans / scripts / languages. The claim key is `(page_id, work_id)` and
@@ -176,20 +161,20 @@ This is the yardstick-not-evidence / provisional-not-certified discipline the
 whole discovery program runs under; it does not delete any row (everything stays
 queryable) — it governs what the DEFAULT view asserts.
 
-**Amendment 2026-07-24 (Phase 135, plan 135-05 — D-18 default-shown sequencing).**
+**Amendment 2026-07-24 — default-shown sequencing.**
 Refining the default-shown policy above for the `tier_a` band specifically:
-**tier_a is NOT default-shown until its CERT-01 gate passes; until then only
+**tier_a is NOT default-shown until its grading gate passes; until then only
 human_confirmed rows + the 0.889 measured (independent audit pending) band show
-by default.** The gate is the D-18 `is_default_eligible` predicate
+by default.** The gate is the `is_default_eligible` predicate
 (`shared/discovery_band_labels.py`) reading the `band_precision.measurement_status`
-closed vocab + `ci_low` (fail-closed on a missing/sub-`STRICT_FLOOR` bound, Codex
-#B3), backed at the DB layer by the `measurement_status` CHECK added in the
+closed vocab + `ci_low` (fail-closed on a missing/sub-`STRICT_FLOOR` bound),
+backed at the DB layer by the `measurement_status` CHECK added in the
 schema-doc's 2026-07-24 amendment. This is a display-time gate: tier_a rows stay
 queryable behind the `screening_rb`/`screening_canon` "show more" toggle until
-the certificate passes. (`CERT-01`/`cert-*` are technical identifiers only — the
-word "certified" is never a band or review label, Rule 1 / Codex #19.)
+the certificate passes. (Internal grading-registry ids are technical identifiers
+only — the word "certified" is never a band or review label, Rule 1.)
 
-## 4a. Bake-time integrity checks (v2 verifier — from the SEED-029 handoff)
+## 4a. Bake-time integrity checks (v2 verifier)
 
 Two page-coverage checks the v2 bake/verifier owns (counts supplied by the
 router output):
@@ -212,36 +197,36 @@ or the frozen-enum invariant breaks:
 - the sidecar build script (band assignment + `band_precision` rows) and the sidecar verify script (enum invariant + any hardcoded literal), both kept in the private repository
 - `web/discovery_assets.py` (`_CONFIDENCE_BANDS_BY_SOURCE` spot-check)
 - `shared/discovery_service.py` (`_BAND_RANK_ORDER` + `_BAND_RANK_CASE_SQL`)
-- `docs/specs/discovery-sidecar-schema-v1.md` (frozen vocab + C-7; the frame's own build record is maintained privately)
+- `docs/specs/discovery-sidecar-schema-v1.md` (frozen vocab + band precision; the frame's own build record is maintained privately)
 - the label map in §2 of this file
 
 Only `expert_verified` renames; the other stored keys are unchanged. The DISPLAY
 labels in §2 are usable immediately (no re-distill needed) since surfaces never
 show the raw key.
 
-**Amendment 2026-07-24 (Phase 135, plan 135-05 — the atomicity contract is
-asset/bake-level, NOT per-git-commit; Codex #8).** The "one commit / one bake"
-phrase above is REDEFINED: the frozen-enum atomicity requirement is
+**Amendment 2026-07-24 — the atomicity contract is
+asset/bake-level, not per-git-commit.** The "one commit / one bake"
+phrase above means: the frozen-enum atomicity requirement is
 **asset/bake-level** — the BUILT `discovery-v2` ASSET must be entirely v2 (NO
 mixed v1/v2 enum state), produced in a SINGLE bake. It is **NOT** a statement
-about GSD's per-plan git commits: the separately-planned 135-05 (this
-vocabulary/DDL/spec lockstep), 135-06 (the v2 build logic that flips band
-assignment + `band_precision` + the verifier's release-strict expected keys), and
-135-07 (the actual bake + freeze) tasks legitimately land across MULTIPLE git
+about per-commit git history: the vocabulary/DDL/spec lockstep, the v2 build
+logic that flips band assignment + `band_precision` + the verifier's
+release-strict expected keys, and the actual bake + freeze can legitimately
+land across MULTIPLE git
 commits and do NOT violate the contract, so long as they together produce ONE
 atomic v2 asset with no mixed enum state. During the transition the CODE is
 version-aware: the runtime spot-check (`web/discovery_assets.py
 ::_CONFIDENCE_BANDS_BY_SOURCE`), the band-rank (`shared/discovery_service.py
 ::_BAND_RANK_ORDER`), the frozen enum (`scripts/discovery_ids.py
 ::CONFIDENCE_BANDS_BY_SOURCE`), and the verifier's `VALID_EVIDENCE_COMBOS` all
-accept BOTH keys (v1-read-compat — the v1 asset stays live until 135-08), while
+accept BOTH keys (v1-read-compat — the v1 asset stays live until the v2 rollout), while
 the v2 verifier's **no-mixed-enum-state assertion over the built asset**
-(135-06/135-07) guarantees the shipped v2 asset carries only the v2 key. The v1
-key `expert_verified` is dropped only once the v2 manifest is live (135-08).
+guarantees the shipped v2 asset carries only the v2 key. The v1
+key `expert_verified` is dropped only once the v2 manifest is live.
 
-## Amendment 2026-08-02 (Phase 136)
+## Amendment 2026-08-02
 
-Four dated notes amending §2, §3 and §4 for the Phase-136 read surfaces (the browse-page "Computed
+Four dated notes amending §2, §3 and §4 for the read surfaces (the browse-page "Computed
 identifications" panel and the corpus-wide findings page). None of these notes edit
 `shared/discovery_band_labels.py` — that module's strings and predicates are UNCHANGED; the notes
 describe how its EXISTING computed values are surfaced (or deliberately withheld) on the new surfaces.
@@ -249,21 +234,21 @@ describe how its EXISTING computed values are surfaced (or deliberately withheld
 ### Note 1 (§2 — band labels become tooltip-only)
 
 The frozen bilingual band labels in §2 are UNCHANGED as strings and remain the authoritative
-vocabulary — `BAND_LABELS` must NOT be edited. On the Phase-136 read surfaces they render as the row
+vocabulary — `BAND_LABELS` must NOT be edited. On the read surfaces they render as the row
 chip's `title` tooltip ONLY. The visible chip instead carries the RELATION — "Direct match / Partial
 match / Shared text" — which introduces NO new display vocabulary, so this is a note, not a contract
 rewrite. The tooltip is the reversibility mechanism: the precise label is always one hover away, never
-lost. The retired three-level Strong/Medium/Weak confidence scale (sketch 003, ruled system-wide
-2026-07-31, retired 2026-08-01) must NOT be reintroduced, and `confOf()`, `STRONG_BANDS` and
+lost. The retired three-level Strong/Medium/Weak confidence scale (retired) must NOT be reintroduced,
+and `confOf()`, `STRONG_BANDS` and
 `LONG_CITATION` must NOT be ported out of the sketch HTML into product code — that scale was a second,
 disagreeing implementation of `is_default_eligible()` that sent the best-measured population in the
 system (`corroborated ∪ weak`, held-out precision 0.926) to the bottom level.
 
 ### Note 2 (§2 — the review overlay renders nowhere)
 
-No Phase-136 surface renders the human-review overlay (`review_overlay()`'s output). The 121
-`adjudication_status='human_confirmed'` rows keep their band and lose only the badge, because Phase
-134's own closeout left their provenance unresolved ("internal deck vs owner", never resolved — their
+No read surface renders the human-review overlay (`review_overlay()`'s output). The 121
+`adjudication_status='human_confirmed'` rows keep their band and lose only the badge, because their
+provenance was never fully resolved ("internal deck vs independent reviewer" — their
 source is the 174-row `e1_adjudicated_a.jsonl` individually-adjudicated deck, §4.1 above).
 `review_overlay()` and `serialize_banded_claim()` keep COMPUTING the value in code — the surfaces
 simply do not render it. **Reopening condition:** once the provenance of those 121 rows is established
@@ -276,7 +261,7 @@ No precision percentage, confidence interval, weighted estimate or strata table 
 surface, tooltip included. The methods page explains each band qualitatively plus the non-percentage
 facts — that grading happened, the population, the unit, the sample size, the grader, the date, the
 method, the audit state and the immutable report identifier. `format_precision_copy()` therefore has
-NO surface caller after this phase; it is retained for offline/report use only (e.g. the CERT-01
+NO surface caller; it is retained for offline/report use only (e.g. the grading
 measurement record).
 
 ### Note 4 (§4 — `human_confirmed` must not be pre-filtered by routing status)
@@ -304,13 +289,8 @@ as gate 2 of that rule.
 
 ## 6. Cross-references
 
-- `docs/specs/discovery-budgets.md` — PERF-01 caps (same versioning discipline).
-- The frame's own build record (private) §7 — the C-7 `band_precision` reporting the
+- `docs/specs/discovery-budgets.md` — the acceptance-budget caps (same versioning discipline).
+- The frame's own build record (private) §7 — the `band_precision` table reporting the
   numbers in §3 come from (and the "certified" prohibition).
-- A related initiative owns the (A) canonical merge + (C) direction/
-  shadow router; this file owns (B) labels only.
-
----
-
-*Phase: 134 remediation — (B) band-label honesty lane.*
-*Exit artifact for BAND-01 (band display) + BAND-04 (per-surface disclaimer wording).*
+- A related initiative owns the canonical merge and the direction/
+  shadow router; this file owns the labels only.

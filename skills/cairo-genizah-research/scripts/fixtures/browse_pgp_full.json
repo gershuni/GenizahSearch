@@ -2,7 +2,7 @@
   "schema_version": 1,
   "source": "browse",
   "generated_at": "2026-05-04T12:00:01.000Z",
-  "locator": {"uid": "990001234560205171_001r", "sys_id": "990001234560205171", "volume_ie": "IE12345", "p_num": 1, "fl_id": "T-S 12.123.1r"},
+  "locator": {"uid": "990051334060205171_001r", "sys_id": "990051334060205171", "volume_ie": "IE12345", "p_num": 1, "fl_id": "T-S 12.123.1r"},
   "shelfmark": "T-S 12.123",
   "title": "Liturgical fragment",
   "library": {"code": "CUL", "name": "Cambridge University Library"},
@@ -15,9 +15,9 @@
     "nli": {"manifest_id": "abc"}
   },
   "image": {
-    "url": "/api/nli_image_by_sysid/990001234560205171?page=0",
+    "url": "/api/nli_image_by_sysid/990051334060205171?page=0",
     "provider": "NLI",
-    "sources": [{"label": "NLI", "url": "/api/nli_image_by_sysid/990001234560205171?page=0"}]
+    "sources": [{"label": "NLI", "url": "/api/nli_image_by_sysid/990051334060205171?page=0"}]
   },
   "warnings": []
 }

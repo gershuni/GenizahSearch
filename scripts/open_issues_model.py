@@ -202,7 +202,7 @@ def summary(issues: list, groups: dict) -> list:
 
 def render(doc: Doc) -> str:
     # The count closing the "Last Updated" line is generated like the Summary: a hand-edited
-    # or stale one is not canonical, and --apply rewrites it (Codex review of PR #449).
+    # or stale one is not canonical, and --apply rewrites it.
     preamble = [_COUNT_TAIL_RE.sub(counts_line(doc) + ".", ln) if LAST_UPDATED_RE.match(ln)
                 else ln for ln in doc.preamble]
     out = preamble + ["## Summary", ""] + summary(doc.issues, doc.groups)
@@ -278,13 +278,12 @@ def details_section(issue: Issue, place: str, body: str) -> str:
 def write_text(path, text: str) -> None:
     """Replace *path* with *text* ("\\n" endings; git's autocrlf restores the checkout's),
     all or nothing: a temporary file, flushed to disk, renamed over the target. A run
-    stopped mid-write can no longer leave a truncated tracker, backlog or details file --
-    the class of state Codex rounds 4, 6 and 7 on PR #449 each found another way into.
+    stopped mid-write can no longer leave a truncated tracker, backlog or details file.
 
     Strict, unlike shared.atomic_io.write_bytes_atomic: when Windows keeps the target
     locked past the busy-file retries, that helper writes in place (a desktop setting
     must land); here the error is raised and the target left whole -- run the command
-    again (Codex review of PR #449, round 8)."""
+    again."""
     path = str(path)
     fd, tmp = tempfile.mkstemp(prefix=os.path.basename(path) + ".", suffix=".tmp",
                                dir=os.path.dirname(os.path.abspath(path)))
@@ -294,7 +293,7 @@ def write_text(path, text: str) -> None:
             fh.flush()
             os.fsync(fh.fileno())
         # mkstemp makes the file 0600, and the rename would carry that onto the target:
-        # keep the target's mode, or give a new file what open() would (Codex, PR #449).
+        # keep the target's mode, or give a new file what open() would.
         try:
             mode = stat.S_IMODE(os.stat(path).st_mode)
         except FileNotFoundError:
@@ -357,7 +356,7 @@ def problems(tracker: str, backlog: str, details: str) -> list:
                 found.append("GS-%d (%s) has no '## GS-%d' section in ISSUE_DETAILS.md"
                              % (i.id, name, i.id))
             elif not sections[i.id].strip():
-                # The section is the only full-text record of the row (Codex review of #449).
+                # The section is the only full-text record of the row.
                 found.append("GS-%d (%s): its '## GS-%d' section in ISSUE_DETAILS.md is empty"
                              % (i.id, name, i.id))
     if len(docs) == 2:

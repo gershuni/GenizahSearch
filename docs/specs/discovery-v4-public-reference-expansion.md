@@ -3,7 +3,7 @@
 ## Scope
 
 V4 adds public Sefaria and Hebrew Wikisource editions for private Discovery
-work identities that already passed owner review. It does not infer new work
+work identities that already passed review. It does not infer new work
 identity from title similarity: every acquired source is mapped explicitly to
 one existing opaque private work id in `scripts/discovery_v4_sources.json`.
 
@@ -21,7 +21,7 @@ transformations and the reviewed source map are tracked.
 > own `asset_basename`. The move is provenance-safe for the pinned hashes: no
 > manifest was rewritten and no pinned hash changed. **But the original claim that
 > "every consumer never dereferences the recorded path strings" was wrong**
-> (found 2026-08-16, Codex design review, line-verified):
+> (found 2026-08-16, design review, line-verified):
 > `load_v4_public_sources`, in the private excerpt-bake script, reads
 > `manifest["acquisition_manifest"]` as an absolute path, which now points at the
 > deleted `_tmp/` location — the next excerpt bake fails loudly at startup until
@@ -84,8 +84,8 @@ The three places that name the live artifact — `discovery_data/live/manifest.j
 `discovery_data/manifest.deploy.json`, and `PRODUCTION_DATABASE_SCANS` in
 a render-smoke test kept in the private repository — must move together; see
 `_tmp/BETA-LAUNCH-RUNBOOK.md` §2. The repo's own `discovery_data/manifest.json`
-is deliberately NOT one of them: it resolves the frozen CERT-01 artifact for
-a test kept in the private repository.
+is deliberately NOT one of them: it resolves the frozen certification-registry
+artifact for a test kept in the private repository.
 
 ## Frozen input chain
 
@@ -125,10 +125,10 @@ contract records and later recomputes the page, total/live, REF4, duplicate,
 and missing-offset counts plus the matcher fingerprint and input hashes.
 
 Only REF4 references with a live unshadowed match receive a new opaque id. The
-reconciliation step copies the owner-approved author and curated domain from
+reconciliation step copies the approved author and curated domain from
 the mapped private identity, then creates an approved two-member canonical
 group whose public id is the representative. The existing 16 reviewed merge
-groups and the D-14 decision remain required; V4 cannot be enabled by editing
+groups and that decision remain required; V4 cannot be enabled by editing
 the old expected merge count.
 
 ## Routing, locus, and excerpts
@@ -147,7 +147,7 @@ hard excerpt-bake error.
 
 ## Release posture
 
-The 2026-08-14 owner ruling in
+The 2026-08-14 decision recorded in
 `discovery-public-projection-exclusions-v1.json` supersedes the earlier public
 retention posture for both Yalkut Shimoni identities. They remain present in
 the private research bake as routing competitors, but the public projection
@@ -162,5 +162,5 @@ silently compared with the pre-V4 frame as though the expansion were a
 membership-preserving rebuild.
 
 No upload, manifest swap, or production restart is part of the build. Those
-remain a separate owner-approved deployment step after reviewing the candidate
+remain a separate approved deployment step after reviewing the candidate
 counts and representative UI results.

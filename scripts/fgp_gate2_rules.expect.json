@@ -1,5 +1,5 @@
 {
-  "_comment": "Counts the gate-2 run must reproduce over today's fgp_transcriptions.db (45,034 rows) and the gate-1 inventory, under the ruled credit policy (generic) with the DataSource-part, bibliographic-reference, site-user and personal-list rules and the owner-verified teams 111 and 161 (docs/plans/FGP_IDENTITY_CREDIT_VISIBILITY_RULES.md). Declared 2026-10-25; a rebuilt sidecar, a new delivery or a credit ruling changes them on purpose, with the rules document.",
+  "_comment": "Counts the gate-2 run must reproduce over today's fgp_transcriptions.db (45,034 rows) and the gate-1 inventory, under the ruled credit policy (generic) with the DataSource-part, bibliographic-reference, site-user and personal-list rules and the verified teams 111 and 161. Declared 2026-10-25; a rebuilt sidecar, a new delivery or a credit ruling changes them on purpose, with the rules document.",
   "rows": 45034,
   "rows_db_only": 19,
   "outcome.kept": 39176,

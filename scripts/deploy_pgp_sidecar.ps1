@@ -2,15 +2,15 @@
 #
 # WHY A SCRIPT. The guide used to document this as a bash `&&` chain. Deploys from this
 # machine run in PowerShell 5.1 with native OpenSSH (bash resolves to the WSL stub, which
-# has no ~/.ssh and cannot see C:\ paths -- see the 2026-08-19 note), and in PowerShell 5.1
+# has no ~/.ssh and cannot see C:\ paths), and in PowerShell 5.1
 # `&&` is a PARSE ERROR: the whole statement is rejected, the operator retypes it as two
 # lines, and the second line -- the scp -- runs whether or not the guard passed. The web app
 # reads pgp_translations through TranslationService, so an unguarded upload can republish
 # the withheld corpus that build_app.bat blocks for the desktop.
 #
 # CODE BEFORE DATA, for this sidecar. "Deploy DBs first, then code" holds for a refresh
-# that only changes rows. It is WRONG for one that changes the SCHEMA. On 2026-09-22 the
-# refreshed pgp.db was uploaded ahead of PR #357, as this guide then instructed. It added
+# that only changes rows. It is WRONG for one that changes the SCHEMA. A refreshed pgp.db
+# was once uploaded ahead of the code that read its new schema. It added
 # `documents.doc_relation`, SQL NULL for 29,226 of 36,642 rows, and the code on the server
 # read it as `.get('doc_relation', '')` -- a default that fires only on a MISSING KEY, so a
 # present-but-NULL column returned None and `'Edition' in None` raised. That killed the whole
@@ -19,7 +19,7 @@
 # upload until the server's checkout already contains the commit this sidecar was built from.
 #
 # WHY THAT COMMIT AND NOT A NARROWER ONE. This check first tried to name the modules that read
-# the sidecar and require only THEIR last commit. Four review rounds found four consumers that
+# the sidecar and require only THEIR last commit. Review found four consumers that
 # enumeration had missed -- one reached the file through a second service, one through a lazy
 # in-function import, one through an import spelling the detector could not parse. Every miss
 # fails OPEN: the upload proceeds. So the enumeration is gone. The sidecar is built from this
@@ -29,7 +29,7 @@
 #
 # Every step here is followed by an exit-code check. Nothing after a failed step runs.
 #
-# THE UPLOAD LANDS UNDER A TEMPORARY NAME (2026-11, the editions search plan section 3.7), as the FGP
+# THE UPLOAD LANDS UNDER A TEMPORARY NAME, as the FGP
 # script's does: pgp.db.new, then a swap that keeps the served file as pgp.db.prev-<stamp>. Where the
 # server has an editions index (Genizah_Index/Editions), it is derived from this sidecar and is rebuilt
 # with it: Editions.new is built from pgp.db.new and gated while the site keeps serving; then the
@@ -57,7 +57,7 @@ function Fail([string]$message) {
 }
 
 # Whether a directory exists on the server, read from an explicit answer: a failed connection
-# (ssh exits 255) is never taken for "absent" -- the deploy stops instead (Codex review of PR #18).
+# (ssh exits 255) is never taken for "absent" -- the deploy stops instead.
 function Test-RemoteDir([string]$dir) {
     $answer = @(ssh $RemoteHost "if test -d $dir; then echo present; else echo absent; fi")
     $code = $LASTEXITCODE
@@ -70,7 +70,7 @@ function Test-RemoteDir([string]$dir) {
 
 # After a failed step with the service stopped: run *undo* on the server (or nothing), start
 # genizah-web whatever the undo did, and say what is true -- the undo's status and the start's are
-# both checked before the script reports a recovery (Codex review of PR #18).
+# both checked before the script reports a recovery.
 function Invoke-Recovery([string]$undo, [string]$why, [string]$recovered) {
     if (-not $undo) { $undo = "true" }
     ssh $RemoteHost "$undo; s=`$?; sudo systemctl start genizah-web; sleep 5; systemctl is-active genizah-web || exit 1; exit `$s"
@@ -91,8 +91,7 @@ $EdPromote = "$Py scripts/build_editions_index.py --promote-only Genizah_Index/E
 $EdRestore = "$Py scripts/build_editions_index.py --restore-previous"
 $EdCheck = "$Py scripts/build_editions_index.py --check-live"
 # Puts BOTH back -- each attempted whatever the other did -- starts the service whatever happened,
-# and exits non-zero when either undo or the start failed, so the message says what is true (Codex
-# review of PR #18).
+# and exits non-zero when either undo or the start failed, so the message says what is true.
 $RollbackBoth = "sudo systemctl stop genizah-web || exit 2; cd $RemoteDir && mv $Previous $Served; s=`$?; cd $RemoteRepo && $EdRestore; e=`$?; sudo systemctl start genizah-web; sleep 5; systemctl is-active genizah-web || exit 1; test `$s -eq 0 && test `$e -eq 0"
 function Invoke-RollbackBoth([string]$why) {
     ssh $RemoteHost $RollbackBoth
@@ -179,7 +178,7 @@ ssh $RemoteHost "set -e; cd $RemoteDir; test -f $Served; mv $Served $Previous; m
 if ($LASTEXITCODE -ne 0) {
     $why = "the swap failed (exit $LASTEXITCODE)"
     # The first rename may have run: the served file then waits as $Previous; put it back
-    # (the service still runs and reads it after its next restart; Codex review of PR #18).
+    # (the service still runs and reads it after its next restart).
     ssh $RemoteHost "cd $RemoteDir && { test -e $Served || mv $Previous $Served; }"
     if ($LASTEXITCODE -eq 0) { Fail "$why; $Served is the served file again; nothing else was changed" }
     Fail "$why; $Served COULD NOT BE PUT BACK (exit $LASTEXITCODE): restore it from $Previous by hand"

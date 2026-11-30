@@ -3,9 +3,8 @@
 A PR that finds a new defect writes it as a file of its own,
 ``docs/open_issues.d/YYYY-MM-DD-<slug>.md``, instead of editing the tracker: two
 PRs that each added a row conflicted on the counts and the "Last Updated" line,
-and resolving it restarted CI (2026-10-21: PR #426 and the Responsa wildcard
-plan). Two fragments never conflict. This is the tracker's version of
-``changelog.d/`` (scripts/collect_changelog.py).
+and resolving the conflict restarted CI. Two fragments never conflict. This is
+the tracker's version of ``changelog.d/`` (scripts/collect_changelog.py).
 
 A fragment holds one or more issues, each a ``##`` heading with the priority, the
 area and the headline, a few ``Key: value`` lines, a blank line, and the details:
@@ -112,7 +111,7 @@ def parse(text: str, default_date: str = "") -> tuple:
     if not any(ln.strip() for ln in lines):
         return [], ["is empty"]
     # The first heading decides the form: a new-form issue's details may themselves hold a
-    # "### P2 - Medium" line (Codex review of PR #449).
+    # "### P2 - Medium" line.
     if next(ln for ln in lines if ln.strip()) in LEGACY_SECTIONS:
         return _legacy([ln for ln in lines if ln.strip()], default_date)
     issues, found, i = [], [], 0
@@ -173,7 +172,7 @@ def fold(tracker: str, details: str, fragments: list, taken: set, today: str) ->
     doc = model.parse(tracker, model.PRIORITIES)
     head, sections = model.parse_details(details)
     # A re-run is the same headline at the same area and place: a different defect that
-    # happens to share a headline is a new issue, not a re-run (Codex review of PR #449).
+    # happens to share a headline is a new issue, not a re-run.
     known = {_key(i): i for i in doc.issues}
     next_id = max(taken | {0}) + 1
     names = []
@@ -183,7 +182,7 @@ def fold(tracker: str, details: str, fragments: list, taken: set, today: str) ->
             have = known.get(_key(issue))
             if have is not None:
                 # A run that stopped between the two writes left it missing, or a heading with
-                # no body: either way the fragment still holds the text (Codex review of #449).
+                # no body: either way the fragment still holds the text.
                 if not sections.get(have.id, "").strip():
                     sections[have.id] = model.details_section(have, have.group, body)
                     added = True

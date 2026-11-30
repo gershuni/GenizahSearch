@@ -1,14 +1,14 @@
 """Output formatting for the cairo-genizah-research skill.
 
 Three public functions:
-- honesty_annotation(browse_response): SKILL-04 — append honest disclaimers
-  when full text or image is unavailable.
-- apply_known_witness_policy(candidates, known_uids, policy): SKILL-05 —
-  'flag' marks; 'exclude' drops.
-- render_markdown(candidates, base_url): SKILL-02 — Markdown output with
-  the SC-2 ranking schema (shelfmark, library, catalog title, tier,
-  known-witness flag, matching phrases, justification, browse URL,
-  image URL or '(no image available)').
+- honesty_annotation(browse_response): the disclaimers to append when full
+  text or image is unavailable.
+- apply_known_witness_policy(candidates, known_uids, policy): 'flag' marks;
+  'exclude' drops.
+- render_markdown(candidates, base_url): the ranked list as Markdown, one
+  entry per candidate (shelfmark, library, catalog title, tier, known-witness
+  flag, matching phrases, justification, browse URL, image URL or
+  '(no image available)').
 
 text_source mapping: the API has no 'full' value. Its values are
 `pgp_transcription | snippet | none | fgp_edition | pgp_edition |
@@ -110,7 +110,7 @@ def _browse_url(base_url: str, candidate: dict) -> str:
 
 
 def render_markdown(candidates: list[dict], base_url: str = "https://genizahsearch.com") -> str:
-    """Render ranked candidates as Markdown per SC-2 schema.
+    """Render ranked candidates as Markdown, one section per candidate.
 
     Each candidate must have: uid, locator, score (or aggregate_score),
     shelfmark, title, library ({code, name}), _tier, _matched_phrases,

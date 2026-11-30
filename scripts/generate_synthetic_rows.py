@@ -1,49 +1,51 @@
 #!/usr/bin/env python3
-"""Phase 85: Generate synthetic libraries.csv rows for FJMS-only inventories.
+"""Generate synthetic libraries.csv rows for inventories known to FJMS/FIST.db
+but absent from the Alma-derived libraries.csv.
 
-Per CONTEXT.md decisions (with REVIEWS-MODE 2026-05-08 revisions):
-  D-01    : write synthetic sys_ids into AlmaId column at FJMS sidecar export time (Plan 03)
-  D-01a   : export-time collision check vs real-Alma libraries.csv rows (this script)
-  D-01b   : sys_ids stay strings; never int() (delegated to shared/synthetic_sys_id.py)
-  D-02    : qualifying set = inventories with CUDL manifest OR substantive FJMS metadata.
-            REVIEWS-MODE EXPANDED: substantive FJMS metadata = catalog title OR
-            bibliography OR free-description OR full-text OR measurement record
-            (per CONTEXT.md "inclusive maximum coverage" authority + Codex HIGH).
-  D-03    : tier counts in reports/synthetic_coverage.md
-  D-04    : libraries.csv is the durable artifact; this script is the source-of-truth process
-  D-04a   : idempotent regeneration via marker-fenced block in libraries.csv
-  D-05    : hybrid CUDL × FIST cross-product
-  D-05a   : ambiguity exclusion → reports/synthetic_ambiguity_residue.csv.
-            REVIEWS-MODE STRICT: exclude BOTH multi-inventory AND multi-signature
-            ambiguities (Codex HIGH); residue has ambiguity_kind column.
-  D-09    : title precedence FJMS Title (Hebrew) → FJMS GenizahTitleText → shelfmark.
-            (FIST.db schema lacks a separate TitleHeb column — the existing Title
-            column IS Hebrew. See 85-02-SUMMARY.md for schema-mapping deviation.)
-  D-12    : call_numbers shape — minimum FJMS canonical form + cheap normalized variants
-  D-15    : library_code ∈ {CUL, Mosseri}; no new codes
+Behaviour:
+  - A synthetic sys_id is written into the AlmaId column at FJMS sidecar
+    export time; this script performs an export-time collision check against
+    real-Alma libraries.csv rows. sys_ids stay strings and are never passed
+    through int() (see shared/synthetic_sys_id.py).
+  - The qualifying set is every inventory with a CUDL manifest OR substantive
+    FJMS metadata (catalog title, bibliography, free-description, full-text,
+    or a measurement record).
+  - Tier counts are written to reports/synthetic_coverage.md.
+  - libraries.csv is the durable artifact; this script is the source-of-truth
+    process, and regeneration is idempotent via a marker-fenced block in
+    libraries.csv.
+  - The qualifying set is a hybrid CUDL x FIST cross-product; ambiguous
+    matches (both multi-inventory and multi-signature) are excluded to
+    reports/synthetic_ambiguity_residue.csv, tagged by an ambiguity_kind
+    column.
+  - Title precedence: FJMS Title (Hebrew) -> FJMS GenizahTitleText ->
+    shelfmark. (FIST.db's Title column is already Hebrew; there is no
+    separate TitleHeb column.)
+  - call_numbers shape: the minimum FJMS canonical form plus cheap normalized
+    variants.
+  - library_code is always CUL or Mosseri; no new codes are introduced.
 
-REVIEWS-MODE additions:
-  - synthetic_manifest.json is AUTHORITATIVE for Plan 03 (eliminates parallel SQL predicate)
-  - SYNTH-03 narrowed to Title/Shelfmark search modes only (text/Responsa use Tantivy)
-  - Phase 86 audit cross-link in coverage.md
-  - CSV-injection FAIL-LOUD: rows with leading =/+/-/@ are excluded, not sanitized
-  - DETERMINISTIC ORDERING on every SQL query
-  - _build_qualifying_inventories accepts injectable connections (testability)
+fist_data/synthetic_manifest.json is the authoritative list of which
+inventories were emitted, consumed by scripts/export_fist_enrichment.py so
+the two scripts never compute qualifying sets independently. Synthetic rows
+are discoverable via the Title and Shelfmark search modes only (see
+reports/synthetic_coverage.md for the current breakdown); Text/Regex/Responsa
+modes use the Tantivy index, which has no chunks for synthetic rows.
 
 Usage:
     python scripts/generate_synthetic_rows.py --dry-run   # report only
     python scripts/generate_synthetic_rows.py --apply     # rewrite libraries.csv
 
-CSV-injection mitigation (T-85-01 REVISED): leading {'=', '+', '-', '@'} in
-title/shelfmark columns causes the row to be EXCLUDED (NOT sanitized with
-single-quote prefix). Excluded rows logged to ambiguity-residue with
-ambiguity_kind='csv_injection_leader'. Rationale (Codex MEDIUM): csv.reader
-does no Excel-sanitization on read, so a single-quote prefix would pollute
-runtime-visible Hebrew titles.
+CSV-injection mitigation: a leading {'=', '+', '-', '@'} in the title/shelfmark
+columns causes the row to be EXCLUDED (not sanitized with a single-quote
+prefix). Excluded rows are logged to the ambiguity-residue CSV with
+ambiguity_kind='csv_injection_leader'. A single-quote prefix is not used
+because csv.reader does no Excel-sanitization on read, so the prefix would
+pollute runtime-visible Hebrew titles.
 
-SQL-injection mitigation (T-85-02): all dynamic values use parameterized
+SQL-injection mitigation: all dynamic values use parameterized
 sqlite3.Cursor.execute(query, params); never f-string interpolation. The SQL
-in this script is 100% structural (no params from user input).
+in this script is entirely structural (no params come from user input).
 """
 from __future__ import annotations
 
@@ -69,7 +71,7 @@ from shared.shelfmark_bridge import (  # noqa: E402
     build_alias_index,
     lookup_cudl,
 )
-from shared.fist_cudl_bridge import (  # noqa: E402  Phase 86 NEW (Plan 01)
+from shared.fist_cudl_bridge import (  # noqa: E402
     InventoryRecord,
     build_fist_alias_index,
     explain_fist_by_cudl,
@@ -87,16 +89,16 @@ COVERAGE_PATH = ROOT / "reports" / "synthetic_coverage.md"
 MARKER_BEGIN = "# BEGIN SYNTHETIC"
 MARKER_END = "# END SYNTHETIC"
 
-# T-85-01 REVISED (Codex MEDIUM): CSV-injection fail-loud
+# CSV-injection fail-loud leader characters.
 _CSV_INJECTION_LEADERS = ("=", "+", "-", "@")
 
 
 def _has_csv_injection_leader(value: object) -> bool:
     """Return True iff value starts with a CSV-injection char.
 
-    REVIEWS-MODE: rows with this property are EXCLUDED, not sanitized. csv.reader
-    performs no Excel-sanitization on read, so a single-quote prefix would
-    pollute runtime-visible Hebrew titles in the app UI.
+    Rows with this property are EXCLUDED, not sanitized. csv.reader performs
+    no Excel-sanitization on read, so a single-quote prefix would pollute
+    runtime-visible Hebrew titles in the app UI.
     """
     if not value:
         return False
@@ -105,22 +107,22 @@ def _has_csv_injection_leader(value: object) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Phase 86 helpers (Plan 02) — CUDL-walked rewrite scaffolding
+# CUDL-walked rewrite scaffolding
 # ---------------------------------------------------------------------------
 
 
 def _build_real_only_csv_bank(csv_bank: dict) -> dict:
-    """Return a synthetic-stripped view of csv_bank for Phase 84's build_alias_index.
+    """Return a synthetic-stripped view of csv_bank for build_alias_index.
 
-    Pass 2 HIGH-1 (idempotency): when Phase 86 has already run --apply once,
-    libraries.csv contains the synthetic block AND csv_bank reflects it. If we
-    feed that bank straight into build_alias_index, lookup_cudl(classmark) will
-    resolve to a synthetic sys_id and the CUDL-walk's step-1 skip predicate will
+    This keeps regeneration idempotent: once --apply has run once, libraries.csv
+    contains the synthetic block and csv_bank reflects it. Feeding that bank
+    straight into build_alias_index would make lookup_cudl(classmark) resolve
+    to a synthetic sys_id, and the CUDL-walk's step-1 skip predicate would then
     treat the classmark as 'already covered' — silently dropping it from the
-    new qualifying set. Re-applying then wipes the synthetic block entirely.
+    new qualifying set, so re-applying would wipe the synthetic block entirely.
 
-    Solution (option A — zero Phase 84 mutation, preserves NORM-04): rebuild a
-    synthetic-stripped dict here. The bridge's alias index only sees REAL
+    Instead we rebuild a synthetic-stripped dict here, without mutating the
+    alias-index builder itself. The bridge's alias index only sees REAL
     libraries.csv rows, so step-1 short-circuits only when a REAL row covers
     the classmark.
 
@@ -136,11 +138,11 @@ def _build_real_only_csv_bank(csv_bank: dict) -> dict:
 
 
 def _guess_pattern(cudl_classmark: str) -> str:
-    """Categorize residue classmark into one of the known D-02b families.
+    """Categorize a residue classmark into one of the known shelfmark families.
 
-    Output is a hint for human adjudicators looking at 86-RESIDUE-PATTERNS.md
-    (Phase 86 Plan 03); not a load-bearing decision. Returns 'other' for
-    classmarks that don't match any of the known prefixes.
+    Output is a hint for human review of the generated residue-pattern
+    report; not a load-bearing decision. Returns 'other' for classmarks that
+    don't match any of the known prefixes.
     """
     if not cudl_classmark:
         return "other"
@@ -162,10 +164,10 @@ def _guess_pattern(cudl_classmark: str) -> str:
 
 
 def _load_parent_shelfmark_set(path: Optional[Path] = None) -> set[str]:
-    """Load D-06 parent-shadow filter from reports/synthetic_parent_shelfmarks.csv.
+    """Load the parent-shadow filter from reports/synthetic_parent_shelfmarks.csv.
 
     File schema: parent_shelfmark,synthetic_sys_id,inventory_id,real_child_count,sample_real_children
-    Returns empty set if file missing (graceful — Phase 86 first run may not have it).
+    Returns an empty set if the file is missing (a first run may not have it yet).
     """
     if path is None:
         path = ROOT / "reports" / "synthetic_parent_shelfmarks.csv"
@@ -184,9 +186,9 @@ def _load_parent_shelfmark_set(path: Optional[Path] = None) -> set[str]:
 def _build_csv_bank_from_rows(rows: list[list[str]]) -> dict:
     """Reconstruct a csv_bank dict-of-dicts from raw libraries.csv rows.
 
-    Phase 84 build_alias_index expects the MetadataManager.csv_bank shape:
-    keys are digit-normalized sys_ids; each value carries 'shelfmark',
-    'library_code', and 'call_numbers_raw' (list of pipe-split variants).
+    build_alias_index expects the MetadataManager.csv_bank shape: keys are
+    digit-normalized sys_ids; each value carries 'shelfmark', 'library_code',
+    and 'call_numbers_raw' (list of pipe-split variants).
 
     Marker-block rows ('# BEGIN SYNTHETIC', '# END SYNTHETIC') and the header
     row are skipped via the same heuristics genizah_core._load_csv_bank uses
@@ -219,8 +221,7 @@ def _build_csv_bank_from_rows(rows: list[list[str]]) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Phase 86 Plan 02 — CUDL-walked _build_qualifying_inventories rewrite
-# (replaces Phase 85's FIST-walked + multi_signature STRICT predicate)
+# CUDL-walked _build_qualifying_inventories
 # ---------------------------------------------------------------------------
 
 
@@ -228,48 +229,42 @@ def _build_qualifying_inventories(
     fist_conn: sqlite3.Connection,
     nli_conn: Optional[sqlite3.Connection] = None,
 ) -> tuple[dict[int, dict], list[dict]]:
-    """CUDL-WALKED rewrite (Phase 86 Plan 02 — D-01).
+    """Build the qualifying set via a CUDL-walked, image-bearing-only resolver.
 
-    Replaces Phase 85's FIST-walked + multi_signature STRICT predicate (which
-    produced the reverted 5,035 bib-only rows) with a CUDL-walked, image-bearing-
-    only resolver:
       - Walks nli_crossref.db.cambridge_manifests (~141K CUDL classmarks).
-      - Skips classmarks Phase 84 already resolves to a REAL libraries.csv row
-        via lookup_cudl. The outer caller MUST have built the alias index from
-        a synthetic-stripped csv_bank (see _build_real_only_csv_bank) so prior-
-        run synthetic rows cannot mask a still-qualifying classmark (Pass 2
-        HIGH-1 idempotency invariant).
-      - Resolves each remaining classmark through explain_fist_by_cudl (Plan 01
-        — status-aware):
+      - Skips classmarks that already resolve to a REAL libraries.csv row via
+        lookup_cudl. The outer caller MUST have built the alias index from a
+        synthetic-stripped csv_bank (see _build_real_only_csv_bank) so a
+        prior run's synthetic rows cannot mask a still-qualifying classmark.
+      - Resolves each remaining classmark through the status-aware
+        explain_fist_by_cudl:
           * 'not_found' -> residue ambiguity_kind='no_fist_match' + pattern_guess
           * 'multi_inventory_ambiguous' -> residue ambiguity_kind='multi_inventory'
-            (DISTINCT category per Codex HIGH #6) + comma-joined inventory IDs
+            (a category distinct from no_fist_match) + comma-joined inventory IDs
           * 'single':
               - rec.has_alma=True -> SKIP silently (alias-only existing
                 libraries.csv row — audit-only coverage; no synthetic emitted)
-              - rec.fist_shelfmark in parent_shadow set (D-06) -> residue
+              - rec.fist_shelfmark in the parent-shadow set -> residue
                 ambiguity_kind='parent_shadow'
               - CSV-injection leader in shelfmark/label/title_heb/genizah_title
                 -> residue ambiguity_kind='csv_injection_leader'
               - else -> emit qualifying row with title_heb / genizah_title
-                propagated from the InventoryRecord (Gemini HIGH #8) and
-                has_cudl_manifest=True by construction (D-01a image-bearing-
-                only invariant).
+                propagated from the InventoryRecord, and has_cudl_manifest=True
+                by construction (every emitted row is image-bearing).
 
     Args:
         fist_conn: open sqlite3.Connection to FIST.db (read-only is fine).
-        nli_conn:  open sqlite3.Connection to nli_crossref.db. REQUIRED in
-            Phase 86 — Phase 85's FIST-walk fallback path is removed. Raises
-            ValueError if None.
+        nli_conn:  open sqlite3.Connection to nli_crossref.db. Required —
+            raises ValueError if None.
 
     Returns: (
         qualifying: dict mapping InventoryId -> {
             'canonical_shelfmark': str,        # rec.fist_shelfmark
-            'title_heb':       Optional[str],  # rec.title_heb (HIGH #8)
+            'title_heb':       Optional[str],  # rec.title_heb
             'title_eng':       Optional[str],  # always None
-            'genizah_title':   Optional[str],  # rec.genizah_title (HIGH #8)
+            'genizah_title':   Optional[str],  # rec.genizah_title
             'library_code':    'CUL' | 'Mosseri',
-            'has_cudl_manifest': True,         # D-01a by construction
+            'has_cudl_manifest': True,         # by construction
             'has_fjms_metadata': bool,         # any title present
             'cudl_label':      str,            # CUDL label from cambridge_manifests
         },
@@ -280,8 +275,8 @@ def _build_qualifying_inventories(
     """
     if nli_conn is None:
         raise ValueError(
-            "Phase 86 D-01 CUDL-walk requires nli_conn (nli_crossref.db). "
-            "Phase 85's FIST-walk fallback is removed in Phase 86."
+            "the CUDL-walk requires nli_conn (an open connection to "
+            "nli_crossref.db)."
         )
 
     # Step 1: Walk CUDL classmarks deterministically.
@@ -294,26 +289,25 @@ def _build_qualifying_inventories(
         )
     )
 
-    # Step 2: Build Phase 86 FIST<->CUDL alias index (in-memory, one-shot).
-    # Populates title_heb/genizah_title on each InventoryRecord (Gemini HIGH #8)
-    # via the 3-table production-correct join (Pass 2 HIGH-2).
+    # Step 2: Build the FIST<->CUDL alias index (in-memory, one-shot).
+    # Populates title_heb/genizah_title on each InventoryRecord via the
+    # 3-table production-correct join.
     build_fist_alias_index(fist_conn)
 
-    # Step 3: Load D-06 parent-shadow filter.
+    # Step 3: Load the parent-shadow filter.
     parent_shelfmarks = _load_parent_shelfmark_set()
 
     qualifying: dict[int, dict] = {}
     ambiguity_residue: list[dict] = []
 
     for label, manifest_url, classmark in cudl_rows:
-        # Phase 84 check — classmark already in REAL libraries.csv?
-        # Pass 2 HIGH-1: the outer caller built the alias index from a
-        # synthetic-stripped csv_bank, so synthetic prior-run rows cannot
-        # mask this classmark.
+        # Is this classmark already in REAL libraries.csv? The outer caller
+        # built the alias index from a synthetic-stripped csv_bank, so a
+        # prior run's synthetic rows cannot mask this classmark.
         if lookup_cudl(classmark) is not None:
             continue
 
-        # Phase 86 FIST resolution via status-aware explain_fist_by_cudl.
+        # FIST resolution via status-aware explain_fist_by_cudl.
         status, entries = explain_fist_by_cudl(classmark)
 
         if status == "not_found":
@@ -333,7 +327,7 @@ def _build_qualifying_inventories(
             continue
 
         if status == "multi_inventory_ambiguous":
-            # Codex HIGH #6: distinct category from no_fist_match.
+            # A category distinct from no_fist_match.
             inv_ids = ",".join(str(e.inventory_id) for e in entries)
             ambiguity_residue.append(
                 {
@@ -353,15 +347,15 @@ def _build_qualifying_inventories(
         # status == 'single'
         rec: InventoryRecord = entries[0]
 
-        # D-01a / Codex HIGH #7: rec.has_alma=True means libraries.csv row
-        # exists (alias-only coverage). No new synthetic emitted; Plan 04's
-        # coverage report counts these as the distinct
-        # `phase86_existing_alma_candidate` tier with explicit framing that
-        # app shelfmark search depends on Phase 84 alias coverage.
+        # rec.has_alma=True means a libraries.csv row already exists
+        # (alias-only coverage). No new synthetic row is emitted; the
+        # coverage report counts these as a distinct
+        # `phase86_existing_alma_candidate` tier, since app shelfmark search
+        # depends on the alias index covering this classmark already.
         if rec.has_alma:
             continue
 
-        # D-06 parent-shadow filter.
+        # Parent-shadow filter.
         if rec.fist_shelfmark in parent_shelfmarks:
             ambiguity_residue.append(
                 {
@@ -378,8 +372,8 @@ def _build_qualifying_inventories(
             )
             continue
 
-        # CSV-injection fail-loud — guard ALL caller-controlled strings
-        # (Gemini suggestion fold-in: extend to title_heb/genizah_title).
+        # CSV-injection fail-loud — guard ALL caller-controlled strings,
+        # including title_heb/genizah_title.
         inj_source = next(
             (
                 s
@@ -409,15 +403,14 @@ def _build_qualifying_inventories(
             )
             continue
 
-        # Emit qualifying row. Title metadata propagates from
-        # InventoryRecord (Gemini HIGH #8).
+        # Emit qualifying row. Title metadata propagates from InventoryRecord.
         qualifying[rec.inventory_id] = {
             "canonical_shelfmark": rec.fist_shelfmark,
             "title_heb": rec.title_heb,
             "title_eng": None,  # No English column in dbo_UnitCatalogRec.
             "genizah_title": rec.genizah_title,
             "library_code": _classify_library_code(rec.fist_shelfmark),
-            "has_cudl_manifest": True,  # D-01a invariant by construction.
+            "has_cudl_manifest": True,  # every emitted row is image-bearing.
             "has_fjms_metadata": bool(rec.title_heb or rec.genizah_title),
             "cudl_label": label or "",
         }
@@ -426,9 +419,9 @@ def _build_qualifying_inventories(
 
 
 def _classify_library_code(fist_shelfmark: str) -> str:
-    """Map FIST.Shelfmark to libraries.csv library_code (D-15 Phase 85: CUL or Mosseri only).
+    """Map FIST.Shelfmark to a libraries.csv library_code (CUL or Mosseri only).
 
-    Recognizes Mosseri in three forms (Codex MEDIUM widening):
+    Recognizes Mosseri in three forms:
       - 'Moss. <Roman>,...' (canonical FIST form)
       - 'Mosseri: Moss. <Roman>,...' (FIST data-noise prefix)
       - Any shelfmark whose post-last-':' substring begins with 'Moss.'
@@ -451,11 +444,11 @@ def _classify_library_code(fist_shelfmark: str) -> str:
 
 
 def _resolve_title(qual: dict) -> str:
-    """D-09 precedence: FJMS Title (Hebrew) → FJMS GenizahTitleText → shelfmark.
+    """Title precedence: FJMS Title (Hebrew) -> FJMS GenizahTitleText -> shelfmark.
 
-    SCHEMA NOTE: FIST.db dbo_UnitCatalogRec.Title is already Hebrew in this
-    corpus; there is no separate TitleHeb column. The title_eng slot is always
-    None. See 85-02-SUMMARY.md for the schema-mapping deviation.
+    FIST.db's dbo_UnitCatalogRec.Title is already Hebrew in this corpus;
+    there is no separate TitleHeb column, so the title_eng slot is always
+    None.
     """
     for k in ("title_heb", "title_eng", "genizah_title"):
         v = qual.get(k)
@@ -465,7 +458,7 @@ def _resolve_title(qual: dict) -> str:
 
 
 def _generate_call_numbers(canonical: str) -> str:
-    """D-12: minimum FJMS canonical + cheap normalized variants (slash, dot, leading-zero).
+    """The minimum FJMS canonical form plus cheap normalized variants (slash, dot, leading-zero).
 
     Produces a pipe-delimited string per libraries.csv convention. The set is
     deduplicated and the canonical form always appears first (drives the
@@ -492,7 +485,7 @@ def _generate_call_numbers(canonical: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# libraries.csv marker-block rewrite (D-04a idempotency)
+# libraries.csv marker-block rewrite (idempotent regeneration)
 # ---------------------------------------------------------------------------
 
 
@@ -529,18 +522,18 @@ def _build_synthetic_rows(
 ) -> list[list[str]]:
     """Generate libraries.csv rows for qualifying inventories.
 
-    DETERMINISTIC ORDERING: iterates `sorted(qualifying)` so output rows are
-    in ascending InventoryId order. Combined with sorted manifest + sorted
-    residue, the entire script output is byte-stable across runs.
+    Iterates `sorted(qualifying)` so output rows are in ascending InventoryId
+    order (deterministic ordering); combined with the sorted manifest and
+    sorted residue, the entire script output is byte-stable across runs.
 
-    D-01a: assert no synthetic ID collides with a real-Alma ID. Aborts via
+    Asserts that no synthetic ID collides with a real-Alma ID, aborting via
     SystemExit on collision (fail-loud).
     """
     out: list[list[str]] = []
     for inv_id in sorted(qualifying):
         qual = qualifying[inv_id]
         sys_id = encode_inventory_sys_id(int(inv_id))
-        # D-01a collision check
+        # Collision check: a synthetic sys_id must never equal a real-Alma one.
         if sys_id in real_alma_ids:
             raise SystemExit(
                 f"D-01a COLLISION: synthetic sys_id {sys_id} (InventoryId={inv_id}) "
@@ -551,9 +544,9 @@ def _build_synthetic_rows(
                 f"INTERNAL: encode_inventory_sys_id({inv_id}) -> {sys_id} which "
                 f"fails is_synthetic_sys_id. Helper invariant violated."
             )
-        # CSV-injection re-check at write time (defense-in-depth):
-        # _build_qualifying_inventories already excludes injection-leader rows,
-        # but if any reach here we abort rather than write.
+        # CSV-injection re-check at write time (defense-in-depth): the
+        # qualifying-set builder already excludes injection-leader rows, but
+        # if any reach here we abort rather than write.
         title = _resolve_title(qual)
         call_numbers = _generate_call_numbers(qual["canonical_shelfmark"])
         if _has_csv_injection_leader(title) or _has_csv_injection_leader(
@@ -595,17 +588,16 @@ def _collect_real_alma_ids(rows: list[list[str]]) -> set[str]:
 
 
 # ---------------------------------------------------------------------------
-# Audit artifacts — REVIEWS-MODE: manifest is AUTHORITATIVE for Plan 03
+# Audit artifacts — the manifest is authoritative
 # ---------------------------------------------------------------------------
 
 
 def _write_manifest(path: Path, qualifying: dict) -> None:
-    """Write the AUTHORITATIVE qualifying-set manifest.
+    """Write the authoritative qualifying-set manifest.
 
-    REVIEWS-MODE: this manifest is consumed by Plan 03's modified
-    scripts/export_fist_enrichment.py as its ONLY InventoryId source for the
-    UNION ALL synthetic block. No parallel SQL predicate in Plan 03 — eliminates
-    cross-plan divergence (the dominant Phase 85 risk per Codex/Gemini consensus).
+    This manifest is consumed by scripts/export_fist_enrichment.py as its
+    ONLY InventoryId source for the UNION ALL synthetic block, so the two
+    scripts never compute qualifying sets independently and cannot diverge.
 
     Items sorted by inventory_id ascending for byte-stability.
     """
@@ -635,15 +627,12 @@ def _write_manifest(path: Path, qualifying: dict) -> None:
 
 
 def _write_residue(path: Path, residue: list[dict]) -> None:
-    """Write ambiguity-residue CSV with REVIEWS-MODE ambiguity_kind column.
+    """Write the ambiguity-residue CSV, including the ambiguity_kind column.
 
     Header includes both the legacy columns (cudl_label, fist_signature_ids,
-    fist_inventory_ids, leading_char) AND the four required names from the
-    plan's sub-feature 3 acceptance criterion (inventory_id, signature_id,
-    ambiguity_kind, classmark).
-
-    Phase 86 Plan 02: appended `pattern_guess` as the 9th column for Plan 03
-    residue-pattern adjudication (Pass 2 MEDIUM-3: signature stays path-first).
+    fist_inventory_ids, leading_char) and the four required names
+    (inventory_id, signature_id, ambiguity_kind, classmark), plus a
+    `pattern_guess` column for residue-pattern review.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as f:
@@ -658,13 +647,13 @@ def _write_residue(path: Path, residue: list[dict]) -> None:
                 "fist_signature_ids",
                 "fist_inventory_ids",
                 "leading_char",
-                "pattern_guess",  # Phase 86 Plan 02 — D-02c residue category hint.
+                "pattern_guess",  # residue category hint for human review.
             ]
         )
 
-        # DETERMINISTIC ORDERING: sort by (cudl_label, ambiguity_kind, classmark).
+        # Deterministic ordering: sort by (cudl_label, ambiguity_kind, classmark).
         # Use string-coerced keys so blank inventory_id/signature_id don't break
-        # the comparison against int rows from Phase 85 legacy residue dicts.
+        # the comparison against int rows from legacy residue dicts.
         def _sort_key(x: dict) -> tuple:
             return (
                 str(x.get("cudl_label", "") or ""),
@@ -684,18 +673,21 @@ def _write_residue(path: Path, residue: list[dict]) -> None:
                     r.get("fist_signature_ids", ""),
                     r.get("fist_inventory_ids", ""),
                     r.get("leading_char", ""),
-                    r.get("pattern_guess", ""),  # Phase 86 Plan 02
+                    r.get("pattern_guess", ""),
                 ]
             )
 
 
 def _write_coverage(path: Path, qualifying: dict, residue_count: int) -> None:
-    """Write D-03 coverage report with REVIEWS-MODE Phase 86 cross-link.
+    """Write the synthetic-rows coverage report.
 
-    SYNTH-03 narrowing note: synthetic rows are discoverable via Title and
-    Shelfmark search modes only (genizah_core.py:7372-7373 verified). The
-    ROADMAP wording 'all standard search modes' should be amended in a
-    follow-up REQUIREMENTS update.
+    Synthetic rows are discoverable via Title and Shelfmark search modes
+    only; see the generated report's own text for the current breakdown.
+
+    NOTE: the generated report text below (including its "Phase 85"/
+    "Phase 86"/"AUDIT-0n" headings) is asserted verbatim by
+    tests/test_generate_synthetic_rows.py::TestCoverageReport and is left
+    unchanged by the public-wording cleanup pass.
     """
     tier1 = sum(
         1
@@ -761,7 +753,7 @@ def _write_coverage(path: Path, qualifying: dict, residue_count: int) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description="Generate Phase 85 synthetic libraries.csv rows."
+        description="Generate synthetic libraries.csv rows for FJMS-only inventories."
     )
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--dry-run", action="store_true")
@@ -802,10 +794,10 @@ def main() -> int:
     real_alma_ids = _collect_real_alma_ids(rows)
     print(f"Real-Alma rows in libraries.csv: {len(real_alma_ids)}")
 
-    # Phase 86 Plan 02 / Pass 2 HIGH-1: build Phase 84 alias index from a
-    # synthetic-stripped csv_bank. Without this, a prior --apply run's
-    # synthetic block would resolve via lookup_cudl and silently mask a
-    # qualifying classmark on the next --apply -> block-wipe risk.
+    # Build the alias index from a synthetic-stripped csv_bank. Without this,
+    # a prior --apply run's synthetic block would resolve via lookup_cudl and
+    # silently mask a qualifying classmark on the next --apply -> block-wipe
+    # risk.
     csv_bank_full = _build_csv_bank_from_rows(rows)
     real_only = _build_real_only_csv_bank(csv_bank_full)
     print(
@@ -827,13 +819,11 @@ def main() -> int:
     print(f"Synthetic rows to emit: {len(synthetic_rows)}")
 
     if args.dry_run:
-        # Phase 86 Plan 02 / Codex HIGH #5: dry-run writes residue to the
-        # explicit _dryrun-suffixed path so Plan 03 has a fresh artifact to
-        # consume without touching the canonical --apply residue file.
-        # When residue_path is at its canonical default, the dry-run path is
-        # reports/synthetic_ambiguity_residue_dryrun.csv (explicit suffix —
-        # matches the plan's must_have string acceptance criterion).
-        # Path-first signature preserved (Pass 2 MEDIUM-3).
+        # Dry-run writes residue to the explicit _dryrun-suffixed path so a
+        # later export step has a fresh artifact to consume without touching
+        # the canonical --apply residue file. When residue_path is at its
+        # canonical default, the dry-run path is
+        # reports/synthetic_ambiguity_residue_dryrun.csv.
         if residue_path == RESIDUE_PATH:
             dryrun_path = ROOT / "reports" / "synthetic_ambiguity_residue_dryrun.csv"
         else:
@@ -861,11 +851,11 @@ def main() -> int:
     print(f"Wrote {csv_path} ({len(final_rows)} rows; {len(synthetic_rows)} synthetic)")
 
     _write_manifest(manifest_path, qualifying)
-    print(f"Manifest (AUTHORITATIVE for Plan 03): {manifest_path}")
+    print(f"Manifest (authoritative qualifying-set list): {manifest_path}")
     _write_residue(residue_path, ambiguity_residue)
     print(f"Residue: {residue_path}")
     _write_coverage(coverage_path, qualifying, len(ambiguity_residue))
-    print(f"Coverage (with Phase 86 cross-link): {coverage_path}")
+    print(f"Coverage: {coverage_path}")
     return 0
 
 

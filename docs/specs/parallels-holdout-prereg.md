@@ -1,6 +1,6 @@
-# Pre-registration: parallels holdout run — SHELVED BY OWNER RULING, holdout unspent
+# Pre-registration: parallels holdout run — SHELVED, holdout unspent
 
-**Status: SHELVED (owner ruling, 2026-08-21).** The owner decided the public
+**Status: SHELVED (2026-08-21).** The decision is that public
 wording for the passage method will be QUALITATIVE rules of thumb — (a) it is
 fast; (b) it can potentially find witnesses the incumbent misses and/or be
 more precise per result; (c) the two methods complement each other — hedged
@@ -13,7 +13,7 @@ analyzer, hardened scorer, sys-grain deck builder, depth probe) is committed
 and tested. If a certified claim is ever wanted, freezing this document is
 the only sanctioned path — do not design a new one.
 
-Historical status line: v2 DRAFT, post-Codex; v1 was reviewed externally
+Historical status line: v2 DRAFT; v1 was reviewed externally
 (CHANGES-REQUIRED) and every blocking finding is resolved in this revision or
 in the code it pins.
 
@@ -46,7 +46,7 @@ Config provenance: `standard-40` vs `flat-25` identical on tune; `chunk_size=3`
 beat 5 by 13 recall points on tune. Chosen on tune, not revisitable after the
 freeze.
 
-**"language" means classifier-assigned language** (Codex #4). The classifier's
+**"language" means classifier-assigned language** (finding #4). The classifier's
 measured operating point is recall 0.868 / FPR 0.0076 on 600-character windows
 (a language-detection script kept in the private repository); the negative control (an all-Hebrew set)
 labelled 0.9% `ja` against a fitted 0.76%. Implications, stated up front:
@@ -74,7 +74,7 @@ ja 25.0%), diffs he +8.2 / ja +0.9 points; witness discordance 20%, diff −0.7.
   parity clause is simply not published — an accepted outcome.
 - **Grading deck: 60 evenly drawn holdout FGP queries, `--grain sys`** (one
   card per (query, manuscript); the tune deck was record-grain and carried 27
-  extra-page cards — Codex #8), `per_method_k = 3`, pooled, deduplicated,
+  extra-page cards — finding #8), `per_method_k = 3`, pooled, deduplicated,
   blinded, hash-shuffled, salt `deck-holdout-v1`. The deck key retains
   `is_source` per card. The grader may stop at any point; a prefix of the
   shuffled order is analysed as a near-random draw (stated in advance this
@@ -83,7 +83,7 @@ ja 25.0%), diffs he +8.2 / ja +0.9 points; witness discordance 20%, diff −0.7.
   deterministic) over the graded exclusive cards, both grains. Its report
   wording is fixed: "not returned by this configured retriever under its
   internal caps" — never "unretrievable" (both methods have internal caps;
-  Codex #11).
+  finding #11).
 
 ## Endpoints — the published claims and their tests
 
@@ -91,27 +91,27 @@ All decisions use the paired analyzer's UNROUNDED bootstrap lower bounds
 (`analyze_paired_outcomes.py --strict --expect-cells <file>`); its strict mode
 makes a mismatched query set or A/B strata disagreement fatal, and any
 missing/undersized declared cell yields `overall_verdict: INSUFFICIENT-BLOCKED`
-(Codex #3, mutation-proven).
+(finding #3, mutation-proven).
 
 **C1 — speed.** Published: "Passage answers in under a second at the 95th
 percentile on held-out benchmarks; the incumbent's median on the same queries
 is over five seconds." Endpoints: passage p95 < 1,000 ms on BOTH instruments'
 holdout runs, AND incumbent p50 > 5,000 ms on the same runs (both clauses
-measured; Codex #10 — no unmeasured clause may appear in the sentence).
+measured; finding #10 — no unmeasured clause may appear in the sentence).
 
 **C2 — precision per returned result, scoped to non-source manuscripts.**
 Published: "When the passage method returns a manuscript OTHER than the one
 the query was transcribed from, blinded grading finds the same text or a
 paraphrase of it in ≥ [measured]% of cases; the incumbent's corresponding rate
 is [measured]%." Endpoints, all on QUERY-CLUSTERED bootstrap intervals (cards
-of one query are correlated; Codex #7): passage non-source strict LB ≥ 0.80;
+of one query are correlated; finding #7): passage non-source strict LB ≥ 0.80;
 passage non-source strict LB > incumbent non-source strict UB. Source and
-non-source populations are reported separately (`is_source`; Codex #9); tune
+non-source populations are reported separately (`is_source`; finding #9); tune
 showed non-source 0.958 vs 0.450, so the split strengthens rather than
 launders. "strict" is always glossed "same text or a paraphrase of it".
 No sentence about WHAT the incumbent's other returns are (formulas,
 quotations) is published unless the graded relation counts are shown next to
-it (Codex #10).
+it (finding #10).
 
 **C3 — recall parity (classifier-assigned language).** Published: "On held-out
 benchmarks the two methods retrieve attested material at statistically
@@ -131,7 +131,7 @@ never silent narrowing).
 each also finds same-text witnesses the other does not; a combined view finds
 more than either alone." Endpoints on the graded holdout deck's same-text
 union at sys grain: each method's exclusive share ≥ 10%, AND the shared
-(both-methods) share ≥ 15% (Codex #10 — without this, zero overlap would have
+(both-methods) share ≥ 15% (finding #10 — without this, zero overlap would have
 passed a claim asserting overlap). The depth probe qualifies the wording
 (misses vs demotions) and is reported at both grains; it has no numeric gate.
 
@@ -152,12 +152,12 @@ beyond the classifier-assigned qualification above.
    --dump <dump> --a passage-standard-40-pp1-dfd44076cf548ea5
    --b chunk-c3-exact-f100-elig --k 50 --seed 20260821` per instrument.
 5. Deck: `build_grading_deck.py --grain sys --salt deck-holdout-v1` over the
-   FGP holdout sample; its `prereg.json` (with full input fingerprints — Codex
-   #6) and manifest hashes are recorded in the results section before grading
-   begins. Owner grades ≥150 of 240.
+   FGP holdout sample; its `prereg.json` (with full input fingerprints) and
+   manifest hashes are recorded in the results section before grading
+   begins. ≥150 of 240 are graded.
 6. Scoring: `score_grading_deck.py --deck-dir <dir> --verdicts <export>
    --min-graded 150` (deck-id + key-hash verification, duplicate/orphan/
-   unknown-grade fatal — Codex #7). Depth probe per above.
+   unknown-grade fatal). Depth probe per above.
 7. Results land in `docs/specs/parallels-method-comparison.md` under
    "Holdout (pre-registered)"; any deviation from this document is recorded
    there as a deviation, with the reason.
@@ -177,5 +177,5 @@ incumbent time, ≈ 10 min total of passage time, ≈ 35 min deck build.
       (`93e08e08`, `b8e8e4a4`, `50c2b4ad`, `3982666f`).
 - [x] Tune-side measurements this document's sizing relies on are recorded in
       `parallels-method-comparison.md` (discordances, per-language diffs).
-- [ ] The Phase 145 merge is NOT a freeze dependency and may land before or
+- [ ] The pending merge is NOT a freeze dependency and may land before or
       after; the harness files above must be untouched between freeze and run.

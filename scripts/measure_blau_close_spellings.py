@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 """Measure "close spellings" for the Blau lookup against pages with a human edition.
 
-The idea (owner, 2026-11-04): when a clicked word reaches no entry, try it with
+The idea: when a clicked word reaches no entry, try it with
 ONE letter swapped, using the letter pairs the automatic transcription confuses
 most (``shared/unified_variants.py``, the table the Variants search uses), and
 show what the swapped spellings reach. This script carries that logic
 (``close_swaps``, ``close_spellings``) and asks how often it helps and how often
 it misleads, on real pages. Its first run (2026-11-04; 1,200 documents) found
-about 1 offer in 20 right at every word length and pair count, and the owner
-dropped the feature: shared/blau_service.py answers only what a word's own
+about 1 offer in 20 right at every word length and pair count, so the feature was
+dropped: shared/blau_service.py answers only what a word's own
 spelling reaches. The script stays so a later idea (a corpus-frequency filter,
 say) can be measured the same way before anything ships.
 

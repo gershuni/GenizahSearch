@@ -241,7 +241,7 @@ Links PGP documents to GenizahSearch fragments:
 | `sequence_order` | int | Order within multi-fragment document |
 | `created_at` | timestamp | Import timestamp |
 
-**Note:** Single-fragment manuscripts do NOT have entries in these tables (DOC-02 requirement). Only multi-fragment documents that are part of PGP joins are stored here.
+**Note:** Single-fragment manuscripts do NOT have entries in these tables. Only multi-fragment documents that are part of PGP joins are stored here.
 
 ---
 
@@ -499,7 +499,7 @@ page that credits a contribution showed them as "Unknown". From
   persistent dialog offering their own name (prefilled with the name in their sign-in data --
   Google's, or the one typed at an email sign-up) or the alias. "Use my name" writes
   `full_name`, "Use the alias" leaves it; both set the flag. A profile without the column is
-  never asked. Sign-in names are never copied into `profiles` unasked (owner, 2026-10-25: offer,
+  never asked. Sign-in names are never copied into `profiles` unasked (2026-10-25: offer,
   don't publish; 113 Google and 56 email accounts had one and no public name).
 - Every surface that names a contributor falls back from the full name to the username, so the
   alias reaches installed desktop versions with no code change.
@@ -679,9 +679,9 @@ TO authenticated
 USING (auth.uid() = user_id);
 ```
 
-### BANNED_TABLES extension protocol (Phase 92.1)
+### BANNED_TABLES extension protocol
 
-When adding a new user-scoped table to the schema (one whose RLS SELECT policy is `TO authenticated USING (auth.uid() = user_id)` or any user-private filter), also add the table name to `BANNED_TABLES` in `tests/test_no_anonymous_reads_on_authenticated_tables.py`. This ensures the AST scanner CI guard catches any future `get_client().table('<new_table>')` regression that would silently return 0 rows for logged-in users (the post-Phase-90 anon singleton invariant means anonymous-role reads never see RLS-`TO authenticated` rows).
+When adding a new user-scoped table to the schema (one whose RLS SELECT policy is `TO authenticated USING (auth.uid() = user_id)` or any user-private filter), also add the table name to `BANNED_TABLES` in `tests/test_no_anonymous_reads_on_authenticated_tables.py`. This ensures the AST scanner CI guard catches any future `get_client().table('<new_table>')` regression that would silently return 0 rows for logged-in users (the anon singleton invariant means anonymous-role reads never see RLS-`TO authenticated` rows).
 
 The scanner's known blind spots — module-level `table = get_client().table` aliases and wrapper functions like `def _q(name): return get_client().table(name)` — are documented in the scanner's seed-trap section with `xfail-strict` placeholders; do not rely on the scanner alone for those patterns. Code review remains the second line of defense.
 
@@ -890,7 +890,7 @@ You're trying to reference a non-existent record. Check that:
 
 ---
 
-## Published Joins (Phase 52)
+## Published Joins
 
 Community puzzle join publishing allows users to share their fragment arrangements.
 
@@ -1025,11 +1025,12 @@ USING (bucket_id = 'puzzle-images');
 
 ---
 
-## Pending Migrations
+## Volume-aware corrections and comments (`ie_id`)
 
-### Phase 61: Add ie_id columns (volume-aware community data)
-
-Run in Supabase SQL Editor before testing multi-IE corrections/comments:
+`supabase_setup.sql` does not create the `ie_id` column, which the web app reads and writes for
+corrections and comments on multi-volume manuscripts; without it, those reads return no rows and
+the writes fail. Run this in the Supabase SQL Editor on every new project, and on any older one
+that does not have the column yet:
 
 ```sql
 ALTER TABLE corrections ADD COLUMN IF NOT EXISTS ie_id TEXT;
@@ -1037,6 +1038,8 @@ ALTER TABLE comments ADD COLUMN IF NOT EXISTS ie_id TEXT;
 COMMENT ON COLUMN corrections.ie_id IS 'IE identifier for multi-volume manuscripts. NULL = primary IE or pre-volume-awareness.';
 COMMENT ON COLUMN comments.ie_id IS 'IE identifier for multi-volume manuscripts. NULL = primary IE or pre-volume-awareness.';
 ```
+
+---
 
 ## Resources
 

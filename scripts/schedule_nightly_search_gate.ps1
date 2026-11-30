@@ -5,7 +5,7 @@
     scheduled task.
 
 .DESCRIPTION
-    Context (2026-10-04, owner decision D8). The desktop keeps a 50,000-candidate
+    Context (D8). The desktop keeps a 50,000-candidate
     cut-off for what it shows and completes a cut-off step only when search-within
     or the all-terms filter relies on it. Whether that combination misses nothing
     can only be checked against the real index -- minutes of uncapped searches --

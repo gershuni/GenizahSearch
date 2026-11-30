@@ -305,7 +305,7 @@ _SYS_ID_RE = CORPUS_SYS_ID_RE
 
 # A witness reference is a page `raw_header` -- the exact value carried on
 # every result row and stored verbatim in Tantivy's `full_header` field, e.g.
-# `990001234560205171_IE12345_P00001_FL678`. Alphanumerics and underscores,
+# `990051245800205171_IE166947730_P000001_FL166947733`. Alphanumerics and underscores,
 # nothing else. THIS regex is the authoritative one (see
 # `PassageSearcher._resolve_witnesses`); web/search_api.py's copy is fail-fast
 # UX for a caller's benefit, not a second boundary.

@@ -8,7 +8,7 @@
   "results": [
     {
       "uid": "IE12345_P1_FL999",
-      "locator": {"sys_id": "990001234560205171", "volume_ie": "IE12345", "p_num": "1"},
+      "locator": {"sys_id": "990051334060205171", "volume_ie": "IE12345", "p_num": "1"},
       "is_synthetic": false,
       "score": 0.8731,
       "shelfmark": "T-S 12.123",
@@ -18,7 +18,7 @@
       "library": {"code": "CUL", "name": "Cambridge University Library"},
       "domains": ["Liturgy"],
       "dating": "11th century",
-      "image_url": "/api/nli_image_by_sysid/990001234560205171?page=1"
+      "image_url": "/api/nli_image_by_sysid/990051334060205171?page=1"
     },
     {
       "uid": "IE99999_P2_FL888",

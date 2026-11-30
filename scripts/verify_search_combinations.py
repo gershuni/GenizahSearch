@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Real-index check of search combinations (D8, 2026-10-04). FAILS on missing data.
+"""Real-index check of search combinations (D8). FAILS on missing data.
 
 WHAT IT CHECKS
 --------------
@@ -7,8 +7,8 @@ The desktop shows a search cut off at its 50,000-candidate limit ("N+"), and a
 combination built on such a step must not miss what the cut left out:
 
 1. Restriction. Search-within puts the manuscripts in the query at any size
-   (until 2026-10-04 it searched the whole corpus above 500 manuscripts, kept the
-   first 50,000 hits and filtered them: 69-81% of the true pages lost). For
+   (it used to search the whole corpus above 500 manuscripts, keeping the
+   first 50,000 hits and filtering them: 69-81% of the true pages lost). For
    Exact and Variants, משה within the manuscripts of ישראל must be exactly the
    pages of an unrestricted משה search whose manuscript is among them. A page id
    catalogued under two manuscripts can be found through the copy inside the set

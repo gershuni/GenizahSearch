@@ -1,6 +1,6 @@
 # Deploy the Blau dictionary sidecar to the web server as blau_data/blau.db.
 #
-# The owner runs this (scp to the server is blocked for Claude sessions). The sidecar is read only by
+# Run manually (scp to the server is blocked for Claude sessions). The sidecar is read only by
 # shared/blau_service.py, which opens it read-only and refuses a file that fails its checks, so a bad upload
 # hides the companion rather than breaking a page; this script makes sure a bad upload never gets served at all.
 #
@@ -8,7 +8,7 @@
 # temporary name, the digest and the gate again ON THE SERVER, keep the served file for a rollback, swap,
 # restart, the gate on what is served. Every step is followed by an exit-code check; nothing after a failed
 # step runs. The gate is scripts/verify_blau_sidecar.py, which imports the builder and the normalizer from the
-# repository, so the CODE must be on the server first (the merge of PR #472 pulled): step 2 checks that.
+# repository, so the CODE must be on the server first: step 2 checks that.
 # Schema 1.1.0 (2026-11-08) adds the expression search's tokens table: the code reads a 1.0.0 file too
 # (without the expression search), so the order stays code first, then this script with -Tokens.
 #
@@ -65,7 +65,7 @@ if ($DryRun) {
     exit 0
 }
 
-Write-Host "== 2/7 the gate is on the server (the code of PR #472 is deployed)"
+Write-Host "== 2/7 the gate is on the server (the code is deployed)"
 ssh $RemoteHost "test -x $RemoteRepo/venv/bin/python && test -f $RemoteRepo/scripts/verify_blau_sidecar.py && test -f $RemoteRepo/shared/blau_normalize.py && mkdir -p $RemoteDir"
 if ($LASTEXITCODE -ne 0) { Fail "scripts/verify_blau_sidecar.py or venv/bin/python is not on the server: deploy the code first (git pull), then run this again" }
 

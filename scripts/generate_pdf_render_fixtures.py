@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Phase 99 PDFIMG-06: generate test fixtures for the PDF page renderer tests.
+"""Generate test fixtures for the PDF page renderer tests.
 
 Generates three PDF fixtures in tests/fixtures/local_indexer/:
 

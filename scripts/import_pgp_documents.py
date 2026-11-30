@@ -575,8 +575,8 @@ Prerequisites:
 # import_pgp_full.py, while this script's own pgp_data/import_report.csv is dated
 # February, one refresh earlier.
 #
-# The refresh procedure nonetheless listed this script and import_pgp_full.py
-# as consecutive steps until 2026-09-22. Running both means this one writes a partial
+# The refresh procedure must never list this script and import_pgp_full.py
+# as consecutive steps. Running both means this one writes a partial
 # picture that the other then overwrites -- wasted time at best, and a confusing
 # half-updated Supabase if the second step fails. So it refuses to run by default rather
 # than looking like a working step.
@@ -596,9 +596,6 @@ def _refuse_unless_forced(argv):
         return
     print("This script is SUPERSEDED by %s, which does the same work in one pass."
           % SUPERSEDED_BY, file=sys.stderr)
-    print("(That equivalence was not quite true until 2026-09-22: the full importer did",
-          file=sys.stderr)
-    print(" not populate document_fragments.page_info. It does now.)", file=sys.stderr)
     print("", file=sys.stderr)
     print("The current refresh procedure is scripts/refresh_pgp_data.ps1.",
           file=sys.stderr)

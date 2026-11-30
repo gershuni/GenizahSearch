@@ -12,7 +12,7 @@
   "results": [
     {
       "uid": "IE12345_P1_FL999",
-      "locator": {"sys_id": "990001234560205171", "volume_ie": "IE12345", "p_num": "1"},
+      "locator": {"sys_id": "990051334060205171", "volume_ie": "IE12345", "p_num": "1"},
       "is_synthetic": false,
       "score": 0.9241,
       "shelfmark": "T-S 12.123",

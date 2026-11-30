@@ -1,4 +1,4 @@
-"""Exercise the public endpoints used by the ChatGPT pilot (standard library only).
+"""Exercise the public endpoints used by the custom GPT (standard library only).
 
 Run explicitly; this sends a few public example queries to GenizahSearch.
 Responses are saved locally for contract validation, never printed in full.

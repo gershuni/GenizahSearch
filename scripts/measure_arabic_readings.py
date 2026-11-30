@@ -23,7 +23,7 @@ of their own, as untrusted data, never executed):
   commit and sha256; ``pick`` rebuilds that list from the release metadata).
 - Blau (``blau_data/blau.db``), the PGP Judeo-Arabic editions
   (``pgp_data/pgp.db``) and the automatic text (``Transcriptions.txt``), as
-  ``scripts/measure_blau_close_spellings.py`` (PR #475) reads them: each
+  ``scripts/measure_blau_close_spellings.py`` reads them: each
   automatic page is aligned word by word with the edition of the same
   manuscript (the alignment code below is a copy of that script's).
 
@@ -329,7 +329,7 @@ class CamelRoots:
 
 # ---------------------------------------------------------------------------
 # Blau, the editions, the automatic text (the alignment is
-# scripts/measure_blau_close_spellings.py's, PR #475)
+# scripts/measure_blau_close_spellings.py's)
 # ---------------------------------------------------------------------------
 
 def _ro(path: str) -> sqlite3.Connection:
@@ -357,7 +357,7 @@ def load_blau(blau_db: str) -> tuple[dict[str, frozenset[str]], dict[str, str]]:
                 f"SELECT norm, root_id FROM forms_norm WHERE word_count = 1 AND kind IN ({marks})", HEADWORD_KINDS):
             out[str(norm)].add(xref.get(str(root_id), str(root_id)))
         # A word also reaches an entry whose several-word name begins with it ("ד\u0307לך ו"),
-        # as shared/blau_service.py::NAME_PREFIX_KINDS does since PR #475.
+        # as shared/blau_service.py::NAME_PREFIX_KINDS does.
         for norm, root_id in conn.execute(
                 "SELECT norm, root_id FROM forms_norm WHERE word_count > 1 AND kind IN ('root', 'sub_entry', "
                 "'headword')"):

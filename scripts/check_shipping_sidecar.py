@@ -4,7 +4,7 @@
 
 WHY THIS EXISTS
 ---------------
-On 2026-09-21 the owner ruled that the regenerated Hebrew PGP translations are not shipped
+The regenerated Hebrew PGP translations are not shipped
 on either surface: a 180-row audit graded 27.8% of them materially wrong (95% CI
 21.2-34.3%). The website never received them. The desktop was handled by lifting the
 ``pgp_translations`` table out of ``pgp_data/pgp.db``, because ``GenizahSearchPro.spec``
@@ -15,7 +15,7 @@ of the repository**. Nothing in the committed build path stopped the next instal
 packaging a sidecar that still had the table -- on a build host that kept the old file, on
 a fresh clone that was populated from a backup, or simply after someone ran
 ``scripts/restore_pgp_translations.py`` to measure against the old corpus and forgot to
-undo it. The owner's decision would then be quietly reversed by a build.
+undo it. That decision would then be quietly reversed by a build.
 
 So the decision is enforced here, in a committed file, on the committed build path.
 
@@ -52,8 +52,8 @@ BUNDLED_SIDECARS = (
 # place a reader would look. See docs/plans/PGP_TRANSLATION_QUALITY.md.
 WITHHELD_TABLES = {
     "pgp_translations": (
-        "the 2026-09-21 Hebrew translations, ~28% of which are materially wrong "
-        "(owner decision; docs/plans/PGP_TRANSLATION_QUALITY.md)"
+        "the Hebrew translations, ~28% of which are materially wrong "
+        "(docs/plans/PGP_TRANSLATION_QUALITY.md)"
     ),
 }
 

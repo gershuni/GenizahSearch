@@ -1,12 +1,11 @@
-"""Tier-1 lightweight shelfmark normalization for known-witness comparison.
+"""Lightweight shelfmark normalization for known-witness comparison.
 
 Best-effort, intentionally simple. Edge cases (paired-leaf bifolios, library
-code prefixes) drop to Tier 2 — `/api/search?search_mode=shelfmark` resolution
-invoked by the model from SKILL.md instructions, NOT this script.
+code prefixes) are left to a shelfmark search (`search.py --search-mode
+shelfmark`), which the agent runs as SKILL.md describes, NOT this script.
 
-Per SKILL-05: this skill does NOT depend on genizah_core. All normalization
-logic is intentionally duplicated for portability to systems without the
-GenizahSearch repo.
+This skill does NOT depend on genizah_core: the normalization is duplicated
+here so the skill runs on systems without the GenizahSearch repository.
 """
 from __future__ import annotations
 import re

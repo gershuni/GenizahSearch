@@ -7,7 +7,8 @@ pass/fail report to stdout and exits 0 (all pass) or non-zero (any fail).
 Usage:
     python scripts/smoke_test.py [--base-url URL] [--query Q]
 
-Per SKILL-01: works against any base URL (env var or CLI flag); D-09 env wins.
+Works against any base URL: the GENIZAH_API_BASE environment variable, when set,
+overrides --base-url. The report's first line names the base URL in effect.
 """
 from __future__ import annotations
 import argparse
@@ -88,7 +89,7 @@ def run_smoke(base_url: str | None = None, query: str = "ויאמר") -> int:
 def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Smoke test cairo-genizah-research skill")
     parser.add_argument("--base-url", default=None,
-                        help="Override base URL (env GENIZAH_API_BASE wins per D-09)")
+                        help="Base URL (overridden by the GENIZAH_API_BASE env var when set)")
     parser.add_argument("--query", default="ויאמר",
                         help="Test query for /api/search smoke")
     args = parser.parse_args(argv)

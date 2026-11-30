@@ -340,16 +340,16 @@ searches (`PassageSearcher.search_condition`) run without it: a "must not appear
 found wherever it occurs.
 
 Measured on the production index (702,466 records). Short queries: the 398 FGP queries behind the
-owner-graded decks, where each query's own manuscript is a known true match and 152 rows carry an
-owner grade:
+manually-graded decks, where each query's own manuscript is a known true match and 152 rows carry a
+manual grade:
 
-| width | rows removed | own manuscript lost | owner-good rows lost |
+| width | rows removed | own manuscript lost | known-good rows lost |
 |---|---|---|---|
 | widest-40 | 45% | 1 / 369 | 7 / 151 |
 | max-40 | 49% | 1 / 375 | 8 / 152 |
 | max-40 + `deep` | 45% | 1 / 375 | 6 / 153 |
 
-A flat 150 lost 9% of the own manuscripts and ~30% of the owner-good rows; a flat 120 lost them on
+A flat 150 lost 9% of the own manuscripts and ~30% of the known-good rows; a flat 120 lost them on
 queries under 300 letters. The removed rows are ungraded, so this shows that almost no known match
 is lost, not that what is removed is all noise.
 
@@ -392,7 +392,7 @@ with the floor at **30** indexed 759,224 records (+56,758; the other two rules c
 the newly admitted tiny records — `target_sheet` 9,007 → 16,698, `library_stamp` 5,397 →
 6,535), and on the deck it was strictly positive: +2 positives at `normal` depth (Ms. H 7,
 T-S AS 67.25), no positive lost at any depth, burden +1–3 manuscripts, latency unchanged.
-One query, one deck; whether the production floor moves is an owner decision, and the
+One query, one deck; whether the production floor moves is a decision still pending, and the
 `short` exclusion's junk exposure on *other* queries is unmeasured.
 
 ### 9.2 Duplicate-photography detection (post-verify)
@@ -577,7 +577,7 @@ letters, mostly one or two records) and the one well-covered exception (T-S 8H 2
 records) is scrambled HTR far beyond the measured CER p90 — on this census the engine has
 effectively exhausted what the corpus text allows. Returned manuscripts outside the census are
 not all noise: the census is comprehensive for its edition, and the searches are expected to
-surface additional genuine witnesses beyond it (per the owner, 2026-08-24).
+surface additional genuine witnesses beyond it (confirmed 2026-08-24).
 
 ### 10.2b Several witnesses of one work — rank fusion, never concatenation (2026-08-24)
 

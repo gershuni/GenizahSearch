@@ -2,14 +2,14 @@
 # -*- coding: utf-8 -*-
 """Append-preservation gate: a new discovery artifact may not silently lose live identifications.
 
-WHY THIS EXISTS (OPS-02, v9.0.0 audit finding C3)
--------------------------------------------------
+WHY THIS EXISTS
+---------------
 Track-1 matching is not monotonic in the size of the reference corpus:
 ``REF_DF_CAP`` drops every posting of an over-cap gram, so ADDING reference works
-removes match seeds from old, unrelated works. The V4 -> V4.2 append shipped with
+removes match seeds from old, unrelated works. An earlier append shipped with
 131 live main-pool identifications deleted, and that loss was invisible until it was
-measured by hand. The owner accepted it (2026-08-19) on one condition: every future
-append is diffed against live before it ships, and the diff is a gate, not a report.
+measured by hand. Every future append is now diffed against live before it ships,
+and the diff is a gate, not a report.
 
 The hand measurement also missed half of the damage. Run on the same two artifacts,
 this gate finds the 131 deletions AND 523 more live main-pool identifications that
@@ -26,7 +26,7 @@ file names exactly that set of losses, for exactly these two files (by SHA-256, 
 same ``content_hash`` the manifest and the loader use), and carries a ruling.
 
 Live identifications outside the main pool that disappear are counted in the summary
-but do not block: the owner's condition is about the main pool.
+but do not block: only the main pool blocks the gate.
 
 USAGE
 -----
@@ -40,9 +40,9 @@ USAGE
         --candidate-manifest discovery_data/manifest.json.candidate \\
         --acceptance scripts/discovery_append_acceptance_<live12>_to_<candidate12>.json
 
-A draft acceptance is written with an empty ruling and fails until the owner fills in
+A draft acceptance is written with an empty ruling and fails until someone fills in
 ``ruled_by``, ``ruled_on`` and ``ruling``. A ruled one is committed next to the other
-owner-approved discovery inputs in ``scripts/`` (``data/*`` is gitignored), named by
+approved discovery inputs in ``scripts/`` (``data/*`` is gitignored), named by
 the first 12 hex of each hash. Rollback (repointing the manifest to the prior asset)
 does not run this gate.
 
@@ -420,7 +420,7 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("candidate_db", nargs="?")
     ap.add_argument("--live-manifest")
     ap.add_argument("--candidate-manifest")
-    ap.add_argument("--acceptance", help="owner-ruled acceptance JSON for exactly this delta")
+    ap.add_argument("--acceptance", help="ruled acceptance JSON for exactly this delta")
     ap.add_argument("--report-html", help="write the per-loss review page here")
     ap.add_argument("--draft-acceptance", help="write an unruled acceptance draft here")
     args = ap.parse_args(argv)

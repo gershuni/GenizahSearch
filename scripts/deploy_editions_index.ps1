@@ -1,11 +1,11 @@
-# Build the editions index on the web server and put it in place (editions search plan, section 3.7).
+# Build the editions index on the web server and put it in place.
 #
 # For the first install, and after a main-index rebuild on the server (the editions index places each
 # edition on the main index's pages, so a new browse map means a new generation). A sidecar deploy
 # rebuilds it itself: scripts/deploy_fgp_sidecar.ps1 and scripts/deploy_pgp_sidecar.ps1, whenever the
 # server has an editions index.
 #
-# The owner runs this. The order is the plan's:
+# Run manually. The order:
 #   1. the server has the code (the build and its gate);
 #   2. build Editions.new from the served sidecars and gate it, while the site keeps serving;
 #   3. stop the service (which closes every reader), put the generation in place (the old one kept as
@@ -34,7 +34,7 @@ function Fail([string]$message) {
 }
 
 # Whether a directory exists on the server, read from an explicit answer: a failed connection
-# (ssh exits 255) is never taken for "absent" -- the deploy stops instead (Codex review of PR #18).
+# (ssh exits 255) is never taken for "absent" -- the deploy stops instead.
 function Test-RemoteDir([string]$dir) {
     $answer = @(ssh $RemoteHost "if test -d $dir; then echo present; else echo absent; fi")
     $code = $LASTEXITCODE
@@ -47,7 +47,7 @@ function Test-RemoteDir([string]$dir) {
 
 # After a failed step with the service stopped: run *undo* on the server (or nothing), start
 # genizah-web whatever the undo did, and say what is true -- the undo's status and the start's are
-# both checked before the script reports a recovery (Codex review of PR #18).
+# both checked before the script reports a recovery.
 function Invoke-Recovery([string]$undo, [string]$why, [string]$recovered) {
     if (-not $undo) { $undo = "true" }
     ssh $RemoteHost "$undo; s=`$?; sudo systemctl start genizah-web; sleep 5; systemctl is-active genizah-web || exit 1; exit `$s"
@@ -62,7 +62,7 @@ $Gate = "nice -n 19 ionice -c 3 $Py scripts/verify_editions_index.py --gen Geniz
 $Promote = "$Py scripts/build_editions_index.py --promote-only Genizah_Index/Editions.new"
 # Filled in at step 1: --restore-previous when an index was already installed, --set-aside-live on a
 # first install. The service is started whatever the undo did; the exit code is the undo's, then the
-# service's (Codex review of PR #18).
+# service's.
 $Undo = "--restore-previous"
 function Rollback-Command { "sudo systemctl stop genizah-web || exit 2; $Py scripts/build_editions_index.py $Undo; rc=`$?; sudo systemctl start genizah-web; sleep 5; systemctl is-active genizah-web || exit 1; exit `$rc" }
 function Invoke-Rollback([string]$why) {

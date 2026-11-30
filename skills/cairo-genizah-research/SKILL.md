@@ -15,8 +15,8 @@ description: |
 
 You drive a research workflow against the GenizahSearch APIs to find candidate
 witnesses for Hebrew / Judeo-Arabic medieval manuscripts. The skill targets Claude
-Code (or Claude Desktop with code execution + network) — see "Surface compatibility"
-below.
+Code (or Claude Desktop with code execution + network) — see "Runtime and
+installation" below.
 
 ## When to use
 
@@ -77,7 +77,7 @@ join's text as one fragment's, or a whole document's as one page's.
 A client with MCP can use the server at `https://genizahsearch.com/mcp` for the
 same research without scripts. Use these when the runtime cannot run Python.
 
-## Configuration (D-09 — env wins over CLI)
+## Configuration
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
@@ -88,10 +88,11 @@ same research without scripts. Use these when the runtime cannot run Python.
 
 **API Documentation:** Full public API reference at [public API guide](https://github.com/gershuni/GenizahSearch/blob/master-main/docs/SEARCH_API.md) · Interactive: [genizahsearch.com/api/docs](https://genizahsearch.com/api/docs)
 
-**Precedence (D-09 — INVERSION of typical CLI convention):** if `GENIZAH_API_BASE`
-is set, it wins over any `--base-url` CLI flag. Rationale: a developer who set the
-env var once for local testing and forgot would otherwise be surprised when CLI
-overrides quietly redirect to production. Document loudly when both are set.
+**Precedence:** the `GENIZAH_API_BASE` environment variable overrides `--base-url`,
+which overrides the default (`https://genizahsearch.com`). While the variable is set,
+every script ignores `--base-url`; unset it to use the flag. `scripts/smoke_test.py`
+prints the base URL in effect. When both are set, say in the report which server
+answered.
 
 ## Workflow
 
@@ -159,7 +160,7 @@ overrides quietly redirect to production. Document loudly when both are set.
 4. **Compose justifications GROUNDED IN BROWSE TEXT:**
    - For each successful candidate, write a 1–2 sentence justification that
      cites specific words/phrases from the browse `text` field.
-   - **CRITICAL (R9 mitigation):** if `text_source` is `snippet` or `none`, the
+   - **CRITICAL:** if `text_source` is `snippet` or `none`, the
      justification MUST be solely about how the matched phrase appears in the
      snippet — never invent surrounding context. The honesty annotation is your
      safety net but is NOT a license to extrapolate.
@@ -190,24 +191,25 @@ overrides quietly redirect to production. Document loudly when both are set.
    - Default policy: `flag` (mark with `known_witness: true`, keep in list).
    - `exclude` policy drops them from output.
    - `scripts/format_output.apply_known_witness_policy(candidates, known_uids,
-     policy)` does this. Use Tier-1 `normalize_shelfmark.normalize` to canonicalize
+     policy)` does this. Use `normalize_shelfmark.normalize` to canonicalize
      user-supplied shelfmarks; for shelfmarks that don't match any candidate's
      normalized form, optionally run `scripts/search.py --query "<S>" --search-mode
-     shelfmark` (Tier 2 — `POST /api/search`; one extra search request per
-     unresolved witness, counted in the daily budget).
+     shelfmark` (`POST /api/search`; one extra search request per unresolved
+     witness, counted in the daily budget).
 
 7. **Render output (Markdown by default):**
    - Pass the enriched candidate list to `scripts/format_output.render_markdown`.
    - End with a summary line: `"Processed N candidates: X succeeded, Y rate-limited,
      Z NLI image unavailable."`
 
-## Error handling (D-07 + SKILL-03)
+## Error handling
 
 When ANY script invocation returns `{"error": {"code": ..., "message": ...}}`:
 - Add a one-line plain-text inline note for that candidate: e.g.
   `"browse failed: rate-limited, retry-after 12s"` or
   `"browse failed: manuscript page not found"`.
-- **Do NOT retry** (D-08 — no retry logic in v7.10).
+- **Do NOT retry** automatically: each script makes one request and returns its
+  error.
 - **Do NOT crash** the conversation. Continue processing remaining candidates.
 - Surface the `Retry-After` value (429 and 503) in the inline note when present.
 - Tally success/failure counts for the summary line.
@@ -253,7 +255,7 @@ details script's own codes are under "Catalog, bibliography and source credits")
 | `internal_error` | `server error — failed, not zero results` |
 | other / unknown | `request failed: <code> — <message>` |
 
-## Throttle (SKILL-06)
+## Throttle
 
 All scripts share `scripts/throttle.py` with independent token buckets:
 `search`, `browse`, `parallels` (default 96 rpm, burst 5), `details` and
@@ -263,8 +265,8 @@ throttle directly — every endpoint script acquires its bucket internally.
 
 Workload sizing: a typical scholarly query with 3 phrases + top-10 drill-down
 is ~3 search calls + ~10 browse calls = ~13 requests. Comfortably under the
-server's 120 rpm per bucket. A heavier query (5 phrases + top-25 + tier-2
-shelfmark resolution for 3 known witnesses) is ~5 + 25 + 3 = ~33 requests
+server's 120 rpm per bucket. A heavier query (5 phrases + top-25 + shelfmark
+lookups for 3 known witnesses) is ~5 + 25 + 3 = ~33 requests
 spread across two buckets — still safe with throttle pacing.
 
 **Daily budgets.** The server also counts requests per address over a trailing
@@ -314,7 +316,8 @@ text search (every mode but `title`, `shelfmark` and `catalog`) reads them as we
 as the automatic transcriptions. `--sources all` (the server's default there),
 `--sources editions` (editions only), `--sources editions_translations` (the
 editions and the FGP and PGP translations), `--sources translations` (the
-translations only) or `--sources automatic` (as before) choose. `all` reads the
+translations only) or `--sources automatic` (the automatic transcriptions only)
+choose. `all` reads the
 translations too, where the server holds them. Every choice but `automatic` is
 refused with `title`, `shelfmark` and `catalog`.
 
@@ -432,6 +435,8 @@ mention/edition/translation roles. Match credits to the document/page actually
 used; browse's PGP transcription_source credits the selected text. Local empty or
 uncached results do not establish absence, and references alone do not prove the
 exact passage was published. Preserve these credits inside generated research files.
+
+## Crediting sources in the report
 
 Credit whoever made the text quoted: a PGP transcription with
 `metadata.pgp.transcription_source`; an edition read with `--version` with

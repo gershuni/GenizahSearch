@@ -8,14 +8,14 @@ pool, so contention shows up as threads inside ONE process -- which is exactly
 what this measures (thread pool, shared mmap). Reported per level: p50/p95 of
 individual query latency, plus aggregate throughput. If p95 at concurrency 8
 is many times the concurrency-1 p95, the discovery-budget lesson applies here
-too and the Phase 145 executor needs its own bounded budget sized accordingly.
+too and the passage executor needs its own bounded budget sized accordingly.
 
 COLD-ISH START. True cold cache needs a reboot; what a deploy or a quiet-night
 eviction actually produces is "index pages evicted by other I/O". Simulated
 honestly: read N GB of UNRELATED large files (the Tantivy index) to pressure
 the page cache, then time, in a FRESH subprocess, open_index + the first
 queries individually. Labelled cold-ish everywhere, because that is what it
-is. The real SLO must be re-measured on the production box before Phase 145
+is. The real SLO must be re-measured on the production box before this
 ships; this bounds the dev-box shape of the problem.
 
 Usage:
@@ -229,9 +229,8 @@ def main() -> int:
             d = json.loads(line[0])
         except json.JSONDecodeError:
             d = {'error': r.stdout[-300:] + r.stderr[-300:]}
-        # A worker that died is a FAILED trial, never a quietly odd one
-        # (external review, Codex #19: this loop used to ignore the exit
-        # code and return success on garbage).
+        # A worker that died is a FAILED trial, never a quietly odd one:
+        # this loop must never ignore the exit code and return success on garbage.
         if r.returncode != 0 and 'error' not in d:
             d = {'error': f'cold worker exit {r.returncode}: '
                           + (r.stderr or '')[-300:]}
@@ -239,7 +238,7 @@ def main() -> int:
         print(f'cold-ish trial {i + 1}: {d}', flush=True)
     report['cold_ish'] = colds
 
-    # Fail loudly, never a silent green (Codex #19): requested cold trials
+    # Fail loudly, never a silent green: requested cold trials
     # that were skipped (missing pressure dir) or errored make the whole
     # bench exit nonzero, so this script can never pass as a gate while
     # measuring less than it was asked to.

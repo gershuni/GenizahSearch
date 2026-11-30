@@ -1,4 +1,4 @@
-"""The Nuscha team's hidden layer, kept in a store of its own (the owner's ruling of 2026-10-26).
+"""The Nuscha team's hidden layer, kept in a store of its own.
 
 The Nuscha (FIST team 200, Talmud text) Word files carry, as hidden runs, a bookkeeping layer the
 published text never shows: on each line its line number, the Talmud location of the line

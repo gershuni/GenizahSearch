@@ -180,7 +180,7 @@ class FiltersModel(BaseModel):
 
     domains: Optional[List[str]] = Field(
         default=None,
-        description="FJMS domain labels (e.g. 'Halakha', 'Piyyut'). Unknown values -> 400 unresolvable_filter_value.",
+        description="FJMS domain labels (e.g. 'Responsa and Halakhic Decisions', 'Piyyut'). Unknown values -> 400 unresolvable_filter_value.",
     )
     authors: Optional[List[str]] = Field(
         default=None,
@@ -1313,11 +1313,11 @@ class BrowseRequest(BaseModel):
     )
     volume_ie: Optional[str] = Field(
         default=None,
-        description="IE identifier string (e.g. 'IE12345') for multi-IE manuscripts. Ignored for single-IE manuscripts.",
+        description="IE identifier string (e.g. 'IE166947730') for multi-IE manuscripts. Ignored for single-IE manuscripts.",
     )
     fl_id: Optional[str] = Field(
         default=None,
-        description="Fragment/leaf identifier (e.g. 'T-S 12.123.1r'). Alternative to p_num.",
+        description="Fragment/leaf identifier (e.g. 'FL166947733'). Alternative to p_num.",
     )
     text_cap: Optional[int] = Field(
         default=None,
@@ -1342,7 +1342,7 @@ class WitnessInput(BaseModel):
     Exactly one of `text` / `raw_header` must be supplied.
 
     `raw_header` is the value carried on EVERY result row -- the page header
-    Tantivy stores verbatim, e.g. `990001234560205171_IE12345_P00001_FL678`.
+    Tantivy stores verbatim, e.g. `990051245800205171_IE166947730_P000001_FL166947733`.
     It is named for what it resolves, deliberately: a field advertised as
     "a manuscript" would take a sys_id, and a sys_id spans many pages, so
     callers would get unexplained unresolved witnesses. Promoting a whole
@@ -1530,8 +1530,8 @@ _UID_PATTERN = _re.compile(r'^(IE\d+)_(P\d+)_(FL\d+)$')
 def _parse_uid(uid: str) -> Optional[dict]:
     """Parse uid='IE{N}_P{M}_FL{K}' into components.
 
-    Returns dict with keys 'volume_ie' (str e.g. 'IE12345'), 'p_num' (int,
-    1-based) and 'fl_id' (str e.g. 'FL999'), or None if the uid does not
+    Returns dict with keys 'volume_ie' (str e.g. 'IE166947730'), 'p_num' (int,
+    1-based) and 'fl_id' (str e.g. 'FL166947733'), or None if the uid does not
     match the expected shape.
     """
     if not uid or not isinstance(uid, str):

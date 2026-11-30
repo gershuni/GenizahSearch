@@ -1,6 +1,6 @@
 # Deploy the Friedman dictionary sidecar to the web server as friedman_data/friedman.db.
 #
-# The owner runs this (scp to the server is blocked for Claude sessions). The sidecar is read only by
+# Run manually (scp to the server is blocked for Claude sessions). The sidecar is read only by
 # shared/friedman_service.py, which opens it read-only and refuses a file that fails its checks, so a bad upload
 # hides the tab rather than breaking a page; this script makes sure a bad upload never gets served at all.
 #
@@ -65,7 +65,7 @@ if ($DryRun) {
     exit 0
 }
 
-Write-Host "== 2/7 the gate is on the server (the code of PR #487 is deployed)"
+Write-Host "== 2/7 the gate is on the server (the code is deployed)"
 ssh $RemoteHost "test -x $RemoteRepo/venv/bin/python && test -f $RemoteRepo/scripts/verify_friedman_sidecar.py && test -f $RemoteRepo/shared/friedman_service.py && mkdir -p $RemoteDir"
 if ($LASTEXITCODE -ne 0) { Fail "scripts/verify_friedman_sidecar.py or venv/bin/python is not on the server: deploy the code first (git pull), then run this again" }
 

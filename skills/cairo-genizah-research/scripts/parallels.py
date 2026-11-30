@@ -12,12 +12,10 @@ Usage:
 Or read text from a file:
     python parallels.py --text-file path/to/text.txt
 
-Per SKILL-01 / D-09: GENIZAH_API_BASE env var overrides --base-url.
-This INVERTS the typical CLI convention — env wins.
+The GENIZAH_API_BASE environment variable, when set, overrides --base-url.
 
-NOTE: /api/parallels uses the `mode` field (NOT `search_mode`). This is
-intentional per Phase 81A D-07 — the parallels endpoint keeps its original
-field name distinct from search_mode used by /api/search.
+NOTE: /api/parallels names its match level `mode`, NOT `search_mode` (the field
+/api/search uses).
 """
 from __future__ import annotations
 import argparse
@@ -36,7 +34,7 @@ except ImportError:
     import _config, throttle  # type: ignore
     from search import filter_conflict  # type: ignore
 
-# Parallels endpoint uses `mode` (not `search_mode` — Phase 81A D-07)
+# The parallels endpoint's field is `mode`, not `search_mode`.
 PARALLELS_MODES = {"exact", "variants", "fuzzy"}
 METHODS = ("chunk", "passage")
 SORTS = ("fused", "best_match", "witness_count")
@@ -64,17 +62,16 @@ def call_parallels(
     """POST /api/parallels and return the parsed JSON response dict.
 
     timeout default (130s) is an INVARIANT, not a bare number: it must stay
-    strictly ABOVE the server's heaviest documented ceiling — currently 110s
-    for the parallels endpoint (SEARCH_API_PARALLELS_TIMEOUT, dropped from
-    300s so the ceiling sits below the edge proxy's origin-response budget)
-    — so the server's JSON 504 core_timeout envelope wins the race instead of
-    a client-side socket timeout or an opaque proxy error page. The margin
-    here is 20s. If the server ceiling moves again, this value must move with
-    it. Composition searches are inherently slow.
+    strictly ABOVE the server's heaviest documented ceiling — 110s for the
+    parallels endpoint (SEARCH_API_PARALLELS_TIMEOUT, below the edge proxy's
+    origin-response budget) — so the server's JSON 504 core_timeout envelope
+    wins the race instead of a client-side socket timeout or an opaque proxy
+    error page. The margin here is 20s. If the server ceiling moves, this
+    value must move with it. Composition searches are inherently slow.
     Always returns a dict — never raises.
-    GENIZAH_API_BASE env var overrides base_url per D-09.
+    The GENIZAH_API_BASE env var, when set, overrides base_url.
 
-    Note: uses `mode` field (not `search_mode`) per Phase 81A D-07.
+    Note: the match level goes in the `mode` field, not `search_mode`.
     """
     if method not in {"chunk", "passage"}:
         return {"error": {"code": "invalid_request", "message": "method must be chunk or passage"}}
@@ -111,7 +108,7 @@ def call_parallels(
                                           f"chars; submitted {len(stripped)})")}}
 
     url = _config.resolve_base_url(base_url) + "/api/parallels"
-    # NOTE: parallels uses `mode` (not `search_mode`) per 81A D-07
+    # NOTE: parallels takes `mode`, not `search_mode`.
     body: dict = {
         "text": text,
         "chunk_size": chunk_size,
@@ -173,7 +170,7 @@ def _main(argv: list[str] | None = None) -> int:
         "--witnesses-file", help="UTF-8 JSON array of witnesses (passage only; replaces text)",
     )
     p.add_argument("--method", choices=METHODS, default="chunk",
-                   help="passage = letter-level search; chunk = legacy word chunks")
+                   help="passage = letter-level search; chunk = word chunks (the default)")
     p.add_argument("--sort", choices=SORTS)
     text_src.add_argument(
         "--text-file",
@@ -232,8 +229,8 @@ def _main(argv: list[str] | None = None) -> int:
             "How --library / filters.library is applied: 'include' (the effective "
             "default when omitted) restricts to those libraries; 'exclude' restricts "
             "to the complement (manuscripts whose library_code is NOT in the set). "
-            "Merged into filters.library_filter_mode. Omitting it is byte-for-byte "
-            "the current include behavior."
+            "Merged into filters.library_filter_mode; when omitted, the field is "
+            "not sent."
         ),
     )
     p.add_argument(
@@ -262,7 +259,7 @@ def _main(argv: list[str] | None = None) -> int:
 
     filters = json.loads(args.filters_json) if args.filters_json else None
     # --library / --library-mode convenience (explicit filters-json values win).
-    # Omitting --library-mode keeps the request byte-for-byte the current include behavior.
+    # Without --library-mode, library_filter_mode is not sent (the server's default: include).
     if args.library:
         _codes = [c.strip() for c in args.library.split(",") if c.strip()]
         if _codes:

@@ -610,7 +610,7 @@ def import_princeton_document(
 
 ## Implementation Plan
 
-### Phase 1: Backend ✅ COMPLETE
+### Backend ✅ COMPLETE
 
 - [x] Create migration: `fragment_joins` table
 - [x] Create model: `backend/models/fragment_join.py`
@@ -620,7 +620,7 @@ def import_princeton_document(
 - [x] Add shelfmark normalization utility
 - [x] Add to `corrections_client.py`
 
-### Phase 2: Desktop UI ✅ COMPLETE
+### Desktop UI ✅ COMPLETE
 
 - [x] Add "Joins" button to browse toolbar (`genizah_app.py`)
 - [x] Create `JoinsDialog` widget (`corrections_ui.py`)
@@ -628,7 +628,7 @@ def import_princeton_document(
 - [x] API integration via `corrections_client.py`
 - [x] Navigation to joined fragments
 
-### Phase 3: Web UI ✅ COMPLETE
+### Web UI ✅ COMPLETE
 
 - [x] Add joins button to document view (`web/pages/browse.py`)
 - [x] Create joins panel component (`web/components/joins_panel.py`)
@@ -636,7 +636,7 @@ def import_princeton_document(
 - [x] Navigation integration
 - [x] Add translations (Hebrew/English)
 
-### Phase 4: Testing & Polish
+### Testing & Polish
 
 - [ ] Integration testing
 - [ ] Edge cases (self-join, duplicates, large clusters)

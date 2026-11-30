@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Attach `formula_fact`: the liturgy/formulary detector (owner + Codex, 2026-08-30).
+"""Attach `formula_fact`: the liturgy/formulary detector.
 
 Three kinds, each measured before it was believed:
 
@@ -10,13 +10,13 @@ Three kinds, each measured before it was believed:
                         resolved section header. The carrier text is a fixed
                         formula every siddur/notary shares -- it does not
                         identify the page as a witness of THIS work.
-                        Measured on the owner's grades: 5/5 embedded formulas
+                        Measured on graded cards: 5/5 embedded formulas
                         caught, 0/233 witnesses hit.  -> shared_quotes pool.
 
   standalone_unit    -- the claimed work IS a standalone liturgy unit (an
                         Amidah, a Haggadah). Coverage measures quantity, not
                         distinctiveness: a generic prayer excerpt cannot
-                        identify a page (Codex ruling; the owner's own grades
+                        identify a page (the grades
                         split both ways under two framings, so the default is
                         honest ambiguity).  -> barred from main, lands in
                         unclear; the catalogue may ORDER that queue but never
@@ -28,7 +28,7 @@ Three kinds, each measured before it was believed:
                         the document's own formula quoted by the work.
                         Multi-tag reuse pages (a deed on one side, Bible on
                         the other -- "מקרא [טקסט];תעודות") are spared.
-                        CONTEXT ONLY (owner, 2026-08-30): this kind is
+                        CONTEXT ONLY: this kind is
                         catalogue-derived, and the catalogue never judges an
                         identification -- it renders as a chip and moves
                         nothing between pools.

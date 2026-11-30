@@ -1,6 +1,6 @@
-# Deploy the Arabic dictionary sidecar (Lane's Lexicon, phase B) to the web server as arabic_data/arabic.db.
+# Deploy the Arabic dictionary sidecar (Lane's Lexicon) to the web server as arabic_data/arabic.db.
 #
-# The owner runs this (scp to the server is blocked for Claude sessions). The sidecar is read only by
+# Run manually (scp to the server is blocked for Claude sessions). The sidecar is read only by
 # shared/arabic_service.py, which opens it read-only and refuses a file that fails its checks, so a bad upload
 # hides Lane's tab rather than breaking a page; this script makes sure a bad upload never gets served at all.
 #
@@ -8,7 +8,7 @@
 # temporary name, the digest and the gate again ON THE SERVER, keep the served file for a rollback, swap,
 # restart, the gate on what is served. Every step is followed by an exit-code check; nothing after a failed
 # step runs. The gate is scripts/verify_arabic_sidecar.py, which imports the builder and the normalizer from
-# the repository, so the CODE must be on the server first (the merge of PR #480 pulled): step 2 checks that.
+# the repository, so the CODE must be on the server first: step 2 checks that.
 #
 #   powershell -File scripts/deploy_arabic_sidecar.ps1 -Entries 47890            # check, upload, verify, swap, restart
 #   powershell -File scripts/deploy_arabic_sidecar.ps1 -Entries 47890 -DryRun    # local check only; print the rest
@@ -64,7 +64,7 @@ if ($DryRun) {
     exit 0
 }
 
-Write-Host "== 2/7 the gate is on the server (the code of PR #480 is deployed)"
+Write-Host "== 2/7 the gate is on the server (the code is deployed)"
 ssh $RemoteHost "test -x $RemoteRepo/venv/bin/python && test -f $RemoteRepo/scripts/verify_arabic_sidecar.py && test -f $RemoteRepo/scripts/build_arabic_sidecar.py && test -f $RemoteRepo/shared/arabic_normalize.py && test -f $RemoteRepo/shared/arabic_service.py && mkdir -p $RemoteDir"
 if ($LASTEXITCODE -ne 0) { Fail "scripts/verify_arabic_sidecar.py or venv/bin/python is not on the server: deploy the code first (git pull), then run this again" }
 

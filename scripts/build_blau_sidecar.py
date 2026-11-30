@@ -76,7 +76,7 @@ BIBLIOGRAPHY_FILE = "hebrew_bibliography.json"
 DEFAULT_OUT = Path("blau_data") / "blau.db"
 
 # The site's own credit line (its footer and about page), verbatim. Whether this is the line every
-# GenizahSearch surface shows is owner ruling (a) in the plan; until then it is data in ``meta``.
+# GenizahSearch surface shows is still undecided; until then it is data in ``meta``.
 CREDIT_HE = (
     "יהושע בלאו, מילון לטקסטים ערביים־יהודיים מימי הביניים, ירושלים: האקדמיה ללשון העברית "
     "והאקדמיה הלאומית הישראלית למדעים, תשס\"ו (2006) © האקדמיה ללשון העברית והאקדמיה הלאומית "

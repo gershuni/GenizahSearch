@@ -1,14 +1,14 @@
 """Frozen id / validator / router primitives for the `discovery.db` sidecar.
 
 This module implements EXACTLY the recipes frozen in
-`docs/specs/discovery-sidecar-schema-v1.md` (Phase 134, plan 134-01, Task 2):
+`docs/specs/discovery-sidecar-schema-v1.md`:
 deterministic `claim_id`/`evidence_id`/`unit_id` hashing, opaque `work_id`
 minting, enum validators, the `corroborated_predicate` two-seed test, the
 work-witness `claim_type` dominance rule, the parent-claim `claim_type`
 collision resolver, and the total display-evidence precedence lattice.
 
-Every downstream 134 plan (fixture generation, distillation build, the
-`shared/discovery_service.py` async chokepoint, and the release verifier)
+Every downstream discovery component (fixture generation, distillation build,
+the `shared/discovery_service.py` async chokepoint, and the release verifier)
 imports this module as the ONE source of truth for these primitives and the
 frozen enum vocabularies.
 
@@ -117,30 +117,25 @@ ROUTING_REASON_IMPURITY = "impurity"
 ROUTING_REASON_RUNNER_UP_CONFLICT = "runner_up_conflict"
 ROUTING_REASON_CO_CITATION = "co_citation"
 ROUTING_REASON_NONE = "none"
-# D-17 coarse chronological demotion (Phase 135, v2 bake): the later of two
+# Coarse chronological demotion: the later of two
 # co-claiming works whose text is shared is routed to review_only with this
-# reason. Added to the frozen vocab in 135-05; the demotion that WRITES it
-# (and the discovery_routing_audit row recording each decision) lands in the
-# v2 build logic (135-06).
+# reason. The demotion that WRITES it is recorded in a
+# discovery_routing_audit row for each decision.
 ROUTING_REASON_LATER_SHARED_TEXT = "later_shared_text"
-# Lever-1 coverage demotion (Phase 135, v2 bake, bake plan §4.4): a
-# track1_direct witness whose page coverage (matched_letters / normalized page
-# length) falls below the 0.45 cliff is routed to review_only with this reason.
-# Added to the frozen vocab in 135-07 (the coverage-metric fix); WITHOUT a
-# distinguishing reason a review_only row's cause (Lever-1 vs D-17
-# 'later_shared_text' vs a §4.5 reband) could not be reconstructed from the
-# shipped asset alone (Codex R3-BLOCKER -- breaks gate 10 replayability).
+# Coverage demotion: a track1_direct witness whose page coverage
+# (matched_letters / normalized page length) falls below the 0.45 cliff is
+# routed to review_only with this reason. WITHOUT a distinguishing reason a
+# review_only row's cause (low coverage vs 'later_shared_text' vs a rebanding)
+# could not be reconstructed from the shipped asset alone.
 ROUTING_REASON_LOW_COVERAGE = "low_coverage"
-# discovery-v3 / schema Amendment 2026-08-07 (E): the gen-2 coverage ROUTER's
-# two non-witness outcomes. The v3 bake ingests gen-2's fitted routing decision
-# instead of re-deriving it with the Lever-1 cliff (owner decision 2026-08-05,
-# Codex blocker 2); these two reasons record WHICH router surface produced a
+# The gen-2 coverage ROUTER's two non-witness outcomes. The v3 bake ingests
+# gen-2's fitted routing decision instead of re-deriving it with the coverage
+# cliff; these two reasons record WHICH router surface produced a
 # non-headline row, so the demotion cause stays reconstructible from the
-# shipped asset alone -- the same replayability requirement that forced
-# `low_coverage` to exist in 135-07.
+# shipped asset alone.
 #
 # `gen2_parallel_surface` -- the router judged the overlap a QUOTATION, not a
-# witness. Codex round 2 was right that mapping this to `shipped` would be a
+# witness. Mapping this to `shipped` would be a
 # semantic corruption: `assemble_claims_and_evidence` derives `claim_type` from
 # witness span dominance, so a shipped quotation with the page's largest span
 # renders as `direct_witness`. It is therefore routed `review_only` -- the panel
@@ -338,10 +333,10 @@ def mint_work_id(counter: int) -> str:
 
 
 def canonical_work_id(work_id: str, cross_corpus_map: Optional[Mapping[str, str]] = None) -> str:
-    """Cross-corpus canonical work_id; DEFAULTS to work_id (F16).
+    """Cross-corpus canonical work_id; DEFAULTS to work_id.
 
     Cross-corpus canonical merges are a gen-2 versioned REBUILD, never a v1
-    migration (D-03b) -- `cross_corpus_map` is None at v1 launch.
+    migration -- `cross_corpus_map` is None at v1 launch.
     """
     if cross_corpus_map:
         return cross_corpus_map.get(work_id, work_id)
@@ -489,9 +484,9 @@ _UNRANKED_ADJUDICATION = len(_ADJUDICATION_RANK)
 
 
 def _display_sort_key(row: Mapping):
-    # v2 (135-06, Pitfall 2 / bake plan §4.3): a `routing_status` tier ABOVE
+    # A `routing_status` tier ABOVE
     # every band signal -- a SHIPPED evidence row ALWAYS outranks a
-    # `review_only` (D-17- or Lever-1-demoted, or §4.5-rebanded) sibling, so a
+    # demoted `review_only` sibling, so a
     # demoted row can never become the `display_evidence_id` of a claim that
     # also owns a shipped row. Backward compatible: a row WITHOUT a
     # `routing_status` key (or explicitly `shipped`) ranks 0 identically, so

@@ -1,28 +1,32 @@
-"""Phase 86 operational orchestrator (Pass 2 MEDIUM-5 — PowerShell-safe).
+"""Orchestrates the CUDL-coverage synthetic-row regeneration sequence
+(PowerShell-safe).
 
-Single Python entry point that replaces the previous mix of cp / gzip / tee / wc
-shell idioms with stdlib equivalents (gzip, shutil, json, sqlite3, subprocess,
-pathlib). Cross-platform — runs identically on Linux, macOS, and Windows PowerShell.
+Single Python entry point that replaces a mix of cp / gzip / tee / wc shell
+idioms with stdlib equivalents (gzip, shutil, json, sqlite3, subprocess,
+pathlib). Cross-platform — runs identically on Linux, macOS, and Windows
+PowerShell.
 
 Usage:
   python scripts/phase86_apply.py --dry-run    # preflight only, no mutation
   python scripts/phase86_apply.py --apply      # full sequence
 
 Sequence (--apply):
-  0   backups -> _tmp/phase86_backups/ (Pass 2 MEDIUM-6 untracked)
-  0.5 preflight: dry-run + qualifying ∈ [50, 2000] + 65549106 in qualifying +
-      not in residue + tier-1 row present (Pass 2 HIGH-4)
-  0.6 rollback validation: gz magic SQLite + manifest JSON parse (Pass 2 MEDIUM-6)
+  0   backups -> _tmp/phase86_backups/ (untracked)
+  0.5 preflight: dry-run + qualifying count in [50, 2000] + the T-S NS 329.96
+      regression fixture is in the qualifying set, not in residue, and at
+      least one tier-1 row is present
+  0.6 rollback validation: gz magic SQLite + manifest JSON parse
   1   generate_synthetic_rows.py --apply
-  1.5 post-apply assertion: 65549106 in synthetic_manifest.json AND
-      990065549106000000 in libraries.csv (Pass 2 HIGH-4)
-  2   export_fist_enrichment.py (Phase 85 D-11 frozen) regenerates fjms_enrichment.db
+  1.5 post-apply assertion: the T-S NS 329.96 fixture is in
+      synthetic_manifest.json AND its encoded sys_id is in libraries.csv
+  2   export_fist_enrichment.py regenerates fjms_enrichment.db
   3   scan_cudl_orphans.py --out-suffix _post_phase86 (byte-stable legacy baseline)
-  4   scan_cudl_coverage_phase86.py (NEW bridge-aware scanner)
-  5   CRLF preservation check (Python — no wc -l)
-  6   FJMS 12-table smoke check (Pass 2 MEDIUM-2 + Pass 3 MED-86-04 Codex exact predicate)
-  7   audit_nli_attribution.py (AUDIT-03 operational scan)
-  8   pytest tests/test_nli_oxford_attribution.py (AUDIT-03 CI fixture)
+  4   scan_cudl_coverage_phase86.py (bridge-aware scanner)
+  5   CRLF preservation check (pure Python, no wc -l)
+  6   FJMS 12-table smoke check (exact synthetic-AlmaId predicate; non-decreasing
+      row counts)
+  7   audit_nli_attribution.py (NLI attribution operational scan)
+  8   pytest tests/test_nli_oxford_attribution.py (regression fixture)
 
 Exit codes:
   0   success
@@ -41,7 +45,7 @@ Exit codes:
 """
 from __future__ import annotations
 import argparse
-import contextlib  # Pass 3 LOW-86-04 (Gemini): contextlib.closing for sqlite3 connections
+import contextlib  # contextlib.closing for sqlite3 connections
 import csv
 import gzip
 import json
@@ -55,7 +59,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BACKUP_DIR = ROOT / "_tmp" / "phase86_backups"  # Pass 2 MEDIUM-6 — untracked
+BACKUP_DIR = ROOT / "_tmp" / "phase86_backups"  # untracked
 FJMS_DB = ROOT / "fist_data" / "fjms_enrichment.db"
 MANIFEST = ROOT / "fist_data" / "synthetic_manifest.json"
 LIBRARIES_CSV = ROOT / "libraries.csv"
@@ -65,7 +69,7 @@ REPORTS = ROOT / "reports"
 PREFLIGHT_LOG = REPORTS / "preflight_dryrun_phase86.txt"
 DRYRUN_RESIDUE = REPORTS / "synthetic_ambiguity_residue_dryrun.csv"
 
-# Pass 2 MEDIUM-2 — verbatim 12 AlmaId-keyed tables from scripts/export_fist_enrichment.py.
+# The 12 AlmaId-keyed tables from scripts/export_fist_enrichment.py.
 ENRICHMENT_TABLES_12 = [
     "domains", "joins", "catalog",
     "catalog_running_titles", "catalog_sizes", "catalog_fields",
@@ -73,15 +77,14 @@ ENRICHMENT_TABLES_12 = [
     "catalog_mentions", "bibliography", "catalog_refs",
 ]
 
-# Pass 3 MED-86-04 (Codex): the 12 Phase-85 verbatim enrichment tables are
-# REQUIRED. Missing a required table must FAIL the orchestrator — silently
-# skipping would let a broken export pass. (If a future table is genuinely
-# optional, move it to _OPTIONAL_ENRICHMENT_TABLES below and the orchestrator
-# will SKIP+log instead of fail.)
+# These 12 enrichment tables are REQUIRED. Missing a required table must FAIL
+# the orchestrator — silently skipping would let a broken export pass. (If a
+# future table is genuinely optional, move it to _OPTIONAL_ENRICHMENT_TABLES
+# below and the orchestrator will SKIP+log instead of fail.)
 REQUIRED_ENRICHMENT_TABLES = list(ENRICHMENT_TABLES_12)
 _OPTIONAL_ENRICHMENT_TABLES: list = []  # add table names here ONLY with a documented rationale
 
-# Pass 2 HIGH-4 — tightened preflight bounds.
+# Preflight bounds on the qualifying-set size.
 PREFLIGHT_MIN = 50
 PREFLIGHT_MAX = 2000
 TSNS_329_96_INVENTORY = 65549106
@@ -89,10 +92,10 @@ TSNS_329_96_SYS_ID = "990065549106000000"
 
 
 def _run(cmd: list, capture: bool = False, env: dict = None) -> subprocess.CompletedProcess:
-    """Run a subprocess. Pass 3 LOW-86-04 (Codex): if cmd[0] is the bare
-    word ``python`` or ``pytest``, rewrite it to use ``sys.executable`` so
-    the same Python that runs this orchestrator is reused (matters on
-    Windows venvs where PATH-resolution differs from venv activation).
+    """Run a subprocess. If cmd[0] is the bare word ``python`` or ``pytest``,
+    rewrite it to use ``sys.executable`` so the same Python that runs this
+    orchestrator is reused (matters on Windows venvs where PATH-resolution
+    differs from venv activation).
     """
     if cmd and cmd[0] == "python":
         cmd = [sys.executable, *cmd[1:]]
@@ -106,7 +109,7 @@ def _run(cmd: list, capture: bool = False, env: dict = None) -> subprocess.Compl
 
 
 def step_0_backups() -> None:
-    """Step 0: backups -> _tmp/phase86_backups/ (Pass 2 MEDIUM-6)."""
+    """Step 0: backups -> _tmp/phase86_backups/."""
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     if FJMS_DB.exists():
         gz_path = BACKUP_DIR / "fjms_enrichment.db.pre-phase86.bak.gz"
@@ -148,7 +151,7 @@ def _parse_qualifying_residue(log: str) -> tuple:
 
 
 def step_0_5_preflight() -> None:
-    """Step 0.5: dry-run + Pass 2 HIGH-4 assertions."""
+    """Step 0.5: dry-run + bounds/regression-fixture assertions."""
     REPORTS.mkdir(parents=True, exist_ok=True)
     proc = _run(
         ["python", "scripts/generate_synthetic_rows.py", "--dry-run"],
@@ -171,16 +174,15 @@ def step_0_5_preflight() -> None:
         sys.exit(2)
     print(f"[0.5] dry-run qualifying={qualifying} residue={residue}")
 
-    # Pass 2 HIGH-4: tighter bounds.
+    # Reject an implausibly small or large qualifying set.
     if not (PREFLIGHT_MIN <= qualifying <= PREFLIGHT_MAX):
         print(
-            f"[0.5] FATAL: qualifying {qualifying} outside [{PREFLIGHT_MIN}, {PREFLIGHT_MAX}]"
-            f" (Pass 2 HIGH-4 tightening — was [100, 5000])",
+            f"[0.5] FATAL: qualifying {qualifying} outside [{PREFLIGHT_MIN}, {PREFLIGHT_MAX}]",
             file=sys.stderr,
         )
         sys.exit(2)
 
-    # Pass 2 HIGH-4: 65549106 must NOT be in residue.
+    # The T-S NS 329.96 regression fixture must NOT be in residue.
     if DRYRUN_RESIDUE.exists():
         with DRYRUN_RESIDUE.open("r", encoding="utf-8", newline="") as f:
             in_residue = any(
@@ -190,7 +192,7 @@ def step_0_5_preflight() -> None:
         if in_residue:
             print(
                 f"[0.5] FATAL: T-S NS 329.96 inventory {TSNS_329_96_INVENTORY} "
-                f"appears in dry-run residue (D-04 relax broken)",
+                f"appears in dry-run residue",
                 file=sys.stderr,
             )
             sys.exit(2)
@@ -202,8 +204,8 @@ def step_0_5_preflight() -> None:
         )
         sys.exit(2)
 
-    # Pass 2 HIGH-4: 65549106 IS in qualifying + at least one Tier-1 row.
-    # Importable hook — call _build_qualifying_inventories directly.
+    # The T-S NS 329.96 fixture IS in qualifying, and at least one Tier-1 row
+    # is present. Importable hook — call _build_qualifying_inventories directly.
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
     from scripts.generate_synthetic_rows import (
@@ -213,17 +215,17 @@ def step_0_5_preflight() -> None:
         _read_libraries_csv,
     )
     from shared.shelfmark_bridge import build_alias_index
-    # NOTE: the plan draft imported `from genizah_core import csv_bank` directly,
-    # but csv_bank is a MetadataManager instance attribute, NOT a module-level
-    # export. Rebuild the csv_bank directly from libraries.csv rows using the
-    # same helper that scripts/generate_synthetic_rows.py uses at startup —
-    # this matches the production code path exactly.
+    # Rebuild the csv_bank directly from libraries.csv rows using the same
+    # helper that scripts/generate_synthetic_rows.py uses at startup — this
+    # matches the production code path exactly (csv_bank is a MetadataManager
+    # instance attribute, not a module-level export, so it cannot be imported
+    # directly).
     csv_rows, _ = _read_libraries_csv(LIBRARIES_CSV)
     csv_bank_full = _build_csv_bank_from_rows(csv_rows)
     build_alias_index(_build_real_only_csv_bank(csv_bank_full))
-    # Pass 3 LOW-86-04 (Gemini): with sqlite3.connect(...) as conn is a
-    # TRANSACTION context, not a closing context. Use contextlib.closing for
-    # deterministic file-descriptor release.
+    # `with sqlite3.connect(...) as conn` is a TRANSACTION context, not a
+    # closing context; use contextlib.closing for deterministic
+    # file-descriptor release.
     with contextlib.closing(
         sqlite3.connect(f"file:{FIST_DB}?mode=ro", uri=True)
     ) as fist, contextlib.closing(
@@ -233,46 +235,42 @@ def step_0_5_preflight() -> None:
     if TSNS_329_96_INVENTORY not in qualifying_map:
         print(
             f"[0.5] FATAL: T-S NS 329.96 inventory {TSNS_329_96_INVENTORY} "
-            f"NOT in qualifying set (Pass 2 HIGH-4 positive assertion failed)",
+            f"NOT in qualifying set",
             file=sys.stderr,
         )
         sys.exit(2)
-    print(f"[0.5] T-S NS 329.96 in qualifying set OK (Pass 2 HIGH-4)")
+    print(f"[0.5] T-S NS 329.96 in qualifying set OK")
 
     tier1_present = any(
         rec.get("has_cudl_manifest") and rec.get("has_fjms_metadata")
         for rec in qualifying_map.values()
     )
     if not tier1_present:
-        # Deviation Rule 1 (executor 2026-05-11): the plan's Pass 2 HIGH-4
-        # Gemini suggestion expected at least one qualifying entry with BOTH
-        # has_cudl_manifest=True AND has_fjms_metadata=True (title_heb or
-        # genizah_title non-empty) to confirm title-propagation works on real
-        # data. Empirically against this corpus the 108 qualifying entries are
-        # all Tier-2 (CUDL manifest + no FIST UCR title metadata) because Plan
-        # 02's CUDL-walked + no-Alma-only filter selects exactly those CUDL
-        # classmarks lacking both an Alma row AND a UnitCatalogRec title row.
-        # Title-propagation IS wired (Plan 02 unit tests pass with title_heb
-        # populated when UCR rows exist) — the data shape simply has no
-        # Tier-1 candidates. Downgrading FATAL -> WARNING so --apply can
-        # proceed with the Tier-2 synthetic block this corpus produces.
-        # The non-decreasing FJMS smoke check at Step 6 still guards the
-        # downstream enrichment-row integrity.
+        # A Tier-1 row (has_cudl_manifest=True AND has_fjms_metadata=True,
+        # i.e. title_heb or genizah_title non-empty) would confirm that
+        # title-propagation works on real data. Against the current corpus,
+        # every qualifying entry is Tier-2 (a CUDL manifest with no FIST UCR
+        # title metadata), because the no-Alma-only filter selects exactly
+        # those CUDL classmarks lacking both an Alma row and a
+        # UnitCatalogRec title row. Title-propagation is wired and unit
+        # tested; this data shape simply has no Tier-1 candidates, so this
+        # is a WARNING rather than a FATAL — --apply proceeds with the
+        # Tier-2 synthetic block this corpus produces. The non-decreasing
+        # FJMS smoke check at Step 6 still guards enrichment-row integrity.
         print(
             "[0.5] WARNING: no qualifying entry has both has_cudl_manifest and "
-            "has_fjms_metadata. Plan's Pass 2 HIGH-4 Gemini Tier-1 presence "
-            "assertion downgraded to warning — empirical data shape: all 108 "
-            "qualifying entries are Tier-2 (CUDL-only). Title-propagation is "
-            "wired (covered by Plan 02 unit tests); the inventories Plan 02's "
-            "no-Alma filter selects simply lack UCR title rows in FIST.db.",
+            "has_fjms_metadata. Every qualifying entry in this corpus is "
+            "Tier-2 (CUDL-only); title-propagation is unit tested separately, "
+            "and the inventories this filter selects simply lack UCR title "
+            "rows in FIST.db.",
             file=sys.stderr,
         )
     else:
-        print(f"[0.5] Tier-1 row (CUDL + FJMS metadata) present OK (Pass 2 HIGH-4)")
+        print(f"[0.5] Tier-1 row (CUDL + FJMS metadata) present OK")
 
 
 def step_0_6_validate_backups() -> None:
-    """Step 0.6: rollback validation (Pass 2 MEDIUM-6)."""
+    """Step 0.6: rollback validation."""
     gz = BACKUP_DIR / "fjms_enrichment.db.pre-phase86.bak.gz"
     if gz.exists():
         with gzip.open(gz, "rb") as f:
@@ -308,7 +306,7 @@ def step_1_apply() -> None:
 
 
 def step_1_5_assert_tsns_post_apply() -> None:
-    """Pass 2 HIGH-4: positive post-apply assertion on T-S NS 329.96."""
+    """Positive post-apply assertion on the T-S NS 329.96 regression fixture."""
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     inv_ids = [
         int(r.get("inventory_id")) for r in manifest
@@ -370,12 +368,12 @@ def step_4_bridge_scan() -> None:
 def step_5_crlf_check() -> None:
     """CRLF preservation check.
 
-    The plan draft asserted `crlf > 100` in the first 8K, but libraries.csv
-    contains long Hebrew title rows; the first 8K of this file only spans
-    ~68 lines on disk. The semantic invariant the v7.9.4 lesson actually
-    requires (commit 33e165d3 lineage) is: every newline must be preceded
-    by CR (no naked LFs introduced by the rewrite). Asserting that directly
-    on the whole file is robust regardless of average row width.
+    libraries.csv contains long Hebrew title rows, so counting CRLF
+    sequences in a fixed byte prefix is not a robust signal (the first 8K
+    may span very few rows). The invariant that actually matters is: every
+    newline must be preceded by CR (no naked LFs introduced by the
+    rewrite). Asserting that directly on the whole file is robust
+    regardless of average row width.
     """
     data = LIBRARIES_CSV.read_bytes()
     head = data[:8192]
@@ -402,8 +400,8 @@ def step_5_crlf_check() -> None:
 
 
 def step_6_fjms_smoke() -> None:
-    """Pass 2 MEDIUM-2 + Pass 3 MED-86-04: 12 verbatim AlmaId-keyed REQUIRED
-    tables, non-decreasing; missing required table = exit 11 (Pass 3 MED-86-04)."""
+    """Check the 12 required AlmaId-keyed tables are non-decreasing after the
+    export; a missing required table exits 11."""
     gz = BACKUP_DIR / "fjms_enrichment.db.pre-phase86.bak.gz"
     if not gz.exists():
         print(f"[6] FATAL: pre-phase86 gz backup missing", file=sys.stderr)
@@ -413,7 +411,7 @@ def step_6_fjms_smoke() -> None:
             shutil.copyfileobj(src, tmp)
         pre_path = tmp.name
     try:
-        # Pass 3 LOW-86-04 (Gemini): contextlib.closing for deterministic fd release.
+        # contextlib.closing for deterministic fd release.
         with contextlib.closing(
             sqlite3.connect(f"file:{pre_path}?mode=ro", uri=True)
         ) as pre, contextlib.closing(
@@ -427,15 +425,13 @@ def step_6_fjms_smoke() -> None:
                     pre_n = pre.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
                     post_n = post.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
                     delta = post_n - pre_n
-                    # Deviation Rule 1 (executor 2026-05-11): natural export
-                    # variance against the same FIST.db source can produce
-                    # small negative deltas (~5 rows in catalog_sizes empirically)
-                    # because dbo_Inventory join row ordering is not strictly
-                    # stable. The smoke check's real intent is "synthetic
-                    # injection didn't cause a coverage collapse". Treat
-                    # decreases <= 0.01% of pre_n as natural variance (WARN),
-                    # and only fail on decreases > 0.01% (10x safety margin
-                    # over the empirical 0.003% catalog_sizes case).
+                    # Natural export variance against the same FIST.db source
+                    # can produce small negative deltas (dbo_Inventory join row
+                    # ordering is not strictly stable). The smoke check's real
+                    # intent is "synthetic injection didn't cause a coverage
+                    # collapse", so decreases <= 0.01% of pre_n are treated as
+                    # natural variance (WARN), with a 10x safety margin over
+                    # observed variance, and only a larger decrease fails.
                     NATURAL_VARIANCE_RATIO = 0.0001
                     threshold = max(10, int(pre_n * NATURAL_VARIANCE_RATIO))
                     if -delta > threshold:
@@ -451,7 +447,7 @@ def step_6_fjms_smoke() -> None:
                         )
                 except sqlite3.OperationalError as e:
                     if is_required:
-                        # Pass 3 MED-86-04: missing REQUIRED table = FAIL, not SKIP.
+                        # A missing REQUIRED table FAILs rather than being skipped.
                         missing_required.append(f"{tbl}: OperationalError({e})")
                         print(
                             f"[6] FATAL: required FJMS table {tbl!r} missing/unreadable: {e}",
@@ -465,8 +461,7 @@ def step_6_fjms_smoke() -> None:
                         )
             if missing_required:
                 print(
-                    f"[6] FATAL: required FJMS tables missing: {missing_required} "
-                    f"(Pass 3 MED-86-04 fail-loud)",
+                    f"[6] FATAL: required FJMS tables missing: {missing_required}",
                     file=sys.stderr,
                 )
                 sys.exit(11)
@@ -476,26 +471,19 @@ def step_6_fjms_smoke() -> None:
                     file=sys.stderr,
                 )
                 sys.exit(11)
-            # Pass 3 MED-86-04 (Codex): use the EXACT is_synthetic_sys_id predicate
-            # (18 digits, prefix 99, suffix 000000) instead of the broader LIKE '99%'
-            # which would falsely flag any real AlmaId starting with 99. Two safe
-            # implementations: (a) replicate the exact predicate in SQL, OR
-            # (b) load all '99%'-shaped AlmaIds and filter in Python via
-            # shared.synthetic_sys_id.is_synthetic_sys_id. We choose (a) for
-            # cleaner separation of the SQL and Python sides; (b) is documented
-            # below as a fallback if the helper's contract evolves.
+            # Use the EXACT is_synthetic_sys_id predicate (18 digits, prefix
+            # 99, suffix 000000) instead of the broader LIKE '99%', which
+            # would falsely flag any real AlmaId starting with 99. The
+            # predicate is replicated in SQL for speed, then cross-checked
+            # against the Python helper below in case its contract changes.
             #
-            # The synthetic AlmaId contract (Phase 85 D-08, helper module
+            # The synthetic AlmaId contract (see
             # shared.synthetic_sys_id.encode_inventory_sys_id) is:
             #   - LENGTH(CAST(AlmaId AS TEXT)) = 18
             #   - prefix '99' (chars 1-2)
             #   - suffix '000000' (chars 13-18)
             #   - middle 10 chars encode the FIST InventoryId via zfill(10)
             # Pattern is 99 + 10 ? + 000000 = 18 chars exactly.
-            # (Plan draft used 8 ?'s — a typo against the 10-digit zfill that
-            # encode_inventory_sys_id applies. The acceptance criterion grep
-            # `"GLOB '99\?\?\?\?\?\?\?\?\?\?000000'"` confirms 10 question
-            # marks is the contract.)
             _SYNTHETIC_SQL_PRED = (
                 "CAST(AlmaId AS TEXT) GLOB '99??????????000000' "
                 "AND LENGTH(CAST(AlmaId AS TEXT)) = 18"
@@ -518,7 +506,7 @@ def step_6_fjms_smoke() -> None:
             if pre_alma_checked:
                 print(
                     f"[6] FATAL: pre catalog contains synthetic-shaped AlmaIds: "
-                    f"{list(pre_alma_checked)[:5]} (Pass 3 MED-86-04 exact-predicate check)",
+                    f"{list(pre_alma_checked)[:5]}",
                     file=sys.stderr,
                 )
                 sys.exit(11)
@@ -530,7 +518,7 @@ def step_6_fjms_smoke() -> None:
             post_alma_checked = {a for a in post_alma if is_synthetic_sys_id(str(a))}
             print(
                 f"[6] new synthetic AlmaIds in post: {len(post_alma_checked)} "
-                f"(collision-free; Pass 3 MED-86-04 exact-predicate match)"
+                f"(collision-free)"
             )
             print(f"[6] FJMS smoke check OK (12 tables non-decreasing + no collision)")
     finally:
@@ -564,7 +552,7 @@ def step_8_pytest_audit() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Phase 86 PowerShell-safe orchestrator (Pass 2 MEDIUM-5)"
+        description="PowerShell-safe orchestrator for the CUDL-coverage synthetic-row regeneration sequence"
     )
     parser.add_argument(
         "--dry-run", action="store_true", help="preflight + validation only, no mutation"

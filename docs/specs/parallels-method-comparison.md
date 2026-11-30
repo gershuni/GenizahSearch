@@ -191,8 +191,8 @@ settle before the holdout is spent, since it can only be spent once.
 
 Deck `cc45f5d67e03b203`, pre-registration `13c2dba4b1c5cfd6`: 60 tune-split
 queries, **top 3 per method**, pooled and deduplicated to 240 cards, method
-label and rank stripped, order a deterministic shuffle by card id. Owner graded
-100 on the eight-term relation vocabulary.
+label and rank stripped, order a deterministic shuffle by card id. 100 were graded
+on the eight-term relation vocabulary.
 
 **CORRECTED (2026-08-21 re-examination).** The graded 100 are the FIRST 100
 cards of the presented deck, an unbroken prefix — the grader worked one pass
@@ -423,7 +423,7 @@ Hebrew reference corpus; 0 from the Judeo-Arabic collection. Instrument 2
 cannot supply that stratum.
 
 It did not have to. The plan called building a Judeo-Arabic stratum "real work
-inside Phase 144"; in fact **37.4% of the FGP query set is already
+needing a separate build"; in fact **37.4% of the FGP query set is already
 Judeo-Arabic** (7,142 of 19,090 queries) and had simply never been labelled.
 Corrected for classifier error the true share is about 42.6%.
 
@@ -542,7 +542,7 @@ honest for that run (width 0.0924 → 0.0929 under a per-work correction).
 
 ## The tradeoff sweep (2026-08-21): one live knob, two inert ones
 
-Owner request: an internal recall/precision map, and whether parameters can
+Request: an internal recall/precision map, and whether parameters can
 trade one for the other. `scripts/sweep_passage_tradeoff.py`, tune split,
 full n=300 samples on both instruments; precision measured on the 100
 already-graded deck pairs (they are labels, in both directions -- the 58
@@ -584,8 +584,8 @@ decides whether wide becomes the default or an option.
 
 `deck_delta_v1`, cards_hash `188d3d1c73327f44`: every card that
 `passage:wide-40` returns and `passage:standard-40` does not, on the 60 tune
-deck queries, at manuscript grain, blinded and hash-shuffled. Owner graded
-**46 of 46**. Scored by the hardened scorer (deck-id + key-hash verified,
+deck queries, at manuscript grain, blinded and hash-shuffled. **46 of 46**
+were graded. Scored by the hardened scorer (deck-id + key-hash verified,
 `--min-graded 40` satisfied).
 
 | | n | strict (`same_text`+`paraphrase`) | useful (any real relation) |
@@ -618,9 +618,9 @@ standard's top-3 finds through wide's **full** ranked list:
 | wide rank 51+ | 1 |
 | **absent from wide entirely** | **0** |
 
-Nothing is *absent* — widening only re-ranks. But the follow-on claim I drew
-from this was **wrong, and an external review (Codex, 2026-08-21) caught it**:
-I wrote that "with a display list of ~10 or deeper, `wide-40` dominates
+Nothing is *absent* — widening only re-ranks. But the follow-on claim drawn
+from this was **wrong, caught by an external review (2026-08-21)**:
+it claimed that "with a display list of ~10 or deeper, `wide-40` dominates
 `standard-40` outright". The trace refutes that on its own numbers — **9 of
 standard's top-3 finds land at wide rank 11 or worse** (8 at 11–50, 1 at 51+),
 so a 10-deep display does NOT show them. What the trace supports is the
@@ -795,9 +795,9 @@ instrument exists.
 
 ---
 
-## Owner correction (2026-08-22): list length is not a cost
+## Correction (2026-08-22): list length is not a cost
 
-The owner's constraint (2026-08-22): a researcher is glad to receive 50, a
+The real constraint (2026-08-22): a researcher is glad to receive 50, a
 hundred or even three hundred fragments if one of them fits in the end; a list
 of candidates is read like search results.
 
@@ -851,7 +851,7 @@ Two things worth reading carefully:
 Latency stays sub-second throughout, so it is not the binding constraint.
 
 **What is NOT measured:** precision above 1.30. Every graded card in
-`deck_display_v1` comes from the 1.30 setting. The owner's tolerance is for
+`deck_display_v1` comes from the 1.30 setting. The tolerance is for
 long lists *that end in something useful* — so whether 1.60's additions are
 real finds or formulas is exactly the open question, and a ~40-card delta
 deck (what 1.60 adds over 1.30) would settle it at low cost.
@@ -861,7 +861,7 @@ deck (what 1.60 adds over 1.30) would settle it at low cost.
 
 ## The FGP validity problem, measured — and the instrument that replaces it
 
-Owner, 2026-08-22: FGP transcriptions are frequently partial, and carry
+Noted 2026-08-22: FGP transcriptions are frequently partial, and carry
 transcriber summaries and skips. They are not the real search case, which is
 a continuous passage of a composition pasted in.
 
@@ -966,7 +966,7 @@ Two things follow rather than close:
 
 ## Canonical filtering: the existing feature does not solve this, and text overlap is the wrong signal
 
-Owner, 2026-08-23: canonical-citation filtering already exists in the regular
+Noted 2026-08-23: canonical-citation filtering already exists in the regular
 search as an option — the user supplies canonical text or imports it from an
 external library. Confirmed present: `filter_text_dialog.py` +
 `sefaria_utils.py` fetch and cache canonical texts, and
@@ -1036,7 +1036,7 @@ what the existing feature does, so it is new work rather than wiring.
 ## Two live GUI case studies (2026-08-23): the web default moves to 1.8
 
 First real-user sessions on the deployed-locally GUI, both graded row by row
-by the owner. Both scored at PRODUCTION caps (verify_cap 3,000).
+by hand. Both scored at PRODUCTION caps (verify_cap 3,000).
 
 ### Case 1 — Dror Yikra (2 stanzas, 111 normalized letters)
 
@@ -1051,12 +1051,12 @@ truth: 3 recognizable pages, two clean, one garbled. The famous-piyyut prior
 tiny liturgical fragments fall under Stage-0's 80-letter floor or arrive
 HTR-mangled.
 
-### Case 2 — Yom Shabbaton, three-method comparison with owner grading
+### Case 2 — Yom Shabbaton, three-method comparison with manual grading
 
-The owner ran chunk-4, cross-paragraph, and passage on the same vocalized
-query and graded every row (V/X). Nikkud confirmed harmless: the fully
+Chunk-4, cross-paragraph, and passage were run on the same vocalized
+query and every row was graded (V/X). Nikkud confirmed harmless: the fully
 vocalized query matched unvocalized HTR 13-for-13. Manuscript-level, against
-the union of his V marks (28 manuscripts):
+the union of the V marks (28 manuscripts):
 
 | method | recall | precision |
 |---|---|---|
@@ -1071,8 +1071,8 @@ the union of his V marks (28 manuscripts):
 At 1.8 passage sits one manuscript behind the incumbent's recall at ~74%
 precision against its 49%, in 0.6s against minutes — and returned 9
 same-series candidates (T-S NS 165.172, T-S NS 27.346, EVR II A 53/934/...)
-the incumbent never surfaced, i.e. candidate NOVEL finds pending the owner's
-eyes. Still missed at 1.8: MS heb. e.54/44 and Ms. EVR II A 24.
+the incumbent never surfaced, i.e. candidate NOVEL finds pending review.
+Still missed at 1.8: MS heb. e.54/44 and Ms. EVR II A 24.
 
 The 2.0 row is the corpus-wide sweep's recall@50 peak-then-fall reproduced on
 a single live query: 265 manuscripts returned, in-pool count unchanged.
@@ -1088,13 +1088,13 @@ a single live query: 265 manuscripts returned, in-pool count unchanged.
   Box K.15/K.16, identical text and score — one physical page in two boxes,
   demoted to Filtered, reachable.
 
-### Decision (owner, 2026-08-23)
+### Decision (2026-08-23)
 
 The web surface searches at **widest-40 (density_scale 1.8)** — wired in
 `web/passage_assets.py::get_passage_searcher`, while `DEFAULT_POLICY` stays
 standard-40 so evaluation tooling keeps choosing explicitly. A user-facing
-control for the knob is planned (Phase 146A). The truncation-notice wording
-question was decided the same day (owner, 2026-08-23): the notice fired
+control for the knob is planned. The truncation-notice wording
+question was decided the same day (2026-08-23): the notice fired
 honestly but over-warned -- Case 1 shows a firing with zero results lost --
 so it is now neutral-informative and self-describing ("Passage search checked
 the N best-evidenced candidates of M", info-level, real numbers from the
@@ -1103,22 +1103,22 @@ same `verified`/`candidates` counts.
 
 ### The 1.8 run graded (2026-08-23, 48 rows): 7 novel witnesses, precision 94%
 
-The owner graded the widest-40 GUI run row by row: **34 of 36 manuscripts V**
+The widest-40 GUI run was graded row by row: **34 of 36 manuscripts V**
 (X: T-S NS 165.172, T-S NS 25.271). Against the two-incumbent pool of 28:
 27/28 found -- equal to chunk-4's recall -- **plus 7 verified manuscripts
 neither incumbent mode ever surfaced**: Ms. EVR II A 53, 934, 1134, 1501,
-2377, 2402, and T-S AS 101.2. These are the method's first owner-verified
+2377, 2402, and T-S AS 101.2. These are the method's first verified
 NOVEL discoveries. Updated universe (35 verified witnesses): passage 34/35,
 chunk-4 27/35, cross-paragraph 20/35. Only MS heb. e.54/44 still escapes.
 
-**The four Filtered rows audited** (the owner asked why the last rows were
+**The four Filtered rows audited** (checked why the last rows were
 filtered): all four are duplicate-photography demotions, all four CORRECT,
 and they caught two distinct duplication species in one query. EVR II A
 200/1's P9/P10 (agreement 0.96/0.93) are the same pages under TWO IE numbers
 -- NLI digitized the manuscript twice, each digitization with its own HTR.
 Box K.15/K.16 (agreement 1.00, byte-identical) are the same physical page
 under three NLI records; the best-ranked copy stayed in main, both others
-demoted. The owner's V marks on all four validate demote-not-delete: genuine
+demoted. The V marks on all four validate demote-not-delete: genuine
 content, redundant rows, still reachable and gradable. This NLI image-level
 duplication is a different species from the incumbent's V0.7/V0.8
 double-transcription duplicates; the passage corpus is exposed only to the
@@ -1129,24 +1129,24 @@ export's 48 rows, same scores, same reasons.
 
 ### The Birkat Hamazon case (2026-08-23): width was not the limit -- the cap was
 
-The owner pasted ~3,900 characters of Birkat Hamazon liturgy, got 198
-manuscripts ("highly relevant"), and asked for an option to widen further.
-Measured before building: at his existing setting (widest-40, 1.8) the engine
+A ~3,900-character paste of Birkat Hamazon liturgy returned 198
+manuscripts ("highly relevant"), prompting a request for an option to widen further.
+Measured before building: at that existing setting (widest-40, 1.8) the engine
 had already found **497 manuscripts in 0.32s** -- the 200-group display cap
 hid 299 of them. At 2.0: 586 found, still <=200 shown. Widening changes what
 is FOUND, not what is SHOWN; for many-witness liturgical texts the binding
-constraint is the display cap, which makes **paging (Phase 146A) the
+constraint is the display cap, which makes **paging the
 highest-value item on that list**, promoted by measurement rather than
 preference.
 
 A "Maximal" width step (max-40, density_scale 2.0 -- the validation ceiling)
-was added anyway at the owner's request, with the measured caveats in its
+was added anyway on request, with the measured caveats in its
 preset docstring: 2.0 is past the recall@50 peak, and its value arrives in
 full only once paging exists.
 
 ### Paging + uncapped exports (2026-08-23): the cap had no job left
 
-Implementing the owner's two 146A pulls (paging; export everything) collapsed
+Implementing the two requested pulls (paging; export everything) collapsed
 into ONE change once the seams were read: the parallels page ALREADY ships a
 working pager (`load_more_main`, 50 groups per "Load more" click, strongest
 first -- the chunk path has used it all along), and the export layer already
@@ -1156,7 +1156,7 @@ protecting neither. The page now requests `render_cap=0` (uncapped); the API
 path keeps the searcher default, because its envelope contract is 200 groups
 and rendering rows the service would discard is pure waste.
 
-Verified on the owner's own Birkat Hamazon query through the exact page path:
+Verified on that same Birkat Hamazon query through the exact page path:
 **594 rows / 443 manuscripts + 68 duplicate-photography demotions, zero blank
 rows, truncated=False, 0.83s.** "Rendered == kept" holds over the full set --
 the uncapped test asserts every returned row carries its highlight text,

@@ -1,4 +1,4 @@
-"""Staged phrase discovery orchestrator (SKILL-02).
+"""Staged phrase discovery orchestrator.
 
 The model in SKILL.md authors 2-4 distinctive phrases from the user's query,
 then invokes `python scripts/stage.py --phrase A --phrase B --phrase C ...`.
@@ -127,7 +127,7 @@ def stage_search(
 
     Returns a dict {candidates: [...], errors: [...], warnings: [...], phrase_count: N}.
     Errors per-phrase are collected; merging proceeds with whatever succeeded
-    (D-07 per-candidate inline note + continue spirit). Each phrase's warnings
+    (report each failure inline and continue, as SKILL.md says). Each phrase's warnings
     (results_cut_off, editions_unavailable, ...) are kept with the phrase.
     """
     per_phrase: list[list[dict]] = []

@@ -1,16 +1,13 @@
-# Discovery Acceptance Budgets v1 (PERF-01)
+# Discovery Acceptance Budgets v1
 
-**Status:** ACTIVE. Version 1, created 2026-07-22 (Phase 134, plan 134-02). Amended 2026-08-02
-(Phase 136, plan 136-01) — added §5, the corpus-wide findings-page ("Computed Identifications") cap
-table plus two build-time PENDING slots; no pre-existing cap in §1-§4 is changed by this amendment.
+**Status:** ACTIVE.
 
-> **Note (2026-08-16):** `DISCOVERY_ENABLED` has been ON in production since 2026-08-08. The
+> **Note:** `DISCOVERY_ENABLED` is ON in production. The
 > benchmark-only "flag was OFF" language below describes readiness measurements taken *before* the
-> flip and remains accurate as history; it is not a claim about the flag's state today.
+> flip; it is not a claim about the flag's state today.
 
-**Tunable ONLY by versioning this artifact.** These numeric caps are a phase
-exit criterion (PERF-01) and a hard contract for every downstream Discovery
-plan (134-06 `DiscoveryService`, 135-139 read surfaces). A cap in this
+**Tunable ONLY by versioning this artifact.** These numeric caps are a hard
+contract for every downstream Discovery component. A cap in this
 document is never silently loosened or tightened in code — any change to a
 number below requires a NEW version of this file (`discovery-budgets-v2.md`)
 recording what changed and why, exactly like `docs/specs/atlas-asset-schema-v1.md`'s
@@ -18,20 +15,19 @@ versioning discipline for the atlas binary contract. Code that reads a budget
 value should treat this file (or a values file generated from it) as the
 single source of truth — never hardcode a competing number elsewhere.
 
-**Scope:** This artifact covers the v9.0.0 Discovery module only (`DiscoveryService`,
+**Scope:** This artifact covers the Discovery module only (`DiscoveryService`,
 `discovery.db`, the browse-enrichment "Computed identifications" panel, the
 `/work/{id}` and `/leads` pages, and the atlas drill-down explorer). It does
 not alter existing non-Discovery budgets (e.g. the pre-existing
 `SEARCH_API_*` timeouts documented in `CLAUDE.md`).
 
-**Measurement posture:** every cap below is MEASURED BEFORE RELEASE (PERF-01)
-against a production-scale `discovery.db` and real traffic patterns. Until
-that measurement lands (134-08, later in this phase), this document ships
-with INITIAL caps only — see the "Measured Actuals" section at the bottom.
+**Measurement posture:** every cap below is measured before release
+against a production-scale `discovery.db` and real traffic patterns — see the
+"Measured Actuals" sections below.
 
-## 1. Initial Numeric Caps (PERF-01, copied verbatim from REQUIREMENTS.md)
+## 1. Initial Numeric Caps
 
-### 1.1 Browse-enrichment ("Computed identifications" panel, PANEL-01/02)
+### 1.1 Browse-enrichment ("Computed identifications" panel)
 
 | Metric | Cap |
 |---|---|
@@ -47,7 +43,7 @@ with INITIAL caps only — see the "Measured Actuals" section at the bottom.
 | Server response time | p95 ≤ **1.5 s** |
 | Per-request timeout | ≤ **5 s** |
 
-### 1.3 Atlas drill-down (server-bounded neighborhood expansion, ATLAS-02)
+### 1.3 Atlas drill-down (server-bounded neighborhood expansion)
 
 | Metric | Cap |
 |---|---|
@@ -63,37 +59,36 @@ with INITIAL caps only — see the "Measured Actuals" section at the bottom.
 |---|---|
 | Additional RSS attributable to Discovery (sidecar + service + caches) | ≤ **250 MB** |
 
-## 2. DATA-06 Discretion Defaults (Claude's Discretion, ratified here for 134-06)
+## 2. Concurrency, Caching and Pagination Defaults
 
-DATA-06 requires "one async `DiscoveryService` chokepoint with per-query
+The design requires one async `DiscoveryService` chokepoint with per-query
 timeouts, bounded concurrency with defined user-facing overload behavior,
 indexed bounded queries, LRU caching on the browse-enrichment path, and
-server-side pagination everywhere lists can grow." The concrete numbers below
-are the planner's discretion call (134-CONTEXT.md "Claude's Discretion"),
-chosen to sit safely inside the §1 caps and to follow the existing
+server-side pagination everywhere lists can grow. The concrete numbers below
+implement that, chosen to sit safely inside the §1 caps and to follow the existing
 `web/search_api.py` / NLI-resilience precedent (`run_in_executor` +
 `asyncio.wait`, never `wait_for`, since executor threads are not cancellable).
-134-06 implements `DiscoveryService` against these defaults; a future
+`DiscoveryService` implements against these defaults; a future
 version of this artifact may retune them from measured production data.
 
 | Setting | Default | Rationale |
 |---|---|---|
-| Browse-enrichment per-query timeout | **2.0 s** | Equals the §1.1 hard timeout cap exactly (no headroom needed — this is the fast, indexed, single-page lookup path; PERF-01's 150 ms p95 latency budget is the thing actually watched in practice) |
+| Browse-enrichment per-query timeout | **2.0 s** | Equals the §1.1 hard timeout cap exactly (no headroom needed — this is the fast, indexed, single-page lookup path; the §1.1 150 ms p95 latency budget is the thing actually watched in practice) |
 | Work/Leads-page per-query timeout | **5.0 s** | Equals the §1.2 hard timeout cap |
 | Atlas drill-down per-query timeout | **10.0 s** | Equals the §1.3 hard timeout cap |
 | Bounded concurrency — **HEAVY** budget (corpus-wide reads: work witnesses, findings, facets, launch statistics, the per-work expansion) | **4** | Mirrors the existing `SEARCH_API_HEAVY_CONCURRENCY=2` overload-cap pattern, widened slightly because Discovery queries are lighter (single indexed SQLite lookups against a ≤300 MB read-only sidecar, not full-corpus fuzzy/variants search); a 5th+ concurrent caller gets the overload response below rather than queueing indefinitely |
-| Bounded concurrency — **BROWSE** budget (the per-page connections panel, and every other read) | **24** | ⟨AMENDED 2026-08-04, Phase 136⟩ The cap of 4 was documented as covering every query and applied only to the heavy path, so the connections panel dispatched unbounded. Applying 4 to it would put the SECOND simultaneous browse visitor into `busy`: a cold panel load issues THREE reads concurrently and then a fourth. 24 admits eight concurrent cold panel loads; a warm folio turn takes no slot at all (the version-keyed LRU returns before any dispatch). EVERY executor crossing now takes one of the two budgets — there is no unbounded dispatch and no opt-out |
-| Execution resource behind each budget | **one `ThreadPoolExecutor` per budget class, `max_workers` = that budget's capacity** | ⟨ADDED 2026-08-04, Phase 136⟩ The two budgets are only separate if they do not share workers. Both previously dispatched into the *default* `run_in_executor` pool, which this repository never configures and whose width is not guaranteed: 24 browse jobs could occupy or queue ahead of every worker, so a heavy read timed out while its own semaphore still had capacity (reproduced with a two-worker default executor). Because `max_workers` equals the capacity, holding a slot now guarantees a worker. Built lazily — a process with the discovery flag OFF pays no threads — and retired when the service is collected |
-| Overload behavior | Fail fast with a **503-equivalent "temporarily unavailable"** response (no hang); the existing `heavy_search_busy` + `Retry-After` shape (`web/search_api.py`) is the model | DATA-06 requires "no hang"; matches the already-shipped pattern instead of inventing a new one |
+| Bounded concurrency — **BROWSE** budget (the per-page connections panel, and every other read) | **24** | The cap of 4 was documented as covering every query and applied only to the heavy path, so the connections panel dispatched unbounded. Applying 4 to it would put the SECOND simultaneous browse visitor into `busy`: a cold panel load issues THREE reads concurrently and then a fourth. 24 admits eight concurrent cold panel loads; a warm folio turn takes no slot at all (the version-keyed LRU returns before any dispatch). EVERY executor crossing now takes one of the two budgets — there is no unbounded dispatch and no opt-out |
+| Execution resource behind each budget | **one `ThreadPoolExecutor` per budget class, `max_workers` = that budget's capacity** | The two budgets are only separate if they do not share workers. Both previously dispatched into the *default* `run_in_executor` pool, which this repository never configures and whose width is not guaranteed: 24 browse jobs could occupy or queue ahead of every worker, so a heavy read timed out while its own semaphore still had capacity (reproduced with a two-worker default executor). Because `max_workers` equals the capacity, holding a slot now guarantees a worker. Built lazily — a process with the discovery flag OFF pays no threads — and retired when the service is collected |
+| Overload behavior | Fail fast with a **503-equivalent "temporarily unavailable"** response (no hang); the existing `heavy_search_busy` + `Retry-After` shape (`web/search_api.py`) is the model | No hang is required; matches the already-shipped pattern instead of inventing a new one |
 | Browse-enrichment LRU cache size | **5,000 entries** (keyed by `page_id`/`sys_id`) | The browse-enrichment path serves ONE page at a time per request; 5,000 entries covers a large multi-session working set without approaching the §1.4 RSS budget (compare `IIIF_MANIFEST_CACHE_MAX_ENTRIES=1500` for a similarly-scoped existing cache) |
 | Work/Leads default page size | **50 rows/page** | Comfortably under the §1.2 200-row ceiling; matches the existing `SEARCH_API_BROWSE_TEXT_CAP`-style pattern of defaulting well inside the hard cap so a client override never exceeds it |
 | Work/Leads maximum page size (client-requested) | **200 rows/page** | Equals the §1.2 hard cap exactly — never accept a client `limit` above this |
-| Atlas drill-down default expansion | **1 hop, capped at the §1.3 node/edge/byte ceilings** | ATLAS-02: "single-hop server-side expansion"; the client never loads the full edge set |
+| Atlas drill-down default expansion | **1 hop, capped at the §1.3 node/edge/byte ceilings** | Single-hop server-side expansion; the client never loads the full edge set |
 
-## 3. Env-Var Naming Convention (for 134-06 to wire; not implemented in this plan)
+## 3. Env-Var Naming Convention
 
 Following the existing `CLAUDE.md` "Environment Variables" convention
-(`SEARCH_API_*`, `NLI_*`), 134-06 should expose these as overridable env
+(`SEARCH_API_*`, `NLI_*`), `DiscoveryService` should expose these as overridable env
 vars, re-read per request (not baked in at import time), so they can be
 tuned in production without a restart:
 
@@ -102,16 +97,16 @@ DISCOVERY_QUERY_TIMEOUT_BROWSE=2.0        # seconds
 DISCOVERY_QUERY_TIMEOUT_WORK=5.0          # seconds
 DISCOVERY_QUERY_TIMEOUT_ATLAS=10.0        # seconds
 DISCOVERY_MAX_CONCURRENT_QUERIES=4         # the HEAVY budget (corpus-wide reads)
-DISCOVERY_MAX_CONCURRENT_BROWSE_QUERIES=24 # the BROWSE budget (added 2026-08-04, Phase 136)
+DISCOVERY_MAX_CONCURRENT_BROWSE_QUERIES=24 # the BROWSE budget
 DISCOVERY_BROWSE_LRU_MAX_ENTRIES=5000
 DISCOVERY_PAGE_SIZE_DEFAULT=50
 DISCOVERY_PAGE_SIZE_MAX=200              # hard ceiling; never overridable above this
-DISCOVERY_MAX_CONCURRENT_EXPORT_QUERIES=2  # the EXPORT budget (added 2026-08-20, Phase 136.2)
+DISCOVERY_MAX_CONCURRENT_EXPORT_QUERIES=2  # the EXPORT budget
 DISCOVERY_EXPORT_TIMEOUT=300.0             # seconds; a whole-set walk, not an interactive read
 DISCOVERY_EXPORT_EXCERPT_CHUNK=500         # ids per IN (...) batch in the export's excerpt read
 ```
 
-### 3.1 The THIRD budget class (added 2026-08-20, Phase 136.2)
+### 3.1 The THIRD budget class
 
 The findings xlsx export takes its own budget rather than the heavy one, and
 its own `ThreadPoolExecutor` sized to that budget, for the reason §2/§3 already
@@ -127,7 +122,7 @@ Why not simply `heavy=True`:
 * Sharing the heavy cap of 4 would let two concurrent exports occupy half the
   budget every corpus-wide interactive query draws on, for a minute at a time.
 
-The export is **uncapped in ROWS by owner decision (2026-08-20)** — the file is
+The export is **uncapped in ROWS by design** — the file is
 the whole filtered set, not the visible page — so it is bounded on every OTHER
 axis instead: 2 concurrent exports, one timeout for the whole build, a
 `write_only` streaming workbook, and a chunked excerpt read in place of the
@@ -135,8 +130,8 @@ per-identification one (`_query_excerpt_for_identification` is 1 query per row;
 uncapped that would be 28,635 serialized round trips on a single-worker box).
 
 None of these env vars exist in code yet -- this section only fixes the
-NAMES and DEFAULTS 134-06 must implement against, so this artifact and the
-DiscoveryService code stay in lockstep from the first line of that plan.
+NAMES and DEFAULTS `DiscoveryService` must implement against, so this artifact and the
+DiscoveryService code stay in lockstep.
 
 
 **Measured build cost after the 2026-08-20 rework (highlighted passages).** At
@@ -162,7 +157,7 @@ Measured 2026-07-23 by `scripts/bench_discovery.py` over the real sidecar
 `discovery-public-136rebuild.db` (375.5 MB on disk), through the
 `shared.discovery_service.DiscoveryService` async chokepoint, using a
 benchmark-only readiness predicate that ANDs the loader's `_state.ready`
-WITHOUT the `DISCOVERY_ENABLED` UI flag (F14 — the flag was never set) and
+WITHOUT the `DISCOVERY_ENABLED` UI flag (the flag was never set) and
 asserting every measured query returns nonzero rows (never an empty no-op).
 Browse-path latency was measured with the browse LRU DISABLED
 (`DISCOVERY_BROWSE_LRU_MAX_ENTRIES=0`), so every timed call is a real
@@ -186,13 +181,12 @@ cache-miss DB query (worst case; the production cache only lowers this).
 ### 4.2 MEASURED ACTUALS (prod-box) — recorded 2026-07-28
 
 Measured on the production web box by `scripts/bench_discovery.py --sample 50
---warm-passes 1` (exit 0) immediately after the 135-08 production deploy of the
+--warm-passes 1` (exit 0) immediately after the production deploy of the
 v2 sidecar `discovery-v1-33499c5b89f9e635565cd1cc8831c012f5373811c2870ddbda7d303e60d4c5ff.db`
 (370.0 MB on disk), through the same `DiscoveryService` async chokepoint and the
-same F14 benchmark-only readiness predicate — `DISCOVERY_ENABLED` was OFF
+same benchmark-only readiness predicate — `DISCOVERY_ENABLED` was OFF
 throughout and never set. Browse-path latency again measured with the browse LRU
-disabled (worst case). This closes the prod-box item deferred from 134-08 Task 3.
-Full context: `.planning/phases/135-precision-certificate-confidence-bands/135-08-DEPLOY-LOG.md`.
+disabled (worst case). This closes the prod-box measurement gap.
 
 | Metric | Cap | **Prod-box actual** | Dev-box (§4.1, v1 asset) |
 |---|---|---|---|
@@ -205,7 +199,7 @@ Full context: `.planning/phases/135-precision-certificate-confidence-bands/135-0
 Executed-query counts (nonzero-result assertion passed for all): 50 queries each;
 51 / 76 / 2500 rows respectively; warm-burst 2627 rows.
 
-Both PERF-01 caps that are measurable before the UI surfaces exist are met with
+Both caps that are measurable before the UI surfaces exist are met with
 wide margin — added RSS is ~4.5% of the 250 MB cap, and browse-enrichment p95 is
 ~0.3% of the 150 ms cap. The `get_work_witnesses` p95 is higher than dev-box on a
 smaller sample (50 vs 200 works, so the draw hit a heavier mix); it remains
@@ -213,13 +207,12 @@ DB-side cost only and well inside the ≤ 1.5 s request budget.
 
 ### 4.3 Later-surface caps — PENDING
 
-- **Work/Leads request-time p95 / response size (§1.2)** — PENDING until Phase
-  136 ships `/work/{id}` (LEADS-01/02 and `/leads` are Phase 138 per ROADMAP.md +
-  the REQUIREMENTS.md traceability table) (the query-latency figures
+- **Work/Leads request-time p95 / response size (§1.2)** — PENDING until
+  `/work/{id}` and `/leads` ship (the query-latency figures
   above are the DB-side cost only; the full request-time budget is measured
   when the surface exists).
 - **Atlas drill-down p95 / node-edge counts / response size (§1.3)** — PENDING
-  until Phase 139 ships the bounded explorer (ATLAS-02).
+  until the bounded explorer ships.
 - Any §2 default that measurement shows is mis-set would require a version bump
   per the "tunable only by versioning" rule above.
 
@@ -239,9 +232,9 @@ Measured by `scripts/bench_discovery.py::bench_findings_page()` over 53581 mater
 - audience: `public` · sidecar_version: `discovery-v1-real` · data_as_of: `2026-08-03`
 - host: `Windows AMD64` (dev-box)
 
-Every combination is built through the SHIPPED `shared/discovery_service.py::_build_findings_query` — the exact builder `get_findings_enveloped` calls — so the probe and the service can no longer diverge (136-14's owed follow-up, closed). The launch-statistics rows come from `_build_launch_contribution_sql` / `_build_launch_manuscript_sql` for the same reason.
+Every combination is built through the SHIPPED `shared/discovery_service.py::_build_findings_query` — the exact builder `get_findings_enveloped` calls — so the probe and the service can no longer diverge. The launch-statistics rows come from `_build_launch_contribution_sql` / `_build_launch_manuscript_sql` for the same reason.
 
-The ordering and the visible-count numbers are recorded SEPARATELY because §5 gives them separate caps. The prior, PRE-materialization measurement was 3.41-3.55 s across four runs (D-10a), against the 1.5 s cap, when the same ordering was computed over display CLAIMS with no materialized band_rank / coverage_ppm and no identification grain, and 16 s for the deduped identification COUNT alone (main-pool-rule.md finding 13, "PERF-01 confirmed twice").
+The ordering and the visible-count numbers are recorded SEPARATELY because §5 gives them separate caps. The prior, PRE-materialization measurement was 3.41-3.55 s across four runs, against the 1.5 s cap, when the same ordering was computed over display CLAIMS with no materialized band_rank / coverage_ppm and no identification grain, and 16 s for the deduped identification COUNT alone.
 
 The **Population** column is the quantity the nonzero-result assertion tested: result ROWS for a row query, the COUNTED VALUE for an aggregate. A count query returns one row whatever it counts, so recording its row count would document a count of zero as a passing measurement.
 
@@ -737,11 +730,11 @@ Combinations NOT measured, and why:
 Combinations the SURFACE cannot issue, named rather than omitted:
 
 - `findings_coverage_filter` — the findings service exposes NO coverage predicate -- `get_findings_enveloped` takes unit/bucket/novelty/domain/author/work_id/sort/page only, and the page renders the coverage control visibly disabled and tagged for exactly that reason. Measuring a coverage filter here would time a query the surface cannot issue
-- `findings_relation_filter` — D-16 was ratified 2026-08-02: the findings page ships WITHOUT a relation filter, and `_build_findings_query` carries no relation predicate. The pre-136-14 probe measured one against hand-written SQL that mirrored a surface which does not exist
-## 5. Amendment 2026-08-02 (Phase 136) — Corpus-wide findings page (Computed Identifications)
+- `findings_relation_filter` — the findings page ships WITHOUT a relation filter, and `_build_findings_query` carries no relation predicate. An earlier probe measured one against hand-written SQL that mirrored a surface which does not exist
+## 5. Corpus-wide findings page (Computed Identifications)
 
-The Phase-136 corpus-wide findings page ("Computed Identifications" / "זיהויים מחושבים" nav entry)
-gets its own versioned budget entry, per D-10a and the `main-pool-rule.md` PERF-01 confirmation. This
+The corpus-wide findings page ("Computed Identifications" / "זיהויים מחושבים" nav entry)
+gets its own versioned budget entry. This
 section is ADDITIVE — no pre-existing cap in §1-§4 above is changed.
 
 | Metric | Cap |
@@ -754,9 +747,9 @@ section is ADDITIVE — no pre-existing cap in §1-§4 above is changed.
 
 **Why the visible-count cap is separate.** Two measured hazards motivate splitting it out from the
 row-fetch p95: a representative novelty/quality/coverage ordering measured **3.41–3.55 s** across four
-runs against the 1.5 s row-fetch cap (D-10a; the count alone in that same measurement took 0.50-0.55 s),
-and — separately, and far more severe — a deduped identification COUNT alone measured **16 s**
-(`main-pool-rule.md` finding 13, "PERF-01 confirmed twice"). The count cap above is met by reading a
+runs against the 1.5 s row-fetch cap (the count alone in that same measurement took 0.50-0.55 s),
+and — separately, and far more severe — a deduped identification COUNT alone measured **16 s**.
+The count cap above is met by reading a
 MATERIALIZED identification-grain table (`discovery_identification`, one row per `(sys_id,
 canonical_work_id)`), never by counting claim rows at request time. An approximate or cached count is
 acceptable only if the surface says so in words (e.g. "approximately N results") — a silent
@@ -767,7 +760,7 @@ rebuild, then version`; no number is invented here, and no committed doc records
 
 | Metric | Status |
 |---|---|
-| Rebuild-preservation full-table diff runtime (D-02b) | PENDING — measure at the rebuild, then version |
+| Rebuild-preservation full-table diff runtime | PENDING — measure at the rebuild, then version |
 | Public-projection content-safety scan runtime | PENDING — measure at the rebuild, then version |
 
 **New env vars** (following the existing `DISCOVERY_*` convention in §3 above):
@@ -792,7 +785,7 @@ filtered list and a bounded count is an honest trade. Two boundaries hold it the
   exact is a correctness defect, not a performance tuning choice.
 
 The **work-expansion** total on the connections panel is deliberately exact and has **no** cap knob.
-An earlier design gave it an approximate-total escape; that was withdrawn during Phase 136 pre-flight
+An earlier design gave it an approximate-total escape; that was withdrawn during review
 because it was a hole underneath a contract that promises a real count — the honest degradation there
 is `timeout`, not a silently truncated number. Do not add a `*_COUNT_MAX` for that path.
 
@@ -801,11 +794,7 @@ amendment.
 
 ---
 
-*Phase: 134-Discovery Data Spine (plan 134-02)*
-*Exit artifact for PERF-01 (initial caps); DATA-06 default values ratified
-for 134-06 to consume.*
-
-### 5.1 MEASURED ACTUALS (prod-box) — recorded 2026-08-03, Phase 136 plan 136-13
+### 5.1 MEASURED ACTUALS (prod-box)
 
 Measured on the production box immediately after the flag-OFF deploy of the PUBLIC projection
 (`discovery-v1-e9365edc…`, 53,581 identifications), via
@@ -830,5 +819,5 @@ browse-enrichment p95 **0.60 ms** (cap ≤ 150 ms).
 Warm-burst returned 2,626 rows — the nonzero-result sanity check.
 
 The prod box is FASTER than the dev box on every findings shape (124 ms vs 159 ms p95 on the default
-ordering). D-10a's motivating shape was 3.41–3.55 s; it now runs with ~12× headroom under its cap in
+ordering). The original motivating shape was 3.41–3.55 s; it now runs with ~12× headroom under its cap in
 production.

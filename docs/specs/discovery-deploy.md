@@ -1,16 +1,15 @@
-# Discovery Sidecar Deploy / Rollback / Rebuild Runbook (DATA-08)
+# Discovery Sidecar Deploy / Rollback / Rebuild Runbook
 
-**Status:** ACTIVE. Version 1, created 2026-07-23 (Phase 134, plan 134-08).
+**Status:** ACTIVE.
 
-> **Note (2026-08-16):** `DISCOVERY_ENABLED` has been ON in production since 2026-08-08. The
+> **Note:** `DISCOVERY_ENABLED` is ON in production. The
 > "flag stays OFF" language below describes the flag-bypassed readiness smoke this runbook's
 > *deploy* step runs before the flag is ever touched — it is not a claim that the flag is off in
 > production today.
 
 This is the operational runbook for shipping, rolling back, and reproducibly
 rebuilding the Discovery Data Spine sidecar (`discovery.db`). It is the
-concrete procedure the 134-08 Task 3 human/live-server checkpoint follows and
-the reference for every future refresh (FUT-04).
+concrete procedure every refresh follows.
 
 This runbook does not name the reference corpora the sidecar draws on; sourcing detail and an
 additional pre-upload content-safety check are maintained in the private operations runbook.
@@ -22,8 +21,8 @@ additional pre-upload content-safety check are maintained in the private operati
 ```
 dev box:   build --release --frozen-precision-defaults
              -> <sidecar-verify script, kept in the private repository> <DB> --expected-frame-hash <hex>
-             -> verify_append_preservation.py <LIVE copy> <DB>   (OPS-02: no unruled loss of a
-                live main-pool identification)
+             -> verify_append_preservation.py <LIVE copy> <DB>   (append-preservation gate: no
+                unreviewed loss of a live main-pool identification)
 web box:   scp <DB> asset-first (immutable content-hashed name)
              -> STAGE candidate manifest.json.candidate (points at the new asset_basename)
              -> verify + strict content-safety gate + append-preservation gate the STAGED target
@@ -71,7 +70,7 @@ shipping):
 - `frame_content_hash` = `17bf5601bc1ef89404ee5ccdeb1ce9616f3e3274432c4297f79b5c8a99ba6efd`
 - `schema_version` = `discovery-v1`
 
-> **Exact-filename discipline (N6):** every command below names the exact
+> **Exact-filename discipline:** every command below names the exact
 > `.db` / manifest filename. NEVER use a `*` glob — on the dev box the shell is
 > PowerShell, where a stray glob resolves unpredictably, and a glob could match
 > a stale sibling and swap in the wrong asset.
@@ -97,20 +96,20 @@ python scripts/verify_append_preservation.py $LIVE $DB --report-html _tmp\append
 ```
 
 Both MUST exit 0. If either fails, STOP — do not upload. (The first is the
-same gate 134-07 already passed for the current frame; re-run it on any rebuild.
-The second is OPS-02 — see the `## Amendment 2026-10-20` section below for what to do
+same gate that already passed for the current frame; re-run it on any rebuild.
+The second is the append-preservation gate — see the `## Amendment 2026-10-20` section below for what to do
 when it reports a loss.)
 
-> **⚠ Amendment 2026-08-02 (Phase 136) — `$FRAME` here is NOT an externally
+> **⚠ Amendment 2026-08-02 — `$FRAME` here is NOT an externally
 > pinned value.** It is read from the CANDIDATE build's own `manifest.json` —
 > the artifact being verified vouching for itself. That can prove internal
 > self-consistency (the DB matches the frame it claims) but it CANNOT detect
 > a wrong rebuild (a build over the wrong inputs still produces an internally
-> self-consistent manifest). For the Phase-136 rebuild, `$FRAME` MUST instead
+> self-consistent manifest). For a rebuild, `$FRAME` MUST instead
 > be the PRE-rebuild frame hash from an externally pinned source — today that
 > is the private frame-identity record's `frame_content_hash`
-> (`53725098…`, the currently-deployed v2 frame), superseded once plan 136-05
-> lands its rebuild-preservation baseline artifact (pinned from the live
+> (`53725098…`, the currently-deployed v2 frame), superseded once a future
+> rebuild-preservation baseline artifact lands (pinned from the live
 > asset BEFORE the rebuild begins). See the `## Amendment 2026-08-02` section
 > below for the full rebuild-preservation gate this feeds.
 
@@ -152,17 +151,17 @@ cd <APP_ROOT>
 export PYTHONUTF8=1
 # resolve the staged asset_basename from the CANDIDATE manifest, not the live one:
 STAGED_DB="discovery_data/$(python -c "import json;print(json.load(open('discovery_data/manifest.json.candidate'))['asset_basename'])").db"
-# ⚠ Amendment 2026-08-02 (Phase 136): do NOT read the expected frame hash from
+# ⚠ Amendment 2026-08-02: do NOT read the expected frame hash from
 # the candidate manifest being verified (self-vouching — see the §2.1 note
 # above). Pin it from an EXTERNAL source instead: the pre-rebuild frame from
-# the private frame-identity record, or plan 136-05's rebuild-preservation
+# the private frame-identity record, or a future rebuild-preservation
 # baseline once it lands.
-STAGED_FRAME="<external pinned frame_content_hash — the private frame-identity record, or the 136-05 rebuild-preservation baseline>"
+STAGED_FRAME="<external pinned frame_content_hash — the private frame-identity record, or a future rebuild-preservation baseline>"
 
 # verify-sidecar is a script kept in the private repository:
 # <private verify-sidecar command> "$STAGED_DB" --expected-frame-hash "$STAGED_FRAME"
-# OPS-02. Add --acceptance scripts/discovery_append_acceptance_<live12>_to_<candidate12>.json
-# only when the owner has ruled on this exact delta (the file must be in the deployed code).
+# Append-preservation gate. Add --acceptance scripts/discovery_append_acceptance_<live12>_to_<candidate12>.json
+# only when that exact delta has been reviewed and accepted (the file must be in the deployed code).
 python scripts/verify_append_preservation.py \
     --live-manifest discovery_data/manifest.json \
     --candidate-manifest discovery_data/manifest.json.candidate
@@ -273,7 +272,7 @@ re-point forward. This proves the swap is reversible before it matters.
 
 ## 4. REBUILD (reproducible)
 
-**⚠ Amendment 2026-08-02 (Phase 136): the command below was corrected.** The
+**⚠ Amendment 2026-08-02: the command below was corrected.** The
 prior form of this command was v1-shaped — it named only the source DB,
 `--from-approved`, `--crosswalk`, `--research-data-dir`, `--libraries-csv`,
 `--fjms-db` and `--out`, silently OMITTING the three v2-specific hash-pinned
@@ -312,8 +311,8 @@ The three v2 SHA-256 pins above are the CURRENTLY-DEPLOYED values, recorded in
 the private frame-identity record §1 (`canonical_merges_sha256` /
 `composition_dates_sha256` / `seftja_dates_sha256`) alongside `source_db_sha256`
 and `crosswalk_sha256`. **Re-verify them against the live asset's own `meta`
-table before reusing them for a new rebuild** — if the owner-held source files
-named above have moved or changed since the 135-07 bake, the correct current
+table before reusing them for a new rebuild** — if the source files
+named above have moved or changed since the last bake, the correct current
 paths and hashes must be re-pinned here as a further dated amendment, never
 silently substituted with a default.
 
@@ -325,7 +324,7 @@ Notes:
   `docs/specs/discovery-sidecar-schema-v1.md`'s 2026-08-02 amendment) OR
   `--precision-spec <json>` (an explicit spec, validated by
   `_validate_precision_spec` against the frozen release `band_precision`
-  row-set). **The Phase-136 rebuild REQUIRES `--precision-spec`** — the spec
+  row-set). **This rebuild REQUIRES `--precision-spec`** — the spec
   JSON must be the frozen §1.6 row-set WITH the amended `tier_a` row
   (`measurement_status='measured_pass'`, `ci_low=0.9084`, `precision` still
   NULL); `--frozen-precision-defaults` would silently omit that authorization.
@@ -343,15 +342,15 @@ A full rebuild + re-deploy of the SAME membership produces the SAME
 `frame_content_hash` (volatile `meta` excluded from the hash), so a rebuild that
 changes the frame hash means the membership changed — treat that as a NEW
 versioned frame (the private frame-identity record, dated-amended in place),
-not an in-place swap. The Phase-136 rebuild is ADDITIVE (new columns/tables
+not an in-place swap. This rebuild is ADDITIVE (new columns/tables
 only, no membership change), so its `frame_content_hash` is EXPECTED to equal
 the pre-rebuild value (`53725098…`) — an unexpected change here is a signal to
 investigate before deploying, not to update the pin and proceed.
 
-## Amendment 2026-08-02 (Phase 136) — externally pinned frame hash + rebuild-preservation gate
+## Amendment 2026-08-02 — externally pinned frame hash + rebuild-preservation gate
 
 **Reading the expected frame hash from the candidate build's own manifest cannot detect a wrong
-rebuild** (D-02b) — a build run over the wrong inputs still produces an internally self-consistent
+rebuild** — a build run over the wrong inputs still produces an internally self-consistent
 manifest whose `frame_content_hash` matches its own DB. This amendment corrects that at both points in
 §2 where `$FRAME`/`STAGED_FRAME` was previously read from the artifact being verified:
 
@@ -360,11 +359,11 @@ manifest whose `frame_content_hash` matches its own DB. This amendment corrects 
 - **§2.4 (staged pre-swap verify):** `STAGED_FRAME` must be an EXTERNALLY pinned value, not read from
   `manifest.json.candidate`.
 
-**The pinned source, until plan 136-05 lands:** the private frame-identity record's
+**The pinned source, until a rebuild-preservation gate lands:** the private frame-identity record's
 `frame_content_hash` (`53725098ece6cf152a72425587dc2fe9119261427fc82e008a5b953dcbd2bce7`) — the frozen,
-committed, pre-Phase-136 frame identity. **Once plan 136-05's rebuild-preservation gate lands** (pinned
-from the live asset BEFORE this rebuild begins — the full old/new allowlisted-diff gate D-02b
-describes: every pre-existing column byte-identical, only the new coverage/novelty/visibility columns
+committed, pre-rebuild frame identity. **Once a rebuild-preservation gate lands** (pinned
+from the live asset BEFORE this rebuild begins — the full old/new allowlisted-diff gate:
+every pre-existing column byte-identical, only the new coverage/novelty/visibility columns
 and the amended `tier_a` registry row permitted to differ), its baseline artifact supersedes
 that record as the authoritative external pin for this specific rebuild, and this note
 should be updated to point at it by name.
@@ -375,7 +374,7 @@ the verification commands' expected-frame-hash value comes from.
 
 ---
 
-## Amendment 2026-08-03 (Phase 136, plan 136-13) — `--canonical-merges` named the WRONG FILE
+## Amendment 2026-08-03 — `--canonical-merges` named the WRONG FILE
 
 The §4 rebuild command block named the full canonical-merges census (a private, hash-pinned input;
 86,163 bytes, SHA-256 `86b1d0ea…`). The **live v2 asset was not built from that file.** Its `meta`
@@ -395,27 +394,26 @@ therefore halt the parser rather than succeed.
 
 **Membership is unaffected.** Both files carry the same 16 merges and the same
 `dropped_by_135 = ["w001239"]`; only the per-entry field set differs. So this correction does not
-change the frame, and the Phase-136 rebuild's `frame_content_hash` is still EXPECTED to equal the
+change the frame, and this rebuild's `frame_content_hash` is still EXPECTED to equal the
 pre-rebuild `53725098…`.
 
 The other four pinned inputs (`source_db_sha256`, `crosswalk_sha256`, `composition_dates_sha256`,
 `seftja_dates_sha256`) were re-verified against the live asset's `meta` on 2026-08-03 and all MATCH.
 
 `--precision-spec` for this rebuild is
-`.planning/phases/136-read-surfaces-connections-panel-work-witnesses/136-PRECISION-SPEC.json`,
 generated from the module's own `_frozen_real_band_precision_rows(v2_bands=True)` — the single source
-of truth `_validate_precision_spec` cross-checks against — so it carries the D-02a `tier_a`
+of truth `_validate_precision_spec` cross-checks against — so it carries the `tier_a`
 authorization pair (`ci_low=0.9084`, `measurement_status='measured_pass'`, `precision` still NULL) by
 construction rather than by hand-transcription.
 
 ---
 
-## Amendment 2026-10-20 (OPS-02, v9.0.0 audit C3) — the append-preservation gate
+## Amendment 2026-10-20 — the append-preservation gate
 
 **Why.** Track-1 matching is not monotonic in reference-corpus size: `REF_DF_CAP` drops every
 posting of an over-cap gram, so adding reference works removes match seeds from old, unrelated
 works. The V4 -> V4.2 append deleted 131 live main-pool identifications without any gate
-noticing; the owner accepted that loss on 2026-08-19 on condition that every later append is
+noticing; that loss was accepted on 2026-08-19 on condition that every later append is
 diffed against live before it ships, as a gate. `scripts/verify_append_preservation.py` is that
 gate, now step three of §2.1 and §2.4.
 
@@ -428,12 +426,12 @@ counted and do not block. Both inputs must be public projections; anything unrea
 
 **When it reports a loss.**
 
-1. Send the owner the `--report-html` page (one row per loss: shelfmark, work, cause, coverage
-   live -> candidate).
-2. If the owner accepts, fill `ruled_by`, `ruled_on` and `ruling` in the `--draft-acceptance`
-   file, in the owner's words, and commit it as
+1. Share the `--report-html` page (one row per loss: shelfmark, work, cause, coverage
+   live -> candidate) for review.
+2. If the loss is accepted, fill `ruled_by`, `ruled_on` and `ruling` in the `--draft-acceptance`
+   file, in the reviewer's own words, and commit it as
    `scripts/discovery_append_acceptance_<live12>_to_<candidate12>.json`. Never fill it without
-   the owner's ruling.
+   that review.
 3. Re-run with `--acceptance <that file>`; it passes only for exactly these two files (by
    SHA-256) and exactly this set of losses. A rebuild voids it.
 4. Deploy that code before §2.4, so the box has the script and the acceptance.
@@ -443,7 +441,7 @@ the 131 deletions the August review counted, plus **523 demotions it did not** (
 `low_coverage`, 119 `overlapping_tie`, 116 `shared_wording`, 57 `insufficient_length`, 13
 `missing_signal`; 406 of the 523 with lower coverage than live). Production serves `e5bcd347…`
 (genizahsearch.com showed its counts on 2026-10-20: 30,528 main pool, 28,074 additional, 58,602
-in all), so the 523 are on the site under "התאמות נוספות". **Owner ruling 2026-10-20: accept
+in all), so the 523 are on the site under "התאמות נוספות". **Decision (2026-10-20): accept
 them, nothing more**; the matcher fix stays deferred.
 
 Rollback (§3) does not run this gate: returning to the prior asset is the point.
@@ -452,15 +450,10 @@ Rollback (§3) does not run this gate: returning to the prior asset is the point
 
 ## 5. Cross-references
 
-- `docs/specs/discovery-budgets.md` — PERF-01 caps + measured actuals (the
+- `docs/specs/discovery-budgets.md` — the acceptance-budget caps + measured actuals (the
   prod-box RSS from §2.7 lands there).
 - `docs/specs/discovery-sidecar-schema-v1.md` — the frozen schema + frame-hash
   recipe the verifier enforces.
 - `web/discovery_assets.py` — the exact-basename manifest resolver +
   siblings-ignored fail-closed loader (the rollback mechanism).
 - server operations notes (private).
-
----
-
-*Phase: 134-Discovery Data Spine (plan 134-08).*
-*Runbook for DATA-08 (asset-first deploy + rollback + reproducible rebuild).*

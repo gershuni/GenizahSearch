@@ -106,7 +106,7 @@ Curated pointers, not a listing. For a symbol-level index see
 | `shared/` | code both apps use | imports neither PyQt6 nor NiceGUI, and never `genizah_core`/`genizah_app` at module level |
 | `desktop/` | PyQt6 code | never imports `genizah_app` at module level |
 | `web/` | the NiceGUI app and its FastAPI routes | per-user state only through `web/safe_storage.py` |
-| `scripts/` | tooling and data pipelines (flat namespace package) | never imported by `shared/` (one known exception, `scripts/discovery_ids.py`, is a Round 2 item) |
+| `scripts/` | tooling and data pipelines (flat namespace package) | never imported by `shared/` (one known exception: `scripts/discovery_ids.py`) |
 | `tests/` | flat, one file per concern, plus lane subdirectories | stays flat ([decision 0007](../decisions/0007-tests-stay-flat.md)) |
 | root | entry points, build inputs, the facade, data assets `Config`/the spec resolve there | nothing else new goes to the root |
 
@@ -121,7 +121,7 @@ The rules are enforced by tests, not by convention. One row per guard:
 | [tests/test_dependencies_declared.py](../../tests/test_dependencies_declared.py) | a third-party import in `shared/`, `web/` or `desktop/` that is pinned in none of `requirements.txt`, `requirements-lock.txt` or `requirements-atlas-bake.txt` (try/except-ImportError and `TYPE_CHECKING` imports are exempt) |
 | [tests/test_genizah_core_facade.py](../../tests/test_genizah_core_facade.py) | a facade name that is not the identical object from its `shared/` module |
 | [tests/test_export_utils_shim.py](../../tests/test_export_utils_shim.py) | the root `shared_export_utils` shim drifting from `shared/export_utils.py` |
-| [tests/test_no_raw_storage_access.py](../../tests/test_no_raw_storage_access.py) | raw `app.storage.user` access in `web/` outside the Phase 87 allowlist |
+| [tests/test_no_raw_storage_access.py](../../tests/test_no_raw_storage_access.py) | raw `app.storage.user` access in `web/` outside the allowlist |
 | [tests/test_sys_id_patterns.py](../../tests/test_sys_id_patterns.py) | a hand-rolled sys_id regex anywhere in tracked Python, outside `shared/sys_id_patterns.py` itself and any line carrying an annotated `sys-id-pattern-exempt:` opt-out |
 | [tests/test_size_ratchet.py](../../tests/test_size_ratchet.py) | `genizah_app.py`, `GenizahGUI` or a large web page factory growing past its ceiling, or shrinking more than 100 lines under it without the ceiling being lowered: new logic goes in a module of its own, and a raise is made in the same PR, with a reason |
 | [tests/conftest.py](../../tests/conftest.py) (`_pin_root_scripts_namespace`) | not a test but the pin that keeps `scripts` bound to the root namespace package |
@@ -130,8 +130,7 @@ The two back-edge guards are **registries**: a new `shared/` or `desktop/` modul
 their lists. Forgetting is no longer silent: each guard file also asserts that its registry covers
 every tracked `*.py` under its directory (and has no stale entries), so an unregistered module
 fails that test until it is added -- and a registered module with a real module-level back-edge
-fails the per-module test. Until 2026-09-18 five `desktop/` files and 77 `shared/` files were
-unregistered; they are all registered now.
+fails the per-module test. Every `desktop/` and `shared/` file is registered now.
 
 ## The permanent facade
 
@@ -236,20 +235,20 @@ doc gates.
 | `.claude/` | Claude Code settings and the release-runbook skill | stays; tool-specific |
 | `.github/` | CI workflow ([.github/workflows/ci.yml](../../.github/workflows/ci.yml)) | fixed by GitHub |
 | `data/` | the v0.8 repair manifest and few-shot prompt files | stays; **not bundled** by the spec (the frozen app never sees `data/`) |
-| `desktop/` | PyQt6 modules | grows: desktop-only root modules are proposed to move here (Stage 2) |
+| `desktop/` | PyQt6 modules | grows: desktop-only root modules are proposed to move here |
 | `docs/` | documentation, by class | `architecture/` and `decisions/` added 2026-09-18 |
 | `eval/` | evaluation data only: the Megillat Antiochus deck, aliases, query and graded runs (the scripts that read them live in `scripts/`) | stays |
 | `extension/` | browser extension sources and its build script | stays |
 | `fist_data/` | FJMS sidecar databases (gitignored) plus the tracked synthetic manifest | stays; DBs are provisioned, not committed |
 | `integrations/` | the ChatGPT integration's OpenAPI schema and privacy page | stays; served to the GPT |
-| `migrations/` | Supabase SQL migrations | stays; a `supabase/` regrouping with `supabase_setup.sql` is a Round 2 item |
+| `migrations/` | Supabase SQL migrations | stays; a `supabase/` regrouping with `supabase_setup.sql` has been proposed but not done |
 | `pgp_data/` | PGP sidecar (`pgp.db`, gitignored) and its tracked companions | stays |
-| `reports/` | CSV/TXT evidence from data pipelines; one is read at runtime (`leading_zero_collisions.csv`) and one is written at start-up (`cudl_alias_collisions.csv`, untracked) | stays; the four phase-84 leftovers were moved to `docs/archive/reports/phase84/` (Round 1) |
-| `scripts/` | tooling, flat namespace package | stays flat; regrouping is Round 2. `scripts/lane_plugin/` holds the runner's pytest plugin and the folder-removal helper both share, apart so that putting it on PYTHONPATH exposes nothing else |
-| `shared/` | code both apps use | grows: cross-app root modules are proposed to move here (Stage 2) |
+| `reports/` | CSV/TXT evidence from data pipelines; one is read at runtime (`leading_zero_collisions.csv`) and one is written at start-up (`cudl_alias_collisions.csv`, untracked) | stays; the four phase-84 leftovers were moved to `docs/archive/reports/phase84/` |
+| `scripts/` | tooling, flat namespace package | stays flat; a regrouping has been proposed but not done. `scripts/lane_plugin/` holds the runner's pytest plugin and the folder-removal helper both share, apart so that putting it on PYTHONPATH exposes nothing else |
+| `shared/` | code both apps use | grows: cross-app root modules are proposed to move here |
 | `skills/` | the published research skill | **frozen in place** (published contract, CI-exercised, namespace pin) |
 | `tests/` | the suite, flat plus lane subdirectories | stays flat |
-| `verification/` | 2026-04 accessibility verification scripts and the screenshots they emit; nothing read them | moved to `docs/archive/verification-2026-04-a11y/` (Round 1); the directory no longer exists |
+| `verification/` | 2026-04 accessibility verification scripts and the screenshots they emit; nothing read them | moved to `docs/archive/verification-2026-04-a11y/`; the directory no longer exists |
 | `web/` | the NiceGUI app | stays |
 
 ## Decision table: every tracked root file
@@ -261,57 +260,53 @@ that `Config` or the spec resolve there. Everything else has a reason or a plan.
 
 | File | Decision |
 |---|---|
-| `genizah_app.py` | desktop entry point; stays (extractions are Round 2) |
+| `genizah_app.py` | desktop entry point; stays (further extractions have been proposed but not done) |
 | `genizah_core.py` | permanent facade; stays |
 | `build_index.py` | index builder invoked by the admin guide and `scripts/rebuild_index.sh`; stays |
 | `version.py` | version source of truth, rewritten by `scripts/bump_version.py`; stays |
 | `shared_export_utils.py` | compatibility shim over `shared/export_utils.py`; stays while call sites use it |
 
-**Modules moved out of the root.** Eleven moved in Stage 2, each leaving a four-line alias stub at the
-old path while its consumers were rewritten; Round 2 deleted all eleven on 2026-09-21 and moved a
-twelfth, `genizah_translations.py`, with no stub at all. **None of the old names resolves any more.** [tests/test_no_root_alias_stubs.py](../../tests/test_no_root_alias_stubs.py) pins that
-each old root path is gone, that the real module is where the table says, and that **no tracked file
-imports a moved module by its old name**; `GenizahSearchPro.exe --self-test-imports` proves every new
-dotted name resolves inside the frozen app.
+**Modules moved out of the root, into `desktop/` or `shared/`.** **None of the old root-level names
+resolves any more.** [tests/test_no_root_alias_stubs.py](../../tests/test_no_root_alias_stubs.py) pins
+that each old root path is gone, that the real module is where the table says, and that **no tracked
+file imports a moved module by its old name**; `GenizahSearchPro.exe --self-test-imports` proves every
+new dotted name resolves inside the frozen app.
 
-Landed 2026-09-19 (trial): [`desktop/column_filter_dialog.py`](../../desktop/column_filter_dialog.py).
-Landed 2026-09-20 into `desktop/`: [`desktop/gui_threads.py`](../../desktop/gui_threads.py),
+Moved into `desktop/`: [`desktop/column_filter_dialog.py`](../../desktop/column_filter_dialog.py),
+[`desktop/gui_threads.py`](../../desktop/gui_threads.py),
 [`desktop/corrections_ui.py`](../../desktop/corrections_ui.py),
 [`desktop/corrections_client.py`](../../desktop/corrections_client.py),
 [`desktop/supabase_corrections_client.py`](../../desktop/supabase_corrections_client.py),
 [`desktop/filter_text_dialog.py`](../../desktop/filter_text_dialog.py),
 [`desktop/list_filter_dialog.py`](../../desktop/list_filter_dialog.py).
 
-Landed 2026-09-20 into `shared/`: [`shared/sefaria_utils.py`](../../shared/sefaria_utils.py),
+Moved into `shared/`: [`shared/sefaria_utils.py`](../../shared/sefaria_utils.py),
 [`shared/pgp_tag_translations.py`](../../shared/pgp_tag_translations.py),
 [`shared/unified_variants.py`](../../shared/unified_variants.py) (generated by
-[scripts/generate_unified_variants.py](../../scripts/generate_unified_variants.py)) and
+[scripts/generate_unified_variants.py](../../scripts/generate_unified_variants.py)),
 [`shared/lists_sync.py`](../../shared/lists_sync.py), whose logger is named after the module -- so
-`tests/test_local_namespace_no_lists_leak.py` now filters `caplog` on `shared.lists_sync`.
-
-Landed 2026-09-21 into `shared/` (Round 2, no stub):
-[`shared/genizah_translations.py`](../../shared/genizah_translations.py) -- the Hebrew/English string
-table, 47 import statements across 30 files plus 15 tests that read it by path, 12 of those by a path
-string a grep for imports would never have found. Three of the path readers are CWD-relative
+`tests/test_local_namespace_no_lists_leak.py` filters `caplog` on `shared.lists_sync` -- and
+[`shared/genizah_translations.py`](../../shared/genizah_translations.py), the Hebrew/English string
+table, with 47 import statements across 30 files plus 15 tests that read it by path, 12 of those by a
+path string a grep for imports would never have found. Three of the path readers are CWD-relative
 (`open('shared/genizah_translations.py')`), which works only because every runner invokes pytest from
 the repository root. It is the one `shared/` module that imports a root module -- `from version import
 APP_VERSION`, the same line `desktop/telemetry.py` and `web/main.py` already use. The
-dev-server CLI moved to [`scripts/server.py`](../../scripts/server.py) with **no** stub, because it
-had no importers; its repository-root anchor had to climb one level further, since it `chdir`s there
+dev-server CLI moved to [`scripts/server.py`](../../scripts/server.py); its repository-root anchor
+climbs one level further than a root script would, since it `chdir`s there
 before launching `python -m web.main`.
 
 No root Python module is waiting to move. What is left at the root is the two entry points, the
 permanent facade, the version file, the index builder and the export shim -- each with its reason in
 the table above.
 
-**Compatibility alias stubs -- removed 2026-09-21.** There were eleven, one per module moved out of
-the root in Stage 2 (seven aliasing `desktop.*`, four aliasing `shared.*`), each a docstring plus three
-lines rebinding its own `sys.modules` entry to the real module. `genizah_translations.py` moved the
-same day without one, because by then there was no transition to bridge: its consumers were rewritten
-in the move commit. They were always temporary, and Round 2
-deleted them once nothing in the repo named the old module. Two consequences worth knowing:
+**No compatibility alias stubs remain.** Each moved module briefly left a four-line alias stub at its
+old path -- a docstring plus three lines rebinding its own `sys.modules` entry to the real module --
+while its consumers were rewritten; `genizah_translations.py` never had one, because its consumers
+were rewritten in the same move. All the stubs have since been deleted, once nothing in the repo named
+the old module. Two consequences worth knowing:
 [tests/test_dependencies_declared.py](../../tests/test_dependencies_declared.py) exempts root basenames
-from its third-party check, so those eleven names lost that exemption in the same commit; and an
+from its third-party check, so those moved names no longer carry that exemption; and an
 unrewritten import is now a hard `ImportError` rather than a silent second route to the same module --
 except in the two places that swallow it, both `except ImportError`
 ([desktop/join_workbench.py](../../desktop/join_workbench.py) imports `desktop.gui_threads` and on
@@ -332,8 +327,8 @@ section (it is not in the installer itself).
 `cambridge_genizah.json` (a build-time input of `nli_crossref.db`), `char_merges_report.xlsx`
 (the input of the generated `shared/unified_variants.py`), `fist_gap_rows.csv`,
 `fist_gap_manifest.txt`; and `bodleian_master_index.csv`, which
-no code reads but the spec still bundles -- dropping it from the spec is an owner call recorded
-in the Round 2 backlog. `fist_gap_ambiguous_titles.txt` (written by
+no code reads but the spec still bundles -- dropping it from the spec is a proposed, not yet made,
+change. `fist_gap_ambiguous_titles.txt` (written by
 `scripts/generate_fist_gap_csv.py`, read by nothing) is kept in the private repository at the same
 path and gitignored here.
 
@@ -346,7 +341,7 @@ the server's variables.
 **Instruction files and repository metadata** -- stay: `README.md`, `CHANGELOG.md`, `CLAUDE.md`,
 `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.cursorrules`, `LICENSE`, `.gitignore`, `.gitattributes`.
 
-**Archived in Round 1** (moved under `docs/archive/`, nothing deleted):
+**Archived** (moved under `docs/archive/`, nothing deleted):
 `start_servers.sh` (launches the removed backend process), `web_pilot.py` (unreferenced),
 `image.png` (not the site's OG image, which is `web/static/og-image.png`), `char_merges_all.xlsx`
 and `char_merges_filtered.xlsx` (intermediate outputs of the character-merge analysis; the report
@@ -355,6 +350,5 @@ stays).
 ## What is deliberately not decided here
 
 Sub-packages inside `shared/`, a `scripts/` regrouping, extractions from `genizah_app.py`, the
-consolidation of the eight root finders, and a `src/` layout are Round 2 items recorded in
-[docs/OPEN_ISSUES.md](../OPEN_ISSUES.md). The Stage 2 module moves above wait for the owner's
-decision after this page and DATA_LIFECYCLE have been read.
+consolidation of the eight root finders, and a `src/` layout are open items recorded in
+[docs/OPEN_ISSUES.md](../OPEN_ISSUES.md). The module moves above are still under review.

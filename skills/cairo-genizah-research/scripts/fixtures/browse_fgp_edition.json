@@ -2,7 +2,7 @@
   "schema_version": 1,
   "source": "browse",
   "generated_at": "2026-11-29T12:00:05.000Z",
-  "locator": {"uid": "IE12345_P1_FL999", "sys_id": "990001234560205171", "volume_ie": "IE12345", "p_num": 1, "fl_id": "FL999"},
+  "locator": {"uid": "IE12345_P1_FL999", "sys_id": "990051334060205171", "volume_ie": "IE12345", "p_num": 1, "fl_id": "FL999"},
   "page_indexing": "1-based",
   "is_synthetic": false,
   "shelfmark": "T-S 12.123",
@@ -24,9 +24,9 @@
     "nli": null
   },
   "image": {
-    "url": "/api/nli_image_by_sysid/990001234560205171?page=1",
+    "url": "/api/nli_image_by_sysid/990051334060205171?page=1",
     "provider": "nli",
-    "sources": [{"url": "/api/nli_image_by_sysid/990001234560205171?page=1", "provider": "nli"}]
+    "sources": [{"url": "/api/nli_image_by_sysid/990051334060205171?page=1", "provider": "nli"}]
   },
   "warnings": []
 }

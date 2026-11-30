@@ -9,8 +9,7 @@ Usage: python search.py --query "ויאמר" --search-mode exact [--limit N]
                         [--near-spellings] [--no-translations]
                         [--base-url URL]
 
-Per SKILL-01 / D-09: GENIZAH_API_BASE env var overrides --base-url.
-This INVERTS the typical CLI convention — env wins.
+The GENIZAH_API_BASE environment variable, when set, overrides --base-url.
 
 Valid search_mode values: exact | variants | responsa | title | shelfmark | fuzzy | catalog
 (The website's Extended level, variants_extended, runs only as a background job --
@@ -32,10 +31,9 @@ on the public API a refused request still spends one from the daily budget.
 
 Runtime notes:
 - fuzzy mode is the slowest (variants_maximum tier); the server allows up to
-  ~110s (SEARCH_API_FUZZY_TIMEOUT — dropped from 300s so this ceiling stays
-  strictly below the edge proxy's origin-response budget). Client timeout
-  default is 130s so the server's 504 core_timeout envelope wins instead of
-  a socket-level timeout.
+  ~110s (SEARCH_API_FUZZY_TIMEOUT, strictly below the edge proxy's
+  origin-response budget). Client timeout default is 130s so the server's 504
+  core_timeout envelope wins instead of a socket-level timeout.
 - fuzzy limit ceiling is SEARCH_API_FUZZY_MAX_LIMIT (server default 500); pass
   a higher --limit for recall-critical queries (max 2000).
 - If a heavy-mode (variants/fuzzy) request hits the server's concurrency cap,
@@ -204,7 +202,7 @@ def call_search(
     Always returns a dict — either the server's success envelope or an
     error envelope matching shared/api_errors.py shape. Never raises.
 
-    GENIZAH_API_BASE env var overrides base_url per D-09.
+    The GENIZAH_API_BASE env var, when set, overrides base_url.
 
     limit defaults to None: when omitted, the request carries no `limit` key
     so the SERVER applies its per-mode default (50 for non-fuzzy; a wider
@@ -212,13 +210,12 @@ def call_search(
     explicit limit overrides that — required to exceed 100 on fuzzy.
 
     timeout default (130s) is an INVARIANT, not a bare number: it must stay
-    strictly ABOVE the server's heaviest documented ceiling — currently 110s
-    for fuzzy/parallels (SEARCH_API_FUZZY_TIMEOUT / SEARCH_API_PARALLELS_TIMEOUT,
-    dropped from 300s so the ceiling sits below the edge proxy's origin-response
-    budget) — so the server's JSON 504 core_timeout envelope wins the race
-    instead of a client-side socket timeout or an opaque proxy error page. The
-    margin here is 20s. If the server ceiling moves again, this value must move
-    with it. For interactive modes (exact/title/shelfmark/responsa) the server
+    strictly ABOVE the server's heaviest documented ceiling — 110s for
+    fuzzy/parallels (SEARCH_API_FUZZY_TIMEOUT / SEARCH_API_PARALLELS_TIMEOUT,
+    below the edge proxy's origin-response budget) — so the server's JSON 504
+    core_timeout envelope wins the race instead of a client-side socket timeout
+    or an opaque proxy error page. The margin here is 20s. If the server
+    ceiling moves, this value must move with it. For interactive modes (exact/title/shelfmark/responsa) the server
     responds within 30s; the higher default never causes a problem in practice.
     """
     if search_mode not in SEARCH_MODES:
@@ -258,7 +255,7 @@ def call_search(
         body["filters"] = filters
     if responsa_options:
         body["responsa_options"] = responsa_options
-    # Sent only when set, so a request without them is byte-for-byte as before.
+    # Sent only when set: otherwise the server's defaults apply.
     if sources is not None:
         body["sources"] = sources
     if near_spellings is not None:
@@ -402,8 +399,8 @@ def _main(argv: list[str] | None = None) -> int:
             "How --library / filters.library is applied: 'include' (the effective "
             "default when omitted) restricts to those libraries; 'exclude' restricts "
             "to the complement (manuscripts whose library_code is NOT in the set). "
-            "Merged into filters.library_filter_mode. Omitting it is byte-for-byte "
-            "the current include behavior."
+            "Merged into filters.library_filter_mode; when omitted, the field is "
+            "not sent."
         ),
     )
     p.add_argument(
@@ -430,8 +427,8 @@ def _main(argv: list[str] | None = None) -> int:
             filters = dict(filters or {})
             filters.setdefault("library", _codes)
     # --library-mode merges into filters.library_filter_mode (explicit filters-json
-    # value wins). Only set when provided, so an omitted flag stays byte-for-byte
-    # the current include behavior (the field is absent from the request).
+    # value wins). Only set when provided: an omitted flag leaves the field out of
+    # the request, and the server's default (include) applies.
     if args.library_mode:
         filters = dict(filters or {})
         filters.setdefault("library_filter_mode", args.library_mode)

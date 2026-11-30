@@ -330,10 +330,10 @@ def _local_data_problems(results, allow_skips=False, registry=None):
       reason. --allow-skips is for a deliberate partial run (a machine without one
       sidecar), and says so.
     - A chunk without a readable JUnit report: its skips cannot be seen, so the
-      lane cannot vouch for it (Codex on PR #123).
+      lane cannot vouch for it.
     - A registry entry (*registry*: tests/needs_local_data.py) that matched no test
       in the run: a test renamed or removed while its file stayed marks nothing,
-      and the lane would pass without it (Codex on PR #123)."""
+      and the lane would pass without it."""
     problems = []
     blind = sorted(idx for idx, r in results.items() if r.get("junit") is None)
     if blind:
@@ -1054,7 +1054,7 @@ def _tolerant_console(streams=None):
 
     A failing chunk's output is Hebrew-heavy; on a Windows console (cp1252 on the CI
     runner) printing it raised UnicodeEncodeError, which ended the run without the
-    name of the test that failed (PR #428, 2026-10-21)."""
+    name of the test that failed."""
     for stream in streams if streams is not None else (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(errors="replace")

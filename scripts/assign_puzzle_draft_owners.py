@@ -5,10 +5,10 @@ Web saved joins are kept per visitor: each row of ``join_documents`` carries
 an ``owner_key`` -- ``'u:<Supabase user id>'`` for a signed-in account, or
 ``'b:<session uuid>'`` for a signed-out browser (see ``web/saved_joins.py``).
 Rows saved before owners existed have ``owner_key = NULL``: they stay in the
-file, and no web visitor sees them. This owner-run script assigns owners to
-some of those rows from a mapping the owner builds himself (for example from
-Supabase ``published_joins.local_doc_id`` -> ``user_id``, plus the ids he
-recognises as his own).
+file, and no web visitor sees them. This script is run manually to assign owners to
+some of those rows from a hand-built mapping (for example from
+Supabase ``published_joins.local_doc_id`` -> ``user_id``, plus ids
+recognised by other means).
 
 Run it on a COPY of joins.db, check the counts, then swap the copy in during
 a restart::

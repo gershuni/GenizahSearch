@@ -71,8 +71,8 @@ GENERATED = {CLAUDE_SKILL: skill_text, GEMINI_CONTEXT: gemini_text}
 
 # The Agent Plugins 1.0.0 schemas OpenAI's portable format validates against, transcribed
 # 2026-10-10 from https://agent-plugins.org/schemas/1.0.0/{plugin,mcp}.schema.json (the
-# constraints this package touches; both roots are closed). Codex caught a package that
-# broke them -- no $schema, and a root `skills` key the closed root rejects.
+# constraints this package touches; both roots are closed): a package without `$schema`, or
+# with a root `skills` key, fails them.
 PLUGIN_SCHEMA = {
     'type': 'object', 'required': ['$schema', 'name'], 'additionalProperties': False,
     'properties': {
@@ -107,7 +107,7 @@ def _schema_problems(document: dict, schema: dict, label: str) -> list[str]:
 
 
 def _is_text(data: bytes) -> bool:
-    """UTF-8 without NUL bytes: a binary renamed .md is not text (Codex, fix verification)."""
+    """UTF-8 without NUL bytes: a binary renamed .md is not text."""
     if b'\x00' in data:
         return False
     try:

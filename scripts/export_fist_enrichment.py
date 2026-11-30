@@ -25,8 +25,8 @@ with the following tables:
   - code_values:             CODE_FullCode decoded field values (~3K rows)
   - meta:                    Version and build metadata
 
-This is the data foundation for FJMS Integration (v5.8.0),
-Metadata Enrichment (v5.9.0), and Catalog Descriptions (Phase 37).
+This is the data foundation for FJMS integration, metadata enrichment, and
+catalog descriptions.
 """
 
 import json
@@ -67,24 +67,23 @@ def clean_copy_date(value):
 
 
 # ---------------------------------------------------------------------------
-# Phase 85 SYNTH-05 — Synthetic AlmaId injection (REVIEWS-MODE 2026-05-08)
+# Synthetic AlmaId injection
 #
-# Reads Plan 02's fist_data/synthetic_manifest.json into a temp table on the
-# source connection. Every UNION ALL block in the AlmaId-keyed export
-# functions restricts to InventoryIds in this temp table. NO independent
-# qualifying-set predicate is computed here — the manifest is the
-# AUTHORITATIVE cross-plan input (eliminates Plan 02 / Plan 03 divergence
-# per Codex/Gemini HIGH consensus).
+# Reads scripts/generate_synthetic_rows.py's fist_data/synthetic_manifest.json
+# into a temp table on the source connection. Every UNION ALL block in the
+# AlmaId-keyed export functions restricts to InventoryIds in this temp
+# table. NO independent qualifying-set predicate is computed here — the
+# manifest is the authoritative source, so the two scripts cannot diverge.
 # ---------------------------------------------------------------------------
 
 
 def load_synthetic_manifest_into_temp_table(source, manifest_path) -> int:
-    """Populate temp.synthetic_qualifying_inventories from Plan 02's manifest.
+    """Populate temp.synthetic_qualifying_inventories from the synthetic-rows
+    generator's manifest.
 
-    REVIEWS-MODE: this is the ONLY InventoryId source for the UNION ALL
-    synthetic blocks in this script. The script does NOT compute its own
-    qualifying set — Plan 02's fist_data/synthetic_manifest.json is
-    authoritative.
+    This is the ONLY InventoryId source for the UNION ALL synthetic blocks
+    in this script. The script does NOT compute its own qualifying set —
+    fist_data/synthetic_manifest.json is authoritative.
 
     Args:
         source: sqlite3.Connection (or any object with .execute()) opened to
@@ -192,8 +191,8 @@ def export_domains(source, target):
 
         UNION ALL
 
-        -- Phase 85 SYNTH-05: synthetic AlmaId rows for inventories listed
-        -- in Plan 02's synthetic_manifest.json (loaded into temp table).
+        -- Synthetic AlmaId rows for inventories listed in
+        -- synthetic_manifest.json (loaded into temp table).
         SELECT DISTINCT
             ('99' || printf('%010d', inv.InventoryId) || '000000') as AlmaId,
             d.EngDesc as Domain,
@@ -275,7 +274,8 @@ def export_joins(source, target):
 
         UNION ALL
 
-        -- Phase 85 SYNTH-05: synthetic AlmaId rows from Plan 02 manifest.
+        -- Synthetic AlmaId rows for inventories with no real Alma mapping
+        -- (see fist_data/synthetic_manifest.json).
         SELECT DISTINCT
             ('99' || printf('%010d', inv.InventoryId) || '000000') as AlmaId,
             uj.UnitJoinId as JoinGroupId,
@@ -442,7 +442,8 @@ def export_catalog(source, target):
 
             UNION ALL
 
-            -- Phase 85 SYNTH-05: synthetic AlmaId rows from Plan 02 manifest.
+            -- Synthetic AlmaId rows for inventories with no real Alma mapping
+            -- (see fist_data/synthetic_manifest.json).
             SELECT DISTINCT
                 ('99' || printf('%010d', inv.InventoryId) || '000000') as AlmaId,
                 cat.UnitCatalogRecId,
@@ -608,7 +609,8 @@ def export_catalog_running_titles(source, target):
 
             UNION ALL
 
-            -- Phase 85 SYNTH-05: synthetic AlmaId rows from Plan 02 manifest.
+            -- Synthetic AlmaId rows for inventories with no real Alma mapping
+            -- (see fist_data/synthetic_manifest.json).
             SELECT DISTINCT
                 ('99' || printf('%010d', inv.InventoryId) || '000000') as AlmaId,
                 cat.UnitCatalogRecId,
@@ -689,7 +691,8 @@ def export_catalog_sizes(source, target):
 
             UNION ALL
 
-            -- Phase 85 SYNTH-05: synthetic AlmaId rows from Plan 02 manifest.
+            -- Synthetic AlmaId rows for inventories with no real Alma mapping
+            -- (see fist_data/synthetic_manifest.json).
             SELECT DISTINCT
                 ('99' || printf('%010d', inv.InventoryId) || '000000') as AlmaId,
                 cat.UnitCatalogRecId,
@@ -767,7 +770,8 @@ def export_catalog_fields(source, target):
 
             UNION ALL
 
-            -- Phase 85 SYNTH-05: synthetic AlmaId rows from Plan 02 manifest.
+            -- Synthetic AlmaId rows for inventories with no real Alma mapping
+            -- (see fist_data/synthetic_manifest.json).
             SELECT DISTINCT
                 ('99' || printf('%010d', inv.InventoryId) || '000000') as AlmaId,
                 cat.UnitCatalogRecId,
@@ -866,7 +870,8 @@ def export_catalog_free_desc(source, target):
 
             UNION ALL
 
-            -- Phase 85 SYNTH-05: synthetic AlmaId rows from Plan 02 manifest.
+            -- Synthetic AlmaId rows for inventories with no real Alma mapping
+            -- (see fist_data/synthetic_manifest.json).
             SELECT DISTINCT
                 ('99' || printf('%010d', inv.InventoryId) || '000000') as AlmaId,
                 sig.SignatureId,
@@ -958,7 +963,8 @@ def export_catalog_full_texts(source, target):
 
             UNION ALL
 
-            -- Phase 85 SYNTH-05: synthetic AlmaId rows from Plan 02 manifest.
+            -- Synthetic AlmaId rows for inventories with no real Alma mapping
+            -- (see fist_data/synthetic_manifest.json).
             SELECT DISTINCT
                 ('99' || printf('%010d', inv.InventoryId) || '000000') as AlmaId,
                 sig.SignatureId,
@@ -1035,7 +1041,8 @@ def export_catalog_textual_frames(source, target):
 
             UNION ALL
 
-            -- Phase 85 SYNTH-05: synthetic AlmaId rows from Plan 02 manifest.
+            -- Synthetic AlmaId rows for inventories with no real Alma mapping
+            -- (see fist_data/synthetic_manifest.json).
             SELECT DISTINCT
                 ('99' || printf('%010d', inv.InventoryId) || '000000') as AlmaId,
                 cat.UnitCatalogRecId,
@@ -1117,7 +1124,8 @@ def export_catalog_mentions(source, target):
 
             UNION ALL
 
-            -- Phase 85 SYNTH-05: synthetic AlmaId rows from Plan 02 manifest.
+            -- Synthetic AlmaId rows for inventories with no real Alma mapping
+            -- (see fist_data/synthetic_manifest.json).
             SELECT DISTINCT
                 ('99' || printf('%010d', inv.InventoryId) || '000000') as AlmaId,
                 cat.UnitCatalogRecId,
@@ -1240,7 +1248,8 @@ def export_bibliography(source, target):
 
             UNION ALL
 
-            -- Phase 85 SYNTH-05: synthetic AlmaId rows from Plan 02 manifest.
+            -- Synthetic AlmaId rows for inventories with no real Alma mapping
+            -- (see fist_data/synthetic_manifest.json).
             SELECT
                 ('99' || printf('%010d', inv.InventoryId) || '000000') as AlmaId,
                 t.RunningTitleEng, t.RunningTitleHeb,
@@ -1339,7 +1348,8 @@ def export_catalog_refs(source, target):
 
             UNION ALL
 
-            -- Phase 85 SYNTH-05: synthetic AlmaId rows from Plan 02 manifest.
+            -- Synthetic AlmaId rows for inventories with no real Alma mapping
+            -- (see fist_data/synthetic_manifest.json).
             SELECT DISTINCT
                 ('99' || printf('%010d', inv.InventoryId) || '000000') as AlmaId,
                 cat.CatAcronym, cat.Author as CatalogAuthor, cat.Title as CatalogTitle,
@@ -1688,21 +1698,20 @@ def _table_exists(cursor, table_name: str) -> bool:
 
 
 def _validate_synthetic_export(target) -> None:
-    """REVIEWS-MODE Codex HIGH: post-export table-specific invariants.
+    """Post-export table-specific invariants.
 
-    Per Plan 03 reviews-mode revisions, the prior `COUNT(*) = COUNT(DISTINCT
-    AlmaId)` global check is invalid for 1:N tables (bibliography, domains,
-    etc.). Replaced with per-table invariants:
+    A global `COUNT(*) = COUNT(DISTINCT AlmaId)` check is invalid for 1:N
+    tables (bibliography, domains, etc.), so this uses per-table invariants
+    instead:
 
       (a) catalog: 1:1 by (AlmaId, UnitCatalogRecId) — no duplicate pairs in
-          synthetic block. (The plan's draft listed (AlmaId, UnitCatalogRecId,
-          SignatureId) but the catalog table doesn't carry SignatureId; the
-          schema's effective uniqueness key is (AlmaId, UnitCatalogRecId).)
+          synthetic block. (The catalog table doesn't carry SignatureId, so
+          the schema's effective uniqueness key is (AlmaId, UnitCatalogRecId).)
       (b) For all 12 AlmaId-keyed tables: assert no synthetic AlmaId collides
-          with any real AlmaId (D-01a).
+          with any real AlmaId.
       (c) Cross-table: every synthetic AlmaId must appear in `catalog` at
-          minimum (warn — don't fail — on absence; surfaces Phase 86 audit
-          pickup candidates).
+          minimum (warn — don't fail — on absence; surfaces audit pickup
+          candidates).
 
     `target` may be a sqlite3.Cursor (production main()) or a sqlite3.Connection
     (tests). Both have .execute() with consistent semantics.
@@ -1719,11 +1728,11 @@ def _validate_synthetic_export(target) -> None:
     """).fetchall()
     if duplicates:
         raise SystemExit(
-            f"REVIEWS-MODE INVARIANT VIOLATION: catalog has duplicate (AlmaId, "
+            f"INVARIANT VIOLATION: catalog has duplicate (AlmaId, "
             f"UnitCatalogRecId) pairs in synthetic block: {duplicates[:5]}"
         )
 
-    # (b) per-table real/synthetic disjointness (D-01a collision invariant)
+    # (b) per-table real/synthetic disjointness (collision invariant)
     alma_keyed = ["catalog", "domains", "joins", "catalog_running_titles",
                   "catalog_sizes", "catalog_fields", "catalog_free_desc",
                   "catalog_full_texts", "catalog_textual_frames",
@@ -1740,7 +1749,7 @@ def _validate_synthetic_export(target) -> None:
         intersect = synthetic & real
         if intersect:
             raise SystemExit(
-                f"D-01a COLLISION in {table}: synthetic and real AlmaIds overlap: "
+                f"COLLISION in {table}: synthetic and real AlmaIds overlap: "
                 f"{sorted(intersect)[:5]}"
             )
         print(f"  {table}: {len(real):,} real, {len(synthetic):,} synthetic AlmaIds")
@@ -1764,7 +1773,7 @@ def _validate_synthetic_export(target) -> None:
         if orphans:
             print(
                 f"  WARNING: {len(orphans)} synthetic AlmaIds in {table} are absent "
-                f"from catalog (e.g. {sorted(orphans)[:3]}) — Phase 86 audit pickup",
+                f"from catalog (e.g. {sorted(orphans)[:3]})",
                 file=_sys.stderr,
             )
 
@@ -1837,14 +1846,13 @@ def main():
     target.execute("PRAGMA synchronous=NORMAL")
 
     try:
-        # Phase 85 SYNTH-05 REVIEWS-MODE: load Plan 02's manifest into temp table
-        # BEFORE per-table exports run. The manifest is the AUTHORITATIVE
-        # InventoryId source for synthetic-AlmaId UNION blocks; the script does
-        # NOT compute its own qualifying set (eliminates Plan 02 / Plan 03
-        # divergence per Codex/Gemini HIGH consensus).
+        # Load the synthetic-rows generator's manifest into a temp table
+        # BEFORE per-table exports run. The manifest is the authoritative
+        # InventoryId source for synthetic-AlmaId UNION blocks; this script
+        # does NOT compute its own qualifying set, so the two cannot diverge.
         manifest_path = project_dir / "fist_data" / "synthetic_manifest.json"
         synth_count = load_synthetic_manifest_into_temp_table(source_conn, manifest_path)
-        print(f"Phase 85: loaded {synth_count:,} synthetic InventoryIds from manifest")
+        print(f"Loaded {synth_count:,} synthetic InventoryIds from manifest")
         book_count = load_book_names_into_temp_table(source_conn)
         print(f"Book names: {book_count:,} titles (records from books name their book)")
         print()
@@ -1870,8 +1878,8 @@ def main():
         create_fts5(target)
         create_meta(target)
 
-        # Phase 85 SYNTH-05 REVIEWS-MODE: post-export table-specific invariants.
-        print("\nValidating synthetic-row export (Phase 85)...")
+        # Post-export table-specific invariants.
+        print("\nValidating synthetic-row export...")
         _validate_synthetic_export(target)
 
         # Compact the database
@@ -1904,8 +1912,8 @@ def main():
         print(f"  code_values:               {cv_count:>10,} rows")
         print(f"  File size: {file_size_mb:.1f} MB")
         # This export rebuilds catalog and catalog_free_desc from FIST.db, which
-        # undoes the 'Instatution' fix (lost this way in May 2026). The rest of
-        # the build sequence must follow.
+        # undoes the 'Instatution' name fix; the rest of the build sequence
+        # (below) must be run to reapply it.
         print("\nNot deployable yet. Continue the build sequence:")
         print("  2. python scripts/import_measurements.py")
         print("  3. python scripts/fix_instatution_sources.py --db <this file> --apply")

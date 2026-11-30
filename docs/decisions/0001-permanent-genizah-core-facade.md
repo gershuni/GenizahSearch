@@ -2,8 +2,8 @@
 
 - **Status:** binding
 - **Date:** 2026-06-26 (v8.3.0 "God-File Decomposition", internal release)
-- **Source:** the v8.3.0 milestone (its roadmap's success criterion SC#3, kept in the private
-  planning record) and the CLAUDE.md fact "Where code lives"; the contract text is the docstring of
+- **Source:** the v8.3.0 milestone and the CLAUDE.md fact "Where code lives"; the contract text is
+  the docstring of
   [tests/test_genizah_core_facade.py](../../tests/test_genizah_core_facade.py).
 
 ## Decision
@@ -11,8 +11,8 @@
 `genizah_core.py` stays at the repository root as a thin facade re-exporting names from 14
 `shared/` modules; 27 of those names, spanning 13 modules, are pinned by the identity test. The
 contract is **identity**, not equivalence: `genizah_core.X is shared.Y.X`. The facade is never
-removed. (Contrast: the `genizah_app` D1 shims from the same decomposition were temporary and were
-retired in Phase 127.)
+removed. (Contrast: the `genizah_app` compatibility shims from the same decomposition were temporary
+and have since been retired.)
 
 ## Why
 

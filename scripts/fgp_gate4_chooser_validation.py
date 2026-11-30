@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Gate 4 of the FGP source-folders plan: the version chooser validated against the larger sidecar.
+"""Gate 4 of the FGP source-folders pipeline: the version chooser validated against the larger sidecar.
 
 Why
 ---
@@ -13,8 +13,8 @@ with the sidecar those gates produce. This gate builds that sidecar as a CANDIDA
 (never over it) and drives the chooser's shared functions over both, with both apps' argument
 shapes, on every manuscript and page by page on a declared reference set.
 
-Rules (declared before the run; ``docs/plans/FGP_CHOOSER_VALIDATION_RULES.md``)
-----------------------------------------------------------------------------------
+Rules (declared before the run)
+--------------------------------
 Candidate sidecar ``fgp_transcriptions.candidate.db`` (today's schema + ``origin``,
 ``text_provenance``, ``fist_unit_table``, ``fist_unit_id``, ``durable_key``):
   R1 every today row keeps its ``id``; new rows take ids above today's maximum, in row-key order.
@@ -43,8 +43,8 @@ Candidate sidecar ``fgp_transcriptions.candidate.db`` (today's schema + ``origin
      it must not be published until read against the source (``fist_comment_no_publish``, gate 2's rule), and it
      comes from folder B, or
      from a DOCX whose rendering gate 3 checked clean against FGP's PDF of the file (or that has no
-     PDF text) and whose tables are one-column line blocks -- the owner's rulings of 2026-10-26
-     (FGP_DOCX_STRUCTURE_RULES.md): hidden runs, numbering, footnotes and tracked changes are
+     PDF text) and whose tables are one-column line blocks:
+     hidden runs, numbering, footnotes and tracked changes are
      rendered, a real table holds the row (``docx_multicolumn_table``) and so does a difference
      gate 3 could not classify against the PDF (``pdf_held``); a folder-B row carries the image number of its folder as
      ``c_number`` only when the NLI gallery lists that image under the row's manuscript (else held
@@ -172,7 +172,7 @@ SAME_TEXT_RATIO = 0.95
 SELECTABILITY_DISPOSITIONS = frozenset({"retired_alias", "gate2_hold", "xml_unverified", "empty_text", "test_or_dummy",
                                         "legacy_font", "stub_retired", "same_text_swap", "personal_data", "superseded_version"}
                                        | EXCLUSION_REASONS)
-# Legacy-font DOCX (owner's ruling of 2026-10-26): a file typed in a pre-Unicode Hebrew font reads as vowel points
+# Legacy-font DOCX: a file typed in a pre-Unicode Hebrew font reads as vowel points
 # standing where letters should be. In real Unicode text a combining mark always follows a letter; a mark that
 # follows a space, a digit, punctuation or the start of the text ("orphan") is the font's letter. A vocalised
 # piyyut has none; the garbled files have one per word. Held when there are at least LEGACY_ORPHAN_MIN orphan marks
@@ -180,7 +180,7 @@ SELECTABILITY_DISPOSITIONS = frozenset({"retired_alias", "gate2_hold", "xml_unve
 # PDF text detaches marks by itself, which gate 3's classes handle.
 LEGACY_ORPHAN_MIN = 10
 LEGACY_ORPHAN_SHARE = 0.10
-# Stubs (owner's ruling of 2026-10-26, corrected the same evening): when two FIST units serve the same image, relation
+# Stubs: when two FIST units serve the same image, relation
 # and language of one manuscript, today's chooser lists only the longer text; a shorter one with under STUB_SHARE of
 # the longer's letters is a stub of a transcription filed twice, and is retired, only when it is a PART of the longer
 # text: at least STUB_CONTAINED of its letters lie, in order, in runs of STUB_RUN or more letters of the longer one.
@@ -222,7 +222,7 @@ def legacy_font_stats(text: str) -> tuple:
 def legacy_font(text: str) -> bool:
     letters, orphan = legacy_font_stats(text)
     return orphan >= LEGACY_ORPHAN_MIN and orphan >= LEGACY_ORPHAN_SHARE * letters
-# Test and dummy files (owner's ruling of 2026-10-26, after the drafts check): a text of at most 40 characters that
+# Test and dummy files: a text of at most 40 characters that
 # is a transcription without a Hebrew or Arabic letter ("test", "ggg", "fgfghfg", "241241"), or consists of test
 # words and digits only ("בדיקה", "נסיון", "test"), or carries "טסט" or "נא להתעלם" ("please ignore") anywhere.
 TEST_TEXT_MAX = 40
@@ -240,7 +240,7 @@ def test_or_dummy(text: str, relation: str) -> bool:
         return True
     tokens = [w.lower() for w in TEST_TOKEN_RE.findall(t)]
     return bool(tokens) and all(w in TEST_WORDS or w.isdigit() for w in tokens)
-# Personal data (owner's ruling of 2026-10-26 evening): a manuscript transcription has no telephone numbers or e-mail
+# Personal data: a manuscript transcription has no telephone numbers or e-mail
 # addresses; team 850 filed a contact list (107 numbers) as a transcription. Held at PERSONAL_PHONES_MIN numbers -- a
 # phone-shaped run never starts inside a longer number (image and file ids) -- or at any Latin e-mail address with a
 # known top-level domain (the transcribers' "@...@" marks are not one).
@@ -257,12 +257,12 @@ def personal_data_counts(text: str) -> tuple:
 def personal_data(text: str) -> bool:
     phones, emails = personal_data_counts(text)
     return phones >= PERSONAL_PHONES_MIN or emails > 0
-# Superseded versions (owner's go-ahead of 2026-10-26 evening): FIST keeps every version of a unit as its own signature
+# Superseded versions: FIST keeps every version of a unit as its own signature
 # (same SourceId, SubId, UnitNumInSource; Version 1, 2, ...; the newer one's VersionSignature names the older). The
 # export has no code table for dbo_Signature.RecordStatus, but 3,926 of the 3,945 new rows with status 5 have a newer
 # status-0 version of the same unit and 3,920 of those newer versions are already in the candidate, 83% of the sampled
 # pairs with identical letters -- status 5 is "replaced by a newer version". Status 1 (1,982 new rows, no newer
-# version) has no meaning in the data; checked on FJMS (2026-10-26): FGP shows the status-1
+# version) has no meaning in the data; checked on FJMS: FGP shows the status-1
 # transcriptions sampled from teams 200, 107 and 500 with the same text, and neither status-1 translation sampled (one
 # of them not the fragment's text). Status-1 transcriptions enter; the 26 status-1 translations are held (R2g).
 SUPERSEDED_STATUS = 5
@@ -484,7 +484,7 @@ def load_approvals(path: str) -> dict:
 
 
 def load_exclusions(path: str) -> dict:
-    """durable key -> reason, from the owner-ruled exclusions file (R2d); absent = none."""
+    """durable key -> reason, from the ruled exclusions file (R2d); absent = none."""
     if not path or not os.path.exists(path):
         return {}
     with open(path, encoding="utf-8") as fh:
@@ -1253,7 +1253,7 @@ def main(argv=None) -> int:
     ap.add_argument("--nli", default=DEFAULT_NLI, help="nli_crossref.db (gallery; page assignment)")
     ap.add_argument("--libraries-csv", default=DEFAULT_LIBRARIES)
     ap.add_argument("--approvals", default=DEFAULT_APPROVALS)
-    ap.add_argument("--exclusions", default=DEFAULT_EXCLUSIONS, help="owner-ruled exclusions by durable key (R2d)")
+    ap.add_argument("--exclusions", default=DEFAULT_EXCLUSIONS, help="ruled exclusions by durable key (R2d)")
     ap.add_argument("--out-dir", default=DEFAULT_OUT)
     ap.add_argument("--new-rows-policy", choices=("hold", "plain"), default="plain")
     ap.add_argument("--htr-json", help="HTR pages per sys_id (tests); default: the search engine")

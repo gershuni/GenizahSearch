@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Query-latency acceptance table for the passage index (Phase 142, part 2).
+"""Query-latency acceptance table for the passage index.
 
-Measures what the plan owes: warm and COLD cache p50/p95/p99 at each query
+Measures what is owed: warm and COLD cache p50/p95/p99 at each query
 length, per policy, plus postings/candidates/verifications so a slow tail is
 attributable rather than mysterious.
 

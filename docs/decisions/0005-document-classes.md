@@ -1,10 +1,10 @@
 # 0005 -- Document classes decide what is authoritative
 
 - **Status:** binding
-- **Date:** 2026-09-18 (repo-structure Round 1, after an external review of the plan); amended
+- **Date:** 2026-09-18 (a repo-structure review); amended
   2026-11-05, when the planning records and archived history moved to the private repository and
   GSD was retired
-- **Source:** the Round 1 plan and its review; the rule the review replaced was "`.planning/` is
+- **Source:** that repo-structure review; the rule it replaced was "`.planning/` is
   history, `docs/` is truth", which was wrong in both directions.
 
 ## Decision

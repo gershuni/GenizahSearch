@@ -1,10 +1,10 @@
 # Deploy the gate-4 FGP candidate to the web server as fgp_data/fgp_transcriptions.db.
 #
-# The owner runs this (scp to the server is blocked for Claude sessions). The FGP sidecar is read only by
+# Run manually (scp to the server is blocked for Claude sessions). The FGP sidecar is read only by
 # shared/fgp_service.py, which discovers its table and reads every column defensively, so the candidate's extra
 # columns need no code deploy; this is a data swap and a restart.
 #
-# The order is the Codex review's of 2026-10-26: check the file here (the passing gate-4 run built it), upload it
+# The order: check the file here (the passing gate-4 run built it), upload it
 # under a temporary name, check the checksum and the database again ON THE SERVER, keep the served file for a
 # rollback, swap, restart, and check what is served. Every step is followed by an exit-code check; nothing after a
 # failed step runs. The swap is two renames in one directory while the service still holds the old file open;
@@ -16,7 +16,7 @@
 # Rollback (prints the exact names at the end):
 #   ssh <host> "cd <repo>/fgp_data && mv fgp_transcriptions.db.prev-<stamp> fgp_transcriptions.db && sudo systemctl restart genizah-web"
 #
-# The editions index (editions search plan section 3.7). Where the server has one
+# The editions index. Where the server has one
 # (Genizah_Index/Editions), it is derived from this sidecar and is rebuilt with it: after the uploaded
 # copy is checked, Editions.new is built from it and gated while the site keeps serving; then the
 # service is STOPPED (which closes every reader), the sidecar swapped and the generation put in place,
@@ -43,7 +43,7 @@ function Fail([string]$message) {
 }
 
 # Whether a directory exists on the server, read from an explicit answer: a failed connection
-# (ssh exits 255) is never taken for "absent" -- the deploy stops instead (Codex review of PR #18).
+# (ssh exits 255) is never taken for "absent" -- the deploy stops instead.
 function Test-RemoteDir([string]$dir) {
     $answer = @(ssh $RemoteHost "if test -d $dir; then echo present; else echo absent; fi")
     $code = $LASTEXITCODE
@@ -56,7 +56,7 @@ function Test-RemoteDir([string]$dir) {
 
 # After a failed step with the service stopped: run *undo* on the server (or nothing), start
 # genizah-web whatever the undo did, and say what is true -- the undo's status and the start's are
-# both checked before the script reports a recovery (Codex review of PR #18).
+# both checked before the script reports a recovery.
 function Invoke-Recovery([string]$undo, [string]$why, [string]$recovered) {
     if (-not $undo) { $undo = "true" }
     ssh $RemoteHost "$undo; s=`$?; sudo systemctl start genizah-web; sleep 5; systemctl is-active genizah-web || exit 1; exit `$s"
@@ -111,8 +111,7 @@ if ($LASTEXITCODE -ne 0) { Fail "the uploaded copy failed its check (exit $LASTE
 
 $HasEditions = Test-RemoteDir "$RemoteRepo/Genizah_Index/Editions"
 # Puts BOTH back -- each attempted whatever the other did -- starts the service whatever happened,
-# and exits non-zero when either undo or the start failed, so the message says what is true (Codex
-# review of PR #18).
+# and exits non-zero when either undo or the start failed, so the message says what is true.
 $RollbackBoth = "sudo systemctl stop genizah-web || exit 2; cd $RemoteDir && mv $Previous $Served; s=`$?; cd $RemoteRepo && $EdRestore; e=`$?; sudo systemctl start genizah-web; sleep 5; systemctl is-active genizah-web || exit 1; test `$s -eq 0 && test `$e -eq 0"
 function Invoke-RollbackBoth([string]$why) {
     ssh $RemoteHost $RollbackBoth
@@ -151,7 +150,7 @@ if ($HasEditions) {
     if ($LASTEXITCODE -ne 0) {
         $why = "the swap failed (exit $LASTEXITCODE)"
         # The first rename may have run: the served file then waits as $Previous; put it back
-        # (the service still runs and reads it after its next restart; Codex review of PR #18).
+        # (the service still runs and reads it after its next restart).
         ssh $RemoteHost "cd $RemoteDir && { test -e $Served || mv $Previous $Served; }"
         if ($LASTEXITCODE -eq 0) { Fail "$why; $Served is the served file again; nothing else was changed" }
         Fail "$why; $Served COULD NOT BE PUT BACK (exit $LASTEXITCODE): restore it from $Previous by hand"

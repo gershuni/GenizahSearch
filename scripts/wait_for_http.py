@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Poll an HTTP origin until it answers, or exit non-zero with a clear reason.
 
-Phase 136. Used by the ``findings-browser-check`` job in
+Used by the ``findings-browser-check`` job in
 ``.github/workflows/ci.yml`` to replace ``sleep N && hope``.
 
 A fixed sleep produces the two worst CI outcomes: a flake when the app is slow,

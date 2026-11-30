@@ -42,8 +42,8 @@ _LINK_RE = re.compile(r"\]\((?![a-z][a-z0-9+.-]*:|#|/)([^)\s]+)\)", re.IGNORECAS
 
 def rebased(text: str) -> str:
     """*text*'s relative links, written from docs/ (ISSUE_DETAILS.md), rewritten for
-    docs/archive/: `plans/X.md` -> `../plans/X.md`, `archive/Y.md` -> `Y.md` (Codex review
-    of PR #449). Absolute URLs and in-page anchors are left alone."""
+    docs/archive/: `plans/X.md` -> `../plans/X.md`, `archive/Y.md` -> `Y.md`.
+    Absolute URLs and in-page anchors are left alone."""
     def one(m):
         path, hash_, anchor = m.group(1).partition("#")
         new = posixpath.relpath(posixpath.normpath(posixpath.join("docs", path)), "docs/archive")
@@ -75,7 +75,7 @@ def main(argv=None):
     closed = [(name, i) for name, doc in parsed.items() for i in doc.issues if i.is_closed]
     # A run interrupted after its append has archived some IDs already: they are not
     # appended twice, and a details section it left behind (its row already gone) is
-    # removed now, so running the command again finishes the job (Codex review of #449).
+    # removed now, so running the command again finishes the job.
     archived = {i.id for _, i in closed if _archived(before, i.id, sections.get(i.id, ""))}
     rows = {i.id for doc in parsed.values() for i in doc.issues}
     leftover = sorted(k for k in sections if k not in rows and _archived(before, k, sections[k]))
@@ -89,7 +89,7 @@ def main(argv=None):
     for k in leftover:
         print("  GS-%-4d details left by an interrupted run (the row is already archived)" % k)
     # The details are the row's full text: archiving a row without them would lose it
-    # (Codex review of PR #449). An interrupted fold can leave a row so -- finish it first.
+    # An interrupted fold can leave a row so -- finish it first.
     bare = [i.id for _, i in closed
             if i.id not in archived and not sections.get(i.id, "").strip()]
     if bare:
@@ -142,8 +142,8 @@ def _archived(archive: str, issue_id: int, details: str) -> bool:
     """The archive holds this ID's row ('| GS-<n> (<file>) |') AND, under '### GS-<n>', the
     whole of *details* (the source section, rebased). A run stopped anywhere inside its
     append -- after the row, or partway through the details -- leaves the ID not archived,
-    so the next run appends it again in full rather than removing the only complete copy
-    (Codex review of PR #449, twice). Empty *details* never count as archived."""
+    so the next run appends it again in full rather than removing the only complete copy.
+    Empty *details* never count as archived."""
     flat = archive.replace("\r\n", "\n")
     return (bool(details.strip()) and ("| GS-%d (" % issue_id) in flat
             and ("\n### GS-%d\n\n%s\n" % (issue_id, rebased(details))) in flat)

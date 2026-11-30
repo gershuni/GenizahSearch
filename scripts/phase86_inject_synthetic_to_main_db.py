@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 86 surgical synthetic-AlmaId injection into existing fjms_enrichment.db.
+"""Surgical synthetic-AlmaId injection into existing fjms_enrichment.db.
 
 Why this exists
 ---------------
@@ -9,11 +9,11 @@ by separate import scripts with 6+ supplemental tables (translations,
 measurements, blank_images, extra_info, import_meta). A full re-export would
 LOSE those supplemental tables.
 
-Phase 86 Plan 04 produced a worktree DB containing the synthetic delta for the
+A separate worktree DB contained the synthetic delta for the
 12 base AlmaId-keyed tables. This one-off script extracts the delta and
 INSERTs it into the target DB, preserving the supplemental tables.
 
-Codex review fold-in (2026-05-11):
+How it works:
   - Backup via SQLite .backup() API + integrity_check + chunked gzip CRC
   - BEGIN IMMEDIATE transaction; plain INSERT (no OR IGNORE); rollback on dry-run
   - Catalog-parent integrity check: every synthetic AlmaId in child tables
@@ -27,7 +27,7 @@ Usage
   python scripts/phase86_inject_synthetic_to_main_db.py --dry-run
   python scripts/phase86_inject_synthetic_to_main_db.py --apply
 
-  --source PATH  Override source DB (default: worktree DB from Phase 86 Plan 04)
+  --source PATH  Override source DB (default: a worktree DB with the synthetic delta)
   --target PATH  Override target DB (default: fist_data/fjms_enrichment.db)
 """
 

@@ -139,8 +139,8 @@ palaeographic decipherment when merely editing automatic output.
 
 ## Scholarly editions (`sources`, `version`)
 
-Only where the server searches the FGP and PGP editions; elsewhere every response
-is as before.
+Only where the server searches the FGP and PGP editions; elsewhere a text search
+reads the automatic transcriptions alone (see the errors and warnings below).
 
 - Search `sources`: `all` (automatic transcriptions, editions and, where the
   server holds them, the FGP and PGP translations; the default there),
@@ -252,8 +252,8 @@ passage's documented ceiling is 30 seconds. Live capabilities may differ.
 ## Manuscript details (catalog, bibliography, credits)
 
 `details.py` calls `GET /api/chatgpt/manuscript-details`. This URL is usable by
-ordinary HTTP clients; no ChatGPT account is required. It requires the newer
-details integration to be deployed. A 404 on an older server is not an empty result.
+ordinary HTTP clients; no ChatGPT account is required. A server that does not
+serve it answers 404: that is not an empty result.
 
 Required: `--sys-id` copied from a search/browse result and `--section`:
 

@@ -54,8 +54,8 @@ JSON_COLUMNS = frozenset({"tags"})
 
 # Tables that live ONLY in the sidecar -- generated here, with no upstream to rebuild them
 # from. They must survive a refresh. `pgp_translations` is produced by
-# scripts/translate_pgp_descriptions.py; the 2026-04-22 rebuild destroyed 34,954 of its
-# rows and nobody noticed until 2026-09-21.
+# scripts/translate_pgp_descriptions.py; a prior rebuild silently destroyed tens of
+# thousands of its rows, undetected for months.
 CARRYOVER_TABLES = ("pgp_translations",)
 
 # Supabase columns this export deliberately does not carry, each with a reason. Anything

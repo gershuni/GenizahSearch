@@ -1,6 +1,6 @@
 # 0008 -- Root data assets stay where `Config` and the spec resolve them
 
-- **Status:** binding until the root-finder consolidation (Round 2 backlog)
+- **Status:** binding until the root-finder consolidation, which is proposed but not done
 - **Date:** 2026-09-18
 - **Source:** [shared/config.py](../../shared/config.py) (`BASE_DIR` is two levels above the module
   and, un-frozen, `INTERNAL_DIR = BASE_DIR`; `Transcriptions.txt` and `AllGenizah_OLD.txt` are
@@ -29,8 +29,8 @@ consolidation project, not a tidy-up.
 ## Consequences
 
 - A new data asset goes under a named data directory with a `Config` attribute, not at the root.
-- Round 2 consolidates the eight root finders and the `"GenizahSearchPro"` literals onto
-  `shared/config.py`; until then, moving any listed asset is out of scope.
+- Consolidating the eight root finders and the `"GenizahSearchPro"` literals onto
+  `shared/config.py` has been proposed but not done; until then, moving any listed asset is out of scope.
 - `.gitignore` rules still match several of these tracked assets (`bodleian_master_index.csv`,
   `char_merges_report.xlsx`, `fist_gap_rows.csv`, `fist_gap_manifest.txt`,
   `GenizahSearchPro.spec`); they stay in the repository because they are already tracked; since

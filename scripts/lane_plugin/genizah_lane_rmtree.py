@@ -6,7 +6,7 @@ test's tmp_path. Plain `shutil.rmtree(..., ignore_errors=True)` leaves two thing
 on Windows, both measured in a run's folder 2026-11-11: a path over 260 characters (a test
 of long Hebrew paths makes one) and a read-only file (a test's git objects). In the runner
 that left run folders no later run could remove; in the plugin it left a passing test's
-folder inside a kept failing chunk (Codex on PR #7). So both use this module."""
+folder inside a kept failing chunk. So both use this module."""
 from __future__ import annotations
 
 import os

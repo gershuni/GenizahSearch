@@ -5,7 +5,6 @@
     python scripts/build_shelfmark_tree.py [--fist fist_data/FIST.db] [--libraries libraries.csv]
                                            [--out shelfmark_tree_data/shelfmark_tree.db] [--force]
 
-Plan: docs/plans/SHELFMARK_TREE_PICKER_PLAN.md (private repository), §3.1 as amended by §10.
 ``scripts/verify_shelfmark_tree_sidecar.py`` gates the file; ``shared/shelfmark_tree_service.py`` reads it.
 
 The tree is library > collection > volume > shelfmark, as the FGP "find a fragment" screen has it,
@@ -17,7 +16,7 @@ Placement (one leaf per placement; a manuscript may sit at two places):
 * **FIST.** Every active inventory row linked to the manuscript through ``dbo_InventoryAlma``
   (``dbo_inventoryVsAlma`` is not used, §10.2) in an active collection of an active library; in its
   volume when the volume is active, else directly in the collection.
-* **The rest** (no active link), by the owner's rules O1-O5 (§10.11), each inside the FIST
+* **The rest** (no active link), by the rules O1-O5 (§10.11), each inside the FIST
   libraries the record's ``library_code`` is tied to:
 
   0. a record whose call numbers name another institution in their long form (``<institution>,
@@ -40,7 +39,7 @@ Placement (one leaf per placement; a manuscript may sit at two places):
 
 Order: libraries by size (``TOP_LIBRARY_MIN`` manuscripts or more, largest first), then the rest
 alphabetically (D9). An Oxford leaf carries its Neubauer Part (``libraries.csv`` column 1) as
-information, not as a level (owner, 2026-11-19). Collections by ``DisplayOrder``; volumes in FGP's
+information, not as a level. Collections by ``DisplayOrder``; volumes in FGP's
 own order (``OrderBy1Num``, ``OrderBy2Num``, ``OrderBy3Text``) with the numbers and Roman numerals
 of one series in their own (``order_volumes``); shelfmarks by the ``OB*`` columns, then the
 shelfmark's natural order. A node holding more than ``RANGE_MAX`` shelfmarks directly is divided
@@ -105,7 +104,7 @@ RANGE_WIDTHS = (10, 20, 50, 100, 200, 500, 1000, 2000, 5000)
 UNDEFINED_COLLECTION = 99
 
 #: Codes that name a collector, a former owner or a catalogue, not the institution that holds the
-#: manuscripts: step 3 never places by them (O5; owner, 2026-11-19).
+#: manuscripts: step 3 never places by them (O5).
 COLLECTOR_CODES = frozenset({
     "Harkavy", "Mosseri", "Lutzki", "Sofer", "Sassoon", "Schoeyen", "Lehmann", "Bisno", "Solomon",
     "Combs", "Lehnardt", "Reinach", "Wallach", "Boesky", "Benayahu", "Salmon", "Adler", "Shapira",
@@ -113,10 +112,10 @@ COLLECTOR_CODES = frozenset({
 })
 
 #: Long-form heads (``<head>, Ms. ...``) that count as the code's own institution besides its name
-#: in ``LIBRARY_CODES`` and what ``shared.catalog_shelfmark.head_codes`` already gives it (owner,
-#: 2026-11-19). Any other head, a former owner's name included, is another institution (O2).
+#: in ``LIBRARY_CODES`` and what ``shared.catalog_shelfmark.head_codes`` already gives it.
+#: Any other head, a former owner's name included, is another institution (O2).
 OWN_HEADS = {
-    # Halpern and Sassoon: former owners of manuscripts the BL holds as "Or." (owner, 2026-11-20)
+    # Halpern and Sassoon: former owners of manuscripts the BL holds as "Or."
     "BL": ("lon bl", "gaster, moses collection", "halpern, joseph", "sassoon, david solomon"),
     "Manchester": ("un of manchester library", "gaster, moses collection", "gaster heb."),
     "JTS": ("ny jts", "adler, elkan nathan"),
@@ -143,17 +142,17 @@ OWN_HEADS = {
 
 OB_COLUMNS = ("OBCollectionCodeOrder", "OBBoxNumber", "OBBox", "OBVolume", "OBVolumeText", "OBFolio",
               "OBFolioText", "OBFolioMtf1", "OBFolioMtf1Text", "OBFolioMtf2", "OBFolioMtf2Text")
-#: Libraries shown inside another (owner, 2026-11-19): FIST library id -> (the library it joins, its
+#: Libraries shown inside another: FIST library id -> (the library it joins, its
 #: collection's name there in English and Hebrew). The joined library also keeps a shortcut in the
 #: list of libraries. The matching rules still run on FIST's own libraries.
 MERGE_INTO = {
     177: (233, "Mosseri Collection", "אוסף מוצירי"),
     248: (233, "Lewis-Gibson (formerly Westminster College)", "לואיס-גיבסון (לשעבר ווסטמינסטר)"),
 }
-#: Library names as "City, Library" in both languages (owner, 2026-11-19): FIST library id ->
+#: Library names as "City, Library" in both languages: FIST library id ->
 #: (English, Hebrew or None to keep FGP's). FGP's English names are inconsistent; its Hebrew ones
 #: follow this form, and the ten it lacks (written "NULL") are supplied here. Fourteen more are
-#: given here in one writing (owner, 2026-11-20): FGP writes the geresh with three different
+#: given here in one writing: FGP writes the geresh with three different
 #: characters ("מנצ'סטר"; here always U+0027, the one a keyboard types, so a filter finds it), Los
 #: Angeles two ways, and six names without their city.
 LIBRARY_NAMES = {
@@ -262,15 +261,15 @@ CATALOGUE_NAMES = {
     234: ("By Neubauer-Cowley catalogue", "לפי קטלוג נויבאואר-קאולי"),
 }
 #: Collections shown as FGP's groups of them alone, the groups standing in the collection's place in
-#: its library (owner, 2026-11-20: instead of "T-S Bound", "T-S 6F - 8K" and "T-S 10C - 18K").
+#: its library (instead of "T-S Bound", "T-S 6F - 8K" and "T-S 10C - 18K").
 FGP_IN_PLACE = frozenset({102})
-#: Collections that are only their library's name over a few of its shelfmarks (owner, 2026-11-20:
-#: Lehmann's "Lehman" holds four, of its "Ms. FR"; Kyiv's "Kiev" and Ben-Zvi's "Ben Zvi" alike).
+#: Collections that are only their library's name over a few of its shelfmarks (
+#: e.g. Lehmann's "Lehman" holds four, of its "Ms. FR"; Kyiv's "Kiev" and Ben-Zvi's "Ben Zvi" alike).
 #: The records the library's "Other shelfmarks" would hold stand in it, a collector's code or not,
 #: and it is divided by series as "Other shelfmarks" is. A library of this one collection then
 #: shows the series themselves: a level with one child is passed through.
 LIBRARY_SERIES = frozenset({175, 220, 800})
-#: Collections divided by volume number, a group for each (owner, 2026-11-20: Toronto's
+#: Collections divided by volume number, a group for each (e.g. Toronto's
 #: "Friedberg MSS 9-001", "9-002", "9-003", and "9-004" holding "9-004/1" .. "9-004/32"; Sofer's
 #: "71/1" .. in "71" and "108 f. 16/1" in "108", Guenzburg's "Ms. 920/1" .. in "Ms. 920", Berlin
 #: Community's "152.1" .. in "152"). Not HUC: our records there are one to a number ("1001",
@@ -279,7 +278,7 @@ BY_VOLUME_NUMBER = frozenset({820, 870, 922, 931})
 #: A node that mixes several forms of shelfmark is divided by form first; a form of at least this
 #: many shelfmarks has ranges of its own (Budapest: "1 - 463", the Roman numerals, "M 1 - 117").
 FAMILY_MIN = 20
-#: Empty records beside the record of the same shelfmark (owner, 2026-11-20, from RNL "Box D.37" and
+#: Empty records beside the record of the same shelfmark (from RNL "Box D.37" and
 #: "Box D.38"): no title, no page in the corpus (``Transcriptions.txt``), nothing but a call number,
 #: where another record in the same place has pages or a title. Mostly records FGP made for its
 #: rows (99005...). Listed once from the corpus: sys_id, shelfmark, the record kept.
@@ -306,8 +305,8 @@ INSTITUTION_LIBRARY = {
 #: A collection of more than this many volumes whose volumes are written with several prefixes (Oxford's
 #: "MS heb. a." ... "MS heb. g.", BL's "OR" and "GASTER", "T-S A" ... "T-S K") is grouped by prefix.
 PREFIX_GROUP_MIN = 100
-#: Shelfmarks FGP keeps in a collection of its own that our records name by a prefix (owner,
-#: 2026-11-19): library code -> ((prefix tokens, FIST collection name), ...).
+#: Shelfmarks FGP keeps in a collection of its own that our records name by a prefix:
+#: library code -> ((prefix tokens, FIST collection name), ...).
 PREFIX_COLLECTIONS = {
     "RNL": ((("box",), "RNL Boxes"),),
 }
@@ -320,7 +319,7 @@ OTHER_NAME_HE = "מספרי מדף אחרים"
 NO_CODE_NAME = "Location unknown"
 NO_CODE_NAME_HE = "מקום לא ידוע"
 #: Records ``libraries.csv`` gives neither a call number nor a library code, by the library the
-#: catalogue's own notes name (owner, 2026-11-20): sys_id -> library code. In a library with one
+#: catalogue's own notes name: sys_id -> library code. In a library with one
 #: collection they stand in it, else under "Other shelfmarks"; they are shown by their system number.
 RECORD_LIBRARY = {
     "990038631880205171": "Oxford",
@@ -335,7 +334,7 @@ RECORD_LIBRARY = {
     "990001024600205171": "HebrewAcademy",
     "990001383440205171": "Senckenberg",
 }
-#: Hebrew names of libraries known only by a library code (owner, 2026-11-20): code -> name.
+#: Hebrew names of libraries known only by a library code: code -> name.
 CODE_NAMES_HE = {
     "Karp": "אוסף אברהם קארפ",
     "Benayahu": "אוסף בניהו",
@@ -502,7 +501,7 @@ def _nat(text) -> tuple:
     return tuple((0, p) if isinstance(p, int) else (1, p) for p in natural_sort_key(text or ""))
 
 
-# -- the coherence rules (owner's review of the picker, 2026-11-20; plan §10.15) -------------------
+# -- the coherence rules (plan §10.15) -------------------
 _ROMAN = re.compile(r"^(?=[IVX])(X{0,3})(IX|IV|V?I{0,3})([a-z]?)$")
 _ROMAN_VALUE = {"I": 1, "V": 5, "X": 10}
 
@@ -952,7 +951,7 @@ def build_tree(fist_path, libraries_path, log=print):
         shown = shown_as[sid]
         label = clean_label(variants)
         if not variants:
-            label = sid                  # no call number at all: by its system number (owner, 2026-11-20)
+            label = sid                  # no call number at all: by its system number
         nat = tuple(natural_sort_key(label))
         if sid in placed:
             for iid in placed[sid]:
@@ -1101,7 +1100,7 @@ def build_tree(fist_path, libraries_path, log=print):
                  key=lambda n: (-sizes[n.id], n.short.casefold()))
     rest = sorted((n for n in nodes.values() if n.kind == "library" and sizes[n.id] < TOP_LIBRARY_MIN),
                   key=lambda n: (n.name_en.casefold(), n.id))
-    # The libraries shown inside another keep a shortcut in the list (owner, 2026-11-19).
+    # The libraries shown inside another keep a shortcut in the list.
     for lid, (target, _en, _he) in MERGE_INTO.items():
         cols = [f"col:{c}" for c, v in collections.items() if v[0] == lid and f"col:{c}" in nodes]
         if not cols or lid not in libraries:
@@ -1426,7 +1425,7 @@ def cohere(nodes: dict, variants_of: Optional[dict] = None) -> Counter:
                     kl[1].label = written
                 stats["cohere_by_number"] += 1
         if dst is None and nodes[src].kind == "other":
-            # a bare "Ms. 88" in a library with a collection called "MS": that collection (owner, 2026-11-20)
+            # a bare "Ms. 88" in a library with a collection called "MS": that collection
             named = by_form.get((lib, bare_name(form_of(kl[1].label))), [])
             dst = named[0] if len(named) == 1 else rewritten_to.get(id(kl))
             if dst is None and not kl[1].shelf_label:
@@ -1578,7 +1577,7 @@ def cohere(nodes: dict, variants_of: Optional[dict] = None) -> Counter:
                 stats["cohere_to_named_volume"] += 1
             nodes[v].leaves = stay
     # 5b. a collection whose volumes mostly hold one shelfmark shows those shelfmarks themselves
-    #     (CUL Add.: 66 of 73; owner, 2026-11-20)
+    #     (CUL Add.: 66 of 73)
     for cid in [n for n, node in nodes.items() if node.kind == "collection"]:
         vols = [c for c in nodes[cid].children if nodes[c].kind == "volume" and not nodes[c].children]
         single = [v for v in vols if len(nodes[v].leaves) == 1]
@@ -2021,7 +2020,7 @@ def tell_apart(nodes: dict, variants_of: dict) -> int:
 
 def mark_same_labels(nodes: dict) -> int:
     """Two records under one shelfmark in a node (the library catalogued it twice, or FGP has two
-    rows for it) stay two rows, the second marked: "MS L45", "MS L45 [2]" (owner, 2026-11-20). The
+    rows for it) stay two rows, the second marked: "MS L45", "MS L45 [2]". The
     record FGP links comes first. Square brackets: round ones are part of shelfmarks ("T-S F1(2)").
     Answers how many were marked."""
     count = 0
@@ -2109,7 +2108,7 @@ def _ranges_of(leaves: list, holder: str, families: bool) -> list:
         # the stray ones go together at the end
         own = [f for f, kls in of.items() if len(kls) >= 3]
         # a shelfmark written without its series' letter ("Yevr. III 1155" beside "Yevr. III A 1 - 13"
-        # and "Yevr. III B 1 - 1154", owner 2026-11-20) stands in the series of its form its number
+        # and "Yevr. III B 1 - 1154") stands in the series of its form its number
         # lies in or next to: the nearest, when nearer than that series is long; in its place by number
         moved = set()
         for f in [f for f in of if f not in own and f != "\x00"]:
@@ -2185,7 +2184,7 @@ def _other_of(nodes: dict, lib: str) -> str:
 
 def group_volumes(nodes: dict, collections_by_node: dict) -> None:
     """Ranges over a large collection's volumes, so a reader who knows the shelfmark finds its
-    volume at once (owner, 2026-11-19): FGP's own ranges for ENA and T-S NS; by prefix where the
+    volume at once: FGP's own ranges for ENA and T-S NS; by prefix where the
     volumes are written with several (Oxford "MS heb. a." ...); by number where one prefix has many."""
     for nid in [n for n, node in nodes.items() if node.kind == "collection"]:
         node = nodes[nid]

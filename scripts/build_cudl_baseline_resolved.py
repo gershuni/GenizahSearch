@@ -1,15 +1,15 @@
 """Capture (original_shelfmark, pre_phase_lookup_key, manifest_url) triples that
-resolved under the PRE-Phase-84 runtime path.
+resolved under the prior runtime path, before the CUDL bridge migration.
 
-Codex HIGH #5 (Round 2): the test invariant is "previously-resolved still resolves",
+The test invariant is "previously-resolved still resolves",
 so the baseline must reflect what the runtime actually resolved — NOT the entire
 cambridge_manifests universe.
 
-Round 3 Codex HIGH #5: the schema records manifest_url so the post-phase test can
+The schema records manifest_url so the post-migration test can
 assert URL EQUALITY (get_cambridge_manifest_with_bridge(sm) == manifest_url) instead
 of merely non-None — protecting against silent misrouting regressions.
 
-Round 3 Codex HIGH #3: MetadataManager() does NOT auto-load csv_bank. Call
+MetadataManager() does NOT auto-load csv_bank. Call
 mm._load_csv_bank() explicitly.
 """
 from __future__ import annotations
@@ -58,7 +58,7 @@ def main() -> int:
 
     svc = NliCrossrefService(db_path=db_path)
     mm = MetadataManager()
-    # Round 3 Codex HIGH #3: __init__ does NOT auto-load. Trigger heavy cache load.
+    # __init__ does NOT auto-load. Trigger heavy cache load.
     mm._load_csv_bank()
     assert len(mm.csv_bank) > 100000, (
         f"csv_bank load failed: {len(mm.csv_bank)} rows. "

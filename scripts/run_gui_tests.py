@@ -7,7 +7,7 @@ destruction, and a worker QThread or QTimer can post a queued call into a
 widget a previous test already closed. Nothing fires until something runs an
 event loop -- and then everything fires at once, on objects whose Python
 wrappers are still referenced. The result is an access violation (exit 139)
-whose position moves with the run: PR #324 CI died in
+whose position moves with the run: CI has died in
 `test_pause_integration_qt.py` on Linux and `test_my_library_tab_prior_status_
 cache.py` on Windows, and every one of those files passes when run alone.
 

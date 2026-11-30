@@ -15,7 +15,7 @@
 
 | # | Problem | Severity | State |
 |---|---------|----------|-------|
-| 1 | The citation-range filter on `/computed-identifications` always times out | **P1 — was live, user-facing** | **CLOSED 2026-08-20** — deployed (`4f6e31f4`), 10,478 ms → 97 ms on production, owner-confirmed in a browser. See the note under Problem 1. |
+| 1 | The citation-range filter on `/computed-identifications` always times out | **P1 — was live, user-facing** | **CLOSED 2026-08-20** — deployed (`4f6e31f4`), 10,478 ms → 97 ms on production, confirmed in a browser. See the note under Problem 1. |
 | 2 | `/computed-identifications` takes ~2 s; only ~0.9 s is accounted for | P2 | Open. Partly diagnosed; ~1.1–3.0 s unmeasured. |
 | 3 | `bench_discovery.py` is not a smoke test, and it hung the V4.2 deploy | P2 | **CLOSED 2026-08-20** — all four parts written; see the note under Problem 3. |
 | 4 | The checked-in V4.2 recipe cannot rebuild the artifact in production | P2 | Open. |
@@ -24,14 +24,14 @@
 | — | `/admin` blocked the event loop on every page build | (was P2) | **Fixed 2026-08-19**, not deployed. |
 
 **Evidence grades used below.** `[M]` measured in-session against the live artifact ·
-`[C]` measured by the Codex audit · `[A]` measured/established by a subagent ·
+`[C]` measured by an independent code-review audit · `[A]` measured/established by a subagent ·
 `[S]` read from source · `[?]` asserted but unverified — re-check before relying on it.
 
 ---
 
 ## Problem 1 — the citation-range filter is non-functional (P1)
 
-> **FIXED, DEPLOYED AND OWNER-CONFIRMED 2026-08-20 (`4f6e31f4`).** Measured on production through the
+> **FIXED, DEPLOYED AND CONFIRMED 2026-08-20 (`4f6e31f4`).** Measured on production through the
 > real loader and service: the locus-filtered read answers in **97 ms** (`status=ok`, 1,231 of 2,433
 > rows), a one-sided bound returns 366, and the journal is clean. Everything below is
 > retained as the diagnosis, but two things changed. **(1) Option A was superseded.** The
@@ -80,7 +80,7 @@ Probe: heaviest main-pool work carrying locus pieces (`w000112`, 16,043 identifi
 Confirmed three independent ways: 19.2 s `[M]` warm, 38.4 s `[C]` fresh process, and 22.4 s
 `[M]` against the *previous* artifact. **Pre-existing — the V4.2 deploy did not cause it.**
 
-The rewrite and index figures come from different harnesses (Codex used an in-memory clone)
+The rewrite and index figures come from different harnesses (that audit used an in-memory clone)
 and are not directly comparable in absolute terms. Both are three orders of magnitude under
 the 5 s budget, which is what decides the question.
 
@@ -197,8 +197,8 @@ indexed count only 20.5 ms → 17.5 ms `[C]`. Not worth artifact growth.
   neither, and `discovery_locus_piece` has **no entry at all** in the schema spec `[A]` —
   a pre-existing gap worth closing in the same edit.
 * In-place mutation of the deployed artifact is contrary to the deploy spec, which calls the
-  payload `IMMUTABLE — a new build is a new filename` `[A]`, and Codex independently advises
-  against it `[C]`. Note however that a locus-refresh script kept in the private repository already implements
+  payload `IMMUTABLE — a new build is a new filename` `[A]`, and an independent code-review
+  audit advises against it `[C]`. Note however that a locus-refresh script kept in the private repository already implements
   a *sanctioned* copy-and-mutate shape (copy → mutate with SQL → `integrity_check` +
   `foreign_key_check` → caller re-hashes and re-manifests) `[A]`. Treat that as an emergency
   procedure only, and never without a new hash-derived filename and the full staged

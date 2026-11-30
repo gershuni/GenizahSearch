@@ -1,23 +1,23 @@
 # -*- coding: utf-8 -*-
-"""Apply owner rulings about work authors and titles to the review db.
+"""Apply rulings about work authors and titles to the review db.
 
 Two ways in, one set of gates:
 
   * `RULINGS` below -- rulings given in conversation, recorded in code so they
     survive without a spreadsheet;
   * `--csv work_authors.csv` -- the file `scripts/export_work_authors.py`
-    writes, with the owner's DROP_AUTHOR / NEW_AUTHOR / NEW_TITLE / NOTE
+    writes, with the DROP_AUTHOR / NEW_AUTHOR / NEW_TITLE / NOTE
     columns filled in.
 
 Every applied ruling is recorded in `work_author_ruling` inside the artifact:
 what the value was, what it became, and why. That makes the pass idempotent
 (a second run finds nothing to do), gives the audit trail a home that travels
-with the db, and means a later re-derivation cannot quietly undo an owner
-decision without contradicting a stored record.
+with the db, and means a later re-derivation cannot quietly undo a ruling
+without contradicting a stored record.
 
 STALENESS IS FATAL, not a warning: if the CSV's `work_author` no longer matches
 the db, the file was exported before some other pass changed that work, and the
-owner's correction was made against a value they can no longer see. The run
+correction was made against a value no longer visible. The run
 refuses rather than applying it.
 
     python -X utf8 scripts/apply_work_author_rulings.py            # RULINGS
@@ -40,7 +40,7 @@ TRUTHY = {"x", "X", "1", "yes", "YES", "y", "Y", "true", "TRUE", "v", "V"}
 
 # work_id -> dict(drop_author=True | author="..." | title="...", note="...")
 #
-# Owner, 2026-09-01: פרקי דרבי אליעזר gets no author. The string was
+# פרקי דרבי אליעזר gets no author. The string was
 # "מיוחס לר' אליעזר בן הורקנוס (נתחבר במאות ה-8-9)" -- an attribution note plus
 # a dating, not an author. It sat on five works: both title spellings
 # (פרקי דרבי אליעזר / פרקי רבי אליעזר) across all three corpora, which are the
@@ -52,7 +52,7 @@ RULINGS = {w: dict(drop_author=True,
                         "author")
            for w in _PIRKEI}
 
-# Owner, 2026-09-01: duplicate spellings are merged -- one canonical string per person.
+# Duplicate spellings are merged -- one canonical string per person.
 # The winner of each group is the DOMINANT existing spelling (by works, then
 # rows), in the house form "full name + acronym" with gershayim. Where those two
 # pull apart the dominant form wins, because it is what the rest of the db
@@ -94,9 +94,9 @@ RULINGS.update({w: dict(author=a, note="owner 2026-09-01: one canonical string "
                                        "per person")
                 for w, a in _AUTHOR_UNIFY.items()})
 
-# Owner, 2026-09-01: the Baraita of 32 middot IS משנת רבי אליעזר. The identity
+# The Baraita of 32 middot IS משנת רבי אליעזר. The identity
 # merge itself is an owner_merges entry in the registry inputs; here the
-# canonical witness gets the name the owner used for the work, so the known
+# canonical witness gets the name used for the work, so the known
 # work's title carries both names a reader might look for.
 RULINGS["w001489"] = dict(title='משנת רבי אליעזר (ברייתא דל״ב מידות)',
                           note="owner 2026-09-01: the work's other name")
@@ -141,7 +141,7 @@ def normalize_hebrew_quotes(s):
 def _read_csv(path):
     """Read the edited export.
 
-    The owner edits `work_author` / `work_title` IN PLACE, so an edit is the
+    The CSV is edited `work_author` / `work_title` IN PLACE, so an edit is the
     diff against the `ORIG_*` baseline the exporter wrote: different text is a
     change, an emptied cell is a drop, an untouched cell is nothing. The older
     DROP_AUTHOR / NEW_AUTHOR / NEW_TITLE columns are still honoured so a file
@@ -156,8 +156,8 @@ def _read_csv(path):
             raise GateError(f"{path} has no work_id column -- is it the file "
                             "scripts/export_work_authors.py writes?")
         # The ISSUES report (scripts/report_author_issues.py) was meant to be
-        # read-only, and the owner filled authors into it anyway -- which is
-        # reasonable, since that file is the list of what is missing. It has no
+        # read-only, but filling in authors there is also reasonable, since
+        # that file is the list of what is missing. It has no
         # ORIG_* baseline, so the DB is the baseline: a cell that differs from
         # what the db holds is the edit. Two guards replace the missing
         # baseline -- the row's work_title must still match the db (else the row
@@ -180,7 +180,7 @@ def _read_csv(path):
                 # halves matter: normalizing before the comparison would make a
                 # stored ASCII-quote value look edited on every cycle (phantom
                 # changes nobody made), while comparing normalized forms would
-                # SWALLOW an owner who retypes the same name with gershayim.
+                # SWALLOW an editor who retypes the same name with gershayim.
                 cell_a = (r.get("work_author") or "").strip()
                 cell_t = (r.get("work_title") or "").strip()
                 base_a = (r.get("ORIG_AUTHOR") or "").strip()

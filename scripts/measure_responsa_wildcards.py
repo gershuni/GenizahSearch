@@ -1,38 +1,38 @@
 # -*- coding: utf-8 -*-
-"""Phase 0 of docs/plans/RESPONSA_TRUE_WILDCARDS_PLAN.md: measurements, no product code.
+"""Responsa true-wildcard measurements: no product code, read-only on the index, the
+corpus file and browse_map.pkl.
 
-One subcommand per item of plan section 7 ("Phase 0"). Each writes
-<out-dir>/<item>.json and <out-dir>/<item>.log (both UTF-8); the console gets
-ASCII only, so Hebrew never reaches a cp1252 terminal. Everything here is
-READ-ONLY on the index, the corpus file and browse_map.pkl.
+One subcommand per measurement below. Each writes <out-dir>/<item>.json and
+<out-dir>/<item>.log (both UTF-8); the console gets ASCII only, so Hebrew never
+reaches a cp1252 terminal.
 
-Items (plan section 7, Phase 0):
-  scan             items 1 + 7: one pass over Transcriptions.txt -- every distinct
+Subcommands:
+  scan             one pass over Transcriptions.txt -- every distinct
                    content_search word (folded, hebword class), the reversed sorted
                    list on disk, and the Hebrew-block punctuation kept inside tokens
-  wordlist         item 1: load the reversed list, binary-search two endings, and
+  wordlist         load the reversed list, binary-search two endings, and
                    time term_set_query against regex_query('.*ending') on the index
-  patterns         item 2: bracket/mark-tolerant regex_query patterns, and the
+  patterns         bracket/mark-tolerant regex_query patterns, and the
                    tantivy-fst / Rust-regex size limit
-  scored-terms     item 3: a boolean OR of 600 and 1,200 term_query clauses
-  missing-pages    item 4: the pages a brute-force scan finds for `*nim *lim` that the
+  scored-terms     a boolean OR of 600 and 1,200 term_query clauses
+  missing-pages    the pages a brute-force scan finds for `*nim *lim` that the
                    index path (two leading-star lookups + the letters-only check) misses
-  verify-tolerant  item 4, closing check: the bracket- and mark-tolerant stage 1 admits them?
-  topology         item 5: junctions inside whole-manuscript and part documents that
+  verify-tolerant  closing check: does the bracket- and mark-tolerant stage 1 admit them?
+  topology         junctions inside whole-manuscript and part documents that
                    are not two consecutive pages of one volume and one transcription
-  desktop-timings  item 6: execute_search in Responsa mode, as the desktop calls it,
+  desktop-timings  execute_search in Responsa mode, as the desktop calls it,
                    with the `regex` module (desktop) and stdlib `re` (production worker)
-  punct            item 7: the punctuation counts, read back from scan.json
-  marks            items 2 + 7: distinct words holding Hebrew marks / other-script marks
-  token-only       item 7, exhaustive: every character kept inside a token that ends a word
+  punct            the punctuation counts, read back from scan.json
+  marks            distinct words holding Hebrew marks / other-script marks
+  token-only       exhaustive: every character kept inside a token that ends a word
                    for Exact's predicate (maqaf, sof pasuq, join controls, ...), by count
 
-Run (Windows, the owner's laptop):
+Run (Windows):
   python -I -X utf8 scripts/measure_responsa_wildcards.py scan ^
       --corpus-file C:\\GenizahSearch\\Transcriptions.txt --out-dir _tmp\\responsa_wildcards_phase0
   python -I -X utf8 scripts/measure_responsa_wildcards.py desktop-timings --out-dir ...
 
-Linux worker (the owner's run): the same commands with --index-dir /path/to/tantivy_db
+Linux worker: the same commands with --index-dir /path/to/tantivy_db
 and --corpus-file /path/to/Transcriptions.txt; `desktop-timings` measures both regex
 engines there too (`--engines re` for the production route only).
 
@@ -439,10 +439,10 @@ def cmd_marks(args):
 
 
 def cmd_token_only(args):
-    """Item 7, exhaustive: every character the tokenizer keeps inside a token that Exact's predicate
+    """Exhaustive: every character the tokenizer keeps inside a token that Exact's predicate
     neither continues a word through nor looks past -- so a word boundary to the check, inside one
     index term (maqaf and sof pasuq are two; join controls U+200C/U+200D, letter-numbers and
-    alphabetic symbols are the others Rust's \\w admits; Codex round 3 on PR #429). Counts distinct
+    alphabetic symbols are the others Rust's \\w admits). Counts distinct
     content_search words, from the reversed word list."""
     log = Log(args.out_dir, 'token-only')
     path = reversed_list_path(args.out_dir)
@@ -581,19 +581,19 @@ def cmd_wordlist(args):
 
 
 # --------------------------------------------------------------------------------------
-# patterns: item 2
+# patterns
 # --------------------------------------------------------------------------------------
 
 T_BRACKETS = r'[\[\]]*'
 # Brackets + the Hebrew marks (te'amim and points: the category-M code points of U+0591-05C7, which
 # leaves out the block's punctuation -- maqaf U+05BE, paseq U+05C0, sof pasuq U+05C3, nun hafukha
-# U+05C6 -- that the oracle treats as word boundaries; Codex round 5 on PR #429). Cheap in DFA states.
+# U+05C6 -- that the oracle treats as word boundaries). Cheap in DFA states.
 T_BRACKETS_HEBREW_MARKS = r'[\[\]\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]*'
 # Brackets + every Unicode mark (category M), the class the oracle looks past: content_search keeps
 # all marks outside U+0300-036F (Hebrew points and te'amim, Arabic harakat in Judeo-Arabic words,
-# ...). A Hebrew-only class would miss `\u05D0\u064E\u05D1` (Codex round 2 on PR #429) -- but the all-marks class
+# ...). A Hebrew-only class would miss `\u05D0\u064E\u05D1` -- but the all-marks class
 # costs so many DFA states that only a single-branch pattern builds with it (measured in
-# cmd_patterns), so both classes are measured and the plan carries both.
+# cmd_patterns), so both classes are measured.
 T_BRACKETS_MARKS = r'[\[\]\p{M}]*'
 TOLERANCES = (('brackets+all marks', T_BRACKETS_MARKS), ('brackets+Hebrew marks', T_BRACKETS_HEBREW_MARKS),
               ('brackets', T_BRACKETS), ('none', ''))
@@ -950,7 +950,7 @@ def cmd_missing_pages(args):
     idx, searcher = open_index(args.index_dir)
     schema = idx.schema
     if args.via_engine:
-        # --via-engine: the engine's own answer (Phase 3: the reversed-words field on a format-2 index, the
+        # --via-engine: the engine's own answer (the reversed-words field on a format-2 index, the
         # scan on an older one), not the raw two-stage lookup below.
         index_found, t_stage1 = _engine_star_pages(args, log)
         hits, t_stage2, t_fetch, chars = [], 0.0, 0.0, 0
@@ -984,7 +984,7 @@ def cmd_missing_pages(args):
     # Brute force over the file. The prefilter must not be narrower than the oracle: it looks for
     # the two endings in the page's text with every looked-past character removed (marks, quotes,
     # brackets), exactly what star_word compares against -- a literal test would skip `נ[י]ם` and
-    # `נִים` (Codex review of PR #429).
+    # `נִים`.
     brute = {}
     pages = prefiltered = duplicates = 0
     started = time.perf_counter()
@@ -1177,8 +1177,7 @@ PHASE2_QUERIES = [
     ('כ*נים גדולים', {}),
     ('*כ*ה*נ*ים גדולים', {}),
 ]
-# Phase 3, first PR (§7, "Phase 3, settled before building"): a star at the end of a word or
-# inside it, on either index format.
+# A star at the end of a word or inside it, on either index format.
 PHASE3_QUERIES = [
     ('מאמ* קור*', {}),
     ('כהנ* גדול*', {}),
@@ -1189,7 +1188,7 @@ PHASE3_QUERIES = [
     # when at most RESPONSA_STAR_AGGREGATE_LIMIT manuscripts hold the words -- the bound
     # the website's 3-minute limit needs, to be confirmed here.
     ('כה* גדול*', {}),
-    # A star at the start of a word (the second PR): the reversed-words field on a format-2
+    # A star at the start of a word: the reversed-words field on a format-2
     # index, the `.*` scan on an older one; stars at both ends the scan on both.
     ('*כהנים *גדולים', {}),
     ('*נים *לים', {}),
@@ -1263,7 +1262,7 @@ def cmd_desktop_timings(args):
                     row['seconds'] = round(time.perf_counter() - started, 2)
                     cutoff = se.consume_last_search_cutoff()
                     row['capped_N_plus'] = bool(cutoff.get('capped'))
-                    row['partial'] = bool(cutoff.get('partial'))      # crossings left out by rule (Phase 3)
+                    row['partial'] = bool(cutoff.get('partial'))      # crossings left out by rule
                     row['note'] = se._consume_last_responsa_downgrade()
                     row['interrupted'] = bool(cutoff.get('interrupted'))
                     row['stopped_by_deadline'] = deadline.fired
@@ -1280,7 +1279,7 @@ def cmd_desktop_timings(args):
 
 
 # --------------------------------------------------------------------------------------
-# Phase 2 (plan §6.1): the seams and the reversed-words field
+# The seams and the reversed-words field
 # --------------------------------------------------------------------------------------
 
 def _corpus_reader(corpus_v8, corpus_v7, index_dir, caches_from=None):
@@ -1516,12 +1515,12 @@ def _expected_bridges(by_sys, part_to_folios, folio_number, max_part_pages=1000)
 
 
 def cmd_seam_topology(args):
-    """Gate (a) of §6.1: every junction inside a seam is a reading-order junction (pages
+    """Every junction inside a seam is a reading-order junction (pages
     of one volume and one transcription, page number + 1, or an Oxford part bridge);
     every consecutive junction of each whole-manuscript document has exactly one seam of
     that manuscript; and every bridge the part metadata calls for (derived independently,
-    _expected_bridges) has exactly one seam, and no other bridge has one (Codex round 2
-    on PR #438: a build that dropped every bridge passed the first two)."""
+    _expected_bridges) has exactly one seam, and no other bridge has one: a build that
+    dropped every bridge would otherwise still pass the first two checks."""
     from shared.index_seams import follows
     log = Log(args.out_dir, 'seam-topology')
     idx, searcher = open_index(args.index_dir)
@@ -1609,14 +1608,14 @@ def cmd_seam_topology(args):
 
 
 def cmd_reversed_check(args):
-    """Gate (c) of §6.1: the reversed-words lookup (``reversed_ending_pattern``) finds
+    """The reversed-words lookup (``reversed_ending_pattern``) finds
     exactly the documents an independent oracle names -- each page of the corpus files
     (both sources), and each whole-manuscript, part and seam document's stored text, cut
     by the hebword analyzer from its folded text, holding a word that ends with the
-    ending once brackets and Hebrew marks are removed (Codex review of PR #438: compared
-    with the semantic contract, not with the plain `.*X` lookup, which misses `[כהנים]`
-    too; and the aggregates, which Phase 3's AND searches read, round 2). Also counted:
-    the plain prefix, the plain regex, and the words a foreign mark interrupts (§4's
+    ending once brackets and Hebrew marks are removed. This is compared with the
+    semantic contract, not with the plain `.*X` lookup, which misses `[כהנים]`
+    too; and with the aggregates, which Phase 3's AND searches read. Also counted:
+    the plain prefix, the plain regex, and the words a foreign mark interrupts (a
     documented gap)."""
     log = Log(args.out_dir, 'reversed-check')
     from collections import Counter
@@ -1742,13 +1741,13 @@ def _sys_of(header):
 
 
 def cmd_crossing_diff(args):
-    """§6.1 point 7 and decision 10: what moving today's crossings to the seams changes. For
-    each query, the rows of the routes before decision 10 (execute_search on the new index
+    """What moving today's crossings to the seams changes. For
+    each query, the rows of the routes before that change (execute_search on the new index
     with its seams set aside, uncapped) against the same rows with every whole-manuscript
     row replaced by the seams' crossings (each seam at its central break, the row's page
     decided as the engine's de-duplication decides it, excluded words read on the whole
     matched pages). Removed rows are classified by the junctions they cross; added rows by
-    run or part bridge. Then the engine itself, with its seams (Phase 3, decision 10), is
+    run or part bridge. Then the engine itself, with its seams, is
     compared with that simulation: ``engine_vs_simulation`` counts the uids in one and not
     the other (0 and 0 when the engine does what was measured)."""
     log = Log(args.out_dir, 'crossing-diff')

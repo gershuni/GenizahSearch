@@ -70,7 +70,7 @@ def normalize_title(value: str | None) -> str:
 def clean_hebrew(value: str | None) -> str:
     """Normalize acquired text to the matcher stream alphabet.
 
-    This mirrors the established REF-2 convention: Hebrew letters survive,
+    This mirrors the established convention: Hebrew letters survive,
     maqaf becomes a boundary, and every other character is a boundary.  Final
     letters are intentionally preserved; the downstream matcher owns any
     folding it performs.
@@ -279,7 +279,7 @@ def load_source_config(path: str | Path) -> dict:
 
         version_title = source.get("version_title")
         if version_title is not None:
-            # Explicit Sefaria version pin (2026-08-16): the fetcher's PD-first
+            # Explicit Sefaria version pin: the fetcher's PD-first
             # ranking normally picks, but a provider can list a non-Hebrew text
             # under language "he" (the Kuzari's Judeo-Arabic original), so a
             # source may name its exact versionTitle. Fetch-time still

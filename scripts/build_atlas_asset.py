@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Offline bake for the Phase 133 Visual Atlas Preview (ATLAS-01).
+"""Offline bake for the Visual Atlas Preview.
 
 Reads the same-text-excluded research aggregation (table ``accepted_pairs_canonmask``
 in a gitignored research DB) + ``libraries.csv`` (our own catalogue data) +
@@ -9,7 +9,7 @@ page-pairs into manuscript-pairs, clusters the same-work ("continuation")
 graph with Louvain (seeded, deterministic), homes every remaining
 island-only-connected manuscript in its own micro-cluster via the SAME
 force-layout/dust-ring code path (closing the node-inclusion gap -- see
-``docs/specs/atlas-asset-schema-v1.md`` and 133-CONTEXT.md D-09), and encodes
+``docs/specs/atlas-asset-schema-v1.md``), and encodes
 the result as a typed-array + string-heap binary payload per that frozen
 schema, Brotli-compressed, with a content-hashed filename and a manifest.
 
@@ -79,9 +79,9 @@ TOPK_LAYOUT = 1400      # communities force-laid-out; tail -> peripheral dust ri
 LINK_CAP = 3000         # inter-cluster aggregate flows kept
 LABEL_MIN_N = 25        # clusters below this size get no label (matches the layout's own legibility floor)
 CONT_MIN_CLUSTER = 2    # continuation components are always >= 2 (an edge implies 2 endpoints) -- kept for parity/clarity
-ISLAND_MIN_CLUSTER = 1  # RESOLVED decision: island-only components are NEVER dropped, incl. singletons
-BYTE_BUDGET_CAP = 6_000_000  # D-10 / PERF-01 preview byte cap (Brotli-compressed)
-REGRESSION_FLOOR = 62_414  # historical node-count floor for a REAL research-DB bake (D-09)
+ISLAND_MIN_CLUSTER = 1  # island-only components are NEVER dropped, incl. singletons
+BYTE_BUDGET_CAP = 6_000_000  # preview byte cap (Brotli-compressed)
+REGRESSION_FLOOR = 62_414  # historical node-count floor for a REAL research-DB bake
 
 _SYS_ID_MAX = 2 ** 64
 _PURE_DIGIT_RE = re.compile(r"^[0-9]+$")
@@ -341,10 +341,10 @@ def synthetic_dataset(n: int, seed: int = SEED, malicious: bool = False, n_islan
 
 
 # Canonical input for the COMMITTED golden fixture. Shared by the CLI
-# --golden path and the encoder-output-lock test (MEDIUM-1) so the two can
-# never drift. n=40 with n_island=6 yields a 34-node continuation component
-# (>= LABEL_MIN_N=25) so the cluster-label sections are actually exercised
-# (MEDIUM-2), plus the island chain + true-singleton edge cases and the
+# --golden path and the encoder-output-lock test so the two can never
+# drift. n=40 with n_island=6 yields a 34-node continuation component
+# (>= LABEL_MIN_N=25) so the cluster-label sections are actually exercised,
+# plus the island chain + true-singleton edge cases and the
 # fabricated XSS-shaped title (malicious=True).
 _GOLDEN_N = 40
 _GOLDEN_N_ISLAND = 6
@@ -357,7 +357,7 @@ def golden_dataset():
 
 
 # ---------------------------------------------------------------------------
-# Recursive Louvain split (oversized components -> legible sub-regions, D-03)
+# Recursive Louvain split (oversized components -> legible sub-regions)
 # ---------------------------------------------------------------------------
 
 def split_recursive(members: list, adj: dict, split_at: int = SPLIT_AT, depth: int = 0) -> list:
@@ -398,7 +398,7 @@ class BakeResult:
     missing: list                # sys_id ints present in eligible but not placed (must be empty)
     extra: list                  # sys_id ints present in placed but not eligible (must be empty)
     libraries: list               # bake-discovered library codes, index-matched to node[4]
-    # HIGH-3 defense-in-depth: the actual eligible connected-endpoint id SET
+    # Defense-in-depth: the actual eligible connected-endpoint id SET
     # (not just its count) -- lets assert_bake_complete() re-derive missing/
     # extra from the ACTUAL node collection instead of trusting the cached
     # scalar fields above, which a mutated/fabricated BakeResult could
@@ -419,7 +419,7 @@ def _ms_group(sys_id, domains: dict) -> int:
 
 
 # ---------------------------------------------------------------------------
-# sys_id canonicalization -- HIGH-2. Pair endpoints, graph node keys,
+# sys_id canonicalization. Pair endpoints, graph node keys,
 # libraries.csv metadata keys and FJMS domain keys can arrive as a MIX of
 # `str` and `int` (sqlite TEXT columns vs INTEGER columns, libraries.csv is
 # always text). Left unnormalized, `eligible` (canonicalized to int) never
@@ -454,7 +454,7 @@ def _merge_meta_values(ck: int, existing, incoming):
     (shelfmark, library_code, title -- all scalars) or `load_domains`
     (Counter[group_idx], Counter[label_text]). Element-wise:
       - Counter elements are SUMMED (a collision must not lose either source's
-        tally -- this is exactly the domain-Counter data loss HIGH-2 flags).
+        tally -- that would be a domain-Counter data-loss bug).
       - scalar elements are kept when both sides agree, and raise a clear,
         fail-closed ValueError when they genuinely disagree -- this is OUR OWN
         per-sys_id catalogue data, so a real conflict must fail the bake
@@ -493,8 +493,8 @@ def _canonicalize_meta(meta: dict) -> dict:
     If two distinct source keys canonicalize onto the SAME sys_id (e.g. an
     int `100` and a str `"100"`, from mixed-affinity sqlite columns or
     multiple loader passes), the values are MERGED via `_merge_meta_values`
-    rather than one silently overwriting the other (HIGH-2 -- last-write-wins
-    dropped Counter tallies for domain classifications)."""
+    rather than one silently overwriting the other (last-write-wins would
+    drop Counter tallies for domain classifications)."""
     out: dict = {}
     for k, v in meta.items():
         try:
@@ -514,7 +514,7 @@ def run_bake(ms_pairs: dict, sys_meta: dict, domains: dict, *, seed: int = SEED,
     ValueError if any eligible sys_id fails the BigUint64 pure-digit-<2**64
     invariant (no fallback -- see validate_sys_id / schema §7)."""
 
-    # ---- HIGH-2: canonicalize EVERY sys_id to its single int representation ----
+    # ---- canonicalize EVERY sys_id to its single int representation ----
     # (pair endpoints, graph node keys, and libraries.csv/domain metadata keys)
     # so lookups and set operations all use one type. Invalid pair endpoints
     # FAIL the bake; non-conforming metadata keys are dropped (they can never
@@ -736,9 +736,9 @@ def run_bake(ms_pairs: dict, sys_meta: dict, domains: dict, *, seed: int = SEED,
     for node in nodes:
         node[4] = lib_pos[node[4]]  # replace library code text with its index
 
-    # ---- HIGH-3 defense-in-depth: the ENCODED node set must be duplicate-free
+    # ---- defense-in-depth: the ENCODED node set must be duplicate-free
     # and exactly equal to the eligible connected-endpoint set. Correct
-    # canonicalization (HIGH-2) + island-inclusion (ISLAND_MIN_CLUSTER=1)
+    # canonicalization + island-inclusion (ISLAND_MIN_CLUSTER=1)
     # guarantee this; a violation here is a bake bug, not a recoverable
     # condition, so it raises rather than silently emitting a wrong asset. ----
     encoded_ids = {nd[6] for nd in nodes}
@@ -757,8 +757,8 @@ def run_bake(ms_pairs: dict, sys_meta: dict, domains: dict, *, seed: int = SEED,
     # EDGE_CLASS polarity is fixed by the FROZEN schema (§4 id 11): 0 =
     # continuation (same-work evidence), 1 = island (citation/quotation). A
     # continuation-DOMINANT pair (r[2] >= max(1, r[3])) is class 0; everything
-    # else is class 1. (HIGH-1 — the encoder must match the authoritative
-    # schema doc, not the reverse.)
+    # else is class 1. (The encoder must match the authoritative schema doc,
+    # not the reverse.)
     edges = []
     for (a, b), r in ms_pairs.items():
         ia, ib = node_idx.get(a), node_idx.get(b)
@@ -1149,21 +1149,21 @@ def decode_asset(data: bytes) -> dict:
 
 
 def assert_byte_budget(nbytes: int, cap: int = BYTE_BUDGET_CAP) -> None:
-    """The D-10 / PERF-01 preview byte-budget gate. Raises ValueError (bake
+    """The preview byte-budget gate. Raises ValueError (bake
     FAILS) if the Brotli-compressed payload exceeds the cap."""
     if nbytes > cap:
         raise ValueError(f"byte budget exceeded: {nbytes:,} bytes > cap {cap:,} bytes")
 
 
 def assert_bake_complete(result: BakeResult) -> None:
-    """HIGH-3: the bake REFUSES to emit an asset unless the placed node set
+    """The bake REFUSES to emit an asset unless the placed node set
     exactly equals the eligible connected-endpoint set -- missing AND extra
-    both empty (D-09 / HIGH-5; no ">=" fudge). Raises ValueError (bake FAILS)
+    both empty (no ">=" fudge). Raises ValueError (bake FAILS)
     on any mismatch. Enforced before any bytes are written, and by main() for
     every mode (incl. --report), so a node-set mismatch can never be reported
     as a successful bake.
 
-    Defense-in-depth (HIGH-3 writer-boundary hardening): this does NOT trust
+    Defense-in-depth (writer-boundary hardening): this does NOT trust
     the cached `result.missing` / `result.extra` / `result.placed_count`
     scalar fields -- those are just informational bookkeeping set by
     `run_bake()` and a mutated/hand-constructed BakeResult could set them to
@@ -1195,13 +1195,12 @@ def assert_bake_complete(result: BakeResult) -> None:
 
 
 def _enforce_regression_floor(result: BakeResult, source_db_hash: str) -> None:
-    """MEDIUM: a REAL research-DB bake (never --smoke/--golden, identified via
+    """A REAL research-DB bake (never --smoke/--golden, identified via
     the `source_db_hash` marker) must place at least REGRESSION_FLOOR nodes
-    (D-09 historical floor). Enforced on EVERY real-DB code path -- including
-    `--report`, which used to return before `_write_production()` (where this
-    check used to live exclusively), letting an undersized real-DB `--report`
-    run succeed despite the documented phase-exit floor. Synthetic
-    --smoke/--golden bakes stay correctly exempt via the source-DB marker."""
+    (the historical floor). Enforced on EVERY real-DB code path -- including
+    `--report`, so an undersized real-DB `--report` run can never succeed
+    despite the documented floor. Synthetic --smoke/--golden bakes stay
+    correctly exempt via the source-DB marker."""
     if (not source_db_hash.startswith(("smoke-", "golden-"))
             and result.placed_count < REGRESSION_FLOOR):
         raise ValueError(
@@ -1213,7 +1212,7 @@ def _enforce_regression_floor(result: BakeResult, source_db_hash: str) -> None:
 
 def build_manifest(result: BakeResult, encoded: EncodedAsset, content_hash: str,
                     asset_basename: str, source_db_hash: str) -> dict:
-    """Schema §8 companion manifest. NO discovery-overlay fields (D-04)."""
+    """Schema §8 companion manifest. NO discovery-overlay fields."""
     return {
         "schema_version": SCHEMA_VERSION,
         "content_hash": content_hash,
@@ -1264,7 +1263,7 @@ def print_stats(result: BakeResult) -> None:
     print(f"label_count={len(result.cluster_labels)}")
     print(f"flow_count={len(result.flows)}")
     print(f"library_count={len(result.libraries)}")
-    print("discovery_overlay_fields=0")  # D-04: never present, printed for operator visibility
+    print("discovery_overlay_fields=0")  # never present, printed for operator visibility
 
 
 # ---------------------------------------------------------------------------
@@ -1313,9 +1312,9 @@ def main(argv=None) -> int:
     print_stats(result)
     print(f"(bake pipeline complete in {time.time() - t0:.1f}s)")
 
-    # HIGH-3: FAIL every mode (incl. --report) unless eligible == placed exactly.
+    # FAIL every mode (incl. --report) unless eligible == placed exactly.
     assert_bake_complete(result)
-    # MEDIUM: FAIL every mode (incl. --report) on an undersized real-DB bake --
+    # FAIL every mode (incl. --report) on an undersized real-DB bake --
     # not just the _write_production() path, which --report exits before reaching.
     _enforce_regression_floor(result, source_db_hash)
 
@@ -1331,7 +1330,7 @@ def _write_golden(result: BakeResult, golden_path: str) -> int:
         print("ERROR: Brotli is required (pip install -r requirements-atlas-bake.txt)",
               file=sys.stderr)
         return 1
-    assert_bake_complete(result)  # HIGH-3: refuse to write on any node-set mismatch
+    assert_bake_complete(result)  # refuse to write on any node-set mismatch
     encoded = encode_asset(result)
     bin_path = Path(golden_path)
     br_path = bin_path.with_name(bin_path.name + ".br")
@@ -1353,9 +1352,9 @@ def _write_production(result: BakeResult, out_dir: Optional[str], source_db_hash
         print("ERROR: Brotli is required (pip install -r requirements-atlas-bake.txt)",
               file=sys.stderr)
         return 1
-    # HIGH-3: refuse to write on any node-set mismatch (missing/extra non-empty).
+    # Refuse to write on any node-set mismatch (missing/extra non-empty).
     assert_bake_complete(result)
-    # MEDIUM / HIGH-3 defense-in-depth: re-enforced here too (not just in
+    # Defense-in-depth: re-enforced here too (not just in
     # main()) for callers that invoke _write_production() directly (e.g. tests).
     _enforce_regression_floor(result, source_db_hash)
     encoded = encode_asset(result)

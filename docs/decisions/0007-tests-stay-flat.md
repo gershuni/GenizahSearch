@@ -1,8 +1,8 @@
 # 0007 -- `tests/` stays flat
 
-- **Status:** binding for Round 1 and Round 2
+- **Status:** binding
 - **Date:** 2026-09-18
-- **Source:** the Round 1 inventory: a large share of test files compute the repository root as
+- **Source:** a repo-structure inventory: a large share of test files compute the repository root as
   `Path(__file__).resolve().parent.parent` (or the `os.path` equivalent), and many read source files
   by that path.
 

@@ -4,20 +4,19 @@
 
 V4.2 extends the reference corpus under a new `REF6` namespace and shares ONE
 full-corpus bake with V4.1: one 667,411-page matcher run, one staging table,
-one promotion, one candidate, one owner review packet. It exists because the
+one promotion, one candidate, one review packet. It exists because the
 matcher run and the downstream candidate cycle are the dominant cost, and two
 sequential bakes would pay them twice.
 
 The work ends, exactly as V4.1's does, with a hash-verified loader-ready
-candidate and an owner review packet. Uploading, manifest switching, or
+candidate and a review packet. Uploading, manifest switching, or
 restarting production requires a separate approval. Nothing in this plan
 changes the release boundary.
 
-This plan encodes the conditions of the 2026-08-16 Codex design review
-(`COMBINE-WITH-CONDITIONS`; full text in the build depot at
-`discovery_builds/discovery_v4/probe_v42/V42-CODEX-REVIEW.md`).
+This plan encodes the conditions of the 2026-08-16 design review
+(full text kept in the private build depot).
 
-## Ratified amendment to V4.1 (owner, 2026-08-16)
+## Ratified amendment to V4.1 (2026-08-16)
 
 The V4.1 acceptance gate "exactly ten new REF5 works" now means: **exactly ten
 REF5 reference inputs, evaluated inside the final combined competitor set.**
@@ -39,15 +38,15 @@ entry carries an explicit `identity_mode`:
      הלכות גדולות introduction loci mapped into one Sefaria work via a
      reviewed section-range rule), w000524 (ספרי זוטא במדבר),
      w001079 (תולדות בן סירא נוסח א, Wikisource).
-   - NOT a member: w000775 (קניין תורה) — an owner locus decision on the
+   - NOT a member: w000775 (קניין תורה) — a locus decision on the
      existing Avot reference, not an acquisition. NOT a member: w000471
      (license fail-closed).
 2. **`public_first`** — no private counterpart exists; the identity is minted
-   from the public work itself under prior owner approval (below). The
-   candidate list is owner-graded from a review packet in the private
+   from the public work itself under prior approval (below). The
+   candidate list is graded from a review packet in the private
    review location; it is not enumerated in tracked files.
 
-## Conditions (all binding; from the Codex review)
+## Conditions (all binding; from the design review)
 
 ### C1. Matcher run identity
 
@@ -103,17 +102,17 @@ a reconcile run with ONLY public_first rows would emit an empty
 rejects under the V4 contract — moot for the combined bake (REF5+REF6 always
 carry private siblings), ticket it if a pure-public-first bake ever exists.
 
-**Owner sitting DONE (2026-08-16, both passes) and the C5 artifact is
+**Review DONE (2026-08-16, both passes) and the C5 artifact is
 written:** `scripts/discovery_v4_2_public_first_identities.json` carries the
-35 owner-approved public-first identities (approve-only by design — the
+35 approved public-first identities (approve-only by design — the
 graded candidate list and its ranking-derived numbering stay in the
 private review location per C11; artifact keys are fresh, assigned in
 Hebrew-alphabetical title order; an absent key hard-errors in the reconcile,
-which is the fail-closed path). Owner policies recorded in the private
+which is the fail-closed path). Policies recorded in the private
 rulings file: Hebrew translations of JA works approved as their own work
 identities (Moreh Nevuchim model); compilation-risk-medium works included
 PROVISIONALLY — the post-bake review packet must carry a per-work cost/gain
-readout and the owner decides keep/drop before promotion. The REF6 source
+readout and keep/drop is decided before promotion. The REF6 source
 map gained its four post-sitting `private_sibling` additions (w000463,
 w000524, w001079, w000194), pin-tested and mutation-proven. **Producer-side
 gap, still open:** `load_source_config`, the fetcher, and
@@ -125,9 +124,9 @@ does.
 
 ### C5. Public-first identity artifact
 
-A hash-pinned, pre-match owner-approval artifact keyed by a stable
+A hash-pinned, pre-match approval artifact keyed by a stable
 `identity_key` (never the provider title, never a not-yet-minted opaque id)
-carries the owner-approved Hebrew title, author, genre, domain assignment,
+carries the approved Hebrew title, author, genre, domain assignment,
 provider/source, and verdict. Reference metadata for public_first entries is
 built exclusively from this artifact; the provider title is evidence shown at
 approval time, not a mutable identifier. After matching, only live unshadowed
@@ -154,7 +153,7 @@ license, license URL, attribution, raw/normalized hashes, offset interval in
 the combined stream). Live ToC discovery may verify membership and order but
 never silently redefine them. Locus grain "section", one locus per child.
 
-**Owner ruling (2026-08-16): the Mishneh Torah is treated as Public Domain in
+**Decision (2026-08-16): the Mishneh Torah is treated as Public Domain in
 its entirety.** The acquisition manifest still records each child's
 provider-reported license as fact (81 of 88 children report Public Domain,
 7 report CC-BY-SA on the Wikisource presentation layer); a dated
@@ -206,9 +205,9 @@ unchanged; REF6 gets its own tests.
 
 1. **Parallel, now:** V4.1 step-2 fetch of the ten (running); fetcher
    container extension (C7) with the Mishneh Torah ruling encoded; the
-   public-first identity packet for owner grading (C5, private location);
+   public-first identity packet for grading (C5, private location);
    the two P2 defect fixes (C2 path input, C4 registry) with C12 gates.
-2. Owner grades the identity packet; section-range rule for the three
+2. The identity packet is graded; section-range rule for the three
    Halakhot Gedolot loci reviewed at the same sitting.
 3. REF6 acquisition (containers + six additions + approved public_first
    sources), immutable manifests, folded-stream verification per V4.1 rules.
@@ -219,7 +218,7 @@ unchanged; REF6 gets its own tests.
    amendment); release contract v2 (C3).
 6. Reconcile (private_sibling per V4 rules; public_first per C5), routing per
    C4, locus and excerpts over the manifest chain (C2), public projection,
-   the content-safety scan (C11), real-loader proof, review packet. Separate owner
+   the content-safety scan (C11), real-loader proof, review packet. Separate
    decisions: promotion, and the internal-comparison policy (unchanged from the V4.1
    plan, which still governs the internal reference-set comparison).
 

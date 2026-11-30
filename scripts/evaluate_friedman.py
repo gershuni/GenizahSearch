@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate the Friedman dictionary's search before any release (plan step 5).
+"""Evaluate the Friedman dictionary's search before any release.
 
 Two kinds of measure, both READ-ONLY on ``friedman_data/friedman.db``:
 
@@ -9,7 +9,7 @@ Two kinds of measure, both READ-ONLY on ``friedman_data/friedman.db``:
   form in the book's index must reach an entry of its root by the single-word lookup; a head
   key shared by several entries must bring them all. These say what the machinery misses.
   They cannot say whether a hit is RIGHT: that is the scholar's.
-* **The scholar's sheet**: a stratified random sample (fixed seed) of the cases the plan names,
+* **The scholar's sheet**: a stratified random sample (fixed seed) of the declared cases,
   with the text, the marked words, the printed page and the PDF link, and two empty columns:
   ``verdict`` and ``note``. ``grade`` reads the filled sheet back and gives the rates for
   missed expressions and false suggestions, separately from the single-word lookup.
@@ -19,7 +19,7 @@ Two kinds of measure, both READ-ONLY on ``friedman_data/friedman.db``:
     python scripts/evaluate_friedman.py grade [--sheet friedman_data/evaluation/sheet.csv]
         -> friedman_data/evaluation/grades.json; exit 2 when the sheet is not graded
 
-No threshold is decided here: the numbers are reported, the decision is the owner's. No
+No threshold is decided here: the numbers are reported, not the decision. No
 production coverage claim follows from them.
 """
 from __future__ import annotations

@@ -31,9 +31,7 @@ OUTDATED_TERMS = [
     ('python -m backend.main', 'The standalone backend process was removed in Jan 2026', []),
 ]
 
-# The instruction files at the repository root. They are not under docs/, so until 2026-09-18
-# nothing checked their links or their vocabulary -- and they were the files that disagreed with
-# each other (Python 3.10+ vs 3.11, 'FastAPI was removed', 'pytest tests/'). Every one enters
+# The instruction files at the repository root. They are not under docs/, but every one enters
 # the broken-link scan; the outdated-term scan skips the three that name the old terms on
 # purpose, as the 'do not say this' list.
 ROOT_INSTRUCTION_DOCS = (
@@ -70,14 +68,11 @@ STALE_THRESHOLD_DAYS = 90
 # a header date older than the file's own last git-commit date is a BLOCKING
 # failure, not a freshness reminder.
 #
-# Why this exists: on 2026-09-08 the author of a third-party MCP wrapper read
-# docs/SEARCH_API.md's header ("(v7.10)" / "Last updated: 2026-05-05"),
-# reasonably concluded the passage / multi-witness sections in the body
-# postdated the document's own version and were therefore aspirational, and
-# shipped an adapter that rejected four features that are documented, live,
-# and flag-enabled in production. The body had been edited through
-# 2026-08-26; only the header rotted. Relaxing LAST_UPDATED_RE fixes the
-# parsing; only this check stops the drift recurring.
+# Why this exists: a stale header date can lead a reader to conclude that
+# documented, live, flag-enabled features are still aspirational, because the
+# header makes the document look older than its own body. The body can keep
+# moving while only the header rots; this check stops that drift from
+# recurring.
 CONTRACT_DOCS = (
     'docs/SEARCH_API.md',
 )
@@ -88,9 +83,8 @@ CONTRACT_DOCS = (
 # Why there is a window at all: a SQUASH MERGE creates a commit touching the
 # file that nobody made on that date. GitHub rewrites both the committer AND
 # the author date to the merge time, so no git date survives to say when the
-# body actually changed. PR #337 proved it -- lint-and-docs passed on the
-# branch, where the file's last commit really was 2026-09-08, then failed the
-# moment the squash landed on 2026-09-09 against a header that was correct.
+# body actually changed -- a branch whose last real edit was days earlier can
+# still fail the moment the squash lands, against a header that was correct.
 # The gate's premise, that "a commit touching the file is the exact event that
 # should have moved the header", holds for edits and not for merges.
 #
@@ -128,9 +122,9 @@ LAST_UPDATED_LABEL_RE = re.compile(r'Last[ \t]+updated', re.IGNORECASE)
 
 # --- Context budget -----------------------------------------------------------
 # These files are read into EVERY AI session's context, so their size is a
-# RECURRING cost, not a one-time one. In August 2026 CLAUDE.md had grown to 76 KB
-# (56 KB of it a second copy of CHANGELOG.md) and docs/OPEN_ISSUES.md to 465 KB,
-# which CLAUDE.md itself ordered every session to read in full -- ~135k resident
+# RECURRING cost, not a one-time one. CLAUDE.md once grew to 76 KB (56 KB of it
+# a second copy of CHANGELOG.md) and docs/OPEN_ISSUES.md to 465 KB, which
+# CLAUDE.md itself ordered every session to read in full -- ~135k resident
 # tokens before any work began. Both were split; these ceilings stop the regrowth,
 # because a prose rule asking future sessions to move closed items out is advisory
 # and this is enforced.
@@ -140,8 +134,8 @@ LAST_UPDATED_LABEL_RE = re.compile(r'Last[ \t]+updated', re.IGNORECASE)
 # (append-only; the older split_open_issues.ps1 rebuilds the archive and must not be re-run).
 CONTEXT_BUDGET = [
     ('CLAUDE.md', 40_000),
-    # 179 KB before the 2026-10-25 reconstruction, 39 KB after it (one line per defect; the
-    # text lives in docs/ISSUE_DETAILS.md). Lowered so the regrowth is caught early.
+    # One line per defect; the text lives in docs/ISSUE_DETAILS.md. Lowered so the
+    # regrowth is caught early.
     ('docs/OPEN_ISSUES.md', 80_000),
 ]
 
@@ -473,13 +467,12 @@ def check_context_budget() -> list:
 
 
 # A citation like `docs/OPEN_ISSUES.md:161` is wrong the moment anything above line 161 is
-# archived, and it then points at an unrelated issue instead of failing loudly. Four such
-# citations in .planning/milestones/v9.0.0-MILESTONE-AUDIT.md broke exactly that way when the
-# tracker was trimmed on 2026-09-20 (Codex, PR #350). Quote the entry's headline instead.
+# archived, and it then points at an unrelated issue instead of failing loudly. Quote the
+# entry's headline instead.
 # CommonMark: a fence closes only on the SAME character, at least as long as the opener. A
 # four-backtick fence quoting a transcript that itself contains ``` must not close early.
 FENCE_RE = re.compile(r'^\s*(`{3,}|~{3,})')
-# BACKLOG.md and ISSUE_DETAILS.md (2026-10-25) are regenerated in ID order and move as much.
+# BACKLOG.md and ISSUE_DETAILS.md are regenerated in ID order and move as much.
 # Cite an issue by its ID (GS-12) instead.
 LINE_CITATION_FILES = ('OPEN_ISSUES.md', 'BACKLOG.md', 'ISSUE_DETAILS.md', 'CHANGELOG.md',
                        'CLAUDE.md')

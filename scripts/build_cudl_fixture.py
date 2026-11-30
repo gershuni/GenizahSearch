@@ -1,13 +1,13 @@
 """Generate tests/fixtures/cudl_must_resolve.csv from real libraries.csv + orphan reports.
 
-Codex MEDIUM #7: do NOT hand-author rows. Pick candidates from real data and
+Do NOT hand-author rows. Pick candidates from real data and
 VALIDATE every candidate against lookup_cudl() before writing.
 
-Round 3 Codex HIGH #3: MetadataManager() does NOT auto-load csv_bank. We MUST call
+MetadataManager() does NOT auto-load csv_bank. We MUST call
 mm._load_csv_bank() explicitly after construction; without it, mm.csv_bank == {}
 and this script silently produces a zero-row fixture.
 
-Round 3 Codex MEDIUM: CUL variants are routed through shelfmark_to_cudl_label so Or.
+CUL variants are routed through shelfmark_to_cudl_label so Or.
 numeric forms get collapsed (or1080.1.1 -> or1080.11) and the fixture exercises the
 actual browse URL path. shelfmark_to_cudl_label returns None for unallowlisted CUL
 patterns; fall back to cudl_normalize for those.
@@ -83,7 +83,7 @@ def categorize(shelfmark: str, classmark: str) -> str | None:
 
 def main() -> int:
     mm = MetadataManager()
-    # Round 3 Codex HIGH #3: MetadataManager.__init__ does NOT load csv_bank.
+    # MetadataManager.__init__ does NOT load csv_bank.
     # The heavy cache normally loads in a background thread via start_background_loading().
     # We need it loaded synchronously HERE before we can iterate mm.csv_bank.
     mm._load_csv_bank()
@@ -91,7 +91,7 @@ def main() -> int:
         f"csv_bank load failed or libraries.csv is missing: {len(mm.csv_bank)} rows. "
         "MetadataManager.__init__ does NOT auto-load — verify _load_csv_bank() ran."
     )
-    # _load_csv_bank already calls build_alias_index internally (Plan 04 wiring),
+    # _load_csv_bank already calls build_alias_index internally,
     # but call it here explicitly in case the index is not yet populated.
     from shared.shelfmark_bridge import _CUDL_ALIAS_INDEX
     if not _CUDL_ALIAS_INDEX:
@@ -100,7 +100,7 @@ def main() -> int:
     buckets: dict[str, list[dict]] = defaultdict(list)
 
     # --- Source A: walk csv_bank for CUL/Mosseri rows ---
-    # Round 3 Codex MEDIUM: CUL variants go through shelfmark_to_cudl_label so Or.
+    # CUL variants go through shelfmark_to_cudl_label so Or.
     # numeric collapse is applied. Falls back to cudl_normalize for unallowlisted CUL
     # patterns (where shelfmark_to_cudl_label returns None).
     for sys_id, data in mm.csv_bank.items():
@@ -187,7 +187,7 @@ def main() -> int:
     if len(rows) < 40:
         print(f"WARN: only {len(rows)} validated rows generated; categories: {[(c, len(buckets[c])) for c in CATEGORIES]}", file=sys.stderr)
 
-    # Round 3 Gemini LOW: confirm at least one Or. numeric-collapse row landed in the
+    # Confirm at least one Or. numeric-collapse row landed in the
     # fixture (catches a regression in shelfmark_to_cudl_label or _collapse_numeric_runs).
     or_collapse_rows = [r for r in rows if r['category'] == 'or-numeric-collapse']
     if not or_collapse_rows:

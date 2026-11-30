@@ -1,50 +1,40 @@
 # Discovery Sidecar Schema v1
 
-**Status: FROZEN (2026-07-22).** This document is the authoritative, frozen
-contract for the `discovery.db` sidecar's claim model. It replaces the
-superseded PARTIAL draft (commits `f6127f9a`/`6188ce81`) which modeled only
-Track-1 direct work-witness bands plus a `flank_class`-based MS-MS heuristic —
-that draft entirely missed the SEED-029 Q2 recall-widening / cluster-
-propagation layer and was corrected at the 134-01 owner gate. This document
-implements the **CONTRACT CORRECTION (2026-07-21)** recorded in
-`134-CONTEXT.md` (clauses C-1..C-9 + the ROUND-3 amendments R1-R7), pinned to
-the REAL research-data field names/keys/predicates. Every later plan in
-Phase 134 (fixture, distillation, loader, service, frame) consumes the
-recipes and tables frozen here.
+**Status: current.** This document is the authoritative contract for the
+`discovery.db` sidecar's claim model, pinned to the real research-data field
+names, keys and predicates the build uses.
 
 Every gitignored-artifact filename cited below
 (`e1_ra_confirmed.jsonl`, `track1_matches`, `q2_witness_collection.jsonl`,
-etc.) lives in the gitignored `same_work_spike/probe/` research tree
-(dev-box only, never committed, never shipped). This document and all
-product code reference certain reference corpora only by an internal source
-code — never by real name, path, or provenance. The filenames quoted here
-are artifact identifiers for the offline build step, not sensitive content;
-no raw `work_id` VALUE, no reference text, and no corpus sigla appear
-anywhere in this document. An internal content-safety scan gates this doc
-on every commit.
+etc.) lives in a gitignored research tree (dev-box only, never committed,
+never shipped). This document and all product code reference
+corpora only by an internal source code — never by real name, path, or
+provenance. The filenames quoted here are artifact identifiers for the
+offline build step, not sensitive content; no raw `work_id` VALUE, no
+reference text, and no corpus sigla appear anywhere in this document. An
+internal content-safety scan gates this doc on every commit.
 
 ---
 
-## Frozen Enum Vocabularies
+## Enum Vocabularies
 
 ```
 claim_type        in {direct_witness, quotes_this_work, shared_text}
-                  (old "textual-parallel" / "direct-text-overlap" codes DROPPED, C-2 — they fold into shared_text)
-evidence_kind     in {witness, shared_text}                    (R2 discriminator on discovery_evidence)
-evidence_source   in {track1_direct, propagated}                (shared_text is propagated + not_evaluated, NOT a third source, F7)
+                  (the old "textual-parallel" / "direct-text-overlap" codes fold into shared_text)
+evidence_kind     in {witness, shared_text}                    (discriminator on discovery_evidence)
+evidence_source   in {track1_direct, propagated}                (shared_text is propagated + not_evaluated, not a third source)
 confidence_band   track1_direct -> {expert_verified, tier_a, screening_rb, screening_canon}
-                  propagated    -> {corroborated, weak, not_evaluated}   (not_evaluated is a REAL enum value, never NULL, C-4)
+                  propagated    -> {corroborated, weak, not_evaluated}   (not_evaluated is a real enum value, never NULL)
 adjudication_status in {human_confirmed, provisional, unreviewed}
-audit_status        in {audit_pending, audit_passed, n/a}   (NO audit_passed at launch — registry-gated, C-6; "certified" PROHIBITED)
+audit_status        in {audit_pending, audit_passed, n/a}   (no audit_passed at launch — registry-gated; "certified" is PROHIBITED as a label until it does)
 routing_status      in {shipped, review_only}
 routing_reason      in {impurity, runner_up_conflict, co_citation, none,
                        later_shared_text, low_coverage,
                        gen2_parallel_surface, gen2_router_not_shipped}
-                    -- ALL EIGHT current values (the v1 four plus four dated
-                    -- additions); see "Amendment 2026-08-07 (E)" for each one's
-                    -- date, meaning and accompanying routing_status
-source_corpus       in {sefaria, ja, msource}   (internal source codes)
-merge_basis         in {oxford_part, physical_join}   (NEVER scribe, DATA-10)
+                    -- all eight current values; see "Amendment 2026-08-07 (E)"
+                    -- below for each one's meaning and accompanying routing_status
+source_corpus       one of three internal source codes (see section 8)
+merge_basis         in {oxford_part, physical_join}   (never scribe)
 ```
 
 These are the ONE source of truth; `scripts/discovery_ids.py` exposes them as
@@ -53,7 +43,7 @@ duplicate the vocab.
 
 ---
 
-## 1. Two-Table Claim Model (C-5)
+## 1. Two-Table Claim Model
 
 The model is a **two-table split**: one row per **catalogued work anchor**
 (`works`), one row per **real (page, work) claim** (`discovery_claim`), and a
@@ -61,19 +51,15 @@ The model is a **two-table split**: one row per **catalogued work anchor**
 supporting evidence for that claim — witness identifications AND shared-text
 citations both attach here, discriminated by `evidence_kind`. Physical-MS
 deduplication is **NOT** a claim-key collapse; it is a display/projection
-concern handled entirely by `witness_units` (§1.4 / DATA-10). This SUPERSEDES
-the historical 6-table sketch in `134-RESEARCH.md` (the historical
-work-witness-claim / work-witness-page / MS-MS-claim / MS-MS-alignment
-single-family tables are HISTORICAL research-notes framing, not the shipped
-schema — none of those table names is defined anywhere in this document).
+concern handled entirely by `witness_units` (§1.4).
 
 ### 1.1 `works`
 
 ```sql
 CREATE TABLE works (
-  work_id             TEXT PRIMARY KEY,   -- opaque product id (minted 1:1; NEVER raw M:/J:/REF or a filename stem)
-  canonical_work_id    TEXT NOT NULL,      -- cross-corpus dedup key; DEFAULTS to work_id (F16) until a gen-2 rebuild sets it
-  neutral_title        TEXT NOT NULL,      -- human-reviewed (D-07); fail-closed EXCLUDE if unreviewed (never a research title fallback)
+  work_id             TEXT PRIMARY KEY,   -- opaque product id (minted 1:1; never a raw M:/J:/REF id or a filename stem)
+  canonical_work_id    TEXT NOT NULL,      -- cross-corpus dedup key; defaults to work_id until a gen-2 rebuild sets it
+  neutral_title        TEXT NOT NULL,      -- human-reviewed; fail-closed EXCLUDE if unreviewed (never a research title fallback)
   author               TEXT,
   genre                TEXT,
   source_corpus        TEXT NOT NULL CHECK (source_corpus IN ('sefaria','ja','msource'))  -- internal source code
@@ -84,17 +70,17 @@ CREATE INDEX ix_works_canonical ON works(canonical_work_id);
 ### 1.2 `discovery_claim`
 
 `page_id` is the **REAL page** — never a collapsed physical-MS
-representative (R5). `claim_id` is stable per real `(page_id, work_id)`
+representative. `claim_id` is stable per real `(page_id, work_id)`
 forever, independent of how many evidence rows the claim later accumulates.
 
 ```sql
 CREATE TABLE discovery_claim (
   page_id             TEXT NOT NULL,
   work_id             TEXT NOT NULL REFERENCES works(work_id),
-  claim_id            TEXT NOT NULL UNIQUE,   -- sha256(namespace|page_id|work_id) — see §2; NOT a function of claim_type (G5)
+  claim_id            TEXT NOT NULL UNIQUE,   -- sha256(namespace|page_id|work_id) — see §2; not a function of claim_type
   claim_type          TEXT NOT NULL CHECK (claim_type IN ('direct_witness','quotes_this_work','shared_text')),
   display_evidence_id TEXT NOT NULL,          -- deterministic TOTAL selection — see §6
-  source_corpus       TEXT NOT NULL,          -- MUST equal works.source_corpus for this work_id (F4 cross-table consistency)
+  source_corpus       TEXT NOT NULL,          -- must equal works.source_corpus for this work_id (cross-table consistency check)
   sidecar_version     TEXT NOT NULL,
   PRIMARY KEY (page_id, work_id)
 );
@@ -104,12 +90,12 @@ CREATE INDEX ix_discovery_claim_page_id ON discovery_claim(page_id);
 
 ### 1.3 `discovery_evidence`
 
-One row per piece of supporting evidence. `evidence_kind` (R2) is the
-discriminator the VALID-combination matrix keys on (§5) — NOT the parent
+One row per piece of supporting evidence. `evidence_kind` is the
+discriminator the valid-combination matrix keys on (§5) — not the parent
 `claim_type` — so a `direct_witness` claim carrying a `not_evaluated`
-shared_text evidence row (the 43,046-row collision, F7) validates cleanly.
-Every row carries its OWN `a_page_id`/`sys_id` (indexed, R5) so PANEL-02
-("pages related to this page") is served by-page WITHOUT any physical-MS
+shared_text evidence row (a real 43,046-row case) validates cleanly.
+Every row carries its own `a_page_id`/`sys_id` (indexed) so the "pages
+related to this page" view is served by-page without any physical-MS
 claim-key collapse.
 
 ```sql
@@ -122,14 +108,12 @@ CREATE TABLE discovery_evidence (
   adjudication_status TEXT NOT NULL CHECK (adjudication_status IN ('human_confirmed','provisional','unreviewed')),
   audit_status      TEXT NOT NULL CHECK (audit_status IN ('audit_pending','audit_passed','n/a')),
   routing_status    TEXT NOT NULL CHECK (routing_status IN ('shipped','review_only')),
-  -- All EIGHT current values (Codex round 6, MEDIUM: a comment warning that the
-  -- displayed DDL rejects a real artifact "does not make the SQL safe for a
-  -- consumer to implement or copy", so the SQL itself is now correct). The last
-  -- four were added by dated amendment; `Amendment 2026-08-07 (E)` carries their
-  -- dates and semantics. Kept in sync with `create_schema` by
+  -- All eight current values. The last four were added by dated amendment;
+  -- `Amendment 2026-08-07 (E)` below carries each one's meaning. Kept in sync
+  -- with `create_schema` by
   -- test_the_schema_DOC_lists_every_routing_reason_the_DDL_accepts.
   routing_reason    TEXT NOT NULL CHECK (routing_reason IN ('impurity','runner_up_conflict','co_citation','none','later_shared_text','low_coverage','gen2_parallel_surface','gen2_router_not_shipped')),
-  is_new            INTEGER NOT NULL DEFAULT 0,  -- FLAG (C-8) — new? is a flag, NOT a surface
+  is_new            INTEGER NOT NULL DEFAULT 0,  -- new? is a flag, not a surface
 
   -- this evidence row's OWN origin (R5) — normally == claim.page_id, but
   -- indexed independently so by-page queries never need a claim-key collapse
@@ -139,7 +123,7 @@ CREATE TABLE discovery_evidence (
   -- attribute columns — a SUPERSET union across families; each family
   -- populates ONLY its own available fields, all others stay NULL. Do NOT
   -- assert flank_class/cluster_size/router_bucket/rung/ge3 on shared_text
-  -- rows — those live on the propagated WITNESS family only (C-4).
+  -- rows — those live on the propagated WITNESS family only.
   tier              TEXT,      -- shared_text: T1 (>=250 letters) / T2 (100-250) / T3 (40-100)
   aligned_len       INTEGER,   -- shared_text
   occ_class         TEXT,      -- shared_text + propagated witness
@@ -162,7 +146,7 @@ CREATE TABLE discovery_evidence (
   text_layer        TEXT,
   snapshot_hash     TEXT,      -- per-page HTR drift signal (OQ3) for a_page_id
 
-  -- provenance (propagated witness family, R4/G3): every DISTINCT
+  -- provenance (propagated witness family): every DISTINCT
   -- candidate-side (occ0,occ1) occurrence, up to 14 per row (raw seeds up
   -- to 32 collapse by (occ0,occ1)). span_start/span_end above = the largest
   -- one (tie-break: (occ1-occ0) DESC, then occ0 ASC, then occ1 ASC).
@@ -175,7 +159,7 @@ CREATE TABLE discovery_evidence (
   -- WHOLE other_page_id page). b_start/b_end are NULLABLE/ABSENT because the
   -- source collection carries only the a-side occurrence span + a b-side
   -- page id — b-side drift therefore fails closed independently at PAGE
-  -- granularity, not span granularity (OQ3).
+  -- granularity, not span granularity.
   other_page_id     TEXT,
   b_start           INTEGER,
   b_end             INTEGER,
@@ -192,7 +176,7 @@ CREATE INDEX ix_discovery_evidence_a_page_id    ON discovery_evidence(a_page_id)
 CREATE INDEX ix_discovery_evidence_other_page_id ON discovery_evidence(other_page_id);
 ```
 
-**FK ownership (F12):** `discovery_claim.display_evidence_id` MUST reference
+**FK ownership:** `discovery_claim.display_evidence_id` MUST reference
 a `discovery_evidence` row whose `claim_id` equals that SAME claim's
 `claim_id` — a display pointer can never point at another claim's evidence.
 This is enforced by a composite ownership constraint (an application-level
@@ -206,13 +190,13 @@ evidence rows are inserted first (uncommitted `display_evidence_id`), then
 `select_display_evidence` (§6) computes and back-fills the claim's pointer
 in a second pass.
 
-Physical-MS dedup does **NOT** collapse claims (R5) — every real
-`(page_id, work_id)` is its own claim row; the DATA-10 unit×work
-projection (Phase 134-06) shows a physical MS once via `witness_units`.
+Physical-MS dedup does **NOT** collapse claims — every real
+`(page_id, work_id)` is its own claim row; the unit×work
+projection shows a physical MS once via `witness_units`.
 `discovery_evidence` never carries an aggregated "supporting_page_ids" list
 as a claim-key-collapse mechanism.
 
-### 1.4 `witness_units` + `witness_unit_members` (DATA-10 projection)
+### 1.4 `witness_units` + `witness_unit_members` (unit-level projection)
 
 ```sql
 CREATE TABLE witness_units (
@@ -228,7 +212,7 @@ CREATE TABLE witness_unit_members (
 
 ### 1.5 `meta`
 
-Release-contract key/value store (DATA-08), read at startup and verified
+Release-contract key/value store, read at startup and verified
 against actuals: `schema_version`, `sidecar_version`, `source_db_sha256`,
 `build_date`, `data_as_of`, `htr_snapshot_hash` (ONE corpus-level hash, OQ3
 FROZEN default — see §9), `expected_rows_claims`, `expected_rows_evidence`,
@@ -238,12 +222,12 @@ FROZEN default — see §9), `expected_rows_claims`, `expected_rows_evidence`,
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
 ```
 
-### 1.6 `band_precision` (C-7, TABLE not meta JSON — G8)
+### 1.6 `band_precision` (a table, not meta JSON)
 
-Populated DURING the build, BEFORE final hashing/VACUUM/manifest emission
-(F13), from placeholder precision in the 134-03 synthetic mode and the
-FINALIZED C-7 numbers in 134-07. This is the surface Phase 135 BAND-02
-reads data-driven with NO code change.
+Populated during the build, before final hashing/VACUUM/manifest emission,
+with the finalized precision numbers below. This is the surface the
+band-label display reads data-driven, with no code change needed when the
+numbers are updated.
 
 ```sql
 CREATE TABLE band_precision (
@@ -254,7 +238,7 @@ CREATE TABLE band_precision (
   confidence_band TEXT,              -- NULL at scope='collection'; set at scope='band'
   numerator       INTEGER,
   denominator     INTEGER,
-  precision       REAL,              -- NULL where no valid band-specific measurement exists (C-7/G8)
+  precision       REAL,              -- NULL where no valid band-specific measurement exists
   ci_low          REAL,
   ci_high         REAL,
   method          TEXT,              -- e.g. 'work-cluster bootstrap' | 'locked-rule evaluation'
@@ -265,28 +249,28 @@ CREATE TABLE band_precision (
 );
 ```
 
-**Frozen population rule (R1/C-7/G8):** the collection-level **0.926
-[0.875,0.968]** — a work-cluster bootstrap over the FULL router-cleaned
-propagated WITNESS COLLECTION (corroborated UNION weak), held-out 200-card
+**Population rule:** the collection-level **0.926
+[0.875,0.968]** — a work-cluster bootstrap over the full router-cleaned
+propagated witness collection (corroborated UNION weak), held-out 200-card
 draw = 90 corroborated + 110 weak, determinate 176/190, frame_size 2,109
-after ledger+neighborhood+shelf exclusion — is stored **EXACTLY ONCE** at
+after ledger+neighborhood+shelf exclusion — is stored **exactly once** at
 `scope='collection'` with `collection_id='propagated_witness_collection_v1'`
 (or equivalent stable id), `evidence_source`/`confidence_band` both NULL.
 The `scope='band'` rows for `corroborated` and `weak`
 (`evidence_source='propagated'`) carry **NULL** `precision`/`ci_low`/
-`ci_high` — per the owner's no-pooling discipline there is NO valid
-propagated-band-specific measurement (the 0.926 is a single mixed-collection
-draw, never a corroborated-only 81/86 or weak-only 95/104 split — those
-post-hoc splits are explicitly NOT valid band precisions). The
+`ci_high` — there is no valid propagated-band-specific measurement by design
+(the 0.926 is a single mixed-collection draw, never a corroborated-only
+81/86 or weak-only 95/104 split — those post-hoc splits are explicitly not
+valid band precisions). The
 `track1_direct` `scope='band'` rows (`expert_verified`, `screening_rb`,
-`screening_canon`) DO carry their own E1-certification-registry
+`screening_canon`) DO carry their own certification-registry
 band-specific precisions (legitimately band-specific, pre-registered
-measurements, distinct from the pooled 0.926 — feeding CERT-01). So
-Phase 135 BAND-02 can never surface the 0.926 as a propagated-band estimate.
+measurements, distinct from the pooled 0.926). So
+the band-label display can never surface the 0.926 as a propagated-band estimate.
 
 ---
 
-## 2. Frozen ID Recipes (DATA-01/DATA-10)
+## 2. ID Recipes
 
 Freeze exact field order, the `|` delimiter, UTF-8 encoding, and SHA-256.
 Implemented byte-for-byte in `scripts/discovery_ids.py`, pinned by a
@@ -296,7 +280,7 @@ golden test kept in the private repository.
   `"discovery_claim_v1|{page_id}|{work_id}"`. **NOT** a function of
   `claim_type` — `claim_type` is a stored DERIVED attribute that can flip
   when evidence is added (e.g. a new dominant witness identification on the
-  same page), so hashing it would break `claim_id` stability (G5). Backed by
+  same page), so hashing it would break `claim_id` stability. Backed by
   the `discovery_claim` PK `(page_id, work_id)` uniqueness constraint.
 - **`evidence_id(work_id, a_page_id, sys_id, evidence_kind, evidence_source, confidence_band, span_start, span_end, other_page_id, seed_spans)`**
   — over the frozen tuple `"discovery_evidence_v1|{work_id}|{a_page_id}|{sys_id}|{evidence_kind}|{evidence_source}|{confidence_band}|{span_start}|{span_end}|{other_page_id or ''}|{seed_spans_digest}"`,
@@ -317,17 +301,17 @@ golden test kept in the private repository.
   or a filename-shaped stem, since the function only ever sees and echoes an
   integer counter.
 - **`canonical_work_id(work_id, cross_corpus_map=None)`** — DEFAULTS to
-  `work_id` (F16); cross-corpus canonical merges are a gen-2 versioned
-  REBUILD, never a v1 migration (D-03b).
+  `work_id`; cross-corpus canonical merges are a gen-2 versioned
+  REBUILD, never a v1 migration.
 
 ---
 
-## 3. Frozen `claim_type` Routing (C-2)
+## 3. `claim_type` Routing
 
 The old "textual-parallel" / "direct-text-overlap" claim_type codes are DROPPED;
 `flank_class` no longer maps to a `claim_type` at all (that MS-MS/Track-2
 framing is superseded — Track 2's `accepted_pairs_canonmask` is an
-ATLAS-layer graph input, not a claim-model input, per the frozen OQ2).
+atlas-layer graph input, not a claim-model input).
 
 - **Witness evidence** (`evidence_source` = `track1_direct` OR
   `propagated`): `claim_type` is resolved via `claim_type_for_work_witness`
@@ -341,7 +325,7 @@ ATLAS-layer graph input, not a claim-model input, per the frozen OQ2).
   screening_rb / screening_canon), the `(o0, o1)` offset pair; for
   propagated rows, the primary a-side `seeds[].occ` span (§1.3/§4).
 - **shared_text evidence**: contributes `claim_type=shared_text`.
-- **Parent-claim collision resolver (`resolve_claim_type`, F7):** a
+- **Parent-claim collision resolver (`resolve_claim_type`):** a
   `(page_id, work_id)` claim's `claim_type` is the WITNESS rule
   (`direct_witness`/`quotes_this_work`) whenever the claim carries ANY
   `track1_direct` OR `propagated` WITNESS evidence row; `claim_type =
@@ -349,7 +333,7 @@ ATLAS-layer graph input, not a claim-model input, per the frozen OQ2).
   witness evidence. Both evidence rows persist on the claim regardless of
   which one wins the parent `claim_type`. This resolver is TOTAL over every
   input combination (witness-only / shared-text-only / mixed).
-- **Release-verifier cross-check (134-03, G9):** claim_type validation keys
+- **Release-verifier cross-check:** claim_type validation keys
   on the COMPLETE CHILD `evidence_kind` set, not just the stored
   `claim_type` column: a `claim_type=shared_text` parent carrying ANY
   witness `evidence_kind` row is INVALID; a witness `claim_type`
@@ -358,7 +342,7 @@ ATLAS-layer graph input, not a claim-model input, per the frozen OQ2).
 
 ---
 
-## 4. Per-`evidence_source` Confidence Bands — Ground-Truth Source Map (C-4)
+## 4. Per-`evidence_source` Confidence Bands — Ground-Truth Source Map
 
 ### 4.1 `track1_direct` — four DISJOINT populations (verified zero pairwise
 `(page_id, work_id)` intersection; band assignment is BY-SOURCE, no
@@ -371,15 +355,15 @@ governs cross-source DISPLAY precedence):
 | `expert_verified` | `e1_adjudicated_a.jsonl` (the ONLY individually-adjudicated cards; `adjudication_status=human_confirmed`; DISJOINT from `e1_ra_confirmed.jsonl`, verified zero key intersection) | 174 | `(page_id, sys_id, work_id)` | `(o0, o1)` |
 | `tier_a` | `track1_matches` WHERE `shadowed_by IS NULL` | 275,894 rows / 198,238 pages / 52,497 sys_id / 4,093 work_id | `(page_id, sys_id, work_id)` | the LARGEST span in `spans_json` — a JSON list of `[start, end, density]` TRIPLES (R7); selection compares elements `[0]` and `[1]` (`end - start`), ignoring the density element `[2]`; `track1_matches` has NO `alen`/`offsets` columns |
 | `screening_rb` | `e1_rb_screening.jsonl` | 7,498 | `(page_id, sys_id, work_id)` | `(o0, o1)` |
-| `screening_canon` | `e1_r3_frame.jsonl` (ALL rows `quilt_flag==0`; D-10 canon caveat: closed at screening, ships as leads) | 9,996 | `(page_id, sys_id, work_id)` | `(o0, o1)` |
+| `screening_canon` | `e1_r3_frame.jsonl` (ALL rows `quilt_flag==0`; canon caveat: closed at screening, ships as leads) | 9,996 | `(page_id, sys_id, work_id)` | `(o0, o1)` |
 
 Both `expert_verified` source populations band as `expert_verified` AND both
-carry `audit_status=audit_pending` — **band != adjudication** (R6, C-3
+carry `audit_status=audit_pending` — **band != adjudication** (an
 orthogonal-columns discipline). Only the 174 individually-adjudicated
 `e1_adjudicated_a.jsonl` rows ever carry `adjudication_status=human_confirmed`
 in v1.
 
-### 4.2 `propagated` (witness family — C-1/C-4/R1/R3/R4)
+### 4.2 `propagated` (witness family)
 
 - **`corroborated`** <- `q2_witness_collection.jsonl` (4,367 router-cleaned
   rows: all `_bucket=='witness'`, `is_new==True`, `impurity==False`). The
@@ -396,14 +380,14 @@ in v1.
 - **`weak`** <- the router-cleaned witness rows LACKING `trials` (carry
   `rung` in `{A, B2}`; one-seed; ~2,031 rows). Provisional, no shipped
   precision number of its own.
-- **R1 (precision attribution):** the held-out **0.926 [0.875, 0.968]** is a
+- **Precision attribution:** the held-out **0.926 [0.875, 0.968]** is a
   **COLLECTION-level** number over the WHOLE router-cleaned propagated
   witness collection (corroborated UNION weak; 200-card draw = 90
   corroborated + 110 weak, determinate 176/190), **NOT** a corroborated-only
   interval. `corroborated` ranks above `weak` STRUCTURALLY (two-seed vs
   one-seed evidence strength) but NEITHER band carries a separate manufactured
   precision interval — see `band_precision` §1.6.
-- **R4 (multi-occurrence provenance):** 1,912 of the 4,367 rows carry
+- **Multi-occurrence provenance:** 1,912 of the 4,367 rows carry
   MULTIPLE distinct candidate-side spans (up to 14). OUR-side PRIMARY a-side
   span = the largest `seeds[].occ0/occ1` into `cpage` (tie-break:
   `(occ1-occ0)` DESC, then `occ0` ASC, then `occ1` ASC); a structured
@@ -414,7 +398,7 @@ in v1.
   is DROPPED — ABSENT from the source seed object, not deterministically
   derivable. `seed_ms_ids` = the distinct `seeds[].seed_sys`/`seed_page`
   (OUR-side) identifiers.
-- **Family routers (R3, NON-witness — `corroborated_predicate` NEVER run on
+- **Family routers (non-witness — `corroborated_predicate` NEVER run on
   these):** `q2_collection_tafsir_targum.jsonl` (106 rows, `_bucket ==
   'tafsir_targum'`, 18 with `trials>=2`) + `q2_collection_with_arabic.jsonl`
   (108 rows, `_bucket == 'with_arabic'`, 57 with `trials>=2`). Ingested as
@@ -436,17 +420,17 @@ exist ONLY on the propagated WITNESS family (§4.2), never on shared_text; do
 NOT assert them here. `is_new==False` for 43,046 rows — those rows are ALSO
 a live track1 identification for the same `(cpage, work_id)`, so they
 COLLIDE with a `track1_direct` claim on that key: ONE `discovery_claim`, TWO
-`discovery_evidence` rows (F7 — see §5).
+`discovery_evidence` rows (see §5).
 
 ---
 
 ## 5. Evidence-Row-Combination Invariants
 
-**DROPS** the historical "exactly one distinct band per claim key"
-invariant (it contradicted C-5 — a claim legitimately carries multiple
-evidence rows with DIFFERENT bands). REPLACED with invariants keyed on
-`evidence_kind` (R2 — not the parent `claim_type`, which is what lets a
-witness + shared_text collision validate cleanly):
+This replaces an earlier "exactly one distinct band per claim key"
+invariant, which contradicted the fact that a claim legitimately carries
+multiple evidence rows with DIFFERENT bands. Invariants are keyed on
+`evidence_kind` — not the parent `claim_type`, which is what lets a
+witness + shared_text collision validate cleanly:
 
 1. **Valid `(evidence_kind, evidence_source, confidence_band)` combinations:**
    - `witness` x `track1_direct` x `{expert_verified, tier_a, screening_rb, screening_canon}`
@@ -459,11 +443,11 @@ witness + shared_text collision validate cleanly):
 2. **No duplicate evidence keys on a claim** — `UNIQUE(claim_id, evidence_id)`.
 3. **Every claim has >=1 evidence row** (nonempty).
 4. **Exactly ONE deterministic `display_evidence_id` per claim**, belonging
-   to that SAME claim (F12 composite ownership, §1.3).
+   to that SAME claim (composite ownership, §1.3).
 
 ---
 
-## 6. Display-Evidence Precedence Lattice (`display_evidence_id` selection, C-5)
+## 6. Display-Evidence Precedence Lattice (`display_evidence_id` selection)
 
 `select_display_evidence(evidence_rows)` is a TOTAL, deterministic selector
 over EVERY `(evidence_source, confidence_band, adjudication_status)`
@@ -475,7 +459,7 @@ combination. Sort key, in priority order:
    track1_direct bands (the human_confirmed elevation is FAMILY-specific
    AND adjudication-specific; only individually-adjudicated rows carry
    `human_confirmed` — in v1 only the 174 `e1_adjudicated_a.jsonl`
-   `expert_verified` rows ever reach this cell, R6). The
+   `expert_verified` rows ever reach this cell). The
    propagated/shared_text human_confirmed cells are unreachable-but-defined
    for totality.
 2. **Global band-rank** over `(evidence_source, confidence_band)`, strongest
@@ -497,7 +481,7 @@ combination. Sort key, in priority order:
 This EXPLICITLY resolves:
 - `track1_direct tier_a` OUTRANKS `propagated corroborated`.
 - `track1_direct expert_verified` OUTRANKS `propagated corroborated` EVEN
-  WHEN `unreviewed` (the 1,570-row `e1_ra_confirmed.jsonl` population, R6).
+  WHEN `unreviewed` (the 1,570-row `e1_ra_confirmed.jsonl` population).
 - `propagated corroborated` OUTRANKS BOTH `track1_direct` screening bands
   (`screening_rb`, `screening_canon`).
 - `not_evaluated` (shared_text) is the LOWEST band-rank — never chosen as
@@ -508,7 +492,7 @@ display — no band-suppression, no manufactured cross-source scalar.
 
 ---
 
-## 7. `adjudication_status` / `audit_status` / Routing Matrices (F9/F10, C-6)
+## 7. `adjudication_status` / `audit_status` / Routing Matrices
 
 | Band / population | `adjudication_status` | `audit_status` |
 |---|---|---|
@@ -516,20 +500,20 @@ display — no band-suppression, no manufactured cross-source scalar.
 | `expert_verified` <- `e1_ra_confirmed.jsonl` (1,570) | `unreviewed` | `audit_pending` |
 | `tier_a` | `unreviewed` | `n/a` |
 | `screening_rb` | `provisional` | `n/a` |
-| `screening_canon` | `provisional` | `n/a` (+ D-10 canon caveat) |
+| `screening_canon` | `provisional` | `n/a` (+ canon caveat) |
 | `corroborated` | `unreviewed` | `audit_pending` |
 | `weak` | `provisional` | `n/a` |
 | `not_evaluated` | `unreviewed` | `n/a` |
 
-No band carries `audit_status=audit_passed` at launch — registry-gated
-(C-6); the word **"certified" is PROHIBITED** in code/UI until the
+No band carries `audit_status=audit_passed` at launch — registry-gated;
+the word **"certified" is PROHIBITED** in code/UI until the
 independent-audit gate (kappa >= 0.60) passes.
 
-**Routing (F9/R3):** all four `track1_direct` bands + `propagated`
+**Routing:** all four `track1_direct` bands + `propagated`
 `corroborated` + `propagated` `weak` -> `routing_status=shipped`,
 `routing_reason=none`. The family-router collections (`tafsir_targum`,
 `with_arabic`) are NON-witness buckets — `corroborated_predicate` is NEVER
-run on them (R3) — ingested as `evidence_kind=shared_text` /
+run on them — ingested as `evidence_kind=shared_text` /
 `confidence_band=not_evaluated` with `routing_status=review_only`,
 `routing_reason=co_citation`. `review_only` rows PERSIST in the sidecar
 (queryable) and are excluded from the default shipped surface only by
@@ -543,85 +527,81 @@ router-cleaned non-impure).
 
 `source_corpus in {sefaria, ja, msource}` — internal source codes.
 
-> **Amendment 2026-08-19 (source_corpus is an internal code, never an acquisition
-> provider).** The vocabulary stays at three values, and a fourth was drafted
-> and withdrawn the same day. Recorded because the withdrawal is the load-bearing
-> part: the reconcile build script (kept in the private repository) was writing an acquisition
-> provider's NAME (`hewikisource`) into the review artifact's `source_label`
-> column, which this schema specifies as the internal code. It went unnoticed
-> across two appends because 35 of REF6's 50 providers are literally named
-> `sefaria`, so the wrong value happened to be a legal one. On the 15 Hebrew
-> Wikisource sources it was not, and `load_approved_works` swallowed the
-> resulting `ValueError` with a bare `continue`: **14 owner-approved works,
-> 9,715 claims and 5,517 tier-A witnesses — about 30% of the REF6 append,
-> including סמ"ג, all three Tur sections and all three parts of the Zohar —
-> emitted no work, claim or evidence row, in a build that exited 0 and passed
-> this document's own release verifier.**
->
-> Adding a fourth code would NOT have fixed it and was measured, not assumed:
-> `discovery_claim.source_corpus` is derived independently from the matcher's
-> own `cat` (`_map_cat_to_source_corpus`), so a work row reading `hewikisource`
-> fails **F4** (§1.2, `check_source_corpus_consistency`); and
-> `shared/discovery_visibility.py::_OPEN_SOURCE_CORPORA` is `{sefaria, ja}`, so
-> the fourth code fails CLOSED to `private` and the works would still never
-> reach a public surface. The provider is therefore mapped to an internal code at
-> the PRODUCER (`public_first_source_label`, in a build script kept in the private repository), an
-> unrecognised provider HALTS there, and `load_approved_works` now COUNTS every
-> exclusion and treats an unrecognised `source_label`, a work_id missing from
-> the crosswalk, or a malformed row as FATAL. Both halts are mutation-proven. The sidecar is built source-extensible (D-03): a
-later refresh (adding a second internal source + the deferred piyyut/documentary
-works) is a **versioned REBUILD, never a schema migration** — the
-`source_corpus` field and the `canonical_work_id` cross-corpus dedup key
-(§1.1/§2) are both already in place for this. That source's name/aliases/sigla
-are pre-registered in the content-safety pattern set now (defense in
-depth) even though that source's text enters no launch surface.
+The vocabulary stays at exactly these three values; a fourth was drafted and
+withdrawn.
 
-**C-9 (reserved future pathway, document only, NO v1 data):** a THIRD
+> **`source_corpus` is an internal code, never an acquisition provider's
+> name.** A reconcile step once wrote an acquisition provider's name
+> (`hewikisource`) into the review artifact's `source_label` column, where
+> this schema expects the internal code; a bare `except ValueError:
+> continue` then silently dropped every row that used it, well past the
+> point a build's exit code or this document's own release verifier would
+> catch it. That is why `load_approved_works` now counts every exclusion and
+> treats an unrecognised `source_label`, a work_id missing from the
+> crosswalk, or a malformed row as FATAL rather than skipping it — both
+> halts are mutation-proven.
+>
+> Adding a fourth code would not have fixed it:
+> `discovery_claim.source_corpus` is derived independently from the matcher's
+> own `cat` (`_map_cat_to_source_corpus`), so a work row reading an
+> acquisition provider's name fails the cross-table consistency check
+> (§1.2, `check_source_corpus_consistency`); and
+> `shared/discovery_visibility.py::_OPEN_SOURCE_CORPORA` is `{sefaria, ja}`, so
+> an unrecognised code fails CLOSED to `private` and the works would still never
+> reach a public surface. The provider is therefore mapped to an internal code at
+> the producer (`public_first_source_label`, in a build script kept in the private repository), and
+> an unrecognised provider HALTS there. The sidecar is built source-extensible: a
+later refresh (adding a second internal source) is a **versioned REBUILD, never a schema migration** — the
+`source_corpus` field and the `canonical_work_id` cross-corpus dedup key
+(§1.1/§2) are both already in place for this. A future source's name/aliases/sigla
+are pre-registered in the content-safety pattern set now (defense in
+depth) even before that source's text enters any launch surface.
+
+**Reserved future pathway (document only, no v1 data):** a THIRD
 work-ID mechanism reserves a future `evidence_source = catalog_propagated`
 — catalog/title/FGP-identity propagation over MS-to-MS connections, using a
 Track-2 connection plus an external NLI/FJMS/FGP identity on a connected
 fragment to identify works NOT in the reference corpus. This would be added
-via a versioned REBUILD per D-03, never a v1 migration; catalog-identity
-works are a new work SOURCE, distinct from OQ2's excluded
-clustering-invented works. Candidate future spike/phase (135-139).
+via a versioned REBUILD, never a v1 migration; catalog-identity
+works are a new work SOURCE, distinct from the excluded
+clustering-invented works described in §9.
 
 ---
 
-## 9. Retained Resolved Design Questions (OQ2, OQ3 — FROZEN defaults, unchanged)
+## 9. Retained Design Decisions
 
-### OQ2 — Shown-set derivation: reference-catalogue works only (FROZEN default)
+### Shown-set derivation: reference-catalogue works only
 
-**Decision (FROZEN):** the launch shown-set's *works* come exclusively from
+**Decision:** the launch shown-set's *works* come exclusively from
 the reference-catalogue identification tables — `track1_matches` /
 `track1_candidates` / `work_query_hits_fullv2` — never from unsupervised
 clustering (Louvain / connected-components) over `accepted_pairs_canonmask`.
-Rationale (RESEARCH.md Landmine 8 / Assumption A3): the launch shown-set is
-Sefaria + JA + a third literary source (134-CONTEXT D-05), and every one of those
+Rationale: the launch shown-set is Sefaria + JA + a third literary source, and every one of those
 reference works already has a `work_id`/page-identification record in
 Track 1 — there is no need to *invent* works via graph clustering.
-Clustering (Louvain / force-layout) is an ATLAS-layout concern (Phase 133),
+Clustering (Louvain / force-layout) is an atlas-layout concern,
 not a claim-model concern, and is explicitly out of scope for the discovery
 spine.
 
-**Owner-confirmable flag:** if a future gen-2 build wants discovery-only
+If a future gen-2 build wants discovery-only
 works (works with NO reference-catalogue identification, discovered purely
 from MS-MS connectivity), that is a new, separately-versioned frame — never
-a retrofit of the v1 frame (mirrors D-03(d)).
+a retrofit of the v1 frame.
 
-### OQ3 — HTR snapshot-hash granularity (FROZEN default)
+### HTR snapshot-hash granularity
 
-**Decision (FROZEN):** the release contract carries ONE corpus-level
+**Decision:** the release contract carries ONE corpus-level
 `htr_snapshot_hash` in `meta` (the release-contract-level "did the
 underlying HTR corpus change since this build" signal) **PLUS** a per-page
 hash-or-char-count on every evidence row, for page-scoped drift detection at
-render time (Phase 136):
+render time:
 
 - `discovery_evidence.snapshot_hash` carries a per-page snapshot hash (or
   `htr_n_chars` equivalent) alongside `text_layer` for the `a_page_id` side.
 - `discovery_evidence.snapshot_hash_b` carries the SAME thing for
   `other_page_id` (the shared_text b-side) — a shared_text row spans two
-  pages, so drift on EITHER side must be independently detectable (DATA-03
-  fail-closed-on-drift covers both sides).
+  pages, so drift on EITHER side must be independently detectable (both
+  sides must fail closed on drift).
 
 This is the cheapest sufficient granularity: a single corpus-wide hash lets
 the release contract detect "the whole corpus text changed, do not trust
@@ -631,36 +611,36 @@ sidecar.
 
 ---
 
-## 10. DATA-01(b) Mapping Note
+## 10. MS-MS Relation Claims
 
-DATA-01(b)'s originally-scoped "MS-MS relation claims" family is REPLACED
+An originally-scoped "MS-MS relation claims" family is REPLACED
 under this model by `shared_text` claims (`claim_type=shared_text`,
 `evidence_source=propagated`, `confidence_band=not_evaluated`) — which, like
 EVERY `discovery_claim`, still require a `works.work_id` FK (a catalogued
 shown-work anchor). MS-MS-only connections with NO catalogued work anchor
-are RESIDUE and are EXCLUDED per C-8 + the frozen OQ2 above — they are an
-ATLAS-layer graph concern (Phase 133+), never a `discovery_claim`.
+are RESIDUE and are EXCLUDED (see §9 above) — they are an
+atlas-layer graph concern, never a `discovery_claim`.
 
 ---
 
-## Amendment 2026-07-24 (Phase 135, plan 135-05 — v2 vocabulary + registry lockstep, D-17)
+## Amendment 2026-07-24 — v2 vocabulary + registry lockstep
 
-This dated amendment ADDS to the frozen contract above; the "Frozen Enum
+This dated amendment ADDS to the contract above; the "Enum
 Vocabularies" block, §1.5, and §1.6 are left UNTOUCHED in place (dated-amendment
 discipline, never a silent edit). It establishes the v2 vocabulary + schema the
-`discovery-v2` bake logic (135-06) and CERT-01 grading (135-09+) write against.
-NO row is populated by 135-05 — this is DDL + vocabulary only.
+`discovery-v2` bake logic and its grading write against.
+No row is populated by this amendment — it is DDL + vocabulary only.
 
-1. **`routing_reason` gains `later_shared_text`.** The frozen `routing_reason`
+1. **`routing_reason` gains `later_shared_text`.** The `routing_reason`
    vocab becomes `{impurity, runner_up_conflict, co_citation, none,
-   later_shared_text}` (5 members). `later_shared_text` records the D-17 coarse
+   later_shared_text}` (5 members). `later_shared_text` records a coarse
    chronological demotion: the later of two co-claiming works whose text is
    shared is routed to `routing_status='review_only'` with this reason. The
    `discovery_evidence.routing_reason` DDL CHECK mirrors the frozen
    `scripts.discovery_ids.ROUTING_REASONS` frozenset exactly.
 
-2. **`band_precision` gains five NULLABLE CERT-01 registry columns** (filled by
-   the CERT-01 grading write later, never by 135-05):
+2. **`band_precision` gains five NULLABLE registry columns** (filled by
+   the grading write later, never by this amendment):
 
    ```sql
    measurement_status TEXT CHECK (measurement_status IN
@@ -672,9 +652,9 @@ NO row is populated by 135-05 — this is DDL + vocabulary only.
    report_id          TEXT
    ```
 
-   The **CLOSED-vocab `measurement_status` CHECK (Codex #B3)** mirrors
+   The **closed-vocab `measurement_status` CHECK** mirrors
    `shared/discovery_band_labels.MEASUREMENT_STATUSES` exactly, so a free-text
-   status can never reach the D-18 default-eligibility predicate — a
+   status can never reach the default-eligibility predicate — a
    `measured_pass` that contradicts its own `ci_low` is still fail-closed at the
    predicate layer, and a status outside the closed vocab is rejected at the DB
    layer.
@@ -696,33 +676,32 @@ NO row is populated by 135-05 — this is DDL + vocabulary only.
    );
    ```
 
-   The v2 bake (135-06) WRITES one row per D-17 routing decision; `routing_reason`
+   The v2 bake WRITES one row per routing decision; `routing_reason`
    is a plain annotation column here (the constrained routing_reason enum lives
    on `discovery_evidence`).
 
-4. **New `meta` provenance keys written at the v2 bake** (Codex #B2/#5), added to
+4. **New `meta` provenance keys written at the v2 bake**, added to
    the §1.5 release-contract key set for the v2 asset: `canonical_merges_sha256`
    (content hash of the twin/canonical-merge seed), `composition_dates_sha256`
    (Sefaria composition-date input), and `seftja_dates_sha256` (the SEF/JA date
-   swap-in input). These pin the D-17 chronology + canonical-merge inputs so a
+   swap-in input). These pin the chronology + canonical-merge inputs so a
    rebuild is reproducible and its provenance is auditable.
 
 5. **v2 band rename — v1-read-compat.** The stored track1_direct top band adds
    the v2 key `high_confidence_algorithmic`; the v1 key `expert_verified` is
    RETAINED through the transition (the live v1 asset + the v1 fixture tests read
-   it) and is dropped only once the v2 manifest is live (135-08). See
+   it) and is dropped only once the v2 manifest is live. See
    `docs/specs/discovery-band-labels-v1.md` §5 (asset/bake-level atomicity) and §2.
 
 ---
 
-## Amendment 2026-08-02 (Phase 136)
+## Amendment 2026-08-02 — the trimmed-rebuild new-field contract
 
-This dated amendment ADDS to the frozen contract above (the "Frozen Enum Vocabularies" block, §1-§9,
+This dated amendment ADDS to the contract above (the "Enum Vocabularies" block, §1-§9,
 and the 2026-07-24 amendment are left UNTOUCHED in place — dated-amendment discipline, never a silent
-edit). It defines, as contract, EVERY field and table the ONE authorized Phase-136 rebuild adds.
+edit). It defines, as contract, every field and table the one authorized rebuild adds.
 **Nothing outside this list is authorized to appear in the asset.** The sidecar build and verify
-scripts (both kept in the private repository) implement against this section; plans 136-05/136-06/136-11/
-136-12 consume it.
+scripts (both kept in the private repository) implement against this section.
 
 ### (A) `discovery_evidence` / `discovery_claim` additions
 
@@ -738,26 +717,21 @@ scripts (both kept in the private repository) implement against this section; pl
 - **`band_rank`** (`discovery_evidence`, INTEGER, indexed) — a MATERIALIZED integer sort key mirroring
   the existing §6 global band-rank lattice (`track1_direct`/`expert_verified` = 1 … `propagated`/
   `not_evaluated` = 7), computed once at build time so the findings page and the panel never recompute
-  the CASE-based rank at query time (D-10a).
+  the CASE-based rank at query time.
 - **`novelty_status`** (`discovery_evidence`, TEXT, indexed on the status, not on a boolean) —
-  **⟨AMENDED 2026-08-02, owner rulings E/E′/F/G/H — `.planning/phases/136-read-surfaces-connections-panel-work-witnesses/136-GATE1-DECISIONS.md`
-  §§ E, E′, F, G, H — supersedes the tri-state this amendment originally recorded, which was never
-  propagated past this dated block; `.planning/REQUIREMENTS.md`'s NOVEL-01 amendment trail carries the
-  full rationale for each widening step and is the amendment-by-amendment record; `docs/specs/discovery-novelty-v1.md`
-  (plan 136-04) is the CANONICAL, single restatement of this list going forward — cite that file rather
-  than re-deriving the list from this schema doc's own prose.⟩** a TEN-VALUE CLOSED vocabulary:
+  a TEN-VALUE CLOSED vocabulary:
   `confirms` / `refines_granularity` / `aid_more_specific` / `diverges_work` / `diverges_part` /
   `container_predicts` / `fills_gap` / `extends` / `alias_merge` / `not_checked`, **DEFAULTING to
-  `not_checked`** (fail-closed, unchanged in meaning across every widening). `fills_gap` is the SOLE
+  `not_checked`** (fail-closed). `fills_gap` is the SOLE
   value the public "Candidates for new finds" predicate selects. `diverges_work`/`diverges_part` carry a
-  default-hidden, explicit-warned-toggle display posture (ruling F); `container_predicts` does NOT —
-  ruling H is explicit that F's default-hidden rationale (rows the owner has measured reason to believe
-  are OUR false positives) does not apply to a container relationship, where there is no disagreement to
-  warn about. Computed for ALL evidence families (`track1_direct` AND `propagated`) — this is the
-  coverage-gap fix the frozen v2 asset left open (all 254,612 `track1_direct` rows shipped at
+  default-hidden, explicit-warned-toggle display posture; `container_predicts` does NOT —
+  a container relationship is not treated the same way, since there is no disagreement to
+  warn about there. Computed for ALL evidence families (`track1_direct` AND `propagated`) — this closed
+  a coverage gap the earlier v2 asset left open (all 254,612 `track1_direct` rows had shipped at
   `is_new = 0`, meaning UNCHECKED, not "known"). This is the field a read path filters/groups on; the
   legacy `is_new` boolean stays in the schema unmodified for read-compat but is no longer the query
-  target.
+  target. `docs/specs/discovery-novelty-v1.md` is the canonical prose statement of this vocabulary; cite
+  that file rather than re-deriving the list from this schema doc's own prose.
 - **`novelty_source_label`** (`discovery_evidence`, TEXT, nullable) — populated when `novelty_status` is
   any shade where SOME finding aid says something nameable about this fragment-work pair (`confirms` /
   `refines_granularity` / `aid_more_specific` / `alias_merge` / `extends` / `diverges_work` /
@@ -766,16 +740,16 @@ scripts (both kept in the private repository) implement against this section; pl
   reference source". `NULL` on `fills_gap` (nothing to name) and `not_checked` (nothing was checked).
   The raw provenance value (which finding aid, which internal corpus) is NEVER stored in the asset —
   resolved at build time, before this column is written.
-- **`divergence_correctness`** (`discovery_evidence`, TEXT, nullable) — **⟨ADDED 2026-08-02, owner ruling
-  F — `136-GATE1-DECISIONS.md` § F⟩** a SEPARATE, sibling closed vocabulary — `catalogue_correct` /
-  `claim_correct` / `unclear` — recording which side is right on a divergence row. Populated
+- **`divergence_correctness`** (`discovery_evidence`, TEXT, nullable) — a SEPARATE, sibling closed
+  vocabulary — `catalogue_correct` / `claim_correct` / `unclear` — recording which side is right on a
+  divergence row. Populated
   IF-AND-ONLY-IF `novelty_status IN ('diverges_work', 'diverges_part')`; `NULL` for every other shade (a
   `confirms`/`fills_gap`/etc. row has no divergence to adjudicate correctness on). NOT part of the
-  `novelty_status` enum — correctness is orthogonal to shade because the owner's own review of real
+  `novelty_status` enum — correctness is orthogonal to shade, since review of real
   divergence cases found BOTH directions occur under the identical shade token, so one column cannot
   carry both meanings.
 - **`assertion_visibility`** and **`identity_visibility`** (`discovery_evidence` / `works`
-  respectively, TEXT, closed `{public, private}` enums) — the VIS-01 two-axis derivation (D-22):
+  respectively, TEXT, closed `{public, private}` enums) — a two-axis derivation:
   `assertion_visibility` is derived from the raw evidence origin (per evidence row),
   `identity_visibility` from the displayed work's origin (per work). **Public eligibility requires
   BOTH to be `public`.** Neither axis is a proxy for the other — `works.source_corpus` alone is
@@ -799,19 +773,19 @@ CREATE TABLE discovery_identification (
   page_count          INTEGER NOT NULL,
   max_coverage_ppm    INTEGER,            -- NULL when no direct-family evidence contributes
   relation_kind       TEXT NOT NULL,      -- the display relation ("direct match"/"partial match"/"shared text") basis
-  -- ⟨AMENDED 2026-08-02, owner rulings E/E′/F/G/H — 136-GATE1-DECISIONS.md §§ E-H⟩ widened from the
-  -- original three-value tri-state to the current TEN-value shade enum. This CHECK is one of the two
-  -- places (the other is the mirrored discovery_evidence.novelty_status column, § A above) where the
-  -- vocabulary is UNAVOIDABLY restated as a SQL literal rather than cited by reference — SQLite CHECK
-  -- constraints cannot import a shared constant. `docs/specs/discovery-novelty-v1.md` (plan 136-04) is
-  -- the CANONICAL prose statement of this list; if this literal and that file's list ever disagree, that
-  -- is a build/verifier bug, and `shared/discovery_novelty.py::NOVELTY_STATUSES` is the tie-breaker
-  -- (a test there asserts equality against this schema's vocabulary).
+  -- Widened from an original three-value tri-state to the current TEN-value shade enum. This CHECK is
+  -- one of the two places (the other is the mirrored discovery_evidence.novelty_status column, § A
+  -- above) where the vocabulary is UNAVOIDABLY restated as a SQL literal rather than cited by
+  -- reference — SQLite CHECK constraints cannot import a shared constant.
+  -- `docs/specs/discovery-novelty-v1.md` is the CANONICAL prose statement of this list; if this literal
+  -- and that file's list ever disagree, that is a build/verifier bug, and
+  -- `shared/discovery_novelty.py::NOVELTY_STATUSES` is the tie-breaker (a test there asserts equality
+  -- against this schema's vocabulary).
   novelty_status      TEXT NOT NULL CHECK (novelty_status IN
                          ('confirms','refines_granularity','aid_more_specific','diverges_work',
                           'diverges_part','container_predicts','fills_gap','extends','alias_merge',
                           'not_checked')),
-  -- ⟨ADDED 2026-08-02, owner ruling F — 136-GATE1-DECISIONS.md § F⟩ a SEPARATE sibling column, never
+  -- A SEPARATE sibling column, never
   -- part of the novelty_status enum above (correctness is orthogonal to shade). NULL required outside
   -- the two divergence shades; the CHECK enforces that direction. Populated only on divergence rows,
   -- drawn from its own three-value vocabulary when non-NULL.
@@ -886,7 +860,7 @@ one-time domain-curation pass) and CONSTRAINED to the FJMS closed domain vocabul
 leaves, bilingual) or to an explicit `Unassigned` value — never silently NULL-as-absent. Assignment is
 at the CANONICAL work level (via `display_work_id`, so a duplicate is never assigned twice), and a
 value outside the closed vocabulary is a BUILD ERROR, never a new ad hoc domain. The same curation pass
-also produces the author alias map referenced in plan 136-09.
+also produces the author alias map used elsewhere in the build.
 
 ### (C1) `meta.audience`
 
@@ -899,7 +873,7 @@ convention: `expected_rows_discovery_identification`, `expected_rows_manuscript_
 readiness contract validates counts from `meta`, and these two new tables need the same validation as
 `expected_rows_claims`/`expected_rows_evidence`/`expected_rows_works`/`expected_rows_units`.
 
-### (D) Index set (D-10a)
+### (D) Index set
 
 - A composite ordering index over `discovery_identification(main_pool, best_band_rank,
   max_coverage_ppm)` — the findings-page default sort (main pool first, tier-first within it).
@@ -907,22 +881,22 @@ readiness contract validates counts from `meta`, and these two new tables need t
   `discovery_identification(sys_id)`.
 - An index on `manuscript_display(library_sort_key, shelfmark_sort_key)` — the deterministic
   library-then-shelfmark sort the work page and the findings page both need.
-- A UNIQUE index on `discovery_claim(display_evidence_id)` — D-10a's measured findings-query fix.
+- A UNIQUE index on `discovery_claim(display_evidence_id)` — a measured findings-query fix.
 - An index on `discovery_evidence(novelty_status)` — the STATUS column, replacing the legacy `is_new`
   boolean as the indexed filter target (the boolean stays in the schema for read-compat, unindexed as a
   filter basis).
 
-### (E) The narrow §1.6 `tier_a` amendment (D-02a)
+### (E) The narrow §1.6 `tier_a` amendment
 
-Amend the FROZEN `band_precision` row-set (§1.6 above, left otherwise untouched) to permit — for the
+Amend the `band_precision` row-set (§1.6 above, left otherwise untouched) to permit — for the
 `tier_a` band ONLY (`scope='band'`, `evidence_source='track1_direct'`, `confidence_band='tier_a'`) —
-`measurement_status = 'measured_pass'` and `ci_low = 0.9084` (the CERT-01 measured lower confidence
-bound), while **`precision` STAYS NULL**. No other row in the frozen §1.6 set changes.
+`measurement_status = 'measured_pass'` and `ci_low = 0.9084` (the measured lower confidence
+bound), while **`precision` STAYS NULL**. No other row in that §1.6 set changes.
 
 **Reasoning, stated in the contract:** this stores the AUTHORIZATION that `is_default_eligible()` reads
 (`measurement_status == 'measured_pass' AND ci_low is not None AND ci_low >= STRICT_FLOOR`) — NOT an
 estimate. `tier_a` becomes default-visible because its certificate PASSED, while the asset still stores
-zero numeric precision for it, which is exactly what keeps the asset consistent with the D-06
+zero numeric precision for it, which is exactly what keeps the asset consistent with the
 no-numbers posture: the band goes default-shown on the strength of a pass/fail authorization, never on
 the strength of a displayed number.
 
@@ -934,7 +908,7 @@ the strength of a displayed number.
 3. `_validate_precision_spec`, in that same private build script — the cross-check gate for any
    explicit `--precision-spec` (must accept the amended row and continue to reject a non-NULL `tier_a`
    `precision`).
-4. The private sidecar verify script's release-strict tier-A check (M4) — must be updated to
+4. The private sidecar verify script's release-strict tier-A check — must be updated to
    accept `measurement_status='measured_pass'`/`ci_low=0.9084` on `tier_a` while continuing to REJECT
    any non-NULL `tier_a` `precision`.
 5. The `band_precision` INSERT column list (in that same private build script, the
@@ -958,29 +932,24 @@ writes; the release verifier gains a check rejecting any `kept_tie` row with a N
 
 **Every offset column in this schema names the coordinate space it indexes, at the point of
 definition.** This is stated here as a STANDING RULE, not a one-off note, because the same trap has
-already been found twice (the manuscript side in Phase 136, the work side deferred to
-discovery-v2.1). Applied RETROACTIVELY to the existing §1.3 columns: **`span_start`/`span_end` index
+already been found twice (the manuscript side first, the work side deferred to a later
+rebuild). Applied RETROACTIVELY to the existing §1.3 columns: **`span_start`/`span_end` index
 the NORMALIZED Hebrew-letter stream** (the `norm_stream_letter_count`/`compute_page_coverage` space in
 the private sidecar build script), **NOT raw page text** — slicing raw text at these offsets lands
 in the wrong place (652 characters off on the sampled case). Any future offset column (e.g. a
 discovery-v2.1 `w_start`/`w_end` on the work side) MUST state its coordinate space in the same
 sentence that defines it.
 
-### (H) Explicitly OUT of **the 136 rebuild** — SUPERSEDED for discovery-v3 by Amendment 2026-08-07 (F)+(G)
+### (H) Historical note — superseded for discovery-v3 by Amendment 2026-08-07 (F)+(G)
 
-> **⚠️ SCOPE.** This section governs the **Phase 136 rebuild** and remains correct for it. It is
-> **SUPERSEDED for the discovery-v3 asset**, which DOES carry work-side offsets — see
-> *Amendment 2026-08-07 (F)+(G)* below. Read that section before concluding a `w_start`-shaped
-> column is a build error. (Codex round 4 correctly flagged that a consumer following this document
-> was being told the opposite of the v3 artifact's contract.)
+> **This section describes an earlier rebuild, not the current asset.** The current discovery-v3 asset
+> DOES carry work-side offsets — see *Amendment 2026-08-07 (F)+(G)* below for the current contract.
+> Read that section before concluding a `w_start`-shaped column is a build error.
 
 `w_start`/`w_end` (work-side match offsets) and the Sefaria versemap reference-resolution stage were
-DEFERRED to a later bake by owner decision 2026-08-02 (`136-CONTEXT.md` RE-SCOPE block) — they serve
-only the reference-side locus and the side-by-side evidence view, both moved to Phase 136.1, and they
-carried the build's hardest work (the `body` ↔ `norm_stream` coordinate mapping). **No field for either
-may appear in the 136 asset.** A schema reviewer finding a `w_start`/`w_end`-shaped column, or a
-versemap-derived reference field, on the `discovery_evidence`/`discovery_claim`/`works` tables **in the
-136 rebuild** has found a build error.
+originally DEFERRED to a later bake — they served
+only the reference-side locus and the side-by-side evidence view, and they
+carried the build's hardest work (the `body` ↔ `norm_stream` coordinate mapping).
 
 **What changed in v3:** the offsets turned out to be free — gen-2's `ref_spans_json` already carries the
 producer's PAIRED dual-side spans, so Stage 1 (raw offsets) needs no coordinate mapping at all. Only
@@ -992,12 +961,9 @@ remains deferred. The prohibition above was written when both stages looked like
 ## Amendment 2026-08-07 (E) — the COMPLETE `routing_reason` vocabulary
 
 **This section is the authoritative list**, and §1.1's enum line and §1.3's DDL now carry **all eight**
-values too, matching `create_schema` in the private sidecar build script. (History, since two review rounds
-turned on it: the v1 contract had four; `later_shared_text` and `low_coverage` were added in v2; the two
-`gen2_*` router reasons in v3. Codex round 5 found a consumer validating against the v1 four would **reject
-a real router-produced artifact**; round 6 found that annotating the outdated SQL with a warning was not
-enough, since "a comment does not make the SQL safe for a consumer to implement or copy" — so the DDL
-itself was corrected.) Pinned by a test kept in the private repository, which
+values too, matching `create_schema` in the private sidecar build script. The v1 contract had four;
+`later_shared_text` and `low_coverage` were added in v2; the two
+`gen2_*` router reasons in v3. Pinned by a test kept in the private repository, which
 compares this table's parsed rows, §1.3's CHECK, the live DDL's CHECK and
 `discovery_ids.ROUTING_REASONS` against each other — never by matching words in prose.
 
@@ -1006,16 +972,16 @@ compares this table's parsed rows, §1.3's CHECK, the live DDL's CHECK and
 | `none` | v1 | no demotion rule fired | `shipped` |
 | `impurity` | v1 | E1 impurity screen | `review_only` |
 | `runner_up_conflict` | v1 | runner-up score conflict | `review_only` |
-| `co_citation` | v1 | family-router co-citation only (F9) | `review_only` |
-| `later_shared_text` | v2, 135-05 | D-17 coarse chronological demotion: the later of two co-claiming works whose text is shared | `review_only` |
-| `low_coverage` | v2, 135-07 | Lever-1 coverage cliff: page coverage below the 0.45 threshold | `review_only` |
-| `gen2_parallel_surface` | **v3, 2026-08-07** | gen-2's coverage router judged the overlap a **QUOTATION, not a witness** | `review_only` |
-| `gen2_router_not_shipped` | **v3, 2026-08-07** | gen-2's coverage router **declined the pair** outright | `review_only` |
+| `co_citation` | v1 | family-router co-citation only | `review_only` |
+| `later_shared_text` | v2 | coarse chronological demotion: the later of two co-claiming works whose text is shared | `review_only` |
+| `low_coverage` | v2 | coverage cliff: page coverage below the 0.45 threshold | `review_only` |
+| `gen2_parallel_surface` | v3 | gen-2's coverage router judged the overlap a **QUOTATION, not a witness** | `review_only` |
+| `gen2_router_not_shipped` | v3 | gen-2's coverage router **declined the pair** outright | `review_only` |
 
 ### The two v3 router reasons, and why `parallel` is `review_only`
 
 Both are written only by a build that ingests gen-2's coverage router (`meta.coverage_routing =
-'gen2_router'`; see the plan's decision 1). The router's own vocabulary has three surfaces —
+'gen2_router'`). The router's own vocabulary has three surfaces —
 `same_work`, `parallel`, `not_shipped` — mapped as: `same_work → shipped` with `routing_reason = 'none'`;
 `parallel → review_only / gen2_parallel_surface`; `not_shipped → review_only /
 gen2_router_not_shipped`.
@@ -1029,7 +995,7 @@ read by construction, rather than relying on each consumer to remember a reason 
 
 Surfacing quotations as their own relation remains possible, but it needs `evidence_kind = 'shared_text'`
 (or a new kind) plus a `claim_type` path that does not run the witness dominance rule — a further dated
-amendment. The reason code preserves the distinction in the asset meanwhile, so a later phase can promote
+amendment. The reason code preserves the distinction in the asset meanwhile, so a later rebuild can promote
 those rows without re-running the router.
 
 **A `review_only` row is never deleted.** Consumers filtering to `routing_status = 'shipped'` see neither
@@ -1064,12 +1030,12 @@ producer alignment. `span_start`/`span_end` are NOT the page side of `w_start`/`
 the producer's paired alignments. Measured on the real artifact: on **12.2% of rows (46,472)** that hull
 matches no reference entry at all, and two reference ranges under one hull can sit **3.4M characters
 apart** (p90 gap 13,113). Pairing the hull with a work interval drawn from a narrower entry would assert
-a correspondence the producer never made — which is exactly the defect Codex round 3 identified, and the
+a correspondence the producer never made — which is the
 reason these two columns exist rather than `span_start`/`span_end` being redefined.
 
 `span_start`/`span_end` keep their existing meaning and are unchanged, because they are **frozen inputs
-to the `evidence_id` recipe** (§SS2): redefining them would regenerate every `track1_direct` evidence id
-and break the D-02b rebuild-preservation diff. They remain valid as a coarse page locator and as the id
+to the `evidence_id` recipe** (§2): redefining them would regenerate every `track1_direct` evidence id
+and break rebuild-preservation diffing. They remain valid as a coarse page locator and as the id
 input; they are not a work-side correspondence.
 
 ### Nullability, and what it means
@@ -1099,7 +1065,7 @@ anything about the discarded alignments.
 
 ---
 
-## Amendment 2026-08-03 (Phase 136, plan 136-12 — build wiring B)
+## Amendment 2026-08-03 — build wiring fixes
 
 This dated amendment ADDS to the 2026-08-02 amendment above (which is left UNTOUCHED in place —
 dated-amendment discipline, never a silent edit). It closes five gaps the two build-wiring passes
@@ -1108,17 +1074,17 @@ surfaced while implementing that contract. The sidecar build and verify scripts
 
 ### (I) `discovery_identification.eligibility_basis` — AUTHORIZED
 
-Plan 136-11 added `eligibility_basis TEXT CHECK (eligibility_basis IN ('shipped','human_confirmed') OR
-eligibility_basis IS NULL)` to `discovery_identification`, required by its own action text (D-13g: "carry
-a column recording which of the two admitted it so the surface can render the coverage note"), but the
-2026-08-02 amendment's column list predates that analysis and never named it. Since "Nothing outside this
+An earlier change added `eligibility_basis TEXT CHECK (eligibility_basis IN ('shipped','human_confirmed') OR
+eligibility_basis IS NULL)` to `discovery_identification`, to carry
+a column recording which of the two admitted it so the surface can render the coverage note, but the
+2026-08-02 amendment's column list predates that and never named it. Since "Nothing outside this
 list is authorized to appear in the asset", the column shipped **unauthorized**. It is authorized here.
 
 - **Deliberately NULLABLE.** The public-projection build script (kept in the private repository) inserts only the columns the schema
   names, so a `NOT NULL` column here would break the public projection outright. The nullability is a
   compatibility requirement, not an oversight.
 - **Semantics:** `shipped` when routing alone admitted the identification; `human_confirmed` when ONLY
-  the D-13g human-confirmed carve-out did — i.e. exactly the rows the service restores and a surface
+  the human-confirmed carve-out did — i.e. exactly the rows the service restores and a surface
   annotates. Never both, never a third value.
 
 ### (J) `works.genre` — the STORED VALUE SHAPE
@@ -1127,8 +1093,8 @@ Amendment (C) constrains `genre` to "the FJMS closed domain vocabulary … or to
 value" but never states what a single TEXT column stores for a two-level `(parent, leaf)` node. Fixed here:
 
 - **The full path, `"{domain_parent} / {domain_leaf}"`** (separator: space-slash-space). A bare leaf is
-  NOT identifying — several parents carry an `Other` leaf — and the owner's own rulings name these nodes
-  as paths ("Rabbinic Literature / Other", `136-GATE1-DECISIONS.md` §§ Ruling P/Q).
+  NOT identifying — several parents carry an `Other` leaf — and these nodes are named as paths
+  (e.g. "Rabbinic Literature / Other").
 - **The `Unassigned` bucket stores the bare sentinel `Unassigned`**, not `"Unassigned / Unassigned"`, so
   the value a reader filters on is literally `Unassigned`. It is a REAL value with its own bucket, never
   missing data: a work the vocabulary cannot place stays VISIBLE in the corpus view.
@@ -1162,60 +1128,60 @@ remains, the one-directional rule:
 
 > a non-NULL `divergence_correctness` implies a divergence shade AND an in-vocabulary value.
 
-This is now load-bearing rather than incidental. **Owner ruling L (2026-08-03,
-`136-GATE1-DECISIONS.md` § L) removed this field from the model's output contract entirely** — measured
-at 8/28, at or below chance for a three-way vocabulary, against the owner's own 31/32 on the identical
-cases. `shared/discovery_novelty.py::resolve_model_output` now ALWAYS returns `None` for it, and no
-human/owner annotation pathway has been built, so **NULL is the only value any current build can write
+This is now load-bearing rather than incidental. **This field was removed from the model's output
+contract entirely** — measured
+at 8/28, at or below chance for a three-way vocabulary, against 31/32 on the identical
+cases checked by hand. `shared/discovery_novelty.py::resolve_model_output` now ALWAYS returns `None` for it, and no
+human annotation pathway has been built, so **NULL is the only value any current build can write
 on a divergence row**. A verifier or CHECK "corrected" into requiring non-NULL there would make every
-`diverges_work`/`diverges_part` row unbuildable and would silently delete ruling F's opt-in divergence
+`diverges_work`/`diverges_part` row unbuildable and would silently delete the opt-in divergence
 category from the asset. The stored column, its vocabulary and `novelty_columns_for`'s own parameter are
-otherwise UNCHANGED — only the SOURCE of a value changed (model → human/owner only).
+otherwise UNCHANGED — only the SOURCE of a value changed (model → human only).
 
 ### (M) The curated author key stores NO column
 
-Plan 136-09 produced an author alias map alongside the domain artifact, and 136-12's plan text says to
+An author alias map was produced alongside the domain artifact, in the same pass whose plan text said to
 "write `works.genre` and the author key". **No author-key column is authorized**, here or in the
-2026-08-02 amendment: `works.author` is the only author field, and 136-09 explicitly DEFERRED author
-corrections. Rather than inventing an unauthorized column, the build binds the curated author key to the
+2026-08-02 amendment: `works.author` is the only author field, and author corrections are explicitly
+DEFERRED. Rather than inventing an unauthorized column, the build binds the curated author key to the
 asset by an ENFORCED COVERAGE CHECK — every distinct non-NULL `works.author` must appear in the pinned
 artifact, or the build fails — plus the `work_author_aliases_content_hash` provenance pin above. A future
-plan that wants the FJMS person id materialized (the findings-page author facet, 136-16/136-18) owes its
+change that wants the FJMS person id materialized (the findings-page author facet) owes its
 own dated amendment first.
 
 ---
 
-## Amendment 2026-08-12 (CD schema batch — locus addressing, the rendered relation, Contract-4 storage, the Contract-0 basis pin)
+## Amendment 2026-08-12 — locus addressing, the rendered relation, Contract-4 storage, the Contract-0 basis pin
 
-*Authorized by `_tmp/PLAN-granularity-ship.md` v11 (Codex pre-flight APPROVE, 3 rounds,
-dispositions in `_tmp/CODEX-PREFLIGHT-CD.md`) and the frozen Contract-1 semantics in
+*Builds on the relation-matrix semantics in
 [`discovery-relation-matrix-v1.md`](discovery-relation-matrix-v1.md). ONE dated amendment;
 everything below is ADDITIVE.*
 
-**Version policy (Codex finding 1).** NO `schema_version` bump — the marker stays
+**Version policy.** NO `schema_version` bump — the marker stays
 `discovery-v1` (pinned by test). The loader sets, builder DDL, projector rules/counts,
 verifier gates, fixtures and tests move in lockstep, one commit set. The post-batch
 detection marker is the new unconditional meta key **`locus_schema_version = 'locus-v1'`**
 (§(U)): a loader that sees it requires every table, column and count key this amendment
-adds; an asset without it is a pre-batch asset and loads exactly as before. Sharper than a
-version bump for the same three reasons as the Phase-136 RETAIN DECISION, without breaking
-rollback.
+adds; an asset without it is a pre-batch asset and loads exactly as before. This is
+sharper than a version bump, for the same reasons given elsewhere in this document,
+without breaking rollback.
 
 **Population posture.** The batch creates every new table EMPTY and every new column with
-a fail-closed default. D-track populates the locus tables and coverage; C-track populates
-the region map (owner input of 2026-08-11), the curated quoter list (owner ruling
-2026-08-12: both ילקוט שמעוני works), and the real matrix computation. The projector
+a fail-closed default. The locus import populates the locus tables and coverage; a
+separate pass populates
+the region map, the curated quoter list (list v1: both ילקוט שמעוני works), and the real
+matrix computation. The projector
 hard-rejects unregistered tables, so the projection rules land HERE, with the DDL — a
-batch asset projects cleanly with zero locus rows (Codex finding 4).
+batch asset projects cleanly with zero locus rows.
 
 ### (N) The locus address tables
 
-Imported from the locus-division artifact (D-track; its builder is kept in the private
+Imported from the locus-division artifact (its builder is kept in the private
 repository), re-keyed at import from
 raw `locus_ref_id` to the OPAQUE `work_id` via the crosswalk — fail-closed: a locus row
 whose ref id has no crosswalk entry is skipped and counted, never guessed. **The raw
-`locus_ref_id` is never stored**: the asset carries opaque ids only (the standing D-03a
-posture — the verifier's raw-work-id sweep extends to these tables), and import
+`locus_ref_id` is never stored**: the asset carries opaque ids only (the verifier's
+raw-work-id sweep extends to these tables), and import
 provenance lives in the import report, not the asset.
 
 ```sql
@@ -1273,7 +1239,7 @@ The stored output of the frozen six-step precedence matrix
 concretely, inside the existing `discovery_identification` rematerialization the public
 projection already performs.
 
-**⟨AMENDED 2026-08-12b — C-track⟩** The column is now COMPUTED, not fail-closed. The
+The column is COMPUTED, not fail-closed. The
 implementation is `shared/discovery_relation_matrix.py` (`matrix-v1`), imported by the
 builder, the projector, the verifier and the read path — never re-implemented, because the
 verifier's gate recomputes with the same module and a second implementation would make it a
@@ -1306,10 +1272,10 @@ is what must still hold on an asset whose recompute cannot run at all.
                     'gen2_router_not_shipped'))
 ```
 
-Codex finding 2's rule, verbatim: the identification carries the `routing_reason` of the
+The rule: the identification carries the `routing_reason` of the
 SAME evidence row `populate_discovery_identification` already selects as `best` (lowest
-`band_rank`, then the D-13b lexicographic `evidence_id` tie-break — the row that is
-already the display basis, and the reading under which the A0a-2 census counted the 173
+`band_rank`, then the lexicographic `evidence_id` tie-break — the row that is
+already the display basis, and the same reading under which an audit counted the 173
 router-flagged rows). Materialized by the same materializer at bake AND at public
 projection (which reuses it), never re-derived elsewhere. The batch implements this
 column with real values; matrix step 2 reads it.
@@ -1337,11 +1303,11 @@ CREATE INDEX ix_stratum_membership_identification
   ON discovery_stratum_membership(identification_id);
 ```
 
-Both ship EMPTY from the batch. Semantics (plan Contract 4): withholding is
+Both ship EMPTY from the batch. Semantics: withholding is
 DISPLAY-LAYER ONLY — a withheld row renders no locus and falls to the matrix's
 fail-closed state; the row itself remains on every surface and in every count, and
-**withholding never mutates CERT-01 membership** (§(T) proves it structurally). The
-compiled read lands with C-track's shared eligibility SQL builder; the frame-time
+**withholding never mutates certification-registry membership** (§(T) proves it structurally). The
+compiled read lands with the shared eligibility SQL builder; the frame-time
 bijection gates (every audit cell ↔ one scope, membership counts equal) land with the
 frames in E. Projection: `discovery_withholding` copies verbatim (versioned control-plane
 config, the `band_precision` rationale); `discovery_stratum_membership` is filtered
@@ -1375,14 +1341,14 @@ reads `discovery_region_map`, step 4's curated half reads `discovery_curated_quo
 each at the single version named in meta (§(U)). `discriminative` is tri-state on
 purpose: `NULL` is an `open` card and fails closed per the frozen step-3 semantics (a
 unit with no row at all ALWAYS blocks the demotion — the map is partial). First
-populations (C-track): the owner's 260-unit region input of 2026-08-11; curated list v1 =
-ילקוט שמעוני על נ"ך + על התורה (owner ruling 2026-08-12). Projection: region rows follow
+populations: a 260-unit region input; curated list v1 =
+ילקוט שמעוני על נ"ך + על התורה. Projection: region rows follow
 their `locus_work` row; the curated list copies verbatim (opaque ids only).
 
 ### (S) The population lock — Contract 2's bounded-withholding denominator
 
-The PRE-withholding public candidate population, LOCKED as versioned constants
-(Codex finding 8): **denominator = public asset, identification grain (the leaf grain),
+The PRE-withholding public candidate population, LOCKED as versioned constants:
+**denominator = public asset, identification grain (the leaf grain),
 `main_pool = 1`, PRE-withholding — INDEPENDENT of locus addressability**, so the 22-work
 skip fix moves citation coverage, never the locked population. Per-family counts use the
 closed five-way family vocabulary `bible / canonical / daf / ja / other_staged`
@@ -1391,11 +1357,11 @@ the versioned `shared/discovery_family.py` (`fam-v1`). The lock is EMITTED ONCE 
 `scripts/emit_population_lock.py` against the current public asset into a TRACKED JSON,
 supplied to the builder as a hash-pinned input, and COPIED — never recomputed — into
 every subsequent asset's meta. The verifier recomputes the CURRENT pre-withholding
-per-family counts and enforces the retention floors (overall ≥ 90%, per family ≥ 80%,
-A0b ratifies) against the locked constants; a breach BLOCKS deploy 2. Coverage is
+per-family counts and enforces the retention floors (overall ≥ 90%, per family ≥ 80%)
+against the locked constants; a breach BLOCKS the release. Coverage is
 reported against BOTH the locked and the post-withhold populations.
 
-### (T) Contract 0 — the coordinate-basis pin, and the CERT-01 frame-regression gate
+### (T) Contract 0 — the coordinate-basis pin, and the frame-regression gate
 
 Two meta keys pin the two streams that every citation silently assumes are the same
 stream:
@@ -1409,7 +1375,7 @@ Verifier gate (batch, mutation-proven by flipping one hash): **if `locus_unit` i
 non-empty, both keys must be present and EQUAL**; the build fails otherwise. A
 reference-corpus refresh can no longer silently move every citation in the corpus.
 
-The batch also ships a frame-regression check script (kept in the private repository; Codex finding 5): given a
+The batch also ships a frame-regression check script (kept in the private repository): given a
 BEFORE and an AFTER asset, it recomputes `compute_frame_content_hash` over both and
 asserts equality, plus claim/evidence key-set equality for sharp diagnostics. The stated
 invariant it rests on: the frame hash reads ONLY the eight claim/evidence membership
@@ -1427,7 +1393,7 @@ hash unchanged; a flipped confidence band must fail the gate.
 | `reference_corpus_sha256`, `locus_reference_corpus_sha256` | copied (provenance pins) |
 | `population_lock_version` / `_sha256` / `_total` / `_family_bible` / `_family_canonical` / `_family_daf` / `_family_ja` / `_family_other_staged` | copied — LOCKED constants; recomputing would un-lock them |
 | `region_map_version`, `curated_quoter_version` | copied — the single active version the matrix reads (written when populated) |
-| `relation_matrix_version` (`'matrix-v1'`), `relation_matrix_region_active` (`'0'`/`'1'`), `relation_matrix_quoter_threshold` (a ratio, or `''` for unset) | **⟨ADDED 2026-08-12b — C-track⟩** written by the SAME builder helper on both build paths, so the public asset re-declares the parameterization it recomputed under. All three keys are always written: a missing key ("built before the matrix shipped") and an empty threshold ("built with no threshold") must not be the same observation |
+| `relation_matrix_version` (`'matrix-v1'`), `relation_matrix_region_active` (`'0'`/`'1'`), `relation_matrix_quoter_threshold` (a ratio, or `''` for unset) | written by the SAME builder helper on both build paths, so the public asset re-declares the parameterization it recomputed under. All three keys are always written: a missing key ("built before the matrix shipped") and an empty threshold ("built with no threshold") must not be the same observation |
 
 Loader contract: when `locus_schema_version` is present, `web/discovery_assets.py`
 requires all seven new tables, the two new `discovery_identification` columns, and the
@@ -1472,7 +1438,7 @@ work). Neither existing input can express it:
 * `discovery_curated_quoter` is keyed on the WORK, so listing the work demotes its
   genuine witnesses too — measured, 779 halakhic-body rows of `ספר אהבה`;
 * `discovery_region_map.work_id` is `REFERENCES locus_work(work_id)`, and `locus_work`
-  is empty until the D-track import.
+  is empty until the locus import runs.
 
 Bands need neither: `discovery_evidence.w_start`/`w_end` are already stored and 88.1%
 populated on the public asset.
@@ -1492,7 +1458,7 @@ A band is a pair of offsets, and offsets are meaningless without naming the stre
 index. **Non-empty bands therefore REQUIRE `meta.reference_corpus_sha256`**, asserted by
 `check_region_band_contract`. `check_locus_reference_basis` makes the same demand for the
 locus tables but can only make it once `locus_unit` is populated; bands make the pin
-checkable before the D-track, so it is required before the D-track. The ingest refuses
+checkable before the locus import runs, so it is required before that import. The ingest refuses
 an unpinned bake outright, and refuses a band file whose own declared
 `reference_corpus_sha256` differs from the one being pinned.
 
@@ -1506,7 +1472,7 @@ for that work (a lower bound on the true stream). **The residual limit, stated r
 implied: a file can still declare a length LARGER than the true stream and place a band in
 the slack**, because nothing at bake time holds the stream itself. Closing that needs a
 SHA-bound `work_id → stream_len` manifest — which is exactly `locus_work.stream_len`, and
-so arrives with the D-track locus import. (Codex code review 2026-08-13, finding 7.)
+so arrives with the locus import.
 
 ### Projection
 
@@ -1530,59 +1496,9 @@ written, so a read-time version selection would find no version and fire on noth
 
 ---
 
-*This document is FROZEN as of 2026-07-22 (plan 134-01, Task 1). Later
-Phase 134 plans (fixture/distillation/loader/service/frame) implement
-against this contract; any correction requires a new dated amendment
-section here, never a silent edit. Dated amendments: 2026-07-24 (Phase 135,
-plan 135-05 — v2 vocabulary + registry lockstep); 2026-08-02 (Phase 136,
-plan 136-01 — the trimmed-rebuild new-field contract: coverage_ppm,
-band_rank, novelty_status/novelty_source_label, the VIS-01 visibility axes,
-discovery_identification, manuscript_display, display_work_id, the
-works.genre population rule, meta.audience, the D-10a index set, the narrow
-§1.6 tier_a authorization, the discovery_routing_audit demoted_work_id fix,
-the offset coordinate-space standing rule, and the explicit v2.1 deferral of
-w_start/w_end + versemap resolution); 2026-08-02 (Phase 136, plan 136-03
-continuation — novelty shade-enum reconciliation, prompted by
-`136-NOVELTY-PRIOR-ART.md`'s finding that owner rulings E/E′/F/G had been
-recorded in `136-GATE1-DECISIONS.md` but never propagated here: the
-`novelty_status` vocabulary widens from the plan-136-01-era three-value
-tri-state to the current TEN-value shade enum (`confirms` /
-`refines_granularity` / `aid_more_specific` / `diverges_work` /
-`diverges_part` / `container_predicts` / `fills_gap` / `extends` /
-`alias_merge` / `not_checked`), in both the `discovery_evidence` prose bullet
-and the `discovery_identification` CHECK constraint; a new sibling
-`divergence_correctness` column is added (owner ruling F), nullable, CHECK'd
-to `catalogue_correct`/`claim_correct`/`unclear` and required NULL outside
-`diverges_work`/`diverges_part`. `docs/specs/discovery-novelty-v1.md`
-(plan 136-04, not yet written as of this amendment) is designated the
-CANONICAL single-cited prose statement of the shade enum going forward; the
-SQL CHECK literals in this document are the one place a second restatement
-is unavoidable, per this amendment's own inline note at the point of
-definition); 2026-08-03 (Phase 136, plan 136-12 — build wiring B: authorizes
-`discovery_identification.eligibility_basis`, which 136-11 shipped ahead of
-the contract; fixes the `works.genre` stored value shape (the
-`"{parent} / {leaf}"` path plus the bare `Unassigned` sentinel); adds the
-three hash-pinned-input provenance meta keys and makes
-`work_domains_content_hash` contractual whenever `works.genre` is populated;
-states what the `divergence_correctness` CHECK actually enforces under SQL
-three-valued logic and why owner ruling L makes the one-directional reading
-mandatory; and records that the curated author key stores NO column);
-2026-08-12 (the CD schema batch — the three locus address tables keyed on
-opaque work_id; `discovery_identification.rendered_relation` (the Contract-1
-matrix column, fail-closed until C-track) and `.routing_reason` (the best
-row's reason, Codex finding 2); Contract-4 withholding + stratum-membership
-storage; the region-map and curated-quoter input tables; the population-lock
-meta constants and their copy-never-recompute discipline; the Contract-0
-reference-corpus basis pin with its equality gate; the CERT-01
-frame-regression script; and the `locus_schema_version` loader marker that
-keeps pre-batch assets loading unchanged); 2026-08-12b (C-track —
-`rendered_relation` becomes COMPUTED by `shared/discovery_relation_matrix.py`
-(`matrix-v1`) instead of fail-closed: insert-then-recompute in one
-transaction, every matrix input recoverable from stored columns, the three
-`relation_matrix_*` parameterization meta keys, and the verifier's
-row-for-row recompute-equality gate — which also refuses a foreign matrix
-version, a missing parameterization on a marker-bearing asset, and step 3
-activated before a footprint recipe exists).*
+*This document is a living contract. Any correction requires a new dated amendment
+section above, never a silent edit — see the dated "Amendment" sections for the
+full history of what each one added.*
 
 ## Amendment 2026-08-13 (W) — `discovery_excerpt`, the text-vs-text bake (excerpt-v1)
 
