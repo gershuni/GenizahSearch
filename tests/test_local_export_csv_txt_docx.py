@@ -372,7 +372,7 @@ def test_docx_two_results_blocks():
 
     # 3. Genizah block: shelfmark appears; genizahsearch.com URL appears.
     assert "T-S 12.123" in full_text, f"Genizah shelfmark not found in DOCX text:\n{full_text[:500]}"
-    assert "genizahsearch.com" in full_text, (
+    assert any(p.text == f"https://genizahsearch.com/?sys_id={GEN_ID}" for p in doc.paragraphs), (
         f"Genizah URL not found in DOCX text:\n{full_text[:500]}"
     )
 
@@ -406,6 +406,6 @@ def test_docx_genizah_block_no_filepath():
     gen_r = _genizah_result(sid=GEN_ID)
     write_docx_result_block(doc, gen_r, filepath="", lang="en")
     full_text = "\n".join(p.text for p in doc.paragraphs)
-    assert "genizahsearch.com" in full_text
+    assert any(p.text == f"https://genizahsearch.com/?sys_id={GEN_ID}" for p in doc.paragraphs)
     # filepath should not appear (it was empty)
     assert LOCAL_FP not in full_text

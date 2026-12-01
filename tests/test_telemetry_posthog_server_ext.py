@@ -248,7 +248,7 @@ class TestCaptureTransportConfig:
 
         assert len(recorder.calls) == 1
         url, _json, _timeout = recorder.calls[0]
-        assert url.startswith('https://example.test'), (
+        assert url == 'https://example.test/capture', (
             'Host override must change the POST URL'
         )
 

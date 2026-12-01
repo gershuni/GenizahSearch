@@ -837,7 +837,7 @@ class TestBuildManuscriptRow:
         for i in range(4, 13):
             assert row[i] == '', f"cell {i} should be empty when no data, got {row[i]!r}"
         # GenizahSearch URL still populated
-        assert row[13].startswith('https://genizahsearch.com')
+        assert row[13] == 'https://genizahsearch.com/browse?sys_id=99001234567890'
 
     def test_meta_resolver_none_returns_empty_meta_cells(self, monkeypatch):
         monkeypatch.setattr('shared.export_dossier.pgp_subset_for_sys_id', lambda s, **kw: None)

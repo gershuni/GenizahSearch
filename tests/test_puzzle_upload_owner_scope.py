@@ -19,6 +19,7 @@ from __future__ import annotations
 import io
 import json
 import uuid
+from urllib.parse import urlsplit
 
 import pytest
 from fastapi import FastAPI
@@ -202,7 +203,7 @@ def test_an_export_never_files_a_url_image_under_a_fragment_name(puzzle_app, mon
     browser_a.post('/api/puzzle_export', json=fragments)
     seen_by_b = _get(browser_b, processed=True)
 
-    assert not any('example.org' in url for url in fetched)
+    assert all(urlsplit(url).hostname != 'images.example.org' for url in fetched)
     assert not service.get_cache_path(FL, 800, 30.0, True, False).exists()
     assert seen_by_b.status_code == 404
 

@@ -31,7 +31,7 @@ import io
 import json
 import os
 import uuid
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import pytest
 import requests
@@ -239,7 +239,7 @@ def test_a_direct_url_redirect_off_the_library_hosts_is_not_followed(tmp_path, p
         '', size=800, processed=False, image_url=CAM_URL)
 
     assert got is None
-    assert not any('example.org' in url for url, _ in calls)
+    assert all(urlsplit(url).hostname != 'images.example.org' for url, _ in calls)
     assert _files(tmp_path / 'puzzle') == []
 
 
@@ -443,7 +443,7 @@ def test_the_cambridge_nli_fallback_does_not_follow_a_redirect_off_the_library_h
 
     assert got.status_code != 200
     assert calls and all(flag is False for _, flag in calls)
-    assert not any('example.org' in url for url, _ in calls)
+    assert all(urlsplit(url).hostname != 'images.example.org' for url, _ in calls)
     assert _files(tmp_path / 'puzzle') == []
     # A refused hop is not an NLI outage: it must not count toward the breaker.
     assert nli_circuit_breaker._state_snapshot()['consecutive_failures'] == 0
@@ -948,7 +948,7 @@ def test_the_nli_image_route_does_not_follow_a_redirect_off_the_library_hosts(
 
     assert got.status_code == 404
     assert calls and all(flag is False for _, flag in calls)
-    assert not any('example.org' in url for url, _ in calls)
+    assert all(urlsplit(url).hostname != 'images.example.org' for url, _ in calls)
     assert nli_circuit_breaker._state_snapshot()['consecutive_failures'] == 0
 
 
@@ -986,6 +986,6 @@ def test_the_fl_id_lookup_does_not_follow_a_redirect_off_the_library_hosts(
 
     assert got.status_code == 200
     assert calls and all(flag is False for _, flag in calls)
-    assert not any('example.org' in url for url, _ in calls)
+    assert all(urlsplit(url).hostname != 'images.example.org' for url, _ in calls)
     assert FL not in got.text
     assert nli_circuit_breaker._state_snapshot()['consecutive_failures'] == 0

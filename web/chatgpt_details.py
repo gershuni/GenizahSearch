@@ -132,7 +132,7 @@ def register_manuscript_details(app, owner, loader=load_web_section, limiter=Non
             # The minute limiter first: a request refused for its rate spends no daily budget.
             manuscript_limits.charge(caller, limiter=limiter, daily_budget=daily_budget)
         except APIError as exc:
-            return error(exc.code, str(exc), exc.http_status, getattr(exc, 'headers', {}))
+            return error(exc.code, exc.message, exc.http_status, exc.headers)
         query = request.query_params
         sys_id = query.get('sys_id', '')
         section = query.get('section', '')

@@ -9,6 +9,7 @@ graceful degradation, and edge cases.
 
 import sqlite3
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -542,7 +543,7 @@ def test_get_library_viewer_url_cul(service):
     """CUL library returns Cambridge Digital Library search URL."""
     result = service.get_library_viewer_url("A001")
     assert result is not None
-    assert "cudl.lib.cam.ac.uk" in result["url"]
+    assert urlsplit(result["url"]).hostname == "cudl.lib.cam.ac.uk"
     assert result["library_abbrev"] == "CUL"
     assert result["label"] == "Cambridge Digital Library"
     assert result["library_name_eng"] == "Cambridge UL"
@@ -632,7 +633,7 @@ def test_get_library_viewer_url_bl(test_db):
     svc = NliCrossrefService(db_path=test_db)
     result = svc.get_library_viewer_url("A003")
     assert result is not None
-    assert "searcharchives.bl.uk" in result["url"]
+    assert urlsplit(result["url"]).hostname == "searcharchives.bl.uk"
     assert "q=Or.+5557B" in result["url"] or "q=Or.%205557B" in result["url"]
     assert result["library_abbrev"] == "BL"
     assert result["label"] == "British Library"
@@ -654,7 +655,7 @@ def test_get_library_viewer_url_bl_strips_leaf(test_db):
     svc = NliCrossrefService(db_path=test_db)
     result = svc.get_library_viewer_url("BL002")
     assert result is not None
-    assert "searcharchives.bl.uk" in result["url"]
+    assert urlsplit(result["url"]).hostname == "searcharchives.bl.uk"
     # Leaf suffix ".1" should be stripped
     assert "OR+10110" in result["url"] or "OR%2010110" in result["url"]
     assert ".1" not in result["url"]

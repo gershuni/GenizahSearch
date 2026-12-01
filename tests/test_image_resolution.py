@@ -11,6 +11,8 @@ Covers:
 """
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 from web.components.image_resolution import resolve_image_url, resolve_external_images
 
 
@@ -200,7 +202,7 @@ def test_resolve_image_url_oxford_bodleian_derivable():
     )
     assert result['has_image'] is True
     # Must be a Bodleian URL, NOT a proxy URL and NOT iiif.nli.org.il
-    assert 'bodleian.ox.ac.uk' in result['img_url'], (
+    assert urlsplit(result['img_url']).hostname == 'hebrew.bodleian.ox.ac.uk', (
         f"Expected direct Bodleian URL (bodleian.ox.ac.uk); got: {result['img_url']!r}"
     )
     assert '/api/oxford_image/' not in result['img_url']

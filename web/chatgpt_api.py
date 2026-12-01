@@ -157,12 +157,13 @@ def _finish_response(response):
 
 def _job_owner(request):
     from shared.api_errors import APIError
+    from web.api_hardening import _build_envelope_response
     from web.search_api import enforce_mode_gate, _resolve_rate_limit_key
     try:
         enforce_mode_gate(request)
         return _resolve_rate_limit_key(request)
     except APIError as exc:
-        return _error(exc.code, str(exc), exc.http_status)
+        return _build_envelope_response(exc)
 
 
 def _mark_chatgpt(request):

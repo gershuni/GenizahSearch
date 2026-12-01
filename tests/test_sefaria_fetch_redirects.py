@@ -78,7 +78,7 @@ def test_web_table_of_contents_is_not_taken_from_a_redirect_off_sefaria(su, tmp_
     toc = su.SefariaLibraryManager(checked_fetches=True).get_toc()
 
     assert toc is None
-    assert not any('example.org' in url for url, _, _ in calls)
+    assert [url for url, _, _ in calls] == [su.SefariaLibraryManager.TOC_URL]
     assert all(flag is False for _, flag, _ in calls)
     assert not _toc_file(tmp_path).exists()
 
@@ -126,7 +126,7 @@ def test_web_reference_text_is_not_taken_from_a_redirect_off_sefaria(su, tmp_pat
     got = parallels.fetch_sefaria_text(ref)
 
     assert got == ''
-    assert not any('example.org' in u for u, _, _ in calls)
+    assert [requested for requested, _, _ in calls] == [url]
     assert not su.read_sefaria_cache(ref)   # nothing saved for the next visitor
 
 

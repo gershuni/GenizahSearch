@@ -28,7 +28,7 @@ from __future__ import annotations
 import ast
 import io
 import pathlib
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import pytest
 import requests
@@ -337,7 +337,7 @@ def _state_after(env, monkeypatch, site, first):
     result = _run_site(mm, site)
     return (result, dict(mm._iiif_manifest_fail_cache).keys(),
             dict(mm._marc_fail_cache).keys(), list(env['failures']),
-            [u for u in web.urls() if 'example.org' in u])
+            [u for u in web.urls() if urlsplit(u).hostname == 'records.example.org'])
 
 
 @pytest.mark.parametrize('site', ['manifest', 'marc', 'external', 'first_lookup', 'fl_ids'])

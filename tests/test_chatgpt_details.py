@@ -97,6 +97,7 @@ def test_invalid_requests_gate_and_rate_limit_never_load():
     with TestClient(app_for(loader, limiter=SimpleNamespace(check=reject))) as client:
         response = client.get(BASE)
         assert response.status_code == 429 and response.headers['Retry-After'] == '12'
+        assert response.json()['error'] == {'code': 'rate_limited', 'message': 'Slow down'}
 
 
 @pytest.mark.parametrize('failure_type', [RuntimeError, ValueError])

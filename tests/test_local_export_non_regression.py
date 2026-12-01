@@ -320,7 +320,7 @@ def test_genizah_docx_is_block_layout_not_table():
     )
 
     # URL line is present (GenizahSearch URL for Genizah rows)
-    assert "genizahsearch.com" in joined, (
+    assert any(p.text == f"https://genizahsearch.com/?sys_id={GEN_ID}" for p in doc.paragraphs), (
         f"GenizahSearch URL not found in Genizah DOCX block:\n{joined[:300]!r}"
     )
 

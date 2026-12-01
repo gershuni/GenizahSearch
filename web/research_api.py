@@ -76,6 +76,7 @@ def release_oldest_finished(jobs, *, max_count, max_bytes, size, release=None):
 
 def register_research_api(app, prefix, search_endpoint, parallels_endpoint):
     from shared.api_errors import APIError
+    from web.api_hardening import _build_envelope_response
     from web.search_api import SearchRequest, ParallelsRequest, enforce_mode_gate, _resolve_rate_limit_key
 
     directory = tempfile.TemporaryDirectory(prefix='genizah-api-jobs-')
@@ -181,7 +182,7 @@ def register_research_api(app, prefix, search_endpoint, parallels_endpoint):
             try:
                 client = owner(request)
             except APIError as exc:
-                return error(exc.code, str(exc), exc.http_status)
+                return _build_envelope_response(exc)
             prune()
             refused = refusal(client)
             if refused is not None:
@@ -198,7 +199,7 @@ def register_research_api(app, prefix, search_endpoint, parallels_endpoint):
                 # A model validator's coded rejection (gap over the limit, a
                 # metadata mode with a gap) is the same answer the synchronous
                 # route gives, not a bare 500.
-                return error(exc.code, str(exc), exc.http_status)
+                return _build_envelope_response(exc)
             except (ValueError, ValidationError):
                 return error('invalid_request', 'Request must match the corresponding search API schema.', 400)
             # Reading the body yields; repeat admission atomically with insertion.
@@ -229,7 +230,7 @@ def register_research_api(app, prefix, search_endpoint, parallels_endpoint):
         try:
             job = lookup(request, job_id)
         except APIError as exc:
-            return error(exc.code, str(exc), exc.http_status)
+            return _build_envelope_response(exc)
         if job is None:
             return error('job_not_found', 'Job does not exist or has expired.', 404)
         return JSONResponse({'job_id': job.token, 'state': job.state, 'status': job.status,
@@ -240,7 +241,7 @@ def register_research_api(app, prefix, search_endpoint, parallels_endpoint):
         try:
             job = lookup(request, job_id)
         except APIError as exc:
-            return error(exc.code, str(exc), exc.http_status)
+            return _build_envelope_response(exc)
         if job is None:
             return error('job_not_found', 'Job does not exist or has expired.', 404)
         if job.finished is None:
@@ -262,7 +263,7 @@ def register_research_api(app, prefix, search_endpoint, parallels_endpoint):
         try:
             job = lookup(request, job_id)
         except APIError as exc:
-            return error(exc.code, str(exc), exc.http_status)
+            return _build_envelope_response(exc)
         if job is None:
             return error('job_not_found', 'Job does not exist or has expired.', 404)
         job.cancel.set()

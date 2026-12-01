@@ -109,7 +109,7 @@ def test_genizah_block_fields():
     combined = ' '.join(texts)
     assert 'T-S 12.1' in combined
     assert 'Letter' in combined
-    assert 'genizahsearch.com' in combined
+    assert any(text == 'https://genizahsearch.com/?sys_id=990001234567890' for text in texts)
 
 
 # ---------------------------------------------------------------------------

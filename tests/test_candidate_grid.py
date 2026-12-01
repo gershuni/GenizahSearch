@@ -21,6 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import web.components.candidate_grid as cgrid
 
@@ -131,7 +132,7 @@ class TestBuildThumbnailUrlOxford:
         )
         assert url is not None
         # Must be a Bodleian URL (derivable shelfmark) or /api/oxford_image
-        assert "bodleian.ox.ac.uk" in url or "/api/oxford_image/" in url
+        assert urlsplit(url).hostname == "hebrew.bodleian.ox.ac.uk" or url.startswith("/api/oxford_image/")
 
     def test_oxford_url_not_nli_proxy(self):
         url = build_thumbnail_url(
