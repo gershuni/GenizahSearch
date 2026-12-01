@@ -2082,48 +2082,154 @@ def update_discovery(discovery_id: int, data: Dict) -> Dict:
 # DISCOVERY RESPONSES
 # ============================================================================
 
-def get_discovery_responses(discovery_id: int, *, client=None) -> List[Dict]:
-    """Get responses for a discovery.
+# The table is created by migrations/create_discovery_responses_table.sql. Its API
+# hides user_id (column grants): readers get public_user_id, NULL for an anonymous
+# reply, so an anonymous author cannot be traced through the API.
+DISCOVERY_RESPONSE_COLUMNS = 'id, discovery_id, public_user_id, content, is_anonymous, created_at'
+DISCOVERY_RESPONSE_MAX_CHARS = 5000
 
-    `client` (keyword-only, default None = unchanged behaviour): see
-    `get_corrections`. Load-bearing here precisely BECAUSE the policy target is
-    ambiguous in the note below -- if the SELECT policy is `TO authenticated`,
-    an off-loop call that degraded to anonymous would return zero responses for
-    signed-in users. Passing a loop-built client makes the question moot.
+# Errors that mean the table is not there, or not in the shape that migration makes:
+# missing table (PostgREST PGRST205, Postgres 42P01), missing column (PGRST204, 42703),
+# no grant (42501). Anything else -- a timeout, an expired token -- says nothing about
+# the table.
+_RESPONSES_SCHEMA_ERRORS = frozenset({'PGRST205', 'PGRST204', '42P01', '42703', '42501'})
+
+# None until a read has answered; then True (the last read worked) or False (the last
+# read hit a schema error). The page shows replies and the reply box only when True.
+_discovery_responses_ready: Optional[bool] = None
+
+
+def discovery_responses_ready() -> bool:
+    """True when the last read of discovery_responses worked.
+
+    The feed counts the replies and every card reads its own before it renders
+    them, so this reflects the table as it is now: False until the migration is
+    run, True from the first read after it.
     """
+    return _discovery_responses_ready is True
+
+
+def _is_responses_schema_error(e: Exception) -> bool:
+    code = str(getattr(e, 'code', '') or '')
+    if code in _RESPONSES_SCHEMA_ERRORS:
+        return True
+    text = str(e)
+    return any(c in text for c in _RESPONSES_SCHEMA_ERRORS)
+
+
+def _note_responses_read_failed(e: Exception, what: str) -> None:
+    """Record a failed read: a schema error marks the table not ready; others change nothing."""
+    global _discovery_responses_ready
+    if _is_responses_schema_error(e):
+        if _discovery_responses_ready is not False:
+            logger.warning("discovery_responses is not usable (%s); replies are hidden until "
+                           "migrations/create_discovery_responses_table.sql is run", e)
+        _discovery_responses_ready = False
+    else:
+        logger.error(f"Error {what}: {e}")
+
+
+# Rows per request when counting replies, and the most requests one count makes. The
+# count follows the server's total, so a row cap lower than the page does not cut it.
+_RESPONSE_COUNT_PAGE = 1000
+_RESPONSE_COUNT_MAX_PAGES = 20
+
+
+def count_discovery_responses(discovery_ids, *, client=None) -> Dict[int, int]:
+    """Replies per discovery, for the collapsed feed cards; {} when they cannot be read.
+
+    No column on `discoveries` keeps this count, so it is read here: one query for
+    every discovery in the feed, asking only for discovery_id. Paged, and checked
+    against the server's exact total. Whether the read worked is recorded for
+    `discovery_responses_ready()`.
+    """
+    global _discovery_responses_ready
+    from postgrest import CountMethod
+    ids = sorted({int(i) for i in discovery_ids if i is not None})
+    if not ids:
+        return {}
+    counts: Dict[int, int] = {}
     try:
-        # consistency with companion writer create_discovery_response
-        # (which already uses get_user_client). Reader filters only discovery_id (no per-user
-        # scoping), so anon fallback is preserved if RLS is TO public; if RLS is TO authenticated
-        # the migration ensures auth.uid() is bound.
+        if client is None:
+            client = get_client()
+        seen = 0
+        for _page in range(_RESPONSE_COUNT_MAX_PAGES):
+            response = client.table('discovery_responses').select(
+                'discovery_id', count=CountMethod.exact
+            ).in_('discovery_id', ids).order('id').range(
+                seen, seen + _RESPONSE_COUNT_PAGE - 1
+            ).execute()
+            rows = response.data or []
+            for row in rows:
+                key = row.get('discovery_id')
+                counts[key] = counts.get(key, 0) + 1
+            seen += len(rows)
+            total = getattr(response, 'count', None)
+            if not rows or total is None or seen >= total:
+                break
+        else:
+            logger.warning("Counted only the first %d replies for %d discoveries", seen, len(ids))
+        _discovery_responses_ready = True
+        return counts
+    except Exception as e:
+        _note_responses_read_failed(e, "counting discovery responses")
+        return {}
+
+
+def get_discovery_responses(discovery_id: int, *, client=None) -> List[Dict]:
+    """Get the replies to a discovery, oldest first.
+
+    [] when the table is not there (a schema error, which also hides the replies
+    section). Any other failure -- a timeout, an expired token -- is raised, so the
+    page shows a failed load instead of "No responses yet".
+
+    `client` (keyword-only, default None = a client for the signed-in user): see
+    `get_corrections`. Lets the page build the client on the loop and read in a
+    worker.
+
+    Each row carries `profiles` for a signed reply and {} for an anonymous one.
+    Whether the read worked is recorded for `discovery_responses_ready()`.
+    """
+    global _discovery_responses_ready
+    try:
         if client is None:
             client = get_user_client()
-        response = client.table('discovery_responses').select('*').eq(
+        response = client.table('discovery_responses').select(DISCOVERY_RESPONSE_COLUMNS).eq(
             'discovery_id', discovery_id
         ).order('created_at', desc=False).execute()
         rows = response.data or []
-        return _enrich_with_profiles(client, rows, id_field='user_id')
+        _discovery_responses_ready = True
+        return _enrich_with_profiles(client, rows, id_field='public_user_id')
     except Exception as e:
-        logger.error(f"Error getting discovery responses: {e}")
+        if not _is_responses_schema_error(e):
+            raise
+        _note_responses_read_failed(e, "getting discovery responses")
         return []
 
 
 def create_discovery_response(discovery_id: int, user_id: str, content: str,
                                is_anonymous: bool = False) -> Dict:
-    """Create a response to a discovery."""
+    """Post a reply as `user_id`. {'success': True}, or {'error': <for the log>}.
+
+    Inserts with returning=minimal: the API does not let the author read
+    user_id back, so asking for the new row would fail after the insert.
+    The error text is the database's; the page shows its own message.
+    """
+    from postgrest import ReturnMethod
     try:
         client = get_user_client()
         data = {
             'discovery_id': discovery_id,
             'user_id': user_id,
             'content': content,
-            'is_anonymous': is_anonymous
+            'is_anonymous': bool(is_anonymous),
         }
-        response = client.table('discovery_responses').insert(data).execute()
-        if response.data:
-            return {'success': True, 'response': response.data[0]}
-        return {'error': 'Failed to create response'}
+        client.table('discovery_responses').insert(
+            data, returning=ReturnMethod.minimal
+        ).execute()
+        return {'success': True}
     except Exception as e:
+        logger.warning("Posting a discovery reply failed: %s", e)
         return {'error': str(e)}
 
 
@@ -2245,6 +2351,8 @@ def get_feed_items(item_type: str = None, period: str = None,
                 if item_type:
                     query = query.eq('type', item_type)
                 discoveries = query.order('created_at', desc=True).limit(limit).execute()
+                reply_counts = count_discovery_responses(
+                    [d.get('id') for d in (discoveries.data or [])], client=client)
                 for d in (discoveries.data or []):
                     items.append({
                         'id': f"{d.get('type', 'discovery')}_{d.get('id')}",
@@ -2261,7 +2369,7 @@ def get_feed_items(item_type: str = None, period: str = None,
                         'is_hidden': d.get('is_hidden', False),
                         'upvotes': d.get('upvotes', 0),
                         'downvotes': d.get('downvotes', 0),
-                        'response_count': d.get('response_count', 0),
+                        'response_count': reply_counts.get(d.get('id'), 0),
                         'additional_shelfmarks': d.get('additional_shelfmarks'),
                         'related_manuscripts': d.get('related_manuscripts'),
                         'author': {

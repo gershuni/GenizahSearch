@@ -390,6 +390,7 @@ The database has inconsistent column naming for user references:
 | `comments` | `author_id` |
 | `corrections` | `author_id` |
 | `discoveries` | `user_id` |
+| `discovery_responses` | `user_id` (not readable: read `public_user_id`) |
 | `fragment_joins` | `user_id` |
 | `user_lists` | `user_id` |
 | `list_items` | (via list_id → user_lists.user_id) |
@@ -545,6 +546,25 @@ page whose server session had no tokens called it as anon, and signing in again 
   "admin role required" (no signed-in user there); /admin -> Users, signed in as an admin, shows
   sign-in names and emails.
 - **Roll back:** `drop function if exists public.admin_list_user_emails();`
+
+### Replies to discoveries (2026-12-01)
+
+`discovery_responses` holds the replies under a discovery on the website's discoveries page.
+No tracked file created it before `migrations/create_discovery_responses_table.sql`, and
+production had none (42P01, 2026-10-21).
+
+- **Anonymous replies are anonymous in the API.** `public_user_id` is generated: the author's
+  id for a signed reply, NULL for an anonymous one. `anon` and `authenticated` get SELECT on
+  six columns, not `user_id`, and no table-level SELECT (the file revokes everything first).
+  Read `public_user_id`; `select('*')` fails with a permission error.
+- **Writes:** a signed-in user inserts as themselves on a discovery they can see, 1-5000
+  characters, not all whitespace; the website inserts with `returning=minimal`, because it cannot read the row
+  back. No UPDATE or DELETE through the API: remove a reply in the SQL editor.
+- **Before the file is run** the website shows no replies section at all
+  (`web/supabase_client.py::discovery_responses_ready`); the first read after it shows them.
+- **Run:** the whole file in the SQL editor (one transaction; re-runnable). **Verify:** the
+  queries at its end. **Roll back:** `drop table if exists public.discovery_responses;`
+- The desktop still has no replies (GS-32).
 
 ### Detailed Policy SQL Examples
 

@@ -413,6 +413,8 @@ GRANT USAGE, SELECT ON SEQUENCE public.document_fragments_id_seq TO service_role
 -- After this file, run migrations/add_privileged_column_guards.sql: its
 -- triggers are what stop a client changing role, reputation and the
 -- moderation columns (the policies here check only row ownership).
+-- Then run migrations/create_discovery_responses_table.sql: the replies to
+-- discoveries, whose anonymous authors are hidden by column grants.
 -- ============================================================================
 
 -- ============================================

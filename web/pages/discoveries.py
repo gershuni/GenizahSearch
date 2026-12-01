@@ -21,6 +21,7 @@ from web.supabase_client import (
     get_client, get_user_client, get_feed_items, create_discovery, update_discovery, delete_discovery,
     delete_comment, delete_correction, delete_fragment_join,
     get_discovery_responses, create_discovery_response,
+    discovery_responses_ready, DISCOVERY_RESPONSE_MAX_CHARS,
     vote_discovery, toggle_discovery_answered,
     toggle_discovery_pin, toggle_discovery_hidden
 )
@@ -1248,6 +1249,11 @@ def create_feed_item(item: dict, on_refresh=None):
                                 try:
                                     if client_gone(container): return
                                     container.clear()
+                                    # Until the replies table answers (its migration not
+                                    # run yet), show neither "No responses yet" nor a
+                                    # reply box that could only fail.
+                                    if not discovery_responses_ready():
+                                        return
                                     with container:
                                         if client_gone(container): return
                                         if responses:
@@ -1267,42 +1273,53 @@ def create_feed_item(item: dict, on_refresh=None):
                                                 create_response_item(formatted_resp)
                                         else:
                                             ui.label(tr('No responses yet')).classes('text-sm').style('color: var(--text-tertiary);')
+
+                                        # Reply form. It used to sit in the `except` below,
+                                        # so it appeared only when rendering the replies failed.
+                                        if GlobalAuthState.is_logged_in():
+                                            render_reply_form(nid)
+                                        else:
+                                            ui.label(tr('Login to reply')).classes('text-xs').style('color: var(--text-tertiary);')
                                 except Exception:
-                                    pass  # Render/display failed; continue
+                                    logger.debug("discovery responses render failed", exc_info=True)
 
-                                    # Reply form
-                                    if GlobalAuthState.is_logged_in():
-                                        ui.separator().classes('my-2')
-                                        reply_input = ui.textarea(placeholder=tr('Write a reply...')).classes('w-full').props('outlined dense rows=2').style('direction: rtl;')
-                                        anonymous_reply = ui.checkbox(tr('Reply anonymously'), value=False).classes('text-xs')
+                            def render_reply_form(nid):
+                                ui.separator().classes('my-2')
+                                reply_input = ui.textarea(placeholder=tr('Write a reply...')).classes('w-full').props(
+                                    f'outlined dense rows=2 maxlength={DISCOVERY_RESPONSE_MAX_CHARS}'
+                                ).style('direction: rtl;')
+                                anonymous_reply = ui.checkbox(tr('Reply anonymously'), value=False).classes('text-xs')
 
-                                        def do_submit_reply(inp=reply_input, anon=anonymous_reply, nid=nid):
-                                            if not inp.value or not inp.value.strip():
-                                                ui.notify(tr('Please enter a reply'), type='warning')
-                                                return
-                                            user_id = GlobalAuthState.get_user_id()
-                                            result = create_discovery_response(
-                                                discovery_id=int(nid),
-                                                user_id=user_id,
-                                                content=inp.value.strip(),
-                                                is_anonymous=anon.value
-                                            )
-                                            if "error" in result:
-                                                ui.notify(result["error"], type='negative')
-                                            else:
-                                                ui.notify(tr('Reply posted'), type='positive')
-                                                inp.value = ''
-                                                # Refresh the list. This handler is already
-                                                # doing a blocking write on the loop, so the
-                                                # extra read is not a new regression; it is
-                                                # a click path, not a page-render path.
-                                                render_responses(
-                                                    get_discovery_responses(int(nid)), responses_container
-                                                )
+                                def do_submit_reply(inp=reply_input, anon=anonymous_reply, nid=nid):
+                                    if not inp.value or not inp.value.strip():
+                                        ui.notify(tr('Please enter a reply'), type='warning')
+                                        return
+                                    result = create_discovery_response(
+                                        discovery_id=int(nid),
+                                        user_id=GlobalAuthState.get_user_id(),
+                                        content=inp.value.strip(),
+                                        is_anonymous=anon.value,
+                                    )
+                                    if "error" in result:
+                                        # The database's text is logged by the client, not shown.
+                                        ui.notify(tr('Could not post the reply. Try again later.'), type='negative')
+                                        return
+                                    ui.notify(tr('Reply posted'), type='positive')
+                                    inp.value = ''
+                                    # Refresh the list. This handler is already doing a
+                                    # blocking write on the loop, so the extra read is not
+                                    # a new regression; it is a click path, not a
+                                    # page-render path. A failed read shows as one, not
+                                    # as "No responses yet".
+                                    try:
+                                        responses = get_discovery_responses(int(nid))
+                                    except Exception as e:
+                                        logger.warning("reloading discovery replies after a post failed: %s", e)
+                                        show_load_error(responses_container)
+                                        return
+                                    render_responses(responses, responses_container)
 
-                                        ui.button(tr('Reply'), on_click=do_submit_reply).props('dense color=primary').classes('self-end')
-                                    else:
-                                        ui.label(tr('Login to reply')).classes('text-xs').style('color: var(--text-tertiary);')
+                                ui.button(tr('Reply'), on_click=do_submit_reply).props('dense color=primary').classes('self-end')
 
                             # Load responses when expansion opens
                             async def _deferred_responses(container=responses_container, nid=numeric_id):

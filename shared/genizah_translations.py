@@ -2208,6 +2208,7 @@ TRANSLATIONS = {
     "Reply posted": "התגובה נשלחה",
     "Please enter a reply": "אנא הכנס תגובה",
     "Login to reply": "התחבר כדי להגיב",
+    "Could not post the reply. Try again later.": "לא ניתן לשלוח את התגובה. נסה שוב מאוחר יותר.",
     "Pinned": "מוצמד",
     "Pin": "הצמד",
     "Unpin": "בטל הצמדה",

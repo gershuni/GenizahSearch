@@ -331,9 +331,9 @@ Found by the 2026-10-25 tracker triage, reproduced the same day at `ca809c56`: `
 
 ## GS-29
 
-**Web: replies to community discoveries fail, because `discovery_responses` does not exist in production** · P2 · Accounts and community · ❌ Open · opened 2026-10-21
+**Web: replies to community discoveries fail, because `discovery_responses` does not exist in production** · P2 · Accounts and community · ⏳ Needs a check · opened 2026-10-21
 
-Where: `web/supabase_client.py::get_discovery_responses/create_discovery_response`, `web/pages/discoveries.py`
+Where: `migrations/create_discovery_responses_table.sql` (run it), `web/supabase_client.py::get_discovery_responses/create_discovery_response`, `web/pages/discoveries.py`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 
@@ -343,6 +343,18 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
 - **Notes:** Reading logs an error and returns no replies, so every discovery looks unanswered; posting shows the raw database error instead of "Reply posted". Owner decision: create the table (DDL in `migrations/` with RLS, grants and author masking), or hide the reply box until then. The desktop's replies are stubs (P2 row "Desktop discovery responses are stubs").
 
 *Triage 2026-10-25:* still open. web/supabase_client.py:2036 and 2057 still query/insert table 'discovery_responses', read errors are logged and return [] (2041-2043), create returns the raw error (2061-2062); no migrations/*.sql or supabase_setup.sql creates the table. Whether the owner has since created it in Supabase by hand is not visible from the repo.
+
+*2026-12-01, branch `fix/discovery-replies`:* code fixed; the table waits for the owner to run
+`migrations/create_discovery_responses_table.sql` in the SQL editor. The file creates the table
+with RLS, column grants that keep `user_id` out of the API (anonymous replies read
+`public_user_id`, NULL) and no edit or delete through the API. A third fault was found: the reply
+box sat inside the `except` of the replies renderer, so it never appeared unless rendering failed;
+it now renders after the replies. Until the table answers, the card shows no replies section
+(`discovery_responses_ready()`); a failed post shows the site's own message and logs the
+database's. Tests: `tests/test_discovery_replies.py` (render, fail before the fix),
+`tests/test_discovery_responses_migration_sql.py`. Check after the file is run: its verify queries,
+then post a signed and an anonymous reply on the live site. The SQL has not been run on any
+Postgres yet.
 
 ## GS-30
 

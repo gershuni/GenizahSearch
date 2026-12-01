@@ -99,7 +99,7 @@ _None open._
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
 | [GS-28](ISSUE_DETAILS.md#gs-28) | List sync: an edit made during an upload can settle differently from the same edit made just after it, losing a website entry | `shared/lists_sync.py`; `tests/list_sync_scenarios.py` (invariant 14) | 2026-10-25 | ❌ Open |
-| [GS-29](ISSUE_DETAILS.md#gs-29) | Web: replies to community discoveries fail, because `discovery_responses` does not exist in production | `web/supabase_client.py::get_discovery_responses/create_discovery_response`, `web/pages/discoveries.py` | 2026-10-21 | ❌ Open |
+| [GS-29](ISSUE_DETAILS.md#gs-29) | Web: replies to community discoveries fail, because `discovery_responses` does not exist in production | `migrations/create_discovery_responses_table.sql` (run it), `web/supabase_client.py::get_discovery_responses/create_discovery_response`, `web/pages/discoveries.py` | 2026-10-21 | ⏳ Needs a check |
 | [GS-30](ISSUE_DETAILS.md#gs-30) | Hardening follow-up (community data) | `supabase_setup.sql` | 2026-10-20 | ❌ Open |
 | [GS-31](ISSUE_DETAILS.md#gs-31) | Hardening follow-up (joins policies) | `docs/guides/SUPABASE_GUIDE.md` | 2026-10-20 | ❌ Open |
 | [GS-32](ISSUE_DETAILS.md#gs-32) | Desktop discovery responses are stubs | `desktop/supabase_corrections_client.py::add_discovery_response/get_discovery_responses` | 2026-09-25 | ❌ Open |
