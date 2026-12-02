@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 11.5.2
+# Dicta Genizah Search Pro 11.5.3
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -7,6 +7,13 @@ A comprehensive research environment for the Cairo Genizah, featuring a **Web Pl
 > **Web Access:** [genizahsearch.com](https://genizahsearch.com) (אתר הגניזה של דיקטה) - Search, browse, and collaborate from any browser
 
 ---
+
+## What's New in Version 11.5.3?
+
+**Replies to discoveries.** A signed-in reader can reply under a community discovery, by name or
+anonymously, and an anonymous reply does not reveal its author, in the database as well as on the
+page. A discovery in the list shows how many replies it has. For AI tools, research jobs and
+manuscript requests give the same error messages as the search API.
 
 ## What's New in Version 11.5.2?
 

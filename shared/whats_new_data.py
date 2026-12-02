@@ -8,6 +8,43 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "11.5.3",
+        "date": "2026-12-02",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "Replies to discoveries",
+            "he": "תגובות לתגליות"
+        },
+        "items": [
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "Replies to community discoveries work: a signed-in reader can reply under a discovery, by name or anonymously, and an anonymous reply does not reveal its author.",
+                "he": "אפשר להגיב על תגליות הקהילה: משתמש מחובר יכול להגיב מתחת לתגלית, בשמו או באנונימיות, ותגובה אנונימית אינה חושפת את כותבה."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "A discovery in the list shows how many replies it has, and replies that cannot be loaded say so instead of appearing to be none.",
+                "he": "תגלית ברשימה מציגה את מספר התגובות שלה, וכשאי אפשר לטעון את התגובות, הדף אומר זאת במקום להציג שאין תגובות."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web"
+                ],
+                "en": "For AI tools: research jobs and manuscript requests answer an error with the same message as the search API.",
+                "he": "לכלי בינה מלאכותית: משימות מחקר ובקשות לפרטי כתב יד מחזירות בשגיאה את אותה הודעה כמו API החיפוש."
+            }
+        ]
+    },
+    {
         "version": "11.5.2",
         "date": "2026-11-30",
         "apps": [

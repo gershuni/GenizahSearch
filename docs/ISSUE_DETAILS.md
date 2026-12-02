@@ -4691,3 +4691,18 @@ document's heading, and a document's recto can be on the fragment's verso. FGP w
 no longer placed by `page_num` (a page of the PDF the transcription came from). Fix sketch: an NLI
 canvas names its page's FL id directly; for the others, read each manifest's canvas order once and keep
 a canvas -> image number table beside the sidecar, used only where the manifest is this fragment's.
+
+## GS-326
+
+**A discovery with more replies than the server's row cap shows only the oldest ones** · P3 · Accounts and community · ❌ Open · opened 2026-12-01
+
+Where: `web/supabase_client.py::get_discovery_responses`
+
+The card reads a discovery's replies in one request, oldest first, with no paging,
+so the server's cap on rows per request (Supabase's default is 1000) cuts the list
+off. The newest replies are the ones lost, including a reply just posted, since the
+list is read again after a post. `count_discovery_responses` already pages against
+the server's exact total, so the count on a closed card would disagree with the
+list. Nothing reaches this yet: replies had never worked before this fix. Fix
+sketch: page the same way the count does, or read a bounded newest set and say how
+many are older.

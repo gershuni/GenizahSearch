@@ -8,6 +8,40 @@ which is not public.
 
 ---
 
+## [11.5.3] - 2026-12-02 — Replies to discoveries
+
+**Website release.** Replies under a community discovery work, and an anonymous reply stays
+anonymous in the database too. Google Analytics counts only the public site, and research jobs and
+ChatGPT manuscript requests give the same error messages as the search API. Deploy: the code, then
+run `migrations/create_discovery_responses_table.sql` in the Supabase SQL editor (its verify
+queries are at its end); until it runs, discoveries show no replies section.
+
+### Fixed
+- **Replies to discoveries never worked.** No migration had ever created the `discovery_responses`
+  table, and production has none, so every read and post failed.
+  `migrations/create_discovery_responses_table.sql` creates it in one transaction. An anonymous
+  reply hides its author from the database API as well as the page: readers get `public_user_id`,
+  a generated column that is NULL for an anonymous reply, and the column grants leave `user_id`
+  out. Row level security lets anyone read the replies to a discovery they can see and a signed-in
+  user post only as themselves; nobody can edit or delete a reply through the API. A reply is 1 to
+  5,000 characters, not all whitespace.
+- **The reply box appeared only when drawing the replies had failed.** It now sits under the
+  replies for a signed-in visitor; others see "Login to reply".
+- **A closed discovery card never showed its reply count**, which was read from a column no table
+  has. The feed now counts the replies of all its cards in one query.
+- **A failed read looked like no replies.** A timeout or an expired session shows the page's load
+  error instead of "No responses yet", and a failed post shows the site's own message instead of
+  the database's error text.
+
+### Changed
+- **The Google tag loads only on genizahsearch.com and www.genizahsearch.com.** In the 30 days to
+  2026-11-30, Google Analytics received 23 users and 1,881 page views from copies of the site
+  running elsewhere, such as local development, and counted them with the public site's readers.
+  The tag now checks the page's host name as well as the automated-browser test. PostHog is
+  unchanged: its reports already filter on the host.
+- **Research jobs and ChatGPT manuscript requests** return the same public error message as the
+  search API, with the error code in its own field. Rate-limit responses still say when to retry.
+
 ## [11.5.2] - 2026-11-30 — Steadier service for AI tools
 
 **Website release.** Searches by AI assistants are no longer refused as busy while the server

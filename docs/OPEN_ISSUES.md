@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-11-30 (folded 1 fragment(s) from `docs/open_issues.d/`: 2026-11-30-editions-placement-followups.md). 196 open: P1 0, P2 39, P3 157.
+> **Last Updated:** 2026-12-02 (folded 1 fragment(s) from `docs/open_issues.d/`: 2026-12-01-discovery-replies-review-followups.md). 197 open: P1 0, P2 39, P3 158.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -28,12 +28,12 @@ the private repository; grep only).
 | Website | 0 | 6 | 29 | 35 |
 | API and AI | 0 | 2 | 2 | 4 |
 | Discovery | 0 | 2 | 11 | 13 |
-| Accounts and community | 0 | 8 | 29 | 37 |
+| Accounts and community | 0 | 8 | 30 | 38 |
 | Data and sidecars | 0 | 5 | 11 | 16 |
 | Build, CI and tests | 0 | 0 | 5 | 5 |
 | Documentation | 0 | 0 | 2 | 2 |
 | Server and operations | 0 | 3 | 1 | 4 |
-| **Total** | **0** | **39** | **157** | **196** |
+| **Total** | **0** | **39** | **158** | **197** |
 
 ## P1 - Critical
 
@@ -270,6 +270,7 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
+| [GS-326](ISSUE_DETAILS.md#gs-326) | A discovery with more replies than the server's row cap shows only the oldest ones | `web/supabase_client.py::get_discovery_responses` | 2026-12-01 | ❌ Open |
 | [GS-305](ISSUE_DETAILS.md#gs-305) | The discovery dialogs never offer the image of a linked document | `web/pages/discoveries.py::create_new_discovery_dialog`, `open_edit_discovery_dialog` (`select_document`) | 2026-11-20 | ❌ Open |
 | [GS-306](ISSUE_DETAILS.md#gs-306) | The feed reads a discovery's document and additional shelfmarks from keys the web never writes | `web/supabase_client.py::create_discovery`, `get_community_feed` | 2026-11-20 | ⏳ Needs a check of the live `discoveries` table |
 | [GS-124](ISSUE_DETAILS.md#gs-124) | Web: no way to ask for a new confirmation email | `web/auth_state.py` (`create_login_dialog`; the "not confirmed yet" sign-in error) | 2026-10-21 | ❌ Open |
