@@ -5,12 +5,14 @@ Bump version across all GenizahSearch files that contain version info.
 Usage:
     python scripts/bump_version.py 6.3.0
     python scripts/bump_version.py 6.3.0 --dry-run
+    python scripts/bump_version.py 6.3.0 --web-only
 
 Updates:
     - version.py              (APP_VERSION)
     - version_info.txt        (filevers, prodvers, FileVersion, ProductVersion)
     - CompileScriptGenizah.iss (#define MyAppVersion + OutputBaseFilename)
-    - README.md               (header line)
+    - README.md               (header line; the installer file name unless --web-only)
+    - tests/test_release_artifacts.py (_TARGET_VERSION)
     - CLAUDE.md               (no auto-update -- just reminds you)
     - CHANGELOG.md            (no auto-update -- just reminds you)
 """
@@ -21,6 +23,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# The README's download line names the installer of the newest desktop release. A web-only
+# release builds no installer, so --web-only leaves it alone (tests/test_release_artifacts.py
+# checks it against the newest desktop entry in shared/whats_new_data.py).
+README_INSTALLER = r"GenizahSearchPro_V[\d.]+_Setup\.exe"
 
 # Files and their replacement patterns
 # Each entry: (relative_path, [(pattern, replacement_template), ...])
@@ -51,7 +58,13 @@ TARGETS = [
         "README.md",
         [
             (r"^# Dicta Genizah Search Pro [\d.]+", "# Dicta Genizah Search Pro {version}"),
-            (r"GenizahSearchPro_V[\d.]+_Setup\.exe", "GenizahSearchPro_V{version}_Setup.exe"),
+            (README_INSTALLER, "GenizahSearchPro_V{version}_Setup.exe"),
+        ],
+    ),
+    (
+        "tests/test_release_artifacts.py",
+        [
+            (r'^_TARGET_VERSION = "[\d.]+"', '_TARGET_VERSION = "{version}"'),
         ],
     ),
 ]
@@ -72,7 +85,7 @@ def get_current_version() -> str:
     return m.group(1)
 
 
-def bump(new_version: str, dry_run: bool = False) -> list[str]:
+def bump(new_version: str, dry_run: bool = False, web_only: bool = False) -> list[str]:
     major, minor, patch = parse_version(new_version)
     fmt = {
         "version": new_version,
@@ -93,6 +106,9 @@ def bump(new_version: str, dry_run: bool = False) -> list[str]:
         original = text
 
         for pattern, template in patterns:
+            if web_only and pattern == README_INSTALLER:
+                print(f"  KEEP {rel_path}: installer file name (web only: no installer is built)")
+                continue
             replacement = template.format(**fmt)
             text, count = re.subn(pattern, replacement, text, count=0, flags=re.MULTILINE)
             if count == 0:
@@ -115,6 +131,9 @@ def main():
     parser = argparse.ArgumentParser(description="Bump GenizahSearch version across all files")
     parser.add_argument("version", help="New version in X.Y.Z format")
     parser.add_argument("--dry-run", action="store_true", help="Show what would change without writing")
+    parser.add_argument(
+        "--web-only", action="store_true",
+        help="A web-only release: keep the README's installer file name (no installer is built)")
     args = parser.parse_args()
 
     current = get_current_version()
@@ -129,7 +148,7 @@ def main():
         print("(dry run -- no files will be modified)\n")
     print()
 
-    changes = bump(args.version, dry_run=args.dry_run)
+    changes = bump(args.version, dry_run=args.dry_run, web_only=args.web_only)
 
     print()
     if changes:

@@ -106,7 +106,7 @@ Send an agent (subagent_type=Explore) to verify the code is ready:
 - `OPEN_ISSUES.md` — any critical/blocking issues still open?
 - Grep for `print(` debug statements in recently committed code (last 5 commits)
 - Version consistency: `version.py`, `CompileScriptGenizah.iss`, `version_info.txt`, `README.md` all match current version (not yet bumped)
-- **`tests/test_release_artifacts.py` `_TARGET_VERSION`** — `bump_version.py` does NOT update this constant. Check its current value matches the pre-bump version; you'll need to bump it manually in Phase 3.
+- **`tests/test_release_artifacts.py` `_TARGET_VERSION`** — check its current value matches the pre-bump version; `bump_version.py` updates it in Phase 3.
 
 The development repository runs only the light CI check, plus on Linux the Qt lane for a PR
 labelled `gui-tests` and the render-smoke lane for one labelled `render-smoke` (Phase 6); the full suite runs in the public repository after publishing
@@ -170,7 +170,12 @@ Iterate until the user approves. Pay attention to:
 
 Once texts are approved (or Phase 2 was skipped), on the release branch:
 
-1. Run `python scripts/bump_version.py X.Y.Z` — updates version.py, version_info.txt, CompileScriptGenizah.iss, README.md
+1. Run `python scripts/bump_version.py X.Y.Z` for a desktop or both release, and
+   `python scripts/bump_version.py X.Y.Z --web-only` for a web-only one. It updates version.py,
+   version_info.txt, CompileScriptGenizah.iss, README.md and `_TARGET_VERSION` in
+   `tests/test_release_artifacts.py`. `--web-only` keeps the README's installer file name: no
+   installer is built, so it stays at the last desktop release (the same test checks it against
+   the newest desktop entry in `shared/whats_new_data.py`)
 2. Apply all approved text changes (only those drafted in Phase 2):
    - Edit `CHANGELOG.md` — add the approved section at top
    - Edit `README.md` — update "What's New" section
@@ -210,7 +215,8 @@ RELEASE CHECKLIST — vX.Y.Z
 ==============================
 [ ] On a release branch from origin/master-main (not on master-main)
 [ ] Version bumped in all files (version.py, .iss, version_info.txt, README)
-[ ] tests/test_release_artifacts.py _TARGET_VERSION manually bumped (bump_version.py misses it)
+[ ] tests/test_release_artifacts.py _TARGET_VERSION bumped (bump_version.py does it)
+[ ] README installer file name: the new version for desktop/both, unchanged for web only (--web-only)
 [ ] CHANGELOG.md has new section with correct date
 [ ] README.md "What's New" updated (or N/A)
 [ ] CLAUDE.md "Recently Changed" updated

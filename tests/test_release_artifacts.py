@@ -49,3 +49,24 @@ def test_claude_md_recently_changed_has_target():
     # Match the family prefix (e.g. "v7.11") so minor patches don't need test churn.
     _family = ".".join(_TARGET_VERSION.split(".")[:2])
     assert f"v{_family}" in content
+
+
+def test_readme_names_the_newest_desktop_installer():
+    """The README's download line names an installer that was built.
+
+    A web-only release builds none, so its version bump keeps the file name
+    (`scripts/bump_version.py --web-only`); a desktop release renames it. The
+    newest release whose What's New entry lists the desktop app is the one
+    with an installer.
+    """
+    import re
+
+    from shared.whats_new_data import HISTORY
+
+    desktop = next(e["version"] for e in HISTORY if "desktop" in e["apps"])
+    named = re.findall(r"GenizahSearchPro_V([\d.]+)_Setup\.exe",
+                       (REPO_ROOT / "README.md").read_text(encoding="utf-8"))
+    assert named, "README.md names no installer file"
+    assert set(named) == {desktop}, (
+        f"README.md names the installer of {sorted(set(named))}, but the newest desktop "
+        f"release is {desktop}: a web-only release bumps with --web-only")
