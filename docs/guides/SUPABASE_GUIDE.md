@@ -573,6 +573,40 @@ production had none (42P01, 2026-10-21).
   lists the statements).
 - The desktop still has no replies (GS-32).
 
+### Votes on discoveries (2026-12-02)
+
+`discovery_votes` holds one vote per person per discovery in `vote`, 1 or -1.
+`discoveries.upvotes` / `downvotes`, the numbers both apps show, are kept by the database:
+`migrations/add_discovery_vote_counts.sql`.
+
+- **Voting:** both apps call `cast_discovery_vote(p_discovery_id, p_vote, p_toggle)`, which
+  reads and changes the caller's own vote (`auth.uid()`) in one transaction and returns
+  `my_vote`, `up_count`, `down_count`. The website toggles (the same thumb again takes the
+  vote back); the desktop sets, and sends 0 to remove. It runs as the caller (`security
+  invoker`), so the policies and grants below apply; only `authenticated` may call it. A
+  read of the old vote followed by a separate write let two tabs collide. It first locks the
+  discovery row (`lock_discovery_for_vote`, `security definer`, returns nothing): the parent
+  before the child, as an author's delete of the discovery takes them, so the two cannot
+  deadlock, and votes on one discovery run in turn, so two toggles at once end as two in a
+  row do. A direct write to `discovery_votes` skips that lock and can still deadlock with
+  such a delete; Postgres cancels one of the two.
+- **Counts:** a `security definer` trigger on `discovery_votes` (`recount_discovery_votes`)
+  counts the discovery's votes again after every insert, update or delete, an account's
+  deletion included. A second trigger (`keep_discovery_vote_counts`) stops `anon` and
+  `authenticated` setting the numbers themselves, admins included. Never write them from a
+  client: the website once wrote `vote_type`, a column the table does not have, and the
+  desktop wrote the counts itself, which RLS allows only the discovery's author.
+- **Policies:** a signed-in user reads, changes and removes only their own votes, and votes as
+  themselves on a discovery they can see. The file drops every policy on the table first.
+  Who voted is not readable by anyone else.
+- **Grants:** `authenticated` only: select, delete, insert of `discovery_id`, `user_id`, `vote`,
+  update of `vote` alone (so no upsert, which writes every column).
+- **Run:** the whole file in the SQL editor (one transaction; re-runnable). It aborts if a
+  column is missing live, and on duplicate votes or a vote other than 1 / -1, which are left
+  for a look by hand. **Verify:** the queries at its end. **Roll back:** the voting function,
+  the two triggers and their functions (the file's header lists the statements). Until it
+  runs, a vote on the website fails with a message.
+
 ### Detailed Policy SQL Examples
 
 ```sql

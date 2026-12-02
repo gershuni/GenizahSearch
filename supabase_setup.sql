@@ -415,6 +415,9 @@ GRANT USAGE, SELECT ON SEQUENCE public.document_fragments_id_seq TO service_role
 -- moderation columns (the policies here check only row ownership).
 -- Then run migrations/create_discovery_responses_table.sql: the replies to
 -- discoveries, whose anonymous authors are hidden by column grants.
+-- Then run migrations/add_discovery_vote_counts.sql: the trigger that keeps
+-- discoveries.upvotes / downvotes, and the votes' own policies and grants,
+-- which replace the discovery_votes policies and grants in this file.
 -- ============================================================================
 
 -- ============================================

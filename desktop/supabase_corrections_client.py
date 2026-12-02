@@ -1466,30 +1466,18 @@ class SupabaseCorrectionsClient:
         if not client or not self.current_user or not self.current_user._uuid:
             return False, "Must be logged in to vote"
 
+        # One call to cast_discovery_vote (migrations/add_discovery_vote_counts.sql):
+        # it sets or removes the caller's own vote in one transaction, so the website
+        # voting at the same moment cannot collide with it, and a database trigger keeps
+        # discoveries.upvotes / downvotes. They used to be recounted and written here,
+        # which the database allows only a discovery's author or an admin.
+        vote_value = {'up': 1, 'down': -1, 'none': 0}.get(vote_type)
+        if vote_value is None:
+            return False, f"Unknown vote {vote_type!r}"
         try:
-            if vote_type == 'none':
-                # Remove vote
-                client.table('discovery_votes').delete().eq(
-                    'discovery_id', discovery_id
-                ).eq('user_id', self.current_user._uuid).execute()
-            else:
-                vote_value = 1 if vote_type == 'up' else -1
-                client.table('discovery_votes').upsert({
-                    'discovery_id': discovery_id,
-                    'user_id': self.current_user._uuid,
-                    'vote': vote_value
-                }).execute()
-
-            # Update discovery vote counts
-            votes = client.table('discovery_votes').select('vote').eq('discovery_id', discovery_id).execute()
-            upvotes = sum(1 for v in votes.data if v['vote'] > 0)
-            downvotes = sum(1 for v in votes.data if v['vote'] < 0)
-
-            client.table('discoveries').update({
-                'upvotes': upvotes,
-                'downvotes': downvotes
-            }).eq('id', discovery_id).execute()
-
+            client.rpc('cast_discovery_vote', {
+                'p_discovery_id': discovery_id, 'p_vote': vote_value, 'p_toggle': False,
+            }).execute()
             return True, "Vote recorded"
 
         except Exception as e:

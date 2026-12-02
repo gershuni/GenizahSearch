@@ -2282,38 +2282,60 @@ def delete_discovery_response(response_id: int) -> Dict:
 # DISCOVERY VOTING AND STATUS
 # ============================================================================
 
-def vote_discovery(discovery_id: int, user_id: str, vote_type: str) -> Dict:
-    """Vote on a discovery (up or down)."""
-    try:
-        client = get_user_client()
-        # Check if user already voted
-        existing = client.table('discovery_votes').select('*').eq(
-            'discovery_id', discovery_id
-        ).eq('user_id', user_id).execute()
+# discovery_votes.vote holds 1 or -1 (supabase_setup.sql; the desktop app writes the
+# same). The website once wrote a column vote_type that the table does not have, so
+# every vote failed.
+DISCOVERY_VOTE_VALUES = {'up': 1, 'down': -1}
 
-        if existing.data:
-            # Update existing vote
-            vote = existing.data[0]
-            if vote.get('vote_type') == vote_type:
-                # Remove vote if same type
-                client.table('discovery_votes').delete().eq('id', vote['id']).execute()
-                return {'success': True, 'action': 'removed'}
-            else:
-                # Change vote
-                client.table('discovery_votes').update({'vote_type': vote_type}).eq(
-                    'id', vote['id']
-                ).execute()
-                return {'success': True, 'action': 'changed'}
-        else:
-            # Create new vote
-            client.table('discovery_votes').insert({
-                'discovery_id': discovery_id,
-                'user_id': user_id,
-                'vote_type': vote_type
-            }).execute()
-            return {'success': True, 'action': 'created'}
+
+def get_my_discovery_vote(discovery_id: int, user_id: str, *, client=None) -> Optional[int]:
+    """The visitor's own vote on a discovery: 1, -1, or None for no vote.
+
+    A failed read is raised: the page then leaves the thumbs uncoloured rather than
+    claim there is no vote.
+    """
+    if client is None:
+        client = get_user_client()
+    rows = client.table('discovery_votes').select('vote').eq(
+        'discovery_id', discovery_id
+    ).eq('user_id', user_id).limit(1).execute().data or []
+    return rows[0].get('vote') if rows else None
+
+
+def vote_discovery(discovery_id: int, vote_type: str) -> Dict:
+    """The signed-in visitor votes 'up' or 'down'; the same vote again takes it back.
+
+    One call to cast_discovery_vote (migrations/add_discovery_vote_counts.sql), which
+    reads and changes the caller's own vote in one transaction -- two tabs voting at
+    once cannot collide -- and returns the vote afterwards with the discovery's counts,
+    which a database trigger keeps. The page shows them without reloading the feed.
+
+    Returns {'success': True, 'action': 'recorded' | 'removed', 'vote': 1 | -1 | None,
+    'upvotes': int, 'downvotes': int} or {'error': str}.
+    """
+    value = DISCOVERY_VOTE_VALUES.get(vote_type)
+    if value is None:
+        return {'error': f'unknown vote {vote_type!r}'}
+    try:
+        rows = get_user_client().rpc('cast_discovery_vote', {
+            'p_discovery_id': discovery_id, 'p_vote': value, 'p_toggle': True,
+        }).execute().data or []
     except Exception as e:
+        logger.warning("voting on discovery %s failed: %s", discovery_id, e)
         return {'error': str(e)}
+    if not rows:
+        # No row: the discovery was not visible to the caller after the vote
+        logger.warning("voting on discovery %s returned no row", discovery_id)
+        return {'error': 'no result'}
+    row = rows[0]
+    vote = row.get('my_vote')
+    return {
+        'success': True,
+        'action': 'removed' if vote is None else 'recorded',
+        'vote': vote,
+        'upvotes': row.get('up_count') or 0,
+        'downvotes': row.get('down_count') or 0,
+    }
 
 
 def toggle_discovery_answered(discovery_id: int, answered: bool) -> Dict:

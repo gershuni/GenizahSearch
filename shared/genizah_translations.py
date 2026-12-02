@@ -2237,6 +2237,8 @@ TRANSLATIONS = {
     "Mark as unanswered": "סמן כלא נענה",
     "Status updated": "הסטטוס עודכן",
     "Vote recorded": "ההצבעה נרשמה",
+    "Vote removed": "ההצבעה בוטלה",
+    "Could not record your vote. Try again later.": "לא ניתן לרשום את ההצבעה. נסה שוב מאוחר יותר.",
     "Login to vote": "התחבר כדי להצביע",
     "No matching document found": "לא נמצא מסמך מתאים",
     "Question - Need help reading/understanding": "שאלה - צריך עזרה בקריאה/הבנה",

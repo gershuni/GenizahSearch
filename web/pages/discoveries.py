@@ -23,7 +23,7 @@ from web.supabase_client import (
     get_discovery_responses, create_discovery_response,
     get_my_discovery_response_ids, delete_discovery_response, count_discovery_responses,
     discovery_responses_ready, DISCOVERY_RESPONSE_MAX_CHARS,
-    vote_discovery, toggle_discovery_answered,
+    vote_discovery, get_my_discovery_vote, toggle_discovery_answered,
     toggle_discovery_pin, toggle_discovery_hidden
 )
 from web.state import state
@@ -1190,39 +1190,77 @@ def create_feed_item(item: dict, on_refresh=None):
                             numeric_id = item_id.split('_')[-1] if '_' in item_id else item_id
 
                             with ui.row().classes('w-full items-center gap-4'):
-                                # Vote buttons
+                                # Vote buttons. A vote changes the two numbers in place
+                                # (the feed is not reloaded, so the card stays open); the
+                                # same button again takes the vote back.
                                 upvotes = item.get('upvotes', 0) or 0
                                 downvotes = item.get('downvotes', 0) or 0
 
+                                def cast_vote(direction, nid=numeric_id):
+                                    if not GlobalAuthState.is_logged_in():
+                                        create_login_dialog().open()
+                                        return
+                                    result = vote_discovery(int(nid), direction)
+                                    if "error" in result:
+                                        # The database's own text is for the log (vote_discovery logs it)
+                                        ui.notify(tr('Could not record your vote. Try again later.'), type='negative')
+                                        return
+                                    if 'upvotes' in result:
+                                        up_count.set_text(str(result['upvotes']))
+                                        down_count.set_text(str(result['downvotes']))
+                                    show_my_vote(result.get('vote'))
+                                    removed = result.get('action') == 'removed'
+                                    ui.notify(tr('Vote removed') if removed else tr('Vote recorded'), type='positive')
+
+                                def show_my_vote(vote):
+                                    # The visitor's own vote, coloured until taken back
+                                    for button, value, color in ((up_button, 1, 'primary'), (down_button, -1, 'negative')):
+                                        if vote == value:
+                                            button.props(f'color={color}')
+                                        else:
+                                            button.props(remove='color')
+
+                                async def load_my_vote(nid=numeric_id):
+                                    # Pressing the same thumb again takes a vote back, so an
+                                    # uncoloured thumb over a saved vote would retract it
+                                    # unseen. The thumbs wait for the saved vote; a failed
+                                    # read leaves them uncoloured and usable, as before.
+                                    if not GlobalAuthState.is_logged_in():
+                                        return
+                                    up_button.disable()
+                                    down_button.disable()
+                                    try:
+                                        reader_client = get_user_client()   # on the loop, as for the replies
+                                        vote = await bounded_io_bound(
+                                            _RESPONSES_FETCH_SEMAPHORE, get_my_discovery_vote,
+                                            int(nid), GlobalAuthState.get_user_id(), client=reader_client,
+                                        )
+                                        if not client_gone(up_button):
+                                            show_my_vote(vote)
+                                    except Exception as e:
+                                        logger.warning("reading the visitor's vote on discovery %s failed: %s", nid, e)
+                                    finally:
+                                        if not client_gone(up_button):
+                                            up_button.enable()
+                                            down_button.enable()
+
+                                def do_vote_up():
+                                    cast_vote('up')
+
+                                def do_vote_down():
+                                    cast_vote('down')
+
+                                # color=None: ui.button is 'primary' by default, which would
+                                # look the same as the visitor's own up vote
                                 with ui.row().classes('items-center gap-1'):
-                                    def do_vote_up(nid=numeric_id):
-                                        if not GlobalAuthState.is_logged_in():
-                                            create_login_dialog().open()
-                                            return
-                                        user_id = GlobalAuthState.get_user_id()
-                                        result = vote_discovery(int(nid), user_id, 'up')
-                                        if "error" not in result:
-                                            ui.notify(tr('Vote recorded'), type='positive')
-                                            if on_refresh:
-                                                on_refresh()
-
-                                    ui.button(icon='thumb_up', on_click=do_vote_up).props('flat dense size=sm').tooltip(tr('Upvote'))
-                                    ui.label(str(upvotes)).classes('text-sm font-medium')
+                                    up_button = ui.button(icon='thumb_up', on_click=do_vote_up, color=None).props('flat dense size=sm')
+                                    up_button.tooltip(tr('Upvote'))
+                                    up_count = ui.label(str(upvotes)).classes('text-sm font-medium')
 
                                 with ui.row().classes('items-center gap-1'):
-                                    def do_vote_down(nid=numeric_id):
-                                        if not GlobalAuthState.is_logged_in():
-                                            create_login_dialog().open()
-                                            return
-                                        user_id = GlobalAuthState.get_user_id()
-                                        result = vote_discovery(int(nid), user_id, 'down')
-                                        if "error" not in result:
-                                            ui.notify(tr('Vote recorded'), type='positive')
-                                            if on_refresh:
-                                                on_refresh()
-
-                                    ui.button(icon='thumb_down', on_click=do_vote_down).props('flat dense size=sm').tooltip(tr('Downvote'))
-                                    ui.label(str(downvotes)).classes('text-sm font-medium')
+                                    down_button = ui.button(icon='thumb_down', on_click=do_vote_down, color=None).props('flat dense size=sm')
+                                    down_button.tooltip(tr('Downvote'))
+                                    down_count = ui.label(str(downvotes)).classes('text-sm font-medium')
 
                                 # Mark as answered button (for questions, author or admin only)
                                 if item_type == 'question' and (is_author or is_admin):
@@ -1414,7 +1452,7 @@ def create_feed_item(item: dict, on_refresh=None):
                                 if responses_started or not event.value:
                                     return
                                 responses_started = True
-                                await _deferred_responses()
+                                await asyncio.gather(load_my_vote(), _deferred_responses())
 
                             content_expansion.on_value_change(_on_expansion_change)
 
