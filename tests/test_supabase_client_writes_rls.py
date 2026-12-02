@@ -121,3 +121,17 @@ def test_write_helper_exception_is_an_error_without_no_rows(monkeypatch):
     fake_client.table.return_value.delete.return_value.eq.return_value.execute.side_effect = RuntimeError('boom')
     result = mod.delete_comment(7)
     assert 'error' in result and not result.get('no_rows'), result
+
+
+@pytest.mark.parametrize('answer,expected', [
+    (True, {'success': True}),
+    (False, {'error': 'Nothing was deleted', 'no_rows': True}),
+])
+def test_delete_discovery_response_goes_through_the_signed_in_client(answer, expected, monkeypatch):
+    """A reply is deleted by a database function that answers whether it deleted one."""
+    mod, apply_mock, fake_client, anon = _stub(monkeypatch, [])
+    fake_client.rpc.return_value.execute.return_value = SimpleNamespace(data=answer)
+    assert mod.delete_discovery_response(9) == expected
+    _assert_authenticated(apply_mock, anon)
+    fake_client.rpc.assert_called_once_with('delete_my_discovery_response', {'p_response_id': 9})
+    assert not anon.rpc.called

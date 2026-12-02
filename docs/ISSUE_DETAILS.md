@@ -329,33 +329,6 @@ Where: `shared/lists_sync.py`; `tests/list_sync_scenarios.py` (invariant 14)
 
 Found by the 2026-10-25 tracker triage, reproduced the same day at `ca809c56`: `python tests/list_sync_scenarios.py --seeds 11362,11917 --steps 200` fails invariant 14 ('not-serial') on both seeds. Seed 11362, step 198: the website's settled state lacks `('L3', '990002', None, None, ('n20',), {'"g7"'})` when the desktop's edit lands during the upload, and has it when the same edit lands right after the upload is installed; seed 11917, step 171: the same with `('L1', '990001', 'FLb', '2', ('n18',), {'"g17"'})`. The documented gate sweeps (`tests/test_list_sync_scenarios.py` docstring) run 200-step scenarios only for seeds 0-1999, so these were never in it. Next: trace one seed with `--trace`, find which upload step drops the concurrent edit, and widen the 200-step sweep range in the documented gate.
 
-## GS-29
-
-**Web: replies to community discoveries fail, because `discovery_responses` does not exist in production** · P2 · Accounts and community · ⏳ Needs a check · opened 2026-10-21
-
-Where: `migrations/create_discovery_responses_table.sql` (run it), `web/supabase_client.py::get_discovery_responses/create_discovery_response`, `web/pages/discoveries.py`
-
-Moved 2026-10-25 from `1. Outstanding Bugs / P2 - Medium`, where it read:
-
-- **Issue:** **Web: replies to community discoveries fail, because `discovery_responses` does not exist in production**
-- **File:** `web/supabase_client.py::get_discovery_responses` / `create_discovery_response`, `web/pages/discoveries.py` (the reply box)
-- **Status:** ❌ Open (2026-10-21; table absence live-confirmed, the page behaviour from code reading)
-- **Notes:** Reading logs an error and returns no replies, so every discovery looks unanswered; posting shows the raw database error instead of "Reply posted". Owner decision: create the table (DDL in `migrations/` with RLS, grants and author masking), or hide the reply box until then. The desktop's replies are stubs (P2 row "Desktop discovery responses are stubs").
-
-*Triage 2026-10-25:* still open. web/supabase_client.py:2036 and 2057 still query/insert table 'discovery_responses', read errors are logged and return [] (2041-2043), create returns the raw error (2061-2062); no migrations/*.sql or supabase_setup.sql creates the table. Whether the owner has since created it in Supabase by hand is not visible from the repo.
-
-*2026-12-01, branch `fix/discovery-replies`:* code fixed; the table waits for the owner to run
-`migrations/create_discovery_responses_table.sql` in the SQL editor. The file creates the table
-with RLS, column grants that keep `user_id` out of the API (anonymous replies read
-`public_user_id`, NULL) and no edit or delete through the API. A third fault was found: the reply
-box sat inside the `except` of the replies renderer, so it never appeared unless rendering failed;
-it now renders after the replies. Until the table answers, the card shows no replies section
-(`discovery_responses_ready()`); a failed post shows the site's own message and logs the
-database's. Tests: `tests/test_discovery_replies.py` (render, fail before the fix),
-`tests/test_discovery_responses_migration_sql.py`. Check after the file is run: its verify queries,
-then post a signed and an anonymous reply on the live site. The SQL has not been run on any
-Postgres yet.
-
 ## GS-30
 
 **Hardening follow-up (community data)** · P2 · Accounts and community · ❌ Open · opened 2026-10-20

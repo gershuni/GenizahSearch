@@ -559,11 +559,18 @@ production had none (42P01, 2026-10-21).
   Read `public_user_id`; `select('*')` fails with a permission error.
 - **Writes:** a signed-in user inserts as themselves on a discovery they can see, 1-5000
   characters, not all whitespace; the website inserts with `returning=minimal`, because it cannot read the row
-  back. No UPDATE or DELETE through the API: remove a reply in the SQL editor.
+  back. No UPDATE, and no DELETE grant on the table.
+- **An author deletes their own reply** (2026-12-02), signed or anonymous, through two
+  `security definer` functions that only `authenticated` may call and that answer only for
+  `auth.uid()`: `my_discovery_response_ids(p_discovery_id)` (which replies are the caller's, so
+  the page shows a delete button on them) and `delete_my_discovery_response(p_response_id)`
+  (true when it deleted). Before they exist the page shows no delete button. Someone else's
+  reply is removed in the SQL editor.
 - **Before the file is run** the website shows no replies section at all
   (`web/supabase_client.py::discovery_responses_ready`); the first read after it shows them.
 - **Run:** the whole file in the SQL editor (one transaction; re-runnable). **Verify:** the
-  queries at its end. **Roll back:** `drop table if exists public.discovery_responses;`
+  queries at its end. **Roll back:** the two functions, then the table (the file's header
+  lists the statements).
 - The desktop still has no replies (GS-32).
 
 ### Detailed Policy SQL Examples

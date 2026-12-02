@@ -78,15 +78,42 @@ class _Query:
         return SimpleNamespace(data=rows, count=total if counted else None)
 
 
+class _Rpc:
+    """The two functions the migration defines; `db.mine` holds the caller's reply ids."""
+
+    def __init__(self, db, name, params):
+        self.db, self.name, self.params = db, name, params
+
+    def execute(self):
+        self.db.rpc_calls.append((self.name, dict(self.params)))
+        error = self.db.errors.get(self.name)
+        if error is not None:
+            raise error
+        if self.name == 'my_discovery_response_ids':
+            return SimpleNamespace(data=[{'id': i} for i in sorted(self.db.mine)])
+        if self.name == 'delete_my_discovery_response':
+            rid = self.params['p_response_id']
+            if rid not in self.db.mine:
+                return SimpleNamespace(data=False)
+            self.db.mine.discard(rid)
+            self.db.replies = [r for r in self.db.replies if r.get('id') != rid]
+            return SimpleNamespace(data=True)
+        raise AssertionError(f'unexpected function {self.name}')
+
+
 class _FakeSupabase:
-    def __init__(self, replies=(), profiles=(), errors=None, discoveries=(), row_cap=None):
+    def __init__(self, replies=(), profiles=(), errors=None, discoveries=(), row_cap=None, mine=()):
         self.replies, self.profiles = list(replies), list(profiles)
         self.discoveries, self.row_cap = list(discoveries), row_cap
         self.errors = dict(errors or {})
-        self.executed = []
+        self.mine = set(mine)
+        self.executed, self.rpc_calls = [], []
 
     def table(self, name):
         return _Query(self, name)
+
+    def rpc(self, name, params):
+        return _Rpc(self, name, params)
 
     def calls_on(self, table):
         return [calls for t, calls in self.executed if t == table]
@@ -164,6 +191,45 @@ def test_a_post_inserts_with_returning_minimal_and_succeeds_without_a_row(monkey
     [(args, kwargs)] = [(a, k) for name, a, k in calls if name == 'insert']
     assert args[0] == {'discovery_id': 7, 'user_id': 'u1', 'content': 'a reply', 'is_anonymous': True}
     assert kwargs.get('returning') == ReturnMethod.minimal
+
+
+# ---------------------------------------------------------------------------
+# An author's own replies: which they are, and deleting one
+# ---------------------------------------------------------------------------
+
+def test_the_visitors_own_replies_come_from_the_database_function():
+    db = _FakeSupabase(mine={4, 2})
+    assert supabase_client.get_my_discovery_response_ids(7, client=db) == {2, 4}
+    assert db.rpc_calls == [('my_discovery_response_ids', {'p_discovery_id': 7})]
+
+
+@pytest.mark.parametrize('error', [
+    APIError({'code': 'PGRST202', 'message': 'Could not find the function public.my_discovery_response_ids'}),
+    TimeoutError('read timed out'),
+])
+def test_without_the_function_no_reply_is_the_visitors(error):
+    # Before the migration that adds it is run, or on a failed read: no delete buttons.
+    db = _FakeSupabase(mine={1}, errors={'my_discovery_response_ids': error})
+    assert supabase_client.get_my_discovery_response_ids(7, client=db) == set()
+
+
+@pytest.mark.parametrize('mine,expected', [
+    ({5}, {'success': True}),
+    (set(), {'error': 'Nothing was deleted', 'no_rows': True}),   # not theirs, or already gone
+])
+def test_a_delete_goes_through_the_database_function(monkeypatch, mine, expected):
+    db = _FakeSupabase(mine=mine)
+    monkeypatch.setattr(supabase_client, 'get_user_client', lambda: db)
+    assert supabase_client.delete_discovery_response(5) == expected
+    assert db.rpc_calls == [('delete_my_discovery_response', {'p_response_id': 5})]
+    assert db.executed == [], 'the table itself has no DELETE grant'
+
+
+def test_a_failed_delete_is_an_error_for_the_log(monkeypatch):
+    db = _FakeSupabase(errors={'delete_my_discovery_response': APIError({'code': '42501', 'message': 'sign in'})})
+    monkeypatch.setattr(supabase_client, 'get_user_client', lambda: db)
+    result = supabase_client.delete_discovery_response(5)
+    assert 'error' in result and 'no_rows' not in result and 'success' not in result
 
 
 # ---------------------------------------------------------------------------
@@ -255,16 +321,23 @@ def _texts(client):
     return [getattr(e, 'text', '') for e in client.elements.values()]
 
 
-def _submit_handler(client):
-    """The reply button's own callback (``on_click`` wraps it in a lambda)."""
+def _handlers(client, name):
+    """The callbacks named `name` behind the page's buttons (``on_click`` wraps each in a lambda)."""
+    found = []
     for e in client.elements.values():
         if isinstance(e, ui.button):
             for listener in e._event_listeners.values():
                 for cell in getattr(listener.handler, '__closure__', None) or ():
                     fn = cell.cell_contents
-                    if getattr(fn, '__name__', '') == 'do_submit_reply':
-                        return fn
-    return None
+                    if getattr(fn, '__name__', '') == name:
+                        found.append(fn)
+    return found
+
+
+def _submit_handler(client):
+    """The reply button's own callback."""
+    found = _handlers(client, 'do_submit_reply')
+    return found[0] if found else None
 
 
 @_sync
@@ -365,3 +438,160 @@ async def test_a_failed_post_shows_the_sites_message_not_the_databases(card):
         from web.translations import tr
         assert card.notes == [(tr('Could not post the reply. Try again later.'), 'negative')]
     assert not any('violates' in str(message) for message, _t in card.notes)
+
+
+# ---------------------------------------------------------------------------
+# Deleting one's own reply on the card
+# ---------------------------------------------------------------------------
+
+_THREE_REPLIES = [
+    {'id': 1, 'discovery_id': 7, 'public_user_id': 'u1', 'content': 'my signed reply',
+     'is_anonymous': False, 'created_at': '2026-12-01T10:00:00Z'},
+    {'id': 2, 'discovery_id': 7, 'public_user_id': None, 'content': 'my anonymous reply',
+     'is_anonymous': True, 'created_at': '2026-12-01T11:00:00Z'},
+    {'id': 3, 'discovery_id': 7, 'public_user_id': 'u2', 'content': 'someone else',
+     'is_anonymous': False, 'created_at': '2026-12-01T12:00:00Z'},
+]
+
+
+def _reply_id(handler):
+    """The reply id a delete button's callback was made for."""
+    cells = dict(zip(handler.__code__.co_freevars, (c.cell_contents for c in handler.__closure__)))
+    return cells['rid']
+
+
+def _delete_buttons(client):
+    return sorted(_reply_id(fn) for fn in _handlers(client, 'do_delete_reply'))
+
+
+def _confirm_delete(client, reply_id):
+    [open_dialog] = [fn for fn in _handlers(client, 'do_delete_reply') if _reply_id(fn) == reply_id]
+    with client:
+        open_dialog()
+        [confirm] = _handlers(client, 'do_confirm_delete_reply')
+        confirm()
+
+
+@_sync
+async def test_the_visitors_own_replies_signed_and_anonymous_get_a_delete_button(card):
+    card.db.replies, card.db.mine = list(_THREE_REPLIES), {1, 2}
+    client = await card.open_card()
+    assert _delete_buttons(client) == [1, 2]
+    assert ('my_discovery_response_ids', {'p_discovery_id': 7}) in card.db.rpc_calls
+
+
+@_sync
+async def test_a_visitor_who_is_not_signed_in_gets_no_delete_button_and_no_lookup(card):
+    card.signed_in = False
+    card.db.replies, card.db.mine = list(_THREE_REPLIES), {1, 2}
+    client = await card.open_card()
+    assert _delete_buttons(client) == []
+    assert card.db.rpc_calls == []
+
+
+@_sync
+async def test_before_the_function_exists_the_replies_show_without_delete_buttons(card):
+    card.db.replies, card.db.mine = list(_THREE_REPLIES), {1, 2}
+    card.db.errors['my_discovery_response_ids'] = APIError(
+        {'code': 'PGRST202', 'message': 'Could not find the function public.my_discovery_response_ids'})
+    client = await card.open_card()
+    assert _delete_buttons(client) == []
+    with client:
+        from web.translations import tr
+        assert f"{tr('Responses')} (3)" in _texts(client)
+    assert len(_reply_boxes(client)) == 1
+
+
+@_sync
+async def test_deleting_ones_own_reply_removes_it_and_redraws_the_list(card):
+    card.db.replies, card.db.mine = list(_THREE_REPLIES), {1, 2}
+    client = await card.open_card()
+    _confirm_delete(client, 2)
+    with client:
+        from web.translations import tr
+        assert (tr('Reply deleted'), 'positive') in card.notes
+        assert f"{tr('Responses')} (2)" in _texts(client)
+    assert ('delete_my_discovery_response', {'p_response_id': 2}) in card.db.rpc_calls
+    assert [r['id'] for r in card.db.replies] == [1, 3]
+    assert _delete_buttons(client) == [1]
+
+
+@_sync
+async def test_a_delete_that_changes_nothing_says_so(card):
+    card.db.replies, card.db.mine = list(_THREE_REPLIES), {1, 2}
+    client = await card.open_card()
+    card.db.mine = set()   # gone meanwhile, e.g. deleted in another tab
+    _confirm_delete(client, 1)
+    with client:
+        from web.translations import tr
+        assert card.notes == [(tr('Nothing was changed. You may not have permission.'), 'negative')]
+
+
+@_sync
+async def test_a_failed_delete_shows_the_sites_message_not_the_databases(card):
+    card.db.replies, card.db.mine = list(_THREE_REPLIES), {1, 2}
+    client = await card.open_card()
+    card.db.errors['delete_my_discovery_response'] = APIError({'code': 'XX000', 'message': 'internal detail'})
+    _confirm_delete(client, 1)
+    with client:
+        from web.translations import tr
+        assert card.notes == [(tr('Could not delete the reply. Try again later.'), 'negative')]
+    assert _delete_buttons(client) == [1, 2]
+
+
+def _footer_count(client):
+    """The collapsed card's reply count: (its text, whether it shows)."""
+    [icon] = [e for e in client.elements.values()
+              if isinstance(e, ui.icon) and e._props.get('name') == 'chat_bubble_outline']
+    row = icon.parent_slot.parent
+    [label] = [c for c in row.default_slot.children if isinstance(c, ui.label)]
+    return label.text, row.visible
+
+
+@_sync
+async def test_the_footer_count_follows_a_delete(card):
+    card.db.replies, card.db.mine = list(_THREE_REPLIES), {1, 2}
+    client = await card.open_card()
+    _confirm_delete(client, 2)
+    assert _footer_count(client) == ('2', True)
+
+
+@_sync
+async def test_deleting_the_last_reply_hides_the_footer_count(card):
+    card.db.replies, card.db.mine = [dict(_THREE_REPLIES[0])], {1}
+    client = await card.open_card()
+    _confirm_delete(client, 1)
+    assert _footer_count(client) == ('0', False)
+
+
+@_sync
+async def test_the_footer_count_follows_a_post(card):
+    client = await card.open_card()
+    assert _footer_count(client) == ('0', False)
+    [box] = _reply_boxes(client)
+    box.value = 'a reply'
+    card.db.replies = [dict(_THREE_REPLIES[0])]
+    with client:
+        _submit_handler(client)()
+    assert _footer_count(client) == ('1', True)
+
+
+@_sync
+async def test_the_footer_count_stays_exact_past_the_servers_row_cap(card):
+    # The list stops at the server's row cap (GS-326); the count after a delete must not.
+    card.db.replies = [dict(_THREE_REPLIES[2], id=i) for i in range(1, 6)]
+    card.db.mine, card.db.row_cap = {1}, 2
+    client = await card.open_card()
+    _confirm_delete(client, 1)
+    assert _footer_count(client) == ('4', True)
+
+
+@_sync
+async def test_when_the_recount_fails_the_footer_counts_the_list(card, monkeypatch):
+    import web.pages.discoveries as discoveries
+
+    card.db.replies, card.db.mine = list(_THREE_REPLIES), {1, 2}
+    client = await card.open_card()
+    monkeypatch.setattr(discoveries, 'count_discovery_responses', lambda *_a, **_k: {})
+    _confirm_delete(client, 2)
+    assert _footer_count(client) == ('2', True)

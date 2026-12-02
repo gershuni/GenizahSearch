@@ -20,7 +20,7 @@ import threading
 import time
 import weakref as _weakref_memo
 from contextvars import ContextVar
-from typing import Optional, Dict, List, Tuple
+from typing import Optional, Dict, List, Set, Tuple
 from supabase import create_client, Client
 from supabase_auth.errors import AuthApiError
 from shared.supabase_provider import get_url, get_anon_key
@@ -2230,6 +2230,51 @@ def create_discovery_response(discovery_id: int, user_id: str, content: str,
         return {'success': True}
     except Exception as e:
         logger.warning("Posting a discovery reply failed: %s", e)
+        return {'error': str(e)}
+
+
+def get_my_discovery_response_ids(discovery_id: int, *, client=None) -> Set[int]:
+    """The ids of the signed-in visitor's own replies to a discovery, anonymous ones included.
+
+    Readers get public_user_id, NULL for an anonymous reply, so the page cannot tell
+    which anonymous reply is the visitor's; the database function
+    my_discovery_response_ids answers that for the caller only. Never raises: an empty
+    set on any failure, including before the migration that adds the function is run,
+    so the page then offers no delete button.
+
+    `client` (keyword-only, default None = a client for the signed-in user): see
+    `get_discovery_responses`.
+    """
+    try:
+        if client is None:
+            client = get_user_client()
+        response = client.rpc('my_discovery_response_ids',
+                              {'p_discovery_id': int(discovery_id)}).execute()
+        return {int(row['id']) for row in (response.data or [])
+                if isinstance(row, dict) and row.get('id') is not None}
+    except Exception as e:
+        logger.warning("Reading the visitor's own discovery replies failed: %s", e)
+        return set()
+
+
+def delete_discovery_response(response_id: int) -> Dict:
+    """Delete one of the signed-in visitor's own replies.
+
+    {'success': True}; {'error': ..., 'no_rows': True} when nothing was deleted (the
+    reply is not theirs, or is already gone); or {'error': <for the log>}. Goes through
+    the database function delete_my_discovery_response: the table has no DELETE grant,
+    and the function deletes only a reply whose author is the caller. The error strings
+    are English and for logs; the page shows its own message.
+    """
+    try:
+        client = get_user_client()
+        response = client.rpc('delete_my_discovery_response',
+                              {'p_response_id': int(response_id)}).execute()
+        if response.data is True:
+            return {'success': True}
+        return {'error': 'Nothing was deleted', 'no_rows': True}
+    except Exception as e:
+        logger.warning("Deleting a discovery reply failed: %s", e)
         return {'error': str(e)}
 
 

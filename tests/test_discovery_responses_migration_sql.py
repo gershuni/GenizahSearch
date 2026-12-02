@@ -5,9 +5,10 @@ notice if it drifted from the website's code.
 It must run in one transaction; make public_user_id the author's id only for a signed
 reply; keep user_id out of every grant anon and authenticated can read (revoking first,
 so no table-level SELECT survives); let a signed-in user insert only as themselves; give
-nobody UPDATE or DELETE through the API; and agree with the client on the columns it
-reads and the longest reply it accepts. A fresh project built from supabase_setup.sql
-must be told to run it.
+nobody UPDATE or DELETE on the table through the API; let an author find and delete
+only their own replies, through two functions only signed-in users may call; and agree
+with the client on the columns it reads, the functions it calls and the longest reply
+it accepts. A fresh project built from supabase_setup.sql must be told to run it.
 """
 import re
 from pathlib import Path
@@ -108,8 +109,8 @@ def test_the_api_roles_read_exactly_the_columns_the_client_asks_for():
 def test_no_table_level_read_and_no_edit_for_the_api_roles():
     for role in ("anon", "authenticated"):
         for statement in _grants("", role):
-            if " on sequence " in statement:
-                continue   # the id sequence, which an insert needs
+            if " on sequence " in statement or " on function " in statement:
+                continue   # the id sequence, which an insert needs; the functions, below
             assert "(" in statement.split(" on ")[0], f"table-level grant to {role}: {statement}"
             assert not re.match(r"grant (all|update|delete)", statement), statement
 
@@ -152,3 +153,67 @@ def test_the_longest_reply_matches_the_reply_box_and_binds_an_existing_table():
 
 def test_a_fresh_project_is_told_to_run_it():
     assert "migrations/create_discovery_responses_table.sql" in SETUP.read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# An author's own replies: two functions, called by the website as defined here
+# ---------------------------------------------------------------------------
+
+def _called_functions(monkeypatch):
+    """The function names and parameters the client sends, captured from a fake client."""
+    from types import SimpleNamespace
+
+    calls = []
+
+    class _Client:
+        def rpc(self, name, params):
+            calls.append((name, dict(params)))
+            return SimpleNamespace(execute=lambda: SimpleNamespace(data=[]))
+
+    monkeypatch.setattr(supabase_client, 'get_user_client', lambda: _Client())
+    supabase_client.get_my_discovery_response_ids(7, client=_Client())
+    supabase_client.delete_discovery_response(5)
+    return calls
+
+
+def _function(name: str) -> str:
+    [statement] = [s for s in STATEMENTS if s.startswith(f"create or replace function public.{name}(")]
+    return statement
+
+
+def test_the_client_calls_the_functions_this_file_defines(monkeypatch):
+    calls = _called_functions(monkeypatch)
+    assert [name for name, _p in calls] == ['my_discovery_response_ids', 'delete_my_discovery_response']
+    for name, params in calls:
+        [param] = params
+        assert _function(name).startswith(f"create or replace function public.{name}({param} "), name
+
+
+def test_the_functions_answer_only_for_the_caller():
+    for name in ('my_discovery_response_ids', 'delete_my_discovery_response'):
+        body = _function(name)
+        # They read user_id, which the API roles cannot: as their owner, with a fixed path.
+        assert " security definer " in body and " set search_path = '' " in body, name
+        assert "r.user_id = auth.uid()" in body, name
+    listing = _function('my_discovery_response_ids')
+    assert "returns table (id bigint)" in listing and " stable " in listing
+    assert "where r.discovery_id = p_discovery_id" in listing
+    delete = _function('delete_my_discovery_response')
+    assert "returns boolean" in delete
+    assert "if auth.uid() is null then raise exception" in delete and "errcode = '42501'" in delete
+    assert "where r.id = p_response_id and r.user_id = auth.uid()" in delete
+    assert "return v_count = 1" in delete
+
+
+def test_only_signed_in_users_may_call_the_functions():
+    for signature in ('public.my_discovery_response_ids(integer)',
+                      'public.delete_my_discovery_response(bigint)'):
+        [create] = [i for i, s in enumerate(STATEMENTS)
+                    if s.startswith("create or replace function " + signature.split("(")[0] + "(")]
+        [revoke] = [i for i, s in enumerate(STATEMENTS)
+                    if s.startswith(f"revoke all on function {signature} from ")]
+        roles = {r.strip() for r in STATEMENTS[revoke].split(" from ", 1)[1].split(",")}
+        assert roles == {"public", "anon", "authenticated"}, roles
+        grants = [i for i, s in enumerate(STATEMENTS) if s.startswith(f"grant execute on function {signature} ")]
+        assert [STATEMENTS[i] for i in grants] == [f"grant execute on function {signature} to authenticated"]
+        assert create < revoke < grants[0] < STATEMENTS.index("commit")

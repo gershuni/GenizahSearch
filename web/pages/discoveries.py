@@ -21,6 +21,7 @@ from web.supabase_client import (
     get_client, get_user_client, get_feed_items, create_discovery, update_discovery, delete_discovery,
     delete_comment, delete_correction, delete_fragment_join,
     get_discovery_responses, create_discovery_response,
+    get_my_discovery_response_ids, delete_discovery_response, count_discovery_responses,
     discovery_responses_ready, DISCOVERY_RESPONSE_MAX_CHARS,
     vote_discovery, toggle_discovery_answered,
     toggle_discovery_pin, toggle_discovery_hidden
@@ -1243,9 +1244,11 @@ def create_feed_item(item: dict, on_refresh=None):
                             ui.separator().classes('my-2')
                             responses_container = ui.column().classes('w-full gap-2')
 
-                            # `nid` stays a parameter: the nested `do_submit_reply`
-                            # closure below captures it as a default argument.
-                            def render_responses(responses, container=responses_container, nid=numeric_id):
+                            # `nid` stays a parameter: the nested closures below
+                            # capture it as a default argument. `mine` holds the ids
+                            # of the visitor's own replies, which get a delete button.
+                            def render_responses(responses, container=responses_container, nid=numeric_id,
+                                                 mine=frozenset()):
                                 try:
                                     if client_gone(container): return
                                     container.clear()
@@ -1270,7 +1273,11 @@ def create_feed_item(item: dict, on_refresh=None):
                                                         'is_anonymous': resp.get('is_anonymous', False)
                                                     }
                                                 }
-                                                create_response_item(formatted_resp)
+                                                rid = resp.get('id')
+                                                create_response_item(
+                                                    formatted_resp,
+                                                    on_delete=delete_reply_handler(rid, nid) if rid in mine else None,
+                                                )
                                         else:
                                             ui.label(tr('No responses yet')).classes('text-sm').style('color: var(--text-tertiary);')
 
@@ -1282,6 +1289,54 @@ def create_feed_item(item: dict, on_refresh=None):
                                             ui.label(tr('Login to reply')).classes('text-xs').style('color: var(--text-tertiary);')
                                 except Exception:
                                     logger.debug("discovery responses render failed", exc_info=True)
+
+                            def reload_replies(nid=numeric_id, container=responses_container):
+                                # A click path, not a page-render path: the write before
+                                # it already ran on the loop, so this read does too. A
+                                # failed read shows as one, not as "No responses yet".
+                                try:
+                                    responses = get_discovery_responses(int(nid))
+                                except Exception as e:
+                                    logger.warning("reloading discovery replies failed: %s", e)
+                                    show_load_error(container)
+                                    return
+                                # The footer's count came with the feed; after a post or a
+                                # delete it is counted again. The list above stops at the
+                                # server's row cap (GS-326); the count pages past it, and
+                                # is {} when it fails, which leaves the list's length.
+                                counts = count_discovery_responses([int(nid)], client=get_user_client())
+                                total = max(counts.get(int(nid), 0), len(responses))
+                                reply_count_label.set_text(str(total))
+                                reply_count_row.set_visibility(total > 0)
+                                mine = (get_my_discovery_response_ids(int(nid))
+                                        if responses and GlobalAuthState.is_logged_in() else set())
+                                render_responses(responses, container, mine=mine)
+
+                            def delete_reply_handler(rid, nid):
+                                def do_delete_reply():
+                                    confirm_dialog = ui.dialog()
+                                    with confirm_dialog, ui.card().classes('p-4'):
+                                        ui.label(tr('Delete this reply?')).classes('font-bold')
+                                        ui.label(tr('This action cannot be undone.')).classes('text-sm').style('color: var(--text-tertiary);')
+                                        with ui.row().classes('justify-end gap-2 mt-4'):
+                                            ui.button(tr('Cancel'), on_click=confirm_dialog.close).props('flat')
+
+                                            def do_confirm_delete_reply():
+                                                confirm_dialog.close()
+                                                result = delete_discovery_response(int(rid))
+                                                if "error" not in result:
+                                                    ui.notify(tr('Reply deleted'), type='positive')
+                                                    reload_replies(nid)
+                                                elif result.get('no_rows'):
+                                                    # The reply is not the visitor's, or is gone; the helper's English string is for the log
+                                                    logger.warning("deleting a discovery reply changed nothing: %s", result.get('error'))
+                                                    ui.notify(tr('Nothing was changed. You may not have permission.'), type='negative')
+                                                else:
+                                                    ui.notify(tr('Could not delete the reply. Try again later.'), type='negative')
+
+                                            ui.button(tr('Delete'), on_click=do_confirm_delete_reply).props('color=negative')
+                                    confirm_dialog.open()
+                                return do_delete_reply
 
                             def render_reply_form(nid):
                                 ui.separator().classes('my-2')
@@ -1306,18 +1361,7 @@ def create_feed_item(item: dict, on_refresh=None):
                                         return
                                     ui.notify(tr('Reply posted'), type='positive')
                                     inp.value = ''
-                                    # Refresh the list. This handler is already doing a
-                                    # blocking write on the loop, so the extra read is not
-                                    # a new regression; it is a click path, not a
-                                    # page-render path. A failed read shows as one, not
-                                    # as "No responses yet".
-                                    try:
-                                        responses = get_discovery_responses(int(nid))
-                                    except Exception as e:
-                                        logger.warning("reloading discovery replies after a post failed: %s", e)
-                                        show_load_error(responses_container)
-                                        return
-                                    render_responses(responses, responses_container)
+                                    reload_replies(nid)
 
                                 ui.button(tr('Reply'), on_click=do_submit_reply).props('dense color=primary').classes('self-end')
 
@@ -1340,15 +1384,17 @@ def create_feed_item(item: dict, on_refresh=None):
                                     # resolution too, so even with activation
                                     # gating a user flicking through cards must
                                     # not be able to flood it.
-                                    responses = await bounded_io_bound(
+                                    loaded = await bounded_io_bound(
                                         _RESPONSES_FETCH_SEMAPHORE,
-                                        get_discovery_responses, int(nid), client=reader_client,
+                                        _read_replies, int(nid), client=reader_client,
+                                        signed_in=GlobalAuthState.is_logged_in(),
                                     )
-                                    if responses is None:
+                                    if loaded is None:
                                         return  # app shutting down mid-flight
                                     if client_gone(container):
                                         return
-                                    render_responses(responses, container)
+                                    responses, mine = loaded
+                                    render_responses(responses, container, mine=mine)
                                 except RuntimeError as e:
                                     logger.debug("responses render skipped (client gone): %s", e)
                                 except Exception as e:
@@ -1383,16 +1429,27 @@ def create_feed_item(item: dict, on_refresh=None):
                     author_text = f"{author_name}" + (f" ({affiliation})" if affiliation else "")
                     ui.label(author_text).classes('text-xs').style('color: var(--text-tertiary);')
 
-                    # Response count
+                    # Response count: drawn on every card and hidden at 0, so a post or
+                    # a delete can change it (`reload_replies`).
                     response_count = item.get('response_count', 0)
-                    if response_count > 0:
-                        with ui.row().classes('items-center gap-1'):
-                            ui.icon('chat_bubble_outline', size='xs').style('color: var(--text-tertiary);')
-                            ui.label(str(response_count)).classes('text-xs').style('color: var(--text-tertiary);')
+                    with ui.row().classes('items-center gap-1') as reply_count_row:
+                        ui.icon('chat_bubble_outline', size='xs').style('color: var(--text-tertiary);')
+                        reply_count_label = ui.label(str(response_count)).classes('text-xs').style('color: var(--text-tertiary);')
+                    reply_count_row.set_visibility(response_count > 0)
 
 
-def create_response_item(resp: dict):
-    """Create a single response/reply item."""
+def _read_replies(discovery_id: int, *, client, signed_in: bool):
+    """A discovery's replies and, for a signed-in visitor, the ids of their own; runs in a worker.
+
+    `signed_in` is read on the loop by the caller: the auth state is per client.
+    """
+    responses = get_discovery_responses(discovery_id, client=client)
+    mine = get_my_discovery_response_ids(discovery_id, client=client) if responses and signed_in else set()
+    return responses, mine
+
+
+def create_response_item(resp: dict, on_delete=None):
+    """Create a single response/reply item; `on_delete` adds a delete button (the visitor's own reply)."""
     author = resp.get('author', {})
     if author.get('is_anonymous', False):
         author_name = tr('Anonymous')
@@ -1402,7 +1459,11 @@ def create_response_item(resp: dict):
     with ui.card().classes('w-full p-3').style('background: var(--surface-secondary);'):
         with ui.row().classes('w-full items-center justify-between mb-1'):
             ui.label(author_name).classes('text-xs font-medium')
-            ui.label(format_date(resp.get('created_at', ''))).classes('text-xs').style('color: var(--text-tertiary);')
+            with ui.row().classes('items-center gap-1'):
+                ui.label(format_date(resp.get('created_at', ''))).classes('text-xs').style('color: var(--text-tertiary);')
+                if on_delete is not None:
+                    ui.button(icon='delete', on_click=on_delete).props(
+                        'flat round dense size=sm color=negative').tooltip(tr('Delete'))
         # Response content with translate button
         create_translatable_content(
             resp.get('content', ''),

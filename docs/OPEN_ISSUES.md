@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-12-02 (folded 1 fragment(s) from `docs/open_issues.d/`: 2026-12-01-discovery-replies-review-followups.md). 197 open: P1 0, P2 39, P3 158.
+> **Last Updated:** 2026-12-02 (archived GS-29). 196 open: P1 0, P2 38, P3 158.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -28,12 +28,12 @@ the private repository; grep only).
 | Website | 0 | 6 | 29 | 35 |
 | API and AI | 0 | 2 | 2 | 4 |
 | Discovery | 0 | 2 | 11 | 13 |
-| Accounts and community | 0 | 8 | 30 | 38 |
+| Accounts and community | 0 | 7 | 30 | 37 |
 | Data and sidecars | 0 | 5 | 11 | 16 |
 | Build, CI and tests | 0 | 0 | 5 | 5 |
 | Documentation | 0 | 0 | 2 | 2 |
 | Server and operations | 0 | 3 | 1 | 4 |
-| **Total** | **0** | **39** | **158** | **197** |
+| **Total** | **0** | **38** | **158** | **196** |
 
 ## P1 - Critical
 
@@ -99,7 +99,6 @@ _None open._
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
 | [GS-28](ISSUE_DETAILS.md#gs-28) | List sync: an edit made during an upload can settle differently from the same edit made just after it, losing a website entry | `shared/lists_sync.py`; `tests/list_sync_scenarios.py` (invariant 14) | 2026-10-25 | ❌ Open |
-| [GS-29](ISSUE_DETAILS.md#gs-29) | Web: replies to community discoveries fail, because `discovery_responses` does not exist in production | `migrations/create_discovery_responses_table.sql` (run it), `web/supabase_client.py::get_discovery_responses/create_discovery_response`, `web/pages/discoveries.py` | 2026-10-21 | ⏳ Needs a check |
 | [GS-30](ISSUE_DETAILS.md#gs-30) | Hardening follow-up (community data) | `supabase_setup.sql` | 2026-10-20 | ❌ Open |
 | [GS-31](ISSUE_DETAILS.md#gs-31) | Hardening follow-up (joins policies) | `docs/guides/SUPABASE_GUIDE.md` | 2026-10-20 | ❌ Open |
 | [GS-32](ISSUE_DETAILS.md#gs-32) | Desktop discovery responses are stubs | `desktop/supabase_corrections_client.py::add_discovery_response/get_discovery_responses` | 2026-09-25 | ❌ Open |

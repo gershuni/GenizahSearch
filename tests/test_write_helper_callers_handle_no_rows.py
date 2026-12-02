@@ -25,6 +25,7 @@ WEB = REPO_ROOT / 'web'
 
 HELPERS = {
     'delete_comment', 'delete_correction', 'delete_fragment_join', 'update_comment',
+    'delete_discovery_response',
     # /corrections imports them under these aliases
     'sb_delete_comment', 'sb_delete_correction', 'sb_update_comment',
 }
