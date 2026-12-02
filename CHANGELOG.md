@@ -8,6 +8,29 @@ which is not public.
 
 ---
 
+## [11.5.4] - 2026-12-02 — Delete your own replies
+
+**Website release.** The author of a reply under a community discovery can delete it, whether it
+was posted by name or anonymously; no one else can. Deploy: the code, then run
+`migrations/create_discovery_responses_table.sql` again in the Supabase SQL editor (it can be run
+more than once) and its verify queries; until it runs, no delete button appears.
+
+### Added
+- **The author of a reply to a community discovery can delete it**, signed or anonymous: a
+  delete button on their own replies, a confirmation, then the list is drawn again. Nobody
+  else sees the button.
+- `migrations/create_discovery_responses_table.sql` adds two functions that only signed-in
+  users may call and that answer only for the caller: `my_discovery_response_ids` (which
+  replies are theirs, since the page cannot see the author of an anonymous reply) and
+  `delete_my_discovery_response`. The table still has no DELETE grant.
+- `web/supabase_client.py::get_my_discovery_response_ids` and `delete_discovery_response`;
+  a delete that changes nothing says so, and a failed one shows the site's own message.
+
+### Fixed
+- **A discovery card's reply count did not change after a reply was posted or deleted**, and
+  posting the first reply showed no count at all. The count is now drawn on every card (hidden
+  at 0) and counted again after a post or a delete.
+
 ## [11.5.3] - 2026-12-02 — Replies to discoveries
 
 **Website release.** Replies under a community discovery work, and an anonymous reply stays

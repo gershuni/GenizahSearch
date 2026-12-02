@@ -8,6 +8,35 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "11.5.4",
+        "date": "2026-12-02",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "Delete your own replies",
+            "he": "מחיקת התגובות שלך"
+        },
+        "items": [
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "You can delete a reply you wrote under a community discovery, including an anonymous one; no one else sees the delete button.",
+                "he": "אפשר למחוק תגובה שכתבת מתחת לתגלית של הקהילה, גם תגובה אנונימית; אף אחד אחר אינו רואה את כפתור המחיקה."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "A discovery's reply count updates as soon as a reply is posted or deleted.",
+                "he": "מספר התגובות של תגלית מתעדכן מיד כשנשלחת או נמחקת תגובה."
+            }
+        ]
+    },
+    {
         "version": "11.5.3",
         "date": "2026-12-02",
         "apps": [

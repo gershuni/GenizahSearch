@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 11.5.3
+# Dicta Genizah Search Pro 11.5.4
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -7,6 +7,12 @@ A comprehensive research environment for the Cairo Genizah, featuring a **Web Pl
 > **Web Access:** [genizahsearch.com](https://genizahsearch.com) (אתר הגניזה של דיקטה) - Search, browse, and collaborate from any browser
 
 ---
+
+## What's New in Version 11.5.4?
+
+**Delete your own replies.** The author of a reply under a community discovery can delete it,
+whether it was posted by name or anonymously; no one else can. A discovery's reply count updates
+as soon as a reply is posted or deleted.
 
 ## What's New in Version 11.5.3?
 
