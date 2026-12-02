@@ -169,7 +169,7 @@ def test_the_other_vote_replaces_it(db):
 
 def test_the_vote_and_the_counts_come_from_one_call(db):
     # Reading the old vote and then changing it in separate requests let two tabs
-    # collide; the database does both in one transaction (Codex review on #200).
+    # collide; the database does both in one transaction.
     supabase_client.vote_discovery(7, 'up')
     supabase_client.vote_discovery(7, 'up')
     assert [name for name, _p in db.rpc_calls] == ['cast_discovery_vote'] * 2
@@ -499,7 +499,7 @@ def test_the_function_acts_only_for_the_caller_in_one_transaction():
 
 
 def test_a_vote_locks_the_discovery_before_the_vote():
-    # Codex review on #200, twice. The discovery row, locked before the vote is read:
+    # The discovery row, locked before the vote is read:
     # - parent before child, as an author's delete takes them (the row, then its votes
     #   by cascade); the recount trigger locking the discovery after the vote row
     #   could deadlock with that delete;

@@ -8,6 +8,35 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "11.5.5",
+        "date": "2026-12-02",
+        "apps": [
+            "web"
+        ],
+        "title": {
+            "en": "Votes on discoveries",
+            "he": "הצבעות על תגליות"
+        },
+        "items": [
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "The thumbs up and down under a community discovery work: the card shows the new numbers at once and highlights your own vote; pressing the same thumb again takes it back.",
+                "he": "כפתורי ההצבעה בעד ונגד מתחת לתגלית של הקהילה פועלים: הכרטיס מציג מיד את המספרים החדשים ומסמן את ההצבעה שלך; לחיצה נוספת על אותו כפתור מבטלת אותה."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web"
+                ],
+                "en": "The vote counts include every reader's votes.",
+                "he": "מספרי ההצבעות כוללים את ההצבעות של כל הקוראים."
+            }
+        ]
+    },
+    {
         "version": "11.5.4",
         "date": "2026-12-02",
         "apps": [

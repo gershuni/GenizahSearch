@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 11.5.4
+# Dicta Genizah Search Pro 11.5.5
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -7,6 +7,12 @@ A comprehensive research environment for the Cairo Genizah, featuring a **Web Pl
 > **Web Access:** [genizahsearch.com](https://genizahsearch.com) (אתר הגניזה של דיקטה) - Search, browse, and collaborate from any browser
 
 ---
+
+## What's New in Version 11.5.5?
+
+**Votes on discoveries.** The thumbs up and down under a community discovery work: a vote shows
+the new numbers on the card at once, your own vote is highlighted, and pressing the same thumb
+again takes it back. The numbers count every reader's votes.
 
 ## What's New in Version 11.5.4?
 
