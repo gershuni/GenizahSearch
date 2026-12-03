@@ -122,6 +122,26 @@ def test_the_window_wires_the_filter_the_mark_and_the_viewer():
     assert fmt.count('_pcv.mark(item,') == 2
     assert 'return _pcv.tooltip(item)' in inspect.getsource(genizah_app.GenizahGUI._get_boundary_tooltip)
 
+
+def test_the_letter_level_options_switch_sets_the_text_box_placeholder():
+    """The help on marking words is in the composition box's placeholder, and
+    only while the letter-level options are shown."""
+    import genizah_app
+    from types import SimpleNamespace
+
+    class _Box:
+        text = None
+
+        def setPlaceholderText(self, text):
+            self.text = text
+
+    win = SimpleNamespace(comp_text_area=_Box(), _set_witness_panel_visible=lambda _on: None)
+    genizah_app.GenizahGUI._set_passage_options_visible(win, True)
+    assert win.comp_text_area.text == pcv.placeholder(True)
+    assert tr(pcv.HINT) in win.comp_text_area.text
+    genizah_app.GenizahGUI._set_passage_options_visible(win, False)
+    assert win.comp_text_area.text == pcv.placeholder(False) == tr('Paste source text...')
+
 def test_the_viewer_entry_the_tree_opens_carries_the_words_found():
     """Double-click (on_comp_item_double_clicked) builds its entries with
     _comp_viewer_entry; the viewer's highlight and excerpts read these keys."""

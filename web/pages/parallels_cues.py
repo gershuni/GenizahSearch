@@ -24,7 +24,8 @@ draws:
 - `block`: in an opened parallel, each marked word with the page text around
   it and the source text around it.
 
-`hint` is the one line of help, among the letter-level options.
+`set_placeholder` puts the one line of help in the source text box's
+placeholder, under the paste prompt, while letter-level search is chosen.
 """
 from __future__ import annotations
 
@@ -158,9 +159,16 @@ def bar(p_state, container, results, filtered, rerender):
     return _listed(p_state, list(results or ()), marked), _listed(p_state, list(filtered or ()), marked)
 
 
-def hint() -> None:
-    """The one line of help, shown with the letter-level options."""
-    ui.label(tr(HINT)).classes('text-xs').style('color: var(--text-muted); max-width: 22rem;')
+def placeholder(letter_level: bool) -> str:
+    """The source text box's placeholder: the paste prompt, and with letter-level
+    search the help on marking words below it. It takes no room of its own and
+    is gone once there is text."""
+    text = tr('Paste your Hebrew text here...')
+    return f'{text}\n\n{tr(HINT)}' if letter_level else text
+
+
+def set_placeholder(box, letter_level) -> None:
+    box.props['placeholder'] = placeholder(bool(letter_level))
 
 
 def _words(item) -> list:

@@ -5,7 +5,7 @@ tests/test_parallels_cues_page.py tests the module and pins where the page
 calls it. This drives the page itself: the real Run button and handler, with
 a stand-in letter-level searcher (no index) that answers with two
 manuscripts, one with a marked word found beside its parallel. The visitor
-must see the hint among the letter-level options, the filter with its count,
+must see the hint in the source box's placeholder, the filter with its count,
 the word and its excerpts in the parallel, and, with the filter on, only the
 manuscript that has one; turning it off brings the other back.
 """
@@ -31,6 +31,7 @@ from web.pages.parallels_cues import FILTER_LABEL, HINT
 from web.state import state as _web_state
 from tests.render_smoke._bounded_run import run_bounded
 
+NL = chr(10) * 2  # the blank line between the paste prompt and the hint
 MS_A = '990000000010205171'
 MS_B = '990000000020205171'
 TEXT = 'ברוך אתה יי אלהינו מלך העולם אשר *קדשנו* במצותיו וצונו על נטילת ידים'
@@ -111,9 +112,11 @@ def test_the_filter_shows_only_the_manuscript_with_a_marked_word(language):
     async def _go():
         async with _parallels_user(calls, language) as user:
             await user.open('/parallels')
-            assert t(HINT) in _texts(user)
-            text_box = next(e for e in user.find(kind=ui.textarea).elements
-                            if e.props.get('placeholder') == t('Paste your Hebrew text here...'))
+            boxes = [e for e in user.find(kind=ui.textarea).elements
+                     if e.props.get('placeholder') == t('Paste your Hebrew text here...') + NL + t(HINT)]
+            assert len(boxes) == 1, 'the hint is in the source box, under the paste prompt'
+            assert t(HINT) not in _texts(user), 'not a label of its own'
+            text_box = boxes[0]
             with user.client:
                 text_box.value = TEXT
             user.find(kind=ui.button, content=t('Find Parallels')).click()

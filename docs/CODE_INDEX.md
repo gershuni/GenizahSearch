@@ -4225,8 +4225,9 @@ and `shared/passage_fusion.py::fuse`.
 
 ## web/pages/parallels_cues.py
 
-The Parallels page's side of marked words: `hint` (a line among the
-letter-level options), `bar` (the checkbox "Show only parallels with a marked
+The Parallels page's side of marked words: `placeholder` / `set_placeholder`
+(the hint, under the paste prompt in the source box's placeholder while
+letter-level search is chosen; `on_passage_mode_change` calls it), `bar` (the checkbox "Show only parallels with a marked
 word nearby", off by default and for each new search, its count and a way
 back when it leaves nothing), `keep` (the rows it lets through; the
 very-short group and its evidence use it), `marked_by_evidence` (listed
@@ -4242,8 +4243,10 @@ bounded; no download writes them.
 
 ## desktop/passage_cues_view.py
 
-Composition Search's side of marked words: `add_filter` (the hint and the
-checkbox among the letter-level options), `absorb` (shows the checkbox,
+Composition Search's side of marked words: `placeholder` / `set_placeholder`
+(the hint, under "Paste source text..." in the text box's placeholder while
+the letter-level options are shown; `GenizahGUI._set_passage_options_visible`
+calls it), `add_filter` (the checkbox among the letter-level options), `absorb` (shows the checkbox,
 unticked, after a search that looked for marked words), `only` (read into
 `FilterState.cue_only`), `mark` / `tooltip` (the score cell), `mark_html` /
 `source_html` / `clean_text` (the Manuscript Viewer's highlights and the

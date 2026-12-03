@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
-"""The marked-words checkbox of Composition Search on real widgets
-(desktop/passage_cues_view.py::add_filter / absorb / only).
+"""The marked-words checkbox and the text box's placeholder in Composition
+Search, on real widgets (desktop/passage_cues_view.py::add_filter / absorb /
+only / set_placeholder).
 
 GUI lane: run with `python scripts/run_gui_tests.py` (one file per process).
 """
@@ -9,7 +10,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QHBoxLayout, QWidget
+from PyQt6.QtWidgets import QApplication, QHBoxLayout, QPlainTextEdit, QWidget
 
 from desktop import passage_cues_view as pcv
 from genizah_core import tr
@@ -26,6 +27,7 @@ def _win():
     win = SimpleNamespace(_apply_comp_tree_filters=lambda: calls.append(1),
                           comp_stage_added=[], comp_stage_evidence=[])
     pcv.add_filter(win, row)
+    assert row.count() == 1, 'the checkbox alone: the help is in the text box'
     host.show()
     return win, host, calls
 
@@ -41,14 +43,14 @@ def test_the_checkbox_appears_only_after_a_search_with_marked_words():
     win, host, calls = _win()
     try:
         assert win.chk_comp_cues.text() == tr(pcv.FILTER_LABEL)
-        assert win.chk_comp_cues.isHidden() and not win.lbl_comp_cue_hint.isHidden()
+        assert win.chk_comp_cues.isHidden()
         assert not pcv.only(win)
 
         pcv.absorb(win, [_row()], [])                        # no marks in the text
         assert win.chk_comp_cues.isHidden() and not pcv.only(win)
 
         pcv.absorb(win, [{'pages': [_row([])]}], [_row(['x'])])
-        assert not win.chk_comp_cues.isHidden() and win.lbl_comp_cue_hint.isHidden()
+        assert not win.chk_comp_cues.isHidden()
         assert not pcv.only(win), 'off until ticked'
 
         win.chk_comp_cues.setChecked(True)
@@ -79,3 +81,13 @@ def test_rows_of_the_very_short_groups_count_too():
         assert not win.chk_comp_cues.isHidden(), 'the filtered group counts too'
     finally:
         host.close()
+
+
+def test_the_text_box_says_how_to_mark_a_word_in_letter_level_mode():
+    box = QPlainTextEdit()
+    win = SimpleNamespace(comp_text_area=box)
+    pcv.set_placeholder(win, True)
+    assert box.placeholderText() == tr('Paste source text...') + '\n\n' + tr(pcv.HINT)
+    pcv.set_placeholder(win, False)
+    assert box.placeholderText() == tr('Paste source text...')
+    pcv.set_placeholder(SimpleNamespace(), True)              # no box yet: nothing to do

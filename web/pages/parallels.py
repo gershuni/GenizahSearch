@@ -1284,6 +1284,7 @@ def create_parallels_page(initial_text: str = None):
                         if _letter_level_selected() and lab_mode.value:
                             lab_mode.value = False
                             on_lab_mode_change()
+                        parallels_cues.set_placeholder(text_input, _letter_level_selected())
                         if _letter_level_selected():
                             # Swap the pane's contents, do not merely grey it.
                             letter_options_col.set_visibility(True)
@@ -1481,7 +1482,6 @@ def create_parallels_page(initial_text: str = None):
                             label=tr('Search depth'),
                         ).classes('w-44').props('outlined dense')
                         passage_depth.tooltip(' '.join(tr(s) for s in DEPTH_TOOLTIP))
-                        parallels_cues.hint()
 
                     # Mode
                     mode_select = ui.select(

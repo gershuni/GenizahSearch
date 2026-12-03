@@ -23596,6 +23596,7 @@ class GenizahGUI(QMainWindow):
             w = getattr(self, name, None)
             if w is not None:
                 w.setVisible(bool(visible))
+        _pcv.set_placeholder(self, visible)  # how to mark a word, in the text box
         # The Witnesses panel joins the SAME contract rather than carrying a
         # second visibility rule: one function decides what letter-level mode
         # shows, so the panel cannot survive onto a chunk search.

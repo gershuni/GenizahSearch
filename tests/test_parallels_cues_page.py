@@ -140,10 +140,16 @@ def test_a_parallel_draws_its_badge_and_its_words():
         '# Action buttons')
 
 
-def test_the_hint_is_among_the_letter_level_options():
+def test_the_hint_is_in_the_source_box_with_letter_level_search_only():
+    box = SimpleNamespace(props={})
+    pc.set_placeholder(box, True)
+    assert box.props['placeholder'] == pc.tr('Paste your Hebrew text here...') + '\n\n' + pc.tr(pc.HINT)
+    pc.set_placeholder(box, False)
+    assert box.props['placeholder'] == pc.tr('Paste your Hebrew text here...')
     src = _page_source()
-    options = src[src.index('as letter_options_col:'):src.index('# Mode\n')]
-    assert 'parallels_cues.hint()' in options
+    switch = src[src.index('def on_passage_mode_change():'):src.index('letter_options_col.set_visibility(True)')]
+    assert 'parallels_cues.set_placeholder(text_input, _letter_level_selected())' in switch
+    assert 'parallels_cues.hint' not in src, 'no label of its own among the options'
 
 
 def test_the_very_short_group_and_its_evidence_follow_the_filter(monkeypatch):

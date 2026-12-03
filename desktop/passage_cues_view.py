@@ -10,10 +10,13 @@ carries `cue_hits`, the marked words found beside its match
 
 This module gives the window:
 
-- `add_filter`: among the letter-level options, the one line of help and the
-  checkbox "Show only parallels with a marked word nearby". The checkbox is
-  shown only after a search that looked for marked words, and starts off for
-  each search (`absorb`). It is a page-level rule of the view filter
+- `placeholder`: the composition box's placeholder, which in letter-level
+  mode adds the one line of help on marking words (`set_placeholder`, from
+  the window's letter-level options switch).
+- `add_filter`: among the letter-level options, the checkbox "Show only
+  parallels with a marked word nearby". It is shown only after a search that
+  looked for marked words, and starts off for each search (`absorb`). It is a
+  page-level rule of the view filter
   (desktop/comp_view_filter.py, `FilterState.cue_only`), so the tree and the
   Manuscript Viewer follow it together, and a manuscript stays when one of its
   pages has a marked word nearby.
@@ -66,17 +69,26 @@ def tooltip(item) -> str:
     return tr('Marked word nearby: {words}').format(words=', '.join(found)) if found else ''
 
 
+def placeholder(letter_level: bool) -> str:
+    """The composition box's placeholder: the paste prompt, and in letter-level
+    mode the help on marking words below it. It takes no room of its own and
+    is gone once there is text."""
+    text = tr('Paste source text...')
+    return f'{text}\n\n{tr(HINT)}' if letter_level else text
+
+
+def set_placeholder(win, letter_level) -> None:
+    box = getattr(win, 'comp_text_area', None)
+    if box is not None:
+        box.setPlaceholderText(placeholder(bool(letter_level)))
+
+
 def add_filter(win, row) -> None:
-    """The help line and the checkbox, at the end of the letter-level options row."""
-    from PyQt6.QtWidgets import QCheckBox, QLabel
-    win.lbl_comp_cue_hint = QLabel(tr(HINT))
-    win.lbl_comp_cue_hint.setWordWrap(True)
-    win.lbl_comp_cue_hint.setMaximumWidth(320)
-    win.lbl_comp_cue_hint.setStyleSheet('color: #7f8c8d; font-size: 11px;')
+    """The checkbox, at the end of the letter-level options row."""
+    from PyQt6.QtWidgets import QCheckBox
     win.chk_comp_cues = QCheckBox(tr(FILTER_LABEL))
     win.chk_comp_cues.setVisible(False)
     win.chk_comp_cues.toggled.connect(lambda _on: win._apply_comp_tree_filters())
-    row.addWidget(win.lbl_comp_cue_hint)
     row.addWidget(win.chk_comp_cues)
 
 
@@ -95,9 +107,6 @@ def absorb(win, *row_lists) -> None:
     box.setChecked(False)
     box.blockSignals(False)
     box.setVisible(checked)
-    hint = getattr(win, 'lbl_comp_cue_hint', None)
-    if hint is not None:
-        hint.setVisible(not checked)
 
 
 def only(win) -> bool:
