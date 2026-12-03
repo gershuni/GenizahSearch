@@ -38970,8 +38970,10 @@ class GenizahGUI(QMainWindow):
                 'id': group.category,
                 'label': tr(self._COMP_CATEGORY_LABELS.get(group.category, group.category)),
                 'subgroup': subgroup,
+                # The staged groups' only subgroup is their Filtered part.
                 'reasons': (_cvf.filter_reason_ids(ms_item)
-                            if group.category == _cvf.CATEGORY_FILTERED else ()),
+                            if group.category == _cvf.CATEGORY_FILTERED or (subgroup and group.category in (
+                                _cvf.CATEGORY_STAGE_ADDED, _cvf.CATEGORY_STAGE_EVIDENCE)) else ()),
             },
         }
 

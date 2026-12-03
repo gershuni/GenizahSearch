@@ -67,6 +67,14 @@ class PassageHit:
     # 40 matched letters. Nothing else reads this field, and it changes no
     # existing behaviour.
     windows: tuple = ()
+    # Every accepted window's MATCHED CORE on BOTH sides, unmerged:
+    # (q0, q1, r0, r1) = (min_q, max_q+K, min_r, max_r+K) of the candidate's
+    # anchors, clipped to each stream -- before the margin extension and the
+    # merge that `spans` carries. The Quoted texts rule
+    # (shared/passage_quoted.py::has_own_text) looks for the record's own
+    # match inside these: a merged span can take in record letters between
+    # two windows that nothing in the query corresponds to.
+    cores: tuple = ()
     # With an ordinary fallback (PassagePolicy.ordinary_fallback): (span count
     # of the same policy WITHOUT its fallback -- its own pair up to
     # short_rule_cap and the ordinary pair after, as `pair_for` gives, i.e.
@@ -379,10 +387,11 @@ def _merge_spans(spans: list) -> list:
 
 def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
                       PassagePolicy, report: QueryReport,
-                      checkpoint=None) -> tuple[dict, dict, dict]:
+                      checkpoint=None) -> tuple[dict, dict, dict, dict]:
     """Extend, align, accept, and merge per record.
 
-    Returns (merged, windows_by_record, rule_spans): record -> [(q0, q1, r0,
+    Returns (merged, windows_by_record, rule_spans, cores_by_record):
+    record -> [(q0, q1, r0,
     r1, density), ...] MERGED spans (the verify-margin-extended alignment
     window), record -> [(r0, r1), ...] the same accepted windows'
     page-side MATCHED-CORE bounds, UNMERGED -- (min_r, max_r+K) per
@@ -390,7 +399,9 @@ def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
     widens it for alignment (see PassageHit.windows), and, when the policy
     has an ordinary fallback, record -> (span count without the fallback,
     span count under the ordinary pair alone) (PassageHit.rule_spans;
-    empty otherwise). The verification order
+    empty otherwise), and record -> [(q0, q1, r0, r1), ...] the accepted
+    windows' matched cores on both sides (PassageHit.cores). The
+    verification order
     is the candidate order -- anchor strength descending,
     then (record, bucket) -- so verify_cap keeps the best-evidenced
     candidates and cuts deterministically; when it fires the envelope says
@@ -402,6 +413,7 @@ def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
     g_rec, min_q, max_q, min_r, max_r = cand
     by_record: dict = {}
     core_windows: dict = {}
+    core_pairs: dict = {}
     n_verified = 0
     to_verify = min(len(g_rec), policy.verify_cap)
     own_pair = (policy.min_span, policy.verify_margin)
@@ -462,6 +474,10 @@ def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
         # removed).
         core_windows.setdefault(ri, []).append(
             (int(min_r[i]), min(len(rstream), int(max_r[i]) + K)))
+        # The same core with its query side. The ordinary fallback judges the
+        # same anchor bounds, so this holds whichever pair accepted it.
+        core_pairs.setdefault(ri, []).append(
+            (mq0, min(len(qstream), mq1 + K), mr0, min(len(rstream), mr1 + K)))
     report.verified = n_verified
 
     windows_by_record = {ri: tuple(wins) for ri, wins in core_windows.items()}
@@ -476,7 +492,8 @@ def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
         rule_spans = {ri: (len(_merge_spans(own_spans.get(ri, []))),
                            len(_merge_spans(ordinary_spans.get(ri, []))))
                       for ri in merged}
-    return merged, windows_by_record, rule_spans
+    cores_by_record = {ri: tuple(c) for ri, c in core_pairs.items()}
+    return merged, windows_by_record, rule_spans, cores_by_record
 
 
 def search_passage(idx: PassageIndex, query_text: str,
@@ -548,7 +565,7 @@ def search_passage(idx: PassageIndex, query_text: str,
 
     cand = _candidates(idx, codes, qpos, admitted, policy, report,
                        record_allowed=record_allowed, record_mask=record_mask)
-    merged, windows_by_record, rule_spans = _verify_and_merge(
+    merged, windows_by_record, rule_spans, cores_by_record = _verify_and_merge(
         idx, qstream, cand, policy, report, checkpoint=checkpoint)
 
     hits = []
@@ -564,6 +581,7 @@ def search_passage(idx: PassageIndex, query_text: str,
             best_density=min(d for *_x, d in spans),
             n_spans=len(spans), spans=spans, score=float(matched),
             windows=windows_by_record.get(ri, ()),
+            cores=cores_by_record.get(ri, ()),
             rule_spans=rule_spans.get(ri, ())))
     hits.sort(key=lambda h: (-h.score, h.record))
 

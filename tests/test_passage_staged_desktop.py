@@ -127,16 +127,18 @@ def test_a_failing_second_search_leaves_the_first_list_and_is_counted():
 def test_an_ordinary_length_keeps_its_searcher_and_forgets_the_last_groups():
     win = _Win()
     win.comp_stage, win.comp_stage_added, win.comp_stage_evidence = {}, [1], [2]
-    win.comp_stage_filtered = [3]
+    win.comp_stage_filtered, win.comp_stage_evidence_filtered = [3], [4]
     searcher = object()
     assert ps.wrap(win, searcher, None, 'widest-40', 'short', 'normal', 'genizah', 's') is searcher
     assert (win.comp_stage, win.comp_stage_added, win.comp_stage_evidence) == (None, [], [])
-    assert win.comp_stage_filtered == [] and not ps.has_rows(win)
+    assert win.comp_stage_filtered == [] and win.comp_stage_evidence_filtered == []
+    assert not ps.has_rows(win)
 
 
 def test_a_filtered_manuscript_only_the_second_search_found_is_a_row_to_show():
     from types import SimpleNamespace
     assert ps.has_rows(SimpleNamespace(comp_stage_filtered=[{'sys_id': MS_C}]))
+    assert ps.has_rows(SimpleNamespace(comp_stage_evidence_filtered=[{'sys_id': MS_C}]))
 
 
 def test_a_staged_length_builds_its_second_search_at_stage_1(monkeypatch):
@@ -210,6 +212,26 @@ def test_absorb_single_text_splits_new_manuscripts_from_further_evidence():
     assert [r['raw_header'] for r in win.comp_stage_evidence[0]['rows']] == [f'IE{MS_A}_2']
     assert win.comp_summary_text == 'Completed — Found only in very short passages: 1'
     assert win.formats == [win.comp_summary_text]
+    assert ps.has_rows(win)
+
+
+def test_absorb_keeps_further_pages_the_second_search_filtered_apart():
+    """A further page in a listed manuscript that the second search put in
+    its filtered bucket (a quoted text) is not shown among the unmarked
+    further passages: it has a group of its own."""
+    reference = _result([_row(MS_A, 1, windows=((0, 30),))])
+    extra = _result([_row(MS_A, 1, windows=((0, 30),)), _row(MS_A, 2)],
+                    [_row(MS_A, 3, filter_reason='source_text')])
+    proxy = _staged({'seed text': reference}, {'seed text': extra})
+    proxy.search_composition_logic('seed text')
+    win = _Win(proxy)
+    ps.absorb(win, reference)
+    assert [r['raw_header'] for g in win.comp_stage_evidence for r in g['rows']] == [
+        f'IE{MS_A}_2']
+    assert [r['raw_header'] for g in win.comp_stage_evidence_filtered for r in g['rows']] == [
+        f'IE{MS_A}_3']
+    assert win.comp_stage_evidence_filtered[0]['rows'][0]['filter_reason'] == 'source_text'
+    assert win.comp_stage['manuscripts'] == 0
     assert ps.has_rows(win)
 
 
@@ -400,3 +422,27 @@ def test_the_window_calls_each_hook_where_it_belongs():
     assert display.index('self._add_compound_groups(') < display.rindex(draw)
     assert "('very_short', tr(\"Also very short passages\"))" in src
     assert '+ " " + tr(passage_staged.TOOLTIP)' in src
+
+
+@pytest.mark.parametrize('category, subgroup, expected', [
+    ('stage_added', 'Filtered', ('source_text',)),
+    ('stage_evidence', 'Filtered', ('source_text',)),
+    ('stage_evidence', None, ()),
+    ('main', None, ()),
+])
+def test_the_viewer_says_why_a_staged_filtered_page_was_filtered(category, subgroup, expected):
+    """The Manuscript Viewer entry of a page in a staged Filtered subgroup
+    carries its filter reason, as one in the Filtered group does."""
+    import genizah_app
+    from desktop import comp_view_filter as cvf
+    gui = genizah_app.GenizahGUI
+    cat = {'stage_added': cvf.CATEGORY_STAGE_ADDED, 'stage_evidence': cvf.CATEGORY_STAGE_EVIDENCE,
+           'main': cvf.CATEGORY_MAIN}[category]
+    win = SimpleNamespace(_COMP_CATEGORY_LABELS=gui._COMP_CATEGORY_LABELS,
+                          _get_meta_for_header=lambda h: (MS_A, '3', 'shelf', 'title'),
+                          _comp_item_is_local=lambda it: False,
+                          _compound_viewer_fields=lambda ms: {})
+    page = _row(MS_A, 3, filter_reason='source_text')
+    group = SimpleNamespace(category=cat, subgroup=subgroup)
+    entry = gui._comp_viewer_entry(win, group, {'sys_id': MS_A, 'pages': [page]}, page)
+    assert entry['category']['reasons'] == expected

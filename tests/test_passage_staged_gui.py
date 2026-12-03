@@ -23,10 +23,10 @@ pytestmark = pytest.mark.gui
 _APP = QApplication.instance() or QApplication([])
 
 
-def _win(added, evidence, filtered=()):
+def _win(added, evidence, filtered=(), evidence_filtered=()):
     return SimpleNamespace(
         comp_tree=QTreeWidget(), comp_stage_added=added, comp_stage_evidence=evidence,
-        comp_stage_filtered=list(filtered),
+        comp_stage_filtered=list(filtered), comp_stage_evidence_filtered=list(evidence_filtered),
         _sort_comp_items=lambda items: sorted(items, key=lambda i: i['sys_id']),
         _comp_view_groups=[])
 
@@ -79,6 +79,29 @@ def test_a_filtered_manuscript_only_the_second_search_found_has_its_own_group():
         win.comp_tree.deleteLater()
 
 
+def test_further_pages_the_second_search_filtered_have_their_own_group():
+    """A quoted text or duplicate photograph among the further pages in
+    listed manuscripts: a group of its own after theirs, in amber, its viewer
+    entries in the evidence category's Filtered subgroup."""
+    win = _win([], [{'sys_id': 'c'}], evidence_filtered=[{'sys_id': 'q'}])
+    nodes = []
+    try:
+        ps.add_groups(win, lambda root, item: nodes.append((root.text(0), item['sys_id'])),
+                      lambda root: None)
+        tree = win.comp_tree
+        roots = [tree.topLevelItem(i) for i in range(tree.topLevelItemCount())]
+        assert [r.data(0, Qt.ItemDataRole.UserRole + 100) for r in roots] == [
+            ps.ROOT_EVIDENCE, ps.ROOT_EVIDENCE_FILTERED]
+        further = tr('Further very short passages, in manuscripts listed above')
+        assert roots[1].text(0) == f"{further} — {tr('Filtered')} (1)"
+        assert roots[1].foreground(0).color().name() == '#f39c12'
+        assert nodes == [(roots[0].text(0), 'c'), (roots[1].text(0), 'q')]
+        assert [(g.category, g.subgroup) for g in win._comp_view_groups] == [
+            (cvf.CATEGORY_STAGE_EVIDENCE, None), (cvf.CATEGORY_STAGE_EVIDENCE, tr('Filtered'))]
+    finally:
+        win.comp_tree.deleteLater()
+
+
 def test_an_empty_group_is_not_drawn():
     win = _win([], [{'sys_id': 'c'}])
     try:
@@ -111,10 +134,14 @@ def test_an_export_of_ticked_rows_takes_the_rows_ticked_in_each_group():
         group(ps.ROOT_ADDED, [('a1', True), ('a2', False)])
         group(ps.ROOT_ADDED_FILTERED, [('f1', True)])
         group(ps.ROOT_EVIDENCE, [('e1', False)])
-        (t_added, added), (t_filt, filt), (t_further, further) = ps.export_groups(win, True)
+        group(ps.ROOT_EVIDENCE_FILTERED, [('q1', True), ('q2', False)])
+        ((t_added, added), (t_filt, filt), (t_further, further),
+         (t_further_filt, further_filt)) = ps.export_groups(win, True)
         assert (t_added, t_further) == ps._titles() and t_filt == ps._filtered_title()
+        assert t_further_filt == ps._filtered_title(ps._titles()[1])
         assert [i['sys_id'] for i in added] == ['a1'] and further == []
         assert [i['sys_id'] for i in filt] == ['f1']
+        assert [i['sys_id'] for i in further_filt] == ['q1']
     finally:
         tree.deleteLater()
 
@@ -123,9 +150,11 @@ def test_an_export_of_everything_takes_the_groups_less_excluded_manuscripts():
     win = SimpleNamespace(
         comp_stage_added=[{'sys_id': 'a1'}, {'sys_id': 'x'}], comp_stage_evidence=[{'sys_id': 'e1'}],
         comp_stage_filtered=[{'sys_id': 'f1'}, {'sys_id': 'x'}],
+        comp_stage_evidence_filtered=[{'sys_id': 'q1'}, {'sys_id': 'x'}],
         _apply_manual_exclusions=lambda main, appx: (
             [i for i in main if i['sys_id'] != 'x'], appx, []))
-    (_t1, added), (t_filt, filt), (_t2, further) = ps.export_groups(win, False)
+    (_t1, added), (t_filt, filt), (_t2, further), (_t3, further_filt) = ps.export_groups(win, False)
     assert [i['sys_id'] for i in added] == ['a1']
     assert t_filt == ps._filtered_title() and [i['sys_id'] for i in filt] == ['f1']
     assert [i['sys_id'] for i in further] == ['e1']
+    assert [i['sys_id'] for i in further_filt] == ['q1']

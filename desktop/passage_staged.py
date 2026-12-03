@@ -15,11 +15,12 @@ decides what only the second search found. Here:
   with the first list: the manuscripts only the second search found, and
   the further pages and passages it found in manuscripts the first list
   already holds.
-* `add_groups` draws them as collapsed groups after the window's own. A
-  manuscript only the second search found, but in its filtered bucket (a
-  known source, a duplicate photograph), is in a group of its own, marked
-  filtered, as the window keeps its own filtered results apart; the progress
-  line does not count it.
+* `add_groups` draws them as collapsed groups after the window's own. What
+  the second search put in its filtered bucket (a quoted text, a duplicate
+  photograph) is in a group of its own, marked filtered, as the window keeps
+  its own filtered results apart -- both for the manuscripts only the second
+  search found and for the further pages in manuscripts already listed. The
+  progress line does not count them.
 
 A manuscript the first list holds is never a second entry: what the second
 search adds to it goes to the second group, whose title says so. The second
@@ -49,7 +50,10 @@ TOOLTIP = TOOLTIPS['very_short']
 ROOT_ADDED = 'ROOT_STAGE_ADDED'
 ROOT_ADDED_FILTERED = 'ROOT_STAGE_ADDED_FILTERED'
 ROOT_EVIDENCE = 'ROOT_STAGE_EVIDENCE'
-_ROOTS = (ROOT_ADDED, ROOT_ADDED_FILTERED, ROOT_EVIDENCE)
+ROOT_EVIDENCE_FILTERED = 'ROOT_STAGE_EVIDENCE_FILTERED'
+_ROOTS = (ROOT_ADDED, ROOT_ADDED_FILTERED, ROOT_EVIDENCE, ROOT_EVIDENCE_FILTERED)
+_LISTS = ('comp_stage_added', 'comp_stage_filtered', 'comp_stage_evidence',
+          'comp_stage_evidence_filtered')
 
 
 def is_staged(length) -> bool:
@@ -190,7 +194,12 @@ def absorb(win, result_obj) -> None:
     win.comp_stage = stages
     win.comp_stage_added = group(list(stages['main']))
     win.comp_stage_filtered = group(list(stages['filtered']))
-    win.comp_stage_evidence = group([row for rows in stages['evidence'].values() for row in rows])
+    # Further pages in listed manuscripts: those the second search filtered
+    # (`stage_bucket`, shared/passage_stages.py) are a group of their own.
+    evidence = [row for rows in stages['evidence'].values() for row in rows]
+    win.comp_stage_evidence = group([r for r in evidence if r.get('stage_bucket') != 'filtered'])
+    win.comp_stage_evidence_filtered = group(
+        [r for r in evidence if r.get('stage_bucket') == 'filtered'])
     missing = [texts.get(wid) for wid in order if texts.get(wid) not in proxy.by_text]
     failed = sum(1 for text in missing if text in proxy.failed)
     stopped = (len(missing) > failed or any(
@@ -232,14 +241,12 @@ def summary(stages: dict, reference_partial: bool, *, failed: int = 0,
 def clear(win) -> None:
     """Forget the last run's groups (a new run, New, a restored result)."""
     win.comp_stage = None
-    win.comp_stage_added = []
-    win.comp_stage_filtered = []
-    win.comp_stage_evidence = []
+    for name in _LISTS:
+        setattr(win, name, [])
 
 
 def has_rows(win) -> bool:
-    return any(getattr(win, name, None) for name in (
-        'comp_stage_added', 'comp_stage_filtered', 'comp_stage_evidence'))
+    return any(getattr(win, name, None) for name in _LISTS)
 
 
 def refuse_conditions(win, length) -> bool:
@@ -258,28 +265,33 @@ def _titles() -> tuple:
             tr('Further very short passages, in manuscripts listed above'))
 
 
-def _filtered_title() -> str:
-    """The group of manuscripts only the second search found, filtered."""
-    return f"{_titles()[0]} — {tr('Filtered')}"
+def _filtered_title(title: str = '') -> str:
+    """A group's filtered part: by default the manuscripts only the second
+    search found."""
+    return f"{title or _titles()[0]} — {tr('Filtered')}"
+
+
+def _all_titles() -> tuple:
+    """The four groups' titles, in `_ROOTS` order."""
+    added, evidence = _titles()
+    return (added, _filtered_title(added), evidence, _filtered_title(evidence))
 
 
 def _shown(win) -> tuple:
-    """The three groups as the tree shows them (in `_ROOTS` order): a
+    """The four groups as the tree shows them (in `_ROOTS` order): a
     manuscript in Exclude Manuscripts left out, as from the window's other
     groups."""
     def kept(items):
         items = list(items or [])
         apply = getattr(win, '_apply_manual_exclusions', None)
         return apply(items, {})[0] if apply else items
-    return (kept(getattr(win, 'comp_stage_added', None)),
-            kept(getattr(win, 'comp_stage_filtered', None)),
-            kept(getattr(win, 'comp_stage_evidence', None)))
+    return tuple(kept(getattr(win, name, None)) for name in _LISTS)
 
 
 def export_groups(win, has_selection: bool) -> list:
-    """`[(title, manuscripts)]` of the three groups for an export: the rows
+    """`[(title, manuscripts)]` of the four groups for an export: the rows
     checked under them, or everything they show."""
-    titles = (_titles()[0], _filtered_title(), _titles()[1])
+    titles = _all_titles()
     if not has_selection:
         return list(zip(titles, _shown(win)))
     from PyQt6.QtCore import Qt
@@ -295,19 +307,23 @@ def export_groups(win, has_selection: bool) -> list:
 
 def add_groups(win, add_node, make_checkable) -> None:
     """The collapsed groups after the window's own: the manuscripts only
-    the second search found (those it filtered apart, in amber as the
-    window's Filtered group), and what it found besides in manuscripts the
-    first list holds. Each gets its Manuscript Viewer group."""
+    the second search found, and what it found besides in manuscripts the
+    first list holds -- each with what the second search filtered apart in
+    a group of its own, in amber as the window's Filtered group. Each gets
+    its Manuscript Viewer group."""
     from PyQt6.QtCore import Qt
     from PyQt6.QtGui import QColor
     from PyQt6.QtWidgets import QTreeWidgetItem
     from desktop import comp_view_filter as cvf
-    added, filtered, evidence = _shown(win)
+    added, filtered, evidence, evidence_filtered = _shown(win)
+    titles = _all_titles()
     for items, title, root_key, category, subgroup, color in (
-            (added, _titles()[0], ROOT_ADDED, cvf.CATEGORY_STAGE_ADDED, None, '#1d6fa5'),
-            (filtered, _filtered_title(), ROOT_ADDED_FILTERED, cvf.CATEGORY_STAGE_ADDED,
+            (added, titles[0], ROOT_ADDED, cvf.CATEGORY_STAGE_ADDED, None, '#1d6fa5'),
+            (filtered, titles[1], ROOT_ADDED_FILTERED, cvf.CATEGORY_STAGE_ADDED,
              tr('Filtered'), '#f39c12'),
-            (evidence, _titles()[1], ROOT_EVIDENCE, cvf.CATEGORY_STAGE_EVIDENCE, None, '#1d6fa5')):
+            (evidence, titles[2], ROOT_EVIDENCE, cvf.CATEGORY_STAGE_EVIDENCE, None, '#1d6fa5'),
+            (evidence_filtered, titles[3], ROOT_EVIDENCE_FILTERED, cvf.CATEGORY_STAGE_EVIDENCE,
+             tr('Filtered'), '#f39c12')):
         if not items:
             continue
         root = QTreeWidgetItem(win.comp_tree, [f'{title} ({len(items)})'])

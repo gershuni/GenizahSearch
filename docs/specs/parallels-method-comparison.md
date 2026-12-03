@@ -1031,6 +1031,22 @@ This is a far better discriminator than any text-overlap test, it needs no
 canonical corpus at query time, and it costs a title lookup. It is also NOT
 what the existing feature does, so it is new work rather than wiring.
 
+### Update (2026-12-03): the letter-level Quoted texts rule replaced the substring test
+
+The per-record substring test above (`shared/passage_parallels.py`) no longer
+exists. A letter-level search now filters a record when none of its exact
+5-letter matches lies outside the stretches of the query that the chosen
+quoted text contains (`shared/passage_quoted.py`;
+`docs/specs/passage-matching-algorithm.md`, section 9.4). This does not
+contradict the measurements above: they asked whether an *automatic* filter
+built from a 15M-letter canonical corpus separates `canonical` from
+`same_text`, by coverage or by any sub-window. The new rule serves a quoted
+text the researcher names, and it measures something else: matched text of
+the query's own, outside the quoted lines, not how much of a span the canon
+covers. On a midrash quoting Exodus it keeps 13 of 163 manuscripts in the
+main list, none of them a Bible manuscript. The title rule above is still
+unbuilt.
+
 ---
 
 ## Two live GUI case studies (2026-08-23): the web default moves to 1.8

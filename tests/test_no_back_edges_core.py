@@ -153,6 +153,7 @@ EXTRACTED_MODULES = [
     "shared/passage_pages.py",
     "shared/passage_parallels.py",
     "shared/passage_policy.py",
+    "shared/passage_quoted.py",        # the Quoted texts rule of a letter-level search
     "shared/passage_search.py",
     "shared/passage_stages.py",
     "shared/passage_witness_source.py",

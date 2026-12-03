@@ -542,11 +542,10 @@ def test_boundary_mode_full_does_not_raise(searcher, synthetic_corpus):
 # ---------------------------------------------------------------------------
 
 def test_filter_text_routes_matching_records_to_filtered(searcher, synthetic_corpus):
-    """Mirrors SearchEngine.search_composition_logic's filter_text
-    semantics (shared/search_engine.py): if the query-side matched text ALSO
-    appears in filter_text (the page's "Filter Sources" text -- known/
-    printed source texts), the WHOLE record is routed to `filtered`, not
-    `main` -- per-RECORD granularity, not per-span."""
+    """When everything a record matched is text the researcher named as
+    quoted (filter_text), the WHOLE record is routed to `filtered`, not
+    `main` -- per-RECORD granularity, not per-span. The rule is in
+    shared/passage_quoted.py; section "Quoted texts" below covers it."""
     _idx, _originals, motif = synthetic_corpus
     everyone = searcher.search_composition_logic(full_text=motif)
     assert everyone['main'], 'fixture precondition: at least one hit'
@@ -1327,12 +1326,13 @@ def mixed_filter_corpus(tmp_path_factory):
     `filter_text` sends them ALL to one bucket. To split the hits ACROSS the
     buckets the records have to match DIFFERENT parts of the query.
 
-    Returns `(idx, originals, query, filter_text)`, where the filter covers
-    the query's first half -- generously, because `verify_margin` can extend a
-    span past its motif and `_is_source_text_filtered` requires the span's
-    normalized stream to be a SUBSTRING of the filter's. A filter of exactly
-    `motif_a` matches nothing, which is how the first attempt at this fixture
-    silently produced an unsplit result.
+    Returns `(idx, originals, query, filter_text)`, where the filter is
+    exactly `motif_a`. Before the Quoted texts rule (shared/passage_quoted.py)
+    a filter of exactly `motif_a` filtered nothing -- `verify_margin` extends a
+    span past its motif, and the old test needed the span's whole query text
+    inside the filter -- which is how the first attempt at this fixture
+    silently produced an unsplit result. The records carrying motif_a now
+    match nothing of the query outside the quoted stretch, and are filtered.
     """
     d = str(tmp_path_factory.mktemp('ppar_mixed'))
     motif_a = _aperiodic(80, salt=101)
@@ -1354,7 +1354,7 @@ def mixed_filter_corpus(tmp_path_factory):
     build_index(records, d, partitions=2, apply_hygiene=False)
     idx = open_index(d)
     assert idx is not None
-    return idx, originals, query, motif_a + ' ' + filler
+    return idx, originals, query, motif_a
 
 
 def _totals(idx, originals, query, filter_text, render_cap):
@@ -1421,6 +1421,139 @@ def test_capped_a_split_filter_can_double_the_rendered_rows(
     assert split_total <= 2 * plain_total, (
         'more than two caps worth of rows rendered'
     )
+
+
+# ---------------------------------------------------------------------------
+# Quoted texts (shared/passage_quoted.py), through a real search.
+# ---------------------------------------------------------------------------
+
+def _very_short_policy():
+    """The second search of a 'very short' staged run (20 letters, margin 8):
+    the length an Exodus search reached the short verse quotations
+    with."""
+    from shared.passage_policy import compose_stages
+    return compose_stages('widest-40', 'very_short', 'normal')[1]
+
+
+@pytest.fixture(scope='module')
+def quoted_corpus(tmp_path_factory):
+    """One record per case, among unrelated pages. Returns
+    `(idx, originals, cases)`; each case is `(query, cited, record_id)`."""
+    d = str(tmp_path_factory.mktemp('ppar_quoted'))
+    records, cases = [], {}
+
+    def add(r, text):
+        rid = _record_id(r)
+        records.append((rid, text))
+        return rid
+
+    # The bug: a 24-letter quotation, shorter than any span, then commentary.
+    source = _aperiodic(400, salt=4100)
+    commentary = _aperiodic(120, salt=4200)
+    quote = source[100:124]
+    cases['copy'] = (quote + commentary, source, add(1, source[60:200]))
+    cases['witness'] = (quote + commentary, source, add(2, quote + commentary[:100]))
+
+    # A page wholly of the cited text; the query swaps
+    # five letters for five found elsewhere on the page.
+    for r, salt, repeat in ((3, 4300, False), (4, 4400, True)):
+        page = list(_aperiodic(200, salt=salt))
+        if repeat:
+            gram = _aperiodic(5, salt=4450)
+            for at in (10, 30, 50, 70, 90):
+                page[at:at + 5] = gram
+        page = ''.join(page)
+        query = page[:70] + page[150:155] + page[75:]
+        cases['swap_repeat' if repeat else 'swap'] = (query, page, add(r, page))
+
+    # Insertion before and deletion after the only own 5-gram.
+    a, g, b = _aperiodic(130, salt=4500), _aperiodic(5, salt=4510), _aperiodic(170, salt=4520)
+    cases['indel'] = (a + g + b, a + b, add(5, a + _aperiodic(25, salt=4530) + g + b[25:]))
+
+    # Two equally long chains, one through the own 5-gram.
+    a, g = _aperiodic(100, salt=4600), _aperiodic(5, salt=4610)
+    b = _aperiodic(100, salt=4620)
+    b = b[:50] + g + b[55:]
+    cases['tie'] = (a + g + b, a + b, add(6, a + g + _aperiodic(60, salt=4630) + b[60:]))
+
+    for r in range(20, 32):
+        add(r, _aperiodic(300, salt=4700 + r))
+    build_index(records, d, partitions=2, apply_hygiene=False)
+    idx = open_index(d)
+    assert idx is not None
+    return idx, dict(records), cases
+
+
+def _bucket_of(idx, originals, case):
+    query, cited, rid = case
+    s = PassageSearcher(index=idx, text_fetcher=_FakeTextFetcher(originals),
+                        policy=_very_short_policy(), render_cap=0)
+    plain = s.search_composition_logic(full_text=query)
+    assert rid in {r['raw_header'] for r in plain['main']}, (
+        'precondition: the record is a hit, in main, without Quoted texts')
+    result = s.search_composition_logic(full_text=query, filter_text=cited)
+    for bucket in ('main', 'filtered'):
+        for row in result[bucket]:
+            if row['raw_header'] == rid:
+                return bucket, row
+    raise AssertionError(f'{rid} vanished when Quoted texts were given')
+
+
+def test_a_copy_of_a_quotation_shorter_than_any_span_is_filtered(quoted_corpus):
+    """A midrash quoting Exodus: a quotation shorter than the span floor
+    could never be filtered, because the span's query text runs on into the
+    commentary. Fails on the old substring test."""
+    idx, originals, cases = quoted_corpus
+    bucket, row = _bucket_of(idx, originals, cases['copy'])
+    assert bucket == 'filtered'
+    assert row['filter_reason'] == 'source_text'
+
+
+def test_a_witness_that_also_matches_the_commentary_stays_in_main(quoted_corpus):
+    idx, originals, cases = quoted_corpus
+    bucket, row = _bucket_of(idx, originals, cases['witness'])
+    assert bucket == 'main'
+    assert 'filter_reason' not in row
+
+
+@pytest.mark.parametrize('case', ['swap', 'swap_repeat'])
+def test_letters_found_out_of_order_with_the_match_do_not_keep_a_copy(quoted_corpus, case):
+    from shared.passage_normalize import norm_stream_fast
+    from shared.passage_quoted import quoted_mask
+    idx, originals, cases = quoted_corpus
+    query, cited, _rid = cases[case]
+    q = norm_stream_fast(query)
+    masked = ''.join('x' if v else '.' for v in quoted_mask(q, norm_stream_fast(cited)))
+    assert masked[60:85] == 'x' * 10 + '.' * 5 + 'x' * 10, (
+        'precondition: exactly the five swapped letters are outside the mask')
+    bucket, _row = _bucket_of(idx, originals, cases[case])
+    assert bucket == 'filtered'
+
+
+@pytest.mark.parametrize('case', ['indel', 'tie'])
+def test_a_genuine_own_5_gram_keeps_the_witness(quoted_corpus, case):
+    idx, originals, cases = quoted_corpus
+    bucket, _row = _bucket_of(idx, originals, cases[case])
+    assert bucket == 'main'
+
+
+def test_every_hit_carries_its_matched_cores(quoted_corpus):
+    from shared.passage_normalize import norm_stream_fast
+    from shared.passage_search import search_passage
+    idx, _originals, cases = quoted_corpus
+    for query, _cited, _rid in cases.values():
+        q = norm_stream_fast(query)
+        hits, _report = search_passage(idx, query, _very_short_policy())
+        assert hits
+        for h in hits:
+            assert h.cores
+            r = idx.stream(h.record)
+            for q0, q1, r0, r1 in h.cores:
+                assert 0 <= q0 < q1 <= len(q) and 0 <= r0 < r1 <= len(r)
+                # A core is the unextended part of a window, so some merged,
+                # margin-extended span contains it on both sides.
+                assert any(s[0] <= q0 and q1 <= s[1] and s[2] <= r0 and r1 <= s[3]
+                           for s in h.spans)
 
 
 # ---------------------------------------------------------------------------

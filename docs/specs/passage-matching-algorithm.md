@@ -460,6 +460,121 @@ Pairwise line agreement is quadratic in returned records. On a query path it mus
 apply it only within score-adjacent neighbourhoods of the top-N rendered results, and report both
 the cap and the number of suppressed records. Unbounded, this stage becomes the latency budget.
 
+### 9.4 Quoted texts — a text the researcher says the query quotes (2026-12-03)
+
+The desktop Composition Search takes "Quoted texts": a text the researcher names (a Bible book, a
+tractate) that the pasted text quotes. A manuscript that matched only the quoted lines is a copy
+of the quoted text, or a work that quotes the same lines, and goes to the Filtered group with
+`filter_reason = 'source_text'`. A manuscript stays in the main list when it matched **at least one
+exact 5-letter stretch of the pasted text that is not part of the quoted text**.
+`shared/passage_quoted.py` holds the rule; `shared/passage_parallels.py` applies it per witness.
+
+**Before (until 2026-12-03).** A record was filtered only when the pasted-text side of a span was
+one unbroken substring of the quoted text. A span is at least `min_span` letters, widened by
+`verify_margin` and merged with spans within `MERGE_GAP = 30` letters (section 8), so a quotation
+shorter than a span was never filtered: on a midrash quoting 20 and 19 letters of Exodus, 0 of
+211 hits were.
+
+**1. The quoted stretches of the query (the mask).** Every query gram is judged on its own;
+intervals are never joined first (joined, chained 8-grams from unrelated places reach far past
+the neighbourhood).
+
+- *Seeds:* every query 12-gram (`QUOTED_SEED_RUN`) found in the quoted text masks its 12 letters.
+- *Extensions:* a query 8-gram (`QUOTED_MIN_RUN`) masks its 8 letters only when it lies beside a
+  seed in **both** texts: at most `QUOTED_NEAR = 30` letters (inclusive) from the seed, or
+  overlapping it, in the query; and on the same side, within 30 letters of an occurrence of that
+  seed, in the quoted text. This catches what is left of an abbreviated quotation ("אשר ירשיע'
+  אלה'" leaves 8 letters 20 after a 19-letter seed, and Exodus 22:8 has them right after it).
+- With no seed, nothing is masked and every manuscript stays as before.
+
+Why the quoted-text side too: an extension first counted wherever the quoted text had the 8
+letters. On real data that hid genuine parallels behind the query's own words. "מיכן אמרו"
+occurs in Sanhedrin in another passage, and it moved Lekah Tov and the Mekhilta de-Rashbi when
+Sanhedrin was quoted. "ועל ישראל עמך ועל ירושלים" occurs in Psalms away from the verse beside
+it, and it moved ten Amidah and prayer-book witnesses of Birkat Hamazon. Requiring the seed's
+neighbourhood in the quoted text returns all ten prayer witnesses and changes nothing on the
+Exodus search below.
+
+On 600 random 300-letter slices of index records against a ~3.9M-letter quoted text, the median
+slice has 8.7% of its letters masked (plain 8-grams: 22.0%; plain 12-grams: 5.3%); the slices
+masked most are mostly real quotations. These are masking rates, not graded false filtering.
+
+**2. Own text, on an order-preserving chain.** `shared/passage_search.py` records, for every
+accepted candidate, its matched core on both sides — `(mq0, mq1+K, mr0, mr1+K)`, the anchor bounds
+before margin and merge — in `PassageHit.cores`. In each core, list every exact 5-gram match
+`(p, r)`, masked ones included (they are evidence of position). A match counts when it lies on
+*some* longest chain strictly increasing in both `p` and `r`: sort by `p` ascending and `r`
+descending, take `f` (the longest chain ending at each match, by patience sorting) and `g` (the
+longest starting at it, the same backwards), and keep a match when `f + g - 1 == max(f)`. The hit
+has own text when a counted match has none of its five query letters masked.
+
+Why a chain, not a span or a diagonal: a merged span, a candidate's rectangle and even its
+diagonal range (chained buckets widen it) can each hold the same five letters at an unrelated
+place in the record; a chain admits an occurrence only in order with the rest of the match, and
+follows insertions and deletions (`BAND` is a clustering width, not an edit allowance). *Some*
+longest chain, not one: picking a single chain loses a genuine match when an equally long chain
+runs through a masked repetition.
+
+**Directions, each pinned by a test (`tests/test_passage_quoted.py`):**
+
+- A plene or ketiv difference inside the quotation leaves own text only when five letters around
+  it lie outside the mask; a copy with a single changed letter between long exact stretches is
+  filtered.
+- An OCR-damaged witness that matches only the quotation exactly is filtered.
+- A witness whose only distinctive letters lie within 30 letters of a real seed is kept when the
+  quoted text has those letters only elsewhere, and filtered when it has them beside that seed
+  (then they cannot be told from a quotation cut short).
+- **Known limit:** when a witness's only own text is a phrase transposed against a longer
+  matching stretch, no longest chain passes through it, and the witness is filtered.
+- **Known limit:** a 12-letter seed can be a coincidence too, and it can run past a real
+  quotation into the query's own words. With Sanhedrin quoted, "אמרו דיני ממונ" occurs there in
+  "מה טעם אמרו דיני ממונות" (not the Mishnah), so it masks the "אמרו" of the midrash's "מיכן
+  אמרו" and leaves four letters, fewer than five; Lekah Tov and the Mekhilta de-Rashbi stay in
+  Filtered for that search. Blessing formulas such as "ה' אלהינו עלינו" and "תמיד לעולם ועד"
+  also occur whole in Psalms.
+
+Neither error loses a manuscript: a copy wrongly kept stays in the main list as every copy did
+before, and a witness wrongly filtered is still shown in the Filtered group. Several witnesses:
+a record is filtered only when every witness filtered it (`fuse_routed`, unchanged).
+
+**Measured** (production index, widest-40, normal depth, both stages of "Also very short";
+manuscripts in the main list, before -> after):
+
+| search | quoted text | stage 1 | stage 2 |
+|---|---|---|---|
+| the midrash above | Exodus | 163 -> 13 of 163 | 340 -> 96 of 370 |
+| the midrash above | Exodus + Sanhedrin | 163 -> 4 | 338 -> 9 |
+| Birkat Hamazon, first section | Psalms | 1,104 -> 1,013 of 1,104 | 1,301 -> 1,197 of 1,301 |
+| Birkat Hamazon, a longer section | Psalms | 1,521 -> 1,013 of 1,521 | 1,601 -> 1,043 of 1,601 |
+| Sanhedrin 3b | Exodus + Sanhedrin | 0 -> 0 of 228 | 0 -> 0 of 442 |
+
+With Exodus alone, none of the 13 is a Bible manuscript; the weakest kept, T-S Misc.16.74 and
+T-S 10G4.4, have one 5-letter stretch of their own each. Fifteen manuscripts there, 14 of them
+Torah copies, are filtered only through an extension ("אשר ירשיע'"). Sanhedrin 3b quoted with its own tractate is masked
+whole, and every manuscript stays Filtered, as before. Every row's bucket agreed with its count of
+own letters.
+
+**Cost.** The quoted text is scanned in 1M-letter chunks overlapping by 11 letters: 8-gram codes
+are looked up in the query's sorted unique codes, 12-gram codes are computed only where an 8-gram
+matched, and the quoted-text positions of both are kept for the extension test (one `np.isin` over
+the whole text instead took 4.0 s and 305 MiB at 10M letters). The desktop keeps the normalized
+quoted text (2 entries, keyed by length and a blake2b digest of the text) and the masks (32
+entries, keyed by that and the query stream) in memory, so its several calls per run (one per
+witness, two per staged length) pay each once. The web runs each witness and stage in a fresh
+process and pays one scan per call. Measured for a 2,327-letter query (Birkat Hamazon) with a
+quoted text cut from the cached Sefaria texts:
+
+| quoted letters | normalize (paid by every call before) | scan | own-text chains | scan's peak memory |
+|---|---|---|---|---|
+| 1.2M | 0.10-0.20 s | 0.08-0.13 s | 0.08-0.18 s per call | 36 MiB |
+| 10M | 0.76-0.87 s | 0.57-0.65 s | 0.08-0.13 s per call | 68 MiB |
+
+So a web call (one fresh process) costs 0.17 s more than before at 1.2M letters and 0.65 s more at
+10M. A desktop run of three witnesses at a staged length (six calls) spends 1.1 s and 3.4 s on
+the rule; before, it normalized the quoted text on every call (about 0.6-0.9 s and 4.6-5.2 s).
+
+Saved results keep the classification they were saved with until the search is run again.
+
 ---
 
 ## 10. Document frequency, and the interactive budget
@@ -797,6 +912,7 @@ word-chunk matching plus vocabulary triage, not to the letter engine.
 | | target-sheet rule | 4 or more template words, or 3 or more with fewer than 400 letters | `stage0.py::page_filter` |
 | | library-stamp rule | fewer than 400 letters and a stamp-pattern match | `stage0.py::page_filter` |
 | | line-agreement threshold | 0.60 or more of lines (10 or more letters, 4 or more lines) matching in order at norm-Lev 0.30 or less, lookahead 3 | `stage0.py::line_agreement` |
+| Quoted texts | `QUOTED_SEED_RUN` / `QUOTED_MIN_RUN` / `QUOTED_NEAR` | 12 / 8 / 30 letters; own text = one exact 5-gram outside the mask on a longest chain | `shared/passage_quoted.py`, section 9.4 |
 | DF — batch, pair-wise | DF drop | above 100 records, absolute | method report |
 | | posting cap | 3,000 | method report |
 | DF — batch, asymmetric | `REF_DF_CAP` | 128 raw postings per code — **known non-monotonic**, section 10.1 | `track1_match.py` |

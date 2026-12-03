@@ -117,20 +117,26 @@ def project_span(offsets, start: int, end: int, orig_text: str,
     return orig_text[a:b]
 
 
-def gram_codes(stream: str) -> np.ndarray:
-    """uint64 base-27 codes for every overlapping K-gram of `stream`.
+def gram_codes(stream: str, k: int = K) -> np.ndarray:
+    """uint64 base-27 codes for every overlapping k-gram of `stream`.
+
+    `k` is K (5) for the index. The Quoted texts rule
+    (shared/passage_quoted.py) asks for 8- and 12-grams; 27**13 is the
+    largest power of 27 under 2**64, so k is at most 13.
 
     `stream` must already be normalized: the utf-16-le view below assumes
     every character is a single BMP code unit, which holds for alef..tav and
     would silently corrupt on anything outside it.
     """
-    n = len(stream) - K + 1
+    if not 1 <= k <= 13:
+        raise ValueError(f'gram length {k} is outside 1..13')
+    n = len(stream) - k + 1
     if n <= 0:
         return np.empty(0, dtype=np.uint64)
-    a = (np.frombuffer(stream.encode('utf-16-le'), dtype=np.uint16)
+    a = (np.frombuffer(stream.encode('utf-16-le'), dtype='<u2')
          .astype(np.uint64) - np.uint64(HEB_MIN))
     c = np.zeros(n, dtype=np.uint64)
     base = np.uint64(GRAM_BASE)
-    for j in range(K):
+    for j in range(k):
         c = c * base + a[j:j + n]
     return c

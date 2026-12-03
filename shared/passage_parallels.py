@@ -99,13 +99,14 @@ site:
   call path receives the same count in its own result dict but does not
   yet display it -- a documented, deliberately out-of-scope gap for this
   fix (no UI surface for a warnings array exists on that page today).
-* `filter_text` (the page's "Filter Sources" text) is honored with the SAME
-  semantics `SearchEngine.search_composition_logic` uses (adversarial
-  review finding #3) -- if the query-side text of ANY span matched on a
-  record also appears (letter-stream-normalized) inside `filter_text`, the
-  WHOLE row is routed to `filtered` rather than `main` (per-RECORD
-  granularity, matching `rec['is_filtered']` in search_engine.py, not
-  per-span). `max_freq` has no passage equivalent (passage's own posting
+* `filter_text` (the Quoted texts the researcher names) routes a WHOLE row to
+  `filtered` (`filter_reason='source_text'`) when everything the record
+  matched lies inside the stretches of the query those texts quote -- the
+  rule and its reasons are in shared/passage_quoted.py. It is NOT the chunk
+  path's test (a span's query text found inside the filter text): a passage
+  span is at least 20-40 letters, margin-extended and merged within
+  MERGE_GAP, so a verse quoted in fewer letters than that could never be
+  filtered. `max_freq` has no passage equivalent (passage's own posting
   budget already bounds retrieval internally) and stays unused.
 * `chunk_hits[i][0]` (`chunk_index`) is the ordinal of the span's query-side
   start offset among ALL distinct start offsets across every surviving hit
@@ -281,8 +282,9 @@ from shared.passage_cues import find_cue_hits, parse_cues
 from shared.passage_fusion import (fuse_routed, split_ids, tag_rows, witness_id_for,
                                    witness_text_key)
 from shared.passage_index import PassageIndex
-from shared.passage_normalize import nfc, norm_stream, norm_stream_fast, project_span
+from shared.passage_normalize import nfc, norm_stream, project_span
 from shared.passage_policy import PassagePolicy, get_preset
+from shared.passage_quoted import cited_text, has_own_text
 from shared.passage_search import search_passage
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 
@@ -397,6 +399,9 @@ class _WitnessRun:
     # The marked words of this witness's text (shared/passage_cues.py), when
     # the caller asked for them.
     cues: tuple = ()
+    # The witness's normalized letter stream: the coordinates of every hit's
+    # spans and cores (Quoted texts, shared/passage_quoted.py).
+    q_stream: str = ''
 
 
 def _synthesize_query_report(reports: list) -> dict:
@@ -789,7 +794,9 @@ class PassageSearcher:
         # Fused only when two or more witnesses actually ran.
         multi = len(runs) > 1
 
-        filter_stream = norm_stream_fast(filter_text) if filter_text else ''
+        # Quoted texts: normalized once per content, cached across calls
+        # (shared/passage_quoted.py).
+        cited = cited_text(filter_text) if filter_text else None
 
         # Per-witness buckets. `hit_by_key` is keyed by (witness, record) --
         # NOT by record alone, which is the shape the single-witness code
@@ -827,14 +834,14 @@ class PassageSearcher:
                 # nothing to do with match quality.
                 tag_rows(rows, run.wid, run.label)
             eligible, source_filtered = [], []
+            mask = cited.mask(run.q_stream) if cited is not None and cited.stream else None
             for row, hit in zip(rows, run.hits):
-                if filter_stream and self._is_source_text_filtered(
-                    hit, filter_stream, run.q_nfc, run.q_offsets,
-                ):
-                    # Matches SearchEngine.search_composition_logic's
-                    # filter_text semantics: a record is routed to `filtered`
-                    # (never `main`) when the composition text it matched is
-                    # itself known/printed source text.
+                if (mask is not None and mask.any()
+                        and not has_own_text(hit.cores, run.q_stream,
+                                             self.index.stream(hit.record), mask)):
+                    # Everything the record matched is text the researcher
+                    # named as quoted: `filtered`, never `main`.
+                    row['filter_reason'] = 'source_text'
                     source_filtered.append(row)
                 else:
                     eligible.append(row)
@@ -1274,7 +1281,7 @@ class PassageSearcher:
         # span's source_ctx/chunk_hits text can be projected back onto that
         # witness's own text exactly like the manuscript side.
         q_nfc = nfc(text)
-        _q_stream, q_offsets = norm_stream(text)
+        q_stream, q_offsets = norm_stream(text)
 
         # Finding #4: chunk_index is a position in the PASTED COMPOSITION,
         # comparable across records -- the ordinal of a span's query-side
@@ -1292,29 +1299,8 @@ class PassageSearcher:
         return _WitnessRun(
             wid=wid, label=label, hits=hits, q_nfc=q_nfc, q_offsets=q_offsets,
             span_index_of_q0={q0: i for i, q0 in enumerate(all_q_starts)},
-            report=report.as_dict(), cues=tuple(cues),
+            report=report.as_dict(), cues=tuple(cues), q_stream=q_stream,
         )
-
-    # -- filter_text parity (finding #3) -------------------------------------
-
-    def _is_source_text_filtered(self, hit, filter_stream: str,
-                                  q_nfc: str, q_offsets) -> bool:
-        """True when the query-side text of ANY span matched on `hit` also
-        appears (letter-stream-normalized) inside the caller's filter text.
-
-        Mirrors `SearchEngine.search_composition_logic`'s filter_text
-        semantics (shared/search_engine.py): the check is per-RECORD (any
-        one matching span is enough to route the WHOLE record to
-        `filtered`), not per-span -- same granularity as the incumbent's
-        `rec['is_filtered']` flag, which is set once a record accumulates
-        ANY text-filtered chunk hit.
-        """
-        for q0, q1, _r0, _r1, _density in hit.spans:
-            span_text = project_span(q_offsets, q0, q1, q_nfc)
-            span_stream = norm_stream_fast(span_text)
-            if span_stream and span_stream in filter_stream:
-                return True
-        return False
 
     # -- bounded re-normalization (display path only) -----------------------
 

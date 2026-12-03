@@ -86,7 +86,8 @@ def absorb(win, *row_lists) -> None:
     box = getattr(win, 'chk_comp_cues', None)
     if box is None:
         return
-    stage = [item for name in ('comp_stage_added', 'comp_stage_filtered', 'comp_stage_evidence')
+    stage = [item for name in ('comp_stage_added', 'comp_stage_filtered', 'comp_stage_evidence',
+                               'comp_stage_evidence_filtered')
              for item in getattr(win, name, None) or ()]
     checked = any('cue_hits' in r for rows in row_lists + (stage,) for item in rows or ()
                   for r in _rows(item))

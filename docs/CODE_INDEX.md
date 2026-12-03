@@ -3711,7 +3711,7 @@ docs/specs/passage-matching-algorithm.md SS10.2b.
     - Method `__post_init__` (Line 235)
     - Method `search_composition_logic` (Line 241) — Same parameter names/order as
       (`mark_cues=True`: each typed witness's marked words are taken out before the search, and every rendered row gets `cue_hits` / `cue_pattern`; see `shared/passage_cues.py`)
-    - Method `_is_source_text_filtered` (Line 357) — True when the query-side text of ANY span matched on `hit` also
+      (`filter_text`: Quoted texts; a record with no own text outside the quoted stretches goes to `filtered` with `filter_reason='source_text'`, `shared/passage_quoted.py`)
     - Method `_render_highlights` (Line 378) — Fill in `text` / `source_ctx` / `chunk_hits` for ONE row (either a
 
 ## web/passage_assets.py
@@ -4105,7 +4105,7 @@ modules and the four passage core modules (`passage_index`, `passage_search`, `p
 
 ## shared/passage_search.py
 
-- **Class** `PassageHit` (Line 49)
+- **Class** `PassageHit` (Line 49) — `cores`: every accepted candidate's matched core on both sides, `(q0, q1, r0, r1)`, before margin and merge (the Quoted texts rule reads them)
     - Property `separate_passages` (Line 77) — How many separate passages the record has, for the "min. chunk matches" filter: n_spans, or more when the record had more under one of the two rules alone.
 - **Class** `QueryReport` (Line 59) — Everything that happened to the query. Ships in the result envelope --
     - Method `as_dict` (Line 81)
@@ -4113,7 +4113,7 @@ modules and the four passage core modules (`passage_index`, `passage_search`, `p
 - **Function** `_candidates` (Line 168) — Diagonal two-hit with DISTINCT gram codes (spec section 6.1).
 - **Function** `_judge` (Line 321) — One candidate under one (min_span, margin) pair: (span, too_short).
 - **Function** `_merge_spans` (Line 363) — Accepted windows of one record merged on the query side.
-- **Function** `_verify_and_merge` (Line 377) — Extend, align, accept, and merge per record; a candidate a shorter pair rejects is judged again by `ORDINARY_PAIR` when `PassagePolicy.fallback_pair` names it.
+- **Function** `_verify_and_merge` (Line 377) — Extend, align, accept, and merge per record; a candidate a shorter pair rejects is judged again by `ORDINARY_PAIR` when `PassagePolicy.fallback_pair` names it. Also returns the cores per record.
 - **Function** `search_passage` (Line 338) — The full arrangement-C query. Returns (hits, report).
 
 ## shared/passage_normalize.py
@@ -4122,7 +4122,28 @@ modules and the four passage core modules (`passage_index`, `passage_search`, `p
 - **Function** `norm_stream_fast` (Line 76) — Space-free normalized Hebrew letter stream. No offset map.
 - **Function** `norm_stream` (Line 85) — Return (stream, offsets).
 - **Function** `project_span` (Line 102) — Map stream span [start, end) back onto orig_text, with `pad` context.
-- **Function** `gram_codes` (Line 120) — uint64 base-27 codes for every overlapping K-gram of `stream`.
+- **Function** `gram_codes` (Line 120) — uint64 base-27 codes for every overlapping K-gram of `stream`; `k` (1..13) for other lengths.
+
+## shared/passage_quoted.py
+
+The Quoted texts rule of a letter-level search (spec section 9.4): a record
+matched only inside the stretches of the query the quoted text contains is
+filtered. `quoted_mask` marks those stretches (12-letter seeds, 8-letter
+runs beside one, within 30 letters, in both texts); `has_own_text` asks whether some exact
+5-gram match on a longest order-preserving chain of a hit's cores lies
+outside them. The normalized quoted text and the masks are cached by content.
+
+- **Class** `CitedText` — A normalized cited text, keyed by its content.
+    - Method `mask` — `quoted_mask(q_stream, self.stream)`, cached by content.
+- **Function** `cited_text` — The cited text normalized once per content: length plus a digest of the text as key.
+- **Class** `_Found` — where the query's 8- and 12-grams occur in the cited text: `low` / `seed` per query start, `at_low` / `at_seed` their cited positions.
+- **Function** `_scan` — one chunked pass over the cited text that fills a `_Found`.
+- **Function** `_beside` — some occurrence of the 8-gram lies within 30 letters of some occurrence of the seed, on the given side.
+- **Function** `quoted_mask` — Read-only bool array over `q_stream`: True on letters inside a quoted stretch.
+- **Function** `exact_matches` — Every exact K-gram match (p, r) inside one core.
+- **Function** `on_longest_chain` — The matches that lie on SOME longest chain strictly increasing in both p and r.
+- **Function** `has_own_text` — True when the record matched some K letters of the query outside the mask.
+- **Function** `clear_caches` — Forget every cached cited text and mask (tests).
 
 ## shared/passage_policy.py
 
@@ -4180,9 +4201,10 @@ first, so the existing threads run unchanged); second results are kept by
 text under the window's witness cache key, and a cached witness whose second
 search did not finish is searched again. `absorb` merges after the run into
 `comp_stage`, `comp_stage_added`, `comp_stage_filtered` (manuscripts only the
-second search found, in its filtered bucket) and `comp_stage_evidence`;
+second search found, in its filtered bucket), `comp_stage_evidence` and
+`comp_stage_evidence_filtered` (further pages the second search filtered);
 `add_groups` draws them as collapsed groups (grouped and flat views), the
-filtered one apart in amber; `export_groups`
+filtered ones apart in amber; `export_groups`
 gives them to every export format, ticked rows or all; `refuse_conditions`
 refuses conditions with a staged length.
 
