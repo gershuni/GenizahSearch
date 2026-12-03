@@ -85,6 +85,10 @@ class QueryReport:
     candidates_restricted: int = 0
     verified: int = 0
     verify_truncated: bool = False
+    # True when some candidate was judged by ORDINARY_PAIR rather than the
+    # policy's own shorter pair (PassagePolicy.short_rule_cap): short passages
+    # were looked for among the first short_rule_cap candidates only.
+    short_rule_capped: bool = False
     accepted_spans: int = 0
     rejected_short: int = 0
     rejected_density: int = 0
@@ -328,7 +332,11 @@ def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
         n_verified += 1
         ri = int(g_rec[i])
         rstream = idx.stream(ri)
-        margin = policy.verify_margin
+        # A shorter pair judges only the first short_rule_cap candidates; the
+        # rest are judged by the ordinary pair (PassagePolicy.pair_for).
+        min_span, margin = policy.pair_for(n_verified)
+        if (min_span, margin) != (policy.min_span, policy.verify_margin):
+            report.short_rule_capped = True
         q0 = max(0, int(min_q[i]) - margin)
         q1 = min(len(qstream), int(max_q[i]) + K + margin)
         # MIRRORED extension -- an arrangement-C necessity the research code
@@ -346,7 +354,9 @@ def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
         r0 = max(0, int(min_r[i]) - left)
         r1 = min(len(rstream), int(max_r[i]) + K + right)
         shorter = min(q1 - q0, r1 - r0)
-        if shorter < policy.min_span:
+        # Past short_rule_cap this is the ordinary 40, stricter than the
+        # policy's own span that `accepts` re-checks below.
+        if shorter < min_span:
             report.rejected_short += 1
             continue
         alen = max(q1 - q0, r1 - r0)

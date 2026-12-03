@@ -2901,25 +2901,26 @@ def init_api_routes(app_override=None):
     @target_app.get('/api/export/parallels/excel')
     def export_parallels_excel():
         """Export parallels results to Excel using unified export service."""
-        from web.export_state import get_parallels_export
+        from web.export_state import get_parallels_export, parallels_stage_groups
 
         session_payload = get_parallels_export() or {}
         parallels_results = session_payload.get('results') or []
         filtered_results = session_payload.get('filtered') or []
+        stage_groups = parallels_stage_groups(session_payload)
         meta = session_payload.get('meta') or {}
         # source_text reads exclusively from per-session meta.
         # Legacy app.storage.user key fallback removed; writer at parallels.py
         # populates meta['source_text'] on every completion path.
         source_text = meta.get('source_text') or ''
 
-        if not parallels_results and not filtered_results:
+        if not parallels_results and not filtered_results and not stage_groups:
             return Response("No parallels results to export", status_code=400)
 
         try:
             export_svc = get_export_service(state.meta_mgr)
             content, filename = export_svc.export_parallels_excel(
                 parallels_results, filtered_results, source_text=source_text,
-                witnesses=meta.get('witnesses') or None,
+                witnesses=meta.get('witnesses') or None, stage_groups=stage_groups,
             )
             return Response(
                 content=content,
@@ -2935,24 +2936,25 @@ def init_api_routes(app_override=None):
     @target_app.get('/api/export/parallels/word')
     def export_parallels_word():
         """Export parallels results to Word using unified export service."""
-        from web.export_state import get_parallels_export
+        from web.export_state import get_parallels_export, parallels_stage_groups
 
         session_payload = get_parallels_export() or {}
         parallels_results = session_payload.get('results') or []
         filtered_results = session_payload.get('filtered') or []
+        stage_groups = parallels_stage_groups(session_payload)
         meta = session_payload.get('meta') or {}
         # source_text reads exclusively from per-session meta.
         # Legacy app.storage.user key fallback removed.
         source_text = meta.get('source_text') or ''
 
-        if not parallels_results and not filtered_results:
+        if not parallels_results and not filtered_results and not stage_groups:
             return Response("No parallels results to export", status_code=400)
 
         try:
             export_svc = get_export_service(state.meta_mgr)
             content, filename = export_svc.export_parallels_word(
                 parallels_results, filtered_results, source_text=source_text,
-                witnesses=meta.get('witnesses') or None,
+                witnesses=meta.get('witnesses') or None, stage_groups=stage_groups,
             )
             return Response(
                 content=content,
@@ -3042,15 +3044,16 @@ def init_api_routes(app_override=None):
         from shared.search_serializer import (
             serialize_parallels_payload, build_parallels_filename,
         )
-        from web.export_state import get_parallels_export
+        from web.export_state import get_parallels_export, parallels_stage_groups
 
         session_payload = get_parallels_export() or {}
         parallels_results = session_payload.get('results') or []
         filtered_results = session_payload.get('filtered') or []
+        stage_groups = parallels_stage_groups(session_payload)
 
         # Empty-state check first - avoids touching storage when there's nothing
         # to export. source_text reads exclusively from meta.
-        if not parallels_results and not filtered_results:
+        if not parallels_results and not filtered_results and not stage_groups:
             return Response("No parallels results to export", status_code=400)
 
         meta = session_payload.get('meta') or {}
@@ -3075,6 +3078,22 @@ def init_api_routes(app_override=None):
                 order_key='fusion_score' if _multi else None,
                 with_witness_fusion=_multi,
             )
+            if stage_groups:
+                # "Also very short passages": its own key, so the
+                # envelope /api/parallels shares keeps its shape.
+                def _groups(main, filtered):
+                    return serialize_parallels_payload(
+                        main, filtered, meta_mgr=state.meta_mgr, source_text=source_text,
+                        order_key='fusion_score' if _multi else None,
+                        with_witness_fusion=_multi)
+                found = _groups(stage_groups.get('main') or [], stage_groups.get('filtered') or [])
+                further = _groups(stage_groups.get('evidence') or [],
+                                  stage_groups.get('evidence_filtered') or [])
+                payload['very_short_passages'] = {
+                    'status': stage_groups.get('status'),
+                    'found_only': found['results'], 'found_only_filtered': found['filtered'],
+                    'further': further['results'], 'further_filtered': further['filtered'],
+                }
             filename = build_parallels_filename()
             return JSONResponse(
                 payload,

@@ -375,13 +375,15 @@ def run_query(root, payload, report, *, native_matching=False, meta=None, done=N
         if kind == 'passage':
             from shared.passage_index import open_index
             from shared.passage_parallels import PassageSearcher
-            from shared.passage_policy import compose
+            from shared.passage_policy import compose_stages
             options = payload['options']
             index = open_index(options['path'])
             if index is None:
                 raise ValueError('The passage index is unavailable.')
-            engine = PassageSearcher(index=index, text_fetcher=searcher,
-                                     policy=compose(options['preset'], options['length'], options['depth']),
+            # 'stage': which search of a staged length (web/passage_assets.py::get_passage_searcher).
+            policy = compose_stages(options['preset'], options['length'],
+                                    options['depth'])[options.get('stage', 0)]
+            engine = PassageSearcher(index=index, text_fetcher=searcher, policy=policy,
                                      **({} if options['render_cap'] is None else {'render_cap': options['render_cap']}))
         allowed = {'search': {'execute_search', 'execute_search_leg', 'search_composition_logic'},
                    'lab': {'lab_search', 'lab_composition_search'},

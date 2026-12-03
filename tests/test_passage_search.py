@@ -362,10 +362,26 @@ def test_presets_keep_their_measured_ids():
 # compose(): the two-axis control surface (width x passage length).
 # ---------------------------------------------------------------------------
 
-def test_compose_normal_is_the_width_preset_itself():
+def test_compose_normal_is_the_width_preset_checking_every_candidate():
+    """Until 2026-12-02 the composed normal policy WAS the bare preset. Then
+    normal depth's verify_cap went from 3,000 to 50,000 (measured on the
+    production index: every candidate on all ten texts tried, +0.3-0.6 s,
+    and what it adds at the ordinary pair is mostly real). That is the only
+    difference: the preset keeps its measured id, the product policy its
+    name. (flat-25's own pair is shorter than the ordinary one, so it gets
+    the short rule's reach too.)"""
+    from shared.passage_policy import ORDINARY_PAIR
     for name in _MEASURED_PRESET_IDS:
-        assert compose(name) is get_preset(name)
-        assert compose(name, 'normal') is get_preset(name)
+        bare = get_preset(name)
+        ordinary = (bare.min_span, bare.verify_margin) == ORDINARY_PAIR
+        for composed in (compose(name), compose(name, 'normal'),
+                         compose(name, 'normal', 'normal')):
+            assert composed.verify_cap == 50_000
+            assert composed.short_rule_cap == (0 if ordinary else 3_000)
+            assert replace(composed, verify_cap=bare.verify_cap,
+                           short_rule_cap=0) == bare
+            assert composed.name == bare.name
+            assert composed.policy_id != bare.policy_id
 
 
 def test_compose_short_moves_both_coupled_parameters():
@@ -411,9 +427,25 @@ def test_every_offered_combination_is_a_distinct_named_policy():
 # cap. DEPTH_PROFILES in shared/passage_policy.py carries the numbers.
 # ---------------------------------------------------------------------------
 
-def test_compose_normal_depth_is_the_width_preset_itself():
-    for name in _MEASURED_PRESET_IDS:
-        assert compose(name, 'normal', 'normal') is get_preset(name)
+def test_compose_short_judges_only_the_first_3000_by_its_own_pair():
+    """At normal depth a shorter pair keeps the reach it was measured with
+    (the strongest 3,000 candidates); every later candidate is judged by the
+    ordinary pair. Deep and deepest judge all of theirs by their own pair, as
+    they always did."""
+    from shared.passage_policy import ORDINARY_PAIR, compose_stages
+    short = compose('widest-40', 'short')
+    assert short.verify_cap == 50_000 and short.short_rule_cap == 3_000
+    assert short.pair_for(1) == short.pair_for(3_000) == (28, 12)
+    assert short.pair_for(3_001) == ORDINARY_PAIR == (40, 30)
+    for policy in compose_stages('widest-40', 'very_short'):
+        assert policy.short_rule_cap == 3_000
+    assert compose_stages('widest-40', 'very_short')[1].pair_for(2) == (20, 8)
+    for depth in ('deep', 'deepest'):
+        deep = compose('widest-40', 'short', depth)
+        assert deep.short_rule_cap == 0
+        assert deep.pair_for(10 ** 6) == (28, 12)
+    # an ordinary pair has no tail to switch to
+    assert compose('widest-40', 'long').short_rule_cap == 0
 
 
 def test_compose_deep_moves_all_three_coupled_budgets():
@@ -435,6 +467,24 @@ def test_compose_deep_moves_all_three_coupled_budgets():
     assert deep.name == 'max-40+short+deep'
     assert deepest.name == 'max-40+deepest'
     assert len({base.policy_id, deep.policy_id, deepest.policy_id}) == 3
+
+
+def test_both_apps_show_the_depth_tooltip_and_its_figure_is_the_rule():
+    """The Search depth tooltip lives once (DEPTH_TOOLTIP), every sentence
+    translated, both apps building it from there; the reach it states is
+    SHORT_RULE_CAPS['normal'], so changing the rule fails here until the
+    sentence (and its Hebrew) changes too."""
+    import pathlib
+    from shared.genizah_translations import TRANSLATIONS
+    from shared.passage_policy import DEPTH_TOOLTIP, SHORT_RULE_CAPS
+    root = pathlib.Path(__file__).resolve().parents[1]
+    assert all(s in TRANSLATIONS for s in DEPTH_TOOLTIP)
+    figure = f"{SHORT_RULE_CAPS['normal']:,}"
+    assert figure in DEPTH_TOOLTIP[1] and figure in TRANSLATIONS[DEPTH_TOOLTIP[1]]
+    for rel in ('web/pages/parallels.py', 'genizah_app.py'):
+        src = (root / rel).read_text(encoding='utf-8')
+        assert "' '.join(tr(s) for s in DEPTH_TOOLTIP)" in src, rel
+        assert 'How much of the corpus' not in src, f'{rel} has its own copy again'
 
 
 def test_compose_rejects_an_unknown_depth():
@@ -530,6 +580,114 @@ def test_the_default_margin_is_unchanged_for_long_spans(short_name_index):
             != PassagePolicy(name='x', verify_margin=8).policy_id)
     with pytest.raises(ValueError):
         PassagePolicy(name='x', verify_margin=-1)
+
+
+# ---------------------------------------------------------------------------
+# short_rule_cap: a shorter pair judges only the first N candidates in verify
+# order, every later one is judged by the ordinary pair (40, 30). Normal
+# depth's rule since 2026-12-02 (SHORT_RULE_CAPS, shared/passage_policy.py).
+# ---------------------------------------------------------------------------
+
+def _found_short(idx, query, **kw):
+    params = dict(name='t-short-rule', density_scale=1.8, min_span=10,
+                  verify_margin=8, verify_cap=200_000, candidate_cap=2_000_000)
+    params.update(kw)
+    hits, report = search_passage(idx, query, PassagePolicy(**params))
+    return {h.record_id for h in hits}, report
+
+
+def test_the_short_rule_reaches_exactly_short_rule_cap_candidates(short_name_index):
+    idx, query = short_name_index
+    found, full = _found_short(idx, query)
+    assert 'translation' in found and not full.short_rule_capped
+    # Where the translation stands in verify order, found without
+    # short_rule_cap: the fewest verified candidates that still find it.
+    position = next(n for n in range(1, full.verified + 1)
+                    if 'translation' in _found_short(idx, query, verify_cap=n)[0])
+    assert position >= 2, 'fixture: the translation must not be the strongest'
+    at, _r = _found_short(idx, query, short_rule_cap=position)
+    before, r_before = _found_short(idx, query, short_rule_cap=position - 1)
+    assert 'translation' in at
+    assert 'translation' not in before, (
+        'a candidate past short_rule_cap must be judged by the ordinary pair')
+    assert r_before.short_rule_capped
+    assert r_before.verified == full.verified, 'the cap moves the rule, not the reach'
+    # A cap no candidate passes changes nothing and says nothing.
+    _ids, r_all = _found_short(idx, query, short_rule_cap=full.verified)
+    assert _ids == found and not r_all.short_rule_capped
+
+
+def test_ordinary_matches_past_short_rule_cap_are_still_found(short_name_index):
+    idx, query = short_name_index
+    ids, report = _found_short(idx, query, short_rule_cap=1)
+    assert report.short_rule_capped
+    assert {'verbatim', 'noisy_copy'} <= ids
+    assert 'translation' not in ids
+    assert not any(i.startswith('unrel') for i in ids)
+
+
+@pytest.fixture(scope='module')
+def tail_rule_index(tmp_path_factory):
+    """One record holding the whole 600-letter query (the strongest
+    candidate), records sharing one exact run of 20-38 letters, two sharing the
+    same 35 letters, and filler. Measured: the runs are found by (28, 12) and
+    (40, 12) but not by (40, 30), so the ordinary pair's MARGIN alone decides
+    them."""
+    d = str(tmp_path_factory.mktemp('ptail'))
+    query = _aperiodic(600, salt=9191)
+    records = [('full', _aperiodic(100, salt=1) + query + _aperiodic(100, salt=2))]
+    for n in (20, 25, 30, 34, 38):
+        records.append((f'run{n}', _aperiodic(200, salt=10 + n)
+                        + query[300:300 + n] + _aperiodic(200, salt=40 + n)))
+    for name, salt in (('tinyA', 71), ('tinyB', 73)):
+        records.append((name, _aperiodic(150, salt=salt) + query[200:235]
+                        + _aperiodic(150, salt=salt + 1)))
+    for r in range(30):
+        records.append((f'unrel{r:03d}', _aperiodic(500, salt=5000 + r)))
+    build_index(records, d, partitions=2, apply_hygiene=False)
+    idx = open_index(d)
+    assert idx is not None
+    return idx, query
+
+
+def _tail(idx, query, cap):
+    return _found_short(idx, query, min_span=28, verify_margin=12,
+                        short_rule_cap=cap)
+
+
+def test_past_the_cap_the_ordinary_margin_judges(tail_rule_index):
+    idx, query = tail_rule_index
+    runs = {'run20', 'run25', 'run30', 'run34', 'run38'}
+    found, _r = _tail(idx, query, 0)
+    assert runs | {'full'} <= found
+    tail, report = _tail(idx, query, 1)
+    assert report.short_rule_capped
+    assert 'full' in tail, 'the strongest candidate is judged by the short pair'
+    assert not tail & runs, (
+        'past the cap the margin is 30, which the short runs do not survive')
+
+
+def test_past_the_cap_a_query_under_40_letters_is_rejected_as_short(tail_rule_index):
+    """A 35-letter text can never meet the ordinary pair's 40 letters: past
+    the cap it is rejected for its length, not for its density."""
+    idx, query = tail_rule_index
+    tiny = query[200:235]
+    found, _r = _tail(idx, tiny, 0)
+    assert found == {'full', 'tinyA', 'tinyB'}
+    tail, report = _tail(idx, tiny, 1)
+    assert len(tail) == 1 and report.verified == 3
+    assert (report.rejected_short, report.rejected_density) == (2, 0)
+
+
+def test_a_zero_short_rule_cap_keeps_every_existing_policy_id():
+    """short_rule_cap was added to the schema later: at 0 it stays out of the
+    hash, so no measured policy_id moves."""
+    assert (PassagePolicy(name='x').policy_id
+            == PassagePolicy(name='x', short_rule_cap=0).policy_id)
+    assert (PassagePolicy(name='x').policy_id
+            != PassagePolicy(name='x', short_rule_cap=3_000).policy_id)
+    with pytest.raises(ValueError):
+        PassagePolicy(name='x', short_rule_cap=-1)
 
 
 # ---------------------------------------------------------------------------

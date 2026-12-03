@@ -895,23 +895,33 @@ def test_the_page_offers_a_passage_length_control():
 
 
 def test_every_offered_passage_length_is_a_profile_compose_accepts():
-    """The select's keys reach compose() unchanged: a key with no profile
+    """The select's keys reach the searcher unchanged: a key with no profile
     would raise there and take the search down. Read from the page's own
-    options dict, so a fourth choice added to one side only fails here."""
+    options dict, so a choice added to one side only fails here. A staged
+    choice ('very_short', directly after 'short') is two searches:
+    `compose()` refuses it, `compose_stages()` gives both, and the page's
+    searcher composes through `compose_stages`."""
     import ast
     import inspect
 
     import web.pages.parallels as pp
-    from shared.passage_policy import LENGTH_PROFILES, compose
+    from shared.passage_policy import (LENGTH_PROFILES, STAGED_LENGTHS, compose,
+                                       compose_stages)
     src = inspect.getsource(pp.create_parallels_page)
     start = src.index('passage_length = ui.select(')
     opts = src.index('options=', start)
     dict_src = src[src.index('{', opts):src.index('}', opts) + 1]
     keys = [k.value for k in ast.parse(dict_src, mode='eval').body.keys]
-    assert keys == ['normal', 'short', 'long']
-    assert set(keys) == set(LENGTH_PROFILES)
+    assert keys == ['normal', 'short', 'very_short', 'long']
+    assert set(keys) == set(LENGTH_PROFILES) | set(STAGED_LENGTHS)
     for k in keys:
-        compose('widest-40', k)
+        if k in STAGED_LENGTHS:
+            assert len(compose_stages('widest-40', k)) == 2
+        else:
+            compose('widest-40', k)
+    import web.passage_assets as pa
+    assert 'policy=compose_stages(preset, length, depth)[stage]' in inspect.getsource(
+        pa.get_passage_searcher)
 
 
 def test_passage_length_is_captured_at_dispatch_and_reaches_the_searcher():

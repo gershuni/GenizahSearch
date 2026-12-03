@@ -678,9 +678,12 @@ class MultiWitnessCompositionThread(PausableSearchMixin, QThread):
                  restrict_sys_ids=None, corpus_scope='genizah', run_id=0,
                  pinned_generation=None, group_cap=None,
                  roster=None, prior_rows=None, prior_filtered=None,
-                 pinned_local_generation=None):
+                 pinned_local_generation=None, manuscript_ids=()):
         super().__init__()
         self.searcher = searcher
+        # The witnesses that are manuscripts: their transcriptions are
+        # searched with mark_cues=False, never parsed for marked words.
+        self.manuscript_ids = frozenset(manuscript_ids or ())
         # [(witness_id, label, text)] -- the witnesses to SEARCH this run,
         # every text non-empty. The caller rehydrates and filters BEFORE
         # building this list; the check in run() is defence in depth, not
@@ -779,6 +782,7 @@ class MultiWitnessCompositionThread(PausableSearchMixin, QThread):
                         min_boundary_matches=1,
                         restrict_sys_ids=self.restrict_sys_ids,
                         corpus_scope=self.corpus_scope,
+                        mark_cues=wid not in self.manuscript_ids,
                     )
                 except pl.PassageSearchUnavailableError:
                     # No index at all: every remaining witness fails the same

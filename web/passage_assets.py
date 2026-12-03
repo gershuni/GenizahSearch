@@ -167,8 +167,14 @@ def get_passage_searcher(text_fetcher: "PageTextFetcher",
                          preset: str = 'widest-40',
                          length: str = 'normal',
                          depth: str = 'normal',
-                         render_cap: int | None = None):
+                         render_cap: int | None = None,
+                         stage: int = 0):
     """A fresh ``PassageSearcher``, or ``None`` when unavailable.
+
+    `stage` picks one search of a staged length (`compose_stages`): 0, the
+    default, is the search every caller has always run -- for 'very_short'
+    that is the 'short' search -- and 1 is its second search
+    (web/pages/parallels_stages.py). An ordinary length has only stage 0.
 
     Reads the flag and the loaded-index snapshot together, so there is no
     gap between "is it available" and "construct it" for a caller to get
@@ -187,7 +193,7 @@ def get_passage_searcher(text_fetcher: "PageTextFetcher",
     if idx is None:
         return None
     from shared.passage_parallels import PassageSearcher  # local: shared/ stays import-light for web/
-    from shared.passage_policy import compose
+    from shared.passage_policy import compose_stages
     # widest-40 (density_scale 1.8), chosen from two
     # live GUI case studies graded row-by-row: at the old default
     # (standard-40, 1.0) the Yom Shabbaton query surfaced 13 of his 28
@@ -217,11 +223,12 @@ def get_passage_searcher(text_fetcher: "PageTextFetcher",
     # ask for one, so the searcher's own default still applies.
     kwargs = {} if render_cap is None else {'render_cap': render_cap}
     searcher = PassageSearcher(index=idx, text_fetcher=text_fetcher,
-                               policy=compose(preset, length, depth), **kwargs)
+                               policy=compose_stages(preset, length, depth)[stage],
+                               **kwargs)
     from web.research_jobs import IsolatedEngine
     if isinstance(text_fetcher, IsolatedEngine):
         return IsolatedEngine(searcher, 'passage', options={
             'path': str(PASSAGE_DATA_DIR), 'preset': preset, 'length': length,
-            'depth': depth, 'render_cap': render_cap,
+            'depth': depth, 'render_cap': render_cap, 'stage': stage,
         })
     return searcher

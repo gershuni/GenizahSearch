@@ -152,7 +152,16 @@ _PARALLELS_ROW_ALLOWLIST = frozenset((
     # export gives that row `uid` null and its first page, where /api/parallels gives
     # the page its match starts on (shared/search_serializer.py::_match_page).
     'match_page_uid', 'match_page_header',
+    # Marked words found beside the match (shared/passage_cues.py), sanitised
+    # and bounded in _compact_parallels_result_row: a list of small dicts. The
+    # page itself reads them from these compacted rows (its results, and the
+    # very short passages' rows, web/pages/parallels_stages.py::_slim): the
+    # badge, the filter, the words in an opened parallel. No download writes
+    # them. `cue_pattern` is left out: only the desktop reads it.
+    'cue_hits',
 ))
+_PARALLELS_CUE_HITS_CAP = 20
+_PARALLELS_CUE_TEXT_CHARS = 400
 
 # Pre-compiled at module load for the per-row compaction hot path. CORPUS
 # namespace only: an export row is always a Genizah record. See
@@ -360,6 +369,11 @@ def _compact_parallels_result_row(row: Any) -> Tuple[Any, bool]:
                 kept[key] = truncated
                 changed = True
 
+    if 'cue_hits' in kept:
+        compact_cues, cues_changed = _compact_cue_hits(kept.get('cue_hits'))
+        kept['cue_hits'] = compact_cues
+        changed = changed or cues_changed
+
     # chunk_hits cap: 100 entries x 1000 chars per text index, restored from
     # ed6f89c4 to bound worst-case storage at ~200 KB/row. Without this a
     # composition-search row with thousands of chunk_hits could blow past
@@ -377,6 +391,31 @@ def _compact_parallels_result_row(row: Any) -> Tuple[Any, bool]:
         kept['chunk_hits'] = compact_hits
 
     return kept, changed
+
+
+def _compact_cue_hits(value: Any) -> Tuple[List[Dict[str, str]], bool]:
+    """`cue_hits` as stored: at most _PARALLELS_CUE_HITS_CAP entries of three
+    short strings, each closed if the cut fell inside its `*...*` mark."""
+    if not isinstance(value, list):
+        return [], True
+    changed = len(value) > _PARALLELS_CUE_HITS_CAP
+    out: List[Dict[str, str]] = []
+    for entry in value[:_PARALLELS_CUE_HITS_CAP]:
+        if not isinstance(entry, dict):
+            changed = True
+            continue
+        kept: Dict[str, str] = {}
+        for key in ('cue', 'ms', 'src'):
+            text = str(entry.get(key) or '')
+            cut = text[:_PARALLELS_CUE_TEXT_CHARS]
+            if cut != text:
+                changed = True
+                if cut.count('*') % 2 == 1:
+                    cut += '*'
+            kept[key] = cut
+        changed = changed or set(entry) - {'cue', 'ms', 'src'} != set()
+        out.append(kept)
+    return out, changed
 
 
 def _identity_result_row(row: Any) -> Tuple[Any, bool]:
@@ -795,6 +834,46 @@ def set_parallels_export(
         'total_count': results_total,
         'filtered_total_count': filtered_total,
     })
+
+
+#: The row lists of "Also very short passages" in an export payload: the
+#: manuscripts found only in very short passages (main / filtered), and the
+#: further very short passages in manuscripts the first list holds.
+PARALLELS_STAGE_KEYS = ('main', 'filtered', 'evidence', 'evidence_filtered')
+
+
+def set_parallels_stage_groups(fingerprint: Optional[str], groups: Dict[str, Any]) -> bool:
+    """Attach "Also very short passages"'s rows to this session's parallels
+    export payload -- only when the payload is the search they came from
+    (same ``search_fingerprint``), so a late redraw of an older search never
+    lands in a newer one's file. A new payload (`set_parallels_export`)
+    drops them. Returns whether they were attached."""
+    payload = safe_user_get(_PARALLELS_KEY, None)
+    if not isinstance(payload, dict) or not fingerprint:
+        return False
+    if (payload.get('meta') or {}).get('search_fingerprint') != fingerprint:
+        return False
+    stage: Dict[str, Any] = {'status': str(groups.get('status') or 'complete')}
+    for key in PARALLELS_STAGE_KEYS:
+        rows, truncated, total, _changed = _compact_results(
+            list(groups.get(key) or []), _compact_parallels_result_row)
+        stage[key] = rows
+        stage['truncated'] = bool(stage.get('truncated')) or truncated
+        stage[f'{key}_total'] = total
+    updated = dict(payload)
+    updated['stage_groups'] = stage
+    safe_user_set(_PARALLELS_KEY, updated)
+    return True
+
+
+def parallels_stage_groups(payload: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The payload's very short passages, or None when it has no rows."""
+    stage = (payload or {}).get('stage_groups')
+    if not isinstance(stage, dict):
+        return None
+    if not any(isinstance(stage.get(k), list) and stage.get(k) for k in PARALLELS_STAGE_KEYS):
+        return None
+    return stage
 
 
 def get_parallels_export() -> Optional[Dict[str, Any]]:

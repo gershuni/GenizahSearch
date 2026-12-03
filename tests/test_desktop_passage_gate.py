@@ -678,10 +678,6 @@ _SHARED_WITH_WEB = (
     'ones, so expect to skim more.',
     '"Only long" keeps only manuscripts whose match covers at least 120 '
     'letters of your text (half of it, if your text is shorter).',
-    'How much of the corpus the search may examine. Deeper searches take '
-    'seconds longer and return more manuscripts \u2014 including badly '
-    'damaged and reworked copies a fast pass misses. Long texts benefit '
-    'the most.',
 )
 
 
@@ -758,18 +754,20 @@ def test_the_desktop_help_line_is_per_method_not_one_tooltip():
 def test_the_depth_tooltip_keeps_the_shared_sentence_separate():
     """The desktop adds one sentence the web does not have. Concatenating it
     into the shared string would fork that sentence into a second version
-    that stops changing when the web's does."""
+    that stops changing when the web's does. The shared sentences live once,
+    in shared/passage_policy.py::DEPTH_TOOLTIP (since 2026-12-03), and both
+    apps join them."""
+    from shared.passage_policy import DEPTH_TOOLTIP
     app_src = _app_source()
     assert 'A deep search cannot be interrupted once it has ' in app_src, (
         'the desktop-only non-interruptibility warning is missing')
-    web = _tr_strings(os.path.join('web', 'pages', 'parallels.py'))
-    combined = [s for s in _tr_strings('genizah_app.py')
-                if 'How much of the corpus' in s]
-    assert combined, 'the shared depth tooltip is gone'
-    for s in combined:
-        assert s in web, (
-            'the desktop grew its own variant of the depth tooltip instead '
-            'of appending a separate string: %r' % (s[:80],))
+    assert "' '.join(tr(s) for s in DEPTH_TOOLTIP)" in app_src, (
+        'the shared depth tooltip is gone')
+    variants = [s for s in _tr_strings('genizah_app.py')
+                if any(d[:40] in s for d in DEPTH_TOOLTIP)]
+    assert not variants, (
+        'the desktop grew its own variant of the depth tooltip instead '
+        'of appending a separate string: %r' % ([v[:80] for v in variants],))
 
 
 # ---------------------------------------------------------------------------
@@ -3152,18 +3150,24 @@ def test_the_restore_honours_a_parked_letter_level_choice():
 
 
 def test_the_desktop_length_combo_offers_every_profile_in_the_webs_order():
-    """The desktop's Passage length keys reach compose() as they are, so a key
-    with no profile would fail the search; and the order matches the web's
-    select (normal, short, long), so 'normal' stays at index 0, the default."""
+    """The desktop's Passage length keys reach the searcher as they are, so a
+    key with no profile would fail the search; and the order matches the web's
+    select (normal, short, very short, long), so 'normal' stays at index 0, the
+    default. The staged choice is two searches (`compose_stages`), which the
+    letter-level adapter accepts and composes."""
     import re
 
-    from shared.passage_policy import LENGTH_PROFILES
+    from shared.passage_policy import LENGTH_PROFILES, STAGED_LENGTHS
     src = _app_source()
     start = src.index('self.comp_passage_length_combo = QComboBox()')
     block = src[start:src.index('.addItem(_lbl, _val)', start)]
     keys = re.findall(r"\('(\w+)', tr\(", block)
-    assert keys == ['normal', 'short', 'long']
-    assert set(keys) == set(LENGTH_PROFILES)
+    assert keys == ['normal', 'short', 'very_short', 'long']
+    assert set(keys) == set(LENGTH_PROFILES) | set(STAGED_LENGTHS)
+    from desktop import passage_lifecycle as pl
+    for k in keys:
+        assert pl.get_passage_searcher(None, length=k)._length == k, (
+            f'{k!r} must reach the adapter, not fall back to the default')
 
 
 @pytest.mark.parametrize('rel_path, label', [
@@ -3171,6 +3175,10 @@ def test_the_desktop_length_combo_offers_every_profile_in_the_webs_order():
     ('Help.html', '"רק קטעים ארוכים"'),
     (os.path.join('web', 'pages', 'help.py'), '**Only long passages**'),
     (os.path.join('web', 'pages', 'help.py'), '**רק קטעים ארוכים**'),
+    ('Help.html', '"Also very short passages"'),
+    ('Help.html', '"גם קטעים קצרים מאוד"'),
+    (os.path.join('web', 'pages', 'help.py'), '**Also very short passages**'),
+    (os.path.join('web', 'pages', 'help.py'), '**גם קטעים קצרים מאוד**'),
 ])
 def test_help_names_only_long_passages_by_its_label(rel_path, label):
     """Help uses the control's exact label, in both languages, on both apps."""

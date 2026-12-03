@@ -260,25 +260,28 @@ class ScopedPassageSearcher:
     and each index is leased only for the duration of its own call, exactly
     as `PassageSearchAdapter` does -- each through its own slot."""
 
-    __slots__ = ('_engine', '_width', '_length', '_depth', '_render_cap')
+    __slots__ = ('_engine', '_width', '_length', '_depth', '_render_cap',
+                 '_stage')
 
     def __init__(self, engine, width: str, length: str, depth: str,
-                 render_cap: Optional[int] = None) -> None:
+                 render_cap: Optional[int] = None, *, stage: int = 0) -> None:
         self._engine = engine
         self._width = width
         self._length = length
         self._depth = depth
         self._render_cap = render_cap
+        # Which search of a staged length (passage_lifecycle.get_passage_searcher).
+        self._stage = stage
 
     def _genizah(self):
         return passage_lifecycle.get_passage_searcher(
             self._engine, self._width, self._length, self._depth,
-            render_cap=self._render_cap)
+            render_cap=self._render_cap, stage=self._stage)
 
     def _local(self, fetcher):
         return passage_lifecycle.get_passage_searcher(
             fetcher, self._width, self._length, self._depth,
-            render_cap=self._render_cap, slot=SLOT_LOCAL)
+            render_cap=self._render_cap, slot=SLOT_LOCAL, stage=self._stage)
 
     def search_composition_logic(self, full_text, chunk_size=5,
                                  max_freq=100.0, mode='exact', *,

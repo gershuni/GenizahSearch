@@ -51,6 +51,7 @@ from shared.browse_map_utils import (
     library_codes_with_manuscripts,
 )
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
+from shared.passage_policy import DEPTH_TOOLTIP
 from shared.composition_windows import chunk_notice_message, is_warning as chunk_notice_is_warning
 
 # --- Multi-witness letter-level search ------------------------------------
@@ -125,6 +126,7 @@ from web.passage_assets import (passage_available, get_passage_searcher,
 # SAME bounded execution budget POST /api/parallels uses -- one semaphore,
 # one dedicated ThreadPoolExecutor, one timeout ceiling, for BOTH surfaces.
 from web.research_jobs import ResearchJobError, run_research_call, with_request_settings
+from web.pages import parallels_cues, parallels_stages
 from web import variant_preferences
 from shared.api_errors import APIError
 
@@ -1433,6 +1435,7 @@ def create_parallels_page(initial_text: str = None):
                             options={
                                 'normal': tr('Normal passages (default)'),
                                 'short': tr('Also short passages'),
+                                'very_short': tr('Also very short passages'),
                                 # A floor on each manuscript's
                                 # matched letters, min(120, half the text)
                                 # (LENGTH_RECORD_FLOORS in
@@ -1448,7 +1451,7 @@ def create_parallels_page(initial_text: str = None):
                             'damaged copies that share only a phrase — measured '
                             'at roughly double the results for a third fewer '
                             'correct ones, so expect to skim more.'
-                        ) + ' ' + tr(
+                        ) + ' ' + tr(parallels_stages.TOOLTIP) + ' ' + tr(
                             '"Only long" keeps only manuscripts whose match '
                             'covers at least 120 letters of your text (half of '
                             'it, if your text is shorter).'
@@ -1477,13 +1480,8 @@ def create_parallels_page(initial_text: str = None):
                             value='normal',
                             label=tr('Search depth'),
                         ).classes('w-44').props('outlined dense')
-                        passage_depth.tooltip(tr(
-                            'How much of the corpus the search may examine. '
-                            'Deeper searches take seconds longer and return '
-                            'more manuscripts — including badly damaged and '
-                            'reworked copies a fast pass misses. Long texts '
-                            'benefit the most.'
-                        ))
+                        passage_depth.tooltip(' '.join(tr(s) for s in DEPTH_TOOLTIP))
+                        parallels_cues.hint()
 
                     # Mode
                     mode_select = ui.select(
@@ -2881,7 +2879,7 @@ def create_parallels_page(initial_text: str = None):
                 filter_text=ctx.get('filter_text') or None,
                 boundary_mode='full',
                 min_boundary_matches=ctx.get('min_boundary_matches') or 0,
-                restrict_sys_ids=ctx.get('restrict_sys_ids'),
+                restrict_sys_ids=ctx.get('restrict_sys_ids'), mark_cues=entry.get('kind') != 'manuscript',
             )
 
         try:
@@ -3116,6 +3114,7 @@ def create_parallels_page(initial_text: str = None):
         _update_parallels_library_filter_btn()
         _refresh_export_payload()
         _persist_witness_state()
+        await parallels_stages.run_extra(p_state, _witness_order(), _rerender_with_exclusions)
         failed = [w for w in p_state.witnesses if w['status'] == 'failed']
         if failed:
             ui.notify(
@@ -3525,6 +3524,7 @@ def create_parallels_page(initial_text: str = None):
             set_parallels_export(results=p_state.results,
                                  filtered=p_state.filtered_results,
                                  meta=meta)
+            parallels_stages.publish_again(p_state)
         except Exception:
             pass  # Export refresh is best-effort; the screen is still right
 
@@ -5018,7 +5018,7 @@ def create_parallels_page(initial_text: str = None):
                 boundary_boost=captured_boundary_boost,
                 min_boundary_matches=captured_min_boundary_matches,
                 min_delimiter_distance=captured_min_delimiter_distance,
-                restrict_sys_ids=captured_restrict_sys_ids,
+                restrict_sys_ids=captured_restrict_sys_ids, mark_cues=True,
             )
 
         if captured_passage_mode:
@@ -5052,6 +5052,7 @@ def create_parallels_page(initial_text: str = None):
         if result_data and result_data.get('worker_error'):
             ui.notify(result_data['worker_error'], type='warning', timeout=8000)
             result_data = None
+        parallels_stages.capture(p_state, result_data if captured_passage_mode else None, text)
 
         p_state.is_running = False
         p_state.progress = 1.0
@@ -5542,6 +5543,7 @@ def create_parallels_page(initial_text: str = None):
                 if any(_w['status'] == 'pending'
                        for _w in p_state.witnesses):
                     await _search_pending_witnesses()
+                await parallels_stages.run_extra(p_state, _witness_order(), _rerender_with_exclusions)
         else:
             results_header.text = tr('No results')
             with results_container:
@@ -5792,7 +5794,8 @@ def create_parallels_page(initial_text: str = None):
         except (RuntimeError, Exception):
             return
 
-        if not results and not filtered_results:
+        results, filtered_results = parallels_cues.bar(p_state, results_container, results, filtered_results, _rerender_with_exclusions)
+        if not results and not filtered_results and not parallels_stages.holds(p_state) and not parallels_cues.only(p_state):
             export_word_btn.props('disable')
             export_excel_btn.props('disable')
             export_json_btn.props('disable')
@@ -6030,6 +6033,9 @@ def create_parallels_page(initial_text: str = None):
                             ui.button(
                                 icon='undo', on_click=_restore_manuscript
                             ).props('flat round dense size=sm color=primary').tooltip(tr('Restore'))
+        parallels_stages.render_group(
+            p_state, results_container, create_manuscript_group, lambda g: _sort_groups(g, sort_by),
+            _apply_post_search_filters, _witness_order, _witness_labels)
 
     def create_manuscript_group(group_data, is_filtered=False):
         """Create an expandable manuscript group with its parallels."""
@@ -6187,6 +6193,7 @@ def create_parallels_page(initial_text: str = None):
             with ui.column().classes('w-full').style('background: var(--bg-secondary);'):
                 for idx, item in enumerate(items):
                     create_parallel_item(idx, item, sys_id, shelfmark)
+                parallels_stages.evidence_slot(p_state, sys_id, lambda i, it: create_parallel_item(i, it, sys_id, shelfmark))
 
     def create_parallel_item(idx, item, sys_id, shelfmark):
         """Create a single parallel match item within a manuscript group."""
@@ -6255,6 +6262,7 @@ def create_parallels_page(initial_text: str = None):
                     ui.label(preview).classes('text-sm flex-grow').style(
                         'color: var(--text-secondary); direction: rtl; text-align: right;'
                     )
+                    parallels_cues.badge(item)
 
                     # NO expand indicator here. QExpansionItem draws its own
                     # chevron at the end of the header and rotates it on open;
@@ -6289,6 +6297,7 @@ def create_parallels_page(initial_text: str = None):
                             'background: var(--bg-tertiary); direction: rtl; text-align: right; line-height: 1.8; border: 1px solid var(--accent-amber); color: var(--text-primary);'
                         ):
                             ui.html(ms_text_html, sanitize=False)
+                parallels_cues.block(item)
 
                 # Action buttons
                 with ui.row().classes('w-full gap-2 mt-2'):

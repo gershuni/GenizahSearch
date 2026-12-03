@@ -322,6 +322,11 @@ a.nicegui-link[style*="--primary-600"] { color: var(--primary-700) !important; }
     color: white !important;
 }
 
+[data-theme="dark"] .highlight-cue {
+    background: #1e3a8a !important;
+    color: white !important;
+}
+
 [data-theme="dark"] .line-break-sep {
     color: #aaa !important;
 }
@@ -944,6 +949,15 @@ body:not(.gs-nav-mini) .nav-mini-tip { display: none !important; }
 .highlight-match {
     background: linear-gradient(120deg, #fef08a 0%, #fde047 100%);
     padding: 2px 4px;
+    border-radius: 3px;
+    font-weight: 600;
+}
+
+/* A marked word (web/pages/parallels_cues.py): its own colour, apart from the match. */
+.highlight-cue {
+    background: #dbeafe;
+    border-bottom: 2px solid #2563eb;
+    padding: 1px 3px;
     border-radius: 3px;
     font-weight: 600;
 }

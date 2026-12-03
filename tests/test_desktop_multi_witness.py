@@ -43,7 +43,7 @@ def leased(monkeypatch):
     monkeypatch.setattr(pl, '_try_acquire_lease', lambda *_a: _Sentinel())
     monkeypatch.setattr(pl, '_release_lease', lambda *_a: None)
     monkeypatch.setattr(pp, 'PassageSearcher', _RecordingSearcher)
-    monkeypatch.setattr(pl, 'compose', lambda *a, **k: 'POLICY')
+    monkeypatch.setattr(pl, 'compose_stages', lambda *a, **k: ['POLICY'])
     return _RecordingSearcher
 
 
@@ -177,7 +177,7 @@ class _StubSearcher:
 
 
 def _worker(witnesses, searcher, pinned=None, abort_after=None, cap=None,
-            roster=None, prior_rows=None, prior_filtered=None):
+            roster=None, prior_rows=None, prior_filtered=None, manuscripts=()):
     """A stub carrying the real `run` and the real cancel plumbing."""
     from desktop.gui_threads import MultiWitnessCompositionThread as MW
 
@@ -210,6 +210,7 @@ def _worker(witnesses, searcher, pinned=None, abort_after=None, cap=None,
                 else [(wid, label) for wid, label, _t in w.witnesses])
     w.prior_rows = dict(prior_rows or {})
     w.prior_filtered = dict(prior_filtered or {})
+    w.manuscript_ids = frozenset(manuscripts)
     w.progress_signal = _Sig()
     w.status_signal = _Sig()
     w.scan_finished_signal = _Sig()
@@ -252,6 +253,28 @@ def test_every_witness_is_searched_separately_never_concatenated():
     assert s.searched == ['alpha text', 'beta text']
     for text in s.searched:
         assert 'alpha text\nbeta text' not in text
+
+
+def test_a_manuscript_witness_is_never_parsed_for_marked_words():
+    """A promoted manuscript's text is a transcription: an asterisk in it is
+    not the researcher's mark (shared/passage_cues.py)."""
+    s = _StubSearcher()
+    w = _worker([('w1', 'A', 'typed *word* text'), ('w2', 'B', 'a *manuscript* text')], s,
+                manuscripts={'w2'})
+    w.run()
+    assert [kw['mark_cues'] for kw in s.kwargs] == [True, False]
+
+
+def test_the_window_tells_the_batch_which_witnesses_are_manuscripts():
+    from desktop import passage_witnesses as pw
+    state = pw.WitnessSet()
+    state.entries = [pw.WitnessEntry(id='a', label='A', kind='pasted', text='x'),
+                     pw.WitnessEntry(id='b', label='B', kind='manuscript', sys_id='99', text='y')]
+    assert pw.manuscript_ids(state) == frozenset({'b'})
+    import inspect
+    import genizah_app
+    src = inspect.getsource(genizah_app.GenizahGUI.run_composition)
+    assert 'manuscript_ids=passage_witnesses.manuscript_ids(self._comp_witness_state())' in src
 
 
 def test_results_are_fused_and_contributors_counted():

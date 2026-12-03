@@ -48,7 +48,7 @@ from shared.passage_corpus import source_manifest
 from shared.passage_index import BuildCancelled, PassageIndex, open_index
 from shared.passage_policy import (
     DEFAULT_DEPTH, DEFAULT_LENGTH, DEPTH_PROFILES, LENGTH_PROFILES, PRESETS,
-    compose,
+    STAGED_LENGTHS, compose_stages,
 )
 
 # ---------------------------------------------------------------------------
@@ -713,15 +713,19 @@ class PassageSearchAdapter:
     """
 
     __slots__ = ('_text_fetcher', '_width', '_length', '_depth',
-                 '_render_cap', '_slot_name')
+                 '_render_cap', '_slot_name', '_stage')
 
     def __init__(self, text_fetcher, width: str, length: str,
                  depth: str, render_cap: Optional[int] = None, *,
-                 slot: str = SLOT_GENIZAH) -> None:
+                 slot: str = SLOT_GENIZAH, stage: int = 0) -> None:
         self._text_fetcher = text_fetcher
         self._width = width
         self._length = length
         self._depth = depth
+        # Which search of a staged length (`compose_stages`): 0 is the one
+        # every caller has always run, 1 a staged length's second search
+        # (desktop/passage_staged.py).
+        self._stage = stage
         # None => let PassageSearcher apply its own default. See
         # `get_passage_searcher` for why 0 is not the same as "no cap given".
         self._render_cap = render_cap
@@ -746,6 +750,7 @@ class PassageSearchAdapter:
         restrict_sys_ids=None,
         corpus_scope: str = 'genizah',
         checkpoint=None,
+        mark_cues: bool = True,
     ) -> dict:
         """Same parameter list as `gui_threads.CompositionThread.run()`'s
         call to `self.searcher.search_composition_logic(...)` -- the
@@ -756,6 +761,12 @@ class PassageSearchAdapter:
         them, and a signature that omitted them would silently swallow a
         typo'd caller into `**_ignored` on the far side instead of failing
         loudly here with a `TypeError`.
+
+        `mark_cues` (default True): a word the researcher marked in the text
+        (`*word*`, shared/passage_cues.py) is searched without its marks and
+        looked for beside every match (desktop/passage_cues_view.py). False
+        for a manuscript witness, whose transcription is never parsed
+        (gui_threads.MultiWitnessCompositionThread).
         """
         _cp_kw = {} if checkpoint is None else {'checkpoint': checkpoint}
         return self._call_in_lease(
@@ -768,7 +779,7 @@ class PassageSearchAdapter:
                 min_boundary_matches=min_boundary_matches,
                 min_delimiter_distance=min_delimiter_distance,
                 restrict_sys_ids=restrict_sys_ids,
-                corpus_scope=corpus_scope, **_cp_kw))
+                corpus_scope=corpus_scope, mark_cues=mark_cues, **_cp_kw))
 
     def search_condition(self, text: str, pages=(), sys_ids=(),
                          should_stop=None, render_limit: int = 0):
@@ -830,7 +841,8 @@ class PassageSearchAdapter:
                     _cap_kw['demote_duplicate_photography'] = False
                 searcher = PassageSearcher(
                     index=index, text_fetcher=self._text_fetcher,
-                    policy=compose(self._width, self._length, self._depth),
+                    policy=compose_stages(self._width, self._length,
+                                          self._depth)[self._stage],
                     **_cap_kw)
                 return call(searcher)
             except Exception as exc:
@@ -961,7 +973,7 @@ def get_passage_searcher(text_fetcher, width: str = _DEFAULT_WIDTH,
                           length: str = DEFAULT_LENGTH,
                           depth: str = DEFAULT_DEPTH,
                           render_cap: Optional[int] = None, *,
-                          slot: str = SLOT_GENIZAH
+                          slot: str = SLOT_GENIZAH, stage: int = 0
                           ) -> PassageSearchAdapter:
     """The one obvious way to get something searchable. Returns a
     `PassageSearchAdapter` unconditionally -- whether or not an index is
@@ -1009,15 +1021,22 @@ def get_passage_searcher(text_fetcher, width: str = _DEFAULT_WIDTH,
     `slot` names the index every call leases (`SLOT_GENIZAH` by default,
     `SLOT_LOCAL` for My Library); `text_fetcher` must be able to read THAT
     index's record ids.
+
+    `stage` picks one search of a staged length (`STAGED_LENGTHS`, e.g.
+    'very_short'): 0 is its reference search ('short'), 1 its second. An
+    ordinary length has only stage 0, and asking it for another raises.
     """
     if width not in PRESETS:
         width = _DEFAULT_WIDTH
-    if length != DEFAULT_LENGTH and length not in LENGTH_PROFILES:
+    if (length != DEFAULT_LENGTH and length not in LENGTH_PROFILES
+            and length not in STAGED_LENGTHS):
         length = DEFAULT_LENGTH
     if depth != DEFAULT_DEPTH and depth not in DEPTH_PROFILES:
         depth = DEFAULT_DEPTH
+    if stage and length not in STAGED_LENGTHS:
+        raise ValueError(f'{length!r} has no search {stage}: it is not a staged length')
     return PassageSearchAdapter(text_fetcher, width, length, depth, render_cap,
-                                slot=slot)
+                                slot=slot, stage=stage)
 
 
 # ---------------------------------------------------------------------------

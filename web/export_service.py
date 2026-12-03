@@ -625,6 +625,26 @@ def save_document_to_bytes(doc: Document) -> bytes:
 # High-Level Export Functions
 # ============================================================================
 
+def _stage_rows(stage_groups: Optional[Dict[str, Any]]) -> list:
+    """`(label, rows, is_filtered)` for each non-empty list of "Also very
+    short passages" in an export payload, in the order they are written. The
+    labels are the page's own (English, as the rest of these files); a group
+    the search did not finish says so."""
+    if not isinstance(stage_groups, dict):
+        return []
+    incomplete = ' (incomplete)' if stage_groups.get('status') == 'partial' else ''
+    found = 'Found only in very short passages' + incomplete
+    further = 'Further very short passages, in manuscripts listed above' + incomplete
+    out = []
+    for key, label, is_filtered in (
+            ('main', found, False), ('filtered', found + ': filtered', True),
+            ('evidence', further, False), ('evidence_filtered', further + ': filtered', True)):
+        rows = stage_groups.get(key)
+        if isinstance(rows, list) and rows:
+            out.append((label, rows, is_filtered))
+    return out
+
+
 class ExportService:
     """
     Unified service for exporting search results, lists, and other data.
@@ -1227,9 +1247,15 @@ class ExportService:
         filtered_results: List[Dict[str, Any]] = None,
         source_text: str = "",
         witnesses: List[Dict[str, Any]] = None,
+        stage_groups: Optional[Dict[str, Any]] = None,
     ) -> tuple:
         """
         Export parallels results to Excel format.
+
+        `stage_groups` holds the rows of "Also very short passages"
+        (web/export_state.py::set_parallels_stage_groups). They follow the
+        first list, and a "Very short passages" column says which of its two
+        groups each row is in -- a column added only when there are such rows.
 
         `witnesses` is the manifest of a multi-witness letter-level search
         (label / kind / sys_id -- never the texts). When present, the sheet
@@ -1242,7 +1268,8 @@ class ExportService:
         Returns:
             (bytes, filename) tuple
         """
-        if not main_results and not filtered_results:
+        stage_rows = _stage_rows(stage_groups)
+        if not main_results and not filtered_results and not stage_rows:
             raise ValueError("No parallels results to export")
 
         # Keep the `*` highlight markers and render
@@ -1263,6 +1290,10 @@ class ExportService:
             headers += ["Witness", "Witnesses"]
             widths['I'] = 28
             widths['J'] = 12
+        stage_col = len(headers) + 1 if stage_rows else None
+        if stage_col:
+            headers += ["Very short passages"]
+            widths[chr(ord('A') + stage_col - 1)] = 40
         style_excel_header(ws, headers)
 
         set_excel_column_widths(ws, widths)
@@ -1271,7 +1302,8 @@ class ExportService:
         ltr_align = get_cell_alignment('ltr')
         center_align = get_cell_alignment('center')
 
-        def add_results(results: List[Dict], start_idx: int, is_filtered: bool) -> int:
+        def add_results(results: List[Dict], start_idx: int, is_filtered: bool,
+                        stage_label: str = '') -> int:
             for idx, item in enumerate(results, start_idx):
                 # Tier-3 raw_header fallback inside the helper
                 # handles legacy fixtures; tier-2 uid path handles
@@ -1301,6 +1333,8 @@ class ExportService:
                         sanitize_text_for_excel(item.get('witness_label') or ''),
                         item.get('witness_count') or 1,
                     ]
+                if stage_col:
+                    row.append(stage_label)
                 ws.append(row)
 
                 current_row = ws.max_row
@@ -1330,7 +1364,9 @@ class ExportService:
 
         next_idx = add_results(main_results or [], 1, False)
         if filtered_results:
-            add_results(filtered_results, next_idx, True)
+            next_idx = add_results(filtered_results, next_idx, True)
+        for label, rows, is_filtered in stage_rows:
+            next_idx = add_results(rows, next_idx, is_filtered, label)
 
         if multi_witness:
             # What the search was run WITH, on its own sheet -- so a workbook
@@ -1366,9 +1402,13 @@ class ExportService:
         filtered_results: List[Dict[str, Any]] = None,
         source_text: str = "",
         witnesses: List[Dict[str, Any]] = None,
+        stage_groups: Optional[Dict[str, Any]] = None,
     ) -> tuple:
         """
         Export parallels results to Word format.
+
+        `stage_groups` (as for the xlsx) adds a section for each group of
+        "Also very short passages" after the first list.
 
         `witnesses`, when present, adds a "Searched with" line naming what the
         multi-witness search was run with -- labels only, never the texts.
@@ -1377,7 +1417,8 @@ class ExportService:
         Returns:
             (bytes, filename) tuple
         """
-        if not main_results and not filtered_results:
+        stage_rows = _stage_rows(stage_groups)
+        if not main_results and not filtered_results and not stage_rows:
             raise ValueError("No parallels results to export")
 
         doc = Document()
@@ -1443,7 +1484,9 @@ class ExportService:
 
         next_idx = add_results(main_results or [], 1)
         if filtered_results:
-            add_results(filtered_results, next_idx, "Filtered Results (found in source texts)")
+            next_idx = add_results(filtered_results, next_idx, "Filtered Results (found in source texts)")
+        for label, rows, _is_filtered in stage_rows:
+            next_idx = add_results(rows, next_idx, label)
 
         add_word_credits(doc)
 

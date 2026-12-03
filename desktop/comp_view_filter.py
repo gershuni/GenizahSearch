@@ -32,6 +32,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Dict, FrozenSet, List, Optional
 
+from shared.passage_cues import has_cue_hit
+
 # Column keys. The host maps its comp_col_* indices to these.
 MS_LEVEL_COLUMNS = ("library", "shelfmark", "title", "printed")
 PAGE_LEVEL_COLUMNS = ("context", "ms_context")
@@ -80,6 +82,9 @@ class FilterState:
     local_state: str = "all"              # 'all' | 'only_local' | 'no_local'
     optouts_active: bool = False
     domain_exclusions: FrozenSet[str] = frozenset()
+    # Page level: only pages with a marked word beside their match
+    # (desktop/passage_cues_view.py).
+    cue_only: bool = False
 
     def active(self) -> bool:
         return bool(
@@ -88,6 +93,7 @@ class FilterState:
             or self.local_state != "all"
             or self.optouts_active
             or self.domain_exclusions
+            or self.cue_only
         )
 
 
@@ -195,14 +201,16 @@ def eligible_pages(ms_item: dict, state: FilterState, host: FilterHost) -> list:
         if not pages:
             return []
     page_rules = {k: r for k, r in state.column_rules.items() if k in PAGE_LEVEL_COLUMNS}
-    if not page_rules:
-        return pages
-    kept = []
-    for page in pages:
-        texts = host.page_texts(page, ms_item) or {}
-        if all(text_matches(texts.get(k, ""), r) for k, r in page_rules.items()):
-            kept.append(page)
-    return kept
+    if page_rules:
+        kept = []
+        for page in pages:
+            texts = host.page_texts(page, ms_item) or {}
+            if all(text_matches(texts.get(k, ""), r) for k, r in page_rules.items()):
+                kept.append(page)
+        pages = kept
+    if state.cue_only:
+        pages = [page for page in pages if has_cue_hit(page)]
+    return pages
 
 
 # --- categories -----------------------------------------------------------------------
@@ -214,6 +222,8 @@ CATEGORY_FILTERED = "filtered"
 CATEGORY_EXCLUDED = "excluded"
 CATEGORY_REMOVED = "removed"          # a "must not appear" condition matched
 CATEGORY_UNRESOLVED = "unresolved"    # a condition could not be fully checked
+CATEGORY_STAGE_ADDED = "stage_added"        # only a staged length's second search found it
+CATEGORY_STAGE_EVIDENCE = "stage_evidence"  # what that search found besides, in listed manuscripts
 CATEGORY_ALL = "all"            # the "Sort by shelfmark only" flat view
 
 

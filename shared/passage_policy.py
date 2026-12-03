@@ -60,6 +60,11 @@ def _boundary_two_sided(aligned_len: int) -> float:
     return 0.418
 
 
+# The ordinary (min_span, verify_margin) pair: every width preset's own, and
+# the rule a candidate past `PassagePolicy.short_rule_cap` is judged by.
+ORDINARY_PAIR = (40, 30)
+
+
 @dataclass(frozen=True)
 class PassagePolicy:
     """Everything about a query that can change its results.
@@ -105,6 +110,13 @@ class PassagePolicy:
     # makes nearly inert at 40, this is applied to the merged result, after
     # verification. The 'long' passage-length profile sets it.
     min_record_letters: int = 0
+    # How many candidates, in verify order, this policy judges by its OWN
+    # (min_span, verify_margin) pair; every later one is judged by
+    # ORDINARY_PAIR. 0 = its own pair throughout (every policy before
+    # 2026-12-02). Set by `compose` at normal depth for a shorter pair, so a
+    # short passage is looked for among the best-evidenced candidates and an
+    # ordinary one among all of them (see SHORT_RULE_CAPS).
+    short_rule_cap: int = 0
     schema_version: int = POLICY_SCHEMA_VERSION
 
     def __post_init__(self):
@@ -122,6 +134,8 @@ class PassagePolicy:
             raise ValueError('verify_margin must be >= 0')
         if self.min_record_letters < 0:
             raise ValueError('min_record_letters must be >= 0')
+        if self.short_rule_cap < 0:
+            raise ValueError('short_rule_cap must be >= 0')
         for f_name in ('posting_budget', 'candidate_cap', 'verify_cap'):
             if getattr(self, f_name) <= 0:
                 raise ValueError(f'{f_name} must be positive')
@@ -150,6 +164,9 @@ class PassagePolicy:
         # query behaves exactly as before.
         if self.min_record_letters == 0:
             del d['min_record_letters']
+        # short_rule_cap, same rule: at 0 the query behaves exactly as before.
+        if self.short_rule_cap == 0:
+            del d['short_rule_cap']
         blob = json.dumps(d, sort_keys=True, ensure_ascii=True,
                           separators=(',', ':'))
         return 'pp1-' + hashlib.sha256(blob.encode('ascii')).hexdigest()[:16]
@@ -166,6 +183,13 @@ class PassagePolicy:
                 if self.regime == REGIME_ONE_SIDED
                 else _boundary_two_sided(aligned_len))
         return base * self.density_scale
+
+    def pair_for(self, n_verified: int) -> tuple:
+        """The (min_span, verify_margin) the n-th verified candidate (from 1)
+        is judged by."""
+        if self.short_rule_cap and n_verified > self.short_rule_cap:
+            return ORDINARY_PAIR
+        return self.min_span, self.verify_margin
 
     def accepts(self, shorter_span_len: int, aligned_len: int,
                 density: float) -> bool:
@@ -302,7 +326,7 @@ MAX_40 = PassagePolicy(name='max-40', density_scale=2.0)
 #   >= 0.6 edit density, against 5 of 52 witnesses), not short: widest-40+deep
 #   with no floor (58 mss, 55 positives) beats max-40+deep+long there.
 LENGTH_PROFILES = {
-    'normal': (40, 30),   # the historical pair; every width preset's default
+    'normal': ORDINARY_PAIR,   # the historical pair; every width preset's default
     'short': (28, 12),    # measured 2026-08-24, see above
     'long': (40, 30),     # the normal pair; its floor is in LENGTH_RECORD_FLOORS
 }
@@ -312,6 +336,37 @@ LENGTH_RECORD_FLOORS = {
     'long': 120,          # measured 2026-11-11, see above
 }
 DEFAULT_LENGTH = 'normal'
+
+# A STAGED length is one choice that runs two searches: its reference length
+# first, then the shorter pair below, with what only the second search found
+# shown apart (shared/passage_stages.py merges the two). It is deliberately
+# NOT in LENGTH_PROFILES, so compose() refuses it: run as one search it would
+# hand the researcher a flat list 1.6 to 6 times longer than 'short' (in the
+# runs below), with nothing to say which manuscripts the shorter pair added.
+# compose_stages() is the way in.
+#
+# 'very_short' was measured 2026-12-02 through PassageSearcher (widest-40,
+# uncapped) on the production index, on a Talmud passage (5,744 letters) and
+# a piyyut (1,266 letters):
+#
+#   normal depth: 'short' found 244 / 112 manuscripts; 20/8 added 137 / 128
+#   deep:         'short' found 478 / 109 manuscripts; 20/8 added 991 / 564
+#
+# Its one measured gain is a commentary adapting the Talmud passage, 66th of
+# the 137 additions at normal depth and 14th of 991 at deep; it added none of
+# the catalogued witnesses of either text, and found a further unfiltered page
+# in 12-114 of the manuscripts 'short' had found. For a query (or witness) of
+# at least the reference's min_span letters, both stages verify the SAME
+# candidates in the same order -- candidate generation and the verify order
+# do not read min_span or verify_margin (shared/passage_search.py) -- so
+# "found only by the second search" is exact among the candidates checked. A
+# shorter one the reference search refuses outright (`below_min_span_query`
+# in its report), so everything the second search finds for it is an
+# addition.
+STAGED_LENGTHS = {
+    # length: (reference length, (min_span, verify_margin) of the second search)
+    'very_short': ('short', (20, 8)),
+}
 
 # ---------------------------------------------------------------------------
 # The THIRD axis: how much of the corpus the query is allowed to LOOK AT.
@@ -341,15 +396,57 @@ DEFAULT_LENGTH = 'normal'
 # are offered as a few named, hashed points and never as sliders.
 #
 # Latency scales with the budget (the work IS the postings), so depth is a
-# per-query researcher decision, not a new default: 'normal' stays every
-# preset's behaviour and every previously measured policy_id.
+# per-query researcher decision, not a new default.
+#
+# 'normal' verified 3,000 candidates (every width preset's own verify_cap)
+# until 2026-12-02, when it was measured on the production index against
+# 50,000 (engine only, widest-40; ten texts: the Antiochus deck's query,
+# the six held-out queries of the 2026-12-02 pilot, three Birkat Hamazon
+# sections). Normal depth produced 22K-55K candidates on all ten, so 50,000
+# checks every candidate on nearly all of them, for +0.3-0.6 s:
+#
+#   ordinary pair: Antiochus 55 -> 56 of 83 positives (+1 witness, +1 noise);
+#     the six pilot texts +0-8 manuscripts each, no catalogue target lost or
+#     gained; the additions read are quotations of the passage's own sources
+#     and a probable damaged copy of the Guide chapter itself.
+#   short pair: Antiochus +76 manuscripts for 1 positive (precision 57% ->
+#     34%); the pilot texts +61-435 each, almost all one shared formula,
+#     verse or number.
+#
+# So at normal depth a shorter pair keeps judging only the strongest 3,000
+# (SHORT_RULE_CAPS) and the rest are judged by the ordinary pair: a short
+# length gains the ordinary additions too, and its own short matches are what
+# they were (measured after the change: Antiochus "Also short" 104 -> 105
+# manuscripts, positives unchanged). The bare presets keep verify_cap 3,000 and their
+# measured ids; the composed normal-depth policy keeps the preset's name (the
+# default depth is never named) under a policy_id of its own.
 DEPTH_PROFILES = {
     # (posting_budget, verify_cap, candidate_cap)
-    'normal': (500_000, 3_000, 200_000),   # every width preset's defaults
+    'normal': (500_000, 50_000, 200_000),   # verify_cap 3,000 until 2026-12-02
     'deep': (2_000_000, 50_000, 500_000),    # measured 2026-08-24
     'deepest': (5_000_000, 50_000, 500_000),  # measured 2026-08-24
 }
 DEFAULT_DEPTH = 'normal'
+# Per depth: how many candidates a pair other than ORDINARY_PAIR judges by its
+# own rule (PassagePolicy.short_rule_cap). A depth not listed: all of them, as
+# deep and deepest always did (measured 2026-12-02: verifying deep's whole
+# candidate set adds almost nothing for up to 5 s).
+SHORT_RULE_CAPS = {
+    'normal': 3_000,
+}
+# The Search depth tooltip, one sentence per entry; both apps translate each
+# and join them. The second states SHORT_RULE_CAPS['normal'] to the user
+# (tests/test_passage_search.py checks the figure).
+DEPTH_TOOLTIP = (
+    'How much of the corpus the search may examine. Deeper searches take '
+    'seconds longer and return more manuscripts \u2014 including badly '
+    'damaged and reworked copies a fast pass misses. Long texts benefit the '
+    'most.',
+    'At normal depth, "Also short" looks for short passages among the 3,000 '
+    'best-evidenced candidates, and for passages of ordinary length among all '
+    'of them. Deeper searches look for short passages among every candidate '
+    'they check.',
+)
 
 
 def compose(width: str, length: str = DEFAULT_LENGTH,
@@ -378,16 +475,41 @@ def compose(width: str, length: str = DEFAULT_LENGTH,
         policy = replace(policy, name=f'{policy.name}+{length}',
                          min_span=min_span, verify_margin=verify_margin,
                          min_record_letters=LENGTH_RECORD_FLOORS.get(length, 0))
-    if depth != DEFAULT_DEPTH:
-        try:
-            posting_budget, verify_cap, candidate_cap = DEPTH_PROFILES[depth]
-        except KeyError:
-            raise ValueError(f'unknown search-depth profile {depth!r}; '
-                             f'known: {sorted(DEPTH_PROFILES)}')
-        policy = replace(policy, name=f'{policy.name}+{depth}',
-                         posting_budget=posting_budget,
-                         verify_cap=verify_cap, candidate_cap=candidate_cap)
-    return policy
+    return _with_depth(policy, depth)
+
+
+def _with_depth(policy: PassagePolicy, depth: str) -> PassagePolicy:
+    try:
+        posting_budget, verify_cap, candidate_cap = DEPTH_PROFILES[depth]
+    except KeyError:
+        raise ValueError(f'unknown search-depth profile {depth!r}; '
+                         f'known: {sorted(DEPTH_PROFILES)}')
+    own_pair = (policy.min_span, policy.verify_margin)
+    short_rule_cap = SHORT_RULE_CAPS.get(depth, 0) if own_pair != ORDINARY_PAIR else 0
+    name = policy.name if depth == DEFAULT_DEPTH else f'{policy.name}+{depth}'
+    return replace(policy, name=name,
+                   posting_budget=posting_budget,
+                   verify_cap=verify_cap, candidate_cap=candidate_cap,
+                   short_rule_cap=short_rule_cap)
+
+
+def compose_stages(width: str, length: str = DEFAULT_LENGTH,
+                   depth: str = DEFAULT_DEPTH) -> tuple:
+    """The policies a search at `length` runs, in order: one for an ordinary
+    length (exactly `compose`'s), two for a staged one, its reference first.
+
+    The second differs from the first only in name, min_span and
+    verify_margin (and has no record floor), which is what makes its
+    candidates the reference's own (see STAGED_LENGTHS).
+    """
+    staged = STAGED_LENGTHS.get(length)
+    if staged is None:
+        return (compose(width, length, depth),)
+    reference, (min_span, verify_margin) = staged
+    policy = get_preset(width)
+    extra = replace(policy, name=f'{policy.name}+{length}', min_span=min_span,
+                    verify_margin=verify_margin, min_record_letters=0)
+    return (compose(width, reference, depth), _with_depth(extra, depth))
 
 
 # The one measured point on the short axis, registered so evaluation tooling

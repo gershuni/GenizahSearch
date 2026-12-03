@@ -121,6 +121,12 @@ class WitnessSet:
 
 # --- identity --------------------------------------------------------------
 
+def manuscript_ids(state: WitnessSet) -> frozenset:
+    """The witnesses that are manuscripts. Their text is a transcription,
+    never parsed for marked words (shared/passage_cues.py)."""
+    return frozenset(e.id for e in state.entries if e.kind == 'manuscript')
+
+
 def new_id(state: WitnessSet) -> str:
     """Monotonic, and never reused after a removal.
 

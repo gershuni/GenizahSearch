@@ -331,7 +331,7 @@ def test_an_adapter_failure_crosses_the_boundary_as_a_string(monkeypatch):
     monkeypatch.setattr(pl, '_try_acquire_lease', lambda *_a: object())
     monkeypatch.setattr(pl, '_release_lease', lambda *_a: None)
     monkeypatch.setattr(pp, 'PassageSearcher', _Boom)
-    monkeypatch.setattr(pl, 'compose', lambda *a, **k: 'POLICY')
+    monkeypatch.setattr(pl, 'compose_stages', lambda *a, **k: ['POLICY'])
     with pytest.raises(pl.PassageSearchError) as exc:
         pl.get_passage_searcher(_NoText()).search_condition('x')
     assert exc.value.__context__ is None and 'inside' in str(exc.value)

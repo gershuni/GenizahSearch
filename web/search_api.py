@@ -1213,9 +1213,9 @@ def _resolve_effective_max_witnesses() -> int:
     ``SEARCH_API_PASSAGE_TIMEOUT`` silently lowers the real cap without
     touching ``SEARCH_API_PASSAGE_MAX_WITNESSES``.
 
-    At defaults the projection binds nothing (30 / 0.75 = 40, above the cap
+    At defaults the projection binds nothing (30 / 0.8 = 37, above the cap
     of 25), which is exactly why this went unnoticed. At a 10s ceiling the
-    real cap is 13 while the configured cap still reads 25 -- and
+    real cap is 12 while the configured cap still reads 25 -- and
     /api/capabilities advertising 25 there would be the endpoint promising
     something the very next request is rejected for.
 
@@ -1247,8 +1247,8 @@ def _resolve_max_witnesses() -> int:
     longer ceiling therefore holds permits until the work really finishes, so
     four long requests occupy all four slots long after their clients got
     504s, and a retrying client compounds it. Keeping each unit of work short
-    is the fix. The API's depth is fixed at 'normal' (~0.7 s/witness), so 25
-    witnesses is ~18 s -- already inside the existing 30 s ceiling. If
+    is the fix. The API's depth is fixed at 'normal' (0.77 s/witness measured
+    2026-12-03), so 25 witnesses is ~19 s -- inside the existing 30 s ceiling. If
     measurement ever shows that estimate optimistic, LOWER THE CAP; never
     raise the ceiling.
     """
@@ -1263,11 +1263,15 @@ def _resolve_max_witnesses() -> int:
     return 25
 
 
-# Measured wall-clock for ONE witness at the API's fixed depth ('normal',
-# ~0.7s). Used only to refuse a witness list that could not finish inside the
+# Measured wall-clock for ONE witness at the API's fixed depth ('normal').
+# Used only to refuse a witness list that could not finish inside the
 # passage ceiling -- so the cap and the ceiling stay provably consistent
-# rather than consistent by comment.
-PASSAGE_SECONDS_PER_WITNESS = 0.75
+# rather than consistent by comment. Was 0.75 (~0.7 s measured) while normal
+# depth verified 3,000 candidates; at 50,000 (2026-12-03) one 25-witness
+# request of ten varied texts and fifteen Birkat Hamazon sections took 19.2 s
+# and 18.9 s on the full index, 0.77 s a witness (ten witnesses: 6.3 s at
+# 3,000, 9.6 s at 50,000).
+PASSAGE_SECONDS_PER_WITNESS = 0.8
 
 PARALLELS_CHUNK_SIZE_DEFAULT = 5
 PARALLELS_MODE_DEFAULT = 'exact'

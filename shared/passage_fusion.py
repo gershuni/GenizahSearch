@@ -72,6 +72,8 @@ import hashlib
 import re
 from typing import Iterable, Mapping, Sequence
 
+from shared.passage_cues import merge_cue_hits
+
 # Mirrors shared/search_engine.py::RRF_K (60), the value that module's own
 # LOCAL/Genizah fusion uses. Deliberately NOT imported: shared/passage_* never
 # imports search_engine (the passage stack is a separate layer and importing
@@ -319,11 +321,39 @@ def fuse(rows_by_witness: "Mapping[str, Sequence[dict]] | Iterable[tuple]",
         out['final_score'] = win_score
         out['best_witness_score'] = max(c[2] for c in contributors)
         out['chunk_count'] = best_row.get('chunk_count')
+        windows = _contributor_windows(c[3] for c in contributors)
+        if windows is not None:
+            out['contributor_page_windows'] = windows
+        # Marked words (shared/passage_cues.py): each witness's own, found
+        # beside its own match on the record, so every contributor's count.
+        cue_hits = merge_cue_hits([best_row] + [c[3] for c in contributors if c[3] is not best_row])
+        if cue_hits is not None:
+            out['cue_hits'], out['cue_pattern'] = cue_hits
         fused.append(out)
 
     fused.sort(key=lambda r: (r['fusion_score'], r['score'],
                               str(r.get(key) or '')), reverse=True)
     return fused
+
+
+def _contributor_windows(rows):
+    """Every contributor's page-side windows on the record, deduplicated, in
+    page order -- or None when no contributor is a letter-level row.
+
+    A fused row shows its WINNER's `page_windows`, and which witness wins can
+    change from one search to the next while every witness still finds the
+    same passages. A comparison between two searches therefore has to read
+    what all the contributors found: `contributor_page_windows`.
+    `page_windows` itself stays the winner's, the windows of the evidence on
+    the screen (the compound-condition protection reads it as such)."""
+    found = False
+    windows = set()
+    for row in rows:
+        if 'page_windows' in row or 'contributor_page_windows' in row:
+            found = True
+            windows.update(tuple(w) for w in (row.get('contributor_page_windows')
+                                              or row.get('page_windows') or ()))
+    return tuple(sorted(windows)) if found else None
 
 
 def _as_pairs(rows_by_witness):
@@ -395,9 +425,9 @@ def fuse_routed(eligible_pairs, filtered_pairs, key: str = 'raw_header'):
 
     So: the rendered row still comes from an ELIGIBLE contributor -- a row
     shows one witness's highlighted span, and a filtered span is precisely the
-    text the caller asked to discount -- while the fusion statistics count
-    EVERY contributor. Evidence from the eligible bucket, arithmetic over all
-    of it.
+    text the caller asked to discount -- while the fusion statistics, and the
+    marked words found, count EVERY contributor. Evidence from the eligible
+    bucket, arithmetic over all of it.
 
     Routing itself is unchanged and stays here rather than in either caller:
     a record is `filtered` only when EVERY witness that matched it filtered
@@ -432,8 +462,15 @@ def fuse_routed(eligible_pairs, filtered_pairs, key: str = 'raw_header'):
         if not stats:
             continue
         for field in ('fusion_score', 'witness_count', 'witness_ids',
-                      'best_witness_score'):
-            row[field] = stats[field]
+                      'best_witness_score', 'contributor_page_windows'):
+            if field in stats:
+                row[field] = stats[field]
+        # Marked words, as `fuse` counts them: each contributor's own, found
+        # beside its own match on the record, a filtered one's too. The
+        # rendered row's own come first.
+        if 'cue_hits' in stats:
+            row['cue_hits'] = merge_cue_hits([row, stats])[0]
+            row['cue_pattern'] = stats.get('cue_pattern') or ''
     # `score` / `final_score` are deliberately NOT overlaid: they belong to
     # the row being rendered, and the strongest match across every
     # contributor is reported as `best_witness_score` under a name that says
@@ -445,6 +482,32 @@ def fuse_routed(eligible_pairs, filtered_pairs, key: str = 'raw_header'):
 
     in_main = {row.get(key) for row in main}
     return main, [r for r in filtered if r.get(key) not in in_main]
+
+
+def fuse_witness_buckets(buckets, labels=None):
+    """Fuse per-witness result buckets into ``(main, filtered)``.
+
+    `buckets` is ``[(witness_id, main_rows, filtered_rows), ...]`` in witness
+    order; `labels` maps a witness id to its label. Each witness is ranked
+    over both its buckets together (`rank_and_route`), then `fuse_routed`
+    fuses and routes. With a single witness the rows pass through UNTOUCHED
+    and carry no fusion fields: RRF over one list is a 1/(k+rank) rescale
+    that carries no information, and `score` must keep meaning matched
+    letters (the engine's own short-circuit). It is the rule the page's
+    `_fuse_and_store` and the desktop's `passage_witnesses` write out with
+    the same two calls; the staged-length search (both its searches) uses it.
+    """
+    buckets = list(buckets)
+    if len(buckets) == 1:
+        _wid, main, filtered = buckets[0]
+        return list(main or []), list(filtered or [])
+    labels = labels or {}
+    main_pairs, filt_pairs = [], []
+    for wid, main, filtered in buckets:
+        main, filtered = rank_and_route(main, filtered, wid, labels.get(wid, ''))
+        main_pairs.append((wid, main))
+        filt_pairs.append((wid, filtered))
+    return fuse_routed(main_pairs, filt_pairs)
 
 
 def _wid_of(row: dict) -> str:

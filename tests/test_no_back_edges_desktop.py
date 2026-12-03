@@ -58,6 +58,10 @@ DESKTOP_MODULES = [
     "desktop/passage_lifecycle.py",
     # Letter-level search for My Library.
     "desktop/passage_local.py",
+    # "Also very short passages": the staged second search.
+    "desktop/passage_staged.py",
+    # Marked words (*word*) in letter-level results.
+    "desktop/passage_cues_view.py",
     "desktop/passage_witnesses.py",
     "desktop/passage_workers.py",
     "desktop/widgets/__init__.py",

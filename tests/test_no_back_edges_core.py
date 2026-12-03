@@ -144,6 +144,7 @@ EXTRACTED_MODULES = [
     "shared/parallels_service.py",
     "shared/passage_builder.py",
     "shared/passage_corpus.py",
+    "shared/passage_cues.py",          # marked words of a letter-level search
     "shared/passage_fusion.py",
     "shared/passage_hygiene.py",
     "shared/passage_index.py",
@@ -153,6 +154,7 @@ EXTRACTED_MODULES = [
     "shared/passage_parallels.py",
     "shared/passage_policy.py",
     "shared/passage_search.py",
+    "shared/passage_stages.py",
     "shared/passage_witness_source.py",
     "shared/pause_gate.py",
     "shared/posthog_server.py",

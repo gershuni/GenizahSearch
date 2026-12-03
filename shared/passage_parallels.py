@@ -74,7 +74,7 @@ site:
   max_freq-shaped signal at all; its filtered bucket is driven by
   `filter_text` substring matches, which has no such size guarantee (a
   large pasted "known source" blob could match most of the corpus). Without
-  a cap, EVERY verified candidate up to `policy.verify_cap` (default 3,000)
+  a cap, EVERY verified candidate up to `policy.verify_cap` (50,000 at every depth since 2026-12-02)
   could land in `filtered` and get its own live, uncapped Tantivy lookup --
   exactly the unbounded-cost risk the render cap exists to prevent for
   `main`. So filtered rows go through the identical
@@ -141,7 +141,8 @@ site:
   sub-capped, specifically so "rendered == kept" holds even in the worst
   case.
 
-  **That bound is 3,000 only at `normal` depth.** This paragraph used to
+  **That bound is 50,000 at every depth since 2026-12-02**; before, it was
+  3,000 at `normal`. This paragraph used to
   say "default 3,000 ... comfortably inside SEARCH_API_PASSAGE_TIMEOUT
   (30s)", which was true when written and stopped being true when the
   search-depth axis raised `verify_cap` to 50,000 for `deep` and `deepest`
@@ -153,9 +154,15 @@ site:
   than a fourth measurement:
 
       depth     verify_cap    hits   search   render*   total
-      normal         3,000     272     1.2s     0.4s     1.5s
+      normal         3,000     272     1.2s     0.4s     1.5s   (until 2026-12-02)
+      normal        50,000**   280     1.3s     0.4s     1.6s   (2026-12-02)
       deep          50,000     725     6.3s     0.9s     7.3s
       deepest       50,000   2,431    15.5s     3.2s    18.6s
+
+  ** of which the first 3,000 are judged by the short pair and the rest by
+  (40, 30) (`PassagePolicy.short_rule_cap`). The most rows any normal-depth
+  search returned in that re-measurement: 2,621, a Birkat Hamazon section at
+  max-40+short (1.5s search, ~3.4s render).
 
   Acceptance runs at roughly 5% of `verify_cap`, not 100%, so the ~65s
   render a full cap would imply does not occur. What HAS gone is the
@@ -266,7 +273,8 @@ from typing import Optional, Protocol
 
 from shared.parallels_service import PARALLELS_GROUP_CAP, _cap_main_results_by_group
 from shared.passage_hygiene import is_duplicate_photography
-from shared.passage_fusion import (fuse_routed, tag_rows, witness_id_for,
+from shared.passage_cues import find_cue_hits, parse_cues
+from shared.passage_fusion import (fuse_routed, split_ids, tag_rows, witness_id_for,
                                    witness_text_key)
 from shared.passage_index import PassageIndex
 from shared.passage_normalize import nfc, norm_stream, norm_stream_fast, project_span
@@ -288,6 +296,10 @@ logger = logging.getLogger(__name__)
 # shared/search_engine.py's ms_snip / src_snippets windows exactly (both use
 # a +-60 character window around each merged match).
 HIGHLIGHT_CONTEXT_PAD = 60
+
+# Characters of context on each side of a marked word (shared/passage_cues.py)
+# in its excerpts: the page around the word, and the source around it.
+CUE_CONTEXT_PAD = 40
 
 # Same header shape the corpus builder emits and the Tantivy `full_header`
 # field stores verbatim (shared/passage_corpus.py's HEADER_RE captures the
@@ -378,6 +390,9 @@ class _WitnessRun:
     q_offsets: object
     span_index_of_q0: dict
     report: dict
+    # The marked words of this witness's text (shared/passage_cues.py), when
+    # the caller asked for them.
+    cues: tuple = ()
 
 
 def _synthesize_query_report(reports: list) -> dict:
@@ -610,8 +625,10 @@ class PassageSearcher:
     # 299 of 497 found manuscripts from BOTH surfaces for no benefit. The
     # API path keeps the default: its envelope contract is 200 groups, and
     # rendering rows the service would immediately discard is pure waste.
-    # Cost bound when uncapped: verify_cap (3,000 records) bounds the render
-    # at ~4s worst case, inside every timeout that guards this path.
+    # Cost bound when uncapped: verify_cap bounds the rows (at most one per
+    # verified candidate). At normal depth the most measured was 2,621 rows,
+    # ~3.4s of render (2026-12-02; the table in the module docstring), inside
+    # every timeout that guards this path.
     render_cap: int = PARALLELS_GROUP_CAP
     # Which sys_id namespace this searcher's index holds. The Genizah index
     # holds corpus (99) records only, hence the default; the My Library index
@@ -654,6 +671,7 @@ class PassageSearcher:
         witnesses: Optional[list] = None,
         witness_text_cap: Optional[int] = None,
         checkpoint=None,
+        mark_cues: bool = False,
         **_ignored,
     ) -> dict:
         """Same parameter names/order as
@@ -706,6 +724,15 @@ class PassageSearcher:
             counts the witnesses that ran. An unstopped result has no
             `partial` key, byte-identical to before.
 
+            `mark_cues` (keyword-only): each typed text's marked words
+            (`*word*`, shared/passage_cues.py) are taken out of the text
+            before it is searched, and every rendered row gets `cue_hits`
+            (the words found beside its match, each with a page and a
+            source excerpt) and `cue_pattern`; the result gets `cues`, the
+            words marked. Only when some text had a marked word: otherwise
+            the result is the same as without the flag. A manuscript given
+            as a witness (`raw_header`) is never parsed.
+
         Raises:
             ValueError: if `boundary_mode != 'full'` -- passage-matching has
                 no cross-paragraph/token-boundary concept over a letter
@@ -738,12 +765,18 @@ class PassageSearcher:
         # Asked between witnesses and, inside each, before every candidate is
         # verified. Stopped, the witnesses searched so far are what there is.
         stop = _Checkpoint(checkpoint) if checkpoint is not None else None
+        fetched = {e['id'] for e in (witness_report or {}).get('witnesses', ())
+                   if e.get('kind') == 'manuscript'}
         runs = []
         for n, (wid, label, text) in enumerate(queries):
             if stop is not None and not stop(n, len(queries)):
                 break
+            cues = ()
+            if mark_cues and wid not in fetched:
+                text, cues = parse_cues(text)
             runs.append(self._run_one_witness(wid, label, text, restrict_sys_ids,
-                                              min_boundary_matches, checkpoint=stop))
+                                              min_boundary_matches, checkpoint=stop,
+                                              cues=cues))
             if stop is not None and stop.stopped:
                 break
         stopped = stop is not None and stop.stopped
@@ -855,6 +888,7 @@ class PassageSearcher:
         # photography pass below -- the render already fetched it, so the
         # hygiene pass costs no extra Tantivy lookups.
         raw_text_by_header: dict = {}
+        marked = any(r.cues for r in runs)
 
         def _render(row: dict) -> bool:
             # The WINNING witness supplies the evidence. A span offset is a
@@ -866,7 +900,19 @@ class PassageSearcher:
             hit = hit_by_key[(run.wid, row['raw_header'])]
             return self._render_highlights(row, hit, run.q_nfc, run.q_offsets,
                                            run.span_index_of_q0,
-                                           raw_text_out=raw_text_by_header)
+                                           raw_text_out=raw_text_by_header,
+                                           cue_sources=_cue_sources(row, run) if marked else None)
+
+        def _cue_sources(row: dict, run) -> list:
+            # Each witness that matched the record looks for ITS marked words
+            # beside ITS matches there, winner first.
+            sources = []
+            for wid in [run.wid] + [w for w in split_ids(row.get('witness_ids')) if w != run.wid]:
+                other = run_by_witness.get(wid)
+                other_hit = hit_by_key.get((wid, row['raw_header']))
+                if other is not None and other_hit is not None and other.cues:
+                    sources.append((other.cues, other_hit.windows, other.q_nfc, other.q_offsets))
+            return sources
 
         main_results = []
         for row in capped_main_candidates:
@@ -962,6 +1008,8 @@ class PassageSearcher:
                  'report': r.report} for r in runs
             ]
             result['witness_report'] = witness_report
+        if marked:
+            result['cues'] = list(dict.fromkeys(c.text for r in runs for c in r.cues))
         if stopped:
             # The key both engines' consumers read; the cut-off signal agrees,
             # as the chunk engine's does.
@@ -1130,9 +1178,11 @@ class PassageSearcher:
         # MAIN text returns. A condition must still find its text wherever it
         # occurs -- with the floor, a "must not appear" text found only in a
         # short passage would go unseen and the manuscript would be kept.
+        # Every candidate is judged by the policy's own pair, as before the
+        # normal depth's short_rule_cap: a condition is not a reading list.
         policy = replace(self.policy, verify_cap=CONDITION_VERIFY_CAP,
                          candidate_cap=CONDITION_CANDIDATE_CAP,
-                         min_record_letters=0)
+                         min_record_letters=0, short_rule_cap=0)
         stopped = [False]
 
         def _checkpoint(_done, _total):
@@ -1175,7 +1225,7 @@ class PassageSearcher:
 
     def _run_one_witness(self, wid: str, label: str, text: str,
                          restrict_sys_ids, min_boundary_matches: int,
-                         checkpoint=None):
+                         checkpoint=None, cues=()):
         """Search ONE witness and build everything its rendering will need.
 
         `checkpoint` goes to search_passage: stopped, the witness's hits are
@@ -1234,7 +1284,7 @@ class PassageSearcher:
         return _WitnessRun(
             wid=wid, label=label, hits=hits, q_nfc=q_nfc, q_offsets=q_offsets,
             span_index_of_q0={q0: i for i, q0 in enumerate(all_q_starts)},
-            report=report.as_dict(),
+            report=report.as_dict(), cues=tuple(cues),
         )
 
     # -- filter_text parity (finding #3) -------------------------------------
@@ -1262,7 +1312,8 @@ class PassageSearcher:
 
     def _render_highlights(self, row: dict, hit, q_nfc: str, q_offsets,
                             span_index_of_q0: dict,
-                            raw_text_out: Optional[dict] = None) -> bool:
+                            raw_text_out: Optional[dict] = None,
+                            cue_sources: Optional[list] = None) -> bool:
         """Fill in `text` / `source_ctx` / `chunk_hits` for ONE row (either a
         surviving `main` row or a surviving `filtered` row -- both are
         group-capped identically, finding #16(a)).
@@ -1341,4 +1392,34 @@ class PassageSearcher:
         row['chunk_hits'] = chunk_hits
         row['highlight_pattern'] = _match_pattern(ms_literals)
         row['source_highlight_pattern'] = _match_pattern(src_literals)
+        if cue_sources is not None:
+            _render_cue_hits(row, _r_stream, r_offsets, r_nfc, cue_sources)
         return True
+
+
+def _render_cue_hits(row: dict, r_stream: str, r_offsets, r_nfc: str, sources) -> None:
+    """`cue_hits` and `cue_pattern` for one rendered row (shared/passage_cues.py).
+
+    `sources` are `(cues, windows, q_nfc, q_offsets)` per witness that matched
+    the record, winner first: each looks for its own marked words beside its
+    own matched cores on the page, and its source excerpt is cut from its own
+    text. A word found by two witnesses is listed once. The row is marked as
+    checked (`cue_hits` present, perhaps empty) whenever the search had marked
+    words at all.
+    """
+    entries, literals, seen = [], [], set()
+    for cues, windows, q_nfc, q_offsets in sources:
+        for cue, p0, p1 in find_cue_hits(r_stream, windows, cues):
+            if cue.text in seen:
+                continue
+            seen.add(cue.text)
+            entries.append({
+                'cue': cue.text,
+                'ms': _highlight_span(r_nfc, r_offsets, p0, p1, pad=CUE_CONTEXT_PAD),
+                'src': _highlight_span(q_nfc, q_offsets, cue.q0, cue.q1, pad=CUE_CONTEXT_PAD),
+            })
+            bounds = _orig_span(r_offsets, p0, p1, len(r_nfc))
+            if bounds is not None:
+                literals.append(r_nfc[bounds[0]:bounds[1]])
+    row['cue_hits'] = entries
+    row['cue_pattern'] = _match_pattern(literals)

@@ -1506,11 +1506,19 @@ Three controls shape the result:
   **Normal passages (default)** keeps only substantial overlap;
   **Also short passages** adds formulaic phrases, quotations and badly damaged
   copies, at roughly double the results for a third fewer correct ones;
+  **Also very short passages** runs that search and then a second one for even
+  shorter shared passages, which may be short quotations or damaged parallels:
+  the manuscripts only the second search finds are listed in their own group;
   **Only long passages** keeps only manuscripts whose match covers at least 120
   letters of your text (half of it, if your text is shorter).
 - **Search depth** \u2014 how deep the engine looks. Deeper settings find more and
   cost proportionally more time (roughly one second, six seconds and twenty
   seconds per search).
+
+**Marked words.** Mark a word or phrase in your text with an asterisk on each
+side, as in `*word*`. The marks do not change the search. A marked word found
+close to a parallel is shown with it, and the results offer
+**Show only parallels with a marked word nearby**.
             ''').style('color: var(--text-secondary);').classes('mb-4')
 
         if passage_multi_witness_available():
@@ -2323,8 +2331,10 @@ def _create_hebrew_content(precision=None, band_counts=None):
 שלוש הגדרות קובעות את התוצאה:
 
 - **רוחב התאמה** – כמה קרוב חייב קטע להיות כדי להיספר. רוחב צר מוצא טקסט כמעט זהה; הגדרות רחבות יותר מקבלות יותר שונות וגם יותר רעש.
-- **אורך הקטע** – האם גם קטע משותף קצר נחשב התאמה. האפשרות **קטעים רגילים (ברירת מחדל)** משאירה רק חפיפה משמעותית; האפשרות **גם קטעים קצרים** מוסיפה צירופים נוסחאיים, ציטוטים ועותקים פגומים מאוד – בערך פי שניים תוצאות, תמורת שליש פחות תוצאות נכונות; האפשרות **רק קטעים ארוכים** משאירה רק כתבי יד שההתאמה בהם מכסה 120 אותיות לפחות מהטקסט שלך (או מחציתו, אם הוא קצר יותר).
+- **אורך הקטע** – האם גם קטע משותף קצר נחשב התאמה. האפשרות **קטעים רגילים (ברירת מחדל)** משאירה רק חפיפה משמעותית; האפשרות **גם קטעים קצרים** מוסיפה צירופים נוסחאיים, ציטוטים ועותקים פגומים מאוד – בערך פי שניים תוצאות, תמורת שליש פחות תוצאות נכונות; האפשרות **גם קטעים קצרים מאוד** מריצה את החיפוש הזה ואחריו חיפוש שני לקטעים משותפים קצרים עוד יותר, שעשויים להיות ציטוטים קצרים או מקבילות פגומות: כתבי היד שרק החיפוש השני מוצא מוצגים בקבוצה נפרדת; האפשרות **רק קטעים ארוכים** משאירה רק כתבי יד שההתאמה בהם מכסה 120 אותיות לפחות מהטקסט שלך (או מחציתו, אם הוא קצר יותר).
 - **עומק החיפוש** – כמה עמוק המנוע מחפש. הגדרות עמוקות יותר מוצאות יותר, ועולות בזמן בהתאם (בערך שנייה, שש שניות ועשרים שניות לחיפוש).
+
+**מילות זיהוי.** אפשר לסמן מילה או ביטוי בטקסט שלכם בכוכבית מכל צד, כמו `*השעירים*`. הסימון אינו משנה את החיפוש. מילה מסומנת שנמצאה קרוב למקבילה מוצגת איתה, ובתוצאות אפשר לבחור **הצג רק מקבילות שלידן נמצאה מילת זיהוי**.
             ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
         if passage_multi_witness_available():

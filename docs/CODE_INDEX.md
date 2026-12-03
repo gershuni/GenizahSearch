@@ -3514,7 +3514,7 @@ Moved out of `web/pages/parallels.py` when the desktop needed the same rules; th
 
 ONE eligibility rule for the Composition result tree and the Manuscript Viewer (user letter, Tishrei 5787). Qt-free: the host passes a `FilterHost` of lookups, so the rule is tested directly.
 
-`eligible_pages(ms_item, state, host)` is the contract: manuscript-level filters (library, shelfmark, title, printed column, the 3-state printed filter, LOCAL only/hidden and opt-outs, domain exclusions) keep or drop a manuscript with all its pages; the Context / MS Context filters keep only the matching pages. `viewer_pages(groups, state, host)` walks the ordered `ViewGroup`s that `GenizahGUI.display_comp_results` records as `_comp_view_groups` -- data, not widgets, so collapsed groups, unexpanded lazy groups and rows a batched load has not drawn are all included. `filter_reason_ids` gives stable reason ids (raw `filter_reason` values kept, e.g. `duplicate_photography`).
+`eligible_pages(ms_item, state, host)` is the contract: manuscript-level filters (library, shelfmark, title, printed column, the 3-state printed filter, LOCAL only/hidden and opt-outs, domain exclusions) keep or drop a manuscript with all its pages; the Context / MS Context filters keep only the matching pages, and `cue_only` (marked words, `desktop/passage_cues_view.py`) keeps only the pages with a marked word nearby. `viewer_pages(groups, state, host)` walks the ordered `ViewGroup`s that `GenizahGUI.display_comp_results` records as `_comp_view_groups` -- data, not widgets, so collapsed groups, unexpanded lazy groups and rows a batched load has not drawn are all included. `filter_reason_ids` gives stable reason ids (raw `filter_reason` values kept, e.g. `duplicate_photography`).
 
 Host side in `genizah_app.py`: `_comp_ms_display` (the single display resolver both row builders use), `_comp_filter_state` (freezes the filters and settles the LOCAL no-op rule and chip), `_apply_comp_tree_filters` (the one pass; `_apply_comp_domain_exclusions` delegates to it), `on_comp_item_double_clicked` (builds the viewer list and its category tags), `_comp_filter_summary` (the viewer's frozen filter strip). `ResultDialog.set_results_filter_summary` / `_update_results_context` show the category, a Filters button (the summary is its tooltip) and "Back to results" in the navigation row, only for entries that carry a `category`.
 
@@ -3674,7 +3674,7 @@ The desktop's multi-witness state machine -- identity, duplication, staleness, c
 
 `fuse_and_cap` applies the 200-group cap ONCE to the fused list, ordered by `fusion_score`; each witness is searched uncapped (`get_passage_searcher(..., render_cap=0)`) because capping per witness first fuses already-truncated lists. `fusion_set` builds the set for one fusion from a roster plus row caches, so a later auto-expand round searches only what it just promoted -- `1 + rounds x K` searches rather than quadratic. The cap is a flat 25 at every depth, unlike the web's 25/8/4, because a desktop shares no pool and no timeout.
 
-The worker that drives it is `gui_threads.MultiWitnessCompositionThread`, which loops rather than using the engine's own `witnesses=[...]` fan-out so that Stop has a checkpoint between witnesses.
+The worker that drives it is `gui_threads.MultiWitnessCompositionThread`, which loops rather than using the engine's own `witnesses=[...]` fan-out so that Stop has a checkpoint between witnesses. `manuscript_ids` tells it which witnesses are manuscripts: their transcriptions are searched with `mark_cues=False`, never parsed for marked words.
 
 ## shared/passage_fusion.py
 
@@ -3691,7 +3691,9 @@ docs/specs/passage-matching-algorithm.md SS10.2b.
 - **Function** `text_digest` — stable short digest of a witness text, for the search fingerprint
 - **Function** `split_pasted` — split a bulk paste on blank lines; returns `(texts, skipped_too_short)`, never a silent drop
 - **Function** `tag_rows` — stamp `witness_id` / `witness_label` / `witness_rank`; THE one place a rank is assigned
-- **Function** `fuse` — one row per record, RRF-scored (k=60); the winning witness supplies every rendered field
+- **Function** `fuse` — one row per record, RRF-scored (k=60); the winning witness supplies every rendered field; `contributor_page_windows` keeps every contributor's windows (read by `shared/passage_stages.py`); `cue_hits` merges every contributor's marked words found (`shared/passage_cues.py::merge_cue_hits`)
+- **Function** `_contributor_windows` — union of the contributors' page windows; None when none carries any
+- **Function** `fuse_witness_buckets` — one `(witness_id, main, filtered)` triple per witness in, one `main, filtered` pair out: one witness passes through untouched, several are routed and fused (`rank_and_route` + `fuse_routed`); used for the second search of a staged length on both apps
 - **Function** `split_ids` — parse a fused row's flat `witness_ids` scalar
 - **Function** `group_stats` — per-manuscript `{witness_count, fusion_score, witness_ids}`; the count is a UNION across the group's rows, never a sum
 - **Function** `sort_key_for` — group ordering under a user-chosen sort
@@ -3708,6 +3710,7 @@ docs/specs/passage-matching-algorithm.md SS10.2b.
 - **Class** `PassageSearcher` (Line 219) — A `CompositionSearcher` (shared/parallels_service.py) backed by the
     - Method `__post_init__` (Line 235)
     - Method `search_composition_logic` (Line 241) — Same parameter names/order as
+      (`mark_cues=True`: each typed witness's marked words are taken out before the search, and every rendered row gets `cue_hits` / `cue_pattern`; see `shared/passage_cues.py`)
     - Method `_is_source_text_filtered` (Line 357) — True when the query-side text of ANY span matched on `hit` also
     - Method `_render_highlights` (Line 378) — Fill in `text` / `source_ctx` / `chunk_hits` for ONE row (either a
 
@@ -4122,15 +4125,102 @@ modules and the four passage core modules (`passage_index`, `passage_search`, `p
 
 - **Function** `_boundary_one_sided` (Line 48)
 - **Function** `_boundary_two_sided` (Line 54)
-- **Class** `PassagePolicy` (Line 64) — Everything about a query that can change its results.
-    - Method `__post_init__` (Line 110)
-    - Property `policy_id` (Line 132) — Content hash over every field. Stable across processes and runs.
-    - Method `as_dict` (Line 157)
-    - Method `max_density` (Line 164)
-    - Method `accepts` (Line 170)
-    - Method `record_floor` (Line 176) — The least score a record needs for this query: min_record_letters,
-- **Function** `compose` (Line 355) — A width preset plus a passage-length profile plus a search depth,
-- **Function** `get_preset` (Line 404)
+- **Constant** `ORDINARY_PAIR` (Line 65) — (40, 30): every width preset's (min_span, verify_margin), and the rule a candidate past `short_rule_cap` is judged by.
+- **Class** `PassagePolicy` (Line 69) — Everything about a query that can change its results.
+    - Method `__post_init__` (Line 122)
+    - Property `policy_id` (Line 146) — Content hash over every field. Stable across processes and runs.
+    - Method `as_dict` (Line 174)
+    - Method `max_density` (Line 181)
+    - Method `pair_for` (Line 187) — The (min_span, verify_margin) the n-th verified candidate is judged by: the policy's own up to `short_rule_cap`, `ORDINARY_PAIR` after.
+    - Method `accepts` (Line 194)
+    - Method `record_floor` (Line 200) — The least score a record needs for this query: min_record_letters,
+- **Constant** `SHORT_RULE_CAPS` (Line 434) — Per depth, how many candidates a shorter pair judges by its own rule: 3,000 at normal (since 2026-12-02, when normal's `verify_cap` went to 50,000); deep and deepest, all.
+- **Function** `compose` (Line 439) — A width preset plus a passage-length profile plus a search depth,
+- **Function** `_with_depth` (Line 468)
+- **Function** `compose_stages` (Line 483) — The policies a search at `length` runs, in order: one for an ordinary length, two for a staged one (`STAGED_LENGTHS`), its reference first.
+- **Function** `get_preset` (Line 513)
+
+## shared/passage_stages.py
+
+The two searches of a staged passage length ("Also very short passages"),
+merged. Pure -- no index, no I/O. The apps run the reference search and the
+shorter one themselves (so the first group can show while the second runs);
+this module decides what "found only by the second search" means: membership
+by manuscript, evidence by page, nothing fused again, and a capped reference
+refused.
+
+- **Function** `merge_stages` — the reference result untouched plus `stages`: the additions (`main`, `filtered`, `manuscripts`), new pages or passages for manuscripts already found (`evidence`), `status` and `qualifiers`
+- **Constant** `TOOLTIPS` — the Passage length tooltip's sentence for each staged length, shared by both apps
+
+## web/pages/parallels_stages.py
+
+The Parallels page's side of a staged length: `capture` keeps the first
+search's rows with their windows (the page's compaction drops them),
+`run_extra` runs the second search for each witness in the research worker
+(`get_passage_searcher(..., stage=1)`) after the first list is drawn, `merge`
+re-merges over the witnesses now on the page, `render_group` draws the group
+"Found only in very short passages" with its count, Show button and notes,
+and `evidence_slot` puts what the second search found in a listed manuscript
+under that manuscript's entry. Not kept when the page reloads (it says so).
+Each draw also puts the group into the page's downloads (`_publish`, through
+`web/export_state.py::set_parallels_stage_groups`, only for the search the
+payload holds); `publish_again` repeats it after the page republishes them.
+Excel, Word and JSON write the rows after the first list.
+
+## desktop/passage_staged.py
+
+The Composition Search's side of a staged length. `wrap` gives a run a
+`StagedSearcher` (the first search, then the second, answering with the
+first, so the existing threads run unchanged); second results are kept by
+text under the window's witness cache key, and a cached witness whose second
+search did not finish is searched again. `absorb` merges after the run into
+`comp_stage`, `comp_stage_added`, `comp_stage_filtered` (manuscripts only the
+second search found, in its filtered bucket) and `comp_stage_evidence`;
+`add_groups` draws them as collapsed groups (grouped and flat views), the
+filtered one apart in amber; `export_groups`
+gives them to every export format, ticked rows or all; `refuse_conditions`
+refuses conditions with a staged length.
+
+## shared/passage_cues.py
+
+Marked words in a letter-level search. A word or phrase in the source text
+with one asterisk on each side (`*השעירים*`) is a marked word: `parse_cues`
+gives the text without the marks (what is searched, so the marks never change
+the results) and each word with its place in the normalized stream. Parsing
+is per line and conservative: an odd count of asterisks, or a pair that is
+not around a word (`MIN_CUE_LETTERS` normalized letters), leaves the line as
+typed. `find_cue_hits` finds each word, as an exact substring of the page's
+normalized stream, within `CUE_RADIUS` (24) letters of a verified match's
+page windows. `has_cue_hit` is the filter's test; `merge_cue_hits` joins
+fused contributors' finds. Called by
+`shared/passage_parallels.py::PassageSearcher.search_composition_logic(mark_cues=True)`
+and `shared/passage_fusion.py::fuse`.
+
+## web/pages/parallels_cues.py
+
+The Parallels page's side of marked words: `hint` (a line among the
+letter-level options), `bar` (the checkbox "Show only parallels with a marked
+word nearby", off by default and for each new search, its count and a way
+back when it leaves nothing), `keep` (the rows it lets through; the
+very-short group and its evidence use it), `marked_by_evidence` (listed
+manuscripts whose marked word is only in a very short passage under them: the
+bar counts them and keeps each one's best row, so that passage shows; the bar
+first merges for the witnesses as they are, `StageRun.remerge`) and `stale`
+(the bar's count or list must be drawn again because those changed, or it was
+not drawn and the very short passages of an empty first list were checked;
+`parallels_stages._redraw`),
+`badge` and `block` (a parallel's mark and its words with their excerpts).
+The page's rows keep `cue_hits` through `web/export_state.py`'s compaction,
+bounded; no download writes them.
+
+## desktop/passage_cues_view.py
+
+Composition Search's side of marked words: `add_filter` (the hint and the
+checkbox among the letter-level options), `absorb` (shows the checkbox,
+unticked, after a search that looked for marked words), `only` (read into
+`FilterState.cue_only`), `mark` / `tooltip` (the score cell), `mark_html` /
+`source_html` / `clean_text` (the Manuscript Viewer's highlights and the
+composition pane without the marks).
 
 ## shared/arabic_normalize.py
 

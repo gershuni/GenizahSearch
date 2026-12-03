@@ -1162,7 +1162,9 @@ rows, truncated=False, 0.83s.** "Rendered == kept" holds over the full set --
 the uncapped test asserts every returned row carries its highlight text,
 because a blank row past the old cap boundary would be finding #1
 reintroduced at scale. Worst-case bound: verify_cap (3,000 records) keeps an
-uncapped render under ~4s, inside every timeout guarding the path.
+uncapped render under ~4s, inside every timeout guarding the path. (At the
+time. Normal depth verifies up to 50,000 since 2026-12-02; the bound was
+re-measured then, in shared/passage_parallels.py's module docstring.)
 
 One vacuous-pin catch worth recording: the page-side gate originally asserted
 `'render_cap=0' in src` -- and stayed GREEN under mutation because an

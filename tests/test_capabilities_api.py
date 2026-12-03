@@ -328,10 +328,10 @@ def test_capabilities_max_witnesses_is_the_effective_cap(
     monkeypatch.setenv('SEARCH_API_PASSAGE_TIMEOUT', '10')
     assert _resolve_max_witnesses() == 25, "configured cap should be untouched"
     reported = _get(client).json()['parallels']['max_witnesses']
-    # floor(10 / 0.75) == 13 -- the count the handler actually still accepts.
-    assert reported == int(10 // PASSAGE_SECONDS_PER_WITNESS) == 13, (
+    # floor(10 / 0.8) == 12 -- the count the handler actually still accepts.
+    assert reported == int(10 // PASSAGE_SECONDS_PER_WITNESS) == 12, (
         "capabilities advertised the configured cap while the cost projection "
-        "would reject anything over 13"
+        "would reject anything over 12"
     )
 
     # A ceiling that binds nothing leaves the configured cap alone.

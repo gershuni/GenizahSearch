@@ -409,3 +409,115 @@ def test_a_flat_selection_files_a_removed_row_under_removed():
         [host.comp_main[0], host._comp_shown_cond_removed[0]])
     assert kept == [host.comp_main[0]]
     assert removed == [host._comp_shown_cond_removed[0]] and unresolved == []
+
+
+# --------------------------------------------------------------------------------------
+# "Also very short passages": its two groups follow the window's own in every
+# format (desktop/passage_staged.py::export_groups).
+# --------------------------------------------------------------------------------------
+
+def _ms_row(sid, page, score):
+    return {"type": "manuscript", "sys_id": sid, "score": score,
+            "pages": [{"raw_header": f"{sid}_{page}", "score": score,
+                       "source_ctx": "q", "text": "t"}]}
+
+
+def _staged_host(main=True):
+    """990001 on the first list (page 1), 990002 found only in very short
+    passages, and a further very short passage on 990001's page 7."""
+    host = _ExportHost(main=[_ms_row("990001", 1, 9)] if main else [], filtered=[])
+    host.comp_stage_added = [_ms_row("990002", 3, 2)]
+    host.comp_stage_evidence = [_ms_row("990001", 7, 1)]
+    return host
+
+
+def _staged_titles():
+    from desktop import passage_staged
+    return passage_staged._titles()
+
+
+def test_xlsx_export_has_both_very_short_groups(tmp_path, monkeypatch):
+    openpyxl = pytest.importorskip("openpyxl")
+    from genizah_core import tr
+    out = tmp_path / "staged.xlsx"
+    _patch_dialogs(monkeypatch, out)
+    _staged_host().export_comp_report("xlsx")
+    added, further = _staged_titles()
+    wb = openpyxl.load_workbook(out)
+    raw = next(ws for ws in wb.worksheets if ws.title == tr("Raw Data"))
+    rows = [[c.value for c in row] for row in raw.iter_rows()]
+    header = next(r for r in rows if tr("Category") in r and tr("System ID") in r)
+    cat, sid = header.index(tr("Category")), header.index(tr("System ID"))
+    got = sorted((r[sid], r[cat]) for r in rows if r is not header and r[sid] in ("990001", "990002"))
+    assert got == sorted([("990001", tr("Main Manuscripts")), ("990001", further),
+                          ("990002", added)]), got
+    report = next(ws for ws in wb.worksheets if ws.title == tr("Report View"))
+    first_cells = [str(r[0].value) for r in report.iter_rows() if r[0].value]
+    assert any(c.startswith(added) for c in first_cells), first_cells
+    assert any(c.startswith(further) for c in first_cells), first_cells
+
+
+def test_txt_export_has_both_very_short_groups(tmp_path, monkeypatch):
+    out = tmp_path / "staged.txt"
+    _patch_dialogs(monkeypatch, out)
+    host = _staged_host()
+    host._default_report_path = lambda title, fallback: title + ".txt"
+    host.export_comp_report("txt")
+    lines = out.read_text(encoding="utf-8").splitlines()
+    added, further = _staged_titles()
+    assert f"{added}: 1" in lines and f"{further}: 1" in lines
+    for title, shelf in ((added, "ENA 555.6"), (further, "T-S 12.34")):
+        at = lines.index(title)  # the section line, between separators
+        assert lines[at - 1].startswith("=") and lines[at + 1].startswith("=")
+        assert any(shelf in line for line in lines[at:])
+
+
+def test_csv_and_docx_exports_have_both_very_short_groups(tmp_path, monkeypatch):
+    import csv as _csv
+    added, further = _staged_titles()
+    out = tmp_path / "staged.csv"
+    _patch_dialogs(monkeypatch, out)
+    _staged_host().export_comp_report("csv")
+    with open(out, encoding="utf-8-sig", newline="") as f:
+        categories = [row[0] for row in _csv.reader(f) if row]
+    assert categories.count(added) == 1 and categories.count(further) == 1, categories
+
+    docx = pytest.importorskip("docx")
+    out = tmp_path / "staged.docx"
+    _patch_dialogs(monkeypatch, out)
+    host = _staged_host()
+    for name in ("_set_table_width_pct", "_add_docx_highlighted_runs"):
+        setattr(host, name, MethodType(getattr(GenizahGUI, name), host))
+    host.export_comp_report("docx")
+    doc = docx.Document(str(out))
+    paragraphs = [p.text for p in doc.paragraphs]
+    assert f"{added}: 1" in paragraphs and f"{further}: 1" in paragraphs, paragraphs
+    cells = [c.text for t in doc.tables for r in t.rows for c in r.cells]
+    assert added in cells and further in cells
+
+
+def test_only_very_short_rows_still_export(tmp_path, monkeypatch):
+    """A search whose only finds are very short passages is not refused as empty."""
+    out = tmp_path / "only.txt"
+    _patch_dialogs(monkeypatch, out)
+    host = _staged_host(main=False)
+    host.comp_stage_evidence = []
+    host._default_report_path = lambda title, fallback: title + ".txt"
+    host.export_comp_report("txt")
+    assert "ENA 555.6" in out.read_text(encoding="utf-8")
+
+
+def test_an_excluded_manuscript_leaves_the_very_short_export(tmp_path, monkeypatch):
+    """Exclude Manuscripts applies to the two groups as to the window's own."""
+    out = tmp_path / "excl.txt"
+    _patch_dialogs(monkeypatch, out)
+    host = _staged_host()
+    host._apply_manual_exclusions = lambda main, appx: (
+        [i for i in main if i["sys_id"] != "990002"], appx,
+        [i for i in main if i["sys_id"] == "990002"])
+    host._default_report_path = lambda title, fallback: title + ".txt"
+    host.export_comp_report("txt")
+    text = out.read_text(encoding="utf-8")
+    added, further = _staged_titles()
+    assert "ENA 555.6" not in text and f"{added}:" not in text
+    assert f"{further}: 1" in text

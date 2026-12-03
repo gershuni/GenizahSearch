@@ -1061,7 +1061,7 @@ rankings are merged.
   resolves is the request refused, with 400 `witnesses_required`.
 - **Cost.** One request takes one passage concurrency slot, and the witnesses are searched one
   after another inside it, under the same `SEARCH_API_PASSAGE_TIMEOUT` as a single text. A list
-  longer than `SEARCH_API_PASSAGE_MAX_WITNESSES`, or whose projected cost (0.75 s a witness) exceeds
+  longer than `SEARCH_API_PASSAGE_MAX_WITNESSES`, or whose projected cost (0.8 s a witness) exceeds
   that ceiling, is refused up front with 400 `too_many_witnesses`. `GET /api/capabilities` reports
   the largest list that would be accepted as `parallels.max_witnesses`. A background job is not
   held to the projected-cost check.
@@ -1152,7 +1152,7 @@ curl -s https://genizahsearch.com/api/capabilities | python -m json.tool
 | `parallels.methods` | `["chunk"]`, or `["chunk", "passage"]` when `features.passage` is `true`. |
 | `parallels.chunk_modes` | The `mode` values `method='chunk'` accepts. |
 | `parallels.multi_witness` | The same as `features.passage_multi_witness`. |
-| `parallels.max_witnesses` | The largest witness list a request would be accepted with: the lower of `SEARCH_API_PASSAGE_MAX_WITNESSES` (default 25) and what the passage ceiling can afford at 0.75 s a witness. At the defaults that is 25 (30 / 0.75 = 40); at a 10 s ceiling it is 13. `0` means the ceiling cannot afford one witness. |
+| `parallels.max_witnesses` | The largest witness list a request would be accepted with: the lower of `SEARCH_API_PASSAGE_MAX_WITNESSES` (default 25) and what the passage ceiling can afford at 0.8 s a witness. At the defaults that is 25 (30 / 0.8 = 37); at a 10 s ceiling it is 12. `0` means the ceiling cannot afford one witness. |
 | `parallels.max_witness_chars` | The length cap of one pasted witness (20,000 characters); one over it is 400 `witness_too_long`, however many were sent. |
 | `parallels.sorts` | The three `sort` values, or `[]` when `parallels.multi_witness` is `false`. |
 | `limits.*` | The per-minute limit of each endpoint's bucket (`SEARCH_API_RATE_LIMIT`, counted separately per endpoint); the three concurrency budgets (`heavy_concurrency`, `passage_concurrency`, `interactive_concurrency`) as a request arriving now would face them; and `daily_requests_per_address`, the requests one address may make in a trailing 24 hours across `/api/search`, `/api/browse` and `/api/parallels` together (`0`: no daily budget). |

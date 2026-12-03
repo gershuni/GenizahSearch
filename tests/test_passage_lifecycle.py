@@ -529,11 +529,40 @@ def test_no_adapter_attribute_reaches_the_index_or_searcher(tmp_path):
             f'adapter.{name} reaches a PassageSearcher')
 
 
+@pytest.mark.parametrize('stage', [0, 1])
+def test_a_staged_length_searches_with_the_policy_of_the_search_asked_for(
+        tmp_path, monkeypatch, stage):
+    """'very_short' is two searches (`compose_stages`); `stage` picks which
+    one the adapter runs -- 0 the 'short' search every length has always
+    run, 1 the second."""
+    import shared.passage_parallels as pp
+    from shared.passage_policy import compose_stages
+
+    c = _Corpus(tmp_path)
+    assert c.build().status == 'installed'
+    seen = []
+
+    class _Recorder:
+        def __init__(self, **kwargs):
+            seen.append(kwargs['policy'])
+
+        def search_composition_logic(self, *args, **kwargs):
+            return {'main': [], 'filtered': []}
+
+    monkeypatch.setattr(pp, 'PassageSearcher', _Recorder)
+    pl.get_passage_searcher(_NullTextFetcher(), length='very_short',
+                            stage=stage).search_composition_logic('abc')
+    policies = compose_stages(pl._DEFAULT_WIDTH, 'very_short', pl.DEFAULT_DEPTH)
+    assert policies[0] != policies[1]
+    assert seen == [policies[stage]]
+
+
 def test_adapter_search_result_matches_calling_the_searcher_directly(
         tmp_path):
     """The adapter must not change WHAT is searched or HOW -- only who owns
     the index reference while it happens."""
     from shared.passage_parallels import PassageSearcher
+    from shared.passage_policy import compose
 
     c = _Corpus(tmp_path)
     assert c.build().status == 'installed'
@@ -544,7 +573,7 @@ def test_adapter_search_result_matches_calling_the_searcher_directly(
 
     direct_searcher = PassageSearcher(
         index=_genizah_slot().state.index, text_fetcher=_NullTextFetcher(),
-        policy=pl.compose(pl._DEFAULT_WIDTH, pl.DEFAULT_LENGTH, pl.DEFAULT_DEPTH))
+        policy=compose(pl._DEFAULT_WIDTH, pl.DEFAULT_LENGTH, pl.DEFAULT_DEPTH))
     direct = direct_searcher.search_composition_logic(text)
 
     # `query_report['seconds']` is a real wall-clock measurement taken

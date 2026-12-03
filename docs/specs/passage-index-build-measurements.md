@@ -155,6 +155,10 @@ over the smallest cap tested), full corpus, warm:
 | 1,000 | 607 ms | 724 ms | 842 ms | 10/12 |
 | 2,000 | 656 ms | 704 ms | 704 ms | 4/4 |
 
+The bare presets keep these defaults. The product's normal search depth
+verifies up to 50,000 candidates since 2026-12-02
+(passage-matching-algorithm.md, section 10.2c).
+
 The sub-perfect rank-0 rates at short lengths are not established as failures:
 a short verbatim cut can legitimately appear in another manuscript at equal
 score (ties break toward the lower record index). Characterizing them is the

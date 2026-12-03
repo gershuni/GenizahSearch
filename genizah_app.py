@@ -102,6 +102,7 @@ from shared.shelfmark_tree_view import (crumbs as shelf_crumbs, display_name as 
                                         place_of as shelf_place_of, placement_request_is_spent,
                                         position as shelf_position, step_from as shelf_step_from)
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
+from shared.passage_policy import DEPTH_TOOLTIP
 from shared.url_hosts import CAMBRIDGE_HOSTS, is_on_host
 from shared.quick_open import quick_open_target
 from shared.keyboard_layout import layout_suggestion
@@ -132,6 +133,8 @@ from desktop.ui_widgets import (ShelfmarkTableWidgetItem, CheckBoxHeader, Contex
 from desktop.settings_dialogs import SettingsDialog, SearchSettingsDialog, HelpDialog, TabularQueryBuilderDialog, LabScoringDialog
 from desktop import passage_lifecycle  # letter-level (passage) search
 from desktop import passage_local  # letter-level search for My Library
+from desktop import passage_staged  # "Also very short passages": the second search
+from desktop import passage_cues_view as _pcv  # marked words (*word*) in letter-level results
 from desktop import passage_witnesses  # multi-witness state machine (pure)
 from shared import passage_witness_source  # witness resolution (pure, shared with web)
 from shared import passage_fusion  # RRF fusion (pure, shared with web + API)
@@ -7801,6 +7804,7 @@ class GenizahGUI(QMainWindow):
         # restored by its key (findData), never by position.
         for _val, _lbl in (('normal', tr("Normal passages (default)")),
                            ('short', tr("Also short passages")),
+                           ('very_short', tr("Also very short passages")),
                            ('long', tr("Only long passages"))):
             self.comp_passage_length_combo.addItem(_lbl, _val)
         # The web's tooltip, both sentences, each its own key (as the depth
@@ -7810,6 +7814,7 @@ class GenizahGUI(QMainWindow):
                "finds piyyutim, quotations and badly damaged copies that share "
                "only a phrase \u2014 measured at roughly double the results for a "
                "third fewer correct ones, so expect to skim more.")
+            + " " + tr(passage_staged.TOOLTIP)
             + " " + tr("\"Only long\" keeps only manuscripts whose match "
                        "covers at least 120 letters of your text (half of "
                        "it, if your text is shorter)."))
@@ -7824,15 +7829,11 @@ class GenizahGUI(QMainWindow):
         # is the user's only warning that Stop will not answer during a deep
         # scan (ship the depth axis and accept the
         # wait rather than withhold it pending a mid-search cancel hook).
-        # The web's tooltip VERBATIM (same key, same Hebrew), plus the
-        # desktop-only sentence as a SEPARATE string. Concatenating them into
-        # one key would have forked the shared sentence into a second version
-        # that no longer changes when the web's does.
+        # The web's tooltip (shared/passage_policy.py::DEPTH_TOOLTIP), plus
+        # the desktop-only sentence as a SEPARATE string, so the shared
+        # sentences never fork into a desktop version.
         self.comp_passage_depth_combo.setToolTip(
-            tr("How much of the corpus the search may examine. Deeper "
-               "searches take seconds longer and return more manuscripts "
-               "\u2014 including badly damaged and reworked copies a fast "
-               "pass misses. Long texts benefit the most.")
+            ' '.join(tr(s) for s in DEPTH_TOOLTIP)
             + " " + tr("A deep search cannot be interrupted once it has "
                        "started."))
         self.comp_passage_depth_combo.setAccessibleName(tr("Search depth"))
@@ -7865,6 +7866,7 @@ class GenizahGUI(QMainWindow):
         # this search will run", and letter-level controls split across two
         # places read as two features.
         self._build_witness_button(passage_row)
+        _pcv.add_filter(self, passage_row)
         in_l.addWidget(self.comp_passage_row)
         in_l.addWidget(self.lbl_comp_passage_reason)
         in_l.addWidget(self.lbl_comp_passage_dropped_warning)
@@ -21409,6 +21411,8 @@ class GenizahGUI(QMainWindow):
                 "Conditions work only when the corpus is Genizah. Switch the "
                 "corpus to Genizah, or remove the conditions."))
             return None
+        if passage_staged.refuse_conditions(self, length):
+            return None
         from shared.passage_policy import compose as _passage_compose
         main_list = self._comp_compound_main_list(txt)
         floor = _passage_compose(width, length, depth).min_span
@@ -21879,6 +21883,7 @@ class GenizahGUI(QMainWindow):
         self._comp_compound = None
         self.comp_cond_removed = []
         self.comp_cond_unresolved = []
+        passage_staged.clear(self)
         self._comp_shown_cond_removed = []
         self._comp_shown_cond_unresolved = []
 
@@ -28112,7 +28117,7 @@ class GenizahGUI(QMainWindow):
             printed_state=getattr(self, '_comp_printed_filter_state', 'all'),
             local_state=effective_local,
             optouts_active=optouts_active,
-            domain_exclusions=frozenset(getattr(self, '_comp_domain_exclusions', None) or ()),
+            domain_exclusions=frozenset(getattr(self, '_comp_domain_exclusions', None) or ()), cue_only=_pcv.only(self),
         )
 
         printed_ids = getattr(self, '_comp_printed_sys_ids', set()) or set()
@@ -30154,12 +30159,15 @@ class GenizahGUI(QMainWindow):
         c_removed, c_unres = c_removed + _rm, c_unres + _ur
         c_filt, _rm, _ur = self._split_by_compound_category(c_filt)
         c_removed, c_unres = c_removed + _rm, c_unres + _ur
+        # [(title, manuscripts)] after the window's own groups: conditions, then very short passages.
+        c_extra = [(tr("Removed by a condition"), c_removed), (tr("Not fully checked"), c_unres)
+                   ] + passage_staged.export_groups(self, has_selection)
 
         all_filtered = c_filt[:]
         for v in c_filt_appx.values():
             all_filtered.extend(v)
 
-        if not (c_main or c_appx or c_known or all_filtered or c_removed or c_unres):
+        if not (c_main or c_appx or c_known or all_filtered or any(_i for _l, _i in c_extra)):
             QMessageBox.warning(self, tr("Save"), tr("No composition data to export."))
             return
 
@@ -30180,8 +30188,7 @@ class GenizahGUI(QMainWindow):
         collect_ids(c_main)
         for group_items in c_appx.values(): collect_ids(group_items)
         collect_ids(c_known)
-        collect_ids(c_removed)
-        collect_ids(c_unres)
+        for _lbl, _items in c_extra: collect_ids(_items)
         collect_ids(all_filtered)
 
         unique_ids = list(set(all_ids))
@@ -30503,7 +30510,7 @@ class GenizahGUI(QMainWindow):
                     c_main, c_appx,
                     c_filt, c_filt_appx,
                     c_known
-                ) + list(c_removed) + list(c_unres)
+                ) + [_it for _lbl, _items in c_extra for _it in _items]
                 flat_items = self._sort_comp_items(all_items)
                 add_rows(flat_items, tr("All Results"))
             else:
@@ -30514,8 +30521,7 @@ class GenizahGUI(QMainWindow):
                 for sig, items in sorted(c_filt_appx.items(), key=lambda x: len(x[1]), reverse=True):
                     add_rows(items, tr("Filtered Appendix"), sig)
                 add_rows(c_known, tr("Excluded Manuscripts"))
-                add_rows(c_removed, tr("Removed by a condition"))
-                add_rows(c_unres, tr("Not fully checked"))
+                for _lbl, _items in c_extra: add_rows(_items, _lbl)
 
             # --- XLSX ---
             if fmt == 'xlsx':
@@ -30769,12 +30775,9 @@ class GenizahGUI(QMainWindow):
                         add_report_section(tr("Appendix - Grouped"), [], groups=sorted(c_appx.items(), key=lambda x: len(x[1]), reverse=True), outline_level=1)
                         add_report_section(tr("Filtered"), self._sort_comp_items(c_filt), groups=sorted(c_filt_appx.items(), key=lambda x: len(x[1]), reverse=True), outline_level=1)
                         add_report_section(tr("Excluded"), self._sort_comp_items(c_known), outline_level=1)
-                        if c_removed:
-                            add_report_section(tr("Removed by a condition"),
-                                               self._sort_comp_items(c_removed), outline_level=1)
-                        if c_unres:
-                            add_report_section(tr("Not fully checked"),
-                                               self._sort_comp_items(c_unres), outline_level=1)
+                        for _lbl, _items in c_extra:
+                            if _items:
+                                add_report_section(_lbl, self._sort_comp_items(_items), outline_level=1)
 
                     ws_report.sheet_properties.outlinePr.summaryBelow = True
 
@@ -30974,6 +30977,7 @@ class GenizahGUI(QMainWindow):
                             f"{tr('Removed by a condition')}: {len(c_removed)}",
                             f"{tr('Not fully checked')}: {len(c_unres)}",
                         ]
+                    stats_lines += [f"{_lbl}: {len(_items)}" for _lbl, _items in c_extra[2:] if _items]
                     for line in stats_lines:
                         doc.add_paragraph(line)
                     if not _local_only_comp_export:
@@ -31202,7 +31206,7 @@ class GenizahGUI(QMainWindow):
                 if self.chk_comp_flat.isChecked():
                     flat_items = self._sort_comp_items(
                         self._collect_comp_items(c_main, c_appx, c_filt, c_filt_appx, c_known)
-                        + list(c_removed) + list(c_unres)
+                        + [_it for _lbl, _items in c_extra for _it in _items]
                     )
                     for item in flat_items: detail_lines.extend(_fmt_entry(item))
                 else:
@@ -31240,14 +31244,11 @@ class GenizahGUI(QMainWindow):
                         _excl_heading = tr("EXCLUDED DOCUMENTS") if _local_only_comp_export else tr("EXCLUDED MANUSCRIPTS")
                         detail_lines.extend([sep, _excl_heading, sep])
                         for item in c_known: detail_lines.extend(_fmt_entry(item))
-                    if c_removed:
-                        summary_lines.append(f"{tr('Removed by a condition')}: {len(c_removed)}")
-                        detail_lines.extend([sep, tr("Removed by a condition"), sep])
-                        for item in c_removed: detail_lines.extend(_fmt_entry(item))
-                    if c_unres:
-                        summary_lines.append(f"{tr('Not fully checked')}: {len(c_unres)}")
-                        detail_lines.extend([sep, tr("Not fully checked"), sep])
-                        for item in c_unres: detail_lines.extend(_fmt_entry(item))
+                    for _lbl, _items in c_extra:
+                        if _items:
+                            summary_lines.append(f"{_lbl}: {len(_items)}")
+                            detail_lines.extend([sep, _lbl, sep])
+                            for item in _items: detail_lines.extend(_fmt_entry(item))
 
                 from desktop.export_save import save_export, write_text
                 _txt_out = (credit_text
@@ -31876,6 +31877,7 @@ class GenizahGUI(QMainWindow):
         self._comp_compound = None
         self.comp_cond_removed = []
         self.comp_cond_unresolved = []
+        passage_staged.clear(self)
         if getattr(self, 'comp_conditions_strip', None) is not None:
             self.comp_conditions_strip.set_conditions([])
         self._auto_expand_left = 0
@@ -32243,6 +32245,8 @@ class GenizahGUI(QMainWindow):
                     _comp_passage_length,
                     _comp_passage_depth,
                     render_cap=passage_witnesses.DESKTOP_GROUP_CAP)
+                _comp_searcher = passage_staged.wrap(self, _comp_searcher, self.searcher, _comp_passage_width,
+                                                     _comp_passage_length, _comp_passage_depth, _comp_scope, txt)
                 _comp_mode_arg = 'literal'
                 _comp_boundary_mode = 'full'
                 _comp_min_boundary = 1
@@ -32328,7 +32332,7 @@ class GenizahGUI(QMainWindow):
                     group_cap=passage_witnesses.DESKTOP_GROUP_CAP,
                     roster=self._comp_witness_roster(),
                     prior_rows=_prior_rows,
-                    prior_filtered=_prior_filtered)
+                    prior_filtered=_prior_filtered, manuscript_ids=passage_witnesses.manuscript_ids(self._comp_witness_state()))
                 self.comp_thread.scan_finished_signal.connect(
                     _comp_live(self.on_comp_scan_finished))
                 self.comp_thread.witness_progress_signal.connect(
@@ -32381,13 +32385,13 @@ class GenizahGUI(QMainWindow):
     def on_comp_display_mode_changed(self, _checked):
         if self.is_comp_running:
             return
-        if not self._has_comp_results():
+        if not self._has_comp_results() and not passage_staged.has_rows(self):
             return
         if not self.chk_comp_flat.isChecked() and not self.comp_has_grouped_results:
             if self.comp_raw_items or self.comp_raw_filtered:
                 self.start_grouping(self.comp_raw_items or [], self.comp_raw_filtered or [])
                 return
-        if self.comp_grouped_main or self.comp_grouped_filtered_main:
+        if self.comp_grouped_main or self.comp_grouped_filtered_main or passage_staged.has_rows(self):
             self.display_comp_results(
                 self.comp_grouped_main,
                 self.comp_grouped_appendix,
@@ -32700,6 +32704,8 @@ class GenizahGUI(QMainWindow):
         known_manuscripts = self.searcher.group_pages_by_manuscript(known_raw)
         self.comp_cond_removed = self.searcher.group_pages_by_manuscript(removed_raw)
         self.comp_cond_unresolved = self.searcher.group_pages_by_manuscript(unresolved_raw)
+        passage_staged.absorb(self, result_obj)
+        _pcv.absorb(self, items, filtered_items)
 
         self.comp_raw_items = manuscripts
         self.comp_raw_filtered = filtered_manuscripts
@@ -32707,7 +32713,7 @@ class GenizahGUI(QMainWindow):
         self.comp_known = known_manuscripts 
 
         if (not manuscripts and not filtered_manuscripts and not known_manuscripts
-                and not self._comp_compound_has_rows()):
+                and not self._comp_compound_has_rows() and not passage_staged.has_rows(self)):
             QMessageBox.information(self, tr("No Results"), tr("No composition matches found."))
             self.pending_recursive_search = False
             # No render follows, so the armed round would never fire and the
@@ -32924,13 +32930,13 @@ class GenizahGUI(QMainWindow):
         order = Qt.SortOrder.DescendingOrder if self.comp_sort_reverse else Qt.SortOrder.AscendingOrder
         header = self.comp_tree.header()
         header.setSortIndicator(section, order)
-        if self.is_comp_running or not self._has_comp_results():
+        if self.is_comp_running or not (self._has_comp_results() or passage_staged.has_rows(self)):
             return
         if not self.chk_comp_flat.isChecked() and not self.comp_has_grouped_results:
             if self.comp_raw_items or self.comp_raw_filtered:
                 self.start_grouping(self.comp_raw_items or [], self.comp_raw_filtered or [])
                 return
-        if self.comp_grouped_main or self.comp_grouped_filtered_main:
+        if self.comp_grouped_main or self.comp_grouped_filtered_main or passage_staged.has_rows(self):
             self.display_comp_results(
                 self.comp_grouped_main,
                 self.comp_grouped_appendix,
@@ -33026,8 +33032,8 @@ class GenizahGUI(QMainWindow):
 
         if has_boundary and boundary_count > 0:
             # Show "🔗 score" for boundary matches
-            return f"🔗 {score}"
-        return str(score)
+            return _pcv.mark(item, f"🔗 {score}")
+        return _pcv.mark(item, str(score))
 
     def _get_boundary_tooltip(self, item):
         """Get tooltip text for boundary match indicator."""
@@ -33037,7 +33043,7 @@ class GenizahGUI(QMainWindow):
 
         if has_boundary and boundary_count > 0:
             return tr("{} cross-paragraph matches").format(boundary_count)
-        return ""
+        return _pcv.tooltip(item)
 
     def _process_snippet_queue(self):
         if not hasattr(self, 'snippet_queue') or not self.snippet_queue:
@@ -33495,6 +33501,7 @@ class GenizahGUI(QMainWindow):
                 len(visible_flat), self._comp_flat_markers)])
             root.setExpanded(True)
             make_checkable(root)
+            passage_staged.add_groups(self, add_manuscript_node, make_checkable)
 
             # Use batched loading for flat view too
             if visible_flat:
@@ -33620,6 +33627,7 @@ class GenizahGUI(QMainWindow):
             # 5-6. Composition conditions: removed, and not fully checked
             self._add_compound_groups(cond_removed, cond_unres, add_manuscript_node,
                                       make_checkable)
+            passage_staged.add_groups(self, add_manuscript_node, make_checkable)
 
             # Start batched loading for Main Results (deferred to prevent freeze)
             if root_main and visible_sorted_main:
@@ -38925,6 +38933,8 @@ class GenizahGUI(QMainWindow):
         _cvf.CATEGORY_EXCLUDED: "Excluded group",
         _cvf.CATEGORY_REMOVED: "Removed by a condition group",
         _cvf.CATEGORY_UNRESOLVED: "Not fully checked group",
+        _cvf.CATEGORY_STAGE_ADDED: "Found only in very short passages group",
+        _cvf.CATEGORY_STAGE_EVIDENCE: "Further very short passages group",
         _cvf.CATEGORY_ALL: "All results group",
     }
 
@@ -38951,7 +38961,7 @@ class GenizahGUI(QMainWindow):
             'text': page.get('text', ''),
             'full_text': None,
             'source_ctx': page.get('source_ctx', ''),
-            'highlight_pattern': page.get('highlight_pattern'),
+            'highlight_pattern': page.get('highlight_pattern'), 'cue_pattern': page.get('cue_pattern'), 'cue_hits': page.get('cue_hits'),
             'source_highlight_pattern': page.get('source_highlight_pattern'),
             'display': {'id': sid, 'shelfmark': shelf, 'title': title,
                         'img': p_num, 'source': _src_lbl},

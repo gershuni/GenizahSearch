@@ -44,6 +44,7 @@ from desktop.title_helpers import (
 from desktop.image_loader import ImageLoaderThread
 from desktop.marks_legend import make_marks_legend_button, sync_marks_legend_button
 from desktop import startup_tips
+from desktop import passage_cues_view as _pcv  # marked words (*word*): their highlight
 from desktop.widgets.flow_layout import FlowWidget
 from desktop.widgets.overflow_row import (
     PINNED, OverflowRow, explicitly_hidden,
@@ -2863,7 +2864,7 @@ class ResultDialog(QDialog):
         if 'source_ctx' in data:
             parent = self._app
             if parent and hasattr(parent, "comp_text_area"):
-                source_text = parent.comp_text_area.toPlainText().strip()
+                source_text = _pcv.clean_text(parent.comp_text_area.toPlainText()).strip()
             if not source_text:
                 source_text = data.get('source_ctx', '')
         source_text = self._apply_source_highlights(source_text, src_pattern_str)
@@ -3194,7 +3195,8 @@ class ResultDialog(QDialog):
 
         # Route through gutter helper (source_text = raw `ms_raw`)
         apply_line_numbered_text(
-            self.text_ms, self._htmlify(ms_raw), source_text=ms_raw, is_html=True,
+            self.text_ms, _pcv.mark_html(self._htmlify(ms_raw), data.get('cue_pattern')),
+            source_text=ms_raw, is_html=True,
         )
         sync_marks_legend_button(self.btn_rd_marks_legend, None)  # V0.8 on screen
         self._refresh_find_highlights()
@@ -3208,7 +3210,7 @@ class ResultDialog(QDialog):
         elif source_text:
             self.lbl_src_heading.setText("<b>" + tr("Match Context (Source)") + "</b>")
             self.src_widget.setVisible(True)
-            self.text_src.setHtml(self._htmlify(source_text))
+            self.text_src.setHtml(_pcv.source_html(self._htmlify(source_text), data.get('cue_hits')))
             self._scroll_to_first_highlight(self.text_src, src_pattern_str)
         else:
             self.src_widget.setVisible(False)

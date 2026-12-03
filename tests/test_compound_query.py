@@ -743,3 +743,27 @@ def test_a_condition_finds_a_short_passage_under_only_long(short_share_index):
                                                          sys_ids=[S_SHORT])
     assert page in found.hit_record_ids
     assert found.report['rejected_below_floor'] == 0
+
+
+def test_a_condition_judges_every_candidate_by_its_own_pair(short_share_index,
+                                                            monkeypatch):
+    """At normal depth a short main search judges only its strongest 3,000
+    candidates by the short pair (PassagePolicy.short_rule_cap). A condition
+    proves absence, so it judges every one of its candidates by its own."""
+    import shared.passage_parallels as pp
+    from shared.passage_policy import compose
+    seen = []
+    real = pp.search_passage
+
+    def spy(idx, text, policy, **kw):
+        seen.append(policy)
+        return real(idx, text, policy, **kw)
+
+    monkeypatch.setattr(pp, 'search_passage', spy)
+    short = compose('max-40', 'short')
+    assert short.short_rule_cap == 3_000
+    found = _searcher(short_share_index, short).search_condition(
+        LONG_COND_TEXT, sys_ids=[S_SHORT])
+    assert [p.short_rule_cap for p in seen] == [0]
+    assert (seen[0].min_span, seen[0].verify_margin) == (28, 12)
+    assert found.report['short_rule_capped'] is False

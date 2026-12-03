@@ -422,6 +422,28 @@ def test_a_main_record_counts_contributors_from_the_filtered_bucket_too():
     assert main[0]['best_witness_score'] == 900.0
 
 
+def test_a_main_record_keeps_the_marked_words_its_filtered_contributor_found():
+    """A marked word beside a filtered contributor's match is on the record
+    too, as `fuse` counts it: without it the filter for marked words would
+    hide a manuscript that has one. The rendered row's own come first."""
+    from shared.passage_fusion import fuse_routed
+
+    def hit(word):
+        return {'cue': word, 'ms': f'a *{word}* b', 'src': f'c *{word}* d'}
+    main, _ = fuse_routed(
+        [('w1', [_r('A', 1, 500, witness_id='w1', cue_hits=[hit('x')], cue_pattern='x')]),
+         ('w2', [])],
+        [('w1', []),
+         ('w2', [_r('A', 1, 900, witness_id='w2', cue_hits=[hit('y'), hit('x')],
+                    cue_pattern='y|x')])],
+    )
+    assert [h['cue'] for h in main[0]['cue_hits']] == ['x', 'y']
+    assert set(main[0]['cue_pattern'].split('|')) == {'x', 'y'}
+    main, _ = fuse_routed([('w1', [_r('A', 1, 500, witness_id='w1')]), ('w2', [])],
+                          [('w1', []), ('w2', [_r('A', 1, 900, witness_id='w2')])])
+    assert 'cue_hits' not in main[0] and 'cue_pattern' not in main[0], 'nothing was checked'
+
+
 def test_the_rendered_row_still_comes_from_an_eligible_contributor():
     """A row shows ONE witness's highlighted span, and a filtered span is
     exactly the text the caller asked to discount. So the arithmetic counts
@@ -537,3 +559,34 @@ def test_the_engine_and_the_page_share_one_identity_rule():
     assert 'text_digest(str(text)' not in src, (
         'the engine has its own copy of the identity rule again'
     )
+
+# --- contributor_page_windows -------------------------------------------------
+
+def _windowed(wid, rec, score, windows):
+    return pf.tag_rows([_row(rec, score, page_windows=tuple(windows))], wid, wid)
+
+
+def test_a_fused_row_carries_every_contributors_windows_and_shows_the_winners():
+    fused = pf.fuse([('w1', _windowed('w1', 'R', 50, [(60, 110)])),
+                     ('w2', _windowed('w2', 'R', 40, [(310, 350), (60, 110)]))])
+    (row,) = fused
+    assert row['witness_id'] == 'w1'
+    assert row['page_windows'] == ((60, 110),)                  # the winner's own
+    assert row['contributor_page_windows'] == ((60, 110), (310, 350))
+
+
+def test_routing_keeps_a_filtered_contributors_windows_on_the_main_row():
+    # w2 matched R on known source text, so its row was routed to filtered;
+    # the record stays in main through w1, and w2's passage was still found.
+    main, filtered = pf.fuse_routed(
+        [('w1', _windowed('w1', 'R', 50, [(60, 110)])), ('w2', [])],
+        [('w1', []), ('w2', _windowed('w2', 'R', 40, [(310, 350)]))])
+    assert filtered == []
+    assert main[0]['contributor_page_windows'] == ((60, 110), (310, 350))
+
+
+def test_rows_without_windows_get_no_contributor_windows():
+    # Chunk-engine rows carry no page_windows: their fused rows are unchanged.
+    (row,) = pf.fuse([('w1', _witness('w1', 'one', [('R', 5)])),
+                      ('w2', _witness('w2', 'two', [('R', 4)]))])
+    assert 'contributor_page_windows' not in row

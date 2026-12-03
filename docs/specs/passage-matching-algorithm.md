@@ -657,6 +657,43 @@ that points at the wrong letters and still looks entirely plausible.
 "known source text" filter would get stricter the more witnesses are added — the opposite of
 what the control says it does.
 
+### 10.2c Normal depth checks every candidate; short pairs keep their 3,000 (2026-12-02)
+
+Normal depth verified `verify_cap = 3,000` candidates of the 22K–55K it typically forms, and the
+results page said so on nearly every query ("checked the 3,000 best-evidenced candidates of
+46,551"). Measured on the production index, engine only, widest-40, on the Antiochus query, the
+six held-out queries of the 2026-12-02 reading pilot and three Birkat Hamazon sections, raising
+the cap to 50,000 (which checks every candidate on almost all of them):
+
+| pair | what the other candidates add |
+|---|---|
+| normal (40, 30) | Antiochus 55 → 56 of 83 positives (+1 noise); the pilot texts +0–8 manuscripts each, no catalogue target lost or gained, the additions read mostly real (quotations of the passage's own sources, a probable damaged copy of the work itself); Birkat Hamazon +38–151, not graded |
+| short (28, 12) | Antiochus +76 manuscripts for 1 positive, precision 0.567 → 0.337; the pilot texts +61–435 each, about 1% with more than one span, almost all a shared formula, verse or number |
+
+So `normal` now verifies up to 50,000 (`DEPTH_PROFILES`), and a pair shorter than (40, 30)
+judges only the first 3,000 in verify order by its own rule; every later candidate is judged by
+(40, 30) (`PassagePolicy.short_rule_cap`, set by `compose` from `SHORT_RULE_CAPS`). `deep` and
+`deepest` judge all their candidates by their own pair, as before: lifting their cap entirely
+added almost nothing at normal length for up to 5 s more. A condition
+(`PassageSearcher.search_condition`) judges every candidate by its own pair. The bare presets
+keep `verify_cap` 3,000 and their measured `policy_id`s; the product's normal-depth policy keeps
+the preset's name under an id of its own.
+
+Re-measured after the change, the same texts, widest-40:
+
+| | normal | short | very short (second search) |
+|---|---|---|---|
+| Antiochus: positives / manuscripts | 55 → 56 / 56 → 58 | 59 → 59 / 104 → 105 | 59 → 59 / 236 → 237 |
+| pilot texts: manuscripts added | +0–8 | +0–8 | +0–7 |
+| Birkat Hamazon sections: manuscripts added | +38–151 | +30–139 | +29–71 |
+| engine time | 0.4–0.5 s → 0.9–1.5 s | the same | the same |
+
+No manuscript was lost anywhere. "Also short" did not contain Normal's list before the change
+and does not now: on these texts it misses 0–37 of Normal's manuscripts, the same number at
+3,000 and at 50,000 (single passages of about 100–120 letters; why the shorter pair rejects them
+is not established). The API, at normal length and depth, went from 6.3 s to 9.6 s for ten
+witnesses in one request; 25 witnesses take 19 s (`PASSAGE_SECONDS_PER_WITNESS` = 0.8).
+
 ### 10.3 Position stride
 
 Indexing every position is the default. Indexing every second or third position reduces the
@@ -724,7 +761,8 @@ word-chunk matching plus vocabulary triage, not to the letter engine.
 | DF — interactive | policy | band-allocated posting budget, section 10.2 | this spec |
 | Length profile | `min_span` / `verify_margin` | `normal` = (40, 30), `short` = (28, 12), `long` = (40, 30) | `passage_policy.py::LENGTH_PROFILES`, section 8.1 |
 | | `min_record_letters` (per record, after merge) | `long` = 120, capped at half the query's letters; 0 otherwise | `passage_policy.py::LENGTH_RECORD_FLOORS`, section 8.2 |
-| Depth profile | `posting_budget` / `verify_cap` / `candidate_cap` | `normal` = (500K, 3K, 200K), `deep` = (2M, 50K, 500K), `deepest` = (5M, 50K, 500K) | `passage_policy.py::DEPTH_PROFILES`, section 10.2a |
+| Depth profile | `posting_budget` / `verify_cap` / `candidate_cap` | `normal` = (500K, 50K, 200K), `deep` = (2M, 50K, 500K), `deepest` = (5M, 50K, 500K); `normal` verified 3K until 2026-12-02 | `passage_policy.py::DEPTH_PROFILES`, sections 10.2a and 10.2c |
+| | `short_rule_cap` (candidates a pair shorter than (40, 30) judges by its own rule) | 3,000 at `normal`; all of them at `deep` and `deepest` | `passage_policy.py::SHORT_RULE_CAPS`, section 10.2c |
 | Measured noise | letter CER | 20.1% micro, 16.6% median, p25 8.9%, p90 42% | 209-page alignment against human transcriptions |
 | Corpus | records / letters | 948,549 records, 602,598,330 normalized letters, longest record 11,809 | measured 2026-08-20 |
 

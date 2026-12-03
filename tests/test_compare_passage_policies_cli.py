@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import os
 import sys
+from dataclasses import replace
 
 import pytest
 
@@ -132,14 +133,19 @@ def test_a_composed_policy_carries_its_own_identity():
     assert b.name != a.name and 'deepest' in b.name
 
 
-def test_the_default_depth_leaves_every_previously_measured_policy_alone():
-    """`normal` must stay byte-identical to the bare preset, or every recall
-    figure measured before the depth axis existed becomes unreproducible."""
+def test_the_default_depth_differs_from_the_measured_preset_only_in_its_verify_rule():
+    """The bare presets keep the ids every earlier recall figure was measured
+    under. Since 2026-12-02 `normal` depth verifies 50,000 candidates (a
+    shorter pair only the first 3,000 by its own rule), so a comparison at the
+    default depth reports an id of its own -- and must differ from the preset
+    in nothing else, or the earlier figures stop being comparable."""
     from shared.passage_policy import get_preset
     for width in ('widest-40', 'max-40', 'short-28'):
         bare = get_preset(width)
         composed = compose(width, DEFAULT_LENGTH, DEFAULT_DEPTH)
-        assert composed.policy_id == bare.policy_id
+        assert replace(composed, verify_cap=bare.verify_cap,
+                       short_rule_cap=0) == bare
+        assert composed.policy_id != bare.policy_id
         assert composed.name == bare.name
 
 

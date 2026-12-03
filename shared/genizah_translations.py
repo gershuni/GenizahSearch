@@ -5411,6 +5411,10 @@ TRANSLATIONS.update({
         "עמוק ביותר (הכי איטי, הכי הרבה)",
     "How much of the corpus the search may examine. Deeper searches take seconds longer and return more manuscripts — including badly damaged and reworked copies a fast pass misses. Long texts benefit the most.":
         "כמה מן הקורפוס מותר לחיפוש לבדוק. חיפוש עמוק יותר אורך שניות נוספות ומחזיר יותר כתבי יד — כולל עותקים פגומים ומעובדים שסריקה מהירה מפספסת. טקסטים ארוכים מרוויחים הכי הרבה.",
+    # The Search depth tooltip's second sentence, both apps
+    # (shared/passage_policy.py::SHORT_RULE_CAPS); Hebrew approved 2026-12-03.
+    "At normal depth, \"Also short\" looks for short passages among the 3,000 best-evidenced candidates, and for passages of ordinary length among all of them. Deeper searches look for short passages among every candidate they check.":
+        "בעומק רגיל, \"גם קטעים קצרים\" מחפש קטעים קצרים בין 3,000 המועמדים המבוססים ביותר, וקטעים באורך רגיל — בין כולם. חיפוש עמוק יותר מחפש קטעים קצרים בכל המועמדים שהוא בודק.",
     "Letter-level search is busy right now — please try again in a moment.":
         "החיפוש ברמת האות עמוס כרגע — נסו שוב בעוד רגע.",
     "Letter-level search timed out — try a shorter text.":
@@ -7085,4 +7089,51 @@ TRANSLATIONS.update({
     "{n} of {total}": "{n} מתוך {total}",
     "Chosen": "נבחר",
     "Back to the list": "חזרה לרשימה",
+})
+# "Also very short passages": the second letter-level search and its group (both apps)
+TRANSLATIONS.update({
+    "Also very short passages": "גם קטעים קצרים מאוד",
+    "\"Also very short\" adds possible short quotations and damaged parallels. The additional manuscripts appear in their own group.":
+        "\"גם קטעים קצרים מאוד\" מוסיף ציטוטים קצרים ומקבילות פגומות אפשריים. כתבי היד הנוספים מוצגים בקבוצה משלהם.",
+    "Found only in very short passages": "נמצאו רק בקטעים קצרים מאוד",
+    "Further very short passages": "קטעים קצרים מאוד נוספים",
+    "Another page of this manuscript": "דף נוסף של כתב היד",
+    "A further passage on this page": "קטע נוסף בדף זה",
+    "Searching very short passages…": "מחפש קטעים קצרים מאוד…",
+    "No further manuscripts were found in very short passages.":
+        "לא נמצאו כתבי יד נוספים בקטעים קצרים מאוד.",
+    "Very short passages were not searched: the first search did not finish.":
+        "לא נעשה חיפוש בקטעים קצרים מאוד: החיפוש הראשון לא הסתיים.",
+    "The search was stopped before very short passages were searched.":
+        "החיפוש הופסק לפני החיפוש בקטעים קצרים מאוד.",
+    "The search for very short passages was stopped; this group is incomplete.":
+        "החיפוש בקטעים קצרים מאוד הופסק; הקבוצה חלקית.",
+    "The search for very short passages failed for {n} of the witnesses; this group is incomplete.":
+        "החיפוש בקטעים קצרים מאוד נכשל עבור {n} מהעדים; הקבוצה חלקית.",
+    "Some pages could not be loaded; manuscripts may be missing from this group.":
+        "חלק מהדפים לא נטענו; ייתכן שחסרים כתבי יד בקבוצה זו.",
+    "Some pages of the first search could not be loaded; a manuscript listed above may appear here too.":
+        "חלק מדפי החיפוש הראשון לא נטענו; ייתכן שכתב יד שמופיע למעלה מופיע גם כאן.",
+    "Manuscripts found only in very short passages are not kept when the page reloads: search again to see them.":
+        "כתבי יד שנמצאו רק בקטעים קצרים מאוד אינם נשמרים בטעינה מחדש של הדף: יש לחפש שוב כדי לראותם.",
+    # The desktop's two groups, their Manuscript Viewer names, and conditions refused
+    "Further very short passages, in manuscripts listed above":
+        "קטעים קצרים מאוד נוספים, בכתבי יד שברשימה למעלה",
+    "The search for very short passages failed; this group is incomplete.":
+        "החיפוש בקטעים קצרים מאוד נכשל; הקבוצה חלקית.",
+    "Found only in very short passages group": "נמצאו רק בקטעים קצרים מאוד",
+    "Further very short passages group": "קטעים קצרים מאוד נוספים",
+    "Conditions do not work with \"Also very short passages\". Choose another passage length, or remove the conditions.":
+        "תנאים אינם פועלים עם \"גם קטעים קצרים מאוד\". יש לבחור אורך קטע אחר, או להסיר את התנאים.",
+})
+# Marked words in a letter-level search: *word* in the source text (both apps)
+TRANSLATIONS.update({
+    "Mark a word or phrase unique to the text you are searching for *with an asterisk on each side* to single out the passages that contain it":
+        "סמנו מילה או ביטוי ייחודיים לטקסט שאתם מחפשים *בכוכביות משני צדדיהם* כדי לסמן במיוחד קטעים המכילים דווקא אותם",
+    "Show only parallels with a marked word nearby": "הצג רק מקבילות שלידן נמצאה מילת זיהוי",
+    "{n} of {m} manuscripts": "{n} מתוך {m} כתבי יד",
+    "No manuscript in this list has a marked word beside its parallel.":
+        "באף כתב יד ברשימה זו לא נמצאה מילת זיהוי ליד המקבילה.",
+    "Marked word nearby: {words}": "מילת זיהוי בסמוך: {words}",
+    "Marked word: {word}": "מילת זיהוי: {word}",
 })
