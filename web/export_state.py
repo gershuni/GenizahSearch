@@ -140,6 +140,12 @@ _PARALLELS_ROW_ALLOWLIST = frozenset((
     'final_score', 'has_boundary_matches', 'boundary_quality',
     'boundary_match_count', 'filter_reason', 'is_text_filtered',
     'is_filtered',
+    # The count "Min. chunk matches" kept the row by (one int). On a
+    # letter-level row it can exceed the passages in chunk_hits: two rules'
+    # windows can join passages one rule keeps apart
+    # (shared/passage_search.py::PassageHit.separate_passages), and without
+    # it a saved row kept at a minimum of two would show only one.
+    'chunk_count',
     # Multi-witness provenance -- four FLAT SCALARS, the same class as the
     # live-UI scalars above. `witness_ids` is a comma-joined string rather
     # than a list on purpose: _compact_parallels_result_row trusts allowed

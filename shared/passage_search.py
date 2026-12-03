@@ -67,6 +67,23 @@ class PassageHit:
     # 40 matched letters. Nothing else reads this field, and it changes no
     # existing behaviour.
     windows: tuple = ()
+    # With an ordinary fallback (PassagePolicy.ordinary_fallback): (span count
+    # of the same policy WITHOUT its fallback -- its own pair up to
+    # short_rule_cap and the ordinary pair after, as `pair_for` gives, i.e.
+    # the shorter length as it was before the fallback -- and span count
+    # under the ordinary pair alone, i.e. the ordinary length), each merged
+    # as `spans` is; () otherwise. Read by `separate_passages`.
+    rule_spans: tuple = ()
+
+    @property
+    def separate_passages(self) -> int:
+        """How many separate passages the record has, for the "min. chunk
+        matches" filter and the row's chunk_count: n_spans, or more when the
+        same policy without its fallback, or the ordinary pair alone, kept
+        more apart. Merging both rules' windows can join passages either keeps
+        apart, and the shorter length must still return every record either
+        of those searches returns under the filter."""
+        return max((self.n_spans, *self.rule_spans))
 
 @dataclass
 class QueryReport:
@@ -90,6 +107,11 @@ class QueryReport:
     # were looked for among the first short_rule_cap candidates only.
     short_rule_capped: bool = False
     accepted_spans: int = 0
+    # Candidates the policy's own pair rejected and ORDINARY_PAIR then
+    # accepted (PassagePolicy.ordinary_fallback). rejected_short and
+    # rejected_density count only candidates both rejected, by the own
+    # pair's reason.
+    accepted_by_ordinary_pair: int = 0
     rejected_short: int = 0
     rejected_density: int = 0
     # Records verified and merged, then dropped for scoring under the
@@ -299,17 +321,76 @@ def _candidates(idx: PassageIndex, codes: np.ndarray, qpos: np.ndarray,
             min_r[kept_groups], max_r[kept_groups])
 
 
+def _judge(qstream: str, rstream: str, mq0: int, mq1: int, mr0: int, mr1: int,
+           min_span: int, margin: int, policy: PassagePolicy):
+    """One candidate under one (min_span, margin) pair: (span, too_short).
+
+    `span` is (q0, q1, r0, r1, density) when accepted, else None, and
+    `too_short` says the window failed the span floor before any alignment.
+    (mq0, mq1, mr0, mr1) are the candidate's anchor bounds, gram starts.
+    """
+    q0 = max(0, mq0 - margin)
+    q1 = min(len(qstream), mq1 + K + margin)
+    # MIRRORED extension -- an arrangement-C necessity the research code
+    # never needed. Its streamed side was always a full page, so +-MARGIN
+    # on both sides extended into real flanking text symmetrically. Here
+    # the query IS the passage: its window clamps at the query bounds,
+    # and if the record window keeps the full margin anyway it comes out
+    # up to 2*MARGIN letters longer. Levenshtein must pay one edit per
+    # surplus letter, so density inflates by ~2*MARGIN/aligned_len --
+    # 0.43 for an 80-letter query, an automatic rejection of a VERBATIM
+    # match. The record therefore extends exactly as far as the query
+    # actually managed to, per side.
+    left = mq0 - q0
+    right = q1 - (mq1 + K)
+    r0 = max(0, mr0 - left)
+    r1 = min(len(rstream), mr1 + K + right)
+    shorter = min(q1 - q0, r1 - r0)
+    # The floor of the pair being judged, not the policy's own: past
+    # short_rule_cap and for the ordinary fallback it is the ordinary 40.
+    if shorter < min_span:
+        return None, True
+    alen = max(q1 - q0, r1 - r0)
+    limit = policy.max_density(alen)
+    cutoff = int(limit * alen) + 1
+    dist = Levenshtein.distance(qstream[q0:q1], rstream[r0:r1],
+                                score_cutoff=cutoff)
+    density = dist / alen
+    # The density half of `PassagePolicy.accepts`; its span half is the check
+    # above, with this pair's floor (`accepts` would re-apply the policy's).
+    if density > limit:
+        return None, False
+    return (q0, q1, r0, r1, round(density, 4)), False
+
+
+def _merge_spans(spans: list) -> list:
+    """Accepted windows of one record merged on the query side: sorted, and
+    joined when the next starts within MERGE_GAP of the last one's end."""
+    out = []
+    for q0, q1, r0, r1, d in sorted(spans):
+        if out and q0 <= out[-1][1] + MERGE_GAP:
+            prev = out[-1]
+            out[-1] = (prev[0], max(prev[1], q1), min(prev[2], r0),
+                       max(prev[3], r1), min(prev[4], d))
+        else:
+            out.append((q0, q1, r0, r1, d))
+    return out
+
+
 def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
                       PassagePolicy, report: QueryReport,
-                      checkpoint=None) -> tuple[dict, dict]:
+                      checkpoint=None) -> tuple[dict, dict, dict]:
     """Extend, align, accept, and merge per record.
 
-    Returns (merged, windows_by_record): record -> [(q0, q1, r0, r1,
-    density), ...] MERGED spans (the verify-margin-extended alignment
-    window), and record -> [(r0, r1), ...] the same accepted windows'
+    Returns (merged, windows_by_record, rule_spans): record -> [(q0, q1, r0,
+    r1, density), ...] MERGED spans (the verify-margin-extended alignment
+    window), record -> [(r0, r1), ...] the same accepted windows'
     page-side MATCHED-CORE bounds, UNMERGED -- (min_r, max_r+K) per
     candidate, clipped to the record, BEFORE the margin extension below
-    widens it for alignment (see PassageHit.windows). The verification order
+    widens it for alignment (see PassageHit.windows), and, when the policy
+    has an ordinary fallback, record -> (span count without the fallback,
+    span count under the ordinary pair alone) (PassageHit.rule_spans;
+    empty otherwise). The verification order
     is the candidate order -- anchor strength descending,
     then (record, bucket) -- so verify_cap keeps the best-evidenced
     candidates and cuts deterministically; when it fires the envelope says
@@ -323,6 +404,10 @@ def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
     core_windows: dict = {}
     n_verified = 0
     to_verify = min(len(g_rec), policy.verify_cap)
+    own_pair = (policy.min_span, policy.verify_margin)
+    fallback = policy.fallback_pair()
+    own_spans: dict = {}
+    ordinary_spans: dict = {}
     for i in range(len(g_rec)):
         if n_verified >= policy.verify_cap:
             report.verify_truncated = True
@@ -332,44 +417,41 @@ def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
         n_verified += 1
         ri = int(g_rec[i])
         rstream = idx.stream(ri)
+        mq0, mq1, mr0, mr1 = int(min_q[i]), int(max_q[i]), int(min_r[i]), int(max_r[i])
         # A shorter pair judges only the first short_rule_cap candidates; the
         # rest are judged by the ordinary pair (PassagePolicy.pair_for).
         min_span, margin = policy.pair_for(n_verified)
-        if (min_span, margin) != (policy.min_span, policy.verify_margin):
+        if (min_span, margin) != own_pair:
             report.short_rule_capped = True
-        q0 = max(0, int(min_q[i]) - margin)
-        q1 = min(len(qstream), int(max_q[i]) + K + margin)
-        # MIRRORED extension -- an arrangement-C necessity the research code
-        # never needed. Its streamed side was always a full page, so +-MARGIN
-        # on both sides extended into real flanking text symmetrically. Here
-        # the query IS the passage: its window clamps at the query bounds,
-        # and if the record window keeps the full margin anyway it comes out
-        # up to 2*MARGIN letters longer. Levenshtein must pay one edit per
-        # surplus letter, so density inflates by ~2*MARGIN/aligned_len --
-        # 0.43 for an 80-letter query, an automatic rejection of a VERBATIM
-        # match. The record therefore extends exactly as far as the query
-        # actually managed to, per side.
-        left = int(min_q[i]) - q0
-        right = q1 - (int(max_q[i]) + K)
-        r0 = max(0, int(min_r[i]) - left)
-        r1 = min(len(rstream), int(max_r[i]) + K + right)
-        shorter = min(q1 - q0, r1 - r0)
-        # Past short_rule_cap this is the ordinary 40, stricter than the
-        # policy's own span that `accepts` re-checks below.
-        if shorter < min_span:
-            report.rejected_short += 1
+        span, too_short = _judge(qstream, rstream, mq0, mq1, mr0, mr1,
+                                 min_span, margin, policy)
+        if fallback is not None:
+            # What the ordinary pair alone accepts, for its span count
+            # (rule_spans): a candidate the own pair rejects is judged by it
+            # (PassagePolicy.ordinary_fallback: its wider window can accept
+            # what the own pair's rejects), and so is one the own pair
+            # accepts; past short_rule_cap the pair judged IS the ordinary one.
+            # own_spans is the policy without its fallback, tail included:
+            # the shorter length as it was, which the filter must not lose.
+            if (min_span, margin) != own_pair:
+                ordinary = span
+            else:
+                ordinary, _short = _judge(qstream, rstream, mq0, mq1, mr0, mr1,
+                                          fallback[0], fallback[1], policy)
+            if span is not None:
+                own_spans.setdefault(ri, []).append(span)
+            if ordinary is not None:
+                ordinary_spans.setdefault(ri, []).append(ordinary)
+                if span is None:
+                    span = ordinary
+                    report.accepted_by_ordinary_pair += 1
+        if span is None:
+            if too_short:
+                report.rejected_short += 1
+            else:
+                report.rejected_density += 1
             continue
-        alen = max(q1 - q0, r1 - r0)
-        limit = policy.max_density(alen)
-        cutoff = int(limit * alen) + 1
-        dist = Levenshtein.distance(qstream[q0:q1], rstream[r0:r1],
-                                    score_cutoff=cutoff)
-        density = dist / alen
-        if not policy.accepts(shorter, alen, density):
-            report.rejected_density += 1
-            continue
-        by_record.setdefault(ri, []).append(
-            (q0, q1, r0, r1, round(density, 4)))
+        by_record.setdefault(ri, []).append(span)
         # The MATCHED CORE, not the margin-extended (r0, r1) above: exactly
         # the record-side span the candidate's own anchors cover, clipped to
         # the record. `own_text_runs` counts letters actually matched, and
@@ -386,18 +468,15 @@ def _verify_and_merge(idx: PassageIndex, qstream: str, cand, policy:
 
     merged: dict = {}
     for ri, spans in by_record.items():
-        spans.sort()
-        out = []
-        for q0, q1, r0, r1, d in spans:
-            if out and q0 <= out[-1][1] + MERGE_GAP:
-                prev = out[-1]
-                out[-1] = (prev[0], max(prev[1], q1), min(prev[2], r0),
-                           max(prev[3], r1), min(prev[4], d))
-            else:
-                out.append((q0, q1, r0, r1, d))
+        out = _merge_spans(spans)
         merged[ri] = out
         report.accepted_spans += len(out)
-    return merged, windows_by_record
+    rule_spans = {}
+    if fallback is not None:
+        rule_spans = {ri: (len(_merge_spans(own_spans.get(ri, []))),
+                           len(_merge_spans(ordinary_spans.get(ri, []))))
+                      for ri in merged}
+    return merged, windows_by_record, rule_spans
 
 
 def search_passage(idx: PassageIndex, query_text: str,
@@ -439,7 +518,9 @@ def search_passage(idx: PassageIndex, query_text: str,
     report = QueryReport(policy_id=policy.policy_id, policy_name=policy.name)
     qstream, _offsets = norm_stream(query_text)
     report.query_letters = len(qstream)
-    if len(qstream) < policy.min_span:
+    # The least floor any pair of this policy judges by, not min_span alone:
+    # an ordinary fallback or tail can have the lower one.
+    if len(qstream) < policy.least_span():
         report.below_min_span_query = True
         report.seconds = round(time.time() - t0, 4)
         return [], report
@@ -467,8 +548,8 @@ def search_passage(idx: PassageIndex, query_text: str,
 
     cand = _candidates(idx, codes, qpos, admitted, policy, report,
                        record_allowed=record_allowed, record_mask=record_mask)
-    merged, windows_by_record = _verify_and_merge(idx, qstream, cand, policy, report,
-                                                  checkpoint=checkpoint)
+    merged, windows_by_record, rule_spans = _verify_and_merge(
+        idx, qstream, cand, policy, report, checkpoint=checkpoint)
 
     hits = []
     floor = policy.record_floor(report.query_letters)
@@ -482,7 +563,8 @@ def search_passage(idx: PassageIndex, query_text: str,
             matched_letters=matched,
             best_density=min(d for *_x, d in spans),
             n_spans=len(spans), spans=spans, score=float(matched),
-            windows=windows_by_record.get(ri, ())))
+            windows=windows_by_record.get(ri, ()),
+            rule_spans=rule_spans.get(ri, ())))
     hits.sort(key=lambda h: (-h.score, h.record))
 
     report.seconds = round(time.time() - t0, 4)

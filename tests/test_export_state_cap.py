@@ -250,6 +250,23 @@ def test_compact_parallels_result_rows_for_live_state():
     assert 'content' not in compacted[0]
 
 
+def test_compaction_keeps_the_count_min_chunk_matches_read():
+    """A letter-level row's chunk_count (PassageHit.separate_passages) can
+    exceed its chunk_hits when two rules' windows joined passages one rule
+    keeps apart. The count is what "Min. chunk matches" kept the row by, so a
+    saved row must keep it rather than fall back to the one passage shown."""
+    from web import export_state
+
+    row = _result(1)
+    row.update({'chunk_count': 2,
+                'chunk_hits': [(0, 'source', 1.0, 'manuscript')]})
+
+    kept = export_state.compact_parallels_result_rows([row])[0]
+
+    assert kept['chunk_count'] == 2
+    assert len(kept['chunk_hits']) == 1
+
+
 def test_truncation_never_leaves_an_orphaned_highlight_marker():
     """The 4000-char storage slice can cut between a highlight span's
     opening and closing `*`. Every marker consumer (the xlsx rich-text

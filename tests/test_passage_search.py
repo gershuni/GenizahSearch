@@ -378,8 +378,9 @@ def test_compose_normal_is_the_width_preset_checking_every_candidate():
                          compose(name, 'normal', 'normal')):
             assert composed.verify_cap == 50_000
             assert composed.short_rule_cap == (0 if ordinary else 3_000)
+            assert composed.ordinary_fallback == (not ordinary)
             assert replace(composed, verify_cap=bare.verify_cap,
-                           short_rule_cap=0) == bare
+                           short_rule_cap=0, ordinary_fallback=False) == bare
             assert composed.name == bare.name
             assert composed.policy_id != bare.policy_id
 
@@ -688,6 +689,231 @@ def test_a_zero_short_rule_cap_keeps_every_existing_policy_id():
             != PassagePolicy(name='x', short_rule_cap=3_000).policy_id)
     with pytest.raises(ValueError):
         PassagePolicy(name='x', short_rule_cap=-1)
+
+
+# ---------------------------------------------------------------------------
+# ordinary_fallback: a shorter pair also accepts what (40, 30) accepts, so a
+# shorter length contains the ordinary one. Measured 2026-12-03: without it
+# "Also short" missed 0-37 of Normal's manuscripts per text, nearly all
+# because its narrower window stayed under the density boundary's step at
+# 100 aligned letters (0.504 below, 0.63 from 100, at widest-40).
+# ---------------------------------------------------------------------------
+
+def _substitute(seg: str, rate: float, seed: int, keep=()) -> str:
+    """`seg` with about `rate` of its letters replaced by another letter,
+    except the positions in `keep`. Substitutions only: the copy stays on the
+    query's diagonal."""
+    out, x = [], seed
+    for j, ch in enumerate(seg):
+        x = (x * 1_103_515_245 + 12_345) & 0x7FFFFFFF
+        if j not in keep and (x >> 7) % 1000 < rate * 1000:
+            out.append(chr(ALEF + (ord(ch) - ALEF + 1 + (x >> 11) % 21) % 22))
+        else:
+            out.append(ch)
+    return ''.join(out)
+
+
+@pytest.fixture(scope='module')
+def band_step_index(tmp_path_factory):
+    """Records holding a 120-letter copy of the query with 60-65% of its
+    letters substituted, except two clean 6-letter runs 40 letters apart: the
+    anchors span ~46 letters, so (28, 12) aligns ~70 letters (bound 0.504 at
+    widest-40) and (40, 30) ~106 (bound 0.63), and the copy's density falls
+    between the two. Plus unrelated filler."""
+    d = str(tmp_path_factory.mktemp('pbandstep'))
+    query = _aperiodic(600, salt=4242)
+    clean = set(range(35, 41)) | set(range(75, 81))
+    records = []
+    for k, rate in enumerate((0.6, 0.65)):
+        for seed in range(4):
+            copy = _substitute(query[250:370], rate, 77 + seed * 13 + k, clean)
+            records.append((f'copy{int(rate * 100)}_{seed}',
+                            _aperiodic(150, salt=900 + k * 10 + seed) + copy
+                            + _aperiodic(150, salt=950 + k * 10 + seed)))
+    for r in range(30):
+        records.append((f'unrel{r:03d}', _aperiodic(500, salt=6000 + r)))
+    build_index(records, d, partitions=2, apply_hygiene=False)
+    idx = open_index(d)
+    assert idx is not None
+    return idx, query
+
+
+def _ids(idx, query, policy):
+    hits, report = search_passage(idx, query, policy)
+    return {h.record_id for h in hits}, report
+
+
+def test_a_shorter_length_returns_everything_the_ordinary_one_does(band_step_index):
+    idx, query = band_step_index
+    normal, _r = _ids(idx, query, compose('widest-40'))
+    short = compose('widest-40', 'short')
+    assert short.ordinary_fallback
+    without, r_without = _ids(idx, query, replace(short, ordinary_fallback=False))
+    gap = normal - without
+    assert len(gap) >= 3, (
+        'fixture: the ordinary pair must accept copies the short pair rejects')
+    assert r_without.accepted_by_ordinary_pair == 0
+    found, report = _ids(idx, query, short)
+    assert normal <= found
+    assert found - without == gap, 'the fallback adds exactly what was missing'
+    assert report.accepted_by_ordinary_pair >= len(gap)
+    assert not any(i.startswith('unrel') for i in found)
+    # A candidate rescued by the ordinary pair is not counted as rejected.
+    assert (report.rejected_short + report.rejected_density
+            == r_without.rejected_short + r_without.rejected_density
+            - report.accepted_by_ordinary_pair)
+
+
+def test_the_very_short_stage_and_every_depth_carry_the_fallback(band_step_index):
+    from shared.passage_policy import DEPTH_PROFILES, compose_stages
+    idx, query = band_step_index
+    for depth in DEPTH_PROFILES:
+        normal = compose('widest-40', 'normal', depth)
+        assert not normal.ordinary_fallback and normal.fallback_pair() is None
+        assert not compose('widest-40', 'long', depth).ordinary_fallback
+        for policy in (compose('widest-40', 'short', depth),
+                       *compose_stages('widest-40', 'very_short', depth)):
+            assert policy.ordinary_fallback
+            assert policy.fallback_pair() == (40, 30)
+    normal, _r = _ids(idx, query, compose('widest-40'))
+    second = compose_stages('widest-40', 'very_short')[1]
+    assert (second.min_span, second.verify_margin) == (20, 8)
+    assert normal <= _ids(idx, query, second)[0]
+
+
+def test_the_fallback_is_skipped_where_it_cannot_change_a_verdict():
+    """At the ordinary margin the window is the same, and so is the density;
+    a floor no higher than 40 already admits what 40 would."""
+    flat = compose('flat-25')
+    assert (flat.min_span, flat.verify_margin) == (25, 30)
+    assert flat.ordinary_fallback and flat.fallback_pair() is None
+    assert PassagePolicy(name='x', min_span=50, ordinary_fallback=True
+                         ).fallback_pair() == (40, 30)
+    assert PassagePolicy(name='x', min_span=28, verify_margin=12
+                         ).fallback_pair() is None
+
+
+def test_the_fallback_is_judged_by_its_own_span_floor():
+    """The fallback pair's floor is 40, whatever the policy's own: a 45-letter
+    verbatim window passes it under a policy whose own floor is 50."""
+    from shared.passage_search import _judge
+    q = _aperiodic(45, salt=31)
+    r = _aperiodic(60, salt=32) + q + _aperiodic(60, salt=33)
+    policy = PassagePolicy(name='x', min_span=50, ordinary_fallback=True)
+    assert policy.fallback_pair() == (40, 30)
+    args = (q, r, 0, 40, 60, 100)               # anchors: gram starts 0..40
+    assert _judge(*args, 50, 30, policy) == (None, True)
+    span, too_short = _judge(*args, 40, 30, policy)
+    assert span is not None and span[:4] == (0, 45, 60, 105) and not too_short
+
+
+@pytest.fixture(scope='module')
+def bridge_index(tmp_path_factory):
+    """Pages holding two band-step copies of the query (only the ordinary pair
+    accepts them: ordinary windows ~105-211 and ~305-411) and, between them,
+    a 30-letter verbatim run of query[238:268] that only the short pair
+    accepts (window 226-280). Merged together the short window bridges the
+    two, so the shorter length's merged spans are fewer than Normal's."""
+    d = str(tmp_path_factory.mktemp('pbridge'))
+    query = _aperiodic(700, salt=4242)
+    clean = set(range(35, 41)) | set(range(75, 81))
+    records, texts = [], {}
+    for seed in range(3):
+        rid = f'99{seed:08d}_IE{40_000_000 + seed}_P0000001_FL1'
+        text = (_aperiodic(150, salt=900 + seed)
+                + _substitute(query[100:220], 0.6, 77 + seed * 13, clean)
+                + _aperiodic(80, salt=920 + seed) + query[238:268]
+                + _aperiodic(80, salt=940 + seed)
+                + _substitute(query[300:420], 0.6, 177 + seed * 13, clean)
+                + _aperiodic(150, salt=960 + seed))
+        records.append((rid, text))
+        texts[rid] = text
+    for r in range(30):
+        rid = f'99{100 + r:08d}_IE{41_000_000 + r}_P0000001_FL1'
+        text = _aperiodic(500, salt=6000 + r)
+        records.append((rid, text))
+        texts[rid] = text
+    build_index(records, d, partitions=2, apply_hygiene=False)
+    idx = open_index(d)
+    assert idx is not None
+    return idx, query, texts
+
+
+def test_a_merged_record_keeps_the_ordinary_rules_separate_passages(bridge_index):
+    idx, query, _texts = bridge_index
+    normal = {h.record_id: h for h in search_passage(idx, query, compose('widest-40'))[0]}
+    short = compose('widest-40', 'short')
+    alone = {h.record_id: h for h in
+             search_passage(idx, query, replace(short, ordinary_fallback=False))[0]}
+    both = {h.record_id: h for h in search_passage(idx, query, short)[0]}
+    assert set(normal) <= set(both)
+    assert any(both[rid].n_spans < h.n_spans for rid, h in normal.items()), (
+        'fixture: the short window must bridge two ordinary passages')
+    for rid, h in both.items():
+        assert len(h.rule_spans) == 2
+        assert h.separate_passages >= normal[rid].n_spans if rid in normal else True
+        assert h.separate_passages >= alone[rid].n_spans if rid in alone else True
+    # Without a fallback there is nothing to keep apart.
+    assert all(h.rule_spans == () and h.separate_passages == h.n_spans
+               for h in normal.values())
+
+
+def test_min_chunk_matches_keeps_every_normal_manuscript_in_also_short(bridge_index):
+    """The "min. chunk matches" filter (min_boundary_matches) reads
+    separate_passages, so a shorter length still returns what Normal does."""
+    from shared.passage_parallels import PassageSearcher, _extract_sys_id
+    idx, query, texts = bridge_index
+
+    class _Texts:
+        def get_full_text_by_header(self, header):
+            return texts.get(header)
+
+    def rows(policy):
+        out = PassageSearcher(index=idx, text_fetcher=_Texts(), policy=policy,
+                              render_cap=0).search_composition_logic(
+            full_text=query, boundary_mode='full', min_boundary_matches=2)
+        return out['main'] + out.get('filtered', [])
+
+    def manuscripts(found):
+        return {_extract_sys_id(row['raw_header']) for row in found}
+
+    normal = manuscripts(rows(compose('widest-40')))
+    assert len(normal) >= 2
+    short_rows = rows(compose('widest-40', 'short'))
+    assert normal <= manuscripts(short_rows)
+    # The row reports the count the filter read, never fewer than its minimum,
+    # even where the merged spans it highlights are fewer.
+    assert all(row['chunk_count'] >= 2 for row in short_rows)
+    assert any(row['chunk_count'] > len(row['chunk_hits']) for row in short_rows), (
+        'fixture: a bridged row must show more passages than merged spans')
+
+
+def test_a_query_shorter_than_its_own_floor_still_reaches_the_fallback(small_index):
+    """A 45-letter query under a policy whose own floor is 50 is still
+    searched: its fallback (40, 30) can accept it."""
+    idx, motif = small_index
+    query = motif[:45]
+    ordinary = {h.record_id for h in search_passage(idx, query, STANDARD_40)[0]}
+    assert len(ordinary) == 10
+    policy = PassagePolicy(name='x', min_span=50, ordinary_fallback=True)
+    assert policy.least_span() == 40
+    hits, report = search_passage(idx, query, policy)
+    assert not report.below_min_span_query
+    assert {h.record_id for h in hits} == ordinary
+    alone, r_alone = search_passage(idx, query, replace(policy, ordinary_fallback=False))
+    assert alone == [] and r_alone.below_min_span_query
+    assert compose('widest-40', 'short').least_span() == 28
+
+
+def test_the_fallback_off_keeps_every_existing_policy_id():
+    """ordinary_fallback was added to the schema later: off, it stays out of
+    the hash, so no measured policy_id moves; on, the id is new."""
+    assert (PassagePolicy(name='x').policy_id
+            == PassagePolicy(name='x', ordinary_fallback=False).policy_id)
+    assert (PassagePolicy(name='x').policy_id
+            != PassagePolicy(name='x', ordinary_fallback=True).policy_id)
+    for name in _MEASURED_PRESET_IDS:
+        assert not get_preset(name).ordinary_fallback
 
 
 # ---------------------------------------------------------------------------

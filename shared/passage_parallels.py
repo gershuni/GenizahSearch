@@ -15,7 +15,11 @@ Design decisions this module makes, so they are not re-litigated per call
 site:
 
 * Each ACCEPTED SPAN on a record is one "chunk hit". `chunk_count` is the
-  number of merged spans (`PassageHit.n_spans`), not a re-derived count --
+  number of merged spans (`PassageHit.n_spans`), not a re-derived count, except
+  under a shorter length's ordinary fallback, where it is
+  `PassageHit.separate_passages` -- the count the min. chunk matches filter
+  reads, which can exceed the merged spans (and so `chunk_hits`) when both
+  rules' windows joined passages one of them keeps apart --
   unlike the incumbent, whose `chunk_count` is deduped post-hoc from raw
   Tantivy hits (search_engine.py::_count_unique_chunks). Passage spans are
   already merged and distinct by construction.
@@ -811,7 +815,7 @@ class PassageSearcher:
                     'source_highlight_pattern': '',
                     'score': float(hit.score),
                     'final_score': float(hit.score),
-                    'chunk_count': int(hit.n_spans),
+                    'chunk_count': int(hit.separate_passages),
                     'chunk_hits': [],
                     'page_windows': tuple(hit.windows),
                 })
@@ -1180,6 +1184,8 @@ class PassageSearcher:
         # short passage would go unseen and the manuscript would be kept.
         # Every candidate is judged by the policy's own pair, as before the
         # normal depth's short_rule_cap: a condition is not a reading list.
+        # A shorter pair keeps its ordinary fallback, so a condition finds its
+        # text wherever an ordinary-length condition would.
         policy = replace(self.policy, verify_cap=CONDITION_VERIFY_CAP,
                          candidate_cap=CONDITION_CANDIDATE_CAP,
                          min_record_letters=0, short_rule_cap=0)
@@ -1205,7 +1211,7 @@ class PassageSearcher:
                     'src_lbl': '', 'source_ctx': '', 'text': '',
                     'highlight_pattern': '', 'source_highlight_pattern': '',
                     'score': float(hit.score), 'final_score': float(hit.score),
-                    'chunk_count': int(hit.n_spans), 'chunk_hits': [],
+                    'chunk_count': int(hit.separate_passages), 'chunk_hits': [],
                 }
                 try:
                     ok = self._render_highlights(row, hit, q_nfc, q_offsets, span_index)
@@ -1254,7 +1260,9 @@ class PassageSearcher:
                                       **({} if checkpoint is None else {'checkpoint': checkpoint}))
 
         if min_boundary_matches:
-            hits = [h for h in hits if h.n_spans >= min_boundary_matches]
+            # separate_passages, not n_spans: a shorter length's merged spans
+            # can join passages the ordinary length keeps apart.
+            hits = [h for h in hits if h.separate_passages >= min_boundary_matches]
 
         if restrict_sys_ids is not None:
             hits = [h for h in hits

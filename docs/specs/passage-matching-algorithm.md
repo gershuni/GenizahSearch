@@ -359,6 +359,47 @@ mostly high edit density rather than short length — 26 of its 27 noise rows at
 more, against 5 of 52 witnesses — and widest-40 + `deep` with no floor (58 manuscripts, 55
 positives) does better than max-40 + `deep` + `long`.
 
+### 8.3 A shorter pair also accepts what (40, 30) accepts (2026-12-03)
+
+Researchers read "Also short passages" as the normal result plus shorter passages, but it was
+not a superset. Both pairs verify the same candidates in the same order; each judges a candidate
+over its own window, the matched anchors plus `verify_margin` letters a side, and acceptance is
+not monotone in the window. Measured on the production index (widest-40, normal depth, at
+`verify_cap` 3,000 and 50,000 alike), `short` missed 0–37 of `normal`'s manuscripts per text on
+the ten texts of section 10.2c, 109 in all. Of the 112 accepted windows behind them:
+
+| why (28, 12) rejected a window (40, 30) accepted | windows |
+|---|---|
+| The density boundary steps at 100 aligned letters (section 7.1: 0.28 below, 0.35 from 100, × 1.8 at widest-40 = 0.504 / 0.63). The anchors span ~40–60 letters (median 49): the ordinary margin lifts the window past 100, the short one keeps it under, where the bound is lower than the short window's own density (median 0.543). | 109 |
+| A 10–11-letter anchor span: the short window (23–24 letters) is under its floor of 28, the ordinary one (41–42) over 40. | 2 |
+| The match continues past the anchors, so the narrower window is the denser (0.657 against 0.619, bound 0.63). | 1 |
+
+So a candidate a shorter pair rejects is judged again by (40, 30), and kept if that accepts it
+(`PassagePolicy.ordinary_fallback`, set by `compose` for every pair other than (40, 30), at every
+depth; `QueryReport.accepted_by_ordinary_pair` counts them). A candidate the shorter pair accepts
+keeps its own window. The second judgement is skipped where it cannot change a verdict: at
+margin 30 the window and its density are the same, and a floor no higher than 40 admits what 40
+would (`fallback_pair`). Measured on the same ten texts, both caps: `short` now contains `normal`
+on every one; what it adds is exactly the manuscripts it missed (Antiochus +1, the pilot texts
++0–5, Birkat Hamazon +20–37); nothing is lost; Antiochus goes from 59 to 60 of 83 positives with
+noise unchanged; engine time unchanged within run-to-run noise (−0.21 to +0.17 s). A record
+`short` already returned can gain an ordinary window and so a higher score. In "very short",
+0–17 manuscripts per text that its second search had shown as additions now come in the first
+search's list, where `normal` had them; no new addition appears. The second search carries the
+fallback too, which adds nothing to its additions (the first search already holds everything
+(40, 30) accepts).
+
+Merging both rules' windows can join two passages that each rule keeps apart (a short-only
+window between two ordinary-only ones), so a record's merged `n_spans` can be lower than
+under either rule alone. The "min. chunk matches" filter (`min_boundary_matches`) therefore
+reads `PassageHit.separate_passages`: the largest of the merged count, the count of the same
+policy without its fallback (its own pair up to `short_rule_cap` and (40, 30) after: the shorter
+length as it was) and the count under (40, 30) alone (`rule_spans`). That keeps every record
+either of those searches keeps, and a row's `chunk_count` reports the same number, so it can
+exceed the merged spans the row highlights. The fallback's second judgement uses its own floor
+of 40, never the policy's, and a query is refused as too short only below the least floor any
+of its pairs judges by (`PassagePolicy.least_span`).
+
 ---
 
 ## 9. Stage-0 hygiene — mandatory, not optional
@@ -675,7 +716,8 @@ judges only the first 3,000 in verify order by its own rule; every later candida
 (40, 30) (`PassagePolicy.short_rule_cap`, set by `compose` from `SHORT_RULE_CAPS`). `deep` and
 `deepest` judge all their candidates by their own pair, as before: lifting their cap entirely
 added almost nothing at normal length for up to 5 s more. A condition
-(`PassageSearcher.search_condition`) judges every candidate by its own pair. The bare presets
+(`PassageSearcher.search_condition`) judges every candidate by its own pair (and, for a shorter
+pair, again by (40, 30) when its own pair rejects it, section 8.3). The bare presets
 keep `verify_cap` 3,000 and their measured `policy_id`s; the product's normal-depth policy keeps
 the preset's name under an id of its own.
 
@@ -688,10 +730,10 @@ Re-measured after the change, the same texts, widest-40:
 | Birkat Hamazon sections: manuscripts added | +38–151 | +30–139 | +29–71 |
 | engine time | 0.4–0.5 s → 0.9–1.5 s | the same | the same |
 
-No manuscript was lost anywhere. "Also short" did not contain Normal's list before the change
-and does not now: on these texts it misses 0–37 of Normal's manuscripts, the same number at
-3,000 and at 50,000 (single passages of about 100–120 letters; why the shorter pair rejects them
-is not established). The API, at normal length and depth, went from 6.3 s to 9.6 s for ten
+No manuscript was lost anywhere. "Also short" did not contain Normal's list before this change
+or after it: on these texts it missed 0–37 of Normal's manuscripts, the same number at 3,000 and
+at 50,000. Section 8.3 gives the cause (the density boundary's step at 100 aligned letters) and
+the fix, after which it does. The API, at normal length and depth, went from 6.3 s to 9.6 s for ten
 witnesses in one request; 25 witnesses take 19 s (`PASSAGE_SECONDS_PER_WITNESS` = 0.8).
 
 ### 10.3 Position stride
@@ -763,6 +805,7 @@ word-chunk matching plus vocabulary triage, not to the letter engine.
 | | `min_record_letters` (per record, after merge) | `long` = 120, capped at half the query's letters; 0 otherwise | `passage_policy.py::LENGTH_RECORD_FLOORS`, section 8.2 |
 | Depth profile | `posting_budget` / `verify_cap` / `candidate_cap` | `normal` = (500K, 50K, 200K), `deep` = (2M, 50K, 500K), `deepest` = (5M, 50K, 500K); `normal` verified 3K until 2026-12-02 | `passage_policy.py::DEPTH_PROFILES`, sections 10.2a and 10.2c |
 | | `short_rule_cap` (candidates a pair shorter than (40, 30) judges by its own rule) | 3,000 at `normal`; all of them at `deep` and `deepest` | `passage_policy.py::SHORT_RULE_CAPS`, section 10.2c |
+| | `ordinary_fallback` (a candidate a shorter pair rejects is judged again by (40, 30)) | on for every pair other than (40, 30), at every depth | `passage_policy.py::PassagePolicy.fallback_pair`, section 8.3 |
 | Measured noise | letter CER | 20.1% micro, 16.6% median, p25 8.9%, p90 42% | 209-page alignment against human transcriptions |
 | Corpus | records / letters | 948,549 records, 602,598,330 normalized letters, longest record 11,809 | measured 2026-08-20 |
 

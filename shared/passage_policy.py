@@ -117,6 +117,15 @@ class PassagePolicy:
     # short passage is looked for among the best-evidenced candidates and an
     # ordinary one among all of them (see SHORT_RULE_CAPS).
     short_rule_cap: int = 0
+    # When True, a candidate this policy's own pair rejects is judged again
+    # by ORDINARY_PAIR and kept if that accepts it (`fallback_pair`). The two
+    # pairs judge one candidate over different windows, and acceptance is not
+    # monotone in the window: measured 2026-12-03, a shorter pair's narrower
+    # window put ~50-letter matches under the 100-letter step of the density
+    # boundary, so "Also short" missed 0-37 manuscripts per text that Normal
+    # returned. Set by `compose` for every pair other than ORDINARY_PAIR, so
+    # a shorter length always contains the ordinary one.
+    ordinary_fallback: bool = False
     schema_version: int = POLICY_SCHEMA_VERSION
 
     def __post_init__(self):
@@ -167,6 +176,9 @@ class PassagePolicy:
         # short_rule_cap, same rule: at 0 the query behaves exactly as before.
         if self.short_rule_cap == 0:
             del d['short_rule_cap']
+        # ordinary_fallback, same rule: off, the query behaves exactly as before.
+        if not self.ordinary_fallback:
+            del d['ordinary_fallback']
         blob = json.dumps(d, sort_keys=True, ensure_ascii=True,
                           separators=(',', ':'))
         return 'pp1-' + hashlib.sha256(blob.encode('ascii')).hexdigest()[:16]
@@ -190,6 +202,28 @@ class PassagePolicy:
         if self.short_rule_cap and n_verified > self.short_rule_cap:
             return ORDINARY_PAIR
         return self.min_span, self.verify_margin
+
+    def fallback_pair(self):
+        """The pair a candidate its own pair rejects is judged by again
+        (ORDINARY_PAIR), or None. None also when the second judgement could
+        not differ: at the ordinary margin the window, and so the density, is
+        the same, and a span floor no higher than 40 already admits whatever
+        40 would."""
+        if not self.ordinary_fallback:
+            return None
+        if (self.verify_margin == ORDINARY_PAIR[1]
+                and self.min_span <= ORDINARY_PAIR[0]):
+            return None
+        return ORDINARY_PAIR
+
+    def least_span(self) -> int:
+        """The shortest window any pair this policy judges by can accept: a
+        query shorter than this cannot match at all. min_span, or 40 when
+        the ordinary pair (past short_rule_cap, or as the fallback) has the
+        lower floor."""
+        if self.short_rule_cap or self.fallback_pair() is not None:
+            return min(self.min_span, ORDINARY_PAIR[0])
+        return self.min_span
 
     def accepts(self, shorter_span_len: int, aligned_len: int,
                 density: float) -> bool:
@@ -420,6 +454,16 @@ STAGED_LENGTHS = {
 # manuscripts, positives unchanged). The bare presets keep verify_cap 3,000 and their
 # measured ids; the composed normal-depth policy keeps the preset's name (the
 # default depth is never named) under a policy_id of its own.
+#
+# Every composed policy with a shorter pair, at every depth, also has
+# ordinary_fallback: a candidate its own pair rejects is judged again by the
+# ordinary pair, so "Also short" returns everything Normal does. Measured
+# 2026-12-03 on the same ten texts: without it "Also short" missed 0-37 of
+# Normal's manuscripts per text (109 in all; 109 of the 112 accepted windows
+# behind them fell under the density boundary's step at 100 aligned letters,
+# which the ordinary margin lifts them past). With it the additions are
+# exactly those manuscripts, nothing is lost, Antiochus gains one positive
+# (59 -> 60 of 83, noise unchanged), at no cost above run-to-run noise.
 DEPTH_PROFILES = {
     # (posting_budget, verify_cap, candidate_cap)
     'normal': (500_000, 50_000, 200_000),   # verify_cap 3,000 until 2026-12-02
@@ -484,13 +528,13 @@ def _with_depth(policy: PassagePolicy, depth: str) -> PassagePolicy:
     except KeyError:
         raise ValueError(f'unknown search-depth profile {depth!r}; '
                          f'known: {sorted(DEPTH_PROFILES)}')
-    own_pair = (policy.min_span, policy.verify_margin)
-    short_rule_cap = SHORT_RULE_CAPS.get(depth, 0) if own_pair != ORDINARY_PAIR else 0
+    shorter = (policy.min_span, policy.verify_margin) != ORDINARY_PAIR
+    short_rule_cap = SHORT_RULE_CAPS.get(depth, 0) if shorter else 0
     name = policy.name if depth == DEFAULT_DEPTH else f'{policy.name}+{depth}'
     return replace(policy, name=name,
                    posting_budget=posting_budget,
                    verify_cap=verify_cap, candidate_cap=candidate_cap,
-                   short_rule_cap=short_rule_cap)
+                   short_rule_cap=short_rule_cap, ordinary_fallback=shorter)
 
 
 def compose_stages(width: str, length: str = DEFAULT_LENGTH,

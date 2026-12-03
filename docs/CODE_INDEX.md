@@ -4106,11 +4106,14 @@ modules and the four passage core modules (`passage_index`, `passage_search`, `p
 ## shared/passage_search.py
 
 - **Class** `PassageHit` (Line 49)
+    - Property `separate_passages` (Line 77) — How many separate passages the record has, for the "min. chunk matches" filter: n_spans, or more when the record had more under one of the two rules alone.
 - **Class** `QueryReport` (Line 59) — Everything that happened to the query. Ships in the result envelope --
     - Method `as_dict` (Line 81)
 - **Function** `_admit_grams` (Line 86) — Select which query grams to expand, under the posting budget.
 - **Function** `_candidates` (Line 168) — Diagonal two-hit with DISTINCT gram codes (spec section 6.1).
-- **Function** `_verify_and_merge` (Line 268) — Extend, align, accept, and merge per record.
+- **Function** `_judge` (Line 321) — One candidate under one (min_span, margin) pair: (span, too_short).
+- **Function** `_merge_spans` (Line 363) — Accepted windows of one record merged on the query side.
+- **Function** `_verify_and_merge` (Line 377) — Extend, align, accept, and merge per record; a candidate a shorter pair rejects is judged again by `ORDINARY_PAIR` when `PassagePolicy.fallback_pair` names it.
 - **Function** `search_passage` (Line 338) — The full arrangement-C query. Returns (hits, report).
 
 ## shared/passage_normalize.py
@@ -4131,7 +4134,9 @@ modules and the four passage core modules (`passage_index`, `passage_search`, `p
     - Property `policy_id` (Line 146) — Content hash over every field. Stable across processes and runs.
     - Method `as_dict` (Line 174)
     - Method `max_density` (Line 181)
-    - Method `pair_for` (Line 187) — The (min_span, verify_margin) the n-th verified candidate is judged by: the policy's own up to `short_rule_cap`, `ORDINARY_PAIR` after.
+    - Method `pair_for` (Line 199) — The (min_span, verify_margin) the n-th verified candidate is judged by: the policy's own up to `short_rule_cap`, `ORDINARY_PAIR` after.
+    - Method `fallback_pair` (Line 206) — `ORDINARY_PAIR` when `ordinary_fallback` is on and a second judgement could change a verdict, else None: a shorter length then returns everything the ordinary one does.
+    - Method `least_span` (Line 219) — The shortest window any pair this policy judges by can accept: a query shorter than this cannot match at all.
     - Method `accepts` (Line 194)
     - Method `record_floor` (Line 200) — The least score a record needs for this query: min_record_letters,
 - **Constant** `SHORT_RULE_CAPS` (Line 434) — Per depth, how many candidates a shorter pair judges by its own rule: 3,000 at normal (since 2026-12-02, when normal's `verify_cap` went to 50,000); deep and deepest, all.
