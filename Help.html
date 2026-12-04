@@ -128,7 +128,23 @@
     <h2 id="search">Search Tab</h2>
     <p>This is the entry point for free text or metadata searches within the corpus.</p>
 
-    <h3>Search Modes</h3>
+    <h3 id="search-modes">Search Modes</h3>
+    <ul>
+        <li><b>Search mode:</b> Where the query is looked for, and how closely it must match.
+            <ul>
+                <li><b>Exact (=):</b> The words exactly as typed, with no spelling variants.</li>
+                <li><b>Variants (?):</b> Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise.</li>
+                <li><b>Responsa (R):</b> Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table.</li>
+                <li><b>Fuzzy (~):</b> Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more).</li>
+                <li><b>Regex (/):</b> Patterns in regular-expression syntax, for experienced users.</li>
+                <li><b>Title ($):</b> The catalogue titles of the works, not the text of the manuscripts.</li>
+                <li><b>Catalog (%):</b> The catalogue records about the manuscripts, in Hebrew and English; one result per manuscript.</li>
+                <li><b>Shelfmark (#):</b> Manuscripts by their shelfmark.</li>
+                <li><b>PGP Tags:</b> Manuscripts by the topic tags of the Princeton Geniza Project.</li>
+                <li>The sign in brackets, typed before the query with a space after it, chooses that mode.</li>
+            </ul>
+        </li>
+    </ul>
     <ul>
         <li><b>Exact:</b> Matches only the exact word as typed.</li>
         <li><b>Variants (?):</b> Accounts for common letter substitutions in these texts. After selecting Variants mode, choose a level: <b>Basic</b> (e.g., Dalet/Resh, He/Het, Vav/Yod), <b>Extended</b> (adds Qof/Kaf, Tet/Tav, etc.), or <b>Maximum</b> (broadest flexibility). Higher levels may return less relevant results ("noise") and take longer. The <b>×1 / ×2 / ×3</b> box next to the level buttons sets how many letters in each word may be swapped; each level keeps its own (by default ×1 for Basic, ×2 for Extended and Maximum).</li>
@@ -1092,7 +1108,23 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h2 id="search">לשונית חיפוש</h2>
     <p>זוהי נקודת הכניסה לחיפוש טקסט חופשי או מטא-נתונים בקורפוס.</p>
 
-    <h3>סוגי חיפוש</h3>
+    <h3 id="search-modes">סוגי חיפוש</h3>
+    <ul>
+        <li><b>מצב חיפוש:</b> היכן מחפשים את השאילתה, ועד כמה עליה להתאים.
+            <ul>
+                <li><b>מדויק (=):</b> המילים בדיוק כפי שהוקלדו, בלי חילופי כתיב.</li>
+                <li><b>וריאנטים (?):</b> גם חילופי כתיב נפוצים, כמו ד' במקום ר'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש.</li>
+                <li><b>פרויקט השו"ת (R):</b> תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי.</li>
+                <li><b>מקורב (~):</b> גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה).</li>
+                <li><b>ביטוי רגולרי (/):</b> תבניות בתחביר של ביטויים רגולריים, למשתמשים מנוסים.</li>
+                <li><b>כותרת ($):</b> כותרות החיבורים בקטלוג, לא הטקסט של כתבי היד.</li>
+                <li><b>קטלוג (%):</b> רשומות הקטלוג על כתבי היד, בעברית ובאנגלית; תוצאה אחת לכל כתב יד.</li>
+                <li><b>מספר מדף (#):</b> כתבי יד לפי מספר המדף שלהם.</li>
+                <li><b>תגיות PGP:</b> כתבי יד לפי תגיות הנושא של פרויקט הגניזה של פרינסטון.</li>
+                <li>הסימן שבסוגריים, כשמקלידים אותו לפני השאילתה ואחריו רווח, בוחר את המצב הזה.</li>
+            </ul>
+        </li>
+    </ul>
     <ul>
         <li><b>מדויק:</b> מוצא רק את המילה בדיוק כפי שנכתבה.</li>
         <li><b>וריאנטים (?):</b> מתחשב בחילופי אותיות נפוצים בטקסטים אלו. לאחר בחירת מצב וריאנטים, בחרו רמה: <b>בסיסי</b> (למשל ד/ר, ה/ח, ו/י), <b>מורחב</b> (מוסיף ק/כ, ט/ת וכו'), או <b>מרבי</b> (הגמישות הרחבה ביותר). רמות גבוהות יותר עלולות להחזיר תוצאות פחות רלוונטיות (רעש) ולקחת יותר זמן. התיבה <b>×1 / ×2 / ×3</b> שליד כפתורי הרמה קובעת כמה אותיות בכל מילה אפשר להחליף; לכל רמה ערך משלה (ברירת מחדל: ×1 בבסיסי, ×2 במורחב ובמרבי).</li>

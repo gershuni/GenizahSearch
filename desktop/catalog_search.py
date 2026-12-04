@@ -35,6 +35,10 @@ COMBO_ROWS = (
     (None, "pgp_tags"),           # 7 PGP Tags
     ("Catalog", "catalog"),       # 8 Catalog (%) -- only where its file is installed
 )
+#: Each row's value, by index: the website's mode value, which shared/option_help.py's
+#: search_tab_mode entry names a choice by (the combo's item data, so its "?" ticks the mode).
+MODE_VALUES = ('exact', 'variants', 'responsa', 'fuzzy', 'Regex', 'Title', 'Shelfmark',
+               'pgp_tags', 'Catalog')
 MODE_INDEX_RESPONSA = 2
 MODE_INDEX_PGP_TAGS = 7
 MODE_INDEX_CATALOG = 8

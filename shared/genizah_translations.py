@@ -7063,6 +7063,27 @@ TRANSLATIONS.update({
 # The "?" help of the search options (shared/option_help.py; both apps and both Help pages)
 TRANSLATIONS.update({
     "Help: {name}": "עזרה: {name}",
+    # Search mode (the Search tab's list; "Search mode" and the labels are older keys)
+    "Where the query is looked for, and how closely it must match.":
+        "היכן מחפשים את השאילתה, ועד כמה עליה להתאים.",
+    "The words exactly as typed, with no spelling variants.":
+        "המילים בדיוק כפי שהוקלדו, בלי חילופי כתיב.",
+    "Common spelling variants too, such as dalet for resh; a higher level finds more, more slowly and with more noise.":
+        "גם חילופי כתיב נפוצים, כמו ד' במקום ר'; רמה גבוהה יותר מוצאת יותר, לאט יותר ועם יותר רעש.",
+    "Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, spellings, wildcards and distances, typed or built in a table.":
+        'תחביר שאילתות בסגנון פרויקט השו"ת של אוניברסיטת בר-אילן: תחיליות, סיומות, כתיב, תווים כלליים ומרחקים, בהקלדה או בבונה שאילתות טבלאי.',
+    "Patterns in regular-expression syntax, for experienced users.":
+        "תבניות בתחביר של ביטויים רגולריים, למשתמשים מנוסים.",
+    "The catalogue titles of the works, not the text of the manuscripts.":
+        "כותרות החיבורים בקטלוג, לא הטקסט של כתבי היד.",
+    "Catalog (%)": "קטלוג (%)",
+    "The catalogue records about the manuscripts, in Hebrew and English; one result per manuscript.":
+        "רשומות הקטלוג על כתבי היד, בעברית ובאנגלית; תוצאה אחת לכל כתב יד.",
+    "Manuscripts by their shelfmark.": "כתבי יד לפי מספר המדף שלהם.",
+    "Manuscripts by the topic tags of the Princeton Geniza Project.":
+        "כתבי יד לפי תגיות הנושא של פרויקט הגניזה של פרינסטון.",
+    "The sign in brackets, typed before the query with a space after it, chooses that mode.":
+        "הסימן שבסוגריים, כשמקלידים אותו לפני השאילתה ואחריו רווח, בוחר את המצב הזה.",
     # Search method
     # This text names only what actually differs between the two engines --
     # speed, and how much of the result list is worth reading. It does not claim

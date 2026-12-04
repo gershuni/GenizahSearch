@@ -22,6 +22,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QTabWidget, QWidget
 
 import genizah_app
+from desktop import option_help as doh
 from desktop import startup_tips
 from desktop.catalog_search import MODE_INDEX_CATALOG
 from genizah_app import GenizahGUI, tr
@@ -73,6 +74,8 @@ class _Host:
         self.mode_combo = QComboBox(self.search_tab)
         self.mode_combo.addItems([str(i) for i in range(MODE_INDEX_CATALOG)])
         self.mode_combo.addItem(tr("Catalog") + " (%)")
+        # Its "?" gives the list its one line (desktop/option_help.py::describe, as the window's).
+        self.mode_combo.setToolTip(doh.lead('search_tab_mode'))
         self.catalog_sub_row = QWidget(self.search_tab)
         self.chk_catalog_near = QCheckBox(tr("Fuzzy search"), self.catalog_sub_row)
         self.chk_catalog_translations = QCheckBox(self.catalog_sub_row)
@@ -98,7 +101,7 @@ class _Host:
             catalog = True
         else:
             assert combo.styleSheet() == "" and item == (tr("Catalog") + " (%)", None, None), item
-            assert combo.toolTip() == ""
+            assert combo.toolTip() == doh.lead('search_tab_mode'), 'the list keeps its "?"\'s line'
             catalog = False
         if near.styleSheet() == GenizahGUI._NEW_SWITCH_STYLE:
             assert near.text() == tr("New! Fuzzy search"), near.text()
@@ -244,8 +247,12 @@ def test_a_mode_change_updates_the_marks_and_keeps_the_list_in_pgp_tags():
 
 
 def test_the_catalog_item_says_what_it_searches():
-    assert ("self.mode_combo.setItemData(MODE_INDEX_CATALOG, tr(self.CATALOG_MODE_TIP),\n"
-            "                                        Qt.ItemDataRole.ToolTipRole)") in _SRC
+    """Its tooltip is its own line of the list's "?", as every mode's is (describe(); on real
+    widgets in tests/test_option_help_gui.py)."""
+    from shared import option_help as oh
+    line = next(ln for ln in oh.entry('search_tab_mode').lines if ln.value == 'Catalog')
+    assert line.text.startswith('The catalogue records about the manuscripts')
+    assert "_oh.wrap(self.mode_combo, 'search_tab_mode', self.open_help_center)" in _SRC
 
 
 def test_the_found_records_retire_their_tip():

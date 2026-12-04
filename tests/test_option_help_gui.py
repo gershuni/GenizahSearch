@@ -112,6 +112,76 @@ def test_a_control_hidden_before_it_is_wrapped_starts_hidden():
         host.close()
 
 
+def _mode_list(catalog: bool):
+    """The Search tab's mode list as genizah_app.py builds it (rows, values, "?")."""
+    from desktop.catalog_search import MODE_INDEX_CATALOG, MODE_INDEX_TITLE, MODE_VALUES, ModeCombo
+    host = QWidget()
+    row = QHBoxLayout(host)
+    combo = ModeCombo()
+    combo.addItems([tr("Exact (=)"), tr("Variants (?)"), tr("Responsa (R)"), tr("Fuzzy (~)"),
+                    tr("Regex (/)"), tr("Title ($)"), tr("Shelfmark (#)"), tr("PGP Tags")])
+    if catalog:
+        combo.addItem(tr("Catalog") + " (%)")
+        combo.show_after(MODE_INDEX_CATALOG, MODE_INDEX_TITLE)
+    for i in range(combo.count()):
+        combo.setItemData(i, MODE_VALUES[i])
+    opened = []
+    box = doh.wrap(combo, 'search_tab_mode', opened.append)
+    row.addWidget(box)
+    host.show()
+    return host, combo, box, opened
+
+
+def _labels_in(texts):
+    labels = [tr(ln.label) for ln in oh.entry('search_tab_mode').lines if ln.label]
+    return [next(lbl for lbl in labels if f'<b>{lbl}:</b>' in t) for t in texts
+            if any(f'<b>{lbl}:</b>' in t for lbl in labels)]
+
+
+def test_the_mode_list_popup_follows_the_list_and_ticks_the_mode():
+    from desktop.catalog_search import MODE_INDEX_CATALOG
+    host, combo, box, opened = _mode_list(catalog=True)
+    try:
+        combo.setCurrentIndex(MODE_INDEX_CATALOG)
+        popup = box.help_button.open_popup()
+        texts = _popup_texts(popup)
+        assert _labels_in(texts) == [tr(s) for s in (
+            'Exact (=)', 'Variants (?)', 'Responsa (R)', 'Fuzzy (~)', 'Regex (/)', 'Title ($)',
+            'Catalog (%)', 'Shelfmark (#)', 'PGP Tags')], 'the rows in the order the list shows them'
+        ticked = [t for t in texts if t.startswith('✓')]
+        assert len(ticked) == 1 and tr('Catalog (%)') in ticked[0]
+        popup.more.linkActivated.emit('#')
+        assert opened == ['search-modes']
+    finally:
+        host.close()
+
+
+def test_the_mode_list_without_the_catalogue_does_not_describe_it():
+    host, combo, box, _ = _mode_list(catalog=False)
+    try:
+        combo.setCurrentIndex(1)
+        texts = _popup_texts(box.help_button.open_popup())
+        assert tr('Catalog (%)') not in ' '.join(texts)
+        ticked = [t for t in texts if t.startswith('✓')]
+        assert len(ticked) == 1 and tr('Variants (?)') in ticked[0]
+    finally:
+        host.close()
+
+
+def test_each_mode_item_has_its_own_line_and_the_list_the_lead():
+    from desktop.catalog_search import MODE_INDEX_CATALOG
+    host, combo, _, _ = _mode_list(catalog=True)
+    try:
+        assert combo.toolTip() == tr(oh.entry('search_tab_mode').lead)
+        assert combo.itemData(MODE_INDEX_CATALOG, Qt.ItemDataRole.ToolTipRole) == tr(
+            'The catalogue records about the manuscripts, in Hebrew and English; one result per '
+            'manuscript.')
+        assert combo.itemData(6, Qt.ItemDataRole.ToolTipRole) == tr('Manuscripts by their shelfmark.')
+        assert combo.currentIndex() == 0 and combo.currentData() == 'exact'
+    finally:
+        host.close()
+
+
 def test_a_greyed_control_keeps_its_help():
     host, combo, box, _ = _depth_row()
     try:

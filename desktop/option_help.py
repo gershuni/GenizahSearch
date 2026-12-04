@@ -25,6 +25,11 @@ POPUP_WIDTH = 380
 _WARNING = '#e74c3c'   # the colour of the page's other warnings
 
 
+def lead(key: str) -> str:
+    """The option's one line (what it decides), translated: the control's tooltip."""
+    return tr(oh.entry(key).lead)
+
+
 def current_value(entry: oh.Entry, control):
     """The value of the control's current choice, or None (a control with no choices)."""
     values = entry.values()
@@ -35,6 +40,18 @@ def current_value(entry: oh.Entry, control):
         return data
     i = control.currentIndex()
     return values[i] if 0 <= i < len(values) else None
+
+
+def offered_values(entry: oh.Entry, control):
+    """The values of the choices the control has, in the order it shows them; None for a
+    control whose items do not carry the entry's values (it is read by position)."""
+    if not isinstance(control, QComboBox):
+        return None
+    values = set(entry.values())
+    # QComboBox's own itemData: by the row shown, also for a combo that answers by index.
+    shown = [QComboBox.itemData(control, row) for row in range(control.count())]
+    offered = [v for v in shown if v in values]
+    return offered or None
 
 
 def describe(control, entry: oh.Entry) -> None:
@@ -52,10 +69,11 @@ def describe(control, entry: oh.Entry) -> None:
                 control.setItemData(i, lines[value], Qt.ItemDataRole.ToolTipRole)
 
 
-def popup_html(entry: oh.Entry, current=None) -> list:
-    """The popup's lines as rich text, in order: the lead, then each line of this app."""
+def popup_html(entry: oh.Entry, current=None, offered=None) -> list:
+    """The popup's lines as rich text, in order: the lead, then each line of this app (only
+    the choices `offered`, when given)."""
     out = [html.escape(tr(entry.lead))]
-    for ln in entry.lines_for(oh.DESKTOP):
+    for ln in entry.lines_for(oh.DESKTOP, offered):
         text = html.escape(tr(ln.text))
         if ln.label:
             text = f'<b>{html.escape(tr(ln.label))}:</b> {text}'
@@ -70,7 +88,7 @@ def popup_html(entry: oh.Entry, current=None) -> list:
 class OptionPopup(QFrame):
     """Name, lead, one line per choice with the current one ticked, and "Learn more"."""
 
-    def __init__(self, entry: oh.Entry, current, open_help, parent=None):
+    def __init__(self, entry: oh.Entry, current, open_help, parent=None, offered=None):
         super().__init__(parent, Qt.WindowType.Popup)
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setAccessibleName(tr(entry.name))
@@ -83,7 +101,7 @@ class OptionPopup(QFrame):
         screen = QApplication.primaryScreen()
         if screen is not None:
             width = min(width, screen.availableGeometry().width() - 24)
-        for text in popup_html(entry, current):
+        for text in popup_html(entry, current, offered):
             lbl = QLabel(text)
             lbl.setWordWrap(True)
             lbl.setTextFormat(Qt.TextFormat.RichText)
@@ -188,7 +206,7 @@ class HelpButton(QToolButton):
 
     def open_popup(self):
         self.popup = OptionPopup(self.entry, current_value(self.entry, self.control),
-                                 self.open_help, self)
+                                 self.open_help, self, offered_values(self.entry, self.control))
         self.popup.show_below(self)
         return self.popup
 

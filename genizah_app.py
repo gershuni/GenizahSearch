@@ -79,7 +79,7 @@ from desktop.result_filters import (MATCHED_IN_CHOICES as _MATCHED_IN_CHOICES, m
 from desktop.search_sources import (SOURCE_CHOICES as _SOURCE_CHOICES, restore_sources_choice as _restore_sources_choice,
                                     sources_restriction_note as _sources_restriction_note)
 from desktop.catalog_search import (MODE_INDEX_CATALOG, MODE_INDEX_TITLE, CATALOG_NEAR_TOOLTIP,
-                                    CATALOG_TRANSLATIONS_TOOLTIP, ModeCombo,
+                                    CATALOG_TRANSLATIONS_TOOLTIP, MODE_VALUES, ModeCombo,
                                     CatalogCountWorker, catalog_offered, catalog_options as _catalog_options,
                                     combo_index as _mode_combo_index, engine_mode as _combo_engine_mode,
                                     show_mode_examples, signs_tooltip, source_text as _catalog_source_text,
@@ -6695,11 +6695,13 @@ class GenizahGUI(QMainWindow):
         if self._catalog_offered:
             self.mode_combo.addItem(tr("Catalog") + " (%)")
             self.mode_combo.show_after(MODE_INDEX_CATALOG, MODE_INDEX_TITLE)
-            self.mode_combo.setItemData(MODE_INDEX_CATALOG, tr(self.CATALOG_MODE_TIP),
-                                        Qt.ItemDataRole.ToolTipRole)
+        # Each row carries its mode's value: the "?" names and ticks the modes by it, and the
+        # list's tooltip, each item's own and the "?" popup are shared/option_help.py's.
+        for _index in range(self.mode_combo.count()):
+            self.mode_combo.setItemData(_index, MODE_VALUES[_index])
         # The box's shortcuts, one line a sign of shared/search_mode_signs.py (% where offered).
         self.query_input.setToolTip(signs_tooltip(tr, self._catalog_offered))
-        row1.addWidget(self.mode_combo)
+        row1.addWidget(_oh.wrap(self.mode_combo, 'search_tab_mode', self.open_help_center))
 
         # Refine mode badge + cancel
         self.refine_badge = QLabel()
@@ -6814,15 +6816,6 @@ class GenizahGUI(QMainWindow):
         # after the combo has all its rows and the box its shortcuts tooltip.
         show_mode_examples(self.mode_combo, self.query_input, tr)
 
-        # Tooltips
-        self.mode_combo.setItemData(0, tr("Exact match"))
-        self.mode_combo.setItemData(1, tr("Variant search with configurable intensity"))
-        self.mode_combo.setItemData(2, tr("Responsa-Project style grammatical expansion for Hebrew search"))
-        self.mode_combo.setItemData(3, tr("Fuzzy search: near spellings, 1 letter different (2 in words of 5+ letters)"))
-        self.mode_combo.setItemData(4, tr("Regex: Advanced pattern matching"))
-        self.mode_combo.setItemData(5, tr("Search in Title metadata"))
-        self.mode_combo.setItemData(6, tr("Search in Shelfmark metadata"))
-        self.mode_combo.setItemData(7, tr("Search by topic tags from the Princeton Geniza Project"))
         # The signal carries the row shown; the mode is currentIndex() (ModeCombo).
         self.mode_combo.currentIndexChanged.connect(
             lambda _row: self._on_search_mode_changed(self.mode_combo.currentIndex()))
@@ -18280,7 +18273,9 @@ class GenizahGUI(QMainWindow):
         if catalog_new != self.__dict__.get('_catalog_new_shown', False):
             self._catalog_new_shown = catalog_new
             combo.setStyleSheet(self._NEW_COMBO_STYLE if catalog_new else "")
-            combo.setToolTip(tr(self.CATALOG_MODE_TIP) if catalog_new else "")
+            # While new, the list's tooltip says what Catalog searches; then its own line again.
+            combo.setToolTip(tr(self.CATALOG_MODE_TIP) if catalog_new
+                             else _oh.lead('search_tab_mode'))
             combo.setItemText(MODE_INDEX_CATALOG, tr("New! Catalog" if catalog_new else "Catalog") + " (%)")
             bold = QFont(combo.font())
             bold.setBold(True)

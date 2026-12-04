@@ -1,8 +1,9 @@
 """What each search option does: the text of its "?" help, one copy for both apps.
 
-Each entry is one option of the Composition / Parallels page: its name, a lead line that says
-what it decides (also the control's one-line tooltip), and then one line per choice under the
-control's own label, plus lines that belong to one app only. Both apps build their popup from
+Each entry is one search option: the Search tab's mode (`SEARCH_TAB`) or an option of the
+Composition / Parallels page. It gives the option's name, a lead line that says what it decides
+(also the control's one-line tooltip), and then one line per choice under the control's own
+label, plus lines that belong to one app only. Both apps build their popup from
 it (`desktop/option_help.py`, `web/components/option_help.py`), the web Help renders the same
 entries (`web/pages/help.py`), and `Help.html` carries the same lines word for word
 (`tests/test_option_help.py` fails when one place is reworded alone).
@@ -38,14 +39,51 @@ class Entry:
     lines: tuple
     anchor: str          # the Help section, the same in Help.html (id) and the web Help (help-<anchor>)
 
-    def lines_for(self, app: str) -> tuple:
-        return tuple(ln for ln in self.lines if ln.app in (BOTH, app))
+    def lines_for(self, app: str, offered=None) -> tuple:
+        """This app's lines. With `offered`, the values of the choices the control has, in the
+        order it shows them: only those choices, in that order (the other lines stay where
+        they are), so a choice the control does not offer here is not described."""
+        lines = [ln for ln in self.lines if ln.app in (BOTH, app)]
+        if offered is None:
+            return tuple(lines)
+        rank = {v: i for i, v in enumerate(offered)}
+        choices = iter(sorted((ln for ln in lines if ln.value in rank), key=lambda ln: rank[ln.value]))
+        return tuple(ln if ln.value is None else next(choices)
+                     for ln in lines if ln.value is None or ln.value in rank)
 
     def values(self) -> tuple:
         return tuple(ln.value for ln in self.lines if ln.value is not None)
 
 
 ENTRIES = (
+    # The Search tab's mode list. Values are the website's mode values; the desktop list gives
+    # each row its value (desktop/catalog_search.py::MODE_VALUES). Catalog is described only
+    # where the list offers it.
+    Entry(
+        'search_tab_mode', 'Search mode',
+        'Where the query is looked for, and how closely it must match.',
+        (
+            Line('The words exactly as typed, with no spelling variants.', 'Exact (=)', 'exact'),
+            Line('Common spelling variants too, such as dalet for resh; a higher level finds more, '
+                 'more slowly and with more noise.', 'Variants (?)', 'variants'),
+            Line('Query syntax in the style of the Bar-Ilan Responsa Project: prefixes, suffixes, '
+                 'spellings, wildcards and distances, typed or built in a table.',
+                 'Responsa (R)', 'responsa'),
+            Line('Near spellings too, with a letter added, dropped, changed or swapped (two in '
+                 'words of five letters or more).', 'Fuzzy (~)', 'fuzzy'),
+            Line('Patterns in regular-expression syntax, for experienced users.', 'Regex (/)', 'Regex'),
+            Line('The catalogue titles of the works, not the text of the manuscripts.',
+                 'Title ($)', 'Title'),
+            Line('The catalogue records about the manuscripts, in Hebrew and English; one result '
+                 'per manuscript.', 'Catalog (%)', 'Catalog'),
+            Line('Manuscripts by their shelfmark.', 'Shelfmark (#)', 'Shelfmark'),
+            Line('Manuscripts by the topic tags of the Princeton Geniza Project.', 'PGP Tags',
+                 'pgp_tags'),
+            Line('The sign in brackets, typed before the query with a space after it, chooses '
+                 'that mode.'),
+        ),
+        'search-modes',
+    ),
     Entry(
         'search_method', 'Search method',
         'Two ways to look for parallels. Neither replaces the other.',
@@ -180,6 +218,7 @@ ENTRIES = (
 BY_KEY = {e.key: e for e in ENTRIES}
 
 # The order the Help pages list them in, by section.
+SEARCH_TAB = ('search_tab_mode',)
 METHOD = ('search_method',)
 LETTER_LEVEL =('match_width', 'passage_length', 'search_depth')
 CHUNK = ('search_mode', 'chunk_size', 'max_frequency', 'min_chunks')
@@ -201,12 +240,13 @@ def strings() -> set:
     return out
 
 
-def help_markdown(keys, app: str, tr) -> str:
-    """The entries as a Markdown list, for the web Help: name and lead, then each line."""
+def help_markdown(keys, app: str, tr, offered=None) -> str:
+    """The entries as a Markdown list, for the web Help: name and lead, then each line
+    (`offered`: as in `Entry.lines_for`, for the choices this site offers)."""
     rows = []
     for key in keys:
         e = BY_KEY[key]
         rows.append(f'- **{tr(e.name)}**: {tr(e.lead)}')
-        for ln in e.lines_for(app):
+        for ln in e.lines_for(app, offered):
             rows.append(f'    - **{tr(ln.label)}:** {tr(ln.text)}' if ln.label else f'    - {tr(ln.text)}')
     return '\n'.join(rows)

@@ -18,6 +18,10 @@ from web.translations import tr
 
 _TICK = '✓'
 
+#: The Search page's Variants levels, each a mode of its list where the level is not a slider:
+#: one choice, Variants, in its "?" (`for_select`'s aliases).
+VARIANT_LEVELS = {'variants_extended': 'variants', 'variants_maximum': 'variants'}
+
 
 def _line_html(ln: oh.Line) -> str:
     text = html.escape(tr(ln.text))
@@ -26,8 +30,9 @@ def _line_html(ln: oh.Line) -> str:
     return text
 
 
-def button(key: str, current=None):
-    """The "?" and its menu. `current`, if given, returns the control's value, to tick it."""
+def button(key: str, current=None, offered=None):
+    """The "?" and its menu. `current`, if given, returns the control's value, to tick it;
+    `offered`, the choices the control has, in its order (`oh.Entry.lines_for`)."""
     entry = oh.entry(key)
     name = tr(oh.HELP_BUTTON).format(name=tr(entry.name))
     # No hover tooltip: it would cover the open menu's title. The name is the aria-label.
@@ -41,7 +46,7 @@ def button(key: str, current=None):
         with menu, ui.card().classes('p-3 gap-1').style('max-width: min(360px, 92vw);'):
             ui.label(tr(entry.name)).classes('text-sm font-bold')
             ui.label(tr(entry.lead)).classes('text-sm')
-            for ln in entry.lines_for(oh.WEB):
+            for ln in entry.lines_for(oh.WEB, offered):
                 with ui.row().classes('no-wrap items-start gap-1 w-full'):
                     if ln.value is not None:
                         ticks[ln.value] = ui.label('').classes('text-sm').style(
@@ -60,11 +65,18 @@ def button(key: str, current=None):
     return btn
 
 
-def for_select(select, key: str):
-    """A "?" in the select's `after` slot, and the lead line as its tooltip."""
-    select.tooltip(tr(oh.entry(key).lead))
+def for_select(select, key: str, *, aliases=None, tooltip: bool = True):
+    """A "?" in the select's `after` slot, describing the choices the select has, and the lead
+    line as its tooltip (`tooltip=False` while the page shows another one there). `aliases`
+    maps a value of the select to the choice it is described under."""
+    aliases = aliases or {}
+    known = set(oh.entry(key).values())
+    offered = list(dict.fromkeys(aliases.get(v, v) for v in select.options
+                                 if aliases.get(v, v) in known)) or None
+    if tooltip:
+        select.tooltip(tr(oh.entry(key).lead))
     with select.add_slot('after'):
-        button(key, lambda: select.value)
+        button(key, lambda: aliases.get(select.value, select.value), offered)
     return select
 
 

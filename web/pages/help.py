@@ -1053,6 +1053,13 @@ def _with_catalog_mode(modes_data: list, lang: str) -> list:
     return modes_data[:title_at + 1] + [_CATALOG_MODE_HELP[lang]] + modes_data[title_at + 1:]
 
 
+def _search_modes_help(tr) -> str:
+    """The Search page's "?" for its mode list, as Markdown: Catalog only where it is served."""
+    offered = [v for v in option_help.entry('search_tab_mode').values()
+               if v != 'Catalog' or _catalog_served()]
+    return option_help.help_markdown(option_help.SEARCH_TAB, option_help.WEB, tr, offered)
+
+
 def _dictionary_bullets(lang: str) -> str:
     """The dictionaries' bullets, or nothing where no dictionary is served to this reader (an
     editor also reads those switched to editors only, as /browse shows them)."""
@@ -1229,7 +1236,9 @@ The site fetches metadata and images from:
 
         ui.label('This is the entry point for free text or metadata searches within the corpus. You can use the shortcuts shown in parentheses below to go directly to your desired search type. For example, type ? and then a space to switch to Variants search.').style('color: var(--text-secondary);').classes('mb-4')
 
+        ui.element('a').props('name="help-search-modes"')
         h3('Search Modes', classes='text-lg font-semibold mb-2', style='color: var(--text-primary);')
+        _md(_search_modes_help(str)).style('color: var(--text-secondary);').classes('mb-4')
 
         modes_data = [
             ('Exact (=)', 'Matches only the word or sequence of words exactly as given (that is, without allowing for errors or spelling variants). To search with gaps between words, fill in the "Gap" field with the desired number (up to 10).'),
@@ -2052,7 +2061,10 @@ def _create_hebrew_content(precision=None, band_counts=None):
 
         ui.label('זוהי נקודת הכניסה לחיפוש טקסט חופשי או מטא-נתונים בקורפוס. ניתן להשתמש בקיצורי הדרך המופיעים בסוגריים להלן כדי להגיע ישירות לסוג החיפוש המעניין אתכם. לדוגמה, לחצו על ? ולאחר מכן רווח כדי לעבור לחיפוש וריאנטים.').style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4 w-full')
 
+        ui.element('a').props('name="help-search-modes"')
         h3('מצבי חיפוש', classes='text-lg font-semibold mb-2', style='color: var(--text-primary); direction: rtl; text-align: right;')
+        _md(_search_modes_help(TRANSLATIONS.__getitem__), extras=['rtl']).style(
+            'color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
         modes_data = [
             ('מדויק (=)', 'מוצא רק את המילה או את רצף המילים בדיוק לפי הטקסט הנתון (כלומר בלי להתחשב בשגיאות או בחילופי כתיב). לחיפוש עם פערים בין המילים יש למלא את התיבה "מרווח" במספר הרצוי (עד 10).'),

@@ -4250,8 +4250,9 @@ composition pane without the marks).
 
 ## shared/option_help.py
 
-What each search option of the Composition / Parallels page does, for its "?" help: one copy of
-the text for both apps and both Help pages (2026-12-03). Every string is an English translation
+What each search option does, for its "?" help: the Search tab's mode list and the options of the
+Composition / Parallels page, one copy of the text for both apps and both Help pages
+(2026-12-03). Every string is an English translation
 key; no figures and no description of the engine. Tests: `tests/test_option_help.py` (Help.html
 word for word, both languages; the choices against the controls; no figures but "120 letters"
 and "50 or more").
@@ -4259,8 +4260,11 @@ and "50 or more").
 - **Class** `Entry` / `Line` — an option (name, lead line, Help anchor) and its lines: a choice's
   line under the control's own label and value, or a line for one app only (`DESKTOP` / `WEB`),
   `warning` for the desktop's red deep-search line
-- **Constant** `ENTRIES` / `BY_KEY` / `LETTER_LEVEL` / `CHUNK` — the nine options, and the Help
-  pages' order
+- **Constant** `ENTRIES` / `BY_KEY` / `SEARCH_TAB` / `METHOD` / `LETTER_LEVEL` / `CHUNK` — the
+  options, and the Help pages' order; `search_tab_mode` names the Search tab's modes by the
+  website's values (`desktop/catalog_search.py::MODE_VALUES` gives each desktop row its value)
+- **Method** `Entry.lines_for(app, offered)` — this app's lines; with `offered`, only the choices
+  the control has, in its order (Catalog only where the list offers it)
 - **Function** `strings` — every translation key the table uses
 - **Function** `help_markdown` — the entries as the web Help's Markdown list
 
@@ -4276,7 +4280,8 @@ choice with the current one ticked, "Learn more" opening Help at the option's an
   control itself
 - **Function** `describe` — the control's one-line tooltip and accessible description (the lead),
   and each dropdown item's own line as its tooltip
-- **Class** `HelpButton` / `OptionPopup`; **Function** `popup_html`, `current_value`
+- **Class** `HelpButton` / `OptionPopup`; **Function** `popup_html`, `current_value`,
+  `offered_values` (a combo's values in the order its rows are shown), `lead`
 
 ## web/components/option_help.py
 
@@ -4285,7 +4290,9 @@ Quasar menu (stays open on a phone, Escape closes it) with the same lines as the
 current choice ticked, and "Learn more" opening `/help#help-<anchor>` in a new tab.
 
 - **Function** `button` — the "?" and its menu; `for_select` — in a select's `after` slot, with
-  the lead as the select's tooltip; `heading` — a slider's or a number's name with its "?"
+  the lead as the select's tooltip, describing the select's own options (`aliases`: the Search
+  page's Variants levels, `VARIANT_LEVELS`, are its one Variants choice); `heading` — a slider's
+  or a number's name with its "?"
 - **Function** `lead` / `choice_lines` — the lead line, and each choice's line by value (the
   paragraph-mode line under the radio)
 

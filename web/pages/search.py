@@ -30,6 +30,7 @@ from web.components.filter_panel import (
 from web.components.criteria_panel import CriteriaControl, active_criteria_count
 from web.components.toggle_button import set_btn_on
 from web.components import new_mark
+from web.components import option_help
 from web.components.new_mark import CATALOG_SEARCH_USED_KEY, TITLE_FUZZY_USED_KEY
 from web.search_bootstrap import resolve_search_bootstrap, VALID_SEARCH_MODES, withhold_unserved_catalog
 from web.pages.search_state import (
@@ -943,10 +944,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                                                        else tr('Catalog')) + ' (%)'
                             mode_options['pgp_tags'] = _tags_label
 
+                        # Wide enough for its longest item ("Variants Maximum (???)") beside its "?".
                         mode_select = ui.select(
                             mode_options,
                             value=saved_mode
-                        ).classes('w-48').props(f'outlined dense label="{tr("Mode")}"')
+                        ).classes('w-60').props(f'outlined dense label="{tr("Mode")}"')
                         if _catalog_served:
                             # The Catalog item's tooltip says what it searches.
                             mode_select.add_slot('option', new_mark.option_slot(
@@ -957,6 +959,11 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                             mode_select.classes(new_mark.NEW_CLASS)
                             with mode_select:
                                 catalog_new_tip = ui.tooltip(tr(new_mark.CATALOG_MODE_TIP))
+                        # Its "?" (shared/option_help.py, as on the desktop), the Variants levels
+                        # one choice there; its tooltip is the "?"'s lead, once Catalog's is gone.
+                        option_help.for_select(mode_select, 'search_tab_mode',
+                                               aliases=option_help.VARIANT_LEVELS,
+                                               tooltip=catalog_new_tip is None)
 
                     # Which texts are searched, beside the mode (editions plan section 3.4):
                     # only where the scholarly transcriptions are served to this reader.
@@ -1200,6 +1207,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         mode_select.classes(remove=new_mark.NEW_CLASS)
                         if catalog_new_tip is not None:
                             catalog_new_tip.delete()
+                            mode_select.tooltip(option_help.lead('search_tab_mode'))
                         options = dict(mode_select.options)
                         options['Catalog'] = tr('Catalog') + ' (%)'
                         mode_select.set_options(options, value=mode_select.value)
