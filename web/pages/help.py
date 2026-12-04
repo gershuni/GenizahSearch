@@ -1054,10 +1054,12 @@ def _with_catalog_mode(modes_data: list, lang: str) -> list:
 
 
 def _search_modes_help(tr) -> str:
-    """The Search page's "?" for its mode list, as Markdown: Catalog only where it is served."""
-    offered = [v for v in option_help.entry('search_tab_mode').values()
-               if v != 'Catalog' or _catalog_served()]
-    return option_help.help_markdown(option_help.SEARCH_TAB, option_help.WEB, tr, offered)
+    """The Search page's "?" for its mode list and its Variants level, as Markdown: Catalog
+    only where it is served."""
+    offered = {'search_tab_mode': [v for v in option_help.entry('search_tab_mode').values()
+                                   if v != 'Catalog' or _catalog_served()]}
+    return '\n'.join(option_help.help_markdown((key,), option_help.WEB, tr, offered.get(key))
+                     for key in option_help.SEARCH_TAB)
 
 
 def _dictionary_bullets(lang: str) -> str:
@@ -1294,6 +1296,9 @@ Also under **Advanced Options**, **Exclude Words** hides results containing any 
         _md('''
 This mode offers two search methods inspired by the Bar-Ilan Responsa Project: a textual syntax with operators for prefixes, suffixes, plene/defective spelling and more; and an intuitive tabular search interface that builds the query for you.
         ''').style('color: var(--text-secondary);').classes('mb-4')
+
+        _md(option_help.help_markdown(option_help.RESPONSA, option_help.WEB, str)).style(
+            'color: var(--text-secondary);').classes('mb-4')
 
         _md('''
 **Activation:** Select **Responsa** from the search Mode dropdown, or type `R` followed by a space at the beginning of your query.
@@ -2120,6 +2125,9 @@ def _create_hebrew_content(precision=None, band_counts=None):
         _md('''
 מצב זה מציע שתי דרכי חיפוש ברוח פרויקט השו"ת של אוניברסיטת בר-אילן: האחת בתחביר טקסטואלי עם אופרטורים לתחיליות, סיומות, כתיב מלא/חסר ועוד; והשנייה בצורת חיפוש טבלאי אינטואיטיבי, שבפועל בונה את השאילתה עבורכם.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
+
+        _md(option_help.help_markdown(option_help.RESPONSA, option_help.WEB, TRANSLATIONS.__getitem__),
+            extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
         _md('''
 **הפעלה:** בחרו **פרויקט השו"ת** מתפריט מצב החיפוש, או הקלידו `R` ואחריו רווח בתחילת השאילתה.

@@ -1012,8 +1012,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     # Max Changes selector (visible for all variant modes in non-slider mode)
                     with ui.column().classes('gap-1') as max_changes_col:
                         h3(tr('Num Changes'), classes='text-sm font-medium search-field-label', style='color: var(--text-secondary);')
-                        max_changes_select = ui.select({1: '×1', 2: '×2', 3: '×3'}, value=saved_max_changes).classes('w-16').props('outlined dense')
-                        ui.tooltip(tr('Letter changes per word at this level (1-3)'))
+                        max_changes_select = ui.select({1: '×1', 2: '×2', 3: '×3'}, value=saved_max_changes).classes('w-28').props('outlined dense')
+                        # On the select, not the column: it would show over the open "?" menu.
+                        max_changes_select.tooltip(option_help.line('variant_options', 'The × box'))
+                        # The level is chosen in the mode list; its "?" is beside the × box (the
+                        # heading above is for screen readers only), the list's level ticked.
+                        with max_changes_select.add_slot('after'):
+                            option_help.button('variant_options',
+                                               lambda: variant_preferences.level_of(mode_select.value))
 
                     # Show max changes only for variant modes when not using slider
                     is_variant_mode = saved_mode in ('variants', 'variants_extended', 'variants_maximum')
@@ -1133,20 +1139,22 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 with responsa_sub_row:
                     # Sub-checkboxes for Responsa mode
                     responsa_variants_cb = ui.checkbox(tr('Variants'))
-                    responsa_variants_cb.tooltip(tr('Include spelling variant pairs'))
+                    responsa_variants_cb.tooltip(option_help.line('responsa_options', 'Variants'))
 
                     responsa_ja_cb = ui.checkbox(tr('Judeo-Arabic'))
-                    responsa_ja_cb.tooltip(tr('Expand with Judeo-Arabic article forms (al-)'))
+                    responsa_ja_cb.tooltip(option_help.line('responsa_options', 'Judeo-Arabic'))
 
                     responsa_flex_cb = ui.checkbox(tr('Flex Spacing'))
-                    responsa_flex_cb.tooltip(tr('Allow flexible spacing between characters (helps with OCR text)'))
+                    responsa_flex_cb.tooltip(option_help.line('responsa_options', 'Flex Spacing'))
 
                     bidirectional_cb = ui.checkbox(tr('Bidirectional Gap'))
-                    bidirectional_cb.tooltip(tr('Search for words in either order'))
+                    bidirectional_cb.tooltip(option_help.line('responsa_options', 'Bidirectional Gap'))
+
+                    # One "?" for the switches, the signs and the Tabular Search.
+                    option_help.button('responsa_options')
 
                     # Syntax legend
                     with ui.row().classes('items-center gap-1 ml-4'):
-                        ui.icon('help_outline').classes('text-sm').style('color: var(--text-muted);')
                         ui.label(tr('Syntax:')).classes('text-xs font-medium').style('color: var(--text-muted);')
                         ui.label('#מילה').classes('text-xs').style('color: var(--primary-600);').tooltip(tr('prefix'))
                         ui.label('מילה#').classes('text-xs').style('color: var(--primary-600);').tooltip(tr('suffix'))
@@ -1286,10 +1294,14 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             if use_slider:
                 variant_slider_row = ui.row().classes('w-full items-center gap-4 px-2')
                 with variant_slider_row:
-                    ui.label(tr('Variant Level')).classes('text-sm font-medium').style('color: var(--text-secondary);')
+                    with ui.row().classes('items-center gap-1 no-wrap'):
+                        ui.label(tr('Variant Level')).classes('text-sm font-medium').style('color: var(--text-secondary);')
+                        # Ticks the slider's level; read when the menu opens (no slider yet here).
+                        option_help.button('variant_options', lambda: variant_preferences.level_of(
+                            int(variant_slider.value)) if variant_slider else None)
                     variant_slider = ui.slider(min=10, max=300, value=current_preset['value'], step=10).classes('flex-grow').props('label-always')
                     max_changes_select = ui.select({1: '×1', 2: '×2', 3: '×3'}, value=saved_max_changes).classes('w-20').props('outlined dense')
-                    ui.tooltip(tr('Letter changes per word at this level (1-3)'))
+                    max_changes_select.tooltip(option_help.line('variant_options', 'The × box'))
                 variant_slider_row.set_visibility(saved_mode == 'variants')
 
                 # Slider change handler

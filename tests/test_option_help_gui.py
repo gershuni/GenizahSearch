@@ -189,3 +189,73 @@ def test_a_greyed_control_keeps_its_help():
         assert box.help_button.isEnabled()
     finally:
         host.close()
+
+
+def _row_with_help(key, current=None):
+    """A row with a "?" of its own, as the Responsa and Variants rows have it."""
+    host = QWidget()
+    row = QHBoxLayout(host)
+    opened = []
+    button = doh.help_button(key, opened.append, current=current)
+    row.addWidget(button)
+    host.show()
+    return host, button, opened
+
+
+def test_the_variant_level_popup_ticks_the_level_shown():
+    pairs = [70]   # the preset's or the slider's pair count, as _get_current_variant_pairs_count
+    host = QWidget()
+    opened = []
+    button = doh.variant_level_button(opened.append, lambda: pairs[0])
+    QHBoxLayout(host).addWidget(button)
+    host.show()
+    try:
+        texts = _popup_texts(button.open_popup())
+        ticked = [t for t in texts if t.startswith('✓')]
+        assert len(ticked) == 1 and f"<b>{tr('Extended')}:</b>" in ticked[0]
+        pairs[0] = 240   # a slider value; read again each time it opens
+        ticked = [t for t in _popup_texts(button.open_popup()) if t.startswith('✓')]
+        assert len(ticked) == 1 and f"<b>{tr('Maximum')}:</b>" in ticked[0]
+        joined = ' '.join(texts)
+        assert tr('The × box: how many letters in each word may be swapped. Each level keeps '
+                  'its own number.') in joined
+        button.popup.more.linkActivated.emit('#')
+        assert opened == ['search-modes']
+    finally:
+        host.close()
+
+
+def test_the_responsa_popup_names_the_desktop_switches_and_ticks_nothing():
+    host, button, opened = _row_with_help('responsa_options')
+    try:
+        assert button.accessibleName() == tr('Help: {name}').format(name=tr('Responsa-style search'))
+        texts = _popup_texts(button.open_popup())
+        joined = ' '.join(texts)
+        assert f"<b>{tr('Bidirectional')}:</b>" in joined
+        assert tr('Bidirectional Gap') not in joined, 'the web label'
+        assert not any(t.startswith('✓') for t in texts)
+        # One line per sign, under the sign itself; the examples reach the popup as typed.
+        for label in ('#word', 'word#', '%word', '*', '(a/b)', '-word', '|word / word|'):
+            assert f'<b>{tr(label)}:</b>' in joined, label
+        assert any(tr('Any string of letters, even none, at the start of a word, inside it or at '
+                      'its end (כ*נים: כנים, כהנים, כוהנים).') in t for t in texts)
+        button.popup.more.linkActivated.emit('#')
+        assert opened == ['responsa']
+    finally:
+        host.close()
+
+
+def test_a_row_help_button_hides_with_its_row():
+    outer = QWidget()
+    lay = QHBoxLayout(outer)
+    row = QWidget()
+    QHBoxLayout(row).addWidget(doh.help_button('responsa_options', None))
+    lay.addWidget(row)
+    outer.show()
+    try:
+        button = row.findChild(doh.HelpButton)
+        assert button.isVisible()
+        row.setVisible(False)
+        assert not button.isVisible()
+    finally:
+        outer.close()

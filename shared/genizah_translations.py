@@ -7084,6 +7084,51 @@ TRANSLATIONS.update({
         "כתבי יד לפי תגיות הנושא של פרויקט הגניזה של פרינסטון.",
     "The sign in brackets, typed before the query with a space after it, chooses that mode.":
         "הסימן שבסוגריים, כשמקלידים אותו לפני השאילתה ואחריו רווח, בוחר את המצב הזה.",
+    # Variant Level (the Search tab; "Variant Level", the levels and "Num Changes" are older keys)
+    "How widely letters are swapped, and how many letters in each word.":
+        "עד כמה מחליפים אותיות, וכמה אותיות בכל מילה.",
+    "Only the most common swaps.": "רק חילופי האותיות הנפוצים ביותר.",
+    "More kinds of swap: more results, more slowly.":
+        "סוגים נוספים של חילופים: יותר תוצאות, לאט יותר.",
+    "The most kinds of swap: the most results, the slowest, with more noise.":
+        "הכי הרבה סוגי חילופים: הכי הרבה תוצאות, הכי לאט, ועם יותר רעש.",
+    "Where Settings turns on the slider, it sets the level in finer steps.":
+        "כשהמחוון מופעל בהגדרות, הוא קובע את הרמה בצעדים קטנים יותר.",
+    "The × box: how many letters in each word may be swapped. Each level keeps its own number.":
+        "תיבת ה-×: כמה אותיות בכל מילה מותר להחליף. לכל רמה מספר משלה.",
+    # Responsa-style search (the Search tab's Responsa row; the switches' labels are older keys)
+    "Responsa-style search": 'חיפוש בסגנון פרויקט השו"ת',
+    "Ways to widen the search for each word, and signs that act on a single word.":
+        "דרכים להרחיב את החיפוש של כל מילה, וסימנים שפועלים על מילה אחת.",
+    "Common spelling variants of each word too.": "גם חילופי כתיב נפוצים של כל מילה.",
+    "Each word also with the Arabic article before it, alone or after a preposition (ואל, באל, לל and the like).":
+        "כל מילה גם עם תווית היידוע הערבית (אל) לפניה, לבדה או אחרי מילית (ואל, באל, לל וכדומה).",
+    "A word also found when spaces split its letters, as in some automatic transcriptions.":
+        "מילה נמצאת גם כשרווחים מפרידים בין אותיותיה, כמו בחלק מהתעתיקים האוטומטיים.",
+    "The words in the order typed or in reverse.": "המילים בסדר שהוקלדו או בסדר ההפוך.",
+    # one line per sign; the English labels are Latin. "*" is the same in both languages, and
+    # is here because the Hebrew web Help looks every string up strictly.
+    "*": "*",
+    "#word": "#מילה",
+    "word#": "מילה#",
+    "%word": "%מילה",
+    "(a/b)": "(א/ב)",
+    "-word": "-מילה",
+    "|word / word|": "|מילה / מילה|",
+    "With grammatical prefixes too: ו, ה, ב, כ, ל, מ, ש and their combinations (\u200f#שלום: ושלום, השלום, בשלום).":
+        "גם עם תחיליות דקדוקיות: ו, ה, ב, כ, ל, מ, ש וצירופיהן (#שלום: ושלום, השלום, בשלום).",
+    "With grammatical suffixes too: plural endings and possessive suffixes (שלום#: שלומו, שלומם, שלומות).":
+        "גם עם סיומות דקדוקיות: סיומות ריבוי וכינויי קניין (שלום#: שלומו, שלומם, שלומות).",
+    "In plene and defective spelling too (\u200f%שלום: שלם).": "גם בכתיב מלא וחסר (%שלום: שלם).",
+    "Any string of letters, even none, at the start of a word, inside it or at its end (כ*נים: כנים, כהנים, כוהנים).":
+        "כל רצף של אותיות, גם ריק, בתחילת המילה, בתוכה או בסופה (כ*נים: כנים, כהנים, כוהנים).",
+    "Any one of the words in the brackets.": "כל אחת מהמילים שבסוגריים.",
+    "Rules the word out: results that contain it are not shown.":
+        "שולל את המילה: תוצאות שהיא מופיעה בהן אינן מוצגות.",
+    "The word opens a line (| before it) or ends one (| after it).":
+        "המילה פותחת שורה (| לפניה) או חותמת שורה (| אחריה).",
+    "Builds the same kind of query in a table, without typing the signs.":
+        "בונה שאילתה כזאת בטבלה, בלי להקליד את הסימנים.",
     # Search method
     # This text names only what actually differs between the two engines --
     # speed, and how much of the result list is worth reading. It does not claim

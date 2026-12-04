@@ -1,7 +1,7 @@
 """What each search option does: the text of its "?" help, one copy for both apps.
 
-Each entry is one search option: the Search tab's mode (`SEARCH_TAB`) or an option of the
-Composition / Parallels page. It gives the option's name, a lead line that says what it decides
+Each entry is one search option: the Search tab's mode and Variants level (`SEARCH_TAB`) and its
+Responsa row (`RESPONSA`), or an option of the Composition / Parallels page. It gives the option's name, a lead line that says what it decides
 (also the control's one-line tooltip), and then one line per choice under the control's own
 label, plus lines that belong to one app only. Both apps build their popup from
 it (`desktop/option_help.py`, `web/components/option_help.py`), the web Help renders the same
@@ -54,6 +54,14 @@ class Entry:
     def values(self) -> tuple:
         return tuple(ln.value for ln in self.lines if ln.value is not None)
 
+    def find(self, app: str, match: str) -> Line:
+        """This app's line under the label `match`, or the unlabelled one whose text starts
+        with it: a control's tooltip is its own line."""
+        for ln in self.lines_for(app):
+            if ln.label == match or (not ln.label and ln.text.startswith(match)):
+                return ln
+        raise KeyError(f'{self.key}: no {app} line {match!r}')
+
 
 ENTRIES = (
     # The Search tab's mode list. Values are the website's mode values; the desktop list gives
@@ -83,6 +91,55 @@ ENTRIES = (
                  'that mode.'),
         ),
         'search-modes',
+    ),
+    # The Variants level beside the Search tab's list: the level buttons (desktop) or the
+    # list's three Variants modes (web), or the slider where Settings turns it on, and x1-x3.
+    # Values are shared/variants.py::variant_preset_of's.
+    Entry(
+        'variant_options', 'Variant Level',
+        'How widely letters are swapped, and how many letters in each word.',
+        (
+            Line('Only the most common swaps.', 'Basic', 'basic'),
+            Line('More kinds of swap: more results, more slowly.', 'Extended', 'extended'),
+            Line('The most kinds of swap: the most results, the slowest, with more noise.',
+                 'Maximum', 'maximum'),
+            Line('Where Settings turns on the slider, it sets the level in finer steps.'),
+            # Both apps show x1-x3 in a box with no visible name (the web's "Num Changes"
+            # heading is for screen readers only).
+            Line('The × box: how many letters in each word may be swapped. Each level keeps its '
+                 'own number.'),
+        ),
+        'search-modes',
+    ),
+    # The Search tab's Responsa row: four switches, one line per sign, and the Tabular Search.
+    Entry(
+        'responsa_options', 'Responsa-style search',
+        'Ways to widen the search for each word, and signs that act on a single word.',
+        (
+            Line('Common spelling variants of each word too.', 'Variants'),
+            Line('Each word also with the Arabic article before it, alone or after a preposition '
+                 '(ואל, באל, לל and the like).', 'Judeo-Arabic'),
+            Line('A word also found when spaces split its letters, as in some automatic '
+                 'transcriptions.', 'Flex Spacing'),
+            Line('The words in the order typed or in reverse.', 'Bidirectional', app=DESKTOP),
+            Line('The words in the order typed or in reverse.', 'Bidirectional Gap', app=WEB),
+            # One line per sign. The English labels are Latin: a Hebrew word with a sign before
+            # it shows the sign on the wrong side in English text. For the same reason an English
+            # example that starts with a sign opens with a right-to-left mark (U+200F).
+            Line('With grammatical prefixes too: ו, ה, ב, כ, ל, מ, ש and their combinations '
+                 '(\u200f#שלום: ושלום, השלום, בשלום).', '#word'),
+            Line('With grammatical suffixes too: plural endings and possessive suffixes '
+                 '(שלום#: שלומו, שלומם, שלומות).', 'word#'),
+            Line('In plene and defective spelling too (\u200f%שלום: שלם).', '%word'),
+            Line('Any string of letters, even none, at the start of a word, inside it or at its '
+                 'end (כ*נים: כנים, כהנים, כוהנים).', '*'),
+            Line('Any one of the words in the brackets.', '(a/b)'),
+            Line('Rules the word out: results that contain it are not shown.', '-word'),
+            Line('The word opens a line (| before it) or ends one (| after it).', '|word / word|'),
+            Line('Builds the same kind of query in a table, without typing the signs.',
+                 'Tabular Search'),
+        ),
+        'responsa',
     ),
     Entry(
         'search_method', 'Search method',
@@ -218,7 +275,8 @@ ENTRIES = (
 BY_KEY = {e.key: e for e in ENTRIES}
 
 # The order the Help pages list them in, by section.
-SEARCH_TAB = ('search_tab_mode',)
+SEARCH_TAB = ('search_tab_mode', 'variant_options')
+RESPONSA = ('responsa_options',)
 METHOD = ('search_method',)
 LETTER_LEVEL =('match_width', 'passage_length', 'search_depth')
 CHUNK = ('search_mode', 'chunk_size', 'max_frequency', 'min_chunks')
@@ -243,10 +301,13 @@ def strings() -> set:
 def help_markdown(keys, app: str, tr, offered=None) -> str:
     """The entries as a Markdown list, for the web Help: name and lead, then each line
     (`offered`: as in `Entry.lines_for`, for the choices this site offers)."""
+    def md(text):   # a Responsa sign is literal text, not emphasis
+        return tr(text).replace('*', r'\*')
+
     rows = []
     for key in keys:
         e = BY_KEY[key]
-        rows.append(f'- **{tr(e.name)}**: {tr(e.lead)}')
+        rows.append(f'- **{md(e.name)}**: {md(e.lead)}')
         for ln in e.lines_for(app, offered):
-            rows.append(f'    - **{tr(ln.label)}:** {tr(ln.text)}' if ln.label else f'    - {tr(ln.text)}')
+            rows.append(f'    - **{md(ln.label)}:** {md(ln.text)}' if ln.label else f'    - {md(ln.text)}')
     return '\n'.join(rows)

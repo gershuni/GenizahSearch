@@ -144,6 +144,15 @@
                 <li>The sign in brackets, typed before the query with a space after it, chooses that mode.</li>
             </ul>
         </li>
+        <li><b>Variant Level:</b> How widely letters are swapped, and how many letters in each word.
+            <ul>
+                <li><b>Basic:</b> Only the most common swaps.</li>
+                <li><b>Extended:</b> More kinds of swap: more results, more slowly.</li>
+                <li><b>Maximum:</b> The most kinds of swap: the most results, the slowest, with more noise.</li>
+                <li>Where Settings turns on the slider, it sets the level in finer steps.</li>
+                <li>The × box: how many letters in each word may be swapped. Each level keeps its own number.</li>
+            </ul>
+        </li>
     </ul>
     <ul>
         <li><b>Exact:</b> Matches only the exact word as typed.</li>
@@ -197,6 +206,24 @@
     <div class="section">
     <h2 id="responsa">Responsa-Style Search</h2>
     <p>This mode offers two search methods inspired by the <b>Bar-Ilan Responsa Project</b> (&#1508;&#1512;&#1493;&#1497;&#1511;&#1496; &#1492;&#1513;&#1493;"&#1514;): a textual syntax with operators for prefixes, suffixes, plene/defective spelling and more; and an intuitive tabular search interface that builds the query for you.</p>
+    <ul>
+        <li><b>Responsa-style search:</b> Ways to widen the search for each word, and signs that act on a single word.
+            <ul>
+                <li><b>Variants:</b> Common spelling variants of each word too.</li>
+                <li><b>Judeo-Arabic:</b> Each word also with the Arabic article before it, alone or after a preposition (ואל, באל, לל and the like).</li>
+                <li><b>Flex Spacing:</b> A word also found when spaces split its letters, as in some automatic transcriptions.</li>
+                <li><b>Bidirectional:</b> The words in the order typed or in reverse.</li>
+                <li><b>#word:</b> With grammatical prefixes too: ו, ה, ב, כ, ל, מ, ש and their combinations (&rlm;#שלום: ושלום, השלום, בשלום).</li>
+                <li><b>word#:</b> With grammatical suffixes too: plural endings and possessive suffixes (שלום#: שלומו, שלומם, שלומות).</li>
+                <li><b>%word:</b> In plene and defective spelling too (&rlm;%שלום: שלם).</li>
+                <li><b>*:</b> Any string of letters, even none, at the start of a word, inside it or at its end (כ*נים: כנים, כהנים, כוהנים).</li>
+                <li><b>(a/b):</b> Any one of the words in the brackets.</li>
+                <li><b>-word:</b> Rules the word out: results that contain it are not shown.</li>
+                <li><b>|word / word|:</b> The word opens a line (| before it) or ends one (| after it).</li>
+                <li><b>Tabular Search:</b> Builds the same kind of query in a table, without typing the signs.</li>
+            </ul>
+        </li>
+    </ul>
 
     <h3>Activating Responsa Mode</h3>
     <ul>
@@ -1124,6 +1151,15 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
                 <li>הסימן שבסוגריים, כשמקלידים אותו לפני השאילתה ואחריו רווח, בוחר את המצב הזה.</li>
             </ul>
         </li>
+        <li><b>דרגת וריאנטים:</b> עד כמה מחליפים אותיות, וכמה אותיות בכל מילה.
+            <ul>
+                <li><b>בסיסי:</b> רק חילופי האותיות הנפוצים ביותר.</li>
+                <li><b>מורחב:</b> סוגים נוספים של חילופים: יותר תוצאות, לאט יותר.</li>
+                <li><b>מרבי:</b> הכי הרבה סוגי חילופים: הכי הרבה תוצאות, הכי לאט, ועם יותר רעש.</li>
+                <li>כשהמחוון מופעל בהגדרות, הוא קובע את הרמה בצעדים קטנים יותר.</li>
+                <li>תיבת ה-×: כמה אותיות בכל מילה מותר להחליף. לכל רמה מספר משלה.</li>
+            </ul>
+        </li>
     </ul>
     <ul>
         <li><b>מדויק:</b> מוצא רק את המילה בדיוק כפי שנכתבה.</li>
@@ -1177,6 +1213,24 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <div class="section">
     <h2 id="responsa">חיפוש בסגנון פרויקט השו"ת</h2>
     <p>מצב זה מציע שתי דרכי חיפוש ברוח פרויקט השו"ת של אוניברסיטת בר-אילן: האחת בתחביר טקסטואלי עם אופרטורים לתחיליות, סיומות, כתיב מלא/חסר ועוד; והשנייה בצורת חיפוש טבלאי אינטואיטיבי, שבפועל בונה את השאילתה עבורכם.</p>
+    <ul>
+        <li><b>חיפוש בסגנון פרויקט השו"ת:</b> דרכים להרחיב את החיפוש של כל מילה, וסימנים שפועלים על מילה אחת.
+            <ul>
+                <li><b>וריאנטים:</b> גם חילופי כתיב נפוצים של כל מילה.</li>
+                <li><b>ערבית-יהודית:</b> כל מילה גם עם תווית היידוע הערבית (אל) לפניה, לבדה או אחרי מילית (ואל, באל, לל וכדומה).</li>
+                <li><b>ריווח גמיש:</b> מילה נמצאת גם כשרווחים מפרידים בין אותיותיה, כמו בחלק מהתעתיקים האוטומטיים.</li>
+                <li><b>דו-כיווני:</b> המילים בסדר שהוקלדו או בסדר ההפוך.</li>
+                <li><b>#מילה:</b> גם עם תחיליות דקדוקיות: ו, ה, ב, כ, ל, מ, ש וצירופיהן (#שלום: ושלום, השלום, בשלום).</li>
+                <li><b>מילה#:</b> גם עם סיומות דקדוקיות: סיומות ריבוי וכינויי קניין (שלום#: שלומו, שלומם, שלומות).</li>
+                <li><b>%מילה:</b> גם בכתיב מלא וחסר (%שלום: שלם).</li>
+                <li><b>*:</b> כל רצף של אותיות, גם ריק, בתחילת המילה, בתוכה או בסופה (כ*נים: כנים, כהנים, כוהנים).</li>
+                <li><b>(א/ב):</b> כל אחת מהמילים שבסוגריים.</li>
+                <li><b>-מילה:</b> שולל את המילה: תוצאות שהיא מופיעה בהן אינן מוצגות.</li>
+                <li><b>|מילה / מילה|:</b> המילה פותחת שורה (| לפניה) או חותמת שורה (| אחריה).</li>
+                <li><b>חיפוש טבלאי:</b> בונה שאילתה כזאת בטבלה, בלי להקליד את הסימנים.</li>
+            </ul>
+        </li>
+    </ul>
 
     <h3>הפעלת המצב</h3>
     <ul>

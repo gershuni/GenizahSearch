@@ -6833,19 +6833,19 @@ class GenizahGUI(QMainWindow):
         presets_layout.setSpacing(4)
 
         self.btn_variant_basic = QPushButton("○ " + tr("Basic"))
-        self.btn_variant_basic.setToolTip(tr("Basic variants (30 pairs)"))
+        self.btn_variant_basic.setToolTip(_oh.line('variant_options', 'Basic'))
         self.btn_variant_basic.setCheckable(True)
         self.btn_variant_basic.setStyleSheet("padding: 2px 6px;")
         self.btn_variant_basic.clicked.connect(lambda: self._set_variant_preset(30))
 
         self.btn_variant_extended = QPushButton("◐ " + tr("Extended"))
-        self.btn_variant_extended.setToolTip(tr("Extended variants (70 pairs)"))
+        self.btn_variant_extended.setToolTip(_oh.line('variant_options', 'Extended'))
         self.btn_variant_extended.setCheckable(True)
         self.btn_variant_extended.setStyleSheet("padding: 2px 6px;")
         self.btn_variant_extended.clicked.connect(lambda: self._set_variant_preset(70))
 
         self.btn_variant_maximum = QPushButton("● " + tr("Maximum"))
-        self.btn_variant_maximum.setToolTip(tr("Maximum variants (150 pairs) - slower"))
+        self.btn_variant_maximum.setToolTip(_oh.line('variant_options', 'Maximum'))
         self.btn_variant_maximum.setCheckable(True)
         self.btn_variant_maximum.setStyleSheet("padding: 2px 6px;")
         self.btn_variant_maximum.clicked.connect(lambda: self._set_variant_preset(150))
@@ -6896,7 +6896,7 @@ class GenizahGUI(QMainWindow):
         self.spin_max_changes.setRange(1, 3)
         self.spin_max_changes.setValue(self._level_max_changes())
         self.spin_max_changes.setFixedWidth(40)
-        self.spin_max_changes.setToolTip(tr("Letter changes per word at this level (1-3)"))
+        self.spin_max_changes.setToolTip(_oh.line('variant_options', 'The × box'))
         self.spin_max_changes.setPrefix("×")
         self.spin_max_changes.valueChanged.connect(self._on_max_changes_spin)
 
@@ -6905,6 +6905,8 @@ class GenizahGUI(QMainWindow):
         variant_layout.addWidget(self.variant_slider_widget)
         variant_layout.addWidget(self.variant_count_label)
         variant_layout.addWidget(self.spin_max_changes)
+        # One "?" for the level and its x1-x3, the level shown ticked; it hides with the row.
+        variant_layout.addWidget(_oh.variant_level_button(self.open_help_center, self._get_current_variant_pairs_count))
 
         # Show presets or slider based on setting
         use_slider = getattr(self.lab_engine.settings if hasattr(self, 'lab_engine') and self.lab_engine else None, 'variant_use_slider', False) if hasattr(self, 'lab_engine') else False
@@ -7129,20 +7131,22 @@ class GenizahGUI(QMainWindow):
         responsa_sub_layout.setSpacing(12)
 
         self.chk_responsa_variants = QCheckBox(tr("Variants"))
-        self.chk_responsa_variants.setToolTip(tr("Include spelling variant pairs"))
+        self.chk_responsa_variants.setToolTip(_oh.line('responsa_options', 'Variants'))
         responsa_sub_layout.addWidget(self.chk_responsa_variants)
 
         self.chk_responsa_ja = QCheckBox(tr("Judeo-Arabic"))
-        self.chk_responsa_ja.setToolTip(tr("Expand with Judeo-Arabic article forms (al-)"))
+        self.chk_responsa_ja.setToolTip(_oh.line('responsa_options', 'Judeo-Arabic'))
         responsa_sub_layout.addWidget(self.chk_responsa_ja)
 
         self.chk_responsa_flex = QCheckBox(tr("Flex Spacing"))
-        self.chk_responsa_flex.setToolTip(tr("Allow flexible spacing between characters (helps with OCR text)"))
+        self.chk_responsa_flex.setToolTip(_oh.line('responsa_options', 'Flex Spacing'))
         responsa_sub_layout.addWidget(self.chk_responsa_flex)
 
         self.chk_bidirectional = QCheckBox(tr("Bidirectional"))
-        self.chk_bidirectional.setToolTip(tr("Search for words in either order"))
+        self.chk_bidirectional.setToolTip(_oh.line('responsa_options', 'Bidirectional'))
         responsa_sub_layout.addWidget(self.chk_bidirectional)
+        # One "?" for the switches, the signs and the Tabular Search; it hides with the row.
+        responsa_sub_layout.addWidget(_oh.help_button('responsa_options', self.open_help_center))
 
         # Syntax legend label
         syntax_legend = QLabel("  #מילה " + tr("prefix") + "  ·  מילה# " + tr("suffix") + "  ·  %מילה " + tr("plene") + "  ·  *מילה " + tr("wildcard") + "  ·  (א/ב) " + tr("OR") + "  ·  -מילה " + tr("Exclude") + "  ·  |מילה " + tr("Line starts") + "  ·  מילה| " + tr("Line ends"))

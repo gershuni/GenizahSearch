@@ -48,23 +48,28 @@ def _help_halves():
 
 def test_the_table_has_the_options_of_the_page():
     assert [e.key for e in oh.ENTRIES] == [
-        'search_tab_mode',
+        'search_tab_mode', 'variant_options', 'responsa_options',
         'search_method', 'match_width', 'passage_length', 'search_depth', 'search_mode',
         'chunk_size', 'max_frequency', 'min_chunks', 'paragraph_search', 'lab_mode']
-    assert set(oh.SEARCH_TAB) | set(oh.METHOD) | set(oh.LETTER_LEVEL) | set(oh.CHUNK) <= set(oh.BY_KEY)
+    groups = (oh.SEARCH_TAB, oh.RESPONSA, oh.METHOD, oh.LETTER_LEVEL, oh.CHUNK)
+    assert set().union(*groups) <= set(oh.BY_KEY)
     for e in oh.ENTRIES:
-        assert e.anchor in {'search-modes', 'search-method', 'letter-level-options',
+        assert e.anchor in {'search-modes', 'responsa', 'search-method', 'letter-level-options',
                             'chunk-options', 'cross-paragraph', 'lab'}
         assert all(ln.app in (oh.BOTH, oh.DESKTOP, oh.WEB) for ln in e.lines), e.key
 
 
 # The Composition / Parallels page's entries; the Search tab's are checked on their own below.
-_PARALLELS = [e for e in oh.ENTRIES if e.key not in oh.SEARCH_TAB]
+_SEARCH_TAB = set(oh.SEARCH_TAB) | set(oh.RESPONSA)
+_PARALLELS = [e for e in oh.ENTRIES if e.key not in _SEARCH_TAB]
 
 
 def test_every_string_has_real_hebrew():
     for s in sorted(oh.strings()):
         assert s in TRANSLATIONS, f'no Hebrew for {s!r}'
+        if not re.search(r'[^\W\d_]', s):   # a sign alone ("*") is the same in both languages
+            assert TRANSLATIONS[s] == s, s
+            continue
         assert _HEBREW.search(TRANSLATIONS[s]), f'the "Hebrew" of {s!r} has no Hebrew letters'
         assert s.count('{name}') == TRANSLATIONS[s].count('{name}'), s
 
@@ -118,7 +123,11 @@ def test_every_choice_line_names_a_choice_the_control_has(rel):
 def test_the_desktop_wires_every_entry():
     src = _read('genizah_app.py')
     for e in oh.ENTRIES:
-        assert re.search(rf"_oh\.wrap\([^\n]*'{e.key}'|\([^\n]*, '{e.key}'\)", src), e.key
+        if e.key == 'variant_options':
+            assert '_oh.variant_level_button(' in src
+            continue
+        assert re.search(rf"_oh\.wrap\([^\n]*'{e.key}'|\([^\n]*, '{e.key}'\)|_oh\.help_button\('{e.key}'",
+                         src), e.key
     assert "_oh.wrap(_combo, _key, self.open_help_center, named=True)" in src
     for gone in ('setToolTip(tr("Search all text chunks', 'comp_mode_combo.setToolTip(',
                  'passage_width_combo.setToolTip(', 'passage_length_combo.setToolTip(',
@@ -197,6 +206,100 @@ def test_the_web_variant_levels_are_the_one_variants_choice():
     assert set(woh.VARIANT_LEVELS.values()) <= set(oh.entry('search_tab_mode').values())
 
 
+# -- the Search tab's Variants level and Responsa row ---------------------------------------------
+
+def test_the_variant_level_lines_name_the_levels_both_apps_show():
+    from shared.variants import variant_preset_of
+    from web import variant_preferences
+    e = oh.entry('variant_options')
+    assert e.values() == ('basic', 'extended', 'maximum')
+    # The tick is the level the controls show: the preset's, or the slider's.
+    assert [variant_preset_of(n) for n in (30, 70, 150, 10, 300)] == [
+        'basic', 'extended', 'maximum', 'basic', 'maximum']
+    assert [variant_preferences.level_of(m) for m in variant_preferences.PRESET_PAIRS] == [
+        'basic', 'extended', 'maximum']
+    app = _read('genizah_app.py')
+    for label in ('Basic', 'Extended', 'Maximum'):
+        assert e.find(oh.DESKTOP, label).label == label
+        assert f'QPushButton("{"○◐●"[e.values().index(label.lower())]} " + tr("{label}"))' in app
+    # Both apps show x1-x3 as a "×" box with no visible name: one line for both. The web's
+    # "Num Changes" heading is for screen readers only, so no line may be labelled with it.
+    assert 'self.spin_max_changes.setPrefix("×")' in app
+    web = _read('web/pages/search.py')
+    assert web.count("ui.select({1: '×1', 2: '×2', 3: '×3'}") == 2
+    assert "h3(tr('Num Changes'), classes='text-sm font-medium search-field-label'" in web
+    assert "ui.label(tr('Variant Level'))" in web
+    assert e.find(oh.DESKTOP, 'The × box') is e.find(oh.WEB, 'The × box')
+    with pytest.raises(KeyError):
+        e.find(oh.WEB, 'Num Changes')
+
+
+def test_the_responsa_lines_name_the_switches_each_app_shows():
+    e = oh.entry('responsa_options')
+    app, web = _read('genizah_app.py'), _read('web/pages/search.py')
+    for label in ('Variants', 'Judeo-Arabic', 'Flex Spacing', 'Bidirectional'):
+        assert f'QCheckBox(tr("{label}"))' in app, label
+        assert e.find(oh.DESKTOP, label).label == label
+    for label in ('Variants', 'Judeo-Arabic', 'Flex Spacing', 'Bidirectional Gap'):
+        assert f"ui.checkbox(tr('{label}'))" in web, label
+        assert e.find(oh.WEB, label).label == label
+    assert 'QPushButton(tr("Tabular Search"))' in app and "ui.button(tr('Tabular Search')" in web
+    # The two apps name the order switch differently; the line is the same.
+    assert e.find(oh.DESKTOP, 'Bidirectional').text == e.find(oh.WEB, 'Bidirectional Gap').text
+    # Every sign the row's legend shows has its own line, labelled with the sign, in both
+    # languages; the line's example uses the sign as the label places it.
+    labels = {ln.label: ln for ln in e.lines}
+    for label, he, sign in (('#word', '#מילה', '#ש'), ('word#', 'מילה#', 'ם#'), ('%word', '%מילה', '%ש'),
+                            ('*', '*', 'כ*נ'), ('(a/b)', '(א/ב)', None), ('-word', '-מילה', None),
+                            ('|word / word|', '|מילה / מילה|', '|')):
+        assert label in labels, label
+        assert _he(label) == he, label
+        if sign:
+            assert sign in labels[label].text and sign in _he(labels[label].text), label
+    # In English text a Hebrew example that opens with a sign needs a right-to-left mark before
+    # it, or the sign shows on the wrong side; the Hebrew text needs none.
+    rlm = chr(0x200F)
+    for label in ('#word', '%word'):
+        text = labels[label].text
+        assert f'({rlm}{label[0]}ש' in text, label
+        assert rlm not in _he(text), label
+    assert sum(rlm in ln.text for e2 in oh.ENTRIES for ln in e2.lines) == 2
+    # The web Help, in each language with the lookup it uses (the Hebrew one strict), renders
+    # "*" as the sign, not as emphasis.
+    import markdown2
+    for tr in (str, TRANSLATIONS.__getitem__):
+        out = markdown2.markdown(oh.help_markdown(oh.RESPONSA, oh.WEB, tr),
+                                 extras=['fenced-code-blocks', 'tables', 'cuddled-lists'])
+        assert '<strong>*:</strong>' in out and 'כ*נים' in out and '<em>' not in out
+
+
+def test_both_apps_wire_the_responsa_and_variant_help():
+    app = _read('genizah_app.py')
+    assert "responsa_sub_layout.addWidget(_oh.help_button('responsa_options', self.open_help_center))" in app
+    assert ('variant_layout.addWidget(_oh.variant_level_button(self.open_help_center, '
+            'self._get_current_variant_pairs_count))') in app
+    for label in ('Variants', 'Judeo-Arabic', 'Flex Spacing', 'Bidirectional'):
+        assert f"setToolTip(_oh.line('responsa_options', '{label}'))" in app, label
+    for match in ('Basic', 'Extended', 'Maximum', 'The × box'):
+        assert f"setToolTip(_oh.line('variant_options', '{match}'))" in app, match
+    web = _read('web/pages/search.py')
+    assert "option_help.button('responsa_options')" in web
+    assert web.count("option_help.button('variant_options',") == 2, 'the × box and the slider row'
+    assert "with max_changes_select.add_slot('after'):" in web
+    for label in ('Variants', 'Judeo-Arabic', 'Flex Spacing', 'Bidirectional Gap'):
+        assert f".tooltip(option_help.line('responsa_options', '{label}'))" in web, label
+    # On the select itself: a ui.tooltip() after it belongs to the column (or the slider row)
+    # and shows over the "?" menu beside it.
+    assert web.count("max_changes_select.tooltip(option_help.line('variant_options', 'The × box'))") == 2
+    assert "ui.tooltip(option_help.line('variant_options'" not in web
+    # The old tooltips stated figures ("30 pairs", "1-3") or said less than the line.
+    for gone in ('Basic variants (30 pairs)', 'Letter changes per word at this level (1-3)',
+                 'Include spelling variant pairs', 'Search for words in either order'):
+        assert gone not in app and gone not in web, gone
+    # The legend's own help icon would read as a second "?".
+    assert not re.search(r"ui\.icon\('help_outline'\)[^\n]*\n\s*ui\.label\(tr\('Syntax:'\)\)", web)
+
+
 # -- the Help pages -----------------------------------------------------------------------------
 
 @pytest.mark.parametrize('lang', ['en', 'he'])
@@ -221,12 +324,13 @@ def test_help_html_says_what_the_popup_says(lang):
 
 def test_the_web_help_renders_the_table_with_its_anchors():
     src = _read('web/pages/help.py')
-    for anchor in ('search-modes', 'search-method', 'letter-level-options', 'chunk-options',
-                   'cross-paragraph', 'lab'):
+    for anchor in ('search-modes', 'responsa', 'search-method', 'letter-level-options',
+                   'chunk-options', 'cross-paragraph', 'lab'):
         assert src.count(f'name="help-{anchor}"') == 2, f'help-{anchor}: once per language'
     calls = re.findall(r'option_help\.help_markdown\(([^)]*\))', src)
-    assert len(calls) == 11, calls   # five groups, two languages; the Search tab's in a helper
+    assert len(calls) == 13, calls   # six groups, two languages; the Search tab's in a helper
     assert len(re.findall(r'_md\(_search_modes_help\(', src)) == 2, 'once per language'
+    assert src.count('option_help.help_markdown(option_help.RESPONSA,') == 2, 'once per language'
     for figure in ('six seconds', 'twenty', 'roughly double', '(2\\u20133)', 'rare phrases'):
         assert figure not in src, figure
 
@@ -238,3 +342,16 @@ def test_the_web_help_markdown_lists_each_line_once():
     assert 'A deep search cannot be interrupted' not in md, 'a desktop-only line on the web'
     he = oh.help_markdown(('search_mode',), oh.WEB, _he)
     assert f"    - **{_he('Num Changes')}:** {_he('how many letters in a word may change.')}" in he
+
+
+def test_the_web_search_modes_help_has_the_variant_level_and_every_mode(monkeypatch):
+    from web.pages import help as web_help
+    monkeypatch.setattr(web_help, '_catalog_served', lambda: False)
+    md = web_help._search_modes_help(str)
+    assert md.startswith('- **Search mode**:') and '\n- **Variant Level**: How widely' in md
+    assert 'Catalog (%)' not in md, 'the mode list is filtered, Catalog not served'
+    for level in ('Basic', 'Extended', 'Maximum'):
+        assert f'    - **{level}:** ' in md, 'the level lines are not filtered by the mode list'
+    assert '    - The × box: how many letters in each word may be swapped.' in md
+    monkeypatch.setattr(web_help, '_catalog_served', lambda: True)
+    assert '    - **Catalog (%):** ' in web_help._search_modes_help(str)

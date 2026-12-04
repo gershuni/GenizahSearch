@@ -92,6 +92,12 @@ def lead(key: str) -> str:
     return tr(oh.entry(key).lead)
 
 
+def line(key: str, match: str) -> str:
+    """One line of the option's menu, translated (`oh.Entry.find`): the tooltip of the
+    control it describes."""
+    return tr(oh.entry(key).find(oh.WEB, match).text)
+
+
 def choice_lines(key: str) -> dict:
     """Each choice's own line, translated, by value."""
     return {ln.value: tr(ln.text) for ln in oh.entry(key).lines if ln.value is not None}

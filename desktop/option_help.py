@@ -3,7 +3,8 @@
 The text is `shared/option_help.py`, the same as the website's. `wrap()` puts a control and its
 "?" (and, for the letter-level dropdowns, its name) into one widget, so a wrapping row moves them
 together. The control keeps a one-line tooltip, the popup's lead line, which is also its
-accessible description; each dropdown item's tooltip is its own line.
+accessible description; each dropdown item's tooltip is its own line. `help_button()` is a "?"
+alone, for a row of controls that share one entry; each control's tooltip is its line (`line()`).
 
 The widget follows the control's own visibility: the page hides and shows the control itself
 (`_apply_passage_mode_ui`, `_set_passage_options_visible`), and its "?" and name go with it.
@@ -28,6 +29,12 @@ _WARNING = '#e74c3c'   # the colour of the page's other warnings
 def lead(key: str) -> str:
     """The option's one line (what it decides), translated: the control's tooltip."""
     return tr(oh.entry(key).lead)
+
+
+def line(key: str, match: str) -> str:
+    """One line of the option's popup, translated (`oh.Entry.find`): the tooltip of the
+    control it describes."""
+    return tr(oh.entry(key).find(oh.DESKTOP, match).text)
 
 
 def current_value(entry: oh.Entry, control):
@@ -156,9 +163,10 @@ class HelpButton(QToolButton):
     GLYPH_PX = 9
     BOLD = False
 
-    def __init__(self, entry: oh.Entry, control, open_help, parent=None):
+    def __init__(self, entry: oh.Entry, control, open_help, parent=None, current=None):
         super().__init__(parent)
         self.entry, self.control, self.open_help = entry, control, open_help
+        self.current = current   # returns the value to tick, for a "?" with no one control
         name = tr(oh.HELP_BUTTON).format(name=tr(entry.name))
         self.setText('?')
         self.setToolTip(name)
@@ -205,8 +213,10 @@ class HelpButton(QToolButton):
         p.end()
 
     def open_popup(self):
-        self.popup = OptionPopup(self.entry, current_value(self.entry, self.control),
-                                 self.open_help, self, offered_values(self.entry, self.control))
+        value = (self.current() if self.current is not None
+                 else current_value(self.entry, self.control))
+        self.popup = OptionPopup(self.entry, value, self.open_help, self,
+                                 offered_values(self.entry, self.control))
         self.popup.show_below(self)
         return self.popup
 
@@ -226,6 +236,20 @@ class _FollowVisibility(QObject):
         elif kind == QEvent.Type.ShowToParent and self.box.parentWidget() is not None:
             self.box.setVisible(True)   # never before it is in a row: it would open as a window
         return False
+
+
+def help_button(key: str, open_help, current=None) -> HelpButton:
+    """A "?" of its own, for a row of controls that share one entry (the Responsa switches,
+    the Variants level and its x1-x3), placed by the page in that row so it hides with it.
+    `current`, if given, returns the value to tick."""
+    return HelpButton(oh.entry(key), None, open_help, current=current)
+
+
+def variant_level_button(open_help, pairs_count) -> HelpButton:
+    """The Variants level's "?": ticks the level of the pair count `pairs_count()` returns (the
+    preset's, or the slider's), read each time it opens."""
+    from shared.variants import variant_preset_of
+    return help_button('variant_options', open_help, lambda: variant_preset_of(pairs_count()))
 
 
 def wrap(control, key: str, open_help, *, named: bool = False) -> QWidget:
