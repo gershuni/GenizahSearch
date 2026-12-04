@@ -351,7 +351,7 @@ def test_every_desktop_string_is_translated():
     strings = {node.args[0].value for node in ast.walk(ast.parse(src))
                if isinstance(node, ast.Call) and getattr(node.func, 'id', None) == 'tr'
                and node.args and isinstance(node.args[0], ast.Constant)}
-    strings |= {ps.TOOLTIP, 'Also very short passages', 'Found only in very short passages group',
+    strings |= {'Also very short passages', 'Found only in very short passages group',
                 'Further very short passages group'}
     assert len(strings) > 10
     assert sorted(s for s in strings if s not in TRANSLATIONS) == []
@@ -421,7 +421,6 @@ def test_the_window_calls_each_hook_where_it_belongs():
     assert flat < display.index(draw) < display.index('_start_batched_tree_load(root, visible_flat)')
     assert display.index('self._add_compound_groups(') < display.rindex(draw)
     assert "('very_short', tr(\"Also very short passages\"))" in src
-    assert '+ " " + tr(passage_staged.TOOLTIP)' in src
 
 
 @pytest.mark.parametrize('category, subgroup, expected', [

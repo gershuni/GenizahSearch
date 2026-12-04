@@ -540,14 +540,11 @@ desktop.Y.X` identity holds via the facades.
     - Method `_absorb_witness_result` (Line 19251) — Fold a finished batch's per-witness rows back into the WitnessSet.
     - Method `_clear_passage_dropped_warning` (Line 19284)
     - Method `_show_passage_dropped_warning` (Line 19290) — `dropped_text_lookup_failures` counts rows the searcher matched
-    - Method `_method_help_text` (Line 19305)
     - Method `_composition_tab_is_current` (Line 19324) — Whether the user can actually SEE the composition tab right now.
     - Method `_announcement_allowed` (Line 19349) — Whether this announcement may still be shown, decided ONCE per
     - Method `_mark_announcement_seen` (Line 19371) — Record that it has now been shown. Idempotent within a launch --
     - Method `_retire_announcement` (Line 19384) — The user has USED the feature, so stop pointing at it -- now, not
-    - Method `_update_comp_method_affordance` (Line 19395) — Point at the new option while it is worth pointing at: chunk is
     - Method `_apply_default_comp_method` (Line 19421) — Letter-level search is the DEFAULT once an index exists.
-    - Method `_update_comp_method_help` (Line 19463)
     - Method `_comp_method` (Line 19468) — The selected method, defaulting to chunk. Reads the widget so a
     - Method `_passage_disabled_reason_now` (Line 19476) — The ONE choke point (Task 4). Gathers the live state the pure
     - Method `_passage_reason_text` (Line 19507) — Reason KEY -> translated sentence. The pure function returns keys
@@ -4176,7 +4173,6 @@ by manuscript, evidence by page, nothing fused again, and a capped reference
 refused.
 
 - **Function** `merge_stages` — the reference result untouched plus `stages`: the additions (`main`, `filtered`, `manuscripts`), new pages or passages for manuscripts already found (`evidence`), `status` and `qualifiers`
-- **Constant** `TOOLTIPS` — the Passage length tooltip's sentence for each staged length, shared by both apps
 
 ## web/pages/parallels_stages.py
 
@@ -4251,6 +4247,47 @@ unticked, after a search that looked for marked words), `only` (read into
 `FilterState.cue_only`), `mark` / `tooltip` (the score cell), `mark_html` /
 `source_html` / `clean_text` (the Manuscript Viewer's highlights and the
 composition pane without the marks).
+
+## shared/option_help.py
+
+What each search option of the Composition / Parallels page does, for its "?" help: one copy of
+the text for both apps and both Help pages (2026-12-03). Every string is an English translation
+key; no figures and no description of the engine. Tests: `tests/test_option_help.py` (Help.html
+word for word, both languages; the choices against the controls; no figures but "120 letters"
+and "50 or more").
+
+- **Class** `Entry` / `Line` — an option (name, lead line, Help anchor) and its lines: a choice's
+  line under the control's own label and value, or a line for one app only (`DESKTOP` / `WEB`),
+  `warning` for the desktop's red deep-search line
+- **Constant** `ENTRIES` / `BY_KEY` / `LETTER_LEVEL` / `CHUNK` — the nine options, and the Help
+  pages' order
+- **Function** `strings` — every translation key the table uses
+- **Function** `help_markdown` — the entries as the web Help's Markdown list
+
+## desktop/option_help.py
+
+The desktop's "?" beside a search option and its popup (`QFrame` popup: name, lead, one line per
+choice with the current one ticked, "Learn more" opening Help at the option's anchor). Tests:
+`tests/test_option_help_gui.py`.
+
+- **Function** `wrap` — the control and its "?" (and its name, for the letter-level dropdowns) as
+  one row item; the item follows the control's own hide and show (`HideToParent` /
+  `ShowToParent`), so `_apply_passage_mode_ui` and `_set_passage_options_visible` still hide the
+  control itself
+- **Function** `describe` — the control's one-line tooltip and accessible description (the lead),
+  and each dropdown item's own line as its tooltip
+- **Class** `HelpButton` / `OptionPopup`; **Function** `popup_html`, `current_value`
+
+## web/components/option_help.py
+
+The web's "?" beside a search option: a `help_outline` button with an `aria-label`, opening a
+Quasar menu (stays open on a phone, Escape closes it) with the same lines as the desktop's, the
+current choice ticked, and "Learn more" opening `/help#help-<anchor>` in a new tab.
+
+- **Function** `button` — the "?" and its menu; `for_select` — in a select's `after` slot, with
+  the lead as the select's tooltip; `heading` — a slider's or a number's name with its "?"
+- **Function** `lead` / `choice_lines` — the lead line, and each choice's line by value (the
+  paragraph-mode line under the radio)
 
 ## shared/arabic_normalize.py
 

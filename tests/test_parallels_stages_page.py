@@ -312,15 +312,13 @@ def test_the_page_searcher_and_worker_compose_the_requested_stage():
 
 def test_every_string_the_module_shows_is_translated():
     from shared.genizah_translations import TRANSLATIONS
-    from shared.passage_stages import TOOLTIPS
     tree = ast.parse(inspect.getsource(ps))
     strings = {n.args[0].value for n in ast.walk(tree)
                if isinstance(n, ast.Call) and getattr(n.func, 'id', None) == 'tr'
                and n.args and isinstance(n.args[0], ast.Constant)}
     assert len(strings) >= 15
-    missing = sorted(s for s in strings | set(TOOLTIPS.values()) if s not in TRANSLATIONS)
+    missing = sorted(s for s in strings if s not in TRANSLATIONS)
     assert not missing
-    assert ps.TOOLTIP == TOOLTIPS['very_short']
     assert TRANSLATIONS['Also very short passages'] == 'גם קטעים קצרים מאוד'
     assert TRANSLATIONS['Found only in very short passages'] == 'נמצאו רק בקטעים קצרים מאוד'
 

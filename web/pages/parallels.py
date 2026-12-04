@@ -24,6 +24,7 @@ import time
 import requests
 from datetime import datetime
 from web.components.typography import h1, h2, h3, h4
+from web.components import option_help  # the "?" beside a search option, and its menu
 from web.components.filter_panel import (
     build_domain_options, build_author_options, build_work_options,
     build_filter_summary, has_active_filters, load_history_labels_then, persist_value,
@@ -51,7 +52,6 @@ from shared.browse_map_utils import (
     library_codes_with_manuscripts,
 )
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
-from shared.passage_policy import DEPTH_TOOLTIP
 from shared.composition_windows import chunk_notice_message, is_warning as chunk_notice_is_warning
 
 # --- Multi-witness letter-level search ------------------------------------
@@ -1058,54 +1058,24 @@ def create_parallels_page(initial_text: str = None):
                         # backend" toggles; a request can only use one at a time).
                         method_radio = ui.radio(
                             options={
-                                'passage': tr('New! Letter-level search'),
+                                'passage': tr('Letter-level search'),
                                 'chunk': tr('Chunk search (slower)'),
                             },
                             value='passage',
                         ).props('inline dense')
+                        # What each method does, with the selected one ticked. A
+                        # tooltip on `ui.radio` would fire for BOTH options (one
+                        # QOptionGroup), so the help is a "?" beside it.
+                        method_help_btn = option_help.button(
+                            'search_method', lambda: method_radio.value)
                         def _letter_level_selected() -> bool:
                             return method_radio.value == 'passage'
 
                         if not passage_available():
                             method_radio.value = 'chunk'
                             method_radio.style('display: none;')
+                            method_help_btn.set_visibility(False)
 
-                    # A live help line, NOT a tooltip: `ui.radio` renders one
-                    # QOptionGroup, so a tooltip attached to it fires for BOTH
-                    # options -- hovering "Chunk search" described letter-level
-                    # search.
-                    #
-                    # OUTSIDE the row above, mirroring `boundary_mode_help`:
-                    # inside it, this sentence's min-content width propagated
-                    # out through the flex column and pushed the options pane
-                    # off its side of the card.
-                    method_help = ui.label('').classes(
-                        'text-xs mt-1').style('color: var(--text-muted);')
-
-                    _METHOD_HELP = {
-                        # The passage claim names speed and precision and
-                        # stops. Everything trimmed from it described the two
-                        # engines as differing where they do not: nikkud and
-                        # line breaks (both strip nikkud, both
-                        # treat a newline as an ordinary separator), then
-                        # tolerance of spelling and transcription differences
-                        # (chunk search's Variants
-                        # and Fuzzy modes do that job).
-                        'passage': tr(
-                            'Faster, with fewer irrelevant results.'),
-                        'chunk': tr(
-                            'The older method. Slower, but offers Exact / '
-                            'Variants / Fuzzy modes and cross-paragraph '
-                            'filtering.'),
-                    }
-
-                    def _update_method_help() -> None:
-                        method_help.text = _METHOD_HELP.get(
-                            method_radio.value, '')
-
-                    method_radio.on_value_change(
-                        lambda _e: _update_method_help())
-                    _update_method_help()
 
                     # === Boundary Search Settings (CHUNK ONLY) ===
                     with ui.row().classes(
@@ -1123,7 +1093,7 @@ def create_parallels_page(initial_text: str = None):
                                 },
                                 value='\n'
                             ).classes('w-40').props('outlined dense')
-                            boundary_delimiter.tooltip(tr('Character or pattern that separates paragraphs in your text'))
+                            boundary_delimiter.tooltip(tr('The character that ends a paragraph in the text.'))
 
                         # Boundary mode radio buttons (visible)
                         boundary_mode = ui.radio(
@@ -1134,6 +1104,7 @@ def create_parallels_page(initial_text: str = None):
                             },
                             value='full'
                         ).props('inline dense')
+                        option_help.button('paragraph_search', lambda: boundary_mode.value)
 
                         # Advanced settings button (initially hidden)
                         advanced_btn = ui.button(icon='tune', on_click=lambda: advanced_dialog.open()).props('flat dense').style('display: none;')
@@ -1142,12 +1113,8 @@ def create_parallels_page(initial_text: str = None):
                     # Help text for current selection
                     boundary_mode_help = ui.label('').classes('text-xs').style('color: var(--text-muted); display: none;')
 
-                    # Tooltip descriptions for each mode
-                    mode_tooltips = {
-                        'full': tr('Search all text chunks regardless of paragraph breaks'),
-                        'boundary': tr('Show only matches where the matching text spans a paragraph break in your source'),
-                        'combined': tr('Search everything, but rank cross-paragraph matches higher')
-                    }
+                    # Each mode's own line, the same as in its "?" menu
+                    mode_tooltips = option_help.choice_lines('paragraph_search')
 
                     def update_boundary_help():
                         mode = boundary_mode.value
@@ -1416,12 +1383,8 @@ def create_parallels_page(initial_text: str = None):
                             },
                             value='widest-40',
                             label=tr('Match width'),
-                        ).classes('w-44').props('outlined dense')
-                        passage_width.tooltip(tr(
-                            'How far a manuscript may drift from your text and '
-                            'still match. Wider finds more noisy witnesses; the '
-                            'strongest matches always rank first.'
-                        ))
+                        ).classes('w-72 max-w-full').props('outlined dense')
+                        option_help.for_select(passage_width, 'match_width')
                         # The SECOND axis. Width and passage
                         # length are different questions -- "how corrupt a
                         # copy may be" vs "how short a shared passage counts"
@@ -1445,18 +1408,8 @@ def create_parallels_page(initial_text: str = None):
                             },
                             value='normal',
                             label=tr('Passage length'),
-                        ).classes('w-44').props('outlined dense')
-                        passage_length.tooltip(tr(
-                            'Whether a short shared passage counts as a match. '
-                            '"Also short" finds piyyutim, quotations and badly '
-                            'damaged copies that share only a phrase — measured '
-                            'at roughly double the results for a third fewer '
-                            'correct ones, so expect to skim more.'
-                        ) + ' ' + tr(parallels_stages.TOOLTIP) + ' ' + tr(
-                            '"Only long" keeps only manuscripts whose match '
-                            'covers at least 120 letters of your text (half of '
-                            'it, if your text is shorter).'
-                        ))
+                        ).classes('w-72 max-w-full').props('outlined dense')
+                        option_help.for_select(passage_length, 'passage_length')
                         # The THIRD axis: search depth. The
                         # engine's default budgets were tuned on short
                         # queries; a full composition carries ~10M postings
@@ -1480,8 +1433,8 @@ def create_parallels_page(initial_text: str = None):
                             },
                             value='normal',
                             label=tr('Search depth'),
-                        ).classes('w-44').props('outlined dense')
-                        passage_depth.tooltip(' '.join(tr(s) for s in DEPTH_TOOLTIP))
+                        ).classes('w-72 max-w-full').props('outlined dense')
+                        option_help.for_select(passage_depth, 'search_depth')
 
                     # Mode
                     mode_select = ui.select(
@@ -1493,6 +1446,7 @@ def create_parallels_page(initial_text: str = None):
                         value='exact',
                         label=tr('Search Mode')
                     ).classes('w-full').props('outlined dense')
+                    option_help.for_select(mode_select, 'search_mode')
 
                     # Check if user prefers slider or presets (default: presets)
                     use_slider = bool(variant_preferences.get('variant_use_slider'))
@@ -1565,10 +1519,9 @@ def create_parallels_page(initial_text: str = None):
 
                     # Chunk Size
                     with ui.column().classes('gap-1') as chunk_size_row:
-                        # Changed to H3
-                        h3(tr('Chunk size'), classes='text-sm font-medium', style='color: var(--text-secondary);')
-                        chunk_size = ui.slider(min=2, max=12, value=5).props('label-always')
-                        ui.label(tr('Words per search chunk (recommended: 4-7)')).classes('text-xs').style('color: var(--text-muted);')
+                        option_help.heading('chunk_size')
+                        chunk_size = ui.slider(min=2, max=12, value=5).props('label-always').classes('mt-7')
+                        ui.label(option_help.lead('chunk_size')).classes('text-xs').style('color: var(--text-muted);')
 
                     # Frequency threshold (chunk search only -- hidden for
                     # letter-level, which has no per-chunk frequency signal).
@@ -1588,18 +1541,18 @@ def create_parallels_page(initial_text: str = None):
                     # changes the results of every chunk search -- a product
                     # decision, not a labelling fix.
                     with ui.column().classes('gap-1') as freq_threshold_row:
-                        h3(tr('Max frequency'), classes='text-sm font-medium', style='color: var(--text-secondary);')
-                        freq_threshold = ui.slider(min=10, max=100, value=50).props('label-always')
-                        ui.label(tr('Skip phrases matching more than this many pages (lower = stricter; 50 or above turns it off)')).classes('text-xs').style('color: var(--text-muted);')
+                        option_help.heading('max_frequency')
+                        freq_threshold = ui.slider(min=10, max=100, value=50).props('label-always').classes('mt-7')
+                        ui.label(option_help.lead('max_frequency')).classes('text-xs').style('color: var(--text-muted);')
 
                     # Min chunk matches (for regular full-text chunk search)
                     with ui.column().classes('gap-1') as min_chunks_row:
-                        h3(tr('Min. chunk matches'), classes='text-sm font-medium', style='color: var(--text-secondary);')
+                        option_help.heading('min_chunks')
                         min_chunks_input = ui.number(
                             min=1, max=20, value=1, step=1,
                             format='%d'
                         ).classes('w-24').props('outlined dense')
-                        ui.label(tr('Minimum matching chunks per manuscript')).classes('text-xs').style('color: var(--text-muted);')
+                        ui.label(option_help.lead('min_chunks')).classes('text-xs').style('color: var(--text-muted);')
 
                     # Lab Mode: a third BACKEND, not a third search method.
                     # It lives with the chunk settings because it is only
@@ -1608,12 +1561,13 @@ def create_parallels_page(initial_text: str = None):
                     # be left ON behind a hidden control.
                     with ui.column().classes('gap-1').mark(
                             'lab-mode-row') as lab_mode_row:
-                        lab_mode = ui.checkbox(tr('Lab Mode (experimental)'))
-                        lab_mode.tooltip(tr('Advanced search using fingerprint algorithm. Slower but more features.'))
+                        with ui.row().classes('items-center gap-1 no-wrap'):
+                            lab_mode = ui.checkbox(tr('Lab Mode (experimental)')).tooltip(option_help.lead('lab_mode'))
+                            option_help.button('lab_mode')
 
                         # Deep Scan (Lab Mode only - initially hidden)
                         deep_scan = ui.checkbox(tr('Deep Scan')).style('display: none;')
-                        deep_scan.tooltip(tr('Exhaustive search - slower but finds more results'))
+                        deep_scan.tooltip(tr('Checks far more candidates for each chunk. Much slower; helps when the text is made of common phrases or quotations.'))
 
                     # Registered HERE, not beside `on_lab_mode_change`: this is
                     # the only BUILD-TIME reference to the widget, so it has to

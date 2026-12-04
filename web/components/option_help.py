@@ -1,0 +1,85 @@
+"""The "?" beside a search option, and the short menu it opens (web).
+
+The text is `shared/option_help.py`, the same as the desktop's. The menu is Quasar's QMenu: it
+opens on a click or a tap and stays open (a tooltip on a phone shows only while the finger is
+down), closes on Escape or a click outside, and gives focus back to the "?". It names the
+option, says what it decides, gives one line per choice with the current one ticked, and links
+to the option's section of Help in a new tab, so the search page keeps what was typed.
+"""
+from __future__ import annotations
+
+import html
+
+from nicegui import ui
+
+from shared import option_help as oh
+from web.components.typography import h3
+from web.translations import tr
+
+_TICK = '✓'
+
+
+def _line_html(ln: oh.Line) -> str:
+    text = html.escape(tr(ln.text))
+    if ln.label:
+        text = f'<b>{html.escape(tr(ln.label))}:</b> {text}'
+    return text
+
+
+def button(key: str, current=None):
+    """The "?" and its menu. `current`, if given, returns the control's value, to tick it."""
+    entry = oh.entry(key)
+    name = tr(oh.HELP_BUTTON).format(name=tr(entry.name))
+    # No hover tooltip: it would cover the open menu's title. The name is the aria-label.
+    btn = ui.button(icon='help_outline').props('flat dense round size=sm').style(
+        'color: var(--text-muted);')
+    btn._props['aria-label'] = name
+    btn.mark(f'option-help-{key}')
+    ticks = {}
+    with btn:
+        menu = ui.menu()
+        with menu, ui.card().classes('p-3 gap-1').style('max-width: min(360px, 92vw);'):
+            ui.label(tr(entry.name)).classes('text-sm font-bold')
+            ui.label(tr(entry.lead)).classes('text-sm')
+            for ln in entry.lines_for(oh.WEB):
+                with ui.row().classes('no-wrap items-start gap-1 w-full'):
+                    if ln.value is not None:
+                        ticks[ln.value] = ui.label('').classes('text-sm').style(
+                            'min-width: 1em; color: var(--primary-600);')
+                    ui.html(_line_html(ln)).classes('text-sm')
+            ui.link(tr(oh.LEARN_MORE) + ' ›', f'/help#help-{entry.anchor}',
+                    new_tab=True).classes('text-sm self-end')
+
+    def _tick(_event=None):
+        value = current() if current is not None else None
+        for v, mark in ticks.items():
+            mark.set_text(_TICK if v == value else '')
+
+    _tick()
+    menu.on_value_change(lambda e: _tick() if e.value else None)
+    return btn
+
+
+def for_select(select, key: str):
+    """A "?" in the select's `after` slot, and the lead line as its tooltip."""
+    select.tooltip(tr(oh.entry(key).lead))
+    with select.add_slot('after'):
+        button(key, lambda: select.value)
+    return select
+
+
+def heading(key: str, current=None):
+    """The option's name as a small heading, with its "?" beside it."""
+    with ui.row().classes('items-center gap-1 no-wrap'):
+        h3(tr(oh.entry(key).name), classes='text-sm font-medium', style='color: var(--text-secondary);')
+        button(key, current)
+
+
+def lead(key: str) -> str:
+    """The option's one line (what it decides), translated."""
+    return tr(oh.entry(key).lead)
+
+
+def choice_lines(key: str) -> dict:
+    """Each choice's own line, translated, by value."""
+    return {ln.value: tr(ln.text) for ln in oh.entry(key).lines if ln.value is not None}

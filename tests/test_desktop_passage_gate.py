@@ -166,10 +166,6 @@ class _Win:
     _display_restored_comp_snapshot = APP._display_restored_comp_snapshot
     _comp_method = APP._comp_method
     _restore_comp_passage_preferences = APP._restore_comp_passage_preferences
-    _method_help_text = APP._method_help_text
-    _update_comp_method_help = APP._update_comp_method_help
-    _update_comp_method_affordance = APP._update_comp_method_affordance
-    _METHOD_COMBO_ACCENT = APP._METHOD_COMBO_ACCENT
     _update_witness_affordance = APP._update_witness_affordance
     _witness_button_accent = APP._witness_button_accent
     _accent_amber_pair = APP._accent_amber_pair
@@ -182,7 +178,6 @@ class _Win:
     _announcement_allowed = APP._announcement_allowed
     _mark_announcement_seen = APP._mark_announcement_seen
     _retire_announcement = APP._retire_announcement
-    _ANNOUNCE_METHOD = APP._ANNOUNCE_METHOD
     _ANNOUNCE_WITNESSES = APP._ANNOUNCE_WITNESSES
     # Borrowed, not stubbed: the letter-level default is applied from two
     # handlers this file already drives, and a stand-in would let either call
@@ -205,9 +200,8 @@ def _unannounced(w):
     about the code. Both caches are pre-seeded: allowed, and already
     written, so nothing reaches the disk in either direction.
     """
-    w._announcements_allowed = {APP._ANNOUNCE_METHOD: True,
-                                APP._ANNOUNCE_WITNESSES: True}
-    w._announcements_written = {APP._ANNOUNCE_METHOD, APP._ANNOUNCE_WITNESSES}
+    w._announcements_allowed = {APP._ANNOUNCE_WITNESSES: True}
+    w._announcements_written = {APP._ANNOUNCE_WITNESSES}
     return w
 
 
@@ -656,11 +650,7 @@ def _tr_strings(rel_path):
 _SHARED_WITH_WEB = (
     # Method selector items
     'Chunk search (slower)',
-    'New! Letter-level search',
-    # Per-method help lines
-    'Faster, with fewer irrelevant results.',
-    'The older method. Slower, but offers Exact / Variants / Fuzzy modes '
-    'and cross-paragraph filtering.',
+    'Letter-level search',
     # Policy axis labels and items
     'Match width', 'Passage length', 'Search depth',
     'Narrow (near-exact)', 'Medium width', 'Wide width',
@@ -669,15 +659,8 @@ _SHARED_WITH_WEB = (
     'Only long passages',
     'Normal (fast, default)', 'Deep (slower, more witnesses)',
     'Deepest (slowest, most)',
-    # The width/length/depth tooltips, ported verbatim
-    'How far a manuscript may drift from your text and still match. Wider '
-    'finds more noisy witnesses; the strongest matches always rank first.',
-    'Whether a short shared passage counts as a match. "Also short" finds '
-    'piyyutim, quotations and badly damaged copies that share only a phrase '
-    '— measured at roughly double the results for a third fewer correct '
-    'ones, so expect to skim more.',
-    '"Only long" keeps only manuscripts whose match covers at least 120 '
-    'letters of your text (half of it, if your text is shorter).',
+    # What each option does is not here: both apps take it from
+    # shared/option_help.py (tests/test_option_help.py).
 )
 
 
@@ -737,37 +720,36 @@ def test_the_desktop_and_web_say_the_same_thing(shared):
         'drifted into separate vocabularies for one feature')
 
 
-def test_the_desktop_help_line_is_per_method_not_one_tooltip():
-    """A single tooltip on a two-option control describes BOTH options --
-    which is how the web ended up explaining letter-level search to someone
-    hovering "Chunk search". The desktop combo
-    has the same flaw, so it uses the same fix: a live line that shows the
-    selected method's own text."""
-    seg = _function_source('_method_help_text')
-    assert "'passage'" in seg, 'the help text does not branch on the method'
+def test_the_method_is_explained_by_its_help_mark_not_a_tooltip():
+    """A single tooltip on a two-option control describes BOTH options as if
+    they were one. The "?" beside the combo names each method on its own line
+    and ticks the selected one (shared/option_help.py, 'search_method'); the
+    live line that used to sit under the row is gone with the badge."""
     app_src = _app_source()
+    assert "_oh.wrap(self.comp_method_combo, 'search_method'" in app_src, (
+        'the method combo lost its "?"')
     assert 'comp_method_combo.setToolTip' not in app_src, (
-        'a combined tooltip on the method combo describes both methods; use '
-        'the per-method help line instead')
+        'a combined tooltip on the method combo describes both methods')
+    for gone in ('lbl_comp_method_help', 'lbl_comp_method_new',
+                 '_ANNOUNCE_METHOD'):
+        assert gone not in app_src, (
+            '%s is back beside the method combo, which the "?" replaced' % gone)
 
 
-def test_the_depth_tooltip_keeps_the_shared_sentence_separate():
-    """The desktop adds one sentence the web does not have. Concatenating it
-    into the shared string would fork that sentence into a second version
-    that stops changing when the web's does. The shared sentences live once,
-    in shared/passage_policy.py::DEPTH_TOOLTIP (since 2026-12-03), and both
-    apps join them."""
-    from shared.passage_policy import DEPTH_TOOLTIP
+def test_the_deep_search_warning_is_a_desktop_only_line_of_the_shared_text():
+    """The desktop says one thing the web does not: Stop will not answer
+    during a deep search. It is a desktop-only line of the shared Search
+    depth entry, not a desktop copy of the entry, so the shared lines cannot
+    fork into a second version that stops changing when the web's does."""
+    from shared import option_help as oh
+    depth = oh.entry('search_depth')
+    warning = [ln for ln in depth.lines if ln.warning]
+    assert [(ln.text, ln.app) for ln in warning] == [
+        ('A deep search cannot be interrupted once it has started.', oh.DESKTOP)]
+    assert warning[0] not in depth.lines_for(oh.WEB)
     app_src = _app_source()
-    assert 'A deep search cannot be interrupted once it has ' in app_src, (
-        'the desktop-only non-interruptibility warning is missing')
-    assert "' '.join(tr(s) for s in DEPTH_TOOLTIP)" in app_src, (
-        'the shared depth tooltip is gone')
-    variants = [s for s in _tr_strings('genizah_app.py')
-                if any(d[:40] in s for d in DEPTH_TOOLTIP)]
-    assert not variants, (
-        'the desktop grew its own variant of the depth tooltip instead '
-        'of appending a separate string: %r' % ([v[:80] for v in variants],))
+    assert "(self.comp_passage_depth_combo, 'search_depth')" in app_src
+    assert 'How much of the corpus' not in app_src, 'the desktop has its own copy again'
 
 
 # ---------------------------------------------------------------------------
@@ -913,7 +895,6 @@ def test_a_restored_passage_preference_survives_the_load_race(monkeypatch):
     w._maybe_offer_passage_build = lambda: None
     w._apply_passage_mode_ui = lambda _on: None
     w._show_passage_reason = lambda _k: None
-    w._update_comp_method_help = lambda: None
 
     APP._on_passage_loaded(w, type('R', (), {
         'index': object(), 'live_dir': 'd', 'status': 'live_ok'})())
@@ -1163,65 +1144,8 @@ def test_build_now_does_not_ask_the_same_question_twice():
 
 
 # ---------------------------------------------------------------------------
-# Discoverability. "New!" lives inside the item text and chunk is the default,
-# so the CLOSED control never showed it -- the feature was invisible unless a
-# user happened to open the list.
+# Choosing letter-level search while its index is unbuilt offers the build.
 # ---------------------------------------------------------------------------
-
-def _affordance_window(monkeypatch, available, method='chunk', scope='genizah',
-                       corpus_exists=True, tmp_path=None):
-    monkeypatch.setattr(pl, 'passage_available', lambda: available)
-    monkeypatch.setattr(
-        genizah_app.Config, 'FILE_V8',
-        __file__ if corpus_exists else str(tmp_path / 'absent.txt'))
-    w = _window(scope=scope)
-    w.comp_method_combo = _Combo([('chunk', ''), ('passage', '')],
-                                 index=0 if method == 'chunk' else 1)
-    w.lbl_comp_method_new = _Label()
-    return w
-
-
-def test_the_new_badge_shows_when_the_option_is_ready_and_unused(monkeypatch):
-    w = _affordance_window(monkeypatch, available=True, method='chunk')
-    APP._update_comp_method_affordance(w)
-    assert w.lbl_comp_method_new.visible, (
-        'nothing points at letter-level search while chunk is selected, so '
-        'the closed dropdown never reveals it exists')
-    assert 'border' in w.comp_method_combo.style, (
-        'the combo carries no accent, so the badge is the only cue')
-
-
-def test_the_badge_retires_itself_once_the_option_is_in_use(monkeypatch):
-    w = _affordance_window(monkeypatch, available=True, method='passage')
-    APP._update_comp_method_affordance(w)
-    assert not w.lbl_comp_method_new.visible, (
-        'the badge keeps advertising a method the user already switched to')
-    assert 'border' not in w.comp_method_combo.style, (
-        'the accent border outlives the reason for it')
-
-
-def test_the_badge_shows_when_the_index_is_merely_unbuilt(monkeypatch):
-    """One build away still counts: clicking now opens the build offer, which
-    is exactly the path we want people to find."""
-    w = _affordance_window(monkeypatch, available=False, method='chunk')
-    APP._update_comp_method_affordance(w)
-    assert w.lbl_comp_method_new.visible
-
-
-def test_no_badge_when_switching_would_lead_nowhere(monkeypatch, tmp_path):
-    """A My Library scope refuses letter-level search outright, so pointing
-    at it would only produce a refusal."""
-    w = _affordance_window(monkeypatch, available=True, method='chunk',
-                           scope='local')
-    APP._update_comp_method_affordance(w)
-    assert not w.lbl_comp_method_new.visible
-
-    w2 = _affordance_window(monkeypatch, available=False, method='chunk',
-                            corpus_exists=False, tmp_path=tmp_path)
-    APP._update_comp_method_affordance(w2)
-    assert not w2.lbl_comp_method_new.visible, (
-        'no corpus means the build offer cannot help either')
-
 
 def test_clicking_the_unbuilt_option_offers_to_build_it():
     """A label pointing at Settings is a worse answer than the dialog that
@@ -1249,32 +1173,6 @@ def test_the_offer_says_what_it_should_say():
         assert phrase in seg, ('the offer no longer says %r' % phrase)
 
 
-# ---------------------------------------------------------------------------
-# The affordance has to be REACHED, not merely correct.
-#
-# Every test above calls `_update_comp_method_affordance` directly, and it
-# passed while the badge never appeared in the running app: the only caller
-# that matters, `_revalidate_comp_method`, returned early when the method was
-# not passage -- and chunk is the default, which is the exact case the badge
-# exists for. Testing a unit is not testing its wiring.
-# ---------------------------------------------------------------------------
-
-def test_revalidate_updates_the_affordance_on_the_chunk_path(monkeypatch):
-    monkeypatch.setattr(pl, 'passage_available', lambda: True)
-    monkeypatch.setattr(genizah_app.Config, 'FILE_V8', __file__)
-    w = _window(scope='genizah')
-    w.comp_method_combo = _Combo([('chunk', ''), ('passage', '')], index=0)
-    w.lbl_comp_method_new = _Label()
-    w._refresh_comp_method_enabled = lambda: None
-
-    APP._revalidate_comp_method(w)
-
-    assert w.lbl_comp_method_new.visible, (
-        'the badge is only updated on the passage path, so with chunk '
-        'selected -- the default, and the whole point of the badge -- it '
-        'never appears')
-
-
 def test_the_method_row_leads_the_panel():
     """It decides what every control below it means. It was previously buried
     in the action row beside scope, Lab Mode, Deep Scan, Pause and Analyze,
@@ -1288,17 +1186,13 @@ def test_the_method_row_leads_the_panel():
     assert method < passage < boundary, (
         'the letter-level options are separated from the method they belong '
         'to')
-    help_line = seg.index('in_l.addWidget(self.lbl_comp_method_help)')
-    assert method < help_line < passage, (
-        'the help line does not sit directly under the control it describes')
 
 
 def test_the_method_controls_left_the_action_row():
     """That row already holds the corpus scope, Lab Mode, Deep Scan, Pause,
     Analyze, Full Recursive Search and New."""
     seg = _function_source('create_composition_tab')
-    for widget in ('self.comp_method_combo', 'self.lbl_comp_method_caption',
-                   'self.lbl_comp_method_new'):
+    for widget in ('self.comp_method_combo', 'self.lbl_comp_method_caption'):
         assert 'cr.addWidget(%s)' % widget not in seg, (
             '%s is back in the crowded action row' % widget)
 
@@ -1571,9 +1465,9 @@ def test_a_letter_level_report_names_the_method_and_all_three_axes():
             '%r is part of what a letter-level run WAS and is missing from '
             'the report: %r' % (present, blob))
     assert _tr('Letter-level search') in blob
-    # The combo's own item says "New!", which is an affordance for a control,
-    # not the name of a search in a document the user keeps.
-    assert 'New!' not in blob and _tr('New! Letter-level search') not in blob
+    # "New!" is an affordance for a control, not the name of a search in a
+    # document the user keeps.
+    assert 'New!' not in blob
 
 
 def test_the_axis_labels_come_from_the_stamp_not_the_live_controls():
@@ -2213,7 +2107,7 @@ def _announce_window(monkeypatch, seen=False, raises=False, method='chunk'):
     # STATEFUL, because that is the only shape in which a re-read can be
     # caught: a store that forgets every write makes a badge that re-reads
     # look exactly like one that does not.
-    store = {APP._ANNOUNCE_METHOD: seen, APP._ANNOUNCE_WITNESSES: seen}
+    store = {APP._ANNOUNCE_WITNESSES: seen}
 
     def _load():
         reads.append(1)
@@ -2236,7 +2130,8 @@ def _announce_window(monkeypatch, seen=False, raises=False, method='chunk'):
     del w._announcements_written
     w.comp_method_combo = _Combo([('chunk', ''), ('passage', '')],
                                  index=0 if method == 'chunk' else 1)
-    w.lbl_comp_method_new = _Label()
+    w.btn_comp_witnesses = _Combo([], index=0)       # takes a stylesheet
+    w.lbl_comp_witnesses_new = _Label()
     # ON the tab: every test here is about what happens once the badge can
     # be SEEN. The construction case has its own test below.
     w.composition_tab = object()
@@ -2245,21 +2140,25 @@ def _announce_window(monkeypatch, seen=False, raises=False, method='chunk'):
     return w
 
 
-def test_the_method_badge_is_silent_once_it_has_been_seen(monkeypatch):
+def _badge(w):
+    """The Witnesses badge, the one-shot that still lives on this tab."""
+    APP._update_witness_affordance(w, True)
+    return w.lbl_comp_witnesses_new.visible
+
+
+def test_the_badge_is_silent_once_it_has_been_seen(monkeypatch):
     w = _announce_window(monkeypatch, seen=True)
-    APP._update_comp_method_affordance(w)
-    assert not w.lbl_comp_method_new.visible, (
+    assert not _badge(w), (
         'the badge is announced again on a launch that already announced it')
-    assert 'border' not in (w.comp_method_combo.style or ''), (
+    assert 'border' not in (w.btn_comp_witnesses.style or ''), (
         'the accent border comes back every launch, which reads as a '
         'control stuck in a warning state')
 
 
-def test_showing_the_method_badge_spends_it(monkeypatch):
+def test_showing_the_badge_spends_it(monkeypatch):
     w = _announce_window(monkeypatch, seen=False)
-    APP._update_comp_method_affordance(w)
-    assert w.lbl_comp_method_new.visible, 'the first launch says nothing'
-    assert w.writes == [{APP._ANNOUNCE_METHOD: True}], (
+    assert _badge(w), 'the first launch says nothing'
+    assert w.writes == [{APP._ANNOUNCE_WITNESSES: True}], (
         'nothing was recorded, so the badge is announced again next launch')
 
 
@@ -2268,39 +2167,32 @@ def test_the_badge_does_not_vanish_from_under_the_reader(monkeypatch):
     refresh -- a scope change, a finished search, any repaint -- would take
     the badge away mid-launch, which is not "once", it is a flicker."""
     w = _announce_window(monkeypatch, seen=False)
-    APP._update_comp_method_affordance(w)
+    _badge(w)
     w.writes[:] = []
-    APP._update_comp_method_affordance(w)
-    assert w.lbl_comp_method_new.visible, (
-        'the badge disappeared during the very launch that showed it')
+    assert _badge(w), 'the badge disappeared during the very launch that showed it'
     assert w.writes == [], 'the config is rewritten on every refresh'
 
 
-def test_choosing_letter_level_takes_the_badge_down_now(monkeypatch):
+def test_retiring_the_badge_takes_it_down_now(monkeypatch):
     """Not next launch: the user has plainly found the feature."""
     w = _announce_window(monkeypatch, seen=False)
-    APP._update_comp_method_affordance(w)
-    assert w.lbl_comp_method_new.visible
-    APP._retire_announcement(w, APP._ANNOUNCE_METHOD)
-    w.comp_method_combo.setCurrentIndex(0)      # back to chunk in the same run
-    APP._update_comp_method_affordance(w)
-    assert not w.lbl_comp_method_new.visible, (
-        'switching back to chunk re-announces a feature the user has used')
+    assert _badge(w)
+    APP._retire_announcement(w, APP._ANNOUNCE_WITNESSES)
+    assert not _badge(w), 're-announces a feature the user has used'
 
 
 def test_an_unreadable_config_stays_quiet(monkeypatch):
     """We do not know whether the user has been told, and silence is the
     cheaper of the two mistakes."""
     w = _announce_window(monkeypatch, raises=True)
-    APP._update_comp_method_affordance(w)
-    assert not w.lbl_comp_method_new.visible
+    assert not _badge(w)
 
 
 def test_the_store_is_read_once_per_launch(monkeypatch):
     """It is a pickle load. Three refreshes must not be three reads."""
     w = _announce_window(monkeypatch, seen=False)
     for _ in range(3):
-        APP._update_comp_method_affordance(w)
+        _badge(w)
     assert len(w.reads) == 1, 'the config is re-read on every refresh'
 
 
@@ -2320,7 +2212,6 @@ def _default_window(monkeypatch, available=True, scope='genizah',
     w.applied = []
     w._apply_passage_mode_ui = lambda on: w.applied.append(on)
     w._show_passage_reason = lambda _k: None
-    w._update_comp_method_help = lambda: None
     return w
 
 
@@ -2441,8 +2332,6 @@ def test_a_click_on_chunk_is_a_choice_the_default_must_not_undo(monkeypatch):
     a person moved the control -- and choosing chunk is as much a decision as
     choosing letter-level."""
     w = _default_window(monkeypatch)
-    w._update_comp_method_help = lambda: None
-    w._update_comp_method_affordance = lambda: None
     w._save_session = lambda: None
     APP._on_comp_method_changed(w, 0)
     APP._apply_default_comp_method(w)
@@ -2753,7 +2642,7 @@ def test_a_marker_is_not_spent_while_its_tab_is_out_of_sight(monkeypatch):
     permanently without ever seeing it."""
     w = _announce_window(monkeypatch, seen=False)
     w.tabs = _CurrentTab(object())          # some other tab is in front
-    APP._update_comp_method_affordance(w)
+    _badge(w)
     assert w.writes == [], (
         'the marker was spent on a tab the user is not looking at')
 
@@ -2762,7 +2651,7 @@ def test_a_marker_with_no_tabs_at_all_is_not_spent(monkeypatch):
     """Construction proper: `self.tabs` does not exist yet."""
     w = _announce_window(monkeypatch, seen=False)
     del w.tabs
-    APP._update_comp_method_affordance(w)
+    _badge(w)
     assert w.writes == []
 
 
@@ -2770,12 +2659,9 @@ def test_arriving_on_the_tab_spends_what_is_showing():
     """Reached, not merely correct: without this the marker would be shown
     forever, because the only place that spends it is a visibility test that
     was false when the badge was computed."""
-    calls = _calls_inside('_on_tab_changed')
-    for name in ('_update_comp_method_affordance',
-                 '_update_witness_affordance'):
-        assert name in calls, (
-            'entering the composition tab does not recompute %s, so a '
-            'marker computed off-tab is never spent' % name)
+    assert '_update_witness_affordance' in _calls_inside('_on_tab_changed'), (
+        'entering the composition tab does not recompute the Witnesses badge, '
+        'so a marker computed off-tab is never spent')
 
 
 # ---------------------------------------------------------------------------
@@ -2865,8 +2751,6 @@ def test_picking_chunk_by_hand_cancels_it_too(monkeypatch):
     """The strongest supersession there is. Not in the review, but the same
     rule: an intent must not outlive the person changing their mind."""
     w = _default_window(monkeypatch)
-    w._update_comp_method_help = lambda: None
-    w._update_comp_method_affordance = lambda: None
     w._save_session = lambda: None
     w._comp_method_deferred = 'passage'
     w.comp_method_combo.setCurrentIndex(0)
@@ -3170,17 +3054,17 @@ def test_the_desktop_length_combo_offers_every_profile_in_the_webs_order():
             f'{k!r} must reach the adapter, not fall back to the default')
 
 
-@pytest.mark.parametrize('rel_path, label', [
-    ('Help.html', '"Only long passages"'),
-    ('Help.html', '"רק קטעים ארוכים"'),
-    (os.path.join('web', 'pages', 'help.py'), '**Only long passages**'),
-    (os.path.join('web', 'pages', 'help.py'), '**רק קטעים ארוכים**'),
-    ('Help.html', '"Also very short passages"'),
-    ('Help.html', '"גם קטעים קצרים מאוד"'),
-    (os.path.join('web', 'pages', 'help.py'), '**Also very short passages**'),
-    (os.path.join('web', 'pages', 'help.py'), '**גם קטעים קצרים מאוד**'),
-])
-def test_help_names_only_long_passages_by_its_label(rel_path, label):
-    """Help uses the control's exact label, in both languages, on both apps."""
-    text = io.open(os.path.join(REPO_ROOT, rel_path), encoding='utf-8').read()
-    assert label in text
+@pytest.mark.parametrize('label', ['Only long passages', 'Also very short passages'])
+def test_help_names_the_length_choices_by_their_labels(label):
+    """Help uses the control's exact label, in both languages, on both apps:
+    Help.html by hand, the web Help through shared/option_help.py, whose lines
+    name each choice by its control's own label."""
+    from shared import option_help as oh
+    from shared.genizah_translations import TRANSLATIONS
+    page = io.open(os.path.join(REPO_ROOT, 'Help.html'), encoding='utf-8').read()
+    for shown in (label, TRANSLATIONS[label]):
+        assert '<b>%s:</b>' % shown in page, shown
+    assert label in {ln.label for ln in oh.entry('passage_length').lines}
+    web = io.open(os.path.join(REPO_ROOT, 'web', 'pages', 'help.py'),
+                  encoding='utf-8').read()
+    assert web.count('option_help.help_markdown(option_help.LETTER_LEVEL') == 2

@@ -265,11 +265,16 @@
     <h2 id="composition">Composition Search</h2>
     <p>This tool is designed for researchers wishing to find parallels for a complete literary text (such as a Piyyut, medieval commentary, or other rare work) within the Genizah, thereby locating additional textual witnesses, both direct and indirect.</p>
 
-    <h3>Two Search Methods</h3>
+    <h3 id="search-method">Two Search Methods</h3>
     <p>Composition Search offers two ways to find parallels. They are complementary: neither replaces the other, and which one suits you depends on the text in front of you.</p>
     <ul>
-        <li><b>Chunk search</b> is the original method. It compares blocks of words, and it is the only method that offers the Exact / Variants / Fuzzy modes and cross-paragraph filtering described below.</li>
-        <li><b>Letter-level search</b> compares sequences of letters instead. It is much faster than chunk search and returns far fewer unrelated results, but it does not offer the chunk-mode parameters &mdash; when you select it, those controls are set aside and the letter-level controls appear in their place.</li>
+        <li><b>Search method:</b> Two ways to look for parallels. Neither replaces the other.
+            <ul>
+                <li><b>Letter-level search:</b> Compares runs of letters. Faster, with fewer irrelevant results.</li>
+                <li><b>Chunk search (slower):</b> Compares short runs of words. The older method: slower, but offers Exact / Variants / Fuzzy modes and cross-paragraph filtering.</li>
+                <li>Pages with only a line or two of text are found only by chunk search.</li>
+            </ul>
+        </li>
     </ul>
     <p>In a sample test at the default settings, letter-level search ran 8&times; to 22&times; faster than chunk search; the share of relevant results in the first 100 and first 500 was 3 to 25 percentage points higher; and chunk search's noisiest form (2-word chunks) did yield true results letter-level search missed &mdash; but only past its first 1,500 results, some of them fragments too short to be in the letter-level index at all.</p>
     <p>Letter-level search runs on an index built on this computer from the transcriptions you already have. The program offers to build it once, and you can build or rebuild it at any time from Settings. The build takes about ten minutes, needs about 11 GB of free disk space while it runs, and produces an index of about 3.5 GB. Cancelling a build, or a build that fails, always leaves the index you already had intact and working.</p>
@@ -322,11 +327,33 @@ correct for that engine.</p>
 search still cannot: the copy being searched finishes first, and everything
 found so far is kept. Up to 25 witnesses can be held at once.</p>
 
-<h4>Letter-Level Controls</h4>
+<h4 id="letter-level-options">Letter-Level Controls</h4>
     <ul>
-        <li><b>Match width:</b> How far a manuscript may drift from your text and still count as a match. Wider settings find more damaged or variant witnesses; the strongest matches are always ranked first.</li>
-        <li><b>Passage length:</b> Whether a short shared passage counts as a match. "Also short passages" roughly doubles what you have to read through, and finds witnesses that the normal setting does not reach. "Also very short passages" runs that search and then a second one for even shorter shared passages (possible short quotations and damaged parallels), and lists the manuscripts only the second one finds in their own group. "Only long passages" keeps only manuscripts whose match covers at least 120 letters of your text (half of it, if your text is shorter).</li>
-        <li><b>Search depth:</b> How much of the corpus the search may examine. Deeper searches take seconds longer and return more manuscripts, including badly damaged and reworked copies that a fast pass misses. Long texts benefit the most. <b>A deep search cannot be interrupted once it has started</b> &mdash; Stop, Escape and closing the window all wait for it to finish.</li>
+        <li><b>Match width:</b> How far a manuscript may differ from your text and still count as a match.
+            <ul>
+                <li><b>Narrow (near-exact):</b> Only copies almost identical to your text.</li>
+                <li><b>Medium width:</b> A little more difference allowed.</li>
+                <li><b>Wide width:</b> More difference still.</li>
+                <li><b>Very wide (default):</b> Damaged and reworked copies too; the strongest matches still come first.</li>
+                <li><b>Maximal (may add noise):</b> The most difference; expect irrelevant results.</li>
+            </ul>
+        </li>
+        <li><b>Passage length:</b> Whether a short shared passage counts as a match.
+            <ul>
+                <li><b>Normal passages (default):</b> Substantial overlap only.</li>
+                <li><b>Also short passages:</b> Piyyutim, quotations and badly damaged copies that share only a phrase too; more results to go through.</li>
+                <li><b>Also very short passages:</b> Possible short quotations and damaged parallels too, in a group of their own.</li>
+                <li><b>Only long passages:</b> Only manuscripts whose match covers at least 120 letters of your text (half of it, if your text is shorter).</li>
+            </ul>
+        </li>
+        <li><b>Search depth:</b> How much of the corpus the search examines.
+            <ul>
+                <li><b>Normal (fast, default):</b> Enough for most texts.</li>
+                <li><b>Deep (slower, more witnesses):</b> More manuscripts, damaged and reworked copies too. Long texts gain the most.</li>
+                <li><b>Deepest (slowest, most):</b> The most manuscripts, in the longest time.</li>
+                <li><b>A deep search cannot be interrupted once it has started.</b> Stop, Escape and closing the window all wait for it to finish.</li>
+            </ul>
+        </li>
         <li><b>Marked words:</b> Mark a word or phrase in your text with an asterisk on each side, as in *word*. The marks do not change the search. A marked word found close to a parallel is marked in the score column and highlighted in the Manuscript Viewer, and the letter-level options offer "Show only parallels with a marked word nearby".</li>
     </ul>
 
@@ -344,15 +371,39 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li>At the end of the process, the software <b>aggregates</b> the results: if a manuscript contains many found chunks, it receives a high score and appears at the top of the list.</li>
     </ol>
 
-    <h3>Important Parameters (Chunk Search)</h3>
+    <h3 id="chunk-options">Important Parameters (Chunk Search)</h3>
     <p>These apply to chunk search. In letter-level search they are set aside and replaced by the three controls described above.</p>
     <ul>
-        <li><b>Chunk:</b> The number of words in each search unit. A value too low will return many irrelevant results; a value too high might miss true results.</li>
-        <li><b>Max Freq:</b> A tool to filter common expressions. If the engine detects that a sequence appears many times in the corpus (like idioms or verses), it will filter it to the Appendix.</li>
+        <li><b>Search Mode:</b> How closely the manuscripts must match the words of the text.
+            <ul>
+                <li><b>Exact:</b> The words as written, as whole words.</li>
+                <li><b>Variants:</b> Common spelling variants too.</li>
+                <li><b>Fuzzy:</b> Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more).</li>
+                <li>The slider beside it: how many kinds of letter swap are tried, the most common first. Higher finds more spellings, more slowly and with more noise.</li>
+            </ul>
+            The number of changes is not shown here: Composition Search uses the ×1&ndash;×3 value set for the Basic level in the Search tab (Fuzzy: always ×2).
+        </li>
+        <li><b>Chunk size:</b> The text is divided into chunks of this many words.
+            <ul>
+                <li>Fewer words: more results, including chance matches.</li>
+                <li>More words: fewer results, and surer ones.</li>
+            </ul>
+        </li>
+        <li><b>Max frequency:</b> A run of words found on more than this many pages counts as a common phrase, such as a verse or a formula.
+            <ul>
+                <li>The pages where it is found go to the Filtered group.</li>
+                <li>Raise it if too much ends up there; at 50 or more, nothing is filtered this way.</li>
+            </ul>
+        </li>
+        <li><b>Min. chunk matches:</b> A result is listed only when at least this many different chunks of the text are found in it.
+            <ul>
+                <li>Raise it to drop results that share only one phrase with the text.</li>
+                <li>When Paragraph search is "Cross-paragraph only" or "Full + Cross-paragraph boost", this number is not used; "Min. cross-paragraph matches" in "Advanced cross-paragraph settings" takes its place.</li>
+            </ul>
+            (Default 1; turning on Lab Mode sets it to 3.)
+        </li>
         <li><b>Filter &gt;:</b> If a specific title (e.g., "Siddur Rav Saadia Gaon") appears more than X times in the results, the software groups these results under a single "Group" in the Appendix to avoid flooding the main list.</li>
         <li><b>Sort by shelfmark only:</b> Disables smart grouping and displays a flat, sorted list of all found manuscripts.</li>
-        <li><b>Exact / Variants / Fuzzy:</b> the search mode (see Search Modes above). In Variants mode a slider (<i>Variant intensity</i>) appears beside it instead of the Basic / Extended / Maximum buttons; it sets how many letter substitutions are tried. The number of changes is not shown here: Composition Search uses the ×1&ndash;×3 value set for the Basic level in the Search tab (Fuzzy: always ×2).</li>
-        <li><b>Min chunks:</b> A page is listed only if at least this many different chunks matched on it (default 1; turning on Lab Mode sets it to 3). It applies with Full search; in the two cross-paragraph modes the <i>Min. cross-paragraph matches</i> setting (gear button) is used instead.</li>
     </ul>
 
     <h3>Advanced Options</h3>
@@ -376,26 +427,24 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h3>Understanding Results</h3>
     <p>Results are grouped by manuscript and sorted by score (Max Score / Avg Score). Click on a result to expand and see your source chunk alongside the matching manuscript text, with matching words highlighted for easy comparison.</p>
 
-    <h3>Cross-Paragraph Search</h3>
+    <h3 id="cross-paragraph">Cross-Paragraph Search</h3>
     <p>When searching for parallels to a text that contains paragraph breaks (e.g., a piyyut with stanzas, or a text with section divisions), you can enable <b>cross-paragraph search</b> to specifically find manuscripts that preserve text spanning across these boundaries.</p>
-
-    <h4>Why is this useful?</h4>
     <ul>
-        <li>Text <b>within</b> paragraphs often contains citations from other sources (Mishnah, Talmud, known phrases) or sources that quote the composition you're searching for.</li>
-        <li>Text that <b>crosses</b> paragraph boundaries is much less likely to be a citation, since citations rarely span across structural breaks.</li>
-        <li>This effectively filters out most of the "noise" and helps you find genuine textual witnesses.</li>
+        <li><b>Paragraph search:</b> Whether a match may, or must, run across a paragraph break in the text.
+            <ul>
+                <li>Useful when the text is made of several paragraphs, each of which may on its own be quoted in another work or quote one, while the sequence of paragraphs belongs to this work alone. For example: a sequence of blessings (the morning blessings, the Amidah), of piyyut stanzas, or of paragraphs in a Talmud commentary.</li>
+                <li><b>Full search:</b> Every chunk of the text, regardless of paragraph breaks.</li>
+                <li><b>Cross-paragraph only:</b> Only matches whose text runs across a paragraph break in the text.</li>
+                <li><b>Full + Cross-paragraph boost:</b> Everything, with cross-paragraph matches ranked higher.</li>
+                <li><b>Paragraph separator:</b> The character that ends a paragraph in the text.</li>
+            </ul>
+        </li>
     </ul>
 
     <h4>How to use</h4>
     <ol>
         <li>Enter your text with paragraph breaks (or set a custom delimiter like period or colon).</li>
-        <li>Select a <b>Paragraph search</b> mode:
-            <ul>
-                <li><b>Full search</b> – All results (default behavior)</li>
-                <li><b>Cross-paragraph only</b> – Only matches that span paragraph breaks</li>
-                <li><b>Full + Cross-paragraph boost</b> – All results, with boundary-crossing matches ranked higher</li>
-            </ul>
-        </li>
+        <li>Select a <b>Paragraph search</b> mode.</li>
         <li>Choose a <b>Paragraph separator</b>: Line break, Blank line, Period (.), or Colon (:).</li>
         <li>The status label shows how many boundaries are detected and how many chunks will cross them.</li>
         <li>Results that cross paragraph boundaries are marked with a &#128279; indicator in the score column.</li>
@@ -816,9 +865,15 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <div class="section">
     <h2 id="lab">Lab Mode</h2>
-    <p>The "Lab Mode" button activates an experimental and more advanced search engine.</p>
     <ul>
-        <li><b>Deep Scan:</b> A much deeper and thorough scan. Significantly slower, but recommended for finding rare phrases or ensuring nothing is missed.</li>
+        <li><b>Lab Mode (experimental):</b> An experimental search engine, for copies whose transcription is badly garbled.
+            <ul>
+                <li>Each word is matched by its rarest letters, so a word with misread letters can still be found; expect more noise.</li>
+                <li>Results with the words in order and close together come first.</li>
+                <li><b>Deep Scan:</b> Checks far more candidates for each chunk. Much slower; helps when the text is made of common phrases or quotations.</li>
+                <li>Needs the Lab index: "Rebuild Lab Index", in the Lab Mode panel.</li>
+            </ul>
+        </li>
     </ul>
 
     <h3>Lab Mode Parameters</h3>
@@ -1171,11 +1226,16 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h2 id="composition">חיפוש חיבורים</h2>
     <p>כלי זה נועד לחוקרים המעוניינים למצוא מקבילות לטקסט ספרותי שלם (כגון פיוט, פירוש מימי הביניים או חיבור נדיר אחר) בתוך הגניזה, ובכך לאתר עדי נוסח נוספים, ישירים ועקיפים.</p>
 
-    <h3>שתי שיטות חיפוש</h3>
+    <h3 id="search-method">שתי שיטות חיפוש</h3>
     <p>חיפוש חיבורים מציע שתי דרכים למצוא מקבילות. הן משלימות זו את זו: אף אחת אינה מחליפה את השנייה, והמתאימה לכם תלויה בטקסט שלפניכם.</p>
     <ul>
-        <li><b>חיפוש מקטעים</b> הוא השיטה המקורית. הוא משווה גושי מילים, והוא השיטה היחידה המציעה את מצבי מדויק / וריאנטים / מקורב ואת החיפוש חוצה-הפסקאות המתוארים להלן.</li>
-        <li><b>חיפוש ברמת האות</b> משווה רצפי אותיות במקום זאת. הוא מהיר בהרבה מחיפוש מקטעים ומחזיר הרבה פחות תוצאות לא רלוונטיות, אך אינו מציע את הפרמטרים של חיפוש מקטעים — כשבוחרים בו, הפקדים ההם מוסטים הצידה ובמקומם מופיעים פקדי רמת האות.</li>
+        <li><b>שיטת חיפוש:</b> שתי דרכים לחפש מקבילות. אף אחת מהן אינה מחליפה את האחרת.
+            <ul>
+                <li><b>חיפוש ברמת האות:</b> משווה רצפי אותיות. מהיר יותר, עם פחות תוצאות לא רלוונטיות.</li>
+                <li><b>חיפוש מקטעים (איטי יותר):</b> משווה רצפים קצרים של מילים. השיטה הוותיקה: איטית יותר, אך מציעה מצבי מדויק / וריאנטים / מקורב, וסינון חוצה-פסקאות.</li>
+                <li>דפים שיש בהם רק שורה או שתיים של טקסט נמצאים רק בחיפוש מקטעים.</li>
+            </ul>
+        </li>
     </ul>
     <p>בבדיקה מדגמית, עלה כי בהגדרות ברירת המחדל מהירות החיפוש ברמת האות גבוהה פי 8 עד פי 22 ממהירות חיפוש המקטעים; אחוז התוצאות הרלוונטיות ב־100 וב־500 התוצאות הראשונות גבוה יותר ב־3 עד 25 נקודות אחוז; וחיפוש המקטעים בגרסתו ה"רועשת" ביותר (מקטעים של 2 מילים) מניב תוצאות אמת שהחיפוש ברמת האות לא השיג — אך רק לאחר 1,500 התוצאות הראשונות, וחלקן קטעים קצרים שאינם כלולים באינדקס של רמת האות כלל.</p>
     <p>חיפוש ברמת האות פועל על אינדקס הנבנה במחשב הזה מתוך התעתיקים שכבר נמצאים כאן. התוכנה מציעה לבנות אותו פעם אחת, ואפשר לבנות או לבנות מחדש בכל עת מתוך ההגדרות. הבנייה אורכת כעשר דקות, דורשת כ-11 ג'יגה-בייט מקום פנוי בזמן שהיא רצה, ומייצרת אינדקס בגודל כ-3.5 ג'יגה-בייט. ביטול בנייה, או בנייה שנכשלה, משאירים תמיד את האינדקס שכבר היה לכם שלם ופעיל.</p>
@@ -1197,11 +1257,33 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <p><b>הרחבה אוטומטית</b> חוזרת על החיפוש כשהתוצאות הטובות ביותר משמשות כעדים חדשים. היא מגיעה רחוק יותר, אבל גם מוסיפה חומר לסריקה בראש הרשימה — ולכן היא לחצן שאתם לוחצים ולא משהו שהחיפוש עושה מעצמו. במצב רמת האות אותו כפתור נקרא <i>הפעל הרחבה אוטומטית</i> ומפעיל את ההרחבה הזו; במצב מקטעים הוא שומר על שמו ועל ההתנהגות שלו, הנכונה למנוע ההוא.</p>
     <p>חיפוש עם כמה עדים אפשר <b>לעצור</b>, מה שחיפוש יחיד ברמת האות עדיין לא מאפשר: העותק שנבדק כרגע מסיים, וכל מה שנמצא עד כה נשמר. אפשר להחזיק עד 25 עדים בבת אחת.</p>
 
-    <h4>פקדי רמת האות</h4>
+    <h4 id="letter-level-options">פקדי רמת האות</h4>
     <ul>
-        <li><b>רוחב התאמה:</b> עד כמה כתב יד רשאי להתרחק מהטקסט שלכם ועדיין להיחשב התאמה. הגדרות רחבות יותר מוצאות עדי נוסח פגומים או שונים; ההתאמות החזקות ביותר תמיד מדורגות ראשונות.</li>
-        <li><b>אורך הקטע:</b> האם קטע משותף קצר נחשב התאמה. "גם קטעים קצרים" מכפיל בערך את כמות החומר שצריך לעבור עליו, ומוצא עדים שההגדרה הרגילה אינה מגיעה אליהם. "גם קטעים קצרים מאוד" מריץ את החיפוש הזה ואחריו חיפוש שני לקטעים משותפים קצרים עוד יותר (ציטוטים קצרים ומקבילות פגומות אפשריים), ומציג בקבוצה נפרדת את כתבי היד שרק החיפוש השני מוצא. "רק קטעים ארוכים" משאיר רק כתבי יד שההתאמה בהם מכסה 120 אותיות לפחות מהטקסט שלכם (או מחציתו, אם הוא קצר יותר).</li>
-        <li><b>עומק החיפוש:</b> כמה מן הקורפוס החיפוש רשאי לבחון. חיפושים עמוקים אורכים שניות ספורות יותר ומחזירים יותר כתבי יד, כולל עותקים פגומים ומעובדים שמעבר מהיר מפספס. הטקסטים הארוכים מרוויחים מזה הכי הרבה. <b>חיפוש עמוק אינו ניתן להפסקה אחרי שהתחיל</b> — עצירה, Escape וסגירת החלון, כולם ממתינים לסיומו.</li>
+        <li><b>רוחב התאמה:</b> עד כמה כתב יד יכול להיות שונה מהטקסט ועדיין להיחשב התאמה.
+            <ul>
+                <li><b>צר (כמעט מדויק):</b> רק עותקים כמעט זהים לטקסט.</li>
+                <li><b>בינוני:</b> מותרים קצת יותר הבדלים.</li>
+                <li><b>רחב:</b> מותרים עוד יותר הבדלים.</li>
+                <li><b>רחב מאוד (ברירת מחדל):</b> גם עותקים פגומים ומעובדים; ההתאמות החזקות עדיין ראשונות.</li>
+                <li><b>מרבי (עלול להוסיף רעש):</b> הכי הרבה הבדלים; יותר תוצאות לא רלוונטיות.</li>
+            </ul>
+        </li>
+        <li><b>אורך הקטע:</b> האם קטע משותף קצר נחשב התאמה.
+            <ul>
+                <li><b>קטעים רגילים (ברירת מחדל):</b> רק חפיפה משמעותית.</li>
+                <li><b>גם קטעים קצרים:</b> גם פיוטים, ציטוטים ועותקים פגומים מאוד שחולקים צירוף אחד בלבד; יותר תוצאות לעבור עליהן.</li>
+                <li><b>גם קטעים קצרים מאוד:</b> גם ציטוטים קצרים ומקבילות פגומות אפשריים, בקבוצה משלהם.</li>
+                <li><b>רק קטעים ארוכים:</b> רק כתבי יד שההתאמה בהם מכסה 120 אותיות לפחות מהטקסט (או מחציתו, אם הוא קצר יותר).</li>
+            </ul>
+        </li>
+        <li><b>עומק החיפוש:</b> כמה מן הקורפוס החיפוש בודק.
+            <ul>
+                <li><b>רגיל (מהיר, ברירת מחדל):</b> מספיק לרוב הטקסטים.</li>
+                <li><b>עמוק (איטי יותר, יותר עדים):</b> יותר כתבי יד, גם עותקים פגומים ומעובדים. טקסטים ארוכים מרוויחים הכי הרבה.</li>
+                <li><b>עמוק ביותר (הכי איטי, הכי הרבה):</b> הכי הרבה כתבי יד, בזמן הארוך ביותר.</li>
+                <li><b>לא ניתן להפסיק חיפוש עמוק לאחר שהתחיל.</b> עצירה, Escape וסגירת החלון, כולם ממתינים לסיומו.</li>
+            </ul>
+        </li>
         <li><b>מילות זיהוי:</b> אפשר לסמן מילה או ביטוי בטקסט שלכם בכוכבית מכל צד, כמו *השעירים*. הסימון אינו משנה את החיפוש. מילה מסומנת שנמצאה קרוב למקבילה מסומנת בעמודת הציון ומודגשת בחלון "צפייה בכתב יד", ובפקדי רמת האות אפשר לבחור "הצג רק מקבילות שלידן נמצאה מילת זיהוי".</li>
     </ul>
 
@@ -1219,14 +1301,38 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
         <li>בסוף התהליך, התוכנה <b>מקשרת מחדש</b> את התוצאות: אם כתב יד מכיל הרבה מקטעים שנמצאו, הוא יקבל ציון גבוה ויופיע בראש הרשימה.</li>
     </ol>
 
-    <h3>פרמטרים חשובים (חיפוש מקטעים)</h3>
+    <h3 id="chunk-options">פרמטרים חשובים (חיפוש מקטעים)</h3>
     <ul>
-        <li><b>מקטע:</b> מספר המילים בכל יחידת חיפוש. ערך נמוך יחזיר הרבה תוצאות לא רלוונטיות; ערך גבוה עלול להחמיץ תוצאות אמת.</li>
-        <li><b>תדירות מקס':</b> כלי לסינון ביטויים נפוצים. אם המנוע מגלה שרצף מילים מסוים מופיע פעמים רבות בקורפוס (כמו מטבעות לשון או פסוקים), הוא יסנן אותו לנספח.</li>
+        <li><b>מצב חיפוש:</b> עד כמה כתבי היד צריכים להתאים למילות הטקסט.
+            <ul>
+                <li><b>מדויק:</b> המילים כפי שנכתבו, כמילים שלמות.</li>
+                <li><b>וריאנטים:</b> גם חילופי כתיב נפוצים.</li>
+                <li><b>מקורב:</b> גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה).</li>
+                <li>המחוון שלידו: כמה סוגים של חילופי אותיות לנסות, הנפוצים קודם. ערך גבוה מוצא יותר צורות כתיב, לאט יותר ועם יותר רעש.</li>
+            </ul>
+            מספר השינויים אינו מוצג כאן: חיפוש חיבורים משתמש בערך ×1&ndash;×3 שנקבע לרמה בסיסי בלשונית "חפש" (במקורב תמיד ×2).
+        </li>
+        <li><b>גודל מקטע:</b> הטקסט מחולק למקטעים באורך של מספר מילים זה.
+            <ul>
+                <li>פחות מילים: יותר תוצאות, כולל התאמות מקריות.</li>
+                <li>יותר מילים: פחות תוצאות, ובטוחות יותר.</li>
+            </ul>
+        </li>
+        <li><b>תדירות מקסימלית:</b> רצף מילים שנמצא ביותר עמודים ממספר זה נחשב לביטוי נפוץ, כגון פסוק או נוסחה.
+            <ul>
+                <li>העמודים שבהם הוא נמצא עוברים לקבוצת המסוננים.</li>
+                <li>הגדילו את המספר אם יותר מדי עובר לשם; ב-50 ומעלה שום דבר אינו מסונן כך.</li>
+            </ul>
+        </li>
+        <li><b>מינ' התאמות מקטע:</b> תוצאה מוצגת רק אם נמצאו בה לפחות מספר זה של מקטעים שונים מהטקסט.
+            <ul>
+                <li>הגדילו את המספר כדי להשמיט תוצאות שחולקות עם הטקסט ביטוי אחד בלבד.</li>
+                <li>כשחיפוש הפסקאות מוגדר ל"חוצה-פסקאות בלבד" או ל"מלא + העדפת חוצה-פסקאות", המספר הזה אינו בשימוש; במקומו קובע "מינימום התאמות חוצות-פסקאות" שב"הגדרות חוצה-פסקאות מתקדמות".</li>
+            </ul>
+            (ברירת מחדל 1; הפעלת מצב מעבדה קובעת 3.)
+        </li>
         <li><b>סינון &gt;:</b> אם כותרת מסוימת (למשל "סידור רב סעדיה גאון") מופיעה בתוצאות יותר מ-X פעמים, התוכנה תקבץ את כל התוצאות הללו תחת "קבוצה" אחת בנספח, כדי לא להציף את הרשימה הראשית.</li>
         <li><b>מיין לפי מספר מדף בלבד:</b> מבטל את הקיבוץ החכם ומציג רשימה שטוחה וממוינת של כל כתבי היד שנמצאו.</li>
-        <li><b>מדויק / וריאנטים / מקורב:</b> מצב החיפוש (ראו מצבי חיפוש לעיל). במצב וריאנטים מופיע לידו מחוון (<i>עוצמת וריאנטים</i>) במקום הכפתורים בסיסי / מורחב / מרבי; הוא קובע כמה חילופי אותיות ייבדקו. מספר השינויים אינו מוצג כאן: חיפוש חיבורים משתמש בערך ×1&ndash;×3 שנקבע לרמה בסיסי בלשונית "חפש" (במקורב תמיד ×2).</li>
-        <li><b>מינ' מקטעים:</b> עמוד יוצג רק אם נמצאו בו לפחות מספר זה של מקטעים שונים תואמים (ברירת מחדל 1; הפעלת מצב מעבדה קובעת 3). הערך חל בחיפוש מלא; בשני מצבי חוצה-הפסקאות חלה במקומו ההגדרה <i>מינימום התאמות חוצות-פסקאות</i> (כפתור גלגל השיניים).</li>
     </ul>
 
     <h3>אפשרויות מתקדמות</h3>
@@ -1250,26 +1356,24 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
     <h3>הבנת התוצאות</h3>
     <p>התוצאות מקובצות לפי כתב יד וממוינות לפי ציון (ציון מקסימלי / ציון ממוצע). לחצו על תוצאה כדי להרחיב ולראות את מקטע המקור שלכם לצד הטקסט התואם מכתב היד, עם הדגשת מילים תואמות להשוואה נוחה.</p>
 
-    <h3>חיפוש חוצה-פסקאות</h3>
+    <h3 id="cross-paragraph">חיפוש חוצה-פסקאות</h3>
     <p>כאשר מחפשים מקבילות לטקסט המכיל מעברי פסקה (למשל: פיוט עם בתים, או טקסט עם חלוקה לסעיפים), ניתן להפעיל <b>חיפוש חוצה-פסקאות</b> כדי למצוא באופן ספציפי כתבי יד ששומרים על טקסט החוצה גבולות אלה.</p>
-
-    <h4>למה זה שימושי?</h4>
     <ul>
-        <li>טקסט <b>בתוך</b> פסקאות לעתים קרובות מכיל ציטוטים ממקורות אחרים (משנה, תלמוד, ביטויים ידועים) או מקורות שמצטטים את החיבור שאתם מחפשים.</li>
-        <li>טקסט ש<b>חוצה</b> גבולות פסקה הוא בסבירות נמוכה בהרבה ציטוט, מכיוון שציטוטים לעיתים רחוקות חוצים גבולות מבניים.</li>
-        <li>זה מסנן ביעילות את רוב הרעש ועוזר לכם למצוא עדי נוסח אמיתיים.</li>
+        <li><b>חיפוש פסקאות:</b> האם התאמה רשאית, או חייבת, לחצות מעבר פסקה בטקסט.
+            <ul>
+                <li>שימושי כשהטקסט מורכב מכמה פסקאות, שכל אחת מהן לבדה יכולה להיות מצוטטת בחיבור אחר או לצטט חיבור אחר, אבל רצף הפסקאות מאפיין רק את החיבור עצמו. לדוגמה: רצף ברכות (ברכות השחר, שמונה עשרה), רצף בתי פיוט, או רצף פסקאות בפירוש על הגמרא.</li>
+                <li><b>חיפוש מלא:</b> כל מקטעי הטקסט, ללא קשר למעברי פסקה.</li>
+                <li><b>חוצה-פסקאות בלבד:</b> רק התאמות שהטקסט התואם בהן חוצה מעבר פסקה בטקסט.</li>
+                <li><b>מלא + העדפת חוצה-פסקאות:</b> הכול, והתאמות חוצות-פסקאות מדורגות גבוה יותר.</li>
+                <li><b>מפריד פסקאות:</b> התו שמסיים פסקה בטקסט.</li>
+            </ul>
+        </li>
     </ul>
 
     <h4>כיצד להשתמש</h4>
     <ol>
         <li>הזינו את הטקסט שלכם עם מעברי פסקה (או הגדירו מפריד מותאם אישית כמו נקודה או נקודתיים).</li>
-        <li>בחרו מצב <b>חיפוש פסקאות</b>:
-            <ul>
-                <li><b>חיפוש מלא</b> – כל התוצאות (ברירת מחדל)</li>
-                <li><b>חוצה-פסקאות בלבד</b> – רק התאמות שחוצות מעברי פסקה</li>
-                <li><b>מלא + העדפת חוצה-פסקאות</b> – כל התוצאות, כשהתאמות חוצות-פסקאות מדורגות גבוה יותר</li>
-            </ul>
-        </li>
+        <li>בחרו מצב <b>חיפוש פסקאות</b>.</li>
         <li>בחרו <b>מפריד פסקאות</b>: מעבר שורה, שורה ריקה, נקודה (.) או נקודתיים (:).</li>
         <li>תווית הסטטוס מציגה כמה גבולות זוהו וכמה מקטעים יחצו אותם.</li>
         <li>תוצאות שחוצות גבולות פסקה מסומנות באינדיקטור &#128279; בעמודת הציון.</li>
@@ -1674,9 +1778,15 @@ found so far is kept. Up to 25 witnesses can be held at once.</p>
 
     <div class="section">
     <h2 id="lab">מצב מעבדה</h2>
-    <p>כפתור "מצב מעבדה" מפעיל מנוע חיפוש ניסיוני ומתקדם יותר.</p>
     <ul>
-        <li><b>סריקה עמוקה:</b> סריקה מעמיקה ויסודית יותר. איטית משמעותית, אך מומלצת לחיפוש ביטויים נדירים או כשרוצים לוודא שלא החמצתם כלום.</li>
+        <li><b>מצב מעבדה (ניסיוני):</b> מנוע חיפוש ניסיוני, לעותקים שהתעתיק שלהם משובש מאוד.
+            <ul>
+                <li>כל מילה מותאמת לפי האותיות הנדירות שבה, כך שגם מילה שאותיות בה נקראו לא נכון יכולה להימצא; צפו ליותר רעש.</li>
+                <li>תוצאות שבהן המילים באות בסדרן וקרובות זו לזו מופיעות ראשונות.</li>
+                <li><b>סריקה עמוקה:</b> בודקת הרבה יותר מועמדים לכל מקטע. איטית בהרבה; עוזרת כשהטקסט עשוי מביטויים נפוצים או ציטוטים.</li>
+                <li>דורש את אינדקס המעבדה: "בנה מחדש אינדקס מעבדה", בלוח מצב המעבדה.</li>
+            </ul>
+        </li>
     </ul>
 
     <h3>פרמטרים של מצב מעבדה</h3>

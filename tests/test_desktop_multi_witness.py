@@ -825,7 +825,6 @@ class _Win2:
     _announcement_allowed = GAPP._announcement_allowed
     _mark_announcement_seen = GAPP._mark_announcement_seen
     _retire_announcement = GAPP._retire_announcement
-    _ANNOUNCE_METHOD = GAPP._ANNOUNCE_METHOD
     _ANNOUNCE_WITNESSES = GAPP._ANNOUNCE_WITNESSES
 
 
@@ -835,10 +834,8 @@ def _win(seed='the seed text of this work'):
     # stub that read it would pass or fail by whether the user had ever seen
     # the badge. Pre-seeded allowed AND already-written: nothing reaches the
     # disk in either direction.
-    w._announcements_allowed = {GAPP._ANNOUNCE_METHOD: True,
-                                GAPP._ANNOUNCE_WITNESSES: True}
-    w._announcements_written = {GAPP._ANNOUNCE_METHOD,
-                                GAPP._ANNOUNCE_WITNESSES}
+    w._announcements_allowed = {GAPP._ANNOUNCE_WITNESSES: True}
+    w._announcements_written = {GAPP._ANNOUNCE_WITNESSES}
     w._comp_witnesses = pw.WitnessSet()
     w.comp_text_area = _TextArea(seed)
     w.comp_sort_mode = 'score'
@@ -2770,8 +2767,8 @@ def test_the_panel_refresh_is_what_keeps_the_badge_in_step():
 
 
 def test_the_witness_marker_is_not_spent_off_tab(monkeypatch):
-    """Same rule as the method marker: the passage load can fire while the
-    Search tab is in front, and spending the marker there loses it unseen."""
+    """The passage load can fire while the Search tab is in front, and
+    spending the marker there loses it unseen."""
     w = _witness_badge_window(monkeypatch)
     w.tabs = _CurrentTab(object())
     GAPP._update_witness_affordance(w, True)

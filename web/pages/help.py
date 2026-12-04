@@ -18,6 +18,8 @@ from web.passage_assets import (
     passage_multi_witness_available,
 )
 from web.components.typography import h1, h2, h3
+from shared import option_help  # what each search option does, the same as its "?" says
+from shared.genizah_translations import TRANSLATIONS
 from shared.discovery_band_labels import (
     BAND_LABELS,
     band_label,
@@ -1470,21 +1472,16 @@ The desktop app calls this tool Composition Search.
         ''').style('color: var(--text-secondary);').classes('mb-4')
 
         if passage_available():
+            ui.element('a').props('name="help-search-method"')
             h3('Choosing a Search Method', classes='text-lg font-semibold mb-2', style='color: var(--text-primary);')
             _md('''
 The page offers two engines, chosen with the radio buttons above the text box.
 
 **Letter-level search is the default, and it is the one to use unless you need
-something specific from the other.** It compares your text to the corpus as a
-stream of letters rather than as words, so differences in spelling, word
-division, punctuation and transcription do not break a match. It answers in
-about a second where the older method takes minutes, and in a graded comparison
-of live runs it returned far fewer irrelevant results.
-
-**Chunk search** is the older method, kept because it can do things
-letter-level search cannot: word-level Exact / Variants / Fuzzy modes,
-cross-paragraph filtering, and a tunable chunk size. It is much slower.
-            ''').style('color: var(--text-secondary);').classes('mb-4')
+something specific from the other.**
+            ''').style('color: var(--text-secondary);').classes('mb-2')
+            _md(option_help.help_markdown(option_help.METHOD, option_help.WEB, str)).style(
+                'color: var(--text-secondary);').classes('mb-4')
 
             h3('How Letter-level Search Works', classes='text-lg font-semibold mb-2', style='color: var(--text-primary);')
             _md('''
@@ -1499,22 +1496,11 @@ words differently, a transcription that reads one letter wrong, a line break in
 the middle of a word.
 
 Three controls shape the result:
-
-- **Match width** \u2014 how close a passage must be to count. Narrow finds
-  near-identical text; wider settings admit more variation and more noise.
-- **Passage length** \u2014 whether a short shared passage also counts.
-  **Normal passages (default)** keeps only substantial overlap;
-  **Also short passages** adds formulaic phrases, quotations and badly damaged
-  copies, at roughly double the results for a third fewer correct ones;
-  **Also very short passages** runs that search and then a second one for even
-  shorter shared passages, which may be short quotations or damaged parallels:
-  the manuscripts only the second search finds are listed in their own group;
-  **Only long passages** keeps only manuscripts whose match covers at least 120
-  letters of your text (half of it, if your text is shorter).
-- **Search depth** \u2014 how deep the engine looks. Deeper settings find more and
-  cost proportionally more time (roughly one second, six seconds and twenty
-  seconds per search).
-
+            ''').style('color: var(--text-secondary);').classes('mb-2')
+            ui.element('a').props('name="help-letter-level-options"')
+            _md(option_help.help_markdown(option_help.LETTER_LEVEL, option_help.WEB, str)).style(
+                'color: var(--text-secondary);').classes('mb-2')
+            _md('''
 **Marked words.** Mark a word or phrase in your text with an asterisk on each
 side, as in `*word*`. The marks do not change the search. A marked word found
 close to a parallel is shown with it, and the results offer
@@ -1562,16 +1548,17 @@ Unlike a regular search, the engine does **not** search for the entire text as a
 You can also search in Lab mode, using an algorithm based on the **Shmidman-Koppel-Porat fingerprinting method**, which encodes Hebrew words into normalized "fingerprints" that allow matching despite spelling variations common in medieval manuscripts.
         ''').style('color: var(--text-secondary);').classes('mb-4')
 
+        ui.element('a').props('name="help-chunk-options"')
         h3('Important Parameters', classes='text-lg font-semibold mb-2', style='color: var(--text-primary);')
         _md('''
 These belong to **chunk search** and Lab mode. Letter-level search has its own
 three controls, described above.
 
-- **Chunk Size:** The number of words in each search unit. A low value (2\u20133) will result in slower search and many irrelevant results; a high value (10+) may miss true matches.
-- **Search Mode:** Like regular search\u2014Exact, Variants, or Fuzzy.
-- **Variant Level / Num Changes:** Controls flexibility of letter substitutions (see Search Modes above).
-- **Deep Scan:** Relevant for Lab mode. A much deeper and more thorough scan, significantly slower but recommended for finding rare phrases.
-        ''').style('color: var(--text-secondary);').classes('mb-4')
+''' + option_help.help_markdown(option_help.CHUNK, option_help.WEB, str)).style(
+            'color: var(--text-secondary);').classes('mb-2')
+        ui.element('a').props('name="help-lab"')
+        _md(option_help.help_markdown(('lab_mode',), option_help.WEB, str)).style(
+            'color: var(--text-secondary);').classes('mb-4')
 
         h3('Filtering Known Sources', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary);')
         _md('''
@@ -1588,20 +1575,17 @@ Talmud, or other known texts, you can **load these sources** so matches found in
 Matches found in your filter texts appear in a separate **"Excluded Results"** section, so you can focus on new parallels. The texts will automatically load in your next search as well, until you remove them.
         ''').style('color: var(--text-secondary);').classes('mb-4')
 
+        ui.element('a').props('name="help-cross-paragraph"')
         h3('Cross-Paragraph Search', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary);')
         _md('''
 When searching for parallels to a text that contains paragraph breaks (e.g., a piyyut with stanzas, or a text with section divisions),
 you can enable **cross-paragraph search** to specifically find manuscripts that preserve text spanning across these boundaries.
 
-**Why is this useful?**
-- Text **within** paragraphs often contains citations from other sources or sources that quote the composition you're searching for
-- Text that **crosses** paragraph boundaries is much less likely to be a citation, since citations rarely span across structural breaks
-- This effectively filters out most of the noise and helps you find genuine textual witnesses
+''' + option_help.help_markdown(('paragraph_search',), option_help.WEB, str) + '''
 
 **How to use:**
 1. Enter your text with paragraph breaks (or set a custom delimiter like period or colon)
-2. Select a search mode: **Full search** (all results), **Cross-paragraph only** (only matches that cross boundaries),
-   or **Full + Cross-paragraph boost** (all results, with boundary-crossing matches ranked higher)
+2. Select a **Paragraph search** mode
 3. Results that cross paragraph boundaries are marked with a special indicator
         ''').style('color: var(--text-secondary);').classes('mb-4')
 
@@ -2313,14 +2297,15 @@ def _create_hebrew_content(precision=None, band_counts=None):
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
         if passage_available():
+            ui.element('a').props('name="help-search-method"')
             h3('בחירת שיטת חיפוש', classes='text-lg font-semibold mb-2', style='color: var(--text-primary); direction: rtl; text-align: right;')
             _md('''
 בדף קיימות שתי שיטות חיפוש, הנבחרות בכפתורי הבחירה שמעל תיבת הטקסט.
 
-**חיפוש ברמת האות הוא ברירת המחדל, והוא המומלץ אלא אם כן דרושה לכם יכולת מסוימת של השנייה.** הוא משווה את הטקסט שלכם למאגר כרצף של אותיות ולא כרצף של מילים, ולכן הבדלי כתיב, חלוקת מילים, פיסוק ושיבושי פענוח אינם שוברים התאמה. הוא מחזיר תשובה תוך כשנייה, במקום דקות בשיטה הוותיקה, ובהשוואה מדורגת של חיפושים אמיתיים הוא החזיר הרבה פחות תוצאות לא רלוונטיות.
-
-**חיפוש מקטעים** הוא השיטה הוותיקה, שנשמרה משום שהיא מאפשרת דברים שחיפוש ברמת האות אינו מאפשר: מצבי מדויק / וריאנטים / מקורב ברמת המילה, סינון חוצה-פסקאות, וגודל מקטע ניתן לכיול. היא איטית בהרבה.
-            ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
+**חיפוש ברמת האות הוא ברירת המחדל, והוא המומלץ אלא אם כן דרושה לכם יכולת מסוימת של השנייה.**
+            ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-2')
+            _md(option_help.help_markdown(option_help.METHOD, option_help.WEB, TRANSLATIONS.__getitem__),
+                extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
             h3('איך עובד חיפוש ברמת האות?', classes='text-lg font-semibold mb-2', style='color: var(--text-primary); direction: rtl; text-align: right;')
             _md('''
@@ -2329,11 +2314,11 @@ def _create_hebrew_content(precision=None, band_counts=None):
 משום שהוא אינו רואה גבולות מילים, הוא חסין בפני הדברים ששוברים לרוב חיפוש מבוסס-מילים בכתבי יד: סופר שחילק או חיבר מילים אחרת, פענוח שקרא אות אחת בטעות, או שבירת שורה באמצע מילה.
 
 שלוש הגדרות קובעות את התוצאה:
-
-- **רוחב התאמה** – כמה קרוב חייב קטע להיות כדי להיספר. רוחב צר מוצא טקסט כמעט זהה; הגדרות רחבות יותר מקבלות יותר שונות וגם יותר רעש.
-- **אורך הקטע** – האם גם קטע משותף קצר נחשב התאמה. האפשרות **קטעים רגילים (ברירת מחדל)** משאירה רק חפיפה משמעותית; האפשרות **גם קטעים קצרים** מוסיפה צירופים נוסחאיים, ציטוטים ועותקים פגומים מאוד – בערך פי שניים תוצאות, תמורת שליש פחות תוצאות נכונות; האפשרות **גם קטעים קצרים מאוד** מריצה את החיפוש הזה ואחריו חיפוש שני לקטעים משותפים קצרים עוד יותר, שעשויים להיות ציטוטים קצרים או מקבילות פגומות: כתבי היד שרק החיפוש השני מוצא מוצגים בקבוצה נפרדת; האפשרות **רק קטעים ארוכים** משאירה רק כתבי יד שההתאמה בהם מכסה 120 אותיות לפחות מהטקסט שלך (או מחציתו, אם הוא קצר יותר).
-- **עומק החיפוש** – כמה עמוק המנוע מחפש. הגדרות עמוקות יותר מוצאות יותר, ועולות בזמן בהתאם (בערך שנייה, שש שניות ועשרים שניות לחיפוש).
-
+            ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-2')
+            ui.element('a').props('name="help-letter-level-options"')
+            _md(option_help.help_markdown(option_help.LETTER_LEVEL, option_help.WEB, TRANSLATIONS.__getitem__),
+                extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-2')
+            _md('''
 **מילות זיהוי.** אפשר לסמן מילה או ביטוי בטקסט שלכם בכוכבית מכל צד, כמו `*השעירים*`. הסימון אינו משנה את החיפוש. מילה מסומנת שנמצאה קרוב למקבילה מוצגת איתה, ובתוצאות אפשר לבחור **הצג רק מקבילות שלידן נמצאה מילת זיהוי**.
             ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
@@ -2363,15 +2348,16 @@ def _create_hebrew_content(precision=None, band_counts=None):
 ניתן לחפש גם במצב מעבדה, על פי אלגוריתם מבוסס על **שיטת הטביעות של שמידמן-קופל-פורת**, אשר מקודדת מילים עבריות ל"טביעות" מנורמלות המאפשרות התאמה למרות שינויי כתיב הנפוצים בכתבי יד מימי הביניים.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
+        ui.element('a').props('name="help-chunk-options"')
         h3('פרמטרים חשובים', classes='text-lg font-semibold mb-2', style='color: var(--text-primary); direction: rtl; text-align: right;')
         _md('''
 אלו שייכים ל**חיפוש מקטעים** ולמצב מעבדה. לחיפוש ברמת האות שלוש הגדרות משלו, המתוארים למעלה.
 
-- **גודל מקטע:** מספר המילים בכל יחידת חיפוש. ערך נמוך (2–3) יגרור חיפוש איטי ותוצאות לא רלוונטיות רבות; ערך גבוה (10+) עלול להחמיץ התאמות אמיתיות.
-- **מצב חיפוש:** כמו בחיפוש רגיל — מדויק, וריאנטים, או מקורב.
-- **רמת וריאנטים / מס' שינויים:** שליטה בגמישות חילופי האותיות (ראו מצבי חיפוש לעיל).
-- **סריקה עמוקה:** רלוונטי למצב מעבדה. סריקה מעמיקה ויסודית יותר, איטית משמעותית אך מומלצת למציאת ביטויים נדירים.
-        ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
+''' + option_help.help_markdown(option_help.CHUNK, option_help.WEB, TRANSLATIONS.__getitem__),
+            extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-2')
+        ui.element('a').props('name="help-lab"')
+        _md(option_help.help_markdown(('lab_mode',), option_help.WEB, TRANSLATIONS.__getitem__),
+            extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
         h3('סינון מקורות ידועים', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary); direction: rtl; text-align: right;')
         _md('''
@@ -2387,18 +2373,16 @@ def _create_hebrew_content(precision=None, band_counts=None):
 התאמות שנמצאו בטקסטי הסינון מופיעות בקטע **"תוצאות שהוחרגו"** נפרד, כך שתוכלו להתמקד במקבילות חדשות. הטקסטים ייטענו אוטומטית גם בחיפוש הבא, עד שתסירו אותם.
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 
+        ui.element('a').props('name="help-cross-paragraph"')
         h3('חיפוש חוצה-פסקאות', classes='text-lg font-semibold mb-2 mt-4', style='color: var(--text-primary); direction: rtl; text-align: right;')
         _md('''
 כאשר מחפשים מקבילות לטקסט המכיל מעברי פסקה (למשל: פיוט עם בתים, או טקסט עם חלוקה לסעיפים), ניתן להפעיל **חיפוש חוצה-פסקאות** כדי למצוא באופן ספציפי כתבי יד ששומרים על טקסט החוצה גבולות אלה.
 
-**למה זה שימושי?**
-- טקסט **בתוך** פסקאות מכיל לעיתים קרובות ציטוטים ממקורות אחרים או מקורות שמצטטים את החיבור שאתם מחפשים
-- טקסט ש**חוצה** גבולות פסקה הוא ציטוט בסבירות נמוכה בהרבה, כי ציטוטים חוצים לעיתים רחוקות גבולות כאלה
-- זה מסנן ביעילות את רוב הרעש ועוזר למצוא עדי נוסח אמיתיים
+''' + option_help.help_markdown(('paragraph_search',), option_help.WEB, TRANSLATIONS.__getitem__) + '''
 
 **כיצד להשתמש:**
 1. הזינו את הטקסט עם מעברי פסקה (או הגדירו מפריד מותאם כמו נקודה או נקודתיים)
-2. בחרו מצב חיפוש: **חיפוש מלא** (כל התוצאות), **חוצה-פסקאות בלבד** (רק התאמות שחוצות גבולות), או **מלא + העדפת חוצה-פסקאות** (כל התוצאות, עם העדפת התאמות חוצות-פסקאות)
+2. בחרו מצב **חיפוש פסקאות**
 3. תוצאות שחוצות גבולות פסקה מסומנות בסימון מיוחד
         ''', extras=['rtl']).style('color: var(--text-secondary); direction: rtl; text-align: right;').classes('mb-4')
 

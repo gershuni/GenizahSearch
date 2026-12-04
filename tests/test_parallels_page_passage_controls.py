@@ -1075,55 +1075,29 @@ def test_hiding_never_replaces_the_force_and_disable_guarantee():
 
 
 # ---------------------------------------------------------------------------
-# The method selector describes the option you are pointing at, accurately.
+# The method selector describes each option, accurately: a "?" beside the
+# radio (shared/option_help.py, 'search_method'), not a tooltip or a line.
 # ---------------------------------------------------------------------------
 
-def _method_help_values() -> dict:
-    """The `_METHOD_HELP` mapping, read from the AST.
-
-    Read rather than grepped because the point is which STRING belongs to
-    which option -- a substring test would pass with the two swapped, which is
-    a version of the very bug this replaced (the chunk option describing
-    letter-level search).
-    """
-    src = _read_source()
-    for node in ast.walk(ast.parse(src)):
-        if not (isinstance(node, ast.Assign) and len(node.targets) == 1
-                and isinstance(node.targets[0], ast.Name)
-                and node.targets[0].id == '_METHOD_HELP'):
-            continue
-        out = {}
-        for key, value in zip(node.value.keys, node.value.values):
-            # tr('...') -> the literal inside
-            text = value
-            if isinstance(text, ast.Call) and text.args:
-                text = text.args[0]
-            parts = []
-            def _walk(n):
-                if isinstance(n, ast.Constant):
-                    parts.append(n.value)
-                elif isinstance(n, ast.JoinedStr):
-                    for v in n.values:
-                        _walk(v)
-                elif isinstance(n, ast.BinOp):
-                    _walk(n.left)
-                    _walk(n.right)
-            _walk(text)
-            out[key.value] = ''.join(parts)
-        return out
-    raise AssertionError('_METHOD_HELP not found in web/pages/parallels.py')
+def _method_lines() -> dict:
+    """The Search method entry's per-method lines, by the method they name."""
+    from shared import option_help as oh
+    return {ln.value: ln.text for ln in oh.entry('search_method').lines
+            if ln.value is not None}
 
 
 def test_each_method_has_its_own_description():
     """`ui.radio` renders ONE QOptionGroup, so a tooltip attached to it fires
     for both options -- hovering "Chunk search" described letter-level search.
+    Read by value, because the point is which text belongs to which option:
+    a substring test would pass with the two swapped.
     """
-    helps = _method_help_values()
-    assert set(helps) == {'passage', 'chunk'}
-    assert helps['passage'] != helps['chunk']
+    lines = _method_lines()
+    assert set(lines) == {'passage', 'chunk'}
+    assert lines['passage'] != lines['chunk']
     # Each names what IT is, not what the other is.
-    assert 'older method' in helps['chunk']
-    assert 'Faster' in helps['passage']
+    assert 'older method' in lines['chunk']
+    assert 'Faster' in lines['passage']
 
 
 def test_the_method_descriptions_claim_nothing_false():
@@ -1132,14 +1106,13 @@ def test_the_method_descriptions_claim_nothing_false():
     tokenization -- and both treat a newline as an ordinary separator, so
     neither ever distinguished the two.
     """
-    helps = _method_help_values()
-    for key, text in helps.items():
+    from shared import option_help as oh
+    e = oh.entry('search_method')
+    for text in (e.lead, *(ln.text for ln in e.lines)):
         assert 'nikkud' not in text.lower(), (
-            f'{key}: both engines strip nikkud; it is not a difference'
-        )
+            f'{text!r}: both engines strip nikkud; it is not a difference')
         assert 'line break' not in text.lower(), (
-            f'{key}: both engines treat a newline as a space'
-        )
+            f'{text!r}: both engines treat a newline as a space')
 
 
 def test_the_method_radio_carries_no_group_tooltip():
@@ -1156,13 +1129,27 @@ def test_the_method_radio_carries_no_group_tooltip():
             )
 
 
-def test_the_description_updates_when_the_method_changes():
-    """A help line that never changes is worse than the tooltip it replaced."""
+def test_the_method_help_mark_follows_the_radio():
+    """The "?" ticks the method that is selected NOW, so it reads the radio's
+    value when it opens; and it hides with the radio when letter-level search
+    is unavailable, where there is no choice to explain."""
     src = _read_source()
-    assert '_update_method_help' in src
-    assert 'method_radio.on_value_change(' in src, (
-        'nothing re-renders the help line when the method changes'
-    )
+    assert ("option_help.button(\n"
+            "                            'search_method', lambda: method_radio.value)"
+            in src), 'the method radio lost its "?", or it no longer reads the radio'
+    hidden = src.index("method_radio.style('display: none;')")
+    assert 'method_help_btn.set_visibility(False)' in src[hidden:hidden + 200], (
+        'the "?" stays on screen beside a hidden method radio')
+
+
+def test_the_method_row_has_no_badge_and_no_help_line():
+    """The "?" replaced both: the radio's own item is the method's name, and
+    the line under the row that said what the selected method does is gone."""
+    src = _read_source()
+    assert 'New! Letter-level search' not in src
+    assert "'passage': tr('Letter-level search')" in src
+    for gone in ('method_help = ui.label(', '_METHOD_HELP', '_update_method_help'):
+        assert gone not in src, f'{gone} is back beside the method radio'
 
 
 # ---------------------------------------------------------------------------
@@ -1222,23 +1209,6 @@ def test_the_text_column_cannot_push_the_options_pane_off_its_side():
     """
     assert 'min-w-0' in _left_column_classes(), (
         'without min-w-0 any long child can push the options pane below'
-    )
-
-
-def test_the_method_help_is_not_inside_the_method_row():
-    """It is a full sentence; inside the non-wrapping row it inflated the
-    column's min-content width. It belongs under the row, where
-    `boundary_mode_help` sits relative to ITS row."""
-    src = _read_source()
-    assignment = src.index('method_help = ui.label(')
-    radio = src.index('method_radio = ui.radio(')
-    assert assignment > radio, 'sanity: the help line follows the radio'
-    # Same indentation as the row itself (20 spaces), not the row's contents
-    # (24). Measured from the line start rather than guessed.
-    line_start = src.rindex('\n', 0, assignment) + 1
-    indent = assignment - line_start
-    assert indent == 20, (
-        f'method_help is indented {indent} spaces -- inside the row again'
     )
 
 
@@ -1378,14 +1348,19 @@ def test_the_paragraph_help_labels_are_recomputed_not_just_unhidden():
 # Max frequency counts PAGE HITS, and the label has to say so.
 # ---------------------------------------------------------------------------
 
-def _freq_help_label() -> str:
-    """The literal inside the `ui.label(tr(...))` under the freq slider."""
+def _freq_block() -> str:
     src = _read_source()
     start = src.index('as freq_threshold_row:')
-    block = src[start:src.index('min_chunks_row', start)]
-    m = re.search(r"ui\.label\(tr\('([^']+)'\)\)", block)
-    assert m, 'no help label under the frequency slider'
-    return m.group(1)
+    return src[start:src.index('min_chunks_row', start)]
+
+
+def _freq_help_label() -> str:
+    """The line under the freq slider: the Max frequency lead line of
+    shared/option_help.py, the same as the desktop's tooltip."""
+    from shared import option_help as oh
+    assert "ui.label(option_help.lead('max_frequency'))" in _freq_block(), (
+        'no help label under the frequency slider')
+    return oh.entry('max_frequency').lead
 
 
 def test_the_frequency_label_does_not_promise_manuscripts():
@@ -1405,12 +1380,15 @@ def test_the_frequency_label_does_not_promise_manuscripts():
     assert 'page' in label.lower(), 'it must say what it actually counts'
 
 
-def test_the_frequency_label_says_the_upper_half_is_inert():
+def test_the_frequency_help_says_the_upper_half_is_inert():
     """The retrieval is hard-capped at 50, so no value at or above 50 can ever
     fire -- and 50 is the slider's DEFAULT, so the control does nothing until
     it is dragged left. Measured in 5cd2bb7e: identical results at
-    50 / 100 / 1000 / 100000."""
-    assert '50' in _freq_help_label(), (
+    50 / 100 / 1000 / 100000. The line under the slider says what it counts;
+    its "?" says that 50 or more turns it off."""
+    from shared import option_help as oh
+    assert "option_help.heading('max_frequency')" in _freq_block()
+    assert any('50' in ln.text for ln in oh.entry('max_frequency').lines_for(oh.WEB)), (
         'nothing tells the user the default setting disables the filter'
     )
 

@@ -102,7 +102,6 @@ from shared.shelfmark_tree_view import (crumbs as shelf_crumbs, display_name as 
                                         place_of as shelf_place_of, placement_request_is_spent,
                                         position as shelf_position, step_from as shelf_step_from)
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
-from shared.passage_policy import DEPTH_TOOLTIP
 from shared.url_hosts import CAMBRIDGE_HOSTS, is_on_host
 from shared.quick_open import quick_open_target
 from shared.keyboard_layout import layout_suggestion
@@ -135,6 +134,7 @@ from desktop import passage_lifecycle  # letter-level (passage) search
 from desktop import passage_local  # letter-level search for My Library
 from desktop import passage_staged  # "Also very short passages": the second search
 from desktop import passage_cues_view as _pcv  # marked words (*word*) in letter-level results
+from desktop import option_help as _oh  # the "?" beside a search option, and its popup
 from desktop import passage_witnesses  # multi-witness state machine (pure)
 from shared import passage_witness_source  # witness resolution (pure, shared with web)
 from shared import passage_fusion  # RRF fusion (pure, shared with web + API)
@@ -3467,10 +3467,9 @@ class GenizahGUI(QMainWindow):
             logger.debug("current_widget=%s", current_widget)
             if (hasattr(self, 'composition_tab')
                     and current_widget is self.composition_tab):
-                # Arriving IS the first sight. Both markers are recomputed
-                # here so the one that is showing gets spent now, rather
+                # Arriving IS the first sight. The Witnesses marker is
+                # recomputed here so, if it is showing, it is spent now rather
                 # than during a construction the user never watched.
-                self._update_comp_method_affordance()
                 self._update_witness_affordance()
             if hasattr(self, 'search_tab') and current_widget is self.search_tab:
                 # And the search section's one-time "New" (_update_new_feature_marks).
@@ -6997,7 +6996,7 @@ class GenizahGUI(QMainWindow):
 
         self.btn_lab_mode_toggle = QPushButton(tr("Lab Mode"))
         self.btn_lab_mode_toggle.setCheckable(True)
-        self.btn_lab_mode_toggle.setToolTip(tr("Experimental search mode using advanced proximity scoring. WARNING: Can freeze the program. Use with caution."))
+        self.btn_lab_mode_toggle.setToolTip(tr("An experimental search engine, for copies whose transcription is badly garbled."))
         self.btn_lab_mode_toggle.toggled.connect(self.on_lab_mode_toggled_search)
 
         # Deep Scan Checkbox
@@ -7589,39 +7588,15 @@ class GenizahGUI(QMainWindow):
 
         # 2. Parameters
         self.spin_chunk = QSpinBox(); self.spin_chunk.setRange(2, 20); self.spin_chunk.setValue(5); self.spin_chunk.setPrefix(tr("Chunk: "))
-        # Tooltips in plain words: what each setting does
-        # and which way to turn it.
-        self.spin_chunk.setToolTip(tr(
-            "Your text is searched in runs of this many words. Fewer words find more, "
-            "including chance matches; more words find fewer, surer ones. "
-            "5 to 7 suits most texts."))
+        # Its tooltip and "?" come from shared/option_help.py (_oh.wrap below).
         self.spin_chunk.valueChanged.connect(self._update_boundary_stats)
         
         self.spin_freq = QSpinBox(); self.spin_freq.setValue(10); self.spin_freq.setRange(1,1000); self.spin_freq.setPrefix(tr("Max Freq: "))
-        self.spin_freq.setToolTip(tr(
-            "A run of words found on more than this many pages is treated as a common "
-            "phrase, such as a verse or a formula, and the pages where it is found go to "
-            "the Filtered group. Raise it if too much ends up there. At 50 or more, "
-            "nothing is filtered this way."))
         
         self.comp_mode_combo = QComboBox(); self.comp_mode_combo.addItems([tr("Exact"), tr("Variants"), tr("Fuzzy")])
         self.comp_mode_combo.setItemData(0, tr("Exact match"))
         self.comp_mode_combo.setItemData(1, tr("Variant search (uses slider level)"))
         self.comp_mode_combo.setItemData(2, tr("Fuzzy search"))
-        for _i, _tip in enumerate((
-                tr("Exact: your words as written, as whole words."),
-                tr("Variants: also common spelling variants. The slider beside it sets "
-                   "how many kinds of letter swap are tried."),
-                tr("Fuzzy: also near spellings, with a letter added, dropped, changed or "
-                   "swapped (two in words of five letters or more)."))):
-            self.comp_mode_combo.setItemData(_i, _tip, Qt.ItemDataRole.ToolTipRole)
-        self.comp_mode_combo.setToolTip(
-            tr("How closely the manuscripts must match your words:") + "\n"
-            + tr("Exact: your words as written, as whole words.") + "\n"
-            + tr("Variants: also common spelling variants. The slider beside it sets "
-                 "how many kinds of letter swap are tried.") + "\n"
-            + tr("Fuzzy: also near spellings, with a letter added, dropped, changed or "
-                 "swapped (two in words of five letters or more)."))
         self.comp_mode_combo.currentIndexChanged.connect(self._on_comp_mode_changed)
 
         # Variant Level Slider for Composition (visible only in Variants mode)
@@ -7657,11 +7632,6 @@ class GenizahGUI(QMainWindow):
         self.spin_min_chunks.setRange(1, 20)
         self.spin_min_chunks.setValue(1)
         self.spin_min_chunks.setPrefix(tr("Min chunks: "))
-        self.spin_min_chunks.setToolTip(tr(
-            "A page is listed only when at least this many different chunks of your "
-            "text are found on it. Raise it to drop pages that share only one phrase "
-            "with your text. With cross-paragraph search, the \u2699 setting is used "
-            "instead."))
 
         # Shortened Text
         self.chk_comp_flat = QCheckBox(tr("Sort by shelfmark only"))
@@ -7671,9 +7641,12 @@ class GenizahGUI(QMainWindow):
             "instead."))
         self.chk_comp_flat.toggled.connect(self.on_comp_display_mode_changed)
 
-        cr.addWidget(self.spin_chunk); cr.addWidget(self.spin_freq)
-        cr.addWidget(self.comp_mode_combo); cr.addWidget(self.comp_variant_slider_container)
-        cr.addWidget(self.spin_min_chunks); cr.addWidget(self.spin_filter); cr.addWidget(self.chk_comp_flat)
+        cr.addWidget(_oh.wrap(self.spin_chunk, 'chunk_size', self.open_help_center))
+        cr.addWidget(_oh.wrap(self.spin_freq, 'max_frequency', self.open_help_center))
+        cr.addWidget(_oh.wrap(self.comp_mode_combo, 'search_mode', self.open_help_center))
+        cr.addWidget(self.comp_variant_slider_container)
+        cr.addWidget(_oh.wrap(self.spin_min_chunks, 'min_chunks', self.open_help_center))
+        cr.addWidget(self.spin_filter); cr.addWidget(self.chk_comp_flat)
 
         # Boundary Search Controls Row
         boundary_row = QHBoxLayout()
@@ -7684,7 +7657,6 @@ class GenizahGUI(QMainWindow):
         self.boundary_mode_combo.addItem(tr("Full search"), "full")
         self.boundary_mode_combo.addItem(tr("Cross-paragraph only"), "boundary")
         self.boundary_mode_combo.addItem(tr("Full + Cross-paragraph boost"), "combined")
-        self.boundary_mode_combo.setToolTip(tr("Search all text chunks regardless of paragraph breaks"))
         self.boundary_mode_combo.currentIndexChanged.connect(self._on_boundary_mode_changed)
 
         # Delimiter ComboBox
@@ -7693,7 +7665,7 @@ class GenizahGUI(QMainWindow):
         self.boundary_delimiter_combo.addItem(tr("Blank line (paragraph)"), "\n\n")
         self.boundary_delimiter_combo.addItem(tr("Period (.)"), ".")
         self.boundary_delimiter_combo.addItem(tr("Colon (:)"), ":")
-        self.boundary_delimiter_combo.setToolTip(tr("Character or pattern that separates paragraphs in your text"))
+        self.boundary_delimiter_combo.setToolTip(tr("The character that ends a paragraph in the text."))
         self.boundary_delimiter_combo.currentIndexChanged.connect(self._on_boundary_delimiter_changed)
 
         # Boundary Stats Label (colors chosen for both light and dark mode visibility)
@@ -7708,7 +7680,7 @@ class GenizahGUI(QMainWindow):
         self.btn_boundary_advanced.setVisible(False)  # Only show in non-full modes
 
         boundary_row.addWidget(QLabel(tr("Paragraph search") + ":"))
-        boundary_row.addWidget(self.boundary_mode_combo)
+        boundary_row.addWidget(_oh.wrap(self.boundary_mode_combo, 'paragraph_search', self.open_help_center))
         boundary_row.addWidget(QLabel(tr("Paragraph separator") + ":"))
         boundary_row.addWidget(self.boundary_delimiter_combo)
         boundary_row.addWidget(self.btn_boundary_advanced)
@@ -7733,50 +7705,23 @@ class GenizahGUI(QMainWindow):
         self.comp_method_combo = QComboBox()
         # The web's exact item labels (web/pages/parallels.py method_radio).
         # Same English -> same TRANSLATIONS entry -> one vocabulary for one
-        # feature, and a later retirement of the "New!" marker is a single
-        # edit that moves both surfaces together.
+        # feature.
         self.comp_method_combo.addItem(tr("Chunk search (slower)"), "chunk")
-        self.comp_method_combo.addItem(tr("New! Letter-level search"),
-                                       "passage")
+        self.comp_method_combo.addItem(tr("Letter-level search"), "passage")
         self.comp_method_combo.setAccessibleName(tr("Search method"))
         self.comp_method_combo.setMinimumWidth(190)
         self.comp_method_combo.setCurrentIndex(0)
         self.comp_method_combo.currentIndexChanged.connect(
             self._on_comp_method_changed)
 
-        # "New!" lives inside the item text, so the CLOSED control never
-        # showed it and the whole feature was invisible unless the user
-        # happened to open the list. The caption names the control; the badge
-        # and the accent border say there is something here worth trying.
-        #
-        # Both are a ONE-SHOT announcement: shown until
-        # the user has seen them once or has used the feature, whichever
-        # comes first, and never again on a later launch. An accent border
-        # that returns every session stops reading as "new" and starts
-        # reading as a control that is stuck.
+        # The caption names the control; its "?" says what each method does,
+        # with the selected one ticked (shared/option_help.py, as on the web).
         self.lbl_comp_method_caption = QLabel(tr("Search method") + ":")
-        self.lbl_comp_method_new = QLabel(tr("New"))
-        self.lbl_comp_method_new.setStyleSheet(
-            "color: #e67e22; font-weight: bold;")
-        self.lbl_comp_method_new.setVisible(False)
-
-        # Mirrors the web's `method_help`: a live line describing the
-        # SELECTED method only. A single tooltip on a two-option control
-        # necessarily describes both, which is how the web ended up
-        # explaining letter-level search to someone hovering "Chunk search".
-        # Created in the same block that adds
-        # it -- the use-before-create gate caught it the last time it was not.
-        self.lbl_comp_method_help = QLabel("")
-        self.lbl_comp_method_help.setWordWrap(True)
-        self.lbl_comp_method_help.setStyleSheet(
-            "color: #7f8c8d; font-size: 11px;")
-
         method_row.addWidget(self.lbl_comp_method_caption)
-        method_row.addWidget(self.comp_method_combo)
-        method_row.addWidget(self.lbl_comp_method_new)
+        method_row.addWidget(_oh.wrap(self.comp_method_combo, 'search_method',
+                                      self.open_help_center))
         method_row.addStretch()
         in_l.addLayout(method_row)
-        in_l.addWidget(self.lbl_comp_method_help)
 
         # The three policy axes, ported from the web surface with
         # the same keys, order, defaults and tooltip wording. Shown only in
@@ -7793,10 +7738,6 @@ class GenizahGUI(QMainWindow):
                            ('max-40', tr("Maximal (may add noise)"))):
             self.comp_passage_width_combo.addItem(_lbl, _val)
         self.comp_passage_width_combo.setCurrentIndex(3)  # widest-40
-        self.comp_passage_width_combo.setToolTip(tr(
-            "How far a manuscript may drift from your text and still match. "
-            "Wider finds more noisy witnesses; the strongest matches always "
-            "rank first."))
         self.comp_passage_width_combo.setAccessibleName(tr("Match width"))
 
         self.comp_passage_length_combo = QComboBox()
@@ -7807,17 +7748,6 @@ class GenizahGUI(QMainWindow):
                            ('very_short', tr("Also very short passages")),
                            ('long', tr("Only long passages"))):
             self.comp_passage_length_combo.addItem(_lbl, _val)
-        # The web's tooltip, both sentences, each its own key (as the depth
-        # combo's below): one changes when the web's does.
-        self.comp_passage_length_combo.setToolTip(
-            tr("Whether a short shared passage counts as a match. \"Also short\" "
-               "finds piyyutim, quotations and badly damaged copies that share "
-               "only a phrase \u2014 measured at roughly double the results for a "
-               "third fewer correct ones, so expect to skim more.")
-            + " " + tr(passage_staged.TOOLTIP)
-            + " " + tr("\"Only long\" keeps only manuscripts whose match "
-                       "covers at least 120 letters of your text (half of "
-                       "it, if your text is shorter)."))
         self.comp_passage_length_combo.setAccessibleName(tr("Passage length"))
 
         self.comp_passage_depth_combo = QComboBox()
@@ -7825,17 +7755,9 @@ class GenizahGUI(QMainWindow):
                            ('deep', tr("Deep (slower, more witnesses)")),
                            ('deepest', tr("Deepest (slowest, most)"))):
             self.comp_passage_depth_combo.addItem(_lbl, _val)
-        # The desktop tooltip carries ONE sentence the web's does not: this
-        # is the user's only warning that Stop will not answer during a deep
-        # scan (ship the depth axis and accept the
-        # wait rather than withhold it pending a mid-search cancel hook).
-        # The web's tooltip (shared/passage_policy.py::DEPTH_TOOLTIP), plus
-        # the desktop-only sentence as a SEPARATE string, so the shared
-        # sentences never fork into a desktop version.
-        self.comp_passage_depth_combo.setToolTip(
-            ' '.join(tr(s) for s in DEPTH_TOOLTIP)
-            + " " + tr("A deep search cannot be interrupted once it has "
-                       "started."))
+        # Its popup carries ONE line the web's does not: the user's only
+        # warning that Stop will not answer during a deep scan (the
+        # desktop-only line of shared/option_help.py's search_depth).
         self.comp_passage_depth_combo.setAccessibleName(tr("Search depth"))
 
         self.lbl_comp_passage_reason = QLabel("")
@@ -7859,9 +7781,11 @@ class GenizahGUI(QMainWindow):
 
         self.comp_passage_label = QLabel(tr("Letter-level options") + ":")
         passage_row.addWidget(self.comp_passage_label)
-        passage_row.addWidget(self.comp_passage_width_combo)
-        passage_row.addWidget(self.comp_passage_length_combo)
-        passage_row.addWidget(self.comp_passage_depth_combo)
+        # Name, dropdown and "?" as one item each, so the row wraps them together.
+        for _combo, _key in ((self.comp_passage_width_combo, 'match_width'),
+                             (self.comp_passage_length_combo, 'passage_length'),
+                             (self.comp_passage_depth_combo, 'search_depth')):
+            passage_row.addWidget(_oh.wrap(_combo, _key, self.open_help_center, named=True))
         # Witnesses belongs with the policy selectors: they are all "how
         # this search will run", and letter-level controls split across two
         # places read as two features.
@@ -7879,8 +7803,6 @@ class GenizahGUI(QMainWindow):
 
         # Chunk is the default, so the letter-level row starts hidden.
         self._set_passage_options_visible(False)
-        self._update_comp_method_help()
-        self._update_comp_method_affordance()
 
         # Initialize boundary settings from LabSettings if available
         if hasattr(self, 'lab_engine') and self.lab_engine:
@@ -7896,11 +7818,10 @@ class GenizahGUI(QMainWindow):
         # 3. Lab & Action
         self.btn_lab_mode_toggle_comp = QPushButton(tr("Lab Mode"))
         self.btn_lab_mode_toggle_comp.setCheckable(True)
-        self.btn_lab_mode_toggle_comp.setToolTip(tr("Experimental search mode using advanced proximity scoring. WARNING: Can freeze the program. Use with caution."))
         self.btn_lab_mode_toggle_comp.toggled.connect(self.on_lab_mode_toggled_comp)
 
         self.chk_lab_deep_comp = QCheckBox(tr("Deep Scan"))
-        self.chk_lab_deep_comp.setToolTip(tr("Slower but checks deeper. Use for common phrases/quotes"))
+        self.chk_lab_deep_comp.setToolTip(tr("Checks far more candidates for each chunk. Much slower; helps when the text is made of common phrases or quotations."))
         self.chk_lab_deep_comp.setEnabled(False)
         self.chk_lab_deep_comp.setVisible(False)  # shown with Lab Mode (update_lab_ui_state)
         self.chk_lab_deep_comp.toggled.connect(self.on_deep_scan_toggled_comp)
@@ -7951,7 +7872,7 @@ class GenizahGUI(QMainWindow):
         self.comp_corpus_scope_combo.currentIndexChanged.connect(self._on_comp_corpus_scope_changed)
 
         cr.addWidget(self.comp_corpus_scope_combo)
-        cr.addWidget(self.btn_lab_mode_toggle_comp)
+        cr.addWidget(_oh.wrap(self.btn_lab_mode_toggle_comp, 'lab_mode', self.open_help_center))
         cr.addWidget(self.chk_lab_deep_comp)
         cr.addWidget(self.btn_comp_run)
 
@@ -18281,8 +18202,8 @@ class GenizahGUI(QMainWindow):
     _MODE_INDEX_RESPONSA = 2
     _MODE_INDEX_TITLE = 5
     _MODE_INDEX_PGP_TAGS = 7
-    # The one-time "New", in the orange of letter-level search's (_METHOD_COMBO_ACCENT,
-    # lbl_comp_method_new): the mode list's frame, its Catalog item, the Fuzzy search switch.
+    # The one-time "New", in orange: the mode list's frame, its Catalog item, the Fuzzy search
+    # switch.
     _NEW_COMBO_STYLE = "QComboBox { border: 2px solid #e67e22; border-radius: 3px; }"
     _NEW_SWITCH_STYLE = "QCheckBox { color: #e67e22; font-weight: bold; }"
     _NEW_COLOR = "#e67e22"
@@ -19709,15 +19630,6 @@ class GenizahGUI(QMainWindow):
         if hasattr(self, 'btn_boundary_advanced'):
             self.btn_boundary_advanced.setVisible(mode in ('boundary', 'combined'))
 
-        # Update tooltip based on mode
-        tooltips = {
-            'full': tr("Search all text chunks regardless of paragraph breaks"),
-            'boundary': tr("Show only matches where the matching text spans a paragraph break in your source"),
-            'combined': tr("Search everything, but rank cross-paragraph matches higher")
-        }
-        if hasattr(self, 'boundary_mode_combo'):
-            self.boundary_mode_combo.setToolTip(tooltips.get(mode, ''))
-
         # Update stats
         self._update_boundary_stats()
 
@@ -20205,7 +20117,6 @@ class GenizahGUI(QMainWindow):
         combo.blockSignals(False)
         self._apply_passage_mode_ui(True)
         self._show_passage_reason(None)
-        self._update_comp_method_help()
 
     def _maybe_offer_passage_build(self, explicit=False):
         """Offer to build the letter-level index when there is none, once per
@@ -21123,8 +21034,6 @@ class GenizahGUI(QMainWindow):
             self._comp_method_deferred = None
             self._apply_passage_mode_ui(False)
             self._show_passage_reason(None)
-        self._update_comp_method_help()
-        self._update_comp_method_affordance()
         self._refresh_comp_method_enabled()
 
     def _restored_provenance_is_valid(self, comp):
@@ -22382,10 +22291,9 @@ class GenizahGUI(QMainWindow):
         self.btn_comp_witnesses.clicked.connect(self._open_witness_dialog)
         row.addWidget(self.btn_comp_witnesses)
 
-        # The same one-shot announcement the method combo carries, for the
-        # same reason and now a more pressing one: letter-level search is the
-        # DEFAULT, so most people will never see the method badge that used
-        # to introduce this half of the tab. What is left is a plain button
+        # A one-shot announcement, because letter-level search is the
+        # DEFAULT: nothing on the method selector introduces this half of the
+        # tab, so what is left is a plain button
         # sitting among three policy selectors, reading as one more option --
         # nothing says a fused multi-witness search is a different KIND of
         # search from the one above it.
@@ -23283,15 +23191,6 @@ class GenizahGUI(QMainWindow):
             "Re-index from Settings if this persists.").format(int(dropped)))
         lbl.setVisible(True)
 
-    # The web's own per-method help text, reused verbatim
-    # (`_METHOD_HELP` in web/pages/parallels.py). Kept as a method rather
-    # than a class constant so `tr()` runs at call time, not import time.
-    def _method_help_text(self, method):
-        if method == 'passage':
-            return tr("Faster, with fewer irrelevant results.")
-        return tr("The older method. Slower, but offers Exact / Variants / "
-                  "Fuzzy modes and cross-paragraph filtering.")
-
     # --- one-shot announcements -------------------------------------------
     # An orange accent that comes back every launch stops reading as "this is
     # new" and starts reading as "this control is in a warning state".
@@ -23302,18 +23201,16 @@ class GenizahGUI(QMainWindow):
     # a user who declines session restore, or clears it, must not be
     # re-announced to on every launch.
 
-    _ANNOUNCE_METHOD = 'comp_method_new_seen'
     _ANNOUNCE_WITNESSES = 'comp_witnesses_new_seen'
 
     def _composition_tab_is_current(self):
         """Whether the user can actually SEE the composition tab right now.
 
         The announcements are spent on first sight, and "first sight" is not
-        "first computed": `create_composition_tab` runs both updaters before
-        the tab has been added to `self.tabs` at all. On a machine with a
-        corpus and no letter-level index that spent the method marker during
-        construction, so a user who never opened Composition Search that
-        launch lost it permanently without ever seeing it.
+        "first computed": `create_composition_tab` runs the updaters before
+        the tab has been added to `self.tabs` at all. Spent there, during
+        construction, a marker is lost for good by a user who never opened
+        Composition Search that launch.
 
         Visibility of the WIDGET is not the test -- during construction it
         answers False for reasons that have nothing to do with the user --
@@ -23372,35 +23269,6 @@ class GenizahGUI(QMainWindow):
         self._mark_announcement_seen(key)
         self.__dict__.setdefault('_announcements_allowed', {})[key] = False
 
-    _METHOD_COMBO_ACCENT = (
-        "QComboBox { border: 2px solid #e67e22; border-radius: 3px; }")
-
-    def _update_comp_method_affordance(self):
-        """Point at the new option while it is worth pointing at: chunk is
-        selected, letter-level is either ready or one build away, and the
-        announcement has not been spent. Silent when switching would lead
-        nowhere (a My Library scope, Lab Mode, no corpus), because an
-        affordance for something that will only refuse is worse than none."""
-        combo = getattr(self, 'comp_method_combo', None)
-        badge = getattr(self, 'lbl_comp_method_new', None)
-        if combo is None or badge is None:
-            return
-        reason = self._passage_disabled_reason_now()
-        worth_offering = reason is None or (
-            reason == passage_lifecycle.REASON_NOT_BUILT
-            and bool(getattr(Config, 'FILE_V8', ''))
-            and os.path.exists(getattr(Config, 'FILE_V8', '')))
-        highlight = bool(worth_offering and self._comp_method() == 'chunk'
-                         and self._announcement_allowed(self._ANNOUNCE_METHOD))
-        badge.setVisible(highlight)
-        combo.setStyleSheet(self._METHOD_COMBO_ACCENT if highlight else "")
-        # Spent only when it can have been SEEN -- see
-        # `_composition_tab_is_current`. `_on_tab_changed` re-runs this on
-        # entry, so a badge computed while another tab was in front is spent
-        # the moment the user arrives.
-        if highlight and self._composition_tab_is_current():
-            self._mark_announcement_seen(self._ANNOUNCE_METHOD)
-
     def _apply_default_comp_method(self):
         """Letter-level search is the DEFAULT once an index exists.
 
@@ -23441,12 +23309,6 @@ class GenizahGUI(QMainWindow):
         # already lives by.
         self._apply_passage_mode_ui(True)
         self._show_passage_reason(None)
-        self._update_comp_method_help()
-
-    def _update_comp_method_help(self):
-        lbl = getattr(self, 'lbl_comp_method_help', None)
-        if lbl is not None:
-            lbl.setText(self._method_help_text(self._comp_method()))
 
     def _comp_method(self):
         """The selected method, defaulting to chunk. Reads the widget so a
@@ -23752,7 +23614,6 @@ class GenizahGUI(QMainWindow):
                 combo.setCurrentIndex(idx)
                 combo.blockSignals(False)
         self._apply_passage_mode_ui(False)
-        self._update_comp_method_help()
         self._show_passage_reason(reason_key)
 
     def _on_comp_method_changed(self, _index):
@@ -23762,16 +23623,12 @@ class GenizahGUI(QMainWindow):
         # `_apply_default_comp_method` must never overrule -- for `chunk`
         # every bit as much as for `passage`.
         self._comp_method_user_choice_seen = True
-        if method == 'passage':
-            self._retire_announcement(self._ANNOUNCE_METHOD)
-        else:
+        if method != 'passage':
             # The strongest supersession there is: a person picked chunk,
             # just now, by hand. Same rule as the restore path above -- a
             # pending passage intent must not outlive it and flip the method
             # back when the index finishes loading.
             self._comp_method_deferred = None
-        self._update_comp_method_help()
-        self._update_comp_method_affordance()
         if method != 'passage':
             self._apply_passage_mode_ui(False)
             self._show_passage_reason(None)
@@ -23807,17 +23664,12 @@ class GenizahGUI(QMainWindow):
         """Re-run the gate after something else changed (scope, Lab, build
         state, index readiness) and demote to chunk if passage is no longer
         allowed. Safe to call from any of those handlers."""
-        # BEFORE the early return: the affordance exists FOR the
-        # chunk-selected case, so returning early on "not passage" is exactly
-        # the path that must still update it.
-        self._update_comp_method_affordance()
         if self._comp_method() != 'passage':
             self._refresh_comp_method_enabled()
             return
         reason = self._passage_disabled_reason_now()
         if reason is not None:
             self._revert_comp_method_to_chunk(reason)
-        self._update_comp_method_affordance()
         self._refresh_comp_method_enabled()
 
     def update_lab_ui_state(self, checked):

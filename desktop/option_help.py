@@ -1,0 +1,234 @@
+"""The "?" beside a search option, and the short popup it opens (desktop).
+
+The text is `shared/option_help.py`, the same as the website's. `wrap()` puts a control and its
+"?" (and, for the letter-level dropdowns, its name) into one widget, so a wrapping row moves them
+together. The control keeps a one-line tooltip, the popup's lead line, which is also its
+accessible description; each dropdown item's tooltip is its own line.
+
+The widget follows the control's own visibility: the page hides and shows the control itself
+(`_apply_passage_mode_ui`, `_set_passage_options_visible`), and its "?" and name go with it.
+"""
+from __future__ import annotations
+
+import html
+
+from PyQt6.QtCore import QEvent, QObject, QPoint, QRectF, Qt
+from PyQt6.QtGui import QColor, QFont, QPainter, QPalette, QPen
+from PyQt6.QtWidgets import (
+    QApplication, QComboBox, QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget,
+)
+
+from genizah_core import tr
+from shared import option_help as oh
+
+POPUP_WIDTH = 380
+_WARNING = '#e74c3c'   # the colour of the page's other warnings
+
+
+def current_value(entry: oh.Entry, control):
+    """The value of the control's current choice, or None (a control with no choices)."""
+    values = entry.values()
+    if not values or not isinstance(control, QComboBox):
+        return None
+    data = control.currentData()
+    if data in values:
+        return data
+    i = control.currentIndex()
+    return values[i] if 0 <= i < len(values) else None
+
+
+def describe(control, entry: oh.Entry) -> None:
+    """The control's one-line tooltip and accessible description, and each item's own line."""
+    lead = tr(entry.lead)
+    control.setToolTip(lead)
+    control.setAccessibleDescription(lead)
+    if isinstance(control, QComboBox):
+        values = entry.values()
+        lines = {ln.value: tr(ln.text) for ln in entry.lines if ln.value is not None}
+        for i in range(control.count()):
+            data = control.itemData(i)
+            value = data if data in lines else (values[i] if i < len(values) else None)
+            if value in lines:
+                control.setItemData(i, lines[value], Qt.ItemDataRole.ToolTipRole)
+
+
+def popup_html(entry: oh.Entry, current=None) -> list:
+    """The popup's lines as rich text, in order: the lead, then each line of this app."""
+    out = [html.escape(tr(entry.lead))]
+    for ln in entry.lines_for(oh.DESKTOP):
+        text = html.escape(tr(ln.text))
+        if ln.label:
+            text = f'<b>{html.escape(tr(ln.label))}:</b> {text}'
+        if ln.value is not None:
+            text = ('✓ ' if ln.value == current else ' ') + text
+        if ln.warning:
+            text = f'<span style="color: {_WARNING};">{text}</span>'
+        out.append(text)
+    return out
+
+
+class OptionPopup(QFrame):
+    """Name, lead, one line per choice with the current one ticked, and "Learn more"."""
+
+    def __init__(self, entry: oh.Entry, current, open_help, parent=None):
+        super().__init__(parent, Qt.WindowType.Popup)
+        self.setFrameShape(QFrame.Shape.StyledPanel)
+        self.setAccessibleName(tr(entry.name))
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 10, 12, 10)
+        lay.setSpacing(6)
+        title = QLabel(f'<b>{html.escape(tr(entry.name))}</b>')
+        lay.addWidget(title)
+        width = POPUP_WIDTH
+        screen = QApplication.primaryScreen()
+        if screen is not None:
+            width = min(width, screen.availableGeometry().width() - 24)
+        for text in popup_html(entry, current):
+            lbl = QLabel(text)
+            lbl.setWordWrap(True)
+            lbl.setTextFormat(Qt.TextFormat.RichText)
+            lbl.setFixedWidth(width)
+            lay.addWidget(lbl)
+        more = QLabel(f'<a href="#">{html.escape(tr(oh.LEARN_MORE))}</a>')
+        more.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse
+                                     | Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
+        more.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        more.linkActivated.connect(lambda _href: self._learn_more(open_help, entry.anchor))
+        lay.addWidget(more, 0, Qt.AlignmentFlag.AlignTrailing)
+        self.more = more
+
+    def _learn_more(self, open_help, anchor):
+        self.close()
+        if open_help is not None:
+            open_help(anchor)
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape:
+            self.close()
+            return
+        super().keyPressEvent(event)
+
+    def show_below(self, button: QWidget) -> None:
+        """Under the button, its leading edge in line with the button's, kept on screen."""
+        self.adjustSize()
+        size = self.sizeHint()
+        rtl = button.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        anchor = button.mapToGlobal(QPoint(button.width() if rtl else 0, button.height()))
+        x = anchor.x() - size.width() if rtl else anchor.x()
+        y = anchor.y() + 2
+        screen = button.screen() or QApplication.primaryScreen()
+        if screen is not None:
+            area = screen.availableGeometry()
+            x = max(area.left(), min(x, area.right() - size.width()))
+            if y + size.height() > area.bottom():
+                y = max(area.top(), button.mapToGlobal(QPoint(0, 0)).y() - size.height() - 2)
+        self.move(x, y)
+        self.show()
+        self.more.setFocus()
+
+
+class HelpButton(QToolButton):
+    """The "?" itself: a small circled mark in a muted colour, full colour under the mouse or
+    with the keyboard focus, so a row of options does not read as a row of question marks.
+    Always enabled: help stays open to a control that is greyed out."""
+
+    SIZE = 14          # the button, px
+    MUTED = 0.32       # the mark's opacity at rest
+    PEN = 1.0          # the circle's line width; 0 draws no circle at rest
+    GLYPH_PX = 9
+    BOLD = False
+
+    def __init__(self, entry: oh.Entry, control, open_help, parent=None):
+        super().__init__(parent)
+        self.entry, self.control, self.open_help = entry, control, open_help
+        name = tr(oh.HELP_BUTTON).format(name=tr(entry.name))
+        self.setText('?')
+        self.setToolTip(name)
+        self.setAccessibleName(name)
+        self.setAutoRaise(True)
+        self.setFixedSize(self.SIZE, self.SIZE)
+        self.setCursor(Qt.CursorShape.WhatsThisCursor)
+        self.popup = None
+        self.clicked.connect(self.open_popup)
+
+    def _active(self) -> bool:
+        return self.underMouse() or self.hasFocus() or self.isDown()
+
+    def _colour(self) -> QColor:
+        text = self.palette().color(QPalette.ColorRole.WindowText)
+        if self._active():
+            return text
+        muted = QColor(text)
+        muted.setAlphaF(self.MUTED)
+        return muted
+
+    def enterEvent(self, event):
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        colour = self._colour()
+        pen = self.PEN or (1.0 if self._active() else 0)
+        if pen:
+            p.setPen(QPen(colour, pen))
+            p.drawEllipse(QRectF(1.5, 1.5, self.SIZE - 3, self.SIZE - 3))
+        p.setPen(QPen(colour, 1))
+        font = QFont(self.font())
+        font.setBold(self.BOLD)
+        font.setPixelSize(self.GLYPH_PX)
+        p.setFont(font)
+        p.drawText(QRectF(0, 0, self.SIZE, self.SIZE), Qt.AlignmentFlag.AlignCenter, '?')
+        p.end()
+
+    def open_popup(self):
+        self.popup = OptionPopup(self.entry, current_value(self.entry, self.control),
+                                 self.open_help, self)
+        self.popup.show_below(self)
+        return self.popup
+
+
+class _FollowVisibility(QObject):
+    """Hides and shows `box` when the control inside it is hidden or shown by the page."""
+
+    def __init__(self, control, box):
+        super().__init__(box)
+        self.box = box
+        control.installEventFilter(self)
+
+    def eventFilter(self, obj, event):
+        kind = event.type()
+        if kind == QEvent.Type.HideToParent:
+            self.box.setVisible(False)
+        elif kind == QEvent.Type.ShowToParent and self.box.parentWidget() is not None:
+            self.box.setVisible(True)   # never before it is in a row: it would open as a window
+        return False
+
+
+def wrap(control, key: str, open_help, *, named: bool = False) -> QWidget:
+    """The control and its "?" (its name first, when `named`) as one item for a row."""
+    entry = oh.entry(key)
+    box = QWidget()
+    lay = QHBoxLayout(box)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.setSpacing(2)
+    if named:
+        name = QLabel(tr(entry.name) + ':')
+        name.setBuddy(control)
+        lay.addWidget(name)
+    explicitly_hidden = (control.testAttribute(Qt.WidgetAttribute.WA_WState_ExplicitShowHide)
+                         and control.isHidden())
+    lay.addWidget(control)
+    box.help_button = HelpButton(entry, control, open_help)
+    # Close against its own control; the row's own gap comes after it.
+    lay.addWidget(box.help_button, 0, Qt.AlignmentFlag.AlignVCenter)
+    describe(control, entry)
+    if explicitly_hidden:
+        box.setVisible(False)
+    _FollowVisibility(control, box)
+    return box

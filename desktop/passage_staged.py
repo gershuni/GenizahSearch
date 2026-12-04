@@ -37,14 +37,11 @@ import logging
 from genizah_core import tr
 from shared.passage_fusion import fuse_witness_buckets
 from shared.passage_policy import STAGED_LENGTHS
-from shared.passage_stages import TOOLTIPS, merge_stages
+from shared.passage_stages import merge_stages
 from shared.passage_witness_source import WITNESS_SEED_ID
 from shared.sys_id_patterns import ANY_SYS_ID_RE
 
 logger = logging.getLogger(__name__)
-
-#: The Passage length tooltip's sentence for the staged choice.
-TOOLTIP = TOOLTIPS['very_short']
 
 #: Tree roots and Manuscript Viewer categories of the two groups.
 ROOT_ADDED = 'ROOT_STAGE_ADDED'

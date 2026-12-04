@@ -269,8 +269,8 @@ def test_the_labels_say_new_in_the_interface_language():
     assert TRANSLATIONS["New! Fuzzy search"] == "חדש! חיפוש מקורב"
     assert TRANSLATIONS["Search the catalogue information"] == "חיפוש במידע קטלוגי"
     assert GenizahGUI.CATALOG_MODE_TIP == new_mark.CATALOG_MODE_TIP
-    # letter-level search's orange (_METHOD_COMBO_ACCENT)
-    assert GenizahGUI._NEW_COMBO_STYLE == GenizahGUI._METHOD_COMBO_ACCENT
+    # the orange the "New" marks have always used
+    assert GenizahGUI._NEW_COMBO_STYLE == "QComboBox { border: 2px solid #e67e22; border-radius: 3px; }"
 
 
 # -- the website's marks (web/components/new_mark.py) ---------------------------------------------

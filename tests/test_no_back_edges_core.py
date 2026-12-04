@@ -141,6 +141,7 @@ EXTRACTED_MODULES = [
     "shared/nli_crossref_service.py",
     "shared/page_texts.py",            # every text of a page, for the plain pages
     "shared/nli_fetch.py",
+    "shared/option_help.py",          # what each search option does: its "?" text, both apps
     "shared/parallels_service.py",
     "shared/passage_builder.py",
     "shared/passage_corpus.py",

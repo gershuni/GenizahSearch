@@ -37,7 +37,6 @@ import logging
 from nicegui import ui
 
 from shared.passage_policy import STAGED_LENGTHS
-from shared.passage_stages import TOOLTIPS
 from shared.passage_witness_source import WITNESS_SEED_ID
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web.pages import parallels_cues
@@ -46,9 +45,6 @@ from web.translations import tr
 logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 50
-
-#: The Passage length tooltip's sentence for the staged choice.
-TOOLTIP = TOOLTIPS['very_short']
 
 
 class StageRun:

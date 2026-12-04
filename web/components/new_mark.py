@@ -25,7 +25,7 @@ CATALOG_SEARCH_USED_KEY = 'ui.catalog_search_used'
 TITLE_FUZZY_USED_KEY = 'ui.title_fuzzy_used'
 KEYS = (CATALOG_SEARCH_USED_KEY, TITLE_FUZZY_USED_KEY)
 
-#: The labels while new (the house form: "New! Letter-level search", "New! Judeo-Arabic dictionaries!").
+#: The labels while new (the house form: "New! <name>", as in "New! Judeo-Arabic dictionaries!").
 NEW_CATALOG_LABEL = 'New! Catalog'
 NEW_FUZZY_LABEL = 'New! Fuzzy search'
 #: What the Catalog item searches: its tooltip, and the mode

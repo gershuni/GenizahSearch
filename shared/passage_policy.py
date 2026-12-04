@@ -478,19 +478,6 @@ DEFAULT_DEPTH = 'normal'
 SHORT_RULE_CAPS = {
     'normal': 3_000,
 }
-# The Search depth tooltip, one sentence per entry; both apps translate each
-# and join them. The second states SHORT_RULE_CAPS['normal'] to the user
-# (tests/test_passage_search.py checks the figure).
-DEPTH_TOOLTIP = (
-    'How much of the corpus the search may examine. Deeper searches take '
-    'seconds longer and return more manuscripts \u2014 including badly '
-    'damaged and reworked copies a fast pass misses. Long texts benefit the '
-    'most.',
-    'At normal depth, "Also short" looks for short passages among the 3,000 '
-    'best-evidenced candidates, and for passages of ordinary length among all '
-    'of them. Deeper searches look for short passages among every candidate '
-    'they check.',
-)
 
 
 def compose(width: str, length: str = DEFAULT_LENGTH,

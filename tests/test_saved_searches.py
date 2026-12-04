@@ -207,14 +207,11 @@ def test_startup_and_close_wiring():
 
 def test_composition_tooltips_are_translated():
     from shared.genizah_translations import TRANSLATIONS
+    # The chunk options' own lines are shared/option_help.py's (tests/test_option_help.py).
     for key in (
-            "Your text is searched in runs of this many words. Fewer words find more, "
-            "including chance matches; more words find fewer, surer ones. "
-            "5 to 7 suits most texts.",
-            "A page is listed only when at least this many different chunks of your "
-            "text are found on it. Raise it to drop pages that share only one phrase "
-            "with your text. With cross-paragraph search, the ⚙ setting is used "
-            "instead.",
+            "The text is divided into chunks of this many words.",
+            "A result is listed only when at least this many different chunks of the text are "
+            "found in it.",
             "Search again with the best results as more witnesses, merged into one list."):
         assert TRANSLATIONS.get(key), key
     assert GenizahGUI._recursive_tip("checked") == genizah_app.tr(

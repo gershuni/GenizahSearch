@@ -62,6 +62,8 @@ DESKTOP_MODULES = [
     "desktop/passage_staged.py",
     # Marked words (*word*) in letter-level results.
     "desktop/passage_cues_view.py",
+    # The "?" beside a search option, and its popup.
+    "desktop/option_help.py",
     "desktop/passage_witnesses.py",
     "desktop/passage_workers.py",
     "desktop/widgets/__init__.py",

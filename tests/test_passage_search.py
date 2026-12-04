@@ -470,21 +470,22 @@ def test_compose_deep_moves_all_three_coupled_budgets():
     assert len({base.policy_id, deep.policy_id, deepest.policy_id}) == 3
 
 
-def test_both_apps_show_the_depth_tooltip_and_its_figure_is_the_rule():
-    """The Search depth tooltip lives once (DEPTH_TOOLTIP), every sentence
-    translated, both apps building it from there; the reach it states is
-    SHORT_RULE_CAPS['normal'], so changing the rule fails here until the
-    sentence (and its Hebrew) changes too."""
+def test_the_depth_help_states_no_figure_of_the_rule():
+    """What Search depth does is said once, in shared/option_help.py, for
+    both apps; the measured reach of each depth (SHORT_RULE_CAPS) is in the
+    spec and the changelog, not on the screen, so a change to the rule needs
+    no change of wording."""
     import pathlib
-    from shared.genizah_translations import TRANSLATIONS
-    from shared.passage_policy import DEPTH_TOOLTIP, SHORT_RULE_CAPS
+    import re as _re
+    from shared import option_help as oh
+    from shared.passage_policy import SHORT_RULE_CAPS
+    depth = oh.entry('search_depth')
+    texts = [depth.lead] + [ln.text for ln in depth.lines]
+    assert not any(_re.search(r'\d', t) for t in texts), texts
+    assert f"{SHORT_RULE_CAPS['normal']:,}" not in ' '.join(texts)
     root = pathlib.Path(__file__).resolve().parents[1]
-    assert all(s in TRANSLATIONS for s in DEPTH_TOOLTIP)
-    figure = f"{SHORT_RULE_CAPS['normal']:,}"
-    assert figure in DEPTH_TOOLTIP[1] and figure in TRANSLATIONS[DEPTH_TOOLTIP[1]]
     for rel in ('web/pages/parallels.py', 'genizah_app.py'):
         src = (root / rel).read_text(encoding='utf-8')
-        assert "' '.join(tr(s) for s in DEPTH_TOOLTIP)" in src, rel
         assert 'How much of the corpus' not in src, f'{rel} has its own copy again'
 
 

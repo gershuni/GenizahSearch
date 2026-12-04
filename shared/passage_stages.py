@@ -65,14 +65,6 @@ from typing import Optional
 from shared.passage_policy import STAGED_LENGTHS
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 
-#: The Passage length tooltip's sentence for each staged choice (both apps;
-#: each translates it).
-TOOLTIPS = {
-    'very_short': ('"Also very short" adds possible short quotations and damaged '
-                   'parallels. The additional manuscripts appear in their own group.'),
-}
-
-
 def _manuscript(record_id: str, sys_id_re) -> str:
     """The manuscript a row belongs to: its sys_id, else the record id."""
     m = (sys_id_re or CORPUS_SYS_ID_RE).search(record_id or '')

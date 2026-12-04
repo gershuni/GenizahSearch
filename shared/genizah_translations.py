@@ -236,7 +236,6 @@ TRANSLATIONS = {
     "Deep Scan": "סריקה עמוקה",
     "Deep Limit:": "מגבלת עומק:",
     "Slower but checks deeper. Use for common phrases/quotes": "איטי יותר אך בודק לעומק. השתמש בביטויים/ציטוטים נפוצים.",
-    "Experimental search mode using advanced proximity scoring. WARNING: Can freeze the program. Use with caution.": "מצב חיפוש ניסיוני עם ניקוד קירבה מתקדם. אזהרה: עלול לגרום לקפיאת התוכנה. השתמש בזהירות.",
     "Lower values prevent the app from freezing. All results are still exported.": "ערכים נמוכים מונעים קפיאה של התוכנה. כל התוצאות עדיין מיוצאות.",
     "Context": "הקשר",
     "MS Context": "הקשר כתב יד",
@@ -1631,7 +1630,7 @@ TRANSLATIONS = {
     "Source text": "טקסט מקור",
     "Filter text": "טקסט סינון",
     "Optional: exclude matches from this text": "אופציונלי: סנן התאמות מטקסט זה",
-    "Chunk size": "גודל קטע",
+    "Chunk size": "גודל מקטע",
     "Match": "התאמה",
     "Manuscript text": "טקסט כתב היד",
     "Your text": "הטקסט שלך",
@@ -1643,7 +1642,6 @@ TRANSLATIONS = {
     "Matches containing text from this field will be filtered out": "התאמות המכילות טקסט משדה זה יסוננו",
     "Paste text to exclude from results...": "הדבק טקסט להסרה מהתוצאות...",
     "Words per search chunk": "מילים לכל קטע חיפוש",
-    "Words per search chunk (recommended: 4-7)": "מילים לכל קטע חיפוש (מומלץ: 4-7)",
     "Skip common phrases": "דלג על ביטויים נפוצים",
     "Overlap": "חפיפה",
     "Maximum (step=1)": "מקסימלית (צעד=1)",
@@ -2391,18 +2389,9 @@ TRANSLATIONS = {
     # The old wording said "manuscripts", but the engine
     # counts PAGE HITS inside a top-50 retrieval, and 50 or above never fires.
     # Kept as a key so an already-open page still renders Hebrew.
-    "Skip phrases matching more than this many pages (lower = stricter; 50 or above turns it off)":
-        "\u05d3\u05dc\u05d2 \u05e2\u05dc \u05e6\u05d9\u05e8\u05d5\u05e4\u05d9\u05dd "
-        "\u05d4\u05de\u05ea\u05d0\u05d9\u05de\u05d9\u05dd \u05dc\u05d9\u05d5\u05ea\u05e8 "
-        "\u05de\u05db\u05de\u05d5\u05ea \u05d6\u05d5 \u05e9\u05dc \u05e2\u05de\u05d5\u05d3\u05d9\u05dd "
-        "(\u05e0\u05de\u05d5\u05da \u05d9\u05d5\u05ea\u05e8 = \u05de\u05d7\u05de\u05d9\u05e8 "
-        "\u05d9\u05d5\u05ea\u05e8; 50 \u05d5\u05de\u05e2\u05dc\u05d4 \u05de\u05db\u05d1\u05d4 "
-        "\u05d0\u05ea \u05d4\u05e1\u05d9\u05e0\u05d5\u05df)",
     "Skip phrases found in more than this many manuscripts (lower = stricter)":
         "דלג על ביטויים המופיעים ביותר כתבי יד ממספר זה (נמוך = מחמיר יותר)",
     "Lab Mode (experimental)": "מצב מעבדה (ניסיוני)",
-    "Advanced search using fingerprint algorithm. Slower but more features.": "חיפוש מתקדם באמצעות אלגוריתם טביעת אצבע. איטי יותר אך עם יותר תכונות.",
-    "Exhaustive search - slower but finds more results": "חיפוש ממצה - איטי יותר אך מוצא יותר תוצאות",
 
     # --- Boundary Search ---
     "More options": "אפשרויות נוספות",
@@ -2410,8 +2399,6 @@ TRANSLATIONS = {
     "Full search": "חיפוש מלא",
     "Cross-paragraph only": "חוצה-פסקאות בלבד",
     "Full + Cross-paragraph boost": "מלא + העדפת חוצה-פסקאות",
-    "Show only matches where the matching text spans a paragraph break in your source": "הצג רק התאמות בהן הטקסט התואם חוצה מעבר פסקה במקור שלך",
-    "Search everything, but rank cross-paragraph matches higher": "חפש הכל, אך דרג התאמות חוצות-פסקאות גבוה יותר",
     "Paragraph separator": "מפריד פסקאות",
     "Blank line (paragraph)": "שורה ריקה (פסקה)",
     "Line break": "מעבר שורה",
@@ -2429,8 +2416,6 @@ TRANSLATIONS = {
     "Advanced cross-paragraph settings": "הגדרות חוצה-פסקאות מתקדמות",
     "Minimum number of cross-paragraph matches required": "מספר מינימלי של התאמות חוצות-פסקאות נדרש",
     "Ignore separators that are too close together": "התעלם ממפרידים קרובים מדי",
-    "Character or pattern that separates paragraphs in your text": "תו או דפוס שמפריד בין פסקאות בטקסט שלך",
-    "Search all text chunks regardless of paragraph breaks": "חפש בכל חלקי הטקסט ללא קשר למעברי פסקה",
 
     # --- Fragment Joins UI ---
     "Related Fragments": "קטעים קשורים",
@@ -3074,7 +3059,6 @@ TRANSLATIONS = {
         "סנן לפי תעתיק מדעי (מהדורת PGP או FGP)",
     # Composition / parallels min-chunks
     "Min. chunk matches": "מינ' התאמות מקטע",
-    "Minimum matching chunks per manuscript": "מספר מינימלי של מקטעים תואמים לכתב יד",
     # Desktop search status strings
     "Showing {} of {} results": "מציג {} מתוך {} תוצאות",
     "Showing {} of {} results (searching {} expanded terms)": "מציג {} מתוך {} תוצאות (מחפש {} ביטויים מורחבים)",
@@ -5346,19 +5330,8 @@ TRANSLATIONS.update({
     # the default: the release changes the default without advertising it.
     "New in Composition Search! Search using several witnesses of the same work":
         "חדש בחיפוש חיבורים! חיפוש באמצעות כמה עדי נוסח של אותו טקסט",
-    "New! Letter-level search":
-        "חדש! חיפוש ברמת האות",
     "Chunk search (slower)":
         "חיפוש מקטעים (איטי יותר)",
-    # This tooltip names only what actually differs between the two engines --
-    # speed, and how much of the result list is worth reading. It does not claim
-    # as a DIFFERENCE something both of them do: nikkud and line breaks (the chunk
-    # engine strips nikkud per token at tokenization, and both treat a newline as
-    # an ordinary separator), or tolerance of spelling and transcription
-    # differences (chunk search's Variants and Fuzzy modes do that job). Older
-    # keys making those claims were deleted rather than kept for open pages:
-    # nothing referenced them, and a rejected claim left in the table is one a
-    # future surface can copy back out of it.
     # v9.1.0 desktop What's New dialog. ONE bullet. The two v9.0.0 bullets it
     # replaces are deleted rather than kept -- one of them asserted "Chunk search
     # stays the default", which this release makes false, and a false claim left
@@ -5371,10 +5344,6 @@ TRANSLATIONS.update({
     # the buttons themselves use.
     "The manuscript viewer now highlights letter-level matches in the page text — they used to open unmarked — and new Prev / Next Manuscript buttons skip the remaining pages of a manuscript you have already read.":
         "צפיין כתב היד מסמן כעת התאמות של חיפוש ברמת האות בטקסט העמוד — עד כה הן נפתחו ללא סימון — ולחצנים חדשים, לכתב היד הבא ולכתב היד הקודם, מדלגים על שאר עמודי כתב היד שכבר קראתם.",
-    "Faster, with fewer irrelevant results.":
-        "מהיר יותר, עם פחות תוצאות לא רלוונטיות.",
-    "The older method. Slower, but offers Exact / Variants / Fuzzy modes and cross-paragraph filtering.":
-        "השיטה הוותיקה. איטית יותר, אך מציעה מצבי מדויק / וריאנטים / מקורב, וסינון חוצה-פסקאות.",
     "Match width":
         "רוחב התאמה",
     "Narrow (near-exact)":
@@ -5387,8 +5356,6 @@ TRANSLATIONS.update({
         "מרבי (עלול להוסיף רעש)",
     "Very wide (default)":
         "רחב מאוד (ברירת מחדל)",
-    "How far a manuscript may drift from your text and still match. Wider finds more noisy witnesses; the strongest matches always rank first.":
-        "עד כמה כתב היד יכול לסטות מהטקסט שלך ועדיין להיחשב התאמה. רחב יותר מוצא יותר עדים משובשים; ההתאמות החזקות תמיד מדורגות ראשונות.",
     "Passage length":
         "אורך הקטע",
     "Normal passages (default)":
@@ -5397,10 +5364,6 @@ TRANSLATIONS.update({
         "גם קטעים קצרים",
     "Only long passages":
         "רק קטעים ארוכים",
-    "\"Only long\" keeps only manuscripts whose match covers at least 120 letters of your text (half of it, if your text is shorter).":
-        "\"רק קטעים ארוכים\" משאיר רק כתבי יד שההתאמה בהם מכסה 120 אותיות לפחות מהטקסט שלך (או מחציתו, אם הוא קצר יותר).",
-    "Whether a short shared passage counts as a match. \"Also short\" finds piyyutim, quotations and badly damaged copies that share only a phrase — measured at roughly double the results for a third fewer correct ones, so expect to skim more.":
-        "האם קטע משותף קצר נחשב התאמה. \"גם קטעים קצרים\" מוצא פיוטים, ציטוטים ועותקים פגומים מאוד שחולקים רק צירוף אחד — נמדד כמכפיל את מספר התוצאות תמורת שליש פחות תוצאות נכונות, כך שיש לצפות לסינון ידני רב יותר.",
     "Search depth":
         "עומק החיפוש",
     "Normal (fast, default)":
@@ -5409,12 +5372,8 @@ TRANSLATIONS.update({
         "עמוק (איטי יותר, יותר עדים)",
     "Deepest (slowest, most)":
         "עמוק ביותר (הכי איטי, הכי הרבה)",
-    "How much of the corpus the search may examine. Deeper searches take seconds longer and return more manuscripts — including badly damaged and reworked copies a fast pass misses. Long texts benefit the most.":
-        "כמה מן הקורפוס מותר לחיפוש לבדוק. חיפוש עמוק יותר אורך שניות נוספות ומחזיר יותר כתבי יד — כולל עותקים פגומים ומעובדים שסריקה מהירה מפספסת. טקסטים ארוכים מרוויחים הכי הרבה.",
     # The Search depth tooltip's second sentence, both apps
     # (shared/passage_policy.py::SHORT_RULE_CAPS); Hebrew approved 2026-12-03.
-    "At normal depth, \"Also short\" looks for short passages among the 3,000 best-evidenced candidates, and for passages of ordinary length among all of them. Deeper searches look for short passages among every candidate they check.":
-        "בעומק רגיל, \"גם קטעים קצרים\" מחפש קטעים קצרים בין 3,000 המועמדים המבוססים ביותר, וקטעים באורך רגיל — בין כולם. חיפוש עמוק יותר מחפש קטעים קצרים בכל המועמדים שהוא בודק.",
     "Letter-level search is busy right now — please try again in a moment.":
         "החיפוש ברמת האות עמוס כרגע — נסו שוב בעוד רגע.",
     "Letter-level search timed out — try a shorter text.":
@@ -5571,8 +5530,6 @@ TRANSLATIONS.update({
         'לא ניתן היה להשלים את החיפוש ברמת האות. הפרטים נכתבו ליומן.',
     '{} results could not load their text and were left out. Re-index from Settings if this persists.':
         '{} תוצאות לא הצליחו לטעון את הטקסט שלהן והושמטו. אם התופעה נמשכת, יש לבנות מחדש את האינדקס מההגדרות.',
-    'A deep search cannot be interrupted once it has started.':
-        'לא ניתן להפסיק חיפוש עמוק לאחר שהתחיל.',
     'This letter-level search cannot be stopped once it has started. It is nearly done — please wait a moment.':
         'לא ניתן להפסיק חיפוש ברמת האות לאחר שהתחיל. הוא כמעט הסתיים — נא להמתין רגע.',
     'Closing once the current work finishes — {}. A letter-level search cannot be interrupted once it has started, and is usually done within a few seconds.':
@@ -5853,31 +5810,6 @@ TRANSLATIONS.update({
 
 # Composition Search tooltips in plain words.
 TRANSLATIONS.update({
-    "Your text is searched in runs of this many words. Fewer words find more, "
-    "including chance matches; more words find fewer, surer ones. "
-    "5 to 7 suits most texts.":
-        "הטקסט שלך נחפש ברצפים של מספר מילים זה. פחות מילים מוצאות יותר, "
-        "כולל התאמות מקריות; יותר מילים מוצאות פחות, אבל בוודאות רבה יותר. "
-        "5 עד 7 מתאים לרוב הטקסטים.",
-    "A run of words found on more than this many pages is treated as a common "
-    "phrase, such as a verse or a formula, and the pages where it is found go to "
-    "the Filtered group. Raise it if too much ends up there. At 50 or more, "
-    "nothing is filtered this way.":
-        "רצף מילים שנמצא ביותר עמודים ממספר זה נחשב לביטוי נפוץ, כגון פסוק או נוסחה, "
-        "והעמודים שבהם הוא נמצא עוברים לקבוצת המסוננים. הגדילו את המספר אם יותר מדי "
-        "עובר לשם. ב-50 ומעלה שום דבר אינו מסונן כך.",
-    "How closely the manuscripts must match your words:":
-        "עד כמה כתבי היד צריכים להתאים למילים שלך:",
-    "Exact: your words as written, as whole words.":
-        "מדויק: המילים שלך כפי שנכתבו, כמילים שלמות.",
-    "Variants: also common spelling variants. The slider beside it sets "
-    "how many kinds of letter swap are tried.":
-        "וריאנטים: גם חילופי כתיב נפוצים. המחוון שלידו קובע כמה סוגים של "
-        "חילופי אותיות ינוסו.",
-    "Fuzzy: also near spellings, with a letter added, dropped, changed or "
-    "swapped (two in words of five letters or more).":
-        "מקורב: גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום "
-        "(שתיים במילים של חמש אותיות ומעלה).",
     "How many kinds of letter swap to try, the most common first. Higher finds "
     "more spellings, more slowly and with more noise. The slider in the Search "
     "tab moves with it.":
@@ -5888,13 +5820,6 @@ TRANSLATIONS.update({
     "Appendix, so they do not crowd the main results.":
         "כאשר ליותר תוצאות ממספר זה יש אותה כותרת בקטלוג (למשל עותקים רבים של "
         "סידור אחד), הן מקובצות תחת הכותרת הזאת בנספח, כדי שלא יציפו את התוצאות הראשיות.",
-    "A page is listed only when at least this many different chunks of your "
-    "text are found on it. Raise it to drop pages that share only one phrase "
-    "with your text. With cross-paragraph search, the \u2699 setting is used "
-    "instead.":
-        "עמוד מוצג רק אם נמצאו בו לפחות מספר זה של מקטעים שונים מהטקסט שלך. "
-        "הגדילו את המספר כדי להשמיט עמודים שחולקים עם הטקסט שלך ביטוי אחד בלבד. "
-        "בחיפוש חוצה פסקאות משמשת במקומו ההגדרה שבכפתור \u2699.",
     "Show every result in one list, without the Main Results, Appendix and "
     "Filtered groups. Filtered and excluded results are marked in the list "
     "instead.":
@@ -5951,7 +5876,7 @@ TRANSLATIONS.update({
     "In **Responsa** style, * stands for any letters inside a word: כהנ* גדו* finds both כהן גדול and כהנים גדולים.":
         "בחיפוש בסגנון **פרויקט השו\"ת**, הסימן * מייצג אותיות כלשהן בתוך מילה: כהנ* גדו* מוצא גם כהן גדול וגם כהנים גדולים.",
     # Their one-time "New" on the mode list's Catalog item and on the Fuzzy search switch, in the
-    # form of "New! Letter-level search" (desktop GenizahGUI._update_new_feature_marks,
+    # house form "New! <name>" (desktop GenizahGUI._update_new_feature_marks,
     # web/components/new_mark.py).
     "New! Catalog": "חדש! קטלוג",
     "New! Fuzzy search": "חדש! חיפוש מקורב",
@@ -7093,8 +7018,6 @@ TRANSLATIONS.update({
 # "Also very short passages": the second letter-level search and its group (both apps)
 TRANSLATIONS.update({
     "Also very short passages": "גם קטעים קצרים מאוד",
-    "\"Also very short\" adds possible short quotations and damaged parallels. The additional manuscripts appear in their own group.":
-        "\"גם קטעים קצרים מאוד\" מוסיף ציטוטים קצרים ומקבילות פגומות אפשריים. כתבי היד הנוספים מוצגים בקבוצה משלהם.",
     "Found only in very short passages": "נמצאו רק בקטעים קצרים מאוד",
     "Further very short passages": "קטעים קצרים מאוד נוספים",
     "Another page of this manuscript": "דף נוסף של כתב היד",
@@ -7136,4 +7059,100 @@ TRANSLATIONS.update({
         "באף כתב יד ברשימה זו לא נמצאה מילת זיהוי ליד המקבילה.",
     "Marked word nearby: {words}": "מילת זיהוי בסמוך: {words}",
     "Marked word: {word}": "מילת זיהוי: {word}",
+})
+# The "?" help of the search options (shared/option_help.py; both apps and both Help pages)
+TRANSLATIONS.update({
+    "Help: {name}": "עזרה: {name}",
+    # Search method
+    # This text names only what actually differs between the two engines --
+    # speed, and how much of the result list is worth reading. It does not claim
+    # as a DIFFERENCE something both of them do: nikkud and line breaks (the chunk
+    # engine strips nikkud per token at tokenization, and both treat a newline as
+    # an ordinary separator), or tolerance of spelling and transcription
+    # differences (chunk search's Variants and Fuzzy modes do that job). Older
+    # keys making those claims were deleted rather than kept for open pages:
+    # nothing referenced them, and a rejected claim left in the table is one a
+    # future surface can copy back out of it.
+    "Two ways to look for parallels. Neither replaces the other.":
+        "שתי דרכים לחפש מקבילות. אף אחת מהן אינה מחליפה את האחרת.",
+    "Compares runs of letters. Faster, with fewer irrelevant results.":
+        "משווה רצפי אותיות. מהיר יותר, עם פחות תוצאות לא רלוונטיות.",
+    "Compares short runs of words. The older method: slower, but offers Exact / Variants / Fuzzy modes and cross-paragraph filtering.":
+        "משווה רצפים קצרים של מילים. השיטה הוותיקה: איטית יותר, אך מציעה מצבי מדויק / וריאנטים / מקורב, וסינון חוצה-פסקאות.",
+    "Pages with only a line or two of text are found only by chunk search.":
+        "דפים שיש בהם רק שורה או שתיים של טקסט נמצאים רק בחיפוש מקטעים.",
+    # Match width
+    "How far a manuscript may differ from your text and still count as a match.":
+        "עד כמה כתב יד יכול להיות שונה מהטקסט ועדיין להיחשב התאמה.",
+    "Only copies almost identical to your text.": "רק עותקים כמעט זהים לטקסט.",
+    "A little more difference allowed.": "מותרים קצת יותר הבדלים.",
+    "More difference still.": "מותרים עוד יותר הבדלים.",
+    "Damaged and reworked copies too; the strongest matches still come first.":
+        "גם עותקים פגומים ומעובדים; ההתאמות החזקות עדיין ראשונות.",
+    "The most difference; expect irrelevant results.": "הכי הרבה הבדלים; יותר תוצאות לא רלוונטיות.",
+    # Passage length
+    "Whether a short shared passage counts as a match.": "האם קטע משותף קצר נחשב התאמה.",
+    "Substantial overlap only.": "רק חפיפה משמעותית.",
+    "Piyyutim, quotations and badly damaged copies that share only a phrase too; more results to go through.":
+        "גם פיוטים, ציטוטים ועותקים פגומים מאוד שחולקים צירוף אחד בלבד; יותר תוצאות לעבור עליהן.",
+    "Possible short quotations and damaged parallels too, in a group of their own.":
+        "גם ציטוטים קצרים ומקבילות פגומות אפשריים, בקבוצה משלהם.",
+    "Only manuscripts whose match covers at least 120 letters of your text (half of it, if your text is shorter).":
+        "רק כתבי יד שההתאמה בהם מכסה 120 אותיות לפחות מהטקסט (או מחציתו, אם הוא קצר יותר).",
+    # Search depth
+    "How much of the corpus the search examines.": "כמה מן הקורפוס החיפוש בודק.",
+    "Enough for most texts.": "מספיק לרוב הטקסטים.",
+    "More manuscripts, damaged and reworked copies too. Long texts gain the most.":
+        "יותר כתבי יד, גם עותקים פגומים ומעובדים. טקסטים ארוכים מרוויחים הכי הרבה.",
+    "The most manuscripts, in the longest time.": "הכי הרבה כתבי יד, בזמן הארוך ביותר.",
+    "A deep search cannot be interrupted once it has started.": "לא ניתן להפסיק חיפוש עמוק לאחר שהתחיל.",
+    # Search Mode
+    "How closely the manuscripts must match the words of the text.":
+        "עד כמה כתבי היד צריכים להתאים למילות הטקסט.",
+    "The words as written, as whole words.": "המילים כפי שנכתבו, כמילים שלמות.",
+    "Common spelling variants too.": "גם חילופי כתיב נפוצים.",
+    "Near spellings too, with a letter added, dropped, changed or swapped (two in words of five letters or more).":
+        "גם כתיב קרוב, עם אות שנוספה, נשמטה, הוחלפה או החליפה מקום (שתיים במילים של חמש אותיות ומעלה).",
+    "The slider beside it: how many kinds of letter swap are tried, the most common first. Higher finds more spellings, more slowly and with more noise.":
+        "המחוון שלידו: כמה סוגים של חילופי אותיות לנסות, הנפוצים קודם. ערך גבוה מוצא יותר צורות כתיב, לאט יותר ועם יותר רעש.",
+    "how many kinds of letter swap are tried.": "כמה סוגים של חילופי אותיות לנסות.",
+    "how many letters in a word may change.": "כמה אותיות במילה מותר לשנות.",
+    # Chunk size
+    "The text is divided into chunks of this many words.": "הטקסט מחולק למקטעים באורך של מספר מילים זה.",
+    "Fewer words: more results, including chance matches.": "פחות מילים: יותר תוצאות, כולל התאמות מקריות.",
+    "More words: fewer results, and surer ones.": "יותר מילים: פחות תוצאות, ובטוחות יותר.",
+    # Max frequency
+    "A run of words found on more than this many pages counts as a common phrase, such as a verse or a formula.":
+        "רצף מילים שנמצא ביותר עמודים ממספר זה נחשב לביטוי נפוץ, כגון פסוק או נוסחה.",
+    "The pages where it is found go to the Filtered group.": "העמודים שבהם הוא נמצא עוברים לקבוצת המסוננים.",
+    "Raise it if too much ends up there; at 50 or more, nothing is filtered this way.":
+        "הגדילו את המספר אם יותר מדי עובר לשם; ב-50 ומעלה שום דבר אינו מסונן כך.",
+    # Min. chunk matches
+    "A result is listed only when at least this many different chunks of the text are found in it.":
+        "תוצאה מוצגת רק אם נמצאו בה לפחות מספר זה של מקטעים שונים מהטקסט.",
+    "Raise it to drop results that share only one phrase with the text.":
+        "הגדילו את המספר כדי להשמיט תוצאות שחולקות עם הטקסט ביטוי אחד בלבד.",
+    "When Paragraph search is \"Cross-paragraph only\" or \"Full + Cross-paragraph boost\", this number is not used; \"Min. cross-paragraph matches\" in \"Advanced cross-paragraph settings\" takes its place.":
+        "כשחיפוש הפסקאות מוגדר ל\"חוצה-פסקאות בלבד\" או ל\"מלא + העדפת חוצה-פסקאות\", המספר הזה אינו בשימוש; במקומו קובע \"מינימום התאמות חוצות-פסקאות\" שב\"הגדרות חוצה-פסקאות מתקדמות\".",
+    # Paragraph search
+    "Whether a match may, or must, run across a paragraph break in the text.":
+        "האם התאמה רשאית, או חייבת, לחצות מעבר פסקה בטקסט.",
+    "Useful when the text is made of several paragraphs, each of which may on its own be quoted in another work or quote one, while the sequence of paragraphs belongs to this work alone. For example: a sequence of blessings (the morning blessings, the Amidah), of piyyut stanzas, or of paragraphs in a Talmud commentary.":
+        "שימושי כשהטקסט מורכב מכמה פסקאות, שכל אחת מהן לבדה יכולה להיות מצוטטת בחיבור אחר או לצטט חיבור אחר, אבל רצף הפסקאות מאפיין רק את החיבור עצמו. לדוגמה: רצף ברכות (ברכות השחר, שמונה עשרה), רצף בתי פיוט, או רצף פסקאות בפירוש על הגמרא.",
+    "Every chunk of the text, regardless of paragraph breaks.": "כל מקטעי הטקסט, ללא קשר למעברי פסקה.",
+    "Only matches whose text runs across a paragraph break in the text.":
+        "רק התאמות שהטקסט התואם בהן חוצה מעבר פסקה בטקסט.",
+    "Everything, with cross-paragraph matches ranked higher.": "הכול, והתאמות חוצות-פסקאות מדורגות גבוה יותר.",
+    "The character that ends a paragraph in the text.": "התו שמסיים פסקה בטקסט.",
+    # Lab Mode
+    "An experimental search engine, for copies whose transcription is badly garbled.":
+        "מנוע חיפוש ניסיוני, לעותקים שהתעתיק שלהם משובש מאוד.",
+    "Each word is matched by its rarest letters, so a word with misread letters can still be found; expect more noise.":
+        "כל מילה מותאמת לפי האותיות הנדירות שבה, כך שגם מילה שאותיות בה נקראו לא נכון יכולה להימצא; צפו ליותר רעש.",
+    "Results with the words in order and close together come first.":
+        "תוצאות שבהן המילים באות בסדרן וקרובות זו לזו מופיעות ראשונות.",
+    "Checks far more candidates for each chunk. Much slower; helps when the text is made of common phrases or quotations.":
+        "בודקת הרבה יותר מועמדים לכל מקטע. איטית בהרבה; עוזרת כשהטקסט עשוי מביטויים נפוצים או ציטוטים.",
+    "Needs the Lab index: \"Rebuild Lab Index\", in the Lab Mode panel.":
+        "דורש את אינדקס המעבדה: \"בנה מחדש אינדקס מעבדה\", בלוח מצב המעבדה.",
 })
