@@ -1,9 +1,11 @@
-"""Public pages the AI-directory listings point to.
+"""Static public pages: the website's privacy policy and the AI-directory pages.
 
-OpenAI's plugin submission needs a privacy policy, terms of use and a support page
-from the same publisher, plus a domain-verification file; Anthropic's listing asks
-for the privacy policy. Static HTML, like the existing GPT privacy page, so a
-reviewer can read them without the app's scripts.
+``/privacy`` is the website's own privacy policy, in English like the pages below; the
+Google sign-in consent screen links to it. OpenAI's plugin submission needs a privacy
+policy, terms of use and a support page from the same publisher, plus a
+domain-verification file; Anthropic's listing asks for the privacy policy. Static
+HTML, like the existing GPT privacy page, so a reviewer can read them without the
+app's scripts.
 """
 from __future__ import annotations
 
@@ -14,6 +16,8 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = {
+    # The website's privacy policy.
+    '/privacy': ROOT / 'web' / 'legal' / 'privacy.html',
     '/terms': ROOT / 'integrations' / 'mcp' / 'terms.html',
     '/support': ROOT / 'integrations' / 'mcp' / 'support.html',
     # The same file the GPT action links to at /api/chatgpt/privacy, which stays.

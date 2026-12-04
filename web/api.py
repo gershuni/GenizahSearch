@@ -564,6 +564,7 @@ def init_api_routes(app_override=None):
             ('/whats-new', '0.4', 'monthly'),
             ('/download', '0.5', 'monthly'),
             ('/accessibility', '0.3', 'yearly'),
+            ('/privacy', '0.3', 'yearly'),
         ]
         urls = []
         for path, priority, freq in pages:

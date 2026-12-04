@@ -914,8 +914,9 @@ register_api_guesses(_search_helper_app)
 # before the page routes below; no route at all unless MCP_ENABLED and the facade.
 from web.mcp_server import register_mcp_server
 register_mcp_server(app, _search_helper_app)
-# The pages the AI-directory listings link to: /terms, /support, /ai/privacy, and
-# OpenAI's domain-verification file (served only when OPENAI_APPS_CHALLENGE is set).
+# Static public pages: the website's privacy policy (/privacy), the pages the AI-directory
+# listings link to (/terms, /support, /ai/privacy), and OpenAI's domain-verification file
+# (served only when OPENAI_APPS_CHALLENGE is set).
 from web.public_pages import register_public_pages
 register_public_pages(app)
 
@@ -2527,9 +2528,10 @@ def create_layout():
                 # Version Info (hidden - using "formerly" in settings instead)
                 # ui.label(f'v{APP_VERSION}').classes('text-xs text-center opacity-50 mt-2')
 
-                # Accessibility Link
-                with ui.row().classes('w-full justify-center mt-2'):
+                # Accessibility statement and privacy policy
+                with ui.row().classes('w-full justify-center gap-3 mt-2'):
                     ui.link(tr('Accessibility Statement'), '/accessibility').classes('text-xs opacity-70 hover:opacity-100').style('text-decoration: none; color: inherit;')
+                    ui.link(tr('Privacy Policy'), '/privacy').classes('text-xs opacity-70 hover:opacity-100').style('text-decoration: none; color: inherit;')
 
                 # Creator Credit
                 ui.label(tr('Created by Hillel Gershuni')).classes('text-xs text-center opacity-50 mt-1')

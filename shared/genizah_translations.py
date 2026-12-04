@@ -2315,6 +2315,7 @@ TRANSLATIONS = {
     "Pending Corrections": "תיקונים ממתינים",
     "All corrections have been reviewed": "כל התיקונים נבדקו",
     "Accessibility Statement": "הצהרת נגישות",
+    "Privacy Policy": "מדיניות פרטיות",
     "Created by Hillel Gershuni": "נוצר על ידי הלל גרשוני",
     "Conformance Status": "סטטוס תאימות",
     "Measures to Support Accessibility": "אמצעים לתמיכה בנגישות",

@@ -1576,7 +1576,7 @@ The page count of a manuscript the index holds no pages of (no automatic transcr
 
 ## web/public_pages.py
 
-- **Function** `register_public_pages` — `/terms`, `/support`, `/ai/privacy`, and `/.well-known/openai-apps-challenge` (only when `OPENAI_APPS_CHALLENGE` is set)
+- **Function** `register_public_pages` — `/privacy` (the website's privacy policy, `web/legal/privacy.html`), `/terms`, `/support`, `/ai/privacy`, and `/.well-known/openai-apps-challenge` (only when `OPENAI_APPS_CHALLENGE` is set)
 
 ## web/session_hardening.py
 
