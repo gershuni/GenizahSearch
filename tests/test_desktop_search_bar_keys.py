@@ -67,7 +67,9 @@ def _tab_through(panel, start, presses):
 
 def _row1_stops(w):
     """Row 1's controls in the order they are read."""
-    return [w.query_input, w.mode_combo, w.gap_input, w.btn_pre_search_filters,
+    # The mode list's "?" (desktop/option_help.py::wrap) takes the keyboard focus like every "?".
+    return [w.query_input, w.mode_combo, w.mode_combo.parentWidget().help_button, w.gap_input,
+            w.btn_pre_search_filters,
             w.btn_search, w.btn_search_pause, w.corpus_scope_combo, w.sources_combo, w.btn_reset_search]
 
 
@@ -95,6 +97,9 @@ def test_shift_tab_goes_back_from_gap_to_mode(bar):
     w.gap_input.setFocus(Qt.FocusReason.OtherFocusReason)
     QApplication.processEvents()
     QTest.keyClick(w.gap_input, Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
+    QApplication.processEvents()
+    assert panel.focusWidget() is w.mode_combo.parentWidget().help_button
+    QTest.keyClick(panel.focusWidget(), Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
     QApplication.processEvents()
     assert panel.focusWidget() is w.mode_combo
 

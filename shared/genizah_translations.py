@@ -6486,6 +6486,24 @@ TRANSLATIONS.update({
     "Comfortable rows": "שורות מרווחות",
 })
 
+# v11.6.0 desktop What's New bar and dialog, and the web What's New line (2026-12-04).
+TRANSLATIONS.update({
+    'New in Composition Search: the search now also covers very short passages, and you can mark unique identifying words in your text':
+        'חדש בחיפוש חיבורים: הרחבת החיפוש גם לקטעים קצרים מאוד, ואפשרות סימון מילות זיהוי ייחודיות בטקסט',
+    'Letter-level search has a new Passage length choice, "Also very short passages", that also finds very short shared passages, such as short quotations and damaged parallels. Manuscripts found only this way appear in a group of their own, and further passages in manuscripts already listed appear under them.':
+        'בחיפוש ברמת האות נוספה ב"אורך הקטע" אפשרות חדשה, "גם קטעים קצרים מאוד", שמוצאת גם קטעים משותפים קצרים מאוד, כגון ציטוטים קצרים ומקבילות פגומות. כתבי יד שנמצאו רק כך מוצגים בקבוצה משלהם, וקטעים נוספים בכתבי יד שכבר מופיעים ברשימה מוצגים תחתיהם.',
+    'Marked words: mark a word or phrase unique to your text with an asterisk on each side, as in *word*. The search itself does not change, but a parallel with a marked word nearby shows it, and you can show only those parallels.':
+        'מילות זיהוי: סמנו מילה או ביטוי ייחודיים לטקסט שלכם בכוכבית משני צדדיהם, למשל *מילה*. החיפוש עצמו אינו משתנה, אך מקבילה שלידה נמצאה מילת זיהוי מציגה אותה, ואפשר להציג רק מקבילות כאלה.',
+    'Composition Search at normal depth checks more candidates, and its results are more comprehensive.':
+        'הורחב מספר המועמדים לבדיקה בחיפושי חיבורים בעומק הרגיל, והתוצאות המתקבלות מקיפות יותר',
+    'The Quoted texts filter works better: it now also filters out (to the filtered list) manuscripts that match only a short quotation from the text you are searching for.':
+        'סינון מקורות מצוטטים פועל כעת בצורה טובה יותר והוא מסנן (ומעביר לנספח) גם כתבי יד שתואמים רק לציטוט קצר מתוך הטקסט שמחפשים.',
+    'New "(?)" buttons give short explanations of the main features of the regular search and of Composition Search. Click them to learn more!':
+        'נוספו כפתורי "(?)" להסברים קצרים על תכונות מרכזיות בחיפוש הרגיל ובחיפוש החיבורים. לחצו עליהם כדי לקבל מידע!',
+    'New in letter-level parallels search: "Also very short passages", and marked words (*word*) that single out the passages you are looking for':
+        'חדש בחיפוש מקבילות ברמת האות: "גם קטעים קצרים מאוד", ומילות זיהוי (*מילה*) שמסמנות את הקטעים שאתם מחפשים',
+})
+
 # v11.5.0 desktop What's New bar and dialog (2026-11-29).
 TRANSLATIONS.update({
     "New: search the translations of Genizah fragments by the Friedberg Genizah Project and the Princeton Geniza Project too":

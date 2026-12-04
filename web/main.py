@@ -785,6 +785,10 @@ from version import APP_VERSION
 # as this exact string, so it must change whenever the announcement does, and
 # "9.0.0" was already used by an earlier web release.
 WHATS_NEW_VERSION = "11.2.0-quicklook"
+# 11.6.0's key ("Also very short passages" and marked words), newer than WHATS_NEW_VERSION: its
+# line is about letter-level search, so it needs the letter-level index, the gate of 9.16.0's key.
+# Where the index is not served the key stays at the ones below, as before.
+WHATS_NEW_VERY_SHORT_VERSION = "11.6.0-very-short"
 # The keys before it, newest first. 11.2.0's key (Quick look) took the place of 11.0.0's
 # ("11.0.0-shelf"): both lines are about Pick from the shelf and share its gate, so one key
 # serves both, and a reader who dismissed 11.0.0's news gets the dot once for Quick look.
@@ -805,6 +809,7 @@ def _whats_new_gates() -> list:
     from web.editions_assets import served_to as editions_served_to
     from web.keyboard_shortcuts import served_dictionaries
     return [
+        ('very_short', WHATS_NEW_VERY_SHORT_VERSION, passage_available()),
         ('shelf', WHATS_NEW_VERSION, shelf_tree_available()),
         ('catalogue', WHATS_NEW_PREVIOUS_VERSION, catalog_available()),
         ('editions', WHATS_NEW_EARLIER_VERSION, editions_served_to(False)),
@@ -1957,6 +1962,14 @@ def create_layout():
                                     'see its image filling the window, and move along the shelf with '
                                     'the arrows. Press W to open Pick from the shelf!'),
                                  '/browse'))
+    # v11.6.0 (2026-12-04), approved with the release texts, newest on top. Gated like the
+    # 9.16.0 line, under its own key: "Also very short passages" and marked words exist only
+    # where letter-level parallels are served, and it leads to the same prefilled demo.
+    if passage_available():
+        _new_surfaces.insert(0, (tr('New in letter-level parallels search: "Also very short passages", '
+                                    'and marked words (*word*) that single out the passages you are '
+                                    'looking for'),
+                                 _parallels_demo_target))
 
     _show_whats_new = bool(_new_surfaces) and current_page not in _WHATS_NEW_SUPPRESSED_ON
     # Each listing launch lights the unread dot again (whats_new_suffix).

@@ -113,7 +113,7 @@ class UpdateNotificationBar(QFrame):
 # keeps the value and shows nothing to whoever already read it.
 # Change it together with the bar and dialog
 # texts.
-WHATS_NEW_CONTENT_VERSION = "11.5.0"
+WHATS_NEW_CONTENT_VERSION = "11.6.0"
 
 
 class WhatsNewBar(QFrame):
@@ -204,7 +204,8 @@ class WhatsNewBar(QFrame):
         # v11.2.0: Quick look in Pick from the shelf.
         # v11.4.0: the PGP refresh, the background export and the filters over every result.
         # v11.5.0: the translations in the search.
-        self.lbl_msg.setText(tr("New: search the translations of Genizah fragments by the Friedberg Genizah Project and the Princeton Geniza Project too"))
+        # v11.6.0: very short passages and marked words in Composition Search.
+        self.lbl_msg.setText(tr("New in Composition Search: the search now also covers very short passages, and you can mark unique identifying words in your text"))
         self.show()
 
     def on_learn_more(self):
@@ -370,12 +371,15 @@ class WhatsNewDialog(QDialog):
         # five bullets, the translations in the search, a result found in a
         # translation, "Matched in", the counts in the filters, and the index the program rebuilds
         # after the update. 11.4.0's stay in "All versions".
+        # v11.6.0: five bullets, "Also very
+        # short passages", marked words, more candidates at normal depth, the Quoted texts
+        # filter and the "(?)" buttons. 11.5.0's stay in "All versions".
         items = [
-            tr('You can now also search the English and Hebrew translations of Genizah fragments by the Friedberg Genizah Project (FGP) and the Princeton Geniza Project (PGP). In the Transcriptions selector: "Scholarly and translations", "Translations only", and "All" searches the translations too.'),
-            tr('A result found in a translation is marked "English Translation" or "Hebrew Translation" with its translator, and opens with the translation.'),
-            tr('A new filter, "Matched in": only the results found in the automatic transcription, a scholarly transcription or a translation.'),
-            tr("The result filters show beside each choice how many results it includes."),
-            tr("The program rebuilds its index of the scholarly transcriptions by itself after the update; the translations are searched once it finishes."),
+            tr('Letter-level search has a new Passage length choice, "Also very short passages", that also finds very short shared passages, such as short quotations and damaged parallels. Manuscripts found only this way appear in a group of their own, and further passages in manuscripts already listed appear under them.'),
+            tr('Marked words: mark a word or phrase unique to your text with an asterisk on each side, as in *word*. The search itself does not change, but a parallel with a marked word nearby shows it, and you can show only those parallels.'),
+            tr('Composition Search at normal depth checks more candidates, and its results are more comprehensive.'),
+            tr('The Quoted texts filter works better: it now also filters out (to the filtered list) manuscripts that match only a short quotation from the text you are searching for.'),
+            tr('New "(?)" buttons give short explanations of the main features of the regular search and of Composition Search. Click them to learn more!'),
         ]
         bullet = "\u200f\u2022 " if is_heb else "\u2022 "
         features_text = "\n\n".join(f"{bullet}{item}" for item in items)

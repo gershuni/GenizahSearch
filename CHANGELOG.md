@@ -8,6 +8,200 @@ which is not public.
 
 ---
 
+## [11.6.0] - 2026-12-04 — Very short passages and marked words
+
+**Website and desktop release.** Deploy: the code only. No sidecar, index or data file changes;
+the letter-level index is unchanged, and the desktop needs no rebuild.
+
+### "Also very short passages" in the letter-level search (web + desktop)
+
+- The Passage length menu gains "Also very short passages" (web Parallels, desktop Composition
+  Search). It runs two searches with the same text, witnesses, width, depth and restrictions:
+  "Also short" (28 letters, margin 12) first, then a very short rule (20 letters, margin 8). The
+  first list shows as soon as its search ends.
+- What only the second search found is kept apart. Manuscripts it alone found form their own group,
+  "Found only in very short passages". In a manuscript the first search already listed, a new page,
+  or a new passage not joined to one already returned, appears under that manuscript ("Further very
+  short passages"); it is never a second entry and never a second vote in a multi-witness fusion.
+  Pages the second search filtered (a duplicate photograph, a known source) stay as evidence, marked
+  as filtered; a manuscript it alone found, but filtered, is kept apart from the group and not
+  counted in it (on the desktop a group of its own, in the Filtered group's amber).
+- Measured on the production index for a Talmud passage and a piyyut: the second search added 137
+  and 128 manuscripts at normal depth, 991 and 564 at deep. A search stopped during the first
+  search runs no second one; a stopped or failed second search says its group is incomplete.
+- Downloads carry both groups: on the web an Excel column, Word sections and a `very_short_passages`
+  key in the JSON; on the desktop every format (xlsx, csv, docx, txt). Manuscripts found only by
+  the second search are not kept when the web page reloads, and the page says so.
+- `shared/passage_policy.py::STAGED_LENGTHS` and `compose_stages`, `shared/passage_stages.py::merge_stages`,
+  `web/pages/parallels_stages.py`, `desktop/passage_staged.py`. The public API does not offer it.
+
+### Marked words in the letter-level search (web + desktop)
+
+- A word or phrase marked in the source text with an asterisk on each side, as in `*word*`, does
+  not change the search: the text is searched without the marks. A marked word found within 24
+  letters of a parallel's match is shown with that parallel (a mark on the web, the score column on
+  the desktop, and the page and source text around it), and the results offer "Show only parallels
+  with a marked word nearby". `shared/passage_cues.py`, `web/pages/parallels_cues.py`,
+  `desktop/passage_cues_view.py`; Help describes it on both apps.
+- Parsing is conservative: a pair counts only on one line where every asterisk pairs up, at word
+  edges, around at least three letters. A manuscript added as a witness is never parsed: its text
+  is a transcription, not the researcher's marks.
+- With "Also very short passages", the very short passages follow the filter too, and on the web a
+  manuscript whose only marked word is in a very short passage stays listed, by its best row, with
+  that passage shown under it. When the first search finds nothing, the filter is offered for what
+  the second found. On the web the downloads' very short passages follow the filter, as shown.
+- In a search with several witnesses, a manuscript shows the marked words every witness found
+  there, including one whose match was filtered as known source text.
+- The downloads (Excel, Word, JSON) do not include the marked words.
+- The one line of help on marking words is in the source text box's placeholder, under the
+  paste prompt, while letter-level search is chosen: it takes no room of its own and is gone
+  once there is text.
+
+### Letter-level search checks every candidate at normal depth (web + desktop)
+
+- Normal search depth verifies up to 50,000 candidates instead of 3,000, which is every candidate
+  on almost every text measured (22K-55K). At ordinary passage length this adds 0-8 manuscripts on
+  the six held-out pilot texts and one more witness on the Antiochus deck; nothing is lost. Engine
+  time goes from about 0.5 s to about 1-1.5 s.
+- "Also short" and "Also very short" judge only the strongest 3,000 candidates by the short rule,
+  as before, and every other candidate by the ordinary rule. Judging all of them by the short
+  rule added 61-435 manuscripts per text, almost all a shared formula, verse or number. Deep and
+  deepest are unchanged; conditions still judge every candidate by their own rule. The Search
+  depth tooltip says so on both apps; its sentences now live once, in
+  `shared/passage_policy.py::DEPTH_TOOLTIP`.
+- The public API's projected cost is now 0.8 s a witness (measured 0.77 s on a 25-witness request),
+  so a 10 s passage ceiling admits 12 witnesses rather than 13. At the default 30 s ceiling the
+  limit is still 25.
+- The bare width presets keep their measured policy ids; the product's normal-depth policies get
+  new ones. `shared/passage_policy.py::DEPTH_PROFILES`, `SHORT_RULE_CAPS`,
+  `PassagePolicy.short_rule_cap`; the measurements are in
+  `docs/specs/passage-matching-algorithm.md`, section 10.2c.
+
+### "Also short" returns everything Normal does (web + desktop)
+
+- "Also short passages" (and the first search of "Also very short") now returns every manuscript
+  the Normal length returns for the same text. Before, it missed 0-37 of them per text on the ten
+  texts measured: matches of about 40-60 letters that the short rule's narrower window put under
+  a stricter edit-density limit than the ordinary rule's window does. A candidate the short rule
+  rejects is now judged again by the ordinary rule and kept if that accepts it.
+- Measured on the production index (widest-40, normal depth): the additions are exactly the
+  manuscripts that were missing (Antiochus +1, the six held-out pilot texts +0-5, three Birkat
+  Hamazon sections +20-37); nothing is lost; on the Antiochus deck one more witness (59 -> 60 of
+  83), noise unchanged. Engine time is unchanged within run-to-run noise.
+- A manuscript "Also short" already returned can gain a passage from the ordinary rule, and so a
+  slightly higher score. With "Also very short", 0-17 manuscripts per text that were shown among
+  the very short additions now appear in the main list, where Normal had them; no new addition
+  appears. Conditions and the very short second search carry the same rule.
+- With "Min. chunk matches" set, a passage found only by the short rule can join two passages the
+  ordinary rule keeps apart. The filter now counts a manuscript's separate passages under each
+  rule as well as merged, so it still keeps every manuscript Normal keeps, and the row's chunk
+  count reports that number (it can exceed the passages highlighted on the row); the page's saved
+  results keep it. The JSON export lists the highlighted passages only.
+- Short policies get new policy ids; the bare width presets keep theirs.
+  `shared/passage_policy.py::PassagePolicy.ordinary_fallback`, `fallback_pair`;
+  `QueryReport.accepted_by_ordinary_pair`; `docs/specs/passage-matching-algorithm.md`, section 8.3.
+
+### Letter-level search: Quoted texts filter copies of a short quotation (web + desktop)
+
+- With Quoted texts set, a letter-level search now moves to Filtered every manuscript that
+  matched only the quoted lines: copies of the quoted book, and commentaries, codes or
+  translations that quote the same lines. A manuscript stays in the main list when it matched at
+  least one exact 5-letter stretch of the pasted text that is not part of the quoted text.
+  Filtered rows say "Found in source text".
+- Before, a manuscript was filtered only when its whole matched passage, margins and merged
+  neighbours included, was one unbroken stretch of the quoted text, so a quotation shorter than
+  a matched passage never was. On a midrash quoting two verses of Exodus, all 163 manuscripts
+  stayed in the main list; now 13 do, none of them a Bible manuscript.
+- The quoted stretches of the pasted text are the 12-letter runs found in the quoted text, plus
+  8-letter runs that lie beside such a run in both texts, within 30 letters (what is left of an
+  abbreviated quotation). Eight letters the quoted text has only somewhere else are the pasted
+  text's own. A matched stretch counts as the manuscript's own only when it lies in order with
+  the rest of its match, so five letters that happen to recur elsewhere on the page do not keep a
+  copy in the main list.
+- Desktop, "Also very short passages": further pages in listed manuscripts that the second search
+  filtered (quoted texts, duplicate photographs) now have their own amber group, "Further very
+  short passages, in manuscripts listed above — Filtered", instead of being mixed in unmarked; the
+  Manuscript Viewer shows why a page in either staged Filtered group was filtered, and an export of
+  the staged groups gives four groups.
+- Saved results keep the classification they were saved with until the search is run again.
+- `shared/passage_quoted.py`; `PassageHit.cores`; `docs/specs/passage-matching-algorithm.md`,
+  section 9.4.
+
+### A "?" beside each search option of Composition Search and Parallels (web + desktop)
+
+- The long tooltips of the letter-level options (Match width, Passage length, Search depth) and the
+  chunk options (Search Mode, Chunk size, Max frequency, Min. chunk matches, Paragraph search, Lab
+  Mode) are gone. Each option has a "?" that opens a short popup: what the option decides, one
+  line per choice with the current one ticked, and "Learn more", which opens Help at that option.
+  On the web it is a menu that stays open on a phone and closes on Escape; on the desktop the
+  name, the dropdown and the "?" wrap together.
+- Each control keeps a one-line tooltip, the popup's first line (on the desktop also its
+  accessible description); each desktop dropdown item's tooltip is its own line.
+- One text for both apps and both Help pages: `shared/option_help.py`, rendered by
+  `desktop/option_help.py` and `web/components/option_help.py`; the web Help renders the same
+  entries, and `tests/test_option_help.py` checks `Help.html` against them word for word in both
+  languages.
+- The texts state no figures and do not describe the engine. Removed from the screen and both
+  Help pages: the measured cost of "Also short" (roughly double the results for a third fewer
+  correct ones), the web Help's timings (about 1, 6 and 20 seconds a search), the normal depth's
+  3,000-candidate reach for short passages, and the chunk-size recommendation (5 to 7 on the
+  desktop, 4 to 7 on the web). These remain in the spec and in this changelog.
+- Lab Mode is described the same way on both apps: an experimental engine for badly garbled
+  transcriptions, matching each word by its rarest letters. The freeze warning is gone. Deep Scan
+  helps with texts made of common phrases or quotations; Help used to say rare phrases.
+- The web's labels under the chunk sliders now say what the desktop says: "Max frequency" no
+  longer reads "Skip phrases matching...", and Min. chunk matches counts results, not manuscripts.
+- The search method has a "?" too, naming what each method does with the selected one ticked.
+  It replaces the line under the method selector and the "New!" on letter-level search (both
+  apps), and the desktop's one-time orange "New" mark on the method. Help's "Two Search Methods"
+  (desktop) and "Choosing a Search Method" (web) say the same; the web Help no longer gives the two
+  methods' timings.
+- On the desktop the "?" is a small, faint circled mark close against its own control; it darkens
+  under the mouse or keyboard focus. On the web the letter-level dropdowns are wide enough for
+  their longest choice.
+- Hebrew: "Chunk size" is "גודל מקטע" (was "גודל קטע").
+
+### A "?" beside the Search tab's mode list (web + desktop)
+
+- The mode list of the Search tab (Exact, Variants, Responsa, Fuzzy, Regex, Title, Catalog,
+  Shelfmark, PGP Tags) has the same "?" as the Composition Search options: what the choice
+  decides, one line per mode with the current one ticked, a line on the signs that choose a mode
+  from the query box, and "Learn more", which opens Help at "Search Modes".
+- Each popup describes the modes its own list offers, in the list's order: Catalog only where the
+  catalogue search is offered, and the web's three Variants levels as the one Variants line.
+- The list's tooltip is the popup's first line, and each desktop mode's tooltip is its own line.
+  While the one-time "New! Catalog" shows, the list's tooltip still says what Catalog searches.
+  The desktop list's per-mode descriptions had been set as item data, not tooltips, and were
+  never shown; they are gone.
+- On the web the list is wider, so its longest item ("Variants Maximum (???)") still shows whole
+  beside the "?".
+- Help (both apps, both languages) gives the same lines at the top of "Search Modes"; the detailed
+  description of each mode follows unchanged. The web Help lists Catalog only where it is served.
+- The text is one entry of `shared/option_help.py`; `tests/test_option_help.py` checks Help.html
+  against it in both languages and the popup's labels against both lists.
+
+### A "?" for the Responsa options and the Variants level (web + desktop)
+
+- The Search tab's Responsa row has one "?" after its four switches: what each switch adds to
+  every word (Variants, Judeo-Arabic, Flex Spacing, and Bidirectional on the desktop /
+  Bidirectional Gap on the web), one line for each sign that acts on a single word (prefixes,
+  suffixes, plene and defective spelling, `*`, alternatives, excluding a word, the start or end
+  of a line), with a short example where the sign needs one, and the Tabular Search. "Learn
+  more" opens Help at "Responsa-Style Search".
+- The Variants level has a "?" too, with the level shown ticked: on the desktop at the end of the
+  level buttons (or the slider) and the × box; on the web inside the × box (the level itself is
+  chosen in the mode list) and beside "Variant Level" where Settings turns on the slider. It
+  says what each level adds, what the slider and the × box do, and that each level keeps its own
+  number. "Learn more" opens Help at "Search Modes".
+- Each switch's tooltip, the level buttons' and the × box's are now their lines of the popup;
+  the old ones stated pair counts and ranges. On the web, the help icon before "Syntax:" is
+  gone, so the row has one "?", and the × box is wider, so "×2" still shows beside its "?".
+- Help (both apps, both languages) gives the Responsa lines at the top of "Responsa-Style
+  Search" and the Variant Level lines under the Search mode lines in "Search Modes"; the detailed
+  text after them is unchanged.
+- The text is two entries of `shared/option_help.py`; `tests/test_option_help.py` checks Help.html
+  against them in both languages and the labels against both apps' controls.
+
 ## [11.5.5] - 2026-12-02 — Votes on discoveries
 
 **Website release.** The thumbs up / down under a community discovery work: a vote shows the

@@ -8,6 +8,74 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "11.6.0",
+        "date": "2026-12-04",
+        "apps": [
+            "web",
+            "desktop"
+        ],
+        "title": {
+            "en": "Very short passages and marked words",
+            "he": "קטעים קצרים מאוד ומילות זיהוי"
+        },
+        "items": [
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Letter-level search has a new Passage length choice, \"Also very short passages\", that also finds very short shared passages, such as short quotations and damaged parallels. Manuscripts found only this way appear in a group of their own, and further passages in manuscripts already listed appear under them.",
+                "he": "בחיפוש ברמת האות נוספה ב\"אורך הקטע\" אפשרות חדשה, \"גם קטעים קצרים מאוד\", שמוצאת גם קטעים משותפים קצרים מאוד, כגון ציטוטים קצרים ומקבילות פגומות. כתבי יד שנמצאו רק כך מוצגים בקבוצה משלהם, וקטעים נוספים בכתבי יד שכבר מופיעים ברשימה מוצגים תחתיהם."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Marked words: mark a word or phrase unique to your text with an asterisk on each side, as in *word*. The search itself does not change, but a parallel with a marked word nearby shows it, and you can show only those parallels.",
+                "he": "מילות זיהוי: סמנו מילה או ביטוי ייחודיים לטקסט שלכם בכוכבית משני צדדיהם, למשל *מילה*. החיפוש עצמו אינו משתנה, אך מקבילה שלידה נמצאה מילת זיהוי מציגה אותה, ואפשר להציג רק מקבילות כאלה."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Composition Search at normal depth checks more candidates, and its results are more comprehensive.",
+                "he": "הורחב מספר המועמדים לבדיקה בחיפושי חיבורים בעומק הרגיל, והתוצאות המתקבלות מקיפות יותר"
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "\"Also short passages\" returns every manuscript that \"Normal passages\" returns for the same text, and more.",
+                "he": "\"גם קטעים קצרים\" מחזיר את כל כתבי היד ש\"קטעים רגילים\" מחזיר לאותו טקסט, ועוד."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "The Quoted texts filter works better: it now also filters out (to the filtered list) manuscripts that match only a short quotation from the text you are searching for.",
+                "he": "סינון מקורות מצוטטים פועל כעת בצורה טובה יותר והוא מסנן (ומעביר לנספח) גם כתבי יד שתואמים רק לציטוט קצר מתוך הטקסט שמחפשים."
+            },
+            {
+                "category": "improvement",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "New \"(?)\" buttons give short explanations of the main features of the regular search and of Composition Search. Click them to learn more!",
+                "he": "נוספו כפתורי \"(?)\" להסברים קצרים על תכונות מרכזיות בחיפוש הרגיל ובחיפוש החיבורים. לחצו עליהם כדי לקבל מידע!"
+            }
+        ]
+    },
+    {
         "version": "11.5.5",
         "date": "2026-12-02",
         "apps": [

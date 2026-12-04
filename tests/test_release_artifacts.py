@@ -11,7 +11,7 @@ VERSION_PY = REPO_ROOT / "version.py"
 CHANGELOG_MD = REPO_ROOT / "CHANGELOG.md"
 CLAUDE_MD = REPO_ROOT / "CLAUDE.md"
 
-_TARGET_VERSION = "11.5.5"
+_TARGET_VERSION = "11.6.0"
 
 
 def test_version_matches_target():

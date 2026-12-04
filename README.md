@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 11.5.5
+# Dicta Genizah Search Pro 11.6.0
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -7,6 +7,28 @@ A comprehensive research environment for the Cairo Genizah, featuring a **Web Pl
 > **Web Access:** [genizahsearch.com](https://genizahsearch.com) (אתר הגניזה של דיקטה) - Search, browse, and collaborate from any browser
 
 ---
+
+## What's New in Version 11.6.0?
+
+**Very short passages and marked words**
+
+Letter-level parallels search, on the website and in the desktop's Composition Search, finds
+very short passages and lets you mark the words that matter.
+
+- **Also very short passages:** a new Passage length choice that also finds very short
+  shared passages, such as short quotations and damaged parallels. Manuscripts found only this
+  way appear in a group of their own; further passages in manuscripts already listed appear
+  under them.
+- **Marked words:** mark a word or phrase unique to your text with an asterisk on each side
+  (\*word\*). The search does not change, but a parallel with a marked word nearby shows it,
+  and you can show only those parallels.
+- **More comprehensive results:** normal depth checks far more candidates, and "Also short
+  passages" returns everything "Normal passages" returns, and more.
+- **Known sources:** filtering a known source also sets aside manuscripts that match only a
+  short quotation in your text, such as copies of a quoted verse.
+- **A "?" beside the search options:** the search mode, the Responsa-style search and the
+  variant level in the text search, and the search method and the letter-level and chunk
+  options. It opens a short explanation of each choice, in place of the long tooltips.
 
 ## What's New in Version 11.5.5?
 
@@ -73,7 +95,7 @@ Earlier releases: [CHANGELOG.md](CHANGELOG.md).
   corpus and the FGP and PGP scholarly transcriptions, with fuzzy and spelling-variant matching for Hebrew and Judeo-Arabic, a
   **Responsa mode** and a **tabular query builder**; results span page boundaries
 - **Letter-level parallels**: paste a passage, or several witnesses of one work, and find the
-  manuscripts that carry it (desktop; also via the API); **Composition Search** by chunks
+  manuscripts that carry it (website and desktop; also via the API); **Composition Search** by chunks
 - **Lab Mode**: parallel detection after Shmidman, Koppel and Porat (2016), with rare-letter
   encoding for spelling tolerance
 - **Library filter** (show only / hide), exclusion lists per tab, and export to Excel, CSV and DOCX
@@ -139,7 +161,7 @@ Add **GenizahSearch to ChatGPT** from [genizahsearch.com/ai](https://genizahsear
 
 ### Desktop Installation
 
-1. **Download:** the installer (`GenizahSearchPro_V11.5.0_Setup.exe`, about 667 MB) from the [latest GitHub release](https://github.com/gershuni/GenizahSearch/releases/latest).
+1. **Download:** the installer (`GenizahSearchPro_V11.6.0_Setup.exe`, about 667 MB) from the [latest GitHub release](https://github.com/gershuni/GenizahSearch/releases/latest).
 2. **Install:** Run the installer and follow instructions
 3. **Data Setup:** The software requires the **MiDRASH** dataset (`Transcriptions.txt`)
 

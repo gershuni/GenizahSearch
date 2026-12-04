@@ -142,6 +142,7 @@ def test_toast_advertises_the_new_entry_and_letter_level_parallels():
         assert _banner(elements) is not None
         assert _parallels_hrefs(elements), 'the toast advertised no parallels link'
         text = _texts(elements)
+        assert '"Also very short passages", and marked words (*word*)' in text      # v11.6.0
         assert '"Only long passages" in letter-level parallels search' in text      # v9.16.0
         assert 'corrected and added links to the Cambridge Digital Library' in text      # v9.11.1
         assert 'about 14,600 more Friedberg Genizah Project transcriptions' in text      # v9.11.0
@@ -188,6 +189,7 @@ def test_the_parallels_entry_is_gated_on_its_own_predicate():
         text = _texts(_elements(user))
         assert 'Letter-level parallels search' in text
         assert '"Only long passages"' in text      # v9.16.0, the same gate
+        assert '"Also very short passages"' in text      # v11.6.0, the same gate
 
     async def passage_down(user):
         await user.open('/search')
@@ -195,6 +197,7 @@ def test_the_parallels_entry_is_gated_on_its_own_predicate():
         assert 'Better wildcard search in Responsa style' in text
         assert 'Letter-level parallels search' not in text
         assert 'Only long passages' not in text
+        assert 'Also very short passages' not in text
 
     _run(passage_up, passage_on=True)
     _run(passage_down, passage_on=False)
@@ -371,12 +374,14 @@ def test_an_unread_announcement_carries_a_dot():
 
 
 def test_the_dot_lights_again_only_where_the_new_entry_is_shown():
-    """11.2.0's and 11.0.0's entries (one key) are gated on the shelf tree being served, 10.1.0's on the catalogue text
-    search, 10.0.0's on the scholarly transcriptions being served to every reader, 9.16.0's on
-    the letter-level index, and so is each key: a reader who dismissed the content before gets
-    the dot where the new entry is there to read, and no dot where nothing new is shown."""
-    from web.main import (WHATS_NEW_EARLIER_VERSION, WHATS_NEW_EARLIEST_VERSION,
-                          WHATS_NEW_OLDER_VERSION, WHATS_NEW_PREVIOUS_VERSION, WHATS_NEW_VERSION)
+    """11.6.0's entry is gated on the letter-level index, 11.2.0's and 11.0.0's (one key) on the
+    shelf tree being served, 10.1.0's on the catalogue text search, 10.0.0's on the scholarly
+    transcriptions being served to every reader, 9.16.0's on the letter-level index, and so is
+    each key: a reader who dismissed the content before gets the dot where the new entry is
+    there to read, and no dot where nothing new is shown. 11.6.0's and 9.16.0's lines share
+    their gate, so the older keys are checked with the letter-level index off."""
+    from web.main import (WHATS_NEW_EARLIEST_VERSION, WHATS_NEW_OLDER_VERSION,
+                          WHATS_NEW_VERSION, WHATS_NEW_VERY_SHORT_VERSION)
 
     def dot_after_dismissing(key):
         async def driver(user):
@@ -388,40 +393,48 @@ def test_the_dot_lights_again_only_where_the_new_entry_is_shown():
             found.append(bool(_by_class(_elements(user), 'whats-new-dot')))
         return driver
 
-    editions_on = dict(side_effect=lambda editor: not editor)
+    def check(served, before, now):
+        """With `served` (the gates of _key_with), dismissing the content as it was before the
+        newest shown line (`before`) lights the dot; dismissing what is shown now does not."""
+        found.clear()
+        with (patch('web.main.shelf_tree_available', return_value=served['shelf']),
+              patch('web.main.catalog_available', return_value=served['catalogue']),
+              patch('web.editions_assets.served_to',
+                    side_effect=lambda editor: served['editions'] and not editor)):
+            _run(dot_after_dismissing(before), passage_on=served['passages'])
+            _run(dot_after_dismissing(now), passage_on=served['passages'])
+        assert found == [True, False], (served, before, now, found)
+
+    def gates(**off):
+        served = dict(shelf=True, catalogue=True, editions=True, passages=True)
+        served.update(off)
+        return served
+
     from datetime import date
+    found = []
     with (patch('web.ai_listings._today', return_value=date(2026, 11, 1)),
           patch.dict(os.environ, {'AI_CHATGPT_PLUGIN_URL': '', 'AI_CLAUDE_CONNECTOR_URL': ''}),
           patch('web.keyboard_shortcuts.served_dictionaries', return_value=dict(_EVERY_DICTIONARY))):
-        found = []
-        with (patch('web.main.shelf_tree_available', return_value=True),
-              patch('web.main.catalog_available', return_value=True),
-              patch('web.editions_assets.served_to', **editions_on)):
-            _run(dot_after_dismissing(WHATS_NEW_PREVIOUS_VERSION), passage_on=True)
-            _run(dot_after_dismissing(WHATS_NEW_VERSION), passage_on=True)
-        assert found == [True, False], found
-        found = []
-        with (patch('web.main.shelf_tree_available', return_value=False),
-              patch('web.main.catalog_available', return_value=True),
-              patch('web.editions_assets.served_to', **editions_on)):
-            _run(dot_after_dismissing(WHATS_NEW_EARLIER_VERSION), passage_on=True)
-            _run(dot_after_dismissing(WHATS_NEW_PREVIOUS_VERSION), passage_on=True)
-        assert found == [True, False], found
-        found = []
-        with (patch('web.main.shelf_tree_available', return_value=False),
-              patch('web.main.catalog_available', return_value=False),
-              patch('web.editions_assets.served_to', **editions_on)):
-            _run(dot_after_dismissing(WHATS_NEW_OLDER_VERSION), passage_on=True)
-            _run(dot_after_dismissing(WHATS_NEW_EARLIER_VERSION), passage_on=True)
-        assert found == [True, False], found
-        found = []
+        # 11.6.0: everything served.
+        check(gates(), WHATS_NEW_VERSION, WHATS_NEW_VERY_SHORT_VERSION)
+        # The letter-level index off: each older line against the content before it.
+        check(gates(passages=False),
+              _key_with(shelf=False, passages=False), _key_with(passages=False))
+        check(gates(shelf=False, passages=False),
+              _key_with(shelf=False, catalogue=False, passages=False),
+              _key_with(shelf=False, passages=False))
+        check(gates(shelf=False, catalogue=False, passages=False),
+              _key_with(shelf=False, catalogue=False, editions=False, passages=False),
+              _key_with(shelf=False, catalogue=False, passages=False))
+        # Only the letter-level index: 9.16.0's line, then 11.6.0's under the same gate.
+        check(gates(shelf=False, catalogue=False, editions=False),
+              WHATS_NEW_OLDER_VERSION, _key_with(shelf=False, catalogue=False, editions=False))
+        found.clear()
         with (patch('web.main.shelf_tree_available', return_value=False),
               patch('web.main.catalog_available', return_value=False),
               patch('web.editions_assets.served_to', return_value=False)):
-            _run(dot_after_dismissing(WHATS_NEW_EARLIEST_VERSION), passage_on=True)
-            _run(dot_after_dismissing(WHATS_NEW_OLDER_VERSION), passage_on=True)
             _run(dot_after_dismissing(WHATS_NEW_EARLIEST_VERSION), passage_on=False)
-        assert found == [True, False, False], found
+        assert found == [False], found
 
 
 _EVERY_DICTIONARY = {'blau': True, 'friedman': True, 'lane': True}
@@ -445,24 +458,31 @@ def test_the_key_names_every_older_line_that_is_not_shown():
     shown is now in the key; with all of them shown the keys are the plain ones, so readers
     who dismissed before this change are not shown the dot again for nothing."""
     from web.main import (WHATS_NEW_EARLIER_VERSION, WHATS_NEW_EARLIEST_VERSION,
-                          WHATS_NEW_OLDER_VERSION, WHATS_NEW_PREVIOUS_VERSION, WHATS_NEW_VERSION)
+                          WHATS_NEW_OLDER_VERSION, WHATS_NEW_PREVIOUS_VERSION, WHATS_NEW_VERSION,
+                          WHATS_NEW_VERY_SHORT_VERSION)
 
-    assert _key_with() == WHATS_NEW_VERSION
-    assert _key_with(editions=False) == WHATS_NEW_VERSION + '-no-editions'
-    assert _key_with(catalogue=False) == WHATS_NEW_VERSION + '-no-catalogue'
+    # 11.6.0's line is shown wherever the letter-level index is.
+    assert _key_with() == WHATS_NEW_VERY_SHORT_VERSION
+    assert _key_with(editions=False) == WHATS_NEW_VERY_SHORT_VERSION + '-no-editions'
+    assert _key_with(catalogue=False) == WHATS_NEW_VERY_SHORT_VERSION + '-no-catalogue'
+    assert _key_with(shelf=False) == WHATS_NEW_VERY_SHORT_VERSION + '-no-shelf'
+    assert _key_with(shelf=False, catalogue=False, editions=False, dictionaries=False) == (
+        WHATS_NEW_VERY_SHORT_VERSION + '-no-shelf-no-catalogue-no-editions-no-dictionaries')
+    # Without the letter-level index, as before 11.6.0.
+    assert _key_with(passages=False) == WHATS_NEW_VERSION + '-no-passages'
     assert _key_with(dictionaries=False, passages=False) == (
         WHATS_NEW_VERSION + '-no-dictionaries-no-passages')
     # Before the shelf tree is served (the code goes to the server first): as before.
-    assert _key_with(shelf=False) == WHATS_NEW_PREVIOUS_VERSION
     assert _key_with(shelf=False, passages=False) == WHATS_NEW_PREVIOUS_VERSION + '-no-passages'
-    assert _key_with(shelf=False, catalogue=False) == WHATS_NEW_EARLIER_VERSION
     assert _key_with(shelf=False, catalogue=False, passages=False) == (
         WHATS_NEW_EARLIER_VERSION + '-no-passages')
-    assert _key_with(shelf=False, catalogue=False, editions=False) == WHATS_NEW_OLDER_VERSION
-    assert _key_with(shelf=False, catalogue=False, editions=False,
-                     dictionaries=False) == WHATS_NEW_OLDER_VERSION
     assert _key_with(shelf=False, catalogue=False, editions=False,
                      passages=False) == WHATS_NEW_EARLIEST_VERSION
+    # 9.16.0's key is reached only through 11.6.0's gate now, so it is never the key.
+    assert WHATS_NEW_OLDER_VERSION not in {
+        _key_with(shelf=s, catalogue=c, editions=e, dictionaries=d, passages=p)
+        for s in (True, False) for c in (True, False) for e in (True, False)
+        for d in (True, False) for p in (True, False)}
     # Every state has its own key wherever the lines shown differ under the same newest line.
     states = [dict(catalogue=c, editions=e, dictionaries=d, passages=p)
               for c in (True, False) for e in (True, False)
@@ -500,6 +520,26 @@ def test_a_line_that_comes_back_lights_the_dot_again():
             _run(dot_after_dismissing(dismissed, found), passage_on=True)
     assert dismissed.endswith('-no-editions'), dismissed
     assert found == [False, True], found
+
+
+def test_the_very_short_line_is_shown_only_where_letter_level_search_is_served():
+    """The 11.6.0 line ("Also very short passages" and marked words) leads to letter-level
+    search, which exists only where its index is served; in Hebrew it is the approved Hebrew
+    sentence, not the English."""
+    lines = {'en': 'New in letter-level parallels search: "Also very short passages"',
+             'he': 'חדש בחיפוש מקבילות ברמת האות: "גם קטעים קצרים מאוד"'}
+
+    def driver_for(lang):
+        async def driver(user):
+            await user.open('/')
+            seen.append(lines[lang] in _texts(_elements(user)))
+        return driver
+
+    seen = []
+    for served in (True, False):
+        _run(driver_for('en'), passage_on=served)
+        _run(driver_for('he'), lang='he', passage_on=served)
+    assert seen == [True, True, False, False], seen
 
 
 def test_the_shelf_line_is_shown_only_where_the_shelf_tree_is_served():

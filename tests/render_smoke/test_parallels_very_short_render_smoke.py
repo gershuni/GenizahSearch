@@ -114,8 +114,11 @@ def test_the_second_search_adds_its_own_group_and_evidence(language):
                           and 'very_short' in e.options)
             assert list(length.options) == ['normal', 'short', 'very_short', 'long']
             assert length.options['very_short'] == t('Also very short passages')
+            # With letter-level search the placeholder also holds the marked-words hint
+            # (web/pages/parallels_cues.py::placeholder), so match its first line.
             text_box = next(e for e in user.find(kind=ui.textarea).elements
-                            if e.props.get('placeholder') == t('Paste your Hebrew text here...'))
+                            if (e.props.get('placeholder') or '').startswith(
+                                t('Paste your Hebrew text here...')))
             with user.client:
                 length.value = 'very_short'
                 text_box.value = TEXT
