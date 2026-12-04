@@ -45,16 +45,19 @@ MAIN = [
 
 def _doc(kind, eid, sys_id, text, parts):
     """An edition document whose search text is *text* (unchanged by the cleaner), placed by
-    *parts*: [(first words of the part, page uid or None)], each part running to the next."""
+    *parts*: [(first words of the part or its offset, page uid or None[, the other fragment it
+    is on])], each part running to the next."""
     st = search_text(text, kind)
     assert st.text == text, st.text
-    starts = [text.index(words) for words, _page in parts]
+    starts = [at if isinstance(at, int) else text.index(at) for at, *_rest in parts]
     bounds = []
-    for i, (start, (_w, page)) in enumerate(zip(starts, parts)):
+    for i, (start, (_w, page, *elsewhere)) in enumerate(zip(starts, parts)):
         end = starts[i + 1] if i + 1 < len(starts) else len(text)
         bounds.append({"start": start, "end": end, "uid": page, "p_num": None,
                        "full_header": f"{sys_id}_{page}" if page else "",
                        "source": "FGP" if kind == SOURCE_FGP else "PGP", "sys_id": sys_id})
+        if elsewhere:
+            bounds[-1]["elsewhere"] = elsewhere[0]
     return EditionDoc(kind=kind, edition_id=eid, sys_id=sys_id, search=st, boundaries=bounds,
                       credit={"en": f"Team {eid}", "he": f"Team {eid}"})
 
@@ -75,6 +78,14 @@ DOCS = [
     _doc(SOURCE_FGP, 6, MS4, '"פתח דבר כאן\nסוף הַדָּבָר', [('"פתח', P41)]),
     # Fuzzy: a near spelling first, the word itself later on the same page.
     _doc(SOURCE_FGP, 8, MS4, "ירושלמי ועוד ירושלים", [("ירושלמי", P41)]),
+    # GS-324: page 1 holds the first word, page 2 the other two.
+    _doc(SOURCE_FGP, 30, MS1, "ברכה ברכה ברכה", [(0, P11), (5, P12)]),
+    # GS-323: one PGP text of a join of MS1 and MS2, indexed on each. Its first section's canvas
+    # is MS1's page 2; its second's is MS2's, on a page that could not be named.
+    _doc(SOURCE_PGP, 20, MS1, "כתובה ראשונה\nכתובה שנייה",
+         [("כתובה ראשונה", P12), ("כתובה שנייה", None, MS2)]),
+    _doc(SOURCE_PGP, 20, MS2, "כתובה ראשונה\nכתובה שנייה",
+         [("כתובה ראשונה", None, MS1), ("כתובה שנייה", None)]),
 ]
 
 
@@ -360,6 +371,47 @@ def test_locating_is_strict_on_the_first_character(world):
     rows = _search(eng, "שני שלישי", sources="editions")
     assert _members(rows) == {P31: ["ED:fgp:5"]}
     assert rows[0]["members"][0]["cross_page"] is True and rows[0]["page_identified"] is True
+
+
+def test_a_crossing_match_does_not_hide_the_next_pages_own(world):
+    """GS-324: ``ברכה ברכה`` starts on page 1 and runs into page 2; page 2's own ``ברכה ברכה``
+    starts inside that match and is still found, counted (an all-star query) or not."""
+    eng = world["eng"]
+    for query, kw in (("ברכה ברכה", {}), ("ברכה ברכה", {"responsa_options": R}),
+                      ("ברכ* ברכ*", {"responsa_options": R})):
+        rows = _search(eng, query, sources="editions", **kw)
+        members = {r["uid"]: r["members"][0] for r in rows}
+        assert set(members) == {P11, P12}, (query, kw, members)
+        assert members[P11]["cross_page"] is True and members[P12]["cross_page"] is False
+        a, b = members[P12]["edition"]["span"]
+        assert (a, b) == (5, 14), (query, kw)
+
+
+def test_a_joined_text_is_answered_only_on_the_fragment_that_holds_the_match(world):
+    """GS-323: a PGP text indexed on each fragment of a join holds the whole text on each; the
+    part its canvases put on the other fragment is that fragment's. PGP 30838: a search for its
+    one section's words with a JTS filter returned ENA 3682.5, which holds none of them, and
+    without it named ENA 3682.5 under T-S 12.821."""
+    eng = world["eng"]
+    rows = _search(eng, "כתובה ראשונה", sources="editions")
+    assert _members(rows) == {P12: [f"ED:pgp:20:{MS1}"]}
+    assert "also_in" not in rows[0]
+    # Restricted to the fragment that does not hold it: nothing.
+    assert _search(eng, "כתובה ראשונה", sources="editions", restrict_sys_ids={MS2}) == []
+    assert _search(eng, "כתובה ראשונה", sources="editions", restrict_sys_ids={MS2}, ids_only=True) == []
+    # The other section: its own fragment's, page not identified -- never MS1's.
+    rows = _search(eng, "כתובה שנייה", sources="editions")
+    assert _members(rows) == {f"ED:pgp:20:{MS2}": [f"ED:pgp:20:{MS2}"]}
+    assert "also_in" not in rows[0] and rows[0]["page_identified"] is False
+    assert _search(eng, "כתובה שנייה", sources="editions", restrict_sys_ids={MS1}) == []
+    # A match starting on MS1's part and running into MS2's is MS1's, cross-page.
+    rows = _search(eng, "ראשונה כתובה", sources="editions")
+    assert _members(rows) == {P12: [f"ED:pgp:20:{MS1}"]} and rows[0]["members"][0]["cross_page"] is True
+    # An occurrence on the other fragment is skipped, not the end of the scan; the member's
+    # own text (the exclusion step's, the API's excerpt) leaves the other fragment's part out.
+    rows = _search(eng, "כתובה", sources="editions", exclude_words=["ראשונה"])
+    assert _members(rows) == {f"ED:pgp:20:{MS2}": [f"ED:pgp:20:{MS2}"]}
+    assert rows[0]["members"][0]["page_excerpt"].strip() == "כתובה שנייה"
 
 
 # --- every mode, line breaks, positions --------------------------------------------------------

@@ -289,9 +289,10 @@ def part_index_at(boundaries: Sequence[Dict[str, Any]], offset: int) -> Optional
 
 def key_text(content: str, boundaries: Sequence[Dict[str, Any]], key: str, uid: str) -> str:
     """The text of one member: the parts of the edition on page *key*, or its unlocated parts
-    when *key* is the edition's own uid -- what an excluded word is looked for in (§3.3 item 14)."""
+    when *key* is the edition's own uid -- what an excluded word is looked for in (§3.3 item 14).
+    A part on another fragment of a joined text (``elsewhere``) is never this copy's."""
     parts = [content[b.get("start", 0):b.get("end", 0)] for b in boundaries
-             if (b.get("uid") or uid) == key]
+             if not b.get("elsewhere") and (b.get("uid") or uid) == key]
     return "\n".join(parts) if parts else content
 
 

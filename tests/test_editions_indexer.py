@@ -249,12 +249,12 @@ def test_unlocated_is_never_page_zero(generation):
     assert [b["uid"] for b in bounds] == [None]
 
 
-def _part_at(doc, phrase):
-    """The page uid of the boundary part holding *phrase* in *doc*'s indexed text."""
+def _part_at(doc, phrase, key="uid"):
+    """The page uid (or *key*) of the boundary part holding *phrase* in *doc*'s indexed text."""
     text = doc["content"][0]
     at = text.find(phrase)
     assert at >= 0, phrase
-    return next(b["uid"] for b in json.loads(doc["boundaries"][0]) if b["start"] <= at < b["end"])
+    return next(b.get(key) for b in json.loads(doc["boundaries"][0]) if b["start"] <= at < b["end"])
 
 
 def test_a_joined_text_is_placed_by_its_sections_canvases(generation):
@@ -269,6 +269,13 @@ def test_a_joined_text_is_placed_by_its_sections_canvases(generation):
     assert _part_at(on_h, "What does our master say") is None
     # The section ends where its no-break space did not: found, the whole section placed.
     assert _part_at(on_g, "about a slave") == "IE700_P000001_FL701"
+    # GS-323: a part on the other fragment names it, and only that part does.
+    assert _part_at(on_g, "some dirhams or gold", "elsewhere") == MS_H
+    assert _part_at(on_h, "What does our master say", "elsewhere") == MS_G
+    assert _part_at(on_g, "What does our master say", "elsewhere") is None
+    assert _part_at(on_h, "some dirhams or gold", "elsewhere") is None
+    # The headings between the sections are in no section: unlocated, on no other fragment.
+    assert _part_at(on_h, "T-S 1 1r", "elsewhere") is None
     for d in (on_g, on_h):                                           # never a page of its own
         assert re.search(r"_P\d+_", d["full_header"][0]) is None
     # A joined text without sections is placed on neither fragment, whatever the links say.
@@ -351,6 +358,58 @@ def test_a_canvas_number_is_read_only_from_the_fragments_own_manifest(tmp_path):
     assert placed["ED:pgp:2:990000000120205171"]("first part") is None
     assert placed["ED:pgp:3:990000000130205171"]("first part") == 2
     assert placed["ED:pgp:3:990000000130205171"]("second part") == 1
+
+
+def _parts(tmp_path, sources, fragments, pages):
+    """uid -> [(the text of each boundary part, its page number or None, its ``elsewhere``)]
+    for a sidecar built as ``_placed`` builds it; a part of spacing alone is left out."""
+    from shared.editions_indexer import PageLocator, pgp_documents
+    _placed(tmp_path, sources, fragments, pages)          # writes the sidecar
+    browse_map = {sid: [{"uid": f"IE9{sid[-3:]}_P{n:06d}_FL{n}", "p_num": n, "ie_id": f"IE9{sid[-3:]}"}
+                        for n in numbers] for sid, numbers in pages.items()}
+    out = {}
+    for d in pgp_documents(str(tmp_path / "pgp.db"), PageLocator(browse_map)):
+        out[d.uid] = [(d.search.text[b["start"]:b["end"]].strip(),
+                       int(re.search(r"_P(\d+)_", b["uid"]).group(1)) if b["uid"] else None,
+                       b.get("elsewhere")) for b in d.boundaries
+                      if d.search.text[b["start"]:b["end"]].strip()]       # not the spacing between
+    return out
+
+
+def test_a_joined_texts_part_on_another_fragment_names_it(tmp_path):
+    """GS-323 (PGP 30838: its one section on T-S 12.821 canvas 2, the document also linked to
+    ENA 3682.5): the copy on a fragment that does not hold a section marks that section's part
+    with the fragment it is on, which the search reads as never this copy's. The canvas decides
+    the fragment, numbered or not (Princeton's identifier canvases); nothing else does."""
+    x, y, z = "990000000200205171", "990000000210205171", "990000000220205171"
+    figgy = "https://figgy.princeton.edu/concern/scanned_resources/abc/manifest"
+    content = "first part here\nsecond part here"
+    parts = _parts(tmp_path, [
+        # PGP 30838's shape: one section, on y's canvas 2; x holds none of it.
+        (1, 1, "only section words", [_sec(CUL + "/canvas/2", "only section words")]),
+        # x's identifier canvas: on x, though no page is named; the other on y.
+        (2, 2, content, [_sec(figgy + "/canvas/9f2e", "first part here"), _sec(CUL + "/canvas/1", "second part here")]),
+        # One manifest for two fragments, a nested canvas form, PGP's own canvas: on no fragment.
+        (3, 3, content, [_sec(CUL + "/canvas/1", "first part here"),
+                         _sec("https://geniza.princeton.edu/documents/3/iiif/textblock/5/canvas/2/", "second part here")]),
+        (4, 4, content, [_sec(figgy + "/canvas/MS-1/2.json", "first part here")]),
+    ], [(1, x, None, None), (1, y, None, CUL),
+        (2, x, None, figgy), (2, y, None, CUL),
+        (3, x, None, CUL), (3, y, None, CUL), (3, z, None, figgy),
+        (4, x, None, figgy), (4, y, None, CUL)],
+        {x: [1, 2], y: [1, 2]})
+    assert parts[f"ED:pgp:1:{y}"] == [("only section words", 2, None)]
+    assert parts[f"ED:pgp:1:{x}"] == [("only section words", None, y)]      # x has no manifest
+    assert parts[f"ED:pgp:2:{x}"] == [("first part here", None, None), ("second part here", None, y)]
+    assert parts[f"ED:pgp:2:{y}"] == [("first part here", None, x), ("second part here", 1, None)]
+    for sid in (x, y, z):
+        assert all(e is None for _t, _p, e in parts[f"ED:pgp:3:{sid}"]), sid
+    assert all(e is None for _t, _p, e in parts[f"ED:pgp:4:{y}"])
+    # A one-fragment text has no other fragment.
+    (tmp_path / "one").mkdir()
+    one = _parts(tmp_path / "one", [(5, 5, "only section words", [_sec(CUL + "/canvas/2", "only section words")])],
+                 [(5, x, None, figgy)], {x: [1, 2]})
+    assert one[f"ED:pgp:5:{x}"] == [("only section words", None, None)]
 
 
 def test_a_page_is_named_by_its_own_number():

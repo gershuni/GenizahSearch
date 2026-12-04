@@ -43,7 +43,10 @@ image set (IE):
   PGP's own and other libraries' canvases do not number this fragment's images; an FGP
   whole-document row's sections are the pages of a PDF. A joined text (several fragments) is
   placed by these sections alone, each fragment holding its own, and is never placed whole on
-  one fragment's page, whatever its fragment link says;
+  one fragment's page, whatever its fragment link says. A section whose canvas is
+  ``<another fragment's manifest>/canvas/<id>`` is on that fragment, numbered or not: in this
+  fragment's copy its part is unlocated and names the other fragment (``elsewhere``), and the
+  search answers it on that fragment alone (builder 6, GS-323);
 * a PGP text on one fragment that no canvas placed: whole on the side its fragment link names,
   in a two-page manuscript (the chooser's rule), or whole on the manuscript's only page; an FGP
   text with no image, whole on the only page. The only page is one where the NLI image list has
@@ -79,9 +82,10 @@ from shared.edition_search_text import CLEANER_VERSION, SOURCE_FGP, SOURCE_PGP, 
 
 LOGGER = logging.getLogger("genizah." + __name__)
 
-BUILDER_VERSION = 5   # 2: each edition's credit in the browse map; 3: the translations, case folded;
+BUILDER_VERSION = 6   # 2: each edition's credit in the browse map; 3: the translations, case folded;
                       # 4: the head, tail and line fields lower-cased too;
-                      # 5: a joined PGP text placed by its sections' canvases, never whole by its side
+                      # 5: a joined PGP text placed by its sections' canvases, never whole by its side;
+                      # 6: a joined text's part on another fragment names it (``elsewhere``)
 #: A document's relation to its manuscript (the ``relation`` field, from builder 3).
 RELATION_EDITION = "edition"
 RELATION_TRANSLATION = "translation"
@@ -253,8 +257,9 @@ def _page_number(page: Dict[str, Any]) -> Optional[int]:
     return int(m.group(1)) if m else None
 
 
-def _boundary(start: int, end: int, page: Optional[Dict[str, Any]], kind: str, sys_id: str) -> Dict[str, Any]:
-    return {
+def _boundary(start: int, end: int, page: Optional[Dict[str, Any]], kind: str, sys_id: str,
+              elsewhere: Optional[str] = None) -> Dict[str, Any]:
+    out = {
         "start": start, "end": end,
         "uid": page.get("uid") if page else None,
         "p_num": page.get("p_num") if page else None,
@@ -262,20 +267,24 @@ def _boundary(start: int, end: int, page: Optional[Dict[str, Any]], kind: str, s
         "source": INDEX_SOURCES[kind],
         "sys_id": str(sys_id),
     }
+    if elsewhere:
+        # On another fragment of a join (builder 6): unlocated here, and never this fragment's.
+        out["elsewhere"] = str(elsewhere)
+    return out
 
 
-def _cover(parts: List[Tuple[int, int, Optional[Dict[str, Any]]]], length: int, kind: str,
-           sys_id: str) -> List[Dict[str, Any]]:
-    """Boundaries covering ``[0, length)``: the located *parts* (non-overlapping, in order),
+def _cover(parts: List[Tuple[Any, ...]], length: int, kind: str, sys_id: str) -> List[Dict[str, Any]]:
+    """Boundaries covering ``[0, length)``: the *parts* ``(start, end, page)`` or
+    ``(start, end, None, other sys_id)`` (on another fragment: ``elsewhere``), non-overlapping,
     the gaps between them as unlocated parts."""
     out: List[Dict[str, Any]] = []
     pos = 0
-    for start, end, page in sorted(parts, key=lambda p: p[0]):
+    for start, end, page, *rest in sorted(parts, key=lambda p: p[0]):
         if start < pos or end <= start:
             continue
         if start > pos:
             out.append(_boundary(pos, start, None, kind, sys_id))
-        out.append(_boundary(start, end, page, kind, sys_id))
+        out.append(_boundary(start, end, page, kind, sys_id, rest[0] if rest else None))
         pos = end
     if pos < length or not out:
         out.append(_boundary(pos, length, None, kind, sys_id))
@@ -367,18 +376,39 @@ def _section_spans(original: str, sections: Sequence[Any]) -> List[Optional[Tupl
     return [None if i in clash else span for i, span in enumerate(spans)]
 
 
-def _section_parts(st: SearchText, sections: Any, page_for: Callable[[Dict[str, Any]], Optional[Dict[str, Any]]]):
-    """Search-text parts for each section found in the edition (``_section_spans``) whose page
-    *page_for* names. A section that heads both sides (``_names_both_sides``) is never placed."""
+def _found_sections(st: SearchText, sections: Any) -> Iterator[Tuple[Dict[str, Any], Tuple[int, int]]]:
+    """Each section found in the edition (``_section_spans``) with its span in the search text.
+    A section that heads both sides (``_names_both_sides``) is never given."""
     sections = [s for s in sections or [] if isinstance(s, dict)]
-    parts = []
     for sec, found in zip(sections, _section_spans(st.original, sections)):
         if found is None or _names_both_sides(sec.get("text") or sec.get("content") or ""):
             continue
-        page = page_for(sec)
         span = st.span_from_original(*found)
-        if page is not None and span is not None:
+        if span is not None:
+            yield sec, span
+
+
+def _section_parts(st: SearchText, sections: Any, page_for: Callable[[Dict[str, Any]], Optional[Dict[str, Any]]]):
+    """Search-text parts for each section found in the edition (``_found_sections``) whose page
+    *page_for* names."""
+    parts = []
+    for sec, span in _found_sections(st, sections):
+        page = page_for(sec)
+        if page is not None:
             parts.append((span[0], span[1], page))
+    return parts
+
+
+def _elsewhere_parts(st: SearchText, sections: Any, owner: Callable[[Dict[str, Any]], Optional[str]],
+                     sys_id: str):
+    """Search-text parts, ``(start, end, None, other sys_id)``, of the sections found in the
+    edition (``_found_sections``) whose canvas *owner* (``_canvas_owner``) puts on another
+    fragment than *sys_id*: in this fragment's copy they are that fragment's text (GS-323)."""
+    parts = []
+    for sec, span in _found_sections(st, sections):
+        other = owner(sec)
+        if other is not None and other != str(sys_id):
+            parts.append((span[0], span[1], None, other))
     return parts
 
 
@@ -537,8 +567,12 @@ def pgp_documents(pgp_db: str, locator: PageLocator, rules: Optional[Counter] = 
         except (TypeError, ValueError):
             sections = None
         secs = [s for s in sections if isinstance(s, dict)] if isinstance(sections, list) else []
-        canvas_number = _canvas_numbers(manifests_of.get(r["pgpid"]) or {}, sys_id)
+        manifests = manifests_of.get(r["pgpid"]) or {}
+        canvas_number = _canvas_numbers(manifests, sys_id)
         parts = _section_parts(st, secs, lambda sec: locator.page_at(sys_id, canvas_number(sec)))
+        if manifests and len(fragments_of.get(r["pgpid"], ())) > 1:
+            # A joined text: what its canvases put on another fragment is never this one's.
+            parts += _elsewhere_parts(st, secs, _canvas_owner(manifests), sys_id)
         if not parts and len(fragments_of.get(r["pgpid"], ())) == 1:
             numbers = {n for n in (canvas_number(s) for s in secs) if n is not None}
             parts = _one_fragment_parts(st, r["content"] or "", secs, (r["page_info"] or "").strip().lower(),
@@ -592,6 +626,33 @@ def _manifest_key(url: Any) -> Optional[str]:
     return f"{host.lower()}/{path}" if path else host.lower()
 
 
+def _own_manifest(manifests: Dict[str, str], sys_id: str) -> Optional[str]:
+    """Fragment *sys_id*'s manifest (*manifests*: each of the document's fragments',
+    ``_manifest_key``), unless it has none or another fragment shares it."""
+    mine = manifests.get(str(sys_id))
+    if not mine or sum(1 for m in manifests.values() if m == mine) > 1:
+        return None
+    return mine
+
+
+def _canvas_owner(manifests: Dict[str, str]) -> Callable[[Dict[str, Any]], Optional[str]]:
+    """The fragment a section's canvas is on: the one whose own manifest (``_own_manifest``) the
+    canvas is ``<manifest>/canvas/<one segment>`` of, a number or an identifier (Princeton's
+    Figgy canvases). None for any other canvas: PGP's own textblock canvases, another library's,
+    a nested form (Bodleian's ``canvas/<shelfmark>/N.json``), or a manifest two fragments share."""
+    owned = {sid: m for sid in manifests if (m := _own_manifest(manifests, sid))}
+
+    def owner(section: Dict[str, Any]) -> Optional[str]:
+        canvas = _manifest_key(section.get("canvas_url"))
+        if not canvas:
+            return None
+        hits = [sid for sid, m in owned.items()
+                if canvas.startswith(m + "/") and re.fullmatch(r"/canvas/[^/]+", canvas[len(m):])]
+        return hits[0] if len(hits) == 1 else None
+
+    return owner
+
+
 def _canvas_numbers(manifests: Dict[str, str], sys_id: str) -> Callable[[Dict[str, Any]], Optional[int]]:
     """The image number a section's canvas names on fragment *sys_id* (*manifests*: each of the
     document's fragments', ``_manifest_key``): N where the canvas is
@@ -599,8 +660,8 @@ def _canvas_numbers(manifests: Dict[str, str], sys_id: str) -> Callable[[Dict[st
     identifier (the sidecar's ``canvas_num`` then counts the sections across the whole edition,
     not this fragment's images), PGP's own or another library's manifest, or a manifest two
     fragments share. A fragment without a manifest has no numbered canvas."""
-    mine = manifests.get(str(sys_id))
-    if not mine or sum(1 for m in manifests.values() if m == mine) > 1:
+    mine = _own_manifest(manifests, sys_id)
+    if not mine:
         return lambda section: None
 
     def number(section: Dict[str, Any]) -> Optional[int]:

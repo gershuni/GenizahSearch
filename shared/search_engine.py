@@ -3294,13 +3294,17 @@ class SearchEngine:
         (``_matches``). An occurrence in no located part is the edition's own: keyed by the
         edition uid, "page not identified". A match running from its part into the next is
         cross-page. Members keep their edition identity (uid, header, source, span) beside
-        the separate ``group_key``.
+        the separate ``group_key``. An occurrence starting in a part on another fragment of a
+        joined text (``elsewhere``, builder 6) is not this copy's: that fragment's copy answers
+        it (GS-323).
 
         The regex runs on the text as the index retrieves it -- points folded, and brackets
         out for a bracket-free query (*strip_br*): editions_search.MatchText, whose spans map
         back by binary search. Unless the occurrences are counted (an all-star query), the
         scan moves on once a page's occurrence is settled, to the next part on a page not yet
-        found: one occurrence per page is what a member shows. *word_span*: the words of a
+        found, even where that part starts inside the match (GS-324): one occurrence per page
+        is what a member shows. Counted, a match running into the next part resumes at that
+        part's start, so the part's own occurrence is counted there. *word_span*: the words of a
         match (a line-break match is whole lines). *nearness*: Fuzzy's distance of an
         occurrence: a page whose first hit is a near spelling shows the word itself when its
         part holds it (``_FuzzyMatcher.exact_occurrence``), else that first hit. *excluded*
@@ -3316,11 +3320,20 @@ class SearchEngine:
         exact = getattr(regex, 'exact_occurrence', None) if nearness is not None else None
         mt = MatchText(content, strip_br)
         match_content = mt.text
-        part_keys = [b.get('uid') or uid for b in boundaries]
+        # A part on another fragment (None) is never this copy's page, nor a page to resume at.
+        part_keys = [None if b.get('elsewhere') else (b.get('uid') or uid) for b in boundaries]
         part_starts = [mt.to_match(b.get('start', 0)) for b in boundaries]
         settled = set()
         found = {}
         end = len(match_content)
+
+        def resume_after(first, low):
+            # The start of the first part after *first* that is this copy's and not yet settled,
+            # never before *low*; None when there is none.
+            nxt = next((part_starts[i] for i in range(first + 1, len(boundaries))
+                        if part_keys[i] is not None and part_keys[i] not in settled), None)
+            return None if nxt is None else max(low, nxt)
+
         m = regex.search(match_content)
         while m is not None:
             pos = m.start() + 1
@@ -3328,6 +3341,13 @@ class SearchEngine:
                 s0, e0 = word_span(m) if word_span is not None else (m.start(), m.end())
                 span = mt.span(s0, e0)
                 first = part_index_at(boundaries, span[0])
+                if first is not None and part_keys[first] is None:
+                    # On another fragment of a joined text: that fragment's copy answers it.
+                    pos = resume_after(first, pos)
+                    if pos is None or pos > end:
+                        break
+                    m = regex.search(match_content, pos)
+                    continue
                 page = boundaries[first].get('uid') if first is not None else None
                 key = page or uid
                 cross = part_index_at(boundaries, max(span[0], span[1] - 1)) != first
@@ -3339,7 +3359,11 @@ class SearchEngine:
                     entry['n'] += 1
                     if near < entry['near']:
                         entry.update(span=span, cross=cross, near=near)
-                pos = max(m.end(), pos)
+                after = max(m.end(), pos)
+                if first is not None and count and cross and first + 1 < len(part_starts):
+                    # Counted: the next part's own occurrence may start inside this one (GS-324).
+                    after = max(pos, min(after, part_starts[first + 1]))
+                pos = after
                 if not count and first is not None:
                     if entry['near'] > 0 and exact is not None:
                         # Fuzzy: the page's first hit is a near spelling; the word itself,
@@ -3352,11 +3376,11 @@ class SearchEngine:
                             entry.update(span=xspan, near=0, cross=part_index_at(
                                 boundaries, max(xspan[0], xspan[1] - 1)) != first)
                     settled.add(key)
-                    nxt = next((part_starts[i] for i in range(first + 1, len(boundaries))
-                                if part_keys[i] not in settled), None)
-                    if nxt is None:
+                    # The next unsettled part, even where it starts inside this match: a match
+                    # running into it must not hide its own occurrence (GS-324).
+                    pos = resume_after(first, m.start() + 1)
+                    if pos is None:
                         break
-                    pos = max(pos, nxt)
             if pos > end:
                 break
             m = regex.search(match_content, pos)
