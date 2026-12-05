@@ -56,8 +56,14 @@ def _service():
 def _run(tmp_path, driver, lang='en', saved=None, orders=None):
     """``driver(user, enter)``: ``enter(fragments, pgpid)`` opens the desk as the joins dialog does.
     ``saved``: a list that receives the reader's choices each time the desk's snapshot is saved;
-    ``orders``: one that receives the desk's fragments (their sys_ids, in order) each time."""
+    ``orders``: one that receives the desk's fragments (their sys_ids, in order) each time.
+
+    The desk is entered once the page's enrichment has landed, as a reader enters it: the Joins
+    button that opens the dialog is drawn only then. Entered before, the enrichment's own redraw
+    (``refs.update_content()``) rebuilds the desk a moment later, and a test holding one of its
+    elements -- an open links menu -- holds a deleted one."""
     made = []
+    states = []
     real_persist = browse.persist_browse_snapshot
 
     def persist(state, page=None):
@@ -72,12 +78,19 @@ def _run(tmp_path, driver, lang='en', saved=None, orders=None):
             super().__init__(*args, **kwargs)
             made.append(self)
 
+    class State(browse.BrowseState):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            states.append(self)
+
     async def run(user):
         await user.open(f'/browse?sys_id={SID_A}')
-        # the page drawn: its page list (or the box while its count is not known)
+        # the page drawn: its page list (or the box while its count is not known), and enriched
         await _wait_until(lambda: made and made[-1].enter_joined_view is not None
                           and any(isinstance(e, ui.number) or 'browse-page-select' in e.classes
-                                  for e in _all_elements(user)))
+                                  for e in _all_elements(user))
+                          and states and states[-1].enrichment_loaded)
+        assert states and states[-1].enrichment_loaded, "the page's enrichment did not land"
 
         def enter(fragments, pgpid):
             with user._client:
@@ -89,6 +102,7 @@ def _run(tmp_path, driver, lang='en', saved=None, orders=None):
     crossref.is_available.return_value = False
     with sidecar(tmp_path), \
             patch.object(browse, 'BrowsePageRefs', Refs), \
+            patch.object(browse, 'BrowseState', State), \
             patch.object(browse, 'persist_browse_snapshot', persist), \
             patch.object(browse, 'get_service', return_value=_service()), \
             patch('shared.nli_crossref_service.get_nli_crossref_service', return_value=crossref), \
@@ -439,10 +453,19 @@ def test_each_image_has_its_links_menu_filled_when_opened(tmp_path):
         complete['value'] = False
         _set(user, menus[2], True)  # Frag B's recto
         await _wait_until(lambda: SID_B in asked)
+        assert asked == [SID_A, SID_B]
+        # Drawn: the lookup is over. Closed and opened while it still ran, the menu would rightly
+        # not ask a second time (one lookup at a time), and the count below would never come.
+        await _wait_until(lambda: ('NLI Ktiv', f'https://ktiv/{SID_B}') in links(user))
+        assert ('NLI Ktiv', f'https://ktiv/{SID_B}') in links(user)
         _set(user, menus[2], False)
         _set(user, menus[2], True)
         await _wait_until(lambda: asked.count(SID_B) == 2)
         assert asked == [SID_A, SID_B, SID_B]
+        # The menus opened are the desk's own throughout: a redraw would have replaced them,
+        # and a test driving deleted ones proves nothing about the live desk.
+        assert not any(m.is_deleted for m in menus)
+        assert [m.id for m in _of(user, ui.menu, 'rd-links-menu')] == [m.id for m in menus]
 
     with patch.object(dl, '_resolve', side_effect=resolve):
         _run(tmp_path, driver)
