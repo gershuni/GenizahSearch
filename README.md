@@ -1,4 +1,4 @@
-# Dicta Genizah Search Pro 11.6.0
+# Dicta Genizah Search Pro 11.6.1
 
 **Collaborative Research Platform for the Cairo Genizah**
 
@@ -7,6 +7,15 @@ A comprehensive research environment for the Cairo Genizah, featuring a **Web Pl
 > **Web Access:** [genizahsearch.com](https://genizahsearch.com) (אתר הגניזה של דיקטה) - Search, browse, and collaborate from any browser
 
 ---
+
+## What's New in Version 11.6.1?
+
+**Fixes in editions search and puzzle images.** With the scholarly transcriptions, a text that
+lies on several fragments is now found only on the fragment that holds the words searched for,
+and a match that runs on into the next page no longer hides another match on that page. Saved and
+published Fragment Puzzles show the images of their NLI fragments again, including puzzles saved
+before the National Library of Israel changed its image numbers. The website also has a privacy
+policy, linked from the side menu.
 
 ## What's New in Version 11.6.0?
 
@@ -161,7 +170,7 @@ Add **GenizahSearch to ChatGPT** from [genizahsearch.com/ai](https://genizahsear
 
 ### Desktop Installation
 
-1. **Download:** the installer (`GenizahSearchPro_V11.6.0_Setup.exe`, about 667 MB) from the [latest GitHub release](https://github.com/gershuni/GenizahSearch/releases/latest).
+1. **Download:** the installer (`GenizahSearchPro_V11.6.1_Setup.exe`, about 667 MB) from the [latest GitHub release](https://github.com/gershuni/GenizahSearch/releases/latest).
 2. **Install:** Run the installer and follow instructions
 3. **Data Setup:** The software requires the **MiDRASH** dataset (`Transcriptions.txt`)
 

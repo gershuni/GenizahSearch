@@ -8,6 +8,55 @@ Each release adds its entry here with its release texts.
 
 HISTORY = [
     {
+        "version": "11.6.1",
+        "date": "2026-12-05",
+        "apps": [
+            "web",
+            "desktop"
+        ],
+        "title": {
+            "en": "Fixes in editions search and puzzle images",
+            "he": "תיקונים בחיפוש במהדורות ובתמונות הפאזל"
+        },
+        "items": [
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "With the scholarly transcriptions, a text that lies on several fragments is now found only on the fragment that holds the words searched for, so a library filter applies to the right fragment.",
+                "he": "בחיפוש עם התעתיקים המדעיים, טקסט שמשתרע על כמה קטעים נמצא כעת רק בקטע שמכיל את המילים שחיפשת, כך שסינון לפי ספרייה חל על הקטע הנכון."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "With the scholarly transcriptions, a match that runs on from one page into the next no longer hides another match on the next page.",
+                "he": "בחיפוש עם התעתיקים המדעיים, התאמה שנמשכת מעמוד לעמוד הבא כבר אינה מסתירה התאמה נוספת בעמוד הבא."
+            },
+            {
+                "category": "fix",
+                "apps": [
+                    "web",
+                    "desktop"
+                ],
+                "en": "Fragment Puzzle: saved and published puzzles show the images of their NLI fragments again, including puzzles saved before the National Library of Israel changed its image numbers.",
+                "he": "פאזל קטעים: פאזלים שמורים ומפורסמים מציגים שוב את תמונות הקטעים מהספרייה הלאומית, גם כשנשמרו לפני שהספרייה הלאומית שינתה את מספור התמונות שלה."
+            },
+            {
+                "category": "feature",
+                "apps": [
+                    "web"
+                ],
+                "en": "The website has a privacy policy, linked from the side menu.",
+                "he": "באתר יש כעת מדיניות פרטיות, עם קישור בתפריט הצדדי."
+            }
+        ]
+    },
+    {
         "version": "11.6.0",
         "date": "2026-12-04",
         "apps": [

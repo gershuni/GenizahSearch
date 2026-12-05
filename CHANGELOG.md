@@ -8,6 +8,104 @@ which is not public.
 
 ---
 
+## [11.6.1] - 2026-12-05 — Fixes in editions search and puzzle images
+
+**Website and desktop release.** Deploy: the code, then the editions index on the server
+(`scripts/deploy_editions_index.ps1`, builder 6); either order is safe: until the new index is in
+place the website finds joined texts as before, and an index built by builder 6 is read correctly
+by the code before this change. The desktop app gets the editions fixes with this installer and
+then builds its own editions index again, in the background (the builder version is one of the
+inputs it compares). The privacy policy page was deployed to the website before this release.
+
+### Scholarly texts: a joined text is found only on the fragment that holds the match; a match crossing into the next page no longer hides that page's own (web + desktop)
+
+- **A joined text was a hit on a fragment that does not hold the match (GS-323).** A PGP text on
+  several fragments is indexed once per fragment, each copy holding the whole text, and only the
+  fragment whose IIIF manifest holds a section's canvas had that section placed; every other copy
+  still answered for it, with its page not identified. PGP 30838 has one section, on T-S 12.821
+  canvas 2, and also links ENA 3682.5: a search for that section's words with a JTS library filter
+  returned ENA 3682.5 alone, and without the filter named ENA 3682.5 under T-S 12.821.
+  - The editions index (builder 6, `shared/editions_indexer.py`) now marks, in each fragment's copy
+    of a joined text, the parts its canvases put on another fragment (`elsewhere`: that fragment's
+    `sys_id`). A canvas is a fragment's when it is `<the fragment's own manifest>/canvas/<id>`,
+    a number or an identifier (Princeton's canvases); PGP's own canvases, other libraries',
+    nested forms and a manifest two fragments share decide nothing (`_canvas_owner`).
+  - The search (`SearchEngine._edition_members`) skips an occurrence that starts in such a part:
+    that fragment's own copy answers it, on its page when it is known. A library filter or search
+    within then judges the fragment that holds the match, and the result no longer names the other
+    fragment under "also in". The member's own text (the exclusion step's, the API's excerpt)
+    leaves the other fragment's part out (`editions_search.key_text`).
+  - Text that no section places stays unlocated in every copy, as before: nothing says which
+    fragment holds it.
+- **In the editions leg, a match crossing into the next page could hide that page's own match
+  (GS-324).** After settling a page, the scan resumed at the match's end, so a match starting on
+  the next page inside that span was never found (text `שלום שלום שלום`, page 1 `[0,5)`,
+  page 2 `[5,14)`, query `שלום שלום`). It now resumes at the next unsettled page's start, even
+  inside the match; an all-star query, which counts every occurrence, resumes at the next page's
+  start after a crossing match.
+- Tests: `tests/test_editions_indexer.py` (the `elsewhere` marks, the canvas forms that decide a
+  fragment and those that do not), `tests/test_editions_search.py` (both defects, each failing
+  before the change).
+
+### Fragment Puzzle: a saved fragment's image is found again after NLI renumbered its image ids (web + desktop)
+
+- **Saved and published puzzles held NLI image ids from before NLI renumbered them (GS-318).**
+  A fragment keeps the NLI image id it was added with (saved joins, published copies, a web tab's
+  canvas). An id saved before the renumbering names no image now, so the canvas, an export, a
+  published picture and the Reading Desk's puzzle pane got nothing for that fragment, unless its
+  image was already in the image cache. Ids added through Browse's or Search's *Add to Puzzle*
+  before 2026-11-28 were the search index's locators, so recent puzzles could hold them too.
+  - A fragment whose image is not in the cache is now given the id NLI has at its place in the
+    manuscript, when that place can be told for certain (`shared/puzzle_image_ids.py`); every
+    doubt keeps the old id, since a wrong image is worse than none:
+    - an id the search index has as a page's locator names that page in its volume (kept when
+      the page's volume cannot be told);
+    - any other id, only in a manuscript of one volume. NLI decides that: the manuscript has no
+      second volume (NLI answers *not found* for it) and the volume map names none. A map that
+      cannot be read, a manuscript it lacks, or NLI not answering keeps the id. Then by NLI's own
+      canvas label (the desktop's labels), else by the web Puzzle's `<leaf>r` / `<leaf>v` label, unless NLI's label at that
+      image says the other side or NLI has that label on another canvas, else by its page index;
+    - an id NLI still has, a list NLI does not give in time, or another library's fragment is
+      left as it was.
+  - NLI's lists are asked of NLI itself (`fetch_nli_volume_canvases`, under the NLI circuit
+    breaker), never a stored copy that may hold the old ids: each once per opening, four at a
+    time, for no more than 8 seconds in all. The desktop's image loaders of one opened join share
+    one lookup. Opening a puzzle asks NLI nothing once its images are in the cache (the shared
+    cache, or the visitor's own uploaded copies).
+  - Where: opening a saved or published join and restoring a tab's canvas on the web (a visitor's
+    own join is then saved with the ids now, once its images are in), the web export route, the
+    desktop Puzzle's image loader (the id is kept once the image is in, and the save after the
+    load writes it), and the Reading Desk's puzzle pictures.
+  - On the web, an opening that is still waiting for NLI, or for the browser to clear the canvas,
+    gives way to a join opened after it, or to New Puzzle: the canvas is never drawn from the earlier
+    one. A join opened from the address that gave way does not bring the tab's canvas back either.
+  - A fragment's folio label is not corrected: one added by an old `?add=<sys_id>,<FL id>` link
+    was labelled `1r` whatever its page. Its image is found through the index, but its label
+    stays, because the canvas keys fragments by it.
+- Tests: `tests/test_puzzle_image_ids.py` (the rules, NLI's list, the export route),
+  `tests/test_puzzle_image_ids_qt.py` (the desktop loader, opening a saved join, the Reading
+  Desk), `tests/render_smoke/test_puzzle_image_ids_render_smoke.py` (the web page's two load
+  paths, and an opening that gives way, while it waits for NLI or for the canvas to clear). `tests/conftest.py` keeps every test from asking NLI for
+  a list unless it says so.
+
+### A privacy policy for the website at /privacy (web)
+
+- `/privacy` is the website's own privacy policy, in English like the other policy pages: what the
+  site receives with each request, the `session` cookie and the per-browser storage on the server,
+  the two analytics services (Google Analytics; PostHog with session recordings, and the account's
+  email and display name while signed in), email and Google sign-in, what is private and what is
+  public in the community content, Fragment Puzzle uploads, the public API's hashed-IP usage
+  record, who receives information, how long it is kept, and how to make a request. It links to
+  `/ai/privacy` for the AI integrations and to `/privacy-extension` for the Image Helper rather
+  than repeating them, and gives the support page as the contact.
+- Served like `/ai/privacy`: a static file (`web/legal/privacy.html`) registered by
+  `web/public_pages.py`, session-free (`_SESSION_FREE_PATHS`), answering HEAD, and listed in
+  `sitemap-static.xml`. The side menu shows "Privacy Policy" / "מדיניות פרטיות" beside the
+  accessibility statement.
+- `tests/test_site_privacy_page.py` pins each disclosure to the code it describes, in both
+  directions, and the cookie and storage figures to the settings that set them; it also checks
+  that the page names no person.
+
 ## [11.6.0] - 2026-12-04 — Very short passages and marked words
 
 **Website and desktop release.** Deploy: the code only. No sidecar, index or data file changes;
