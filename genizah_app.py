@@ -96,6 +96,7 @@ from desktop.shortcuts_dialog import ShortcutsDialog, arrow_keys, key_label
 # Pick from the shelf, the place on the shelf, previous / next in shelf order.
 # The module, not its names: tests replace pick_from_shelf and shelf_tree_service on it.
 import desktop.widgets.shelfmark_tree_picker as shelf_picker
+from shared.puzzle_image_ids import use_searcher_of as use_puzzle_searcher_of
 from shared.shelfmark_tree_limits import (LIST_MAX_ITEMS, READING_DESK_MAX_ITEMS, UNTRANSCRIBED_DESK_PAGES,
                                           SelectionLimit, desk_pages_function, limit_for, refusal_message)
 from shared.shelfmark_tree_view import (crumbs as shelf_crumbs, display_name as shelf_display_name,
@@ -2164,6 +2165,7 @@ class GenizahGUI(QMainWindow):
         self.meta_mgr = None
         self.var_mgr = None
         self.searcher = None
+        use_puzzle_searcher_of(self)   # saved puzzles' old NLI ids find their page in it (GS-318)
         self.indexer = None
         self.lab_engine = None
         self.lists_mgr = None

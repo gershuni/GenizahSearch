@@ -161,6 +161,7 @@ EXTRACTED_MODULES = [
     "shared/pause_gate.py",
     "shared/posthog_server.py",
     "shared/puzzle_export.py",
+    "shared/puzzle_image_ids.py",       # saved fragments' NLI ids found again by their page (GS-318)
     "shared/puzzle_image_service.py",
     "shared/puzzle_model.py",
     "shared/puzzle_publish_service.py",

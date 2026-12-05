@@ -2099,12 +2099,17 @@ class SidecarDownloadThread(QThread):
 
 
 class PuzzleImageLoaderThread(QThread):
-    """Load and process a fragment image in the background via PuzzleImageService."""
+    """Load and process a fragment image in the background via PuzzleImageService.
+
+    ``refind``: asked first, in this thread, for the id NLI has now for the image when
+    the fragment's own is from before NLI renumbered its image ids (None: keep it;
+    shared/puzzle_image_ids.py, GS-318). ``image_ready`` then carries the id used."""
     image_ready = pyqtSignal(str, bytes)   # (fl_id, rgba_png_bytes or jpeg_bytes)
     load_failed = pyqtSignal(str, str)     # (fl_id, error_message)
 
     def __init__(self, fl_id: str, threshold: float = 30.0, size: int = 800,
-                 processed: bool = True, is_cul: bool = False, image_url: str = ''):
+                 processed: bool = True, is_cul: bool = False, image_url: str = '',
+                 refind=None):
         super().__init__()
         self.fl_id = fl_id
         self.threshold = threshold
@@ -2112,16 +2117,23 @@ class PuzzleImageLoaderThread(QThread):
         self.processed = processed
         self.is_cul = is_cul
         self.image_url = image_url
+        self.refind = refind
 
     def run(self):
         try:
             from shared.puzzle_image_service import resolve_fragment_image
+            fl_id = self.fl_id
+            if self.refind is not None:
+                try:
+                    fl_id = self.refind() or fl_id
+                except Exception as e:
+                    logger.warning("Puzzle image id not looked up again for %s: %s", fl_id, e)
             result = resolve_fragment_image(
-                self.fl_id, size=self.size,
+                fl_id, size=self.size,
                 threshold=self.threshold, processed=self.processed,
                 is_cul=self.is_cul, image_url=self.image_url
             )
-            emit_id = self.fl_id or self.image_url
+            emit_id = fl_id or self.image_url
             if result:
                 self.image_ready.emit(emit_id, result)
             else:

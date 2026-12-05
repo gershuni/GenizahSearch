@@ -90,7 +90,8 @@ Curated pointers, not a listing. For a symbol-level index see
   `desktop/passage_*.py`. Algorithm: [docs/specs/passage-matching-algorithm.md](../specs/passage-matching-algorithm.md).
 - **Fragment puzzle / joins.** `shared/puzzle_model.py`, `shared/puzzle_service.py`
   (`joins_data/joins.db`), `shared/puzzle_export.py`, `shared/puzzle_image_service.py`,
-  `shared/background_removal.py`; web page `web/pages/puzzle.py`; desktop
+  `shared/puzzle_image_ids.py` (a saved fragment's NLI image found again after NLI renumbered
+  its ids), `shared/background_removal.py`; web page `web/pages/puzzle.py`; desktop
   `desktop/puzzle.py` and `desktop/join_workbench.py`.
 - **Visual Atlas** ([web/atlas_assets.py](../../web/atlas_assets.py), `web/pages/atlas.py`,
   bake-time tests under `tests/atlas_bake/`), the **browser extension** (`extension/`), the

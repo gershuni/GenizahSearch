@@ -2392,6 +2392,10 @@ def init_api_routes(app_override=None):
             # Seconds of CPU (and a fetch on a cache miss): in a worker thread,
             # not on the event loop that serves every visitor.
             from shared.puzzle_export import compose_puzzle_export
+            from shared.puzzle_image_ids import refresh_fragment_ids
+            # A saved join's ids from before NLI renumbered its images (the Reading
+            # Desk sends them as saved): found again by their page (GS-318).
+            refresh_fragment_ids(fragments, state.searcher, browser_key=browser_key)
             img_svc = get_puzzle_image_service().for_browser(browser_key)
             result = compose_puzzle_export(fragments, img_svc, export_size=3000, margin=20)
             if result is None:

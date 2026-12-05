@@ -82,6 +82,18 @@ def _notify(parent, kind, title, text):
     box.exec()
 
 
+def _found_again(frag, finder):
+    """The id NLI has now for a saved fragment's image when its own is from before NLI
+    renumbered its image ids, else None (shared/puzzle_image_ids.py, GS-318). Asked in the
+    image loader's thread, on a copy: the fragment itself is changed on the UI thread, once
+    its image is in (_on_image_loaded). ``finder``: one per opened join, shared by its
+    loaders, so each of NLI's lists is asked once."""
+    from dataclasses import replace
+    from shared.puzzle_image_ids import refresh_fragment_ids
+    changed = refresh_fragment_ids([replace(frag)], finder=finder)
+    return changed[0].fl_id if changed else None
+
+
 class PuzzleFragmentItem(QGraphicsPixmapItem):
     """A positioned fragment image on the puzzle canvas.
 
@@ -1789,6 +1801,10 @@ class PuzzleCanvasWindow(QMainWindow):
         if pixmap.isNull():                        # bytes that are not an image: a failed load
             self._image_not_placed(item_key, "not an image")
             return
+        if puzzle_frag.fl_id and fl_id and fl_id != puzzle_frag.fl_id and not puzzle_frag.image_url:
+            # The image came with the id NLI has now for this page (GS-318): kept, and so
+            # written by the save that follows the load.
+            puzzle_frag.fl_id = fl_id
 
         # sent from the shelf with others: placed after the one that landed before it
         wait = self._shelf_waiting.get(item_key[0])
@@ -2582,6 +2598,8 @@ class PuzzleCanvasWindow(QMainWindow):
             self._load_waiting.add(item_key)
 
         # Add each fragment via the _pending_fragments + _on_image_loaded pipeline
+        from shared.puzzle_image_ids import ImageIdFinder
+        finder = ImageIdFinder(getattr(self.app, 'searcher', None))
         for frag in doc.fragments:
             item_key = (frag.sys_id, frag.folio_label)
             self._start_image_load(
@@ -2591,6 +2609,8 @@ class PuzzleCanvasWindow(QMainWindow):
                 processed=frag.processed,
                 is_cul=self._has_blue_mat(frag),
                 image_url=getattr(frag, 'image_url', ''),
+                # An id from before NLI renumbered its images, found again by its page (GS-318).
+                refind=partial(_found_again, frag, finder),
             )
 
             # Rebuild folio lists for each unique sys_id

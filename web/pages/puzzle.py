@@ -2604,6 +2604,68 @@ def _resolve_folios(sys_id: str, suffix: int = 1) -> list:
     return []
 
 
+def _refresh_image_ids(fragments, browser_key=None) -> int:
+    """Give saved fragments whose NLI id NLI no longer knows the id at their page now
+    (shared/puzzle_image_ids.py, GS-318). BLOCKING: run it off the event loop, with the
+    visitor's ``browser_key`` read on it (their own cached images count). The number changed."""
+    from shared.puzzle_image_ids import refresh_fragment_ids
+    return len(refresh_fragment_ids(fragments, state.searcher, browser_key=browser_key))
+
+
+async def _found_again(fragments) -> int:
+    """``_refresh_image_ids`` in a worker thread, the visitor's browser key read here, on the
+    event loop. The number of fragments given their id now."""
+    from web.puzzle_image_access import browser_key_for_page
+    return await run.io_bound(_refresh_image_ids, fragments, browser_key_for_page())
+
+
+def _canvas_claim(doc_state: dict, openings: int = 0):
+    """A check that the canvas is still the caller's, for one that waits (on NLI, on the
+    browser): False once a document is asked to open beyond the caller's own ``openings``
+    (the ``load_document`` calls it makes itself), or the canvas is replaced (New Puzzle,
+    another document opened). The later one has the canvas."""
+    request, epoch = doc_state['open_request'] + openings, doc_state['canvas_epoch']
+    return lambda: doc_state['open_request'] == request and doc_state['canvas_epoch'] == epoch
+
+
+def _opening(doc_state: dict):
+    """Count a document asked to open (``doc_state['open_request']``); the claim on the canvas
+    for it (``_canvas_claim``)."""
+    doc_state['open_request'] += 1
+    return _canvas_claim(doc_state)
+
+
+async def _clear_canvas(doc_state: dict) -> bool:
+    """Ask the browser to clear the canvas. False when, while it did, a later opening or New
+    Puzzle took the canvas (its claim taken after the caller's own epoch bump)."""
+    has_canvas = _canvas_claim(doc_state)
+    await ui.run_javascript('window.puzzleCanvas.clearAll()')
+    return has_canvas()
+
+
+async def _tab_found_again(saved_meta, has_canvas):
+    """The tab's fragments with their ids from before NLI renumbered found again (GS-318), and
+    written back to the tab when any was; looked up on plain copies, in a worker thread. None
+    when a later opening or New Puzzle took the canvas meanwhile (``has_canvas``)."""
+    if not (saved_meta and isinstance(saved_meta, dict)):
+        return saved_meta if has_canvas() else None
+    copies = {k: dict(v) for k, v in saved_meta.items() if isinstance(v, dict)}
+    refound = await _found_again(list(copies.values()))
+    if not has_canvas():
+        return None
+    if refound:
+        _put_in_tab('puzzle_fragments', copies)
+    return copies
+
+
+def _put_in_tab(key: str, value) -> None:
+    """Write the tab's storage, if the tab still has it."""
+    try:
+        app.storage.tab[key] = value
+    except RuntimeError:
+        pass
+
+
 def _invalidate_and_refetch(fl_id: str, new_threshold: float):
     """Pre-fetch the processed image at a new threshold.
 
@@ -2823,6 +2885,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
         'pending_crops': {},          # Crop state to apply after each fragment loads {key: {cropX, cropY, width, height}}
         'is_published': False,        # Whether current doc is published to community
         'canvas_epoch': 0,            # +1 each time the canvas is replaced (a document opened, New Puzzle)
+        'open_request': 0,            # +1 each time a document is asked to open (load_document)
         'load_failed': False,         # a picture of the load in progress (or just ended) failed
         # ?add= / ?doc= are still in the address and still say what this tab should hold.
         'url_add_live': bool(initial_add),
@@ -3337,6 +3400,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
         ``restoring``: the tab's open draft, reopened on a reload. Only the
         visitor's own document, and quietly (False if it is not theirs).
         """
+        has_canvas = _opening(doc_state)   # False too once a later opening or New Puzzle took it
         if restoring:
             try:
                 joins = for_current_visitor()
@@ -3357,13 +3421,17 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
         if doc is None:
             ui.notify(tr('Could not load document'), type='warning')
             return False
+        refound = await _found_again(doc.fragments)   # ids from before NLI renumbered (GS-318)
+        if not has_canvas():
+            return False
 
         if not restoring:
             doc_state['canvas_epoch'] += 1
         doc_state['load_failed'] = False
         if not restoring and not from_url:
             _forget_url_instructions()   # the visitor opened it from Saved Joins
-        await ui.run_javascript('window.puzzleCanvas.clearAll()')
+        if not await _clear_canvas(doc_state):
+            return False
         puzzle_meta.clear()
         pending_fragment_meta.clear()
         if doc_state.get('auto_save_handle'):
@@ -3377,7 +3445,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
         doc_state['loading'] = True
         doc_state['load_pending'] = len(doc.fragments)
         doc_state['loading_keys'] = {f"{f.sys_id},{f.folio_label}" for f in doc.fragments}
-        doc_state['edited_while_loading'] = False
+        doc_state['edited_while_loading'] = bool(refound and owned)   # saved with the ids now
 
         # Store pending crop state per fragment key.
         doc_state['pending_crops'] = {}
@@ -4898,16 +4966,22 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             saved_meta = {}
             saved_state = None
             saved_doc_id = None
+        has_canvas = _canvas_claim(doc_state, openings=1 if saved_doc_id else 0)
         if saved_doc_id:
             try:
                 if await load_document(saved_doc_id, restoring=True):
                     return
             except Exception as e:
                 logger.warning("puzzle: reopening the tab's draft failed: %s", e)
+            if not has_canvas():
+                return
             try:
                 app.storage.tab['puzzle_doc_id'] = None  # not this visitor's (any more): open unsaved
             except RuntimeError:
                 pass
+        saved_meta = await _tab_found_again(saved_meta, has_canvas)
+        if saved_meta is None:
+            return
         # Populate outer puzzle_meta so callbacks can find existing fragments
         if saved_meta and isinstance(saved_meta, dict):
             puzzle_meta.update(saved_meta)
@@ -5356,6 +5430,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             if not await _wait_for_canvas():
                 return
             await asyncio.sleep(1.0)
+            has_canvas = _canvas_claim(doc_state, openings=1)
             if await load_document(initial_doc, from_url=True):
                 # Once it is fully drawn the tab itself restores it, and the
                 # address must not open it again over what the tab holds
@@ -5363,7 +5438,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                 # may open after signing in.
                 doc_state['url_doc_loaded'] = True
                 _drop_doc_param_if_done()   # at once for a document with no fragments
-            else:
+            elif has_canvas():   # not after a later opening or New Puzzle: that one has the canvas
                 await _restore_tab_canvas()
 
         asyncio.ensure_future(_after_delay(1.5, auto_load_doc))

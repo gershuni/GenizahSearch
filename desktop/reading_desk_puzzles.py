@@ -198,7 +198,11 @@ class PuzzlePictureThread(QThread):
                 picture, missing = self._compose(fragments)
             else:
                 from shared.puzzle_export import compose_puzzle_export
+                from shared.puzzle_image_ids import refresh_fragment_ids
                 from shared.puzzle_image_service import get_puzzle_image_service
+                # Ids from before NLI renumbered its images, found again by their page (GS-318;
+                # the index is the app's, registered with use_searcher).
+                refresh_fragment_ids(fragments)
                 images = _CountingImages(get_puzzle_image_service())
                 picture = compose_puzzle_export(fragments, images, export_size=PICTURE_WIDTH, margin=20,
                                                 check_cancel=self.isInterruptionRequested)

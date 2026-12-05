@@ -42,6 +42,7 @@ EXPECTED_PATHS = {
     'proxy_image',                     # web/api.py
     'puzzle_fetch_iiif_image',         # shared/puzzle_image_service.py
     'puzzle_fetch_direct_url',         # shared/puzzle_image_service.py
+    'puzzle_volume_ids',               # shared/puzzle_image_service.py (saved fragments' ids, GS-318)
     'puzzle_resolve_folios',           # web/pages/puzzle.py
     'fetch_iiif_manifest',             # shared/metadata_manager.py (moved from genizah_core.py)
     'fetch_marc_data',                 # shared/metadata_manager.py (moved from genizah_core.py)

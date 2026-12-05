@@ -31,13 +31,13 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # (file, top-level class or function, or None for the whole file) -> ceiling in lines
 CEILINGS = {
-    ("genizah_app.py", None): 39244,
+    ("genizah_app.py", None): 39245,
     ("genizah_app.py", "GenizahGUI"): 36944,
     ("web/pages/search.py", "create_search_page"): 7248,
     ("web/pages/parallels.py", "create_parallels_page"): 6506,  # +1: marked words, four one-line calls into parallels_cues
     ("web/pages/browse.py", "create_browse_page"): 5664,  # +1: the plain record link's wiring call (AI traffic PR 3a)
     ("web/pages/joins_lab.py", "create_joins_lab_page"): 4377,
-    ("web/pages/puzzle.py", "create_puzzle_page"): 2681,
+    ("web/pages/puzzle.py", "create_puzzle_page"): 2686,
 }
 
 # How far below its ceiling a unit may fall before the ceiling must be lowered.

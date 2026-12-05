@@ -598,6 +598,16 @@ def _isolate_nli_image_store(monkeypatch):
     monkeypatch.setenv("NLI_METADATA_STORE_FILE", os.path.join(folder, "nli_metadata.db"))
 
 
+# A saved puzzle's fragments are looked up in NLI's current image lists when their images are not
+# in the cache (shared/puzzle_image_ids.py, GS-318). No test asks NLI that unless it says so:
+# NLI's answer is "not known", and a test that wants one patches `_nli_canvases_now` or passes
+# `fetch_canvases=`.
+@pytest.fixture(autouse=True)
+def _no_nli_image_lists(monkeypatch):
+    import shared.puzzle_image_ids as ids
+    monkeypatch.setattr(ids, "_nli_canvases_now", lambda sys_id, suffix: None)
+
+
 # ---------------------------------------------------------------------------
 # Crash-LOCAL reset fixture (NOT global autouse).
 #

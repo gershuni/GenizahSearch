@@ -62,6 +62,7 @@ from shared.nli_circuit_breaker import (
     record_failure as _nli_record_failure,
     record_success as _nli_record_success,
     NLI_CONNECT_TIMEOUT,
+    NLI_IIIF_READ_TIMEOUT,
     NLI_IMAGE_READ_TIMEOUT,
 )
 from shared.nli_fetch import is_nli_host, nli_headers_for, nli_refused
@@ -852,6 +853,62 @@ def resolve_fragment_image(fl_id: str, size: int = 800,
     return get_puzzle_image_service().resolve_fragment_image(
         fl_id, size, threshold, processed, is_cul, image_url=image_url
     )
+
+
+def _canvas_label(label) -> str:
+    """A IIIF canvas label as text: a string, or the first ``@value`` of a language map."""
+    if isinstance(label, list):
+        label = label[0] if label else ''
+    if isinstance(label, dict):
+        label = label.get('@value', '')
+    return label if isinstance(label, str) else ''
+
+
+def fetch_nli_volume_canvases(sys_id: str, suffix: int = 1) -> Optional[list]:
+    """NLI's canvases for one volume of a manuscript (its manifest ``-<suffix>``) as
+    ``(image id, label)`` pairs, in the manifest's order, asked of NLI now. No stored copy is
+    read: one kept from before NLI renumbered its image ids holds the old ones
+    (shared/puzzle_image_ids.py, GS-318).
+
+    ``[]`` when NLI has no such manifest (404: a manuscript without a volume ``suffix``). None
+    when NLI gave no list: the breaker open, a timeout or error, a manifest without images.
+    BLOCKING."""
+    if not sys_id or _nli_circuit_is_open():
+        return None
+    url = f"{NLI_IIIF_BASE}/DOCID/PNX_MANUSCRIPTS{sys_id}-{int(suffix or 1)}/manifest"
+    try:
+        # Every redirect hop is checked against the library hosts.
+        resp = get_with_checked_redirects(url, timeout=(NLI_CONNECT_TIMEOUT, NLI_IIIF_READ_TIMEOUT))
+        if resp.status_code == 200:
+            data = resp.json()
+            canvases = []
+            for canvas in ((data.get('sequences') or [{}])[0].get('canvases') or []):
+                images = canvas.get('images') or []
+                service_id = ((images[0].get('resource') or {}).get('service') or {}).get('@id', '') if images else ''
+                found = re.search(r'/FL(\d+)', service_id)
+                if found:
+                    canvases.append((found.group(1), _canvas_label(canvas.get('label'))))
+            if canvases:
+                _nli_record_success(path='puzzle_volume_ids')
+                return canvases
+        elif resp.status_code == 404:
+            return []
+        elif resp.status_code == 429:
+            _nli_record_failure(failure_type='429', path='puzzle_volume_ids')
+        elif 500 <= resp.status_code < 600 and not nli_refused(resp):
+            _nli_record_failure(failure_type='5xx', path='puzzle_volume_ids')
+    except RedirectNotFollowed as e:
+        logger.warning("NLI manifest redirect not followed for %s: %s", sys_id, e)
+    except requests.exceptions.Timeout as e:
+        logger.warning("NLI manifest timeout for %s: %s", sys_id, e)
+        _nli_record_failure(failure_type='timeout', path='puzzle_volume_ids')
+    except requests.exceptions.ConnectionError as e:
+        logger.warning("NLI manifest connection error for %s: %s", sys_id, e)
+        _nli_record_failure(failure_type='connection_error', path='puzzle_volume_ids')
+    except Exception as e:
+        # A body that does not parse: not an outage, no breaker failure.
+        logger.warning("NLI manifest for %s not read: %s", sys_id, e)
+    return None
 
 
 def get_cache_path(fl_id: str, size: int = 800,
