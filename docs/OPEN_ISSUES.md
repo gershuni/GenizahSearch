@@ -1,6 +1,6 @@
 # GenizahSearch - Open Issues
 
-> **Last Updated:** 2026-12-04 (archived GS-323, GS-324). 194 open: P1 0, P2 37, P3 157.
+> **Last Updated:** 2026-12-05 (archived GS-318). 193 open: P1 0, P2 36, P3 157.
 
 One line per open defect, by priority and area. The full text of every row is in
 [`ISSUE_DETAILS.md`](ISSUE_DETAILS.md) under its ID: **grep `GS-<n>` there, never read it
@@ -25,7 +25,7 @@ the private repository; grep only).
 | Search | 0 | 4 | 22 | 26 |
 | Browse and viewer | 0 | 3 | 8 | 11 |
 | Desktop app | 0 | 5 | 36 | 41 |
-| Website | 0 | 6 | 29 | 35 |
+| Website | 0 | 5 | 29 | 34 |
 | API and AI | 0 | 2 | 2 | 4 |
 | Discovery | 0 | 2 | 11 | 13 |
 | Accounts and community | 0 | 7 | 30 | 37 |
@@ -33,7 +33,7 @@ the private repository; grep only).
 | Build, CI and tests | 0 | 0 | 5 | 5 |
 | Documentation | 0 | 0 | 2 | 2 |
 | Server and operations | 0 | 3 | 1 | 4 |
-| **Total** | **0** | **37** | **157** | **194** |
+| **Total** | **0** | **36** | **157** | **193** |
 
 ## P1 - Critical
 
@@ -72,7 +72,6 @@ _None open._
 
 | ID | Issue | Where | Opened | Status |
 |----|-------|-------|--------|--------|
-| [GS-318](ISSUE_DETAILS.md#gs-318) | Saved and published puzzles hold NLI ids from before NLI renumbered them | `web/pages/puzzle.py` (`load_document`, `_restore_tab_canvas`, `_invalidate_and_refetch`), `desktop/puzzle.py::_load_document`, `shared/puzzle_export.py::compose_puzzle_export` | 2026-11-28 | ❌ Open |
 | [GS-18](ISSUE_DETAILS.md#gs-18) | Visual Similarity / Joins Lab thumbnails of manuscripts nobody opened come up blank, and different ones on each redraw | `web/api.py::fetch_fl_ids_from_nli`, `web/nli_image_store.py` | 2026-10-21 | ❌ Partly fixed |
 | [GS-19](ISSUE_DETAILS.md#gs-19) | /browse page change still rebuilds the whole content area in Phase B to fill its placeholders | `web/pages/browse_enrichment.py::load_enrichment`, `web/pages/browse.py::update_content` | 2026-10-21 | ❌ Partly fixed |
 | [GS-20](ISSUE_DETAILS.md#gs-20) | Website restart can set off reload loops from open pages; backoff shipped 2026-10-21, saturation case and live check remain | `web/static/js/reconnect_backoff.js`, `web/reconnect_backoff.py`, `web/framework_patches.py:540-625` | 2026-10-21 | ❌ Partly fixed |

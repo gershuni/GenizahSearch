@@ -4559,23 +4559,6 @@ until its thread ends (`desktop/gui_threads.py::_keep_until_finished` or `_retir
 or a `desktop/search_run.py::SearchRun` where a run can be replaced), never wait, never
 terminate; the exit settles what still runs (`desktop/qthread_exit.py`).
 
-## GS-318
-
-**Saved and published puzzles hold NLI ids from before NLI renumbered them** · P2 · Website · ❌ Open · opened 2026-11-28
-
-Where: `web/pages/puzzle.py` (`load_document`, `_restore_tab_canvas`, `_invalidate_and_refetch`), `desktop/puzzle.py::_load_document`, `shared/puzzle_export.py::compose_puzzle_export`
-
-A puzzle fragment keeps the NLI image id it was added with (joins.db `fragments_json`, the
-published copies, tab storage). Ids saved before the renumbering are ids NLI no longer knows:
-`/api/puzzle_image?fl_id=` and the direct IIIF fallbacks fail for them, unless the processed
-image is already in the cache, which is keyed by the id. Ids added through Browse's or Search's
-*Add to Puzzle* were the locator's, so even recent puzzles may hold them. Exports, published
-images and the Reading Desk's puzzle pane drop such fragments without notice. Not measured how
-many saved fragments are affected.
-
-Fix sketch: when a fragment's id is not in its manuscript's current list
-(`_resolve_folios`), find it again by its folio label, else its page index, and save the new id.
-
 ## GS-319
 
 **The Result dialog's "open in NLI's viewer" link names the page by its locator id** · P3 · Desktop app · ❌ Open · opened 2026-11-28
