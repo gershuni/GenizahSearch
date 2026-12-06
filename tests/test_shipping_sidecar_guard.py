@@ -12,7 +12,10 @@ or anyone who ran ``scripts/restore_pgp_translations.py`` to measure against the
 corpus, from shipping it anyway. A decision that a routine build can silently reverse is
 not enforced.
 
-These tests pin the enforcement, and that ``build_app.bat`` actually invokes it.
+These tests pin the enforcement, and that the path ``pgp.db`` reaches users by actually runs it.
+The installer no longer carries the file (decision 0013): it reaches desktop users only through the
+signed data list, so the guard runs where that list is built (``scripts/build_data_manifest.py``),
+and the web deploy runs it before an upload (``scripts/deploy_pgp_sidecar.ps1``).
 """
 from __future__ import annotations
 
@@ -30,7 +33,6 @@ from tests.private_records import private_path
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT_PATH = REPO_ROOT / "scripts" / "check_shipping_sidecar.py"
-BUILD_BAT = REPO_ROOT / "build_app.bat"
 
 
 @pytest.fixture(scope="module")
@@ -201,95 +203,44 @@ def test_a_non_database_is_refused_rather_than_raising(guard, tmp_path):
     assert guard.check_sidecar(str(junk))
 
 
-def _live_bat_lines():
-    """build_app.bat's executable lines, with REM comments dropped.
-
-    Comments matter here: an earlier version of this test asserted only that the string
-    'check_shipping_sidecar.py' appeared somewhere in the file, which a commented-out call
-    satisfies perfectly. Mutating the real call to 'REM python scripts\\...' left the test
-    green -- so the test was checking that the guard is *mentioned*, not that it *runs*.
-    """
-    lines = []
-    for raw in BUILD_BAT.read_text(encoding="utf-8", errors="replace").splitlines():
-        stripped = raw.strip()
-        if not stripped or stripped.upper().startswith("REM") or stripped.startswith("::"):
-            continue
-        lines.append(stripped)
-    return lines
+def _publish(sidecars, out):
+    """Build a data list from ``sidecars`` as the publisher does (scripts/build_data_manifest.py)."""
+    from scripts import build_data_manifest
+    return build_data_manifest.build(str(sidecars), str(out), versions={"pgp.db": "1.0.0"}, app="",
+                                     level=3, log=lambda *a: None)
 
 
-def test_build_app_bat_actually_runs_the_guard():
-    """A guard the build does not call is decoration."""
-    lines = _live_bat_lines()
-    calls = [i for i, ln in enumerate(lines) if "check_shipping_sidecar.py" in ln]
-    assert calls, "build_app.bat must INVOKE the guard, not merely mention it"
-
-    # It must run after the WAL checkpoint, or it would inspect rows still sitting in a
-    # journal and could pass a sidecar whose real contents differ.
-    checkpoints = [i for i, ln in enumerate(lines) if "checkpoint_sidecars.py" in ln]
-    assert checkpoints, "the WAL checkpoint must also be a live call"
-    assert checkpoints[0] < calls[0]
-
-    # ...and before anything is packaged.
-    builds = [i for i, ln in enumerate(lines) if "PyInstaller" in ln]
-    assert builds, "build_app.bat must still invoke PyInstaller"
-    assert calls[0] < builds[0]
+def _source(tmp_path, **kw):
+    folder = tmp_path / "src" / "pgp_data"
+    folder.mkdir(parents=True)
+    _sidecar(folder / "pgp.db", **kw)
+    return tmp_path / "src"
 
 
-def test_the_guards_failure_stops_the_build():
-    """Without the errorlevel check the build would carry on and ship it anyway."""
-    lines = _live_bat_lines()
-    call = next(i for i, ln in enumerate(lines) if "check_shipping_sidecar.py" in ln)
-    build = next(i for i, ln in enumerate(lines) if "PyInstaller" in ln)
-    between = lines[call + 1:build]
-    assert any("errorlevel 1" in ln and "exit" in ln for ln in between), (
-        "a non-zero exit from check_shipping_sidecar.py must abort build_app.bat"
-    )
+def test_the_published_pgp_db_goes_through_the_guard(tmp_path):
+    """A guard the publishing path does not call is decoration: the data list is how the file
+    reaches a desktop user now, so the list's build must refuse what the installer refused."""
+    out = tmp_path / "out"
+    with pytest.raises(ValueError, match="pgp_translations"):
+        _publish(_source(tmp_path, with_translations=True), out)
+    # Refused before anything was compressed or listed: nothing to publish by mistake.
+    assert not list(out.glob("pgp-*")) and not list(out.glob("manifest-*"))
 
 
-def test_the_installer_script_checks_the_bundled_database():
-    """The route I got wrong, and said so publicly.
-
-    `CompileScriptGenizah.iss` is routinely compiled by hand (`ISCC ...`), which never
-    runs `build_app.bat` and never evaluates `GenizahSearchPro.spec`. Its `[Files]`
-    entries package `dist\\GenizahSearchPro` recursively, so a stale `dist` from an earlier
-    build ships whatever it contains. Putting the check in the spec closed only the
-    direct-PyInstaller route; the guard must also run from here, against the BUILT copy.
-    """
-    iss = (REPO_ROOT / "CompileScriptGenizah.iss").read_text(
-        encoding="utf-8", errors="replace"
-    )
-    lines = [
-        ln.strip() for ln in iss.splitlines()
-        if ln.strip() and not ln.strip().startswith(";")
-    ]
-    # Only lines that actually INVOKE it count. An earlier version of this test matched
-    # "--bundled" anywhere on a line mentioning the script, which the `#error` message
-    # text satisfies -- so dropping the flag from the real Exec() left the test green.
-    invocations = [
-        i for i, ln in enumerate(lines)
-        if "check_shipping_sidecar.py" in ln and "Exec(" in ln
-    ]
-    assert invocations, "CompileScriptGenizah.iss must INVOKE the shipping guard"
-    assert all("--bundled" in lines[i] for i in invocations), (
-        "the installer must check the BUILT sidecar under dist/, not the source one"
-    )
-    checks = invocations
-    assert any("#error" in ln for ln in lines[checks[0]:checks[0] + 4]), (
-        "a failed check must abort compilation, not just print"
-    )
-
-    files = next(i for i, ln in enumerate(lines) if ln.startswith("[Files]"))
-    assert checks[0] < files, "the guard must run before anything is packaged"
+@pytest.mark.parametrize("kw, reason", [
+    ({"with_doc_relation": False}, "doc_relation"),
+    ({"drop_table": "document_fragments"}, "document_fragments"),
+], ids=["pre-1.1.0", "missing-table"])
+def test_every_refusal_of_the_guard_stops_the_publishing(tmp_path, kw, reason):
+    with pytest.raises(ValueError, match=reason):
+        _publish(_source(tmp_path, **kw), tmp_path / "out")
 
 
-def test_build_app_bat_checks_the_built_output_too():
-    """Checking only the source sidecar leaves the artifact unverified."""
-    lines = _live_bat_lines()
-    bundled = [i for i, ln in enumerate(lines) if "--bundled" in ln]
-    assert bundled, "build_app.bat must also check the BUILT sidecar"
-    build = next(i for i, ln in enumerate(lines) if "PyInstaller" in ln)
-    assert bundled[0] > build, "the bundled check only means anything after the build"
+def test_a_clean_pgp_db_is_published(tmp_path):
+    import json
+    path = _publish(_source(tmp_path), tmp_path / "out")
+    entry = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))["artifacts"]["pgp.db"]
+    assert entry["version"] == "1.0.0" and entry["parts"]
 
 
 DEPLOY_PS1 = REPO_ROOT / "scripts" / "deploy_pgp_sidecar.ps1"
@@ -298,7 +249,7 @@ REFRESH_PS1 = REPO_ROOT / "scripts" / "refresh_pgp_data.ps1"
 
 def test_the_web_deploy_is_guarded_too():
     """The web reads pgp_translations through TranslationService, so an unconditional
-    scp can republish the withheld corpus that build_app.bat blocks for desktop.
+    scp can republish the withheld corpus that the desktop's data list build blocks.
 
     A bash `&&` chain does not work here: fed to the
     PowerShell 5.1 parser this project deploys from: "The token '&&' is not a valid

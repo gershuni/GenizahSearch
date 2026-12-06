@@ -6,7 +6,8 @@ WHY THIS EXISTS
 ---------------
 On 2026-09-21 the regenerated Hebrew translations were lifted out of the shipping sidecar by
 owner decision: a 180-row audit graded **27.8% of them materially wrong** (95% CI 21.2-34.3%),
-and ``GenizahSearchPro.spec`` bundles ``pgp_data\\pgp.db`` into every desktop installer, so
+and ``pgp_data\\pgp.db`` reaches every desktop user (then in the installer, now through the signed
+data list, whose build runs ``scripts/check_shipping_sidecar.py``), so
 leaving the table in place would have shipped them to users even though the website never got
 them. The full run was preserved rather than deleted -- 35,111 rows, 15.1 hours of API time --
 because it is the measurement baseline any remediation has to beat. The finding and the four

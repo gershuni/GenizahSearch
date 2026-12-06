@@ -1,6 +1,6 @@
 # GenizahSearch - Backlog
 
-> **Last Updated:** 2026-11-24 (archived GS-294). 112 items.
+> **Last Updated:** 2026-12-06 (archived GS-200). 111 items.
 
 What is not an open defect: deferred defects, code debt, test gaps, ideas and extensions,
 and server or owner tasks. Same row form and the same ID space as
@@ -20,9 +20,9 @@ move one to the tracker by moving its row and changing its section to a priority
 | Discovery | 0 | 3 | 0 | 2 | 2 | 7 |
 | Accounts and community | 0 | 7 | 3 | 5 | 3 | 18 |
 | Data and sidecars | 2 | 0 | 0 | 0 | 2 | 4 |
-| Build, CI and tests | 0 | 6 | 24 | 0 | 0 | 30 |
+| Build, CI and tests | 0 | 5 | 24 | 0 | 0 | 29 |
 | Server and operations | 0 | 0 | 0 | 0 | 3 | 3 |
-| **Total** | **4** | **40** | **28** | **27** | **13** | **112** |
+| **Total** | **4** | **39** | **28** | **27** | **13** | **111** |
 
 ## Deferred defects
 
@@ -108,7 +108,6 @@ move one to the tracker by moving its row and changing its section to a priority
 | [GS-197](ISSUE_DETAILS.md#gs-197) | `requirements-lock.txt` is a Windows resolution, so Linux-only packages still float on deploy | `requirements-lock.txt`; `deploy.sh` (`-c requirements-lock.txt` since 2026-10-21) | 2026-10-21 | ❌ Open |
 | [GS-198](ISSUE_DETAILS.md#gs-198) | `scripts/verify_export.py` relies on the removed export fallback | `scripts/verify_export.py` | 2026-09-25 | ❌ Open |
 | [GS-199](ISSUE_DETAILS.md#gs-199) | `tests/test_translations_no_duplicate_keys.py` is committed with `\r\r\n` on every line | `tests/test_translations_no_duplicate_keys.py` | 2026-09-21 | ❌ Open |
-| [GS-200](ISSUE_DETAILS.md#gs-200) | `bodleian_master_index.csv` has no code reader but ships in every installer | `GenizahSearchPro.spec` datas | — | ❌ Open |
 | [GS-201](ISSUE_DETAILS.md#gs-201) | fgp_transcriptions.db is in the installer spec with its producer scripts untracked | `GenizahSearchPro.spec`, `fgp_data/fgp_*.py` (untracked) | — | ❌ Partly fixed |
 | [GS-202](ISSUE_DETAILS.md#gs-202) | Small hygiene gaps found by the inventory | .gitignore, `desktop/settings_dialogs.py:339`, `genizah_app.py:36939`, `scripts/verify_passage_index.py` | — | ❌ Open |
 

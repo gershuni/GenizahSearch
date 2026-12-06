@@ -59,7 +59,9 @@ holds the community data (auth, lists, corrections, comments, discoveries) and t
 tables that `pgp.db` is exported from. The full picture --
 components by subsystem, the dependency rules and the tests that enforce them, who owns which
 state, and a decision for every top-level directory and root file -- is
-[`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md).
+[`docs/architecture/OVERVIEW.md`](docs/architecture/OVERVIEW.md). The desktop installer carries
+no research data: databases and the search index come only through the signed data list
+([decision 0013](docs/decisions/0013-thin-installer.md)).
 
 The **standalone** backend service (the separate `genizah-backend` process on port 8000, with its own database and routers) was removed in January 2026. All read-only reference data is now served from local SQLite sidecars. Supabase is retained only for community features (auth, corrections, lists, comments).
 

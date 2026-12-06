@@ -24,7 +24,7 @@
         +------------- Supabase (community data: auth, lists, corrections, comments, reviews;
         |                        + the PGP reference tables that pgp.db is exported from)
         |                                            |
-   Tantivy indexes + SQLite sidecars           Tantivy indexes + SQLite sidecars (bundled)
+   Tantivy indexes + SQLite sidecars           Tantivy indexes + SQLite sidecars (downloaded)
 ```
 
 Both applications are maintained. They share the search engine, metadata, variants, the sidecar
@@ -192,10 +192,16 @@ Details, one row per artifact, in [DATA_LIFECYCLE.md](DATA_LIFECYCLE.md). The sh
   `nli_data/`, `fgp_data/`, `joins_data/`, `discovery_builds/`, plus the gitignored files inside
   `pgp_data/` and `fist_data/`. They are not in the tracked-directory table below by design; each
   has a row in [DATA_LIFECYCLE.md](DATA_LIFECYCLE.md).
-- **The desktop installer** bundles what the spec's `datas` list names plus the import graph.
-  Seven of those inputs are gitignored (the five sidecar databases, `libraries_translations.db`
-  and `fist_data/vs_manifest.txt`), so the build is reproducible only on a machine that has been
-  provisioned, never from a clean clone.
+- **The desktop installer** bundles what the spec's `datas` list names plus the import graph:
+  the program and its core files (`libraries.csv`, `oxford_full_db.json`, `ie_volume_map.json`,
+  `Help.html`, `icon.ico`, `shared/`), all tracked. The research databases and the search index
+  reach the desktop only through the signed data list
+  ([decision 0013](../decisions/0013-thin-installer.md)): `scripts/check_thin_bundle.py` refuses a
+  build until two keys and a floor are pinned (`--source`, run by the spec) and a built tree that
+  holds research data (`--dist`, run by `build_app.bat` and the installer script); the data's gates
+  run where it is published (`scripts/build_data_manifest.py`). An upgrade leaves the copies an
+  earlier installer bundled in the program folder; the uninstaller offers, default No, to delete
+  what the program downloaded for the user running it.
 - **Supabase** holds the community data, and hosts the PGP reference tables that
   `scripts/export_pgp_sidecar.py` turns into `pgp_data/pgp.db`; the apps read PGP from the sidecar
   at runtime, never from Supabase ([docs/guides/SUPABASE_GUIDE.md](../guides/SUPABASE_GUIDE.md)).
@@ -334,8 +340,7 @@ section (it is not in the installer itself).
 **Data assets resolved at the root** -- stay ([decision 0008](../decisions/0008-root-assets-stay.md)):
 `libraries.csv`, `oxford_full_db.json`, `ie_volume_map.json`, `Help.html`,
 `cambridge_genizah.json` (a build-time input of `nli_crossref.db`); and `bodleian_master_index.csv`,
-which no code reads but the spec still bundles -- dropping it from the spec is a proposed, not yet
-made, change. The one-off reports once kept at the root -- `char_merges_report.xlsx` (the input of
+which no code reads and the spec no longer bundles (decision 0013). The one-off reports once kept at the root -- `char_merges_report.xlsx` (the input of
 the generated `shared/unified_variants.py`) and `fist_gap_rows.csv`, `fist_gap_manifest.txt`,
 `fist_gap_ambiguous_titles.txt` -- are kept in the private repository at the same paths and
 gitignored here; their readers find them through `scripts/private_repo.py`.

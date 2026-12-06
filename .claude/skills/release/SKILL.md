@@ -233,8 +233,14 @@ RELEASE CHECKLIST — vX.Y.Z
 [ ] No uncommitted changes (besides release changes)
 [ ] Translations present for new UI strings
 
-FOR DESKTOP:
-[ ] Sidecar databases checkpointed (build_app.bat does this)
+FOR DESKTOP (the installer carries no research data: docs/decisions/0013-thin-installer.md):
+[ ] KEYS has two keys; MIN_MANIFEST_SEQUENCE = the newest published list; tests/fixtures/data_manifest_latest.json refreshed
+[ ] Data published with scripts/build_data_manifest.py (it checkpoints each file and runs the pgp, catalogue, shelf tree and FGP gates; --app only for a new entry)
+[ ] check_thin_bundle.py --online passes for this version (every recommended artifact offered, index compatible)
+[ ] dist\GenizahSearchPro holds no research database (check_thin_bundle.py --dist; build_app.bat and the .iss run it too)
+[ ] End to end on a data-test prerelease, from a clean Windows machine, BEFORE the real release: install, first-run box -> Download -> Search works; restart offer; Catalog mode after the restart
+[ ] Upgrade over the previous installer: no first-run box, old databases still read, Data Manager labels them "from an earlier version"
+[ ] Uninstall: the question about the downloaded data names its size, defaults to No; Yes deletes only the data and index files (puzzles, My Library, lists, settings stay)
 
 FOR WEB:
 [ ] No breaking changes to web-only features
@@ -331,8 +337,10 @@ Ask: "Does this look right? Proceed with the release PR?"
 
 ## Phase 8: Build (Desktop only — skip for web-only releases)
 
-Build from a checkout that is EXACTLY the published commit, with a clean `git status` and the data
-folders the installer bundles (the main checkout, not a worktree: worktrees have no data). Check out
+Build from a checkout that is EXACTLY the published commit, with a clean `git status` (the main
+checkout). The installer carries no research data (decision 0013): the spec refuses to build until
+two data-signing keys and a floor are pinned (`scripts/check_thin_bundle.py --source`), and
+`build_app.bat` refuses a built tree that holds a research database (`--dist`). Check out
 the recorded id itself, never "the newest `master-main`":
 
 ```bash
@@ -382,7 +390,8 @@ Nothing is tagged yet, so the version number stays.
    $repo = (git rev-parse --show-toplevel) -replace '/', '\'; Set-Location -LiteralPath $repo; [Environment]::CurrentDirectory = $repo; & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "$repo\CompileScriptGenizah.iss"; Write-Output "ISCC_EXIT=$LASTEXITCODE"
    ```
    - Verify the output `.exe` installer was created (`dist/GenizahSearchPro_VX.Y.Z_Setup.exe`)
-   - (Inno compresses the ~2.3 GB payload with LZMA — allow ~5 min.)
+   - The `.iss` runs `scripts\check_thin_bundle.py --dist` before `[Files]`: a stale `dist\` from a
+     build that carried the databases, or a `GENIZAH_DEV_THIN_BUILD=1` test copy, stops the compile.
 3. Report build output sizes to user. `git status --porcelain` must still print nothing.
 
 ### Desktop Installer Test Gate

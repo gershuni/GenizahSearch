@@ -19,6 +19,7 @@ decision with no enforcer is a convention; the pages say which is which.
 | [0010](0010-no-cdn-cache-for-the-api.md) | The data API is not cached by Cloudflare; only the six library image proxies are | convention |
 | [0011](0011-new-features-in-their-own-module.md) | A new feature goes in its own module with its own state; `GenizahGUI` and the big page factories only wire it in | [tests/test_size_ratchet.py](../../tests/test_size_ratchet.py) |
 | [0012](0012-signed-data-manifest.md) | The desktop accepts research data only from an update list signed by a pinned key, never below its floor or an installed version | [tests/test_data_signing.py](../../tests/test_data_signing.py), [tests/test_data_generations.py](../../tests/test_data_generations.py) |
+| [0013](0013-thin-installer.md) | The desktop installer carries the program and its core files; research data comes only through the signed list; a build is refused until its users could get it; old bundled copies stay until uninstall | [tests/test_thin_bundle.py](../../tests/test_thin_bundle.py), [tests/test_data_scripts_run.py](../../tests/test_data_scripts_run.py) |
 
 **Format** of a page: Status, Date, Source, Decision, Why, Consequences, Supersedes, Enforced by
 

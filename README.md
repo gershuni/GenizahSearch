@@ -170,9 +170,9 @@ Add **GenizahSearch to ChatGPT** from [genizahsearch.com/ai](https://genizahsear
 
 ### Desktop Installation
 
-1. **Download:** the installer (`GenizahSearchPro_V11.6.1_Setup.exe`, about 667 MB) from the [latest GitHub release](https://github.com/gershuni/GenizahSearch/releases/latest).
+1. **Download:** the installer (`GenizahSearchPro_V11.6.1_Setup.exe`) from the [latest GitHub release](https://github.com/gershuni/GenizahSearch/releases/latest). It carries the program only.
 2. **Install:** Run the installer and follow instructions
-3. **Data Setup:** The software requires the **MiDRASH** dataset (`Transcriptions.txt`)
+3. **First start:** the program downloads its search index and research databases (you choose which; more, or updates, later in the Data Manager). Each download is checked against an update list signed by the project. The search index can also be built on your computer from the **MiDRASH** dataset (`Transcriptions.txt`).
 
 ---
 

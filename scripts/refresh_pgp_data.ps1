@@ -64,7 +64,7 @@ Step 5 'classify doc_relation (verified by read-back)' @('scripts/update_doc_rel
 Step 6 'import per-canvas sections'              @('scripts/import_pgp_sections.py', '--execute')
 # 7. Rebuild the sidecar beside the live file; swap in only after validation.
 Step 7 'export pgp.db'                           @('scripts/export_pgp_sidecar.py')
-# 8. The same guard build_app.bat and the installer run. Deploy only if this passes.
+# 8. The same guard the desktop's data list build runs. Deploy only if this passes.
 Step 8 'shipping guard'                          @('scripts/check_shipping_sidecar.py', '--sidecar', 'pgp_data/pgp.db')
 
 Write-Host ""

@@ -2736,26 +2736,13 @@ Moved 2026-10-25 from `5. Code Quality Debt / Repo structure Round 1 findings (2
 
 *Triage 2026-10-25:* still open. git cat-file -p HEAD:tests/test_translations_no_duplicate_keys.py | od -c shows '\r \r \n' after the first lines (offsets 0000032, 0000115, 0000122); last touching commit is 1bfa56c0, no renormalize commit since.
 
-## GS-200
-
-**`bodleian_master_index.csv` has no code reader but ships in every installer** · debt · Build, CI and tests · ❌ Open · opened —
-
-Where: `GenizahSearchPro.spec` datas
-
-Moved 2026-10-25 from `5. Code Quality Debt / Repo structure Round 1 findings (2026-09-18)`, where it read:
-
-- **Issue:** **`bodleian_master_index.csv` has no code reader but ships in every installer**
-- **File:** `GenizahSearchPro.spec` datas
-- **Status:** ❌ Open (owner call)
-- **Notes:** `.gitignore` already files it under "legacy, unreferenced" (Phase 65). Dropping it from the spec removes 89 KB from each installer; no code path changes.
-
-*Triage 2026-10-25:* still open. GenizahSearchPro.spec:29 still lists ('bodleian_master_index.csv', '.') in datas; a repo-wide grep (excluding .claude/.planning/docs) finds the name only in the spec and .gitignore, no .py reader; the file is still tracked.
-
 ## GS-201
 
 **fgp_transcriptions.db is in the installer spec with its producer scripts untracked** · debt · Build, CI and tests · ❌ Partly fixed · opened —
 
 Where: `GenizahSearchPro.spec`, `fgp_data/fgp_*.py` (untracked)
+
+*2026-12-06:* the installer no longer carries `fgp_transcriptions.db` (decision 0013: it is downloaded through the signed data list, and `scripts/build_data_manifest.py` runs `check_fgp_sidecar.py --rows-from-meta` before it is published). Still open: the producer scripts and schema README are untracked.
 
 *2026-12-05:* the updater-map part is fixed: `fgp_transcriptions.db` is in `desktop/data_update.py::SIDECARS` (`fgp_data`, `shared.fgp_service.get_fgp_service` / `reset_fgp_service`, checked against the service's own constants by `tests/test_data_update.py`). Still open: the producer scripts and schema README are untracked.
 

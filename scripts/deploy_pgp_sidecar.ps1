@@ -6,7 +6,7 @@
 # `&&` is a PARSE ERROR: the whole statement is rejected, the operator retypes it as two
 # lines, and the second line -- the scp -- runs whether or not the guard passed. The web app
 # reads pgp_translations through TranslationService, so an unguarded upload can republish
-# the withheld corpus that build_app.bat blocks for the desktop.
+# the withheld corpus that the desktop's data list build blocks (scripts/build_data_manifest.py).
 #
 # CODE BEFORE DATA, for this sidecar. "Deploy DBs first, then code" holds for a refresh
 # that only changes rows. It is WRONG for one that changes the SCHEMA. A refreshed pgp.db

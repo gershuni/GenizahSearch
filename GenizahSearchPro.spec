@@ -2,62 +2,48 @@
 import os
 import subprocess
 import sys
+import tempfile
 
 from PyInstaller.utils.hooks import collect_all
 
-# Refuse to bundle a pgp.db that must not ship, HERE rather than only in build_app.bat.
-# Two routes bypass the .bat: invoking PyInstaller directly with this spec, and compiling
-# CompileScriptGenizah.iss against a stale dist\ (its [Files] section recursively packages
-# whatever that directory holds). Checking inside the spec closes both, since the ISS can
-# only package what PyInstaller produced. See scripts/check_shipping_sidecar.py.
-if os.environ.get("GENIZAH_SKIP_SIDECAR_CHECK") != "1":
-    _check = subprocess.run(
-        [sys.executable, os.path.join("scripts", "check_shipping_sidecar.py")],
-        cwd=os.path.abspath(os.getcwd()),
+# The installer carries the program and its core files; the research databases and the search
+# index come only through the signed update list (docs/decisions/0013-thin-installer.md). Their
+# gates (the WAL checkpoint, the pgp check, the catalogue and shelf tree verifiers) run where they
+# are published: scripts/build_data_manifest.py.
+#
+# Checked HERE, not only in build_app.bat, because a direct PyInstaller run never goes through the
+# .bat: scripts/check_thin_bundle.py --source refuses a build whose users could never get that data
+# (fewer than two pinned keys, a floor below the newest published list) and one whose `datas`
+# names a research database. GENIZAH_DEV_THIN_BUILD=1 builds anyway, to test the screens of an
+# install without data: such a build carries NOT_FOR_RELEASE.txt, which check_thin_bundle.py
+# --dist (build_app.bat and CompileScriptGenizah.iss) refuses, so it can never become an installer.
+_DEV_THIN_BUILD = os.environ.get("GENIZAH_DEV_THIN_BUILD") == "1"
+_check = subprocess.run(
+    [sys.executable, os.path.join("scripts", "check_thin_bundle.py"), "--source"],
+    cwd=os.path.abspath(os.getcwd()),
+)
+if _check.returncode != 0 and not _DEV_THIN_BUILD:
+    raise SystemExit(
+        "GenizahSearchPro.spec: refusing to build -- see the check above. "
+        "GENIZAH_DEV_THIN_BUILD=1 builds a test copy that is never released."
     )
-    if _check.returncode != 0:
-        raise SystemExit(
-            "GenizahSearchPro.spec: refusing to build -- see the sidecar check above. "
-            "Set GENIZAH_SKIP_SIDECAR_CHECK=1 only if you know what will ship."
-        )
-    # The catalogue text search's file, checked here for the same reason: a copy the reader
-    # refuses would ship a Catalog mode whose every search finds nothing. The gate reads the
-    # whole file (a quick_check and a sample re-keyed): a few minutes.
-    _catalog = subprocess.run(
-        [sys.executable, os.path.join("scripts", "verify_catalog_text_sidecar.py"),
-         "--db", os.path.join("catalog_data", "catalog_text.db"), "--rows-from-meta"],
-        cwd=os.path.abspath(os.getcwd()),
-    )
-    if _catalog.returncode != 0:
-        raise SystemExit(
-            "GenizahSearchPro.spec: refusing to build -- see the catalogue file check above "
-            "(build it with python scripts/build_catalog_text_sidecar.py). "
-            "Set GENIZAH_SKIP_SIDECAR_CHECK=1 only if you know what will ship."
-        )
-    # The shelf tree ("Pick from the shelf", the place on the shelf, previous / next in shelf
-    # order; shelf tree picker plan section 10.6), checked here for the same reason: a copy the
-    # reader refuses would ship a Browse without them. Its gate reads the whole file (seconds).
-    _shelf = subprocess.run(
-        [sys.executable, os.path.join("scripts", "verify_shelfmark_tree_sidecar.py"),
-         "--db", os.path.join("shelfmark_tree_data", "shelfmark_tree.db"), "--leaves-from-meta"],
-        cwd=os.path.abspath(os.getcwd()),
-    )
-    if _shelf.returncode != 0:
-        raise SystemExit(
-            "GenizahSearchPro.spec: refusing to build -- see the shelf tree check above "
-            "(build it with python scripts/build_shelfmark_tree.py). "
-            "Set GENIZAH_SKIP_SIDECAR_CHECK=1 only if you know what will ship."
-        )
 
 # WR-05: hebrew_sample.pdf (6.3 MB) was shipped in every production installer
 # even though it is only used by tests/test_local_pyinstaller_smoke.py
 # (@pytest.mark.packaging — release CI only).  Removed from production datas;
 # the packaging smoke test is responsible for adding the fixture to its own
 # on-the-fly build when needed.
-datas = [('icon.ico', '.'), ('Help.html', '.'), ('oxford_full_db.json', '.'), ('libraries.csv', '.'), ('ie_volume_map.json', '.'), ('bodleian_master_index.csv', '.'), ('shared_export_utils.py', '.'), ('shared\\export_utils.py', 'shared'), ('shared', 'shared'), ('libraries_translations.db', '.'), ('fist_data\\fjms_enrichment.db', 'fist_data'), ('fist_data\\visual_similarity.db', 'fist_data'), ('fist_data\\vs_manifest.txt', 'fist_data'), ('nli_data\\nli_crossref.db', 'nli_data'), ('pgp_data\\pgp.db', 'pgp_data'), ('fgp_data\\fgp_transcriptions.db', 'fgp_data'), ('catalog_data\\catalog_text.db', 'catalog_data'), ('shelfmark_tree_data\\shelfmark_tree.db', 'shelfmark_tree_data')]
+datas = [('icon.ico', '.'), ('Help.html', '.'), ('oxford_full_db.json', '.'), ('libraries.csv', '.'), ('ie_volume_map.json', '.'), ('shared_export_utils.py', '.'), ('shared\\export_utils.py', 'shared'), ('shared', 'shared')]
+if _DEV_THIN_BUILD:
+    _marker = os.path.join(tempfile.mkdtemp(prefix="genizah-dev-thin-build-"), "NOT_FOR_RELEASE.txt")
+    with open(_marker, "w", encoding="utf-8") as _f:
+        _f.write("Built with GENIZAH_DEV_THIN_BUILD=1 to test an install without research data.\n"
+                 "Not for release: scripts/check_thin_bundle.py --dist refuses this build.\n")
+    datas.append((_marker, '.'))
 binaries = []
 hiddenimports = ['tantivy', 'numpy', 'PIL', 'fitz', 'pymupdf', 'openpyxl', 'defusedxml',
-                 'cryptography.hazmat.primitives.asymmetric.ed25519']  # the signed data update list
+                 'cryptography.hazmat.primitives.asymmetric.ed25519',  # the signed data update list
+                 'truststore']  # the data downloads trust the Windows certificate store
 tmp_ret = collect_all('tantivy')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 # Phase 95 D-43 — PyMuPDF C-extension binaries must be explicitly collected.

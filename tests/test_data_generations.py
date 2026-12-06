@@ -124,6 +124,10 @@ def make_db(path, version):
     conn = sqlite3.connect(str(path))
     conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
     conn.execute("INSERT INTO meta VALUES ('version', ?)", (version,))
+    # The tables a published pgp.db must have (scripts/check_shipping_sidecar.py, run by the build).
+    conn.execute("CREATE TABLE documents (pgpid INTEGER PRIMARY KEY, doc_relation TEXT)")
+    for table in ("document_sources", "document_footnotes", "document_fragments"):
+        conn.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY)")
     conn.execute("CREATE TABLE rows (body TEXT)")
     conn.executemany("INSERT INTO rows VALUES (?)", [(f"{version} row {i}",) for i in range(50)])
     conn.commit()
@@ -425,7 +429,7 @@ def test_a_database_the_reader_refuses_is_not_put_in_a_list(tmp_path):
     conn.close()
     with pytest.raises(ValueError, match='incompatible'):
         build_data_manifest.build(str(src), str(tmp_path / 'out'), versions={'shelfmark_tree.db': '1.0.0'},
-                                  level=3, log=lambda *a: None)
+                                  app='', level=3, log=lambda *a: None)
 
 
 def test_splitting_keeps_every_part_within_the_limit(tmp_path):
@@ -461,10 +465,10 @@ def test_the_corpus_goes_into_the_list_as_a_compressed_file(tmp_path):
     corpus = tmp_path / 'Transcriptions.txt'
     corpus.write_text('==> x <==\nשלום\n' * 100, encoding='utf-8')
     path = build_data_manifest.build(str(tmp_path / 'none'), str(tmp_path / 'out'), corpus=str(corpus),
-                                     corpus_version='1.0', level=3, log=lambda *a: None)
+                                     corpus_version='1.0', app='', level=3, log=lambda *a: None)
     entry = json.load(open(path))['artifacts']['Transcriptions.txt']
     offer = data_manifest.parse_offer('Transcriptions.txt', entry)
     assert offer.kind == 'file' and offer.compression == 'zstd' and offer.bytes == corpus.stat().st_size
     with pytest.raises(ValueError, match='corpus-version'):
         build_data_manifest.build(str(tmp_path / 'none'), str(tmp_path / 'out2'), corpus=str(corpus),
-                                  log=lambda *a: None)
+                                  app='', log=lambda *a: None)

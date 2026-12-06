@@ -72,9 +72,8 @@ prints their state for orientation and never fails.
 ```bash
 python scripts/bump_version.py X.Y.Z --dry-run
 python scripts/bump_version.py X.Y.Z
-python scripts/checkpoint_sidecars.py
 python extension/build.py
-build_app.bat
+build_app.bat   # refused until two data-signing keys and a floor are pinned (scripts/check_thin_bundle.py)
 pip freeze > requirements-lock.txt
 ```
 

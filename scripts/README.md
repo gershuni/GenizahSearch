@@ -38,10 +38,14 @@ Several of these are named in CLAUDE.md as what a session should run.
 
 - `bump_version.py` -- updates the version in every file that carries it (`version.py`, installer metadata,
   README header)
-- `checkpoint_sidecars.py` -- folds each SQLite sidecar's WAL journal into its .db file before the installer
-  is built
-- `check_shipping_sidecar.py` -- refuses to build an installer around a `pgp.db` that holds withheld
-  translations
+- `check_thin_bundle.py` -- the installer carries no research data: `--source` (run by the spec) refuses a
+  build until two data-signing keys and a floor are pinned, `--dist` (`build_app.bat`, the installer script)
+  refuses a built tree holding research data, `--online` checks the published list serves this version's
+  first run
+- `checkpoint_sidecars.py` -- folds each SQLite sidecar's WAL journal into its .db file
+  (`build_data_manifest.py` runs it on every file it publishes)
+- `check_shipping_sidecar.py` -- refuses a `pgp.db` that holds withheld translations (run by
+  `build_data_manifest.py` and by the web deploy)
 
 ## Changelog and tracker
 

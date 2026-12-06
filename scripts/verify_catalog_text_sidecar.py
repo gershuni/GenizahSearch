@@ -194,10 +194,11 @@ def main(argv=None) -> int:
     ap.add_argument("--db", required=True)
     rows = ap.add_mutually_exclusive_group(required=True)
     rows.add_argument("--expect-rows", type=int)
-    # The desktop build (build_app.bat): the number the file's own meta records stands in for one
-    # given by hand; every other check still runs. A deploy names the number it expects.
+    # The desktop's data list (scripts/build_data_manifest.py): the number the file's own meta
+    # records stands in for one given by hand; every other check still runs. A deploy names the
+    # number it expects.
     rows.add_argument("--rows-from-meta", action="store_true",
-                      help="expect the row count the file's meta records (the installer build)")
+                      help="expect the row count the file's meta records (the desktop's data list build)")
     ap.add_argument("--sample", type=int, default=2000, help="records whose keys are re-checked (0 = all)")
     args = ap.parse_args(argv)
     if args.rows_from_meta:

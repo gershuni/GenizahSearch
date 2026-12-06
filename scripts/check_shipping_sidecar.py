@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Refuse to build an installer around a ``pgp.db`` that must not ship.
+"""Refuse to ship a ``pgp.db`` that must not ship: in the desktop's data list, or to the website.
 
 WHY THIS EXISTS
 ---------------
 The regenerated Hebrew PGP translations are not shipped
 on either surface: a 180-row audit graded 27.8% of them materially wrong (95% CI
 21.2-34.3%). The website never received them. The desktop was handled by lifting the
-``pgp_translations`` table out of ``pgp_data/pgp.db``, because ``GenizahSearchPro.spec``
-bundles that file into every installer.
+``pgp_translations`` table out of ``pgp_data/pgp.db``, because that file reached every desktop
+user: once bundled in the installer, now through the signed data list (decision 0013).
 
 But ``pgp_data/*.db`` is gitignored, so **that removal is local file state, not a property
-of the repository**. Nothing in the committed build path stopped the next installer from
-packaging a sidecar that still had the table -- on a build host that kept the old file, on
+of the repository**. Nothing in the committed path stopped the next release from
+shipping a sidecar that still had the table -- on a build host that kept the old file, on
 a fresh clone that was populated from a backup, or simply after someone ran
 ``scripts/restore_pgp_translations.py`` to measure against the old corpus and forgot to
 undo it. That decision would then be quietly reversed by a build.
 
-So the decision is enforced here, in a committed file, on the committed build path.
+So the decision is enforced here, in a committed file, on the committed paths.
 
 It also rejects a sidecar built before ``export_pgp_sidecar.py`` v1.1.0, which silently
 dropped ``documents.doc_relation`` -- shipping one of those means shipping 891 documents
@@ -28,7 +28,9 @@ USAGE
     python scripts/check_shipping_sidecar.py
     python scripts/check_shipping_sidecar.py --allow-translations   # one-off override
 
-Called by ``build_app.bat`` before PyInstaller. Exit codes: 0 fit to ship, 1 not.
+Called by ``scripts/build_data_manifest.py`` (``check_sidecar``, for every ``pgp.db`` it
+publishes) and by ``scripts/deploy_pgp_sidecar.ps1`` before an upload. Exit codes: 0 fit to ship,
+1 not.
 """
 from __future__ import annotations
 
@@ -40,9 +42,9 @@ import sys
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SIDECAR = os.path.join(PROJECT_ROOT, "pgp_data", "pgp.db")
 
-# Where PyInstaller leaves the bundled copy. Checking the SOURCE sidecar is not enough:
-# CompileScriptGenizah.iss packages dist\GenizahSearchPro recursively and never evaluates
-# the spec, so an installer compiled by hand against a stale dist ships whatever is there.
+# Where PyInstaller left the bundled copy while the installer carried one. The installer no longer
+# does: scripts/check_thin_bundle.py --dist refuses any pgp.db under dist\. --bundled still checks a
+# dist built from an earlier checkout.
 BUNDLED_SIDECARS = (
     os.path.join(PROJECT_ROOT, "dist", "GenizahSearchPro", "_internal", "pgp_data", "pgp.db"),
     os.path.join(PROJECT_ROOT, "dist", "GenizahSearchPro", "pgp_data", "pgp.db"),
@@ -148,8 +150,9 @@ def parse_args(argv=None) -> argparse.Namespace:
                         help="build anyway from a pre-1.1.0 sidecar (one-off; it will "
                              "ship translation-flagged documents as transcriptions)")
     parser.add_argument("--bundled", action="store_true",
-                        help="check the BUILT copy under dist/ instead of the source "
-                             "sidecar (use before compiling the installer)")
+                        help="check a BUILT copy under dist/ instead of the source "
+                             "sidecar (a dist from before the installer stopped carrying "
+                             "the databases; the build itself runs check_thin_bundle.py --dist)")
     parser.add_argument("--print-source-revision", action="store_true",
                         help="print meta.source_revision (the repository revision this "
                              "sidecar was BUILT from) and exit; non-zero if it is absent "

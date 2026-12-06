@@ -877,21 +877,26 @@ def test_the_shelf_button_is_created_hidden_and_shown_by_the_opener():
     assert "self.btn_browse_shelf.setVisible(False)" in source
 
 
-def test_the_installer_carries_the_tree_and_the_build_refuses_one_the_reader_would_refuse():
-    # Packaging (shelf tree picker plan section 10.6); a direct PyInstaller run skips build_app.bat.
+def test_the_published_tree_goes_through_its_gate(tmp_path, monkeypatch):
+    # The installer no longer carries the tree (decision 0013): it reaches users through the data
+    # list, and the verifier the spec ran before bundling it runs where that list is built.
+    import shutil
     from pathlib import Path
+
+    from scripts import build_data_manifest, verify_shelfmark_tree_sidecar
+    built, _libraries, _meta = build_fixture(tmp_path)
+    db = tmp_path / "src" / "shelfmark_tree_data" / "shelfmark_tree.db"
+    db.parent.mkdir(parents=True)
+    shutil.copyfile(built, db)
+    calls = []
+    monkeypatch.setattr(verify_shelfmark_tree_sidecar, "main", lambda argv: calls.append(argv) or 1)
+    with pytest.raises(ValueError, match="verify_shelfmark_tree_sidecar.py --leaves-from-meta"):
+        build_data_manifest.build(str(tmp_path / "src"), str(tmp_path / "out"),
+                                  versions={"shelfmark_tree.db": "1.0"}, app="", level=3, log=lambda *a: None)
+    assert calls == [["--db", str(db), "--leaves-from-meta"]]
     root = Path(__file__).resolve().parents[1]
-    spec = (root / "GenizahSearchPro.spec").read_text(encoding="utf-8")
-    gate = spec.index("verify_shelfmark_tree_sidecar.py")
-    assert "--leaves-from-meta" in spec[gate:gate + 200]
-    assert gate < spec.index("Analysis(")
-    assert "raise SystemExit" in spec[gate:spec.index("Analysis(")]
-    two_backslashes = "\\" * 2                                  # as the spec's Python literal writes it
-    assert f"('shelfmark_tree_data{two_backslashes}shelfmark_tree.db', 'shelfmark_tree_data')" in spec
-    bat = (root / "build_app.bat").read_text(encoding="utf-8")
-    assert bat.index("shelfmark_tree.db is missing") < bat.index("python -m PyInstaller")
-    from scripts.checkpoint_sidecars import SIDECARS
-    assert "shelfmark_tree_data/shelfmark_tree.db" in SIDECARS
+    assert "shelfmark_tree.db" not in (root / "GenizahSearchPro.spec").read_text(encoding="utf-8")
+    assert "shelfmark_tree.db" not in (root / "build_app.bat").read_text(encoding="utf-8")
 
 
 def test_in_hebrew_the_place_reads_right_to_left(svc, monkeypatch):

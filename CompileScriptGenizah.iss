@@ -52,22 +52,36 @@ RestartApplications=yes
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "hebrew"; MessagesFile: "compiler:Languages\Hebrew.isl"
 
+[Messages]
+; The installer carries the program without its research data (docs\decisions\0013-thin-installer.md):
+; the last page says where the data comes from.
+english.FinishedLabel=Setup has finished installing [name] on your computer. When it first starts, the program downloads its search index and research data.
+hebrew.FinishedLabel=התקנת [name] במחשב הסתיימה. בהפעלה הראשונה התוכנה מורידה את אינדקס החיפוש ואת נתוני המחקר.
+english.FinishedLabelNoIcons=Setup has finished installing [name] on your computer. When it first starts, the program downloads its search index and research data.
+hebrew.FinishedLabelNoIcons=התקנת [name] במחשב הסתיימה. בהפעלה הראשונה התוכנה מורידה את אינדקס החיפוש ואת נתוני המחקר.
+
 [CustomMessages]
 english.DownloadTranscriptions=Download Transcriptions File
 hebrew.DownloadTranscriptions=להורדת קובץ התעתיקים
 english.VisitWebsite=Visit Dicta Genizah Search website
 hebrew.VisitWebsite=לאתר הגניזה של דיקטה
+; The uninstaller's question about the data the program downloaded ([Code] below); %1 is its size.
+english.DeleteDownloadedData=Also delete the research data and the search index that the program downloaded or built for you (%1)?
+hebrew.DeleteDownloadedData=למחוק גם את נתוני המחקר ואת אינדקס החיפוש שהתוכנה הורידה או בנתה עבורך (%1)?
+english.DownloadedDataKept=Your own work is kept either way: puzzles, My Library, lists and settings. If you keep the data, a new installation uses it again.
+hebrew.DownloadedDataKept=העבודה שלך נשמרת בכל מקרה: פאזלים, הספרייה שלי, רשימות והגדרות. אם תשאיר את הנתונים, התקנה חדשה תשתמש בהם שוב.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
-; Refuse to package a sidecar that must not ship. This file is often compiled BY HAND
-; (ISCC CompileScriptGenizah.iss), which never runs build_app.bat or GenizahSearchPro.spec
-; -- and [Files] below packages dist\GenizahSearchPro recursively, so a stale dist from an
-; earlier build would ship whatever it contains. The check therefore has to live here too,
-; against the BUILT database. See scripts/check_shipping_sidecar.py.
-#if Exec("cmd.exe", "/c python scripts\check_shipping_sidecar.py --bundled", "C:\GenizahSearch") != 0
-  #error The bundled pgp.db must not ship. Run: python scripts\check_shipping_sidecar.py --bundled
+; Refuse to package a dist\ that is not a release build of the program without its research
+; data (docs\decisions\0013-thin-installer.md). This file is often compiled BY HAND (ISCC
+; CompileScriptGenizah.iss), which never runs build_app.bat or GenizahSearchPro.spec, and [Files]
+; below packages dist\GenizahSearchPro recursively, so a stale dist from an earlier build that
+; carried the databases, or a GENIZAH_DEV_THIN_BUILD=1 test copy, would ship whatever it holds.
+; The check therefore has to live here too, against the BUILT tree.
+#if Exec("cmd.exe", "/c python scripts\check_thin_bundle.py --dist", "C:\GenizahSearch") != 0
+  #error dist\GenizahSearchPro is not a release build without research data. Run: python scripts\check_thin_bundle.py --dist
 #endif
 
 [Files]
@@ -83,3 +97,165 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall
 Filename: "https://zenodo.org/records/17734473"; Description: "{cm:DownloadTranscriptions}"; Flags: postinstall shellexec nowait unchecked
 Filename: "https://www.GenizahSearch.com/"; Description: "{cm:VisitWebsite}"; Flags: postinstall shellexec nowait unchecked
+
+[Code]
+// Uninstall: offer to delete what the program downloaded, or built from its downloads, for the
+// user running the uninstaller only ({localappdata} of that user; never another profile). The
+// question defaults to No and is not asked when nothing is there; a silent uninstall keeps
+// everything. Only the paths ListDownloadedData names are deleted. Never: puzzles and joins,
+// My Library and its indexes, lists, settings, logs, the image cache, data_manager_state.json
+// (the update list's rollback floor). tests/test_thin_bundle.py compares this list with
+// shared/data_catalog.py::SPECS and the index layout, so the two cannot drift apart.
+
+const
+  FileAttrDirectory = $10;
+  FileAttrReparsePoint = $400;
+
+var
+  DownloadedData: TArrayOfString;
+  EmptiedFolders: TArrayOfString;
+
+procedure AddPath(var List: TArrayOfString; const Path: String);
+begin
+  SetArrayLength(List, GetArrayLength(List) + 1);
+  List[GetArrayLength(List) - 1] := Path;
+end;
+
+procedure AddDownloaded(const Path: String);
+begin
+  AddPath(DownloadedData, Path);
+end;
+
+procedure AddFolder(const Path: String);
+begin
+  AddPath(EmptiedFolders, Path);
+end;
+
+procedure ListDownloadedData;
+var
+  DataDir, IndexDir: String;
+begin
+  DataDir := ExpandConstant('{localappdata}\GenizahSearchPro\data\');
+  IndexDir := ExpandConstant('{localappdata}\GenizahSearchPro\Index\');
+  // The research databases and the corpus (shared/data_catalog.py::SPECS), each with the .tmp
+  // of a download that did not finish (desktop/data_update.py), and the FJMS browse cache
+  // built from the downloaded copy beside it (shared/fjms_service.py).
+  AddDownloaded(DataDir + 'pgp_data\pgp.db');
+  AddDownloaded(DataDir + 'pgp_data\pgp.db.tmp');
+  AddDownloaded(DataDir + 'fist_data\fjms_enrichment.db');
+  AddDownloaded(DataDir + 'fist_data\fjms_enrichment.db.tmp');
+  AddDownloaded(DataDir + 'fist_data\fjms_enrichment.db.browse_cache.json');
+  AddDownloaded(DataDir + 'fist_data\visual_similarity.db');
+  AddDownloaded(DataDir + 'fist_data\visual_similarity.db.tmp');
+  AddDownloaded(DataDir + 'nli_data\nli_crossref.db');
+  AddDownloaded(DataDir + 'nli_data\nli_crossref.db.tmp');
+  AddDownloaded(DataDir + 'fgp_data\fgp_transcriptions.db');
+  AddDownloaded(DataDir + 'fgp_data\fgp_transcriptions.db.tmp');
+  AddDownloaded(DataDir + 'catalog_data\catalog_text.db');
+  AddDownloaded(DataDir + 'catalog_data\catalog_text.db.tmp');
+  AddDownloaded(DataDir + 'shelfmark_tree_data\shelfmark_tree.db');
+  AddDownloaded(DataDir + 'shelfmark_tree_data\shelfmark_tree.db.tmp');
+  AddDownloaded(DataDir + 'libraries_translations.db');
+  AddDownloaded(DataDir + 'libraries_translations.db.tmp');
+  AddDownloaded(DataDir + 'corpus\Transcriptions.txt');
+  AddDownloaded(DataDir + 'corpus\Transcriptions.txt.tmp');
+  // The search index, downloaded or built here, with its browse map, and a build, a swap or a
+  // download left beside them (shared/index_swap.py, shared/index_package.py).
+  AddDownloaded(IndexDir + 'tantivy_db');
+  AddDownloaded(IndexDir + 'tantivy_db.new');
+  AddDownloaded(IndexDir + 'tantivy_db.old');
+  AddDownloaded(IndexDir + 'tantivy_db.download');
+  AddDownloaded(IndexDir + 'tantivy_db.discard-*');
+  AddDownloaded(IndexDir + 'browse_map.pkl');
+  AddDownloaded(IndexDir + 'browse_map.pkl.new');
+  AddDownloaded(IndexDir + 'browse_map.pkl.download');
+  AddDownloaded(IndexDir + 'FILES.json.download');
+  // The downloaded parts of the index (desktop/index_download.py::parts_dir).
+  AddDownloaded(IndexDir + 'downloads\main-index-*');
+  // The letter-level index, built here from the search index (Config.PASSAGE_INDEX_DIR).
+  AddDownloaded(IndexDir + 'passage_index');
+  // The scholarly transcriptions' index, built here from the databases (desktop/editions_index.py).
+  AddDownloaded(IndexDir + 'Editions');
+  AddDownloaded(IndexDir + 'Editions.new');
+  AddDownloaded(IndexDir + 'Editions.prev');
+  AddDownloaded(IndexDir + 'Editions.inputs.json');
+  AddDownloaded(IndexDir + 'Editions.research-lease.sqlite3');
+  // Folders the deletion may leave empty: removed only when empty.
+  AddFolder(DataDir + 'pgp_data');
+  AddFolder(DataDir + 'fist_data');
+  AddFolder(DataDir + 'nli_data');
+  AddFolder(DataDir + 'fgp_data');
+  AddFolder(DataDir + 'catalog_data');
+  AddFolder(DataDir + 'shelfmark_tree_data');
+  AddFolder(DataDir + 'corpus');
+  AddFolder(IndexDir + 'downloads');
+end;
+
+// The bytes of every file a path or pattern matches, folders counted whole. A link is not
+// followed.
+function SizeOfMatches(const Pattern: String): Int64;
+var
+  Rec: TFindRec;
+  Folder: String;
+begin
+  Result := 0;
+  Folder := ExtractFilePath(Pattern);
+  if FindFirst(Pattern, Rec) then
+  begin
+    try
+      repeat
+        if (Rec.Name <> '.') and (Rec.Name <> '..') and ((Rec.Attributes and FileAttrReparsePoint) = 0) then
+        begin
+          if (Rec.Attributes and FileAttrDirectory) <> 0 then
+            Result := Result + SizeOfMatches(Folder + Rec.Name + '\*')
+          else
+            Result := Result + (Int64(Rec.SizeHigh) shl 32) + Rec.SizeLow;
+        end;
+      until not FindNext(Rec);
+    finally
+      FindClose(Rec);
+    end;
+  end;
+end;
+
+function SizeText(Bytes: Int64): String;
+var
+  Tenths: Int64;
+begin
+  if Bytes >= 1073741824 then
+  begin
+    Tenths := (Bytes * 10) div 1073741824;
+    Result := IntToStr(Tenths div 10) + '.' + IntToStr(Tenths mod 10) + ' GB';
+  end
+  else
+    Result := IntToStr(Bytes div 1048576) + ' MB';
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  I: Integer;
+  Total: Int64;
+  SizeLabel, Question: String;
+begin
+  if CurUninstallStep <> usPostUninstall then
+    Exit;
+  ListDownloadedData;
+  Total := 0;
+  for I := 0 to GetArrayLength(DownloadedData) - 1 do
+    Total := Total + SizeOfMatches(DownloadedData[I]);
+  if Total = 0 then
+    Exit;
+  SizeLabel := SizeText(Total);
+  if ActiveLanguage = 'hebrew' then
+    SizeLabel := #$2066 + SizeLabel + #$2069;   // the size reads left to right in a Hebrew sentence
+  Question := FmtMessage(CustomMessage('DeleteDownloadedData'), [SizeLabel]) + #13#10#13#10 +
+    CustomMessage('DownloadedDataKept');
+  if SuppressibleMsgBox(Question, mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES then
+    Exit;
+  // Each entry is a file, a folder or a pattern; DelTree deletes what matches (a folder with
+  // what is inside it) and never walks into a link.
+  for I := 0 to GetArrayLength(DownloadedData) - 1 do
+    DelTree(DownloadedData[I], False, True, True);
+  for I := 0 to GetArrayLength(EmptiedFolders) - 1 do
+    RemoveDir(EmptiedFolders[I]);
+end;

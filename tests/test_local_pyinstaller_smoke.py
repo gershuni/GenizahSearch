@@ -39,7 +39,6 @@ Tier 2 (release-gated, EXE required):
 import os
 import pathlib
 import subprocess
-import sys
 
 import pytest
 
@@ -286,29 +285,18 @@ def test_spec_leaves_bytecode_caches_out_of_the_bundle():
     assert analysis < filtered < collect
 
 
-def test_packaged_bundle_carries_the_shelf_tree():
-    """Tier 2: the bundle carries the shelf tree, and it is one the reader serves (shelf tree picker
-    plan section 10.6: "Pick from the shelf" and the place on the shelf need it).
+def test_packaged_bundle_carries_no_research_database():
+    """Tier 2: the bundle is the program and its core files, without research data (decision 0013).
 
-    The BUNDLED file is opened by its own path. ``default_sidecar_path()`` looks in the user's
-    ``%LOCALAPPDATA%`` first, so asking the service for its default would find the developer's own
-    copy and prove nothing about what ships.
+    The databases and the search index reach a user only through the signed update list, so a
+    built tree that still holds one (a stale dist from an earlier build) or the marker of a
+    ``GENIZAH_DEV_THIN_BUILD=1`` test copy must never become an installer. The same check
+    ``build_app.bat`` and the installer script run, on the tree this EXE came from; it also asks
+    for the core files, ``libraries.csv`` first (the marker every service's lookup of a bundled
+    copy walks up to).
     """
     exe_path = _require_exe()
-    internal = exe_path.parent / "_internal"
-    bundled = internal / "shelfmark_tree_data" / "shelfmark_tree.db"
-    assert bundled.is_file(), f"{bundled} is missing: GenizahSearchPro.spec datas must carry the shelf tree"
-    from shared.shelfmark_tree_service import ShelfmarkTreeService
-    service = ShelfmarkTreeService(str(bundled))
-    try:
-        assert service.is_ready(), service.unavailable_reason
-        assert service.children(None), "the bundled tree has no libraries"
-    finally:
-        service.close()
-    libraries = internal / "libraries.csv"
-    result = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "scripts" / "verify_shelfmark_tree_sidecar.py"), "--db", str(bundled),
-         "--leaves-from-meta"] + (["--libraries", str(libraries)] if libraries.is_file() else []),
-        capture_output=True, text=True, timeout=300)
-    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+    from scripts.check_thin_bundle import dist_problems
+    assert dist_problems(str(exe_path.parent)) == []
+    assert (exe_path.parent / "_internal" / "libraries.csv").is_file()
 

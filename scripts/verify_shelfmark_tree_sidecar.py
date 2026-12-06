@@ -358,8 +358,9 @@ def main(argv=None) -> int:
                          "(run it locally before a deploy: the server has no dump)")
     count = ap.add_mutually_exclusive_group(required=True)
     count.add_argument("--expect-leaves", type=int)
-    # The desktop build: the count the file's own meta records stands in for one given by hand;
-    # every other check still runs. A deploy names the number it expects.
+    # The desktop's data list (scripts/build_data_manifest.py): the count the file's own meta
+    # records stands in for one given by hand; every other check still runs. A deploy names the
+    # number it expects.
     count.add_argument("--leaves-from-meta", action="store_true")
     args = ap.parse_args(argv)
     if args.leaves_from_meta:

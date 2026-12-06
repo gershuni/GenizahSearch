@@ -199,17 +199,35 @@ def test_a_catalogue_search_is_never_counted_as_a_lab_search(lab_on, query, expe
     assert host._current_search_run["mode"] == expected
 
 
-def test_the_spec_itself_refuses_a_catalogue_file_the_reader_would_refuse():
-    # A direct PyInstaller run never goes through build_app.bat.
+def test_the_published_catalogue_file_goes_through_its_gate(tmp_path, monkeypatch):
+    # The installer no longer carries the file (decision 0013): the verifier the spec ran before
+    # bundling it runs where the data list is built, on every copy published.
+    import sqlite3
     from pathlib import Path
+
+    from scripts import build_data_manifest, verify_catalog_text_sidecar
+    from shared.catalog_text_normalize import NORMALIZER_VERSION
+    from shared.catalog_text_service import SCHEMA_VERSION
+    db = tmp_path / "src" / "catalog_data" / "catalog_text.db"
+    db.parent.mkdir(parents=True)
+    conn = sqlite3.connect(str(db))                       # a file the app's reader opens
+    conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+    conn.executemany("INSERT INTO meta VALUES (?, ?)", [("version", SCHEMA_VERSION), ("rows_total", "1"),
+                                                        ("normalizer_version", str(NORMALIZER_VERSION))])
+    conn.execute("CREATE TABLE records (id INTEGER)")
+    conn.execute("INSERT INTO records VALUES (1)")
+    conn.execute("CREATE TABLE catalog_fts (x)")
+    conn.commit()
+    conn.close()
+    calls = []
+    monkeypatch.setattr(verify_catalog_text_sidecar, "main", lambda argv: calls.append(argv) or 1)
+    with pytest.raises(ValueError, match="verify_catalog_text_sidecar.py --rows-from-meta"):
+        build_data_manifest.build(str(tmp_path / "src"), str(tmp_path / "out"), versions={"catalog_text.db": "1.0"},
+                                  app="", level=3, log=lambda *a: None)
+    assert calls == [["--db", str(db), "--rows-from-meta"]]
     root = Path(__file__).resolve().parents[1]
-    spec = (root / "GenizahSearchPro.spec").read_text(encoding="utf-8")
-    gate = spec.index("verify_catalog_text_sidecar.py")
-    assert "--rows-from-meta" in spec[gate:gate + 200]
-    assert gate < spec.index("Analysis(")
-    assert "raise SystemExit" in spec[gate:spec.index("Analysis(")]
-    bat = (root / "build_app.bat").read_text(encoding="utf-8")
-    assert bat.index("catalog_text.db is missing") < bat.index("python -m PyInstaller")
+    assert "catalog_text.db" not in (root / "GenizahSearchPro.spec").read_text(encoding="utf-8")
+    assert "catalog_text.db" not in (root / "build_app.bat").read_text(encoding="utf-8")
 
 
 class _Switch:

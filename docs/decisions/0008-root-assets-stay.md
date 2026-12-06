@@ -34,6 +34,10 @@ consolidation project, not a tidy-up.
   `GenizahSearchPro.spec`); they stay in the repository because they are already tracked; since
   2026-09-18 `.gitignore` ends with explicit negations for them, so a deleted-and-recreated copy,
   or a clean clone, can re-add them (`git check-ignore --no-index -q <path>` exits 1).
+- Since [decision 0013](0013-thin-installer.md) the spec no longer bundles
+  `bodleian_master_index.csv` (no reader) or `libraries_translations.db` (it reaches the desktop
+  through the signed data list); both stay at the root, and `libraries.csv` stays in the bundle as
+  the catalogue and the root finders' sentinel.
 - One-off reports are not root assets. Since 2026-12-06 `char_merges_report.xlsx` (the input of the
   generated `shared/unified_variants.py`), `fist_gap_rows.csv`, `fist_gap_manifest.txt`,
   `fist_gap_ambiguous_titles.txt`, the pipeline reports under `reports/` and the PGP import reports

@@ -142,8 +142,11 @@ Gitignored on every checkout, provisioned by hand: the transcription corpus
 (`pgp_data/pgp.db`, `fist_data/fjms_enrichment.db`, `nli_data/nli_crossref.db`,
 `fgp_data/fgp_transcriptions.db`, `libraries_translations.db`, `catalog_data/catalog_text.db`,
 `shelfmark_tree_data/shelfmark_tree.db`). See DATA_LIFECYCLE for each. The desktop installer
-carries the sidecars `GenizahSearchPro.spec` lists; `build_app.bat` stops early when one is
-missing, and the spec runs the catalogue's and the shelf tree's gates before bundling.
+carries none of them: the desktop downloads them through the signed data list (decision 0013),
+and `scripts/build_data_manifest.py` runs their gates (WAL checkpoint, the pgp check, the
+catalogue and shelf tree verifiers, the FGP check) before it publishes one. A local build is
+refused until two keys are pinned (`scripts/check_thin_bundle.py --source`);
+`GENIZAH_DEV_THIN_BUILD=1` builds a test copy that is never released.
 
 ---
 

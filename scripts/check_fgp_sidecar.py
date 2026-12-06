@@ -7,6 +7,7 @@ library only, so the server runs it from /tmp without a code deploy.
 
   python scripts/check_fgp_sidecar.py --db fgp_data/inventory/fgp_transcriptions.candidate.db --version 2.0.0 --rows 59062
   python3 /tmp/check_fgp_sidecar.py --db fgp_data/fgp_transcriptions.db.new --sha256 <hex> --version 2.0.0 --rows 59062
+  --rows-from-meta expects the count the file's fgp_meta records (key rows), as the desktop's data list build runs it.
   --gate4-summary PATH also requires the file to be the one that run built and left unchanged (its sha256 == the
   run's meta.candidate_sha256, and fgp_meta.built_at == the run's run_at) and every check of that run to have
   passed. A summary that records no checksum (a run before 2026-10-26) is refused: rerun gate 4.
@@ -33,7 +34,12 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--db", required=True)
     ap.add_argument("--version", required=True, help="the fgp_meta version the file must carry")
-    ap.add_argument("--rows", type=int, required=True, help="the fgp_transcriptions row count the file must have")
+    rows_wanted = ap.add_mutually_exclusive_group(required=True)
+    rows_wanted.add_argument("--rows", type=int, help="the fgp_transcriptions row count the file must have")
+    # Publishing the desktop's data (scripts/build_data_manifest.py): the count the file's own fgp_meta records
+    # stands in for one given by hand; every other check still runs. A deploy names the number it expects.
+    rows_wanted.add_argument("--rows-from-meta", action="store_true",
+                             help="expect the row count fgp_meta records (key rows)")
     ap.add_argument("--sha256", help="the checksum the file must have")
     ap.add_argument("--gate4-summary", help="gate4_summary.json of the run that built the file")
     args = ap.parse_args(argv)
@@ -61,7 +67,13 @@ def main(argv=None) -> int:
         problems.append(f"integrity_check: {integrity}")
     if meta.get("version") != args.version:
         problems.append(f"version {meta.get('version')} != {args.version}")
-    if rows != args.rows:
+    if args.rows_from_meta:
+        recorded = str(meta.get("rows") or "")
+        if not recorded.isdigit():
+            problems.append(f"fgp_meta records no readable rows ({meta.get('rows')!r})")
+        elif rows != int(recorded):
+            problems.append(f"rows {rows} != fgp_meta.rows {recorded}")
+    elif rows != args.rows:
         problems.append(f"rows {rows} != {args.rows}")
     if bad:
         problems.append(f"{bad} rows without sys_id or text")

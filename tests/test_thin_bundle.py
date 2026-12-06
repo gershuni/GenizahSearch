@@ -1,0 +1,521 @@
+# -*- coding: utf-8 -*-
+"""The installer carries the program and its core files, never the research data (decision 0013).
+
+The research databases and the search index reach a user only through the signed update list, so
+a build is refused until this checkout pins its keys and a floor (``scripts/check_thin_bundle.py
+--source``, run by the spec before it builds), a built tree that still holds research data is
+never packaged (``--dist``, run by ``build_app.bat`` and by the installer script), and before a
+release the published list must serve this version's first run (``--online``).
+
+The uninstaller offers to delete what the program downloaded, or built from its downloads, for
+the user running it, default No. Its list is compared here with the data catalogue and the index
+layout, so the two cannot drift apart, and with the user's own files, which it never reaches.
+"""
+from __future__ import annotations
+
+import ast
+import fnmatch
+import importlib
+import json
+import os
+import posixpath
+import re
+import types
+from pathlib import Path
+
+import pytest
+
+from shared import data_catalog as dc
+from shared import data_signing
+from tests.data_release_fakes import DOWNLOAD, FakeRelease, manifest_bytes, new_key, sqlite_entry
+
+REPO = Path(__file__).resolve().parent.parent
+SPEC = REPO / 'GenizahSearchPro.spec'
+BAT = REPO / 'build_app.bat'
+ISS = REPO / 'CompileScriptGenizah.iss'
+
+CORE = {'libraries.csv', 'oxford_full_db.json', 'ie_volume_map.json', 'Help.html', 'icon.ico', 'shared'}
+RESEARCH = {s.filename for s in dc.SPECS if s.kind != dc.INDEX}
+ALSO_LEFT = {'vs_manifest.txt', 'bodleian_master_index.csv'}
+
+
+@pytest.fixture
+def ctb():
+    return importlib.import_module('scripts.check_thin_bundle')
+
+
+def _spec_tree():
+    return ast.parse(SPEC.read_text(encoding='utf-8'))
+
+
+def _spec_literal(name):
+    for node in _spec_tree().body:
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.List) and \
+                any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
+            return [ast.literal_eval(e) for e in node.value.elts]
+    raise AssertionError(f"GenizahSearchPro.spec assigns no literal {name} list")
+
+
+def _spec_data_names():
+    return {posixpath.basename(src.replace('\\', '/')) for src, _dest in _spec_literal('datas')}
+
+
+# ── The spec ────────────────────────────────────────────────────────
+
+
+def test_the_spec_bundles_no_research_database():
+    bundled = _spec_data_names() & (RESEARCH | ALSO_LEFT)
+    assert not bundled, f"GenizahSearchPro.spec still bundles {sorted(bundled)}"
+
+
+def test_the_spec_keeps_the_core_files():
+    # libraries.csv is also the marker every service's lookup of a bundled copy walks up to.
+    assert CORE <= _spec_data_names()
+
+
+def test_the_dist_check_asks_for_exactly_the_core_files_the_spec_ships(ctb):
+    assert set(ctb.CORE) == CORE
+    assert ctb.left_the_bundle() == RESEARCH | ALSO_LEFT
+
+
+def test_the_spec_runs_the_readiness_check_before_analysis():
+    spec = SPEC.read_text(encoding='utf-8')
+    gate = spec.index('"check_thin_bundle.py"')                 # the call, not the comment
+    assert '"--source"' in spec[gate:gate + 80]
+    analysis = spec.index('Analysis(')
+    assert gate < analysis
+    assert 'raise SystemExit' in spec[gate:analysis]
+    for old in ('check_shipping_sidecar.py', 'verify_catalog_text_sidecar.py', 'verify_shelfmark_tree_sidecar.py',
+                'GENIZAH_SKIP_SIDECAR_CHECK'):
+        assert old not in spec, f"the spec still runs {old}: its gate moved to scripts/build_data_manifest.py"
+
+
+def _run_spec_head(monkeypatch, returncode, dev):
+    """The spec's statements from the readiness check to ``binaries = []``, run with a fake
+    subprocess: what a build does with the check's answer."""
+    body = _spec_tree().body
+    first = next(i for i, n in enumerate(body) if isinstance(n, ast.Assign) and
+                 any(isinstance(t, ast.Name) and t.id == '_DEV_THIN_BUILD' for t in n.targets))
+    last = next(i for i, n in enumerate(body) if isinstance(n, ast.Assign) and
+                any(isinstance(t, ast.Name) and t.id == 'binaries' for t in n.targets))
+    code = compile(ast.Module(body=body[first:last], type_ignores=[]), 'GenizahSearchPro.spec', 'exec')
+    calls = []
+    fake = types.SimpleNamespace(run=lambda argv, **kw: calls.append(argv) or
+                                 types.SimpleNamespace(returncode=returncode))
+    if dev:
+        monkeypatch.setenv('GENIZAH_DEV_THIN_BUILD', '1')
+    else:
+        monkeypatch.delenv('GENIZAH_DEV_THIN_BUILD', raising=False)
+    import sys
+    import tempfile
+    namespace = {'os': os, 'sys': sys, 'subprocess': fake, 'tempfile': tempfile}
+    exec(code, namespace)
+    return namespace, calls
+
+
+def test_a_refused_check_stops_the_build(monkeypatch):
+    with pytest.raises(SystemExit, match='refusing to build'):
+        _run_spec_head(monkeypatch, returncode=1, dev=False)
+
+
+def test_a_dev_build_goes_on_and_carries_the_not_for_release_marker(monkeypatch, ctb):
+    namespace, calls = _run_spec_head(monkeypatch, returncode=1, dev=True)
+    assert calls and calls[0][-1] == '--source' and calls[0][-2].endswith('check_thin_bundle.py')
+    markers = [src for src, dest in namespace['datas'] if os.path.basename(src) == ctb.DEV_MARKER]
+    assert len(markers) == 1 and os.path.isfile(markers[0])
+    assert 'Not for release' in Path(markers[0]).read_text(encoding='utf-8')
+
+
+def test_a_release_build_carries_no_marker(monkeypatch, ctb):
+    namespace, _ = _run_spec_head(monkeypatch, returncode=0, dev=False)
+    assert ctb.DEV_MARKER not in {os.path.basename(src) for src, _ in namespace['datas']}
+
+
+def test_the_spec_imports_truststore():
+    # The data downloads trust the Windows certificate store (an institution's TLS inspection).
+    assert 'truststore' in _spec_literal('hiddenimports')
+
+
+# ── build_app.bat and the installer script ──────────────────────────
+
+
+def _live_bat_lines():
+    """build_app.bat's executable lines: a commented-out call must not count as one."""
+    lines = []
+    for raw in BAT.read_text(encoding='utf-8', errors='replace').splitlines():
+        line = raw.strip()
+        if line and not line.upper().startswith('REM') and not line.startswith('::'):
+            lines.append(line)
+    return lines
+
+
+def test_build_app_checks_the_dist_after_pyinstaller():
+    lines = _live_bat_lines()
+    build = next(i for i, ln in enumerate(lines) if 'PyInstaller' in ln)
+    checks = [i for i, ln in enumerate(lines) if 'check_thin_bundle.py' in ln]
+    assert checks and all('--dist' in lines[i] for i in checks)
+    assert checks[0] > build, "the built tree can only be checked after it is built"
+    assert 'errorlevel 1' in lines[checks[0] + 1] and 'exit' in lines[checks[0] + 1]
+    # Their gates moved to the publishing path (scripts/build_data_manifest.py).
+    for gone in ('checkpoint_sidecars.py', 'check_shipping_sidecar.py', 'catalog_text.db', 'shelfmark_tree.db'):
+        assert not any(gone in ln for ln in lines), f"build_app.bat still runs or needs {gone}"
+
+
+def _iss_text():
+    return ISS.read_text(encoding='utf-8')
+
+
+def _iss_lines():
+    return [ln.strip() for ln in _iss_text().splitlines() if ln.strip() and not ln.strip().startswith(';')]
+
+
+def test_the_installer_script_checks_the_dist_before_files():
+    lines = _iss_lines()
+    calls = [i for i, ln in enumerate(lines) if 'check_thin_bundle.py' in ln and 'Exec(' in ln]
+    assert calls, "CompileScriptGenizah.iss must INVOKE the check, not merely mention it"
+    assert all('--dist' in lines[i] for i in calls)
+    assert any('#error' in ln for ln in lines[calls[0]:calls[0] + 4]), "a failed check must stop the compile"
+    assert calls[0] < next(i for i, ln in enumerate(lines) if ln == '[Files]')
+    assert not any('check_shipping_sidecar.py' in ln and 'Exec(' in ln for ln in lines), \
+        "the pgp guard on dist\\ fails a build that carries no pgp.db"
+
+
+def test_the_installer_says_where_the_data_comes_from_in_both_languages():
+    messages = _iss_text()
+    for lang in ('english', 'hebrew'):
+        line = next(ln for ln in messages.splitlines() if ln.startswith(f'{lang}.FinishedLabel='))
+        assert ('search index' in line) if lang == 'english' else ('אינדקס החיפוש' in line)
+    assert messages.index('[Messages]') < messages.index('english.FinishedLabel=')
+
+
+def test_an_install_never_deletes_and_an_uninstall_deletes_only_through_its_question():
+    # An upgrade must never hurt an older install: its bundled copies stay until it is uninstalled.
+    sections = {ln for ln in _iss_lines() if ln.startswith('[') and ln.endswith(']')}
+    assert '[InstallDelete]' not in sections and '[UninstallDelete]' not in sections
+
+
+# ── The uninstaller's offer ─────────────────────────────────────────
+
+
+def _iss_code():
+    text = _iss_text()
+    return text[text.index('\n[Code]\n'):]
+
+
+_ADD = re.compile(r"^\s*Add(Downloaded|Folder)\((DataDir|IndexDir) \+ '([^']+)'\);", re.M)
+
+
+def _uninstall_lists():
+    lists = {'Downloaded': set(), 'Folder': set()}
+    for kind, root, rel in _ADD.findall(_iss_code()):
+        lists[kind].add((root, rel.replace('\\', '/')))
+    return lists
+
+
+def _expected_downloaded(tmp_path):
+    """What the program downloads, or builds from its downloads, as the code names it."""
+    from desktop import editions_index, index_download
+    from shared import index_package, index_swap
+    from shared.config import Config
+    from shared.editions_indexer import EDITIONS_DIRNAME
+    from shared.fjms_service import FjmsService
+    from shared.local_index_leases import index_leases
+    data = set()
+    for s in dc.SPECS:
+        if s.kind == dc.INDEX:
+            continue
+        rel = posixpath.join(s.subdir, s.filename) if s.subdir else s.filename
+        data |= {rel, rel + '.tmp'}          # desktop/data_update.py: a download goes to <target>.tmp
+    fjms = dc.spec('fjms_enrichment.db')
+    data.add(FjmsService._browse_cache_path(types.SimpleNamespace(
+        _db_path=posixpath.join(fjms.subdir, fjms.filename))))
+
+    root = str(tmp_path / 'Index')
+    os.makedirs(root)
+
+    def rel(path):
+        return os.path.relpath(path, root).replace(os.sep, '/')
+
+    live = index_swap.live_index_path(root)
+    index = {rel(live), rel(index_swap.staged_index_path(root)), rel(index_swap.old_index_path(root)),
+             rel(live) + index_swap.DISCARD_INFIX + '*'}
+    browse_map = os.path.join(root, os.path.basename(Config.BROWSE_MAP))
+    index |= {rel(browse_map), rel(index_swap.staged_browse_map_path(browse_map))}
+    index |= {rel(p) for p in index_package.staging_paths(root)}
+    index.add(index_package.FILES_NAME + index_swap.DOWNLOAD_SUFFIX)
+    index.add(rel(index_download.parts_dir(root, '*')))
+    index.add(os.path.relpath(Config.PASSAGE_INDEX_DIR, Config.INDEX_DIR).replace(os.sep, '/'))
+    editions = os.path.join(root, EDITIONS_DIRNAME)
+    index |= {rel(editions), rel(editions_index.staged_dir(editions)),
+              rel(editions + editions_index.PREVIOUS_SUFFIX), rel(editions_index.inputs_cache_path(editions))}
+    before = set(os.listdir(root))
+    with index_leases([editions]):
+        pass
+    index |= set(os.listdir(root)) - before   # the readers' lease file beside the generation
+    return ({('DataDir', p) for p in data} | {('IndexDir', p) for p in index},
+            {('DataDir', s.subdir) for s in dc.SPECS if s.kind != dc.INDEX and s.subdir}
+            | {('IndexDir', posixpath.dirname(rel(index_download.parts_dir(root, '*'))))})
+
+
+def test_the_uninstall_list_is_the_catalogue_and_the_index_layout(tmp_path, monkeypatch):
+    monkeypatch.delenv('GENIZAH_EDITIONS_DIR', raising=False)
+    downloaded, folders = _expected_downloaded(tmp_path)
+    lists = _uninstall_lists()
+    assert lists['Downloaded'] == downloaded, (
+        f"only in the .iss: {sorted(lists['Downloaded'] - downloaded)}; "
+        f"missing from it: {sorted(downloaded - lists['Downloaded'])}")
+    assert lists['Folder'] == folders
+
+
+def test_the_uninstaller_reads_only_its_own_users_local_app_data(monkeypatch):
+    from shared.config import Config
+    code = _iss_code()
+    roots = dict(re.findall(r"(DataDir|IndexDir) := ExpandConstant\('([^']*)'\);", code))
+    assert roots == {'DataDir': r'{localappdata}\GenizahSearchPro\data' + '\\',
+                     'IndexDir': r'{localappdata}\GenizahSearchPro\Index' + '\\'}
+    assert code.count('ExpandConstant(') == 2, "no other folder is read or deleted"
+    # The same folders as the program's (a portable or legacy index folder is not this user's data).
+    assert Config._APPDATA_PATH.replace('\\', '/').endswith('/GenizahSearchPro/Index')
+    monkeypatch.setenv('LOCALAPPDATA', os.environ.get('LOCALAPPDATA', os.path.expanduser('~')))
+    assert dc.user_data_dir().replace('\\', '/').endswith('/GenizahSearchPro/data')
+    for other in ('{userappdata}', '{commonappdata}', '{userdocs}', '{%', 'C:\\Users', '{app}'):
+        assert other not in code
+    # One deletion, of the listed entries only; folders removed only when empty.
+    assert code.count('DelTree(') == 1 and 'DelTree(DownloadedData[I], False, True, True)' in code
+    assert code.count('RemoveDir(') == 1 and 'RemoveDir(EmptiedFolders[I])' in code
+    assert 'DeleteFile(' not in code
+
+
+def _hits(pattern, path):
+    parts = path.split('/')
+    return any(fnmatch.fnmatchcase('/'.join(parts[:n]), pattern) for n in range(1, len(parts) + 1))
+
+
+def test_the_uninstall_list_never_reaches_the_users_own_data():
+    from shared import data_state
+    from shared.config import Config
+    from shared.joins_manager import JoinsManager
+    from shared.lists_manager import ListsManager
+    from shared.session_persistence import HISTORY_FILE
+
+    def rel(path):
+        return os.path.relpath(path, Config.INDEX_DIR).replace(os.sep, '/')
+
+    own = {('IndexDir', rel(p)) for p in (
+        Config.LOCAL_INDEX_DIR, Config.LOCAL_LAB_INDEX_DIR, Config.LOCAL_PASSAGE_INDEX_DIR,   # My Library
+        Config.CONFIG_FILE, Config.SESSION_FILE, Config.LANGUAGE_FILE, Config.LAB_DIR,       # settings
+        Config.LOG_FILE, Config.IMAGE_CACHE_DIR, ListsManager.LISTS_FILE, JoinsManager.JOINS_FILE,
+        HISTORY_FILE)}
+    own.add(('DataDir', data_state.STATE_FILENAME))           # the update list's rollback floor
+    for root, pattern in _uninstall_lists()['Downloaded']:
+        assert pattern and '..' not in pattern.split('/') and pattern.strip('*/')
+        for own_root, path in own:
+            assert not (root == own_root and _hits(pattern, path)), f"{pattern} would delete {path}"
+
+
+def test_the_uninstaller_asks_first_with_no_as_the_default_and_names_the_size():
+    code = _iss_code()
+    assert 'procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);' in code
+    assert 'if CurUninstallStep <> usPostUninstall then' in code
+    ask = code.index('SuppressibleMsgBox(Question, mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES then')
+    assert code[ask:].split('\n', 2)[1].strip() == 'Exit;'
+    assert ask < code.index('DelTree(')
+    # Nothing there: no question.
+    assert code.index('if Total = 0 then') < ask
+    # The size, through %1, in both languages.
+    assert "FmtMessage(CustomMessage('DeleteDownloadedData'), [SizeLabel])" in code
+    text = _iss_text()
+    for lang in ('english', 'hebrew'):
+        for key in ('DeleteDownloadedData', 'DownloadedDataKept'):
+            line = next(ln for ln in text.splitlines() if ln.startswith(f'{lang}.{key}='))
+            assert ('%1' in line) == (key == 'DeleteDownloadedData')
+    assert 'הספרייה שלי' in next(ln for ln in text.splitlines() if ln.startswith('hebrew.DownloadedDataKept='))
+
+
+# ── check_thin_bundle.py --source ───────────────────────────────────
+
+
+def _keys(*ids):
+    out = {}
+    for key_id in ids:
+        out.update(new_key(key_id)[2])
+    return out
+
+
+def test_source_check_refuses_without_two_pinned_keys(ctb):
+    problems = ctb.source_problems(keys=_keys('gs-data-1'), revoked=(), floor=3, published=3)
+    assert len(problems) == 1 and '1 usable signing key' in problems[0]
+    assert ctb.source_problems(keys={}, revoked=(), floor=3, published=3)
+
+
+def test_source_check_does_not_count_a_revoked_key(ctb):
+    problems = ctb.source_problems(keys=_keys('gs-data-1', 'gs-data-2'), revoked={'gs-data-2'}, floor=3,
+                                   published=3)
+    assert len(problems) == 1 and 'gs-data-2 (revoked)' in problems[0]
+
+
+def test_source_check_refuses_a_key_that_is_not_32_bytes(ctb):
+    keys = dict(_keys('gs-data-1', 'gs-data-2'), **{'gs-data-3': data_signing.base64.b64encode(b'x' * 31).decode()})
+    problems = ctb.source_problems(keys=keys, revoked=(), floor=3, published=3)
+    assert len(problems) == 1 and 'gs-data-3' in problems[0]
+
+
+def test_source_check_refuses_floor_zero(ctb):
+    problems = ctb.source_problems(keys=_keys('a', 'b'), revoked=(), floor=0, published=0)
+    assert problems == [p for p in problems if 'MIN_MANIFEST_SEQUENCE is 0' in p] and problems
+
+
+def test_source_check_refuses_a_floor_below_the_fixture(ctb):
+    problems = ctb.source_problems(keys=_keys('a', 'b'), revoked=(), floor=3, published=5)
+    assert len(problems) == 1 and 'below the newest published list (5' in problems[0]
+
+
+def test_source_check_passes_with_two_keys_and_a_floor(ctb):
+    assert ctb.source_problems(keys=_keys('a', 'b'), revoked=(), floor=5, published=5) == []
+
+
+def test_source_check_refuses_a_research_database_in_the_spec(ctb, tmp_path):
+    spec = tmp_path / 'x.spec'
+    spec.write_text("datas = [('libraries.csv', '.'), ('pgp_data\\\\pgp.db', 'pgp_data'), "
+                    "('fist_data\\\\vs_manifest.txt', 'fist_data')]\n", encoding='utf-8')
+    problems = ctb.source_problems(keys=_keys('a', 'b'), revoked=(), floor=5, published=5, spec=str(spec))
+    assert len(problems) == 2 and 'pgp.db' in problems[0] and 'vs_manifest.txt' in problems[1]
+
+
+def test_source_check_reads_this_checkouts_keys_floor_and_fixture(ctb, monkeypatch, capsys):
+    from shared import data_signing_keys as pinned
+    published = json.loads((REPO / 'tests' / 'fixtures' / 'data_manifest_latest.json').read_text())['sequence']
+    monkeypatch.setattr(pinned, 'KEYS', _keys('gs-data-1', 'gs-data-2'))
+    monkeypatch.setattr(pinned, 'REVOKED', frozenset())
+    monkeypatch.setattr(pinned, 'MIN_MANIFEST_SEQUENCE', max(published, 1))
+    assert ctb.main(['--source']) == 0
+    monkeypatch.setattr(pinned, 'KEYS', {})
+    assert ctb.main(['--source']) == 1
+    assert 'usable signing key' in capsys.readouterr().err
+
+
+# ── check_thin_bundle.py --dist ─────────────────────────────────────
+
+
+def _dist(tmp_path):
+    root = tmp_path / 'GenizahSearchPro'
+    (root / '_internal' / 'shared').mkdir(parents=True)
+    (root / 'GenizahSearchPro.exe').write_bytes(b'MZ')
+    for name in CORE - {'shared'}:
+        (root / '_internal' / name).write_bytes(b'x')
+    (root / '_internal' / 'shared' / 'export_utils.py').write_text('', encoding='utf-8')
+    return root
+
+
+def test_dist_check_passes_a_clean_tree(ctb, tmp_path):
+    root = _dist(tmp_path)
+    assert ctb.dist_problems(str(root)) == []
+    assert ctb.main(['--dist', str(root)]) == 0
+
+
+@pytest.mark.parametrize('rel', ['_internal/pgp_data/pgp.db', '_internal/fist_data/vs_manifest.txt',
+                                 '_internal/libraries_translations.db', '_internal/bodleian_master_index.csv',
+                                 '_internal/catalog_data/CATALOG_TEXT.DB', '_internal/NOT_FOR_RELEASE.txt',
+                                 'NOT_FOR_RELEASE.txt'])
+def test_dist_check_refuses_a_database_vs_manifest_or_the_dev_marker(ctb, tmp_path, rel):
+    root = _dist(tmp_path)
+    (root / rel).parent.mkdir(parents=True, exist_ok=True)
+    (root / rel).write_bytes(b'x')
+    problems = ctb.dist_problems(str(root))
+    assert len(problems) == 1 and problems[0].startswith(os.path.normpath(rel))
+    assert ctb.main(['--dist', str(root)]) == 1
+
+
+@pytest.mark.parametrize('rel', ['GenizahSearchPro.exe', '_internal/libraries.csv', '_internal/shared'])
+def test_dist_check_refuses_a_missing_exe_or_core_file(ctb, tmp_path, rel):
+    import shutil
+    root = _dist(tmp_path)
+    target = root / rel
+    shutil.rmtree(target) if target.is_dir() else target.unlink()
+    problems = ctb.dist_problems(str(root))
+    assert len(problems) == 1 and os.path.basename(rel) in problems[0]
+
+
+def test_dist_check_refuses_a_tree_that_is_not_there(ctb, tmp_path):
+    assert 'no built program' in ctb.dist_problems(str(tmp_path / 'nothing'))[0]
+
+
+# ── check_thin_bundle.py --online ───────────────────────────────────
+
+KEY_ID, KEY, KEYS = new_key('gs-test-1')
+
+
+def _matching_record():
+    from shared import index_provenance as prov
+    from shared.index_seams import INDEX_FORMAT_VERSION
+    from shared.indexer import INDEX_BUILDER_VERSION
+    return {'builder_version': INDEX_BUILDER_VERSION, 'analyzer_hash': prov.analyzer_hash(),
+            'tantivy_version': prov.tantivy_version(), 'index_format': INDEX_FORMAT_VERSION,
+            'schema_hash': prov.expected_schema_hash()}
+
+
+def _index_entry(record):
+    return {'kind': 'tantivy-index', 'version': '1.0', 'compression': 'zstd', 'format': 'tar', 'app': '',
+            'files_sha256': '0' * 64, 'provenance_sha256': '0' * 64, 'provenance': record,
+            'unpacked_bytes': 100,
+            'parts': [{'url': DOWNLOAD + 'main-index-1.0.tar.zst', 'bytes': 10, 'sha256': '0' * 64}]}
+
+
+def _complete_artifacts(ctb):
+    artifacts = {}
+    for s in dc.SPECS:
+        if s.kind == dc.INDEX:
+            artifacts[s.name] = _index_entry(_matching_record())
+        elif ctb.recommended(s):
+            artifacts[s.name] = sqlite_entry(b'data of ' + s.name.encode(), name=s.name, version='1.0.0')
+    return artifacts
+
+
+def _published(artifacts, sequence=5, key=(KEY_ID, KEY)):
+    release = FakeRelease()
+    release.put(data_signing.envelope_name(sequence),
+                data_signing.make_envelope(manifest_bytes(sequence, artifacts), [key]))
+    return release
+
+
+def test_the_first_run_set_is_the_index_and_every_database_but_visual_similarity(ctb):
+    assert {s.name for s in dc.SPECS if ctb.recommended(s)} == \
+        {s.name for s in dc.SPECS if s.kind != dc.FILE} - {'visual_similarity.db'}
+
+
+def test_online_check_passes_a_list_that_serves_the_first_run(ctb):
+    release = _published(_complete_artifacts(ctb))
+    assert ctb.online_problems(release.get, keys=KEYS, revoked=(), floor=5, app_version='11.7.0') == []
+
+
+def test_online_check_names_each_gap(ctb):
+    artifacts = _complete_artifacts(ctb)
+    del artifacts['pgp.db']
+    artifacts['fjms_enrichment.db']['app'] = '>=99.0'
+    artifacts['main-index']['provenance'] = dict(artifacts['main-index']['provenance'], analyzer_hash='other')
+    release = _published(artifacts, sequence=5)
+    problems = ctb.online_problems(release.get, keys=KEYS, revoked=(), floor=6, app_version='11.7.0')
+    assert len(problems) == 4, problems
+    assert 'below this build\'s floor' in problems[0]
+    assert any(p.startswith('pgp.db') and 'not in list 5' in p for p in problems)
+    assert any(p.startswith('fjms_enrichment.db') and '>=99.0' in p for p in problems)
+    assert any(p.startswith('main-index 1.0') and 'analyzer_hash' in p for p in problems)
+
+
+def test_online_check_refuses_a_list_this_build_cannot_verify(ctb):
+    _, other, _ = new_key('not-pinned')
+    release = _published(_complete_artifacts(ctb), key=('not-pinned', other))
+    [problem] = ctb.online_problems(release.get, keys=KEYS, revoked=(), floor=5, app_version='11.7.0')
+    assert 'cannot be used (unverified)' in problem
+    [problem] = ctb.online_problems(release.get, keys={}, revoked=(), floor=5, app_version='11.7.0')
+    assert data_signing.NO_KEY_PINNED in problem
+
+
+def test_online_reads_only_this_repositorys_releases(ctb):
+    assert ctb.release_url_allowed('https://api.github.com/repos/gershuni/GenizahSearch/releases/tags/data-test')
+    assert not ctb.release_url_allowed('https://api.github.com/repos/someone/else/releases/tags/data-test')
+    assert not ctb.release_url_allowed('http://api.github.com/repos/gershuni/GenizahSearch/releases/tags/x')
+    with pytest.raises(SystemExit):
+        ctb.main(['--online', '--release-url', 'https://example.com/repos/gershuni/GenizahSearch/releases/'])
+    with pytest.raises(SystemExit):
+        ctb.main(['--source', '--release-url', 'https://api.github.com/repos/gershuni/GenizahSearch/releases/x'])

@@ -169,6 +169,18 @@ Search index download (a test list naming a `main-index` packaged with `scripts/
 - [ ] Close the app during the download: it exits at once, cleanly; the next start leaves no `tantivy_db.download` folder and the index you had still opens
 - [ ] Settings → Build / Rebuild Index still works (the local build), and writes `tantivy_db\index_provenance.json`
 
+An installer without research data (`docs/decisions/0013-thin-installer.md`). Each release, before the real one: on the `data-test` prerelease, from a clean Windows machine (a new user account, nothing under `%LOCALAPPDATA%\GenizahSearchPro`).
+
+- [ ] `shared/data_signing_keys.py` pins two keys; `MIN_MANIFEST_SEQUENCE` equals the newest published list; `tests/fixtures/data_manifest_latest.json` is refreshed
+- [ ] `python scripts/check_thin_bundle.py --online` passes for this version (every recommended artifact offered, the index compatible); with `--release-url` for the `data-test` prerelease first
+- [ ] `dist\GenizahSearchPro` holds no research database (`python scripts/check_thin_bundle.py --dist`; `build_app.bat` and the `.iss` run it too)
+- [ ] The installer's last page says the program downloads its search index and research data at first start (English and Hebrew)
+- [ ] Fresh Windows user: first-run box → Download → Search works; the restart offer; Catalog mode after the restart
+- [ ] Upgrade over the previous installer: no first-run box, the old databases are still read, the Data Manager labels them "from an earlier version"
+- [ ] Uninstall (English, then Hebrew): the question names the size of the downloaded data and defaults to No; No keeps everything under `%LOCALAPPDATA%\GenizahSearchPro`; Yes removes the `data\<dir>\` databases, `Index\tantivy_db`, `browse_map.pkl`, `downloads\`, `passage_index` and `Editions`, and keeps `joins_data\`, `Index\LocalIndex`, `lists.pkl`, `config.pkl`, `genizah.log`, `images_cache` and `data\data_manager_state.json`
+- [ ] A silent uninstall (`unins000.exe /VERYSILENT`) asks nothing and deletes no downloaded data
+- [ ] A build with `GENIZAH_DEV_THIN_BUILD=1` runs without data and shows its screens; `build_app.bat` then refuses it (`NOT_FOR_RELEASE.txt`), and so does compiling the `.iss`
+
 # 12. List Export
 
 *Exercises: desktop/list_export.py through desktop/export_save.py::save_export*

@@ -33,9 +33,8 @@ service to run. Community features need shared state and auth, which Supabase pr
 ## Consequences
 
 - Sidecars reach the web server by `scp` **before** the code that reads them is pushed (CLAUDE.md
-  fact "Web is not continuous-deploy"). The desktop installer bundles exactly seven of them by
-  literal path in `GenizahSearchPro.spec`: the five databases above, `fist_data/vs_manifest.txt`
-  and `libraries_translations.db`.
+  fact "Web is not continuous-deploy"). The desktop installer bundles none of them: they reach
+  the desktop through the signed data list ([decision 0013](0013-thin-installer.md)).
 - CLAUDE.md's "Outdated Terms to Avoid" names the retired service, the old database-connection
   variable and `port 8000`; `scripts/check_docs.py` enforces its own `OUTDATED_TERMS` list (the
   service name, the old requirements path, the database variable) over `docs/**/*.md` outside
