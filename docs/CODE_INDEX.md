@@ -1594,6 +1594,16 @@ The page count of a manuscript the index holds no pages of (no automatic transcr
 - **Function** `clipboard_write_js` — the JavaScript expression that writes a text exactly and resolves to a bool
 - **Function** `copy_text_to_clipboard` — async; copy in the browser and toast the real outcome (success / failed / unconfirmed)
 
+## web/lists_reads.py
+
+The Supabase reads of the /lists page and the two "Add from List" dialogs (search exclusion, Browse reading desk), each in ONE `io_bound_result.io_bound` call with the visitor's client resolved on the loop (GS-94). The number of round trips does not grow with the number of lists; a failed read is reported as failed, never as "no lists".
+- **Function** `is_recent_list_entry` / `recent_list_id` — the "Recently Viewed" system list, told from the `data['lists']` already in hand (no read); `UserListsManager._is_recent_list(lists=...)` uses it
+- **Class** `ListsSnapshot` — one render of /lists: `data`, `counts` (the recent list's included; None = not known, no badges), `items` of the shown list, `items_failed`, `failed`
+- **Function** `read_snapshot` — BLOCKING: lists, projects, counts RPC, recent items, the shown list's items (at most five reads); `load_lists_snapshot` — the same off the loop
+- **Function** `load_list_items` — one list's items off the loop (a click in the sidebar); None when not read
+- **Function** `read_lists_with_items` / `load_lists_with_items` — the dialogs: lists, then every list's items in one paged read (`web/supabase_client.py::get_items_for_lists`); None when not read
+- **Function** `load_deleted_lists` — the trash off the loop; None when not read
+
 ## shared/fgp_marks_legend.py
 
 The Genuzot team's legend of transcription marks (GS-274 option A), one table for both apps.

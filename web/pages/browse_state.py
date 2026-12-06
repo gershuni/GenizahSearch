@@ -3,7 +3,7 @@
 Browse State Classes and Helpers
 
 Extracted from web/pages/browse.py.
-Contains BrowseState class and module-level _crossref_cache dict.
+Contains BrowseState class and the module-level _crossref_cache (bounded).
 
 This module has ZERO UI (nicegui.ui) dependencies -- it only holds state
 and pure logic.
@@ -15,6 +15,7 @@ import logging
 from typing import Any, Optional, List, Dict
 
 from shared.synthetic_sys_id import is_synthetic_sys_id
+from web.api import _TTLMemoryCache, register_runtime_cache_stats
 from web.safe_storage import safe_user_get, safe_user_set, safe_user_pop
 from web.services import BrowsePage, DocumentPage
 
@@ -183,11 +184,25 @@ class BrowseState:
         self.oxford_translations: Dict[str, str] = {}  # english_text -> hebrew_text
 
 
-# Module-level crossref cache: keyed by sys_id, persists across page navigations
-# within the session. Crossref data is read-only public metadata, safe to share.
-# Lives in browse_state.py (not browse_enrichment.py) because both browse.py
-# and browse_enrichment.py import it -- shared module avoids circular imports.
-_crossref_cache: Dict[str, dict] = {}
+# Module-level crossref cache: keyed by sys_id, shared by every visitor. Crossref
+# data is read-only public metadata, safe to share. Lives in browse_state.py (not
+# browse_enrichment.py) because both browse.py and browse_enrichment.py import it
+# -- shared module avoids circular imports.
+#
+# Bounded: it was a plain dict with one entry per manuscript browsed and no
+# eviction, so a crawler walking the sitemap's ~255,000 /browse URLs grew it until
+# the next restart. `_TTLMemoryCache` (web/api.py) evicts by age, entry count and
+# approximate bytes, LRU first, and reports itself in /_internal/memstat
+# (runtime_caches.browse_crossref). The data changes only with a new sidecar, so
+# the TTL is long; the bounds are what keeps memory flat.
+CROSSREF_CACHE_TTL_S = 6 * 60 * 60
+CROSSREF_CACHE_MAX_ENTRIES = 5000
+CROSSREF_CACHE_MAX_BYTES = 16 * 1024 * 1024
+_crossref_cache = _TTLMemoryCache(
+    'browse_crossref', ttl_seconds=CROSSREF_CACHE_TTL_S,
+    max_entries=CROSSREF_CACHE_MAX_ENTRIES, max_bytes=CROSSREF_CACHE_MAX_BYTES,
+)
+register_runtime_cache_stats('browse_crossref', _crossref_cache.stats)
 
 
 # ---------------------------------------------------------------------------

@@ -165,6 +165,52 @@ REFRESH_SKEW_SEC = 60  # refresh within last minute of token validity
 SUPABASE_URL = get_url()
 SUPABASE_ANON_KEY = get_anon_key()
 
+# ============= Request timeouts for every client built in this module
+# The libraries' own bounds (supabase==2.28.0): PostgREST 120 s
+# (postgrest.constants.DEFAULT_POSTGREST_CLIENT_TIMEOUT), Storage 20 s,
+# Functions 5 s, and GoTrue none of its own: it builds a plain httpx.Client,
+# whose default is 5 s. httpx applies a number to each phase separately
+# (connect, each write, each gap between bytes read, pool), not to the call.
+#
+# 120 s was the problem: during a Supabase slowdown every call parked a worker
+# thread of NiceGUI's shared pool for two minutes, and a call still made on the
+# event loop froze the whole site for as long.
+#
+# POSTGREST_TIMEOUT_S: Supabase cancels a statement after 8 s for the
+# `authenticated` role (3 s for `anon`; the project defaults, set per role), so
+# after about 8 s plus the transatlantic round trip a client is only waiting
+# for an error. 15 s covers that with room for the longest legitimate calls:
+# one insert of up to 2000 list items (the shelf picker's LIST_ADD_MAX; the
+# search page's bulk add is one insert of the selected results), the item
+# counts RPC, 1000-row pages, and a slow link. If the project ever raises its
+# statement timeout, raise this with it.
+POSTGREST_TIMEOUT_S = 15
+# STORAGE_TIMEOUT_S: the published puzzle's full-size PNG upload is the longest
+# storage call; the bound is per chunk written, not for the whole file. The
+# library default, stated here so an upgrade cannot change it unseen.
+STORAGE_TIMEOUT_S = 20
+# GoTrue (sign-in, sign-up, refresh, reset mails, OAuth exchange) cannot be given
+# a timeout without `httpx_client`, which ClientOptions would hand to PostgREST,
+# Storage and Functions as well -- one shared session whose headers the per-user
+# auth mutation below would then write for all three. Its httpx default of 5 s
+# per phase is already a bound; tests/test_supabase_client_timeouts.py fails if
+# an upgrade removes it.
+
+
+def _client_options():
+    """Options for one new client: the timeouts above, everything else the library default.
+
+    A fresh object every time: the options carry the GoTrue session storage
+    (``storage=field(default_factory=SyncMemoryStorage)``), and one shared object
+    would share sessions and PKCE verifiers between throwaway clients and users.
+    """
+    from supabase.lib.client_options import SyncClientOptions
+    return SyncClientOptions(
+        postgrest_client_timeout=POSTGREST_TIMEOUT_S,
+        storage_client_timeout=STORAGE_TIMEOUT_S,
+    )
+
+
 # Singleton client instance
 _client: Optional[Client] = None
 
@@ -183,7 +229,7 @@ def get_client() -> Client:
                 "SUPABASE_ANON_KEY not set! "
                 "Set it in environment variables or .env file."
             )
-        _client = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+        _client = create_client(SUPABASE_URL, SUPABASE_ANON_KEY, options=_client_options())
     return _client
 
 
@@ -196,8 +242,8 @@ def reset_client():
 # PostgREST timeout (seconds) for the public reads below. The library default
 # is 120 s; these reads run in NiceGUI's shared thread pool, so during a
 # Supabase outage a long timeout would park pool threads for minutes and starve
-# every other run.io_bound on the site. Kept separate from get_client(), whose
-# timeout is unchanged.
+# every other run.io_bound on the site. Shorter than POSTGREST_TIMEOUT_S: these
+# are small anonymous reads, which Supabase stops after 3 s anyway.
 PUBLIC_READ_TIMEOUT_S = 5
 
 _public_read_client: Optional[Client] = None
@@ -356,7 +402,7 @@ def _refresh_user_session(stale_refresh_token: Optional[str] = None) -> bool:
             return True
         # We are the rotator.
         try:
-            throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+            throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY, options=_client_options())
             resp = throwaway.auth.refresh_session(refresh_token)
             if resp and resp.session:
                 safe_user_set('auth_session', {
@@ -509,7 +555,7 @@ def get_user_client() -> Client:
                         )
                         return cached
 
-        user_client = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+        user_client = create_client(SUPABASE_URL, SUPABASE_ANON_KEY, options=_client_options())
         _inst_record_client_build()  # Count authenticated client builds
         _apply_user_auth_to_client(user_client, access_token)
 
@@ -552,7 +598,7 @@ def sign_up(email: str, password: str, metadata: Dict = None) -> Dict:
         Dict with 'user' and 'session' on success, or 'error' on failure
     """
     try:
-        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY, options=_client_options())
         options = {'data': metadata} if metadata else {}
         response = throwaway.auth.sign_up({
             'email': email,
@@ -590,7 +636,7 @@ def sign_in(email: str, password: str) -> Dict:
     the prior singleton client cache is deleted.
     """
     try:
-        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY, options=_client_options())
         response = throwaway.auth.sign_in_with_password({
             'email': email,
             'password': password
@@ -634,7 +680,7 @@ def sign_out(access_token: Optional[str] = None) -> Dict:
     if not access_token:
         return {'success': True, 'note': 'no active session to revoke'}
     try:
-        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY, options=_client_options())
         # Do NOT call the high-level auth-namespace logout
         # on the throwaway. GoTrue's high-level sign_out() reads
         # self.get_session() first (gotrue_client.py:789-793) and only
@@ -676,7 +722,7 @@ def request_password_reset(email: str) -> Dict:
         Dict with 'success': True on success, or 'error': message on failure.
     """
     try:
-        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY, options=_client_options())
         throwaway.auth.reset_password_for_email(email)
         return {'success': True}
     except AuthApiError as e:
@@ -692,7 +738,7 @@ def resend_confirmation_email(email: str) -> Dict:
     button cannot be used to learn which addresses are registered.
     """
     try:
-        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY, options=_client_options())
         throwaway.auth.resend({'type': 'signup', 'email': email})
         return {'success': True}
     except AuthApiError as e:
@@ -836,7 +882,7 @@ def get_oauth_url(provider: str = 'google', redirect_to: str = None) -> Dict:
         # via `python -c "from supabase.lib.client_options import
         # SyncClientOptions; print(SyncClientOptions().flow_type)"` ->
         # 'pkce'), so the bare 2-arg form is equivalent AND simpler.
-        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY, options=_client_options())
         options_dict = {}
         if redirect_to:
             options_dict['redirect_to'] = redirect_to
@@ -894,7 +940,7 @@ def set_session_from_url(access_token: str, refresh_token: str) -> Dict:
         Dict with 'user' and 'session' on success, or 'error' on failure
     """
     try:
-        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY, options=_client_options())
         response = throwaway.auth.set_session(access_token, refresh_token)
         if response and response.user:
             return {
@@ -951,7 +997,7 @@ def exchange_code_for_session(code: str) -> Dict:
         # The dict-options form raises AttributeError
         # at runtime; default flow_type in SyncClientOptions is already
         # 'pkce'. Bare 2-arg form is equivalent and simpler.
-        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
+        throwaway = create_client(SUPABASE_URL, SUPABASE_ANON_KEY, options=_client_options())
         response = throwaway.auth.exchange_code_for_session({
             'auth_code': code,
             'code_verifier': code_verifier,  # H1: explicit verifier round-trip
@@ -1051,7 +1097,7 @@ def update_profile(user_id: str, data: Dict, *, client=None) -> Dict:
 # LISTS OPERATIONS
 # ============================================================================
 
-def get_list_item_counts() -> Dict[int, int]:
+def get_list_item_counts(*, client=None) -> Dict[int, int]:
     """Batched item-count lookup for the authenticated caller's lists.
 
     Replaces the per-list
@@ -1074,10 +1120,16 @@ def get_list_item_counts() -> Dict[int, int]:
             The previous design swallowed all errors to `{}` which broke
             the fallback semantics — `counts={}` reads as "0 items for
             every list" instead of "per-list legacy fetch needed."
+
+    `client` (keyword-only, default None = unchanged behaviour): a client built
+    on the loop, for a call from a worker (``web/lists_reads.py``). With one, an
+    expired JWT is raised, not retried: the retry would rebuild the client from
+    storage a worker cannot read, and run anonymously.
     """
+    passed = client
+
     def _execute() -> Dict[int, int]:
-        client = get_user_client()
-        response = client.rpc('get_list_item_counts_for_user', {}).execute()
+        response = (passed or get_user_client()).rpc('get_list_item_counts_for_user', {}).execute()
         rows = response.data or []
         counts: Dict[int, int] = {}
         for row in rows:
@@ -1089,7 +1141,7 @@ def get_list_item_counts() -> Dict[int, int]:
     try:
         return _execute()
     except Exception as e:
-        if _is_jwt_expired(e):
+        if _is_jwt_expired(e) and passed is None:
             logger.warning("JWT expired in get_list_item_counts, refreshing session and retrying")
             if _refresh_user_session():
                 return _execute()
@@ -1097,7 +1149,8 @@ def get_list_item_counts() -> Dict[int, int]:
         raise
 
 
-def get_user_lists(user_id: str, include_deleted: bool = False, *, client=None) -> List[Dict]:
+def get_user_lists(user_id: str, include_deleted: bool = False, *, client=None,
+                   strict: bool = False) -> List[Dict]:
     """Get all lists for a user.
 
     Args:
@@ -1106,6 +1159,10 @@ def get_user_lists(user_id: str, include_deleted: bool = False, *, client=None) 
         client: (keyword-only, default None = unchanged behaviour)
             see `get_corrections`. Anon reads 0 rows here, so an off-loop call
             without one tells a signed-in user they have no lists.
+        strict: (keyword-only, default False = unchanged behaviour) raise the
+            error instead of answering [] -- for a caller that must tell a failed
+            read from "no lists" (``web/lists_reads.py``). An expired JWT is
+            raised too, not retried with a client rebuilt from storage.
     """
     try:
         # user_lists SELECT RLS is `TO authenticated`;
@@ -1130,6 +1187,8 @@ def get_user_lists(user_id: str, include_deleted: bool = False, *, client=None) 
             except Exception as e2:
                 logger.error(f"Error getting lists (fallback): {e2}")
                 return []
+        if strict:
+            raise
         if _is_jwt_expired(e):
             logger.warning("JWT expired in get_user_lists, refreshing session and retrying")
             _refresh_user_session()
@@ -1143,17 +1202,19 @@ def get_user_lists(user_id: str, include_deleted: bool = False, *, client=None) 
         return []
 
 
-def get_deleted_lists(user_id: str) -> List[Dict]:
-    """Get soft-deleted lists for a user (trash view)."""
+def get_deleted_lists(user_id: str, *, client=None, strict: bool = False) -> List[Dict]:
+    """Get soft-deleted lists for a user (trash view). `client`, `strict`: see `get_user_lists`."""
     try:
         # same RLS policy as user_lists; trash view broken when anon.
-        client = get_user_client()
+        client = client or get_user_client()
         response = client.table('user_lists').select('*').eq('user_id', user_id).not_.is_('deleted_at', 'null').order('deleted_at', desc=True).execute()
         return response.data or []
     except Exception as e:
         # Return empty if deleted_at column doesn't exist yet
         if 'deleted_at' in str(e):
             return []  # No trash feature until migration is run
+        if strict:
+            raise
         logger.error(f"Error getting deleted lists: {e}")
         return []
 
@@ -1331,6 +1392,36 @@ def get_list_items(list_id: int, *, client=None) -> List[Dict]:
         return []
 
 
+def get_items_for_lists(list_ids, *, client, page_size: int = 1000) -> Dict[int, List[Dict]]:
+    """The items of several lists in one paged read: ``{list_id: [rows]}``, every id asked
+    for present (``[]`` for an empty list), rows newest first as in `get_list_items`.
+
+    RAISES on any failure, so no caller can take a failed read for empty lists.
+    The pages ask ``list_id IN (...)`` ordered by (added_at, id), so the number of
+    round trips follows the number of rows (one per ``page_size``), not the
+    number of lists: the "Add from List" dialogs and the /lists page used one
+    `get_list_items` per list. `client` is required: ``list_items`` is
+    ``TO authenticated`` and the caller runs in a worker (``web/lists_reads.py``).
+    """
+    ids = list(dict.fromkeys(int(i) for i in list_ids))
+    found: Dict[int, List[Dict]] = {i: [] for i in ids}
+    if not ids:
+        return found
+    start = 0
+    while True:
+        _t = time.perf_counter()
+        response = (client.table('list_items').select('*').in_('list_id', ids)
+                    .order('added_at', desc=True).order('id', desc=True)
+                    .range(start, start + page_size - 1).execute())
+        _inst_record_query((time.perf_counter() - _t) * 1000.0)
+        rows = response.data or []
+        for row in rows:
+            found.setdefault(int(row['list_id']), []).append(row)
+        if len(rows) < page_size:
+            return found
+        start += page_size
+
+
 def add_list_item(list_id: int, sys_id: str, shelfmark: str = None, title: str = None,
                   fl_id: str = None, note: str = '', tags: List[str] = None, *, client=None) -> Dict:
     """Add an item to a list. `client`: see `create_list`."""
@@ -1482,7 +1573,7 @@ def add_recent_item(user_id: str, sys_id: str, shelfmark: str = None,
 # PROJECTS OPERATIONS
 # ============================================================================
 
-def get_projects(user_id: str, *, client=None) -> List[Dict]:
+def get_projects(user_id: str, *, client=None, strict: bool = False) -> List[Dict]:
     """Get all projects for a user.
 
     `client` (keyword-only, default None = unchanged behaviour): see
@@ -1491,7 +1582,7 @@ def get_projects(user_id: str, *, client=None) -> List[Dict]:
     worker the refresh cannot read the visitor's session, so the retry reads as
     anonymous and returns [] (the WARNING below still names the expiry); the
     loop-side `get_user_client()` refreshes a token near expiry before handing
-    the client over, which keeps that window small.
+    the client over, which keeps that window small. `strict`: see `get_user_lists`.
     """
     try:
         # projects SELECT RLS is `TO authenticated`; projects panel
@@ -1503,6 +1594,8 @@ def get_projects(user_id: str, *, client=None) -> List[Dict]:
         _inst_record_query((time.perf_counter() - _t) * 1000.0)
         return response.data or []
     except Exception as e:
+        if strict:
+            raise
         if _is_jwt_expired(e):
             logger.warning("JWT expired in get_projects, refreshing session and retrying")
             _refresh_user_session()

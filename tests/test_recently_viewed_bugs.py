@@ -125,53 +125,50 @@ def test_w1_joins_lab_recent_detector():
 # W3 (ROUND 2) — count badge routes through recent_items, not the batched RPC
 # --------------------------------------------------------------------------- #
 
-def test_w3_resolve_count_recent_list_ignores_stale_batched_zero():
-    """The recent list must resolve via _get_list_item_count (recent_items) EVEN
-    when a batched counts dict is present. The batched RPC counts list_items rows,
-    where the recent list has zero — it is absent from the dict, so the old
-    counts.get(id, 0) returned a stale 0 ("(0)" badge on a full list)."""
+def _snapshot_with(recent_rows, counts):
+    """read_snapshot over a manager whose lists are one ordinary list (7) and the
+    recent system list (42), with recent_items and the counts RPC faked (an
+    exception for `counts` makes the RPC raise it)."""
+    import web.lists_reads as lists_reads
+    from web.user_lists import UserListsManager
+
+    mgr = UserListsManager()
+    data = mgr._get_default_data()
+    data['lists'] = {
+        '7': {'name': 'Research', 'name_en': 'Research', 'is_system': False},
+        '42': {'name': 'Recently Viewed', 'name_en': 'Recently Viewed', 'is_system': True},
+    }
+    mgr._get_cached_data = lambda **kw: data
+
+    def rpc(*, client=None):
+        if isinstance(counts, Exception):
+            raise counts
+        return counts
+
+    with patch.object(lists_reads, 'get_list_item_counts', rpc), \
+            patch.object(lists_reads, 'get_recent_items', lambda user_id, *, client=None: recent_rows):
+        return lists_reads.read_snapshot(mgr, 'user-1', object(), None)
+
+
+def test_w3_recent_list_count_comes_from_recent_items_not_the_batched_rpc():
+    """The batched RPC counts list_items rows, where the recent list has none: it is
+    absent from the RPC's dict, and the old counts.get(id, 0) showed a stale "(0)"
+    badge on a full list. read_snapshot puts the recent_items count in."""
     from web.components.project_tree import _resolve_list_item_count
 
-    class _Mgr:
-        def _is_recent_list(self, list_id):
-            return str(list_id) == '42'
-
-        def _get_list_item_count(self, list_id):
-            return 7  # authoritative recent_items count
-
-    mgr = _Mgr()
-    # Batched counts dict present and does NOT contain the recent list (id 42).
-    counts = {7: 3}  # some other list
-    assert _resolve_list_item_count('42', mgr, counts) == 7
+    snap = _snapshot_with([{'sys_id': str(n)} for n in range(7)], {7: 3})
+    assert _resolve_list_item_count('42', snap.counts) == 7
+    assert _resolve_list_item_count('7', snap.counts) == 3
 
 
-def test_w3_resolve_count_non_recent_still_uses_batched_dict():
-    """Non-recent lists keep using the batched dict (no extra per-list fetch)."""
+def test_w3_failed_counts_show_no_number_for_any_list():
+    """The counts RPC failed: no badge anywhere (not a 0, not a per-list read)."""
     from web.components.project_tree import _resolve_list_item_count
 
-    class _Mgr:
-        def _is_recent_list(self, list_id):
-            return False
-
-        def _get_list_item_count(self, list_id):  # pragma: no cover - must not be called
-            raise AssertionError("should not fall back for a batched, non-recent list")
-
-    assert _resolve_list_item_count('7', _Mgr(), {7: 5}) == 5
-
-
-def test_w3_resolve_count_legacy_path_recent_still_routes():
-    """When counts is None (legacy fallback), the recent list still routes through
-    the recent-aware _get_list_item_count."""
-    from web.components.project_tree import _resolve_list_item_count
-
-    class _Mgr:
-        def _is_recent_list(self, list_id):
-            return True
-
-        def _get_list_item_count(self, list_id):
-            return 9
-
-    assert _resolve_list_item_count('42', _Mgr(), None) == 9
+    snap = _snapshot_with([{'sys_id': '1'}], RuntimeError('timed out'))
+    assert snap.counts is None and not snap.failed
+    assert _resolve_list_item_count('42', snap.counts) is None
+    assert _resolve_list_item_count('7', snap.counts) is None
 
 
 # --------------------------------------------------------------------------- #

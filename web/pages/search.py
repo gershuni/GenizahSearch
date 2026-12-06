@@ -12,6 +12,8 @@ A comprehensive search interface with:
 
 from nicegui import ui, run, app
 from web import io_bound_result
+from web.lists_reads import load_lists_with_items  # the exclusion dialog's "From List" reads, off the loop
+from web.client_guard import client_gone
 from shared.editions_search import result_sys_ids, row_sys_ids
 from web.state import state
 from web.pages.search_helpers import compute_selected_uids, selected_rows, selection_key
@@ -5143,12 +5145,13 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                     elif not state.lists_mgr:
                         ui.label(tr('Lists not available')).classes('text-gray-500')
                     else:
-                        lists_mgr = state.lists_mgr
-                        try:
-                            all_lists = lists_mgr.get_all_lists(include_recent=False)
-                        except Exception:
-                            all_lists = []  # Lookup failed; use empty list
-                        if not all_lists:
+                        lists_with_items = await load_lists_with_items(state.lists_mgr)  # off the loop
+                        if client_gone(dlg):
+                            return  # the tab was closed while the lists were read
+                        all_lists = [lst for lst, _items in lists_with_items or []]
+                        if lists_with_items is None:
+                            ui.label(tr('Your lists could not be loaded. Check your connection and try again.')).classes('text-red-500')
+                        elif not all_lists:
                             with ui.column().classes('items-center py-6'):
                                 ui.icon('list_alt', size='3rem').classes('text-gray-300')
                                 ui.label(tr('No lists found')).classes('text-gray-500')
@@ -5160,15 +5163,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
                             with ui.scroll_area().classes('w-full').style('max-height: 350px;'):
                                 with ui.column().classes('w-full gap-0'):
-                                    for lst in all_lists:
+                                    for lst, list_items in lists_with_items:
                                         list_id = lst.get('id', '')
                                         list_name = lst.get('name', list_id)
-
-                                        # Fetch items
-                                        try:
-                                            list_items = lists_mgr.get_items_in_list_sync(list_id)
-                                        except Exception:
-                                            list_items = []  # Lookup failed; use empty list
                                         resolved = []
                                         for it in list_items:
                                             sid = it.get('sys_id', '')

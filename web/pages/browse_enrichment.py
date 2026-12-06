@@ -332,9 +332,10 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
 
     async def fetch_crossref():
         _page_sys_id = page.sys_id
-        # Check session cache first
-        if _page_sys_id in _crossref_cache:
-            return _crossref_cache[_page_sys_id]
+        # Check the process-wide cache first (bounded: browse_state._crossref_cache)
+        cached = _crossref_cache.get(_page_sys_id)
+        if cached is not None:
+            return cached
 
         def _crossref_sync():
             from shared.nli_crossref_service import get_nli_crossref_service
@@ -349,7 +350,7 @@ async def load_enrichment(state: BrowseState, refs: BrowsePageRefs, page, genera
                 # Cancelled or app stopping: nothing was read. Never cache None in
                 # the process-wide cache -- every later visit would get no crossref.
                 return {}
-            _crossref_cache[_page_sys_id] = result  # Cache for session
+            _crossref_cache.set(_page_sys_id, result)
             return result
         except Exception as e:
             logger.error(f"Failed to fetch crossref data: {e}")

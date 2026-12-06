@@ -97,6 +97,7 @@ from web.client_guard import client_gone
 from web.components.results_trail import browse_results_bar
 from web.components.plain_record_link import WORDS as PLAIN_RECORD_WORDS, plain_record_link, record_href  # the green card's link to the plain record
 from web.components.shelf_pick import corpus_selection, is_placement_id, shelf_pick_button
+from web.lists_reads import load_lists_with_items  # the "Add from List" dialog's reads, off the loop
 from web.reading_desk_handoff import take_reading_desk_handoff  # several from the header's or home's picker
 from web.shelfmark_tree_assets import shelf_tree_service
 from shared.shelfmark_tree_view import (CRUMB_SEP, crumbs as shelf_crumbs, display_name as shelf_display_name,
@@ -4163,15 +4164,17 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         except RuntimeError:
                             pass
 
-                def show_add_from_list_dialog():
-                    """Show dialog to add manuscripts from personal lists to the reading desk."""
+                async def show_add_from_list_dialog():
+                    """Show dialog to add manuscripts from personal lists to the reading desk (lists read off the loop)."""
                     from web.components.add_to_list_dialog import require_login_for_lists
                     if not require_login_for_lists():  # sweep C2: before any lists read
                         return
                     from web.state import state as app_state
-                    lists_mgr = app_state.lists_mgr
-                    if not lists_mgr:
-                        ui.notify(tr('Lists not available'), type='warning')
+                    lists_with_items = await load_lists_with_items(app_state.lists_mgr) if app_state.lists_mgr else None
+                    if client_gone(_page_client.layout):
+                        return  # the tab was closed while the lists were read
+                    if lists_with_items is None:
+                        ui.notify(tr('Your lists could not be loaded. Check your connection and try again.'), type='warning')
                         return
 
                     with ui.dialog() as dlg, ui.card().classes('p-0 min-w-[400px] max-w-[500px]'):
@@ -4187,8 +4190,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                         # Content: list of user's lists with expandable manuscript details
                         with ui.scroll_area().classes('w-full').style('max-height: 400px;'):
                             with ui.column().classes('w-full p-4 gap-2'):
-                                all_lists = lists_mgr.get_all_lists(include_recent=False)
-                                if not all_lists:
+                                if not lists_with_items:
                                     with ui.column().classes('items-center py-6'):
                                         ui.icon('list_alt', size='3rem').classes('text-gray-300')
                                         ui.label(tr('No lists found')).classes('text-gray-500')
@@ -4196,17 +4198,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
                                     # Track per-list checkbox selections for "Add Selected" feature
                                     selections = {}  # list_id -> list of (sys_id, shelfmark, checkbox) tuples
 
-                                    for lst in all_lists:
+                                    for lst, list_items in lists_with_items:
                                         list_id = lst.get('id', '')
                                         list_name = lst.get('name', lst.get('name_en', list_id))
                                         list_color = lst.get('color', '#FFD700')
-
-                                        # Pre-fetch items for this list to show count and contents
-                                        list_items = []
-                                        try:
-                                            list_items = lists_mgr.get_items_in_list_sync(list_id) or []
-                                        except Exception:
-                                            pass  # Shelfmark lookup failed; use fallback identifier
 
                                         # Resolve shelfmarks for display
                                         resolved_items = []

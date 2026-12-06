@@ -363,10 +363,14 @@ def test_add_list_items_reports_a_failed_insert():
 # ---------------------------------------------------------------------------
 
 # migrate_local_to_user and add_to_recent do no Supabase work of their own
-# (retired; browse records recents through _record_recent). get_items_in_list's
-# numeric-id form resolves the recent list through _is_recent_list, which reads
-# per-user state and has no client parameter, so it stays on the loop for now.
-EXEMPT = {'migrate_local_to_user', 'add_to_recent', 'get_items_in_list'}
+# (retired; browse records recents through _record_recent). get_items_in_list was
+# exempt while its numeric-id form found the recent list through _is_recent_list,
+# which fetched the lists from per-user storage a worker cannot read. The invariant
+# that exemption protected -- never decide "is this the recent list" in a worker
+# from storage -- now holds by construction: _is_recent_list(lists=...) decides from
+# the lists in hand, and get_items_in_list reads them in its worker with the client
+# resolved on the loop (test_get_items_in_list_finds_the_recent_list_off_the_loop).
+EXEMPT = {'migrate_local_to_user', 'add_to_recent'}
 
 
 def _awaits_io_bound(fn) -> bool:
@@ -396,3 +400,50 @@ def test_offload_guard_can_fail():
     wrong_module = ast.parse('async def f(self):\n    return await other.io_bound(x)\n').body[0]
     assert _awaits_io_bound(good) and _awaits_io_bound(also_good)
     assert not _awaits_io_bound(bad) and not _awaits_io_bound(wrong_module)
+
+
+def test_get_items_in_list_finds_the_recent_list_off_the_loop(harness, monkeypatch):
+    """The numeric id of the "Recently Viewed" list reads recent_items, and every read
+    (the lists that tell it apart, then the items) runs in the worker with the client
+    built on the loop: the invariant the old exemption protected."""
+    recent_lists = LISTS + [{'id': 9, 'name': 'Recently Viewed', 'name_en': 'Recently Viewed',
+                             'is_system': True, 'project_id': None, 'created_at': 't'}]
+    reads = []
+
+    def get_user_lists(user_id, *, client=None, **kw):
+        reads.append(('lists', threading.get_ident(), client))
+        return recent_lists
+
+    def get_recent_items(user_id, *, client=None, **kw):
+        reads.append(('recent', threading.get_ident(), client))
+        return [{'sys_id': '990001', 'shelfmark': 'T-S 1.1', 'title': '', 'fl_id': ''}]
+
+    def get_list_items(list_id, *, client=None):
+        reads.append(('items', threading.get_ident(), client))
+        return [{'id': 5, 'list_id': list_id, 'sys_id': '990002'}]
+
+    monkeypatch.setattr(user_lists, 'get_user_lists', get_user_lists)
+    monkeypatch.setattr(user_lists, 'get_recent_items', get_recent_items)
+    monkeypatch.setattr(user_lists, 'get_list_items', get_list_items)
+
+    recent = _call(harness, 'get_items_in_list', '9')
+    assert [r['sys_id'] for r in recent] == ['990001']
+    ordinary = _call(harness, 'get_items_in_list', '8')
+    assert [r['sys_id'] for r in ordinary] == ['990002']
+    assert [kind for kind, _t, _c in reads] == ['lists', 'recent', 'lists', 'items']
+    assert all(t != harness.loop_thread for _k, t, _c in reads), 'a read ran on the event loop'
+    assert all(c is SENTINEL for _k, _t, c in reads), 'a read did not get the loop-built client'
+    assert all(t == harness.loop_thread for t in harness.client_threads)
+
+
+def test_is_recent_list_with_lists_in_hand_reads_nothing(monkeypatch):
+    def no_read(*a, **k):
+        raise AssertionError('read the lists again')
+
+    monkeypatch.setattr(user_lists, 'get_user_lists', no_read)
+    mgr = UserListsManager(None, None)
+    lists = {'9': {'name': 'Recently Viewed', 'name_en': 'Recently Viewed', 'is_system': True},
+             '8': {'name': 'Mine', 'is_system': False}}
+    assert mgr._is_recent_list('9', lists=lists)
+    assert not mgr._is_recent_list('8', lists=lists)
+    assert mgr._is_recent_list('recent', lists={})

@@ -98,11 +98,9 @@ def test_at_most_list_add_max_at_a_time(shelf, monkeypatch):
 
 
 def test_a_refresh_that_fails_after_the_insert_still_takes_them(shelf, monkeypatch):
-    def broken():
-        raise RuntimeError('refresh failed')
-
     shelf.select(ORDINARY_LIST)                       # drawn before the refresh breaks
-    monkeypatch.setattr(lists_page, '_load_list_item_counts', broken)   # async_refresh_ui raises
+    monkeypatch.setattr(lists_page, 'load_lists_snapshot',          # async_refresh_ui raises
+                        AsyncMock(side_effect=RuntimeError('refresh failed')))
     (click,) = _shelf_button_click(shelf.ui)[-1:]
     click()
     entries = [{'sys_id': '990000000000003', 'shelfmark': 'x', 'placement_id': None}]

@@ -29,43 +29,25 @@ from web.components.typography import h2, h3
 # failure toasted); tests/test_lists_page_write_callbacks.py pins it.
 from web.components.lists_write import run_lists_write
 from typing import Optional, Callable, Dict, List
+import inspect
 import logging
 
 LOGGER = logging.getLogger(__name__)
 
 
-def _resolve_list_item_count(list_id: str, lists_mgr, counts: Optional[Dict[int, int]]) -> int:
-    """Resolve item count with correct legacy-fallback semantics.
+def _resolve_list_item_count(list_id: str, counts: Optional[Dict[int, int]]) -> Optional[int]:
+    """The item count shown beside a list, from the counts read with the page.
 
-    None means 'no batched result available —
-    use legacy per-list fetch'. An empty dict means 'batched result was empty
-    (zero items for this user) — return 0 WITHOUT triggering the legacy fallback'.
-
-    Args:
-        list_id: string list ID
-        lists_mgr: UserListsManager (used only for legacy fallback when counts is None)
-        counts: None -> legacy fallback; {} -> valid empty batched result; {id: n} -> use value
-
-    The recent system list's items live in recent_items, NOT
-    list_items, so the batched get_list_item_counts_for_user RPC never counts them
-    (the list is absent from `counts` -> counts.get(...,0) == 0 -> a stale "(0)"
-    badge even when the list is full). The recent list must ALWAYS resolve through
-    the recent-aware _get_list_item_count, regardless of whether a batched counts
-    dict is present. Only non-recent lists may use the batched dict.
+    `counts` comes from `web/lists_reads.py::read_snapshot` and already holds the
+    "Recently Viewed" list's count (its items live in recent_items, which the
+    batched counts RPC never counts). None means the counts could not be read:
+    the badge is left out, with no read here. This used to fall back to one
+    read per list, and asked `_is_recent_list` for every list, which fetched
+    the lists again: two more Supabase reads per list, all on the event loop.
+    A list absent from the dict has no items.
     """
-    if hasattr(lists_mgr, '_is_recent_list'):
-        try:
-            if lists_mgr._is_recent_list(list_id):
-                return lists_mgr._get_list_item_count(list_id)
-        except Exception:
-            pass
-
     if counts is None:
-        try:
-            return lists_mgr._get_list_item_count(list_id)
-        except Exception:
-            return 0
-
+        return None
     try:
         return counts.get(int(list_id), 0)
     except (TypeError, ValueError):
@@ -134,7 +116,7 @@ def create_project_tree(
 
                 ui.button(
                     icon='create_new_folder',
-                    on_click=lambda: show_create_project_dialog(lists_mgr, on_refresh)
+                    on_click=lambda: show_create_project_dialog(lists_mgr, on_refresh, projects=projects)
                 ).props('flat round dense size=sm').tooltip(tr('Create project'))
                 ui.button(
                     icon='add',
@@ -359,9 +341,9 @@ def _render_list_item(
         data: Pre-fetched lists_mgr.data dict threaded from caller.
               When provided, passed to get_list_display_color() so it need not call
               lists_mgr.data again internally.
-        counts: Batched item counts dict threaded from caller.
-                None = use legacy per-list fallback; {} = valid empty result; {id:n} = value.
-                Passed to _resolve_list_item_count() which owns the None-vs-{} semantics.
+        counts: The counts read with the page (recent list included).
+                None = not known, no badge; {} = no items anywhere; {id:n} = value.
+                Passed to _resolve_list_item_count().
     """
     list_id = list_data.get('id')
     list_name = list_data.get('name', 'Unnamed')
@@ -386,8 +368,8 @@ def _render_list_item(
     else:
         color = parent_color or '#999'
 
-    # Get item count via helper that owns None-vs-{} semantics
-    count = _resolve_list_item_count(list_id, lists_mgr, counts)
+    # The count read with the page; None when the counts could not be read
+    count = _resolve_list_item_count(list_id, counts)
 
     # Item container
     item_classes = 'w-full p-2 rounded cursor-pointer transition-all'
@@ -410,10 +392,11 @@ def _render_list_item(
             if is_system:
                 ui.label(tr('System')).classes('text-xs').style('color: var(--text-muted);')
 
-        # Item count badge
-        ui.label(str(count)).classes(
-            'text-xs px-2 py-0.5 rounded-full'
-        ).style('background: var(--bg-tertiary); color: var(--text-secondary);')
+        # Item count badge (left out when the counts could not be read)
+        if count is not None:
+            ui.label(str(count)).classes(
+                'text-xs px-2 py-0.5 rounded-full'
+            ).style('background: var(--bg-tertiary); color: var(--text-secondary);')
 
         # Actions (only for non-system lists)
         if not is_system:
@@ -421,8 +404,9 @@ def _render_list_item(
             def on_rename(lid=list_id, lname=list_name, mgr=lists_mgr, refresh=on_refresh):
                 show_rename_list_dialog(mgr, lid, lname, refresh)
 
-            def on_add_to_project(lid=list_id, mgr=lists_mgr, refresh=on_refresh):
-                show_move_to_project_dialog(mgr, lid, refresh)
+            def on_add_to_project(lid=list_id, mgr=lists_mgr, refresh=on_refresh,
+                                  projects=(data or {}).get('projects')):
+                show_move_to_project_dialog(mgr, lid, refresh, projects=projects)
 
             def on_delete(lid=list_id, lname=list_name, mgr=lists_mgr, refresh=on_refresh):
                 show_delete_list_dialog(mgr, lid, lname, refresh)
@@ -439,17 +423,21 @@ def _render_list_item(
                     'flat round dense size=sm color=negative'
                 ).classes('opacity-50 hover:opacity-100').tooltip(tr('Delete'))
 
-    def handle_click(lid=list_id):
+    async def handle_click(lid=list_id):
         if on_select:
-            on_select(lid)
+            result = on_select(lid)
+            if inspect.isawaitable(result):  # the /lists page reads the items off the loop
+                await result
 
     item_row.on('click', handle_click)
 
 
 # === Dialogs ===
 
-def show_create_project_dialog(lists_mgr, on_refresh: Optional[Callable] = None):
-    """Show dialog to create a new project."""
+def show_create_project_dialog(lists_mgr, on_refresh: Optional[Callable] = None,
+                               projects: Optional[Dict] = None):
+    """Show dialog to create a new project. `projects`: the tree's ``data['projects']``,
+    so the colour preview needs no read on the event loop."""
     with ui.dialog() as dialog, ui.card().classes('p-6 min-w-[400px]'):
         h3(tr('Create Project'), classes='text-xl font-bold mb-4')
 
@@ -460,7 +448,10 @@ def show_create_project_dialog(lists_mgr, on_refresh: Optional[Callable] = None)
         project_name = ui.input(label=tr('Project Name')).classes('w-full mb-4').props('autofocus')
 
         # Preview next color
-        next_color = lists_mgr.get_next_project_color() if hasattr(lists_mgr, 'get_next_project_color') else '#4CAF50'
+        if projects is not None and hasattr(lists_mgr, '_next_project_color'):
+            next_color = lists_mgr._next_project_color(list(projects.values()))
+        else:
+            next_color = lists_mgr.get_next_project_color() if hasattr(lists_mgr, 'get_next_project_color') else '#4CAF50'
         with ui.row().classes('items-center gap-2 mb-4'):
             ui.label(tr('Color')).classes('text-sm').style('color: var(--text-secondary);')
             ui.element('div').classes('rounded-full').style(
@@ -709,14 +700,19 @@ def show_delete_list_dialog(
     dialog.open()
 
 
-def show_move_to_project_dialog(lists_mgr, list_id: str, on_refresh: Optional[Callable] = None):
-    """Show dialog to move a list to a project."""
+def show_move_to_project_dialog(lists_mgr, list_id: str, on_refresh: Optional[Callable] = None,
+                                projects: Optional[Dict] = None):
+    """Show dialog to move a list to a project. `projects`: the tree's ``data['projects']``,
+    so opening it needs no read on the event loop."""
     if lists_mgr is None:
         ui.notify("Error: lists_mgr is None", type='negative')
         return
 
     try:
-        projects = lists_mgr.get_projects() if hasattr(lists_mgr, 'get_projects') else []
+        if projects is not None:
+            projects = [{'id': pid, **pdata} for pid, pdata in projects.items()]
+        else:
+            projects = lists_mgr.get_projects() if hasattr(lists_mgr, 'get_projects') else []
     except Exception as e:
         LOGGER.error(f"Error getting projects: {e}")
         ui.notify(f"Error loading projects: {e}", type='negative')

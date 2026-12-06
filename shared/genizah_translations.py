@@ -3532,6 +3532,8 @@ TRANSLATIONS = {
     'Lists not available': 'רשימות לא זמינות',
     'Lists not available (not logged in)': 'רשימות לא זמינות (לא מחובר)',
     'No lists found': 'לא נמצאו רשימות',
+    'Your lists could not be loaded. Check your connection and try again.': 'לא ניתן היה לטעון את הרשימות שלך. בדקו את החיבור ונסו שוב.',
+    'This list could not be loaded. Check your connection and try again.': 'לא ניתן היה לטעון את הרשימה. בדקו את החיבור ונסו שוב.',
     'Load from File': 'טען מקובץ',
     'Load to Editor': 'טען לעורך',
     'Load selected list items into the editor tab so you can review and modify them': 'טען את פריטי הרשימה שנבחרו לעורך כדי שתוכל לעיין ולערוך אותם',

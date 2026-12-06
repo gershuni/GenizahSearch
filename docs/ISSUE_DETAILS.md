@@ -1240,7 +1240,7 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 **Supabase calls still on the event loop: /corrections save/approve/reject, add-all list create, comment picker, edit-mode read** · P3 · Website · ❌ Open · opened 2026-10-21
 
-Where: `web/pages/corrections.py`; `search.py:3414`; `comment_dialog.py:102`; `browse.py:2007`
+Where: `web/pages/corrections.py`; `search.py:3414`; `comment_dialog.py:102`; `browse.py:2007` (the /lists page and the Add from List dialogs are off it since 2026-12-05)
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -1250,6 +1250,8 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** Left by the fix that moved the list, comment and /browse correction writes off the loop (archived 2026-10-21): each is a ~150 ms Oregon->Frankfurt round trip during which no visitor is served. Same pattern: `get_user_client()` on the loop, `run.io_bound(..., client=)`. `web/pages/search.py` is in the Responsa work's path: move `create_list_sync` with it or after.
 
 *Triage 2026-10-25:* still open. Each is still a direct synchronous call in an event handler: update_correction (corrections.py:554, 822, 836), state.lists_mgr.create_list_sync (search.py:3414), get_items_in_list_sync('recent') in load_recent (comment_dialog.py:102), get_corrections (browse.py:2007). None of web/pages/corrections.py, comment_dialog.py was changed for this since 7a43493b/4a4ecc0b.
+
+*Update 2026-12-05:* the same pattern now covers the /lists page and the two "Add from List" dialogs (the search page's exclusion dialog, the Browse reading desk's). They made about 2N+8 reads on the loop for N lists: `lists_mgr.data` (lists and projects) more than once per render, the counts RPC, `_is_recent_list` for every list in the sidebar (each fetched the lists again, two reads), the shown list's items, the trash, and in the dialogs one items read per list. Each view now makes its reads in one worker call (`web/lists_reads.py`), with the client built on the loop: at most five per /lists render, one per list click, two plus one per 1000 items for a dialog, whatever the number of lists. The recent list is told from the lists in hand (`is_recent_list_entry`); a failed read shows "Your lists could not be loaded" with Retry, never "no lists". `tests/test_lists_reads_off_loop.py`. **Still on the loop:** the four call sites above (corrections, `create_list_sync`, the comment picker, the edit-mode corrections read), and the per-user client build with its proactive token refresh (`get_user_client()`), which every off-loop call still makes on the loop.
 
 ## GS-95
 

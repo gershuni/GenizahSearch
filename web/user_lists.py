@@ -35,6 +35,7 @@ from web.supabase_client import (
     update_project as sb_update_project, delete_project as sb_delete_project
 )
 from genizah_core import ListsManager
+from web.lists_reads import is_recent_list_entry
 
 import logging
 LOGGER = logging.getLogger(__name__)
@@ -149,7 +150,7 @@ class UserListsManager:
         }
 
     def _get_cached_data(self, *, client=None, user_id: Optional[str] = None,
-                         is_authenticated: Optional[bool] = None) -> Dict:
+                         is_authenticated: Optional[bool] = None, strict: bool = False) -> Dict:
         """Fetch lists+projects data fresh from Supabase on every call.
 
         This method does not memoize its result, because (a) the
@@ -170,7 +171,8 @@ class UserListsManager:
         the client are resolved on the loop (`_worker_context`) and passed in.
         All three default to None = unchanged behaviour; `client` is forwarded
         to the two readers only when given, so a caller (or a test fake) that
-        takes a user id alone still works.
+        takes a user id alone still works. `strict` (with a client): a failed read
+        raises instead of reading as "no lists" (``web/lists_reads.py``).
         """
         authed = self.is_authenticated if is_authenticated is None else is_authenticated
         if not authed:
@@ -188,6 +190,9 @@ class UserListsManager:
         if client is None:
             lists = get_user_lists(user_id)
             projects = get_projects(user_id)
+        elif strict:
+            lists = get_user_lists(user_id, client=client, strict=True)
+            projects = get_projects(user_id, client=client, strict=True)
         else:
             lists = get_user_lists(user_id, client=client)
             projects = get_projects(user_id, client=client)
@@ -671,7 +676,8 @@ class UserListsManager:
             return False
         return False
 
-    def _is_recent_list(self, list_id: str, *, is_authenticated: Optional[bool] = None) -> bool:
+    def _is_recent_list(self, list_id: str, *, is_authenticated: Optional[bool] = None,
+                        lists: Optional[Dict] = None) -> bool:
         """True when list_id refers to the "Recently Viewed" system list.
 
         The recent list can be addressed two ways:
@@ -683,36 +689,45 @@ class UserListsManager:
             get_list_items(id) on the empty list_items table -> empty list.
 
         Both must resolve to the recent_items source. We detect the numeric form
-        by consulting the cached lists data for a row that is_system AND named the
-        canonical 'Recently Viewed' (the DB-stored name_en is the stable key; the
-        localized name may differ).
+        by looking for a row that is_system AND is named the canonical 'Recently
+        Viewed' (the DB-stored name_en is the stable key; the localized name may
+        differ): `web/lists_reads.py::is_recent_list_entry`.
+
+        `lists`: the ``data['lists']`` dict the caller already holds. With it the
+        answer needs no read at all, so it is safe anywhere, a worker included.
+        Without it the numeric form fetches the lists (two Supabase reads) and
+        reads per-user state, so it is NOT safe in a worker thread; a caller
+        offloading this passes `lists` or the literal 'recent' sentinel.
         """
         if list_id == 'recent':
-            # Short-circuits BEFORE any storage read, which is why the literal
-            # sentinel is the only form safe to resolve off the event loop.
             return True
+        if lists is not None:
+            return is_recent_list_entry(list_id, lists)
         if not (self.is_authenticated if is_authenticated is None else is_authenticated):
             return False
-        # NOTE: `_get_cached_data()` may read per-user state, so the numeric-id
-        # form is NOT safe to resolve in a worker thread. Callers offloading this
-        # should pass the literal 'recent' sentinel.
-        data = self._get_cached_data()
-        lst = data.get('lists', {}).get(str(list_id))
-        if not lst or not lst.get('is_system'):
-            return False
-        return 'Recently Viewed' in (lst.get('name_en'), lst.get('name'))
+        return is_recent_list_entry(list_id, self._get_cached_data().get('lists', {}))
 
     async def get_items_in_list(self, list_id: str) -> List[Dict]:
-        """Get all items in a list."""
-        if self.is_authenticated:
-            if self._is_recent_list(list_id):
-                return self._format_recent_items(get_recent_items(self.user_id))
+        """Get all items in a list. The reads (the lists, to tell the recent list by its
+        numeric id, then the items) run off the loop; auth and the client are resolved here."""
+        authed, user_id, client = self._worker_context()
+        if not authed or not user_id:
+            return []
+
+        def _read() -> List[Dict]:
+            lists = None
+            if list_id != 'recent':
+                lists = self._get_cached_data(client=client, user_id=user_id,
+                                              is_authenticated=True).get('lists', {})
+            if self._is_recent_list(list_id, lists=lists):
+                return self._format_recent_items(get_recent_items(user_id, client=client))
             try:
                 list_id_int = int(list_id)
             except ValueError:
                 return []
-            return get_list_items(list_id_int)
-        return []
+            return get_list_items(list_id_int, client=client)
+
+        return await run.io_bound(_read) or []
 
     def get_items_in_list_sync(self, list_id: str, *, client=None,
                                is_authenticated: Optional[bool] = None,

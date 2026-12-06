@@ -117,7 +117,7 @@ def harness(monkeypatch):
     log = []
     anon = _RoleClient('ANON', log)
     monkeypatch.setattr(sc, 'get_client', lambda: anon)
-    monkeypatch.setattr(sc, 'create_client', lambda url, key: _RoleClient('UNAUTHED', log))
+    monkeypatch.setattr(sc, 'create_client', lambda url, key, **_kw: _RoleClient('UNAUTHED', log))
 
     def _apply(client, token):
         client.role = 'USER' if token == USER_TOKEN else 'OTHER'
@@ -331,7 +331,7 @@ def test_sign_up_flags_an_address_that_already_has_an_account(monkeypatch, ident
             sent.update(payload)
             return SimpleNamespace(user=user, session=None)
 
-    monkeypatch.setattr(sc, 'create_client', lambda url, key: SimpleNamespace(auth=_Auth()))
+    monkeypatch.setattr(sc, 'create_client', lambda url, key, **_kw: SimpleNamespace(auth=_Auth()))
 
     result = sc.sign_up('a@b.c', 'pw', {'signup_profile': TYPED})
 

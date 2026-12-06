@@ -12,7 +12,7 @@ fragment_joins and profiles are publicly readable (``SELECT USING (true)``,
 supabase_setup.sql), so the read is made explicitly anonymous -- the same
 result on the loop and in a worker -- through ``get_public_read_client()``, a
 separate singleton built with ``SyncClientOptions(postgrest_client_timeout=5)``.
-The ordinary ``get_client()`` keeps its default timeout.
+The ordinary ``get_client()`` has its own, longer bound (``POSTGREST_TIMEOUT_S``).
 
 No network: a REAL client is built from dummy credentials only to read its
 timeout; the queries go to a MagicMock.
@@ -73,8 +73,12 @@ def test_public_read_client_is_a_reused_singleton(read_client_env):
     assert len(built) == 1
 
 
-def test_default_anonymous_client_timeout_is_unchanged(read_client_env):
-    """Regression guard: only the joins read client is shortened, not get_client()."""
+def test_public_read_client_is_shorter_than_the_ordinary_anonymous_client(read_client_env):
+    """get_client() is bounded too (POSTGREST_TIMEOUT_S, tests/test_supabase_client_timeouts.py),
+    but the public read client keeps its own, shorter bound."""
     built, fake, user_client = read_client_env
     sb.get_client()
-    assert built[0].postgrest.session.timeout.read == 120
+    sb.get_public_read_client()
+    ordinary, public = (c.postgrest.session.timeout.read for c in built)
+    assert ordinary == sb.POSTGREST_TIMEOUT_S
+    assert public == sb.PUBLIC_READ_TIMEOUT_S < ordinary

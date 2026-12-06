@@ -87,7 +87,7 @@ def _make_mock_throwaway(recorder, new_access_token, new_refresh_token, hold_ms=
     records concurrency, sleeps briefly, then returns a session with the
     new tokens. The hold_ms ensures concurrent threads actually overlap
     if not serialized -- Test B uses 50ms to maximize the parallel window."""
-    def fake_create_client(url, key):
+    def fake_create_client(url, key, **_kw):
         client = MagicMock()
 
         def fake_refresh_session(refresh_token):

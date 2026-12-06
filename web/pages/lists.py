@@ -22,22 +22,22 @@ from web.translations import tr, get_language
 from web.feature_flags import WEB_PUZZLE_ENABLED
 from web.components.typography import h1, h3
 from web.components.project_tree import create_project_tree
+from web.lists_reads import (
+    ListsSnapshot, is_recent_list_entry, load_deleted_lists, load_list_items, load_lists_snapshot,
+)
 # Every write callback on this page goes through this runner (sign-in re-checked, awaited,
 # failure toasted); tests/test_lists_page_write_callbacks.py pins it.
 from web.components.lists_write import run_lists_write as _run_lists_write
 from web.components.shelf_pick import shelf_pick_button
 from shared.shelfmark_tree_limits import limit_for
 from web.auth_state import GlobalAuthState, create_login_dialog
+from web.client_guard import client_gone
 from genizah_core import get_library_display
-from typing import Optional, Dict
+from dataclasses import replace
+from typing import Optional
 import asyncio
 
 logger = logging.getLogger(__name__)
-
-# Sentinel distinguishes
-# 'caller did not pass counts' from 'counts intentionally None (legacy fallback)'.
-_COUNTS_UNSET = object()
-
 
 #: Manuscripts one confirm of the shelf picker adds to a list: one insert, and a whole
 #: collection can be thousands; the rest stay chosen for the next.
@@ -83,25 +83,6 @@ def list_item_preview_page(page) -> int:
     first page (the same rule as its Browse link)."""
     page = _page_text(page)
     return int(page) if re.fullmatch(r'[0-9]+', page) and int(page) > 0 else 1
-
-
-def _load_list_item_counts() -> Optional[Dict[int, int]]:
-    """Return batched item counts for logged-in users; None means legacy fallback.
-
-    None vs {} semantics are CRITICAL. None signals
-    'RPC failed or anonymous — caller MUST trigger per-list legacy fetch'.
-    An empty dict means 'RPC succeeded with zero rows — a valid batched
-    result for a user with no items'. Never return {} on failure.
-    """
-    counts: Optional[Dict[int, int]] = None
-    try:
-        if GlobalAuthState.is_logged_in() and GlobalAuthState.get_user_id():
-            from web.supabase_client import get_list_item_counts
-            counts = get_list_item_counts()
-    except Exception as _e:
-        logger.warning("get_list_item_counts failed; falling back to per-list counts: %s", _e)
-        counts = None
-    return counts
 
 
 def _lists_task_probe(label: str, **fields) -> None:
@@ -255,6 +236,12 @@ def create_lists_page():
         def __init__(self):
             self.selected_list_id: Optional[str] = None
             self.refresh_trigger: int = 0
+            # One generation per pane. A read started earlier but answered later
+            # (Retry clicked twice, two clicks on lists) must never replace a newer
+            # one: each read takes the next number and renders only if it is still
+            # the newest for its pane. A refresh draws both panes, a click the list.
+            self.sidebar_generation: int = 0
+            self.content_generation: int = 0
 
     page_state = ListsPageState()
 
@@ -270,47 +257,65 @@ def create_lists_page():
     lists_sidebar_container = None
     list_content_container = None
 
-    def refresh_ui(lists_mgr=None, data=None, counts=_COUNTS_UNSET):
-        """Trigger a full UI refresh, threading lists_mgr + data + counts through.
-
-        Accepts and threads the capture triple so
-        callers that already hold data/counts avoid re-fetching.
-        """
+    def render_snapshot(lists_mgr, snap: ListsSnapshot, content: bool = True):
+        """Render both panes from one snapshot (the list pane only when `content`).
+        No Supabase call happens here."""
         page_state.refresh_trigger += 1
-        if lists_mgr is None:
-            lists_mgr = state.lists_mgr
-        if lists_mgr is not None and data is None:
-            data = lists_mgr.data
-        if counts is _COUNTS_UNSET:
-            counts = _load_list_item_counts()
-        render_lists_sidebar(lists_mgr=lists_mgr, data=data, counts=counts)
-        render_list_content(lists_mgr=lists_mgr, data=data, counts=counts)
+        render_lists_sidebar(lists_mgr=lists_mgr, snap=snap)
+        if content and snap.selected_list_id == page_state.selected_list_id:
+            render_list_content(lists_mgr=lists_mgr, snap=snap)
+        # else: a list was chosen while this was read; select_list renders it.
 
     async def async_refresh_ui():
-        """Async refresh — consumes the data returned by refresh_data() and threads
-        it forward (avoids double-fetch on the warm path).
+        """Read what the page shows (lists, projects, counts, the shown list's items) in
+        ONE worker call (web/lists_reads.py), then render it. Every refresh comes here:
+        a read on the event loop would stall every visitor for its round trips (GS-94).
         """
         lists_mgr = state.lists_mgr
-        data = None
+        if lists_mgr is None:
+            render_snapshot(None, ListsSnapshot(data={}, failed=True))
+            return
+        page_state.sidebar_generation += 1
+        page_state.content_generation += 1
+        sidebar_gen, content_gen = page_state.sidebar_generation, page_state.content_generation
+        snap = await load_lists_snapshot(lists_mgr, page_state.selected_list_id)
+        if client_gone(lists_sidebar_container) or sidebar_gen != page_state.sidebar_generation:
+            return  # the page was left, or a newer refresh owns the sidebar
+        # A click since this read started owns the list pane: draw the sidebar only.
+        render_snapshot(lists_mgr, snap, content=content_gen == page_state.content_generation)
 
-        if lists_mgr is not None:
-            try:
-                if GlobalAuthState.is_logged_in() and hasattr(lists_mgr, 'refresh_data'):
-                    data = await lists_mgr.refresh_data()  # Task 6.5 returns Dict
-                else:
-                    data = lists_mgr.data
-            except Exception as e:
-                logger.error("Error refreshing lists data: %s", e)
-                data = None
+    def refresh_ui():
+        """For synchronous callbacks (a rename, an item edit): schedule the refresh."""
+        _schedule_async_refresh('refresh_ui')
 
-        counts = _load_list_item_counts() if lists_mgr is not None else None
-        refresh_ui(lists_mgr=lists_mgr, data=data, counts=counts)
+    def _render_loading(container):
+        container.clear()
+        with container:
+            ui.spinner(size='lg').classes('mx-auto my-8')
+
+    def _render_load_failed(container, message: str):
+        """The lists (or a list's items) could not be read: say so, never "no lists"."""
+        container.clear()
+        with container:
+            with ui.column().classes('w-full items-center py-8 gap-2').mark('lists-load-failed'):
+                ui.icon('cloud_off', size='3rem').style('color: var(--text-muted);')
+                ui.label(message).classes('text-center').style('color: var(--text-secondary);')
+                ui.button(tr('Retry'), icon='refresh',
+                          on_click=lambda: _schedule_async_refresh('retry')).props('flat')
+
+    async def _logged_refresh(reason: str):
+        """A refresh nobody awaits: an exception is logged here, never lost and never
+        toasted (the loaders return failures as data; this is for the unexpected)."""
+        try:
+            await async_refresh_ui()
+        except Exception:
+            logger.exception("Lists page: the refresh (%s) failed", reason)
 
     def _schedule_async_refresh(reason: str):
         """Schedule an async_refresh_ui() task, emitting task-probe log at lifecycle
         points 2 and 3 (verifies NiceGUI task-per-callback)."""
         _lists_task_probe('asyncio.create_task(async_refresh_ui())', reason=reason)
-        task = asyncio.create_task(async_refresh_ui())
+        task = asyncio.create_task(_logged_refresh(reason))
         _lists_task_probe('async_refresh_task_created', reason=reason, created_task_id=id(task))
         return task
 
@@ -390,16 +395,17 @@ def create_lists_page():
         dialog.open()
 
     # --- Trash Dialog ---
-    def show_trash_dialog():
-        """Show dialog with deleted lists (trash)."""
+    async def show_trash_dialog():
+        """Show dialog with deleted lists (trash). The read runs off the loop."""
         if not state.lists_mgr:
             return
 
-        # Get deleted lists
-        if hasattr(state.lists_mgr, 'get_deleted_lists'):
-            deleted_lists = state.lists_mgr.get_deleted_lists()
-        else:
-            ui.notify(tr('Trash not available'), type='warning')
+        deleted_lists = await load_deleted_lists(state.lists_mgr)
+        if client_gone(lists_sidebar_container):
+            return  # the tab was closed while the trash was read
+        if deleted_lists is None:
+            ui.notify(tr('Your lists could not be loaded. Check your connection and try again.'),
+                      type='negative')
             return
 
         with ui.dialog() as dialog, ui.card().classes('p-6 min-w-[500px]'):
@@ -559,38 +565,32 @@ def create_lists_page():
         dialog.open()
 
     # --- Render Lists Sidebar ---
-    def render_lists_sidebar(lists_mgr=None, data=None, counts=_COUNTS_UNSET):
-        """Render the left sidebar with project tree.
+    def render_lists_sidebar(lists_mgr, snap: ListsSnapshot):
+        """Render the left sidebar with project tree, from the snapshot (no reads).
 
-        Capture lists_mgr +
-        data + counts ONCE; thread through create_project_tree.
-        counts may be None (legacy fallback) or a (possibly empty)
-        dict; _COUNTS_UNSET means 'caller did not provide — default-fetch'.
+        snap.counts may be None (the counts could not be read: no badges) or a
+        (possibly empty) dict that holds the recent list's count too.
 
         Keeps the _t_render_start / try / finally instrumentation harness and
         the _schedule_async_refresh task-probe wiring, and emits request_id in
         the decomposition log line.
         """
-        # Capture lists_mgr ONCE — factory property.
-        lists_mgr = state.lists_mgr if lists_mgr is None else lists_mgr
-
         from web.supabase_client import _INSTRUMENTATION_ENABLED, _inst_snapshot, _inst_request_id
         import json as _json
         import time as _time
 
         _t_render_start = _time.perf_counter() if _INSTRUMENTATION_ENABLED else None
+        data = snap.data
+        counts = snap.counts
 
         try:
-            # Capture `data` and `counts` INSIDE the timed try: block so the
-            # .data + RPC access costs ARE measured by sidebar_render_ms AND
-            # inherited by the ASGI middleware's total_wall_clock_ms.
-            if lists_mgr is not None and data is None:
-                data = lists_mgr.data
-            if counts is _COUNTS_UNSET:
-                counts = _load_list_item_counts()
+            if snap.failed or lists_mgr is None:
+                _render_load_failed(lists_sidebar_container, tr(
+                    'Your lists could not be loaded. Check your connection and try again.'))
+                return
 
-            def _select_from_sidebar(list_id, mgr=lists_mgr, threaded_data=data, threaded_counts=counts):
-                select_list(list_id, lists_mgr=mgr, data=threaded_data, counts=threaded_counts)
+            async def _select_from_sidebar(list_id, mgr=lists_mgr, threaded=snap):
+                await select_list(list_id, lists_mgr=mgr, snap=threaded)
 
             create_project_tree(
                 lists_mgr=lists_mgr,
@@ -606,10 +606,8 @@ def create_lists_page():
                 sidebar_ms = (_time.perf_counter() - _t_render_start) * 1000.0
                 snap = _inst_snapshot()
                 L = S = Cp = 0
-                # Reuse the captured `data` local from the timed try: block.
-                # Do NOT re-access lists_mgr.data here — the timed window already
-                # paid that cost; a second fetch in finally: would contaminate
-                # the baseline numbers AND escape the ASGI middleware's wall-clock span.
+                # The snapshot's `data`, read in the worker: never fetch again here
+                # (a fetch in finally: would contaminate the numbers and run on the loop).
                 for _lid, _ldata in (data or {}).get('lists', {}).items():
                     L += 1
                     if _ldata.get('project_id'):
@@ -641,16 +639,15 @@ def create_lists_page():
                 )
 
     # --- Select List ---
-    def select_list(list_id: str, lists_mgr=None, data=None, counts=None):
-        """Select a list to view its contents.
-
-        Accepts and threads lists_mgr + data + counts so
-        list-click latency drops alongside sidebar latency.
-        """
+    async def select_list(list_id: str, lists_mgr, snap: ListsSnapshot):
+        """Select a list to view its contents: its items are read off the loop, the
+        rest comes from the sidebar's snapshot."""
         # Probe lifecycle point 4
         _lists_task_probe('list_select_callback', list_id=list_id)
         page_state.selected_list_id = list_id
-        render_list_content(lists_mgr=lists_mgr, data=data, counts=counts)
+        page_state.content_generation += 1
+        generation = page_state.content_generation
+        _render_loading(list_content_container)  # in place at once, filled when the items come
         # Under 769px the list renders below the stacked tree (common.css,
         # "Lists"), out of sight of the tap that chose it: bring it up.
         ui.run_javascript(
@@ -658,15 +655,17 @@ def create_lists_page():
             f" const el = document.getElementById('c{list_content_container.id}');"
             " if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'}); }"
         )
+        items = await load_list_items(lists_mgr, list_id, snap.data.get('lists', {}))
+        if client_gone(list_content_container) or generation != page_state.content_generation:
+            return  # the page was left, or a later click or refresh owns the list pane
+        render_list_content(lists_mgr=lists_mgr, snap=replace(
+            snap, selected_list_id=list_id, items=items, items_failed=items is None))
 
     # --- Render List Content ---
-    def render_list_content(lists_mgr=None, data=None, counts=None):
-        """Render the selected list's content.
-
-        Accepts and threads lists_mgr + data + counts.
-        This function is the list-click hot path. Capture lists_mgr ONCE at entry; use
-        threaded data for color/items; use threaded counts for expected_count.
-        """
+    def render_list_content(lists_mgr, snap: ListsSnapshot):
+        """Render the selected list's content from the snapshot (no reads here):
+        snap.data for its name and colour, snap.items for its items, snap.counts
+        for the count shown."""
         list_content_container.clear()
 
         with list_content_container:
@@ -677,15 +676,14 @@ def create_lists_page():
                     ui.label(tr('Select a list to view its contents')).classes('text-xl mt-4').style('color: var(--text-muted);')
                 return
 
-            # Capture lists_mgr ONCE — factory property
-            lists_mgr = state.lists_mgr if lists_mgr is None else lists_mgr
             if not lists_mgr:
                 ui.label(tr('Lists manager not available')).classes('text-red-500')
                 return
+            if snap.failed:
+                return  # the sidebar says the lists could not be loaded
 
-            if data is None:
-                data = lists_mgr.data
-
+            data = snap.data
+            counts = snap.counts
             list_id = page_state.selected_list_id
             lists = data.get('lists', {})
             list_data = lists.get(list_id)
@@ -726,7 +724,7 @@ def create_lists_page():
                 with ui.row().classes('gap-2'):
                     # Add from the shelf: several at once, into the list shown.
                     # Not on the recent list, which the site fills by itself.
-                    if not (hasattr(lists_mgr, '_is_recent_list') and lists_mgr._is_recent_list(list_id)):
+                    if not is_recent_list_entry(list_id, lists):
                         _from_shelf = shelf_pick_button(
                             on_open=lambda lid=list_id, mgr=lists_mgr: _shelf_add_to_list(lid, mgr),
                             multi=True, purpose='lists', label=tr('Add from the shelf'),
@@ -738,15 +736,18 @@ def create_lists_page():
                     ui.button(
                         tr('Export'),
                         icon='download',
-                        on_click=lambda: export_list(list_id)
+                        on_click=lambda: export_list(list_id, snap)
                     ).props('flat').classes('text-primary')
 
-            # Get items — use captured lists_mgr (not state.lists_mgr factory)
-            items_list = lists_mgr.get_items_in_list_sync(list_id)
-            is_recent = (
-                lists_mgr._is_recent_list(list_id)
-                if hasattr(lists_mgr, '_is_recent_list') else False
-            )
+            # The items read with the snapshot (or by select_list), never here.
+            if snap.items_failed or snap.selected_list_id != list_id or snap.items is None:
+                ui.label(tr('This list could not be loaded. Check your connection and try again.')
+                         ).classes('text-red-500').mark('lists-items-failed')
+                ui.button(tr('Retry'), icon='refresh',
+                          on_click=lambda: _schedule_async_refresh('retry_items')).props('flat')
+                return
+            items_list = snap.items
+            is_recent = is_recent_list_entry(list_id, lists)
             # The id the note/tag edit and Remove act on. An ordinary list's items are raw
             # list_items rows, whose row id is 'id' (they have no 'item_id'); the edit and
             # remove calls do int(item_id) and address that row. Only the recent list's
@@ -1006,18 +1007,17 @@ def create_lists_page():
             ui.notify(tr('Item removed from list'), type='info')
             await async_refresh_ui()
 
-    def export_list(list_id: str):
-        """Export list to Excel."""
+    def export_list(list_id: str, snap: ListsSnapshot):
+        """Export list to Excel. The checks use the list and items on screen: no read here
+        (the export route reads the list itself)."""
         if state.lists_mgr:
             try:
-                list_data = state.lists_mgr.data.get('lists', {}).get(list_id)
+                list_data = snap.data.get('lists', {}).get(list_id)
                 if not list_data:
                     ui.notify(tr('List not found'), type='warning')
                     return
 
-                # Use get_items_in_list to correctly fetch items
-                # Items are stored in data['items'] with list membership in each item's 'lists' field
-                items = state.lists_mgr.get_items_in_list_sync(list_id)
+                items = snap.items if snap.selected_list_id == list_id else None
                 if not items:
                     ui.notify(tr('This list is empty'), type='warning')
                     return
@@ -1076,6 +1076,8 @@ def create_lists_page():
             with splitter.after:
                 list_content_container = ui.column().classes('w-full h-full p-4 lists-content')
 
-    # Initial render
-    render_lists_sidebar()
-    render_list_content()
+    # Initial render: a spinner now, then everything from one worker read. The page
+    # builder is synchronous, and NiceGUI holds the updates until the socket connects.
+    _render_loading(lists_sidebar_container)
+    _render_loading(list_content_container)
+    _schedule_async_refresh('initial_page_render')

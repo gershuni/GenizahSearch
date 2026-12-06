@@ -185,14 +185,22 @@ class _FakeSupabase:
         self.updates = []
         self.deletes = []
 
-    def get_user_lists(self, user_id, *, client=None):
+    def get_user_lists(self, user_id, *, client=None, **_kw):
         return [
             {'id': 7, 'name': 'Research', 'name_en': 'Research', 'is_default': False, 'is_system': False},
             {'id': 9, 'name': 'Recently Viewed', 'name_en': 'Recently Viewed', 'is_system': True},
         ]
 
-    def get_projects(self, user_id, *, client=None):
+    def get_projects(self, user_id, *, client=None, **_kw):
         return []
+
+    def get_items_for_lists(self, list_ids, *, client):
+        # The page reads items through web/lists_reads.py; delegate to the module's
+        # get_list_items at call time, so a test that patches it still decides the rows.
+        return {int(i): user_lists.get_list_items(int(i), client=client) for i in list_ids}
+
+    def get_list_item_counts(self, *, client=None):
+        return {}
 
     def get_list_items(self, list_id, *, client=None):
         return [dict(ROW)] if list_id == 7 else []
@@ -222,18 +230,37 @@ def page(monkeypatch, signed_in, lang):
     selectors = []
     monkeypatch.setattr(lists_page, 'create_project_tree',
                         lambda **kw: selectors.append(kw['on_select']))
-    monkeypatch.setattr(lists_page, '_load_list_item_counts', lambda: None)
+    # The page checks its client after each off-loop read; a MagicMock container has no
+    # live client, so say the page is still there.
+    monkeypatch.setattr(lists_page, 'client_gone', lambda element: False)
 
     cloud = _FakeSupabase()
     for name in ('get_user_lists', 'get_projects', 'get_list_items', 'get_recent_items',
                  'update_list_item', 'delete_list_item'):
         monkeypatch.setattr(user_lists, name, getattr(cloud, name))
+    import web.lists_reads as lists_reads  # the page's reads, in one worker call
+    for name in ('get_recent_items', 'get_items_for_lists', 'get_list_item_counts'):
+        monkeypatch.setattr(lists_reads, name, getattr(cloud, name))
+    monkeypatch.setattr(user_lists, 'get_user_client', lambda: object())
     mgr = user_lists.UserListsManager(None, None)
     monkeypatch.setattr(lists_page, 'state', types.SimpleNamespace(lists_mgr=mgr, meta_mgr=None))
 
-    lists_page.create_lists_page()
+    # The page builder draws spinners and schedules its first read; let it finish.
+    _build_and_settle(lists_page.create_lists_page)
     assert selectors, 'the page did not build its list sidebar'
-    return types.SimpleNamespace(ui=fake_ui, cloud=cloud, headings=headings, select=selectors[0])
+    # Choosing a list reads its items off the loop: run that read to the end.
+    return types.SimpleNamespace(ui=fake_ui, cloud=cloud, headings=headings,
+                                 select=lambda list_id: _run(selectors[-1](list_id)))
+
+
+def _build_and_settle(build):
+    async def _go():
+        build()
+        pending = asyncio.all_tasks() - {asyncio.current_task()}
+        while pending:
+            await asyncio.gather(*pending)
+            pending = asyncio.all_tasks() - {asyncio.current_task()}
+    asyncio.run(_go())
 
 
 def _button_clicks(fake_ui, icon):

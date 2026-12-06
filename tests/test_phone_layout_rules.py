@@ -224,9 +224,12 @@ def test_lists_stacks_its_sidebar_under_769px_and_scrolls_to_the_chosen_list():
     for decl in ('width: 100% !important;', 'height: auto !important;', 'flex: none !important;'):
         assert decl in panel, decl
     handler = src[src.index('def select_list('):src.index('def render_list_content(')]
-    render = handler.index('render_list_content(lists_mgr=lists_mgr, data=data, counts=counts)')
+    # The list's place is drawn (a spinner) at once; its items, read off the event loop,
+    # replace the spinner in the same container after the scroll.
+    render = handler.index('_render_loading(list_content_container)')
     scroll = handler.index('scrollIntoView')
     assert render < scroll, 'the list is rendered before it is scrolled to'
+    assert 'render_list_content(' in handler[scroll:]
     assert 'window.innerWidth <= 768' in handler
     assert 'scroll-margin-top' in rules, 'the sticky header must not cover the list'
     assert '.lists-item-actions { flex-direction: row !important;' in rules

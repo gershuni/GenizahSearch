@@ -1,51 +1,34 @@
 # -*- coding: utf-8 -*-
 """Behavioral tests for _resolve_list_item_count.
 
-3 tests verifying the None-vs-empty-dict semantics:
-- counts=None  -> triggers legacy per-list _get_list_item_count() fallback
-- counts={}    -> returns 0 WITHOUT triggering legacy fallback (valid batched empty result)
-- counts={5:3} -> returns 3
+The sidebar's counts are read with the page, in one worker call
+(web/lists_reads.py::read_snapshot), and the resolver only looks them up:
 
-These cases all concern a NON-recent list. A recent-list
-routing branch that ALWAYS resolves through _get_list_item_count (its items live in
-recent_items, not list_items), so the mocked manager must declare it is not the recent
-list — otherwise Mock's auto-attribute makes _is_recent_list() return a truthy Mock and
-every list takes the recent branch. The recent-list routing itself is covered by
-tests/test_recently_viewed_bugs.py.
+- counts=None  -> None: the counts could not be read, the badge is left out, and
+                  nothing is read here (this used to fall back to one Supabase read
+                  per list, on the event loop)
+- counts={}    -> 0 (a valid batched result: the user has no items)
+- counts={5:3} -> 3
+
+The recent list's count is put into the dict by read_snapshot
+(tests/test_recently_viewed_bugs.py, W3).
 """
 
-from unittest.mock import Mock
 from web.components.project_tree import _resolve_list_item_count
 
 
-def _regular_list_mgr() -> Mock:
-    """A manager mock whose lists are NOT the recent system list."""
-    mgr = Mock()
-    mgr._is_recent_list.return_value = False
-    return mgr
+def test_counts_none_shows_no_count_and_reads_nothing():
+    """counts=None means 'not known': no badge, and no per-list fallback read
+    (the resolver is not even handed a manager it could read through)."""
+    assert _resolve_list_item_count("5", None) is None
 
 
-def test_counts_none_triggers_legacy():
-    """counts=None means 'no batched result — use legacy per-list fetch'."""
-    mgr = _regular_list_mgr()
-    mgr._get_list_item_count.return_value = 9
-
-    assert _resolve_list_item_count("5", mgr, None) == 9
-    mgr._get_list_item_count.assert_called_once_with("5")
-
-
-def test_counts_empty_dict_returns_zero_without_legacy():
-    """counts={} is a VALID batched result (user has no items).
-    Must NOT trigger legacy fallback.
-    """
-    mgr = _regular_list_mgr()
-    mgr._get_list_item_count.return_value = 9
-
-    assert _resolve_list_item_count("5", mgr, {}) == 0
-    mgr._get_list_item_count.assert_not_called()
+def test_counts_empty_dict_returns_zero():
+    """counts={} is a VALID batched result (user has no items)."""
+    assert _resolve_list_item_count("5", {}) == 0
 
 
 def test_counts_populated_returns_value():
     """counts={5: 3} returns 3 for list_id '5'."""
-    mgr = _regular_list_mgr()
-    assert _resolve_list_item_count("5", mgr, {5: 3}) == 3
+    assert _resolve_list_item_count("5", {5: 3}) == 3
+    assert _resolve_list_item_count("not-a-number", {5: 3}) == 0

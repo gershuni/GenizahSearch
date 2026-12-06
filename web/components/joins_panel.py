@@ -29,12 +29,20 @@ import threading
 
 logger = logging.getLogger(__name__)
 
-# Simple in-memory cache for joins data (key -> (timestamp, data))
+# Simple in-memory cache for joins data (key -> (timestamp, data)), shared by every
+# visitor. Written only through _cache_put, which keeps it bounded: the TTL used to
+# be checked only on read, so an expired entry stayed for good and a crawler
+# walking /browse grew the dict by one entry per manuscript until the next restart.
+# Now every write drops the expired entries and, past _CACHE_MAX_ENTRIES, the
+# oldest. Reported in /_internal/memstat (runtime_caches.joins_panel).
 _joins_cache: Dict[str, tuple] = {}
 _joins_cache_lock = threading.Lock()
 # Cache TTL (configurable via environment variable, default 30 seconds)
 import os
 _CACHE_TTL = int(os.environ.get('JOINS_CACHE_TTL', '30'))
+# The most entries it holds. One entry is one manuscript's (or document's) connected
+# fragments, a few KB; within a 30 s TTL even a fast crawler stays far below this.
+_CACHE_MAX_ENTRIES = 2000
 
 # The most fragments the add-join form takes from the shelf at a time. A join may hold many fragments
 # (10, sometimes 20): each is joined to this one. More than this is almost surely a whole volume
@@ -84,6 +92,28 @@ def _joins_cache_key(shelfmark, document_id, pgpid, confirmed_only=False) -> str
     """The one cache key shared by fetch_connected_fragments and peek_connected_fragments."""
     base_key = f"doc:{document_id}:pgp:{pgpid}" if document_id else f"shelf:{shelfmark}:pgp:{pgpid}"
     return f"{base_key}:confirmed" if confirmed_only else base_key
+
+
+def _cache_put(cache_key: str, result: Dict) -> None:
+    """Store a result as the newest entry, then evict: every expired entry, and the
+    oldest past _CACHE_MAX_ENTRIES. The newest is never evicted, so a caller waiting
+    on the in-flight lookup (fetch_connected_fragments) always finds it."""
+    now = time.time()
+    with _joins_cache_lock:
+        _joins_cache.pop(cache_key, None)  # re-inserted at the end: insertion order is age
+        _joins_cache[cache_key] = (now, result)
+        expired = [key for key, (cached_at, _data) in _joins_cache.items()
+                   if now - cached_at >= _CACHE_TTL and key != cache_key]
+        for key in expired:
+            del _joins_cache[key]
+        while len(_joins_cache) > _CACHE_MAX_ENTRIES:
+            del _joins_cache[next(iter(_joins_cache))]
+
+
+def _joins_cache_stats() -> Dict:
+    with _joins_cache_lock:
+        return {'entries': len(_joins_cache), 'max_entries': _CACHE_MAX_ENTRIES,
+                'ttl_seconds': _CACHE_TTL, 'inflight': len(_joins_inflight)}
 
 
 def _cache_get_fresh(cache_key: str) -> Optional[Dict]:
@@ -152,6 +182,12 @@ _joins_inflight: Dict[str, threading.Event] = {}
 # How long a second caller waits for the first one's result before doing its own
 # lookup. Above the lookup's own worst case (two 5 s PostgREST reads + SQLite).
 _JOINS_INFLIGHT_WAIT_S = 15.0
+
+try:
+    from web.api import register_runtime_cache_stats
+    register_runtime_cache_stats('joins_panel', _joins_cache_stats)
+except Exception as _e:  # the cache still works; only /_internal/memstat misses it
+    logger.warning('Joins cache stats not registered: %s', _e)
 
 
 def fetch_connected_fragments(shelfmark: str = None, document_id: str = None, pgpid: int = None, force_refresh: bool = False, confirmed_only: bool = False) -> Dict:
@@ -501,8 +537,7 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
         # If no joins at all (no user joins, no PGP joins, no FJMS joins), return empty
         if not formatted_joins:
             result = {"fragments": [], "joins": [], "total_fragments": 1, "total_joins": 0, "fragment_details": fragment_details}
-            with _joins_cache_lock:
-                _joins_cache[cache_key] = (time.time(), result)
+            _cache_put(cache_key, result)
             return result
 
         result = {
@@ -514,8 +549,7 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
         }
 
         # Cache the result
-        with _joins_cache_lock:
-            _joins_cache[cache_key] = (time.time(), result)
+        _cache_put(cache_key, result)
         return result
     except Exception as e:
         logger.error("Error fetching connected fragments: %s", e)

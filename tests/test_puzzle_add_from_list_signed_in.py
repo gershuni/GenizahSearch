@@ -80,7 +80,7 @@ def role_clients(monkeypatch, tmp_path):
     log = []
     anon = _RoleClient('ANON', log)
     monkeypatch.setattr(sc, 'get_client', lambda: anon)
-    monkeypatch.setattr(sc, 'create_client', lambda url, key: _RoleClient('UNAUTHED', log))
+    monkeypatch.setattr(sc, 'create_client', lambda url, key, **_kw: _RoleClient('UNAUTHED', log))
 
     def _apply(client, token):
         client.role = 'USER' if token == USER_TOKEN else 'OTHER'
