@@ -33,6 +33,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QDialog, QHBoxLayo
                              QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from desktop import data_update
+from desktop.data_wording import detail_text, ltr, size_text
 from desktop.gui_threads import _keep_until_finished
 from genizah_core import tr
 from shared import data_catalog as dc
@@ -43,10 +44,6 @@ logger = logging.getLogger(__name__)
 
 COLUMNS = ("Data", "Installed", "Source", "Size", "Status", "")
 CANCEL_DOWNLOAD = 'cancel'      # the index row's action while its download runs
-
-
-def _mb(n: int) -> str:
-    return f"{n / (1024 * 1024):.1f} MB" if n else ""
 
 
 def corpus_available() -> bool:
@@ -155,18 +152,18 @@ def banner_text(result: Optional[ListResult]) -> str:
     if result is None:
         return tr("Reading the update list...")
     if result.status == data_manifest.VERIFIED:
-        return tr("Update list {seq} verified.").format(seq=result.sequence)
+        return tr("Update list {seq} verified.").format(seq=ltr(result.sequence))
     if result.status == data_manifest.UNVERIFIED and result.detail == data_signing.NO_KEY_PINNED:
         return tr("This version of the app cannot download data updates: it has no key to verify the "
                   "update list. Your installed data stays in use.")
     if result.status == data_manifest.UNVERIFIED:
         return tr("The update list could not be verified; nothing was downloaded and the installed data "
-                  "stays in use.") + f" ({result.detail})"
+                  "stays in use.") + f" ({ltr(result.detail)})"
     if result.status == data_manifest.UNAVAILABLE:
         return tr("The update list is unavailable right now; try later. Your installed data is unchanged.")
     if result.status == data_manifest.RATE_LIMITED:
-        return tr("GitHub is limiting requests from this address; try again later.") + f" ({result.detail})"
-    return tr("The update list could not be read; your installed data is unchanged.") + f" ({result.detail})"
+        return tr("GitHub is limiting requests from this address; try again later.") + f" ({ltr(result.detail)})"
+    return tr("The update list could not be read; your installed data is unchanged.") + f" ({ltr(result.detail)})"
 
 
 def overlay(row: dc.Row, item) -> dc.Row:
@@ -177,7 +174,7 @@ def overlay(row: dc.Row, item) -> dc.Row:
     if state in (data_update.QUEUED, data_update.DOWNLOADING, data_update.VERIFYING):
         detail = row.detail
         if state == data_update.DOWNLOADING and item.total:
-            detail = f"{item.done * 100 // max(item.total, 1)}%"
+            detail = ltr(f"{item.done * 100 // max(item.total, 1)}%")
         return dc.Row(row.name, state, detail, (), row.disk, row.offer)
     if state == data_update.CANCELLED:
         return dc.Row(row.name, dc.CANCELLED, row.detail, row.actions, row.disk, row.offer)
@@ -303,16 +300,17 @@ class DataManagerDialog(QDialog):
             label = QTableWidgetItem(tr(s.label))
             label.setToolTip(tr(s.powers))
             self.table.setItem(r, 0, label)
-            self.table.setItem(r, 1, QTableWidgetItem(row.disk.version or ""))
+            self.table.setItem(r, 1, QTableWidgetItem(ltr(row.disk.version or "")))
             self.table.setItem(r, 2, QTableWidgetItem(source_label(row.disk.source) if row.disk.present
                                                       else source_label(None)))
-            size = _mb(row.disk.size)
+            size = size_text(row.disk.size)
             if row.offer is not None and row.offer.download_bytes:
-                size = (size + " / " if size else "") + tr("{mb} to download").format(
-                    mb=_mb(row.offer.download_bytes))
+                download = size_text(row.offer.download_bytes)
+                size = (tr("{size} / {mb} to download").format(size=size, mb=download) if size
+                        else tr("{mb} to download").format(mb=download))
             self.table.setItem(r, 3, QTableWidgetItem(size))
             status = QTableWidgetItem(status_label(row.status))
-            status.setToolTip(row.detail)
+            status.setToolTip(detail_text(row.detail))
             self.table.setItem(r, 4, status)
             self.table.setCellWidget(r, 5, self._buttons(s, row, busy))
         self.btn_update_all.setEnabled(any(
@@ -437,7 +435,7 @@ class DataManagerDialog(QDialog):
     def remove(self, s: dc.ArtifactSpec, disk: dc.DiskState, confirm=None):
         if disk.source != dc.DOWNLOADED or not disk.path:
             return False
-        text = tr(dc.remove_confirmation(s, disk))
+        text = dc.remove_confirmation(s, disk, tr=tr, value=ltr)
         if confirm is None:
             def confirm(t):
                 return QMessageBox.question(self, tr("Remove"), t) == QMessageBox.StandardButton.Yes
@@ -448,9 +446,11 @@ class DataManagerDialog(QDialog):
             for suffix in ('', '-wal', '-shm'):
                 if os.path.exists(disk.path + suffix):
                     os.remove(disk.path + suffix)
-        except OSError as e:
+        except OSError:
+            # The OS's own words and the path go to the log; the window says what to do.
+            logger.warning("Data manager: removing %s failed", s.name, exc_info=True)
             QMessageBox.warning(self, tr("Remove"), tr("The file is in use. Restart the app and remove it "
-                                                       "again.") + f"\n\n{e}")
+                                                       "again."))
             return False
         data_state.forget_installed(data_state.state_path(self.data_dir), s.name)
         logger.info("Data manager: removed the downloaded %s (%s)", s.name, disk.version or 'no version')

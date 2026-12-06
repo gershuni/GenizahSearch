@@ -132,6 +132,8 @@ DESKTOP_MODULES = [
     # the research-data update: verified downloads, progress, Cancel and a summary.
     "desktop/data_update.py",
     "desktop/data_manager.py",
+    # the data windows' wording: right-to-left isolates for figures, plain network errors.
+    "desktop/data_wording.py",
     "desktop/index_download.py",
     "desktop/index_install.py",
     # the Lists tab's export, every file through export_save.save_export.

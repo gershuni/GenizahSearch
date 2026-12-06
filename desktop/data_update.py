@@ -46,6 +46,7 @@ from PyQt6.QtCore import QObject, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QListWidget, QMessageBox, QProgressBar,
                              QPushButton, QVBoxLayout)
 
+from desktop.data_wording import ltr, network_reason, size_text
 from desktop.gui_threads import _keep_until_finished
 from genizah_core import tr
 from shared import data_catalog, data_signing, data_state
@@ -381,8 +382,9 @@ def _remove(path: str) -> None:
         logger.warning("Data update: could not remove %s", path, exc_info=True)
 
 
-def _mb(n: int) -> str:
-    return f"{n / (1024 * 1024):.1f}"
+def _size(n: int) -> str:
+    """``n`` bytes in MB with the unit, isolated (0 reads "0.0 MB", not blank)."""
+    return size_text(n) or ltr("0.0 MB")
 
 
 def file_version(path: str, tables=('meta',)) -> Optional[str]:
@@ -454,8 +456,8 @@ def _content_length(resp) -> Optional[int]:
 def _check_disk(folder: str, need: int) -> None:
     free = shutil.disk_usage(folder).free
     if need and free < need + DISK_MARGIN_BYTES:
-        raise UpdateError(tr("Not enough disk space: {need} MB needed, {free} MB free.").format(
-            need=_mb(need + DISK_MARGIN_BYTES), free=_mb(free)), retryable=True)
+        raise UpdateError(tr("Not enough disk space: {need} needed, {free} free.").format(
+            need=size_text(need + DISK_MARGIN_BYTES), free=size_text(free) or ltr("0.0 MB")), retryable=True)
 
 
 def _fetch_verified(item, tmp_path, get, progress, stage, cancelled):
@@ -478,7 +480,8 @@ def _fetch_verified(item, tmp_path, get, progress, stage, cancelled):
                 resp = get(part['url'], stream=True, timeout=DOWNLOAD_TIMEOUT, allow_redirects=True)
                 resp.raise_for_status()
             except requests.RequestException as e:
-                raise UpdateError(tr("Network error: {detail}").format(detail=e), retryable=True) from e
+                raise UpdateError(tr("Network error: {detail}").format(detail=network_reason(e, started=False)),
+                                  retryable=True) from e
             try:
                 length = _content_length(resp)
                 if length is not None and want is not None and length != want:
@@ -512,7 +515,8 @@ def _fetch_verified(item, tmp_path, get, progress, stage, cancelled):
                                 raise UpdateError(tr("The downloaded file is larger than the update list says."))
                         progress(done, expected_total or (length if len(parts) == 1 else 0) or 0)
                 except requests.RequestException as e:
-                    raise UpdateError(tr("The download stopped: {detail}").format(detail=e), retryable=True) from e
+                    raise UpdateError(tr("The download stopped: {detail}").format(detail=network_reason(e)),
+                                      retryable=True) from e
             finally:
                 close = getattr(resp, 'close', None)
                 if close is not None:
@@ -561,7 +565,10 @@ def install_verified(tmp_path: str, target: str) -> None:
                           retryable=True) from e
     except OSError as e:
         _remove(tmp_path)
-        raise UpdateError(tr("Could not install the file: {detail}").format(detail=e)) from e
+        logger.warning("Data update: installing %s failed", target, exc_info=True)
+        # The OS's words without the path (it is in the log).
+        raise UpdateError(tr("Could not install the file: {detail}").format(
+            detail=e.strerror or type(e).__name__)) from e
 
 
 # The .tmp of each download given up on while its thread still runs (DataUpdateRun._detach);
@@ -622,12 +629,12 @@ def disk_line(item: UpdateItem) -> str:
     if not disk.present:
         return tr("Not installed.")
     if disk.version:
-        return tr("Not updated; version {version} stays in use.").format(version=disk.version)
+        return tr("Not updated; version {version} stays in use.").format(version=ltr(disk.version))
     return tr("Not updated; the installed copy stays in use.")
 
 
 def item_line(item: UpdateItem) -> str:
-    line = f"{item.name} {item.available}: {state_label(item.state)}"
+    line = f"{ltr(f'{item.name} {item.available}'.strip())}: {state_label(item.state)}"
     if item.reason:
         line += f" — {item.reason}"
     if item.state in (FAILED, CANCELLED):
@@ -713,9 +720,9 @@ class DataUpdateDialog(QDialog):
     def show_progress(self, done: int, total: int):
         if total:
             self.bar.setValue(min(1000, int(done * 1000 / total)))
-            self.bytes_label.setText(tr("{done} MB of {total} MB").format(done=_mb(done), total=_mb(total)))
+            self.bytes_label.setText(tr("{done} of {total}").format(done=_size(done), total=_size(total)))
         else:
-            self.bytes_label.setText(tr("{done} MB").format(done=_mb(done)))
+            self.bytes_label.setText(_size(done))
 
     def show_cancelling(self):
         self.current.setText(tr("Cancelling..."))
@@ -972,7 +979,7 @@ class DataUpdateRun(QObject):
         for item in self.items:
             if item.state == REPLACED and item.file_version and item.on_disk.version != item.file_version:
                 item.note = tr("installed, but the app still reads version {version}").format(
-                    version=item.on_disk.version or tr("none"))
+                    version=ltr(item.on_disk.version) if item.on_disk.version else tr("none"))
         headline, lines = summarize(self.items)
         logger.info("Data update finished: %s | %s", headline, " | ".join(lines))
         if self.dialog is not None:
@@ -1018,11 +1025,11 @@ def offer_data_update(parent, updates: list, previous: Optional[DataUpdateRun] =
         return previous
     lines, total_mb = [], 0
     for u in updates:
-        lines.append(f"  - {u['name']}: {u.get('current', '')} → {u.get('available', '')} "
-                     f"({u.get('size_mb', 0)} MB)")
+        lines.append("  - " + ltr(f"{u['name']}: {u.get('current', '')} → {u.get('available', '')} "
+                                  f"({u.get('size_mb', 0)} MB)"))
         total_mb += u.get('size_mb', 0) or 0
     msg = (tr("New research data available:") + "\n\n" + "\n".join(lines)
-           + f"\n\n{tr('Total download:')} {total_mb} MB\n\n" + tr("Download now?"))
+           + f"\n\n{tr('Total download:')} {ltr(f'{total_mb} MB')}\n\n" + tr("Download now?"))
     answer = ask(msg) if ask is not None else ask_offer(parent, msg)
     if answer == MANAGE:
         from desktop.data_manager import open_data_manager

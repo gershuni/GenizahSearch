@@ -1416,7 +1416,8 @@ class SettingsDialog(QDialog):
         layout.addSpacing(6)
 
         ver_row = QHBoxLayout()
-        self.main_win.lbl_version = QLabel(f"Version: {APP_VERSION}")
+        from desktop.data_wording import ltr
+        self.main_win.lbl_version = QLabel(tr("Version: {version}").format(version=ltr(APP_VERSION)))
         self.main_win.lbl_version.setStyleSheet(f"color: {self._muted};")
         ver_row.addWidget(self.main_win.lbl_version)
         ver_row.addSpacing(12)
@@ -1544,8 +1545,8 @@ class SettingsDialog(QDialog):
             icon.setStyleSheet(("color: #27ae60; font-weight: bold;" if ver else f"color: {self._muted};") + " font-size: 13px;")
             icon.setFixedWidth(16)
             row.addWidget(icon)
-            row.addWidget(QLabel(name))
-            vlbl = QLabel(f"v{ver}" if ver else "")
+            row.addWidget(QLabel(tr(name)))
+            vlbl = QLabel(ltr(f"v{ver}") if ver else "")
             vlbl.setStyleSheet(f"color: {self._muted}; font-size: 11px;")
             row.addWidget(vlbl)
             if not ver:

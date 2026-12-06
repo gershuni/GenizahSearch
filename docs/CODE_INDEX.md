@@ -4922,11 +4922,15 @@ What Blau's and Friedman's tabs draw alike for a root's verb stems (2026-11-11).
 - **Function** `open_data_manager(main_win, focus)` — one window per main window, inspected and the list read anew; `install_hint(parent, name)` — "<label> data is not installed": opens the manager at its row; `window_on_reset(main_win)` — the window module's `reset_catalog_filter_sets`, found without importing `genizah_app` again
 - The search index's row: *Download* / *Update* / *Repair* start `desktop/index_download.py::start_index_download` (disabled while a download or a local build runs, `index_busy`); *Cancel download* while one runs. *Update all* sends the databases to one run and the index to its own download. **Functions** `missing(name)` (no copy on disk, nothing opened), `hint_if_missing(parent, name)`, `shelf_button_shown(offered)`: Pick from the shelf shows when its tree is switched on but missing, and the click offers to install it (`GenizahGUI._on_shelf_tree_opened`, `open_shelf_picker`); Settings → Data & Index lists a missing PGP / FJMS / NLI source with its "Install … data" button
 
+## desktop/data_wording.py
+
+- What the Data Manager and the update window say, in the reader's language (2026-12-06): **Function** `ltr(text)` (a left-to-right isolate, U+2066 ... U+2069, in a Hebrew window only), `size_text(n)` (MB with the unit, isolated), `network_reason(e, started)` (a `requests` error as a short sentence; the exception is logged), `detail_text(detail)` (a row's detail from `shared/data_catalog.py`, translated). Tests: `tests/test_data_windows_hebrew.py`
+
 ## shared/data_catalog.py
 
 - What the Data Manager lists (2026-12-06): **Constant** `SPECS` — `ArtifactSpec(name, label, powers, kind, subdir, version_tables, check, reset, optional)` for the search index and the eight databases the desktop reads (PGP, FJMS, visual similarity, NLI cross-reference, FGP transcriptions, catalogue text, shelf tree, title translations); not the dictionaries or the discovery data, which the desktop does not read, and never user data. Tests: `tests/test_data_catalog.py` (each place checked against its service)
 - **Function** `inspect_artifact(spec, data_dir, bundle, state, deep, index_dir)` → `DiskState(status absent / installed / corrupt / incompatible, source, path, version, detail, size, bundled_exists, bundled_version)`; `check_sqlite_file(path, spec, deep)` (header, open, optional quick_check, this build's reader); `file_version`
-- **Function** `decide(spec, disk, offer, list_note, corpus_available)` → `Row(name, status, detail, actions)`; `remove_confirmation(spec, disk)`; `reset_services()`; `user_data_dir()`, `bundle_dir()`, `paths(spec, data_dir, bundle)`
+- **Function** `decide(spec, disk, offer, list_note, corpus_available)` → `Row(name, status, detail, actions)`; `remove_confirmation(spec, disk, tr, value)` (one of `REMOVE_TEMPLATES`, translated by `tr` before it is filled); `reset_services()`; `user_data_dir()`, `bundle_dir()`, `paths(spec, data_dir, bundle)`
 - The corpus `Transcriptions.txt` (CC BY) is listed (`kind` file, `bundle_root` 'base': beside the program); `use_downloaded_corpus(path)` points `Config.FILE_V8` at a downloaded copy when none is beside the program (`shared/config.py::DOWNLOADED_CORPUS` at start)
 
 ## shared/data_manifest.py

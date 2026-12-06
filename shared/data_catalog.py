@@ -359,11 +359,29 @@ def decide(s: ArtifactSpec, disk: DiskState, offer=None, list_note: str = '',
     return Row(s.name, status, detail, tuple(actions), disk, offer)
 
 
-def remove_confirmation(s: ArtifactSpec, disk: DiskState) -> str:
-    """The sentence the Remove confirmation shows, naming what goes and what comes back."""
-    gone = f"the downloaded version {disk.version}" if disk.version else "the downloaded copy"
-    if disk.bundled_exists:
-        back = (f"the version it came with, {disk.bundled_version}" if disk.bundled_version
-                else "the copy it came with")
-        return f"Remove {gone} of {s.label}; the app will use {back}."
-    return f"Remove {gone} of {s.label}; the app will have none until it is downloaded again."
+#: The Remove confirmation: (what goes, what comes back) -> template. Each template is
+#: translated before it is filled, so a translation table can carry it.
+REMOVE_TEMPLATES = {
+    (True, 'version'): "Remove the downloaded version {version} of {label}? The app will then use the "
+                       "version it came with, {bundled}.",
+    (True, 'copy'): "Remove the downloaded version {version} of {label}? The app will then use the copy "
+                    "it came with.",
+    (True, 'none'): "Remove the downloaded version {version} of {label}? The app will have none until it "
+                    "is downloaded again.",
+    (False, 'version'): "Remove the downloaded copy of {label}? The app will then use the version it came "
+                        "with, {bundled}.",
+    (False, 'copy'): "Remove the downloaded copy of {label}? The app will then use the copy it came with.",
+    (False, 'none'): "Remove the downloaded copy of {label}? The app will have none until it is "
+                     "downloaded again.",
+}
+
+
+def remove_confirmation(s: ArtifactSpec, disk: DiskState, tr: Callable[[str], str] = lambda t: t,
+                        value: Callable[[str], str] = str) -> str:
+    """The sentence the Remove confirmation shows, naming what goes and what comes back.
+    ``tr`` translates the template and the label before they are filled; ``value`` wraps each
+    version (a left-to-right isolate in a right-to-left window)."""
+    back = ('none' if not disk.bundled_exists else 'version' if disk.bundled_version else 'copy')
+    template = tr(REMOVE_TEMPLATES[(bool(disk.version), back)])
+    return template.format(version=value(disk.version or ''), label=tr(s.label),
+                           bundled=value(disk.bundled_version or ''))

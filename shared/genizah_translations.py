@@ -4018,8 +4018,6 @@ TRANSLATIONS.update({
     "Preparing...": "בהכנה...",
     "Downloading {name} ({n} of {total})...": "מוריד את {name} ({n} מתוך {total})...",
     "Verifying {name} ({n} of {total})...": "בודק את {name} ({n} מתוך {total})...",
-    "{done} MB of {total} MB": "{done} MB מתוך {total} MB",
-    "{done} MB": "{done} MB",
     "Waiting": "ממתין",
     "Downloading": "בהורדה",
     "Verifying": "בבדיקה",
@@ -4042,10 +4040,118 @@ TRANSLATIONS.update({
     "The downloaded file's checksum does not match the update list.": "סכום הביקורת של הקובץ שהורד אינו תואם לרשימת העדכונים.",
     "The downloaded file is not a database.": "הקובץ שהורד אינו מסד נתונים.",
     "The downloaded database is damaged: {detail}": "מסד הנתונים שהורד פגום: {detail}",
-    "Not enough disk space: {need} MB needed, {free} MB free.": "אין די מקום בכונן: נדרשים {need} MB, פנויים {free} MB.",
+    "Not enough disk space: {need} needed, {free} free.": "אין די מקום בכונן: נדרשים {need}, פנויים {free}.",
     "The installed file is in use. Restart the app and update again.": "הקובץ המותקן נמצא בשימוש. יש להפעיל את התוכנה מחדש ולעדכן שוב.",
     "Could not install the file: {detail}": "לא ניתן היה להתקין את הקובץ: {detail}",
     "Unexpected error: {detail}": "שגיאה לא צפויה: {detail}",
+    # The Data Manager (desktop/data_manager.py, desktop/data_wording.py) and its items
+    # (shared/data_catalog.py::SPECS)
+    "Data Manager": "מנהל הנתונים",
+    "Manage data...": "ניהול נתונים...",
+    "Open Data Manager": "פתח את מנהל הנתונים",
+    "Version: {version}": "גרסה: {version}",
+    "Data": "נתונים",
+    "Installed": "מותקן",
+    "Not installed": "לא מותקן",
+    "Damaged": "פגום",
+    "Incompatible": "לא תואם",
+    "Installed (removable)": "מותקן (ניתן להסרה)",
+    "Failed (try again)": "נכשל (נסה שוב)",
+    "bundled": "מצורף לתוכנה",
+    "downloaded": "הורד",
+    "built here": "נבנה במחשב זה",
+    "missing": "חסר",
+    "Install {label} data": "התקן נתוני {label}",
+    "Download": "הורד",
+    "Cancel download": "בטל הורדה",
+    "Repair": "תקן",
+    "Check": "בדוק",
+    "Build from Transcriptions.txt": "בנה מתוך Transcriptions.txt",
+    "Update all": "עדכן הכול",
+    "Reading the update list...": "קורא את רשימת העדכונים...",
+    "Update list {seq} verified.": "רשימת העדכונים מס' {seq} אומתה.",
+    "This version of the app cannot download data updates: it has no key to verify the update list. Your installed data stays in use.":
+        "גרסה זו של התוכנה אינה יכולה להוריד עדכוני נתונים: אין בה מפתח לאימות רשימת העדכונים. הנתונים המותקנים נשארים בשימוש.",
+    "The update list could not be verified; nothing was downloaded and the installed data stays in use.":
+        "לא ניתן היה לאמת את רשימת העדכונים; דבר לא הורד, והנתונים המותקנים נשארים בשימוש.",
+    "The update list is unavailable right now; try later. Your installed data is unchanged.":
+        "רשימת העדכונים אינה זמינה כרגע; נסו מאוחר יותר. הנתונים המותקנים לא השתנו.",
+    "GitHub is limiting requests from this address; try again later.":
+        "שירות GitHub מגביל כרגע בקשות מכתובת זו; נסו שוב מאוחר יותר.",
+    "The update list could not be read; your installed data is unchanged.":
+        "לא ניתן היה לקרוא את רשימת העדכונים; הנתונים המותקנים לא השתנו.",
+    "An update is already running.": "עדכון כבר מתבצע.",
+    "checking...": "בבדיקה...",
+    "in progress: see the bar at the top of the main window": "בתהליך: ראו את הסרגל בראש החלון הראשי",
+    "{mb} to download": "{mb} להורדה",
+    "{size} / {mb} to download": "{size} / {mb} להורדה",
+    "{done} of {total}": "{done} מתוך {total}",
+    "The file is in use. Restart the app and remove it again.":
+        "הקובץ נמצא בשימוש. יש להפעיל את התוכנה מחדש ולהסיר אותו שוב.",
+    "{label} data is not installed on this computer.": "נתוני {label} אינם מותקנים במחשב זה.",
+    "Open the Data Manager to install it?": "לפתוח את מנהל הנתונים כדי להתקין אותם?",
+    "Remove the downloaded version {version} of {label}? The app will then use the version it came with, {bundled}.":
+        "להסיר את גרסה {version} של {label} שהורדה? לאחר מכן התוכנה תשתמש בגרסה שצורפה אליה, {bundled}.",
+    "Remove the downloaded version {version} of {label}? The app will then use the copy it came with.":
+        "להסיר את גרסה {version} של {label} שהורדה? לאחר מכן התוכנה תשתמש בעותק שצורף אליה.",
+    "Remove the downloaded version {version} of {label}? The app will have none until it is downloaded again.":
+        "להסיר את גרסה {version} של {label} שהורדה? לאחר מכן לא יהיה בתוכנה עותק כלשהו עד להורדה חוזרת.",
+    "Remove the downloaded copy of {label}? The app will then use the version it came with, {bundled}.":
+        "להסיר את העותק של {label} שהורד? לאחר מכן התוכנה תשתמש בגרסה שצורפה אליה, {bundled}.",
+    "Remove the downloaded copy of {label}? The app will then use the copy it came with.":
+        "להסיר את העותק של {label} שהורד? לאחר מכן התוכנה תשתמש בעותק שצורף אליה.",
+    "Remove the downloaded copy of {label}? The app will have none until it is downloaded again.":
+        "להסיר את העותק של {label} שהורד? לאחר מכן לא יהיה בתוכנה עותק כלשהו עד להורדה חוזרת.",
+    # A row's detail (the status's tooltip)
+    "not installed": "לא מותקן",
+    "not a database": "אינו מסד נתונים",
+    "installed version is newer than the update list": "הגרסה המותקנת חדשה מזו שברשימת העדכונים",
+    "downloaded copy; the update list does not offer it now": "עותק שהורד; רשימת העדכונים אינה מציעה אותו כעת",
+    "no search index on this computer": "אין אינדקס חיפוש במחשב זה",
+    "built on this computer (no build record)": "נבנה במחשב זה (ללא רישום של הבנייה)",
+    "built on this computer": "נבנה במחשב זה",
+    "version {version} available": "גרסה {version} זמינה",
+    "downloaded, built {date}": "הורד, נבנה בתאריך {date}",
+    "damaged": "פגום",
+    "cannot be read": "לא ניתן לקרוא",
+    "could not be inspected": "לא ניתן היה לבדוק",
+    # Why a download failed (after "Network error:" / "The download stopped:")
+    "the connection was lost.": "החיבור לשרת נותק.",
+    "could not connect to the server.": "לא ניתן היה להתחבר לשרת.",
+    "the server did not answer in time.": "השרת לא הגיב בזמן.",
+    "the server refused the download ({code}).": "השרת סירב לבקשת ההורדה ({code}).",
+    "the server refused the download.": "השרת סירב לבקשת ההורדה.",
+    "an unexpected network problem.": "תקלת רשת לא צפויה.",
+    "This version of the app cannot read the downloaded file: {detail}":
+        "גרסה זו של התוכנה אינה יכולה לקרוא את הקובץ שהורד: {detail}",
+    "The downloaded file is damaged (it does not decompress): {detail}":
+        "הקובץ שהורד פגום (לא ניתן לפרוס אותו): {detail}",
+    "The downloaded file is larger than the update list says.": "הקובץ שהורד גדול מהגודל שברשימת העדכונים.",
+    # The items
+    "Every text search in the transcriptions": "כל חיפוש טקסט בתעתיקים",
+    "PGP documents": "מסמכי PGP",
+    "PGP Documents": "מסמכי PGP",
+    "Princeton Geniza Project descriptions, dates, people and tags":
+        "תיאורים, תאריכים, אנשים ותגיות מפרויקט הגניזה של פרינסטון",
+    "FJMS enrichment": "העשרת FJMS",
+    "Friedberg catalogue details and joins": "פרטי קטלוג פרידברג וצירופים",
+    "Visual similarity": "דמיון חזותי",
+    "Similar-looking fragments (join suggestions)": "קטעים דומים במראם (הצעות לצירופים)",
+    "NLI cross-reference": "הצלבה עם הספרייה הלאומית",
+    "NLI Crossref": "הצלבה עם הספרייה הלאומית",
+    "National Library of Israel record links": "קישורים לרשומות הספרייה הלאומית",
+    "FGP transcriptions": "תעתיקי FGP",
+    "Friedberg Genizah Project transcriptions and the scholarly transcriptions search":
+        "תעתיקי פרויקט הגניזה של פרידברג והחיפוש בתעתיקים המדעיים",
+    "Catalogue text": "טקסט הקטלוג",
+    "Catalog mode: search in catalogue descriptions": "מצב קטלוג: חיפוש בתיאורי הקטלוג",
+    "Shelf tree": "עץ המדפים",
+    "Pick from the shelf; previous and next in shelf order": "בחירה מהמדף; הקודם והבא לפי סדר המדף",
+    "Title translations": "תרגומי כותרות",
+    "English and Hebrew translations of catalogue titles": "תרגומים לאנגלית ולעברית של כותרות הקטלוג",
+    "Transcriptions (MiDRASH)": "תעתיקים (MiDRASH)",
+    "The text the search index is built from on this computer (CC BY 4.0, doi.org/10.5281/zenodo.17734473)":
+        "הטקסט שממנו נבנה אינדקס החיפוש במחשב זה (CC BY 4.0, doi.org/10.5281/zenodo.17734473)",
 
     # --- Export ---
     "Excel export requires the 'openpyxl' package. Install it with: pip install openpyxl": "ייצוא ל-Excel דורש את החבילה 'openpyxl'. התקן אותה באמצעות: pip install openpyxl",

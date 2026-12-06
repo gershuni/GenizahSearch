@@ -1,0 +1,269 @@
+# -*- coding: utf-8 -*-
+"""The Data Manager and the research-data update window in Hebrew.
+
+1. Every literal ``tr()`` key in desktop/data_manager.py, desktop/data_update.py,
+   desktop/data_wording.py, the Settings data rows, the items of shared/data_catalog.py and
+   its Remove templates has a Hebrew entry naming the same placeholders.
+2. The Remove confirmation is Hebrew in Hebrew (its template is translated before it is
+   filled; the English sentence it used to build matched no key).
+3. A figure with its unit, or a version, sits in a left-to-right isolate in Hebrew, and
+   nothing is added in English.
+4. A ``requests`` error reads as a plain sentence; the raw exception is only in the log. A
+   refused Remove shows no OS text or path.
+"""
+import ast
+import logging
+import re
+import sqlite3
+import sys
+from pathlib import Path
+
+import pytest
+import requests
+
+pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only
+
+from PyQt6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+
+APP = QApplication.instance() or QApplication(sys.argv)
+
+import genizah_core  # noqa: E402
+from desktop import data_manager as dmg  # noqa: E402
+from desktop import data_update as du  # noqa: E402
+from desktop import data_wording as dw  # noqa: E402
+from shared import data_catalog as dc  # noqa: E402
+from shared import data_manifest  # noqa: E402
+from shared.genizah_translations import TRANSLATIONS  # noqa: E402
+from tests.data_release_fakes import sqlite_entry  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+LRI, PDI = "⁦", "⁩"
+HEBREW = re.compile(r"[֐-׿]")
+PLACEHOLDER = re.compile(r"\{[^{}\s]*\}")
+URL = "https://github.com/gershuni/GenizahSearch/releases/download/data-latest/"
+
+#: The Settings window's data rows (desktop/settings_dialogs.py, "Data & Index" and "Updates").
+SETTINGS_KEYS = ("Manage data...", "Install {label} data", "Version: {version}")
+
+
+@pytest.fixture
+def hebrew(monkeypatch):
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'he')
+
+
+@pytest.fixture
+def english(monkeypatch):
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'en')
+
+
+def literal_tr_keys(path):
+    tree = ast.parse((ROOT / path).read_text(encoding='utf-8'))
+    return {n.args[0].value for n in ast.walk(tree)
+            if isinstance(n, ast.Call) and getattr(n.func, 'id', None) == 'tr' and n.args
+            and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)}
+
+
+def settings_source_names():
+    """The first string of each ``sources.append((name, version, artifact))``."""
+    tree = ast.parse((ROOT / 'desktop/settings_dialogs.py').read_text(encoding='utf-8'))
+    names = set()
+    for n in ast.walk(tree):
+        if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == 'append'
+                and getattr(n.func.value, 'id', None) == 'sources' and n.args
+                and isinstance(n.args[0], ast.Tuple) and isinstance(n.args[0].elts[0], ast.Constant)):
+            names.add(n.args[0].elts[0].value)
+    return names
+
+
+def all_keys():
+    keys = set()
+    for path in ('desktop/data_manager.py', 'desktop/data_update.py', 'desktop/data_wording.py'):
+        keys |= literal_tr_keys(path)
+    keys |= {c for c in dmg.COLUMNS if c}
+    keys |= {k for s in dc.SPECS for k in (s.label, s.powers)}
+    keys |= set(dc.REMOVE_TEMPLATES.values())
+    keys |= set(dw._FIXED) | {k for _, k in dw._FILLED} | {k for _, k in dw._PREFIXED}
+    keys |= set(SETTINGS_KEYS) | settings_source_names()
+    return keys
+
+
+def test_the_scan_finds_the_keys_it_is_meant_to_check():
+    """The control: an empty scan would pass the test below."""
+    keys = all_keys()
+    assert {"Update all", "Open Data Manager", "PGP documents", "Data", "the connection was lost.",
+            "Manage data...", "PGP Documents"} <= keys
+    assert len(keys) > 80
+
+
+def test_every_key_has_hebrew_with_the_same_placeholders():
+    missing = sorted(k for k in all_keys() if k not in TRANSLATIONS)
+    assert not missing, missing
+    english = sorted(k for k in all_keys() if not HEBREW.search(TRANSLATIONS[k]))
+    assert not english, english
+    bad = {k: TRANSLATIONS[k] for k in all_keys()
+           if sorted(PLACEHOLDER.findall(k)) != sorted(PLACEHOLDER.findall(TRANSLATIONS[k]))}
+    assert not bad, bad
+
+
+# ── Remove ──────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize('version, bundled_exists, bundled_version', [
+    ('2.3.0', True, '2.1.0'), ('2.3.0', True, None), ('2.3.0', False, None),
+    (None, True, '2.1.0'), (None, True, None), (None, False, None),
+])
+def test_the_remove_confirmation_is_hebrew(hebrew, version, bundled_exists, bundled_version):
+    disk = dc.DiskState(status=dc.INSTALLED, source=dc.DOWNLOADED, version=version,
+                        bundled_exists=bundled_exists, bundled_version=bundled_version)
+    text = dc.remove_confirmation(dc.spec('pgp.db'), disk, tr=genizah_core.tr, value=dw.ltr)
+    assert text.startswith("להסיר") and "מסמכי PGP" in text and "Remove" not in text
+    for v in (version, bundled_version):
+        if v:
+            assert f"{LRI}{v}{PDI}" in text
+
+
+def test_the_dialog_asks_in_hebrew(hebrew, tmp_path, monkeypatch):
+    data_dir, bundle = tmp_path / 'data', tmp_path / 'bundle'
+    for folder, version in ((bundle, '1.0.0'), (data_dir, '2.3.0')):
+        path = folder / 'pgp_data' / 'pgp.db'
+        path.parent.mkdir(parents=True)
+        conn = sqlite3.connect(str(path))
+        conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+        conn.execute("INSERT INTO meta VALUES ('version', ?)", (version,))
+        conn.commit()
+        conn.close()
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(bundle))
+    dlg = dmg.DataManagerDialog(None, data_dir=str(data_dir))
+    disk = dc.inspect_artifact(dc.spec('pgp.db'), str(data_dir), str(bundle))
+    asked = []
+    dlg.remove(dc.spec('pgp.db'), disk, confirm=lambda t: asked.append(t) and False)
+    assert asked[0] == ("להסיר את גרסה ⁦2.3.0⁩ של מסמכי PGP שהורדה? לאחר מכן התוכנה תשתמש "
+                        "בגרסה שצורפה אליה, ⁦1.0.0⁩.")
+
+
+def test_a_refused_remove_shows_no_os_text_or_path(english, tmp_path, monkeypatch, caplog):
+    path = tmp_path / 'pgp_data' / 'pgp.db'
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b'x')
+    monkeypatch.setattr(du, 'release_sidecar_handles', lambda on_reset=None: None)
+
+    def locked(p):
+        raise PermissionError(32, "The process cannot access the file", str(path))
+
+    monkeypatch.setattr(dmg.os, 'remove', locked)
+    shown = []
+    monkeypatch.setattr(QMessageBox, 'warning', lambda parent, title, text: shown.append(text))
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
+    disk = dc.DiskState(status=dc.INSTALLED, source=dc.DOWNLOADED, path=str(path), version='2.0.0')
+    with caplog.at_level(logging.WARNING, logger='desktop.data_manager'):
+        assert not dlg.remove(dc.spec('pgp.db'), disk, confirm=lambda t: True)
+    assert shown == ["The file is in use. Restart the app and remove it again."]
+    assert "cannot access the file" in caplog.text
+
+
+# ── Figures and units ───────────────────────────────────────────────
+
+
+def test_a_figure_with_its_unit_is_isolated_in_hebrew_only(monkeypatch):
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'he')
+    assert dw.size_text(2150 * 1024 * 1024) == f"{LRI}2150.0 MB{PDI}"
+    assert dw.size_text(0) == ""
+    assert genizah_core.tr("{mb} to download").format(mb=dw.size_text(1024 * 1024)) == \
+        f"{LRI}1.0 MB{PDI} להורדה"
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'en')
+    assert dw.size_text(1024 * 1024) == "1.0 MB"
+
+
+def test_the_size_column_keeps_its_figures_in_order(hebrew, tmp_path):
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg.disk['pgp.db'] = dc.DiskState(status=dc.INSTALLED, source=dc.BUNDLED, version='1.0.0',
+                                      size=1024 * 1024)
+    offer = data_manifest.parse_offer('pgp.db', sqlite_entry(b'x' * (3 * 1024 * 1024), 'pgp.db', '2.0.0'))
+    dlg._on_listed(dmg.ListResult(data_manifest.VERIFIED, {'pgp.db': offer}, '', sequence=3))
+    row = [s.name for s in dc.SPECS].index('pgp.db')
+    size = dlg.table.item(row, 3).text()
+    assert size.startswith(f"{LRI}1.0 MB{PDI} / {LRI}") and size.endswith(f" MB{PDI} להורדה")
+    assert dlg.table.item(row, 1).text() == f"{LRI}1.0.0{PDI}"
+    assert dlg.table.item(row, 0).text() == "מסמכי PGP"
+    assert dlg.table.item(row, 4).toolTip() == f"גרסה {LRI}2.0.0{PDI} זמינה"
+    assert dlg.windowTitle() == "מנהל הנתונים"
+
+
+def test_the_update_window_isolates_its_megabytes(hebrew):
+    dlg = du.DataUpdateDialog(None, [du.UpdateItem(name='a.db', subdir='x', url='')])
+    dlg.show_progress(512 * 1024, 1024 * 1024)
+    assert dlg.bytes_label.text() == f"{LRI}0.5 MB{PDI} מתוך {LRI}1.0 MB{PDI}"
+
+
+# ── Network errors ──────────────────────────────────────────────────
+
+
+class Resp:
+    def __init__(self, error=None, data=b'x' * 5000):
+        self.error, self.data, self.headers, self.status_code = error, data, {}, 200
+
+    def raise_for_status(self):
+        pass
+
+    def iter_content(self, chunk_size=None):
+        yield self.data[:1000]
+        raise self.error
+
+    def close(self):
+        pass
+
+
+RAW_RESET = ("('Connection broken: ConnectionResetError(10054, 'An existing connection was forcibly "
+             "closed by the remote host', None, 10054, None)')")
+RAW_TIMEOUT = "HTTPSConnectionPool(host='objects.example', port=443): Read timed out. (read timeout=60)"
+
+
+def fetch(response_or_error, tmp_path):
+    it = du.UpdateItem.from_dict({'name': 'pgp.db', 'subdir': 'pgp_data', 'url': URL + 'pgp.db',
+                                  'current': '1.0.0', 'available': '2.0.0', 'size_mb': 1})
+
+    def get(url, **kw):
+        if isinstance(response_or_error, Exception):
+            raise response_or_error
+        return response_or_error
+
+    with pytest.raises(du.UpdateError) as exc:
+        du.fetch_verified(it, str(tmp_path / 'pgp.db.tmp'), get=get)
+    return str(exc.value), exc.value.retryable
+
+
+def test_a_connection_reset_reads_as_a_plain_sentence(english, tmp_path, caplog):
+    with caplog.at_level(logging.WARNING, logger='desktop.data_wording'):
+        text, retryable = fetch(Resp(requests.exceptions.ConnectionError(RAW_RESET)), tmp_path)
+    assert text == "The download stopped: the connection was lost." and retryable
+    assert "10054" in caplog.text
+
+
+def test_a_read_timeout_reads_as_a_plain_sentence(english, tmp_path, caplog):
+    with caplog.at_level(logging.WARNING, logger='desktop.data_wording'):
+        text, _ = fetch(requests.exceptions.ReadTimeout(RAW_TIMEOUT), tmp_path)
+    assert text == "Network error: the server did not answer in time."
+    assert "Read timed out" in caplog.text
+
+
+def test_a_timeout_mid_stream_is_a_timeout(english, tmp_path):
+    """``requests`` reports a read timeout inside ``iter_content`` as a ConnectionError."""
+    from urllib3.exceptions import ReadTimeoutError
+    error = requests.exceptions.ConnectionError(ReadTimeoutError(None, URL, "Read timed out."))
+    text, _ = fetch(Resp(error), tmp_path)
+    assert text == "The download stopped: the server did not answer in time."
+
+
+def test_no_connection_and_a_refusal(english, tmp_path):
+    text, _ = fetch(requests.exceptions.ConnectionError("Max retries exceeded"), tmp_path)
+    assert text == "Network error: could not connect to the server."
+    refused = requests.exceptions.HTTPError("503 Server Error")
+    refused.response = type('R', (), {'status_code': 503})()
+    text, _ = fetch(refused, tmp_path)
+    assert text == "Network error: the server refused the download (HTTP 503)."
+
+
+def test_the_hebrew_reason_has_no_english(hebrew, tmp_path):
+    text, _ = fetch(Resp(requests.exceptions.ConnectionError(RAW_RESET)), tmp_path)
+    assert text == "ההורדה נעצרה: החיבור לשרת נותק."
