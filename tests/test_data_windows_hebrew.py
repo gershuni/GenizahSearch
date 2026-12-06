@@ -325,3 +325,15 @@ def test_the_pack_window_is_hebrew_with_its_names_isolated(hebrew, tmp_path):
     assert box.status.text().startswith(f"רשימת העדכונים מס' {LRI}4{PDI} אומתה.")
     refused = dop.message(offline_pack.PackError(offline_pack.NOT_A_PACK, name='notes.zip'))
     assert refused == f"{LRI}notes.zip{PDI} אינו חבילת נתונים של GenizahSearch."
+
+
+def test_three_items_have_plain_names_in_both_languages(hebrew):
+    """Plain names (2026-12-06): the shelf map, the National Library's links and
+    Friedberg's catalogue, instead of "shelf tree", "cross-reference" and "enrichment"."""
+    specs = {s.name: s for s in dc.SPECS}
+    expected = {'shelfmark_tree.db': ("Shelfmark map", "מפת מספרי המדף"),
+                'nli_crossref.db': ("National Library of Israel links", "קישורים לספרייה הלאומית"),
+                'fjms_enrichment.db': ("Friedberg catalogue details and joins", "פרטי קטלוג וצירופים מפרידברג")}
+    for name, (english, hebrew_label) in expected.items():
+        assert specs[name].label == english and genizah_core.tr(specs[name].label) == hebrew_label
+    assert genizah_core.tr(specs['fjms_enrichment.db'].powers).startswith("מפרויקט הגניזה של פרידברג (FJMS)")
