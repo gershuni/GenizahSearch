@@ -90,6 +90,40 @@ def _render_start_bridge(*, is_hebrew: bool) -> None:
         ).props('aria-hidden=true')
 
 
+# The AboutPage data's words in each language: its address is that version's (web/language_address.py).
+_JSON_LD_WORDS = {
+    'en': {
+        '@NAME@': 'What is the Cairo Genizah?',
+        '@ALT@': 'מהי גניזת קהיר?',
+        '@DESC@': 'The Cairo Genizah: over 350,000 medieval manuscript fragments from the Ben Ezra Synagogue '
+                  'in Cairo, spanning 1,000 years of Jewish life.',
+        '@COLLECTION@': 'A collection of over 350,000 medieval Jewish manuscript fragments discovered in the Ben '
+                        'Ezra Synagogue in Cairo, dating from approximately 870 to 1880 CE.',
+        '@SCHECHTER@': 'Scholar who recovered approximately 193,000 Genizah fragments from Cairo in 1896',
+        '@SISTERS@': 'Scottish scholar of Semitic languages who brought Genizah fragments to Cambridge',
+    },
+    'he': {
+        '@NAME@': 'מהי גניזת קהיר?',
+        '@ALT@': 'What is the Cairo Genizah?',
+        '@DESC@': 'הגניזה הקהירית: למעלה מ-350,000 קטעי כתבי יד מימי הביניים מבית הכנסת בן עזרא בקהיר, '
+                  'שמספרים על אלף שנים של חיים יהודיים.',
+        '@COLLECTION@': 'אוסף של למעלה מ-350,000 קטעי כתבי יד יהודיים מימי הביניים שהתגלו בבית הכנסת בן עזרא '
+                        'בקהיר, מן השנים 870 עד 1880 לערך.',
+        '@SCHECHTER@': 'חוקר שהביא מקהיר בשנת 1896 כ-193,000 קטעי גניזה',
+        '@SISTERS@': 'חוקרת סקוטית של שפות שמיות שהביאה קטעי גניזה לקיימברידג\'',
+    },
+}
+
+
+def _about_json_ld(block: str, is_hebrew: bool) -> str:
+    """The AboutPage block with the words and address of the page's language."""
+    from web.language_address import SITE_URL, language_url
+    lang = 'he' if is_hebrew else 'en'
+    for marker, words in _JSON_LD_WORDS[lang].items():
+        block = block.replace(marker, words)
+    return block.replace('@URL@', SITE_URL + language_url('/about', lang))
+
+
 def create_about_page():
     """Create the About page with bilingual content about the Cairo Genizah."""
 
@@ -312,16 +346,16 @@ def create_about_page():
     </style>
     ''')
 
-    # JSON-LD structured data: the canonical address (lower case) and the language the page is written in
-    ui.add_head_html('''
+    # JSON-LD structured data: the address and the words of the language the page is written in
+    ui.add_head_html(_about_json_ld('''
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
         "@type": "AboutPage",
-        "name": "What is the Cairo Genizah?",
-        "alternativeHeadline": "מהי גניזת קהיר?",
-        "description": "The Cairo Genizah: over 350,000 medieval manuscript fragments from the Ben Ezra Synagogue in Cairo, spanning 1,000 years of Jewish life.",
-        "url": "https://genizahsearch.com/about",
+        "name": "@NAME@",
+        "alternativeHeadline": "@ALT@",
+        "description": "@DESC@",
+        "url": "@URL@",
         "inLanguage": "@LANG@",
         "isPartOf": {
             "@type": "WebSite",
@@ -331,7 +365,7 @@ def create_about_page():
         "about": {
             "@type": "Collection",
             "name": "Cairo Genizah",
-            "description": "A collection of over 350,000 medieval Jewish manuscript fragments discovered in the Ben Ezra Synagogue in Cairo, dating from approximately 870 to 1880 CE.",
+            "description": "@COLLECTION@",
             "numberOfItems": 350000,
             "locationCreated": {
                 "@type": "Place",
@@ -347,22 +381,22 @@ def create_about_page():
             {
                 "@type": "Person",
                 "name": "Solomon Schechter",
-                "description": "Scholar who recovered approximately 193,000 Genizah fragments from Cairo in 1896"
+                "description": "@SCHECHTER@"
             },
             {
                 "@type": "Person",
                 "name": "Agnes Smith Lewis",
-                "description": "Scottish scholar of Semitic languages who brought Genizah fragments to Cambridge"
+                "description": "@SISTERS@"
             },
             {
                 "@type": "Person",
                 "name": "Margaret Gibson",
-                "description": "Scottish scholar of Semitic languages who brought Genizah fragments to Cambridge"
+                "description": "@SISTERS@"
             }
         ]
     }
     </script>
-    '''.replace('@LANG@', 'he' if is_hebrew else 'en'))
+    '''.replace('@LANG@', 'he' if is_hebrew else 'en'), is_hebrew))
 
     with ui.column().classes('w-full gap-0 fade-in'):
 
@@ -392,7 +426,7 @@ def _create_hebrew_content():
         <p class="about-paragraph about-lead">
             כשפתחו את עליית הגג של בית הכנסת בן עזרא בקהיר, מצאו שם
             את הארכיון הגדול ביותר של ימי הביניים היהודיים —
-            מאות אלפי דפים שמספרים על אלף שנים של חיים.
+            למעלה מ-350,000 דפים שמספרים על אלף שנים של חיים.
         </p>
         ''')
 
@@ -621,7 +655,7 @@ def _create_english_content():
         <p class="about-paragraph about-lead">
             When they opened the attic of the Ben Ezra Synagogue in Cairo, they found
             the largest archive of medieval Jewish life ever discovered —
-            hundreds of thousands of pages spanning a thousand years.
+            over 350,000 pages spanning a thousand years.
         </p>
         ''')
 

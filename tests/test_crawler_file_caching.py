@@ -29,7 +29,7 @@ from web.framework_patches import (
 )
 from web.state import state
 
-IDS = [f'99{n:016d}' for n in range(40001)]   # two chunks
+IDS = [f'99{n:016d}' for n in range(sitemap_cache.CHUNK_SIZE + 1)]   # two chunks
 
 
 class Catalogue(SimpleNamespace):
@@ -54,15 +54,16 @@ def test_a_chunk_is_built_once_and_sent_compressed(site, monkeypatch):
     first = client.get('/sitemap-manuscripts-0.xml', headers={'Accept-Encoding': 'gzip'})
     again = client.get('/sitemap-manuscripts-0.xml', headers={'Accept-Encoding': 'gzip'})
     plain = client.get('/sitemap-manuscripts-0.xml', headers={'Accept-Encoding': 'identity'})
-    assert built == [40000]
+    assert built == [sitemap_cache.CHUNK_SIZE]
     assert first.headers['content-encoding'] == 'gzip' and 'content-encoding' not in plain.headers
     assert first.text == again.text == plain.text   # the test client decodes the gzip
-    assert plain.text.count('<loc>') == 40000 and f'sys_id={IDS[0]}</loc>' in plain.text
+    # each manuscript twice: its English address and its Hebrew one (web/language_address.py)
+    assert plain.text.count('<loc>') == 2 * sitemap_cache.CHUNK_SIZE and f'sys_id={IDS[0]}</loc>' in plain.text
     for response in (first, plain):
         assert response.headers['cache-control'] == sitemap_cache.SITEMAP_CACHE_CONTROL
         assert response.headers['vary'] == 'Accept-Encoding'
     last = client.get('/sitemap-manuscripts-1.xml')
-    assert last.text.count('<loc>') == 1 and f'sys_id={IDS[-1]}</loc>' in last.text
+    assert last.text.count('<loc>') == 2 and f'sys_id={IDS[-1]}</loc>' in last.text
     past = client.get('/sitemap-manuscripts-2.xml')
     assert past.status_code == 200 and '<loc>' not in past.text
 

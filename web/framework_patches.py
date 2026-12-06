@@ -245,7 +245,11 @@ class _CacheSafeRequestTrackingMiddleware(_NiceGUIRequestTrackingMiddleware):
             # _CacheSafeSessionMiddleware bypassed these paths: no session in scope.
             return await call_next(request)
         _validate_session_id(request.scope)
-        return await super().dispatch(request, call_next)
+        response = await super().dispatch(request, call_next)
+        # A page without ?lang= follows the visitor's cookie and browser (web/language_address.py)
+        from web.language_address import vary_page_language
+        vary_page_language(request, response)
+        return response
 
 
 def _patch_static_asset_session_middleware() -> None:

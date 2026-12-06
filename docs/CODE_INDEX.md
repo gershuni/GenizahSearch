@@ -1401,7 +1401,7 @@ Keeps automated browsers (`navigator.webdriver`, crawler user agents) out of Goo
 What a `/browse` address may put in the page's head: its `sys_id` and `shelfmark` are the visitor's own text (2026-11-27).
 - **Function** `tag_sys_id` — the `sys_id` when all of it is a corpus system number (`fullmatch`), else None; `browse_page_route` then writes the generic tags
 - **Function** `json_ld_script` — one `<script type="application/ld+json">` block that no value can close: `json.dumps`, then `<`, `>` and `&` as JSON escapes built from character codes
-- **Function** `breadcrumb_data` — Home > Browse > the manuscript, as BreadcrumbList data
+- **Function** `breadcrumb_data` — Home > Browse > the manuscript, as BreadcrumbList data, its names and addresses in the page's language (`lang=`, 2026-12-06)
 - **Function** `manuscript_data` — the Manuscript data; `holdingArchive` only when the library is known; `subjectOf` the plain record page when there is one (`plain_page=`); with the catalogue's record, `headline` (the title) and `alternateName` (the other call numbers)
 - **Function** `record_may_exist(meta_mgr, sys_id)` — False only when the catalogue has been read to the end without the manuscript (its record page answers 404); the head and the visible link both withhold the plain page then
 - **Constant** `RECORD_PATH` — the plain record page's address (`web/record_page.py::RECORD_PATH`, kept equal by a test, not imported)
@@ -1416,12 +1416,25 @@ What a page's first response says before any script runs (2026-12-05): one langu
 - **Function** `record_title` / `record_description` — a manuscript's Browse title (shelfmark and holding library) and description (shelfmark, title, library) in the page's language; catalogue facts only, never its text
 - **Function** `distinct_title` — the catalogue title, or '' when it only repeats the shelfmark or another call number
 - **Constant** `INFO_PAGES` / **Function** `info_heading`, `info_sentence`, `info_description`, `info_title`, `info_block` — `/`, `/start`, `/about`, `/help`: the visible `<h1>` and the sentence under it, word for word (English UI strings with Hebrew in `shared/genizah_translations.py`; `/start` from its own copy table), the meta description, and the `<noscript>` block with plain links to `MAIN_PAGES`, for clients that run no scripts (a rendering crawler reads the page's own `<h1>` and links; `tests/test_info_pages_in_a_browser.py`)
-- **Function** `website_data` / `organization_data` / `dataset_data` — the home page's JSON-LD: WebSite, Organization (logo: the square icon), and the MiDRASH transcriptions' Dataset (DOI and licence as the home page's "Data Source" gives them)
+- **Function** `website_data` / `organization_data` / `dataset_data` — the home page's JSON-LD: WebSite (its address and `inLanguage` the page's version's), Organization (logo: the square icon), and the MiDRASH transcriptions' Dataset (DOI and licence as the home page's "Data Source" gives them; described in the page's language)
+
+## web/language_address.py
+
+A page's language in its address (2026-12-06): `?lang=he` is a page's Hebrew version, the bare address its English one and the `x-default`, so a search engine (which names no language) can reach and index the Hebrew pages. Only `LANGUAGE_PAGES` (`/`, `/start`, `/about`, `/help`, `/browse` and its manuscripts) have one. No NiceGUI page code. Tests: `tests/test_language_address.py`, `tests/render_smoke/test_language_address_render_smoke.py`.
+- **Function** `address_language` / `language_param` — `'he'`/`'en'` when the request's address names it, else None; `web/main.py::_resolve_ui_language` and `web/translations.py::_request_language` take it before the visitor's choice and browser
+- **Function** `remember_address_language` — the address fills a missing stored `ui_language`, never overwrites one
+- **Function** `language_url` — an address in a language: `lang=he` last, or no `lang` for English; the other parameters' text unchanged
+- **Function** `alternates_head` / `og_locale_alternate` — the `hreflang` `he`/`en`/`x-default` links and `og:locale:alternate`, written by `page_meta` (`web/main.py`) on a page with a language address that is not noindex; its canonical and `og:url` are its own language's address
+- **Function** `sitemap_url` / `urlset_open` / `static_sitemap_xml` — both versions as sitemap entries with `xhtml:link` alternates (`web/sitemap_cache.py::chunk_xml`, `web/api.py::sitemap_static`)
+- **Function** `localized_href` — a link to one of `LANGUAGE_PAGES` keeps `?lang=he` from a page reached in Hebrew by its address (the menu's `_nav_row`, `web/site_head.py::info_block`)
+- **Function** `keep_language_in_history_js` — for a page reached with `?lang=`: keeps it on every same-site address the page writes with `history.replaceState`/`pushState` (Browse after each manuscript load, Search, Catalog browse), so a reload or a copied address stays in that language; written by `create_layout` (`web/main.py`) only then
+- **Function** `switch_language_js` — the header's language switch: after storing the choice, opens the address bar's page at the other language's address
+- **Function** `vary_page_language` — `Vary: Accept-Language` on page HTML without `lang` (`web/framework_patches.py::_CacheSafeRequestTrackingMiddleware`)
 
 ## web/sitemap_cache.py
 
 The manuscript sitemaps built once per catalogue, and the crawler files' cache headers (2026-12-05).
-- **Class** `SitemapIds` — `ids`: the sorted system numbers, kept only once the catalogue has been read to the end (`catalogue_loaded`), [] before; `chunk`: a 40,000-address chunk built once and kept gzip-compressed
+- **Class** `SitemapIds` — `ids`: the sorted system numbers, kept only once the catalogue has been read to the end (`catalogue_loaded`), [] before; `chunk`: 20,000 manuscripts (their English and Hebrew addresses, 40,000 entries with their alternates; `web/language_address.py`) built once and kept gzip-compressed
 - **Function** `chunk_response` — the kept gzip bytes to a client that accepts gzip, the text otherwise; `SITEMAP_CACHE_CONTROL` (a day), `no-store` while the catalogue is read
 - **Constant** `ROBOTS_CACHE_CONTROL` — an hour, for `/robots.txt` and `/llms.txt`. No `<lastmod>`: no source records when a manuscript's page changed
 

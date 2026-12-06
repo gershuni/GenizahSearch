@@ -756,6 +756,10 @@ from web.state import state
 from web.api import init_api_routes
 from web.search_api import init_search_api
 from web.translations import tr, set_language, get_language, visitor_language
+from web.language_address import (  # noqa: E402
+    address_language, keep_language_in_history_js, localized_href, remember_address_language,
+    switch_language_js,
+)
 from web.citation_chip import render_citation_chip
 from web.browse_head import (  # what a /browse address may put in the page
     alternate_link, breadcrumb_data, json_ld_script, manuscript_data, noscript_block, plain_page_path,
@@ -1139,16 +1143,21 @@ def page_meta(
     """Build per-page meta tags with correct canonical, OG, and Twitter metadata.
 
     ``lang`` is the language the page is written in, the visitor's when None: the request's
-    ``<html lang dir>`` and ``og:locale`` follow it (web/site_head.py).
+    ``<html lang dir>`` and ``og:locale`` follow it (web/site_head.py). A page with a language
+    address (web/language_address.py) names its own language's address as canonical, with the
+    hreflang alternates and og:locale:alternate, unless it is noindex.
     """
     import html as _html
+    from web.language_address import alternates_head, has_language_address, language_url, og_locale_alternate
     from web.site_head import og_locale, page_language, set_document_language
     lang = page_language(lang or _resolve_ui_language())
     set_document_language(lang)
     _t = _html.escape(title)
     _d = _html.escape(_DEFAULT_DESCRIPTION[lang] if description is None else description)
+    _two = has_language_address(path)
     # Escaped like the title: a path may hold a value from the request's address.
-    url = _html.escape(f'{_SITE_URL}{path}')
+    url = _html.escape(f'{_SITE_URL}{language_url(path, lang) if _two else path}')
+    alternates = alternates_head(path) + og_locale_alternate(lang) if _two and not noindex else ''
     robots = '<meta name="robots" content="noindex, noarchive, follow">\n' if noindex else ''
     return f'''
 <!-- Meta Tags -->
@@ -1176,7 +1185,7 @@ def page_meta(
 <meta name="twitter:image" content="{_SITE_URL}/static/og-image.png">
 <!-- Canonical URL -->
 <link rel="canonical" href="{url}">
-'''
+{alternates}'''
 
 # Google Analytics; both tags skip automated browsers (web/analytics_bot_filter.py)
 from web.analytics_bot_filter import AUTOMATED_JS as _AUTOMATED_JS, ga_head_html as _ga_head_html  # noqa: E402
@@ -1707,10 +1716,14 @@ def _resolve_ui_language() -> str:
     it showed every new visitor the previous visitor's language.
 
     The page HTML therefore depends on ``Accept-Language`` as well as the
-    session cookie. If page HTML is ever made cacheable (the Set-Cookie
-    BYPASS issue), the cache must vary on it.
+    session cookie, and says so in ``Vary``; with ``?lang=`` in the address it
+    depends on the address alone (web/language_address.py).
     """
-    return visitor_language(safe_user_get('ui_language'))
+    # A language in the address decides the page and fills a missing stored choice
+    # (web/language_address.py).
+    _address = address_language()
+    remember_address_language(_address, safe_user_get, safe_user_set)
+    return _address or visitor_language(safe_user_get('ui_language'))
 
 
 # ============================================================================
@@ -1750,6 +1763,9 @@ def create_layout():
 
     resolved_lang = _resolve_ui_language()
     set_language(resolved_lang)
+    # A page reached with ?lang= keeps it in every address it later writes (web/language_address.py)
+    if address_language():
+        ui.add_head_html(f'<script>{keep_language_in_history_js(address_language())}</script>')
 
     current_page = safe_user_get('current_page', '/')
     rtl_mode = resolved_lang == 'he'
@@ -2142,10 +2158,12 @@ def create_layout():
             # Language Toggle
             # Switch from the language THIS page was rendered in, captured here
             # (two open pages can differ).
+            # The stored choice changes as before; the page then opens at its other-language
+            # address, read from the address bar (Browse rewrites its query as the visitor moves).
             def toggle_lang():
                 new_lang = 'en' if resolved_lang == 'he' else 'he'
                 safe_user_set('ui_language', new_lang)
-                ui.navigate.reload()
+                ui.run_javascript(switch_language_js(new_lang))
 
             lang_label = "EN" if resolved_lang == 'he' else "\u05E2\u05D1"
             ui.button(lang_label, on_click=toggle_lang).props('flat round text-color=white').tooltip(tr('Switch language')).classes('lang-btn-header')
@@ -2400,7 +2418,7 @@ def create_layout():
         # The drawer still hides on a phone: the next page opens with it closed.
         is_button = mark is not None
         if href is not None:
-            row = make_link(ui.element('a').classes(f'nav-item {"active" if active else ""}'), href)
+            row = make_link(ui.element('a').classes(f'nav-item {"active" if active else ""}'), localized_href(href))
             row.props('role=link')
         else:
             row = ui.row(wrap=False).classes(f'nav-item {"active" if active else ""}').props(
@@ -2773,7 +2791,7 @@ def dashboard_page():
     ui.add_head_html(page_meta('/', title=info_title('/', _faq_lang),
                                description=info_description('/', _faq_lang), lang=_faq_lang))
     ui.add_body_html(info_block('/', _faq_lang))
-    for _data in (website_data(_faq_lang), organization_data(), dataset_data()):
+    for _data in (website_data(_faq_lang), organization_data(), dataset_data(_faq_lang)):
         ui.add_head_html(json_ld_script(_data))
     # Structured data: FAQPage — curated Q&As eligible for Google rich snippets.
     # The visible FAQ accordion on /home is lang-gated; emit the
@@ -2792,7 +2810,7 @@ def dashboard_page():
                 "name": "מהי גניזת קהיר?",
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "גניזת קהיר היא אוסף של מאות אלפי קטעי כתבי יד יהודיים שהתגלה בסוף המאה ה-19 בעליית הגג של בית הכנסת בן-עזרא בפוסטאט (קהיר העתיקה). האוסף משתרע מן המאה השמינית ועד המאה התשע-עשרה וכולל תנ׳ך, תלמוד, ספרות חז׳ל, הלכה, פילוסופיה, תפילה, פיוט, מסמכים רשמיים, מכתבים, מדע, מאגיה ועוד — בעברית, בארמית ובערבית-יהודית."
+                    "text": "גניזת קהיר היא אוסף של למעלה מ-350,000 קטעי כתבי יד יהודיים שהתגלה בסוף המאה ה-19 בעליית הגג של בית הכנסת בן-עזרא בפוסטאט (קהיר העתיקה). האוסף משתרע מן המאה השמינית ועד המאה התשע-עשרה וכולל תנ׳ך, תלמוד, ספרות חז׳ל, הלכה, פילוסופיה, תפילה, פיוט, מסמכים רשמיים, מכתבים, מדע, מאגיה ועוד — בעברית, בארמית ובערבית-יהודית."
                 }
             },
             {
@@ -2852,7 +2870,7 @@ def dashboard_page():
                 "name": "What is the Cairo Genizah?",
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "The Cairo Genizah is a collection of hundreds of thousands of Jewish manuscript fragments discovered in the late 19th century in the attic of the Ben Ezra Synagogue in Fustat (Old Cairo). It spans the 8th through 19th centuries and includes Bible, Talmud, rabbinic literature, halakhah, philosophy, prayer, piyyut, documentary materials, letters, science, magic, and more — in Hebrew, Aramaic, and Judeo-Arabic."
+                    "text": "The Cairo Genizah is a collection of over 350,000 Jewish manuscript fragments discovered in the late 19th century in the attic of the Ben Ezra Synagogue in Fustat (Old Cairo). It spans the 8th through 19th centuries and includes Bible, Talmud, rabbinic literature, halakhah, philosophy, prayer, piyyut, documentary materials, letters, science, magic, and more — in Hebrew, Aramaic, and Judeo-Arabic."
                 }
             },
             {
@@ -3128,11 +3146,11 @@ def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = No
             lang=_lang,
         ))
         # Structured data: BreadcrumbList for manuscript pages
-        ui.add_head_html(json_ld_script(breadcrumb_data(_shelfmark_display, _tag_sys_id, _SITE_URL)))
+        ui.add_head_html(json_ld_script(breadcrumb_data(_shelfmark_display, _tag_sys_id, _SITE_URL, _lang)))
         # Structured data: Manuscript (CreativeWork subtype) — per-page rich data
         # so individual fragments can surface in Knowledge Graph / SERPs.
         ui.add_head_html(json_ld_script(
-            manuscript_data(_shelfmark_display, _tag_sys_id, _SITE_URL, _library_name, _record, _plain_page)))
+            manuscript_data(_shelfmark_display, _tag_sys_id, _SITE_URL, _library_name, _record, _plain_page, lang=_lang)))
     else:
         _lang = _resolve_ui_language()
         _browse_title = titled(_lang, tr_in(_lang, 'Browse by Shelfmark'))

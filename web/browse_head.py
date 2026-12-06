@@ -31,6 +31,7 @@ from urllib.parse import quote
 
 from shared.manuscript_record import ManuscriptRecord, record_from_row
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
+from web.language_address import language_url
 
 # The plain record page's address (web/record_page.py::RECORD_PATH; a test keeps the two
 # equal). Not imported: that module brings the web state and FastAPI with it.
@@ -67,22 +68,29 @@ def json_ld_script(data: dict) -> str:
     return '<script type="application/ld+json">\n' + body + '\n</script>'
 
 
-def breadcrumb_data(shelfmark: str, sys_id: str, site_url: str) -> dict:
-    """Home > Browse > this manuscript, as schema.org BreadcrumbList data."""
+_CRUMBS = {'en': ('Home', 'Browse'), 'he': ('דף הבית', 'עיון')}
+
+
+def breadcrumb_data(shelfmark: str, sys_id: str, site_url: str, lang: str = 'en') -> dict:
+    """Home > Browse > this manuscript, as schema.org BreadcrumbList data, in ``lang``: its names
+    and its addresses (``web/language_address.py``)."""
+    lang = lang if lang in _CRUMBS else 'en'
+    home, browse = _CRUMBS[lang]
     return {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-            {"@type": "ListItem", "position": 1, "name": "Home", "item": f"{site_url}/"},
-            {"@type": "ListItem", "position": 2, "name": "Browse", "item": f"{site_url}/browse"},
+            {"@type": "ListItem", "position": 1, "name": home, "item": site_url + language_url('/', lang)},
+            {"@type": "ListItem", "position": 2, "name": browse, "item": site_url + language_url('/browse', lang)},
             {"@type": "ListItem", "position": 3, "name": shelfmark,
-             "item": f"{site_url}/browse?sys_id={sys_id}"},
+             "item": site_url + language_url(f"/browse?sys_id={sys_id}", lang)},
         ],
     }
 
 
 def manuscript_data(shelfmark: str, sys_id: str, site_url: str, library_name: str = '',
-                    record: Optional[ManuscriptRecord] = None, plain_page: Optional[str] = None) -> dict:
+                    record: Optional[ManuscriptRecord] = None, plain_page: Optional[str] = None,
+                    lang: str = 'en') -> dict:
     """The manuscript as schema.org Manuscript data; the library only when it is known.
 
     ``subjectOf`` is its plain record page at ``plain_page``, when there is one (see
@@ -96,7 +104,8 @@ def manuscript_data(shelfmark: str, sys_id: str, site_url: str, library_name: st
         "@type": "Manuscript",
         "name": shelfmark,
         "identifier": sys_id,
-        "url": f"{site_url}/browse?sys_id={sys_id}",
+        # The address of the version in ``lang`` (web/language_address.py)
+        "url": site_url + language_url(f"/browse?sys_id={sys_id}", lang),
         "isPartOf": {
             "@type": "Collection",
             "name": "Cairo Genizah",

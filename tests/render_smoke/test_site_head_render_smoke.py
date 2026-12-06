@@ -112,10 +112,11 @@ def test_the_home_page_structured_data():
 
 
 def test_the_about_page_structured_data_uses_the_canonical_address():
-    for lang in ('en', 'he'):
+    # Each language's own address: the Hebrew page's is ?lang=he (web/language_address.py)
+    for lang, address in (('en', 'https://genizahsearch.com/about'), ('he', 'https://genizahsearch.com/about?lang=he')):
         _status, page = _get('/about', lang)
         about = _blocks(page)['AboutPage']
-        assert about['url'] == _one(page, r'<link rel="canonical" href="([^"]*)">') == 'https://genizahsearch.com/about'
+        assert about['url'] == _one(page, r'<link rel="canonical" href="([^"]*)">') == address
         assert about['isPartOf']['url'] == 'https://genizahsearch.com'
         assert about['inLanguage'] == lang
         assert 'GenizahSearch.com' not in page

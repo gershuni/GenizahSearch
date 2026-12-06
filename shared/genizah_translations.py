@@ -1410,8 +1410,8 @@ TRANSLATIONS = {
     # The About page's heading and opening sentence, as web/pages/about.py shows them; also its
     # plain block and meta description (web/site_head.py::INFO_PAGES).
     "The Cairo Genizah": "הגניזה הקהירית",
-    "When they opened the attic of the Ben Ezra Synagogue in Cairo, they found the largest archive of medieval Jewish life ever discovered — hundreds of thousands of pages spanning a thousand years.":
-        "כשפתחו את עליית הגג של בית הכנסת בן עזרא בקהיר, מצאו שם את הארכיון הגדול ביותר של ימי הביניים היהודיים — מאות אלפי דפים שמספרים על אלף שנים של חיים.",
+    "When they opened the attic of the Ben Ezra Synagogue in Cairo, they found the largest archive of medieval Jewish life ever discovered — over 350,000 pages spanning a thousand years.":
+        "כשפתחו את עליית הגג של בית הכנסת בן עזרא בקהיר, מצאו שם את הארכיון הגדול ביותר של ימי הביניים היהודיים — למעלה מ-350,000 דפים שמספרים על אלף שנים של חיים.",
     "Help": "עזרה",
     "Quick search...": "חיפוש מהיר...",
     "Lab Settings": "הגדרות מעבדה",
@@ -1427,7 +1427,7 @@ TRANSLATIONS = {
     "Advanced research tools for Cairo Genizah manuscripts": "כלי מחקר מתקדמים לכתבי יד מגניזת קהיר",
     "Search MiDRASH transcriptions across 255,000+ manuscripts: text, variants, parallels, joins, and images": "חיפוש בתעתוקי MiDRASH של למעלה מ-255,000 כתבי יד: טקסט, וריאנטים, מקבילות, צירופים ותמונות",
     "What is the Cairo Genizah?": "מהי גניזת קהיר?",
-    "Hundreds of thousands of medieval manuscripts from a Cairo synagogue attic, now searchable for the first time": "מאות אלפי כתבי יד מימי הביניים מעליית גג של בית כנסת בקהיר, זמינים לחיפוש לראשונה",
+    "Over 350,000 medieval manuscript fragments from a Cairo synagogue attic, now searchable for the first time": "למעלה מ-350,000 קטעי כתבי יד מימי הביניים מעליית גג של בית כנסת בקהיר, זמינים לחיפוש לראשונה",
     "What can I do here?": "מה אפשר לעשות כאן?",
     "Search MiDRASH transcriptions of ~255,000 Genizah manuscripts with variants, find textual parallels, locate joins, browse images alongside text, and share discoveries with the research community.": "חיפוש בתעתוקי MiDRASH של כ-255,000 קטעי גניזה עם וריאנטים, מציאת מקבילות טקסטואליות, איתור צירופים, עיון בתמונות לצד טקסט ושיתוף תגליות עם קהילת המחקר.",
     "Free Text Search": "חיפוש טקסט חופשי",

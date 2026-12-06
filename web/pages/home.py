@@ -331,7 +331,7 @@ def create_page():
                 'icon': None,
                 'img': 'https://upload.wikimedia.org/wikipedia/commons/f/f7/Education_%28T-S_K5.13%29_%28cropped%29.jpg',
                 'heading': tr('What is the Cairo Genizah?'),
-                'body': tr('Hundreds of thousands of medieval manuscripts from a Cairo synagogue attic, now searchable for the first time'),
+                'body': tr('Over 350,000 medieval manuscript fragments from a Cairo synagogue attic, now searchable for the first time'),
                 'link': '/about',
             },
             {
@@ -914,7 +914,7 @@ def create_page():
   <p style="margin: 0;">
     אתר הגניזה של דיקטה הוא מרכז מחקר רב עוצמה עם תעתיקים, תמונות ומידע של 255,000 קטעי כתבי יד מ<a href="https://he.wikipedia.org/wiki/%D7%92%D7%A0%D7%99%D7%96%D7%AA_%D7%A7%D7%94%D7%99%D7%A8" target="_blank" rel="noopener noreferrer" style="color: var(--primary-700); text-decoration: underline;">גניזת קהיר</a>.
     הגניזה הקהירית התגלתה בסוף המאה ה-19 בעליית הגג של בית הכנסת בן-עזרא בפוסטאט (קהיר העתיקה),
-    והיא כוללת מאות אלפי קטעי כתבי יד בעברית, בארמית ובערבית-יהודית שמתוארכים מן המאה השמינית ועד המאה התשע-עשרה:
+    והיא כוללת למעלה מ-350,000 קטעי כתבי יד בעברית, בארמית ובערבית-יהודית שמתוארכים מן המאה השמינית ועד המאה התשע-עשרה:
     תנ"ך, תלמוד, ספרות חז"ל, הלכה, פילוסופיה, תפילה, פיוט, מסמכים רשמיים, מכתבים, מדע, מאגיה ועוד.
     האתר משלב תעתיקים אוטומטיים שהופקו על ידי <a href="https://www.midrash.eu" target="_blank" rel="noopener noreferrer" style="color: var(--primary-700); text-decoration: underline;">פרויקט MiDRASH</a> בתמיכת האיחוד האירופי,
     תמונות באיכות גבוהה מ<a href="https://www.nli.org.il/he/discover/manuscripts/hebrew-manuscripts" target="_blank" rel="noopener noreferrer" style="color: var(--primary-700); text-decoration: underline;">אתר &quot;כתיב&quot;</a> של הספרייה הלאומית של ישראל ומספריות ברחבי העולם,
@@ -938,7 +938,7 @@ def create_page():
   <p style="margin: 0;">
     Dicta Genizah Search is a powerful research hub with transcriptions, images, and metadata for 255,000 manuscript fragments from the <a href="https://en.wikipedia.org/wiki/Cairo_Geniza" target="_blank" rel="noopener noreferrer" style="color: var(--primary-700); text-decoration: underline;">Cairo Genizah</a>.
     The Cairo Genizah was discovered in the late 19th century in the attic of the Ben Ezra Synagogue in Fustat (Old Cairo),
-    and contains hundreds of thousands of manuscript fragments in Hebrew, Aramaic, and Judeo-Arabic dated from the 8th through the 19th centuries:
+    and contains over 350,000 manuscript fragments in Hebrew, Aramaic, and Judeo-Arabic dated from the 8th through the 19th centuries:
     Bible, Talmud, rabbinic literature, halakhah, philosophy, prayer, piyyut, official documents, letters, science, magic, and more.
     The site combines automatic transcriptions produced by the <a href="https://www.midrash.eu" target="_blank" rel="noopener noreferrer" style="color: var(--primary-700); text-decoration: underline;">MiDRASH Project</a> with support from the European Union,
     high-resolution images from the National Library of Israel&apos;s <a href="https://www.nli.org.il/en/discover/manuscripts/hebrew-manuscripts" target="_blank" rel="noopener noreferrer" style="color: var(--primary-700); text-decoration: underline;">&quot;Ktiv&quot; website</a> and from libraries around the world,
@@ -965,7 +965,7 @@ def create_page():
 <div lang="he" dir="rtl" style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.7; text-align: right;">
   <details style="margin-bottom: 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border-light); border-radius: 6px;">
     <summary style="cursor: pointer; font-weight: 600; color: var(--text-primary);">מהי גניזת קהיר?</summary>
-    <p style="margin: 0.5rem 0 0 0;"><a href="https://he.wikipedia.org/wiki/%D7%92%D7%A0%D7%99%D7%96%D7%AA_%D7%A7%D7%94%D7%99%D7%A8" target="_blank" rel="noopener noreferrer" style="color: var(--primary-700); text-decoration: underline;">גניזת קהיר</a> היא אוסף של מאות אלפי קטעי כתבי יד יהודיים שהתגלה בסוף המאה ה-19 בעליית הגג של בית הכנסת בן-עזרא בפוסטאט (קהיר העתיקה). האוסף משתרע מן המאה השמינית ועד המאה התשע-עשרה וכולל תנ"ך, תלמוד, ספרות חז"ל, הלכה, פילוסופיה, תפילה, פיוט, מסמכים רשמיים, מכתבים, מדע, מאגיה ועוד, בעברית, בארמית ובערבית-יהודית.</p>
+    <p style="margin: 0.5rem 0 0 0;"><a href="https://he.wikipedia.org/wiki/%D7%92%D7%A0%D7%99%D7%96%D7%AA_%D7%A7%D7%94%D7%99%D7%A8" target="_blank" rel="noopener noreferrer" style="color: var(--primary-700); text-decoration: underline;">גניזת קהיר</a> היא אוסף של למעלה מ-350,000 קטעי כתבי יד יהודיים שהתגלה בסוף המאה ה-19 בעליית הגג של בית הכנסת בן-עזרא בפוסטאט (קהיר העתיקה). האוסף משתרע מן המאה השמינית ועד המאה התשע-עשרה וכולל תנ"ך, תלמוד, ספרות חז"ל, הלכה, פילוסופיה, תפילה, פיוט, מסמכים רשמיים, מכתבים, מדע, מאגיה ועוד, בעברית, בארמית ובערבית-יהודית.</p>
   </details>
   <details style="margin-bottom: 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border-light); border-radius: 6px;">
     <summary style="cursor: pointer; font-weight: 600; color: var(--text-primary);">מה מציע אתר הגניזה של דיקטה?</summary>
@@ -998,7 +998,7 @@ def create_page():
 <div lang="en" dir="ltr" style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.7;">
   <details style="margin-bottom: 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border-light); border-radius: 6px;">
     <summary style="cursor: pointer; font-weight: 600; color: var(--text-primary);">What is the Cairo Genizah?</summary>
-    <p style="margin: 0.5rem 0 0 0;">The <a href="https://en.wikipedia.org/wiki/Cairo_Geniza" target="_blank" rel="noopener noreferrer" style="color: var(--primary-700); text-decoration: underline;">Cairo Genizah</a> is a collection of hundreds of thousands of Jewish manuscript fragments discovered in the late 19th century in the attic of the Ben Ezra Synagogue in Fustat (Old Cairo). It spans the 8th through 19th centuries and includes Bible, Talmud, rabbinic literature, halakhah, philosophy, prayer, piyyut, documentary materials, letters, science, magic, and more, in Hebrew, Aramaic, and Judeo-Arabic.</p>
+    <p style="margin: 0.5rem 0 0 0;">The <a href="https://en.wikipedia.org/wiki/Cairo_Geniza" target="_blank" rel="noopener noreferrer" style="color: var(--primary-700); text-decoration: underline;">Cairo Genizah</a> is a collection of over 350,000 Jewish manuscript fragments discovered in the late 19th century in the attic of the Ben Ezra Synagogue in Fustat (Old Cairo). It spans the 8th through 19th centuries and includes Bible, Talmud, rabbinic literature, halakhah, philosophy, prayer, piyyut, documentary materials, letters, science, magic, and more, in Hebrew, Aramaic, and Judeo-Arabic.</p>
   </details>
   <details style="margin-bottom: 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border-light); border-radius: 6px;">
     <summary style="cursor: pointer; font-weight: 600; color: var(--text-primary);">What does Dicta Genizah Search provide?</summary>

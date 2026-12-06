@@ -33,7 +33,8 @@ _T = TypeVar('_T')
 #   3. inside a page otherwise (the current NiceGUI client: its event handlers,
 #      timers, ``with page_client:`` blocks): the language that page was built
 #      in, recorded on the client by set_language();
-#   4. inside an HTTP request (API routes such as the exports): the visitor's
+#   4. inside an HTTP request (API routes such as the exports): the address's
+#      ``?lang=`` (web/language_address.py), else the visitor's
 #      saved choice, else their browser's language -- the rule create_layout
 #      applies (web/main.py::_resolve_ui_language);
 #   5. otherwise (a worker thread, startup, a test): the process default below.
@@ -166,10 +167,12 @@ def _request_language() -> str | None:
     cached = getattr(request_state, _REQUEST_CACHE_ATTR, None)
     if cached is not None:
         return cached
+    from web.language_address import address_language
     from web.safe_storage import safe_user_get
 
     try:
-        lang = visitor_language(safe_user_get('ui_language'))
+        # A language in the address decides the page (web/language_address.py)
+        lang = address_language(request) or visitor_language(safe_user_get('ui_language'))
     except Exception:
         return None  # tr() must never fail: an unreadable request gives the default
     if request_state is not None:

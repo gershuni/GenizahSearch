@@ -11,8 +11,9 @@ scripts reads only what is here.
   the request, and the ``<html>`` tag that ``web/framework_patches.py`` patches into NiceGUI's
   template writes it as ``lang`` and ``dir``; ``og_locale`` gives the matching Open Graph
   locale. Before this, every page said ``lang="he"`` and ``og:locale`` ``he_IL`` whatever it
-  was written in. There are no language addresses (no ``?lang=``, no hreflang): one address
-  answers in the visitor's language.
+  was written in. The public pages also have a language address (``?lang=he`` Hebrew, the bare
+  address English; ``web/language_address.py``): the address then decides the language, and the
+  head names both versions.
 - **A manuscript's title and description** (``record_title``, ``record_description``): its
   shelfmark, title and library from the catalogue, in the page's language. Never any of its
   text: the sources' terms for passing transcriptions on have not been checked (see
@@ -40,6 +41,7 @@ from typing import Iterable
 from nicegui.storage import request_contextvar
 
 from shared.genizah_translations import TRANSLATIONS
+from web.language_address import language_url, localized_href
 
 SITE_URL = 'https://genizahsearch.com'
 SITE_NAME = {'en': 'Dicta Genizah Search', 'he': 'אתר הגניזה של דיקטה'}
@@ -154,7 +156,7 @@ INFO_PAGES = {
                'A guided introduction to the Cairo Genizah, prepared searches, selected manuscripts, and research tools.'),
     '/about': ('The Cairo Genizah',
                'When they opened the attic of the Ben Ezra Synagogue in Cairo, they found the largest archive of '
-               'medieval Jewish life ever discovered — hundreds of thousands of pages spanning a thousand years.',
+               'medieval Jewish life ever discovered — over 350,000 pages spanning a thousand years.',
                None),
     # The Help page shows no sentence under its heading: its block has the heading and the links alone.
     '/help': ('Help Center', None,
@@ -198,7 +200,9 @@ def info_block(path: str, lang: str) -> str:
     """The ``<noscript>`` block of an information page in ``lang``: its heading, its sentence, and
     a list of links to the main pages (the page itself left out)."""
     lang = page_language(lang)
-    links = ''.join(f'<li><a href="{html.escape(href, quote=True)}">{html.escape(tr_in(lang, label))}</a></li>'
+    # From a page reached in Hebrew by its address, the pages with a Hebrew address keep it.
+    links = ''.join(f'<li><a href="{html.escape(localized_href(href), quote=True)}">'
+                    f'{html.escape(tr_in(lang, label))}</a></li>'
                     for href, label in MAIN_PAGES if href != path)
     sentence = info_sentence(path, lang)
     return (f'<noscript><div id="plain-page" lang="{lang}" dir="{DIRECTIONS[lang]}">'
@@ -222,15 +226,16 @@ CC_BY_4 = 'https://creativecommons.org/licenses/by/4.0/'
 
 
 def website_data(lang: str) -> dict:
+    """The WebSite as the home page in ``lang`` gives it: its address and language are that version's."""
     lang = page_language(lang)
     return {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
         'name': SITE_NAME['en'],
         'alternateName': 'חיפוש בגניזה הקהירית',
-        'url': SITE_URL,
+        'url': SITE_URL + language_url('/', lang),
         'description': _WEBSITE_DESCRIPTION[lang],
-        'inLanguage': ['he', 'en'],
+        'inLanguage': lang,
         'publisher': dict(_DICTA),
     }
 
@@ -247,15 +252,23 @@ def organization_data() -> dict:
     }
 
 
-def dataset_data() -> dict:
-    """The transcriptions the site searches, as the home page cites them."""
+_DATASET_DESCRIPTION = {
+    'en': ('Automatic transcriptions of Cairo Genizah fragments, produced by the MiDRASH Project '
+           '(supported by the European Union): a machine-reading pipeline trained on medieval '
+           'Hebrew manuscripts.'),
+    'he': ('תעתיקים אוטומטיים של קטעי הגניזה הקהירית, שהפיק פרויקט MiDRASH (בתמיכת האיחוד האירופי): '
+           'מנוע קריאת-מכונה שאומן על כתבי יד עבריים מימי הביניים.'),
+}
+
+
+def dataset_data(lang: str = 'en') -> dict:
+    """The transcriptions the site searches, as the home page cites them; described in ``lang``.
+    The dataset's own name stays as it is published."""
     return {
         '@context': 'https://schema.org',
         '@type': 'Dataset',
         'name': MIDRASH_DATASET,
-        'description': ('Automatic transcriptions of Cairo Genizah fragments, produced by the MiDRASH Project '
-                        '(supported by the European Union): a machine-reading pipeline trained on medieval '
-                        'Hebrew manuscripts.'),
+        'description': _DATASET_DESCRIPTION[page_language(lang)],
         'url': MIDRASH_DOI,
         'identifier': MIDRASH_DOI,
         'license': CC_BY_4,

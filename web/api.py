@@ -506,7 +506,7 @@ def init_api_routes(app_override=None):
             "\n"
             "## What is the Cairo Genizah\n"
             "\n"
-            "The Cairo Genizah is a collection of ~400,000 Jewish manuscript\n"
+            "The Cairo Genizah is a collection of over 350,000 Jewish manuscript\n"
             "fragments discovered in the Ben Ezra Synagogue in Fustat (Old Cairo).\n"
             "It spans roughly the 9th-19th centuries and includes biblical,\n"
             "rabbinic, liturgical, halakhic, mystical, scientific, and documentary\n"
@@ -571,21 +571,9 @@ def init_api_routes(app_override=None):
             ('/accessibility', '0.3', 'yearly'),
             ('/privacy', '0.3', 'yearly'),
         ]
-        urls = []
-        for path, priority, freq in pages:
-            urls.append(
-                f'  <url>\n'
-                f'    <loc>https://genizahsearch.com{path}</loc>\n'
-                f'    <changefreq>{freq}</changefreq>\n'
-                f'    <priority>{priority}</priority>\n'
-                f'  </url>'
-            )
-        xml = (
-            '<?xml version="1.0" encoding="UTF-8"?>\n'
-            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-            + '\n'.join(urls) + '\n'
-            '</urlset>\n'
-        )
+        # A page with a language address is listed in both languages (web/language_address.py)
+        from web.language_address import static_sitemap_xml
+        xml = static_sitemap_xml(pages)
         return Response(content=xml, media_type="application/xml",
                         headers={'Cache-Control': SITEMAP_CACHE_CONTROL})
 

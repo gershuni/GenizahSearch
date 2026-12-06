@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 """The manuscript sitemaps, built once per catalogue, and the cache headers of the crawler files.
 
-``/sitemap.xml`` lists ``/sitemap-manuscripts-<n>.xml``, 40,000 ``/browse?sys_id=`` addresses
-each (web/api.py). Until 2026-12 each chunk was rebuilt as one string on every request, and the
+``/sitemap.xml`` lists ``/sitemap-manuscripts-<n>.xml``, 20,000 manuscripts each (web/api.py):
+each manuscript's ``/browse?sys_id=`` address and its Hebrew one (``&lang=he``), every entry with
+the ``xhtml:link`` alternates of both (``web/language_address.py::sitemap_url``), so 40,000
+entries a file, under the sitemap protocol's 50,000. Until 2026-12 each chunk was rebuilt as one string on every request, and the
 sorted id list was kept as soon as the catalogue held any row: the catalogue is read in the
 background (``MetadataManager.start_background_loading``), so a sitemap asked for during that
 read kept a partial list until the next restart.
@@ -29,8 +31,11 @@ from typing import Optional
 
 from fastapi.responses import Response
 
+from web.language_address import sitemap_url, urlset_open
+
 SITE_URL = 'https://genizahsearch.com'
-CHUNK_SIZE = 40000
+# Manuscripts per chunk: two entries each (English and Hebrew), so 40,000 <url> a file.
+CHUNK_SIZE = 20000
 SITEMAP_CACHE_CONTROL = 'public, max-age=86400'
 ROBOTS_CACHE_CONTROL = 'public, max-age=3600'
 LOADING_CACHE_CONTROL = 'no-store'
@@ -48,19 +53,12 @@ def _loaded(meta_mgr) -> bool:
 
 
 def chunk_xml(page_ids) -> str:
-    """One manuscript sitemap, as it was built before (each address, monthly, priority 0.5)."""
-    urls = [
-        f'  <url>\n'
-        f'    <loc>{SITE_URL}/browse?sys_id={sys_id}</loc>\n'
-        f'    <changefreq>monthly</changefreq>\n'
-        f'    <priority>0.5</priority>\n'
-        f'  </url>'
-        for sys_id in page_ids
-    ]
-    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
-            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-            + '\n'.join(urls) + '\n'
-            '</urlset>\n')
+    """One manuscript sitemap: each manuscript's English and Hebrew address, with the alternates
+    of both (monthly, priority 0.5)."""
+    extra = '    <changefreq>monthly</changefreq>\n    <priority>0.5</priority>\n'
+    urls = [sitemap_url(f'/browse?sys_id={sys_id}', extra) for sys_id in page_ids]
+    return urlset_open() + '\n'.join(urls) + '\n</urlset>\n'
+
 
 
 class SitemapIds:

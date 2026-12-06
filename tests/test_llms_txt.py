@@ -247,6 +247,13 @@ def test_the_old_advice_to_wait_for_the_scripts_is_gone():
     assert '/manuscript/<sys_id>' in joined.split('## Crawler guidance', 1)[1]
 
 
+def test_the_genizah_is_said_to_hold_over_350000_fragments():
+    """The size the whole site gives (the About page's "over 350,000"), never another."""
+    text = ' '.join(_llms().split())
+    assert 'over 350,000 Jewish manuscript fragments' in text
+    assert '400,000' not in text
+
+
 def test_robots_rules_are_stated_as_robots_txt_has_them():
     host = _site()
     text, robots = _llms(host), TestClient(host).get('/robots.txt').text
