@@ -6012,6 +6012,80 @@ class SearchEngine:
         final.extend(v7.values())
         return final
 
+    def _composition_match_span(self, doc, content, match_content, sm, regex, local=False):
+        """(the span a composition row keeps for the match *sm* on *match_content*, whether
+        *doc* is a whole-manuscript / part doc). The match on the original text when the
+        brackets were not stripped, else its first match there, else *sm* mapped onto it --
+        always the mapped match in a whole-manuscript / part doc, whose own first match may
+        be a later occurrence on another page; the row is placed on the page of the one it
+        shows. May search (and so be stopped); touches no row."""
+        aggregate = (not local
+                     and (self._get_field(doc, 'scope', ['page']) or ['page'])[0] != 'page')
+        orig = (sm if match_content is content
+                else None if aggregate else regex.search(content))
+        if orig is None:
+            orig = _Span(*_unstripped_span(content, sm.start(), sm.end()))
+        return orig, aggregate
+
+    def _record_composition_match(self, doc_hits, doc, content, match_content, sm, *, regex, chunk_index,
+                                  chunk, token_idx, chunk_size, score, crossed_bounds,
+                                  text_filtered=False, freq_filtered=False, local=False, span=None):
+        """Composition: add one verified match of a chunk to its row in *doc_hits*.
+
+        *sm* is the match on *match_content* (the text, brackets stripped unless the chunk
+        has its own); the span kept is _composition_match_span's, or *span* (that pair,
+        found earlier): then nothing here searches, and nothing can stop it halfway. Every
+        search runs before the row is touched: a Stop between them must not leave a row
+        without spans. *local*: a My Library document (its shelfmark is its filename)."""
+        orig, aggregate = span if span is not None else self._composition_match_span(
+            doc, content, match_content, sm, regex, local)
+        uid = doc['unique_id'][0]
+        rec = doc_hits[uid]
+        if aggregate:
+            self._note_composition_match_page(rec, doc, orig.span())
+        if text_filtered or freq_filtered:
+            rec['is_filtered'] = True
+            rec['filter_reason'] = 'source_text' if text_filtered else 'high_frequency'
+        rec['head'] = doc['full_header'][0]
+        rec['src'] = doc['source'][0]
+        if local:
+            # The filename, for the row's shelfmark; only the regular LOCAL schema has it.
+            try:
+                shelf = doc['shelfmark']
+                rec['shelfmark'] = shelf[0] if shelf else ''
+            except (KeyError, IndexError, TypeError):
+                rec['shelfmark'] = ''
+        rec['content'] = content
+        rec['matches'].append(orig.span())
+        rec['src_indices'].update(range(token_idx, token_idx + chunk_size))
+        rec['patterns'].add(regex.pattern)
+        # chunk_hits: (chunk_index, chunk_text, score, snippet), the snippet a 60-character
+        # window around the match (parallels JSON matches[*].manuscript_snippet). Tantivy can
+        # return one uid twice from different segments: the highest score per (chunk, snippet)
+        # is kept. chunk_count is derived from the distinct chunk texts in build_items.
+        try:
+            m_s, m_e = orig.span()
+            snip = (content[max(0, m_s - 60):m_s] + f"*{content[m_s:m_e]}*"
+                    + content[m_e:min(len(content), m_e + 60)])
+        except MemoryError:
+            raise
+        except Exception:
+            snip = ''
+        seen = rec.setdefault('_chunk_hit_keys', {})
+        key = (chunk_index, snip)
+        existing = seen.get(key)
+        new_score = float(score)
+        if existing is None:
+            seen[key] = len(rec['chunk_hits'])
+            rec['chunk_hits'].append((chunk_index, ' '.join(chunk), new_score, snip))
+        elif new_score > rec['chunk_hits'][existing][2]:
+            rec['chunk_hits'][existing] = (chunk_index, ' '.join(chunk), new_score, snip)
+        # Boundary-crossing matches: each boundary counted once.
+        if crossed_bounds:
+            rec['boundary_chunk_scores'].append(score)
+            rec['crossed_boundaries'].update(crossed_bounds)
+        return uid
+
     @bounded_search
     def search_composition_logic(self, full_text, chunk_size, max_freq, mode, filter_text=None, progress_callback=None,
                                    boundary_mode='full', boundary_delimiter='\n', boundary_boost=1.5,
@@ -6119,6 +6193,13 @@ class SearchEngine:
             # nothing in its own manuscripts (main search had the same).
             _sid_restriction = self._restriction_query(restrict_sys_ids, pages_only=True)
 
+        # COMPOSITION_PHRASE_CANDIDATES_ENABLED: each chunk's candidates, reading, frequency
+        # and filter come from shared/composition_phrase.py (None: the switch is off).
+        from shared import composition_phrase as _phrase_mod  # noqa: PLC0415 -- lazy
+        _phrase_run = (_phrase_mod.Run(self, mode, max_freq, restrict_uids, _sid_restriction,
+                                       progress_callback, total_chunks, chunk_size)
+                       if _phrase_mod.applies(mode) else None)
+
         # Build per-chunk plans ONCE for both index loops.
         # Each _ChunkPlan carries both flavor query strings (Genizah raw +
         # LOCAL diacritic-folded) and both compiled regexes.  Both loops then
@@ -6156,7 +6237,8 @@ class SearchEngine:
             token_idx_pp, chunk_pp, chunk_crossed_pp = chunks_data[index]
             # Genizah flavor: raw chunk, with content_search_field if available
             if _do_genizah_pp:
-                _genizah_q_str = self.build_tantivy_query(chunk_pp, mode, content_search_field=_cs_field)
+                _genizah_q_str = (None if _phrase_run is not None else
+                                  self.build_tantivy_query(chunk_pp, mode, content_search_field=_cs_field))
                 _genizah_regex = self.build_regex_pattern(chunk_pp, mode, 0)
             else:
                 _genizah_q_str = None
@@ -6167,7 +6249,8 @@ class SearchEngine:
                     _local_chunk_q = [strip_search_diacritics(_w) for _w in chunk_pp]
                 else:
                     _local_chunk_q = chunk_pp
-                _local_q_str = self.build_tantivy_query(_local_chunk_q, mode)
+                _local_q_str = (None if _phrase_run is not None else
+                                self.build_tantivy_query(_local_chunk_q, mode))
                 _local_regex = self.build_regex_pattern(_local_chunk_q, mode, 0)
             else:
                 _local_chunk_q = chunk_pp
@@ -6213,6 +6296,10 @@ class SearchEngine:
                         is_text_filtered = True
 
                 try:
+                    if _phrase_run is not None:
+                        _phrase_mod.collect_chunk(self, doc_hits, _phrase_run, i, plan, regex,
+                                                  is_text_filtered)
+                        continue
                     # Search index
                     query = self.index.parse_query(t_query, ["content"])
                     if _sid_restriction is not None:
@@ -6248,84 +6335,11 @@ class SearchEngine:
                         #.
                         _sm = regex.search(match_content)
                         if _sm:
-                            # Original content span if possible; else the stripped match,
-                            # mapped onto the original (its offsets cut a bracketed word
-                            # short: *אבג ש[לו*ם -- for instance). The
-                            # stripped match is reused: no third search.
-                            # A whole-manuscript / part doc: always the stripped match,
-                            # mapped -- the original text's own first match may be a later
-                            # occurrence on another page (של[ו]ם on page 2, שלום on page 3),
-                            # and the row is placed on the page of the one it shows.
-                            _aggregate = (self._get_field(doc, 'scope', ['page']) or ['page'])[0] != 'page'
-                            _orig_m = (_sm if match_content is content
-                                       else None if _aggregate else regex.search(content))
-                            if _orig_m is None:
-                                _orig_m = _Span(*_unstripped_span(content, _sm.start(), _sm.end()))
-                            uid = doc['unique_id'][0]
-
-                            # Always use single map - accumulate all matches for same uid
-                            rec = doc_hits[uid]
-                            if _aggregate:
-                                self._note_composition_match_page(rec, doc, _orig_m.span())
-
-                            # Mark as filtered if ANY chunk match is filtered
-                            if is_text_filtered or is_freq_filtered:
-                                rec['is_filtered'] = True
-                                # Annotate filter reason for UI display
-                                if is_text_filtered:
-                                    rec['filter_reason'] = 'source_text'
-                                elif is_freq_filtered:
-                                    rec['filter_reason'] = 'high_frequency'
-
-                            rec['head'] = doc['full_header'][0]
-                            rec['src'] = doc['source'][0]
-                            rec['content'] = content
-                            _ms_match = _orig_m
-                            rec['matches'].append(_ms_match.span())
-                            # Save indices of found words in *source* text
-                            rec['src_indices'].update(range(token_idx, token_idx + chunk_size))
-                            rec['patterns'].add(regex.pattern)
-                            # chunk_count is derived post-hoc from unique
-                            # chunk_hits contents in build_items below;
-                            # incrementing here would inflate the count
-                            # whenever the source repeats a phrase or Tantivy
-                            # returns the same uid from multiple segments.
-
-                            # chunk_hits: per-chunk attribution mirrors
-                            # lab_composition_search at line 1390. ms_snip is a
-                            # 60-char window around the match for parallels JSON
-                            # matches[*].manuscript_snippet (chunk_index is the
-                            # 0-based outer-loop variable i).
-                            try:
-                                _ms_s, _ms_e = _ms_match.span()
-                                _snip_s = max(0, _ms_s - 60)
-                                _snip_e = min(len(content), _ms_e + 60)
-                                ms_snip = content[_snip_s:_ms_s] + f"*{content[_ms_s:_ms_e]}*" + content[_ms_e:_snip_e]
-                            except MemoryError:
-                                raise
-                            except Exception:
-                                ms_snip = ''
-                            # Dedup: Tantivy can return the same uid twice from
-                            # different segments — keep the highest-scoring entry
-                            # per (chunk_index, ms_snip) instead of appending duplicates.
-                            _seen = rec.setdefault('_chunk_hit_keys', {})
-                            _key = (i, ms_snip)
-                            _existing_idx = _seen.get(_key)
-                            _new_score = float(score)
-                            if _existing_idx is None:
-                                _seen[_key] = len(rec['chunk_hits'])
-                                rec['chunk_hits'].append(
-                                    (i, ' '.join(chunk), _new_score, ms_snip)
-                                )
-                            elif _new_score > rec['chunk_hits'][_existing_idx][2]:
-                                rec['chunk_hits'][_existing_idx] = (
-                                    i, ' '.join(chunk), _new_score, ms_snip
-                                )
-
-                            # Track boundary-crossing matches - each boundary counted once
-                            if chunk_crossed_bounds:
-                                rec['boundary_chunk_scores'].append(score)
-                                rec['crossed_boundaries'].update(chunk_crossed_bounds)
+                            self._record_composition_match(
+                                doc_hits, doc, content, match_content, _sm, regex=regex, chunk_index=i, chunk=chunk,
+                                token_idx=token_idx, chunk_size=chunk_size, score=score,
+                                crossed_bounds=chunk_crossed_bounds, text_filtered=is_text_filtered,
+                                freq_filtered=is_freq_filtered)
                 except (SearchBudgetExceeded, InterruptedError):
                     # InterruptedError is an OSError: the handler below would eat a stop.
                     raise
@@ -6423,6 +6437,10 @@ class SearchEngine:
                         if filter_text and _regex_scl.search(filter_text):
                             _is_text_filtered_scl = True
                         try:
+                            if _phrase_run is not None:
+                                _phrase_mod.collect_chunk(self, doc_hits, _phrase_run, _i_scl, _plan_scl,
+                                                          _regex_scl, _is_text_filtered_scl, local=True)
+                                continue
                             # Mirror _query_local_index's metacharacter-strip
                             # fallback (v7.16 load-bearing fix): Tantivy's parser
                             # chokes on the geresh in אמ' / gershayim in רמב"ם and
@@ -6454,69 +6472,12 @@ class SearchEngine:
                                 )
                                 _sm_scl = _regex_scl.search(_match_content_scl)
                                 if _sm_scl:
-                                    # Both searches before the row is touched, as the
-                                    # Genizah loop above.
-                                    _orig_m_scl = (_sm_scl if _match_content_scl is _content_scl
-                                                   else _regex_scl.search(_content_scl))
-                                    if _orig_m_scl is None:
-                                        _orig_m_scl = _Span(*_unstripped_span(
-                                            _content_scl, _sm_scl.start(), _sm_scl.end()))
-                                    _uid_scl = _doc_scl['unique_id'][0]
-                                    _rec_scl = doc_hits[_uid_scl]
-                                    if _is_text_filtered_scl or _is_freq_filtered_scl:
-                                        _rec_scl['is_filtered'] = True
-                                        if _is_text_filtered_scl:
-                                            _rec_scl['filter_reason'] = 'source_text'
-                                        elif _is_freq_filtered_scl:
-                                            _rec_scl['filter_reason'] = 'high_frequency'
-                                    _rec_scl['head'] = _doc_scl['full_header'][0]
-                                    _rec_scl['src'] = _doc_scl['source'][0]
-                                    # Carry the LOCAL
-                                    # doc's shelfmark (filename) through to the
-                                    # comp display so the manuscript row shows the
-                                    # filename, not "unknown". Tolerate a missing
-                                    # field (only the regular LOCAL schema has it).
-                                    try:
-                                        _shelf_scl = _doc_scl['shelfmark']
-                                        _rec_scl['shelfmark'] = _shelf_scl[0] if _shelf_scl else ''
-                                    except (KeyError, IndexError, TypeError):
-                                        _rec_scl['shelfmark'] = ''
-                                    _rec_scl['content'] = _content_scl
-                                    _ms_match_scl = _orig_m_scl
-                                    _rec_scl['matches'].append(_ms_match_scl.span())
-                                    _rec_scl['src_indices'].update(
-                                        range(_token_idx_scl, _token_idx_scl + chunk_size)
-                                    )
-                                    _rec_scl['patterns'].add(_regex_scl.pattern)
-                                    if _chunk_crossed_scl:
-                                        _rec_scl['boundary_chunk_scores'].append(_score_scl)
-                                        _rec_scl['crossed_boundaries'].update(_chunk_crossed_scl)
-                                    try:
-                                        _ms_s_scl, _ms_e_scl = _ms_match_scl.span()
-                                        _snip_s_scl = max(0, _ms_s_scl - 60)
-                                        _snip_e_scl = min(len(_content_scl), _ms_e_scl + 60)
-                                        _ms_snip_scl = (
-                                            _content_scl[_snip_s_scl:_ms_s_scl]
-                                            + f"*{_content_scl[_ms_s_scl:_ms_e_scl]}*"
-                                            + _content_scl[_ms_e_scl:_snip_e_scl]
-                                        )
-                                    except MemoryError:
-                                        raise
-                                    except Exception:
-                                        _ms_snip_scl = ''
-                                    _seen_scl = _rec_scl.setdefault('_chunk_hit_keys', {})
-                                    _key_scl = (_i_scl, _ms_snip_scl)
-                                    _existing_scl = _seen_scl.get(_key_scl)
-                                    _new_score_scl = float(_score_scl)
-                                    if _existing_scl is None:
-                                        _seen_scl[_key_scl] = len(_rec_scl['chunk_hits'])
-                                        _rec_scl['chunk_hits'].append(
-                                            (_i_scl, ' '.join(_chunk_scl), _new_score_scl, _ms_snip_scl)
-                                        )
-                                    elif _new_score_scl > _rec_scl['chunk_hits'][_existing_scl][2]:
-                                        _rec_scl['chunk_hits'][_existing_scl] = (
-                                            _i_scl, ' '.join(_chunk_scl), _new_score_scl, _ms_snip_scl
-                                        )
+                                    self._record_composition_match(
+                                        doc_hits, _doc_scl, _content_scl, _match_content_scl, _sm_scl, regex=_regex_scl,
+                                        chunk_index=_i_scl, chunk=_chunk_scl, token_idx=_token_idx_scl,
+                                        chunk_size=chunk_size, score=_score_scl, crossed_bounds=_chunk_crossed_scl,
+                                        text_filtered=_is_text_filtered_scl, freq_filtered=_is_freq_filtered_scl,
+                                        local=True)
                         except (SearchBudgetExceeded, InterruptedError):
                             # A Stop raised inside a native match call must reach the
                             # outer handler (partial=True), not be dropped here.
@@ -6540,6 +6501,9 @@ class SearchEngine:
                 )
             if _plan_error is not None:
                 raise _plan_error
+
+        if _phrase_run is not None:
+            _phrase_mod.finalize(doc_hits, _phrase_run)
 
         # 3. Build results with Wide Context
         def build_items(hits_dict):

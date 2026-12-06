@@ -146,6 +146,15 @@ class Config:
     # are not searched and the list says "N+". Under a broad
     # star they would be billions of characters, past the website's time limit.
     RESPONSA_STAR_AGGREGATE_LIMIT = 2_000
+    # Composition Search, chunk method, with COMPOSITION_PHRASE_CANDIDATES_ENABLED
+    # (shared/composition_phrase.py): the documents one chunk may read among its page
+    # candidates -- at least two per page of max_freq + 1 (a page's V0.8 and V0.7 copies),
+    # so the frequency filter can decide at any setting, and never more than the cap --
+    # and the whole-manuscript / part documents it may read for matches across a page
+    # break. A chunk left undecided by either keeps its pages and marks the run "N+".
+    COMPOSITION_CHUNK_READ_BUDGET = 2_000
+    COMPOSITION_CHUNK_READ_CAP = 10_000
+    COMPOSITION_CROSSING_READ_BUDGET = 200
     # A website search (and an API background job) stops after this many seconds
     # and returns what it had checked, marked "N+": the
     # website has one search worker, and a stuck search would hold every other

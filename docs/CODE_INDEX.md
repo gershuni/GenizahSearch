@@ -2437,6 +2437,21 @@ Where a composition search's windows go, for both engines, and the notices that 
 - **Function** `composition_tokens` — the standard engine's words of a text and their positions: points stripped, a maqaf/paseq/sof pasuq separates two words
 - **Function** `chunk_notice_message` — the translated sentence for a notice
 
+## shared/composition_phrase.py
+
+Composition Search, chunk method, with `COMPOSITION_PHRASE_CANDIDATES_ENABLED` on: a chunk's candidates (every page holding all its words in every spelling its verifier accepts), ranked by the phrase, read within a budget; `max_freq` in distinct pages holding the verified phrase.
+
+- **Function** `applies` — the switch is on and the mode is Exact, Variants or Fuzzy
+- **Function** `read_budget` — the documents one chunk may read: at least two for each of max_freq + 1 pages, within the base budget and the cap
+- **Class** `Run` — one run's state: candidate clauses (`candidates`), the phrase ranking clause (`rank_clause`, dropped when Tantivy refuses it), `fetch`, and each row's chunk kinds
+- **Function** `collect_chunk` — read, verify, classify (frequent, open, undetermined) and record one chunk; an undetermined chunk marks the run cut off
+- **Function** `overlapping_matches` — every match in a text, a match beginning inside the previous one included (crossings)
+- **Function** `finalize` — each row's filter: the filter text; common only when every chunk that matched it is common
+
+## shared/composition_phrase_switch.py
+
+The `COMPOSITION_PHRASE_CANDIDATES_ENABLED` switch without the engine, read on every call: `phrase_candidates_enabled`, `max_freq_counts` (`pages_with_words` / `pages_with_phrase`), for the "?" help and the public API.
+
 ## web/variant_preferences.py
 
 Variant and Lab preferences of one website visitor, kept in that visitor's storage and sent with that visitor's searches; the web never writes the shared LabSettings or its file.
@@ -3389,6 +3404,8 @@ The parsed NLI MARC / IIIF-manifest answers kept on disk (2026-11-03), one SQLit
     - Method `execute_search` (Line 2234)
     - Method `_deduplicate` (Line 2756)
     - Method `search_composition_logic` (Line 2763) — Scans composition chunks against the index.
+    - Method `_record_composition_match` — one verified match of a chunk added to its row (span, page of a whole-manuscript match, snippet, chunk hits); both index loops and shared/composition_phrase.py
+    - Method `_composition_match_span` — the span a composition row keeps for a match (may search; touches no row), so shared/composition_phrase.py can find it when the match is verified
     - Method `group_pages_by_manuscript` (Line 3337) — Aggregate individual page results into manuscript-level items.
     - Method `group_composition_results` (Line 3450)
     - Method `get_full_text_by_id` (Line 3554)

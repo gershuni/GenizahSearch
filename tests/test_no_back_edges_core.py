@@ -199,6 +199,9 @@ EXTRACTED_MODULES = [
     "shared/atomic_io.py",
     # Window placement shared by both composition engines.
     "shared/composition_windows.py",
+    # Composition chunk method: phrase-ranked candidates and their switch.
+    "shared/composition_phrase.py",
+    "shared/composition_phrase_switch.py",
     # Regex mode's candidate query that cannot lose a match.
     "shared/regex_prefilter.py",
     # the Joins Lab Compare window's info line and links (web + desktop).

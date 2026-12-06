@@ -2406,3 +2406,26 @@ def test_an_applied_sort_is_not_warned_about(client, multi_witness, clean_env):
     assert r.status_code == 200, r.text
     codes = {w['code'] for w in r.json().get('warnings') or []}
     assert 'sort_not_applied' not in codes
+
+
+# ---------------------------------------------------------------------------
+# COMPOSITION_PHRASE_CANDIDATES_ENABLED: the echo names what max_freq counted
+# ---------------------------------------------------------------------------
+
+_ECHO_SEVEN = {'mode', 'chunk_size', 'max_freq', 'boundary_options', 'limit_effective', 'filters', 'method'}
+
+
+def test_parallels_echo_is_unchanged_with_the_phrase_switch_off(client, mock_searcher, clean_env, monkeypatch):
+    monkeypatch.delenv('COMPOSITION_PHRASE_CANDIDATES_ENABLED', raising=False)
+    resp = client.post('/api/parallels', json={'text': 'hello world', 'mode': 'exact', 'max_freq': 10})
+    assert resp.status_code == 200, resp.text
+    assert set(resp.json()['request']) == _ECHO_SEVEN
+
+
+def test_parallels_echo_says_pages_with_phrase_with_the_phrase_switch_on(client, mock_searcher, clean_env,
+                                                                         monkeypatch):
+    monkeypatch.setenv('COMPOSITION_PHRASE_CANDIDATES_ENABLED', '1')
+    resp = client.post('/api/parallels', json={'text': 'hello world', 'mode': 'exact', 'max_freq': 10})
+    assert resp.status_code == 200, resp.text
+    echo = resp.json()['request']
+    assert set(echo) == _ECHO_SEVEN | {'max_freq_counts'} and echo['max_freq_counts'] == 'pages_with_phrase'

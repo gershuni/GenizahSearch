@@ -71,6 +71,10 @@ PASSAGE_MULTI_WITNESS_ENABLED = _env_enabled("PASSAGE_MULTI_WITNESS_ENABLED",
 # at all otherwise, so a flag-ON/facade-missing window answers 404.
 MCP_ENABLED = _env_enabled("MCP_ENABLED", False)
 
+# COMPOSITION_PHRASE_CANDIDATES_ENABLED (default OFF) is not read here: the search engine
+# reads it on every call, in the web process and in its research workers alike, from
+# shared/composition_phrase_switch.py -- the one place, shared with the desktop.
+
 
 def web_fgp_enabled() -> bool:
     """Whether FGP transcriptions surface in the WEB version chooser.

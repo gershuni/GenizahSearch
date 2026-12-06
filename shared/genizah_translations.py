@@ -7228,6 +7228,12 @@ TRANSLATIONS.update({
     "The pages where it is found go to the Filtered group.": "העמודים שבהם הוא נמצא עוברים לקבוצת המסוננים.",
     "Raise it if too much ends up there; at 50 or more, nothing is filtered this way.":
         "הגדילו את המספר אם יותר מדי עובר לשם; ב-50 ומעלה שום דבר אינו מסונן כך.",
+    # Max frequency, counting pages that hold the phrase (COMPOSITION_PHRASE_CANDIDATES_ENABLED)
+    "A run of words found, in this order, on more than this many pages counts as a common phrase, such as a verse or a formula.":
+        "רצף מילים שנמצא, בסדר הזה, ביותר עמודים ממספר זה נחשב לביטוי נפוץ, כגון פסוק או נוסחה.",
+    "The pages where it is found go to the Filtered group, unless a less common run of words from the text is found there too.":
+        "העמודים שבהם הוא נמצא עוברים לקבוצת המסוננים, אלא אם נמצא בהם גם רצף מילים פחות נפוץ מן הטקסט.",
+    "Raise it if too much ends up there.": "הגדילו את המספר אם יותר מדי עובר לשם.",
     # Min. chunk matches
     "A result is listed only when at least this many different chunks of the text are found in it.":
         "תוצאה מוצגת רק אם נמצאו בה לפחות מספר זה של מקטעים שונים מהטקסט.",

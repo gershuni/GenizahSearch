@@ -59,6 +59,7 @@ from web.api_hardening import (
 )
 # APIError from its neutral location.
 from shared.api_errors import APIError
+from shared.composition_phrase_switch import COUNTS_PHRASE, max_freq_counts, phrase_candidates_enabled
 from web.api_near_misses import (
     BROWSE_PAGE_PARAMETER, SEARCH_IS_POST, check_sys_id, post_only, read_page_as_p_num,
 )
@@ -1390,6 +1391,15 @@ class WitnessInput(BaseModel):
         return self
 
 
+# max_freq's description, by COMPOSITION_PHRASE_CANDIDATES_ENABLED as the server starts.
+_MAX_FREQ_WORDS_DOC = (
+    "High-frequency cutoff as a DOCUMENT COUNT, not a ratio: a chunk matching more than max_freq documents is treated as too common and diverted out of 'results'. None disables high-freq filtering. Values below 1 are rejected — the engine tests `len(hits) > max_freq`, so 0.05 would discard every chunk that matches anything at all. IMPORTANT: the engine retrieves at most 50 hits per chunk, so any max_freq >= 50 can never fire and behaves exactly like None."
+)
+_MAX_FREQ_PHRASE_DOC = (
+    "High-frequency cutoff as a PAGE COUNT, not a ratio: max_freq counts the distinct pages where the chunk's words are found as the phrase the search verifies (the V0.8 and V0.7 copies of a page count once; a match across a page break counts on the page where it starts). A chunk on more than max_freq pages is too common: a page it is found on goes to 'filtered' unless a less common chunk is found there too. None disables high-freq filtering. Values below 1 are rejected. Each chunk reads its candidate pages within a budget; when they cannot all be read before the chunk is decided, its pages stay in 'results' and the response is marked partial."
+)
+
+
 class ParallelsRequest(BaseModel):
     """Phase 80 D-01 — POST /api/parallels request body.
 
@@ -1417,6 +1427,11 @@ class ParallelsRequest(BaseModel):
       identical to None. The value is therefore not a corpus frequency at
       all: it counts hits within a truncated top-50, and cannot distinguish
       a chunk present in 51 manuscripts from one present in 5,000.
+      All of this is the default. With COMPOSITION_PHRASE_CANDIDATES_ENABLED
+      on (shared/composition_phrase.py) it counts distinct pages holding the
+      verified phrase, read within a budget per chunk; the field's
+      description says which applies on this server, and the echo carries
+      `max_freq_counts` = 'pages_with_phrase' (the key only then).
     - `boundary_mode`: only boundary knob exposed in v7.10 (D-03). Other 4
       core knobs use existing defaults.
     - `filters`: reuse Phase 78 FiltersModel verbatim.
@@ -1461,7 +1476,7 @@ class ParallelsRequest(BaseModel):
     max_freq: Optional[float] = Field(
         default=None,
         ge=1,
-        description="High-frequency cutoff as a DOCUMENT COUNT, not a ratio: a chunk matching more than max_freq documents is treated as too common and diverted out of 'results'. None disables high-freq filtering. Values below 1 are rejected — the engine tests `len(hits) > max_freq`, so 0.05 would discard every chunk that matches anything at all. IMPORTANT: the engine retrieves at most 50 hits per chunk, so any max_freq >= 50 can never fire and behaves exactly like None.",
+        description=(_MAX_FREQ_PHRASE_DOC if phrase_candidates_enabled() else _MAX_FREQ_WORDS_DOC),
     )
     boundary_mode: Literal['full', 'boundary', 'combined'] = Field(
         default=PARALLELS_BOUNDARY_MODE_DEFAULT,
@@ -3262,6 +3277,10 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             'limit_effective': len(bundle.main_results),
             'filters': filters_dict,
         }
+        if not _is_passage and max_freq_counts() == COUNTS_PHRASE:
+            # COMPOSITION_PHRASE_CANDIDATES_ENABLED: max_freq counted pages holding the
+            # phrase. Only then, so the 7-key chunk shape is untouched by default.
+            parallels_echo['max_freq_counts'] = COUNTS_PHRASE
         if _is_passage:
             parallels_echo['passage_policy'] = passage_policy_echo
             # The full budget/truncation report (QueryReport.as_dict()), for

@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from shared.composition_phrase_switch import phrase_candidates_enabled
+
 BOTH, DESKTOP, WEB = 'both', 'desktop', 'web'
 
 # "?" button's accessible name and tooltip, and the popup's link to Help.
@@ -274,6 +276,25 @@ ENTRIES = (
 
 BY_KEY = {e.key: e for e in ENTRIES}
 
+# With COMPOSITION_PHRASE_CANDIDATES_ENABLED on (shared/composition_phrase_switch.py) Max
+# frequency counts the pages holding the run of words as a phrase, and a page goes to the
+# Filtered group only when every run found on it is common: this entry replaces the one above
+# while the switch is on. Help.html describes the default, the switch off.
+PHRASE_ENTRIES = (
+    Entry(
+        'max_frequency', 'Max frequency',
+        'A run of words found, in this order, on more than this many pages counts as a common '
+        'phrase, such as a verse or a formula.',
+        (
+            Line('The pages where it is found go to the Filtered group, unless a less common run '
+                 'of words from the text is found there too.'),
+            Line('Raise it if too much ends up there.'),
+        ),
+        'chunk-options',
+    ),
+)
+_PHRASE_BY_KEY = {e.key: e for e in PHRASE_ENTRIES}
+
 # The order the Help pages list them in, by section.
 SEARCH_TAB = ('search_tab_mode', 'variant_options')
 RESPONSA = ('responsa_options',)
@@ -283,13 +304,16 @@ CHUNK = ('search_mode', 'chunk_size', 'max_frequency', 'min_chunks')
 
 
 def entry(key: str) -> Entry:
+    """The option's entry, as the server or the desktop is set now (PHRASE_ENTRIES)."""
+    if key in _PHRASE_BY_KEY and phrase_candidates_enabled():
+        return _PHRASE_BY_KEY[key]
     return BY_KEY[key]
 
 
 def strings() -> set:
     """Every translation key the table uses."""
     out = {HELP_BUTTON, LEARN_MORE}
-    for e in ENTRIES:
+    for e in ENTRIES + PHRASE_ENTRIES:
         out.update((e.name, e.lead))
         for ln in e.lines:
             out.add(ln.text)
@@ -306,7 +330,7 @@ def help_markdown(keys, app: str, tr, offered=None) -> str:
 
     rows = []
     for key in keys:
-        e = BY_KEY[key]
+        e = entry(key)
         rows.append(f'- **{md(e.name)}**: {md(e.lead)}')
         for ln in e.lines_for(app, offered):
             rows.append(f'    - **{md(ln.label)}:** {md(ln.text)}' if ln.label else f'    - {md(ln.text)}')

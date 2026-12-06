@@ -1526,20 +1526,19 @@ def create_parallels_page(initial_text: str = None):
                     # Frequency threshold (chunk search only -- hidden for
                     # letter-level, which has no per-chunk frequency signal).
                     #
-                    # It counts PAGE HITS, not manuscripts: the engine tests
-                    # `len(hits) > max_freq` against `searcher.search(query,
-                    # 50).hits`, a truncated top-50 of Tantivy documents, and a
-                    # document is a page. Eleven pages of one manuscript trip a
-                    # threshold of ten. The label says pages, not manuscripts.
-                    #
-                    # The 50-hit retrieval cap also means no value at or above
-                    # 50 can ever fire -- and 50 is the DEFAULT, so the control
-                    # does nothing until it is dragged left. Measured
-                    # (identical results at 50/100/1000/100000). The
-                    # range and default are deliberately unchanged here:
-                    # narrowing to [10, 49] forces a new default, and that
-                    # changes the results of every chunk search -- a product
-                    # decision, not a labelling fix.
+                    # By default it counts DOCUMENTS among a chunk's first 50 hits
+                    # that hold its words anywhere (a document is a page), so no
+                    # value at or above 50 can fire -- and 50 is the DEFAULT: the
+                    # control does nothing until it is dragged left (measured:
+                    # identical results at 50/100/1000/100000). The range and
+                    # default are deliberately unchanged: a new default changes
+                    # every chunk search, a product decision.
+                    # With COMPOSITION_PHRASE_CANDIDATES_ENABLED on it counts
+                    # distinct pages holding the verified phrase
+                    # (shared/composition_phrase.py) and fires at any value; its
+                    # "?" and lead then say so (shared/option_help.py
+                    # PHRASE_ENTRIES). The label says pages, not manuscripts,
+                    # in both states.
                     with ui.column().classes('gap-1') as freq_threshold_row:
                         option_help.heading('max_frequency')
                         freq_threshold = ui.slider(min=10, max=100, value=50).props('label-always').classes('mt-7')

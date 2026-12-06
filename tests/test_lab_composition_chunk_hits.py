@@ -370,9 +370,10 @@ class TestSearchCompositionLogicStaticContract:
         assert "rec['chunk_hits'].append(" in src, (
             "search_composition_logic per-chunk loop must append to chunk_hits"
         )
-        # The shape mirrors lab_composition_search: (chunk_index, chunk_text, score, snippet).
-        # _new_score is the inlined float(score) the dedup helper reuses.
-        assert "(i, ' '.join(chunk), _new_score, ms_snip)" in src, (
+        # The shape mirrors lab_composition_search: (chunk_index, chunk_text, score, snippet),
+        # appended by SearchEngine._record_composition_match for both index loops; new_score
+        # is float(score), which the dedup reuses.
+        assert "(chunk_index, ' '.join(chunk), new_score, snip)" in src, (
             "chunk_hits tuple must use shape (chunk_index, chunk_text, score, snippet)"
         )
         # Dedup is in place — same (chunk_index, snippet) doesn't double-emit.
