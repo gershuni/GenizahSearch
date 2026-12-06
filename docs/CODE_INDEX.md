@@ -1392,6 +1392,20 @@ How the web Fragment Puzzle saves (2026-10-20). Checked in a real browser by `sc
 - **Function** `_restore_tab_canvas` — reopens the tab's draft from its saved copy, else rebuilds the tab's canvas (positions and crops); skipped for `?doc=` unless that cannot be opened
 - **Function** `save_state` — every `STATE_SAVE_INTERVAL_S` and at the end of a load: positions and `getCropState()` into the tab
 
+## web/puzzle_js.py
+
+The JavaScript the web Fragment Puzzle sends to its canvas, built from fragment data (2026-12-05). Every string a JSON literal, every number through `float`/`int` (not finite: the canvas's default), every flag `true`/`false`, image addresses through `urlencode`. Tests: `tests/test_puzzle_load_hardening.py`, which also fails a hand-built canvas call in `web/pages/puzzle.py`.
+- **Function** `add_fragment_js` / `reload_fragment_js` / `navigate_folio_js` / `fragment_fl_id_js` / `select_fragment_js` / `apply_crop_js` — the canvas calls
+- **Function** `puzzle_image_url` / `puzzle_ext_image_url` — `/api/puzzle_image` and `/api/puzzle_ext_image` addresses (ordinary values give the same address as before)
+- **Function** `open_browse_js` — Browse for a `sys_id`, in a new tab
+- **Function** `js_string` / `js_number` / `js_flag` — the encoders
+
+## shared/puzzle_model.py (reading a stored fragment)
+
+- **Function** `fragment_from_dict(raw, check_ids=True)` — a stored fragment dict as a checked `PuzzleFragment`, ValueError if not: types coerced, numbers finite and bounded, unknown keys ignored; with `check_ids` also `sys_id` (`ANY_SYS_ID_RE`), `fl_id` (`PUZZLE_FL_ID_RE`), `external_provider` (`PUZZLE_EXTERNAL_PROVIDERS`), and an off-list `image_url` dropped
+- **Function** `fragments_from_dicts` — the fragments that pass; the others logged and dropped. Published puzzles (`shared/puzzle_publish_service.py::document_from_published_detail`) and `PuzzleDocument.from_json` check ids; rows saved in joins.db (`PuzzleService.load_document`, both apps) do not
+- **Function** `shared/puzzle_publish_service.py::openable_published_document` — what `/puzzle?doc=` opens for someone else's puzzle: None when unpublished or no fragment passed
+
 ## web/analytics_bot_filter.py
 
 Keeps automated browsers (`navigator.webdriver`, crawler user agents) out of Google Analytics and PostHog; the page itself is served to them unchanged (2026-11-27).

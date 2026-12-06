@@ -48,7 +48,7 @@ cookie.
 | `/api/chatgpt/manuscript-details` | GET | snapshot paging; page budget differs for MCP | never (already `no-store`) |
 | `/api/openapi.json`, `/api/docs`, `/api/redoc`, `/api/chatgpt/openapi.json`, `/api/chatgpt/privacy` | GET | no | safe; negligible value |
 | `/api/fl_ids/{id}`, `/api/oxford_images/{id}`, `/api/oxford_image_url/{id}`, `/api/puzzle_folios/{id}`, `/api/visual_suggestions/{id}`, `/api/visual_suggestions/version` | GET | no | safe in principle; called by the site's own pages, not by API clients |
-| `/api/oxford_debug`, `/api/browse_debug/{id}` | GET | no | debug output; not cached |
+| `/api/oxford_debug`, `/api/browse_debug/{id}` | GET | no | debug output; not cached. Removed 2026-12-05: nothing called them |
 | `/api/visual_suggestions/batch_check`, `/api/puzzle_process`, `/api/puzzle_export` | POST | the puzzle routes are per visitor | never |
 | `/api/puzzle_image` | GET | a signed-out upload is served only to its own browser (`web/puzzle_image_access.py`) | never |
 | `/api/puzzle_ext_image` | GET | no: query string only; already sends `public, max-age=3600`, but still sets the cookie, so Cloudflare bypasses it | public in principle; left out with the other `/api/puzzle_*` routes; puzzle-canvas only, so not part of this decision's value question |

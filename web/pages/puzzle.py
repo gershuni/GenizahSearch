@@ -19,6 +19,10 @@ from web.components.shelf_pick import shelf_pick_button
 from shared.shelfmark_tree_limits import PUZZLE_MAX_ITEMS, limit_for, refusal_message
 from web.components.shelfmark_picker import items_from_options, open_shelfmark_picker
 from web.translations import tr, get_language
+from web.puzzle_js import (
+    add_fragment_js, apply_crop_js, fragment_fl_id_js, navigate_folio_js, open_browse_js,
+    puzzle_ext_image_url, puzzle_image_url, reload_fragment_js, select_fragment_js,
+)
 from web.state import state
 from web.safe_storage import safe_user_pop
 
@@ -2776,7 +2780,7 @@ async def _add_fragment_by_sys_id(sys_id, shelfmark, puzzle_meta, pending_fragme
         if is_cul:
             threshold = 150.0
         do_processed = not skip_bg
-        url = f"/api/puzzle_image?fl_id={fl_id}&threshold={threshold}&size=800&processed={'true' if do_processed else 'false'}&is_cul={'true' if is_cul else 'false'}"
+        url = puzzle_image_url(fl_id, threshold, do_processed, is_cul)
         meta = {
             'fl_id': fl_id, 'threshold': threshold,
             'size': 800, 'processed': do_processed,
@@ -2788,7 +2792,7 @@ async def _add_fragment_by_sys_id(sys_id, shelfmark, puzzle_meta, pending_fragme
         # Cambridge CUDL images (Mosseri etc.) have blue conservation mats like CUL T-S
         ext_is_cul = external_provider == 'cambridge'
         ext_threshold = 150.0 if ext_is_cul else threshold
-        url = f"/api/puzzle_ext_image?sys_id={sys_id}&page={page_index}&provider={external_provider}&threshold={ext_threshold}&size=800&processed={'true' if ext_processed else 'false'}{EXT_IMAGE_VERSION}"
+        url = puzzle_ext_image_url(sys_id, page_index, external_provider, ext_threshold, ext_processed, EXT_IMAGE_VERSION)
         meta = {
             'fl_id': '', 'image_url': image_url, 'threshold': ext_threshold, 'size': 800,
             'processed': ext_processed, 'sys_id': sys_id, 'is_cul': ext_is_cul,
@@ -2799,11 +2803,7 @@ async def _add_fragment_by_sys_id(sys_id, shelfmark, puzzle_meta, pending_fragme
         return
 
     frag_offset = len(puzzle_meta) * 50
-    meta_json = json.dumps(meta)
-    ui.run_javascript(
-        f'window.puzzleCanvas.addFragment("{key}", "{url}", '
-        f'{100 + frag_offset}, {100 + frag_offset}, 0, 1.0, false, false, {meta_json})'
-    )
+    ui.run_javascript(add_fragment_js(key, url, 100 + frag_offset, 100 + frag_offset, 0, 1.0, False, False, meta))
 
     pending_fragment_meta[key] = {
         'sys_id': sys_id,
@@ -3378,17 +3378,13 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
         the author's saved working copy.
         """
         try:
-            from shared.puzzle_publish_service import (
-                document_from_published_detail, get_published_join_detail,
-            )
+            from shared.puzzle_publish_service import get_published_join_detail, openable_published_document
             from web.supabase_client import get_client
             detail = await run.io_bound(get_published_join_detail, get_client(), doc_id)
         except Exception as e:
             logger.info("puzzle: published version lookup failed: %s", e)
             return None
-        if not detail or not detail.get('is_published'):
-            return None
-        return document_from_published_detail(detail)
+        return openable_published_document(detail)   # None: unpublished, or no fragment passed the checks
 
     async def load_document(doc_id, *, restoring=False, from_url=False):
         """Load a document onto the canvas. True when it was loaded.
@@ -3463,38 +3459,35 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
 
             if frag.fl_id:
                 # NLI path
-                url = f"/api/puzzle_image?fl_id={frag.fl_id}&threshold={threshold}&size=800&processed={'true' if processed else 'false'}&is_cul={'true' if frag_is_cul else 'false'}"
-                js_meta = json.dumps({
+                url = puzzle_image_url(frag.fl_id, threshold, processed, frag_is_cul)
+                js_meta = {
                     'fl_id': frag.fl_id, 'threshold': threshold,
                     'size': 800, 'processed': processed, 'sys_id': frag.sys_id,
                     'is_cul': frag_is_cul
-                })
+                }
             elif ext_provider:
                 # External library path — use puzzle_ext_image endpoint
                 page_idx = frag_page_idx if frag_page_idx >= 0 else 0
-                url = f"/api/puzzle_ext_image?sys_id={frag.sys_id}&page={page_idx}&provider={ext_provider}&threshold={threshold}&size=800&processed={'true' if processed else 'false'}{EXT_IMAGE_VERSION}"
+                url = puzzle_ext_image_url(frag.sys_id, page_idx, ext_provider, threshold, processed, EXT_IMAGE_VERSION)
                 ext_is_cul = ext_provider == 'cambridge'
                 ext_processed = ext_provider != 'oxford'
-                js_meta = json.dumps({
+                js_meta = {
                     'fl_id': '', 'threshold': threshold, 'size': 800,
                     'processed': ext_processed, 'sys_id': frag.sys_id, 'is_cul': ext_is_cul,
                     'external_provider': ext_provider, 'page_index': page_idx,
                     'image_url': frag_image_url
-                })
+                }
             else:
                 # Unknown — try puzzle_image anyway (may fail gracefully)
-                url = f"/api/puzzle_image?fl_id={frag.fl_id}&threshold={threshold}&size=800&processed={'true' if processed else 'false'}&is_cul={'true' if frag_is_cul else 'false'}"
-                js_meta = json.dumps({
+                url = puzzle_image_url(frag.fl_id, threshold, processed, frag_is_cul)
+                js_meta = {
                     'fl_id': frag.fl_id, 'threshold': threshold,
                     'size': 800, 'processed': processed, 'sys_id': frag.sys_id,
                     'is_cul': frag_is_cul
-                })
+                }
 
-            ui.run_javascript(
-                f'window.puzzleCanvas.addFragment("{key}", "{url}", '
-                f'{frag.x}, {frag.y}, {frag.rotation}, {frag.scale}, '
-                f'{"true" if frag.flip_h else "false"}, {"true" if frag.flip_v else "false"}, {js_meta}, true)'
-            )
+            ui.run_javascript(add_fragment_js(key, url, frag.x, frag.y, frag.rotation, frag.scale,
+                                              frag.flip_h, frag.flip_v, js_meta, pos_origin=True))
 
             # If fragment has crop, store in pending_crops for on_puzzle_add_result
             if frag.crop_top or frag.crop_bottom or frag.crop_left or frag.crop_right:
@@ -3699,7 +3692,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                         share_input = ui.input(value=share_url).props('readonly outlined dense').classes('w-full mt-1')
                         with ui.row().classes('w-full justify-end gap-2 mt-2'):
                             async def _copy_share_link(url=share_url):
-                                await ui.run_javascript(f'navigator.clipboard.writeText(window.location.origin + "{url}")')
+                                await ui.run_javascript(f'navigator.clipboard.writeText(window.location.origin + {json.dumps(url)})')
                                 ui.notify(tr('Link copied!'), type='positive')
                             ui.button(tr('Copy Link'), icon='content_copy', on_click=_copy_share_link).props('flat color=primary')
                             ui.button(tr('Close'), on_click=share_dlg.close).props('flat')
@@ -4388,7 +4381,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                 if key:
                     try:
                         label = await ui.run_javascript(
-                            f'window.puzzleCanvas.navigateFolio("{key}", -1)',
+                            navigate_folio_js(key, -1),
                             timeout=15.0
                         )
                     except TimeoutError:
@@ -4396,12 +4389,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     folio_label_display.text = label or ''
                     if key in puzzle_meta:
                         try:
-                            new_fl_id = await ui.run_javascript(
-                                f'window.puzzleCanvas.fragments["{key}"] && '
-                                f'window.puzzleCanvas.fragments["{key}"]._fragmentMeta ? '
-                                f'window.puzzleCanvas.fragments["{key}"]._fragmentMeta.fl_id : ""',
-                                timeout=3.0
-                            )
+                            new_fl_id = await ui.run_javascript(fragment_fl_id_js(key), timeout=3.0)
                         except TimeoutError:
                             new_fl_id = None
                         if new_fl_id:
@@ -4422,7 +4410,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                 if key:
                     try:
                         label = await ui.run_javascript(
-                            f'window.puzzleCanvas.navigateFolio("{key}", 1)',
+                            navigate_folio_js(key, 1),
                             timeout=15.0
                         )
                     except TimeoutError:
@@ -4431,12 +4419,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     # Update stored fl_id
                     if key in puzzle_meta:
                         try:
-                            new_fl_id = await ui.run_javascript(
-                                f'window.puzzleCanvas.fragments["{key}"] && '
-                                f'window.puzzleCanvas.fragments["{key}"]._fragmentMeta ? '
-                                f'window.puzzleCanvas.fragments["{key}"]._fragmentMeta.fl_id : ""',
-                                timeout=3.0
-                            )
+                            new_fl_id = await ui.run_javascript(fragment_fl_id_js(key), timeout=3.0)
                         except TimeoutError:
                             new_fl_id = None
                         if new_fl_id:
@@ -4477,15 +4460,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                 key = e.value if hasattr(e, 'value') else fragment_select.value
                 if key and key in puzzle_meta:
                     try:
-                        await ui.run_javascript(
-                            f'(function() {{'
-                            f'  var c = window.puzzleCanvas;'
-                            f'  if (!c || !c.canvas) return;'
-                            f'  var obj = c.fragments["{key}"];'
-                            f'  if (obj) {{ c.canvas.setActiveObject(obj); c.canvas.requestRenderAll(); }}'
-                            f'}})()',
-                            timeout=2.0
-                        )
+                        await ui.run_javascript(select_fragment_js(key), timeout=2.0)
                     except TimeoutError:
                         pass
 
@@ -4499,7 +4474,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     return
                 sys_id = puzzle_meta[key].get('sys_id', '')
                 if sys_id:
-                    ui.run_javascript(f'window.open("/browse?sys_id={sys_id}", "_blank")')
+                    ui.run_javascript(open_browse_js(sys_id))
 
             ui.button(icon='open_in_new', on_click=_browse_selected_fragment).props(
                 'dense flat dark round size=sm'
@@ -4598,16 +4573,13 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     _invalidate_and_refetch, fl_id, new_threshold
                 )
                 meta_is_cul = meta.get('is_cul', False)
-                url = f"/api/puzzle_image?fl_id={fl_id}&threshold={new_threshold}&size=800&processed={str(bool(processed)).lower()}&is_cul={str(bool(meta_is_cul)).lower()}"
-                js_meta = json.dumps({
+                url = puzzle_image_url(fl_id, new_threshold, bool(processed), bool(meta_is_cul))
+                ui.run_javascript(reload_fragment_js(key, url, {
                     'fl_id': fl_id, 'threshold': new_threshold,
                     'size': 800, 'processed': processed,
                     'sys_id': meta.get('sys_id', ''),
                     'is_cul': meta_is_cul
-                })
-                ui.run_javascript(
-                    f'window.puzzleCanvas._reloadFragment("{key}", "{url}", {js_meta})'
-                )
+                }))
                 # Update Python storage
                 meta['threshold'] = new_threshold
                 app.storage.tab['puzzle_fragments'] = puzzle_meta
@@ -4735,40 +4707,8 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
             # Reliable because on_puzzle_add_result fires AFTER the image is fully loaded.
             pending_crop = doc_state.get('pending_crops', {}).get(key)
             if pending_crop:
-                if 'centerX' in pending_crop:   # tab restore: the centre as kept
-                    center_x_js = f"{pending_crop['centerX']}"
-                    center_y_js = f"{pending_crop['centerY']}"
-                else:                           # saved document: x/y of the cropped image
-                    center_x_js = f"{pending_crop['x']} + obj.width / 2"
-                    center_y_js = f"{pending_crop['y']} + obj.height / 2"
                 try:
-                    await ui.run_javascript(f'''
-                        var obj = window.puzzleCanvas.fragments["{key}"];
-                        if (obj) {{
-                            obj._originalWidth = obj._originalWidth || obj.width;
-                            obj._originalHeight = obj._originalHeight || obj.height;
-                            var cropX = {pending_crop['cropX']};
-                            var cropY = {pending_crop['cropY']};
-                            var cropRight = {pending_crop['crop_right']};
-                            var cropBottom = {pending_crop['crop_bottom']};
-                            obj.set({{
-                                cropX: cropX,
-                                cropY: cropY,
-                                width: obj._originalWidth - cropX - cropRight,
-                                height: obj._originalHeight - cropY - cropBottom
-                            }});
-                            if (typeof obj.setPositionByOrigin === 'function') {{
-                                var centerX = {center_x_js};
-                                var centerY = {center_y_js};
-                                var pt = (typeof fabric.Point === 'function')
-                                    ? new fabric.Point(centerX, centerY)
-                                    : {{ x: centerX, y: centerY }};
-                                obj.setPositionByOrigin(pt, 'center', 'center');
-                            }}
-                            obj.setCoords();
-                            window.puzzleCanvas.canvas.requestRenderAll();
-                        }}
-                    ''')
+                    await ui.run_javascript(apply_crop_js(key, pending_crop))
                 except Exception:
                     pass  # Puzzle operation failed; continue with available data
                 doc_state['pending_crops'].pop(key, None)
@@ -5004,11 +4944,11 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
 
                 if fl_id:
                     # NLI path
-                    url = f"/api/puzzle_image?fl_id={fl_id}&threshold={threshold}&size=800&processed={str(bool(processed)).lower()}&is_cul={str(bool(meta_is_cul)).lower()}"
+                    url = puzzle_image_url(fl_id, threshold, bool(processed), bool(meta_is_cul))
                 elif ext_provider and meta.get('sys_id'):
                     # External library path (Oxford, Manchester, JTS, Cambridge CUDL)
                     page_idx = meta.get('page_index', 0) or 0
-                    url = f"/api/puzzle_ext_image?sys_id={meta['sys_id']}&page={page_idx}&provider={ext_provider}&threshold={threshold}&size=800&processed={str(bool(processed)).lower()}{EXT_IMAGE_VERSION}"
+                    url = puzzle_ext_image_url(meta['sys_id'], page_idx, ext_provider, threshold, bool(processed), EXT_IMAGE_VERSION)
                 else:
                     logger.warning(f"Session restore: skipping fragment {key} — no fl_id or external_provider")
                     continue
@@ -5058,7 +4998,7 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     center_origin = False
 
                 sys_id = meta.get('sys_id', '')
-                js_meta = json.dumps({
+                js_meta = {
                     'fl_id': fl_id, 'threshold': threshold,
                     'size': 800, 'processed': processed,
                     'sys_id': sys_id,
@@ -5066,13 +5006,9 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                     'external_provider': ext_provider,
                     'page_index': meta.get('page_index', 0),
                     'image_url': meta.get('image_url', ''),
-                })
-                ui.run_javascript(
-                    f'window.puzzleCanvas.addFragment("{key}", "{url}", '
-                    f'{x}, {y}, {rotation}, {scaleX}, '
-                    f'{"true" if flipH else "false"}, {"true" if flipV else "false"}, {js_meta}, false, '
-                    f'{"true" if center_origin else "false"})'
-                )
+                }
+                ui.run_javascript(add_fragment_js(key, url, x, y, rotation, scaleX, flipH, flipV, js_meta,
+                                                  pos_origin=False, center_origin=center_origin))
             # Fix load_pending to match actually restored count (not saved_meta count)
             if restorable_count != len(saved_meta):
                 # Remove skipped entries from puzzle_meta so save/export stays in sync
@@ -5214,12 +5150,12 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                             is_cul = True
                 if is_cul:
                     threshold = 150.0
-                url = f"/api/puzzle_image?fl_id={fl_id}&threshold={threshold}&size=800&processed=true&is_cul={'true' if is_cul else 'false'}"
-                js_meta = json.dumps({
+                url = puzzle_image_url(fl_id, threshold, True, is_cul)
+                js_meta = {
                     'fl_id': fl_id, 'threshold': threshold,
                     'size': 800, 'processed': True,
                     'sys_id': add_sys_id, 'is_cul': is_cul
-                })
+                }
             else:
                 # External library path
                 pg = page_index if page_index >= 0 else 0
@@ -5227,18 +5163,15 @@ def create_puzzle_page(initial_add: str = None, initial_doc: str = None):
                 ext_is_cul = external_provider == 'cambridge'
                 ext_processed = external_provider != 'oxford'
                 ext_threshold = 150.0 if ext_is_cul else threshold
-                url = f"/api/puzzle_ext_image?sys_id={add_sys_id}&page={pg}&provider={external_provider}&threshold={ext_threshold}&size=800&processed={'true' if ext_processed else 'false'}{EXT_IMAGE_VERSION}"
-                js_meta = json.dumps({
+                url = puzzle_ext_image_url(add_sys_id, pg, external_provider, ext_threshold, ext_processed, EXT_IMAGE_VERSION)
+                js_meta = {
                     'fl_id': '', 'image_url': image_url, 'threshold': ext_threshold, 'size': 800,
                     'processed': ext_processed, 'sys_id': add_sys_id, 'is_cul': ext_is_cul,
                     'external_provider': external_provider, 'page_index': pg
-                })
+                }
 
             frag_offset = len(puzzle_meta) * 50
-            ui.run_javascript(
-                f'window.puzzleCanvas.addFragment("{key}", "{url}", '
-                f'{100 + frag_offset}, {100 + frag_offset}, 0, 1.0, false, false, {js_meta})'
-            )
+            ui.run_javascript(add_fragment_js(key, url, 100 + frag_offset, 100 + frag_offset, 0, 1.0, False, False, js_meta))
 
             shelfmark = ''
             if state.meta_mgr:

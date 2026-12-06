@@ -161,13 +161,17 @@ def _image_html(image: Dict[str, Any], max_height: str) -> str:
     """The <img> the viewer script drives; a missing NLI image falls back to the Oxford
     route once, then hides."""
     hide = "this.style.display='none'"
+    fallback_attr = ''
     if image['fallback']:
-        fallback = html_module.escape(image['fallback'], quote=True)
+        # The address goes in an attribute of its own, read by the handler as data: an
+        # HTML-escaped value inside the handler's JavaScript would be decoded back first.
+        fallback_attr = f' data-fallback="{html_module.escape(image["fallback"], quote=True)}"'
         onerror = (f"if (this.src.indexOf('oxford_image')===-1) {{ this.onerror=function(){{ {hide}; }}; "
-                   f"this.src='{fallback}'; }} else {{ {hide}; }}")
+                   f"this.src=this.dataset.fallback; }} else {{ {hide}; }}")
     else:
         onerror = hide
-    return (f'<img id="{image["viewer_id"]}" class="rd-zoomable" src="{html_module.escape(image["url"], quote=True)}" '
+    return (f'<img id="{html_module.escape(str(image["viewer_id"]), quote=True)}" class="rd-zoomable" '
+            f'src="{html_module.escape(image["url"], quote=True)}"{fallback_attr} '
             f'style="max-height: {max_height}; max-width: 100%; object-fit: contain; cursor: grab; transition: none;" '
             f'loading="lazy" draggable="false" onerror="{onerror}" />')
 

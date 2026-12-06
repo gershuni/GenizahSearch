@@ -36,7 +36,7 @@ def _clear_cache():
 
 
 def _user_join_row(frag_a='T-S 12.1', frag_b='T-S 12.2',
-                   sys_id_a='99001', sys_id_b='99002'):
+                   sys_id_a='99000000000009901', sys_id_b='99000000000009902'):
     """Minimal fragment_joins row as returned by get_fragment_joins."""
     return {
         'id': 1,
@@ -80,7 +80,7 @@ def test_user_join_has_user_source(monkeypatch):
     monkeypatch.setattr(fjms, 'get_fjms_service', lambda **kw: _FakeSvc())
 
     result = fetch_connected_fragments(
-        document_id='99001', pgpid=None, force_refresh=True
+        document_id='99000000000009901', pgpid=None, force_refresh=True
     )
     joins = result.get('joins', [])
     assert len(joins) == 1
@@ -108,7 +108,7 @@ def test_fragment_details_populated(monkeypatch):
     monkeypatch.setattr(fjms, 'get_fjms_service', lambda **kw: _FakeSvc())
 
     result = fetch_connected_fragments(
-        document_id='99001', pgpid=None, force_refresh=True
+        document_id='99000000000009901', pgpid=None, force_refresh=True
     )
     details = result.get('fragment_details', [])
     assert isinstance(details, list), "fragment_details should be a list"
@@ -137,7 +137,7 @@ def test_empty_returns_zero_joins(monkeypatch):
     monkeypatch.setattr(fjms, 'get_fjms_service', lambda **kw: _FakeSvc())
 
     result = fetch_connected_fragments(
-        document_id='99001', pgpid=None, force_refresh=True
+        document_id='99000000000009901', pgpid=None, force_refresh=True
     )
     assert result['total_joins'] == 0
     assert result['joins'] == []
@@ -152,12 +152,12 @@ def test_multi_source_dedup_merges_sources(monkeypatch):
     _clear_cache()
     # User join: T-S 12.1 ↔ T-S 12.2
     join_row = _user_join_row(frag_a='T-S 12.1', frag_b='T-S 12.2',
-                              sys_id_a='99001', sys_id_b='99002')
+                              sys_id_a='99000000000009901', sys_id_b='99000000000009902')
 
     monkeypatch.setattr('web.components.joins_panel.get_fragment_joins',
                         lambda **kwargs: [join_row])
 
-    # FJMS says 99003 (alma_id of T-S 12.2) is also in the group for 99001
+    # FJMS says 99000000000009903 (alma_id of T-S 12.2) is also in the group for 99000000000009901
     # We need FJMS to report T-S 12.2 as a member → triggers merge branch
     class _FakeMeta:
         def get_meta_for_id(self, alma_id):
@@ -174,12 +174,12 @@ def test_multi_source_dedup_merges_sources(monkeypatch):
     class _FakeJoinSvc:
         def is_available(self): return True
         def get_join_group(self, sid):
-            return [{'alma_id': '99003', 'scholar_names': [], 'join_types': ['direct_join'],
+            return [{'alma_id': '99000000000009903', 'scholar_names': [], 'join_types': ['direct_join'],
                      'join_group_ids': [42]}]
     monkeypatch.setattr(fjms, 'get_fjms_service', lambda **kw: _FakeJoinSvc())
 
     result = fetch_connected_fragments(
-        shelfmark='T-S 12.1', document_id='99001', pgpid=None, force_refresh=True
+        shelfmark='T-S 12.1', document_id='99000000000009901', pgpid=None, force_refresh=True
     )
     joins = result.get('joins', [])
     assert joins, "Expected at least one join"
@@ -226,7 +226,7 @@ def test_community_member_appears_in_lab_group(monkeypatch):
     monkeypatch.setattr(fjms, 'get_fjms_service', lambda **kw: _FakeSvc())
 
     # Mock the Supabase client used by the community fetch path
-    # published_join_fragments returns one row for document_id='99001'
+    # published_join_fragments returns one row for document_id='99000000000009901'
     # published_joins returns one published join with a different member
     class _FakeTable:
         def __init__(self, table_name):
@@ -257,7 +257,7 @@ def test_community_member_appears_in_lab_group(monkeypatch):
 
     # confirmed_only=True selects the Lab path
     result = fetch_connected_fragments(
-        document_id='99001', pgpid=None, confirmed_only=True, force_refresh=True
+        document_id='99000000000009901', pgpid=None, confirmed_only=True, force_refresh=True
     )
 
     joins = result.get('joins', [])

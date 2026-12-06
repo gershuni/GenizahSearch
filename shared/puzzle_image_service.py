@@ -246,6 +246,13 @@ DIRECT_IMAGE_HOST_SUFFIXES = (
     'jtsa.edu',
 )
 
+# Image hosts matched exactly, not as a domain: the Katz Center scans' IIIF image server
+# (the address ``shared/nli_crossref_service.py::katz_canvases`` writes, and the one the
+# ``katz_image`` route fetches from).
+DIRECT_IMAGE_HOSTS = (
+    'iiif-images.library.upenn.edu',
+)
+
 
 def is_allowed_image_url(url: str) -> bool:
     """True if ``url`` is an http(s) URL on one of the known library image hosts."""
@@ -261,8 +268,8 @@ def is_allowed_image_url(url: str) -> bool:
         return False
     if port is not None and port not in (80, 443):
         return False
-    return any(host == suffix or host.endswith('.' + suffix)
-               for suffix in DIRECT_IMAGE_HOST_SUFFIXES)
+    return host in DIRECT_IMAGE_HOSTS or any(host == suffix or host.endswith('.' + suffix)
+                                             for suffix in DIRECT_IMAGE_HOST_SUFFIXES)
 
 
 class RedirectNotFollowed(requests.exceptions.RequestException):

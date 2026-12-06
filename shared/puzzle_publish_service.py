@@ -20,7 +20,7 @@ import logging
 import uuid
 from typing import Dict, List, Optional
 
-from shared.puzzle_model import PuzzleDocument, PuzzleFragment
+from shared.puzzle_model import PuzzleDocument, fragments_from_dicts
 from shared.puzzle_export import compose_puzzle_export
 
 logger = logging.getLogger(__name__)
@@ -343,12 +343,9 @@ def document_from_published_detail(detail: Dict, *, new_id: Optional[str] = None
     else:
         frag_list = []
 
-    fragments = []
-    for fd in frag_list:
-        try:
-            fragments.append(PuzzleFragment(**fd))
-        except Exception as e:
-            logger.warning("document_from_published_detail: skipping fragment: %s", e)
+    # Written by its author, so every field is checked here; a fragment that
+    # fails is dropped with a log line.
+    fragments = fragments_from_dicts(frag_list, source=f"published {detail.get('id')}")
 
     return PuzzleDocument(
         id=new_id or detail['id'],
@@ -357,6 +354,15 @@ def document_from_published_detail(detail: Dict, *, new_id: Optional[str] = None
         join_type=fj.get('join_type', 'physical') if isinstance(fj, dict) else 'physical',
         fragments=fragments,
     )
+
+
+def openable_published_document(detail: Optional[Dict]) -> Optional[PuzzleDocument]:
+    """The published puzzle ``detail`` as an unsaved document to open, keeping its id;
+    None when it is not published or none of its fragments passed the checks."""
+    if not detail or not detail.get('is_published'):
+        return None
+    doc = document_from_published_detail(detail)
+    return doc if doc.fragments else None
 
 
 def fork_published_join(client, join_id: str, puzzle_service) -> Optional[str]:

@@ -3825,10 +3825,10 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
 
                                                         with ui.column().classes('items-center'):
                                                             ui.label(pg_label).classes('text-xs text-gray-500 mb-1')
-                                                            safe_sid = frag_sid.replace("'", "\\'")
+                                                            safe_sid = html_module.escape(json.dumps(frag_sid)[1:-1].replace("'", "\\'"), quote=True)
                                                             is_ox_js = 'true' if frag_is_oxford else 'false'
                                                             ui.html(f'''
-                                                                <img src="{img_src}"
+                                                                <img src="{html_module.escape(img_src, quote=True)}"
                                                                      style="max-height: 350px; max-width: 400px; object-fit: contain; border: 1px solid #e5e7eb; border-radius: 4px;"
                                                                      loading="lazy"
                                                                      onerror="

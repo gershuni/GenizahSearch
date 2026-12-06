@@ -270,6 +270,7 @@ app.add_middleware(SlowRequestTimingMiddleware)
 # ---------------------------------------------------------------------------
 from fastapi import Header, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
+import secrets as _secrets
 import time as _memstat_time
 from nicegui.client import Client as _NiceGUIClient
 from web.storage_diagnostics import summarize_nicegui_storage
@@ -277,11 +278,19 @@ from web.storage_diagnostics import summarize_nicegui_storage
 _MEMSTAT_SECRET = os.environ.get('MEMSTAT_SECRET', '').strip()
 
 
+def _memstat_secret_matches(given) -> bool:
+    """True when the X-Memstat-Secret header ``given`` is the configured secret, compared
+    in constant time; False for an absent or non-text header (never raises)."""
+    if not _MEMSTAT_SECRET or not isinstance(given, str):
+        return False
+    return _secrets.compare_digest(given.encode('utf-8'), _MEMSTAT_SECRET.encode('utf-8'))
+
+
 @app.get('/_internal/memstat')
 def _memstat_endpoint(x_memstat_secret: str = Header(default='')):
     if not _MEMSTAT_SECRET:
         raise HTTPException(status_code=503, detail='memstat disabled (MEMSTAT_SECRET unset)')
-    if x_memstat_secret != _MEMSTAT_SECRET:
+    if not _memstat_secret_matches(x_memstat_secret):
         raise HTTPException(status_code=401, detail='unauthorized')
     stats: dict = {}
     try:
@@ -358,7 +367,7 @@ def _objgraph_endpoint(
     global _objgraph_baseline_taken
     if not _MEMSTAT_SECRET:
         raise HTTPException(status_code=503, detail='objgraph disabled (MEMSTAT_SECRET unset)')
-    if x_memstat_secret != _MEMSTAT_SECRET:
+    if not _memstat_secret_matches(x_memstat_secret):
         raise HTTPException(status_code=401, detail='unauthorized')
     try:
         import objgraph
@@ -608,7 +617,7 @@ def _tracemalloc_endpoint(
     global _tracemalloc_previous_snapshot
     if not _MEMSTAT_SECRET:
         raise HTTPException(status_code=503, detail='tracemalloc disabled (MEMSTAT_SECRET unset)')
-    if x_memstat_secret != _MEMSTAT_SECRET:
+    if not _memstat_secret_matches(x_memstat_secret):
         raise HTTPException(status_code=401, detail='unauthorized')
     if group_by not in ('lineno', 'filename', 'traceback'):
         raise HTTPException(status_code=400, detail='group_by must be lineno|filename|traceback')

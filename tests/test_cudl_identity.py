@@ -439,8 +439,15 @@ def test_every_puzzle_external_image_url_carries_the_decision_revision():
 
     assert puzzle.EXT_IMAGE_VERSION == f"&cv={RESOLVER_REVISION}"
     src = (REPO / "web" / "pages" / "puzzle.py").read_text(encoding="utf-8")
-    py_urls = [ln for ln in src.splitlines() if 'f"/api/puzzle_ext_image?' in ln]
-    assert py_urls and all("{EXT_IMAGE_VERSION}" in ln for ln in py_urls)
+    # The page builds them with web/puzzle_js.py::puzzle_ext_image_url, whose version
+    # suffix has no default; each call passes EXT_IMAGE_VERSION, and none is built by hand.
+    assert '/api/puzzle_ext_image?' not in src.replace("'/api/puzzle_ext_image?", '')
+    py_urls = [ln for ln in src.splitlines() if 'puzzle_ext_image_url(' in ln and 'import' not in ln]
+    assert py_urls and all(ln.rstrip().endswith(', EXT_IMAGE_VERSION)') for ln in py_urls), py_urls
+    import inspect
+    from web.puzzle_js import puzzle_ext_image_url
+    suffix = inspect.signature(puzzle_ext_image_url).parameters['version_suffix']
+    assert suffix.default is inspect.Parameter.empty
     js = puzzle.PUZZLE_CANVAS_JS
     assert js.count("'/api/puzzle_ext_image?") == js.count("__EXT_IMAGE_VERSION__") == 3
     assert "PUZZLE_CANVAS_JS.replace('__EXT_IMAGE_VERSION__', EXT_IMAGE_VERSION)" in src

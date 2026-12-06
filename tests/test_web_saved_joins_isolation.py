@@ -35,11 +35,11 @@ from shared.puzzle_model import PuzzleDocument, PuzzleFragment  # noqa: E402
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
 
-def _doc(title, doc_id=None, sys_id='990001', notes='note'):
+def _doc(title, doc_id=None, sys_id='990000000000990001', notes='note'):
     kwargs = {} if doc_id is None else {'id': doc_id}
     return PuzzleDocument(
         title=title, notes=notes,
-        fragments=[PuzzleFragment(sys_id=sys_id, folio_label='1r', fl_id='FL-' + sys_id)],
+        fragments=[PuzzleFragment(sys_id=sys_id, folio_label='1r', fl_id='FL' + sys_id)],
         **kwargs,
     )
 
@@ -74,7 +74,7 @@ def test_service_keeps_each_owner_apart(svc):
     # Another owner sees nothing of it and cannot change or remove it.
     assert svc.list_documents(owner_key='b:browser-b') == []
     assert svc.load_document(a.id, owner_key='b:browser-b') is None
-    assert svc.list_documents_for_fragment(fl_id='FL-990001', owner_key='b:browser-b') == []
+    assert svc.list_documents_for_fragment(fl_id='FL990000000000990001', owner_key='b:browser-b') == []
     assert svc.save_document(_doc('B title', doc_id=a.id), owner_key='b:browser-b') is None
     assert svc.delete_document(a.id, owner_key='b:browser-b') is False
 
@@ -82,7 +82,7 @@ def test_service_keeps_each_owner_apart(svc):
     mine = svc.load_document(a.id, owner_key='b:browser-a')
     assert mine is not None and mine.title == 'A private'
     assert [d['id'] for d in svc.list_documents(owner_key='b:browser-a')] == [a.id]
-    assert svc.list_documents_for_fragment(fl_id='FL-990001', owner_key='b:browser-a') == [a.id]
+    assert svc.list_documents_for_fragment(fl_id='FL990000000000990001', owner_key='b:browser-a') == [a.id]
 
     # Its own browser can update it, and its owner key is kept on the row.
     a.title = 'A renamed'
@@ -97,7 +97,7 @@ def test_service_without_owner_behaves_as_before(svc):
     desktop save keeps whatever owner a row already has."""
     a = _doc('A private')
     svc.save_document(a, owner_key='u:user-a')
-    local = _doc('desktop join', sys_id='990002')
+    local = _doc('desktop join', sys_id='990000000000990002')
     svc.save_document(local)
 
     ids = {d['id'] for d in svc.list_documents()}
@@ -457,7 +457,7 @@ def _row(path):
 
 
 def _fragment_dict():
-    return {'sys_id': '990001', 'folio_label': '1r', 'fl_id': 'FL-990001', 'shelfmark': 'T-S 1.1'}
+    return {'sys_id': '990000000000990001', 'folio_label': '1r', 'fl_id': 'FL990000000000990001', 'shelfmark': 'T-S 1.1'}
 
 
 @pytest.mark.parametrize('published', [False, True], ids=['unpublished', 'published'])
@@ -591,7 +591,7 @@ def test_two_first_opens_of_an_older_file_both_work(tmp_path, monkeypatch):
         mine = _doc('mine')
         assert first.save_document(mine, owner_key='b:browser-a') == mine.id
         assert second.load_document(mine.id, owner_key='b:browser-a').title == 'mine'
-        theirs = _doc('theirs', sys_id='990002')
+        theirs = _doc('theirs', sys_id='990000000000990002')
         assert second.save_document(theirs, owner_key='b:browser-b') == theirs.id
         assert first.load_document(theirs.id, owner_key='b:browser-a') is None
     finally:
@@ -753,10 +753,10 @@ def test_tab_canvas_is_restored_only_for_the_visitor_who_left_it(shared_svc, fir
         from nicegui import app
 
         def _leave_canvas():
-            app.storage.tab['puzzle_fragments'] = {'990001,1r': {
-                'sys_id': '990001', 'shelfmark': 'T-S 1.1', 'folio_label': '1r',
-                'fl_id': 'FL-990001', 'threshold': 30, 'processed': True, 'size': 800}}
-            app.storage.tab['puzzle_state'] = json.dumps({'990001,1r': {'x': 321, 'y': 654}})
+            app.storage.tab['puzzle_fragments'] = {'990000000000990001,1r': {
+                'sys_id': '990000000000990001', 'shelfmark': 'T-S 1.1', 'folio_label': '1r',
+                'fl_id': 'FL990000000000990001', 'threshold': 30, 'processed': True, 'size': 800}}
+            app.storage.tab['puzzle_state'] = json.dumps({'990000000000990001,1r': {'x': 321, 'y': 654}})
             app.storage.tab['puzzle_doc_id'] = 'doc-first'
         _in_page(a, _leave_canvas)
 
@@ -764,7 +764,7 @@ def test_tab_canvas_is_restored_only_for_the_visitor_who_left_it(shared_svc, fir
         calls.clear()
         await a.open('/puzzle')
         await asyncio.sleep(1.5)
-        assert any('FL-990001' in c for c in calls)
+        assert any('FL990000000000990001' in c for c in calls)
         assert 'First visitor draft' in _texts(a)
 
         # Someone else in the same tab gets an empty canvas ...
@@ -774,7 +774,7 @@ def test_tab_canvas_is_restored_only_for_the_visitor_who_left_it(shared_svc, fir
         calls.clear()
         await a.open('/puzzle')
         await asyncio.sleep(1.5)
-        assert not any('FL-990001' in c for c in calls)
+        assert not any('FL990000000000990001' in c for c in calls)
         assert 'First visitor draft' not in _texts(a)
         tab = _tab(a)
         assert not tab.get('puzzle_fragments') and not tab.get('puzzle_state')
@@ -810,10 +810,10 @@ def _signed_out_canvas_then_sign_in(shared_svc, *, connect_late):
         from nicegui import app
 
         def _leave_canvas():
-            app.storage.tab['puzzle_fragments'] = {'990001,1r': {
-                'sys_id': '990001', 'shelfmark': 'T-S 1.1', 'folio_label': '1r',
-                'fl_id': 'FL-990001', 'threshold': 30, 'processed': True, 'size': 800}}
-            app.storage.tab['puzzle_state'] = json.dumps({'990001,1r': {'x': 321, 'y': 654}})
+            app.storage.tab['puzzle_fragments'] = {'990000000000990001,1r': {
+                'sys_id': '990000000000990001', 'shelfmark': 'T-S 1.1', 'folio_label': '1r',
+                'fl_id': 'FL990000000000990001', 'threshold': 30, 'processed': True, 'size': 800}}
+            app.storage.tab['puzzle_state'] = json.dumps({'990000000000990001,1r': {'x': 321, 'y': 654}})
             app.storage.tab['puzzle_doc_id'] = 'doc-first'
         _in_page(a, _leave_canvas)
 
@@ -837,7 +837,7 @@ def _signed_out_canvas_then_sign_in(shared_svc, *, connect_late):
         await asyncio.sleep(1.5)
 
         # The canvas came along, with its draft: both drafts are the account's now.
-        assert any('FL-990001' in c for c in calls)
+        assert any('FL990000000000990001' in c for c in calls)
         assert _tab(a).get('puzzle_doc_id') == 'doc-first'
         assert 'Browser draft' in _texts(a)
         assert {d['id'] for d in shared_svc.list_documents(owner_key='u:acct-a')} == {'doc-first', 'doc-second'}
@@ -925,15 +925,15 @@ def test_link_opens_after_a_slow_restore_without_mixing_the_canvases(shared_svc)
         prev = PuzzleDocument(id='doc-prev', title='Previous draft', notes='',
                               fragments=[PuzzleFragment(**_fragment_dict())])
         target = PuzzleDocument(id='doc-target', title='Target draft', notes='', fragments=[
-            PuzzleFragment(sys_id='990002', folio_label='1r', fl_id='FL-990002', shelfmark='T-S 2.2')])
+            PuzzleFragment(sys_id='990000000000990002', folio_label='1r', fl_id='FL990000000000990002', shelfmark='T-S 2.2')])
         assert _seed(shared_svc, prev, owner) == 'doc-prev'
         assert _seed(shared_svc, target, owner) == 'doc-target'
         from nicegui import app
 
         def _leave_prev():
-            app.storage.tab['puzzle_fragments'] = {'990001,1r': {
-                'sys_id': '990001', 'shelfmark': 'T-S 1.1', 'folio_label': '1r',
-                'fl_id': 'FL-990001', 'threshold': 30, 'processed': True, 'size': 800}}
+            app.storage.tab['puzzle_fragments'] = {'990000000000990001,1r': {
+                'sys_id': '990000000000990001', 'shelfmark': 'T-S 1.1', 'folio_label': '1r',
+                'fl_id': 'FL990000000000990001', 'threshold': 30, 'processed': True, 'size': 800}}
             app.storage.tab['puzzle_doc_id'] = 'doc-prev'
         _in_page(a, _leave_prev)
 
@@ -941,8 +941,8 @@ def test_link_opens_after_a_slow_restore_without_mixing_the_canvases(shared_svc)
         await a.open('/puzzle?doc=doc-target')
         await asyncio.sleep(9.0)
 
-        prev_at = [i for i, c in enumerate(calls) if 'FL-990001' in c]
-        target_at = [i for i, c in enumerate(calls) if 'FL-990002' in c]
+        prev_at = [i for i, c in enumerate(calls) if 'FL990000000000990001' in c]
+        target_at = [i for i, c in enumerate(calls) if 'FL990000000000990002' in c]
         assert target_at, calls
         assert not prev_at or max(prev_at) < min(target_at), calls   # A never lands after B
         assert _tab(a).get('puzzle_doc_id') == 'doc-target'
@@ -1003,7 +1003,7 @@ def test_another_visitors_canvas_events_never_change_the_owners_draft(shared_svc
         return dict(detail) if (published and join_id == 'doc-browser-a') else None
 
     async def driver(a, b):
-        state_a = {'990001,1r': {'x': 321, 'y': 654}}
+        state_a = {'990000000000990001,1r': {'x': 321, 'y': 654}}
         _canvas_rules(a, state_a)
         await a.open('/puzzle')
         key_a = _visitor_key(a)
@@ -1015,12 +1015,12 @@ def test_another_visitors_canvas_events_never_change_the_owners_draft(shared_svc
         # A opens its own draft; the fragment image finishes loading.
         await a.open('/puzzle?doc=doc-browser-a')
         await asyncio.sleep(3.2)
-        _fire(a, 'puzzle-add-result', {'key': '990001,1r', 'success': True})
+        _fire(a, 'puzzle-add-result', {'key': '990000000000990001,1r', 'success': True})
         await asyncio.sleep(3.0)            # past the 1.5 s auto-save delay
 
         # A moves the fragment on its own canvas.
-        state_a['990001,1r'] = {'x': 555, 'y': 666}
-        _fire(a, 'puzzle-object-modified', {'key': '990001,1r'})
+        state_a['990000000000990001,1r'] = {'x': 555, 'y': 666}
+        _fire(a, 'puzzle-object-modified', {'key': '990000000000990001,1r'})
         for _ in range(100):                # A's own edit IS saved
             if _saved_x(shared_svc._db_path) == [555.0]:
                 break
@@ -1030,14 +1030,14 @@ def test_another_visitors_canvas_events_never_change_the_owners_draft(shared_svc
         assert after_a[0] == 'A private'
 
         # B follows the link to A's draft and moves things on its canvas.
-        state_b = {'990001,1r': {'x': 999, 'y': 999}}
+        state_b = {'990000000000990001,1r': {'x': 999, 'y': 999}}
         _canvas_rules(b, state_b)
         await b.open('/puzzle?doc=doc-browser-a')
         await asyncio.sleep(3.2)
         assert _visitor_key(b) != key_a
-        _fire(b, 'puzzle-add-result', {'key': '990001,1r', 'success': True})
+        _fire(b, 'puzzle-add-result', {'key': '990000000000990001,1r', 'success': True})
         await asyncio.sleep(0.3)
-        _fire(b, 'puzzle-object-modified', {'key': '990001,1r'})
+        _fire(b, 'puzzle-object-modified', {'key': '990000000000990001,1r'})
         # A's row stays exactly as it was before B's events, for longer than
         # an auto-save takes (1.5 s debounce plus the save).
         for _ in range(60):
@@ -1064,13 +1064,13 @@ def test_open_page_saves_nothing_after_the_visitor_changes_elsewhere(shared_svc)
         from nicegui import app
 
         def _leave_canvas():
-            app.storage.tab['puzzle_fragments'] = {'990001,1r': {
-                'sys_id': '990001', 'shelfmark': 'T-S 1.1', 'folio_label': '1r',
-                'fl_id': 'FL-990001', 'threshold': 30, 'processed': True, 'size': 800}}
+            app.storage.tab['puzzle_fragments'] = {'990000000000990001,1r': {
+                'sys_id': '990000000000990001', 'shelfmark': 'T-S 1.1', 'folio_label': '1r',
+                'fl_id': 'FL990000000000990001', 'threshold': 30, 'processed': True, 'size': 800}}
         _in_page(a, _leave_canvas)
         await a.open('/puzzle')
         await asyncio.sleep(1.5)
-        assert any('FL-990001' in c for c in calls)   # the canvas is on the page
+        assert any('FL990000000000990001' in c for c in calls)   # the canvas is on the page
 
         _sign_in_as(a, 'acct-b')                      # as another tab would
         await _save_canvas(a)

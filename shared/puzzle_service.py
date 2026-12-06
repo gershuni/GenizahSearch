@@ -30,7 +30,7 @@ import threading
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from shared.puzzle_model import PuzzleDocument, PuzzleFragment
+from shared.puzzle_model import PuzzleDocument, fragments_from_dicts
 
 logger = logging.getLogger(__name__)
 
@@ -365,7 +365,8 @@ class PuzzleService:
                 return None
 
             fragments_data = json.loads(row['fragments_json'])
-            fragments = [PuzzleFragment(**f) for f in fragments_data]
+            # A row this joins.db saved for its own user: types and numbers checked, identifiers taken as written.
+            fragments = fragments_from_dicts(fragments_data, source=f"saved {row['id']}", check_ids=False)
             return PuzzleDocument(
                 id=row['id'],
                 title=row['title'],

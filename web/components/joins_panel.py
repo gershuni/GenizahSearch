@@ -10,6 +10,7 @@ import asyncio
 import logging
 from nicegui import run, ui
 from web.translations import tr, is_rtl
+from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from web.components.shelf_pick import shelf_pick_button
 from shared.shelfmark_tree_limits import limit_for
 from web.feature_flags import WEB_PUZZLE_ENABLED
@@ -28,6 +29,13 @@ import time
 import threading
 
 logger = logging.getLogger(__name__)
+
+
+def _corpus_sys_id(value) -> str:
+    """``value`` when all of it is a corpus system number, else ''."""
+    text = value.strip() if isinstance(value, str) else ''
+    return text if CORPUS_SYS_ID_RE.fullmatch(text) else ''
+
 
 # Simple in-memory cache for joins data (key -> (timestamp, data)), shared by every
 # visitor. Written only through _cache_put, which keeps it bounded: the TTL used to
@@ -305,8 +313,9 @@ def _fetch_connected_fragments_uncached(shelfmark: str = None, document_id: str 
         for j in joins:
             frag_a = j.get('fragment_a_shelfmark', '')
             frag_b = j.get('fragment_b_shelfmark', '')
-            frag_a_sid = j.get('fragment_a_sys_id', '')
-            frag_b_sid = j.get('fragment_b_sys_id', '')
+            # A join row is written by its author: only a corpus system number is kept as an id.
+            frag_a_sid = _corpus_sys_id(j.get('fragment_a_sys_id', ''))
+            frag_b_sid = _corpus_sys_id(j.get('fragment_b_sys_id', ''))
             if frag_a:
                 fragments_set.add(frag_a)
                 fragments_upper.add(frag_a.upper())
