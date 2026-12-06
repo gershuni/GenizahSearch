@@ -26,7 +26,7 @@ APP = QApplication.instance() or QApplication(sys.argv)
 
 import genizah_core  # noqa: E402
 from desktop import data_update as du  # noqa: E402
-from shared import data_catalog, data_signing, data_signing_keys  # noqa: E402
+from shared import data_catalog, data_signing  # noqa: E402
 from tests.data_release_fakes import FakeRelease, manifest_bytes, new_key, sha, sqlite_entry  # noqa: E402
 
 URL = "https://github.com/gershuni/GenizahSearch/releases/download/data-latest/"
@@ -332,11 +332,15 @@ def test_a_build_with_no_key_logs_the_startup_check_as_not_checked(caplog):
     assert 'NOT checked' in caplog.text and 'no key' in caplog.text and 'FAILED' not in caplog.text
 
 
-def test_this_build_with_no_key_pinned_refuses_cleanly(tmp_path):
+def test_this_build_refuses_a_list_its_pinned_keys_did_not_sign(tmp_path, caplog):
+    """With this build's own keys: a list signed by another key is refused and logged as a
+    failed check, never as "no key pinned"."""
     result = du.check_manifest(get=_release({}).get, versions=lambda n: None,
                                state_file=str(tmp_path / 'state.json'), shipped_floor=0)
-    if not any(data_signing_keys.KEYS.values()):
-        assert result.status == 'unverified' and data_signing.NO_KEY_PINNED in result.detail
+    assert result.status == 'unverified' and data_signing.NO_KEY_PINNED not in result.detail
+    with caplog.at_level(logging.INFO, logger=du.logger.name):
+        du.log_manifest_check(result)
+    assert 'FAILED' in caplog.text
 
 
 def test_a_list_older_than_one_accepted_is_refused(tmp_path):

@@ -62,13 +62,24 @@ def test_a_build_with_no_key_pinned_refuses_every_list():
         data_signing.verify_envelope(env, {key_id: ''}, ())     # a placeholder entry
 
 
-def test_the_shipped_key_table_is_the_placeholder_until_the_keygen_fills_it():
-    """The app refuses cleanly with what this build pins today (nothing)."""
-    assert all(v == '' or len(base64.b64decode(v)) == 32 for v in data_signing_keys.KEYS.values())
-    if not any(data_signing_keys.KEYS.values()):
-        key_id, key, _ = new_key()
-        with pytest.raises(data_signing.VerificationError, match=data_signing.NO_KEY_PINNED):
-            data_signing.verify_envelope(data_signing.make_envelope(manifest_bytes(1), [(key_id, key)]))
+def test_this_build_pins_the_primary_and_the_backup_key():
+    """Two keys (decision 0012), each a valid raw Ed25519 public key, neither revoked."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    assert set(data_signing_keys.KEYS) == {'gs-data-1', 'gs-data-2'}
+    for value in data_signing_keys.KEYS.values():
+        Ed25519PublicKey.from_public_bytes(base64.b64decode(value, validate=True))
+    assert len(set(data_signing_keys.KEYS.values())) == 2
+    assert not set(data_signing_keys.KEYS) & set(data_signing_keys.REVOKED)
+
+
+def test_this_build_refuses_a_list_no_pinned_key_signed():
+    """A list signed with any other key, even under a pinned key's id, is refused."""
+    for key_id in ('test-key-1', 'gs-data-1'):
+        key_id, key, _ = new_key(key_id)
+        envelope = data_signing.make_envelope(manifest_bytes(1), [(key_id, key)])
+        with pytest.raises(data_signing.VerificationError) as refused:
+            data_signing.verify_envelope(envelope)
+        assert data_signing.NO_KEY_PINNED not in str(refused.value)
 
 
 @pytest.mark.parametrize('envelope, words', [

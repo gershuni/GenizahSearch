@@ -7,9 +7,9 @@ keys never enter any repository: ``scripts/data_signing_keygen.py`` writes one t
 every git work tree and prints the line to paste here.
 
 * ``KEYS``: ``{key_id: base64 of the raw 32-byte Ed25519 public key}``. Two keys are pinned, a
-  primary and an offline backup, so losing one does not strand the installed apps. Until the
-  keygen has been run this is empty, and the app refuses every list with "no signing key pinned
-  in this build" (nothing is downloaded; what is installed stays).
+  primary and an offline backup, so losing one does not strand the installed apps. A build with
+  none refuses every list with "no signing key pinned in this build" (nothing is downloaded; what
+  is installed stays).
 * ``REVOKED``: key ids that are pinned in older builds but no longer trusted. A revocation
   reaches only the builds that receive an app update.
 * ``MIN_MANIFEST_SEQUENCE``: the floor for the list's sequence when this computer has no saved
@@ -22,7 +22,11 @@ each; a later release drops the old key.
 """
 from __future__ import annotations
 
-KEYS: dict[str, str] = {}
+KEYS: dict[str, str] = {
+    # Pinned 2026-12-06: the primary and the offline backup (decision 0012).
+    'gs-data-1': '5r6BnKgrAyX0i7ifkU35vp3tjagZisqoQWOQwivuiQo=',
+    'gs-data-2': 'waN/OYrle5WOV+yGQ9eHPmKObcpnqeW5wJTuTnFmxrY=',
+}
 
 REVOKED: frozenset[str] = frozenset()
 
