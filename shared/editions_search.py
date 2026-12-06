@@ -37,6 +37,7 @@ from shared.dictionary_switch import OFF, read_switch, serves
 from shared.edition_search_text import CLEANER_VERSION, SOURCE_FGP, SOURCE_PGP, search_text
 from shared.editions_indexer import (DB_DIRNAME, REQUIRED_FIELDS, UID_PREFIX, default_generation_dir,
                                      edition_header, read_generation)
+from shared.thread_local_db import sqlite_file_uri
 
 LOGGER = logging.getLogger("genizah." + __name__)
 
@@ -983,7 +984,7 @@ class EditionResolver:
             return None
         from shared.fgp_marks_legend import uses_genuzot_marks
         from shared.fgp_service import pick_fgp_credit
-        con = sqlite3.connect(f"file:{self._fgp_db}?mode=ro", uri=True)
+        con = sqlite3.connect(sqlite_file_uri(self._fgp_db), uri=True)
         con.row_factory = sqlite3.Row
         try:
             r = con.execute("SELECT * FROM fgp_transcriptions WHERE id = ?", (int(eid),)).fetchone()
@@ -1000,7 +1001,7 @@ class EditionResolver:
     def _pgp(self, eid: str) -> Optional[Dict[str, Any]]:
         if not self._pgp_db or not os.path.exists(self._pgp_db):
             return None
-        con = sqlite3.connect(f"file:{self._pgp_db}?mode=ro", uri=True)
+        con = sqlite3.connect(sqlite_file_uri(self._pgp_db), uri=True)
         con.row_factory = sqlite3.Row
         try:
             r = con.execute("SELECT * FROM document_sources WHERE id = ?", (int(eid),)).fetchone()

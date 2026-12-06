@@ -1460,6 +1460,16 @@ class ListsManager:
                 item['fl_id'] = fl_id
             if img not in (None, ""):
                 item['img'] = img
+            # Note and tags belong to the item, shared by its lists: an existing note is never
+            # replaced (the incoming one only fills an empty one); tags are merged as a union.
+            if note and not item.get('note'):
+                item['note'] = note
+            if tags:
+                merged = list(item.get('tags') or [])
+                for tag in tags:
+                    if tag not in merged:
+                        merged.append(tag)
+                item['tags'] = merged
             item['modified'] = time.time()
         else:
             # New item

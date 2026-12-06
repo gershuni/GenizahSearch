@@ -74,9 +74,9 @@ class VisualSimilarityService:
             return
 
         try:
-            uri = f"file:{db_path}?mode=ro"
+            from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
+            uri = sqlite_file_uri(db_path)
             if thread_safe:
-                from shared.thread_local_db import ThreadLocalConnection
                 self._conn = ThreadLocalConnection(
                     uri, row_factory=sqlite3.Row, timeout=10.0
                 )

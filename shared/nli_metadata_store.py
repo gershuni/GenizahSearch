@@ -41,6 +41,7 @@ from typing import NamedTuple
 
 from shared.config import Config
 from shared.synthetic_sys_id import is_synthetic_sys_id
+from shared.thread_local_db import sqlite_file_uri
 
 logger = logging.getLogger(__name__)
 
@@ -279,7 +280,7 @@ def stats() -> dict:
     if path and os.path.exists(path):
         try:
             snapshot['bytes'] = os.path.getsize(path)
-            conn = sqlite3.connect(f'file:{path}?mode=ro', uri=True, timeout=5)
+            conn = sqlite3.connect(sqlite_file_uri(path), uri=True, timeout=5)
             try:
                 snapshot['rows'] = conn.execute('SELECT COUNT(*) FROM nli_metadata').fetchone()[0]
             finally:

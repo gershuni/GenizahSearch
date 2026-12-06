@@ -79,6 +79,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 
 from shared.edition_search_text import CLEANER_VERSION, SOURCE_FGP, SOURCE_PGP, SearchText, search_text
+from shared.thread_local_db import sqlite_file_uri
 
 LOGGER = logging.getLogger("genizah." + __name__)
 
@@ -415,7 +416,7 @@ def _elsewhere_parts(st: SearchText, sections: Any, owner: Callable[[Dict[str, A
 # --- FGP ---------------------------------------------------------------------------------
 
 def _connect_ro(path: str) -> sqlite3.Connection:
-    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    con = sqlite3.connect(sqlite_file_uri(path), uri=True)
     con.row_factory = sqlite3.Row
     return con
 
@@ -754,7 +755,7 @@ def check_nli_crossref(path: str) -> None:
     rows: the service swallows query errors and answers ``[]``, which would leave every FGP
     per-image text unplaced without a word."""
     try:
-        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        con = sqlite3.connect(sqlite_file_uri(path), uri=True)
         try:
             cols = {r[1] for r in con.execute("PRAGMA table_info(nli_images)")}
             missing = [c for c in NLI_IMAGE_COLUMNS if c not in cols]

@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
-from shared.thread_local_db import ThreadLocalConnection
+from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
 logger = logging.getLogger(__name__)
 
@@ -140,7 +140,7 @@ class ShelfmarkTreeService:
             return
         conn = None
         try:
-            uri = f"file:{Path(self._db_path).resolve().as_posix()}?mode=ro"
+            uri = sqlite_file_uri(Path(self._db_path).resolve().as_posix())
             if thread_safe:
                 conn = ThreadLocalConnection(uri, timeout=10.0)
             else:

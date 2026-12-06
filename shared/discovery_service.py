@@ -236,7 +236,7 @@ from shared.discovery_surface_projection import (
     timeout_envelope,
     unavailable_envelope,
 )
-from shared.thread_local_db import ThreadLocalConnection
+from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
 logger = logging.getLogger(__name__)
 
@@ -2383,7 +2383,7 @@ class DiscoveryService:
             if self._conn is None or path != self._last_path or version != self._last_version:
                 old_conn = self._conn
                 try:
-                    new_conn = ThreadLocalConnection(f"file:{path}?mode=ro", row_factory=sqlite3.Row)
+                    new_conn = ThreadLocalConnection(sqlite_file_uri(path), row_factory=sqlite3.Row)
                 except Exception as e:
                     logger.error("DiscoveryService: failed to open %s: %s", path, e)
                     return None

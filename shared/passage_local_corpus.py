@@ -38,6 +38,7 @@ from typing import Callable, Iterator, Optional
 from shared.passage_index import MAX_RECORD_LETTERS, BuildCancelled
 from shared.passage_normalize import norm_stream_fast
 from shared.sys_id_patterns import LOCAL_SYS_ID_PATTERN
+from shared.thread_local_db import sqlite_file_uri
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +125,7 @@ def parse_local_header(full_header: str) -> Optional[dict]:
 def _connect_ro(db_path: str) -> sqlite3.Connection:
     """Read-only by URI, so no code path here can write to the sidecar --
     not even SQLite's own journal housekeeping."""
-    uri = 'file:' + os.path.abspath(db_path).replace('\\', '/') + '?mode=ro'
+    uri = sqlite_file_uri(os.path.abspath(db_path).replace('\\', '/'))
     conn = sqlite3.connect(uri, uri=True, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn

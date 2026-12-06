@@ -24,7 +24,7 @@ import sqlite3
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from shared.thread_local_db import ThreadLocalConnection
+from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
 logger = logging.getLogger(__name__)
 
@@ -153,7 +153,7 @@ class TranslationService:
             pgp_db_path = self._find_pgp_db()
         if pgp_db_path and os.path.isfile(pgp_db_path):
             try:
-                uri = f"file:{pgp_db_path}?mode=ro"
+                uri = sqlite_file_uri(pgp_db_path)
                 if thread_safe:
                     self._pgp_conn = ThreadLocalConnection(
                         uri, row_factory=sqlite3.Row
@@ -174,7 +174,7 @@ class TranslationService:
             fjms_db_path = self._find_fjms_db()
         if fjms_db_path and os.path.isfile(fjms_db_path):
             try:
-                uri = f"file:{fjms_db_path}?mode=ro"
+                uri = sqlite_file_uri(fjms_db_path)
                 if thread_safe:
                     self._fjms_conn = ThreadLocalConnection(
                         uri, row_factory=sqlite3.Row
@@ -194,7 +194,7 @@ class TranslationService:
         titles_db_path = self._find_titles_db()
         if titles_db_path and os.path.isfile(titles_db_path):
             try:
-                uri = f"file:{titles_db_path}?mode=ro"
+                uri = sqlite_file_uri(titles_db_path)
                 if thread_safe:
                     self._titles_conn = ThreadLocalConnection(
                         uri, row_factory=sqlite3.Row

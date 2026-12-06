@@ -68,6 +68,8 @@ import threading
 from dataclasses import dataclass, field
 from typing import Dict, Optional, Tuple
 
+from shared.thread_local_db import sqlite_file_uri
+
 from web.feature_flags import DISCOVERY_ENABLED
 
 logger = logging.getLogger(__name__)
@@ -561,7 +563,7 @@ def load_discovery_state() -> bool:
         if actual_hash != content_hash:
             raise _LoaderRefusal("content_hash mismatch (manifest vs actual sidecar bytes)")
 
-        uri = f"file:{db_path}?mode=ro"
+        uri = sqlite_file_uri(db_path)
         conn = sqlite3.connect(uri, uri=True)
         conn.row_factory = sqlite3.Row
 

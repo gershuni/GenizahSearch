@@ -40,7 +40,7 @@ from shared.catalog_criteria import NEW_TABLE_KEYS as _NEW_TABLE_KEYS
 from shared.catalog_criteria import SECTIONS as _CRITERIA_SECTIONS
 from shared.catalog_criteria import criteria_chips as _criteria_chips
 from shared.catalog_criteria import recorded_count as _recorded_count
-from shared.thread_local_db import ThreadLocalConnection
+from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 # APIError from neutral shared module — NOT from web layer.
 # validate_filter_values uses APIError to fail closed when
 # filter vocabulary cannot be loaded.
@@ -861,7 +861,7 @@ def _sidecar_version(path: Optional[str]) -> Optional[tuple]:
     if not path or not os.path.isfile(path):
         return None
     try:
-        conn = sqlite3.connect(f"file:{Path(path).as_posix()}?mode=ro", uri=True, timeout=5.0)
+        conn = sqlite3.connect(sqlite_file_uri(Path(path).as_posix()), uri=True, timeout=5.0)
         try:
             row = conn.execute("SELECT value FROM meta WHERE key = 'version'").fetchone()
         finally:
@@ -988,7 +988,7 @@ class FjmsService:
             return
 
         try:
-            uri = f"file:{db_path}?mode=ro"
+            uri = sqlite_file_uri(db_path)
             if thread_safe:
                 self._conn = ThreadLocalConnection(
                     uri, row_factory=sqlite3.Row, timeout=10.0

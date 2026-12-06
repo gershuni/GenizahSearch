@@ -1643,19 +1643,20 @@ desktop text-to-HTML site uses it, pinned by `tests/test_desktop_angle_marks.py`
 
 ## shared/thread_local_db.py
 
-- **Class** `_PoolCursor` (Line 38) — the cursor `execute` returns; keeps its connection in use until `fetchall()`, `close()` or dropped
-- **Class** `ThreadLocalConnection` (Line 68) — thread-safe SQLite connection pool (one connection per thread); never closes a connection a query or cursor is using
-    - Method `__init__` (Line 95)
-    - Method `_discard` (Line 130) — close a connection now, or when it is no longer in use
-    - Method `_prune_dead` (Line 137) — close connections from dead threads
-    - Method `_checkout` (Line 156) — the calling thread's connection, marked in use
-    - Method `_checkin` (Line 180) — no longer in use; closes it if `close()` left it open
-    - Method `_get_conn` (Line 191) — get or create per-thread connection
-    - Method `execute` (Line 214) — execute SQL on current thread's connection
-    - Method `executemany` (Line 218) — bulk-execute SQL on current thread's connection
-    - Property `row_factory` (Line 229)
-    - Method `close` (Line 240) — close all connections and reset state; waits (at most `CLOSE_WAIT_SECONDS`) for other threads' cursors
-    - Method `__bool__` (Line 267) — truthy for availability checks
+- **Class** `_PoolCursor` (Line 39) — the cursor `execute` returns; keeps its connection in use until `fetchall()`, `close()` or dropped
+- **Class** `ThreadLocalConnection` (Line 69) — thread-safe SQLite connection pool (one connection per thread); never closes a connection a query or cursor is using
+    - Method `__init__` (Line 96)
+    - Method `_discard` (Line 131) — close a connection now, or when it is no longer in use
+    - Method `_prune_dead` (Line 138) — close connections from dead threads
+    - Method `_checkout` (Line 157) — the calling thread's connection, marked in use
+    - Method `_checkin` (Line 181) — no longer in use; closes it if `close()` left it open
+    - Method `_get_conn` (Line 192) — get or create per-thread connection
+    - Method `execute` (Line 215) — execute SQL on current thread's connection
+    - Method `executemany` (Line 219) — bulk-execute SQL on current thread's connection
+    - Property `row_factory` (Line 230)
+    - Method `close` (Line 241) — close all connections and reset state; waits (at most `CLOSE_WAIT_SECONDS`) for other threads' cursors
+    - Method `__bool__` (Line 268) — truthy for availability checks
+- **Function** `sqlite_file_uri` (Line 273) — the `file:` URI SQLite opens a path by, with `%`, `#` and `?` escaped; every run-time `uri=True` site builds its URI here (lint: `tests/test_sqlite_file_uri.py`)
 
 ## shared/sys_id_patterns.py
 

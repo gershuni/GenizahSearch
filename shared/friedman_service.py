@@ -110,7 +110,7 @@ from shared.ja_verb_forms import (
     verb_form_index,
     word_stem,
 )
-from shared.thread_local_db import ThreadLocalConnection
+from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
 logger = logging.getLogger(__name__)
 
@@ -552,7 +552,7 @@ def check_sidecar(path: str) -> tuple[str, dict[str, str]]:
     if not path or not os.path.isfile(path):
         return f"no sidecar at {path!r}", {}
     try:
-        conn = sqlite3.connect(f"file:{Path(path).resolve().as_posix()}?mode=ro", uri=True)
+        conn = sqlite3.connect(sqlite_file_uri(Path(path).resolve().as_posix()), uri=True)
     except sqlite3.Error as exc:
         return f"cannot open: {exc}", {}
     try:
@@ -589,7 +589,7 @@ class FriedmanService:
             return
         conn = None
         try:
-            uri = f"file:{Path(self._db_path).resolve().as_posix()}?mode=ro"
+            uri = sqlite_file_uri(Path(self._db_path).resolve().as_posix())
             if thread_safe:
                 conn = ThreadLocalConnection(uri, row_factory=sqlite3.Row, timeout=10.0)
             else:

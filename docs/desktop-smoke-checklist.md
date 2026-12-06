@@ -22,6 +22,7 @@
 - [ ] No error dialogs on startup
 - [ ] Status bar shows version and manuscript count
 - [ ] No console tracebacks during startup
+- [ ] Sidecars open from a folder with `#` in its path: run the app from a copy at e.g. `C:\Genizah#test\` with its `*_data` folders beside it (or set `GENIZAH_FJMS_DB_PATH` / `GENIZAH_BLAU_DB_PATH` to copies under such a folder); Browse shows FJMS, FGP and NLI data and the dictionaries, none "unavailable" (`shared/thread_local_db.py::sqlite_file_uri`)
 
 # 2. Basic Search
 

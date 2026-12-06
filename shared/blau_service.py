@@ -162,7 +162,7 @@ from shared.ja_verb_forms import (
     verb_form_index,
     word_stems,
 )
-from shared.thread_local_db import ThreadLocalConnection
+from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
 logger = logging.getLogger(__name__)
 
@@ -684,7 +684,7 @@ class BlauService:
             return
         conn = None
         try:
-            uri = f"file:{Path(self._db_path).resolve().as_posix()}?mode=ro"
+            uri = sqlite_file_uri(Path(self._db_path).resolve().as_posix())
             if thread_safe:
                 conn = ThreadLocalConnection(uri, row_factory=sqlite3.Row, timeout=10.0)
             else:

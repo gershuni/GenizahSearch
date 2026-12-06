@@ -79,7 +79,7 @@ from shared.blau_normalize import (
 from shared.dictionary_switch import OFF, ON, read_switch, serves
 from shared.ja_roots import BORROW_LANE, BorrowedRoot, StemPair, carries_root, ja_root_of_arabic
 from shared.ja_verb_forms import finite_form, stem_forms, verb_form_cards
-from shared.thread_local_db import ThreadLocalConnection
+from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
 logger = logging.getLogger(__name__)
 
@@ -489,7 +489,7 @@ class ArabicService:
             return
         conn = None
         try:
-            uri = f"file:{Path(self._db_path).resolve().as_posix()}?mode=ro"
+            uri = sqlite_file_uri(Path(self._db_path).resolve().as_posix())
             if thread_safe:
                 conn = ThreadLocalConnection(uri, timeout=10.0)
             else:

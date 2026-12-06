@@ -7115,6 +7115,7 @@ class SearchEngine:
             pages = all_pages
 
         target_idx = -1
+        missing_at = None  # where a p_num the map lacks would stand
 
         # PRIORITY 1: Use Absolute Index if provided (Fixes duplicate page loop)
         if absolute_index is not None:
@@ -7126,27 +7127,31 @@ class SearchEngine:
 
         # PRIORITY 2: Search by p_num (Fallback / Initial Load)
         if target_idx == -1 and p_num is not None:
-            # Robust casting
+            # Robust casting; an unreadable p_num starts at the first page (PRIORITY 3)
             try: p_val = int(p_num)
-            except (ValueError, TypeError): p_val = -999
+            except (ValueError, TypeError): p_val = None
 
-            for i, p in enumerate(pages):
-                if p['p_num'] == p_val:
-                    target_idx = i; break
-
-            # Smart Fallback: Find closest insertion point
-            if target_idx == -1:
+            if p_val is not None:
                 for i, p in enumerate(pages):
-                    if p['p_num'] > p_val:
-                        target_idx = max(0, i - 1)
-                        break
-                if target_idx == -1: target_idx = len(pages) - 1
+                    if p['p_num'] == p_val:
+                        target_idx = i; break
+
+            # A missing page sits between its neighbours: shown itself, the page below
+            # (the first page before the first); stepped from, see below.
+            if target_idx == -1 and p_val is not None:
+                missing_at = next((i for i, p in enumerate(pages) if p['p_num'] > p_val), len(pages))
+                target_idx = max(0, missing_at - 1)
 
         # PRIORITY 3: Default to start
         if target_idx == -1: target_idx = 0
 
         # Calculate New Index
-        new_idx = target_idx + next_prev
+        if missing_at is None or not next_prev:
+            new_idx = target_idx + next_prev
+        else:
+            # One step from a missing page lands on the nearest page that way: Previous
+            # on pages[missing_at - 1], Next on pages[missing_at] (no page is skipped).
+            new_idx = missing_at + next_prev - (1 if next_prev > 0 else 0)
 
         # Handle crossing to adjacent manuscripts when requested
         if (new_idx < 0 or new_idx >= len(pages)) and allow_cross and next_prev != 0:

@@ -21,6 +21,7 @@ Usage:
 
 import functools
 import logging
+import os
 import sqlite3
 import threading
 import time
@@ -267,3 +268,25 @@ class ThreadLocalConnection:
     def __bool__(self):
         """Truthy — allows `if self._conn:` availability checks to pass."""
         return True
+
+
+def sqlite_file_uri(path, query: str = "mode=ro") -> str:
+    """The SQLite ``file:`` URI for ``path``, with ``query`` (e.g. ``"mode=ro"``) after it.
+
+    Every run-time site that opens a sidecar with ``uri=True`` builds its URI here; never by
+    hand (``tests/test_sqlite_file_uri.py`` fails a ``"file:..."`` literal elsewhere). In a URI
+    ``?`` starts the query, ``#`` the fragment and ``%HH`` is decoded, so a folder named
+    ``a#b`` was cut at ``#`` (the query with ``mode=ro`` in it went too, and SQLite created an
+    empty database at the cut path) and ``c%41d`` was read as ``cAd``: every sidecar under such
+    a folder reported "unavailable".
+
+    Only those three are escaped, ``%`` first so the other two escapes are not escaped again.
+    The path is otherwise passed exactly as the caller prepared it (raw, ``as_posix()``,
+    ``resolve()``...), so every path that opened before opens the same file now. A rewrite to
+    ``Path.as_uri()`` would be fuller, but it gives ``file:///C:/...`` and, for a network
+    share, ``file://server/...``: different strings handed to SQLite on Windows, which no test
+    here can run.
+    """
+    text = os.fspath(path)
+    text = text.replace("%", "%25").replace("#", "%23").replace("?", "%3F")
+    return f"file:{text}?{query}" if query else f"file:{text}"

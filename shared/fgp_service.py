@@ -56,7 +56,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set
 
 from shared.text_normalize import strip_search_diacritics
-from shared.thread_local_db import ThreadLocalConnection
+from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
 logger = logging.getLogger(__name__)
 
@@ -1310,7 +1310,7 @@ class FgpService:
             return
 
         try:
-            uri = f"file:{db_path}?mode=ro"
+            uri = sqlite_file_uri(db_path)
             if thread_safe:
                 self._conn = ThreadLocalConnection(
                     uri, row_factory=sqlite3.Row, timeout=10.0

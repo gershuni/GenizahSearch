@@ -50,7 +50,7 @@ from shared.catalog_text_normalize import (
     parse_query,
 )
 from shared.near_spellings import near_spellings as _near_spellings_of
-from shared.thread_local_db import ThreadLocalConnection
+from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
 logger = logging.getLogger(__name__)
 
@@ -180,7 +180,7 @@ class CatalogTextService:
             return
         conn = None
         try:
-            uri = f"file:{Path(self._db_path).resolve().as_posix()}?mode=ro"
+            uri = sqlite_file_uri(Path(self._db_path).resolve().as_posix())
             if thread_safe:
                 conn = ThreadLocalConnection(uri, timeout=10.0)
             else:
