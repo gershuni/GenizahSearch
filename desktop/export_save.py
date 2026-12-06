@@ -4,7 +4,8 @@
 Word and Excel lock the file they have open, and saving over it raises
 `PermissionError`. Every export showed that as a raw English error inside the
 Hebrew interface ("Failed to save DOCX: [Errno 13] Permission denied: ...").
-Every desktop export now writes through `save_export`,
+Every desktop export now writes through `save_export` (the Lists tab's four since
+2026-12-05, desktop/list_export.py),
 which asks: Retry (after closing the file), Save under another name, or
 Cancel.
 
@@ -17,6 +18,7 @@ passed in, so it is testable without Qt; `save_export` supplies the Qt ones.
 from __future__ import annotations
 
 import os
+import re
 from typing import Callable, Optional
 
 RETRY = 'retry'
@@ -31,6 +33,26 @@ def free_name(path: str) -> str:
     while os.path.exists(f"{stem} ({n}){ext}"):
         n += 1
     return f"{stem} ({n}){ext}"
+
+
+# Device names Windows refuses as a file name, with or without an extension.
+_RESERVED = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)),
+             *(f'LPT{i}' for i in range(1, 10))}
+_FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+STEM_LIMIT = 80
+
+
+def safe_file_stem(text: str, fallback: str, limit: int = STEM_LIMIT) -> str:
+    """A file name stem Windows accepts, from a list name or a search query: without
+    ``<>:"/\\|?*`` and control characters, at most ``limit`` characters, not ending in a
+    dot or a space, never a device name (``CON``, ``COM1``...)."""
+    stem = _FORBIDDEN.sub('_', text or '').strip()
+    stem = stem[:limit].rstrip(' .')
+    if not stem.strip('_'):
+        stem = fallback
+    if stem.split('.')[0].strip().upper() in _RESERVED:
+        stem = '_' + stem
+    return stem
 
 
 def write_text(path: str, text: str, encoding: str = 'utf-8',

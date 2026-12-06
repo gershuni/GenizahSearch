@@ -6,7 +6,7 @@ import re
 from PyQt6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFrame,
     QGraphicsPixmapItem, QGraphicsScene, QGraphicsSimpleTextItem,
-    QGraphicsView, QHBoxLayout, QLabel, QMainWindow, QMenu,
+    QGraphicsView, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox,
     QPushButton, QScrollArea, QSlider, QVBoxLayout, QWidget,
 )
 from PyQt6.QtCore import Qt, QRectF, QTimer, QUrl, pyqtSignal
@@ -71,6 +71,19 @@ def _generate_oxford_dynamic_url(oxford_part_id, folio_num, side='a'):
 # ---------------------------------------------------------------------------
 # Viewer classes (ordered by dependency: base -> composite)
 # ---------------------------------------------------------------------------
+
+_IMAGE_EXTENSIONS = ('.png', '.jpg', '.jpeg', '.bmp')
+
+
+def image_save_path(path: str, chosen_filter: str = '') -> str:
+    """``path`` with the extension of the chosen filter (PNG unless JPEG or BMP was
+    chosen) when the user typed none of the image extensions."""
+    if path.lower().endswith(_IMAGE_EXTENSIONS):
+        return path
+    f = (chosen_filter or '').upper()
+    ext = '.jpg' if f.startswith('JPEG') else '.bmp' if f.startswith('BMP') else '.png'
+    return path + ext
+
 
 class ZoomableScrollArea(QGraphicsView):
     """A GraphicsView that supports hand-panning and wheel-zooming."""
@@ -139,11 +152,17 @@ class ZoomableScrollArea(QGraphicsView):
         pix = self._get_rotated_pixmap()
         if not pix:
             return
-        path, _ = QFileDialog.getSaveFileName(
+        path, chosen = QFileDialog.getSaveFileName(
             self, tr("Save Image As..."), "",
             "PNG (*.png);;JPEG (*.jpg *.jpeg);;BMP (*.bmp)")
-        if path:
-            pix.save(path)
+        if not path:
+            return
+        path = image_save_path(path, chosen)
+        # QPixmap.save reports a failure (a folder it cannot write, a locked file) only
+        # by returning False; and without an extension it cannot pick a format at all.
+        if not pix.save(path):
+            QMessageBox.warning(self, tr("Save Image As..."),
+                                tr("Could not save the image to {path}.").format(path=path))
 
     def _get_rotated_pixmap(self):
         """Return the current pixmap with adjustments and rotation applied (for export)."""

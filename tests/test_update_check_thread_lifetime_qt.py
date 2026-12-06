@@ -2,8 +2,8 @@
 """The update checker and the data download: a running check is never dropped, and
 closing the app silences them without waiting.
 
-Real GenizahGUI methods (check_updates_auto / check_updates_manual /
-_download_next_sidecar / closeEvent) on a host that skips GenizahGUI.__init__, with the
+Real GenizahGUI methods (check_updates_auto / check_updates_manual / closeEvent) and the
+real desktop/data_update.py::DataUpdateRun on a host that skips GenizahGUI.__init__, with the
 threads' run() bodies replaced by a gate. Every thread a test creates is also held in
 KEEP until it has finished, so a thread the code under test drops makes an assertion
 fail instead of aborting pytest (0xC0000409).
@@ -23,6 +23,7 @@ from PyQt6.QtWidgets import QApplication, QMainWindow, QMessageBox, QPushButton 
 
 APP = QApplication.instance() or QApplication(sys.argv)
 
+import desktop.data_update as du  # noqa: E402
 import desktop.gui_threads as gt  # noqa: E402
 import genizah_app as ga  # noqa: E402
 
@@ -31,7 +32,7 @@ GATE = threading.Event()
 _LEFTOVER = []       # threads still running after the teardown wait (never cleared)
 _ORIG_CHECK = ga.UpdateCheckerThread
 _ORIG_SIDECAR = ga.SidecarUpdateThread
-_ORIG_DOWNLOAD = ga.SidecarDownloadThread
+_ORIG_DOWNLOAD = du.SidecarDownloadThread
 
 
 def call_catching(fn, *args):
@@ -102,7 +103,7 @@ class GatedSidecar(_ORIG_SIDECAR):
 
 
 class GatedDownload(_ORIG_DOWNLOAD):
-    """Reports a cancel the way the real download does (finished_signal(False, ...));
+    """Reports a cancel the way the real download does (finished_signal(CANCELLED, ...));
     otherwise reports nothing, so no test starts the next queued download."""
 
     def __init__(self, *a, **kw):
@@ -112,7 +113,7 @@ class GatedDownload(_ORIG_DOWNLOAD):
     def run(self):
         GATE.wait(10)
         if self._cancelled:
-            self.finished_signal.emit(False, "Download cancelled", self.sidecar_name)
+            self.finished_signal.emit(du.CANCELLED, "", self.sidecar_name)
 
 
 @pytest.fixture(autouse=True)
@@ -138,7 +139,8 @@ def fresh_orphans(monkeypatch, _private_state):
     monkeypatch.setattr(sys, "excepthook", lambda *a: errors.append(a))
     monkeypatch.setattr(ga, "UpdateCheckerThread", GatedCheck)
     monkeypatch.setattr(ga, "SidecarUpdateThread", GatedSidecar)
-    monkeypatch.setattr(ga, "SidecarDownloadThread", GatedDownload)
+    monkeypatch.setattr(du, "SidecarDownloadThread", GatedDownload)
+    monkeypatch.setattr(du, "release_sidecar_handles", lambda on_reset=None: None)
     monkeypatch.setattr(ga, "QMessageBox", _Box)
     GATE.clear()
     GatedCheck.constructed.clear()
@@ -239,15 +241,20 @@ def test_startup_check_during_a_manual_check_keeps_the_manual_one():
     assert h.btn_check_updates.isEnabled()
 
 
+def _data_run(h, tmp_path, names):
+    run = du.DataUpdateRun(h, [{"url": f"https://github.com/gershuni/GenizahSearch/{n}", "subdir": "data",
+                                "name": n} for n in names], str(tmp_path), dialog=False)
+    delivered = []
+    run.finished.connect(lambda items: delivered.append(items))
+    return run, delivered
+
+
 def _host_with_running_update_threads(tmp_path):
     h = Host()
     h.check_updates_auto()
-    delivered = []
-    h._current_sidecar_download = GatedDownload(
-        "https://github.com/gershuni/GenizahSearch/x", str(tmp_path / "x.db"), "x.db")
-    h._current_sidecar_download.finished_signal.connect(lambda *a: delivered.append(a))
-    h._current_sidecar_download.start()
-    threads = (h.update_thread, h.sidecar_update_thread, h._current_sidecar_download)
+    h._data_update, delivered = _data_run(h, tmp_path, ["x.db"])
+    h._data_update.start()
+    threads = (h.update_thread, h.sidecar_update_thread, h._data_update.thread)
     return h, threads, delivered
 
 
@@ -257,7 +264,7 @@ def test_close_silences_running_update_checks(tmp_path):
     assert escaped is None, f"closeEvent raised {escaped!r}"
     for t in threads:
         assert _alive(t) and _kept(t), f"{type(t).__name__} was not kept"
-    assert h._current_sidecar_download._cancelled
+    assert h._data_update.thread._cancelled
     _settle()
     assert h.results == [] and delivered == [], "a result reached the closing app"
 
@@ -328,13 +335,10 @@ def test_close_still_stops_the_workers_when_saving_the_session_fails(tmp_path):
 
 def test_next_sidecar_download_keeps_the_previous_thread(tmp_path):
     h = Host()
-    h._sidecar_data_dir = str(tmp_path)
-    h._sidecar_download_queue = [
-        {"url": "https://github.com/gershuni/GenizahSearch/a", "subdir": "data", "name": "a.db"},
-        {"url": "https://github.com/gershuni/GenizahSearch/b", "subdir": "data", "name": "b.db"},
-    ]
-    h._download_next_sidecar()
-    first = h._current_sidecar_download
-    h._download_next_sidecar()                # as first's finished slot does, while it still runs
-    assert h._current_sidecar_download is not first
+    run, _delivered = _data_run(h, tmp_path, ["a.db", "b.db"])
+    run.start()
+    first = run.thread
+    # as first's finished slot does, while its thread still runs
+    first.finished_signal.emit(du.FAILED, "connection reset", "a.db")
+    assert run.thread is not first
     assert _alive(first) and _kept(first), "the running download was dropped"

@@ -526,6 +526,23 @@ def _get_fjms_service():
     return _fjms_svc
 
 
+def reset_sidecar_services():
+    """Close this module's own NLI crossref and FJMS connections; reopened on next use.
+
+    The desktop data update (desktop/data_update.py) calls it before replacing those
+    files -- Windows refuses to replace an open database -- and again after, so
+    enrichment reads the new files (GS-89)."""
+    global _nli_crossref_svc, _fjms_svc
+    for svc in (_nli_crossref_svc, _fjms_svc):
+        if svc is not None:
+            try:
+                svc.close()
+            except Exception as e:
+                LOGGER.warning('Closing a sidecar service failed: %s', e)
+    _nli_crossref_svc = None
+    _fjms_svc = None
+
+
 # ------------------------------------------------------------------------------
 #  Bounded, thread-safe LRU for MetadataManager.nli_cache
 # ------------------------------------------------------------------------------

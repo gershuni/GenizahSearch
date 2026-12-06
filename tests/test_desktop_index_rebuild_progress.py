@@ -342,26 +342,56 @@ def test_a_main_build_at_exit_does_not_check_the_editions_again(window):
     assert window._editions_index.calls == ['suspend main index']
 
 
+class _Download(QObject):
+    """Stands in for desktop/data_update.py::SidecarDownloadThread, finished by hand."""
+    progress_signal = pyqtSignal(object, object)
+    stage_signal = pyqtSignal(str)
+    finished_signal = pyqtSignal(str, str, str)
+    finished = pyqtSignal()
+    made = []
+
+    def __init__(self, item, tmp_path):
+        super().__init__()
+        _Download.made.append(self)
+
+    def start(self):
+        pass
+
+    def isRunning(self):
+        return False
+
+    def cancel(self):
+        pass
+
+
 def test_a_sidecar_update_stops_the_editions_build_and_checks_them_when_it_ends(window):
     """The editions are built from the FGP and PGP sidecars and the NLI crossref, which a
     running build holds open: a sidecar update suspends them, starts downloading only once
-    the running pass has ended, and checks them again when the downloads have ended."""
+    the running pass has ended, and checks them again when the downloads have ended --
+    a failed download included (desktop/data_update.py)."""
+    from desktop import data_update
     window._editions_index = _Editions(busy=True)
-    retries = []
-    with patch.object(GenizahGUI, '_reset_sidecar_connections'),             patch.object(GenizahGUI, '_download_next_sidecar') as download,             patch.object(genizah_app.QTimer, 'singleShot', side_effect=lambda ms, fn: retries.append(fn)):
-        window._start_sidecar_download([{'name': 'fgp_transcriptions.db', 'subdir': 'fgp_data', 'url': 'u'}])
+    retries, releases = [], []
+    _Download.made.clear()
+    with patch.object(data_update, 'release_sidecar_handles', side_effect=lambda on_reset=None: releases.append(on_reset)), \
+            patch.object(data_update, 'SidecarDownloadThread', _Download), \
+            patch.object(data_update.DataUpdateDialog, 'open'), \
+            patch.object(data_update.QMessageBox, 'question', return_value=QMessageBox.StandardButton.Yes), \
+            patch.object(data_update.QTimer, 'singleShot', side_effect=lambda ms, fn: retries.append(fn)):
+        window._on_sidecar_updates([{'name': 'fgp_transcriptions.db', 'subdir': 'fgp_data',
+                                     'url': 'https://github.com/gershuni/GenizahSearch/x'}])
         assert window._editions_index.calls == ['suspend sidecars']
-        assert download.call_count == 0 and len(retries) == 1   # the pass still runs: wait
+        assert releases == [genizah_app.reset_catalog_filter_sets]
+        assert _Download.made == [] and len(retries) == 1   # the pass still runs: wait
         retries.pop()()
-        assert download.call_count == 0 and len(retries) == 1
+        assert _Download.made == [] and len(retries) == 1
         window._editions_index._busy = False
         retries.pop()()
-        assert download.call_count == 1 and retries == []
-    window._sidecar_download_queue = []                        # the last download has ended
-    with patch.object(GenizahGUI, '_reset_sidecar_connections') as reset:
-        window._download_next_sidecar()
-    assert reset.call_count == 1
+        assert len(_Download.made) == 1 and retries == []
+        _Download.made[0].finished_signal.emit('failed', 'connection reset', 'fgp_transcriptions.db')
+    assert len(releases) == 2
     assert window._editions_index.calls == ['suspend sidecars', 'resume sidecars']
+    assert window._data_update.items[0].state == data_update.FAILED
 
 
 def test_the_swap_waits_for_a_pass_of_the_editions_index(window):

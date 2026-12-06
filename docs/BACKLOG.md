@@ -109,7 +109,7 @@ move one to the tracker by moving its row and changing its section to a priority
 | [GS-198](ISSUE_DETAILS.md#gs-198) | `scripts/verify_export.py` relies on the removed export fallback | `scripts/verify_export.py` | 2026-09-25 | ❌ Open |
 | [GS-199](ISSUE_DETAILS.md#gs-199) | `tests/test_translations_no_duplicate_keys.py` is committed with `\r\r\n` on every line | `tests/test_translations_no_duplicate_keys.py` | 2026-09-21 | ❌ Open |
 | [GS-200](ISSUE_DETAILS.md#gs-200) | `bodleian_master_index.csv` has no code reader but ships in every installer | `GenizahSearchPro.spec` datas | — | ❌ Open |
-| [GS-201](ISSUE_DETAILS.md#gs-201) | fgp_transcriptions.db is in the installer spec with its producer scripts untracked and FGP absent from the updater map | `GenizahSearchPro.spec`, `fgp_data/fgp_*.py` (untracked), `gui_threads.py` sidecar-updater map | — | ❌ Partly fixed |
+| [GS-201](ISSUE_DETAILS.md#gs-201) | fgp_transcriptions.db is in the installer spec with its producer scripts untracked | `GenizahSearchPro.spec`, `fgp_data/fgp_*.py` (untracked) | — | ❌ Partly fixed |
 | [GS-202](ISSUE_DETAILS.md#gs-202) | Small hygiene gaps found by the inventory | .gitignore, `desktop/settings_dialogs.py:339`, `genizah_app.py:36939`, `scripts/verify_passage_index.py` | — | ❌ Open |
 
 ## Test gaps

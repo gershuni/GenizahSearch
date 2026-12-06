@@ -2066,6 +2066,9 @@ class MyLibraryTab(QWidget):
         except Exception:  # noqa: BLE001
             pass  # telemetry is best-effort; never raise
 
+        # A Cancel choice made while this scan's end was still queued.
+        self._apply_cancel_choice_at_scan_end()
+
         # Process any queued action
         if self._queued_action is not None:
             action = self._queued_action
@@ -2110,6 +2113,9 @@ class MyLibraryTab(QWidget):
             tr("My Library Error"),
             tr(f"Indexing error: {msg}"),
         )
+
+        # A Cancel choice made while this scan's end was still queued.
+        self._apply_cancel_choice_at_scan_end()
 
         if self._queued_action is not None:
             action = self._queued_action
@@ -2668,6 +2674,9 @@ class MyLibraryTab(QWidget):
         # Else: scan running — fall through to existing 3-button modal.
 
         run_id = self._indexer._current_scan_run_id if self._indexer is not None else None
+        # The question below is modal and pumps events: the scan may end while it is
+        # open (_on_worker_finished / _on_worker_error set self._worker = None).
+        worker = self._worker
 
         mb = QMessageBox(self)
         mb.setIcon(QMessageBox.Icon.Question)
@@ -2702,10 +2711,14 @@ class MyLibraryTab(QWidget):
         self._pending_cancel_action = (action, run_id)
         self._btn_cancel.setEnabled(False)
 
+        if self._worker is not worker or not worker.isRunning():
+            self._apply_cancel_choice_after_scan(worker)
+            return
+
         # Signal cooperative cancel into the scan loop and surface a
         # non-modal "Stopping…" progress dialog so the user sees the app is
         # still alive while the worker drains.
-        self._worker.cancel()
+        worker.cancel()
         if CURRENT_LANG == "he":
             label = "מבטל…"
             title = "ביטול אינדוקס"
@@ -2724,8 +2737,35 @@ class MyLibraryTab(QWidget):
         # closes the progress dialog and runs discard_run/keep_run on the UI
         # thread AFTER the scan thread has exited (no
         # cross-thread Tantivy writer race).
-        self._worker.finished_signal.connect(self._on_cancel_finished_drain)
-        self._worker.error_signal.connect(self._on_cancel_finished_drain_error)
+        worker.finished_signal.connect(self._on_cancel_finished_drain)
+        worker.error_signal.connect(self._on_cancel_finished_drain_error)
+
+    def _apply_cancel_choice_after_scan(self, worker) -> None:
+        """The scan stopped while the Cancel question was open: there is nothing to
+        cancel, but the user's Discard / Keep partial still applies to its run.
+
+        Discard / keep touch the Tantivy writer, safe only once no scan thread runs.
+        When the scan's end has been handled and no other scan runs, the choice is
+        applied now. Otherwise -- its finished / error signal is still queued
+        (``self._worker`` is still it), or another scan has started -- it waits for
+        the completion handlers, which call ``_apply_cancel_choice_at_scan_end``.
+        A slot connected here would be too late: Qt does not deliver an emission made
+        before the connection."""
+        if self._worker is None:
+            self._on_cancel_finished_drain({})
+            return
+        self._cancel_choice_waits_for_scan_end = True
+
+    def _apply_cancel_choice_at_scan_end(self) -> None:
+        """Called by _on_worker_finished / _on_worker_error once a scan's end is handled,
+        before any queued action starts another: a Cancel choice left waiting by
+        _apply_cancel_choice_after_scan is applied now."""
+        if not getattr(self, '_cancel_choice_waits_for_scan_end', False):
+            return
+        if self._worker is not None:
+            return                    # another scan is running: wait for its end
+        self._cancel_choice_waits_for_scan_end = False
+        self._on_cancel_finished_drain({})
 
     def _on_cancel_finished_drain(self, _result: dict) -> None:
         """Runs after worker.finished_signal post-cancel.

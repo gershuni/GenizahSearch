@@ -369,15 +369,7 @@ desktop.Y.X` identity holds via the facades.
     - Method `_delete_list` (Line 14369) — Delete a specific list.
     - Method `_duplicate_list` (Line 14392) — Duplicate a specific list.
     - Method `_export_list` (Line 14401) — Export a specific list (opens format menu).
-    - Method `_export_list_format` (Line 14405) — Export a specific list in the given format.
-    - Method `_format_item_text` (Line 14439) — Format a single item for text export.
-    - Method `_export_as_text` (Line 14466) — Export list as plain text.
-    - Method `_export_as_json` (Line 14483) — Export list as JSON.
-    - Method `_export_as_excel` (Line 14505) — Export list as Excel file.
-    - Method `_export_as_word` (Line 14548) — Export list as Word document.
-    - Method `_save_text_to_file` (Line 14599) — Save text to file.
-    - Method `_copy_to_clipboard` (Line 14613) — Copy text to clipboard.
-    - Method `_send_by_email` (Line 14619) — Robust Email: Copies text to clipboard and opens empty email draft.
+    - `_export_list_format`, `_format_item_text`, `_export_as_text` / `_json` / `_excel` / `_word`, `_save_text_to_file`, `_copy_to_clipboard`, `_send_by_email` — class attributes bound to `desktop/list_export.py` (2026-12-05).
     - Method `lists_apply_filter` (Line 14641) — Apply filter to items table.
     - Method `show_add_to_list_menu` (Line 14647) — Show menu for adding items to a list.
     - Method `create_community_tab` (Line 14717) — Create the Community tab with panels for discoveries, corrections, and comments.
@@ -843,11 +835,7 @@ desktop.Y.X` identity holds via the facades.
     - Method `check_updates_manual` (Line 30645) — Run update checker with UI feedback.
     - Method `on_update_result` (Line 30655)
     - Method `on_update_error` (Line 30688)
-    - Method `_on_sidecar_updates` (Line 30696) — Handle sidecar update availability notification.
-    - Method `_start_sidecar_download` (Line 30720) — Download sidecar updates sequentially.
-    - Method `_reset_sidecar_connections` (Line 30734) — Close all sidecar DB connections so files can be replaced.
-    - Method `_download_next_sidecar` (Line 30746) — Download the next sidecar in the queue.
-    - Method `_on_sidecar_download_finished` (Line 30764) — Handle completion of a single sidecar download.
+    - Method `_on_sidecar_updates` — Offer the research-data update and run it (`desktop/data_update.py::offer_data_update`; the run is `self._data_update`, stopped by `closeEvent` through `shutdown()`).
     - Method `on_update_dismissed` (Line 30772) — Save dismissed version to config.
     - Method `on_whats_new_dismissed` (Line 30776) — Save that user has seen What's New for this version.
     - Method `show_whats_new_dialog` (Line 30780) — Show detailed What's New dialog.
@@ -1099,14 +1087,7 @@ desktop.Y.X` identity holds via the facades.
 - **Class** `ReadingDeskWorker` (Line 1398) — Batch load PGP sources for multiple fragments for the reading desk. Its results are `sources_ready` (it was `finished`, which shadowed `QThread.finished`, so `_keep_until_finished` let a worker go when its results were sent, before its thread had ended).
     - Method `__init__` (Line 1407)
     - Method `run` (Line 1411)
-- **Class** `SidecarUpdateThread` (Line 1434) — Check for sidecar data updates via GitHub release manifest.
-    - Method `run` (Line 1446)
-    - Method `_get_local_version` (Line 1496) — Get local sidecar version from the service singleton.
-    - Method `_is_newer` (Line 1510) — Compare SemVer strings. Returns True if remote > local.
-- **Class** `SidecarDownloadThread` (Line 1525) — Download a sidecar database update from GitHub Releases.
-    - Method `__init__` (Line 1531)
-    - Method `cancel` (Line 1538)
-    - Method `run` (Line 1541)
+- `SidecarUpdateThread` / `SidecarDownloadThread` moved to `desktop/data_update.py` (2026-12-05).
 - **Class** `PuzzleImageLoaderThread` (Line 1583) — Load and process a fragment image in the background via PuzzleImageService.
     - Method `__init__` (Line 1588)
     - Method `run` (Line 1598)
@@ -4885,6 +4866,25 @@ What Blau's and Friedman's tabs draw alike for a root's verb stems (2026-11-11).
 - The "Matched in" result filter and the Printed filter's counts (2026-11-29), moved out of `genizah_app.py` the same way. Tests: `tests/test_desktop_matched_in_filter.py`, `tests/test_exclusion_surfaces.py`
 - **Function** `add_matched_in_filter`, `restore_matched_in_choice`, `on_matched_in_changed`, `update_matched_in_visibility`, `matched_in_counts`, `refresh_matched_in_counts`, `matched_in_status_note` — the combo, shown only over results that offer it, with each kind's count
 - **Function** `printed_filter_counts`, `printed_filter_message` — the Printed filter's toast and its count, left off until PrintedBadgeWorker has answered
+
+## desktop/data_update.py
+
+- The research-data update (2026-12-05), out of `genizah_app.py` and `desktop/gui_threads.py`: the first stage of an in-app data manager. Tests: `tests/test_data_update.py` (fake HTTP: truncated, cut mid-stream, wrong hash, wrong size, not a database, damaged, locked; the run's summary for mixed outcomes; Cancel), `tests/test_update_check_thread_lifetime_qt.py` (the threads' lifetimes), `tests/test_desktop_index_rebuild_progress.py` (the editions index suspended and resumed once)
+- **Constant** `SIDECARS` — `{name: Sidecar(subdir, module, getter, reset)}` for `pgp.db`, `fjms_enrichment.db`, `nli_crossref.db`, `fgp_transcriptions.db` (GS-201): each checked against its service's `_SIDECAR_DIR` / `_SIDECAR_FILENAME`
+- **Function** `check_manifest(get, versions, release_url)` → `ManifestCheck(status, updates, detail)`, status `updates` / `none` / `rate_limited` / `failed`; `log_manifest_check` logs a failed or rate-limited check as such, never as "up to date". `release_url()` reads `GENIZAH_DATA_RELEASE_URL` (hand tests, this repository only). `parse_version` / `is_newer` (PEP 440; `11.6.1-hotfix` reads as a post-release), also used by `UpdateCheckerThread`
+- **Class** `SidecarUpdateThread` — the manifest check off the UI thread; `update_available(list)` only with updates
+- **Function** `fetch_verified(item, tmp_path, get, progress, stage, cancelled)` — streams to `<target>.tmp`; byte count vs Content-Length and the manifest's optional `bytes`, optional `sha256`, SQLite header and `PRAGMA quick_check`, the file's own version; raises `UpdateError` (a reason for the summary) or `DownloadCancelled`, the `.tmp` removed either way. `install_verified(tmp, target)` — one `os.replace`; a locked target is left as it was
+- **Class** `SidecarDownloadThread(item, tmp_path)` — `progress_signal(done, total)`, `stage_signal`, `finished_signal(outcome, tmp path or reason, name)`; installing is the run's
+- **Function** `release_sidecar_handles(on_reset)` — closes every mapped service, `shared/metadata_manager.py::reset_sidecar_services` (GS-89) and the window's cache (`reset_catalog_filter_sets`)
+- **Class** `UpdateItem` — two states kept apart: the attempt's (`state`: queued / downloading / verifying / replaced / failed / cancelled, with `reason`) and the file on disk (`on_disk`: an **`InstalledFile`** — `present`, `version`, `source` bundled / downloaded, `path`, `opens`, `checked`), read by **`inspect_installed(name, data_dir)`** before the run and after it. A failed or cancelled attempt leaves `on_disk` unchanged and its line says "Not updated; version X stays in use" or "Not installed" (`disk_line`). Shaped for the later Data Manager (update, remove, repair)
+- **Class** `DataUpdateRun(parent, updates, data_dir, editions, on_reset, inspect)` — the queue and each `UpdateItem`; `start()` releases the services and suspends the editions index once, waits for its running pass, downloads one file at a time, releases again right before each install, and `_end()` releases and resumes once whatever the outcome, notes a file the app still does not read, logs and shows the summary. `cancel()` (the dialog's Cancel, Escape or X), `shutdown()` (window closing: thread kept, nothing shown)
+- **Class** `DataUpdateDialog` — window-modal: current file, bar and MB, each file's state, Cancel → Close with the summary. **Function** `summarize(items)` → `(headline, lines)`; `offer_data_update(parent, updates, previous, editions, on_reset)` asks first and leaves a running run alone
+
+## desktop/list_export.py
+
+- The Lists tab's export (2026-12-05), moved out of `genizah_app.py`; `GenizahGUI`'s methods of these names are these functions (`_export_list_format = list_export.export_list_format`), the window first. Every file goes through `_save` → `desktop/export_save.py::save_export` (a file open in Excel or Word asks Retry / Save under another name / Cancel); any other error, building or writing, shows "The list could not be exported" with the reason. Tests: `tests/test_list_export.py`, `tests/test_export_locked_file_sites.py`
+- **Function** `excel_sheet_title(name)` — none of `[ ] : * ? / \`, no leading or trailing apostrophe, at most 31 characters, never empty or `History`. Default file names use `desktop/export_save.py::safe_file_stem`
+- **Function** `export_list_format`, `format_item_text`, `export_as_text` / `export_as_json` / `export_as_excel` / `export_as_word`, `save_text_to_file`, `copy_to_clipboard`, `send_by_email`
 
 ## web/pages/search_input_notice.py
 

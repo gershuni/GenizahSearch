@@ -190,6 +190,7 @@ def test_search_csv_rows_end_in_crlf(window, monkeypatch, tmp_path):  # noqa: F8
 
 _APP = Path(genizah_app.__file__)
 _JOINS = Path(genizah_app.__file__).parent / "desktop" / "join_workbench.py"
+_LISTS = Path(genizah_app.__file__).parent / "desktop" / "list_export.py"
 
 
 def _function(path, name):
@@ -200,10 +201,12 @@ def _function(path, name):
 
 @pytest.mark.parametrize("path,name,writes", [(_APP, "_finish_search_export", 1),
                                               (_APP, "export_comp_report", 4),
-                                              (_JOINS, "_export_xlsx", 1)])
+                                              (_JOINS, "_export_xlsx", 1),
+                                              (_LISTS, "_save", 1)])
 def test_no_export_writes_its_file_around_the_helper(path, name, writes):
-    """The save paths live in these three functions: the search's one for its four formats
-    (built as bytes first, GS-9), four for Composition Search, one for the Joins Lab. A direct
+    """The save paths live in these functions: the search's one for its four formats
+    (built as bytes first, GS-9), four for Composition Search, one for the Joins Lab, one
+    for the Lists tab's four (desktop/list_export.py::_save; test_list_export.py). A direct
     `open(path, 'w...')` or `.save(path)` would skip the question."""
     fn = _function(path, name)
     direct, through = [], 0

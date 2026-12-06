@@ -56,7 +56,7 @@ from desktop.search_scope import COMPOSITION, SEARCH, TABS, scope_of, scope_prop
 from desktop.search_run import comp_run_of, search_run_of
 import desktop.result_view as rv
 from desktop.search_export import EXPORT_IN_BACKGROUND, ExportJob, ExportThread, export_order
-from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, SidecarUpdateThread, SidecarDownloadThread, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
+from desktop.gui_threads import SearchThread, LabSearchThread, IndexerThread, ShelfmarkLoaderThread, CompositionThread, MultiWitnessCompositionThread, CompoundCompositionThread, LabCompositionThread, GroupingThread, StartupThread, EnrichMetadataThread, UpdateCheckerThread, PGPSourceWorker, ReadingDeskWorker, PGPBadgeWorker, PrintedBadgeWorker, PGPTagsWorker, PGPTagSearchWorker, FilterCountWorker, RefinementReplayThread, ChainCompletionThread, _keep_until_finished, _retire_worker
 from desktop.widgets import (
     text_has_pattern_markers,
     ActionsHoverWidget, LibraryLinkButton, _format_add_to_list_label,
@@ -72,6 +72,8 @@ from desktop.single_instance import (
 )
 from desktop.qthread_exit import settle_running_threads
 from desktop.editions_index import EditionsIndex
+from desktop.data_update import SidecarUpdateThread, offer_data_update
+from desktop import export_save, list_export
 # The Transcriptions choice and the "Matched in" filter: GenizahGUI's methods of those names.
 from desktop import result_filters, search_sources
 from desktop.result_filters import (MATCHED_IN_CHOICES as _MATCHED_IN_CHOICES, matched_in_status_note,
@@ -16147,241 +16149,16 @@ class GenizahGUI(QMainWindow):
         """Export a specific list (opens format menu)."""
         self._export_list_format(list_id, None)  # Will show format menu
 
-    def _export_list_format(self, list_id, format_type):
-        """Export a specific list in the given format."""
-        if not self.lists_mgr:
-            return
-
-        lst = self.lists_mgr.data['lists'].get(list_id)
-        if not lst:
-            return
-
-        list_name = lst.get('name', 'list')
-        items = self.lists_mgr.get_items_sorted(list_id, sort_by='shelfmark')
-
-        if not items:
-            QMessageBox.information(self, tr("Export List"), tr("List is empty."))
-            return
-
-        if format_type == 'text':
-            self._export_as_text(list_id, list_name, items)
-        elif format_type == 'json':
-            self._export_as_json(list_id, list_name, items)
-        elif format_type == 'excel':
-            self._export_as_excel(list_id, list_name, items)
-        elif format_type == 'word':
-            self._export_as_word(list_id, list_name, items)
-        else:
-            # Show format selection menu
-            menu = QMenu(self)
-            menu.addAction(tr("Text (plain)")).triggered.connect(lambda: self._export_list_format(list_id, 'text'))
-            menu.addAction(tr("JSON")).triggered.connect(lambda: self._export_list_format(list_id, 'json'))
-            menu.addSeparator()
-            menu.addAction(tr("Excel (.xlsx)")).triggered.connect(lambda: self._export_list_format(list_id, 'excel'))
-            menu.addAction(tr("Word (.docx)")).triggered.connect(lambda: self._export_list_format(list_id, 'word'))
-            menu.exec(QCursor.pos())
-
-    def _format_item_text(self, item, include_notes=True):
-        """Format a single item for text export."""
-        sys_id = item.get('sys_id', 'Unknown')
-        shelfmark = item.get('shelfmark', '')
-        title = item.get('title', '')
-        source = item.get('source', '')
-        notes = item.get('notes', '')
-        tags = item.get('tags', [])
-        img = item.get('img')
-
-        lines = []
-        if shelfmark:
-            lines.append(shelfmark)
-        if img not in (None, ""):
-            lines.append(f"  {tr('Image')}: {self._format_image_display(img)}")
-        if title:
-            lines.append(f"  {title}")
-        lines.append(f"  ID: {sys_id}")
-        if source:
-            lines.append(f"  {tr('Source')}: {source}")
-        if tags:
-            lines.append(f"  {tr('Tags')}: {', '.join(tags)}")
-        if include_notes and notes:
-            lines.append(f"  {tr('Notes')}: {notes}")
-
-        return '\n'.join(lines)
-
-    def _export_as_text(self, list_id, list_name, items):
-        """Export list as plain text."""
-        lines = [f"=== {list_name} ===", f"{tr('Total items')}: {len(items)}", ""]
-
-        for i, item in enumerate(items, 1):
-            lines.append(f"{i}. {self._format_item_text(item)}")
-            lines.append("")
-
-        text = '\n'.join(lines)
-
-        # Ask destination
-        menu = QMenu(self)
-        menu.addAction(tr("Save to File")).triggered.connect(lambda: self._save_text_to_file(text, list_name))
-        menu.addAction(tr("Copy to Clipboard")).triggered.connect(lambda: self._copy_to_clipboard(text))
-        menu.addAction(tr("Send by Email")).triggered.connect(lambda: self._send_by_email(text, list_name))
-        menu.exec(QCursor.pos())
-
-    def _export_as_json(self, list_id, list_name, items):
-        """Export list as JSON."""
-        from datetime import datetime
-        export_data = {
-            'list_name': list_name,
-            'exported': datetime.now().isoformat(),
-            'items': items
-        }
-        json_text = json.dumps(export_data, ensure_ascii=False, indent=2)
-
-        default_name = f"{list_name}.json"
-        path, _ = QFileDialog.getSaveFileName(
-            self, tr("Export List"),
-            os.path.join(Config.REPORTS_DIR, default_name),
-            tr("JSON Files") + " (*.json)"
-        )
-
-        if path:
-            with open(path, 'w', encoding='utf-8') as f:
-                f.write(json_text)
-            self.status_label.setText(tr("List exported successfully."))
-
-    def _export_as_excel(self, list_id, list_name, items):
-        """Export list as Excel file."""
-        try:
-            import openpyxl
-        except ImportError:
-            QMessageBox.warning(self, tr("Export Error"),
-                                tr("Excel export requires the 'openpyxl' package. Install it with: pip install openpyxl"))
-            return
-
-        wb = openpyxl.Workbook()
-        ws = wb.active
-        ws.title = list_name[:31]  # Excel max sheet name length
-
-        # Headers
-        headers = [tr('Shelfmark'), tr('Library'), tr('Image'), tr('Title'), 'ID', tr('Source'), tr('Tags'), tr('Notes')]
-        for col, header in enumerate(headers, 1):
-            ws.cell(row=1, column=col, value=header)
-
-        # Data - use shared_sanitize_excel to prevent formula injection and control chars
-        for row, item in enumerate(items, 2):
-            sys_id = item.get('sys_id', '')
-            library_code = self.meta_mgr.get_library_for_id(sys_id) if sys_id else ''
-            library_name = get_library_display(library_code, short=False) if library_code else ''
-            ws.cell(row=row, column=1, value=shared_sanitize_excel(item.get('shelfmark', '')))
-            ws.cell(row=row, column=2, value=shared_sanitize_excel(library_name))
-            ws.cell(row=row, column=3, value=shared_sanitize_excel(self._format_image_display(item.get('img'))))
-            ws.cell(row=row, column=4, value=shared_sanitize_excel(item.get('title', '')))
-            ws.cell(row=row, column=5, value=shared_sanitize_excel(sys_id))
-            ws.cell(row=row, column=6, value=shared_sanitize_excel(item.get('source', '')))
-            ws.cell(row=row, column=7, value=shared_sanitize_excel(', '.join(item.get('tags', []))))
-            ws.cell(row=row, column=8, value=shared_sanitize_excel(item.get('notes', '')))
-
-        default_name = f"{list_name}.xlsx"
-        path, _ = QFileDialog.getSaveFileName(
-            self, tr("Export List"),
-            os.path.join(Config.REPORTS_DIR, default_name),
-            tr("Excel Files") + " (*.xlsx)"
-        )
-
-        if path:
-            wb.save(path)
-            self.status_label.setText(tr("List exported successfully."))
-
-    def _export_as_word(self, list_id, list_name, items):
-        """Export list as Word document."""
-        try:
-            from docx import Document
-        except ImportError:
-            QMessageBox.warning(self, tr("Export Error"),
-                                tr("Word export requires the 'python-docx' package. Install it with: pip install python-docx"))
-            return
-
-        doc = Document()
-        doc.add_heading(list_name, 0)
-        doc.add_paragraph(f"{tr('Total items')}: {len(items)}")
-
-        for i, item in enumerate(items, 1):
-            shelfmark = item.get('shelfmark', 'Unknown')
-            title = item.get('title', '')
-            sys_id = item.get('sys_id', '')
-            img = item.get('img')
-            source = item.get('source', '')
-            tags = item.get('tags', [])
-            notes = item.get('notes', '')
-            # Get library info
-            library_code = self.meta_mgr.get_library_for_id(sys_id) if sys_id else ''
-            library_name = get_library_display(library_code, short=False) if library_code else ''
-
-            doc.add_heading(f"{i}. {shelfmark}", level=2)
-            if library_name:
-                doc.add_paragraph(f"{tr('Library')}: {library_name}")
-            if img not in (None, ""):
-                doc.add_paragraph(f"{tr('Image')}: {self._format_image_display(img)}")
-            if title:
-                doc.add_paragraph(title)
-            doc.add_paragraph(f"ID: {sys_id}")
-            if source:
-                doc.add_paragraph(f"{tr('Source')}: {source}")
-            if tags:
-                doc.add_paragraph(f"{tr('Tags')}: {', '.join(tags)}")
-            if notes:
-                doc.add_paragraph(f"{tr('Notes')}: {notes}")
-
-        default_name = f"{list_name}.docx"
-        path, _ = QFileDialog.getSaveFileName(
-            self, tr("Export List"),
-            os.path.join(Config.REPORTS_DIR, default_name),
-            tr("Word Files") + " (*.docx)"
-        )
-
-        if path:
-            doc.save(path)
-            self.status_label.setText(tr("List exported successfully."))
-
-    def _save_text_to_file(self, text, list_name):
-        """Save text to file."""
-        default_name = f"{list_name}.txt"
-        path, _ = QFileDialog.getSaveFileName(
-            self, tr("Export List"),
-            os.path.join(Config.REPORTS_DIR, default_name),
-            tr("Text Files") + " (*.txt)"
-        )
-
-        if path:
-            with open(path, 'w', encoding='utf-8') as f:
-                f.write(text)
-            self.status_label.setText(tr("List exported successfully."))
-
-    def _copy_to_clipboard(self, text):
-        """Copy text to clipboard."""
-        clipboard = QApplication.clipboard()
-        clipboard.setText(text)
-        self.status_label.setText(tr("Copied to clipboard."))
-
-    def _send_by_email(self, text, subject):
-        """
-        Robust Email: Copies text to clipboard and opens empty email draft.
-        Directly injecting body text into mailto links fails with Hebrew/Long text.
-        """
-        import urllib.parse
-        
-        clipboard = QApplication.clipboard()
-        clipboard.setText(text)
-        
-        QMessageBox.information(
-            self, 
-            tr("Email"), 
-            tr("The items have been copied to your clipboard.\n\n"
-               "Your email client will now open.\n"
-               "Please paste (Ctrl+V) the text into the message body.")
-        )
-        
-        subject_encoded = urllib.parse.quote(f"GenizahSearch - {subject}")
-        
-        QDesktopServices.openUrl(QUrl(f"mailto:?subject={subject_encoded}"))
+    # The Lists tab's export, every file through save_export (desktop/list_export.py).
+    _export_list_format = list_export.export_list_format
+    _format_item_text = list_export.format_item_text
+    _export_as_text = list_export.export_as_text
+    _export_as_json = list_export.export_as_json
+    _export_as_excel = list_export.export_as_excel
+    _export_as_word = list_export.export_as_word
+    _save_text_to_file = list_export.save_text_to_file
+    _copy_to_clipboard = list_export.copy_to_clipboard
+    _send_by_email = list_export.send_by_email
 
     def lists_apply_filter(self, text):
         """Apply filter to items table."""
@@ -19399,7 +19176,7 @@ class GenizahGUI(QMainWindow):
     def _sanitize_filename(self, text, fallback):
         clean = re.sub(r"[^\w\u0590-\u05FF\s-]", "", text or "")
         clean = re.sub(r"\s+", "_", clean).strip("_")
-        return clean or fallback
+        return export_save.safe_file_stem(clean, fallback)   # at most 80 characters, never CON / COM1...
 
     def _get_default_save_folder(self):
         """Get the default folder for saving reports. Checks last used location first."""
@@ -35822,109 +35599,11 @@ class GenizahGUI(QMainWindow):
             logger.warning(f"Auto-update check failed: {err}")
 
     def _on_sidecar_updates(self, updates):
-        """Handle sidecar update availability notification."""
-        if not updates:
-            return
-
-        # Build human-readable message
-        lines = []
-        total_mb = 0
-        for u in updates:
-            lines.append(f"  - {u['name']}: {u['current']} \u2192 {u['available']} ({u['size_mb']} MB)")
-            total_mb += u['size_mb']
-
-        msg = tr("New research data available:") + "\n\n"
-        msg += "\n".join(lines)
-        msg += f"\n\n{tr('Total download:')} {total_mb} MB"
-        msg += "\n\n" + tr("Download now?")
-
-        reply = QMessageBox.question(
-            self, tr("Data Update Available"), msg,
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
-        )
-        if reply == QMessageBox.StandardButton.Yes:
-            self._start_sidecar_download(updates)
-
-    def _start_sidecar_download(self, updates):
-        """Download sidecar updates sequentially."""
-        import os
-        # Use LOCALAPPDATA for updated sidecars (bundled location is read-only)
-        data_dir = os.path.join(
-            os.environ.get('LOCALAPPDATA', os.path.expanduser('~')),
-            'GenizahSearchPro', 'data'
-        )
-        self._sidecar_download_queue = list(updates)
-        self._sidecar_data_dir = data_dir
-        # Close DB connections BEFORE downloading so shutil.move can replace files
-        self._reset_sidecar_connections()
-        # A build of the scholarly transcriptions' index holds the FGP sidecar and the NLI
-        # crossref open while it reads them (connections of its own): it is stopped, and the
-        # downloads start once its pass has ended; it is checked again when they have ended
-        # (desktop/editions_index.py).
-        editions = getattr(self, '_editions_index', None)
-        if editions is not None:
-            editions.suspend('sidecars')
-        self._download_sidecars_when_editions_idle()
-
-    _SIDECAR_WAIT_MS = 500
-
-    def _download_sidecars_when_editions_idle(self):
-        """Start the sidecar downloads once no pass of the scholarly transcriptions' index
-        runs (one stopped by _start_sidecar_download ends at its next document)."""
-        editions = getattr(self, '_editions_index', None)
-        if editions is not None and editions.busy():
-            QTimer.singleShot(self._SIDECAR_WAIT_MS, self._download_sidecars_when_editions_idle)
-            return
-        self._download_next_sidecar()
-
-    def _reset_sidecar_connections(self):
-        """Close all sidecar DB connections so files can be replaced."""
-        from shared.document_service import reset_pgp_service
-        from shared.fjms_service import reset_fjms_service
-        from shared.nli_crossref_service import reset_nli_crossref_service
-        reset_pgp_service()
-        reset_fjms_service()
-        reset_nli_crossref_service()
-        # The catalog availability filter caches corpus-wide PGP/edition sys_id
-        # sets; invalidate it so post-update filtering reflects the new data.
-        reset_catalog_filter_sets()
-
-    def _download_next_sidecar(self):
-        """Download the next sidecar in the queue."""
-        import os
-        if not self._sidecar_download_queue:
-            # All downloads complete -- reset again to pick up new files
-            self._reset_sidecar_connections()
-            # The scholarly transcriptions' index is built from the FGP and PGP sidecars and
-            # the NLI crossref: checked against the new files, and rebuilt when they changed
-            # (desktop/editions_index.py).
-            editions = getattr(self, '_editions_index', None)
-            if editions is not None:
-                editions.resume('sidecars')
-            QMessageBox.information(
-                self, tr("Update Complete"),
-                tr("Research data has been updated. New data will be used immediately.")
-            )
-            return
-
-        update = self._sidecar_download_queue.pop(0)
-        target = os.path.join(self._sidecar_data_dir, update['subdir'], update['name'])
-        # Called from the previous download's finished_signal slot, while that QThread
-        # may still be running: keep it until it has finished rather than dropping it.
-        previous = getattr(self, '_current_sidecar_download', None)
-        if previous is not None:
-            _keep_until_finished(previous)
-        self._current_sidecar_download = SidecarDownloadThread(update['url'], target, update['name'])
-        self._current_sidecar_download.finished_signal.connect(self._on_sidecar_download_finished)
-        self._current_sidecar_download.start()
-
-    def _on_sidecar_download_finished(self, success, result, sidecar_name):
-        """Handle completion of a single sidecar download."""
-        if success:
-            logger.info(f"Sidecar updated: {sidecar_name} -> {result}")
-        else:
-            logger.warning(f"Sidecar download failed: {sidecar_name}: {result}")
-        self._download_next_sidecar()
+        """Offer the research-data update and run it: progress, Cancel, verified files and
+        a summary of what was updated and what failed (desktop/data_update.py)."""
+        self._data_update = offer_data_update(
+            self, updates, getattr(self, '_data_update', None),
+            editions=getattr(self, '_editions_index', None), on_reset=reset_catalog_filter_sets)
 
     def on_update_dismissed(self, version):
         """Save dismissed version to config."""
@@ -38540,7 +38219,12 @@ class GenizahGUI(QMainWindow):
         # settle_running_threads gives every running thread one bounded wait and
         # keeps the rest from being destroyed (desktop/qthread_exit.py). Each
         # thread in its own guard, so one failure cannot skip the others.
-        for name in ('update_thread', 'sidecar_update_thread', '_current_sidecar_download'):
+        try:
+            if getattr(self, '_data_update', None) is not None:
+                self._data_update.shutdown()   # its download kept until finished, nothing shown
+        except Exception:
+            logger.exception("closeEvent: stopping the data update failed")
+        for name in ('update_thread', 'sidecar_update_thread'):
             try:
                 t = getattr(self, name, None)
                 if t is None:

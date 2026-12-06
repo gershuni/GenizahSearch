@@ -1,0 +1,759 @@
+# -*- coding: utf-8 -*-
+"""desktop/data_update.py: the research-data update, without a network.
+
+A fake HTTP source truncates, fails mid-stream, returns the wrong hash or succeeds;
+the run's summary for mixed outcomes; Cancel; the manifest check tells a failure or a
+rate limit from "no updates"; the sidecar map matches the services' own constants.
+The download threads run synchronously here (``start`` calls ``run``): the QThread
+lifetimes are pinned by tests/test_update_check_thread_lifetime_qt.py.
+"""
+import hashlib
+import importlib
+import logging
+import os
+import sqlite3
+import sys
+
+import pytest
+import requests
+
+pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only
+
+from PyQt6.QtCore import QObject, pyqtSignal  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QWidget  # noqa: E402
+
+APP = QApplication.instance() or QApplication(sys.argv)
+
+import genizah_core  # noqa: E402
+from desktop import data_update as du  # noqa: E402
+
+URL = "https://github.com/gershuni/GenizahSearch/releases/download/data-latest/"
+
+
+@pytest.fixture(autouse=True)
+def _english(monkeypatch):
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'en')
+
+
+@pytest.fixture(autouse=True)
+def _slot_errors_fail(monkeypatch):
+    """An exception inside a slot fails the test instead of aborting the process."""
+    errors = []
+    monkeypatch.setattr(sys, 'excepthook', lambda *a: errors.append(a))
+    yield
+    assert not errors, errors
+
+
+def make_db(path, version='2.0.0', table='meta'):
+    conn = sqlite3.connect(str(path))
+    conn.execute(f"CREATE TABLE {table} (key TEXT PRIMARY KEY, value TEXT)")
+    conn.execute(f"INSERT INTO {table} VALUES ('version', ?)", (version,))
+    conn.execute("CREATE TABLE rows (id INTEGER PRIMARY KEY, body TEXT)")
+    conn.executemany("INSERT INTO rows (body) VALUES (?)", [("x" * 200,) for _ in range(200)])
+    conn.commit()
+    conn.close()
+    return path.read_bytes()
+
+
+class FakeResp:
+    def __init__(self, data=b'', status=200, headers=None, fail_at=None, json_data=None, chunk=1000):
+        self.data = data
+        self.status_code = status
+        self.headers = headers if headers is not None else {'content-length': str(len(data))}
+        self.fail_at = fail_at
+        self._json = json_data
+        self.chunk = chunk
+        self.closed = False
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"{self.status_code} error")
+
+    def iter_content(self, chunk_size=None):
+        for n, i in enumerate(range(0, len(self.data), self.chunk)):
+            if self.fail_at is not None and n == self.fail_at:
+                raise requests.ConnectionError("connection reset")
+            yield self.data[i:i + self.chunk]
+
+    def json(self):
+        if isinstance(self._json, Exception):
+            raise self._json
+        return self._json
+
+    def close(self):
+        self.closed = True
+
+
+def getter(responses):
+    """A requests.get stand-in: url -> FakeResp (or an exception to raise)."""
+    def get(url, **kw):
+        r = responses[url]
+        if isinstance(r, Exception):
+            raise r
+        return r
+    return get
+
+
+def item(name='pgp.db', **kw):
+    d = {'name': name, 'subdir': 'pgp_data', 'url': URL + name, 'current': '1.0.0', 'available': '2.0.0',
+         'size_mb': 1}
+    d.update(kw)
+    return du.UpdateItem.from_dict(d)
+
+
+# ── One file ────────────────────────────────────────────────────────
+
+
+def test_a_good_download_is_verified_and_replaces_the_installed_file(tmp_path):
+    data = make_db(tmp_path / 'src.db')
+    target = tmp_path / 'pgp.db'
+    target.write_bytes(b'old')
+    it = item(sha256=hashlib.sha256(data).hexdigest(), bytes=len(data))
+    tmp = str(target) + '.tmp'
+    seen = []
+    du.fetch_verified(it, tmp, get=getter({it.url: FakeResp(data)}), progress=lambda d, t: seen.append((d, t)))
+    assert os.path.exists(tmp) and target.read_bytes() == b'old'   # nothing replaced before install
+    assert seen[-1] == (len(data), len(data))
+    assert it.file_version == '2.0.0'
+    du.install_verified(tmp, str(target))
+    assert target.read_bytes() == data and not os.path.exists(tmp)
+
+
+def test_the_three_field_manifest_still_works(tmp_path):
+    data = make_db(tmp_path / 'src.db')
+    it = item()                                 # no sha256, no bytes
+    tmp = str(tmp_path / 'pgp.db.tmp')
+    du.fetch_verified(it, tmp, get=getter({it.url: FakeResp(data, headers={})}))  # no Content-Length either
+    assert os.path.getsize(tmp) == len(data)
+
+
+@pytest.mark.parametrize('case, words', [
+    ('truncated', 'incomplete'),
+    ('midstream', 'stopped'),
+    ('hash', 'checksum'),
+    ('bytes', 'does not match the update list'),
+    ('not_db', 'not a database'),
+    ('damaged', 'damaged'),
+    ('http', 'Network error'),
+    ('host', 'not a GenizahSearch release'),
+])
+def test_a_bad_download_fails_with_its_reason_and_leaves_nothing_behind(tmp_path, case, words):
+    data = make_db(tmp_path / 'src.db')
+    kw, resp = {}, FakeResp(data)
+    if case == 'truncated':
+        resp = FakeResp(data[:-1000], headers={'content-length': str(len(data))})
+    elif case == 'midstream':
+        resp = FakeResp(data, fail_at=3)
+    elif case == 'hash':
+        kw['sha256'] = '0' * 64
+    elif case == 'bytes':
+        kw['bytes'] = len(data) + 1
+        resp = FakeResp(data, headers={})
+    elif case == 'not_db':
+        resp = FakeResp(b'<html>rate limited</html>' * 100)
+    elif case == 'damaged':
+        bad = bytearray(data)
+        bad[100:4000] = b'\xff' * 3900      # the header stays, the schema page is garbage
+        resp = FakeResp(bytes(bad))
+    elif case == 'http':
+        resp = FakeResp(b'', status=404)
+    elif case == 'host':
+        kw['url'] = 'https://example.com/gershuni/GenizahSearch/pgp.db'
+    it = item(**kw)
+    target = tmp_path / 'pgp.db'
+    target.write_bytes(b'old')
+    tmp = str(target) + '.tmp'
+    with pytest.raises(du.UpdateError) as exc:
+        du.fetch_verified(it, tmp, get=getter({it.url: resp}))
+    assert words in str(exc.value)
+    assert not os.path.exists(tmp)
+    assert target.read_bytes() == b'old'
+
+
+def test_cancel_during_the_download_removes_the_partial_file(tmp_path):
+    data = make_db(tmp_path / 'src.db')
+    it = item()
+    tmp = str(tmp_path / 'pgp.db.tmp')
+    calls = []
+
+    def cancelled():
+        calls.append(1)
+        return len(calls) > 2
+
+    with pytest.raises(du.DownloadCancelled):
+        du.fetch_verified(it, tmp, get=getter({it.url: FakeResp(data)}), cancelled=cancelled)
+    assert not os.path.exists(tmp)
+
+
+def test_a_locked_installed_file_is_left_as_it_was(tmp_path, monkeypatch):
+    target = tmp_path / 'pgp.db'
+    target.write_bytes(b'old')
+    tmp = tmp_path / 'pgp.db.tmp'
+    tmp.write_bytes(b'new')
+
+    def locked(src, dst):
+        raise PermissionError(13, 'in use')
+
+    monkeypatch.setattr(du.os, 'replace', locked)
+    with pytest.raises(du.UpdateError) as exc:
+        du.install_verified(str(tmp), str(target))
+    assert 'in use' in str(exc.value)
+    assert target.read_bytes() == b'old' and not tmp.exists()
+
+
+def test_not_enough_disk_space_fails_before_downloading(tmp_path, monkeypatch):
+    data = make_db(tmp_path / 'src.db')
+    monkeypatch.setattr(du.shutil, 'disk_usage', lambda p: type('U', (), {'free': 10})())
+    it = item()
+    with pytest.raises(du.UpdateError) as exc:
+        du.fetch_verified(it, str(tmp_path / 'x.tmp'), get=getter({it.url: FakeResp(data)}))
+    assert 'disk space' in str(exc.value)
+
+
+# ── Versions ────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize('remote, local, newer', [
+    ('2.0.0', '1.9.9', True),
+    ('1.10.0', '1.9.0', True),
+    ('1.0.0', '1.0.0', False),
+    ('1.0.0', None, True),
+    ('', None, False),
+    ('not-a-version', '1.0.0', False),
+    ('11.6.1-hotfix', '11.6.1', True),
+    ('11.6.1', '11.6.1-hotfix', False),
+    ('11.7.0b1', '11.6.1', True),
+])
+def test_is_newer(remote, local, newer):
+    assert du.is_newer(remote, local) is newer
+
+
+def test_parse_version_reads_hotfix_names_and_rejects_tags_that_are_no_version():
+    assert du.parse_version('v11.6.1') == du.parse_version('11.6.1')
+    assert du.parse_version('11.6.1-hotfix2') > du.parse_version('11.6.1-hotfix')
+    assert du.parse_version('data-latest') is None
+    assert du.parse_version('') is None
+
+
+# ── The manifest check ──────────────────────────────────────────────
+
+
+def _release(manifest, manifest_status=200):
+    murl = URL + du.MANIFEST_ASSET
+    return {
+        du.RELEASE_URL: FakeResp(json_data={'assets': [{'name': du.MANIFEST_ASSET, 'browser_download_url': murl}]}),
+        murl: FakeResp(json_data=manifest, status=manifest_status),
+    }
+
+
+def test_the_manifest_lists_only_newer_known_databases_with_their_optional_fields():
+    manifest = {
+        'pgp.db': {'version': '2.0.0', 'size_mb': 120, 'url': URL + 'pgp.db', 'sha256': 'AB' * 32, 'bytes': 5},
+        'nli_crossref.db': {'version': '1.0.0', 'size_mb': 3, 'url': URL + 'nli_crossref.db'},
+        'fjms_enrichment.db': {'version': '3.0.0', 'size_mb': 7, 'url': 'https://evil.example/fjms.db'},
+        'unknown.db': {'version': '9.0.0', 'size_mb': 1, 'url': URL + 'unknown.db'},
+        'fgp_transcriptions.db': {'version': '1.1.0', 'size_mb': 400, 'url': URL + 'fgp_transcriptions.db'},
+    }
+    local = {'pgp.db': '1.0.0', 'nli_crossref.db': '1.0.0', 'fjms_enrichment.db': '1.0.0',
+             'fgp_transcriptions.db': None}
+    result = du.check_manifest(get=getter(_release(manifest)), versions=local.get)
+    assert result.status == 'updates'
+    by_name = {u['name']: u for u in result.updates}
+    assert set(by_name) == {'pgp.db', 'fgp_transcriptions.db'}
+    assert by_name['pgp.db']['sha256'] == 'AB' * 32 and by_name['pgp.db']['bytes'] == 5
+    assert by_name['pgp.db']['subdir'] == 'pgp_data'
+    assert by_name['fgp_transcriptions.db']['current'] == 'not installed'
+    assert by_name['fgp_transcriptions.db']['subdir'] == 'fgp_data'
+    it = du.UpdateItem.from_dict(by_name['pgp.db'])
+    assert it.sha256 == 'ab' * 32 and it.bytes == 5
+
+
+def test_up_to_date_is_none(caplog):
+    manifest = {'pgp.db': {'version': '1.0.0', 'size_mb': 1, 'url': URL + 'pgp.db'}}
+    result = du.check_manifest(get=getter(_release(manifest)), versions=lambda n: '1.0.0')
+    assert result == du.ManifestCheck('none', [])
+    with caplog.at_level(logging.INFO, logger=du.logger.name):
+        du.log_manifest_check(result)
+    assert 'up to date' in caplog.text
+
+
+@pytest.mark.parametrize('responses, status, words', [
+    ({du.RELEASE_URL: FakeResp(status=403, headers={'X-RateLimit-Remaining': '0'})}, 'rate_limited', 'rate limit'),
+    ({du.RELEASE_URL: FakeResp(status=429, headers={})}, 'rate_limited', 'rate limit'),
+    ({du.RELEASE_URL: FakeResp(status=500, headers={})}, 'failed', 'HTTP 500'),
+    ({du.RELEASE_URL: requests.ConnectionError('offline')}, 'failed', 'offline'),
+    ({du.RELEASE_URL: FakeResp(json_data={'assets': []})}, 'failed', 'no sidecar-versions.json'),
+    ({du.RELEASE_URL: FakeResp(json_data=ValueError('bad json'))}, 'failed', 'unreadable'),
+])
+def test_a_failed_or_rate_limited_check_is_not_read_as_no_updates(caplog, responses, status, words):
+    result = du.check_manifest(get=getter(responses), versions=lambda n: '1.0.0')
+    assert result.status == status and result.updates == []
+    assert words in result.detail
+    with caplog.at_level(logging.INFO, logger=du.logger.name):
+        du.log_manifest_check(result)
+    assert 'up to date' not in caplog.text
+    assert ('NOT checked' if status == 'rate_limited' else 'FAILED') in caplog.text
+
+
+def test_a_manifest_that_is_not_an_object_fails():
+    result = du.check_manifest(get=getter(_release(['pgp.db'])), versions=lambda n: None)
+    assert result.status == 'failed'
+    result = du.check_manifest(get=getter(_release({}, manifest_status=404)), versions=lambda n: None)
+    assert result.status == 'failed' and 'HTTP 404' in result.detail
+
+
+# ── The sidecar map ─────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize('name', sorted(du.SIDECARS))
+def test_every_mapped_database_matches_its_service(name):
+    spec = du.SIDECARS[name]
+    mod = importlib.import_module(spec.module)
+    assert mod._SIDECAR_FILENAME == name
+    assert mod._SIDECAR_DIR == spec.subdir
+    assert callable(getattr(mod, spec.getter)) and callable(getattr(mod, spec.reset))
+    service_class = type(getattr(mod, spec.getter)())
+    assert callable(getattr(service_class, 'get_version')) and callable(getattr(service_class, 'is_available'))
+
+
+def test_releasing_closes_every_service_the_metadata_manager_and_the_window_cache(monkeypatch):
+    calls = []
+    for name, spec in du.SIDECARS.items():
+        monkeypatch.setattr(importlib.import_module(spec.module), spec.reset,
+                            lambda name=name: calls.append(name))
+    import shared.metadata_manager as mm
+    monkeypatch.setattr(mm, 'reset_sidecar_services', lambda: calls.append('metadata_manager'))
+    du.release_sidecar_handles(lambda: calls.append('window'))
+    assert calls == list(du.SIDECARS) + ['metadata_manager', 'window']
+
+
+def test_the_metadata_managers_own_services_are_closed_and_dropped(monkeypatch):
+    import shared.metadata_manager as mm
+    closed = []
+
+    class Svc:
+        def __init__(self, n):
+            self.n = n
+
+        def close(self):
+            closed.append(self.n)
+
+    monkeypatch.setattr(mm, '_nli_crossref_svc', Svc('nli'))
+    monkeypatch.setattr(mm, '_fjms_svc', Svc('fjms'))
+    mm.reset_sidecar_services()
+    assert closed == ['nli', 'fjms']
+    assert mm._nli_crossref_svc is None and mm._fjms_svc is None
+
+
+# ── The run ─────────────────────────────────────────────────────────
+
+
+class SyncDownload(du.SidecarDownloadThread):
+    """The real download thread, run on the caller's thread when started."""
+    get = None
+
+    def __init__(self, it, tmp):
+        super().__init__(it, tmp, get=SyncDownload.get)
+
+    def start(self):
+        self.run()
+
+
+class _Editions:
+    def __init__(self, busy=False):
+        self.calls = []
+        self._busy = busy
+
+    def suspend(self, why):
+        self.calls.append(('suspend', why))
+
+    def resume(self, why):
+        self.calls.append(('resume', why))
+
+    def busy(self):
+        return self._busy
+
+
+def disk(before=None):
+    """An inspector: a database in the data folder reports its own version (downloaded);
+    otherwise what ``before`` says was installed (absent when it says nothing)."""
+    before = before or {}
+
+    def inspect(name, data_dir):
+        path = os.path.join(data_dir, 'pgp_data', name)
+        version = du.file_version(path) if os.path.isfile(path) else None
+        if version:
+            return du.InstalledFile(present=True, version=version, source=du.DOWNLOADED, path=path, opens=True)
+        return before.get(name, du.InstalledFile())
+    return inspect
+
+
+def bundled(version):
+    return du.InstalledFile(present=True, version=version, source=du.BUNDLED, path='/bundled', opens=True)
+
+
+def _run(tmp_path, updates, *, editions=None, factory=SyncDownload, inspect=None, dialog=False):
+    releases = []
+    run = du.DataUpdateRun(None, updates, str(tmp_path / 'data'), editions=editions,
+                           on_reset=lambda: None, thread_factory=factory,
+                           release=lambda on_reset: releases.append(on_reset),
+                           inspect=inspect or disk(), dialog=dialog)
+    ended = []
+    run.finished.connect(lambda items: ended.append(items))
+    return run, releases, ended
+
+
+def _upd(name, **kw):
+    d = {'name': name, 'subdir': 'pgp_data', 'url': URL + name, 'current': '1.0.0', 'available': '2.0.0',
+         'size_mb': 1}
+    d.update(kw)
+    return d
+
+
+def test_a_run_with_mixed_outcomes_installs_only_the_verified_files_and_says_which_failed(tmp_path):
+    data = make_db(tmp_path / 'src.db')
+    folder = tmp_path / 'data' / 'pgp_data'
+    folder.mkdir(parents=True)
+    for n in ('a.db', 'b.db', 'c.db', 'd.db'):
+        (folder / n).write_bytes(b'old')
+    SyncDownload.get = getter({
+        URL + 'a.db': FakeResp(data),
+        URL + 'b.db': FakeResp(data[:-1000], headers={'content-length': str(len(data))}),
+        URL + 'c.db': FakeResp(data),
+        URL + 'd.db': FakeResp(data, fail_at=2),
+    })
+    editions = _Editions()
+    run, releases, ended = _run(tmp_path, [_upd('a.db'), _upd('b.db'), _upd('c.db', sha256='1' * 64), _upd('d.db')],
+                                editions=editions,
+                                inspect=disk({'b.db': bundled('1.0.0'), 'c.db': bundled('1.0.0')}))
+    run.start()
+    assert run.ended and len(ended) == 1
+    states = {i.name: (i.state, i.reason) for i in run.items}
+    assert states['a.db'] == (du.REPLACED, '')
+    assert states['b.db'][0] == du.FAILED and 'incomplete' in states['b.db'][1]
+    assert states['c.db'][0] == du.FAILED and 'checksum' in states['c.db'][1]
+    assert states['d.db'][0] == du.FAILED and 'stopped' in states['d.db'][1]
+    assert (folder / 'a.db').read_bytes() == data
+    for n in ('b.db', 'c.db', 'd.db'):
+        assert (folder / n).read_bytes() == b'old'
+    assert not list(folder.glob('*.tmp'))
+    # suspended and resumed exactly once; released at the start, before the one install, at the end
+    assert editions.calls == [('suspend', 'sidecars'), ('resume', 'sidecars')]
+    assert len(releases) == 3
+    headline, lines = du.summarize(run.items)
+    assert headline == "Some of the research data could not be updated."
+    assert lines[0] == "a.db 2.0.0: Updated"
+    assert lines[1].startswith("b.db 2.0.0: Failed — The download is incomplete")
+    assert lines[1].endswith("Not updated; version 1.0.0 stays in use.")
+    assert lines[3].endswith("Not installed.")           # d.db: nothing the app reads
+    # the file on disk is a state of its own: replaced for a, unchanged for b and c
+    disk_after = {i.name: i.on_disk for i in run.items}
+    assert disk_after['a.db'].version == '2.0.0' and disk_after['a.db'].source == du.DOWNLOADED
+    assert disk_after['b.db'] == bundled('1.0.0') and not disk_after['d.db'].present
+
+
+def test_a_run_where_everything_fails_never_says_complete(tmp_path):
+    SyncDownload.get = getter({URL + 'a.db': requests.ConnectionError('offline')})
+    run, _releases, _ended = _run(tmp_path, [_upd('a.db')])
+    run.start()
+    headline, _ = du.summarize(run.items)
+    assert headline == "The research data could not be updated."
+    assert "updated" not in headline.split("could not")[0]
+
+
+def test_a_successful_run_says_so_and_notes_a_file_the_app_does_not_read(tmp_path):
+    data = make_db(tmp_path / 'src.db', version='2.0.0')
+    SyncDownload.get = getter({URL + 'a.db': FakeResp(data), URL + 'b.db': FakeResp(data)})
+    reads = {'a.db': '2.0.0', 'b.db': '3.1.0'}      # b: a newer bundled copy wins
+    run, _r, _e = _run(tmp_path, [_upd('a.db'), _upd('b.db')],
+                       inspect=lambda n, d: bundled(reads[n]))
+    run.start()
+    assert [i.state for i in run.items] == [du.REPLACED, du.REPLACED]
+    assert run.items[0].note == ''
+    assert 'still reads version 3.1.0' in run.items[1].note
+    assert du.summarize(run.items)[0] == "Research data has been updated. New data will be used immediately."
+
+
+class GatedDownload(QObject):
+    """Starts, then waits for the test to finish it."""
+    progress_signal = pyqtSignal(object, object)
+    stage_signal = pyqtSignal(str)
+    finished_signal = pyqtSignal(str, str, str)
+    finished = pyqtSignal()          # QThread's, which _keep_until_finished listens to
+    made = []
+
+    def __init__(self, it, tmp):
+        super().__init__()
+        self.item, self.tmp_path = it, tmp
+        self.sidecar_name = it.name
+        self.cancelled = False
+        GatedDownload.made.append(self)
+
+    def start(self):
+        pass
+
+    def isRunning(self):
+        return False
+
+    def cancel(self):
+        self.cancelled = True
+
+
+@pytest.fixture
+def gated():
+    GatedDownload.made.clear()
+    yield GatedDownload
+    GatedDownload.made.clear()
+
+
+def test_cancel_stops_the_running_download_and_skips_the_rest(tmp_path, gated):
+    editions = _Editions()
+    run, releases, ended = _run(tmp_path, [_upd('a.db'), _upd('b.db')], editions=editions, factory=gated)
+    run.start()
+    assert len(gated.made) == 1
+    run.cancel()
+    assert gated.made[0].cancelled and not run.ended     # waits for the thread to stop
+    gated.made[0].finished_signal.emit(du.CANCELLED, '', 'a.db')
+    assert run.ended and len(ended) == 1 and len(gated.made) == 1
+    assert [i.state for i in run.items] == [du.CANCELLED, du.CANCELLED]
+    assert editions.calls == [('suspend', 'sidecars'), ('resume', 'sidecars')]
+    assert len(releases) == 2
+    assert du.summarize(run.items)[0] == "The update was cancelled. Nothing was changed."
+
+
+def test_a_file_verified_after_cancel_is_not_installed(tmp_path, gated):
+    run, _releases, _ended = _run(tmp_path, [_upd('a.db')], factory=gated)
+    run.start()
+    tmp = tmp_path / 'a.db.tmp'
+    tmp.write_bytes(b'verified')
+    run.cancel()
+    gated.made[0].finished_signal.emit('verified', str(tmp), 'a.db')
+    assert run.items[0].state == du.CANCELLED
+    assert not tmp.exists() and not (tmp_path / 'data' / 'pgp_data' / 'a.db').exists()
+
+
+def test_cancel_after_one_file_keeps_it_and_says_so(tmp_path, gated):
+    run, _releases, _ended = _run(tmp_path, [_upd('a.db'), _upd('b.db')], factory=gated)
+    run.start()
+    folder = tmp_path / 'data' / 'pgp_data'
+    folder.mkdir(parents=True)
+    tmp = folder / 'a.db.tmp'
+    tmp.write_bytes(b'new')
+    gated.made[0].finished_signal.emit('verified', str(tmp), 'a.db')
+    assert (folder / 'a.db').read_bytes() == b'new'
+    run.cancel()
+    gated.made[1].finished_signal.emit(du.CANCELLED, '', 'b.db')
+    assert [i.state for i in run.items] == [du.REPLACED, du.CANCELLED]
+    assert du.summarize(run.items)[0] == "The update was cancelled. The files already updated are in use."
+
+
+def test_cancel_while_waiting_for_the_editions_index_ends_at_once(tmp_path, gated, monkeypatch):
+    retries = []
+    monkeypatch.setattr(du.QTimer, 'singleShot', lambda ms, fn: retries.append(fn))
+    editions = _Editions(busy=True)
+    run, releases, ended = _run(tmp_path, [_upd('a.db')], editions=editions, factory=gated)
+    run.start()
+    assert retries and not gated.made
+    run.cancel()
+    assert run.ended and gated.made == [] and len(ended) == 1
+    retries.pop()()                                    # the pending wait finds the run ended
+    assert editions.calls == [('suspend', 'sidecars'), ('resume', 'sidecars')]
+    assert len(releases) == 2 and gated.made == []
+
+
+def test_the_run_waits_for_a_running_pass_of_the_editions_index(tmp_path, gated, monkeypatch):
+    retries = []
+    monkeypatch.setattr(du.QTimer, 'singleShot', lambda ms, fn: retries.append(fn))
+    editions = _Editions(busy=True)
+    run, _releases, _ended = _run(tmp_path, [_upd('a.db')], editions=editions, factory=gated)
+    run.start()
+    retries.pop()()
+    assert gated.made == [] and len(retries) == 1
+    editions._busy = False
+    retries.pop()()
+    assert len(gated.made) == 1 and retries == []
+
+
+def test_a_late_signal_from_a_finished_run_changes_nothing(tmp_path, gated):
+    run, releases, ended = _run(tmp_path, [_upd('a.db')], factory=gated)
+    run.start()
+    gated.made[0].finished_signal.emit(du.FAILED, 'boom', 'a.db')
+    gated.made[0].finished_signal.emit(du.FAILED, 'again', 'a.db')
+    assert len(ended) == 1 and run.items[0].reason == 'boom' and len(releases) == 2
+
+
+def test_shutdown_stops_the_download_and_reports_nothing(tmp_path, gated):
+    run, releases, ended = _run(tmp_path, [_upd('a.db')], factory=gated)
+    run.start()
+    run.shutdown()
+    assert gated.made[0].cancelled
+    gated.made[0].finished_signal.emit(du.CANCELLED, '', 'a.db')   # disconnected: never arrives
+    assert ended == [] and len(releases) == 1
+
+
+def test_the_dialog_cancels_while_running_and_closes_after_the_summary(tmp_path, gated):
+    parent = QWidget()
+    run = du.DataUpdateRun(parent, [_upd('a.db')], str(tmp_path), thread_factory=gated,
+                           release=lambda on_reset: None,
+                           inspect=lambda n, d: du.InstalledFile())
+    run.start()
+    d = run.dialog
+    assert d.isVisible() and d.button.text() == "Cancel"
+    gated.made[0].progress_signal.emit(512 * 1024, 1024 * 1024)
+    assert d.bar.value() == 500 and d.bytes_label.text() == "0.5 MB of 1.0 MB"
+    d.reject()                                   # Escape / the X: Cancel, the dialog stays
+    assert run.cancel_requested and d.isVisible()
+    gated.made[0].finished_signal.emit(du.CANCELLED, '', 'a.db')
+    assert d.button.text() == "Close" and "cancelled" in d.current.text()
+    assert d.list.item(0).text() == "a.db 2.0.0: Cancelled Not installed."
+    d.button.click()
+    assert not d.isVisible()
+    parent.deleteLater()
+
+
+def test_offer_asks_first_and_leaves_a_running_run_alone(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(du.DataUpdateRun, 'start', lambda self: started.append(self) or setattr(self, 'started', True))
+    assert du.offer_data_update(None, [], None) is None
+    assert du.offer_data_update(None, [_upd('a.db')], None, ask=lambda msg: False) is None
+    asked = []
+    run = du.offer_data_update(None, [_upd('a.db', size_mb=12)], None, ask=lambda msg: asked.append(msg) or True)
+    assert started == [run] and 'a.db: 1.0.0 → 2.0.0 (12 MB)' in asked[0]
+    again = du.offer_data_update(None, [_upd('b.db')], run, ask=lambda msg: True)
+    assert again is run and started == [run]
+
+
+def test_the_release_can_be_pointed_at_another_release_of_this_project_only(monkeypatch):
+    monkeypatch.delenv('GENIZAH_DATA_RELEASE_URL', raising=False)
+    assert du.release_url() == du.RELEASE_URL
+    test_release = "https://api.github.com/repos/gershuni/GenizahSearch/releases/tags/data-test"
+    monkeypatch.setenv('GENIZAH_DATA_RELEASE_URL', test_release)
+    assert du.release_url() == test_release
+    monkeypatch.setenv('GENIZAH_DATA_RELEASE_URL', "https://example.com/repos/gershuni/GenizahSearch/releases/x")
+    assert du.release_url() == du.RELEASE_URL
+
+
+def test_the_file_version_is_read_where_its_service_reads_it(tmp_path):
+    """FgpService.get_version reads fgp_meta before meta; the others read meta."""
+    path = tmp_path / 'fgp.db'
+    make_db(path, version='1.1.0', table='fgp_meta')
+    conn = sqlite3.connect(str(path))
+    conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+    conn.execute("INSERT INTO meta VALUES ('version', '0.9')")
+    conn.commit()
+    conn.close()
+    assert du.file_version(str(path), du.SIDECARS['fgp_transcriptions.db'].version_tables) == '1.1.0'
+    assert du.file_version(str(path), du.SIDECARS['pgp.db'].version_tables) == '0.9'
+    assert du.file_version(str(tmp_path / 'missing.db')) is None
+
+
+def test_a_cancelled_update_of_an_installed_database_says_its_version_stays(tmp_path, gated):
+    run, _releases, _ended = _run(tmp_path, [_upd('a.db')], factory=gated, inspect=disk({'a.db': bundled('1.4.0')}))
+    run.start()
+    run.cancel()
+    gated.made[0].finished_signal.emit(du.CANCELLED, '', 'a.db')
+    assert run.items[0].state == du.CANCELLED and run.items[0].on_disk == bundled('1.4.0')
+    assert du.summarize(run.items)[1] == ["a.db 2.0.0: Cancelled Not updated; version 1.4.0 stays in use."]
+
+
+class _Svc:
+    def __init__(self, path, version='1.2.0', available=True):
+        self._db_path, self._version, self._available = path, version, available
+
+    def is_available(self):
+        return self._available
+
+    def get_version(self):
+        return self._version
+
+
+def test_inspect_installed_tells_a_downloaded_copy_from_the_bundled_one_and_from_none(tmp_path, monkeypatch):
+    data_dir = tmp_path / 'data'
+    downloaded = data_dir / 'pgp_data' / 'pgp.db'
+    downloaded.parent.mkdir(parents=True)
+    downloaded.write_bytes(b'x')
+    shipped = tmp_path / 'app' / 'pgp_data' / 'pgp.db'
+    shipped.parent.mkdir(parents=True)
+    shipped.write_bytes(b'x')
+
+    monkeypatch.setattr(du, '_service', lambda name: _Svc(str(downloaded)))
+    got = du.inspect_installed('pgp.db', str(data_dir))
+    assert (got.present, got.version, got.source, got.opens) == (True, '1.2.0', du.DOWNLOADED, True)
+    assert got.checked is None                       # quick_check is not run here
+
+    monkeypatch.setattr(du, '_service', lambda name: _Svc(str(shipped)))
+    assert du.inspect_installed('pgp.db', str(data_dir)).source == du.BUNDLED
+
+    monkeypatch.setattr(du, '_service', lambda name: _Svc(str(shipped), available=False))
+    got = du.inspect_installed('pgp.db', str(data_dir))
+    assert got.present and got.opens is False and got.version is None
+
+    monkeypatch.setattr(du, '_service', lambda name: _Svc(str(tmp_path / 'gone.db')))
+    assert du.inspect_installed('pgp.db', str(data_dir)).present is False
+
+
+def test_an_installed_copy_with_no_version_still_stays_in_use():
+    it = du.UpdateItem(name='a.db', subdir='x', url='', available='2.0.0', state=du.FAILED, reason='boom',
+                       on_disk=du.InstalledFile(present=True))
+    assert du.item_line(it) == "a.db 2.0.0: Failed — boom Not updated; the installed copy stays in use."
+
+
+def test_shutdown_removes_a_verified_file_whose_result_was_still_queued(tmp_path):
+    """The download verified its file just before the window closed, and
+    its 'verified' result was still queued when shutdown() disconnected the slot that
+    installs or removes it. The complete .tmp must not be left behind."""
+    data = make_db(tmp_path / 'src.db')
+    run = du.DataUpdateRun(None, [_upd('a.db')], str(tmp_path / 'data'), editions=None,
+                           thread_factory=lambda it, tmp: du.SidecarDownloadThread(
+                               it, tmp, get=getter({URL + 'a.db': FakeResp(data)})),
+                           release=lambda on_reset: None, inspect=disk(), dialog=False)
+    run.start()
+    t = run.thread
+    assert t.wait(10_000)                     # finished; its 'verified' is queued, not delivered
+    tmp = tmp_path / 'data' / 'pgp_data' / 'a.db.tmp'
+    assert tmp.exists() and run.items[0].state == du.DOWNLOADING
+    run.shutdown()
+    QApplication.processEvents()
+    assert not tmp.exists()
+    assert not (tmp_path / 'data' / 'pgp_data' / 'a.db').exists()   # nothing installed on the way out
+
+
+def test_shutdown_during_a_download_leaves_no_temporary_file(tmp_path):
+    """Closing mid-download: the thread stops at its next chunk and removes the .tmp; once
+    it has finished, nothing is left whatever point it had reached."""
+    import threading
+    data = make_db(tmp_path / 'src.db')
+    gate, reached = threading.Event(), threading.Event()
+
+    class Slow(FakeResp):
+        def iter_content(self, chunk_size=None):
+            for n, i in enumerate(range(0, len(self.data), self.chunk)):
+                if n == 2:
+                    reached.set()
+                    gate.wait(10)
+                yield self.data[i:i + self.chunk]
+
+    run = du.DataUpdateRun(None, [_upd('a.db')], str(tmp_path / 'data'),
+                           thread_factory=lambda it, tmp: du.SidecarDownloadThread(
+                               it, tmp, get=getter({URL + 'a.db': Slow(data)})),
+                           release=lambda on_reset: None, inspect=disk(), dialog=False)
+    run.start()
+    t = run.thread
+    assert reached.wait(10)
+    run.shutdown()
+    gate.set()
+    assert t.wait(10_000)
+    QApplication.processEvents()
+    assert not list((tmp_path / 'data' / 'pgp_data').glob('*.tmp'))
+
+
+def test_the_startup_check_removes_a_temporary_file_left_by_a_killed_app(tmp_path, monkeypatch):
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path))
+    left = tmp_path / 'GenizahSearchPro' / 'data' / 'pgp_data' / 'pgp.db.tmp'
+    left.parent.mkdir(parents=True)
+    left.write_bytes(b'half a download')
+    installed = left.with_name('pgp.db')
+    installed.write_bytes(b'kept')
+    monkeypatch.setattr(du, 'check_manifest', lambda **kw: du.ManifestCheck('none', []))
+    du.SidecarUpdateThread().run()
+    assert not left.exists() and installed.read_bytes() == b'kept'

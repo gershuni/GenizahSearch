@@ -129,6 +129,10 @@ DESKTOP_MODULES = [
     # Printed filter's counts, kept out of genizah_app.py (tests/test_size_ratchet.py).
     "desktop/search_sources.py",
     "desktop/result_filters.py",
+    # the research-data update: verified downloads, progress, Cancel and a summary.
+    "desktop/data_update.py",
+    # the Lists tab's export, every file through export_save.save_export.
+    "desktop/list_export.py",
 ]
 
 # Compound statement types whose bodies run at import time

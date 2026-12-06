@@ -135,6 +135,50 @@
 - [ ] Open catalog references dialog -- cross-references display
 - [ ] Close all scholarly dialogs cleanly
 
+# 11. Research Data Update
+
+*Exercises: desktop/data_update.py (DataUpdateRun, DataUpdateDialog, fetch_verified, install_verified). Needs Windows and the installed build: only there is an open database locked against replacement.*
+
+Setup: make a prerelease on the GenizahSearch repository (for example tag `data-test`) whose `sidecar-versions.json` lists the real `data-latest` asset URLs with versions above the installed ones; give one entry a wrong `sha256` (64 zeros). Start the app with `GENIZAH_DATA_RELEASE_URL=https://api.github.com/repos/gershuni/GenizahSearch/releases/tags/data-test`. The app log is under `%LOCALAPPDATA%\GenizahSearchPro`.
+
+- [ ] At startup the "Data Update Available" question lists the files; answer Yes
+- [ ] The progress window shows the current file, "N of M", the bar and MB done of MB total; the list shows each file's state
+- [ ] The wrong-sha256 entry ends "Failed — The downloaded file's checksum does not match the update list"; the summary says "Some of the research data could not be updated", never "Update Complete"
+- [ ] The other files show "Updated"; Browse a fragment with PGP / FJMS data at once (no restart) and it reads the new data
+- [ ] No `*.tmp` file is left in `%LOCALAPPDATA%\GenizahSearchPro\data\<subdir>\`; the failed file's previous copy is still there and still opens
+- [ ] Second run (bump the test manifest's versions again, restart): the files now installed in `%LOCALAPPDATA%` are replaced too (no "file is in use" — the connections were closed first, including the metadata manager's, GS-89)
+- [ ] Cancel during a large download (fgp_transcriptions.db): the window says Cancelling..., then "The update was cancelled"; the partial `.tmp` is gone; the files finished before Cancel are kept and listed as Updated
+- [ ] Pressing Escape or the window's X during a download cancels the same way; once the summary shows, Close closes it
+- [ ] Close the app during a download: it exits cleanly (no crash dialog, no 0xC0000409)
+- [ ] Unplug the network and restart: no question appears, and the log says "Data update check: FAILED", not "up to date"
+- [ ] A Scholarly transcriptions search still works after the update (the editions index was resumed)
+
+# 12. List Export
+
+*Exercises: desktop/list_export.py through desktop/export_save.py::save_export*
+
+- [ ] Create a list named `Notes: T-S 12/1 [draft]?` with two manuscripts; export it to Excel: the file opens, its sheet is named `Notes_ T-S 12_1 _draft__`, and the offered file name has no `: / ?`
+- [ ] Export a list to Excel, open the file in Excel, export again to the same file: "File in use" asks; close Excel and choose Retry: the file is written
+- [ ] Same with Word (.docx) and Save under another name: the second file is written beside the first
+- [ ] Same with Cancel: nothing is written and no error shows
+- [ ] Text → Save to File and JSON over a file held open (for example in Notepad++ with a lock, or read-only): the same question, or an error box with the reason -- never nothing
+- [ ] Export to a folder you cannot write (for example `C:\Windows`): an "Export Error" box says why
+
+# 13. My Library: Cancel as the Scan Ends
+
+*Exercises: desktop/my_library_tab.py::_on_cancel_clicked, _apply_cancel_choice_after_scan*
+
+- [ ] Add a small folder (a few files) to My Library; click Cancel while it indexes and leave the question open until the scan has finished (the progress bar is gone)
+- [ ] Choose "Discard": no error, and the files indexed in that run are gone from the tree and from a LOCAL search
+- [ ] Repeat and choose "Keep partial": no error, the files stay
+- [ ] Cancel a long scan normally (answer at once): "Stopping…" shows, then the choice is applied
+
+# 14. Small Export and Viewer Checks
+
+- [ ] Search for a very long query (paste a paragraph) and Export: the offered file name is at most 80 characters and saves
+- [ ] In the image viewer, right-click → Save Image As..., type a name without an extension and choose JPEG: a `.jpg` file is written and opens
+- [ ] Save Image As... into a folder you cannot write (for example `C:\Windows`): a message says the image could not be saved
+
 ---
 
 # Architecture After v7.9

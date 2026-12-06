@@ -2753,9 +2753,11 @@ Moved 2026-10-25 from `5. Code Quality Debt / Repo structure Round 1 findings (2
 
 ## GS-201
 
-**fgp_transcriptions.db is in the installer spec with its producer scripts untracked and FGP absent from the updater map** · debt · Build, CI and tests · ❌ Partly fixed · opened —
+**fgp_transcriptions.db is in the installer spec with its producer scripts untracked** · debt · Build, CI and tests · ❌ Partly fixed · opened —
 
-Where: `GenizahSearchPro.spec`, `fgp_data/fgp_*.py` (untracked), `gui_threads.py` sidecar-updater map
+Where: `GenizahSearchPro.spec`, `fgp_data/fgp_*.py` (untracked)
+
+*2026-12-05:* the updater-map part is fixed: `fgp_transcriptions.db` is in `desktop/data_update.py::SIDECARS` (`fgp_data`, `shared.fgp_service.get_fgp_service` / `reset_fgp_service`, checked against the service's own constants by `tests/test_data_update.py`). Still open: the producer scripts and schema README are untracked.
 
 Moved 2026-10-25 from `5. Code Quality Debt / Repo structure Round 1 findings (2026-09-18)`, where it read:
 
