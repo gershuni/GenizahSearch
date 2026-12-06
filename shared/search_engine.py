@@ -37,6 +37,8 @@ from shared.search_regex import (
     SearchBudgetExceeded, bounded_search, _check_deadline,
 )
 from shared.text_normalize import strip_nikud, strip_search_diacritics
+from shared.query_clean import (clean_query, clean_words, strip_format_chars,  # noqa: F401 (clean_query: re-exported for genizah_app)
+                                strip_leading_invisible)
 from shared.browse_map_utils import natural_sort_key, dedupe_browse_map, _extract_ie_from_header
 from shared.search_tokenizer import register_search_tokenizers
 from shared.indexer import Indexer
@@ -1060,6 +1062,15 @@ def _validate_word_gap(mode, gap, responsa_options=None):
         raise ValueError(
             f"The word gap is at most {MAX_WORD_GAP} in Exact, Variants and Fuzzy "
             f"searches (got {gap}); Responsa and Regex searches have no limit.")
+
+
+def _escape_phrase_backslashes(query):
+    """A query string whose every term sits inside "..." (its own quote marks removed),
+    with each backslash doubled: in a quoted phrase the query parser reads ``\\`` as an
+    escape, so a term ending in one (``שלום\\``) escaped the closing quote and the whole
+    query was a syntax error, "0 results" in Exact and an exception in Variants. Doubled,
+    it is the literal backslash the term holds, which the verifier still requires."""
+    return query.replace('\\', '\\\\')
 
 
 def _gap_separator(max_gap):
@@ -2816,7 +2827,7 @@ class SearchEngine:
 
                 parts.append(f'({" OR ".join(clean_vars)})')
 
-        return " AND ".join(parts)
+        return _escape_phrase_backslashes(" AND ".join(parts))
 
     # Extra phrase slop for stray tokens between two words: the hebword tokenizer
     # keeps a lone lacuna bracket, quote or mark ("ברוך [\nאתה") as its own token,
@@ -3927,10 +3938,18 @@ class SearchEngine:
         if not query: return None, ""
 
         # The one table of signs (shared/search_mode_signs.py), longer prefixes first.
-        # Here a symbol sign needs no space after it.
+        # Here a symbol sign needs no space after it. A pasted direction mark before the
+        # sign hid it: the sign is looked for past the invisible characters
+        # (shared/query_clean.py). The Regex sign only in the query with its START cleaned,
+        # and the pattern after it is the reader's, character for character: a fully cleaned
+        # query (a zero-width space after "/" made a space, a ZWNJ class became "[]") is never
+        # a pattern.
+        visible = strip_format_chars(query)
+        lead = strip_leading_invisible(query)
         for prefix, mode in MODE_SIGNS:
-            if query.startswith(prefix):
-                rest = query[len(prefix):]
+            source = lead if mode == 'Regex' else visible
+            if source.startswith(prefix):
+                rest = source[len(prefix):]
                 # A letter sign (R) counts only with a space after it, as Help says:
                 # without one it begins a word, and 'Rashi' is no Responsa search for 'ashi'.
                 if prefix.isalpha() and not rest[:1].isspace():
@@ -4296,6 +4315,7 @@ class SearchEngine:
         found as typed or as one of its near spellings, in any order
         (metadata_manager._title_matcher). Shelfmark mode has none.
         """
+        query_str = strip_format_chars(query_str or '')
         # A title keeps its quote marks: the catalogue decides what they mean
         # (metadata_manager._title_matcher), and folding them out here lost them.
         if mode == 'Shelfmark':
@@ -4329,7 +4349,7 @@ class SearchEngine:
         """
         if self.searcher is None or self.index is None:
             return False
-        words = [w.replace('"', '') for w in strip_search_diacritics(query_str or '').split()]
+        words = [w.replace('"', '') for w in strip_search_diacritics(strip_format_chars(query_str or '')).split()]
         words = [w for w in words if w]
         if not words:
             return False
@@ -4340,7 +4360,7 @@ class SearchEngine:
                 if getattr(self, '_has_content_search', False):
                     forms.append(f'content_search:"{word}"')
                 clauses.append('(' + ' OR '.join(forms) + ')')
-            query = self.index.parse_query(' AND '.join(clauses), ['content'])
+            query = self.index.parse_query(_escape_phrase_backslashes(' AND '.join(clauses)), ['content'])
             return self.searcher.search(query, 1, count=True).count > 0
         except MemoryError:
             raise
@@ -4487,6 +4507,12 @@ class SearchEngine:
         (shared/editions_preview.py) -- the editions leg then runs first. With ``'editions'``
         there are no previews.
         """
+        # Invisible characters pasted with the query (direction marks, zero-width spaces,
+        # the BOM, soft hyphens) never match the text: every caller's query is cleaned here,
+        # once (shared/query_clean.py) -- a Regex pattern never, it is the reader's own.
+        if mode != 'Regex':
+            query_str = strip_format_chars(query_str)
+        exclude_words = clean_words(exclude_words)
         if mode == 'Catalog':
             if corpus_scope == 'local':
                 return []   # My Library has no catalogue records
@@ -4665,6 +4691,9 @@ class SearchEngine:
         out where the index holds none, and a leg left with nothing is refused."""
         if leg not in ('main', 'editions'):
             raise ValueError(f"Unknown search leg: {leg!r}")
+        if mode != 'Regex':   # shared/query_clean.py; a Regex pattern is the reader's own
+            query_str = strip_format_chars(query_str)
+        exclude_words = clean_words(exclude_words)
         if mode in ('Title', 'Shelfmark') or corpus_scope == 'local':
             raise ValueError("A search with editions reads the text modes in the Genizah corpus only.")
         args = dict(progress_callback=progress_callback, exclude_words=exclude_words,
@@ -4960,7 +4989,7 @@ class SearchEngine:
                         else:
                             tantivy_parts.append(f'"{t.lower()}"' if _lower else f'"{t}"')
                             regex_terms.append(t)
-                    t_query_str = " AND ".join(tantivy_parts)
+                    t_query_str = _escape_phrase_backslashes(" AND ".join(tantivy_parts))
                     regex = (_fuzzy_matcher(regex_terms, gap) if mode == 'fuzzy'
                              else self.build_regex_pattern(regex_terms, mode, gap))
                     if not regex: return []

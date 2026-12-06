@@ -639,3 +639,24 @@ def test_the_count_preview_counts_on_its_own_and_writes_nothing_shared():
     first = w._variant_preview._mgr
     w._update_variant_count_preview()
     assert w._variant_preview._mgr is first, 'typing reuses the preview manager and its cache'
+
+
+# A box already in Regex mode: its pattern is read as .strip() read it and
+# no sign is read in it -- the ZWSP before "?" is the pattern's own.
+@pytest.mark.parametrize('pattern', ['\u200b?' + WORD, '\u200f=' + WORD, '\u200b/x', '\u200b#x', '=' + WORD])
+def test_a_regex_box_keeps_its_pattern(pattern):
+    host = _Host('  ' + pattern + ' ', 30, mode_idx=genizah_app.MODE_INDEX_REGEX)
+    host.start_search()
+    assert host.reached_worker_start
+    assert host.mode_combo.currentIndex() == genizah_app.MODE_INDEX_REGEX
+    assert host.last_search_query == pattern
+
+
+# The desktop's live shortcut (_on_query_text_changed) reads the box's text as it is: a pasted
+# pattern with an invisible character before "= " is left alone in Regex mode.
+@pytest.mark.parametrize('pattern', ['‏= ' + WORD, '​? x'])
+def test_the_live_shortcut_leaves_a_regex_pattern_alone(pattern):
+    host = _Host(pattern, 30, mode_idx=genizah_app.MODE_INDEX_REGEX)
+    host._on_query_text_changed()
+    assert host.query_input.text() == pattern
+    assert host.mode_combo.currentIndex() == genizah_app.MODE_INDEX_REGEX

@@ -1388,9 +1388,9 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
 ## GS-104
 
-**Web small gaps: 0-result 'Ready to search' and stale zero-result flag, 700px Sefaria dialog, sidebar saved closed, My Edits vote stub** · P3 · Website · ❌ Partly fixed · opened 2026-10-06
+**Web small gaps: 700px Sefaria dialog, sidebar saved closed, My Edits vote stub ((a) 0-result 'Ready to search' and stale zero-result flag fixed 2026-12-05)** · P3 · Website · ❌ Partly fixed · opened 2026-10-06
 
-Where: `web/pages/search_results.py:358`; `search.py::_clear_refinement_chain`; `parallels.py:4161`; `main.py:2020`
+Where: `parallels.py:4161`; `main.py:2020`; `corrections.py:450`
 
 Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 
@@ -1400,6 +1400,8 @@ Moved 2026-10-25 from `1. Outstanding Bugs / P3 - Low Priority`, where it read:
 - **Notes:** (a) A search with 0 results shows "Ready to search.", and `_clear_refinement_chain`/`_exit_refine_mode` do not clear `_zero_result_refine`, so "0 results within current scope" can come back on a later 0-hit search. (b) The Sefaria "More Sources" dialog has `min-width: 700px` (`show_all_sources_dialog`), wider than a phone. (c) Opening the sidebar on a narrow screen saves it closed (`toggle_drawer` negates the stored value), so it stays hidden later at desktop width. (d) The thumbs up/down on My Edits only say "Voting feature coming soon".
 
 *Triage 2026-10-25:* partly fixed. Fixed in part: (b) at <=480 px, web/static/common.css:1121-1131 forces .q-dialog .q-card min-width:0 (commit a5808ce4, 2026-10-22), so the 700px card no longer overflows a portrait phone. **Still open:** (a) a 0-hit search still shows 'Ready to search.' (search_results.py:358) and _clear_refinement_chain / _exit_refine_mode (search.py:2683-2836) still do not clear _zero_result_refine; (b) 700px min-width still applies at 481-700 px (parallels.py:4161); (c) toggle_drawer still saves not(stored value) (main.py:2020-2023); (d) corrections.py:450 still only notifies 'Voting feature coming soon'.
+
+*Fixed 2026-12-05 (branch `claude/search-query-clean-empty-state`):* **(a)** in full. A search that finished and found nothing now says so in the results area -- "No results for <query> in <mode>." (the query bidi-isolated) -- with the other Transcriptions choices when it read fewer than all and one-click re-runs of the same query in Variants, Fuzzy and the catalogue (the catalogue only where it is served and ready; its count, already looked up, is written onto its button): one empty state, `web/pages/search_empty_state.py`. Rows every filter hides say so too. "Ready to search." stays for a page where no search has finished. `_clear_refinement_chain` and `_exit_refine_mode` now clear `_zero_result_refine`, and the zero-in-scope state shows only while a chain exists. Tests: `tests/test_search_empty_state.py`. **Still open:** (b), (c), (d) as above.
 
 ## GS-105
 

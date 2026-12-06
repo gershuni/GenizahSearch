@@ -167,6 +167,13 @@ class SearchUIState:
         self.expansion_refs = {}                # {index: ui_element} for expanded card containers
         self._lazy_loaders = {}                 # {index: callable} for deferred text loading
 
+    def search_finished(self) -> bool:
+        """The page's last search ran to its end (completed or stopped): ``progress`` is 1.0
+        only then -- a new search, a refused query and a completion step reset it to 0, and a
+        restored run that found nothing sets it -- so the results area tells "found nothing"
+        from "nothing searched yet" (web/pages/search_empty_state.py)."""
+        return not self.is_running and self.progress >= 1.0
+
 
 # ---------------------------------------------------------------------------
 # AdvancedViewState -- state for the advanced/quick-view dialog
@@ -250,6 +257,9 @@ class SearchPageRefs:
     update_search_within_btn: Any = None
     update_refinement_strip: Any = None
     undo_zero_result_refine: Any = None
+    # The page's InputNotice (web/pages/search_input_notice.py): the empty state's re-runs
+    # (web/pages/search_empty_state.py). None: the empty state offers none.
+    empty_state_actions: Any = None
     apply_word_search_exclusions_and_render: Any = None
     update_selection_ui: Any = None
     show_add_to_list_dialog: Any = None

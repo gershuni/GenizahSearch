@@ -19,6 +19,8 @@ from __future__ import annotations
 
 from typing import Optional, Tuple
 
+from shared.query_clean import strip_format_chars, strip_leading_invisible
+
 #: The mode the ``%`` sign chooses, offered only where the catalogue text search is served.
 CATALOG_MODE = 'Catalog'
 
@@ -38,20 +40,30 @@ MODE_SIGNS: Tuple[Tuple[str, str], ...] = (
 )
 
 
-def split_mode_sign(text: Optional[str], *, catalog_served: bool) -> Tuple[Optional[str], str]:
+def split_mode_sign(text: Optional[str], *, catalog_served: bool,
+                    regex_box: bool = False) -> Tuple[Optional[str], str]:
     """``(mode, query)`` when *text* begins with a sign and a space, else ``(None, text)``.
 
     ``'$ שלום'`` -> ``('Title', 'שלום')``; ``'?? שלום'`` -> ``('variants_extended', 'שלום')``.
     The query is what follows, its leading spaces dropped, and may be empty (``'$ '`` chooses
     the mode alone, as typing it into the /search box does). A sign with no space after it
     (``'$שלום'``) is not split here: the /search box leaves it for the engine's own parsing.
-    ``%`` counts only when *catalog_served*.
+    ``%`` counts only when *catalog_served*. A pasted direction mark or other invisible
+    format character before the sign does not hide it (shared/query_clean.py); a Regex
+    pattern after ``/`` is returned untouched.
+
+    *regex_box*: the box is in Regex mode, so its text is a pattern: a sign is looked for in
+    the text as it is, never past an invisible character (a pasted ``RLM + '= x'`` is the
+    pattern's own), while a sign typed at its very start still switches the mode.
     """
     if not text:
         return None, text or ''
-    for sign, mode in MODE_SIGNS:
+    visible = text if regex_box else strip_format_chars(text)
+    lead = text if regex_box else strip_leading_invisible(text)   # the Regex sign is looked for here only: its
+    for sign, mode in MODE_SIGNS:          # pattern is the reader's, never a cleaned one
         if mode == CATALOG_MODE and not catalog_served:
             continue
-        if text.startswith(sign + ' '):
-            return mode, text[len(sign):].lstrip()
+        source = lead if mode == 'Regex' else visible
+        if source.startswith(sign + ' '):
+            return mode, source[len(sign):].lstrip()
     return None, text

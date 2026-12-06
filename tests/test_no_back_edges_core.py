@@ -119,6 +119,7 @@ EXTRACTED_MODULES = [
     "shared/keyboard_layout.py",         # the /search box's wrong-layout suggestion
     "shared/search_box_input.py",        # what a search or go-to box holds (moved from web/)
     "shared/search_mode_signs.py",       # the search-mode signs ($, #, %...), one table for every box
+    "shared/query_clean.py",             # invisible format characters removed from a pasted query
     "shared/whats_new_history.py",       # What's New in every version
     "shared/whats_new_data.py",          # its entries
     "shared/exclusion_service.py",

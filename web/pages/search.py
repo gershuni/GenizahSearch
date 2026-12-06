@@ -68,6 +68,7 @@ from shared.refinement import (RefinementStep, chain_needs_completion, complete_
                                steps_that_cannot_complete)
 from shared.search_engine import _consume_last_responsa_downgrade, consume_last_search_cutoff
 from shared.search_mode_signs import split_mode_sign
+from shared.query_clean import clean_query as clean_search_query
 from web.search_bootstrap import address_variant_level
 from shared.exclusion_service import (
     ExclusionSource, parse_shelfmark_file, parse_csv_shelfmarks,
@@ -833,7 +834,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                         # catalogue is served); the go-to boxes read the same table.
                         def on_query_input_change():
                             val = query_input.value or ''
-                            target_mode, clean = split_mode_sign(val, catalog_served=_catalog_served)
+                            target_mode, clean = split_mode_sign(val, catalog_served=_catalog_served, regex_box=mode_select.value == 'Regex')
                             if target_mode is not None:
                                 query_input.value = clean
                                 # Switch mode (map variant subtypes for slider)
@@ -2867,9 +2868,9 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         (search_state.last_run): the query without its mode prefix, its NOT-words,
         position and Responsa options, so a replay or a completion runs the search
         that was shown."""
-        raw = query_input.value.strip()
+        raw = clean_search_query(query_input.value, regex=mode_select.value == 'Regex')
         is_responsa = mode_select.value == 'responsa'
-        mode_override, parsed = state.searcher.parse_query_syntax(raw, responsa_mode=is_responsa)
+        mode_override, parsed = state.searcher.parse_query_syntax(raw, responsa_mode=is_responsa or mode_select.value == 'Regex')
         not_words = (not_filter.value.split() if not_filter.value else []) + list(
             search_state.builder_negated_words or [])
         position = text_position_select.value
@@ -2983,7 +2984,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
 
     def _exit_refine_mode():
         """Cancel refine mode without running search."""
-        search_state._refine_mode = False
+        search_state._refine_mode = search_state._zero_result_refine = False
         refine_badge.set_visibility(False)
         refine_cancel_btn.set_visibility(False)
 
@@ -3125,11 +3126,10 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
             render_results(search_state.results, page=0)
 
     def _clear_refinement_chain():
-        """Remove entire chain, return to unrestricted search."""
+        """Remove entire chain (and its zero-result flag, GS-104), return to unrestricted search."""
         search_state.refinement_chain = []
         search_state.refinement_restrict_sys_ids = None
-        search_state._refine_mode = False
-        search_state._refinement_stale = False
+        search_state._refine_mode = search_state._refinement_stale = search_state._zero_result_refine = False
         search_state._refinement_scope_sig = ''
         search_state._all_terms_filter = False
         refine_badge.set_visibility(False)
@@ -5821,7 +5821,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         catalog_switches=lambda: {'include_translations': bool(catalog_translations_cb.value),
                                   'near_spellings': bool(catalog_near_cb.value)},
         sources_offered=lambda: sources_select is not None,
-        search_with_sources=lambda value: _search_with_sources(value))
+        search_with_sources=lambda value: _search_with_sources(value), refs=refs)
 
     # Run the search the controls describe; with *attach* (a run still running, found
     # by Back), follow that run's search instead of starting it again. *english_choice*:
@@ -5845,7 +5845,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
                 ui.navigate.to(f'/search?tag={quote(tag)}')
             return
 
-        query = query_input.value.strip() if query_input.value else ""
+        query = clean_search_query(query_input.value, regex=mode_select.value == 'Regex')
 
         if not query:
             return
@@ -5858,7 +5858,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         # Skip prefix parsing in Responsa mode -- # is Responsa syntax, not Shelfmark
         clean_query = query
         is_responsa = (mode_select.value == 'responsa')
-        mode_override, parsed_query = state.searcher.parse_query_syntax(query, responsa_mode=is_responsa)
+        mode_override, parsed_query = state.searcher.parse_query_syntax(query, responsa_mode=is_responsa or mode_select.value == 'Regex')  # no sign is read in a Regex pattern
 
         # Typed into the box in a text mode (shared/search_box_input.py): a system
         # number opens that manuscript in Browse, as the homepage box does (the
@@ -7259,6 +7259,7 @@ def create_search_page(initial_query: str = None, initial_tag: str = None,
         ui.notify(tr('Session restored'), type='info', timeout=3000, position='top')
     elif restore_saved_results and bootstrap_state['restore_run_filters']:
         # Back to a run that found nothing: it ran, and it is shown as it was.
+        search_state.progress = 1.0   # finished: the empty state names it (search_empty_state.py)
         results_count.text = f"0 {tr('Results')}{_downgrade_suffix()}"
         render_results([])
     elif initial_query:

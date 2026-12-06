@@ -593,12 +593,27 @@ def _notice_labels(user):
         return [e.text for e in _notice_row(user).descendants() if isinstance(e, ui.label)]
 
 
+def _empty_state(user):
+    """The results area's empty state after a search that found nothing
+    (web/pages/search_empty_state.py)."""
+    from nicegui import ui
+    return _element(user, ui.column, lambda e: 'search-empty-state' in e.classes)
+
+
+def _empty_state_labels(user, buttons=False):
+    from nicegui import ui
+    with user._client:
+        return [e.text for e in _empty_state(user).descendants()
+                if isinstance(e, ui.label) or (buttons and isinstance(e, ui.button) and e.visible)]
+
+
 @pytest.mark.usefixtures('server')
 def test_a_narrowed_empty_search_offers_the_other_choices(server, monkeypatch):  # noqa: F811
     """A text search run with a Transcriptions choice other than All that finds nothing:
-    the notice names it, then offers every other choice (All first), each a
+    the empty state names it, then offers every other choice (All first), each a
     link that re-runs the same search with it -- as the sources notice's own "Search all
-    transcriptions" button does."""
+    transcriptions" button does. (GS-104: in the results area's one empty state,
+    web/pages/search_empty_state.py; the notice under the count no longer repeats it.)"""
     from nicegui import ui
 
     import web.pages.search as search_page
@@ -615,9 +630,10 @@ def test_a_narrowed_empty_search_offers_the_other_choices(server, monkeypatch): 
         submit(a, 'שלום')
         await wait_for_payloads(server.queue, 1)
         await asyncio.sleep(0.3)
-        seen['texts'] = _notice_labels(a)
+        seen['notice'] = _notice_labels(a)
+        seen['texts'] = _empty_state_labels(a)
         with a._client:
-            link = next(e for e in _notice_row(a).descendants()
+            link = next(e for e in _empty_state(a).descendants()
                        if isinstance(e, ui.label) and e.text == 'Automatic only')
         _fire(a, link, 'click')
         await wait_for_payloads(server.queue, 2)
@@ -628,7 +644,9 @@ def test_a_narrowed_empty_search_offers_the_other_choices(server, monkeypatch): 
     assert seen['texts'] == [
         'No matches with this choice of transcriptions.', 'Try:',
         'All', 'Scholarly and translations', 'Translations only', 'Automatic only',
+        'Search again in:',
     ], seen['texts']
+    assert seen['notice'] == [], seen['notice']
     assert seen['second_sources'] == 'automatic', seen
     assert seen['selector_after'] == 'automatic', seen
 
@@ -636,8 +654,8 @@ def test_a_narrowed_empty_search_offers_the_other_choices(server, monkeypatch): 
 @pytest.mark.usefixtures('server')
 def test_the_choices_offer_and_the_catalogue_link_share_one_notice(server, monkeypatch):  # noqa: F811
     """The existing catalogue offer still runs too: the choices
-    line, then its own link once the count arrives, on the same notice -- no repeated "no
-    matches" intro."""
+    line, then the catalogue's count once it arrives, in the same empty state (on its
+    catalogue button) -- no repeated "no matches" intro, nothing on the notice."""
     from nicegui import ui
 
     import shared.catalog_text_service as catalog_text_service
@@ -661,20 +679,23 @@ def test_the_choices_offer_and_the_catalogue_link_share_one_notice(server, monke
         submit(a, 'שלום')
         await wait_for_payloads(server.queue, 1)
         await asyncio.sleep(0.5)
-        seen['texts'] = _notice_labels(a)
+        seen['notice'] = _notice_labels(a)
+        seen['texts'] = _empty_state_labels(a, buttons=True)
 
     run(driver, count=1)
     assert seen['texts'] == [
         'No matches with this choice of transcriptions.', 'Try:',
         'All', 'Scholarly and translations', 'Translations only', 'Automatic only',
+        'Search again in:', 'Variants', 'Fuzzy',
         '5 manuscripts whose catalogue records mention שלום',
     ], seen['texts']
+    assert seen['notice'] == [], seen['notice']
 
 
 @pytest.mark.usefixtures('server')
 def test_with_the_choice_all_the_catalogue_offer_alone_is_unchanged(server, monkeypatch):  # noqa: F811
-    """The selector left on All: no choices line, the catalogue offer runs exactly as it did
-    before this feature."""
+    """The selector left on All: no choices line; the catalogue's count, as before, now on
+    the empty state's catalogue button (GS-104: one empty state)."""
     import shared.catalog_text_service as catalog_text_service
     import web.pages.search as search_page
     from shared.catalog_text_service import CatalogResult
@@ -693,11 +714,13 @@ def test_with_the_choice_all_the_catalogue_offer_alone_is_unchanged(server, monk
         submit(a, 'שלום')
         await wait_for_payloads(server.queue, 1)
         await asyncio.sleep(0.5)
-        seen['texts'] = _notice_labels(a)
+        seen['notice'] = _notice_labels(a)
+        seen['texts'] = _empty_state_labels(a, buttons=True)
 
     run(driver, count=1)
-    assert seen['texts'] == ['No matches in the transcriptions.',
-                            '5 manuscripts whose catalogue records mention שלום'], seen['texts']
+    assert seen['texts'] == ['Search again in:', 'Variants', 'Fuzzy',
+                             '5 manuscripts whose catalogue records mention שלום'], seen['texts']
+    assert seen['notice'] == [], seen['notice']
 
 
 # --- Quick View: an English translation reads left to right (translations plan) -------------

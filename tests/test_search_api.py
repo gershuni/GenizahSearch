@@ -234,6 +234,13 @@ def test_query_required(client, populated_state, clean_env):
     assert r.json()['error']['code'] == 'query_required'
 
 
+def test_query_of_invisible_marks_alone_is_required(client, populated_state, clean_env):
+    """A pasted direction mark or zero-width space alone is no query (shared/query_clean.py)."""
+    r = client.post('/api/search', json={'query': '\u200f\u200b \ufeff', 'search_mode': 'exact'})
+    assert r.status_code == 400, r.json()
+    assert r.json()['error']['code'] == 'query_required'
+
+
 def test_query_too_long(client, populated_state, clean_env):
     """Query > 1000 chars → query_too_long."""
     long_q = 'x' * 1001

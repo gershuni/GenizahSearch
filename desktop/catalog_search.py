@@ -40,6 +40,7 @@ COMBO_ROWS = (
 MODE_VALUES = ('exact', 'variants', 'responsa', 'fuzzy', 'Regex', 'Title', 'Shelfmark',
                'pgp_tags', 'Catalog')
 MODE_INDEX_RESPONSA = 2
+MODE_INDEX_REGEX = 4
 MODE_INDEX_PGP_TAGS = 7
 MODE_INDEX_CATALOG = 8
 MODE_INDEX_TITLE = 5

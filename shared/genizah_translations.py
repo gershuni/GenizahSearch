@@ -1582,6 +1582,10 @@ TRANSLATIONS = {
     "Shortcuts": "קיצורי דרך",
     "Engine not ready.": "המנוע אינו מוכן.",
     "Ready to search.": "מוכן לחיפוש.",
+    # After a search that found nothing (web/pages/search_empty_state.py, GS-104):
+    "No results for {query} in {mode}.": "אין תוצאות עבור {query} במצב {mode}.",
+    "Search again in:": "חיפוש חוזר במצב:",
+    "The filters hide all {count} results.": "המסננים מסתירים את כל {count} התוצאות.",
     "Select a result to view": "בחר תוצאה לצפייה",
     "Showing first 200 results. Refine search.": "מציג 200 תוצאות ראשונות. דייק את החיפוש.",
     "Browse Full Manuscript": "עיין בכתב יד מלא",

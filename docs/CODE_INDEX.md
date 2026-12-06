@@ -2567,6 +2567,15 @@ The search-mode signs, one table for every box (2026-11-18): the engine's `parse
 - **Constant** `CATALOG_MODE` — `'Catalog'`, the mode of `%`, a sign only where the catalogue text search is served.
 - **Function** `split_mode_sign` — ``(mode, query)`` when the text begins with a sign and a space (``'$ שלום'`` -> ``('Title', 'שלום')``), else ``(None, text)``; keyword `catalog_served` for `%`.
 
+## shared/query_clean.py
+
+Invisible characters removed from a typed or pasted search query (2026-12-05). Such a query matched nothing (the verifier's pattern was built from the term as given) and a mark before a mode sign hid the sign. A named set, not all of category Cf (every other format character is left alone): bidi marks, embeddings, overrides and isolates, the word joiner, the BOM and the soft hyphen are removed; a zero-width space is a word boundary (a space between words, removed at an edge); ZWNJ / ZWJ are kept only between two Arabic-script letters. A Regex pattern is never cleaned. No NFC: the index's text is not NFC-normalized. Called by `SearchEngine.execute_search` / `execute_search_leg` (every mode but Regex) / `parse_query_syntax` (to find the sign) / `metadata_search_ids` / `words_occur`, `shared/search_mode_signs.py::split_mode_sign`, and where the search boxes read a query (`web/pages/search.py`, `genizah_app.py`, `web/search_api.py`) in place of `str.strip()`. Tests: `tests/test_query_clean.py`.
+
+- **Function** `strip_format_chars` — a query (not a Regex pattern) with the invisible characters handled as above; anything else returned as given.
+- **Function** `strip_leading_invisible` — only the whitespace and invisible characters at the start removed: where a sign is looked for, and what follows a Regex sign.
+- **Function** `clean_query` — the drop-in replacement for `.strip()` where a box's query is read (its mode not yet known): the start cleaned, whitespace at the end; marks alone are an empty query. With `regex=True` (the box is in Regex mode already: chosen, or by the live `/ ` shortcut) plain `.strip()`, and the apps then read no sign in it (`parse_query_syntax`'s bypass on the web, the pattern as typed on the desktop).
+- **Function** `clean_words` — a list of NOT-words, each cleaned (a zero-width space inside splits it), the emptied ones dropped.
+
 ## web/public_name.py
 
 - **Function** `clean_public_name` (Line 39) — the name as it will be stored, or None (blank, or contains `@`).
@@ -4764,7 +4773,17 @@ What Blau's and Friedman's tabs draw alike for a root's verb stems (2026-11-11).
 
 ## web/pages/search_input_notice.py
 
-- **Class** `InputNotice` — the line under the search page's count, moved out of `create_search_page` (2026-11-29): "Searched as a shelfmark", "Searched the catalogue records", the English query's question, the near spellings, and what an empty text search offers ("Did you mean <Hebrew>?", the other Transcriptions choices, the catalogue's count). Tests: `tests/test_web_translations_search.py`, `tests/render_smoke/test_search_box_input_render_smoke.py`
+- **Class** `InputNotice` — the line under the search page's count, moved out of `create_search_page` (2026-11-29): "Searched as a shelfmark", "Searched the catalogue records", the English query's question, the near spellings, and "Did you mean <Hebrew>?" after an empty text search. Since 2026-12-05 (GS-104) also the page's `refs.empty_state_actions`: `render_empty_state_actions` draws the empty state's other Transcriptions choices and its re-runs in Variants / Fuzzy / the catalogue, and the catalogue count looked up after an empty text search is written onto that catalogue button (hidden at 0) instead of a second notice. A re-run runs the search's own query as text (`as_text`: no shelfmark or English-query routing); one that begins with a sign character gets the target mode's sign and a space first (`rerun_box_text`). Tests: `tests/test_web_translations_search.py`, `tests/test_search_empty_state.py`, `tests/render_smoke/test_search_box_input_render_smoke.py`
+
+## web/pages/search_empty_state.py
+
+The search page's results area when it has no rows to show (2026-12-05, GS-104 (a)): it said "Ready to search." before any search and after a search that found nothing alike. `render_results` (`search_results.py`) calls `render_empty_state`. Tests: `tests/test_search_empty_state.py`.
+
+- **Function** `empty_state_kind` — pure: `IDLE` (nothing finished: "Ready to search."), `ZERO_IN_SCOPE` (a search within results found nothing; only while a chain exists), `HIDDEN` (every row filtered out), `NO_RESULTS` (finished, found nothing). "Finished" is `SearchUIState.search_finished()` (progress 1.0, not running).
+- **Function** `retry_modes` — pure: after an Exact / Variants / Fuzzy search, the other two of Variants and Fuzzy, and the catalogue where it is served and ready; nothing after another mode or for an empty query.
+- **Function** `run_query_and_mode` — the query and page mode of `search_state.last_run` (`literal` is Exact).
+- **Function** `bidi_query_html` — the translated sentence with the query in `<bdi dir="auto">`, escaped.
+- **Function** `render_empty_state` — the state drawn in `refs.results_container`; actions from `refs.empty_state_actions`.
 
 ## web/pages/search_result_filters.py
 

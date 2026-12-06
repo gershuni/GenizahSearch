@@ -16,6 +16,7 @@ from nicegui import background_tasks, ui, run
 from web.safe_storage import safe_user_get as _safe_get
 from web.state import state
 from web.pages.search_helpers import selection_key
+from web.pages.search_empty_state import render_empty_state
 from web.pages.browse_editions import keep_target
 from shared.edition_target import parallels_text, parallels_url
 from web.components.version_selector import decision_for_version
@@ -645,19 +646,9 @@ def render_results(search_state, refs, results, page=None, scroll_to_top=False, 
         return
 
     if not results:
-        with refs.results_container:
-            # Zero-result refinement recovery
-            if getattr(search_state, '_zero_result_refine', False):
-                with ui.column().classes('w-full h-64 items-center justify-center'):
-                    ui.label(tr('0 results within current scope')).classes('text-lg py-4 text-center w-full')
-                    ui.button(
-                        tr('Back to previous step'), icon='undo',
-                        on_click=lambda _ss=search_state, _r=refs: _r.undo_zero_result_refine()
-                    ).classes('mx-auto')
-            else:
-                with ui.column().classes('w-full h-64 items-center justify-center'):
-                    ui.icon('search').classes('text-5xl').style('color: var(--text-muted);')
-                    ui.label(tr("Ready to search.")).classes('mt-4').style('color: var(--text-muted);')
+        # Nothing searched yet, a search that found nothing, every row filtered out, or a
+        # search within results that found nothing (web/pages/search_empty_state.py).
+        render_empty_state(search_state, refs)
         refs.update_search_within_btn()
         refs.update_refinement_strip()
         return

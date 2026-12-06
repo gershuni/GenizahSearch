@@ -65,6 +65,7 @@ from web.api_near_misses import (
 from shared.catalog_criteria import clean_criteria, criteria_with_legacy_keys, legacy_conflicts
 from shared.responsa import _MAX_GAP_TOKEN
 from shared.search_engine import MAX_WORD_GAP
+from shared.query_clean import clean_query
 from shared.responsa_match import ResponsaQueryRefused
 from shared.search_regex import SearchBudgetExceeded, search_budget
 from web.research_jobs import api_engine, wait_executor, with_request_settings, ResearchJobError
@@ -2005,7 +2006,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             _daily_budget.check(client_ip)
 
             # 3. Query post-validation.
-            query = (req.query or '').strip()
+            query = clean_query(req.query)
             if not query:
                 raise APIError(
                     'query_required',

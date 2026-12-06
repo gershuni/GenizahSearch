@@ -49,7 +49,7 @@ if _CORE_IMPORT_ERROR:
     else:
         raise _CORE_IMPORT_ERROR
 from shared.responsa import _MAX_GAP_TOKEN
-from shared.search_engine import PHASE_LOCAL_SEARCH, MAX_WORD_GAP, _validate_word_gap
+from shared.search_engine import PHASE_LOCAL_SEARCH, MAX_WORD_GAP, _validate_word_gap, clean_query as clean_search_query
 from shared.metadata_manager import OXFORD_IMAGE_CREDIT_EN
 from desktop.startup_work import StartupWork, shelfmark_completer_rows
 from desktop.search_scope import COMPOSITION, SEARCH, TABS, scope_of, scope_property, tab_for_index
@@ -78,7 +78,7 @@ from desktop.result_filters import (MATCHED_IN_CHOICES as _MATCHED_IN_CHOICES, m
                                     restore_matched_in_choice as _restore_matched_in_choice)
 from desktop.search_sources import (SOURCE_CHOICES as _SOURCE_CHOICES, restore_sources_choice as _restore_sources_choice,
                                     sources_restriction_note as _sources_restriction_note)
-from desktop.catalog_search import (MODE_INDEX_CATALOG, MODE_INDEX_TITLE, CATALOG_NEAR_TOOLTIP,
+from desktop.catalog_search import (MODE_INDEX_CATALOG, MODE_INDEX_TITLE, MODE_INDEX_REGEX, CATALOG_NEAR_TOOLTIP,
                                     CATALOG_TRANSLATIONS_TOOLTIP, MODE_VALUES, ModeCombo,
                                     CatalogCountWorker, catalog_offered, catalog_options as _catalog_options,
                                     combo_index as _mode_combo_index, engine_mode as _combo_engine_mode,
@@ -19900,7 +19900,7 @@ class GenizahGUI(QMainWindow):
         if not hasattr(self, 'var_mgr') or not self.var_mgr:
             return
 
-        query = self.query_input.text().strip()
+        query = clean_search_query(self.query_input.text())
         if not query:
             self.variant_count_label.setText("")
             return
@@ -24656,7 +24656,7 @@ class GenizahGUI(QMainWindow):
         else: self.start_search()
 
     def start_search(self):
-        query = self.query_input.text().strip()
+        query = clean_search_query(self.query_input.text())
         if not query: return
         # Where the cursor is as the search is asked for (_focus_results_after_search).
         # A search that waits for the filter lookup below keeps it apart, as the
@@ -24674,7 +24674,7 @@ class GenizahGUI(QMainWindow):
         # Detect query prefix (?, ??, ???, ~, /) - Delegated to Core
         # Skip prefix parsing in Responsa mode -- # is Responsa syntax, not Shelfmark
         is_responsa = (self.mode_combo.currentIndex() == self.MODE_RESPONSA)
-        mode_override, clean_query = self.searcher.parse_query_syntax(query, responsa_mode=is_responsa)
+        mode_override, clean_query = ('Regex', self.query_input.text().strip()) if self.mode_combo.currentIndex() == MODE_INDEX_REGEX else self.searcher.parse_query_syntax(query, responsa_mode=is_responsa)  # Regex: the box's pattern as typed (shared/query_clean.py)
 
         if mode_override:
             # Map mode string back to combo index (desktop/catalog_search.py has the rows)
