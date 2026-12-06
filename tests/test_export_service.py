@@ -576,6 +576,15 @@ class TestExportService:
         assert ws.cell(row=1, column=1).value == "#"
         assert ws.cell(row=1, column=2).value == "Shelfmark"
 
+    @pytest.mark.parametrize('name', ['Letters 1/2', 'T-S 12.3: [draft]', 'why?*\\', '///'])
+    def test_export_list_excel_with_a_name_excel_refuses_as_a_sheet_title(
+            self, export_service, sample_list_items, name):
+        """openpyxl raises ValueError on \\ * ? : / [ ] in a sheet title: a list so named
+        failed its export. The sheet takes the name with those characters made '_'."""
+        content, _filename = export_service.export_list_excel("list_123", name, sample_list_items)
+        title = openpyxl.load_workbook(io.BytesIO(content)).active.title
+        assert title == name.translate({ord(c): '_' for c in '\\*?:/[]'})[:31]
+
     def test_export_list_excel_empty_raises(self, export_service):
         """Should raise ValueError for empty list."""
         with pytest.raises(ValueError, match="List is empty"):

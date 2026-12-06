@@ -2595,11 +2595,9 @@ def init_api_routes(app_override=None):
         all_results = payload['results']
         query = payload.get('query') or ''
         _sel = payload.get('selected_uids')
-        if _sel:
-            _sel_set = set(_sel)
-            _results = [r for r in all_results if r.get('uid', '') in _sel_set]
-        else:
-            _results = all_results
+        # Matched by uid, else manuscript: a metadata-only row's uid is ''.
+        from web.export_state import selected_export_rows
+        _results = selected_export_rows(all_results, _sel)
 
         # Enrichment signals from session payload.
         _transcription_sys_ids = set(payload.get('transcription_sys_ids') or [])
@@ -2878,11 +2876,9 @@ def init_api_routes(app_override=None):
         all_results = payload['results']
         query = payload.get('query') or ''
         _sel = payload.get('selected_uids')
-        if _sel:
-            _sel_set = set(_sel)
-            _results = [r for r in all_results if r.get('uid', '') in _sel_set]
-        else:
-            _results = all_results
+        # Matched by uid, else manuscript: a metadata-only row's uid is ''.
+        from web.export_state import selected_export_rows
+        _results = selected_export_rows(all_results, _sel)
 
         try:
             export_svc = get_export_service(state.meta_mgr)
@@ -2993,11 +2989,9 @@ def init_api_routes(app_override=None):
 
         all_results = session_payload['results']
         _sel = session_payload.get('selected_uids')
-        if _sel:
-            _sel_set = set(_sel)
-            _results = [r for r in all_results if r.get('uid', '') in _sel_set]
-        else:
-            _results = all_results
+        # Matched by uid, else manuscript: a metadata-only row's uid is ''.
+        from web.export_state import selected_export_rows
+        _results = selected_export_rows(all_results, _sel)
         # The stored rows keep no text: each excerpt is read again, an edition's from the
         # edition, a page's from the index.
         from web.export_service import with_excerpts

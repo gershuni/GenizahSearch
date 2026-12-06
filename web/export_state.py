@@ -211,6 +211,33 @@ def _extract_sys_id_from_row(row: Dict[str, Any]) -> str:
     return ''
 
 
+def export_row_key(row: Any) -> str:
+    """A search result's identity for "export selected": its uid, else its manuscript.
+
+    Defined for both shapes of a row: the page's (`display` still on it) and the stored
+    export row's (`display` dropped, the manuscript kept as the synthesised `sys_id`,
+    _compact_search_result_row), and the same for one row in either shape. A metadata-only
+    row (Shelfmark `#`, Title `$`, Catalog `%`) has `uid` '', so a uid alone named every
+    such row at once. '' when the row names neither.
+    """
+    if not isinstance(row, dict):
+        return ''
+    uid = row.get('uid')
+    if uid:
+        return str(uid)
+    return _extract_sys_id_from_row(row)
+
+
+def selected_export_rows(rows: List[Any], selected: Optional[List[str]]) -> List[Any]:
+    """The stored export rows the page's selection names (`selected`, from
+    web/pages/search_helpers.py::compute_selected_uids), in stored order; every row when
+    nothing is selected. A row with no identity is never taken as selected."""
+    if not selected:
+        return rows
+    keys = {k for k in selected if k}
+    return [r for r in rows if export_row_key(r) in keys]
+
+
 def _compact_chunk_hit(hit: Any) -> Tuple[Any, bool]:
     """Compact one parallels chunk_hit while preserving tuple/list shape.
 

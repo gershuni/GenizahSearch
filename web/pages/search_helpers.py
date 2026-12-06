@@ -46,20 +46,22 @@ def selected_rows(search_state) -> List[dict]:
 
 
 def compute_selected_uids(search_state) -> Optional[List[str]]:
-    """Map page-scoped checkbox selection to the uid list the export
+    """Map page-scoped checkbox selection to the key list the export
     handlers consume.
 
     Returns None when no shown row is selected (preserves "export full set"
-    behavior), else the selected shown rows' uids in the page's order
-    (`selected_rows`). Empty-uid items (metadata-only hits, per the locator
-    semantics) are preserved as empty strings in the list and will
-    naturally fail to match anything in the export handler.
+    behavior), else the selected shown rows' export keys in the page's order
+    (`selected_rows`): each row's uid, else its manuscript
+    (web/export_state.py::export_row_key, which the handlers match the stored
+    rows by). A metadata-only hit (Shelfmark, Title, Catalog) has uid '': by
+    uid alone, ticking one exported every such row.
 
     Args:
         search_state: SearchUIState instance with `.displayed_results`
                       (list[dict]) and `.selected_keys` (set[str]).
     """
+    from web.export_state import export_row_key
     rows = selected_rows(search_state)
     if not rows:
         return None
-    return [r.get('uid', '') if isinstance(r, dict) else '' for r in rows]
+    return [export_row_key(r) for r in rows]

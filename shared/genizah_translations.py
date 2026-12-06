@@ -1459,7 +1459,6 @@ TRANSLATIONS = {
     "Got it": "הבנתי",
 
     "Display Settings": "הגדרות תצוגה",
-    "Enable Lab Mode by default": "הפעל מצב מעבדה כברירת מחדל",
     "Lab Mode Parameters": "פרמטרים של מצב מעבדה",
     "Lab Mode uses the Shmidman-Koppel-Porat algorithm for detecting parallel texts\n            based on rare-letter fingerprinting.": "מצב מעבדה משתמש באלגוריתם שמידמן-קופל-פורת לזיהוי טקסטים מקבילים\n            בהתבסס על טביעת אצבע של אותיות נדירות.",
     "Candidate Limit": "מגבלת מועמדים",
@@ -1536,7 +1535,6 @@ TRANSLATIONS = {
     "Word gap": "מרווח מילים",
     "Gap description": "מספר המילים המותר בין מילות החיפוש (0 = רק מילים צמודות)",
     "Start search": "התחל חיפוש",
-    "Results per page": "תוצאות בעמוד",
     "Search tips": "טיפים לחיפוש",
     "Try different search mode": "נסה מצב חיפוש אחר",
     "Check spelling": "בדוק את האיות",
@@ -1560,6 +1558,9 @@ TRANSLATIONS = {
     # shared/transcription_credits.py, which shared/ code cannot get from tr().
     "How to cite": "כיצד לצטט",
     "Print all manuscript pages": "הדפסת כל דפי כתב היד",
+    # The one-page entries' tooltip while they are off (web/pages/browse.py).
+    "Leave Full Manuscript View or finish editing to print one page":
+        "כדי להדפיס דף אחד יש לצאת מתצוגת כתב יד מלא או לסיים את העריכה",
     "Export Excel": "יצא Excel",
     "Export JSON": "יצוא ל-JSON",
     "Download JSON": "הורד JSON",
@@ -1807,7 +1808,6 @@ TRANSLATIONS = {
     "Final forms": "צורות סופיות",
     "Theme changed": "ערכת הנושא שונתה",
     "Configure search and display preferences": "הגדר העדפות חיפוש ותצוגה",
-    "Default word gap": "מרווח מילים ברירת מחדל",
     "Extended Variants": "וריאנטים מורחבים",
     "Number of words per search chunk in composition search": "מספר מילים לכל קטע חיפוש בחיפוש חיבורים",
     "Exclude Words": "מילים להחרגה",
@@ -1816,7 +1816,6 @@ TRANSLATIONS = {
     "Results containing these words will be filtered out": "תוצאות המכילות מילים אלה יסוננו",
     "Display settings": "הגדרות תצוגה",
     "Search settings": "הגדרות חיפוש",
-    "Default search mode": "מצב חיפוש ברירת מחדל",
     "Theme": "ערכת נושא",
     "Light": "בהיר",
     "Dark": "כהה",
@@ -2317,6 +2316,7 @@ TRANSLATIONS = {
     "User deleted": "המשתמש נמחק",
     "Delete User": "מחק משתמש",
     "Pending Corrections": "תיקונים ממתינים",
+    "Identification Reviews": "סקירות זיהויים",
     "All corrections have been reviewed": "כל התיקונים נבדקו",
     "Accessibility Statement": "הצהרת נגישות",
     "Privacy Policy": "מדיניות פרטיות",
@@ -4689,7 +4689,7 @@ TRANSLATIONS.update({
     "Sign in to add candidates to a list":  "התחבר להוספת מועמדים לרשימה",
     "Add N candidates to list:":            "הוסף N מועמדים לרשימה:",
     "{N} candidates added to \"{list_name}\"":
-                                            "N מועמדים נוספו לרשימה \"{list_name}\"",
+                                            "{N} מועמדים נוספו לרשימה \"{list_name}\"",
     "Could not add to list. Check your connection.":
                                             "לא ניתן להוסיף לרשימה. בדוק את החיבור לאינטרנט.",
     "No lists found. Create a list first.":
@@ -5253,6 +5253,8 @@ TRANSLATIONS.update({
     #     exactly one definition ---
     "Showing {shown} of {total} findings": "מוצגים {shown} מתוך {total} ממצאים",
     "Showing the {bucket} by default.": "מוצג {bucket} כברירת מחדל.",
+    # A hide that failed (web/pages/findings.py).
+    "Could not hide this finding. Please try again.": "לא ניתן היה להסתיר ממצא זה. נא לנסות שוב.",
     # --- Availability card. Distinct from the panel's own service-state copy
     #     in shared/discovery_display_strings.py: this is the PAGE-level card
     #     shown when the availability predicate is False ---

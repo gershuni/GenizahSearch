@@ -543,6 +543,18 @@ class ExcelColumnConfig:
     highlight_on_match: bool = False
 
 
+#: Characters Excel refuses in a sheet title (openpyxl raises ValueError on each).
+_SHEET_TITLE_FORBIDDEN = str.maketrans({c: '_' for c in '\\*?:/[]'})
+
+
+def excel_sheet_title(name: str, fallback: str = "Results") -> str:
+    """A title Excel accepts for a sheet: its forbidden characters made '_', at most 31
+    characters, no apostrophe at either end, never empty. A list named "Letters 1/2" used
+    to fail its export with "Invalid character / found in sheet title"."""
+    title = str(name or '').translate(_SHEET_TITLE_FORBIDDEN)[:31].strip().strip("'").strip()
+    return title or fallback
+
+
 def create_excel_workbook(
     sheet_name: str = "Results",
     rtl_sheet: bool = True
@@ -553,7 +565,7 @@ def create_excel_workbook(
     """
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.title = sheet_name[:31]  # Excel sheet name limit
+    ws.title = excel_sheet_title(sheet_name)
     if rtl_sheet:
         ws.sheet_view.rightToLeft = True
     return wb, ws

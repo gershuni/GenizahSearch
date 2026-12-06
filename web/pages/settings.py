@@ -2,7 +2,7 @@
 """
 Settings Page - Dicta Genizah Search
 
-General settings for search behavior, display preferences, and Lab Mode configuration.
+General settings: display, session persistence, variants and Lab Mode configuration.
 """
 
 import logging
@@ -76,63 +76,6 @@ def create_settings_page():
                                 sync_header_theme_button(theme)
 
                             theme_select.on('update:model-value', change_theme)
-
-                        # Results per page
-                        with ui.column().classes('gap-1'):
-                            ui.label(tr('Results per page')).classes('text-sm font-medium').style('color: var(--text-secondary);')
-                            results_per_page = _safe_get('results_per_page', 50)
-                            rpp_select = ui.select(
-                                {25: '25', 50: '50', 100: '100', 200: '200'},
-                                value=results_per_page
-                            ).classes('w-28').props('outlined dense')
-
-                            def change_rpp():
-                                _safe_set('results_per_page', rpp_select.value)
-
-                            rpp_select.on('update:model-value', change_rpp)
-
-                        # Default search mode
-                        with ui.column().classes('gap-1'):
-                            ui.label(tr('Default search mode')).classes('text-sm font-medium').style('color: var(--text-secondary);')
-                            default_mode = _safe_get('default_search_mode', 'exact')
-                            mode_select = ui.select(
-                                {
-                                    'exact': tr('Exact'),
-                                    'variants': tr('Variants'),
-                                    'fuzzy': tr('Fuzzy'),
-                                },
-                                value=default_mode
-                            ).classes('w-36').props('outlined dense')
-
-                            def change_mode():
-                                _safe_set('default_search_mode', mode_select.value)
-
-                            mode_select.on('update:model-value', change_mode)
-
-                        # Default gap
-                        with ui.column().classes('gap-1'):
-                            ui.label(tr('Default word gap')).classes('text-sm font-medium').style('color: var(--text-secondary);')
-                            default_gap = _safe_get('default_gap', 0)
-                            gap_input = ui.number(
-                                value=default_gap,
-                                min=0,
-                                max=10
-                            ).classes('w-20').props('outlined dense')
-
-                            def change_gap():
-                                _safe_set('default_gap', int(gap_input.value) if gap_input.value else 0)
-
-                            gap_input.on('update:model-value', change_gap)
-
-                    # Lab Mode default toggle
-                    ui.separator().classes('my-2')
-                    lab_default = _safe_get('lab_mode_default', False)
-                    lab_switch = ui.switch(tr('Enable Lab Mode by default'), value=lab_default)
-
-                    def toggle_lab():
-                        _safe_set('lab_mode_default', lab_switch.value)
-
-                    lab_switch.on('update:model-value', toggle_lab)
 
                     # Session Persistence Settings
                     ui.separator().classes('my-2')
