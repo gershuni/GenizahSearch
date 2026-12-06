@@ -312,7 +312,7 @@ def create_about_page():
     </style>
     ''')
 
-    # JSON-LD structured data
+    # JSON-LD structured data: the canonical address (lower case) and the language the page is written in
     ui.add_head_html('''
     <script type="application/ld+json">
     {
@@ -321,12 +321,12 @@ def create_about_page():
         "name": "What is the Cairo Genizah?",
         "alternativeHeadline": "מהי גניזת קהיר?",
         "description": "The Cairo Genizah: over 350,000 medieval manuscript fragments from the Ben Ezra Synagogue in Cairo, spanning 1,000 years of Jewish life.",
-        "url": "https://GenizahSearch.com/about",
-        "inLanguage": ["en", "he"],
+        "url": "https://genizahsearch.com/about",
+        "inLanguage": "@LANG@",
         "isPartOf": {
             "@type": "WebSite",
             "name": "Dicta Genizah Search",
-            "url": "https://GenizahSearch.com"
+            "url": "https://genizahsearch.com"
         },
         "about": {
             "@type": "Collection",
@@ -362,7 +362,7 @@ def create_about_page():
         ]
     }
     </script>
-    ''')
+    '''.replace('@LANG@', 'he' if is_hebrew else 'en'))
 
     with ui.column().classes('w-full gap-0 fade-in'):
 

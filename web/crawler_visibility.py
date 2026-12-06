@@ -162,3 +162,20 @@ def should_mark_noindex(path: str) -> bool:
         normalized in NON_INDEXABLE_EXACT_PATHS
         or any(_path_matches_rule(normalized, rule) for rule in NON_INDEXABLE_PATH_PREFIXES)
     )
+
+
+def is_slash_redirect(method: str, path: str, status: int, location: str | None) -> bool:
+    """True for Starlette's redirect of ``/page/`` to ``/page`` (redirect_slashes), which it sends
+    as a 307, a temporary move: the caller makes it a 308 so search engines keep one address.
+
+    Only a GET or HEAD, only the trailing slash taken off, the query kept as it was; every other
+    redirect (``/chatgpt``, sign-in, the record page's lookups) is left alone.
+    """
+    from urllib.parse import urlsplit
+    if status != 307 or method not in ('GET', 'HEAD') or len(path) < 2 or not path.endswith('/'):
+        return False
+    try:
+        target = urlsplit(location or '')
+    except ValueError:
+        return False
+    return target.path == path.rstrip('/') and target.path != ''

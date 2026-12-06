@@ -696,9 +696,11 @@ class _RefusedHopResponse:
 
 
 class _ShelfmarkIndex(list):
-    """MetadataManager's shelfmark index, carrying the NLI-cache strings it was built from."""
+    """MetadataManager's shelfmark index, carrying the NLI-cache strings it was built from and the
+    catalogue it was built from (``catalogue``: the csv_bank's id and size, and whether it had been
+    read to the end, when the build began)."""
 
-    __slots__ = ('cached_variants',)
+    __slots__ = ('cached_variants', 'catalogue')
 
 
 class MetadataManager:
@@ -2781,6 +2783,7 @@ class MetadataManager:
             cached = self._cached_shelfmarks()
             index = _ShelfmarkIndex()
             index.cached_variants = {sys_id: candidates for sys_id, (candidates, _title) in cached.items()}
+            index.catalogue = (id(self.csv_bank), len(self.csv_bank), bool(self._csv_bank_loaded))
             seen = set()
             wanted = _SHELFMARK_INDEX_BUILD.wanted
             for n, (sys_id, shelf, title) in enumerate(self._iter_shelfmark_sources(cached)):
@@ -2850,6 +2853,80 @@ class MetadataManager:
             if isinstance(alt, str) and alt and self._normalize_shelfmark(alt) in keys:
                 return True
         return False
+
+    def unique_shelfmark_sys_id(self, query):
+        """The one record Browse opens for ``query``, when that is certain without its resolver's
+        pass over every catalogue entry; None whenever it is not.
+
+        For the head of ``/browse?shelfmark=`` (its canonical address, web/main.py), written on
+        the server's event loop. Binary searches of the Shelfmark search index, as
+        ``has_shelfmark``. A system number only when ``resolve_system_by_shelfmark`` would give
+        the same one: the catalogue read to the end and the index built for it; no library name
+        on the front of ``query``; exactly one record whose own shelfmark is ``query``
+        normalised; a query with a dot in it (without one, the resolver also matches records ignoring
+        their dots, which these searches cannot see); no other record's call number, NLI-cache
+        shelfmark (in the live cache, or in the copy Browse's resolver index was built from) or
+        CUDL bridge entry that could be the same; a built resolver index made from this catalogue
+        read to the end; and nothing else.
+
+        Not the resolver itself: it passes over every entry (about 95 ms over the corpus,
+        measured 2026-12-05, and 2.6 s more to build its index the first time), on the event
+        loop for every such request."""
+        from bisect import bisect_left, bisect_right
+        q = (query or '').strip()
+        bank = self.csv_bank
+        index = getattr(self, '_shelfmark_search_index', None)
+        if (not q or not self._csv_bank_loaded or index is None or not bank or not index.is_for(bank)
+                or _strip_library_prefix(q) != q):
+            return None
+        key = self._normalize_shelfmark(q)
+        if '.' not in key:
+            return None
+        lo, hi = bisect_left(index.norm_keys, key), bisect_right(index.norm_keys, key)
+        if hi - lo != 1:
+            return None
+        found = index.norm_ids[lo]
+        hashes = index.alternate_hashes
+        j = bisect_left(hashes, hash(key))
+        if j < len(hashes) and hashes[j] == hash(key):
+            return None
+        # Browse's resolver index, which it reuses while it is not empty (``_get_shelfmark_index``).
+        # None or empty, the resolver builds it from the catalogue as it is now. Built, it must
+        # have been built from this catalogue read to the end: a build begun on a partly read
+        # catalogue and stored after the load's reset is kept, and can lack the record named here.
+        # Its NLI shelfmarks (``cached_variants``) still hold an entry the bounded live cache has
+        # since dropped; both are checked. Anything not established: no answer.
+        resolver_index = getattr(self, '_shelfmark_index', None)
+        if resolver_index:
+            if getattr(resolver_index, 'catalogue', None) != (id(bank), len(bank), True):
+                return None
+            frozen = getattr(resolver_index, 'cached_variants', None)
+            if frozen is None:
+                return None
+        else:
+            frozen = {}
+        for sys_id, candidates in list(frozen.items()):
+            if sys_id != found and any(isinstance(c, str) and self._normalize_shelfmark(c) == key
+                                       for c in candidates):
+                return None
+        for sys_id, data in list(self.nli_cache.items()):
+            if sys_id == found:
+                continue
+            value = data.get('shelfmark')
+            if isinstance(value, str) and value and key in (
+                    self._nli_shelfmark_forms_for(sys_id, value)[1], self._normalize_shelfmark(value)):
+                return None
+            alt = data.get('shelfmark_alt')
+            if isinstance(alt, str) and alt and self._normalize_shelfmark(alt) == key:
+                return None
+        try:
+            from shared.shelfmark_bridge import lookup_cudl
+            bridge = lookup_cudl(q)
+        except Exception:
+            return None
+        if bridge and bridge.get('sys_id') not in (None, found):
+            return None
+        return found
 
     def resolve_system_by_shelfmark(self, query, limit=100):
         """

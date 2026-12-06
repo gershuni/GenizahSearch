@@ -32,6 +32,9 @@ from web.crawler_visibility import (
     RECORD_PAGE_PATH,
     SEO_TOOL_ROBOTS_AGENTS,
 )
+from web.sitemap_cache import (  # the manuscript sitemaps built once, and the crawler files' cache headers
+    LOADING_CACHE_CONTROL, ROBOTS_CACHE_CONTROL, SITEMAP_CACHE_CONTROL, SitemapIds, chunk_response,
+)
 
 # Shared NLI circuit breaker + env-driven timeouts.
 from shared.nli_circuit_breaker import (
@@ -450,7 +453,8 @@ def init_api_routes(app_override=None):
             "\n"
             "Sitemap: https://genizahsearch.com/sitemap.xml\n"
         )
-        return Response(content=content, media_type="text/plain")
+        return Response(content=content, media_type="text/plain",
+                        headers={'Cache-Control': ROBOTS_CACHE_CONTROL})
 
     # ── /llms.txt ─ guidance for LLM crawlers (https://llmstxt.org) ──
     # The addresses that read one manuscript come from web/agent_addresses.py, which the /ai page
@@ -483,9 +487,15 @@ def init_api_routes(app_override=None):
             f"{llms_sections()}"
             "## Machine-readable endpoints\n"
             "\n"
+            "- [Sitemap index](https://genizahsearch.com/sitemap.xml): all indexable URLs\n"
+            "\n"
+            "## For programs that call the API\n"
+            "\n"
+            "Not for crawling: robots.txt closes /api/ to every crawler and fetcher. A\n"
+            "program or agent that calls the API directly can read its contract here.\n"
+            "\n"
             "- [OpenAPI](https://genizahsearch.com/api/openapi.json): public search API contract\n"
             "- [API docs](https://genizahsearch.com/api/docs): Swagger UI\n"
-            "- [Sitemap index](https://genizahsearch.com/sitemap.xml): all indexable URLs\n"
             "\n"
             "## What is the Cairo Genizah\n"
             "\n"
@@ -500,31 +510,22 @@ def init_api_routes(app_override=None):
             "\n"
             "## Crawler guidance\n"
             "\n"
-            "- /search and /parallels are dynamic result pages — prefer /browse?sys_id=...\n"
-            "  for stable, citation-worthy manuscript URLs.\n"
-            "- /browse is drawn by scripts. To read a manuscript without running scripts,\n"
-            "  fetch /manuscript/<sys_id> (above).\n"
+            "- /search and /parallels are dynamic result pages. A manuscript's stable\n"
+            "  address, the one to cite and the one the sitemap lists, is\n"
+            "  /browse?sys_id=<sys_id>.\n"
+            "- /browse is drawn by scripts: a fetcher that runs none gets only a short\n"
+            "  summary and a link. To read a manuscript without running scripts, a fetcher\n"
+            "  that acts on a person's request fetches /manuscript/<sys_id> (above).\n"
             "- robots.txt closes user-account and admin paths and /api/ to crawlers, and\n"
             "  opens /manuscript only to fetchers that act on a person's request.\n"
         )
-        return Response(content=content, media_type="text/plain")
+        return Response(content=content, media_type="text/plain",
+                        headers={'Cache-Control': ROBOTS_CACHE_CONTROL})
 
     # -- Sitemap index (split into static pages + manuscript chunks) --
-    # Cache sorted sys_ids to avoid re-sorting on every request
-    _sitemap_sys_ids_cache = {'ids': None}
-
-    def _get_sitemap_sys_ids():
-        if _sitemap_sys_ids_cache['ids'] is not None:
-            return _sitemap_sys_ids_cache['ids']
-        try:
-            mm = state.meta_mgr
-            if mm and hasattr(mm, 'csv_bank') and mm.csv_bank:
-                _sitemap_sys_ids_cache['ids'] = sorted(mm.csv_bank.keys())
-                return _sitemap_sys_ids_cache['ids']
-        except Exception:
-            pass  # Cache operation failed; continue without cached data
-        # csv_bank not ready yet — return empty without caching so we retry next request
-        return []
+    # The sorted sys_ids, once the catalogue has been read to the end, and each chunk built once
+    # (web/sitemap_cache.py)
+    _sitemap_ids = SitemapIds()
 
     @target_app.get('/sitemap.xml')
     def sitemap_index():
@@ -532,12 +533,8 @@ def init_api_routes(app_override=None):
         sitemaps = [
             'https://genizahsearch.com/sitemap-static.xml',
         ]
-        total = len(_get_sitemap_sys_ids())
-        if total > 0:
-            chunk_size = 40000
-            num_chunks = (total + chunk_size - 1) // chunk_size
-            for i in range(num_chunks):
-                sitemaps.append(f'https://genizahsearch.com/sitemap-manuscripts-{i}.xml')
+        for i in range(_sitemap_ids.chunk_count(state.meta_mgr)):
+            sitemaps.append(f'https://genizahsearch.com/sitemap-manuscripts-{i}.xml')
         entries = '\n'.join(
             f'  <sitemap>\n    <loc>{s}</loc>\n  </sitemap>'
             for s in sitemaps
@@ -548,7 +545,8 @@ def init_api_routes(app_override=None):
             f'{entries}\n'
             '</sitemapindex>\n'
         )
-        return Response(content=xml, media_type="application/xml")
+        cache = SITEMAP_CACHE_CONTROL if _sitemap_ids.ready() else LOADING_CACHE_CONTROL
+        return Response(content=xml, media_type="application/xml", headers={'Cache-Control': cache})
 
     @target_app.get('/sitemap-static.xml')
     def sitemap_static():
@@ -581,37 +579,16 @@ def init_api_routes(app_override=None):
             + '\n'.join(urls) + '\n'
             '</urlset>\n'
         )
-        return Response(content=xml, media_type="application/xml")
+        return Response(content=xml, media_type="application/xml",
+                        headers={'Cache-Control': SITEMAP_CACHE_CONTROL})
 
     @target_app.get('/sitemap-manuscripts-{chunk}.xml')
-    def sitemap_manuscripts(chunk: int):
-        """Dynamic manuscript sitemap chunk (up to 40K URLs per file)."""
-        chunk_size = 40000
-        all_sys_ids = _get_sitemap_sys_ids()
-        start = chunk * chunk_size
-        end = start + chunk_size
-        page_ids = all_sys_ids[start:end]
-        if not page_ids:
-            return Response(
-                content='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n',
-                media_type="application/xml",
-            )
-        urls = []
-        for sys_id in page_ids:
-            urls.append(
-                f'  <url>\n'
-                f'    <loc>https://genizahsearch.com/browse?sys_id={sys_id}</loc>\n'
-                f'    <changefreq>monthly</changefreq>\n'
-                f'    <priority>0.5</priority>\n'
-                f'  </url>'
-            )
-        xml = (
-            '<?xml version="1.0" encoding="UTF-8"?>\n'
-            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-            + '\n'.join(urls) + '\n'
-            '</urlset>\n'
-        )
-        return Response(content=xml, media_type="application/xml")
+    def sitemap_manuscripts(chunk: int, request: Request):
+        """Manuscript sitemap chunk (up to 40K URLs per file), built once and kept compressed."""
+        compressed = _sitemap_ids.chunk(state.meta_mgr, chunk)
+        # Every Accept-Encoding field, joined: repeated fields mean their comma-joined form
+        accept_encoding = ', '.join(request.headers.getlist('accept-encoding'))
+        return chunk_response(compressed, accept_encoding, _sitemap_ids.ready())
 
     # Initialize NLI crossref service for local FL ID resolution
     from shared.nli_crossref_service import get_nli_crossref_service

@@ -76,3 +76,18 @@ def test_homepage_schema_does_not_advertise_literal_search_template():
 
     assert 'SearchAction' not in source
     assert 'search_term_string' not in source
+
+
+def test_only_the_trailing_slash_redirect_is_made_permanent():
+    from web.crawler_visibility import is_slash_redirect
+    assert is_slash_redirect('GET', '/about/', 307, 'http://testserver/about')
+    assert is_slash_redirect('HEAD', '/browse/', 307, 'https://genizahsearch.com/browse?sys_id=99')
+    for method, path, status, location in [
+        ('POST', '/about/', 307, 'http://testserver/about'),     # a POST keeps its 307
+        ('GET', '/about', 307, 'http://testserver/about/'),      # adding a slash
+        ('GET', '/', 307, 'http://testserver/'),
+        ('GET', '/chatgpt/', 307, 'https://chatgpt.com/g/x'),     # somewhere else
+        ('GET', '/about/', 302, 'http://testserver/about'),
+        ('GET', '/about/', 307, None),
+    ]:
+        assert not is_slash_redirect(method, path, status, location), (method, path, status, location)

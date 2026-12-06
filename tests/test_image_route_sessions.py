@@ -61,7 +61,9 @@ def test_the_image_routes_and_only_they_are_session_free():
         '/api/nli_image', '/api/nli_image/', f'/api/jts_image/{SYS}/',
         f'/api/jts_image/{SYS}/extra', f'/api/api/jts_image/{SYS}',
         f'/x/api/jts_image/{SYS}', f'/API/jts_image/{SYS}', f'/api/jts_image/{SYS}\n/x',
-        f'/api/nli_fl_ids/{SYS}', '/api/search', '/', '/browse', '/robots.txt',
+        # Not /robots.txt: the crawler files have been session-free since 2026-12
+        # (tests/test_crawler_file_caching.py)
+        f'/api/nli_fl_ids/{SYS}', '/api/search', '/', '/browse', '/about',
     ):
         assert not _is_public_image_route(path), path
         assert not _skips_session(path), path
@@ -205,7 +207,7 @@ def test_the_oxford_redirect_to_the_library_is_not_kept(monkeypatch):
 
 
 @pytest.mark.parametrize('path', [
-    '/robots.txt',
+    '/about',
     f'/api/oxford_image_url/{SYS}',
     '/api/puzzle_ext_image',
     f'/api/nli_image_by_sysid_evil/{SYS}',

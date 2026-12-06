@@ -1310,7 +1310,7 @@ on `/catalog-browse` (sidebar card, chips under the button), in "Search only in.
 - **Function** `dashboard_page` (Line 837) — homepage route
 - **Function** `search_page_route` (Line 901) — search page route
 - **Function** `parallels_page_route` (Line 935) — parallels page route
-- **Function** `browse_page_route` (Line 954) — manuscript browse route; with no `sys_id` and no `shelfmark`, the first of `q`, `query`, `search` is the shelfmark (2026-11-27); points to the plain record from memory only: the Manuscript JSON-LD's `subjectOf`, `headline`, `alternateName`, `<link rel="alternate">` and a `<noscript>` block (`web/browse_head.py`, AI traffic PR 3a); a `shelfmark` that is a system number is taken as one before the head is built
+- **Function** `browse_page_route` (Line 954) — manuscript browse route; with no `sys_id` and no `shelfmark`, the first of `q`, `query`, `search` is the shelfmark (2026-11-27); points to the plain record from memory only: the Manuscript JSON-LD's `subjectOf`, `headline`, `alternateName`, `<link rel="alternate">` and a `<noscript>` block (`web/browse_head.py`, AI traffic PR 3a); a `shelfmark` that is a system number is taken as one before the head is built; the title names the holding library and the description gives the catalogue's shelfmark, title and library in the page's language (`web/site_head.py`); a system number the catalogue, read to the end, does not have is `noindex`; a `shelfmark` that `MetadataManager.unique_shelfmark_sys_id` names for certain gets that manuscript's head and canonical address (2026-12-05)
 - **Function** `catalog_browse_page_route` (Line 1026) — FJMS catalog browse route
 - **Function** `lists_page_route` (Line 1070) — user lists route
 - **Function** `puzzle_page_route` (Line 1084) — fragment puzzle route
@@ -1364,9 +1364,11 @@ Partial entry: the filter-state → read paths only, not the whole surface.
 - **Function** `_validate_session_id` — session id validation: a non-canonical id is replaced with a fresh uuid4 before NiceGUI user storage is looked up (2026-09-25)
 - **Class** `_CacheSafeRequestTrackingMiddleware` — skips session work for public assets; otherwise validates the session id, then defers to NiceGUI
 - **Function** `_patch_nicegui_esm_handler` (Line 20) — add is_file() guard to ESM route handler (prevents RuntimeError on directory URLs)
-- **Function** `_patch_html_lang_attribute` (Line 63) — patch NiceGUI index.html to add `lang="he"` for Lighthouse a11y
+- **Function** `_patch_html_lang_attribute` (Line 63) — patch NiceGUI index.html so `<html>` has a `lang`: the page's own language and `dir` as `page_meta` records them on the request (`web/site_head.py`), else `lang="he"` as before; moves a template an earlier boot patched with the old `lang="he"` tag on (2026-12-05)
 - **Function** `apply_all_patches` (Line 92) — apply all NiceGUI monkey-patches; call once before ui.run()
 - **Function** `_is_session_free_path` — `/mcp` and `/mcp/`: never read, create or reissue a session (not cacheable; 2026-10-09)
+- **Function** `_is_crawler_file_path` — `/robots.txt`, `/llms.txt`, `/sitemap.xml`, `/sitemap-static.xml`, `/sitemap-manuscripts-<n>.xml`: no session, so their `Cache-Control` (`web/sitemap_cache.py`) can be honoured (2026-12-05)
+- **Function** `versioned_static_cache_control` — a 200 for `/static/...?v=<hex content hash>` is `public, max-age=31536000, immutable`; applied in `web/main.py::_mark_non_document_paths_noindex` (2026-12-05)
 - **Function** `_patch_binding_remove` — NiceGUI < 3.15: `binding.remove` drops binding links without walking every property marker in the process, so `element.clear()` no longer slows with each open tab (2026-10-20)
 - **Function** `_patch_sessionless_404` — a 404 without a session (stale `/_nicegui/<old version>/...`, missing `/static` on 3.8) gets FastAPI's JSON 404, not NiceGUI's HTML page in a session-less `Client` that broke `prune_user_storage` for 60 s (2026-10-20)
 - **Function** `_patch_httpx_ssl_context` — httpx 0.28: the default SSL context is built from the certifi bundle read once (`cadata`), not re-read per client; a signed-in supabase client build went 1.56 s -> 0.17 s locally (2026-10-20)
@@ -1425,6 +1427,22 @@ What a `/browse` address may put in the page's head: its `sys_id` and `shelfmark
 - **Function** `plain_page_path(sys_id, shelfmark)` — the plain page for a `/browse` address: a system number's record, else `/manuscript?shelfmark=` (never resolved while the page is built), else None
 - **Function** `row_record` — the core facts of a `libraries.csv` row as the record page reads them (`shared/manuscript_record.py::record_from_row`); None without a row (the catalogue may still be loading)
 - **Function** `alternate_link` / `noscript_block` — `<link rel="alternate">` to the plain page; the `<noscript>` block with the shelfmark, title and library (only from a row) and the link; every value escaped (AI traffic PR 3a, 2026-11-27)
+
+## web/site_head.py
+
+What a page's first response says before any script runs (2026-12-05): one language per page, a plain block for a reader without scripts, and the home page's structured data. No NiceGUI page code.
+- **Function** `set_document_language` — records the page's language and direction on the request; the patched `<html>` tag writes them (`HTML_LANG_ATTR`, `HTML_DIR_ATTR`; `web/framework_patches.py::_PATCHED_HTML_TAG`). `page_meta` (`web/main.py`) calls it, with `og_locale`
+- **Function** `record_title` / `record_description` — a manuscript's Browse title (shelfmark and holding library) and description (shelfmark, title, library) in the page's language; catalogue facts only, never its text
+- **Function** `distinct_title` — the catalogue title, or '' when it only repeats the shelfmark or another call number
+- **Constant** `INFO_PAGES` / **Function** `info_heading`, `info_sentence`, `info_description`, `info_title`, `info_block` — `/`, `/start`, `/about`, `/help`: the visible `<h1>` and the sentence under it, word for word (English UI strings with Hebrew in `shared/genizah_translations.py`; `/start` from its own copy table), the meta description, and the `<noscript>` block with plain links to `MAIN_PAGES`, for clients that run no scripts (a rendering crawler reads the page's own `<h1>` and links; `tests/test_info_pages_in_a_browser.py`)
+- **Function** `website_data` / `organization_data` / `dataset_data` — the home page's JSON-LD: WebSite, Organization (logo: the square icon), and the MiDRASH transcriptions' Dataset (DOI and licence as the home page's "Data Source" gives them)
+
+## web/sitemap_cache.py
+
+The manuscript sitemaps built once per catalogue, and the crawler files' cache headers (2026-12-05).
+- **Class** `SitemapIds` — `ids`: the sorted system numbers, kept only once the catalogue has been read to the end (`catalogue_loaded`), [] before; `chunk`: a 40,000-address chunk built once and kept gzip-compressed
+- **Function** `chunk_response` — the kept gzip bytes to a client that accepts gzip, the text otherwise; `SITEMAP_CACHE_CONTROL` (a day), `no-store` while the catalogue is read
+- **Constant** `ROBOTS_CACHE_CONTROL` — an hour, for `/robots.txt` and `/llms.txt`. No `<lastmod>`: no source records when a manuscript's page changed
 
 ## web/record_page.py
 

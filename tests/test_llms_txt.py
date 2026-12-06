@@ -329,3 +329,31 @@ def test_the_mcp_tool_the_file_names_looks_the_shelfmark_up(mcp, outbound):
     body = asyncio.run(asyncio.wait_for(go(), timeout=60))
     assert [row['locator']['sys_id'] for row in body['results']] == [fx.SYS]
     assert outbound == []
+
+
+# ---------------------------------------------------------------- what robots.txt allows
+
+def _section(text, heading):
+    return text.split(f'## {heading}\n', 1)[1].split('\n## ', 1)[0]
+
+
+def test_the_api_contract_is_not_listed_as_a_crawlable_endpoint():
+    """robots.txt disallows /api/ for every group: the OpenAPI contract and its docs are for programs
+    that call the API, and the file says so, rather than listing them beside the sitemap."""
+    host = _site()
+    text, robots = _llms(host), TestClient(host).get('/robots.txt').text
+    for group in robots.split('\n\n'):
+        rules = group.splitlines()
+        if 'User-agent' in group and 'Disallow: /' not in rules:   # a group closed to all of the site
+            assert 'Disallow: /api/' in rules
+    assert '/api/' not in _section(text, 'Machine-readable endpoints')
+    api = _section(text, 'For programs that call the API')
+    assert 'robots.txt closes /api/' in ' '.join(api.split())
+    assert 'api/openapi.json' in api and 'api/docs' in api
+
+
+def test_the_citation_address_and_the_reading_address_are_told_apart():
+    joined = ' '.join(line.strip() for line in _section(_llms(), 'Crawler guidance').splitlines())
+    assert "A manuscript's stable address, the one to cite and the one the sitemap lists, is /browse?sys_id=<sys_id>" in joined
+    assert 'citation-worthy' not in joined
+    assert "a fetcher that acts on a person's request fetches /manuscript/<sys_id>" in joined

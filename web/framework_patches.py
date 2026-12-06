@@ -86,6 +86,34 @@ def _is_public_cacheable_asset_path(path: str) -> bool:
     )
 
 
+# A /static file asked for with a content hash (``?v=<hex>``: common.css, the viewer and the
+# keyboard scripts, each stamped with its file's hash). The address changes with the file, so a
+# browser and Cloudflare may keep the answer for a year. NiceGUI's static route says an hour
+# (Cloudflare's browser TTL made it four). Only a 200, and only a hex stamp: a missing file's
+# fallback stamp ('0', the app version) is never made immutable.
+IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+_CONTENT_HASH_RE = re.compile(r'[0-9a-f]{8,64}')
+
+
+def versioned_static_cache_control(path: str, version: str | None, status: int) -> str | None:
+    """The Cache-Control of a /static answer asked for with ``?v=<content hash>``, else None."""
+    if (status == 200 and path.startswith('/static/') and version
+            and _CONTENT_HASH_RE.fullmatch(version)):
+        return IMMUTABLE_CACHE_CONTROL
+    return None
+
+
+# The crawler files of web/api.py: robots.txt, llms.txt and the sitemaps. They are the same for
+# everyone and read no session, so they get none: with a fresh Set-Cookie on every answer
+# Cloudflare would never keep them, whatever their Cache-Control (web/sitemap_cache.py) says.
+_CRAWLER_FILE_RE = re.compile(r'/(?:robots\.txt|llms\.txt|sitemap\.xml|sitemap-static\.xml'
+                              r'|sitemap-manuscripts-[0-9]+\.xml)')
+
+
+def _is_crawler_file_path(path: str) -> bool:
+    return bool(_CRAWLER_FILE_RE.fullmatch(path))
+
+
 # The public MCP endpoint (web/mcp_server.py: MCP_PATH and its slash redirect), and the
 # static pages of web/public_pages.py: the website's privacy policy and the pages the
 # AI-directory listings link to. MCP clients are
@@ -136,7 +164,7 @@ def _is_record_page_path(path: str) -> bool:
 
 def _skips_session(path: str) -> bool:
     return (_is_public_cacheable_asset_path(path) or _is_session_free_path(path)
-            or _is_public_image_route(path) or _is_record_page_path(path))
+            or _is_public_image_route(path) or _is_record_page_path(path) or _is_crawler_file_path(path))
 
 
 class _CacheSafeSessionMiddleware(_StarletteSessionMiddleware):
@@ -293,7 +321,18 @@ def _patch_nicegui_esm_handler() -> None:
 # NiceGUI 3.14 renders the tag from ``ui.run(language=...)`` and, with no
 # language configured, emits ``dir="ltr"`` instead of a ``lang`` attribute.
 _UPSTREAM_HTML_TAG = '<html{% if html_lang %} lang="{{ html_lang }}"{% else %} dir="ltr"{% endif %}>'
-_PATCHED_HTML_TAG = '<html{% if html_lang %} lang="{{ html_lang }}"{% else %} lang="he"{% endif %}>'
+# The tag this patch wrote until 2026-12: lang="he" for every page, whatever its language. A
+# template patched by an earlier boot is moved on to the tag below.
+_OLD_PATCHED_HTML_TAG = '<html{% if html_lang %} lang="{{ html_lang }}"{% else %} lang="he"{% endif %}>'
+# The page's own language and direction, which page_meta records on the request
+# (web/site_head.py::set_document_language, HTML_LANG_ATTR / HTML_DIR_ATTR); "he" and no dir for
+# a page that records none, as before.
+_PATCHED_HTML_TAG = (
+    '<html{% if html_lang %} lang="{{ html_lang }}"{% else %}'
+    ' lang="{{ request.state.genizah_html_lang | default(\'he\') }}"'
+    '{% if request.state.genizah_html_dir is defined %} dir="{{ request.state.genizah_html_dir }}"{% endif %}'
+    '{% endif %}>'
+)
 
 
 def _patch_html_lang_attribute() -> None:
@@ -305,8 +344,12 @@ def _patch_html_lang_attribute() -> None:
     every visitor, while the page script in web/main.py sets each visitor's
     own lang/dir/Quasar language. Patches the template file in-place at
     startup to add lang="he" (and, on 3.14+, drop the dir="ltr" the page
-    script overrides anyway), as on 3.8. Idempotent (no-op if already
-    patched) and re-applies on every boot so it survives pip install -U nicegui.
+    script overrides anyway), as on 3.8. From 2026-12 the attribute is the
+    page's own language and its direction, as page_meta records them on the
+    request (web/site_head.py), so a fetcher that runs no scripts reads the
+    language the page is written in. Idempotent (no-op if already patched),
+    moves a template an earlier boot patched on to the current tag, and
+    re-applies on every boot so it survives pip install -U nicegui.
     """
     if _NV > _PATCH_AUDIT_THRESHOLD:
         logger.debug('HTML lang patch skipped (NiceGUI %s exceeds audited %s)', _NV, _PATCH_AUDIT_THRESHOLD)
@@ -316,10 +359,15 @@ def _patch_html_lang_attribute() -> None:
     tmpl_file = Path(_nicegui.__file__).parent / 'templates' / 'index.html'
     try:
         original = tmpl_file.read_text(encoding='utf-8')
+        if _PATCHED_HTML_TAG in original:
+            logger.debug('HTML lang patch skipped (already patched)')
+            return
         if '<html>' in original:
             patched = original.replace('<html>', '<html lang="he">', 1)
         elif _UPSTREAM_HTML_TAG in original:
             patched = original.replace(_UPSTREAM_HTML_TAG, _PATCHED_HTML_TAG, 1)
+        elif _OLD_PATCHED_HTML_TAG in original:
+            patched = original.replace(_OLD_PATCHED_HTML_TAG, _PATCHED_HTML_TAG, 1)
         else:
             logger.debug('HTML lang patch skipped (already patched or template changed)')
             return

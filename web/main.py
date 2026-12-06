@@ -24,8 +24,9 @@ load_dotenv()
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from nicegui import ui, app, run
-from web.framework_patches import apply_all_patches
+from web.framework_patches import apply_all_patches, versioned_static_cache_control
 from web.crawler_visibility import (
+    is_slash_redirect,
     should_block_archive_request,
     should_block_seo_tool_request,
     should_mark_noindex,
@@ -237,6 +238,13 @@ async def _mark_non_document_paths_noindex(request, call_next):
     response = await call_next(request)
     if should_mark_noindex(path):
         response.headers.setdefault('X-Robots-Tag', 'noindex, noarchive')
+    # /page/ -> /page is a permanent move (web/crawler_visibility.py)
+    if is_slash_redirect(request.method, path, response.status_code, response.headers.get('location')):
+        response.status_code = 308
+    # A /static file asked for by its content hash may be kept for a year (web/framework_patches.py)
+    _immutable = versioned_static_cache_control(path, request.query_params.get('v'), response.status_code)
+    if _immutable:
+        response.headers['Cache-Control'] = _immutable
     return response
 
 
@@ -753,6 +761,10 @@ from web.browse_head import (  # what a /browse address may put in the page
     alternate_link, breadcrumb_data, json_ld_script, manuscript_data, noscript_block, plain_page_path,
     record_may_exist, row_record, tag_sys_id,
 )
+from web.site_head import (  # one language per page, the plain block, the home page's structured data
+    dataset_data, distinct_title, info_block, info_description, info_title, organization_data,
+    record_description, record_title, titled, tr_in, website_data,
+)
 from web.home_query import catalogue_has_shelfmark, home_query_target  # the header's go-to box routes as the homepage box does
 from web.catalog_assets import catalog_available  # and offers % where the catalogue search is served
 from web import hebrew_keyboard  # the on-screen keys in the header's box (and the script for every page's boxes)
@@ -1105,32 +1117,42 @@ _register_atlas_data_routes(app)
 
 _SITE_URL = 'https://genizahsearch.com'
 _DEFAULT_TITLE = 'Dicta Genizah Search — Cairo Genizah Transcriptions'
-_DEFAULT_DESCRIPTION = 'חיפוש בכתבי יד מהגניזה הקהירית — תעתיקים, תמונות ומטא-דאטה ל-255,000 קטעי גניזת קהיר. Search Cairo Genizah manuscripts: transcriptions, images & metadata.'
-_DEFAULT_KEYWORDS = 'Cairo Genizah, Genizah manuscripts, Genizah transcriptions, Genizah images, Genizah metadata, browse Cairo Genizah, Cairo Genizah search, Jewish manuscripts, Dicta Genizah Search, MiDRASH transcriptions, גניזה קהירית, חיפוש בגניזה הקהירית, כתבי יד גניזת קהיר, תעתיקים, עיון בגניזה'
+# One language per page (web/site_head.py): the description in the language the page is written in.
+_DEFAULT_DESCRIPTION = {
+    'he': 'חיפוש בכתבי יד מהגניזה הקהירית — תעתיקים, תמונות ומטא-דאטה ל-255,000 קטעי גניזת קהיר.',
+    'en': 'Search Cairo Genizah manuscripts: transcriptions, images & metadata.',
+}
 
 
 def page_meta(
     path: str = '/',
     title: str = _DEFAULT_TITLE,
-    description: str = _DEFAULT_DESCRIPTION,
+    description: str | None = None,
     og_type: str = 'website',
     noindex: bool = False,
     needs_iiif: bool = False,
+    lang: str | None = None,
 ) -> str:
-    """Build per-page meta tags with correct canonical, OG, and Twitter metadata."""
+    """Build per-page meta tags with correct canonical, OG, and Twitter metadata.
+
+    ``lang`` is the language the page is written in, the visitor's when None: the request's
+    ``<html lang dir>`` and ``og:locale`` follow it (web/site_head.py).
+    """
     import html as _html
+    from web.site_head import og_locale, page_language, set_document_language
+    lang = page_language(lang or _resolve_ui_language())
+    set_document_language(lang)
     _t = _html.escape(title)
-    _d = _html.escape(description)
+    _d = _html.escape(_DEFAULT_DESCRIPTION[lang] if description is None else description)
     # Escaped like the title: a path may hold a value from the request's address.
     url = _html.escape(f'{_SITE_URL}{path}')
     robots = '<meta name="robots" content="noindex, noarchive, follow">\n' if noindex else ''
     return f'''
 <!-- Meta Tags -->
 {robots}<meta name="description" content="{_d}">
-<meta name="keywords" content="{_DEFAULT_KEYWORDS}">
 <meta name="author" content="Dicta Genizah Search">
 <meta name="theme-color" content="#059669">
-<meta http-equiv="content-language" content="he, en"><!-- Preconnect hints -->
+<!-- Preconnect hints -->
 {'<link rel="preconnect" href="https://iiif.nli.org.il">' if needs_iiif else ''}
 <link rel="dns-prefetch" href="https://cudl.lib.cam.ac.uk">
 <link rel="dns-prefetch" href="https://eu.i.posthog.com">
@@ -1141,7 +1163,7 @@ def page_meta(
 <meta property="og:title" content="{_t}">
 <meta property="og:description" content="{_d}">
 <meta property="og:image" content="{_SITE_URL}/static/og-image.png">
-<meta property="og:locale" content="he_IL">
+<meta property="og:locale" content="{og_locale(lang)}">
 <meta property="og:site_name" content="Dicta Genizah Search">
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image">
@@ -2741,49 +2763,19 @@ def dashboard_page():
     # the address bar before ANALYTICS_SCRIPT / POSTHOG_SCRIPT (added later
     # in this same <head>) can ever observe it.
     ui.add_head_html(_RECOVERY_FRAGMENT_INTERCEPT_SCRIPT)
-    ui.add_head_html(page_meta('/'))
-    # Structured data: WebSite schema for homepage
-    ui.add_head_html('''
-    <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        "name": "Dicta Genizah Search",
-        "alternateName": "חיפוש בגניזה הקהירית",
-        "url": "https://genizahsearch.com",
-        "description": "חיפוש מלא בכתבי יד מהגניזה הקהירית — טקסטים, תמונות, קטלוג ומטא-דאטה מ-255,000 קטעי גניזת קהיר.",
-        "inLanguage": ["he", "en"],
-        "publisher": {
-            "@type": "Organization",
-            "name": "Dicta — The Israel Center for Text Analysis",
-            "url": "https://dicta.org.il"
-        }
-    }
-    </script>
-    ''')
-    # Structured data: Organization schema
-    ui.add_head_html('''
-    <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        "name": "Dicta Genizah Search",
-        "alternateName": "חיפוש בגניזה הקהירית — דיקטה",
-        "url": "https://genizahsearch.com",
-        "logo": "https://genizahsearch.com/static/og-image.png",
-        "parentOrganization": {
-            "@type": "Organization",
-            "name": "Dicta — The Israel Center for Text Analysis",
-            "url": "https://dicta.org.il"
-        }
-    }
-    </script>
-    ''')
+    # One language per page, a plain block for a reader without scripts, and the structured data:
+    # WebSite, Organization and the transcriptions' Dataset (web/site_head.py)
+    _faq_lang = _resolve_ui_language()
+    ui.page_title(info_title('/', _faq_lang))
+    ui.add_head_html(page_meta('/', title=info_title('/', _faq_lang),
+                               description=info_description('/', _faq_lang), lang=_faq_lang))
+    ui.add_body_html(info_block('/', _faq_lang))
+    for _data in (website_data(_faq_lang), organization_data(), dataset_data()):
+        ui.add_head_html(json_ld_script(_data))
     # Structured data: FAQPage — curated Q&As eligible for Google rich snippets.
     # The visible FAQ accordion on /home is lang-gated; emit the
     # matching language's Q&A payload so the JSON-LD stays byte-aligned to the
     # visible page text (Google's rich-result requirement).
-    _faq_lang = _resolve_ui_language()
     if _faq_lang == 'he':
         ui.add_head_html('''
     <script type="application/ld+json">
@@ -2969,15 +2961,16 @@ def whats_new_route():
 def start_page_route():
     """Guided launchpad for visitors who do not yet have a search query."""
     safe_user_set('current_page', '/start')
+    _lang = _resolve_ui_language()
+    ui.page_title(info_title('/start', _lang))
     ui.add_head_html(page_meta(
         '/start',
-        title='Start Here | התחילו כאן — Dicta Genizah Search',
-        description=(
-            'A guided introduction to the Cairo Genizah, prepared searches, '
-            'selected manuscripts, and research tools.'
-        ),
+        title=info_title('/start', _lang),
+        description=info_description('/start', _lang),
         needs_iiif=True,
+        lang=_lang,
     ))
+    ui.add_body_html(info_block('/start', _lang))
     ui.add_head_html(ANALYTICS_SCRIPT)
     ui.add_head_html(POSTHOG_SCRIPT)
     ui.add_head_html(COMMON_STYLES)
@@ -3077,13 +3070,23 @@ def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = No
     if not sys_id and shelfmark and shelfmark.strip().isdigit() and shelfmark.strip().startswith('99'):
         sys_id = shelfmark.strip()
     _tag_sys_id = tag_sys_id(sys_id)
+    # A shelfmark alone names a manuscript in the head only when it is certain which one Browse opens
+    # (MetadataManager.unique_shelfmark_sys_id: binary searches, never the resolver's full pass on the
+    # event loop); its canonical address is then the system number's
+    if not _tag_sys_id and (shelfmark or '').strip():
+        try:
+            _tag_sys_id = tag_sys_id(getattr(state.meta_mgr, 'unique_shelfmark_sys_id', lambda _q: None)(shelfmark))
+        except Exception:
+            _tag_sys_id = None  # the lookup failed: the generic tags, as before
     _record, _library_name = None, ''  # the catalogue's row as the plain record reads it, and its library
     # The manuscript's plain record (web/record_page.py), for a fetcher that runs no scripts and so gets
     # nothing of this page. None for a manuscript the catalogue, read to the end,
-    # does not have: its record page answers 404. A shelfmark alone is not resolved here, on the event
-    # loop: it gets the record page's own lookup.
+    # does not have: its record page answers 404, and this page is not indexed (Browse can still show
+    # a manuscript known only from the NLI cache, so it is not a 404). A shelfmark alone is not resolved
+    # here, on the event loop: it gets the record page's own lookup.
     _plain_page = plain_page_path(_tag_sys_id, shelfmark)
-    if _tag_sys_id and not record_may_exist(state.meta_mgr, _tag_sys_id):
+    _no_such_record = bool(_tag_sys_id) and not record_may_exist(state.meta_mgr, _tag_sys_id)
+    if _no_such_record:
         _plain_page = None
     if _tag_sys_id:
         _row = None
@@ -3096,35 +3099,50 @@ def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = No
         # the system number
         _address_name = shelfmark if (shelfmark or '').strip() != _tag_sys_id else ''
         _shelfmark_display = _address_name or (_row.get('shelfmark') if _row else '') or _tag_sys_id
-        _browse_title = f'{_shelfmark_display} | Dicta Genizah Search'
+        # The holding library: in English for the structured data, as the plain record names it (without
+        # lang= it followed the language the desktop app last saved on this machine,
+        # genizah_core.CURRENT_LANG, not the page), and in the page's language for its title
+        _lang, _library_local = _resolve_ui_language(), ''
+        try:
+            _library_code = ((_row or {}).get('library_code') or '').strip()
+            if _library_code:
+                from genizah_core import get_library_display as _glib
+                _library_name = _glib(_library_code, short=False, lang='en') or _library_code
+                _library_local = _glib(_library_code, short=False, lang=_lang) or _library_code
+        except Exception:
+            _library_name = _library_local = ''  # Library lookup failed; omit holdingArchive
+        # The title and description: catalogue facts only, one language, never the manuscript's text
+        _title_text = distinct_title(_record.title, _shelfmark_display,
+                                     (_record.shelfmark, *_record.other_call_numbers)) if _record else ''
+        _browse_title = record_title(_lang, _shelfmark_display, _library_local)
         ui.page_title(_browse_title)
         ui.add_head_html(page_meta(
             f'/browse?sys_id={_tag_sys_id}',
-            title=f'{_shelfmark_display} | Dicta Genizah Search',
-            description=f'View Cairo Genizah manuscript {_shelfmark_display} — images, transcription, catalog, bibliography, and scholarly metadata. צפייה בכתב יד {_shelfmark_display} מגניזת קהיר.',
+            title=_browse_title,
+            description=record_description(_lang, _shelfmark_display, _title_text, _library_local),
             needs_iiif=True,
+            noindex=_no_such_record,
+            lang=_lang,
         ))
         # Structured data: BreadcrumbList for manuscript pages
         ui.add_head_html(json_ld_script(breadcrumb_data(_shelfmark_display, _tag_sys_id, _SITE_URL)))
         # Structured data: Manuscript (CreativeWork subtype) — per-page rich data
         # so individual fragments can surface in Knowledge Graph / SERPs.
-        try:
-            _library_code = ((_row or {}).get('library_code') or '').strip()
-            if _library_code:
-                from genizah_core import get_library_display as _glib
-                # In English, as the plain record names it: without lang= it followed the language the
-                # desktop app last saved on this machine (genizah_core.CURRENT_LANG), not the page
-                _library_name = _glib(_library_code, short=False, lang='en') or _library_code
-        except Exception:
-            _library_name = ''  # Library lookup failed; omit holdingArchive
         ui.add_head_html(json_ld_script(
             manuscript_data(_shelfmark_display, _tag_sys_id, _SITE_URL, _library_name, _record, _plain_page)))
     else:
+        _lang = _resolve_ui_language()
+        _browse_title = titled(_lang, tr_in(_lang, 'Browse by Shelfmark'))
+        ui.page_title(_browse_title)
         ui.add_head_html(page_meta(
             '/browse',
-            title='Manuscript Browser | עיון בכתבי יד — Dicta Genizah Search',
-            description='Browse Cairo Genizah manuscripts — high-resolution images, transcriptions, scholarly metadata, and catalog data from FJMS and PGP. עיון בכתבי יד מגניזת קהיר.',
+            title=_browse_title,
+            description=('עיון בכתבי יד מגניזת קהיר — תמונות, תעתיקים, מטא-דאטה מדעי ונתוני קטלוג מ-FJMS ומ-PGP.'
+                         if _lang == 'he' else
+                         'Browse Cairo Genizah manuscripts — high-resolution images, transcriptions, scholarly '
+                         'metadata, and catalog data from FJMS and PGP.'),
             needs_iiif=True,
+            lang=_lang,
         ))
     # The plain record: the alternate link, and a <noscript> block with the core facts of the row
     # above (the link alone without one)
@@ -3485,12 +3503,16 @@ async def help_page_route():
     # is shown (discovery_available AND NOT DISCOVERY_PUBLIC_RELEASED); flips to
     # indexed at the release gate. False (indexed) when
     # discovery is unavailable — the section is absent, nothing to hide.
+    _lang = _resolve_ui_language()
+    ui.page_title(info_title('/help', _lang))
     ui.add_head_html(page_meta(
         '/help',
-        title='Help | Dicta Genizah Search',
-        description='User guide for Dicta Genizah Search: full-text search, Responsa syntax, catalog browsing, manuscript viewer, fragment puzzle, and research tools.',
+        title=info_title('/help', _lang),
+        description=info_description('/help', _lang),
         noindex=discovery_methods_noindex(),
+        lang=_lang,
     ))
+    ui.add_body_html(info_block('/help', _lang))
     ui.add_head_html(ANALYTICS_SCRIPT)
     ui.add_head_html(POSTHOG_SCRIPT)
     ui.add_head_html(COMMON_STYLES)
@@ -3591,12 +3613,16 @@ def accessibility_page_route():
 @ui.page('/about', title='About the Cairo Genizah | על גניזת קהיר — Dicta Genizah Search')
 def about_page_route():
     safe_user_set('current_page', '/about')
+    _lang = _resolve_ui_language()
+    ui.page_title(info_title('/about', _lang))
     ui.add_head_html(page_meta(
         '/about',
-        title='About the Cairo Genizah | על גניזת קהיר — Dicta Genizah Search',
-        description='The Cairo Genizah: over 350,000 medieval manuscript fragments from the Ben Ezra Synagogue in Cairo, spanning 1,000 years of Jewish life. Search the transcriptions for the first time.',
+        title=info_title('/about', _lang),
+        description=info_description('/about', _lang),
         og_type='article',
+        lang=_lang,
     ))
+    ui.add_body_html(info_block('/about', _lang))
     ui.add_head_html(ANALYTICS_SCRIPT)
     ui.add_head_html(POSTHOG_SCRIPT)
     ui.add_head_html(COMMON_STYLES)

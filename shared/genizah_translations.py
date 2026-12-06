@@ -1405,10 +1405,18 @@ TRANSLATIONS = {
     "Dashboard": "לוח בקרה",
     "Home": "בית",
     "About the Genizah": "על הגניזה",
+    # The About page's heading and opening sentence, as web/pages/about.py shows them; also its
+    # plain block and meta description (web/site_head.py::INFO_PAGES).
+    "The Cairo Genizah": "הגניזה הקהירית",
+    "When they opened the attic of the Ben Ezra Synagogue in Cairo, they found the largest archive of medieval Jewish life ever discovered — hundreds of thousands of pages spanning a thousand years.":
+        "כשפתחו את עליית הגג של בית הכנסת בן עזרא בקהיר, מצאו שם את הארכיון הגדול ביותר של ימי הביניים היהודיים — מאות אלפי דפים שמספרים על אלף שנים של חיים.",
     "Help": "עזרה",
     "Quick search...": "חיפוש מהיר...",
     "Lab Settings": "הגדרות מעבדה",
     "Help Center": "מרכז עזרה",
+    # The Help page's meta description and plain block (web/site_head.py::INFO_PAGES).
+    "User guide for Dicta Genizah Search: full-text search, Responsa syntax, catalog browsing, manuscript viewer, fragment puzzle, and research tools.":
+        "מדריך למשתמש באתר הגניזה של דיקטה: חיפוש בטקסט מלא, תחביר פרויקט השו\"ת, עיון בקטלוג, מציג כתבי היד, פאזל הקטעים וכלי מחקר.",
     "Genizah Search": "חיפוש גניזה",
     "Cairo Genizah Search Engine": "מנוע חיפוש לגניזת קהיר",
     "Welcome to Genizah Search Pro": "ברוכים הבאים ל-Genizah Search Pro",
