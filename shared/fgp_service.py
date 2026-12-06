@@ -55,7 +55,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set
 
-from shared.text_normalize import strip_search_diacritics
+from shared.text_normalize import strip_nikud, strip_search_diacritics
 from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
 logger = logging.getLogger(__name__)
@@ -514,7 +514,6 @@ def displayed_fgp_image_number(sys_id: str, page_num: int, total_pages: int = 0)
 # same folio ≈ 0.4–0.6 word-overlap, different folio ≈ 0.1–0.2.
 _SIM_FLOOR = 0.18          # min overlap to call a match real (well below ~0.4 same-folio)
 _SIM_MIN_TOKENS = 6        # too-short pages give unreliable overlap -> don't override folio
-_NIKUD_RE = re.compile(r"[֑-ׇ]")        # Hebrew points/accents (combining)
 _HEBWORD_RE = re.compile(r"[א-ת]+")     # base Hebrew letters only
 
 
@@ -526,7 +525,7 @@ def _heb_token_set(text: Optional[str]) -> Set[str]:
     """
     if not text:
         return set()
-    return set(_HEBWORD_RE.findall(_NIKUD_RE.sub("", text)))
+    return set(_HEBWORD_RE.findall(strip_nikud(text)))  # a maqaf separates two words
 
 
 # ── Search-scoped "must contain" override ──────────────────────────────────
@@ -550,7 +549,7 @@ def _normalize_for_contains(text: Optional[str]) -> str:
     (unlike :func:`_heb_token_set`) — this is a substring test, not overlap."""
     if not text:
         return ""
-    t = _NIKUD_RE.sub("", text)
+    t = strip_nikud(text)  # points out; maqaf/paseq/sof pasuq a space (על־פי contains על פי)
     t = strip_search_diacritics(t)
     return _WS_RE.sub(" ", t).strip()
 
@@ -600,7 +599,7 @@ def _heb_letter_count(text: Optional[str]) -> int:
     while KEEPING letters inside editorial brackets (they are still text)."""
     if not text:
         return 0
-    return sum(len(w) for w in _HEBWORD_RE.findall(_NIKUD_RE.sub("", text)))
+    return sum(len(w) for w in _HEBWORD_RE.findall(strip_nikud(text)))
 
 
 @functools.lru_cache(maxsize=8)

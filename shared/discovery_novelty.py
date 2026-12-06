@@ -150,7 +150,7 @@ import re
 import unicodedata
 from typing import Any, Dict, FrozenSet, Mapping, Optional, Tuple
 
-from shared.text_normalize import strip_nikud, strip_search_diacritics
+from shared.text_normalize import strip_nikud_joining_words, strip_search_diacritics
 
 # ---------------------------------------------------------------------------
 # The ten-value shade enum (owner rulings E / E' / F / G / H,
@@ -459,7 +459,8 @@ _WS_RE = re.compile(r"\s+")
 
 
 def normalize_free_text(text: Optional[str]) -> str:
-    """NFC-normalize, strip nikud (``shared.text_normalize.strip_nikud``)
+    """NFC-normalize, strip nikud (``shared.text_normalize.strip_nikud_joining_words``, the
+    function named ``strip_nikud`` when INPUT_NORMALIZATION_SPEC was pinned)
     and combining diacritics/quote variants
     (``shared.text_normalize.strip_search_diacritics``), then collapse
     whitespace. The SAME normalization the mechanical funnel pass' looser
@@ -468,7 +469,7 @@ def normalize_free_text(text: Optional[str]) -> str:
     if not text:
         return ""
     t = unicodedata.normalize("NFC", text)
-    t = strip_nikud(t)
+    t = strip_nikud_joining_words(t)
     t = strip_search_diacritics(t)
     t = _WS_RE.sub(" ", t).strip()
     return t
@@ -629,6 +630,9 @@ def resolve_batch_model_output(
         for i in range(1, batch_size + 1)
     }
 
+# "shared.text_normalize.strip_nikud" below names the function as it was when this text was
+# pinned; since 2026-12-05 that behaviour is strip_nikud_joining_words (strip_nikud now keeps
+# maqaf-joined words apart). The text is hashed into every cache key, so it is not reworded.
 INPUT_NORMALIZATION_SPEC: str = """Input normalization for the pinned novelty LLM gate (ruling G's free-text contract): each free-text field entering the prompt is NFC-normalized, then run through shared.text_normalize.strip_nikud and shared.text_normalize.strip_search_diacritics, then whitespace-collapsed (consecutive whitespace becomes a single space, leading/trailing stripped) -- see normalize_free_text in shared/discovery_novelty.py. The cache key is built over the fields in CACHE_KEY_FIELDS, IN THAT ORDER: the pinned model/version/effort/prompt-hash/input-normalization-hash identifiers FIRST (so a change to any of them invalidates every existing cache entry), then sys_id, ref_work_id, and the NORMALIZED claimed title/author and per-source free text, in that fixed order. A cache hit therefore provably means the identical question (same pinned contract, same candidate, same evidence) was already asked and answered."""
 
 INPUT_NORMALIZATION_SHA256: str = hashlib.sha256(INPUT_NORMALIZATION_SPEC.encode("utf-8")).hexdigest()

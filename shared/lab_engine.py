@@ -22,7 +22,7 @@ except ImportError:
 
 from shared.config import Config
 from shared.lab_settings import LabSettings
-from shared.text_normalize import strip_nikud, strip_search_diacritics
+from shared.text_normalize import strip_nikud_joining_words, strip_search_diacritics
 from shared.sys_id_patterns import CORPUS_SYS_ID_RE
 from shared.composition_windows import (
     LAB_MIN_WINDOW, TEXT_TOO_COMMON, TEXT_TOO_SHORT, cap_min_chunk_matches, distinct_windows,
@@ -1008,7 +1008,8 @@ class LabEngine:
 
         # (Part 1: Tokenization) - track positions for preserving formatting
         token_matches = list(re.finditer(r"[\w֐-׿\']+", full_text))
-        tokens = [strip_nikud(m.group()) for m in token_matches]  # Strip nikud from tokens
+        # Words joined at a maqaf, as the Lab fingerprint index was built (encode_word_shmidman).
+        tokens = [strip_nikud_joining_words(m.group()) for m in token_matches]
         token_positions = [(m.start(), m.end()) for m in token_matches]  # Store positions
         # Window placement: shared/composition_windows.py -- half-window
         # stride plus one window ending on the last word; never under
@@ -1022,7 +1023,7 @@ class LabEngine:
 
         # Strip nikud from filter text for consistent matching
         if filter_text:
-            filter_text = strip_nikud(filter_text)
+            filter_text = strip_nikud_joining_words(filter_text)
 
         if not window_plan.starts:
             return {'main': [], 'filtered': [], 'known': [], 'partial': False, 'boundary_stats': None,
@@ -1030,7 +1031,7 @@ class LabEngine:
                     'effective_chunk_size': None,
                     'composition_notices': composition_notices}
         # Get boundary stats (includes parsed boundaries to avoid double parsing)
-        boundary_stats = get_boundary_stats(full_text, boundary_delimiter, c_size, min_delimiter_distance)
+        boundary_stats = get_boundary_stats(full_text, boundary_delimiter, c_size, min_delimiter_distance, lab=True)
         boundaries = boundary_stats.get('boundaries', [])
 
         chunks_data = []

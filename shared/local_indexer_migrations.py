@@ -21,6 +21,11 @@ Migration summary:
            rows (extraction_format_version=1) stay identifiable for the manual
            'Re-index All' recovery (NO auto-flip / mass re-index).
 
+The extractor's text format is per page, not a schema version: rows below
+local_indexer.EXTRACTION_FORMAT_VERSION (4 since 2026-12-05: a maqaf, paseq or
+sof pasuq separates two words) keep their text until the user's manual
+'Re-index All'. No step here rewrites them.
+
 THREAT:
   PRAGMA integrity_check BEFORE migration; raises RuntimeError on != "ok"
   surfacing "Reset My Library". Each migration runs in its own

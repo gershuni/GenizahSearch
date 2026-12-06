@@ -120,14 +120,26 @@ def plan_standard(tokens, chunk_size, boundary_mode='full', min_chunk_matches=0)
     return plan, min_chunk_matches, notices
 
 
+def composition_tokens(text):
+    """The standard engine's words of *text*: ``(tokens, positions)``.
+
+    A word is a ``Config.WORD_TOKEN_PATTERN`` run with its points stripped. That pattern
+    keeps the whole Hebrew block, so the maqaf, paseq, sof pasuq and nun hafukha are first
+    turned into spaces (``separate_words``): ``אל־משה`` is the two words ``אל`` and ``משה``,
+    as the same phrase written with a space. Each position is the ``(start, end)`` of its word
+    in *text* itself (the separators become spaces one for one)."""
+    import re
+    from shared.config import Config
+    from shared.text_normalize import separate_words, strip_nikud
+    matches = list(re.finditer(Config.WORD_TOKEN_PATTERN, separate_words(text or '')))
+    return [strip_nikud(m.group()) for m in matches], [(m.start(), m.end()) for m in matches]
+
+
 def standard_notices(text, chunk_size, boundary_mode='full', min_chunk_matches=0) -> List[dict]:
     """The notices the standard engine gives *text*, without searching it: for a
     request answered before any search runs (/api/parallels with filters that
-    match nothing). Words as that engine reads them, nikud stripped."""
-    import re
-    from shared.config import Config
-    from shared.text_normalize import strip_nikud
-    tokens = [strip_nikud(m.group()) for m in re.finditer(Config.WORD_TOKEN_PATTERN, text or '')]
+    match nothing). Words as that engine reads them (:func:`composition_tokens`)."""
+    tokens = composition_tokens(text)[0]
     return plan_standard(tokens, chunk_size, boundary_mode, min_chunk_matches)[2]
 
 

@@ -75,7 +75,7 @@ def test_write_page_doc_populates_cached_text(tmp_path):
     assert row["cached_text"] is not None, "cached_text should be non-NULL"
     assert row["cached_text_codec"] == "zstd"
     assert row["cached_text_uncompressed_len"] == len(text.encode("utf-8"))
-    assert row["extraction_format_version"] == 3  # format 3 (edge-gap + Mn de-space)
+    assert row["extraction_format_version"] == 4  # format 4 (maqaf/paseq/sof pasuq separate words)
     assert row["chunk_locator"] == chunk_locator
 
     # Verify round-trip

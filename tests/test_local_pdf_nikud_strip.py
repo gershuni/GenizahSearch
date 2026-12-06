@@ -9,7 +9,7 @@ Key invariants pinned here:
       has nikud removed from BOTH content AND cached_text (content == cached_text
       == consonantal). Every format is stripped, not only PDF.
   (b) No nikud codepoints U+0591-U+05CF in content or cached_text.
-  (c) extraction_format_version stored == 2 (bumped from 1).
+  (c) extraction_format_version stored == 4 (EXTRACTION_FORMAT_VERSION).
   (d) An un-vocalized (consonantal) query string matches a page indexed from a
       vocalized source (the search-side win — strip at _write_page_doc makes
       vocalized source searchable by consonantal query).
@@ -181,11 +181,11 @@ def test_write_page_doc_docx_simulated_strip(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# (c) extraction_format_version stored == 3
+# (c) extraction_format_version stored == 4
 # ---------------------------------------------------------------------------
 
-def test_write_page_doc_extraction_format_version_is_3(tmp_path):
-    """extraction_format_version stored in local_pages must be 3."""
+def test_write_page_doc_extraction_format_version_is_4(tmp_path):
+    """extraction_format_version stored in local_pages must be 4."""
     indexer, db_path = _make_indexer(tmp_path)
     sys_id = "TEST-VER-001"
     folder = str(tmp_path / "docs")
@@ -201,8 +201,8 @@ def test_write_page_doc_extraction_format_version_is_3(tmp_path):
         conn.close()
 
         assert row is not None, "No local_pages row"
-        assert row[0] == 3, (
-            f"extraction_format_version should be 3 (edge-gap + Mn de-space), got {row[0]}"
+        assert row[0] == 4, (
+            f"extraction_format_version should be 4 (maqaf/paseq/sof pasuq separate words), got {row[0]}"
         )
     finally:
         indexer.close()

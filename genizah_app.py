@@ -19666,12 +19666,12 @@ class GenizahGUI(QMainWindow):
 
             chunk_size = self.spin_chunk.value() if hasattr(self, 'spin_chunk') else 5
             delimiter = self.boundary_delimiter_combo.currentData() if hasattr(self, 'boundary_delimiter_combo') else '\n'
-            if hasattr(self, 'lab_engine') and self.lab_engine:
-                min_distance = self.lab_engine.settings.min_delimiter_distance
-            else:
-                min_distance = getattr(self, '_min_delimiter_distance_temp', 3)
+            lab_engine = getattr(self, 'lab_engine', None)
+            min_distance = (lab_engine.settings.min_delimiter_distance if lab_engine
+                            else getattr(self, '_min_delimiter_distance_temp', 3))
+            lab_on = hasattr(self, 'btn_lab_mode_toggle_comp') and self.btn_lab_mode_toggle_comp.isChecked()
 
-            stats = get_boundary_stats(text, delimiter, chunk_size, min_distance)
+            stats = get_boundary_stats(text, delimiter, chunk_size, min_distance, lab=lab_on)
 
             if stats['boundary_count'] > 0:
                 self.boundary_stats_label.setText(

@@ -6051,10 +6051,10 @@ class SearchEngine:
             corpus_scope = 'genizah'
         _local_lab_stale = False  # Default so EVERY return path carries it
 
-        # 1. Tokenize original text - track positions for preserving formatting
-        token_matches = list(re.finditer(Config.WORD_TOKEN_PATTERN, full_text))
-        tokens = [strip_nikud(m.group()) for m in token_matches]  # Strip nikud from tokens
-        token_positions = [(m.start(), m.end()) for m in token_matches]  # Store positions
+        # 1. Tokenize: points stripped, a maqaf/paseq/sof pasuq separates two words;
+        # positions index full_text, for preserving formatting.
+        from shared.composition_windows import composition_tokens, plan_standard  # noqa: PLC0415
+        tokens, token_positions = composition_tokens(full_text)
 
         # Strip nikud from filter text for consistent matching
         if filter_text:
@@ -6063,7 +6063,6 @@ class SearchEngine:
         # Window placement: shared/composition_windows.py. A text shorter
         # than chunk_size is one window of all its words; under two words
         # nothing is searched. Either way the result says so.
-        from shared.composition_windows import plan_standard  # noqa: PLC0415
         window_plan, min_boundary_matches, composition_notices = plan_standard(
             tokens, chunk_size, boundary_mode, min_boundary_matches)
         if not window_plan.starts:
@@ -6075,6 +6074,7 @@ class SearchEngine:
 
         # Get boundary stats (includes parsed boundaries to avoid double parsing)
         from genizah_core import get_boundary_stats, get_crossed_boundaries  # noqa: PLC0415 -- lazy
+        # Words counted as composition_tokens reads them (get_boundary_stats, lab=False).
         boundary_stats = get_boundary_stats(full_text, boundary_delimiter, chunk_size, min_delimiter_distance)
         boundaries = boundary_stats.get('boundaries', [])
 

@@ -902,7 +902,7 @@ desktop.Y.X` identity holds via the facades.
 - **Function** `get_crossed_boundaries` (Line 279) — Get the set of boundary indices that a chunk crosses.
 - **Function** `calculate_boundary_quality` (Line 298) — Calculate boundary match quality as average of match strengths.
 - **Function** `calculate_final_score_with_boost` (Line 313) — Calculate final score with boundary boost.
-- **Function** `get_boundary_stats` (Line 345) — Get pre-search statistics about boundaries.
+- **Function** `get_boundary_stats` (Line 350) — Get pre-search statistics about boundaries; `lab=False` counts words as the standard engine reads them (a maqaf separates two), `lab=True` as Lab Mode does. The search and both previews (web `update_boundary_stats`, desktop `_update_boundary_stats`) pass the same value.
 - **Function** `get_volume_pages` (Line 410) — Filter browse_map pages to a specific IE's pages only.
 - **Function** `get_volumes_for_sys_id` (Line 423) — Get volume information for a sys_id from ie_volume_map.
 - **Function** `resolve_volume_suffix` (Line 434) — Map an IE identifier to its IIIF manifest suffix for a given sys_id.
@@ -2402,6 +2402,7 @@ Where a composition search's windows go, for both engines, and the notices that 
 - **Function** `distinct_windows` — how many different chunk texts the plan searches (what a result's chunk count can reach)
 - **Function** `cap_min_chunk_matches` — lowers an unreachable "Min. chunk matches", with a notice
 - **Function** `plan_standard` / `standard_notices` — the standard engine's windows, and its notices for a text answered without searching
+- **Function** `composition_tokens` — the standard engine's words of a text and their positions: points stripped, a maqaf/paseq/sof pasuq separates two words
 - **Function** `chunk_notice_message` — the translated sentence for a notice
 
 ## web/variant_preferences.py
@@ -3180,8 +3181,10 @@ Catalogue criteria (plan `docs/plans/CATALOGUE_CRITERIA_PLAN.md`, rules §6.1): 
 
 ## shared/text_normalize.py
 
-- **Function** `strip_nikud` (Line 17) — Remove Hebrew vowel marks (nikud) and cantillation marks from text.
-- **Function** `strip_search_diacritics` (Line 44) — Strip combining diacritical marks, apostrophe variants, and geresh/gershayim from search text.
+- **Function** `strip_nikud` (Line 49) — Remove Hebrew points and cantillation marks; a maqaf, paseq, sof pasuq or nun hafukha (`WORD_SEPARATORS`) becomes a space, so `על־פי` is two words (2026-12-05).
+- **Function** `strip_nikud_joining_words` (Line 66) — the old `strip_nikud` (deletes all of U+0591-U+05CF, joining `עלפי`); only where an index or cache was built with it: Lab fingerprints (`genizah_core.encode_word_shmidman`, Lab tokens), `editions_indexer.search_fold`, `discovery_novelty.normalize_free_text`.
+- **Function** `separate_words` (Line 80) — same-length copy with each word separator a space, for tokenizers that report positions.
+- **Function** `strip_search_diacritics` (Line 108) — Strip combining diacritical marks, apostrophe variants, and geresh/gershayim from search text.
 
 ## shared/background_work.py
 
@@ -3858,7 +3861,7 @@ modules and the four passage core modules (`passage_index`, `passage_search`, `p
 - **Function** `provenance_label` (Line 359) — names the source where it is nameable ("recorded in the
 - **Function** `load_alias_groups` (Line 391) — Loads the curated work-id alias-group artifact (a JSON object shaped
 - **Function** `novelty_work_key` (Line 414) — The reviewed, alias-aware identity a novelty check keys on.
-- **Function** `normalize_free_text` (Line 462) — NFC-normalize, strip nikud (``shared.text_normalize.strip_nikud``)
+- **Function** `normalize_free_text` (Line 461) — NFC-normalize, strip nikud (``shared.text_normalize.strip_nikud_joining_words``, the function named ``strip_nikud`` when INPUT_NORMALIZATION_SPEC was pinned)
 - **Class** `BatchResponseInvalid` (Line 585) — A batched response could not be safely aligned to the cases sent.
 - **Function** `resolve_batch_model_output` (Line 597) — Maps a raw BATCHED response to per-case stored columns, keyed by the
 - **Function** `build_cache_key` (Line 670) — Builds the novelty LLM gate's cache key deterministically over

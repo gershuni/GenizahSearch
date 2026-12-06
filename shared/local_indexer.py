@@ -156,6 +156,10 @@ _COMMIT_BATCH_SIZE = 25                # Dead code, superseded by _CommitTrigger
                                        # kept as a dead-code constant.
 _MAX_COLLISION_RETRIES = 4
 _UNIQUE_ID_PREFIX = "LOCAL"
+# The extractor's text format, stored per page in local_pages.extraction_format_version:
+# 1 original, 2 rawdict reorder, 3 edge-gap + Mn de-space, 4 maqaf/paseq/sof pasuq kept as
+# word separators (2026-12-05). Pages below it are re-extracted only by a manual "Re-index All".
+EXTRACTION_FORMAT_VERSION = 4
 _DEFAULT_TXT_ENCODING = "utf-8-sig"    # starting policy
 
 # ---------------------------------------------------------------------------
@@ -3142,6 +3146,8 @@ class LocalIndexer:
         # extract_pdf_pages yields NIKUD-BEARING
         # text; the strip is here, applied uniformly to every format. content == cached_text
         # == stripped (no divergence). Nikud display is deferred for non-PDF formats.
+        # A maqaf, paseq or sof pasuq becomes a space (extraction_format_version 4):
+        # על־פי is stored as the two words על פי.
         from shared.text_normalize import strip_nikud, strip_search_diacritics  # noqa: PLC0415 — intentional lazy import
         stripped = strip_nikud(text)
 
@@ -3174,15 +3180,17 @@ class LocalIndexer:
         # canonical Tantivy write site.
         # Compress the STRIPPED text — cached_text == content == stripped.
         # extraction_format_version: 1=original, 2=rawdict reorder,
-        # 3=edge-gap + Mn de-space revision (existing libraries need a
-        # manual "Re-index All" to pick up the improved letter-spacing de-collapse).
+        # 3=edge-gap + Mn de-space revision, 4=maqaf/paseq/sof pasuq kept as word
+        # separators by strip_nikud. Each step needs a manual "Re-index All" on an
+        # existing library; nothing re-extracts on its own (EXTRACTION_FORMAT_VERSION).
         cached_bytes, uncompressed_len = compress_cached_text(stripped)
         self._conn.execute(
             "INSERT OR REPLACE INTO local_pages "
             "(sys_id, uid, page_num, cached_text, cached_text_codec, "
             " cached_text_uncompressed_len, extraction_format_version, chunk_locator) "
-            "VALUES (?, ?, ?, ?, 'zstd', ?, 3, ?)",
-            (sys_id, uid, page_num, cached_bytes, uncompressed_len, chunk_locator or ""),
+            "VALUES (?, ?, ?, ?, 'zstd', ?, ?, ?)",
+            (sys_id, uid, page_num, cached_bytes, uncompressed_len, EXTRACTION_FORMAT_VERSION,
+             chunk_locator or ""),
         )
         self._conn.commit()
         return uid

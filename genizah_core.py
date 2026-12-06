@@ -62,7 +62,7 @@ from shared.browse_map_utils import (  # noqa: F401
     _load_ie_volume_map, _extract_ie_from_header, _repair_missing_ie_pages,
 )
 # text_normalize extracted — permanent compat facade
-from shared.text_normalize import NIKUD_PATTERN, strip_nikud  # noqa: F401
+from shared.text_normalize import NIKUD_PATTERN, separate_words, strip_nikud, strip_nikud_joining_words  # noqa: F401
 from shared.text_normalize import COMBINING_DIACRITICALS_PATTERN, strip_search_diacritics  # noqa: F401
 # variants extracted — permanent compat facade
 from shared.variants import VariantManager  # noqa: F401
@@ -190,8 +190,9 @@ def encode_word_shmidman(word: str, freq_map=None) -> str:
     """Encode a single word by selecting its two rarest Hebrew characters."""
     if freq_map is None:
         freq_map = HEBREW_FREQ
-    # Strip nikud (vowel marks) before encoding
-    word = strip_nikud(word)
+    # Strip nikud (vowel marks) before encoding. Joining at a maqaf, as every Lab
+    # fingerprint index was built: strip_nikud would put a space inside the word.
+    word = strip_nikud_joining_words(word)
     letters = []
     for idx, ch in enumerate(word):
         if ch in freq_map:
@@ -346,7 +347,8 @@ def calculate_final_score_with_boost(base_score: float,
     return base_score * multiplier
 
 
-def get_boundary_stats(text: str, delimiter: str, chunk_size: int, min_distance: int = 3) -> dict:
+def get_boundary_stats(text: str, delimiter: str, chunk_size: int, min_distance: int = 3,
+                       lab: bool = False) -> dict:
     """
     Get pre-search statistics about boundaries.
 
@@ -355,10 +357,16 @@ def get_boundary_stats(text: str, delimiter: str, chunk_size: int, min_distance:
         delimiter: Boundary marker
         chunk_size: Size of search chunks
         min_distance: Minimum words between boundaries
+        lab: count words as Lab Mode does (joined at a maqaf, as its fingerprints are).
+            Otherwise as the standard engine does: a maqaf, paseq or sof pasuq separates
+            two words (``composition_tokens``), except one the delimiter itself uses.
+            The search and both apps' pre-search previews pass the same value.
 
     Returns:
         Dictionary with boundary_count, crossing_chunk_count, total_chunks, and boundaries list
     """
+    if not lab:
+        text = separate_words(text, keep=delimiter or '')
     boundaries = parse_boundaries(text, delimiter, min_distance)
     tokens = re.findall(r"[\w\u0590-\u05FF\']+", text or "")
     total_words = len(tokens)

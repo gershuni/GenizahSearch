@@ -1195,7 +1195,7 @@ def create_parallels_page(initial_text: str = None):
                             delimiter = boundary_delimiter.value or '\n'
                             min_dist = int(min_delimiter_distance.value) if min_delimiter_distance.value else 3
 
-                            stats = get_boundary_stats(text, delimiter, c_size, min_dist)
+                            stats = get_boundary_stats(text, delimiter, c_size, min_dist, lab=bool(lab_mode.value))
 
                             if stats['boundary_count'] > 0:
                                 boundary_stats_label.text = tr('{} boundaries detected, {} chunks will cross them').format(

@@ -321,7 +321,7 @@ every session's context.
   because two rewritten sites sit inside `except ImportError` (`desktop/join_workbench.py` ->
   `desktop.gui_threads`; `desktop/corrections_client.py` -> `desktop.supabase_corrections_client`)
   and would degrade a feature silently rather than raise.
-- **LOCAL extractor is at `extraction_format_version` 3.** Libraries indexed before that need a
+- **LOCAL extractor is at `extraction_format_version` 4** (a maqaf, paseq or sof pasuq separates words). Libraries indexed before that need a
   manual **Re-index All**; there is no auto-flip (bulk re-extraction must never run from
   `__init__` or the UI thread).
 - **`97` is the LOCAL "My Library" namespace, never a corpus prefix.** Corpus sys_ids are

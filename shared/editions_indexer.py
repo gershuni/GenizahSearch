@@ -741,9 +741,11 @@ def search_fold(text: str) -> str:
     main index's ``content_search``) and, unlike the main index, the points too, since 1,764
     editions are pointed and a query is not. The maqaf becomes a space first so
     ``על־פי`` stays two words. Only derived, unstored fields use it: ``content`` keeps every
-    mark, and the engine's check looks past marks."""
-    from shared.text_normalize import strip_nikud, strip_search_diacritics
-    return strip_nikud(strip_search_diacritics(text.replace("־", " ")))
+    mark, and the engine's check looks past marks. Paseq and sof pasuq are deleted, not spaced
+    (``strip_nikud_joining_words``), as every built editions index and the check's ``_DROP_RE``
+    have them: changing that needs a new builder generation."""
+    from shared.text_normalize import strip_nikud_joining_words, strip_search_diacritics
+    return strip_nikud_joining_words(strip_search_diacritics(text.replace("־", " ")))
 
 
 #: What the build reads from the NLI crossref (``NliCrossrefService.get_images``).
