@@ -4769,3 +4769,37 @@ What Blau's and Friedman's tabs draw alike for a root's verb stems (2026-11-11).
 
 - **Class** `FilterMenus` — the three-way result filters' menus (Prints, PGP, Scholarly transcriptions, "Matched in") with each option's count (2026-11-29). Tests: `tests/test_result_filter_menu_counts.py`
 - **Class** `MatchedInChip` — the "Matched in" chip: chosen, persisted, revealed over results that offer it. Tests: `tests/test_web_matched_in_filter.py`
+
+## scripts/search_recall.py
+
+The search recall harness's words, gold and searches (2026-12-05, revised 2026-12-06; method and output: `docs/guides/SEARCH_RECALL_HARNESS.md`). Measures the word search modes against scholarly editions placed on index pages by the editions builder; changes nothing in the product. Tests: `tests/test_search_recall.py` (a tiny index from `tests/responsa_index_fixture.py`, tiny FGP / PGP sidecars).
+
+- **Function** `provenance_mask` / `edition_tokens` / `strongest` / **Class** `TextRefused` — what the editor says of every word (`TAGS`: as_written, supplied, deleted, corrected, interlinear, doubtful, lacuna, line_broken, other), from the original text under the row's convention (`CONVENTION_GENUZOT` / `CONVENTION_STANDARD`), through the cleaner's character map; a text whose map fails or whose cleaned tokens do not each come from one word of the original is refused with its pages; only as_written words are sampled
+- **Function** `token_reason` / `make_token` / `human_tokens` / `clean_spans` / `htr_tokens` / `strip_marks` — a cleaned edition's tokens and why a form is no query word; a machine transcription's words as Exact's whole-word test reads them
+- **Function** `classify_word` / `classify_phrase` — what the page's HTR holds of a word (`CLASSES`) or a phrase (`PHRASE_CLASSES`)
+- **Function** `align_readings` / `count_confusions` / `letter_events` — each occurrence's HTR reading and the letter confusions and spacing errors between anchors
+- **Function** `gold_units_from_documents` / `genuzot_rows` / `edition_documents` / `collect_gold` / `read_gold` / `file_hash` — the located parts of `shared/editions_indexer.py`'s documents as `GoldUnit`s (tokens with tags; parts of one edition on one page joined, `PART_BREAK`); the convention checked by reproducing the builder's text
+- **Function** `split_of` / `page_order` / `choose_unit` / `page_queries` / `page_readings` — the split by manuscript, the seeded page order (a page with two texts of one source left out), one occurrence per band with its `weight` and one phrase per page (`Query`), the `FLAG_MISPLACED` flag
+- **Function** `mode_configs` / `fresh_variants` / `run_search` / `restricted_outcome` / `ranked_outcome` / `page_versions` — each mode as `web/variant_preferences.py::default_search` runs it (`ModeConfig`), searched restricted and complete (`budget_cut`: the variant budget), or as the website shows it
+- **Function** `write_queries_csv` / `write_confusions_csv` / `read_jsonl` — the files for reading
+
+## scripts/search_recall_stats.py
+
+The search recall harness's numbers (2026-12-06).
+
+- **Function** `point_estimates` / `bootstrap` / `estimate` / `items_of` / `wilson` — page-weighted (headline) and occurrence-weighted estimates, manuscripts resampled whole
+- **Function** `summarize_restricted` / `summarize_paired` — words and phrases apart, with and without flagged pages, misses by variant budget; every pair of modes on the same words and weights
+- **Function** `ranked_cause` / `summarize_ranked` — recall as a user gets it (every miss counts, `RANKED_CAUSES`) beside the labelled conditional figure; expansion share; gold-judged precision
+- **Function** `audit_pages` / `write_placement_audit` / `read_placement_audit` / `placement_bound` / `placement_bounds` — `placement_audit.csv` (`AUDIT_PAGES`, `AUDIT_COLUMNS`), its verdicts' error rate, and the bound on the recall of correctly placed pages, claimed only from a marked audit
+- **Constant** `TRAINING_OVERLAP_LABELS` / `BUDGET_SIGNAL_NOTE` — the labels every output carries for `--training-overlap`, and how a restricted search's cut-off signal is read
+- **Function** `load_registration` / `holdout_slice` / `recall_ledger` — the holdout registration (its hash its id), slices of `SLICE_PAGES`, and `EvalLedger` with the pages a registration consumed (`CONSUMED`)
+
+## scripts/measure_search_recall.py
+
+The search recall harness's run (2026-12-05, revised 2026-12-06): gold, sample, the searches, the summary, all under `--out` (refused inside the repository); resumable by (mode, query), bounded by `--limit`, `--max-minutes`, `--max-rss-mb`, `--query-timeout`. Exit 0 complete, 3 stopped early, 2 refused.
+
+- **Function** `main(argv, engine_factory=None, folio_images_for=None)` / `run` — the run; the tests inject the engine and the NLI images
+- **Function** `resolve` / `check_inputs` / `ensure_run` / `ensure_gold` / `ensure_sample` — defaults, or a holdout registration's values with any differing argument refused; refusals before anything is written; a directory holding another run is refused (`run.json`); the gold, the sample and `placement_audit.csv` made once and reused on resume
+- **Function** `holdout_guard` — before the first query: the slice's pages recorded as consumed; a page any earlier run consumed refuses the run unless `--another-look`, then recorded and reported as look N; this directory's run resumed
+- **Class** `Tally` — the gates: Exact must find the words the HTR page holds exactly (`SELF_CHECK_AFTER`, `SELF_CHECK_MIN`), and errors stay under `MAX_ERROR_SHARE`
+- **Function** `judge_factory` / `write_summary` / `paired_dump` / `print_table` / `page_image` — the gold-judged precision, `summary.json`, the unweighted paired files, the console tables, an audited page's NLI image

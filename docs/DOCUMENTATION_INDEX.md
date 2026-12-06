@@ -1,6 +1,6 @@
 # GenizahSearch Documentation Index
 
-> Last updated: 2026-11-05
+> Last updated: 2026-12-05
 
 This directory contains all project documentation, organized by category.
 
@@ -43,6 +43,7 @@ docs/
 ├── guides/                   # How-to guides
 │   ├── DEVELOPER_GUIDE.md        # Local development setup
 │   ├── ENV_VARS.md              # Every environment variable (single source of truth)
+│   ├── SEARCH_RECALL_HARNESS.md  # Measuring the word search modes against scholarly editions
 │   └── SUPABASE_GUIDE.md         # Supabase database guide
 │
 └── specs/                    # Technical specifications
@@ -83,6 +84,7 @@ with each other by the doc gates; AGENTS.md states each rule once and the others
 - **[SUPABASE_GUIDE.md](guides/SUPABASE_GUIDE.md)** - Working with the Supabase database
 - **[MULTITENANT.md](guides/MULTITENANT.md)** - Multitenant architecture reference (safe_storage chokepoint, _session_uuid, request-scoped auth, deletion-not-migration discipline, tutorial for adding new per-user state values). Required reading for any developer extending web/ code that touches user-scoped state.
 - **[TELEMETRY_RUNBOOK.md](guides/TELEMETRY_RUNBOOK.md)** - Desktop telemetry operational guide (shared PostHog project, key rotation, drop counters, self-test flag, opt-out behavior)
+- **[SEARCH_RECALL_HARNESS.md](guides/SEARCH_RECALL_HARNESS.md)** - The search recall harness: how much Exact, Variants and Fuzzy find against scholarly editions, what the numbers do and do not mean, how to run it and read its output
 
 ---
 
