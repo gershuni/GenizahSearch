@@ -16,6 +16,8 @@ from unittest.mock import patch
 import requests as _requests
 
 import shared.nli_circuit_breaker as br
+from shared import host_circuit_breaker as hcb
+from shared.upstream_fetch import IMAGE_TIMEOUT
 
 
 class _MockResponse:
@@ -214,9 +216,9 @@ class TestFetchDirectUrlHostConditional:
         # The Cambridge fetch happened despite the NLI breaker being open
         assert len(get_call_args) == 1, 'Cambridge host should fetch even when NLI breaker open'
         assert result == b'x' * 500
-        # Cambridge uses the existing 30s timeout, not the NLI env knob
-        assert get_call_args[0]['kwargs'].get('timeout') == 30, (
-            'Cambridge should use timeout=30, not the NLI tuple'
+        # Cambridge uses the library image timeout (connect, read), not the NLI env knob
+        assert get_call_args[0]['kwargs'].get('timeout') == IMAGE_TIMEOUT, (
+            'Cambridge should use the library image timeout, not the NLI tuple'
         )
 
     def test_manchester_host_unaffected_by_breaker(self, tmp_path):
@@ -238,7 +240,7 @@ class TestFetchDirectUrlHostConditional:
 
         assert len(get_call_args) == 1
         assert result == b'x' * 500
-        assert get_call_args[0]['kwargs'].get('timeout') == 30
+        assert get_call_args[0]['kwargs'].get('timeout') == IMAGE_TIMEOUT
 
     def test_oxford_host_unaffected_by_breaker(self, tmp_path):
         """Oxford IIIF is non-NLI; must be unaffected by NLI breaker state."""
@@ -259,7 +261,7 @@ class TestFetchDirectUrlHostConditional:
 
         assert len(get_call_args) == 1
         assert result == b'x' * 500
-        assert get_call_args[0]['kwargs'].get('timeout') == 30
+        assert get_call_args[0]['kwargs'].get('timeout') == IMAGE_TIMEOUT
 
     def test_nli_host_records_failure_on_timeout(self, tmp_path):
         svc = _make_puzzle_service(tmp_path)
@@ -494,3 +496,26 @@ class TestStaticSourceAudits:
             f'expected >= 1 breaker check in web/pages/puzzle.py, '
             f'got {page_src.count("_nli_circuit_is_open()")}'
         )
+
+
+class TestFetchDirectUrlLibraryHostBreaker:
+    """A library host's failures open that host's own breaker (GS-111), never NLI's; while it
+    is open the fetch answers None without a request."""
+
+    def test_cambridge_timeouts_open_cambridges_breaker_only(self, tmp_path):
+        svc = _make_puzzle_service(tmp_path)
+        calls = []
+
+        def fake_get(url, **kwargs):
+            calls.append(url)
+            raise _requests.exceptions.ConnectTimeout('down')
+
+        url = 'https://images.lib.cam.ac.uk/iiif/MS-TS-1.jp2'
+        with patch('shared.puzzle_image_service.requests.get', side_effect=fake_get):
+            for _ in range(hcb.HOST_CIRCUIT_THRESHOLD):
+                assert svc._fetch_direct_url(url, 600) is None
+            assert len(calls) == hcb.HOST_CIRCUIT_THRESHOLD
+            assert hcb.breaker_for(url).is_open()
+            assert not br.is_open()
+            assert svc._fetch_direct_url(url, 600) is None
+        assert len(calls) == hcb.HOST_CIRCUIT_THRESHOLD

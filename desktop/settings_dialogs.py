@@ -1392,6 +1392,9 @@ class SettingsDialog(QDialog):
         btn_row1.addStretch()
         layout.addLayout(btn_row1)
         layout.addSpacing(4)
+        from desktop.image_cache_settings import image_cache_row  # noqa: PLC0415
+        layout.addLayout(image_cache_row(self))
+        layout.addSpacing(4)
 
         btn_row2 = QHBoxLayout()
         self.main_win.btn_build_index = QPushButton(tr("Build / Rebuild Index"))

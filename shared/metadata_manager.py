@@ -20,6 +20,7 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from shared.config import Config
+from shared.upstream_fetch import MANIFEST_TIMEOUT, guarded_get
 from shared.nli_circuit_breaker import (
 
     is_open as _nli_circuit_is_open,
@@ -664,7 +665,9 @@ class _BoundedLRUCache:
 # be tuned independently rather than sharing one opaque literal.
 MARC_FUTURE_TIMEOUT = 15          # await fetch_marc_data() future result
 NLI_IIIF_FUTURE_TIMEOUT = 15      # await fetch_iiif_manifest() future result
-EXTERNAL_IIIF_HTTP_TIMEOUT = 5    # external IIIF manifest GET (Figgy/CUDL etc.)
+# external IIIF manifest GET (Figgy/CUDL etc.): (connect, read), counted by the
+# manifest host's breaker (shared/upstream_fetch.py, GS-111)
+EXTERNAL_IIIF_HTTP_TIMEOUT = MANIFEST_TIMEOUT
 # A library's image list (CUDL, Figgy) kept in memory. enrich_metadata
 # downloaded it on every visit -- 0.5-1.7 s of the desktop's 0.8 s return to a manuscript
 # seen a minute before (measured). The lists change rarely; a failed fetch is not kept.
@@ -2166,7 +2169,10 @@ class MetadataManager:
             # 260421 follow-up (L81 lag): 10s was overkill — Figgy/CUDL
             # normally respond in <2s. Shorten so a slow external host
             # does not gate the whole browse navigation.
-            resp = self._library_get(session, manifest_url, timeout=EXTERNAL_IIIF_HTTP_TIMEOUT)
+            # An open breaker raises HostUnavailable: the failure answer below, not kept.
+            resp = guarded_get(manifest_url, path='external_iiif_manifest',
+                               getter=lambda u, **kw: self._library_get(session, u, **kw),
+                               timeout=EXTERNAL_IIIF_HTTP_TIMEOUT)
             if resp.status_code == 200:
                 data = resp.json()
 

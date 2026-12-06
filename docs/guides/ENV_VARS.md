@@ -179,6 +179,22 @@ NLI_SEMAPHORE_TIMEOUT=1               # Max seconds to wait for a slot in the 8-
 
 # (Other existing NLI knobs unchanged: NLI_CACHE_TTL, NLI_FAIL_CACHE_TTL, NLI_MAX_CONCURRENT_FETCHES)
 
+# Library hosts other than NLI (2026-12-06, GS-111). A circuit breaker per host
+# (shared/host_circuit_breaker.py; every NLI host stays on the one NLI breaker above), split
+# timeouts (shared/upstream_fetch.py), and on the web an admission queue per library
+# (web/upstream_admission.py) whose admitted fetches run in that library's own threads, never
+# in the shared pool of 40. A refusal or an open host is 503 with Retry-After, never kept.
+HOST_CIRCUIT_THRESHOLD=5              # consecutive failures (timeout, connection error, 5xx, 429) that
+                                       # open a host's breaker; above NLI's 3 because a key is one host
+HOST_CIRCUIT_WINDOW=60                # seconds an open host breaker refuses before trying again
+UPSTREAM_CONNECT_TIMEOUT=3            # connect timeout, seconds, for library images and manifests
+UPSTREAM_IMAGE_READ_TIMEOUT=15        # read timeout (longest gap between bytes) for a library's IIIF
+                                       # image up to 2000 px; the desktop has used 10 with the same hosts
+UPSTREAM_MANIFEST_READ_TIMEOUT=5      # read timeout for a library's IIIF manifest (CUDL, Figgy, LUNA)
+UPSTREAM_HOST_MAX_FETCHES=6           # web: fetches one library may run at once (its own threads)
+UPSTREAM_HOST_QUEUE_WAIT=10           # web: seconds a request may wait for a slot before a 503
+UPSTREAM_HOST_MAX_QUEUED=64           # web: requests that may wait per library; past it, 503 at once
+
 # NLI image proxy's disk stores (2026-10-21; web-only, web/nli_image_store.py). Both are caches:
 # deleting them is safe, they refill from NLI. Locations are read on every call; unset means
 # under INDEX_DIR, an EMPTY value turns that store off. tests/conftest.py points both at a

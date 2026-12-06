@@ -68,7 +68,17 @@ def _code_defaults():
         DEFAULT_BROWSE_CORE_TIMEOUT,
         DEFAULT_BROWSE_CORE_WARMUP_TIMEOUT,
     )
+    from shared import host_circuit_breaker, upstream_fetch
+    from web import upstream_admission
     return {
+        "HOST_CIRCUIT_THRESHOLD": host_circuit_breaker.HOST_CIRCUIT_THRESHOLD,
+        "HOST_CIRCUIT_WINDOW": host_circuit_breaker.HOST_CIRCUIT_WINDOW,
+        "UPSTREAM_CONNECT_TIMEOUT": upstream_fetch.UPSTREAM_CONNECT_TIMEOUT,
+        "UPSTREAM_IMAGE_READ_TIMEOUT": upstream_fetch.UPSTREAM_IMAGE_READ_TIMEOUT,
+        "UPSTREAM_MANIFEST_READ_TIMEOUT": upstream_fetch.UPSTREAM_MANIFEST_READ_TIMEOUT,
+        "UPSTREAM_HOST_MAX_FETCHES": upstream_admission.UPSTREAM_HOST_MAX_FETCHES,
+        "UPSTREAM_HOST_QUEUE_WAIT": upstream_admission.UPSTREAM_HOST_QUEUE_WAIT,
+        "UPSTREAM_HOST_MAX_QUEUED": upstream_admission.UPSTREAM_HOST_MAX_QUEUED,
         "SEARCH_API_CORE_TIMEOUT": DEFAULT_SEARCH_CORE_TIMEOUT,
         "SEARCH_API_VARIANTS_TIMEOUT": DEFAULT_VARIANTS_TIMEOUT,
         "SEARCH_API_FUZZY_TIMEOUT": DEFAULT_FUZZY_TIMEOUT,

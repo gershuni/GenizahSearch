@@ -47,6 +47,13 @@ from shared.nli_circuit_breaker import (
     NLI_IMAGE_READ_TIMEOUT,
 )
 
+# Library hosts other than NLI: a breaker per host, admission per upstream (GS-111).
+from shared.upstream_fetch import IMAGE_TIMEOUT, HostUnavailable, guarded, guarded_get
+from web.upstream_admission import (
+    fixed_upstream, host_admitted, upstream_stats, provider_upstream, proxied_upstream,
+    unavailable_response,
+)
+
 logger = logging.getLogger(__name__)
 
 # NOTE: Backend API routes removed - now using Supabase directly
@@ -1283,6 +1290,7 @@ def init_api_routes(app_override=None):
 
     # Oxford image cache: (sys_id, page, width) -> (content, content_type)
     _oxford_image_cache = _make_image_cache('image_oxford')
+    _register_runtime_cache_stats('upstream_hosts', upstream_stats)
 
     # Cambridge image cache (260419-cfx shape):
     #   key   = (_CAMBRIDGE_CACHE_VERSION, sys_id, page)
@@ -1329,6 +1337,7 @@ def init_api_routes(app_override=None):
         return _external_entry(sys_id).get('images_ext', []) or []
 
     @target_app.get('/api/cambridge_image/{sys_id}')
+    @host_admitted(fixed_upstream('cambridge'))
     @_image_cache_headers
     def cambridge_image(sys_id: str, page: int = 0, width: int = 2000):
         """
@@ -1500,7 +1509,8 @@ def init_api_routes(app_override=None):
         try:
             # Each redirect hop is checked against the library image hosts.
             from shared.puzzle_image_service import get_with_checked_redirects
-            resp = get_with_checked_redirects(img_url, headers=headers, timeout=30, verify=True)
+            resp = guarded_get(img_url, path='cambridge_image', getter=get_with_checked_redirects,
+                               headers=headers, timeout=IMAGE_TIMEOUT, verify=True)
             if resp.status_code == 200 and 'image' in resp.headers.get('Content-Type', ''):
                 content_type = resp.headers.get('Content-Type', 'image/jpeg')
                 extra_headers = {}
@@ -1520,6 +1530,8 @@ def init_api_routes(app_override=None):
                     content=f"Failed to fetch Cambridge image: {resp.status_code}",
                     status_code=resp.status_code,
                 )
+        except HostUnavailable as exc:
+            return unavailable_response(exc)
         except Exception:
             logger.exception("Error fetching Cambridge image")
             return Response(content="Error fetching Cambridge image", status_code=500)
@@ -1528,6 +1540,7 @@ def init_api_routes(app_override=None):
     _manchester_image_cache = _make_image_cache('image_manchester')
 
     @target_app.get('/api/manchester_image/{sys_id}')
+    @host_admitted(fixed_upstream('manchester'))
     @_image_cache_headers
     def manchester_image(sys_id: str, page: int = 0, width: int = 2000):
         """
@@ -1571,13 +1584,16 @@ def init_api_routes(app_override=None):
         try:
             # Each redirect hop is checked against the library image hosts.
             from shared.puzzle_image_service import get_with_checked_redirects
-            resp = get_with_checked_redirects(img_url, headers=headers, timeout=30, verify=True)
+            resp = guarded_get(img_url, path='manchester_image', getter=get_with_checked_redirects,
+                               headers=headers, timeout=IMAGE_TIMEOUT, verify=True)
             if resp.status_code == 200 and 'image' in resp.headers.get('Content-Type', ''):
                 content_type = resp.headers.get('Content-Type', 'image/jpeg')
                 _manchester_image_cache.set(cache_key, (resp.content, content_type))
                 return Response(content=resp.content, media_type=content_type)
             else:
                 return Response(content=f"Failed to fetch Manchester image: {resp.status_code}", status_code=resp.status_code)
+        except HostUnavailable as exc:
+            return unavailable_response(exc)
         except Exception:
             logger.exception("Error fetching Manchester image")
             return Response(content="Error fetching Manchester image", status_code=500)
@@ -1586,6 +1602,7 @@ def init_api_routes(app_override=None):
     _jts_image_cache = _make_image_cache('image_jts')
 
     @target_app.get('/api/jts_image/{sys_id}')
+    @host_admitted(fixed_upstream('jts'))
     @_image_cache_headers
     def jts_image(sys_id: str, page: int = 0, width: int = 2000):
         """
@@ -1629,13 +1646,16 @@ def init_api_routes(app_override=None):
         try:
             # Each redirect hop is checked against the library image hosts.
             from shared.puzzle_image_service import get_with_checked_redirects
-            resp = get_with_checked_redirects(img_url, headers=headers, timeout=30, verify=True)
+            resp = guarded_get(img_url, path='jts_image', getter=get_with_checked_redirects,
+                               headers=headers, timeout=IMAGE_TIMEOUT, verify=True)
             if resp.status_code == 200 and 'image' in resp.headers.get('Content-Type', ''):
                 content_type = resp.headers.get('Content-Type', 'image/jpeg')
                 _jts_image_cache.set(cache_key, (resp.content, content_type))
                 return Response(content=resp.content, media_type=content_type)
             else:
                 return Response(content=f"Failed to fetch JTS image: {resp.status_code}", status_code=resp.status_code)
+        except HostUnavailable as exc:
+            return unavailable_response(exc)
         except Exception:
             logger.exception("Error fetching JTS image")
             return Response(content="Error fetching JTS image", status_code=500)
@@ -1643,6 +1663,7 @@ def init_api_routes(app_override=None):
     _katz_images = _make_image_cache('image_katz')
 
     @target_app.get('/api/katz_image/{sys_id}')
+    @host_admitted(fixed_upstream('katz'))
     @_image_cache_headers
     def katz_image(sys_id: str, page: int = 0, width: int = 2000, fl: str = ''):
         """Serve a Penn scan from the matched manuscript and image sequence."""
@@ -1665,14 +1686,17 @@ def init_api_routes(app_override=None):
             return Response(content=cached, media_type='image/jpeg')
 
         try:
-            response = get_with_checked_redirects(
-                url, allowed=lambda u: u.startswith('https://iiif-images.library.upenn.edu/'),
-                timeout=(5, 30),
+            response = guarded_get(
+                url, path='katz_image', getter=get_with_checked_redirects,
+                allowed=lambda u: u.startswith('https://iiif-images.library.upenn.edu/'),
+                timeout=IMAGE_TIMEOUT,
             )
             if response.status_code != 200 or response.headers.get('Content-Type', '').split(';')[0] != 'image/jpeg':
                 return Response(status_code=502)
             _katz_images.set(url, response.content)
             return Response(content=response.content, media_type='image/jpeg')
+        except HostUnavailable as exc:
+            return unavailable_response(exc)
         except requests.RequestException as exc:
             logger.warning("Katz Center image request failed for %s: %s", sys_id, exc)
             return Response(status_code=502)
@@ -1686,6 +1710,7 @@ def init_api_routes(app_override=None):
         return 0
 
     @target_app.get('/api/oxford_image/{sys_id}')
+    @host_admitted(fixed_upstream('oxford'))
     @_image_cache_headers
     def oxford_image(sys_id: str, page: int = 0, width: int = 2000):
         """
@@ -1786,7 +1811,8 @@ def init_api_routes(app_override=None):
         try:
             # Each redirect hop is checked against the library image hosts.
             from shared.puzzle_image_service import get_with_checked_redirects
-            resp = get_with_checked_redirects(img_url, headers=headers, timeout=OXFORD_IMAGE_TIMEOUT, verify=True)
+            resp = guarded_get(img_url, path='oxford_image', getter=get_with_checked_redirects,
+                               headers=headers, timeout=OXFORD_IMAGE_TIMEOUT, verify=True)
             if resp.status_code == 200 and 'image' in resp.headers.get('Content-Type', ''):
                 content_type = resp.headers.get('Content-Type', 'image/jpeg')
                 # Cache the image
@@ -2101,19 +2127,20 @@ def init_api_routes(app_override=None):
         Returns the Response object from the proxy, or a 404 Response if provider unknown.
         """
         if provider == 'cambridge':
-            return cambridge_image(sys_id=sys_id, page=page)
+            return cambridge_image.sync(sys_id=sys_id, page=page)
         elif provider == 'manchester':
-            return manchester_image(sys_id=sys_id, page=page)
+            return manchester_image.sync(sys_id=sys_id, page=page)
         elif provider == 'jts':
-            return jts_image(sys_id=sys_id, page=page)
+            return jts_image.sync(sys_id=sys_id, page=page)
         elif provider == 'katz':
-            return katz_image(sys_id=sys_id, page=page)
+            return katz_image.sync(sys_id=sys_id, page=page)
         elif provider == 'oxford':
-            return oxford_image(sys_id=sys_id, page=page)
+            return oxford_image.sync(sys_id=sys_id, page=page)
         else:
             return Response(content=f"Unknown provider: {provider}", status_code=400)
 
     @target_app.get('/api/puzzle_ext_image')
+    @host_admitted(provider_upstream)
     def puzzle_ext_image(sys_id: str, page: int = 0, provider: str = '',
                          threshold: float = 30.0, size: int = 800,
                          processed: bool = True):
@@ -2334,6 +2361,7 @@ def init_api_routes(app_override=None):
         return parsed.scheme in ('http', 'https') and parsed.netloc in ALLOWED_IMAGE_DOMAINS
 
     @target_app.get('/api/proxy_image')
+    @host_admitted(proxied_upstream)
     def proxy_image(url: str):
         """
         Proxy image requests to the allowed library image hosts (ALLOWED_IMAGE_DOMAINS).
@@ -2368,13 +2396,13 @@ def init_api_routes(app_override=None):
         }
 
         try:
-            # Bounded image timeout for NLI hosts; existing 15s
-            # retained for non-NLI hosts (Cambridge etc. have different latency
-            # profiles and have not exhibited the threadpool-saturation pattern).
-            timeout = (NLI_CONNECT_TIMEOUT, NLI_IMAGE_READ_TIMEOUT) if is_nli_host else 15
+            # NLI hosts: NLI's image timeout and breaker. Library hosts: the split image
+            # timeout and their own breaker (shared/upstream_fetch.py, GS-111).
+            timeout = (NLI_CONNECT_TIMEOUT, NLI_IMAGE_READ_TIMEOUT) if is_nli_host else IMAGE_TIMEOUT
             # Each redirect hop must stay on the allowed image domains.
             from shared.puzzle_image_service import get_with_checked_redirects
-            resp = get_with_checked_redirects(
+            fetch = guarded(get_with_checked_redirects, 'proxy_image')  # NLI hosts pass through uncounted
+            resp = fetch(
                 url, allowed=_proxy_url_allowed,
                 headers=headers, timeout=timeout, verify=True,
             )
@@ -2393,6 +2421,8 @@ def init_api_routes(app_override=None):
                     elif 500 <= resp.status_code < 600 and not nli_refused(resp):
                         _nli_record_failure(failure_type='5xx', path='proxy_image')
                 return Response(status_code=resp.status_code)
+        except HostUnavailable as exc:
+            return unavailable_response(exc)
         except requests.Timeout:
             logger.error(f"Proxy timeout for URL: {url}")
             if is_nli_host:

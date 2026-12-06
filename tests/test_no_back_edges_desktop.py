@@ -36,6 +36,8 @@ DESKTOP_MODULES = [
     "desktop/dialogs_scholarly.py",
     "desktop/file_actions.py",
     "desktop/image_loader.py",
+    "desktop/image_cache_prune.py",     # the image cache cap: eviction, orphans, Clear (GS-179)
+    "desktop/image_cache_settings.py",  # the Clear image cache row of Settings (GS-179)
     "desktop/join_workbench.py",
     "desktop/my_library_tab.py",
     "desktop/pdf_image_controller.py",

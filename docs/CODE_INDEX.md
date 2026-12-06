@@ -1503,6 +1503,21 @@ The manuscript-details counters' one owner (2026-11-27), spent by the details ro
 - `web/api_hardening.py::ua_family` / `request_ua_family` — the `ua_family` property of `search_api_request` and `mcp_tool_call`: a fixed set of User-Agent classes (`UA_FAMILIES`), never the User-Agent itself; the MCP adapter's scope mark (`UA_FAMILY_SCOPE_KEY`) wins over the header (docs/SEARCH_API.md "Usage events")
 - **Function** `reset_for_tests` — called by an autouse fixture in `tests/conftest.py`
 
+## shared/host_circuit_breaker.py
+
+A circuit breaker per upstream host (GS-111, 2026-12-06), so one failing library never blanks another. Tests: `tests/test_host_circuit_breaker.py`.
+- **Class** `HostBreaker(key, threshold, window, on_open, on_close, lock_of)` — NLI's rules: `threshold` consecutive failures open it for `window` seconds, no half-open state, recovery by time keeps the count, a success resets it; `is_open`, `retry_after`, `record_failure`, `record_success`, `snapshot`
+- **Function** `host_key(url)` — the lowercased hostname; every `*.nli.org.il` is `NLI_KEY` ("nli")
+- **Function** `breaker_for(url_or_key)` — the host's breaker; "nli" is `shared/nli_circuit_breaker.py`'s own instance (one NLI state). Others: `HOST_CIRCUIT_THRESHOLD` 5, `HOST_CIRCUIT_WINDOW` 60, at most `MAX_KEYS` hosts kept
+- **Function** `stats()` — each non-NLI host's breaker, for the web's runtime stats
+
+## shared/upstream_fetch.py
+
+Fetches from a library host other than NLI, counted by its breaker (GS-111). Tests: `tests/test_host_circuit_breaker.py`, `tests/test_image_routes_host_guard.py`, `tests/test_external_manifest_host_guard.py`.
+- **Function** `guarded_get(url, path=, getter=, **kwargs)` — raises `HostUnavailable` (a `RequestException` with `host` and `retry_after`) while the host is open; counts timeouts, connection errors, 5xx and 429 as failures and a 200 as success; an NLI URL passes through uncounted. Used by the library image routes in web/api.py, `MetadataManager._fetch_external_iiif_data`, `PuzzleImageService._fetch_direct_url` and the desktop image loader
+- **Function** `guarded(getter, path)` — the same with getter and path bound
+- **Constant** `IMAGE_TIMEOUT` (3, 15), `MANIFEST_TIMEOUT` (3, 5) — `UPSTREAM_CONNECT_TIMEOUT`, `UPSTREAM_IMAGE_READ_TIMEOUT`, `UPSTREAM_MANIFEST_READ_TIMEOUT`
+
 ## web/image_proxy_limits.py
 
 The library image proxies' counters per address (2026-11-30): `MINUTE_LIMITER` (`IMAGE_PROXY_MINUTE_LIMIT`, 1,000) and `DAILY_BUDGET` (`IMAGE_PROXY_DAILY_LIMIT`, 6,000; 0 switches either off). Tests: `tests/test_image_proxy_limits.py`.
@@ -1510,6 +1525,14 @@ The library image proxies' counters per address (2026-11-30): `MINUTE_LIMITER` (
 - **Class** `ImageProxyBudgetMiddleware` — ASGI: a GET or HEAD to one of them is charged to `_resolve_rate_limit_key`; a spent counter is answered 429 here (Retry-After, `no-store`). Registered in web/main.py before the crawler check, so inside it
 - **Function** `charge(caller)` — the minute limit, then the day's budget; raises `APIError` 429 with Retry-After
 - **Function** `is_image_proxy_path(path)` — whether a request to `path` is charged
+
+## web/upstream_admission.py
+
+Admission per library for the image proxies (GS-111, 2026-12-06): a slow host holds only its own threads. Tests: `tests/test_upstream_admission.py`, `tests/test_image_routes_host_guard.py`.
+- **Function** `host_admitted(host_of)` — registers a blocking route function as an async route: per upstream an `anyio.Semaphore` of `UPSTREAM_HOST_MAX_FETCHES` (6), at most `UPSTREAM_HOST_MAX_QUEUED` (64) waiting at most `UPSTREAM_HOST_QUEUE_WAIT` (10 s), a watcher on `receive` that gives a queued place back on `http.disconnect`; the admitted body runs in the upstream's own `CapacityLimiter`, never cancelled once started. A refusal is 503, Retry-After 2, `no-store`. The plain function stays callable as `.sync`; `host_of` None runs it in the shared pool
+- **Function** `fixed_upstream(name)`, `provider_upstream`, `proxied_upstream`, `upstream_of_url(url)` — the `host_of` of the library routes, `/api/puzzle_ext_image` and `/api/proxy_image` (NLI hosts: None)
+- **Function** `unavailable_response(exc)` — 503 for `HostUnavailable`, Retry-After the breaker's time left
+- **Function** `upstream_stats()` — registered as the runtime stats entry `upstream_hosts`
 - **Function** `reset_for_tests` — called by an autouse fixture in `tests/conftest.py`
 
 ## web/ux_timing.py
@@ -1992,6 +2015,20 @@ Imported by `web/api.py` handlers `GET /api/export/json` (Line ~1920) and `GET /
 - **Function** `cache_path_for(url)` — the disk file of an image: NLI by FL id and width (`FL<id>_v2.jpg` at 2000 px, `FL<id>_w<width>.jpg` otherwise; GS-66), others by URL hash (2026-11-22)
 - **Function** `memory_image(url)` — the decoded image when it is in memory (`MEMORY_BUDGET_BYTES`), any thread
 - **Function** `is_on_disk(url)`
+- **Function** `clear_image_cache()` — every cached file not being downloaded, and the images in memory (the Settings row)
+- **Constant** `PRUNER` — the cache's `CachePruner`; a disk read touches the file, a write counts towards the next pass, the first loader schedules the session's pass; `_is_busy(path)` is a claimed download (GS-179)
+
+## desktop/image_cache_prune.py
+
+The image cache's cap (GS-179, 2026-12-06), plain Python. Tests: `tests/test_desktop_image_cache_prune.py`, `tests/test_desktop_image_cache_cap_qt.py`.
+- **Function** `prune(cache_dir, max_bytes, is_busy=)` — orphans (`FL<id>.jpg`) and stale writer temporaries go; over the cap the oldest by modification time go down to `TARGET_FRACTION` (90%); busy, recent (`RECENT_SECONDS`) and undeletable files stay; other names are never touched
+- **Function** `clear(cache_dir, is_busy=)` — every cache file not busy
+- **Function** `configured_max_bytes()` — the app setting `image_cache_max_mb` (`DEFAULT_MAX_MB` 1024; 0 no cap)
+- **Class** `CachePruner` — one background pass at a time: `schedule_session_pass` (once, `SESSION_DELAY_SECONDS` after the first load), `note_written` (a tenth of the cap written), a retry `RETRY_SECONDS` later for a pass held back by busy files
+
+## desktop/image_cache_settings.py
+
+- **Function** `image_cache_row(parent, clear=)` — the "Clear image cache" button and its status label in Settings > General > Data & Index; clears on a worker thread, reports through a queued signal (GS-179)
 
 ## desktop/browse_prefetch.py
 

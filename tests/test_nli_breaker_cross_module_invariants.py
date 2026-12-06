@@ -215,16 +215,15 @@ class TestNoResidualHardcodedNliTimeouts:
         )
 
     def test_non_nli_image_endpoints_unaffected(self):
-        """Sanity guard: non-NLI image endpoints in web/api.py (Cambridge etc.)
-        retain timeout=30 — they are NOT covered by the breaker and should NOT
-        be flagged by the AST audit above.
+        """Sanity guard: the non-NLI image endpoints in web/api.py (Cambridge etc.)
+        are not on NLI's breaker or timeouts: they fetch through guarded_get, with
+        their host's own breaker and the library image timeout (GS-111).
         """
         api_src = _read_src('web/api.py')
-        assert 'timeout=30' in api_src, (
-            'expected at least one timeout=30 for non-NLI image endpoints '
-            '(Cambridge / Manchester / Oxford); if all were removed, the audit '
-            'is too aggressive'
-        )
+        for path in ('cambridge_image', 'manchester_image', 'jts_image', 'katz_image'):
+            assert "guarded_get(" in api_src and f"path='{path}'" in api_src, path
+        assert 'timeout=IMAGE_TIMEOUT' in api_src
+        assert 'timeout=30' not in api_src
 
     def test_nli_semaphore_timeout_default_dropped(self):
         """NLI_SEMAPHORE_TIMEOUT default is '1', not '20'."""

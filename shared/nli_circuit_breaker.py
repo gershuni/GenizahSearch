@@ -1,12 +1,13 @@
-"""Shared NLI circuit breaker (module-level singleton).
+"""Shared NLI circuit breaker (one process-wide instance).
 
 Trips after N consecutive failures across ANY NLI call site; short-circuits
 further calls for `NLI_CIRCUIT_WINDOW` seconds. Process-local.
 
 Decisions encoded:
-- single global "NLI" breaker key (not per-host)
-- shared global state across all call sites
-- module-level singleton with threading.Lock-guarded state
+- single global "NLI" breaker key: every NLI host is the key "nli" of
+  shared/host_circuit_breaker.py, whose other hosts have breakers of their own
+- shared global state across all call sites: the one HostBreaker below
+- threading.Lock-guarded state (inside HostBreaker)
 - time.monotonic() (NEVER time.time())
 - Timeout / ConnectionError / 5xx / 429 trip the breaker
 - 404 and empty-manifest do NOT trip (caller responsibility)
@@ -48,8 +49,10 @@ Usage from any NLI call site:
 import logging
 import os
 import threading
-import time
+import time  # noqa: F401  -- the breaker reads time.monotonic(); tests patch it through here
 from typing import Literal
+
+from shared.host_circuit_breaker import NLI_KEY, HostBreaker
 
 logger = logging.getLogger(__name__)
 
@@ -69,12 +72,12 @@ NLI_IMAGE_READ_TIMEOUT = max(1, int(os.environ.get('NLI_IMAGE_READ_TIMEOUT', '5'
 NLI_CONNECT_TIMEOUT = max(1, int(os.environ.get('NLI_CONNECT_TIMEOUT', '3')))
 
 # -----------------------------------------------------------------------------
-# Locked module-level state. This is a process-local singleton.
+# State: one HostBreaker (shared/host_circuit_breaker.py), the breaker of the key
+# "nli" there. Every NLI host maps to it, so the keyed breakers and this module
+# share one counter. Process-local; thread-safe.
 # -----------------------------------------------------------------------------
-_lock = threading.Lock()
-_consecutive_failures = 0
-_open_until = 0.0  # monotonic timestamp
-_opened_at = 0.0   # monotonic timestamp at the moment of opening (for downtime telemetry)
+
+_lock = threading.Lock()  # the breaker's lock, looked up here at each use
 
 # Type alias for failure-typing
 FailureType = Literal['timeout', 'connection_error', '5xx', '429']
@@ -83,14 +86,11 @@ FailureType = Literal['timeout', 'connection_error', '5xx', '429']
 def is_open() -> bool:
     """True iff the breaker has tripped and callers should short-circuit.
 
-    Auto-recovers when monotonic time passes `_open_until`. Auto-recovery
+    Auto-recovers when monotonic time passes the end of the window. Auto-recovery
     does NOT reset the failure counter — see module docstring for rationale.
     Cheap O(1) under lock.
     """
-    with _lock:
-        if _open_until <= 0.0:
-            return False
-        return time.monotonic() < _open_until
+    return _breaker.is_open()
 
 
 def record_failure(failure_type: FailureType, path: str) -> None:
@@ -101,52 +101,19 @@ def record_failure(failure_type: FailureType, path: str) -> None:
         path: short identifier of the calling code site (e.g. 'fetch_fl_ids_from_nli');
               used in PostHog telemetry only
 
-    Side effects:
-        - Increments `_consecutive_failures` under lock
-        - When the increment crosses THRESHOLD and the breaker is currently
-          CLOSED, sets `_open_until = monotonic + WINDOW` and emits
-          `nli_breaker_opened` (outside the lock, per Pitfall 2)
+    When the count reaches THRESHOLD and the breaker is currently CLOSED, it opens
+    for WINDOW seconds and emits `nli_breaker_opened` (outside the lock).
     """
-    global _consecutive_failures, _open_until, _opened_at
-    just_opened = False
-    snapshot_failures = 0
-    with _lock:
-        _consecutive_failures += 1
-        now = time.monotonic()
-        # Only "open" if currently closed (open_until in past or zero) AND threshold met.
-        # If already open, additional failures just bump the counter (telemetry not re-emitted).
-        if _consecutive_failures >= NLI_CIRCUIT_THRESHOLD and _open_until <= now:
-            _open_until = now + NLI_CIRCUIT_WINDOW
-            _opened_at = now
-            just_opened = True
-            snapshot_failures = _consecutive_failures
-    if just_opened:
-        _safe_emit_opened(snapshot_failures, path, failure_type)
+    _breaker.record_failure(failure_type, path)
 
 
 def record_success(path: str = '') -> None:
     """Reset the consecutive-failure counter on any successful NLI fetch.
 
-    Side effects:
-        - Sets `_consecutive_failures = 0`, `_open_until = 0.0`, `_opened_at = 0.0`
-        - If the breaker was previously OPEN (open_until in future), emits
-          `nli_breaker_closed` (outside the lock, per Pitfall 2) with the
-          downtime_seconds property computed from `_opened_at`.
+    If the breaker was OPEN, emits `nli_breaker_closed` (outside the lock) with
+    the downtime_seconds property.
     """
-    global _consecutive_failures, _open_until, _opened_at
-    was_open = False
-    prior_opened_at = 0.0
-    with _lock:
-        now = time.monotonic()
-        if _open_until > now:
-            was_open = True
-            prior_opened_at = _opened_at
-        _consecutive_failures = 0
-        _open_until = 0.0
-        _opened_at = 0.0
-    if was_open:
-        downtime = max(0.0, time.monotonic() - prior_opened_at)
-        _safe_emit_closed(downtime, path)
+    _breaker.record_success(path)
 
 
 # -----------------------------------------------------------------------------
@@ -156,24 +123,12 @@ def record_success(path: str = '') -> None:
 # -----------------------------------------------------------------------------
 def _state_snapshot() -> dict:
     """Return a snapshot of breaker state. For TESTS only."""
-    with _lock:
-        return {
-            'consecutive_failures': _consecutive_failures,
-            'open_until_monotonic': _open_until,
-            'opened_at_monotonic': _opened_at,
-            'is_open_now': _open_until > time.monotonic(),
-            'threshold': NLI_CIRCUIT_THRESHOLD,
-            'window_seconds': NLI_CIRCUIT_WINDOW,
-        }
+    return _breaker.snapshot()
 
 
 def _reset_for_tests() -> None:
     """Reset all module state to fresh-import values. For TESTS only."""
-    global _consecutive_failures, _open_until, _opened_at
-    with _lock:
-        _consecutive_failures = 0
-        _open_until = 0.0
-        _opened_at = 0.0
+    _breaker.reset()
 
 
 # -----------------------------------------------------------------------------
@@ -209,6 +164,13 @@ def _safe_emit_closed(downtime_seconds: float, path: str) -> None:
         )
     except Exception:
         logger.debug('nli_breaker_closed telemetry suppressed', exc_info=True)
+
+
+_breaker = HostBreaker(NLI_KEY, NLI_CIRCUIT_THRESHOLD, NLI_CIRCUIT_WINDOW,
+                       on_open=lambda failures, path, failure_type:
+                           _safe_emit_opened(failures, path, failure_type),
+                       on_close=lambda downtime, path: _safe_emit_closed(downtime, path),
+                       lock_of=lambda: _lock)
 
 
 __all__ = [

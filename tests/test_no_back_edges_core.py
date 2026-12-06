@@ -139,6 +139,7 @@ EXTRACTED_MODULES = [
     "shared/manuscript_details.py",
     "shared/manuscript_record.py",     # the plain record page's record
     "shared/nli_circuit_breaker.py",
+    "shared/host_circuit_breaker.py",   # a circuit breaker per upstream host (GS-111)
     "shared/nli_crossref_service.py",
     "shared/page_texts.py",            # every text of a page, for the plain pages
     "shared/nli_fetch.py",
@@ -191,6 +192,7 @@ EXTRACTED_MODULES = [
     "shared/transcription_service.py",
     "shared/translation_qc.py",
     "shared/translation_service.py",
+    "shared/upstream_fetch.py",         # guarded library-host fetches and their timeouts (GS-111)
     "shared/url_hosts.py",
     "shared/visual_similarity_service.py",
     # genizahsearch.com page links for the desktop.

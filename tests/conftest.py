@@ -779,3 +779,19 @@ def _reset_image_proxy_limits():
     if mod is not None:
         mod.reset_for_tests()
 
+
+
+@pytest.fixture(autouse=True)
+def _reset_upstream_host_state():
+    """The per-host breakers (shared/host_circuit_breaker.py) and the per-host admission queues
+    (web/upstream_admission.py) are module singletons: a test that opens Cambridge's breaker or
+    fills its queue must not leave it so for the next. Cleared around every test, without
+    importing either module for tests that never load it."""
+    def _reset():
+        for name in ('shared.host_circuit_breaker', 'web.upstream_admission'):
+            mod = sys.modules.get(name)
+            if mod is not None:
+                mod._reset_for_tests()
+    _reset()
+    yield
+    _reset()

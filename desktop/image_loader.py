@@ -12,7 +12,13 @@ The loader also:
 - keeps a few decoded images in memory (``memory_image``), so a return to a page just
   seen is drawn at once;
 - reuses library connections from a small pool of sessions, each leased by one
-  download at a time.
+  download at a time;
+- counts a library host's failures on that host's own breaker (shared/upstream_fetch.py,
+  GS-111): while it is open, its images fail at once instead of each waiting out a timeout;
+- keeps the disk cache under its cap (desktop/image_cache_prune.py, GS-179): a file served
+  from disk is touched, so the oldest by modification time are the least recently used; a
+  pass runs in the background a while after the first load and after every tenth of the cap
+  written, and never removes a file whose download is claimed here.
 """
 
 import os
@@ -38,6 +44,8 @@ from shared.nli_circuit_breaker import (
 )
 from shared.nli_fetch import is_nli_host, nli_image_get, nli_refused
 from shared.metadata_manager import ROSETTA_PLACEHOLDER_MAX_BYTES
+from shared.upstream_fetch import HostUnavailable, guarded_get
+from desktop import image_cache_prune
 
 logger = get_logger(__name__)
 
@@ -75,7 +83,10 @@ def is_on_disk(url):
     must not (the pane stayed at "Loading..." with no preview). Reads the
     header only, on any thread."""
     path = cache_path_for(url)
-    if not (path and os.path.exists(path) and os.path.getsize(path) > 0):
+    try:
+        if not (path and os.path.exists(path) and os.path.getsize(path) > 0):
+            return False
+    except OSError:          # removed under us (the cache pruner): not on disk
         return False
     reader = QImageReader(path)
     reader.setDecideFormatFromContent(True)
@@ -171,6 +182,33 @@ def _release_download(path, event):
     event.set()
 
 
+def _is_busy(path):
+    """True while a download of ``path`` is claimed: the cache pruner leaves it alone."""
+    with _inflight_lock:
+        return path in _inflight
+
+
+# --- the disk cache's cap -----------------------------------------------------------------
+
+PRUNER = image_cache_prune.CachePruner(
+    lambda: Config.IMAGE_CACHE_DIR, image_cache_prune.configured_max_bytes, _is_busy)
+
+
+def _touch(path):
+    """Mark ``path`` as used now (the pruner evicts by modification time)."""
+    try:
+        os.utime(path, None)
+    except OSError:
+        pass
+
+
+def clear_image_cache():
+    """Remove every cached image file not being downloaded, and the decoded images in
+    memory (the Clear image cache button). Returns the pass's ``PassResult``."""
+    clear_memory()
+    return image_cache_prune.clear(Config.IMAGE_CACHE_DIR, is_busy=_is_busy)
+
+
 # --- library connections ------------------------------------------------------------------
 
 _sessions = queue.LifoQueue(maxsize=SESSION_POOL_SIZE)
@@ -198,6 +236,7 @@ def _write_cache_atomically(img, path):
         if img.save(tmp, "JPEG", 85):
             os.replace(tmp, path)
             logger.debug("Saved image cache to %s", path)
+            PRUNER.note_written(os.path.getsize(path))
         else:
             logger.warning("Failed to write image cache for %s", path)
     except Exception as e:
@@ -226,6 +265,7 @@ class ImageLoaderThread(QThread):
         super().__init__()
         self.url = url
         self._cancelled = False
+        PRUNER.schedule_session_pass()
 
         # Ensure cache directory exists
         if not os.path.exists(Config.IMAGE_CACHE_DIR):
@@ -246,8 +286,14 @@ class ImageLoaderThread(QThread):
         img = memory_image(self.url)
         if img is not None:
             return img
-        if local_path and os.path.exists(local_path) and os.path.getsize(local_path) > 0:
-            img = QImage(local_path)
+        try:
+            on_disk = bool(local_path) and os.path.exists(local_path) \
+                and os.path.getsize(local_path) > 0
+        except OSError:      # removed between the checks (the cache pruner): a miss
+            on_disk = False
+        if on_disk:
+            _touch(local_path)
+            img = QImage(local_path)   # a file removed now reads as a null image: a miss
             if not img.isNull() and self._too_small_for_full_page(local_path, img):
                 # GS-66: a 400-px image saved under a page's name before 2026-11-22. Not
                 # removed: the download below writes the page over it.
@@ -262,9 +308,28 @@ class ImageLoaderThread(QThread):
                 logger.warning("Failed to remove corrupt cache file %s: %s", local_path, e)
         return None
 
+    def _emit_loaded(self, img):
+        self._signalled = True
+        self.image_loaded.emit(img)
+
+    def _emit_failed(self):
+        self._signalled = True
+        self.load_failed.emit()
+
     def run(self):
+        """Load the image; ends with exactly one of ``image_loaded`` / ``load_failed`` unless
+        cancelled, an unexpected error included (a view must never wait forever)."""
+        self._signalled = False
+        try:
+            self._run()
+        except Exception:
+            logger.exception("Image load failed for %s", self.url)
+            if not self._signalled and not self._cancelled:
+                self._emit_failed()
+
+    def _run(self):
         if not self.url:
-            self.load_failed.emit()
+            self._emit_failed()
             return
 
         local_path = cache_path_for(self.url)
@@ -272,7 +337,7 @@ class ImageLoaderThread(QThread):
         # --- CHECK MEMORY AND LOCAL CACHE ---
         img = self._from_cache(local_path)
         if img is not None:
-            self.image_loaded.emit(img)
+            self._emit_loaded(img)
             return
 
         # --- ANOTHER REQUEST DOWNLOADING THE SAME IMAGE? WAIT FOR IT ---
@@ -287,7 +352,7 @@ class ImageLoaderThread(QThread):
                 return
             img = self._from_cache(local_path)
             if img is not None:
-                self.image_loaded.emit(img)
+                self._emit_loaded(img)
                 return
             # It failed, or never ended (its thread was terminated): download ourselves,
             # holding the claim so a later request waits for us and finds it released.
@@ -348,11 +413,11 @@ class ImageLoaderThread(QThread):
                 if local_path:
                     _write_cache_atomically(img, local_path)
                 if not self._cancelled:
-                    self.image_loaded.emit(img)
+                    self._emit_loaded(img)
             elif not self._cancelled:
-                self.load_failed.emit()
+                self._emit_failed()
         elif not self._cancelled:
-            self.load_failed.emit()
+            self._emit_failed()
 
     @staticmethod
     def _too_small_for_full_page(local_path, img):
@@ -397,9 +462,16 @@ class ImageLoaderThread(QThread):
             # nli_image_get applies the host TLS policy (verification disabled,
             # warning suppressed host-scoped, only for NLI's legacy cert chain;
             # full TLS verification for every other library host).
-            resp = nli_image_get(target_url, headers=headers, timeout=timeout, stream=True,
-                                 session=session)
-            if self._cancelled:
+            # A library host's outcome is counted on its own breaker (guarded_get); an
+            # NLI URL passes through it uncounted and is counted below, as before.
+            # read_body: a library body that breaks after the headers is that host's failure,
+            # and its success is counted only once the body is in.
+            resp = guarded_get(target_url, path='desktop_image_loader', getter=nli_image_get,
+                               read_body=True, headers=headers, timeout=timeout, stream=True,
+                               session=session)
+            # A library body is already read whole (read_body) and is kept even when the
+            # view moved on; an NLI body is not read yet, and a cancelled one never is.
+            if self._cancelled and nli:
                 resp.close()
                 return None
             if resp.status_code == 200:
@@ -435,6 +507,9 @@ class ImageLoaderThread(QThread):
                     _nli_record_failure(failure_type='429', path='desktop_image_loader')
                 elif 500 <= resp.status_code < 600 and not nli_refused(resp):
                     _nli_record_failure(failure_type='5xx', path='desktop_image_loader')
+            return None
+        except HostUnavailable as e:
+            logger.debug("Image download skipped for %s: %s", target_url, e)
             return None
         except requests.exceptions.Timeout as e:
             logger.warning("Image download timeout for %s: %s", target_url, e)

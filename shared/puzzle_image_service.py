@@ -57,6 +57,7 @@ import requests
 from shared.background_removal import remove_background, DEFAULT_THRESHOLD
 
 # Shared NLI circuit breaker for puzzle IIIF fetches.
+from shared.upstream_fetch import IMAGE_TIMEOUT, guarded_get
 from shared.nli_circuit_breaker import (
     is_open as _nli_circuit_is_open,
     record_failure as _nli_record_failure,
@@ -635,8 +636,7 @@ class PuzzleImageService:
 
         NLI / Rosetta URLs are guarded by the shared circuit breaker
         and use a bounded timeout. Non-NLI hosts (Cambridge, Manchester, Oxford, etc.)
-        retain the existing 30s timeout — they have legitimate slower response times
-        for large IIIF tiles and have not exhibited the threadpool-saturation pattern.
+        have breakers of their own and the library image timeout (``IMAGE_TIMEOUT``).
 
         Under the web's rules only known library image hosts are fetched and
         each redirect hop is checked (``get_with_checked_redirects``); the
@@ -663,9 +663,14 @@ class PuzzleImageService:
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
         }
         try:
-            # NLI: bounded env-driven timeout. Non-NLI: existing 30s preserved.
-            timeout = (NLI_CONNECT_TIMEOUT, NLI_IMAGE_READ_TIMEOUT) if is_nli_host else 30
-            resp = _image_get(url, headers=headers, timeout=timeout)
+            # NLI: bounded env-driven timeout and NLI's breaker. A library host: the split
+            # image timeout and its own breaker (shared/upstream_fetch.py, GS-111); an open
+            # one raises HostUnavailable, answered None below.
+            if is_nli_host:
+                resp = _image_get(url, headers=headers, timeout=(NLI_CONNECT_TIMEOUT, NLI_IMAGE_READ_TIMEOUT))
+            else:
+                resp = guarded_get(url, path='puzzle_fetch_direct_url', getter=_image_get,
+                                   headers=headers, timeout=IMAGE_TIMEOUT)
             if resp.status_code == 200 and len(resp.content) > 100:
                 logger.info(f"Direct IIIF fetch OK for {image_url[:80]}")
                 if is_nli_host:
