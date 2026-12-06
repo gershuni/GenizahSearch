@@ -144,3 +144,50 @@ def test_ci_yml_is_never_started_by_a_label():
     check names, and a skipped `tests` counts as passing."""
     types = (_on(_load("ci.yml")).get("pull_request") or {}).get("types")
     assert types is None or "labeled" not in types
+
+
+def _setup_python(job):
+    return next(s for s in job["steps"] if str(s.get("uses", "")).startswith("actions/setup-python@"))
+
+
+def _installs_lock(job):
+    return any("pip install" in str(s.get("run", "")) and "requirements-lock.txt" in str(s.get("run", ""))
+               for s in job["steps"])
+
+
+def _lock_jobs():
+    for name in sorted(os.listdir(WORKFLOWS)):
+        if name.endswith(".yml"):
+            for job_name, job in _load(name)["jobs"].items():
+                if "steps" in job and _installs_lock(job):
+                    yield name, job_name, job
+
+
+def test_every_job_that_installs_the_lock_caches_pip_downloads_keyed_on_it():
+    """`cache: pip` keeps the downloaded wheels between runs; what is installed is unchanged."""
+    jobs = list(_lock_jobs())
+    assert len(jobs) >= 8, [j[:2] for j in jobs]
+    for name, job_name, job in jobs:
+        given = _setup_python(job).get("with") or {}
+        assert given.get("cache") == "pip", (name, job_name)
+        keys = str(given.get("cache-dependency-path", "")).split()
+        assert "requirements-lock.txt" in keys, (name, job_name)
+        for step in job["steps"]:
+            for word in str(step.get("run", "")).split():
+                if word.startswith("requirements") and word.endswith(".txt"):
+                    assert word in keys, (name, job_name, word)
+
+
+def test_the_web_requirements_job_builds_the_servers_environment_and_checks_it():
+    """What deploy.sh installs on the server, and nothing else: the web app must import and its
+    completeness test pass there, and the desktop stack must be absent."""
+    workflow = _load("ci.yml")["jobs"]
+    job = workflow["web-requirements"]
+    assert job["if"] == workflow["tests"]["if"]
+    runs = [str(s.get("run", "")) for s in job["steps"]]
+    assert "pip install -r requirements-web.txt -c requirements-lock.txt" in runs
+    assert not any("pip install -r requirements-lock.txt" in r for r in runs)
+    assert any("find_spec('PyQt6') is not None" in r for r in runs)
+    assert any("import web.main" in r for r in runs)
+    assert any("tests/test_web_requirements_complete.py" in r and "tests/test_health_endpoint.py" in r
+               for r in runs)

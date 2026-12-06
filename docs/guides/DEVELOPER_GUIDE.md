@@ -37,10 +37,15 @@ source venv/bin/activate
 ### 3. Install Dependencies
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt -c requirements-lock.txt
 ```
 
-> **Note:** `requirements.txt` contains direct dependencies with pinned versions. `requirements-lock.txt` contains the full transitive dependency tree (used by CI). For local development, installing from `requirements.txt` is sufficient.
+> **Note:** `requirements.txt` installs both apps (it includes `requirements-web.txt` and
+> `requirements-desktop.txt`, which each include `requirements-base.txt`). For one app only:
+> `pip install -r requirements-web.txt -c requirements-lock.txt` (what the server installs) or
+> `pip install -r requirements-desktop.txt -c requirements-lock.txt` (a desktop build environment,
+> plus `pyinstaller`). `requirements-lock.txt` holds the full transitive tree at the versions CI tested;
+> `-c` applies it as constraints, so nothing lock-only (pytest, ruff) is installed.
 
 ### 4. Set Up Environment Variables
 
@@ -291,6 +296,9 @@ The project uses GitHub Actions for CI. The workflow is defined in `.github/work
 |-----|--------|-------------|
 | `lint-and-docs` | `ubuntu-latest` | Installs `ruff==0.15.10`, runs `ruff check .`, runs `python scripts/check_docs.py` |
 | `tests` | `ubuntu-latest` + `windows-latest` | Installs from `requirements-lock.txt`, runs `pytest tests/` |
+| `web-requirements` | `ubuntu-latest` | Installs only `requirements-web.txt` (lock as constraints), as the server does; checks PyQt6 is absent, imports `web.main`, runs the web requirements and health tests |
+
+Every job that installs the lock caches pip's downloads (`cache: pip`, keyed on the lock).
 
 `.github/workflows/dependency-audit.yml` runs `pip-audit` on the pinned versions: for a PR that
 changes a `requirements*.txt`, and every Monday in the public repository. GitHub's alerts are read by
@@ -319,31 +327,39 @@ pytest tests/ -x -q                   # Tests (quick mode)
 
 ### Adding a New Dependency
 
-1. Add the package with `==` pin to `requirements.txt`:
+1. Add the package with `==` pin to the file of the app that imports it: `requirements-web.txt`,
+   `requirements-desktop.txt`, or `requirements-base.txt` when both apps (`shared/`) do; a package
+   only `scripts/` uses goes in `requirements.txt` itself. One file per package
+   (`tests/test_requirements_pinned_like_lock.py`).
    ```
    new-package==1.2.3
    ```
 2. Install it: `pip install -r requirements.txt`
-3. Regenerate the lock file: `pip freeze > requirements-lock.txt`
-4. Run tests: `pytest tests/`
-5. Commit both `requirements.txt` and `requirements-lock.txt`
+3. Regenerate the lock file from the full set: `pip freeze > requirements-lock.txt`
+4. Run tests: `pytest tests/test_web_requirements_complete.py tests/test_desktop_requirements_complete.py`,
+   then the rest. A package in the wrong app's file fails one of those two.
+5. Commit the requirements file and `requirements-lock.txt`
 
 ### Upgrading a Dependency
 
-1. Edit the version in `requirements.txt` (e.g., `requests==2.32.5` -> `requests==2.33.0`)
+1. Edit the version where the package is listed (e.g., `requests==2.32.5` -> `requests==2.33.0` in `requirements-base.txt`)
 2. Install: `pip install -r requirements.txt`
 3. Regenerate lock: `pip freeze > requirements-lock.txt`
 4. Run tests: `pytest tests/`
 5. Verify CI passes, then commit both files
 
-### Two-File Strategy
+### The requirements files
 
 | File | Purpose | Maintained by |
 |------|---------|---------------|
-| `requirements.txt` | Direct dependencies, exact `==` pins | Human (edit manually) |
-| `requirements-lock.txt` | Full transitive tree (`pip freeze` output) | Machine (regenerate after any change) |
+| `requirements-base.txt` | What both apps import (the shared core) | Human |
+| `requirements-web.txt` | The web app: `-r requirements-base.txt` plus NiceGUI, MCP, ...; what `deploy.sh` installs on the server | Human |
+| `requirements-desktop.txt` | The desktop app: `-r requirements-base.txt` plus PyQt6, keyring; the installer's build environment | Human |
+| `requirements.txt` | Both apps, plus packages only `scripts/` uses | Human |
+| `requirements-lock.txt` | Full transitive tree (`pip freeze` output): the one place versions are pinned, used as `-c` | Machine (regenerate after any change) |
 
-CI installs from `requirements-lock.txt` to ensure fully reproducible builds.
+CI installs from `requirements-lock.txt` to ensure fully reproducible builds; its `web-requirements`
+job installs the web file alone, as the server does.
 
 ### Dev Tools (pytest, ruff)
 

@@ -940,6 +940,9 @@ register_mcp_server(app, _search_helper_app)
 # (served only when OPENAI_APPS_CHALLENGE is set).
 from web.public_pages import register_public_pages
 register_public_pages(app)
+# GET /healthz: ready to serve (engine, search index, catalogue); deploy.sh waits on it.
+from web.health import register_health_route
+register_health_route(app)
 
 # Serve static files for SEO images
 STATIC_DIR = os.path.join(os.path.dirname(__file__), 'static')
@@ -3919,6 +3922,8 @@ async def initialize_engine():
             return False
 
     init_ok = await run.io_bound(_init_sync)
+    from web.health import mark_engine_started
+    mark_engine_started(init_ok)
 
     async def _prewarm_fjms_background():
         """Run FJMS browse cache pre-warm after readiness, off the startup critical path."""

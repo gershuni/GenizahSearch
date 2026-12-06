@@ -44,8 +44,13 @@ SHIPPED_DIRS = ('shared', 'web', 'desktop')
 
 FIRST_PARTY = frozenset({'shared', 'web', 'desktop', 'tests', 'scripts'})
 
+# requirements.txt only includes the per-app files (its `-r` lines are skipped below), so each
+# is listed itself.
 REQUIREMENTS_FILES = (
     'requirements.txt',
+    'requirements-base.txt',
+    'requirements-web.txt',
+    'requirements-desktop.txt',
     'requirements-lock.txt',
     'requirements-atlas-bake.txt',
 )

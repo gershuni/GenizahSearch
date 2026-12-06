@@ -1,0 +1,7 @@
+# The desktop app (python genizah_app.py, and the environment PyInstaller builds the installer from),
+# with requirements-lock.txt as constraints:  pip install -r requirements-desktop.txt -c requirements-lock.txt
+# tests/test_desktop_requirements_complete.py fails when the desktop app imports a package this does not install.
+-r requirements-base.txt
+PyQt6==6.10.2
+keyring==25.7.0
+cryptography==50.0.2  # Ed25519 signatures of the research-data update list (shared/data_signing.py)

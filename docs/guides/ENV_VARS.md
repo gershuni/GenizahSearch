@@ -279,6 +279,30 @@ RECONNECT_BACKOFF_CAP_MS=60000        # the exponential's cap, ms; the jitter sp
 RECONNECT_DELAY_MAX_MS=0              # socket.io's reconnectionDelayMax, ms; 0 keeps socket.io's 5000.
                                        # Keep any value well below NICEGUI_RECONNECT_TIMEOUT (30 s): a
                                        # retry after it finds the client deleted, and the page reloads
+
+# Deploy (deploy.sh, on the server; read from the shell that runs it, never by the app). deploy.sh
+# installs the commit's requirements before the checkout, runs checkout + restart as one process
+# of its own (output in ~/.genizah-deploy.log), then waits for GET /healthz (web/health.py) on
+# 127.0.0.1 and writes .deployed_revision only on {"status":"ok"}. Exit codes are listed at the
+# top of deploy.sh: 4 = restarted on the commit but not healthy before the deadline (or the unit
+# stopped while waiting); no record written. tests/test_deploy_pinned.py.
+GENIZAH_PORT=8081                     # also the web app's own port (web/main.py APP_PORT; in dev the
+                                       # next free one above it). deploy.sh asks this port: GENIZAH_PORT
+                                       # in its shell, else GENIZAH_PORT= in the unit's Environment
+                                       # (`systemctl show -p Environment`; an EnvironmentFile= value is
+                                       # not seen there), else 8081.
+GENIZAH_DEPLOY_HEALTH_TIMEOUT=300     # seconds deploy.sh waits after the restart for /healthz to answer
+                                       # ok; then exit 4. Ok needs the engine started (the journal's
+                                       # "[init] Engine initialization complete") AND libraries.csv fully
+                                       # loaded, which the web reads in the background after that (5 s for
+                                       # its 255,723 rows on a 4-vCPU test machine, alone; longer beside the
+                                       # other startup loaders). Raise it if a restart takes longer.
+GENIZAH_DEPLOY_HEALTH_INTERVAL=2      # seconds between two asks (each curl --max-time 3); each round
+                                       # also asks `systemctl is-active`, and a stopped unit ends the
+                                       # wait at once.
+GENIZAH_DEPLOY_RESET_TIMEOUT=120      # seconds for `git reset --hard` (and for the restore of the old
+                                       # commit after a failed one); killed after it, then restored.
+GENIZAH_DEPLOY_RESTART_TIMEOUT=180    # seconds for `sudo systemctl restart genizah-web`; exit 1 after it.
 ```
 
 **Operational note — two PostHog drop counters:** The app runs TWO PostHog

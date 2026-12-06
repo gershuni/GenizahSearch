@@ -330,22 +330,24 @@ def test_deploy_sh_records_the_running_revision_only_after_a_successful_restart(
     """A checkout is not a deployment. `git reset --hard` can land
     new code while the old process keeps serving, so the sidecar deploy must ask what is
     RUNNING. deploy.sh answers that question, and its answer is only honest if it is written
-    after the restart and only when the service actually came up."""
+    after the restart and only when the service actually serves. The behaviour (a failed or stuck
+    restart, an unhealthy service, an interrupted deploy: no record) is pinned by
+    tests/test_deploy_pinned.py; this checks the shape that makes it so."""
     sh = (REPO_ROOT / "deploy.sh").read_text(encoding="utf-8", errors="replace")
     lines = [ln.strip() for ln in sh.splitlines()]
 
-    restart = next(i for i, ln in enumerate(lines) if ln.startswith("sudo systemctl restart"))
-    write = next(i for i, ln in enumerate(lines) if "> .deployed_revision" in ln)
-    guard = next(i for i, ln in enumerate(lines) if "is-active" in ln and ln.startswith("if "))
-    assert restart < guard < write, (
-        "the running revision must be recorded after the restart and behind the liveness "
-        "check, or it records code that is checked out but not serving"
-    )
-    assert any("rm -f .deployed_revision" in ln for ln in lines), (
-        "a failed restart must CLEAR the marker, not leave a stale one that would clear a "
-        "later sidecar upload against a process that never loaded this code"
-    )
-    assert "exit 1" in sh[sh.index("is-active"):], "a failed restart must fail the deploy"
+    clear = next(i for i, ln in enumerate(lines) if ln == "rm -f .deployed_revision")
+    restart = next(i for i, ln in enumerate(lines) if "sudo systemctl restart" in ln)
+    assert clear < restart, "the marker must be cleared before the restart, not left stale"
+    writers = [ln for ln in lines if "> .deployed_revision" in ln]
+    assert writers == ['printf \'%s\\n\' "$EXPECT" > .deployed_revision'], writers
+    # The one writer runs only in the parent, after the health wait or, for a commit without
+    # web/health.py, after `systemctl is-active`; both exit non-zero instead of returning.
+    main = sh[sh.index("\nmain() {"):]
+    assert main.index("wait_until_healthy") < main.index("record_running")
+    assert main.index("is-active --quiet") < main.index("record_running")
+    assert "exit 4" in sh[sh.index("wait_until_healthy() {"):sh.index("\nmain() {")]
+    assert "record_running" not in sh[sh.index("section() {"):sh.index("record_running() {")]
 
 
 def test_the_deploy_script_uploads_only_after_the_guard_passes():

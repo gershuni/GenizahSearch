@@ -1,0 +1,12 @@
+# The web app (python -m web.main). deploy.sh installs this file on the server, with
+# requirements-lock.txt as constraints:  pip install -r requirements-web.txt -c requirements-lock.txt
+# tests/test_web_requirements_complete.py fails when the web app imports a package this does not install.
+-r requirements-base.txt
+nicegui==3.18.0
+starlette==1.9.0  # Pinned to requirements-lock.txt, which CI tests (nicegui sets only a floor); web/framework_patches.py's session patch is audited against Starlette 1.9.0
+python-socketio==5.17.0  # Pinned to requirements-lock.txt, which CI tests (nicegui sets only a floor)
+python-engineio==4.14.0  # Pinned to requirements-lock.txt, which CI tests (python-socketio sets only a floor)
+objgraph==3.6.2
+Brotli==1.2.1   # Phase 133 (133-03, MEDIUM-3) — verify the atlas .bin.br sidecar decompresses to the exact plain payload before serving Content-Encoding: br
+psutil==7.2.2  # Research worker resource supervision
+mcp==2.3.0  # Public MCP server at /mcp (web/mcp_server.py, docs/plans/MCP_SERVER_PLAN.md); 2.3.0 is the first release with MCPServer(subscriptions=False)

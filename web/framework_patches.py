@@ -114,16 +114,17 @@ def _is_crawler_file_path(path: str) -> bool:
     return bool(_CRAWLER_FILE_RE.fullmatch(path))
 
 
-# The public MCP endpoint (web/mcp_server.py: MCP_PATH and its slash redirect), and the
+# The public MCP endpoint (web/mcp_server.py: MCP_PATH and its slash redirect), the
 # static pages of web/public_pages.py: the website's privacy policy and the pages the
-# AI-directory listings link to. MCP clients are
-# servers, and crawlers read the legal pages without cookies: a session would be
-# discarded, and NiceGUI would create user storage for every request. NOT cacheable
-# assets -- tool results must never be cached -- so this is a separate predicate. Kept as
-# literals so this module imports neither the MCP SDK nor the pages; tests pin them
-# (tests/test_mcp_sessions.py, tests/test_public_pages.py).
+# AI-directory listings link to, and the health check deploy.sh polls (web/health.py).
+# MCP clients are servers, and crawlers and the deploy read these without cookies: a
+# session would be discarded, and NiceGUI would create user storage for every request.
+# NOT cacheable assets -- tool results must never be cached -- so this is a separate
+# predicate. Kept as literals so this module imports neither the MCP SDK nor the pages;
+# tests pin them (tests/test_mcp_sessions.py, tests/test_public_pages.py,
+# tests/test_health_endpoint.py).
 _SESSION_FREE_PATHS = frozenset({'/mcp', '/mcp/', '/privacy', '/terms', '/support', '/ai/privacy',
-                                 '/.well-known/openai-apps-challenge'})
+                                 '/.well-known/openai-apps-challenge', '/healthz'})
 
 
 def _is_session_free_path(path: str) -> bool:

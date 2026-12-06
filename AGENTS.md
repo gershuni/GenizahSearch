@@ -10,7 +10,7 @@ python -m venv venv
 venv\Scripts\activate
 # Linux/macOS
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt   # both apps; one app: requirements-web.txt or requirements-desktop.txt
 ```
 
 ## Run

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""requirements.txt must ask for what CI tested.
+"""requirements.txt and the per-app files must ask for what CI tested.
 
-deploy.sh installs requirements.txt; every CI job installs
+deploy.sh installs requirements-web.txt; every CI job installs
 requirements-lock.txt. A requirement the lock's pin does not satisfy means
 the server resolves a version CI never ran. A package requirements.txt leaves
 out is worse: it floats on every deploy to the newest release its dependents
@@ -16,6 +16,7 @@ inside each.
 from __future__ import annotations
 
 import os
+import re
 
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
@@ -90,28 +91,76 @@ def test_the_check_flags_a_requirement_its_lock_pin_does_not_satisfy():
     ]
 
 
+# One file per app over a shared base; requirements.txt includes both apps (and the
+# packages only scripts/ use), so `pip install -r requirements.txt` installs what it always did.
+APP_FILES = ('requirements-base.txt', 'requirements-web.txt', 'requirements-desktop.txt')
+ALL_FILES = APP_FILES + ('requirements.txt',)
+
+
+def _includes(name):
+    return [ln.split(None, 1)[1].strip() for ln in _read(name)
+            if ln.strip().startswith('-r ')]
+
+
+def _parse_with_includes(name, _seen=None):
+    """Like _parse, with each `-r` include followed (the paths are relative to the root)."""
+    seen = set() if _seen is None else _seen
+    if name in seen:
+        return {}
+    seen.add(name)
+    out = {}
+    for include in _includes(name):
+        out.update(_parse_with_includes(include, seen))
+    out.update(_parse(_read(name)))
+    return out
+
+
 def test_every_requirement_is_satisfied_by_its_lock_pin():
-    problems = _mismatches(_parse(_read('requirements.txt')),
-                           _parse(_read('requirements-lock.txt')))
+    locked = _parse(_read('requirements-lock.txt'))
+    for name in ALL_FILES:
+        problems = _mismatches(_parse_with_includes(name), locked)
 
-    assert not problems, (
-        'requirements.txt asks for versions CI (requirements-lock.txt) never '
-        'tested:\n  ' + '\n  '.join(problems))
+        assert not problems, (
+            '%s asks for versions CI (requirements-lock.txt) never '
+            'tested:\n  %s' % (name, '\n  '.join(problems)))
 
 
-def test_deploy_installs_under_the_lock_as_constraints():
-    """requirements.txt pins only what the app names; the lock as constraints
-    holds every transitive package (httpx, anyio, ...) to the version CI ran."""
+def test_requirements_txt_still_installs_both_apps():
+    assert _includes('requirements.txt') == ['requirements-web.txt', 'requirements-desktop.txt']
+    assert _includes('requirements-web.txt') == ['requirements-base.txt']
+    assert _includes('requirements-desktop.txt') == ['requirements-base.txt']
+    assert _includes('requirements-base.txt') == []
+
+
+def test_each_package_is_named_in_exactly_one_file():
+    """A package in two files can be given two versions; one in none is installed by nobody."""
+    where = {}
+    for name in ALL_FILES:
+        for pkg in _parse(_read(name)):
+            where.setdefault(pkg, []).append(name)
+    doubled = {pkg: files for pkg, files in where.items() if len(files) > 1}
+    assert not doubled, doubled
+    assert 'pyqt6' in _parse(_read('requirements-desktop.txt'))
+    assert 'nicegui' in _parse(_read('requirements-web.txt'))
+
+
+def test_deploy_installs_the_web_requirements_under_the_lock_as_constraints():
+    """The server installs the web app's file, not the desktop stack; the lock as constraints
+    holds every transitive package (httpx, anyio, ...) to the version CI ran. A target from
+    before the split has no requirements-web.txt and gets requirements.txt, as before."""
     installs = [ln.strip() for ln in _read('deploy.sh')
-                if ln.strip().startswith('pip install')]
+                if re.match(r'\s*(if ! )?pip install ', ln)]
 
     assert installs, 'deploy.sh no longer installs requirements'
     for ln in installs:
-        assert '-r requirements.txt' in ln and '-c requirements-lock.txt' in ln, ln
+        assert '-r "$REQS"' in ln and '-c "$TMP/requirements-lock.txt"' in ln, ln
+    text = '\n'.join(_read('deploy.sh'))
+    assert 'REQS="$TMP/requirements-web.txt"' in text
+    assert 'REQS="$TMP/requirements.txt"' in text
 
 
 def test_packages_nicegui_bounds_only_from_below_are_pinned():
-    required = _parse(_read('requirements.txt'))
+    required = _parse_with_includes('requirements-web.txt')
 
     unpinned = [name for name in MUST_PIN
                 if name not in required

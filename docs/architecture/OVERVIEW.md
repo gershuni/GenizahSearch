@@ -119,7 +119,9 @@ The rules are enforced by tests, not by convention. One row per guard:
 | [tests/test_no_back_edges_desktop.py](../../tests/test_no_back_edges_desktop.py) (GUARD-04) | a registered `desktop/` module importing `genizah_app` at module level |
 | [tests/test_no_back_edges_discovery.py](../../tests/test_no_back_edges_discovery.py) | the discovery service layer importing `web`, `nicegui` or `fastapi` |
 | [tests/test_seed016_layering_executor.py](../../tests/test_seed016_layering_executor.py) | any `shared/*.py` reaching into `web/` outside a `TYPE_CHECKING` block, and the browse/parallels services touching `web` at call time |
-| [tests/test_dependencies_declared.py](../../tests/test_dependencies_declared.py) | a third-party import in `shared/`, `web/` or `desktop/` that is pinned in none of `requirements.txt`, `requirements-lock.txt` or `requirements-atlas-bake.txt` (try/except-ImportError and `TYPE_CHECKING` imports are exempt) |
+| [tests/test_dependencies_declared.py](../../tests/test_dependencies_declared.py) | a third-party import in `shared/`, `web/` or `desktop/` that is pinned in none of the `requirements*.txt` files or `requirements-lock.txt` (try/except-ImportError and `TYPE_CHECKING` imports are exempt) |
+| [tests/test_web_requirements_complete.py](../../tests/test_web_requirements_complete.py) | an import the web app can reach (from `web/`, `build_index.py` and `scripts/verify_*_sidecar.py`, followed through first-party modules, lazy imports included) that `requirements-web.txt` -- what the server installs -- does not install; and the desktop stack in that set. Also run by CI's `web-requirements` job in an environment built from that file alone |
+| [tests/test_desktop_requirements_complete.py](../../tests/test_desktop_requirements_complete.py) | the same for `desktop/` and `genizah_app.py` against `requirements-desktop.txt`, and the web server in that set |
 | [tests/test_genizah_core_facade.py](../../tests/test_genizah_core_facade.py) | a facade name that is not the identical object from its `shared/` module |
 | [tests/test_export_utils_shim.py](../../tests/test_export_utils_shim.py) | the root `shared_export_utils` shim drifting from `shared/export_utils.py` |
 | [tests/test_no_raw_storage_access.py](../../tests/test_no_raw_storage_access.py) | raw `app.storage.user` access in `web/` outside the allowlist |
@@ -179,7 +181,8 @@ Details, one row per artifact, in [DATA_LIFECYCLE.md](DATA_LIFECYCLE.md). The sh
   80% of rows, and the browse enrichment pass raised `TypeError` on every affected page until the
   sidecar was rolled back. `scripts/deploy_pgp_sidecar.ps1` now refuses to upload unless the RUNNING
   `genizah-web` already has the commit the sidecar was built from -- the build stamps it into the
-  database's `meta`, and `deploy.sh` records the running revision after a successful restart -- so
+  database's `meta`, and `deploy.sh` records the running revision once the restarted service
+  answers `GET /healthz` ([web/health.py](../../web/health.py)) -- so
   for `pgp.db` the order is enforced; for the others it is still a rule you have to follow. The passage index is a separate
   exception -- code first, then `scripts/build_passage_index.py` builds it **on the server**
   against the corpus already served there, never uploaded. `deploy.sh` itself has no data step
@@ -318,8 +321,10 @@ which is why the static sweep in
 [tests/test_no_root_alias_stubs.py](../../tests/test_no_root_alias_stubs.py) outlived the stubs.
 
 **Build inputs** -- stay: `GenizahSearchPro.spec`, `build_app.bat`, `CompileScriptGenizah.iss`,
-`version_info.txt`, `icon.ico`, `requirements.txt`, `requirements-lock.txt`,
-`requirements-atlas-bake.txt`, `pyproject.toml`, `ruff.toml`; and `ANTIVIRUS_INFO.txt`, the
+`version_info.txt`, `icon.ico`, `requirements.txt` (includes the next two),
+`requirements-web.txt` (what the server installs), `requirements-desktop.txt` (the installer's
+build environment), `requirements-base.txt` (included by both), `requirements-lock.txt` (the one
+place versions are pinned, applied as `-c`), `requirements-atlas-bake.txt`, `pyproject.toml`, `ruff.toml`; and `ANTIVIRUS_INFO.txt`, the
 bilingual note for users whose antivirus flags the installer, linked from the README's download
 section (it is not in the installer itself).
 
@@ -335,7 +340,10 @@ path and gitignored here.
 
 **Operations** -- `deploy.sh` runs on the server and `deploy.bat` is its Windows trigger (both
 stay; `deploy.bat` invokes `deploy.sh` over ssh and nothing else in the repo references either,
-because they are the top of the chain);
+because they are the top of the chain). `deploy.sh` installs the commit's `requirements-web.txt`
+before the checkout, runs checkout and restart as one process of its own, and records
+`.deployed_revision` only once `GET /healthz` answers ok; its exit codes (4: restarted but not
+healthy) are listed at its top and its behaviour pinned by `tests/test_deploy_pinned.py`;
 `supabase_setup.sql` stays until the `supabase/` regrouping; `.env.production.example` documents
 the server's variables.
 

@@ -1630,6 +1630,12 @@ The page count of a manuscript the index holds no pages of (no automatic transcr
 
 - **Function** `register_public_pages` — `/privacy` (the website's privacy policy, `web/legal/privacy.html`), `/terms`, `/support`, `/ai/privacy`, and `/.well-known/openai-apps-challenge` (only when `OPENAI_APPS_CHALLENGE` is set)
 
+## web/health.py
+
+- **Function** `register_health_route` — `GET`/`HEAD /healthz`: 200 `{"status":"ok"}` once the engine has started, the search index is open and libraries.csv is fully loaded (still loading: `starting`; load ended unread: `unavailable`); else 503 `starting` (with `waiting`) or `unavailable` (with `failed`), fixed check names only. Session-free, `no-store`; deploy.sh waits on it
+- **Function** `mark_engine_started` — called by `web/main.py::initialize_engine` with the result of its synchronous part
+- **Function** `health_checks` / `health_answer` — the three required checks, each ok / pending / failed (in-memory reads only, no waiting) / the status and body
+
 ## web/session_hardening.py
 
 - **Function** `resolve_storage_secret` — return the stripped `GENIZAH_STORAGE_SECRET`, or refuse to start (SystemExit; never prints the value)

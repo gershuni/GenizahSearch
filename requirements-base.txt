@@ -1,0 +1,18 @@
+# What both apps need: the shared core (search, metadata, exports, the LOCAL indexer, Supabase).
+# Included by requirements-web.txt and requirements-desktop.txt; not installed on its own.
+# Every version here is the one requirements-lock.txt pins (tests/test_requirements_pinned_like_lock.py).
+tantivy==0.25.1
+requests==2.34.2
+openpyxl==3.1.5
+packaging==26.0
+python-docx==1.2.0
+pymupdf>=1.24,<2.0  # Phase 95 D-43 — PDF extraction (Hebrew RTL)
+supabase==2.28.0
+python-dotenv==1.2.2
+Pillow==13.0.0
+numpy==2.4.3
+zstandard>=0.22,<1.0   # Phase 97 R-03 (cached_text compression for LOCAL indexer)
+defusedxml>=0.7,<1.0   # Phase 97 F-02 — XML-bomb defense for openpyxl/lxml
+lxml>=6.1.0,<7.0   # Phase 97 F-01 — .html extraction for LOCAL indexer (R97.3-N)
+rapidfuzz==3.14.5   # Phase 143 -- Levenshtein for the passage matcher (shared/passage_search.py, shared/passage_hygiene.py)
+regex==2026.9.10  # Bounded, GIL-releasing query matching

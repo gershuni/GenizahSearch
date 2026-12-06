@@ -59,8 +59,9 @@
 **Distribution has two channels and they differ.** The desktop installer ships everything in the
 `datas` list of [GenizahSearchPro.spec](../../GenizahSearchPro.spec) plus whatever the import graph
 from `genizah_app.py` pulls in; Inno Setup copies the whole `dist/` tree. The web server gets
-**only tracked files**: [deploy.sh](../../deploy.sh) is `git fetch`, `git reset --hard`,
-`pip install`, `systemctl restart genizah-web` -- no data step. Everything gitignored on the server
+**only tracked files**: [deploy.sh](../../deploy.sh) is `git fetch`, `pip install` of the
+commit's `requirements-web.txt` (read with `git show`, before the tree changes), `git reset --hard`,
+`systemctl restart genizah-web`, then a wait for `GET /healthz` -- no data step. Everything gitignored on the server
 (corpus, indexes, sidecars, `.env`, `discovery_data/`, `atlas_data/`) is placed by hand or by `scp`
 and survives a deploy only because it is ignored (the deployment guide is kept in the private repository).
 
