@@ -189,7 +189,7 @@ The offline data pack (`scripts/build_offline_pack.py`; `shared/offline_pack.py`
 - [ ] A pack of an older list than this computer has accepted: refused ("older than one already accepted"), nothing installed
 - [ ] Hebrew: the window, its rows and the file names read in order (file names and versions left to right)
 - [ ] First-run box with the network off: the line naming where the offline data pack is, and **Install from file...**, show at once (not after the list read gives up)
-- [ ] Setup run from a folder (or USB drive) holding the installer and the pack files, network off: `{app}\data-packs\` holds the pack files; the first start installs them with no click, showing progress, then asks to restart; no first-run box afterwards. Note whether the copied files were deleted (a standard user usually cannot delete in Program Files: they stay until uninstall)
+- [ ] Setup run from a folder (or USB drive) holding the installer and the pack files, network off: `{app}\data-packs\` holds the pack files; the first start installs them with no click, showing progress, then asks to restart; no first-run box afterwards. then the copied files are gone from `{app}\data-packs\` (Setup makes that folder writable for users)
 - [ ] The same with a pack signed by another key, or one of its files missing: the window names the problem (or installs what is complete), then the first-run box offers what is still missing
 - [ ] Setup run from a folder without pack files installs as before (no error); an in-app update (`/VERYSILENT`) copies nothing
 - [ ] Uninstall removes `{app}\data-packs\`

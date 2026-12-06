@@ -23,9 +23,9 @@ computer that cannot reach GitHub. Three ways in, one window (:class:`PackDialog
   ``first_run_data.offer_setup``): pack files Setup copied beside the program
   (``shared/offline_pack.py::beside_dir``) are installed the same way, without a click and without
   the network. A refusal says why and the first-run box follows. After a fully successful
-  install the copied files are deleted where Windows allows it (a standard user usually cannot
-  delete in Program Files: they then stay until the program is uninstalled); after anything less
-  they are kept, for the next try.
+  install the copied files are deleted (Setup makes their folder writable for users; where an
+  older Setup did not, they stay until the program is uninstalled); after anything less they are
+  kept, for the next try.
 """
 from __future__ import annotations
 
@@ -593,8 +593,9 @@ def install_beside(win, paths: List[str], *, data_dir: Optional[str] = None, ind
 
 def remove_beside(paths: List[str]) -> bool:
     """Delete the pack files Setup copied beside the program, once all they hold is installed.
-    In Program Files a standard user usually may not: they then stay until the program is
-    uninstalled (the uninstaller removes the folder). True when every one went."""
+    Setup makes that folder writable for users (``[Dirs]`` in CompileScriptGenizah.iss); where it
+    is not (an older Setup), they stay until the program is uninstalled (the uninstaller removes
+    the folder). True when every one went."""
     gone = True
     for path in paths:
         try:

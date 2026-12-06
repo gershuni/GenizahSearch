@@ -84,6 +84,14 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
   #error dist\GenizahSearchPro is not a release build without research data. Run: python scripts\check_thin_bundle.py --dist
 #endif
 
+[Dirs]
+; The folder Setup copies offline data pack files into ([Files] below). Users may modify it, so the
+; app, run as a standard user, can delete the pack files once everything they hold is installed
+; (desktop\offline_pack.py::remove_beside); without it they stayed in Program Files, about 10 GB,
+; until uninstall. A file anyone puts there is harmless: the app installs only what the signed update
+; list names and verifies (decision 0013), and it loads no code from this folder.
+Name: "{app}\data-packs"; Permissions: users-modify
+
 [Files]
 Source: "C:\GenizahSearch\dist\GenizahSearchPro\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "C:\GenizahSearch\dist\GenizahSearchPro\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

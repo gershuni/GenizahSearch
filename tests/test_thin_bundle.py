@@ -216,6 +216,15 @@ def test_an_install_never_deletes_and_an_uninstall_deletes_only_through_its_ques
         {'Type': 'filesandordirs', 'Name': '{app}\\data-packs'}]
 
 
+def test_only_the_pack_folder_is_writable_for_users():
+    """The app, run as a standard user, deletes the pack files Setup copied once all they hold is
+    installed; in Program Files that needs this one folder writable. Nothing else is."""
+    from shared import offline_pack as op
+    assert [_iss_entry(ln) for ln in _iss_section('Dirs')] == [
+        {'Name': '{app}\\' + op.BESIDE_DIRNAME, 'Permissions': 'users-modify'}]
+    assert not [ln for ln in _iss_lines() if 'Permissions' in ln and op.BESIDE_DIRNAME not in ln]
+
+
 def test_setup_copies_the_pack_files_beside_it_into_the_program_folder():
     """A computer that never goes online: pack files in one folder with Setup are copied beside the
     program at install time (never compiled in), and none there is not an error."""

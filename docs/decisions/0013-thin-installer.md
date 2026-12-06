@@ -58,8 +58,9 @@ or an offline data pack carries that same list and its parts to a computer that 
   the uninstaller removes that folder. At the first start with data missing, the program installs
   what those files hold without a click and without the network, through the same check; a pack
   that does not verify is named and the first-run box follows for whatever is still missing.
-  After a fully successful install the copied files are deleted where Windows allows it (a
-  standard user usually cannot in Program Files; they then stay until uninstall).
+  After a fully successful install the copied files are deleted: Setup makes that one folder
+  writable for users (`[Dirs]`, `Permissions: users-modify`), which is safe because nothing there
+  is installed unless the signed list names and verifies it.
 - **Uninstall asks before it deletes downloaded data.** The uninstaller asks, default No and in
   the installer's language, whether to delete the data the program downloaded or built from its
   downloads, with its size, for the user running the uninstaller only (`{localappdata}`). It

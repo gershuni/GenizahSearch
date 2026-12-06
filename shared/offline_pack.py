@@ -164,7 +164,7 @@ def beside_packs(folder: Optional[str] = None) -> List[str]:
 def newest_generation(paths: Sequence[str]) -> List[str]:
     """Of the pack files beside the program, those of the newest update list, by the sequence in
     their names (``PACK_RE``). Setup copies each release's packs there, and an earlier release's
-    can stay (a standard user may not delete them from Program Files): opened together, two
+    can stay (they are deleted only once all they hold is installed): opened together, two
     generations carry different lists and every file would be refused. The files kept are still
     verified as a whole (``open_pack``), so a misnamed file is caught there."""
     by_seq = {}
