@@ -14,7 +14,7 @@ Input:
 Output:
   - Populated 'documents' table in Supabase
   - Populated 'document_fragments' table in Supabase
-  - pgp_data/import_report.csv (detailed issue log)
+  - pgp_data/import_report.csv (detailed issue log; gitignored, the kept copy is in the private repository)
 
 Usage:
   python scripts/import_pgp_documents.py --dry-run  # Validate and report (default)

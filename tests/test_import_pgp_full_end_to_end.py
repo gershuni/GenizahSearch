@@ -152,7 +152,7 @@ def test_an_import_interrupted_after_the_push_leaves_no_record_to_corroborate(
 
 
 def test_a_locked_report_file_cannot_preserve_the_old_record(importer, tmp_path, monkeypatch):
-    """Same failure, different trigger: full_import_report.txt is a tracked file operators
+    """Same failure, different trigger: full_import_report.txt is a file operators
     open, and writing it is the step right before the record."""
     assert _run(importer, monkeypatch, "--execute")[0] == 0
     report = tmp_path / "pgp_data" / "full_import_report.txt"

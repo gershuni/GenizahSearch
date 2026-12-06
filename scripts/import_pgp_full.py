@@ -22,7 +22,7 @@ Output:
   - Populated 'document_sources' table (upsert, on_conflict=pgpid,source_scholar,doc_relation)
   - Populated 'document_footnotes' table (upsert, on_conflict=pgpid,source_slug,doc_relation)
   - Populated 'document_fragments' table (upsert, on_conflict=document_id,sys_id)
-  - pgp_data/full_import_report.txt (verification report)
+  - pgp_data/full_import_report.txt (verification report; gitignored, the kept copy is in the private repository)
 
 Usage:
   python scripts/import_pgp_full.py --dry-run   # Validate and report (default)

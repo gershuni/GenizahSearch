@@ -609,7 +609,7 @@ def main():
     parser.add_argument('--v7', required=True, help='נתיב לקובץ V0.7 (AllGenizah_OLD.txt)')
     parser.add_argument('--v8', required=True, help='נתיב לקובץ V0.8 (Transcriptions.txt)')
     parser.add_argument('--output', '-o', default='char_merges_report.xlsx',
-                        help='נתיב לקובץ הפלט (xlsx או csv)')
+                        help='נתיב לקובץ הפלט (xlsx או csv); the kept report is in the private repository at the same path')
     parser.add_argument('--min', type=int, default=2,
                         help='מספר הופעות מינימלי להכללה בדוח (ברירת מחדל: 2)')
     parser.add_argument('--similarity', type=float, default=0.2,

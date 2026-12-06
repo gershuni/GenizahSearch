@@ -394,7 +394,14 @@ class TestRegenerateScript:
         # argparse reads sys.argv
         import sys
 
-        monkeypatch.setattr(sys, "argv", ["generate_synthetic_rows.py", "--apply"])
+        # The parent-shadow list is an input main() requires (it lives in the private
+        # repository); an empty one keeps the run hermetic.
+        parent_shadow = tmp_path / "synthetic_parent_shelfmarks.csv"
+        parent_shadow.write_text(
+            "parent_shelfmark,synthetic_sys_id,inventory_id,real_child_count,sample_real_children\n",
+            encoding="utf-8")
+        monkeypatch.setattr(sys, "argv", ["generate_synthetic_rows.py", "--apply",
+                                          "--parent-shadow-path", str(parent_shadow)])
         gen.main()
 
     def test_idempotent_regeneration(self, setup_paths, monkeypatch):
@@ -545,7 +552,12 @@ class TestRegenerateScript:
 
         import sys
 
-        monkeypatch.setattr(sys, "argv", ["generate_synthetic_rows.py", "--apply"])
+        parent_shadow = tmp_path / "synthetic_parent_shelfmarks.csv"
+        parent_shadow.write_text(
+            "parent_shelfmark,synthetic_sys_id,inventory_id,real_child_count,sample_real_children\n",
+            encoding="utf-8")
+        monkeypatch.setattr(sys, "argv", ["generate_synthetic_rows.py", "--apply",
+                                          "--parent-shadow-path", str(parent_shadow)])
         with pytest.raises(SystemExit) as excinfo:
             gen.main()
         assert "D-01a COLLISION" in str(excinfo.value)

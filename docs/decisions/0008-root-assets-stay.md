@@ -14,9 +14,8 @@ The root data assets stay at the repository root. `libraries.csv`, `oxford_full_
 by `shared/config.py`; `icon.ico`, `ie_volume_map.json`, `bodleian_master_index.csv` and
 `libraries_translations.db` are bundled by literal path in the spec (and resolved at runtime by
 `browse_map_utils.py`, `settings_dialogs.py`/`genizah_app.py` and `translation_service.py`
-respectively); `cambridge_genizah.json`, `char_merges_report.xlsx`, `fist_gap_rows.csv` and
-`fist_gap_manifest.txt` are resolved by the `scripts/` and tests that read them, relative to the
-repo root. Eight `shared/*_service.py` modules also walk up to five parents until they find
+respectively); `cambridge_genizah.json` is resolved by the `scripts/` and tests that read it,
+relative to the repo root. Eight `shared/*_service.py` modules also walk up to five parents until they find
 `libraries.csv` and treat that directory as the project root, so the file doubles as a sentinel
 (seven in a helper named `_find_project_root`, one inlined in `puzzle_image_service.py`).
 
@@ -31,13 +30,18 @@ consolidation project, not a tidy-up.
 - A new data asset goes under a named data directory with a `Config` attribute, not at the root.
 - Consolidating the eight root finders and the `"GenizahSearchPro"` literals onto
   `shared/config.py` has been proposed but not done; until then, moving any listed asset is out of scope.
-- `.gitignore` rules still match several of these tracked assets (`bodleian_master_index.csv`,
-  `char_merges_report.xlsx`, `fist_gap_rows.csv`, `fist_gap_manifest.txt`,
+- `.gitignore` rules still match two of these tracked files (`bodleian_master_index.csv`,
   `GenizahSearchPro.spec`); they stay in the repository because they are already tracked; since
   2026-09-18 `.gitignore` ends with explicit negations for them, so a deleted-and-recreated copy,
   or a clean clone, can re-add them (`git check-ignore --no-index -q <path>` exits 1).
-- `fist_gap_ambiguous_titles.txt` (written by `scripts/generate_fist_gap_csv.py`, read by nothing) is
-  the exception: it is kept in the private repository at the same path and is ignored here.
+- One-off reports are not root assets. Since 2026-12-06 `char_merges_report.xlsx` (the input of the
+  generated `shared/unified_variants.py`), `fist_gap_rows.csv`, `fist_gap_manifest.txt`,
+  `fist_gap_ambiguous_titles.txt`, the pipeline reports under `reports/` and the PGP import reports
+  under `pgp_data/` are kept in the private repository at the same paths and are ignored here. The
+  scripts and tests that read one find it through `scripts/private_repo.py` (`GENIZAH_PRIVATE_DIR`,
+  else the private checkout beside the main one); a test whose input is absent skips and says so.
+  `reports/leading_zero_collisions.csv` stays tracked: `shared/shelfmark_bridge.py` reads it at
+  runtime.
 
 ## Supersedes
 

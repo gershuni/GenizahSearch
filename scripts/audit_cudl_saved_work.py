@@ -12,7 +12,8 @@ Usage (from the repo root):
     python scripts/audit_cudl_saved_work.py --joins-db PATH       # another joins.db
     python scripts/audit_cudl_saved_work.py --include-added       # also newly linked records
 
-The change list is reports/cudl_resolution_changes_2026-10-29.csv: every record whose
+The change list is reports/cudl_resolution_changes_2026-10-29.csv in the private
+repository (found through scripts/private_repo.py; --changes overrides): every record whose
 linked CUDL item differs before/after (change = added / corrected / removed). By default
 only 'corrected' and 'removed' are audited: an 'added' CUL record keeps its NLI images in
 the puzzle (CUL's NLI images are real), and an 'added' Mosseri record had no image before.
@@ -29,11 +30,22 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CHANGES = ROOT / "reports" / "cudl_resolution_changes_2026-10-29.csv"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts import private_repo  # noqa: E402  (where the private repository's files are)
+
+CHANGES_RELPATH = "reports/cudl_resolution_changes_2026-10-29.csv"
 
 
-def load_changes(include_added: bool) -> dict:
-    with CHANGES.open(encoding="utf-8", newline="") as f:
+def changes_path() -> Path:
+    """The change list in the private repository (it may not exist)."""
+    return private_repo.private_file(CHANGES_RELPATH)
+
+
+def load_changes(include_added: bool, path: Path | None = None) -> dict:
+    path = private_repo.require_file(path or changes_path(), "the CUDL change list")
+    with path.open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
     keep = {"corrected", "removed"} | ({"added"} if include_added else set())
     return {r["sys_id"]: r for r in rows if r["change"] in keep}
@@ -60,10 +72,12 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--joins-db", type=Path, default=ROOT / "joins_data" / "joins.db")
     ap.add_argument("--include-added", action="store_true")
+    ap.add_argument("--changes", type=Path, default=None,
+                    help="the change list (default: the private repository's copy)")
     args = ap.parse_args()
 
-    changes = load_changes(args.include_added)
-    print(f"{len(changes)} records audited ({CHANGES.name})")
+    changes = load_changes(args.include_added, args.changes)
+    print(f"{len(changes)} records audited ({(args.changes or changes_path()).name})")
     if args.joins_db.exists():
         hits = audit_joins_db(args.joins_db, changes)
         print(f"\n{args.joins_db}: {len(hits)} saved fragment(s) on a changed record")

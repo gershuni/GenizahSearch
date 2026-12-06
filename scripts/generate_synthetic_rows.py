@@ -76,6 +76,7 @@ from shared.fist_cudl_bridge import (  # noqa: E402
     build_fist_alias_index,
     explain_fist_by_cudl,
 )
+from scripts import private_repo  # noqa: E402  (where the private repository's files are)
 
 CSV_PATH = ROOT / "libraries.csv"
 # FIST.db actually lives at fist_data/FIST.db in this repo (NOT FIST_DB_BACKUP/
@@ -85,6 +86,8 @@ NLI_DB = ROOT / "nli_data" / "nli_crossref.db"
 MANIFEST_PATH = ROOT / "fist_data" / "synthetic_manifest.json"
 RESIDUE_PATH = ROOT / "reports" / "synthetic_ambiguity_residue.csv"
 COVERAGE_PATH = ROOT / "reports" / "synthetic_coverage.md"
+# Input, not output: kept in the private repository at this path.
+PARENT_SHADOW_RELPATH = "reports/synthetic_parent_shelfmarks.csv"
 
 MARKER_BEGIN = "# BEGIN SYNTHETIC"
 MARKER_END = "# END SYNTHETIC"
@@ -163,14 +166,27 @@ def _guess_pattern(cudl_classmark: str) -> str:
     return "other"
 
 
+def parent_shadow_path() -> Path:
+    """The parent-shadow list in the private repository (it may not exist)."""
+    return private_repo.private_file(PARENT_SHADOW_RELPATH)
+
+
+def _require_parent_shadow(path: Optional[Path] = None) -> Path:
+    """Stop the run when the parent-shadow list is missing: without it every
+    container shelfmark with real children would be synthesized again."""
+    return private_repo.require_file(path or parent_shadow_path(), "the parent-shadow list")
+
+
 def _load_parent_shelfmark_set(path: Optional[Path] = None) -> set[str]:
-    """Load the parent-shadow filter from reports/synthetic_parent_shelfmarks.csv.
+    """Load the parent-shadow filter (reports/synthetic_parent_shelfmarks.csv,
+    kept in the private repository).
 
     File schema: parent_shelfmark,synthetic_sys_id,inventory_id,real_child_count,sample_real_children
-    Returns an empty set if the file is missing (a first run may not have it yet).
+    Returns an empty set if the file is missing; ``main`` checks for it first
+    (``_require_parent_shadow``), so only a direct call reaches that case.
     """
     if path is None:
-        path = ROOT / "reports" / "synthetic_parent_shelfmarks.csv"
+        path = parent_shadow_path()
     if not path.exists():
         return set()
     out: set[str] = set()
@@ -228,6 +244,7 @@ def _build_csv_bank_from_rows(rows: list[list[str]]) -> dict:
 def _build_qualifying_inventories(
     fist_conn: sqlite3.Connection,
     nli_conn: Optional[sqlite3.Connection] = None,
+    parent_shadow: Optional[Path] = None,
 ) -> tuple[dict[int, dict], list[dict]]:
     """Build the qualifying set via a CUDL-walked, image-bearing-only resolver.
 
@@ -295,7 +312,7 @@ def _build_qualifying_inventories(
     build_fist_alias_index(fist_conn)
 
     # Step 3: Load the parent-shadow filter.
-    parent_shelfmarks = _load_parent_shelfmark_set()
+    parent_shelfmarks = _load_parent_shelfmark_set(parent_shadow)
 
     qualifying: dict[int, dict] = {}
     ambiguity_residue: list[dict] = []
@@ -772,7 +789,13 @@ def main() -> int:
                     help="Path to write reports/synthetic_ambiguity_residue.csv (default: %(default)s)")
     ap.add_argument("--coverage-path", default=str(COVERAGE_PATH),
                     help="Path to write reports/synthetic_coverage.md (default: %(default)s)")
+    ap.add_argument("--parent-shadow-path", default=None,
+                    help="Path to read reports/synthetic_parent_shelfmarks.csv "
+                         "(default: the private repository's copy)")
     args = ap.parse_args()
+
+    parent_shadow = _require_parent_shadow(
+        Path(args.parent_shadow_path) if args.parent_shadow_path else None)
 
     # Resolve paths from CLI (override module-level defaults).
     fist_db = Path(args.fist_db)
@@ -807,7 +830,7 @@ def main() -> int:
     )
     build_alias_index(real_only)
 
-    qualifying, ambiguity_residue = _build_qualifying_inventories(fist_conn, nli_conn)
+    qualifying, ambiguity_residue = _build_qualifying_inventories(fist_conn, nli_conn, parent_shadow)
     print(f"Qualifying synthetic inventories: {len(qualifying)}")
     print(f"Ambiguity residue (excluded): {len(ambiguity_residue)}")
     # Breakdown by ambiguity_kind for visibility

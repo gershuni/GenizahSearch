@@ -63,3 +63,20 @@ def require_dir(path, what: str = "this folder") -> Path:
         )
     return p
 
+
+
+def private_file(rel: str) -> Path:
+    """A file kept in the private repository at ``rel`` (its path there; it may not exist)."""
+    return private_dir() / rel
+
+
+def require_file(path, what: str = "this file") -> Path:
+    """Return ``path`` when it is an existing file; otherwise stop with a clear message."""
+    p = Path(path)
+    if not p.is_file():
+        raise SystemExit(
+            f"{what} is not there: {p}\n"
+            f"It is kept in the private repository. Check it out beside this one as "
+            f"{PRIVATE_DIR_NAME}, or set GENIZAH_PRIVATE_DIR, or pass the path explicitly."
+        )
+    return p

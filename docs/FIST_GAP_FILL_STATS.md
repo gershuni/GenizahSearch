@@ -76,7 +76,7 @@
 
 ## Deduplication
 
-Records were deduplicated by AlmaId (NLI system number). Each AlmaId appears exactly once in `fist_gap_rows.csv`. When multiple FIST inventory records shared the same AlmaId:
+Records were deduplicated by AlmaId (NLI system number). Each AlmaId appears exactly once in `fist_gap_rows.csv` (kept, with `fist_gap_manifest.txt`, in the private repository at the same path). When multiple FIST inventory records shared the same AlmaId:
 - Same library: shortest non-empty shelfmark selected, variants collapsed to pipe-separated `call_numbers`
 - Cross-library (3 cases): resolved via hardcoded override table
 

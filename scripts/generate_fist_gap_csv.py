@@ -7,7 +7,12 @@ and produces fist_gap_rows.csv with one row per distinct AlmaId that is not in l
 Usage:
     python scripts/generate_fist_gap_csv.py            # Full run: generate + append to libraries.csv
     python scripts/generate_fist_gap_csv.py --dry-run   # Print stats without writing files
-    python scripts/generate_fist_gap_csv.py --validate-only  # Validate existing fist_gap_rows.csv
+    python scripts/generate_fist_gap_csv.py --validate-only  # Validate the kept fist_gap_rows.csv
+
+The run writes fist_gap_rows.csv, fist_gap_manifest.txt and fist_gap_ambiguous_titles.txt
+in the current directory (all three are gitignored). The copies kept from the 2026 gap fill
+are in the private repository at the same paths; --validate-only reads that copy unless
+--csv names another file.
 """
 
 import argparse
@@ -18,6 +23,10 @@ import sqlite3
 import sys
 from collections import defaultdict
 from datetime import date
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from scripts import private_repo  # noqa: E402  (where the private repository's files are)
 
 # ── Paths ──────────────────────────────────────────────────────────
 
@@ -322,14 +331,17 @@ def validate_gap_csv(rows, valid_codes=None):
     return errors
 
 
-def validate_existing_file():
-    """Validate an existing fist_gap_rows.csv file."""
-    if not os.path.exists(GAP_CSV):
-        print(f"ERROR: {GAP_CSV} not found")
-        return False
+def default_gap_csv() -> Path:
+    """The kept fist_gap_rows.csv, in the private repository (it may not exist)."""
+    return private_repo.private_file(GAP_CSV)
+
+
+def validate_existing_file(path=None):
+    """Validate an existing fist_gap_rows.csv file (default: the private repository's copy)."""
+    path = private_repo.require_file(path or default_gap_csv(), GAP_CSV)
 
     rows = []
-    with open(GAP_CSV, 'r', encoding='utf-8', errors='replace') as f:
+    with open(path, 'r', encoding='utf-8', errors='replace') as f:
         reader = csv.reader(f)
         header = next(reader, None)
         for row in reader:
@@ -350,10 +362,12 @@ def main():
     parser = argparse.ArgumentParser(description="Generate FIST gap CSV for libraries.csv")
     parser.add_argument('--dry-run', action='store_true', help='Print stats without writing files')
     parser.add_argument('--validate-only', action='store_true', help='Validate existing fist_gap_rows.csv')
+    parser.add_argument('--csv', default=None,
+                        help='File to validate (default: the copy in the private repository)')
     args = parser.parse_args()
 
     if args.validate_only:
-        ok = validate_existing_file()
+        ok = validate_existing_file(args.csv)
         sys.exit(0 if ok else 1)
 
     # Verify FIST.db exists and is not the 0-byte stub

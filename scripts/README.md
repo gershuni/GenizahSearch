@@ -9,8 +9,10 @@ Entry points CLAUDE.md tells a session to use: `init.py` / `init.ps1` (session s
 `collect_open_issues.py` (fragments), `archive_closed_issues.py` (closing issues).
 
 "(not referenced)" marks a file whose name, with its extension, appears in no other file of the repository
-outside this one. Such a file may still be imported by module name or run by hand; the mark is a lead for
-a clean-up decision, not a verdict. Nothing is moved or deleted on that account.
+outside this one. On 2026-12-06 every such file that nothing used was moved to the private repository, at
+the same path (with the one-off report files at the root and under `reports/`). The five that remain are used
+without their file name -- imported by module name, loaded as a pytest plugin, or the only definition of a live
+table -- and their entry says how.
 
 ## Session and gates
 
@@ -62,17 +64,13 @@ Several of these are named in CLAUDE.md as what a session should run.
 - `lane_plugin/genizah_lane_rmtree.py` -- the one folder-removal function of the test runner and its plugin
   (handles Windows leftovers)
 - `lane_plugin/genizah_lane_tmp_retention.py` -- pytest plugin for the runner: removes a test's tmp_path
-  once it has passed (not referenced)
-- `wait_for_http.py` -- polls an HTTP origin until it answers, or exits non-zero with a reason (used by a CI
-  job) (not referenced)
+  once it has passed (not referenced; `run_local_tests.py` loads it as `-p genizah_lane_tmp_retention`)
 - `ci_materialize_discovery_fixture.py` -- builds a loader-ready synthetic discovery sidecar so CI can
   exercise the findings page
 - `generate_pdf_render_fixtures.py` -- generates the PDF fixtures for the page-renderer tests
 - `generate_single_word_fixture.py` -- generates the PDF fixtures for the detect-then-fallback tests
 - `build_cudl_fixture.py` -- generates `tests/fixtures/cudl_must_resolve.csv` from real catalogue data,
   validating each row
-- `build_cudl_baseline_resolved.py` -- records which Cambridge classmarks resolved before the CUDL bridge
-  migration, as a test baseline (not referenced)
 - `build_shelfmark_resolve_baseline.py` -- records today's shelfmark resolver answers as a baseline fixture
   for a later comparison
 - `diff_shelfmark_resolve_baseline.py` -- reviews a regenerated shelfmark baseline against the previous one,
@@ -80,20 +78,12 @@ Several of these are named in CLAUDE.md as what a session should run.
 - `e2e_puzzle_autosave.py` -- real-browser check of the web Fragment Puzzle's saving (auto-save, restore,
   crop)
 - `e2e_puzzle_autosave_app.py` -- runs the web app with offline test seams for the puzzle browser check
-- `search_output_snapshot.py` -- snapshots search output on a small fixture index, to prove a change leaves
-  results identical (not referenced)
 - `schedule_nightly_search_gate.ps1` -- registers the nightly real-index check of search combinations as a
   Windows scheduled task
 - `verify_search_combinations.py` -- real-index check that combined searches do not miss what the
   50,000-candidate cut-off left out
-- `test_bg_removal_samples.py` -- tries background removal on about 30 real fragment images and writes an
-  HTML report (not referenced)
-- `test_nli_fetch.py` -- no description in the file (code: fetches external IIIF data for one example link)
-  (not referenced)
 - `verify_export.py` -- no description in the file (code: exports mock results from the desktop app
   headless)
-- `verify_newline_removal.py` -- no description in the file (code: checks by regex that a newline-removal
-  change is in `genizah_app.py`) (not referenced)
 
 ## Building indexes and sidecars
 
@@ -113,8 +103,6 @@ The read-only data the apps serve. Each builder is paired with a verifier, liste
 - `rebuild_browse_map.py` -- rebuilds `browse_map.pkl` from the corpus files without a full re-index
 - `rebuild_index.sh` -- rebuilds the main index from the repaired corpus; deliberately does not restart the
   web service
-- `index_transcriptions_offsets.py` -- indexes each page's character span inside the one large
-  transcriptions file (not referenced)
 - `attach_formula_flags.py` -- attaches `formula_fact`, the liturgy and formulary detector, to the review
   database
 - `attach_htr_realignment.py` -- gives rows that use a human transcription an address in the HTR file, by
@@ -133,10 +121,6 @@ The read-only data the apps serve. Each builder is paired with a verifier, liste
 - `export_pgp_sidecar.py` -- exports the PGP reference data from Supabase into `pgp_data/pgp.db`
 - `generate_unified_variants.py` -- builds the unified list of letter variants (1-1 and 2-1), sorted by
   frequency, for the variants slider
-- `multichar_pairs.py` -- generated table of multi-character letter-pair definitions from a V0.7 versus V0.8
-  comparison
-- `generate_multichar_pairs.py` -- turns the letter-merge report spreadsheet into ready-made, sorted Python
-  lists (Hebrew description) (not referenced)
 - `apply_v08_repair.py` -- applies or verifies the cross-manuscript repair of the V0.8 corpus file
 - `build_v08_repair_manifest.py` -- derives the V0.8 repair manifest from the corpus itself
 - `phase86_apply.py` -- runs the CUDL-coverage synthetic-row regeneration sequence from one cross-platform
@@ -157,7 +141,8 @@ The read-only data the apps serve. Each builder is paired with a verifier, liste
 - `friedman_units.py` -- recovers dictionary units from the archived Friedman PDFs, glyph by glyph
 - `friedman_index.py` -- reads the rows of Friedman's index of forms from the recovered extraction
 - `dictionary_search_indexes.py` -- reproducible expression rows from each dictionary's own text and listed
-  verb stems (not referenced)
+  verb stems (not referenced; imported as `scripts.dictionary_search_indexes` by the Blau and Friedman
+  sidecar builders and verifiers)
 - `arabic_closed_class.json` -- closed-class word table (prepositions, particles, numerals) mapped to Lane
   articles
 
@@ -179,15 +164,9 @@ Gates 1 to 5 of the FGP source-folders plan; each `.expect.json` holds the count
 - `fgp_gate4_chooser_validation.py` -- gate 4: the version chooser validated against the larger sidecar
 - `fgp_gate4_chooser_validation.expect.json` -- counts the gate 4 run must reproduce
 - `fgp_gate4_exclusions.json` -- rows gate 4 excludes because they are not transcriptions of a manuscript
-- `run_fgp_gate4_chooser_validation.ps1` -- runs gate 4 twice and compares the two runs (not referenced)
 - `fgp_gate5_positions.py` -- gate 5: the 20-image geometry check, then the word and line positions
   prototype
 - `fgp_gate5_positions.expect.json` -- counts the gate 5 run must reproduce
-- `run_fgp_gate5_positions.ps1` -- runs gate 5 twice and compares the two runs (not referenced)
-- `fgp_docx_structure_census.py` -- census of Word features (tables, footnotes, hidden runs) that hold new
-  rows out of the sidecar (not referenced)
-- `fgp_nuscha_hidden_layer.py` -- keeps one team's hidden bookkeeping layer from its Word files in a store
-  of its own (not referenced)
 - `fgp_glyph_registry.py` -- glyph-name registry for re-reading FGP's PDF fonts (GS-276, step 1)
 - `fgp_glyph_reread.py` -- re-reads FGP's PDF-text transcriptions through their fonts' glyph names (GS-276)
 - `fgp_final_letters.py` -- infers the final letters the PDF font left as control characters, row by row,
@@ -198,24 +177,19 @@ Gates 1 to 5 of the FGP source-folders plan; each `.expect.json` holds the count
   FIST fallback
 - `check_fgp_sidecar.py` -- checks an FGP transcriptions sidecar before it is served (integrity, version,
   row count, checksum)
-- `build_fgp_query_set.py` -- builds the FGP query set for the method comparison, with identifier-based
-  ground truth (not referenced)
 
 ### Discovery (computed identifications)
 
 - `discovery_ids.py` -- frozen id, validator and router primitives for the `discovery.db` sidecar
 - `discovery_track1_contract.py` -- shared Track-1 release-contract schema, run identity and cohort registry
 - `discovery_identification_eligibility.py` -- which reference material may originate an ordinary source
-  identification (not referenced)
+  identification (not referenced; imported by the discovery build kept in the private repository)
 - `discovery_identification_eligibility.json` -- the reviewed eligibility entries for that rule, with their
   rulings
 - `discovery_routing_cohorts.json` -- reviewed registry of reference-id namespaces and cohorts
-- `discovery_v4_common.py` -- shared helpers for the V4 public-reference expansion (not referenced)
-- `discovery_v4_catalog_audit.py` -- audits discovery works against pinned public catalogue snapshots (first
-  V4 gate) (not referenced)
+- `discovery_v4_common.py` -- shared helpers for the V4 public-reference expansion (not referenced; imported by
+  `discovery_v4_extend_masks.py`)
 - `discovery_v4_extend_masks.py` -- computes canonical-text masks only for the references appended by V4
-- `discovery_v4_verify_reference.py` -- independently verifies the V4 reference corpus and locus extension
-  (not referenced)
 - `discovery_v4_sources.json` -- curated source map for the V4 public-reference expansion
 - `discovery_v4_1_sources.json` -- curated source map for the V4.1 candidate-only source expansion
 - `discovery_v4_2_sources.json` -- curated source map for the V4.2 source expansion
@@ -228,7 +202,8 @@ Gates 1 to 5 of the FGP source-folders plan; each `.expect.json` holds the count
   hours)
 - `bench_discovery.py` -- benchmark of the discovery sidecar reads through the service
 - `create_discovery_suppressed_table.sql` -- Supabase table for hiding single computed identifications from
-  the live findings page (not referenced)
+  the live findings page (not referenced; the only definition of the table
+  `web/discovery_suppression.py` reads)
 - `create_identification_reviews_beta.sql` -- Supabase table and functions for the community
   identification-review beta
 
@@ -274,7 +249,6 @@ Run by hand from a machine with server access. The verifiers are the gates run b
 Nothing here ships; these produce numbers or decks for a decision.
 
 - `bench_passage_build.py` -- measures a passage-index build (size and build cost per letter)
-- `bench_passage_concurrency.py` -- concurrency and cold-start latency of the passage index (not referenced)
 - `bench_passage_query.py` -- query-latency table for the passage index, warm and cold, per query length and
   policy
 - `benchmark_search_compiler.py` -- compares compile time of generated search queries against an earlier
@@ -285,8 +259,6 @@ Nothing here ships; these produce numbers or decks for a decision.
 - `probe_exclusive_depth.py` -- how far down the other method's list an exclusive find sits
 - `sweep_passage_tradeoff.py` -- maps the passage engine's recall and precision tradeoff across its policy
   knobs
-- `persist_candidate_lists.py` -- saves each method's ranked candidate list for a query panel
-  (not referenced)
 - `score_antiochus_deck.py` -- scores a parallels run against the adjudicated Megillat Antiochus deck
 - `build_grading_deck.py` -- builds a blinded relation-grading deck comparing two retrieval methods
 - `score_grading_deck.py` -- scores exported relation verdicts into per-method precision (the only place
@@ -294,8 +266,6 @@ Nothing here ships; these produce numbers or decks for a decision.
 - `build_display_deck.py` -- builds a stratified, blinded deck for grading a display policy
 - `score_display_deck.py` -- scores that deck into weighted precision and per-query yield, per view
 - `templates/grading_deck.html` -- the HTML template the grading deck builders fill in
-- `measure_span_rarity.py` -- measures whether the 25-40 letter band is bimodal in rarity (it is not; kept
-  to reproduce) (not referenced)
 - `measure_witness_coverage.py` -- asks whether the witness instrument finds other manuscripts or only the
   source one
 - `measure_responsa_wildcards.py` -- read-only measurements for the Responsa true-wildcard search
@@ -321,8 +291,6 @@ Nothing here ships; these produce numbers or decks for a decision.
   description)
 - `sample_fjms_translations.py` -- draws a reproducible random sample of FJMS automatic translations for a
   quality audit
-- `export_translation_audit_sample.py` -- exports stratified translation audit samples from the sidecars for
-  human review (not referenced)
 - `compare_few_shot.py` -- compares the translation API with default prompts against custom few-shot prompts
 
 ## Audits and one-off repairs
@@ -334,8 +302,6 @@ Run once, or when the data they check changes. Most change nothing unless told t
 - `audit_leading_zero_collisions.py` -- audits Cambridge variants for collisions caused by leading-zero
   collapse
 - `audit_nli_attribution.py` -- asserts no row mislabelled as Oxford matches the NLI pattern; read-only
-- `audit_shelfmark_tree.py` -- lists what in a built shelf tree a reader would find incoherent
-  (not referenced)
 - `report_author_issues.py` -- reports what the author surface still needs; adds nothing
 - `export_work_authors.py` -- exports every work with its title and author for review and correction
 - `apply_work_author_rulings.py` -- applies rulings about work authors and titles to the review database
@@ -343,27 +309,16 @@ Run once, or when the data they check changes. Most change nothing unless told t
 - `scan_cudl_orphans.py` -- scans for Cambridge classmarks absent from `libraries.csv`
 - `validate_ie_volume_map.py` -- validates the IE volume map against live NLI IIIF manifests on a stratified
   sample
-- `debug_ts_ns_158_112_image_alignment.py` -- one-shot diagnostic for an image-versus-text misalignment on
-  one shelfmark (not referenced)
-- `debug_full_gui.py` -- no description in the file (code: a Qt window that downloads one test image)
-  (not referenced)
-- `fix_missing_library_codes.py` -- assigns library codes to `libraries.csv` records that lack one, by
-  call-number pattern (not referenced)
 - `fix_nli_oxford_mislabel.py` -- fixes NLI rows labelled Oxford in `libraries.csv` (`--dry-run` or
   `--apply`)
 - `fix_shelfmark_sysid_mismatch.py` -- fixes sys_ids mapped to several different shelfmarks in
   `libraries.csv`
 - `fix_fjms_source_names.py` -- names the book behind each FJMS record that says only "Books"
 - `fix_instatution_sources.py` -- fixes catalogue rows whose source name was imported with a typo
-- `repair_lost_transcriptions.py` -- restores `documents.transcription` values that a bulk upsert erased
-  (not referenced)
 - `restore_pgp_translations.py` -- puts a withheld `pgp_translations` table back into `pgp.db`
 - `update_doc_relation.py` -- fills the `doc_relation` column from `transcriptions_linked.csv`
 - `cleanup_duplicate_lists.py` -- removes duplicate lists a sync problem created in Supabase
-- `delete_corrections.py` -- lists and deletes corrections in the database (not referenced)
 - `assign_puzzle_draft_owners.py` -- gives saved Fragment Puzzle drafts without an owner an owner key
-- `create_admin.py` -- creates an admin user (not referenced)
-- `promote_to_admin.py` -- promotes an existing user to admin (not referenced)
 
 ## Data import and export
 
@@ -376,8 +331,6 @@ Run once, or when the data they check changes. Most change nothing unless told t
 - `import_pgp_full.py` -- full multi-pass PGP import into Supabase (documents, fragments, footnotes,
   sources)
 - `import_pgp_sections.py` -- imports per-canvas PGP sections from the pgp-text HTML files
-- `import_base_versions.py` -- imports V0.7 and V0.8 transcriptions into the TranscriptionVersion table
-  (not referenced)
 - `import_jts_dpul.py` -- imports JTS/Princeton catalog data into the NLI crossref sidecar, searching per
   shelfmark
 - `import_jts_dpul_v2.py` -- same, but walks the whole Princeton collection listing instead (replaces v1)
@@ -390,8 +343,6 @@ Run once, or when the data they check changes. Most change nothing unless told t
   FJMS/FIST but absent from it
 - `extract_libraries_english.py` -- extracts English titles from bilingual records into
   `libraries_translations.db`
-- `extract_library_codes.py` -- extracts library codes from `libraries.csv` call numbers into a new column
-  (not referenced)
 - `prepare_corpus.py` -- strips text files to a list of Hebrew words only, one per line (Hebrew description)
 - `translate_libraries_titles.py` -- batch-translates Hebrew-only library titles with the Dicta translation
   API
@@ -404,8 +355,6 @@ Run once, or when the data they check changes. Most change nothing unless told t
   entries)
 - `translate_pgp_descriptions.py` -- batch-translates PGP document descriptions into the `pgp_translations`
   table
-- `run_translate.py` -- wrapper that runs `translate_libraries_titles.py` reliably on Windows
-  (not referenced)
 - `shelfmark_tree_left_out.csv` -- no description in the file (a CSV of sys_id, shelfmark and the sys_id
   kept)
 
@@ -413,9 +362,3 @@ Run once, or when the data they check changes. Most change nothing unless told t
 
 - `shelfmark_join.py` -- one definition of "these two strings are the same manuscript" for joining result
   sets
-- `create_og_image.py` -- generates the Open Graph preview image (not referenced)
-- `preview_background_removal.py` -- interactive preview of background removal for the Fragment Puzzle, with
-  a threshold slider (not referenced)
-- `puzzle_local_helper.py` -- small localhost helper for puzzle image experiments (proof of concept)
-  (not referenced)
-- `rebrand.py` -- quick tool to rename the app throughout, or restore the name (not referenced)

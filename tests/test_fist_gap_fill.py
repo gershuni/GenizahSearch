@@ -21,26 +21,33 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from genizah_core import normalize_shelfmark, LIBRARY_CODES, SearchEngine
+from tests.private_records import private_path
 
 
 # ── Paths ──
+# The gap-fill outputs are kept in the private repository at the same paths; the
+# file checks below skip where that checkout is absent.
 
-CSV_PATH = ROOT / "fist_gap_rows.csv"
-MANIFEST_PATH = ROOT / "fist_gap_manifest.txt"
+def _csv_path() -> Path:
+    return private_path("fist_gap_rows.csv")
+
+
+def _manifest_path() -> Path:
+    return private_path("fist_gap_manifest.txt")
 
 
 # ── Test 1: CSV format validation ──
 
 def test_csv_format():
     """fist_gap_rows.csv has 8 columns per row, no duplicate AlmaIds, valid library codes."""
-    assert CSV_PATH.exists(), f"Missing {CSV_PATH}"
+    csv_path = _csv_path()
 
     seen_ids = set()
     duplicates = []
     bad_cols = []
     bad_lib_codes = []
 
-    with open(CSV_PATH, "r", encoding="utf-8") as f:
+    with open(csv_path, "r", encoding="utf-8") as f:
         reader = csv.reader(f)
         header = next(reader)
         assert len(header) == 8, f"Header has {len(header)} columns, expected 8"
@@ -67,18 +74,18 @@ def test_csv_format():
 
 def test_manifest_matches_csv():
     """fist_gap_manifest.txt AlmaIds match fist_gap_rows.csv AlmaIds exactly."""
-    assert MANIFEST_PATH.exists(), f"Missing {MANIFEST_PATH}"
-    assert CSV_PATH.exists(), f"Missing {CSV_PATH}"
+    manifest_path = _manifest_path()
+    csv_path = _csv_path()
 
     manifest_ids = set()
-    with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
+    with open(manifest_path, "r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if line:
                 manifest_ids.add(line)
 
     csv_ids = set()
-    with open(CSV_PATH, "r", encoding="utf-8") as f:
+    with open(csv_path, "r", encoding="utf-8") as f:
         reader = csv.reader(f)
         next(reader)  # skip header
         for row in reader:
@@ -113,10 +120,10 @@ def test_normalize_halper_vs_halpern():
 
 def test_library_codes_complete():
     """All library codes used in fist_gap_rows.csv exist in LIBRARY_CODES."""
-    assert CSV_PATH.exists(), f"Missing {CSV_PATH}"
+    csv_path = _csv_path()
 
     gap_codes = set()
-    with open(CSV_PATH, "r", encoding="utf-8") as f:
+    with open(csv_path, "r", encoding="utf-8") as f:
         reader = csv.reader(f)
         next(reader)
         for row in reader:

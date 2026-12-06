@@ -246,8 +246,8 @@ doc gates.
 | `fist_data/` | FJMS sidecar databases (gitignored) plus the tracked synthetic manifest | stays; DBs are provisioned, not committed |
 | `integrations/` | the ChatGPT integration's OpenAPI schema and privacy page | stays; served to the GPT |
 | `migrations/` | Supabase SQL migrations | stays; a `supabase/` regrouping with `supabase_setup.sql` has been proposed but not done |
-| `pgp_data/` | PGP sidecar (`pgp.db`, gitignored) and its tracked companions | stays |
-| `reports/` | CSV/TXT evidence from data pipelines; one is read at runtime (`leading_zero_collisions.csv`) and one is written at start-up (`cudl_alias_collisions.csv`, untracked) | stays; the four phase-84 leftovers were moved to `docs/archive/reports/phase84/` |
+| `pgp_data/` | PGP sidecar (`pgp.db`, gitignored); its import reports are kept in the private repository | stays |
+| `reports/` | where data pipelines write their CSV/TXT evidence (ignored); the one tracked file is read at runtime (`leading_zero_collisions.csv`) and one is written at start-up (`cudl_alias_collisions.csv`, untracked) | stays; the four phase-84 leftovers were moved to `docs/archive/reports/phase84/`, and the reports kept from earlier runs to the private repository at the same paths (2026-12-06) |
 | `scripts/` | tooling, flat namespace package | stays flat; a regrouping has been proposed but not done. `scripts/lane_plugin/` holds the runner's pytest plugin and the folder-removal helper both share, apart so that putting it on PYTHONPATH exposes nothing else |
 | `shared/` | code both apps use | grows: cross-app root modules are proposed to move here |
 | `skills/` | the published research skill | **frozen in place** (published contract, CI-exercised, namespace pin) |
@@ -330,13 +330,12 @@ section (it is not in the installer itself).
 
 **Data assets resolved at the root** -- stay ([decision 0008](../decisions/0008-root-assets-stay.md)):
 `libraries.csv`, `oxford_full_db.json`, `ie_volume_map.json`, `Help.html`,
-`cambridge_genizah.json` (a build-time input of `nli_crossref.db`), `char_merges_report.xlsx`
-(the input of the generated `shared/unified_variants.py`), `fist_gap_rows.csv`,
-`fist_gap_manifest.txt`; and `bodleian_master_index.csv`, which
-no code reads but the spec still bundles -- dropping it from the spec is a proposed, not yet made,
-change. `fist_gap_ambiguous_titles.txt` (written by
-`scripts/generate_fist_gap_csv.py`, read by nothing) is kept in the private repository at the same
-path and gitignored here.
+`cambridge_genizah.json` (a build-time input of `nli_crossref.db`); and `bodleian_master_index.csv`,
+which no code reads but the spec still bundles -- dropping it from the spec is a proposed, not yet
+made, change. The one-off reports once kept at the root -- `char_merges_report.xlsx` (the input of
+the generated `shared/unified_variants.py`) and `fist_gap_rows.csv`, `fist_gap_manifest.txt`,
+`fist_gap_ambiguous_titles.txt` -- are kept in the private repository at the same paths and
+gitignored here; their readers find them through `scripts/private_repo.py`.
 
 **Operations** -- `deploy.sh` runs on the server and `deploy.bat` is its Windows trigger (both
 stay; `deploy.bat` invokes `deploy.sh` over ssh and nothing else in the repo references either,
@@ -354,7 +353,7 @@ the server's variables.
 `start_servers.sh` (launches the removed backend process), `web_pilot.py` (unreferenced),
 `image.png` (not the site's OG image, which is `web/static/og-image.png`), `char_merges_all.xlsx`
 and `char_merges_filtered.xlsx` (intermediate outputs of the character-merge analysis; the report
-stays).
+itself is in the private repository).
 
 ## What is deliberately not decided here
 

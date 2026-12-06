@@ -4,7 +4,11 @@
 ממוינת לפי שכיחות - לשימוש עם סליידר וריאנטים
 
 שימוש:
-    python scripts/generate_unified_variants.py char_merges_report.xlsx --output shared/unified_variants.py
+    python scripts/generate_unified_variants.py <private>/char_merges_report.xlsx --output shared/unified_variants.py
+
+char_merges_report.xlsx is kept in the private repository at its root (<private> is
+GENIZAH_PRIVATE_DIR, or the GenizahSearch-private checkout beside this one);
+scripts/analyze_char_merges.py writes a new one.
 """
 
 import argparse

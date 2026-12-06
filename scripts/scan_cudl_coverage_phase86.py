@@ -54,6 +54,10 @@ if str(ROOT) not in sys.path:
 from shared.shelfmark_bridge import lookup_cudl, build_alias_index  # noqa: E402
 from shared.fist_cudl_bridge import build_fist_alias_index, explain_fist_by_cudl  # noqa: E402
 from shared.synthetic_sys_id import is_synthetic_sys_id  # noqa: E402  Pass 2 HIGH-1
+from scripts import private_repo  # noqa: E402  (where the private repository's files are)
+
+#: Kept in the private repository at this path.
+PARENT_SHADOW_RELPATH = "reports/synthetic_parent_shelfmarks.csv"
 from shared.synthetic_sys_id import decode_inventory_id  # noqa: E402  Pass 3 LOW-86-04 Gemini
 
 FIST_DB = ROOT / "fist_data" / "FIST.db"
@@ -120,10 +124,13 @@ _SYNTHETIC_MANIFEST_INV_IDS = None
 def _load_parent_shadow_inv_ids() -> set:
     """Pass 3 HIGH-1: Best-effort lookup of inventories rejected by the
     D-06 parent-shadow filter. Reads ``reports/synthetic_parent_shelfmarks.csv``
+    from the private repository
     (Phase 85 audit) and returns the `inventory_id` column. Missing file →
     empty set (callers must still route excluded hits gracefully)."""
-    path = ROOT / "reports" / "synthetic_parent_shelfmarks.csv"
+    path = private_repo.private_file(PARENT_SHADOW_RELPATH)
     if not path.exists():
+        print(f"WARNING: no parent-shadow list at {path} (kept in the private repository; "
+              "set GENIZAH_PRIVATE_DIR): parent-shadow rows are not told apart", file=sys.stderr)
         return set()
     out = set()
     with path.open("r", encoding="utf-8", newline="") as f:

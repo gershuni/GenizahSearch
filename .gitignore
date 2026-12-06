@@ -31,8 +31,7 @@ nli_data/
 # — so a repo-wide content scan enumerated them and failed closed
 # on strings that the live pgp.db carries too and that this line already excludes
 # by design (PGP scholarly metadata legitimately cites source corpora).
-# Glob-scoped to *.db only: pgp_data/full_import_report.txt and
-# pgp_data/import_report.csv REMAIN TRACKED.
+# The import reports beside it are kept in the private repository (rule further down).
 pgp_data/*.db
 FIST_DB_BACKUP/
 # FGP transcription archive (local sidecar).
@@ -45,17 +44,8 @@ build/
 *.spec
 /Reports/*
 /reports/*
-# Phase 85 SYNTH-02: synthetic-coverage artifacts (Phase 86 audit consumes residue)
-!/reports/synthetic_ambiguity_residue.csv
-!/reports/synthetic_coverage.md
-# Phase 86 Plan 04 audit deliverables (AUDIT-01, AUDIT-02): durable artifacts
-# documenting CUDL coverage state after the CUDL-walked synthetic re-attempt.
-!/reports/cudl_coverage.md
-!/reports/cudl_coverage_post_phase86.csv
-!/reports/scan_cudl_orphans_post_phase86.txt
-!/reports/cudl_orphans_all_post_phase86.csv
-!/reports/cudl_orphans_with_neighbor_post_phase86.csv
-!/reports/preflight_dryrun_phase86.txt
+# Pipeline reports are kept in the private repository at the same paths; the one
+# tracked file here, reports/leading_zero_collisions.csv, is negated at the end.
 Genizah_Index/
 genizah.log
 backend.log
@@ -243,8 +233,7 @@ tmp/codex_*
 /joins_data/
 
 # PGP raw text dump (~317 MB), sibling of the already-ignored `pgp_data/*.db`
-# above. Scoped to the subdirectory: pgp_data/full_import_report.txt and
-# pgp_data/import_report.csv REMAIN TRACKED.
+# above.
 pgp_data/pgp-text/
 
 # Desktop session backup of the Tantivy index directory — carries LocalIndex/,
@@ -286,14 +275,9 @@ scripts/nightly_verify_search_combinations.cmd
 # rule wins silently. Negating them here (after every rule that matches them) keeps them
 # addable. Verify with `git check-ignore --no-index -v <path>` (prints nothing = addable).
 !/GenizahSearchPro.spec
-!/char_merges_report.xlsx
-!/fist_gap_rows.csv
-!/fist_gap_manifest.txt
 !/bodleian_master_index.csv
+# Read at runtime by shared/shelfmark_bridge.py (the alias index's collision gate).
 !/reports/leading_zero_collisions.csv
-!/reports/synthetic_parent_shelfmarks.csv
-!/reports/cudl_full_normalization_collisions.csv
-!/reports/cudl_resolution_changes_2026-10-29.csv
 
 # Written by deploy.sh on the server AFTER a successful restart: the revision the
 # running genizah-web actually loaded. Per-machine runtime state, never committed.
@@ -326,6 +310,11 @@ shelfmark_tree_data/
 GenizahSearch-private/
 # Kept in the private repository at the same path; scripts/generate_fist_gap_csv.py writes it here.
 /fist_gap_ambiguous_titles.txt
+# One-off reports, kept in the private repository at the same paths (the scripts that read
+# them find it through scripts/private_repo.py). /reports/*, /fist_gap_*.csv|txt and
+# /char_merges_*.xlsx above already cover the rest.
+/pgp_data/import_report.csv
+/pgp_data/full_import_report.txt
 # The owner-held discovery precision spec, copied into the checkout root on the server.
 /discovery_precision_spec.json
 # Environment files and keys: only the *.example templates are tracked.
