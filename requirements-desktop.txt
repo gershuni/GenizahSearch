@@ -5,3 +5,4 @@
 PyQt6==6.10.2
 keyring==25.7.0
 cryptography==50.0.2  # Ed25519 signatures of the research-data update list (shared/data_signing.py)
+truststore==0.10.4  # the research-data downloads verify with the system's certificate store (shared/data_http.py)

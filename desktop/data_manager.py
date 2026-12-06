@@ -2,13 +2,14 @@
 """The Data Manager: every database and index the app can use, with what is installed and why.
 
 One row per ``shared/data_catalog.py::SPECS`` entry: what it gives the user, the installed
-version, where it comes from (bundled with the app, downloaded, built on this computer, or
-missing), its size, a status word and the actions that are valid now:
+version, where it comes from (downloaded, built on this computer, left in the program's folder by
+an earlier version of the app -- "in the program folder" when run from source -- or missing), its
+size, a status word and the actions that are valid now:
 
 * *Install … data* / *Update* / *Repair*: a run of ``desktop/data_update.py::DataUpdateRun``
   over the verified list's offer (never an older version than the installed one);
-* *Remove*: only a downloaded copy; the app falls back to the copy it came with, and the
-  confirmation names both versions;
+* *Remove*: only a downloaded copy; the app falls back to a copy in the program's folder, if
+  any, and the confirmation names both versions;
 * *Check*: a full ``PRAGMA quick_check``, off the UI thread;
 * *Build from Transcriptions.txt*: the search index's local build (the main window's own
   confirmation follows; nothing starts from here without that click).
@@ -18,15 +19,18 @@ update list (``shared/data_manifest.py``) in another thread. A list that cannot 
 banner and offers nothing; what is installed stays. The attempt's states (queued, downloading,
 verifying, cancelled, failed or retryable) overlay the row while a run is active.
 
-Opened from Settings → General → Data & Index ("Manage data…") and from the update offer's
-"Open Data Manager" (``open_data_manager``).
+Opened from Settings → General → Data & Index ("Manage data…"), from the update offer's
+"Open Data Manager" and from the first-run box (``open_data_manager``; the box hands over the
+list it has read, so it is not read twice). The box's Download calls :meth:`DataManagerDialog.install`
+with the items the user ticked: one run for the databases and the index's own download, the
+machinery of "Update all"; ``install_ended`` then names what was missing and is now installed.
 """
 from __future__ import annotations
 
 import logging
 import os
 import sys
-from typing import Dict, Optional
+from typing import Dict, Iterable, Optional, Tuple
 
 from PyQt6 import sip
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
@@ -96,11 +100,12 @@ class ListResult:
 
 
 def read_list(data_dir: str, get=None, release_url: Optional[str] = None, keys=None, revoked=None,
-              shipped_floor=None, app_version: str = APP_VERSION) -> ListResult:
-    """The verified list's offers for every artifact this build lists."""
+              shipped_floor=None, app_version: str = APP_VERSION, fresh: bool = False) -> ListResult:
+    """The verified list's offers for every artifact this build lists. ``fresh``: read anew rather
+    than take a read of the last few minutes (``data_manifest.MEMO_SECONDS``)."""
     result = data_manifest.read_manifest(get, release_url=release_url or data_update.release_url(),
                                          state_file=data_state.state_path(data_dir), keys=keys,
-                                         revoked=revoked, shipped_floor=shipped_floor)
+                                         revoked=revoked, shipped_floor=shipped_floor, fresh=fresh)
     if result.status != data_manifest.VERIFIED:
         return ListResult(result.status, detail=result.detail, sequence=result.sequence)
     problems = {}
@@ -111,13 +116,14 @@ def read_list(data_dir: str, get=None, release_url: Optional[str] = None, keys=N
 class ListThread(QThread):
     listed = pyqtSignal(object)   # ListResult
 
-    def __init__(self, data_dir: str):
+    def __init__(self, data_dir: str, fresh: bool = False):
         super().__init__()
         self.data_dir = data_dir
+        self.fresh = fresh
 
     def run(self):
         try:
-            result = read_list(self.data_dir)
+            result = read_list(self.data_dir, fresh=self.fresh)
         except Exception as e:                                       # noqa: BLE001
             logger.exception("Data manager: reading the update list failed")
             result = ListResult(data_manifest.FAILED, detail=f"unexpected error: {e}")
@@ -135,8 +141,11 @@ def status_label(status: str) -> str:
             dc.FAILED: tr("Failed")}.get(status, status)
 
 
-def source_label(source: Optional[str]) -> str:
-    return {dc.BUNDLED: tr("bundled"), dc.DOWNLOADED: tr("downloaded"),
+def source_label(source: Optional[str], frozen: Optional[bool] = None) -> str:
+    """Where the copy the app reads comes from. A copy in the program's folder was left by an
+    earlier version of the installed app (the installer carries no research data), or is the
+    checkout's own file when run from source (``data_catalog.bundled_word``)."""
+    return {dc.BUNDLED: tr(dc.bundled_word(frozen)), dc.DOWNLOADED: tr("downloaded"),
             dc.BUILT_HERE: tr("built here")}.get(source, tr("missing"))
 
 
@@ -192,6 +201,9 @@ class DataManagerDialog(QDialog):
     """The table of artifacts. ``start_inspection`` / ``start_list`` are explicit (the window's
     construction starts nothing); ``open_data_manager`` starts both."""
 
+    #: After :meth:`install`: the names that had no file before it and are installed now.
+    install_ended = pyqtSignal(list)
+
     def __init__(self, main_win=None, data_dir: Optional[str] = None, parent=None):
         super().__init__(parent if parent is not None else (main_win if isinstance(main_win, QWidget) else None))
         self.main_win = main_win
@@ -221,7 +233,7 @@ class DataManagerDialog(QDialog):
         lay.addWidget(self.table)
         bottom = QHBoxLayout()
         self.btn_check = QPushButton(tr("Check for updates"))
-        self.btn_check.clicked.connect(self.start_list)
+        self.btn_check.clicked.connect(lambda _=False: self.start_list(fresh=True))   # never a kept read
         bottom.addWidget(self.btn_check)
         self.btn_update_all = QPushButton(tr("Update all"))
         self.btn_update_all.clicked.connect(self.update_all)
@@ -245,10 +257,10 @@ class DataManagerDialog(QDialog):
         t.inspected.connect(self._on_inspected)
         t.start()
 
-    def start_list(self):
+    def start_list(self, fresh: bool = False):
         self.list_result = None
         self.banner.setText(banner_text(None))
-        t = self._keep(ListThread(self.data_dir))
+        t = self._keep(ListThread(self.data_dir, fresh=fresh))
         t.listed.connect(self._on_listed)
         t.start()
 
@@ -411,6 +423,52 @@ class DataManagerDialog(QDialog):
         if index_offer is not None:
             self.start_index_download(index_offer)
 
+    def install(self, names: Iterable[str]) -> bool:
+        """Install ``names`` from the list this window has read: the databases in one run, the
+        index in its own download beside it (what Update all does, for a chosen set). When both
+        have ended, ``install_ended`` names those that had no file before and are installed now.
+        False when nothing could start (no verified offer for any of them, or a run already
+        active)."""
+        from desktop import index_download
+        offers = self.list_result.offers if self.list_result is not None else {}
+        updates, index_offer, absent = [], None, set()
+        for name in names:
+            s, offer = dc.spec(name), offers.get(name)
+            if s is None or offer is None:
+                continue
+            if s.kind == dc.INDEX:
+                index_offer = offer
+                if not index_download.index_present():
+                    absent.add(name)
+            else:
+                version = self.disk.get(name, dc.DiskState()).version or ''
+                present = not dc.missing(name, self.data_dir)
+                updates.append(offer.as_update(s.subdir, version, installed=present))
+                if not present:
+                    absent.add(name)
+        job = {'absent': absent, 'pending': set(), 'installed': []}
+        if updates:
+            run = self.start_run(updates)
+            if run is not None:
+                job['pending'].add('run')
+                run.finished.connect(lambda items, j=job: self._install_part_ended(j, 'run', [
+                    i.name for i in items if i.state == data_update.REPLACED]))
+        if index_offer is not None:
+            dl = self.start_index_download(index_offer)
+            if dl is not None:
+                job['pending'].add('index')
+                dl.finished.connect(lambda ok, _detail, j=job: self._install_part_ended(
+                    j, 'index', ['main-index'] if ok else []))
+        return bool(job['pending'])
+
+    def _install_part_ended(self, job, part: str, installed):
+        if part not in job['pending']:
+            return
+        job['pending'].discard(part)
+        job['installed'] += [n for n in installed if n in job['absent']]
+        if not job['pending']:
+            self.install_ended.emit(list(job['installed']))
+
     def start_run(self, updates):
         if self.active_run() is not None:
             QMessageBox.information(self, tr("Data Manager"), tr("An update is already running."))
@@ -470,12 +528,15 @@ class DataManagerDialog(QDialog):
         super().closeEvent(event)
 
 
-def open_data_manager(main_win, focus: Optional[str] = None, over: Optional[QWidget] = None) -> DataManagerDialog:
+def open_data_manager(main_win, focus: Optional[str] = None, over: Optional[QWidget] = None,
+                      list_result: Optional[ListResult] = None) -> DataManagerDialog:
     """Show the window's Data Manager (one per window), inspecting and reading the list anew.
 
     ``over`` is the modal dialog it was opened from (Settings). The manager then opens as that
     dialog's modal child: Windows keeps it in front of the dialog when the app is activated again,
-    and it closes before the dialog can. Closed, it belongs to the window again."""
+    and it closes before the dialog can. Closed, it belongs to the window again.
+
+    ``list_result`` is a list already read (the first-run box's): it is shown, not read again."""
     dlg = getattr(main_win, '_data_manager', None) if main_win is not None else None
     if dlg is not None and sip.isdeleted(dlg):
         dlg = None
@@ -486,7 +547,10 @@ def open_data_manager(main_win, focus: Optional[str] = None, over: Optional[QWid
     if over is not None:
         _show_over(dlg, over, main_win if isinstance(main_win, QWidget) else None)
     dlg.start_inspection()
-    dlg.start_list()
+    if list_result is not None:
+        dlg._on_listed(list_result)
+    else:
+        dlg.start_list()
     dlg.show()
     dlg.raise_()
     if focus is not None:
@@ -512,12 +576,28 @@ def _show_over(dlg: DataManagerDialog, over: QWidget, window: Optional[QWidget])
 
 
 def missing(name: str, data_dir: Optional[str] = None) -> bool:
-    """Neither a downloaded nor a bundled copy of ``name`` is on disk (no file is opened)."""
+    """``shared/data_catalog.py::missing``: no copy of ``name`` on disk (no file is opened)."""
+    return dc.missing(name, data_dir)
+
+
+def settings_state(name: str, data_dir: Optional[str] = None) -> Tuple[bool, Optional[str]]:
+    """``(installed, version)`` for a Settings data row, without a whole-file check on the UI
+    thread. A database whose service reports a version (``data_update.SIDECARS``) is asked, as
+    before: it is installed when the service opens it. Another counts as installed when its file
+    is there; its version is the one its download recorded, if any."""
+    if missing(name, data_dir):
+        return False, None
+    if name in data_update.SIDECARS:
+        version = data_update.local_version(name)
+        return version is not None, version
     s = dc.spec(name)
-    if s is None or s.kind == dc.INDEX:
-        return False
-    downloaded, bundled = dc.paths(s, data_dir)
-    return not os.path.isfile(downloaded) and not os.path.isfile(bundled)
+    data_dir = data_dir or dc.user_data_dir()
+    if s is None or not os.path.isfile(dc.paths(s, data_dir)[0]):
+        return True, None
+    state, _ = data_state.load_state(data_state.state_path(data_dir))
+    rec = (state.get('installed') or {}).get(name)
+    version = rec.get('version') if isinstance(rec, dict) else None
+    return True, version if isinstance(version, str) else None
 
 
 def shelf_button_shown(offered: bool) -> bool:

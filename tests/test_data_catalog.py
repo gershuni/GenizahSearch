@@ -239,3 +239,80 @@ def test_a_downloaded_corpus_is_used_only_when_none_is_beside_the_program(tmp_pa
     monkeypatch.setattr(Config, 'FILE_V8', str(beside))
     dc.use_downloaded_corpus('/downloaded/Transcriptions.txt')
     assert Config.FILE_V8 == str(beside)
+
+
+# ── A new installation, and copies an earlier version left ──────────
+
+
+def test_the_recommended_set_is_the_index_and_every_database_the_installer_carried_but_visual_similarity():
+    assert {s.name for s in dc.recommended_specs()} == {
+        'main-index', 'pgp.db', 'fjms_enrichment.db', 'nli_crossref.db', 'fgp_transcriptions.db',
+        'catalog_text.db', 'shelfmark_tree.db', 'libraries_translations.db'}
+    assert not dc.spec('visual_similarity.db').recommended and not dc.spec(dc.CORPUS_NAME).recommended
+    assert [s.name for s in dc.recommended_specs(kind=dc.INDEX)] == ['main-index']
+    assert 'main-index' not in {s.name for s in dc.recommended_specs(kind=dc.SQLITE)}
+
+
+def test_missing_asks_the_disk_for_either_copy(tmp_path, monkeypatch):
+    data, bundle = tmp_path / 'data', tmp_path / 'bundle'
+    monkeypatch.setattr(dc, 'user_data_dir', lambda: str(data))
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(bundle))
+    s = dc.spec('catalog_text.db')
+    assert dc.missing('catalog_text.db')
+    make_db(at(bundle, s))
+    assert not dc.missing('catalog_text.db')                  # a copy an earlier version left
+    at(bundle, s).unlink()
+    make_db(at(data, s))
+    assert not dc.missing('catalog_text.db')                  # a downloaded copy
+    assert dc.missing('catalog_text.db', data_dir=str(tmp_path / 'elsewhere'))
+    assert not dc.missing('main-index') and not dc.missing('no-such.db')
+
+
+def test_missing_opens_no_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(tmp_path / 'bundle'))
+    s = dc.spec('pgp.db')
+    at(tmp_path / 'data', s).parent.mkdir(parents=True)
+    at(tmp_path / 'data', s).write_bytes(b'not even a database')
+    monkeypatch.setattr(dc.sqlite3, 'connect', lambda *a, **k: pytest.fail("opened"))
+    assert not dc.missing('pgp.db', data_dir=str(tmp_path / 'data'))
+
+
+def test_the_corpus_beside_the_program_is_not_missing(tmp_path, monkeypatch):
+    from shared.config import Config
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(tmp_path / 'program'))
+    beside = tmp_path / 'program' / 'Transcriptions.txt'
+    monkeypatch.setattr(Config, 'FILE_V8', str(beside))
+    assert dc.missing(dc.CORPUS_NAME, data_dir=str(tmp_path / 'data'))
+    beside.parent.mkdir(parents=True)
+    beside.write_text('x')
+    assert not dc.missing(dc.CORPUS_NAME, data_dir=str(tmp_path / 'data'))
+
+
+def test_the_source_word_says_where_a_copy_in_the_program_folder_came_from():
+    assert dc.bundled_word(frozen=True) == "from an earlier version of the app"
+    assert dc.bundled_word(frozen=False) == "in the program folder"
+
+
+@pytest.mark.parametrize('version', ['2.3.0', None])
+@pytest.mark.parametrize('bundled_version', ['2.1.0', None])
+def test_the_remove_confirmation_names_the_copy_an_earlier_version_left(version, bundled_version):
+    s = dc.spec('pgp.db')
+    disk = dc.DiskState(status=dc.INSTALLED, source=dc.DOWNLOADED, version=version, bundled_exists=True,
+                        bundled_version=bundled_version)
+    installed = dc.remove_confirmation(s, disk, frozen=True)
+    checkout = dc.remove_confirmation(s, disk, frozen=False)
+    assert "the copy an earlier version of the app left" in installed and "came with" not in installed
+    assert "the copy in the program folder" in checkout and "came with" not in checkout
+    for text in (installed, checkout):
+        assert (version or 'copy') in text
+        assert bundled_version is None or f"version {bundled_version}" in text
+    alone = dc.DiskState(status=dc.INSTALLED, source=dc.DOWNLOADED, version=version)
+    assert dc.remove_confirmation(s, alone, frozen=True) == dc.remove_confirmation(s, alone, frozen=False)
+    assert "none until it is downloaded again" in dc.remove_confirmation(s, alone, frozen=True)
+
+
+def test_the_installed_app_is_told_from_a_checkout(monkeypatch):
+    monkeypatch.delattr(dc.sys, 'frozen', raising=False)
+    assert not dc.frozen_build() and dc.bundled_word() == "in the program folder"
+    monkeypatch.setattr(dc.sys, 'frozen', True, raising=False)
+    assert dc.frozen_build() and dc.bundled_word() == "from an earlier version of the app"

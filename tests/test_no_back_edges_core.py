@@ -212,6 +212,7 @@ EXTRACTED_MODULES = [
     "shared/nli_metadata_store.py",
     # The desktop's research-data update list: signed, verified, its floors and the catalogue.
     "shared/data_catalog.py",
+    "shared/data_http.py",
     "shared/data_manifest.py",
     "shared/data_signing.py",
     "shared/data_signing_keys.py",

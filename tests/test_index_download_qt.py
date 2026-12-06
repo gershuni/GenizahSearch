@@ -293,25 +293,39 @@ def test_cancel_keeps_the_parts_and_drops_the_unpacked_index(package, target):
     assert (target / 'tantivy_db' / 'live-marker').exists() and not (target / 'tantivy_db.download').exists()
 
 
-def test_with_no_index_search_is_off_and_the_offer_leads_to_the_manager_or_the_build(tmp_path, monkeypatch):
+@pytest.fixture
+def first_run(tmp_path, monkeypatch):
+    """Every recommended database on disk (in a temporary program folder); the first-run box
+    shows without a modal loop and reads no list."""
+    from desktop import data_manager as dmg
+    from desktop import first_run_data as fr
+    from shared import data_catalog as dc
+    bundle = tmp_path / 'program'
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(bundle))
+    monkeypatch.setattr(dc, 'user_data_dir', lambda: str(tmp_path / 'data'))
+    for s in dc.recommended_specs(kind=dc.SQLITE):
+        (bundle / s.subdir).mkdir(parents=True, exist_ok=True)
+        (bundle / s.subdir / s.name).write_bytes(b'SQLite format 3\x00')
+    shown = []
+    monkeypatch.setattr(fr.FirstRunDialog, 'exec', lambda self: shown.append(self) or 0)
+    monkeypatch.setattr(dmg.ListThread, 'start', lambda self: None)
+    return shown
+
+
+def test_with_no_index_search_is_off_and_the_first_run_box_asks(tmp_path, monkeypatch, first_run):
+    """The startup's index question is now the first-run box (desktop/first_run_data.py): the
+    index with any missing research database, or the local build."""
     monkeypatch.setattr(Config, 'INDEX_DIR', str(tmp_path / 'none'))
     win = Window()
-    opened, built = [], []
-    win.run_indexing = lambda: built.append(1)
-    import desktop.data_manager as dmg
-    monkeypatch.setattr(dmg, 'open_data_manager', lambda w, focus=None: opened.append(focus))
-    assert idl.offer_index_setup(win, ask=lambda t: idl.DOWNLOAD_CHOICE) == idl.DOWNLOAD_CHOICE
-    assert opened == ['main-index'] and not win.btn_search.isEnabled()
+    assert idl.offer_index_setup(win) == 'later'
+    assert len(first_run) == 1 and first_run[0].index_absent and not win.btn_search.isEnabled()
     assert 'no search index' in win.btn_search.toolTip()
     assert 'no search index' in win.index_rebuild_bar.lbl_msg.text()
-    assert idl.offer_index_setup(win, ask=lambda t: idl.BUILD_CHOICE) == idl.BUILD_CHOICE and built == [1]
-    assert idl.offer_index_setup(win, ask=lambda t: None) is None
 
 
-def test_with_an_index_nothing_is_offered(package, target):
+def test_with_an_index_nothing_is_offered(package, target, first_run):
     win = Window()
-    asked = []
-    assert idl.offer_index_setup(win, ask=lambda t: asked.append(t)) is None and asked == []
+    assert idl.offer_index_setup(win) is None and first_run == []
     assert win.btn_search.toolTip() == ''
 
 

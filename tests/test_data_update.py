@@ -256,6 +256,7 @@ def _check(rel, tmp_path, versions, **kw):
     kw.setdefault('keys', KEYS)
     kw.setdefault('revoked', ())
     kw.setdefault('shipped_floor', 0)
+    kw.setdefault('absent', lambda name: False)        # every file is there unless a test says not
     return du.check_manifest(get=rel.get, versions=versions, state_file=str(tmp_path / 'state.json'), **kw)
 
 
@@ -272,15 +273,57 @@ def test_the_list_offers_only_newer_known_databases_with_their_parts(tmp_path):
     }
     local = {'pgp.db': '1.0.0', 'nli_crossref.db': '1.0.0', 'fjms_enrichment.db': '1.0.0',
              'fgp_transcriptions.db': None, 'shelfmark_tree.db': '1.0.0'}
-    result = _check(_release(artifacts, sequence=4), tmp_path, local.get)
+    result = _check(_release(artifacts, sequence=4), tmp_path, local.get,
+                    absent=lambda name: name == 'fgp_transcriptions.db')
     assert result.status == 'updates' and result.sequence == 4
     by_name = {u['name']: u for u in result.updates}
-    assert set(by_name) == {'pgp.db', 'fgp_transcriptions.db'}   # never an older shelf tree
+    # never an older shelf tree; never a database with no file here (the first-run box and the
+    # Data Manager offer those, not every start)
+    assert set(by_name) == {'pgp.db'}
     assert by_name['pgp.db']['sha256'] == sha(pgp) and by_name['pgp.db']['bytes'] == len(pgp)
     assert by_name['pgp.db']['subdir'] == 'pgp_data' and by_name['pgp.db']['sequence'] == 4
-    assert by_name['fgp_transcriptions.db']['current'] == 'not installed'
     it = du.UpdateItem.from_dict(by_name['pgp.db'])
     assert it.parts[0]['bytes'] == len(pgp) and it.compression == 'none' and it.sequence == 4
+
+
+def test_the_startup_check_offers_no_absent_database_but_a_present_unreadable_one(tmp_path):
+    """The installer carries no research data, so the startup check would offer every database at
+    every start. An absent file is not offered; a file that is there but does not open, or is of a
+    schema this build does not read (its version reads as None), is still offered."""
+    artifacts = {name: sqlite_entry(name.encode() * 9, name, '2.0.0')
+                 for name in ('pgp.db', 'fgp_transcriptions.db', 'catalog_text.db', 'nli_crossref.db')}
+    on_disk = {'pgp.db': '1.0.0', 'fgp_transcriptions.db': None, 'catalog_text.db': None}
+    result = _check(_release(artifacts, sequence=2), tmp_path, on_disk.get,
+                    absent=lambda name: name not in on_disk)
+    by_name = {u['name']: u for u in result.updates}
+    assert set(by_name) == {'pgp.db', 'fgp_transcriptions.db', 'catalog_text.db'}    # nli: no file
+    assert by_name['pgp.db']['current'] == '1.0.0'
+    assert by_name['fgp_transcriptions.db']['current'] == 'installed (version unknown)'
+    assert by_name['catalog_text.db']['current'] == 'installed (version unknown)'
+
+
+def test_the_startup_check_asks_the_disk_by_default(tmp_path, monkeypatch):
+    """Without ``absent`` the check asks ``data_catalog.missing`` (no file opened)."""
+    asked = []
+    monkeypatch.setattr(data_catalog, 'missing', lambda name, data_dir=None: asked.append(name) or True)
+    rel = _release({'pgp.db': sqlite_entry(b'p' * 9, 'pgp.db', '2.0.0')})
+    result = du.check_manifest(get=rel.get, versions=lambda n: None, state_file=str(tmp_path / 's.json'),
+                               keys=KEYS, revoked=(), shipped_floor=0)
+    assert result.status == 'none' and asked == ['pgp.db']
+
+
+@pytest.mark.parametrize('lang, words', [('en', 'pgp.db: installed (version unknown) → 2.0.0'),
+                                         ('he', 'pgp.db: מותקן (גרסה לא ידועה) → 2.0.0')])
+def test_the_offer_names_a_copy_whose_version_is_unknown(monkeypatch, lang, words):
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', lang)
+    asked = []
+    upd = {'name': 'pgp.db', 'current': 'installed (version unknown)', 'available': '2.0.0', 'size_mb': 1,
+           'url': 'x', 'subdir': 'pgp_data'}
+    du.offer_data_update(None, [upd], ask=lambda t: asked.append(t) and False)
+    assert words in asked[0]
+    asked.clear()
+    du.offer_data_update(None, [dict(upd, current='not installed')], ask=lambda t: asked.append(t) and False)
+    assert ('not installed' if lang == 'en' else 'לא מותקן') in asked[0]
 
 
 def test_up_to_date_is_none(tmp_path, caplog):
@@ -976,3 +1019,49 @@ def test_the_startup_check_removes_a_temporary_file_left_by_a_killed_app(tmp_pat
     monkeypatch.setattr(du, 'check_manifest', lambda **kw: du.ManifestCheck('none', []))
     du.SidecarUpdateThread().run()
     assert not left.exists() and installed.read_bytes() == b'kept'
+
+
+def test_the_startup_cleanup_never_removes_a_file_a_run_of_this_process_writes(tmp_path, monkeypatch):
+    """The first-run box can start a download before the startup check runs. The run cleans a
+    killed app's .tmp files first; the check's cleanup later must leave the file that download
+    is writing (on Linux it unlinked it, and the install then failed)."""
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path))
+    data = du.user_data_dir()
+    tmp = os.path.join(data, 'pgp_data', 'pgp.db.tmp')
+    os.makedirs(os.path.dirname(tmp))
+    with open(tmp, 'wb') as f:
+        f.write(b'left by a killed app')
+    run = du.DataUpdateRun(None, [], data, on_reset=lambda: None, release=lambda on_reset: None,
+                           inspect=disk(), dialog=False)
+    run.start()
+    assert not os.path.exists(tmp)
+    with open(tmp, 'wb') as f:
+        f.write(b'being written by this run')
+    monkeypatch.setattr(du, 'check_manifest', lambda **kw: du.ManifestCheck('none', []))
+    du.SidecarUpdateThread().run()
+    with open(tmp, 'rb') as f:
+        assert f.read() == b'being written by this run'
+
+
+def test_the_downloads_go_through_the_data_session(tmp_path, monkeypatch):
+    """With no ``get`` given, a database download and the index download ask
+    ``shared/data_http.py`` (the system's certificate store), never a bare ``requests.get``."""
+    from desktop import index_download as idl
+    from shared import data_http
+    from shared.data_manifest import Offer, Part
+    asked = []
+
+    def get(url, **kw):
+        asked.append(url)
+        raise requests.ConnectionError("offline")
+    monkeypatch.setattr(data_http, 'get', get)
+    monkeypatch.setattr(requests, 'get', lambda *a, **k: pytest.fail("a bare requests.get"))
+    item = du.UpdateItem.from_dict({'name': 'pgp.db', 'subdir': 'pgp_data', 'url': URL + 'pgp.db',
+                                    'available': '2.0.0', 'bytes': 10, 'sha256': 'a' * 64})
+    with pytest.raises(du.UpdateError):
+        du.fetch_verified(item, str(tmp_path / 'pgp.db.tmp'))
+    offer = Offer('main-index', 'tantivy-index', '1.0', [Part(URL + 'index-part', 10, 'a' * 64)], 'zstd',
+                  extra={'unpacked_bytes': 10})
+    with pytest.raises(idl.DownloadError):
+        idl.IndexDownloadThread(offer, str(tmp_path)).work()
+    assert asked == [URL + 'pgp.db', URL + 'index-part']

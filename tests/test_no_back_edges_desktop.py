@@ -136,6 +136,8 @@ DESKTOP_MODULES = [
     "desktop/data_wording.py",
     "desktop/index_download.py",
     "desktop/index_install.py",
+    # the first run without research data: one question, then the Data Manager.
+    "desktop/first_run_data.py",
     # the Lists tab's export, every file through export_save.save_export.
     "desktop/list_export.py",
 ]

@@ -4,18 +4,26 @@
 The Data Manager (``desktop/data_manager.py``) lists one row per :class:`ArtifactSpec`. Three
 things are kept apart, as in ``desktop/data_update.py``:
 
-* **on disk** (:func:`inspect_artifact`, run off the UI thread): absent; installed, bundled with
-  the app or downloaded, with its version; corrupt (the file is there but is not a readable
+* **on disk** (:func:`inspect_artifact`, run off the UI thread): absent; installed, beside the
+  program or downloaded, with its version; corrupt (the file is there but is not a readable
   database, or a full check fails); incompatible (this build's reader refuses it, e.g. a schema
-  version it does not serve);
+  version it does not serve); :func:`missing` is the cheap question (no file opened);
 * **the offer** (``shared/data_manifest.py::Offer``, from the verified list): newer, the same,
   older, or none;
 * **the attempt** (the run's own states: queued, downloading, verifying, cancelled, failed).
 
 :func:`decide` turns the first two into the row's status word and its actions; the screen
 overlays the attempt. A downloaded copy sits under ``%LOCALAPPDATA%\\GenizahSearchPro\\data\\<dir>``,
-which every service reads before the copy bundled with the app (``Config.INTERNAL_DIR``), so
-removing a downloaded copy brings back the bundled one (or nothing, for an optional database).
+which every service reads before a copy in the program's folder (``Config.INTERNAL_DIR``), so
+removing a downloaded copy brings back that one (or nothing, for an optional database). The
+installer carries no research data: in an installed app a copy in the program's folder is one an
+earlier version of the app left there (:func:`bundled_word`); run from source, it is the checkout's
+own file.
+
+``ArtifactSpec.recommended`` marks what a new installation is offered first (the search index and
+every database the installer used to carry, except visual similarity): the first-run box
+(``desktop/first_run_data.py``) ticks those, and Settings lists them with an "Install ..." button
+when one is missing. Visual similarity and the corpus are one click in the Data Manager.
 
 The corpus (``Transcriptions.txt``, CC BY) is listed as a download for the local index build: a
 copy beside the program wins over a downloaded one (``shared/config.py``). The dictionaries
@@ -28,6 +36,7 @@ import importlib
 import logging
 import os
 import sqlite3
+import sys
 from dataclasses import dataclass, field
 from typing import Callable, Dict, Optional, Tuple
 
@@ -81,8 +90,9 @@ class ArtifactSpec:
     check: str = ''                 # 'module:function(conn) -> reason or ""': this build's reader
     reset: str = ''                 # 'module:function()': closes the service's connection
     optional: bool = True
-    bundle_root: str = 'internal'   # where the copy that comes with the app is: 'internal' (the
+    bundle_root: str = 'internal'   # where a copy in the program's folder is: 'internal' (the
                                     # bundle, Config.INTERNAL_DIR) or 'base' (beside the program)
+    recommended: bool = False       # offered, ticked, to a new installation (desktop/first_run_data.py)
 
     @property
     def filename(self) -> str:
@@ -91,32 +101,32 @@ class ArtifactSpec:
 
 SPECS: Tuple[ArtifactSpec, ...] = (
     ArtifactSpec('main-index', 'Search index', 'Every text search in the transcriptions',
-                 kind=INDEX, optional=False),
+                 kind=INDEX, optional=False, recommended=True),
     ArtifactSpec('pgp.db', 'PGP documents',
                  'Princeton Geniza Project descriptions, dates, people and tags',
                  subdir='pgp_data', version_tables=('meta',),
-                 reset='shared.document_service:reset_pgp_service'),
+                 reset='shared.document_service:reset_pgp_service', recommended=True),
     ArtifactSpec('fjms_enrichment.db', 'FJMS enrichment', 'Friedberg catalogue details and joins',
                  subdir='fist_data', version_tables=('meta',),
-                 reset='shared.fjms_service:reset_fjms_service'),
+                 reset='shared.fjms_service:reset_fjms_service', recommended=True),
     ArtifactSpec('visual_similarity.db', 'Visual similarity', 'Similar-looking fragments (join suggestions)',
                  subdir='fist_data', version_tables=('vs_metadata',),
                  reset='shared.visual_similarity_service:reset_vs_service'),
     ArtifactSpec('nli_crossref.db', 'NLI cross-reference', 'National Library of Israel record links',
                  subdir='nli_data', version_tables=('meta',),
-                 reset='shared.nli_crossref_service:reset_nli_crossref_service'),
+                 reset='shared.nli_crossref_service:reset_nli_crossref_service', recommended=True),
     ArtifactSpec('fgp_transcriptions.db', 'FGP transcriptions',
                  'Friedberg Genizah Project transcriptions and the scholarly transcriptions search',
                  subdir='fgp_data', version_tables=('fgp_meta', 'meta'),
-                 reset='shared.fgp_service:reset_fgp_service'),
+                 reset='shared.fgp_service:reset_fgp_service', recommended=True),
     ArtifactSpec('catalog_text.db', 'Catalogue text', 'Catalog mode: search in catalogue descriptions',
                  subdir='catalog_data', check='shared.catalog_text_service:_validate',
-                 reset='shared.catalog_text_service:reset_catalog_text_service'),
+                 reset='shared.catalog_text_service:reset_catalog_text_service', recommended=True),
     ArtifactSpec('shelfmark_tree.db', 'Shelf tree', 'Pick from the shelf; previous and next in shelf order',
                  subdir='shelfmark_tree_data', check='shared.shelfmark_tree_service:_validate',
-                 reset='shared.shelfmark_tree_service:reset_shelfmark_tree_service'),
+                 reset='shared.shelfmark_tree_service:reset_shelfmark_tree_service', recommended=True),
     ArtifactSpec('libraries_translations.db', 'Title translations',
-                 'English and Hebrew translations of catalogue titles'),
+                 'English and Hebrew translations of catalogue titles', recommended=True),
     ArtifactSpec(CORPUS_NAME, 'Transcriptions (MiDRASH)',
                  'The text the search index is built from on this computer (CC BY 4.0, '
                  'doi.org/10.5281/zenodo.17734473)', kind=FILE, subdir='corpus', bundle_root='base'),
@@ -127,6 +137,11 @@ BY_NAME: Dict[str, ArtifactSpec] = {s.name: s for s in SPECS}
 
 def spec(name: str) -> Optional[ArtifactSpec]:
     return BY_NAME.get(name)
+
+
+def recommended_specs(kind: Optional[str] = None) -> Tuple[ArtifactSpec, ...]:
+    """The recommended artifacts, in the list's order; only those of ``kind`` when given."""
+    return tuple(s for s in SPECS if s.recommended and (kind is None or s.kind == kind))
 
 
 def user_data_dir() -> str:
@@ -145,6 +160,23 @@ def use_downloaded_corpus(path: str) -> None:
     from shared.config import Config
     if not os.path.isfile(getattr(Config, 'FILE_V8', '') or ''):
         Config.FILE_V8 = path
+
+
+def missing(name: str, data_dir: Optional[str] = None) -> bool:
+    """Neither a downloaded copy of ``name`` nor one in the program's folder is on disk (no file
+    is opened: fit for the UI thread). The corpus also counts as there when the local build has a
+    copy beside the program, or one the user located (``Config.FILE_V8``). The index is never
+    "missing" here: it has its own check (``desktop/index_download.py::index_present``)."""
+    s = spec(name)
+    if s is None or s.kind == INDEX:
+        return False
+    downloaded, bundled = paths(s, data_dir)
+    if os.path.isfile(downloaded) or os.path.isfile(bundled):
+        return False
+    if s.kind == FILE and s.name == CORPUS_NAME:
+        from shared.config import Config
+        return not os.path.isfile(getattr(Config, 'FILE_V8', '') or '')
+    return True
 
 
 def _resolve(dotted: str) -> Callable:
@@ -359,29 +391,57 @@ def decide(s: ArtifactSpec, disk: DiskState, offer=None, list_note: str = '',
     return Row(s.name, status, detail, tuple(actions), disk, offer)
 
 
-#: The Remove confirmation: (what goes, what comes back) -> template. Each template is
-#: translated before it is filled, so a translation table can carry it.
+def frozen_build() -> bool:
+    """Run as the installed app (PyInstaller), not from a checkout."""
+    return bool(getattr(sys, 'frozen', False))
+
+
+def bundled_word(frozen: Optional[bool] = None) -> str:
+    """Where a copy in the program's folder comes from, for the Data Manager's Source column.
+    The installer carries no research data, so in an installed app such a copy was left there by
+    an earlier version; run from source, it is the checkout's own file."""
+    frozen = frozen_build() if frozen is None else frozen
+    return "from an earlier version of the app" if frozen else "in the program folder"
+
+
+#: The Remove confirmation: (a version of its own?, what comes back, installed app?) -> template.
+#: What comes back is a copy in the program's folder ('version' when its version is known,
+#: 'copy' when not) or nothing ('none'). Each template is translated before it is filled, so a
+#: translation table can carry it.
 REMOVE_TEMPLATES = {
-    (True, 'version'): "Remove the downloaded version {version} of {label}? The app will then use the "
-                       "version it came with, {bundled}.",
-    (True, 'copy'): "Remove the downloaded version {version} of {label}? The app will then use the copy "
-                    "it came with.",
-    (True, 'none'): "Remove the downloaded version {version} of {label}? The app will have none until it "
-                    "is downloaded again.",
-    (False, 'version'): "Remove the downloaded copy of {label}? The app will then use the version it came "
-                        "with, {bundled}.",
-    (False, 'copy'): "Remove the downloaded copy of {label}? The app will then use the copy it came with.",
-    (False, 'none'): "Remove the downloaded copy of {label}? The app will have none until it is "
-                     "downloaded again.",
+    (True, 'version', True): "Remove the downloaded version {version} of {label}? The app will then use "
+                             "the copy an earlier version of the app left, version {bundled}.",
+    (True, 'copy', True): "Remove the downloaded version {version} of {label}? The app will then use the "
+                          "copy an earlier version of the app left.",
+    (True, 'version', False): "Remove the downloaded version {version} of {label}? The app will then use "
+                              "the copy in the program folder, version {bundled}.",
+    (True, 'copy', False): "Remove the downloaded version {version} of {label}? The app will then use the "
+                           "copy in the program folder.",
+    (False, 'version', True): "Remove the downloaded copy of {label}? The app will then use the copy an "
+                              "earlier version of the app left, version {bundled}.",
+    (False, 'copy', True): "Remove the downloaded copy of {label}? The app will then use the copy an "
+                           "earlier version of the app left.",
+    (False, 'version', False): "Remove the downloaded copy of {label}? The app will then use the copy in "
+                               "the program folder, version {bundled}.",
+    (False, 'copy', False): "Remove the downloaded copy of {label}? The app will then use the copy in the "
+                            "program folder.",
 }
+for _frozen in (True, False):
+    REMOVE_TEMPLATES[(True, 'none', _frozen)] = (
+        "Remove the downloaded version {version} of {label}? The app will have none until it is "
+        "downloaded again.")
+    REMOVE_TEMPLATES[(False, 'none', _frozen)] = (
+        "Remove the downloaded copy of {label}? The app will have none until it is downloaded again.")
+del _frozen
 
 
 def remove_confirmation(s: ArtifactSpec, disk: DiskState, tr: Callable[[str], str] = lambda t: t,
-                        value: Callable[[str], str] = str) -> str:
+                        value: Callable[[str], str] = str, frozen: Optional[bool] = None) -> str:
     """The sentence the Remove confirmation shows, naming what goes and what comes back.
     ``tr`` translates the template and the label before they are filled; ``value`` wraps each
     version (a left-to-right isolate in a right-to-left window)."""
     back = ('none' if not disk.bundled_exists else 'version' if disk.bundled_version else 'copy')
-    template = tr(REMOVE_TEMPLATES[(bool(disk.version), back)])
+    frozen = frozen_build() if frozen is None else frozen
+    template = tr(REMOVE_TEMPLATES[(bool(disk.version), back, frozen)])
     return template.format(version=value(disk.version or ''), label=tr(s.label),
                            bundled=value(disk.bundled_version or ''))

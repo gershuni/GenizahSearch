@@ -11,6 +11,9 @@ The Data Manager (``desktop/data_manager.py``) and the startup offer both run th
   requests an hour per address), whether nothing is published to read now, or whether the
   list could not be verified (signature, key, floor), so the log never reads a failure as
   "up to date". The unsigned ``sidecar-versions.json`` that older builds read is never read.
+  It offers updates only: a database with no file on this computer is not offered at every
+  start (the first-run box, the Data Manager and the "Install ..." buttons offer it); one whose
+  file is there but damaged or of another schema is (its version reads as unknown).
 * ``fetch_verified`` / ``install_verified`` -- one file: its parts streamed in order (each
   checked against Content-Length, the list's size and SHA-256), decompressed when the list
   says ``zstd``, written to ``<target>.tmp``; the result's size and SHA-256 compared with the
@@ -36,6 +39,7 @@ import logging
 import os
 import shutil
 import sqlite3
+import threading
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, NamedTuple, Optional
 from urllib.parse import urlparse
@@ -49,9 +53,10 @@ from PyQt6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QListWidget, QMessage
 from desktop.data_wording import ltr, network_reason, size_text
 from desktop.gui_threads import _keep_until_finished
 from genizah_core import tr
-from shared import data_catalog, data_signing, data_state
+from shared import data_catalog, data_http, data_signing, data_state
 from shared.thread_local_db import sqlite_file_uri
-from shared.data_manifest import is_newer, parse_version, url_allowed, version_allows  # noqa: F401
+from shared.data_manifest import (NOT_INSTALLED, VERSION_UNKNOWN, is_newer, parse_version,  # noqa: F401
+                                  url_allowed, version_allows)
 from version import APP_VERSION
 
 logger = logging.getLogger(__name__)
@@ -294,11 +299,15 @@ def release_url() -> str:
 def check_manifest(get=None, versions: Optional[Callable[[str], Optional[str]]] = None,
                    release_url: str = RELEASE_URL, *, state_file: Optional[str] = None,
                    keys=None, revoked=None, shipped_floor: Optional[int] = None,
-                   app_version: str = APP_VERSION) -> ManifestCheck:
+                   app_version: str = APP_VERSION,
+                   absent: Optional[Callable[[str], bool]] = None) -> ManifestCheck:
     """Read and verify the newest signed list and list the databases newer than the installed
-    ones (never an older one: ``version_allows``)."""
+    ones (never an older one: ``version_allows``). A database whose file is ``absent`` (no file
+    on disk: ``data_catalog.missing``) is not offered; one that is there without a readable
+    version is, as "installed (version unknown)"."""
     from shared import data_manifest
     versions = versions or local_version
+    absent = absent or data_catalog.missing
     if state_file is None:
         state_file = data_state.state_path(user_data_dir())
     result = data_manifest.read_manifest(get, release_url=release_url, state_file=state_file, keys=keys,
@@ -310,14 +319,14 @@ def check_manifest(get=None, versions: Optional[Callable[[str], Optional[str]]] 
         spec = data_catalog.spec(name)
         if spec is not None and spec.kind == data_catalog.FILE:
             return versions(name) is not None   # offered at startup only once it is installed
-        return spec is not None and spec.kind == data_catalog.SQLITE
+        return spec is not None and spec.kind == data_catalog.SQLITE and not absent(name)
 
     updates = []
     for name, offer in data_manifest.offers(result.manifest, app_version, known).items():
         current = versions(name)
         if not version_allows(offer.version, current, repair=False):
             continue
-        updates.append(offer.as_update(data_catalog.spec(name).subdir, current))
+        updates.append(offer.as_update(data_catalog.spec(name).subdir, current, installed=True))
     return ManifestCheck('updates' if updates else 'none', updates, manifest=result.manifest,
                          sequence=result.sequence)
 
@@ -358,6 +367,27 @@ def reopen_shelf_tree(main_win) -> None:
     opener.start()
 
 
+_tmp_cleaned: set = set()
+_tmp_clean_lock = threading.Lock()
+
+
+def clean_stale_tmp(data_dir: Optional[str] = None) -> None:
+    """Remove the ``.tmp`` files a killed app left in *data_dir*, once per process and before
+    this process downloads anything there. The startup check and the first download run both
+    call it; whichever comes first cleans. The first-run box can start a download before the
+    startup check runs, and a later cleanup would delete the file that download is writing."""
+    folder = os.path.abspath(data_dir or user_data_dir())
+    with _tmp_clean_lock:
+        if folder in _tmp_cleaned:
+            return
+        _tmp_cleaned.add(folder)
+        for name, spec in SIDECARS.items():
+            _remove(os.path.join(folder, spec.subdir, name + '.tmp'))
+        for spec in data_catalog.SPECS:
+            if spec.kind != data_catalog.INDEX and spec.name not in SIDECARS:
+                _remove(os.path.join(folder, spec.subdir, spec.name + '.tmp'))
+
+
 class SidecarUpdateThread(QThread):
     """The list check off the UI thread; ``update_available`` only when there are updates,
     ``checked`` always (with the ManifestCheck)."""
@@ -366,11 +396,7 @@ class SidecarUpdateThread(QThread):
     checked = pyqtSignal(object)
 
     def run(self):
-        for name, spec in SIDECARS.items():   # a .tmp left by a killed app (this check runs before any run)
-            _remove(os.path.join(user_data_dir(), spec.subdir, name + '.tmp'))
-        for spec in data_catalog.SPECS:
-            if spec.kind != data_catalog.INDEX and spec.name not in SIDECARS:
-                _remove(os.path.join(user_data_dir(), spec.subdir, spec.name + '.tmp'))
+        clean_stale_tmp()   # a .tmp left by a killed app; never one a run of this process writes
         try:
             result = check_manifest(release_url=release_url())
         except Exception as e:   # never let a convenience check crash the thread
@@ -458,7 +484,7 @@ def fetch_verified(item: UpdateItem, tmp_path: str, *, get=None,
     """Download ``item`` to ``tmp_path`` and verify it. Raises UpdateError (with a reason)
     or DownloadCancelled; ``tmp_path`` is removed on any failure."""
     try:
-        _fetch_verified(item, tmp_path, get or requests.get, progress, stage, cancelled)
+        _fetch_verified(item, tmp_path, get or data_http.get, progress, stage, cancelled)
     except BaseException:
         _remove(tmp_path)
         raise
@@ -836,6 +862,7 @@ class DataUpdateRun(QObject):
         if self.started:
             return
         self.started = True
+        clean_stale_tmp(self.data_dir)   # before this run writes a .tmp, never after
         self._read_disk()             # what is installed before anything changes
         self._release()
         if self._editions is not None:
@@ -1050,7 +1077,12 @@ def offer_data_update(parent, updates: list, previous: Optional[DataUpdateRun] =
         return previous
     lines, total_mb = [], 0
     for u in updates:
-        lines.append("  - " + ltr(f"{u['name']}: {u.get('current', '')} → {u.get('available', '')} "
+        current = u.get('current', '')
+        if current == NOT_INSTALLED:
+            current = tr("not installed")
+        elif current == VERSION_UNKNOWN:
+            current = tr("installed (version unknown)")
+        lines.append("  - " + ltr(f"{u['name']}: {current} → {u.get('available', '')} "
                                   f"({u.get('size_mb', 0)} MB)"))
         total_mb += u.get('size_mb', 0) or 0
     msg = (tr("New research data available:") + "\n\n" + "\n".join(lines)

@@ -2,8 +2,9 @@
 """The Data Manager and the research-data update window in Hebrew.
 
 1. Every literal ``tr()`` key in desktop/data_manager.py, desktop/data_update.py,
-   desktop/data_wording.py, the Settings data rows, the items of shared/data_catalog.py and
-   its Remove templates has a Hebrew entry naming the same placeholders.
+   desktop/data_wording.py, desktop/first_run_data.py, desktop/index_download.py, the Settings
+   data rows, the items of shared/data_catalog.py, its source words and its Remove templates has
+   a Hebrew entry naming the same placeholders.
 2. The Remove confirmation is Hebrew in Hebrew (its template is translated before it is
    filled; the English sentence it used to build matched no key).
 3. A figure with its unit, or a version, sits in a left-to-right isolate in Hebrew, and
@@ -23,7 +24,7 @@ import requests
 
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only
 
-from PyQt6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QMessageBox, QWidget  # noqa: E402
 
 APP = QApplication.instance() or QApplication(sys.argv)
 
@@ -31,6 +32,8 @@ import genizah_core  # noqa: E402
 from desktop import data_manager as dmg  # noqa: E402
 from desktop import data_update as du  # noqa: E402
 from desktop import data_wording as dw  # noqa: E402
+from desktop import first_run_data as fr  # noqa: E402
+from desktop import index_download as idl  # noqa: E402
 from shared import data_catalog as dc  # noqa: E402
 from shared import data_manifest  # noqa: E402
 from shared.genizah_translations import TRANSLATIONS  # noqa: E402
@@ -63,27 +66,19 @@ def literal_tr_keys(path):
             and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)}
 
 
-def settings_source_names():
-    """The first string of each ``sources.append((name, version, artifact))``."""
-    tree = ast.parse((ROOT / 'desktop/settings_dialogs.py').read_text(encoding='utf-8'))
-    names = set()
-    for n in ast.walk(tree):
-        if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == 'append'
-                and getattr(n.func.value, 'id', None) == 'sources' and n.args
-                and isinstance(n.args[0], ast.Tuple) and isinstance(n.args[0].elts[0], ast.Constant)):
-            names.add(n.args[0].elts[0].value)
-    return names
+MODULES = ('desktop/data_manager.py', 'desktop/data_update.py', 'desktop/data_wording.py',
+           'desktop/first_run_data.py', 'desktop/index_download.py')
 
 
 def all_keys():
     keys = set()
-    for path in ('desktop/data_manager.py', 'desktop/data_update.py', 'desktop/data_wording.py'):
+    for path in MODULES:
         keys |= literal_tr_keys(path)
     keys |= {c for c in dmg.COLUMNS if c}
-    keys |= {k for s in dc.SPECS for k in (s.label, s.powers)}
-    keys |= set(dc.REMOVE_TEMPLATES.values())
+    keys |= {k for s in dc.SPECS for k in (s.label, s.powers)}   # the Settings rows' names too
+    keys |= set(dc.REMOVE_TEMPLATES.values()) | {dc.bundled_word(True), dc.bundled_word(False)}
     keys |= set(dw._FIXED) | {k for _, k in dw._FILLED} | {k for _, k in dw._PREFIXED}
-    keys |= set(SETTINGS_KEYS) | settings_source_names()
+    keys |= set(SETTINGS_KEYS) | {idl.NO_INDEX}
     return keys
 
 
@@ -91,8 +86,10 @@ def test_the_scan_finds_the_keys_it_is_meant_to_check():
     """The control: an empty scan would pass the test below."""
     keys = all_keys()
     assert {"Update all", "Open Data Manager", "PGP documents", "Data", "the connection was lost.",
-            "Manage data...", "PGP Documents"} <= keys
-    assert len(keys) > 80
+            "Manage data...", "Set up the research data", "Do not ask again", "Install from file...",
+            "from an earlier version of the app", "installed (version unknown)",
+            "The search index is installed."} <= keys
+    assert len(keys) > 120
 
 
 def test_every_key_has_hebrew_with_the_same_placeholders():
@@ -122,7 +119,11 @@ def test_the_remove_confirmation_is_hebrew(hebrew, version, bundled_exists, bund
             assert f"{LRI}{v}{PDI}" in text
 
 
-def test_the_dialog_asks_in_hebrew(hebrew, tmp_path, monkeypatch):
+@pytest.mark.parametrize('frozen, back', [
+    (True, "בעותק שנשאר מגרסה קודמת של התוכנה"),
+    (False, "בעותק שבתיקיית התוכנה"),
+])
+def test_the_dialog_asks_in_hebrew(hebrew, tmp_path, monkeypatch, frozen, back):
     data_dir, bundle = tmp_path / 'data', tmp_path / 'bundle'
     for folder, version in ((bundle, '1.0.0'), (data_dir, '2.3.0')):
         path = folder / 'pgp_data' / 'pgp.db'
@@ -133,12 +134,42 @@ def test_the_dialog_asks_in_hebrew(hebrew, tmp_path, monkeypatch):
         conn.commit()
         conn.close()
     monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(bundle))
+    monkeypatch.setattr(dc.sys, 'frozen', frozen, raising=False)
     dlg = dmg.DataManagerDialog(None, data_dir=str(data_dir))
     disk = dc.inspect_artifact(dc.spec('pgp.db'), str(data_dir), str(bundle))
     asked = []
     dlg.remove(dc.spec('pgp.db'), disk, confirm=lambda t: asked.append(t) and False)
-    assert asked[0] == ("להסיר את גרסה ⁦2.3.0⁩ של מסמכי PGP שהורדה? לאחר מכן התוכנה תשתמש "
-                        "בגרסה שצורפה אליה, ⁦1.0.0⁩.")
+    assert asked[0] == (f"להסיר את גרסה ⁦2.3.0⁩ של מסמכי PGP שהורדה? לאחר מכן התוכנה תשתמש "
+                        f"{back}, גרסה ⁦1.0.0⁩.")
+
+
+@pytest.mark.parametrize('frozen, word', [(True, "מגרסה קודמת של התוכנה"), (False, "בתיקיית התוכנה")])
+def test_the_source_column_names_a_copy_an_earlier_version_left(hebrew, tmp_path, monkeypatch, frozen, word):
+    monkeypatch.setattr(dc.sys, 'frozen', frozen, raising=False)
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg.disk['pgp.db'] = dc.DiskState(status=dc.INSTALLED, source=dc.BUNDLED, version='1.0.0')
+    dlg.refresh()
+    assert dlg.table.item([s.name for s in dc.SPECS].index('pgp.db'), 2).text() == word
+
+
+def test_the_first_run_box_is_hebrew_with_its_figures_isolated(hebrew, tmp_path, monkeypatch):
+    from shared.data_manifest import Offer, Part
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(tmp_path / 'program'))
+    mb = 1024 * 1024
+    offers = {'pgp.db': Offer('pgp.db', 'sqlite', '2.0.0', [Part(URL + 'pgp', 3 * mb, 'a' * 64)], bytes=5 * mb,
+                              sha256='b' * 64)}
+    box = fr.FirstRunDialog(None, False, ['pgp.db'], data_dir=str(tmp_path / 'data'),
+                            volume=lambda folder: ('v', 10 ** 12))
+    box._on_listed(dmg.ListResult(data_manifest.VERIFIED, offers, sequence=2))
+    assert box.windowTitle() == "הגדרת נתוני המחקר"
+    assert box.heading.text() == "חלק ממאגרי המחקר עדיין אינם במחשב זה."
+    assert box.checks['pgp.db'].text() == "מסמכי PGP" and box.checks['pgp.db'].isChecked()
+    assert box.btn_download.text() == f"הורד ({LRI}3.0 MB{PDI})"
+    assert box.findChild(QWidget, 'size:pgp.db').text() == f"{LRI}3.0 MB{PDI} להורדה, {LRI}5.0 MB{PDI} בכונן"
+    assert box.total.text() == f"בסך הכול: {LRI}3.0 MB{PDI} להורדה, כ-{LRI}5.0 MB{PDI} בכונן."
+    assert box.btn_manage.text() == "בחר במנהל הנתונים..." and box.dont_ask.text() == "אל תשאל שוב"
+    assert all(HEBREW.search(w.text()) for w in (box.status, box.btn_later, box.heading))
 
 
 def test_a_refused_remove_shows_no_os_text_or_path(english, tmp_path, monkeypatch, caplog):

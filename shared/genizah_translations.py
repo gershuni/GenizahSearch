@@ -4058,7 +4058,8 @@ TRANSLATIONS.update({
     "Incompatible": "לא תואם",
     "Installed (removable)": "מותקן (ניתן להסרה)",
     "Failed (try again)": "נכשל (נסה שוב)",
-    "bundled": "מצורף לתוכנה",
+    "from an earlier version of the app": "מגרסה קודמת של התוכנה",
+    "in the program folder": "בתיקיית התוכנה",
     "downloaded": "הורד",
     "built here": "נבנה במחשב זה",
     "missing": "חסר",
@@ -4091,18 +4092,72 @@ TRANSLATIONS.update({
         "הקובץ נמצא בשימוש. יש להפעיל את התוכנה מחדש ולהסיר אותו שוב.",
     "{label} data is not installed on this computer.": "נתוני {label} אינם מותקנים במחשב זה.",
     "Open the Data Manager to install it?": "לפתוח את מנהל הנתונים כדי להתקין אותם?",
-    "Remove the downloaded version {version} of {label}? The app will then use the version it came with, {bundled}.":
-        "להסיר את גרסה {version} של {label} שהורדה? לאחר מכן התוכנה תשתמש בגרסה שצורפה אליה, {bundled}.",
-    "Remove the downloaded version {version} of {label}? The app will then use the copy it came with.":
-        "להסיר את גרסה {version} של {label} שהורדה? לאחר מכן התוכנה תשתמש בעותק שצורף אליה.",
+    "Remove the downloaded version {version} of {label}? The app will then use the copy an earlier version of the app left, version {bundled}.":
+        "להסיר את גרסה {version} של {label} שהורדה? לאחר מכן התוכנה תשתמש בעותק שנשאר מגרסה קודמת של התוכנה, גרסה {bundled}.",
+    "Remove the downloaded version {version} of {label}? The app will then use the copy an earlier version of the app left.":
+        "להסיר את גרסה {version} של {label} שהורדה? לאחר מכן התוכנה תשתמש בעותק שנשאר מגרסה קודמת של התוכנה.",
+    "Remove the downloaded version {version} of {label}? The app will then use the copy in the program folder, version {bundled}.":
+        "להסיר את גרסה {version} של {label} שהורדה? לאחר מכן התוכנה תשתמש בעותק שבתיקיית התוכנה, גרסה {bundled}.",
+    "Remove the downloaded version {version} of {label}? The app will then use the copy in the program folder.":
+        "להסיר את גרסה {version} של {label} שהורדה? לאחר מכן התוכנה תשתמש בעותק שבתיקיית התוכנה.",
     "Remove the downloaded version {version} of {label}? The app will have none until it is downloaded again.":
         "להסיר את גרסה {version} של {label} שהורדה? לאחר מכן לא יהיה בתוכנה עותק כלשהו עד להורדה חוזרת.",
-    "Remove the downloaded copy of {label}? The app will then use the version it came with, {bundled}.":
-        "להסיר את העותק של {label} שהורד? לאחר מכן התוכנה תשתמש בגרסה שצורפה אליה, {bundled}.",
-    "Remove the downloaded copy of {label}? The app will then use the copy it came with.":
-        "להסיר את העותק של {label} שהורד? לאחר מכן התוכנה תשתמש בעותק שצורף אליה.",
+    "Remove the downloaded copy of {label}? The app will then use the copy an earlier version of the app left, version {bundled}.":
+        "להסיר את העותק של {label} שהורד? לאחר מכן התוכנה תשתמש בעותק שנשאר מגרסה קודמת של התוכנה, גרסה {bundled}.",
+    "Remove the downloaded copy of {label}? The app will then use the copy an earlier version of the app left.":
+        "להסיר את העותק של {label} שהורד? לאחר מכן התוכנה תשתמש בעותק שנשאר מגרסה קודמת של התוכנה.",
+    "Remove the downloaded copy of {label}? The app will then use the copy in the program folder, version {bundled}.":
+        "להסיר את העותק של {label} שהורד? לאחר מכן התוכנה תשתמש בעותק שבתיקיית התוכנה, גרסה {bundled}.",
+    "Remove the downloaded copy of {label}? The app will then use the copy in the program folder.":
+        "להסיר את העותק של {label} שהורד? לאחר מכן התוכנה תשתמש בעותק שבתיקיית התוכנה.",
     "Remove the downloaded copy of {label}? The app will have none until it is downloaded again.":
         "להסיר את העותק של {label} שהורד? לאחר מכן לא יהיה בתוכנה עותק כלשהו עד להורדה חוזרת.",
+    # The startup offer names an installed copy whose version cannot be read
+    "installed (version unknown)": "מותקן (גרסה לא ידועה)",
+    # The search index as a download, and no index at all (desktop/index_download.py)
+    "There is no search index on this computer, and searching needs one.":
+        "אין אינדקס חיפוש במחשב זה, והחיפוש זקוק לו.",
+    "There is no search index on this computer, so searching is off. Open Settings, then Manage data..., to download it, or build it from Transcriptions.txt.":
+        "אין אינדקס חיפוש במחשב זה, ולכן החיפוש כבוי. כדי להוריד אותו פתח את ההגדרות ואז \"ניהול נתונים...\", או בנה אותו מתוך Transcriptions.txt.",
+    "The search index is being built on this computer; download it when the build has ended.":
+        "אינדקס החיפוש נבנה כעת במחשב זה; הורד אותו כשהבנייה תסתיים.",
+    "The search index is being downloaded. Build it on this computer when the download has ended, or cancel the download in the Data Manager.":
+        "אינדקס החיפוש מורד כעת. בנה אותו במחשב זה כשההורדה תסתיים, או בטל את ההורדה במנהל הנתונים.",
+    "Downloading the search index...": "מוריד את אינדקס החיפוש...",
+    "Downloading the search index: {pct}% ({done} of {total} GB). {keep}":
+        "מוריד את אינדקס החיפוש: {pct}% ({done} מתוך {total} GB). {keep}",
+    "Unpacking the search index: {pct}%. {keep}": "פורס את אינדקס החיפוש: {pct}%. {keep}",
+    "Checking the downloaded search index... {keep}": "בודק את אינדקס החיפוש שהורד... {keep}",
+    "Searching is unavailable until it is installed.": "החיפוש אינו זמין עד שהאינדקס יותקן.",
+    "Not enough disk space: {need} GB needed, {free} GB free.": "אין די מקום בכונן: נדרשים {need} GB, פנויים {free} GB.",
+    "A part of the search index does not match the update list.": "חלק מאינדקס החיפוש אינו תואם לרשימת העדכונים.",
+    "Could not put the downloaded index in place: {detail}": "לא ניתן היה להציב את האינדקס שהורד במקומו: {detail}",
+    "The downloaded search index is ready; it takes over when the local build ends.":
+        "אינדקס החיפוש שהורד מוכן; הוא ייכנס לשימוש כשהבנייה המקומית תסתיים.",
+    "The search index is installed.": "אינדקס החיפוש הותקן.",
+    "The search index could not be downloaded; the index you had is unchanged.":
+        "לא ניתן היה להוריד את אינדקס החיפוש; האינדקס שהיה לך לא השתנה.",
+    "Note: {note}": "הערה: {note}",
+    # The first run without research data (desktop/first_run_data.py)
+    "Set up the research data": "הגדרת נתוני המחקר",
+    "The search index and the research databases are not on this computer yet.":
+        "אינדקס החיפוש ומאגרי המחקר עדיין אינם במחשב זה.",
+    "Some of the research databases are not on this computer yet.": "חלק ממאגרי המחקר עדיין אינם במחשב זה.",
+    "Download what you need now; the recommended items are ticked. You can add or remove data later in the Data Manager.":
+        "הורד עכשיו את מה שדרוש לך; הפריטים המומלצים מסומנים. אפשר להוסיף או להסיר נתונים בהמשך במנהל הנתונים.",
+    "The update list offers none of the missing data now.": "רשימת העדכונים אינה מציעה כעת אף אחד מהנתונים החסרים.",
+    "The update list does not offer these now: {names}.": "רשימת העדכונים אינה מציעה כעת את אלה: {names}.",
+    "{download} to download, {disk} on disk": "{download} להורדה, {disk} בכונן",
+    "In all: {download} to download, about {disk} on disk.": "בסך הכול: {download} להורדה, כ-{disk} בכונן.",
+    "Download ({size})": "הורד ({size})",
+    "Choose in the Data Manager...": "בחר במנהל הנתונים...",
+    "Install from file...": "התקן מקובץ...",
+    "Try again": "נסה שוב",
+    "Do not ask again": "אל תשאל שוב",
+    "Some parts of the app read their data only when it starts (Catalog mode, the PGP tags list, title translations). Restart now?":
+        "חלקים מהתוכנה קוראים את הנתונים רק בעת ההפעלה (מצב קטלוג, רשימת תגיות PGP, תרגומי כותרות). להפעיל מחדש כעת?",
+    "The application cannot restart itself right now. The new data will be used the next time you start it.":
+        "התוכנה אינה יכולה להפעיל את עצמה מחדש כרגע. הנתונים החדשים ישמשו בהפעלה הבאה.",
     # A row's detail (the status's tooltip)
     "not installed": "לא מותקן",
     "not a database": "אינו מסד נתונים",

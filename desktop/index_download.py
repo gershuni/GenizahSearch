@@ -18,8 +18,9 @@ resumed and checked against the new browse map. An interrupted download, unpack 
 the index the user had; ``shared/index_swap.py::recover_index_dirs`` clears a crash's leftovers.
 
 **No index at all** (:func:`offer_index_setup`, at startup): Search and Analyze are turned off
-with the reason, the index bar says so, and the offer opens the Data Manager at the index row
-(download) or the local build from Transcriptions.txt.
+with the reason (:func:`mark_no_index`), the index bar says so, and the first-run box
+(``desktop/first_run_data.py``) offers the index with the research databases that are missing,
+or the local build from Transcriptions.txt.
 """
 from __future__ import annotations
 
@@ -36,6 +37,7 @@ from PyQt6.QtWidgets import QMessageBox
 from desktop import index_install
 from desktop.gui_threads import _keep_until_finished
 from genizah_core import tr
+from shared import data_http
 from shared import index_package as ip
 from shared.config import Config
 from shared.data_manifest import url_allowed
@@ -196,7 +198,7 @@ class IndexDownloadThread(QThread):
         if free < need:
             raise DownloadError(tr("Not enough disk space: {need} GB needed, {free} GB free.").format(
                 need=f"{need / 1024 ** 3:.1f}", free=f"{free / 1024 ** 3:.1f}"))
-        get = self._get or requests.get
+        get = self._get or data_http.get
         files, before = [], 0
         for n, part in enumerate(offer.parts, 1):
             files.append(fetch_part(get, part, folder, n, self.cancelled,
@@ -462,33 +464,7 @@ def mark_no_index(win) -> None:
         bar.setVisible(True)
 
 
-DOWNLOAD_CHOICE = 'download'
-BUILD_CHOICE = 'build'
-
-
-def offer_index_setup(win, ask=None) -> Optional[str]:
-    """At startup with no index: Search off, and the choice to download it (the Data Manager at
-    the index row) or build it here. Returns the choice, None when there is an index or the
-    answer is Later."""
-    if index_present():
-        return None
-    mark_no_index(win)
-    text = tr("There is no search index on this computer, and searching needs one.") + "\n\n" + \
-        tr("Download it (recommended: a few minutes on a good connection), or build it from "
-           "Transcriptions.txt (about twenty minutes; the file must be on this computer).")
-    if ask is None:
-        def ask(t):
-            box = QMessageBox(QMessageBox.Icon.Question, tr("Search index"), t, parent=win)
-            download = box.addButton(tr("Download..."), QMessageBox.ButtonRole.AcceptRole)
-            build = box.addButton(tr("Build from Transcriptions.txt"), QMessageBox.ButtonRole.ActionRole)
-            box.addButton(tr("Later"), QMessageBox.ButtonRole.RejectRole)
-            box.exec()
-            clicked = box.clickedButton()
-            return DOWNLOAD_CHOICE if clicked is download else (BUILD_CHOICE if clicked is build else None)
-    choice = ask(text)
-    if choice == DOWNLOAD_CHOICE:
-        from desktop.data_manager import open_data_manager
-        open_data_manager(win, focus='main-index')
-    elif choice == BUILD_CHOICE and hasattr(win, 'run_indexing'):
-        win.run_indexing()
-    return choice
+def offer_index_setup(win):
+    """At startup: the first-run box when the index or a recommended database is missing."""
+    from desktop.first_run_data import offer_setup
+    return offer_setup(win)

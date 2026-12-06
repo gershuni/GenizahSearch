@@ -18,6 +18,14 @@ is the pointer: a reader gets the old generation, the new one, or ``unavailable`
 without its signature. Older clients keep reading the unsigned ``sidecar-versions.json``, which
 this module never reads.
 
+One read serves for :data:`MEMO_SECONDS`: the envelope fetched over the network (steps 1-3) is
+kept per release URL, and readers in that time (the first-run box, the Data Manager, the startup
+check) verify the same bytes again without asking GitHub, whose unauthenticated API allows 60
+requests an hour per address -- an institution installing on one day shares one. A lock makes
+concurrent readers wait for the first one's answer. ``fresh=True`` ("Check for updates", "Try
+again") reads anew. Only the default network reader is memoized (``shared/data_http.py``); a
+``get`` passed in is always asked.
+
 Each artifact entry (:func:`parse_offer`) names its parts (each at most :data:`PART_LIMIT`, each
 with its size and SHA-256, each a link to this project's own release assets), the installed
 file's size and SHA-256, its compression, and the app versions it fits (a PEP 440 specifier).
@@ -27,8 +35,10 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
+import time
 from dataclasses import dataclass, field
-from typing import Callable, List, Mapping, NamedTuple, Optional
+from typing import Callable, Dict, List, Mapping, NamedTuple, Optional, Tuple, Union
 from urllib.parse import urlparse
 
 LOGGER = logging.getLogger("genizah." + __name__)
@@ -42,6 +52,11 @@ TIMEOUT = 10
 PART_LIMIT = 1900 * 1024 * 1024
 COMPRESSIONS = ('none', 'zstd')
 _SHA256_RE = re.compile(r'^[0-9a-f]{64}$')
+#: How long one read of the list serves later readers.
+MEMO_SECONDS = 600
+#: What ``Offer.as_update`` says is installed when no version can be named.
+NOT_INSTALLED = 'not installed'
+VERSION_UNKNOWN = 'installed (version unknown)'
 
 # ManifestResult.status
 VERIFIED = 'verified'
@@ -152,11 +167,14 @@ class Offer:
     def download_bytes(self) -> int:
         return sum(p.bytes for p in self.parts)
 
-    def as_update(self, subdir: str, current: str) -> dict:
-        """The dict a run takes (``desktop/data_update.py::UpdateItem.from_dict``)."""
+    def as_update(self, subdir: str, current: str, installed: bool = False) -> dict:
+        """The dict a run takes (``desktop/data_update.py::UpdateItem.from_dict``). ``current`` is
+        the installed version; without one, ``installed`` tells a copy whose version is unknown
+        (a file with no version of its own, or one that does not open) from none at all."""
         return {'name': self.name, 'kind': self.kind, 'subdir': subdir,
                 'url': self.parts[0].url if self.parts else '',
-                'current': current or 'not installed', 'available': self.version,
+                'current': current or (VERSION_UNKNOWN if installed else NOT_INSTALLED),
+                'available': self.version,
                 'size_mb': round(self.download_bytes / (1024 * 1024), 1),
                 'sha256': self.sha256, 'bytes': self.bytes, 'compression': self.compression,
                 'parts': [{'url': p.url, 'bytes': p.bytes, 'sha256': p.sha256} for p in self.parts],
@@ -279,19 +297,20 @@ def _list_assets(get, release_url):
     return (assets if isinstance(assets, list) else []), None
 
 
-def read_manifest(get=None, *, release_url: str = RELEASE_API, state_file: Optional[str] = None,
-                  keys: Optional[Mapping[str, str]] = None, revoked=None,
-                  shipped_floor: Optional[int] = None) -> ManifestResult:
-    """Find, download, verify and accept the newest generation of the list."""
-    from shared import data_signing, data_state
-    if not data_signing.pinned_keys(keys):
-        # Nothing could be verified: say so at once, without asking GitHub (whose answer,
-        # "no list yet", read as "unavailable right now; try later").
-        return ManifestResult(UNVERIFIED, detail=data_signing.NO_KEY_PINNED)
-    if get is None:
-        import requests
-        get = requests.get
-    envelope = None
+_memo: Dict[str, Tuple[float, int, bytes]] = {}   # release URL -> (when, sequence, envelope)
+_memo_lock = threading.Lock()
+_clock = time.monotonic
+
+
+def forget_memo() -> None:
+    """Drop every kept read (the next read asks GitHub)."""
+    with _memo_lock:
+        _memo.clear()
+
+
+def _fetch_envelope(get, release_url: str) -> Union[Tuple[int, bytes], ManifestResult]:
+    """``(sequence, envelope bytes)`` of the newest fully uploaded generation, or the
+    ManifestResult of a lookup that did not give one (steps 1-3)."""
     for attempt in (1, 2):
         assets, failure = _list_assets(get, release_url)
         if failure is not None:
@@ -310,8 +329,39 @@ def read_manifest(get=None, *, release_url: str = RELEASE_API, state_file: Optio
             return ManifestResult(UNAVAILABLE, detail="the signed update list was replaced while it was read")
         if resp.status_code != 200:
             return ManifestResult(FAILED, detail=f"update list download returned HTTP {resp.status_code}")
-        envelope = resp.content
-        break
+        return seq, resp.content
+    return ManifestResult(UNAVAILABLE, detail="the signed update list was replaced while it was read")
+
+
+def _fetch_memoized(release_url: str, fresh: bool) -> Union[Tuple[int, bytes], ManifestResult]:
+    """The network read, kept for MEMO_SECONDS; one at a time, so a reader that waited finds the
+    answer the one before it got. Only an envelope is kept: a failed lookup is asked again."""
+    from shared import data_http
+    with _memo_lock:
+        kept = _memo.get(release_url)
+        if not fresh and kept is not None and _clock() - kept[0] < MEMO_SECONDS:
+            LOGGER.debug("Data update: the update list read %.0f s ago serves", _clock() - kept[0])
+            return kept[1], kept[2]
+        fetched = _fetch_envelope(data_http.get, release_url)
+        if not isinstance(fetched, ManifestResult):          # (a ManifestResult is a tuple too)
+            _memo[release_url] = (_clock(), fetched[0], fetched[1])
+        return fetched
+
+
+def read_manifest(get=None, *, release_url: str = RELEASE_API, state_file: Optional[str] = None,
+                  keys: Optional[Mapping[str, str]] = None, revoked=None,
+                  shipped_floor: Optional[int] = None, fresh: bool = False) -> ManifestResult:
+    """Find, download, verify and accept the newest generation of the list. With no ``get``, the
+    read goes through the data session and is kept for later readers (``fresh`` reads anew)."""
+    from shared import data_signing, data_state
+    if not data_signing.pinned_keys(keys):
+        # Nothing could be verified: say so at once, without asking GitHub (whose answer,
+        # "no list yet", read as "unavailable right now; try later").
+        return ManifestResult(UNVERIFIED, detail=data_signing.NO_KEY_PINNED)
+    fetched = _fetch_memoized(release_url, fresh) if get is None else _fetch_envelope(get, release_url)
+    if isinstance(fetched, ManifestResult):
+        return fetched
+    seq, envelope = fetched
     try:
         manifest_bytes, key_id = data_signing.verify_envelope(envelope, keys, revoked)
     except data_signing.VerificationError as e:

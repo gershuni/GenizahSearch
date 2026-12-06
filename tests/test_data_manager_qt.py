@@ -389,3 +389,65 @@ def test_a_deleted_manager_is_replaced(quiet_manager):
     second = dmg.open_data_manager(main)
     assert second is not first and not sip.isdeleted(second) and main._data_manager is second
     second.reject()
+
+
+# ── A list already read, a forced read, and install ─────────────────
+
+
+def test_check_for_updates_reads_the_list_anew_and_opening_may_take_a_kept_read(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(dmg.ListThread, 'start', lambda self: started.append(self.fresh))
+    monkeypatch.setattr(dmg.InspectThread, 'start', lambda self: None)
+    from PyQt6.QtWidgets import QWidget
+    main = QWidget()
+    dlg = dmg.open_data_manager(main)
+    assert started == [False]                    # within ten minutes the startup check's read serves
+    dlg.btn_check.click()
+    assert started == [False, True]              # "Check for updates" never takes a kept read
+    dlg.reject()
+
+
+def test_a_list_handed_over_is_shown_not_read_again(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(dmg.ListThread, 'start', lambda self: started.append(self.fresh))
+    monkeypatch.setattr(dmg.InspectThread, 'start', lambda self: None)
+    monkeypatch.setattr(dc, 'user_data_dir', lambda: str(tmp_path))
+    from PyQt6.QtWidgets import QWidget
+    offer = data_manifest.parse_offer('pgp.db', sqlite_entry(b'x' * 10, 'pgp.db', '2.0.0'))
+    result = listed({'pgp.db': offer})
+    dlg = dmg.open_data_manager(QWidget(), list_result=result)
+    assert started == [] and dlg.list_result is result and 'verified' in dlg.banner.text()
+    dlg.reject()
+
+
+def test_install_with_nothing_offered_starts_nothing(tmp_path):
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
+    dlg._on_listed(listed({}))
+    ended = []
+    dlg.install_ended.connect(ended.append)
+    assert not dlg.install(['pgp.db', 'main-index']) and dlg.run is None and ended == []
+
+
+def test_settings_rows_ask_the_disk_and_the_recorded_version(tmp_path, monkeypatch):
+    from shared import data_state
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(tmp_path / 'bundle'))
+    assert dmg.settings_state('catalog_text.db', str(tmp_path)) == (False, None)
+    make_db(tmp_path / 'catalog_data' / 'catalog_text.db', '3')
+    assert dmg.settings_state('catalog_text.db', str(tmp_path)) == (True, None)
+    data_state.record_installed(data_state.state_path(str(tmp_path)), 'catalog_text.db', '2026.1', 'a' * 64, 2)
+    assert dmg.settings_state('catalog_text.db', str(tmp_path)) == (True, '2026.1')
+    monkeypatch.setattr(du, 'local_version', lambda name: None)          # there, but its service refuses it
+    make_db(tmp_path / 'pgp_data' / 'pgp.db', '1.0.0')
+    assert dmg.settings_state('pgp.db', str(tmp_path)) == (False, None)
+    monkeypatch.setattr(du, 'local_version', lambda name: '1.0.0')
+    assert dmg.settings_state('pgp.db', str(tmp_path)) == (True, '1.0.0')
+
+
+def test_settings_lists_every_recommended_database():
+    """One loop over the recommended databases: each missing one has its Install button."""
+    import inspect
+
+    from desktop import settings_dialogs
+    src = inspect.getsource(settings_dialogs)
+    assert "recommended_specs(kind=data_catalog.SQLITE)" in src and "settings_state(artifact)" in src
+    assert "sources.append" not in src

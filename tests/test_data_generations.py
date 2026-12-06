@@ -198,6 +198,111 @@ def test_a_tampered_newest_list_is_reported_with_no_fall_back_to_an_older_one(tm
     assert r.status == data_manifest.UNVERIFIED and r.sequence == 2
 
 
+# ── One read serves for ten minutes ─────────────────────────────────
+
+
+@pytest.fixture
+def network(monkeypatch):
+    """The default reader (no ``get`` passed: the app's own) goes to a fake GitHub that counts the
+    releases-API calls; the clock is in the test's hands; nothing is kept before or after."""
+    import threading
+    from shared import data_http
+    gh = FakeGitHub()
+    calls = []
+    gate = {'open': threading.Event(), 'entered': threading.Event(), 'hold': False}
+    gate['open'].set()
+
+    def get(url, **kw):
+        if url == API:
+            calls.append(url)
+            gate['entered'].set()
+            assert gate['open'].wait(5)
+        return gh.get(url, **kw)
+    monkeypatch.setattr(data_http, 'get', get)
+    now = [1000.0]
+    monkeypatch.setattr(data_manifest, '_clock', lambda: now[0])
+    data_manifest.forget_memo()
+    yield gh, calls, now, gate
+    data_manifest.forget_memo()
+
+
+def read_app(tmp_path, label='reader', fresh=False):
+    return data_manifest.read_manifest(state_file=str(tmp_path / f"{label}.json"), keys=KEYS, revoked=(),
+                                       shipped_floor=0, fresh=fresh)
+
+
+def test_two_reads_within_ten_minutes_make_one_releases_api_call(tmp_path, network):
+    gh, calls, now, _ = network
+    publish(gh, generation(tmp_path, 'g1', '1.0.0')[0])
+    assert read_app(tmp_path).sequence == 1 and len(calls) == 1
+    now[0] += data_manifest.MEMO_SECONDS - 1
+    second = read_app(tmp_path, 'another')
+    assert second.status == data_manifest.VERIFIED and second.sequence == 1 and len(calls) == 1
+    now[0] += 2                                               # past ten minutes: asked again
+    assert read_app(tmp_path).sequence == 1 and len(calls) == 2
+
+
+def test_a_kept_read_is_still_verified_against_this_computer(tmp_path, network):
+    """The memo keeps the bytes, not the verdict: the signature and the floor are checked again."""
+    gh, calls, now, _ = network
+    publish(gh, generation(tmp_path, 'g1', '1.0.0')[0])
+    assert read_app(tmp_path).status == data_manifest.VERIFIED
+    _, other, other_keys = new_key('someone-else')
+    refused = data_manifest.read_manifest(state_file=str(tmp_path / 'x.json'), keys=other_keys, revoked=(),
+                                          shipped_floor=0)
+    assert refused.status == data_manifest.UNVERIFIED and len(calls) == 1
+    above = data_manifest.read_manifest(state_file=str(tmp_path / 'y.json'), keys=KEYS, revoked=(),
+                                        shipped_floor=5)
+    assert above.status == data_manifest.UNVERIFIED and 'older' in above.detail and len(calls) == 1
+
+
+def test_check_for_updates_reads_anew_and_finds_the_new_generation(tmp_path, network):
+    gh, calls, now, _ = network
+    out1, env1 = generation(tmp_path, 'g1', '1.0.0')
+    publish(gh, out1)
+    assert read_app(tmp_path).sequence == 1
+    out2, _ = generation(tmp_path, 'g2', '2.0.0', previous=env1)
+    publish(gh, out2)
+    assert read_app(tmp_path).sequence == 1 and len(calls) == 1          # kept
+    assert read_app(tmp_path, fresh=True).sequence == 2 and len(calls) == 2
+    assert read_app(tmp_path).sequence == 2 and len(calls) == 2          # the new read is kept
+
+
+def test_concurrent_reads_share_one_call(tmp_path, network):
+    import threading
+    import time
+    gh, calls, now, gate = network
+    publish(gh, generation(tmp_path, 'g1', '1.0.0')[0])
+    gate['open'].clear()
+    results = []
+    first = threading.Thread(target=lambda: results.append(read_app(tmp_path, 'first')))
+    first.start()
+    assert gate['entered'].wait(5)                            # the first is asking GitHub...
+    second = threading.Thread(target=lambda: results.append(read_app(tmp_path, 'second')))
+    second.start()
+    time.sleep(0.2)                                           # ...and the second has come in meanwhile
+    gate['open'].set()
+    first.join(5)
+    second.join(5)
+    assert [r.sequence for r in results] == [1, 1] and len(calls) == 1
+
+
+def test_a_failed_lookup_is_not_kept_and_a_get_passed_in_is_always_asked(tmp_path, network):
+    gh, calls, now, _ = network
+    assert read_app(tmp_path).status == data_manifest.UNAVAILABLE        # no release yet
+    publish(gh, generation(tmp_path, 'g1', '1.0.0')[0])
+    assert read_app(tmp_path).sequence == 1 and len(calls) == 2
+    asked = []
+
+    def own(url, **kw):
+        asked.append(url)
+        return gh.get(url, **kw)
+    for _ in range(2):
+        data_manifest.read_manifest(own, state_file=str(tmp_path / 'own.json'), keys=KEYS, revoked=(),
+                                    shipped_floor=0)
+    assert asked.count(API) == 2 and len(calls) == 2
+
+
 # ── Publishing ──────────────────────────────────────────────────────
 
 

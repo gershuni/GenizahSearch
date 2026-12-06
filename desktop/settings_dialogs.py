@@ -1514,45 +1514,30 @@ class SettingsDialog(QDialog):
 
         layout.addSpacing(8)
 
-        # Data Sources list
-        sources = []
-        try:
-            from shared.document_service import get_pgp_service
-            pgp_svc = get_pgp_service()
-            pgp_ver = pgp_svc.get_version() if pgp_svc.is_available() else None
-        except Exception:
-            pgp_ver = None  # Version query failed; show None in About dialog
-        sources.append(("PGP Documents", pgp_ver, 'pgp.db'))
-        try:
-            from shared.fjms_service import get_fjms_service
-            fjms_svc = get_fjms_service()
-            fjms_ver = fjms_svc.get_version() if fjms_svc.is_available() else None
-        except Exception:
-            fjms_ver = None  # Version query failed; show None in About dialog
-        sources.append(("FJMS Catalog", fjms_ver, 'fjms_enrichment.db'))
-        try:
-            from shared.nli_crossref_service import get_nli_crossref_service
-            nli_svc = get_nli_crossref_service(thread_safe=True)   # one per process: as the window asks it
-            nli_ver = nli_svc.get_version() if nli_svc.is_available() else None
-        except Exception:
-            nli_ver = None  # Version query failed; show None in About dialog
-        sources.append(("NLI Crossref", nli_ver, 'nli_crossref.db'))
-
-        for name, ver, artifact in sources:
+        # The research databases a new installation is offered (shared/data_catalog.py
+        # ``recommended``): each with its version where one can be read, and each missing one with
+        # its "Install ..." button, which opens the Data Manager at its row.
+        from desktop.data_manager import settings_state
+        from shared import data_catalog
+        for artifact_spec in data_catalog.recommended_specs(kind=data_catalog.SQLITE):
+            artifact = artifact_spec.name
+            try:
+                installed, ver = settings_state(artifact)
+            except Exception:
+                installed, ver = False, None   # its state could not be read; offer the manager
             row = QHBoxLayout()
             row.setSpacing(6)
-            icon = QLabel("\u2713" if ver else "\u2014")
-            icon.setStyleSheet(("color: #27ae60; font-weight: bold;" if ver else f"color: {self._muted};") + " font-size: 13px;")
+            icon = QLabel("\u2713" if installed else "\u2014")
+            icon.setStyleSheet(("color: #27ae60; font-weight: bold;" if installed else f"color: {self._muted};") + " font-size: 13px;")
             icon.setFixedWidth(16)
             row.addWidget(icon)
-            row.addWidget(QLabel(tr(name)))
+            row.addWidget(QLabel(tr(artifact_spec.label)))
             vlbl = QLabel(ltr(f"v{ver}") if ver else "")
             vlbl.setStyleSheet(f"color: {self._muted}; font-size: 11px;")
             row.addWidget(vlbl)
-            if not ver:
+            if not installed:
                 # Missing: say how to get it rather than leaving a dash (desktop/data_manager.py).
-                from shared.data_catalog import spec as artifact_spec
-                install = QPushButton(tr("Install {label} data").format(label=tr(artifact_spec(artifact).label)))
+                install = QPushButton(tr("Install {label} data").format(label=tr(artifact_spec.label)))
                 install.setObjectName(f"install:{artifact}")
                 install.clicked.connect(lambda _=False, a=artifact: self._open_data_manager(focus=a))
                 row.addWidget(install)
