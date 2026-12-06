@@ -28,6 +28,14 @@ from shared.thread_local_db import ThreadLocalConnection, sqlite_file_uri
 
 logger = logging.getLogger(__name__)
 
+# How the three databases are opened: read-only and immutable. libraries_translations.db ships
+# in WAL mode, and SQLite opens a WAL database read-only only where it can create the -shm file
+# beside it, or when it is immutable. Under Program Files ``mode=ro`` alone failed ("unable to
+# open database file") and the installed app showed every title untranslated. Nothing writes
+# to these files while they are open: a desktop data update closes this service before it
+# replaces them (desktop/data_update.py, reset_title_service).
+_SIDECAR_QUERY = "mode=ro&immutable=1"
+
 # =============================================================================
 # Schema Definitions
 # =============================================================================
@@ -153,7 +161,7 @@ class TranslationService:
             pgp_db_path = self._find_pgp_db()
         if pgp_db_path and os.path.isfile(pgp_db_path):
             try:
-                uri = sqlite_file_uri(pgp_db_path)
+                uri = sqlite_file_uri(pgp_db_path, _SIDECAR_QUERY)
                 if thread_safe:
                     self._pgp_conn = ThreadLocalConnection(
                         uri, row_factory=sqlite3.Row
@@ -174,7 +182,7 @@ class TranslationService:
             fjms_db_path = self._find_fjms_db()
         if fjms_db_path and os.path.isfile(fjms_db_path):
             try:
-                uri = sqlite_file_uri(fjms_db_path)
+                uri = sqlite_file_uri(fjms_db_path, _SIDECAR_QUERY)
                 if thread_safe:
                     self._fjms_conn = ThreadLocalConnection(
                         uri, row_factory=sqlite3.Row
@@ -194,7 +202,7 @@ class TranslationService:
         titles_db_path = self._find_titles_db()
         if titles_db_path and os.path.isfile(titles_db_path):
             try:
-                uri = sqlite_file_uri(titles_db_path)
+                uri = sqlite_file_uri(titles_db_path, _SIDECAR_QUERY)
                 if thread_safe:
                     self._titles_conn = ThreadLocalConnection(
                         uri, row_factory=sqlite3.Row
