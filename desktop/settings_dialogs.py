@@ -1758,7 +1758,7 @@ class SettingsDialog(QDialog):
 
     def _open_data_manager(self, focus=None):
         from desktop.data_manager import open_data_manager
-        open_data_manager(self.main_win, focus=focus)
+        open_data_manager(self.main_win, focus=focus, over=self)   # in front of Settings, closed first
 
     def _section_label(self, text):
         lbl = QLabel(text)

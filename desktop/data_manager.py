@@ -28,7 +28,8 @@ import os
 import sys
 from typing import Dict, Optional
 
-from PyQt6.QtCore import QThread, pyqtSignal
+from PyQt6 import sip
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QDialog, QHBoxLayout, QHeaderView, QLabel,
                              QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -469,13 +470,21 @@ class DataManagerDialog(QDialog):
         super().closeEvent(event)
 
 
-def open_data_manager(main_win, focus: Optional[str] = None) -> DataManagerDialog:
-    """Show the window's Data Manager (one per window), inspecting and reading the list anew."""
+def open_data_manager(main_win, focus: Optional[str] = None, over: Optional[QWidget] = None) -> DataManagerDialog:
+    """Show the window's Data Manager (one per window), inspecting and reading the list anew.
+
+    ``over`` is the modal dialog it was opened from (Settings). The manager then opens as that
+    dialog's modal child: Windows keeps it in front of the dialog when the app is activated again,
+    and it closes before the dialog can. Closed, it belongs to the window again."""
     dlg = getattr(main_win, '_data_manager', None) if main_win is not None else None
+    if dlg is not None and sip.isdeleted(dlg):
+        dlg = None
     if dlg is None:
         dlg = DataManagerDialog(main_win)
         if main_win is not None:
             main_win._data_manager = dlg
+    if over is not None:
+        _show_over(dlg, over, main_win if isinstance(main_win, QWidget) else None)
     dlg.start_inspection()
     dlg.start_list()
     dlg.show()
@@ -485,6 +494,21 @@ def open_data_manager(main_win, focus: Optional[str] = None) -> DataManagerDialo
         if focus in names:
             dlg.table.selectRow(names.index(focus))
     return dlg
+
+
+def _show_over(dlg: DataManagerDialog, over: QWidget, window: Optional[QWidget]) -> None:
+    """Make ``dlg`` a window-modal child of ``over`` until it is closed, then the main window's again."""
+    flags = dlg.windowFlags()
+    dlg.setParent(over, flags)
+    dlg.setWindowModality(Qt.WindowModality.WindowModal)
+
+    def back(_result=0):
+        dlg.finished.disconnect(back)
+        dlg.setWindowModality(Qt.WindowModality.NonModal)
+        if window is not None and not sip.isdeleted(window):
+            dlg.setParent(window, dlg.windowFlags())
+
+    dlg.finished.connect(back)
 
 
 def missing(name: str, data_dir: Optional[str] = None) -> bool:

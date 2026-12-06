@@ -110,8 +110,22 @@ def distinct_title(title: str, shelfmark: str, call_numbers: Iterable[str] = ())
     return title
 
 
+def record_library(lang: str, library_code: str) -> str:
+    """A manuscript's holding library in ``lang``: its full name, else its code; '' without one."""
+    code = (library_code or '').strip()
+    if not code:
+        return ''
+    from shared.browse_map_utils import get_library_display
+    return get_library_display(code, short=False, lang=page_language(lang)) or code
+
+
 def record_title(lang: str, shelfmark: str, library: str = '') -> str:
-    """The <title> of a manuscript's Browse page: its shelfmark and holding library."""
+    """The <title> of a manuscript's Browse page: its shelfmark and holding library.
+
+    The served head writes it (``web/main.py``'s ``/browse``), and Browse writes the same again
+    once a manuscript is shown (``web/pages/browse.py::_update_browser_url``), with the library
+    from ``record_library`` in the page's language both times.
+    """
     name = f'{shelfmark} — {library}' if library and _name_key(library) != _name_key(shelfmark) else shelfmark
     return titled(lang, name)
 

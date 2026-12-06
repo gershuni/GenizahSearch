@@ -100,6 +100,7 @@ from web.components.shelf_pick import corpus_selection, is_placement_id, shelf_p
 from web.lists_reads import load_lists_with_items  # the "Add from List" dialog's reads, off the loop
 from web.reading_desk_handoff import take_reading_desk_handoff  # several from the header's or home's picker
 from web.shelfmark_tree_assets import shelf_tree_service
+from web.site_head import record_library, record_title  # the served head's title, again once a manuscript is shown
 from shared.shelfmark_tree_view import (CRUMB_SEP, crumbs as shelf_crumbs, display_name as shelf_display_name,
                                         place_of as shelf_place_of, placement_request_is_spent,
                                         position as shelf_position, step_from as shelf_step_from)
@@ -1218,6 +1219,7 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
     _load_generation = refs.load_generation  # dict alias -- safe, see BrowsePageRefs docstring
     refs.page_client = ui.context.client
     _page_client = refs.page_client
+    _page_lang = get_language()  # the page's language, its head's: the tab title is written in it
     _url_state = {'highlight': highlight, 'last_sys_id': initial_sys_id}  # Track across navigations
     trail_kept = {}  # the search results bar's address parameters (web/components/results_trail.py)
     # The manuscript's place on the shelf (_load_shelf_place): {'sys_id', 'info'}, and 'want', the
@@ -1329,7 +1331,8 @@ def create_browse_page(initial_sys_id: Optional[str] = None, highlight: Optional
         new_url = f'/browse?{qs}'
         shelfmark = page.shelfmark or state.sys_id
         safe_url = _json.dumps(new_url)
-        safe_title = _json.dumps(f'{shelfmark} | Dicta Genizah Search')
+        # The served head's title for this manuscript, in the page's language (web/main.py's /browse)
+        safe_title = _json.dumps(record_title(_page_lang, shelfmark, record_library(_page_lang, page.library_code)))
         js = f'try {{ history.replaceState(null, "", {safe_url}); document.title = {safe_title}; }} catch(e) {{}}'
         _page_client.run_javascript(js)
 

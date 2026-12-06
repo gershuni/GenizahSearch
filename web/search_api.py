@@ -2192,6 +2192,10 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                         responsa_options=responsa_options,
                         restrict_sys_ids=restrict_sys_ids,
                         text_position=None,
+                        # The Genizah corpus only, as the website's search: a My Library
+                        # index beside the main one is never read (the engine's default
+                        # 'all' built its rows, which the response then dropped).
+                        corpus_scope='genizah',
                         # Only the rows returned are built; the rest are counted
                         # (results[0]['result_total']). Previously a common word's
                         # 50,000 rows were all built, then cut to `limit`.

@@ -289,6 +289,26 @@ def test_pages_grow_the_cached_list_geometrically(client, engine_calls):
     assert len(engine_calls) == calls       # read again: every page from the cache
 
 
+@pytest.mark.parametrize('cache', ['on', 'off'])
+def test_every_search_a_page_runs_reads_the_genizah_corpus_only(client, world, monkeypatch, cache):  # noqa: F811
+    """The website's search passes corpus_scope='genizah', and so does the API, on page 1 and on
+    every page a cursor runs. With the engine's default 'all', a My Library index beside the main
+    one had its rows built and then dropped from the response: a page came back short, and
+    without its next_cursor."""
+    if cache == 'off':
+        monkeypatch.setenv('SEARCH_API_CACHE_TTL', '0')   # every page runs its own search
+    scopes = []
+    real = world['eng'].execute_search
+
+    def recorded(*a, **kw):
+        scopes.append(kw.get('corpus_scope'))
+        return real(*a, **kw)
+    monkeypatch.setattr(world['eng'], 'execute_search', recorded)
+    pages = _walk(client, 1, query='שלום')
+    assert len(pages) >= 3 and len(scopes) >= 2, (len(pages), scopes)
+    assert set(scopes) == {'genizah'}
+
+
 def test_a_first_page_builds_only_its_own_rows(client, engine_calls):
     _post(client, query='שלום', limit=2)
     assert engine_calls == [2]

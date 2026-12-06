@@ -39,7 +39,7 @@ from shared.codicological import CodicologicalManager, bodleian_cache_needs_refr
 from shared.browse_map_utils import normalize_shelfmark, natural_sort_key, _strip_library_prefix
 from shared.sys_id_patterns import ANY_SYS_ID_RE, CORPUS_SYS_ID_RE
 from shared.text_normalize import strip_search_diacritics
-from shared.url_hosts import CAMBRIDGE_HOSTS, is_on_host
+from shared.url_hosts import CAMBRIDGE_HOSTS, CUDL_HOSTS, is_on_host
 from shared import background_work
 
 # One spelling for the quote marks of a Hebrew abbreviation: gershayim and the curly
@@ -1657,8 +1657,9 @@ class MetadataManager:
                         label = get_sub('z') or "Online Version"
                         if url:
                             result['online_link'] = {'url': url, 'label': label}
-                            # Detect CUDL for External Viewer
-                            if is_on_host(url, CAMBRIDGE_HOSTS):
+                            # Detect CUDL for External Viewer: a CUDL address, never an image
+                            # on Cambridge's image server, which names no item
+                            if is_on_host(url, CUDL_HOSTS):
                                 result['external_iiif_link'] = url
 
                     elif tag == '942': # Alt Shelfmark

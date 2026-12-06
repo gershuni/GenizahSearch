@@ -111,3 +111,63 @@ def test_a_manuscript_keeps_its_own_tags(params):
     assert 'Cambridge' in manuscript['holdingArchive']['name']
     last = blocks['BreadcrumbList']['itemListElement'][-1]
     assert last == {'@type': 'ListItem', 'position': 3, 'name': SHELFMARK, 'item': address}
+
+
+# ---------------------------------------------------------------- the tab title once the manuscript is shown
+
+HOSTILE_SHELFMARK = 'X"); alert(1); ("</script><i id=probe>'
+
+
+def _titles(lang, shelfmark=SHELFMARK):
+    """(the served <title>, the title Browse writes once the manuscript is shown, as sent) of
+    /browse?sys_id=SID in ``lang``, over a catalogue of one record and a stubbed browse service."""
+    from dataclasses import replace
+
+    from nicegui import Client
+
+    from tests.render_smoke.test_browse_button_icons_render_smoke import OPEN_PAGE, _run_browse, _wait_until
+    catalogue = SimpleNamespace(csv_bank={SID: {'shelfmark': shelfmark, 'library_code': 'CUL', 'title': ''}})
+    shown = replace(OPEN_PAGE, sys_id=SID, shelfmark=shelfmark, library_code='CUL')
+    sent, got = [], {}
+    real = Client.run_javascript
+
+    def recording(self, code, **kwargs):
+        sent.append((self, code))
+        return real(self, code, **kwargs)
+
+    def written(user):
+        return [code for client, code in sent
+                if client is user._client and 'history.replaceState' in code and 'document.title' in code]
+
+    async def driver(user):
+        await user.open(f'/browse?sys_id={SID}')
+        await _wait_until(lambda: written(user))
+        got['written'] = written(user)
+        served = await user.http_client.get(f'/browse?sys_id={SID}')
+        got['served'] = re.findall(r'<title>(.*?)</title>', served.text, re.DOTALL)
+
+    with patch.object(state, 'meta_mgr', catalogue), patch.object(Client, 'run_javascript', recording):
+        _run_browse(shown, driver, lang=lang)
+    [served] = got['served']
+    assert got['written'], 'Browse wrote no title after the manuscript loaded'
+    literal = re.search(r'document\.title = ("(?:[^"\\]|\\.)*");', got['written'][0])
+    assert literal, got['written'][0]
+    return html_lib.unescape(served), json.loads(literal.group(1))
+
+
+@pytest.mark.parametrize('lang,expected', [
+    ('he', f'{SHELFMARK} — ספריית אוניברסיטת קיימברידג׳ | אתר הגניזה של דיקטה'),
+    ('en', f'{SHELFMARK} — Cambridge University Library | Dicta Genizah Search'),
+])
+def test_the_title_written_once_the_manuscript_is_shown_is_the_served_one(lang, expected):
+    """Browse wrote "<shelfmark> | Dicta Genizah Search" after every load, so a Hebrew page's tab
+    turned English, and an English page's lost its library."""
+    served, written = _titles(lang)
+    assert served == expected
+    assert written == served
+
+
+def test_the_title_written_after_load_stays_one_json_string():
+    served, written = _titles('en', HOSTILE_SHELFMARK)
+    assert written == served
+    assert written.startswith(HOSTILE_SHELFMARK + ' — ')

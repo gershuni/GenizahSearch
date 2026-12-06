@@ -9,7 +9,11 @@ from __future__ import annotations
 
 from urllib.parse import urlsplit
 
-CAMBRIDGE_HOSTS = ('cudl.lib.cam.ac.uk',)
+# CUDL itself: its viewer and manifests. Only a URL here names a CUDL item
+# (shared/cudl_identity.py::label_from_url, the NLI catalogue's link in MARC 856).
+CUDL_HOSTS = ('cudl.lib.cam.ac.uk',)
+# Cambridge's URLs: CUDL, and the image server its IIIF manifests serve the images from.
+CAMBRIDGE_HOSTS = CUDL_HOSTS + ('images.lib.cam.ac.uk',)
 OXFORD_HOSTS = ('bodleian.ox.ac.uk',)  # also hebrew.bodleian.ox.ac.uk, digital.bodleian...
 MANCHESTER_HOSTS = ('luna.manchester.ac.uk',)
 PRINCETON_HOSTS = ('iiif-cloud.princeton.edu', 'figgy.princeton.edu')

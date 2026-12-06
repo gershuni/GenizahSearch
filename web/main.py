@@ -767,7 +767,7 @@ from web.browse_head import (  # what a /browse address may put in the page
 )
 from web.site_head import (  # one language per page, the plain block, the home page's structured data
     dataset_data, distinct_title, info_block, info_description, info_title, organization_data,
-    record_description, record_title, titled, tr_in, website_data,
+    record_description, record_library, record_title, titled, tr_in, website_data,
 )
 from web.home_query import catalogue_has_shelfmark, home_query_target  # the header's go-to box routes as the homepage box does
 from web.catalog_assets import catalog_available  # and offers % where the catalogue search is served
@@ -3129,7 +3129,7 @@ def browse_page_route(sys_id: str = None, highlight: str = None, fl_id: str = No
             if _library_code:
                 from genizah_core import get_library_display as _glib
                 _library_name = _glib(_library_code, short=False, lang='en') or _library_code
-                _library_local = _glib(_library_code, short=False, lang=_lang) or _library_code
+                _library_local = record_library(_lang, _library_code)  # as Browse's title names it
         except Exception:
             _library_name = _library_local = ''  # Library lookup failed; omit holdingArchive
         # The title and description: catalogue facts only, one language, never the manuscript's text

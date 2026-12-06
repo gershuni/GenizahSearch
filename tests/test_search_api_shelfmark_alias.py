@@ -147,6 +147,7 @@ def test_the_retry_keeps_the_callers_filters_settings_worker_and_deadline(client
     assert first['query_str'] == 'L-G Bible 6.26' and second['query_str'] == SPELLING
     assert first['restrict_sys_ids'] and fx.SYS in first['restrict_sys_ids']
     assert first['max_rows'] == 7
+    assert first['corpus_scope'] == second['corpus_scope'] == 'genizah'   # never a My Library
     # The caller's filter, narrowed to the manuscripts the resolver names for the spelling.
     assert second['restrict_sys_ids'] == {fx.SYS}
     # Everything else is the first call's: mode, settings, the worker thread and the one

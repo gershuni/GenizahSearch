@@ -334,3 +334,58 @@ def test_settings_lists_a_missing_source_with_its_install_button(monkeypatch):
     src = inspect.getsource(settings_dialogs)
     assert "install:{artifact}" in src and "Install {label} data" in src
     assert "self._open_data_manager(focus=a)" in src
+
+
+# ── Opened from Settings ────────────────────────────────────────────
+
+
+@pytest.fixture
+def quiet_manager(tmp_path, monkeypatch):
+    monkeypatch.setattr(dc, 'user_data_dir', lambda: str(tmp_path))
+    monkeypatch.setattr(dmg.DataManagerDialog, 'start_inspection', lambda self, deep=None: None)
+    monkeypatch.setattr(dmg.DataManagerDialog, 'start_list', lambda self: None)
+
+
+def test_opened_from_settings_it_stays_in_front_of_settings_until_closed(quiet_manager):
+    """Settings is modal: a manager that belonged to the main window fell behind it when the app
+    was activated again, and stayed open after Settings closed. Opened from Settings, it is
+    Settings' window-modal child; closed, it is the main window's again."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QDialog, QWidget
+    main = QWidget()
+    settings = QDialog(main)
+    dlg = dmg.open_data_manager(main, over=settings)
+    assert dlg.parent() is settings and dlg.isWindow() and dlg.isVisible()
+    assert dlg.windowModality() == Qt.WindowModality.WindowModal
+    dlg.reject()
+    assert dlg.parent() is main and dlg.isWindow()
+    assert dlg.windowModality() == Qt.WindowModality.NonModal
+    again = dmg.open_data_manager(main)          # from the main window: the same one, modeless
+    assert again is dlg and dlg.parent() is main
+    assert dlg.windowModality() == Qt.WindowModality.NonModal
+    dlg.reject()
+
+
+def test_settings_opens_the_manager_over_itself(monkeypatch):
+    from desktop.settings_dialogs import SettingsDialog
+    calls = []
+    monkeypatch.setattr(dmg, 'open_data_manager', lambda main_win, focus=None, over=None: calls.append((main_win, focus, over)))
+
+    class FakeSettings:
+        main_win = object()
+
+    fake = FakeSettings()
+    SettingsDialog._open_data_manager(fake, focus='pgp.db')
+    assert calls == [(fake.main_win, 'pgp.db', fake)]
+
+
+def test_a_deleted_manager_is_replaced(quiet_manager):
+    from PyQt6 import sip
+    from PyQt6.QtWidgets import QWidget
+    main = QWidget()
+    first = dmg.open_data_manager(main)
+    first.reject()
+    sip.delete(first)
+    second = dmg.open_data_manager(main)
+    assert second is not first and not sip.isdeleted(second) and main._data_manager is second
+    second.reject()
