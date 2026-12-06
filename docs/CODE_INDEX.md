@@ -4209,37 +4209,38 @@ modules and the four passage core modules (`passage_index`, `passage_search`, `p
 
 ## shared/passage_index.py
 
-- **Class** `IndexFormatError` (Line 83) — Raised by build-side helpers; the reader never propagates it.
-- **Class** `BuildCancelled` (Line 87) — Raised by build_index (and the corpus hasher it depends on) when a
-- **Class** `PassageIndexClosed` (Line 92) — Raised by any access to a `PassageIndex` section after `close()`.
-- **Class** `_ClosedSection` (Line 100) — Poison stand-in `PassageIndex.close()` swaps each of the five
-    - Method `__getattr__` (Line 120)
-    - Method `__getitem__` (Line 123)
-    - Method `__len__` (Line 126)
-    - Method `__iter__` (Line 129)
-    - Method `__array__` (Line 132)
-- **Function** `require_little_endian` (Line 140) — The packed layouts are little-endian by definition, not by accident.
-- **Function** `pack_postings` (Line 148) — (pages, positions) -> uint8 array of POSTING_BYTES per posting.
-- **Function** `unpack_postings` (Line 172) — uint8 POSTING_BYTES-per-posting array -> (pages, positions).
-- **Function** `encode_stream` (Line 189) — Normalized letter stream -> uint8 letter indices (0..26).
-- **Function** `decode_stream` (Line 202) — uint8 letter indices -> normalized letter stream.
-- **Function** `layout_fingerprint` (Line 212) — The layout facts a reader must agree with before touching a byte.
-- **Function** `write_manifest` (Line 227) — Write manifest.json last, after every data file is closed and sized.
-- **Function** `_expected_sizes` (Line 239)
-- **Class** `PassageIndex` (Line 253) — Memory-mapped reader. Construct via `open_index`, never directly.
-    - Method `__post_init__` (Line 284)
-    - Method `close` (Line 287) — Close every section's underlying mapping, then REPLACE the
-    - Property `n_records` (Line 345)
-    - Property `n_postings` (Line 349)
-    - Method `df` (Line 352) — Postings for one gram code. Not distinct records -- postings.
-    - Method `dfs` (Line 358) — Vectorised `df` -- the query budget needs all of them at once.
-    - Method `postings_for` (Line 368)
-    - Method `stream` (Line 377)
-    - Method `record_id` (Line 382)
-- **Function** `open_index` (Line 388) — Open an index, or return None. Never raises on a bad artifact.
-- **Function** `diagnose_index` (Line 480) — Why would `open_index(index_dir)` return None? One human sentence.
-- **Function** `csr_is_monotone` (Line 565) — True when `gram_offsets` is non-decreasing. Chunked, ~1 MB transient.
-- **Function** `verify_csr_monotone` (Line 592) — Raising form, for the build/verify side.
+- **Class** `IndexFormatError` (Line 85) — Raised by build-side helpers; the reader never propagates it.
+- **Class** `BuildCancelled` (Line 89) — Raised by build_index (and the corpus hasher it depends on) when a
+- **Class** `PassageIndexClosed` (Line 94) — Raised by any access to a `PassageIndex` section after `close()`.
+- **Class** `_ClosedSection` (Line 102) — Poison stand-in `PassageIndex.close()` swaps each of the five
+    - Method `__getattr__` (Line 123)
+    - Method `__getitem__` (Line 126)
+    - Method `__len__` (Line 129)
+    - Method `__iter__` (Line 132)
+    - Method `__array__` (Line 135)
+- **Function** `require_little_endian` (Line 143) — The packed layouts are little-endian by definition, not by accident.
+- **Function** `pack_postings` (Line 151) — (pages, positions) -> uint8 array of POSTING_BYTES per posting.
+- **Function** `unpack_postings` (Line 175) — uint8 POSTING_BYTES-per-posting array -> (pages, positions).
+- **Function** `encode_stream` (Line 192) — Normalized letter stream -> uint8 letter indices (0..26).
+- **Function** `decode_stream` (Line 205) — uint8 letter indices -> normalized letter stream.
+- **Function** `decode_letters` (Line 216) — streams.bin bytes -> normalized letter stream, as ``decode_stream`` gives it.
+- **Function** `layout_fingerprint` (Line 238) — The layout facts a reader must agree with before touching a byte.
+- **Function** `write_manifest` (Line 253) — Write manifest.json last, after every data file is closed and sized.
+- **Function** `_expected_sizes` (Line 265)
+- **Class** `PassageIndex` (Line 279) — Memory-mapped reader. Construct via `open_index`, never directly.
+    - Method `__post_init__` (Line 310)
+    - Method `close` (Line 318) — Close every section's underlying mapping, then REPLACE the
+    - Property `n_records` (Line 378)
+    - Property `n_postings` (Line 382)
+    - Method `df` (Line 385) — Postings for one gram code. Not distinct records -- postings.
+    - Method `dfs` (Line 391) — Vectorised `df` -- the query budget needs all of them at once.
+    - Method `postings_for` (Line 401)
+    - Method `stream` (Line 410)
+    - Method `record_id` (Line 419)
+- **Function** `open_index` (Line 425) — Open an index, or return None. Never raises on a bad artifact.
+- **Function** `diagnose_index` (Line 517) — Why would `open_index(index_dir)` return None? One human sentence.
+- **Function** `csr_is_monotone` (Line 602) — True when `gram_offsets` is non-decreasing. Chunked, ~1 MB transient.
+- **Function** `verify_csr_monotone` (Line 629) — Raising form, for the build/verify side.
 
 ## shared/passage_search.py
 

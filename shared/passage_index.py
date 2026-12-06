@@ -38,9 +38,11 @@ wrong answers rather than an error.
 """
 from __future__ import annotations
 
+import codecs
 import json
 import logging
 import os
+import struct
 import sys
 from dataclasses import dataclass
 from typing import Optional
@@ -99,7 +101,8 @@ class PassageIndexClosed(Exception):
 
 class _ClosedSection:
     """Poison stand-in `PassageIndex.close()` swaps each of the five
-    memmapped section attributes for. One shared, stateless instance covers
+    memmapped section attributes for, and the two memoryviews `stream` reads
+    `records` and `streams` through. One shared, stateless instance covers
     every closed `PassageIndex` -- there is nothing here `close()` would
     need to initialize per-instance.
 
@@ -205,6 +208,29 @@ def decode_stream(codes: np.ndarray) -> str:
     return a.astype('<u2').tobytes().decode('utf-16-le')
 
 
+# Byte i -> chr(HEB_MIN + i), for all 256 byte values: what decode_stream gives for a byte
+# inside the alphabet (0..26) and outside it alike.
+_LETTERS = ''.join(chr(HEB_MIN + i) for i in range(256))
+
+
+def decode_letters(buf) -> str:
+    """streams.bin bytes -> normalized letter stream, as ``decode_stream`` gives it.
+
+    *buf*: any bytes-like object; every byte value, in the alphabet or not, gives what
+    ``decode_stream`` gives. One C call that keeps the GIL: ``decode_stream``'s numpy calls
+    each let go of it and take it back, and with another Python thread busy (the desktop's
+    background index builds) each take-back waits for that thread's 5 ms time slice.
+    Verification decodes up to 50,000 candidates per stage: beside one busy thread a
+    letter-level search ran about 45 times slower (a synthetic corpus, 2026-12-06)."""
+    return codecs.charmap_decode(buf, 'strict', _LETTERS)[0]
+
+
+# A record's stream_off (u8) and n_letters (u4): the first 12 of its RECORD_DTYPE bytes.
+_STREAM_SPAN = struct.Struct('<QI')
+_RECORD_BYTES = RECORD_DTYPE.itemsize
+assert (RECORD_DTYPE.fields['stream_off'][1], RECORD_DTYPE.fields['n_letters'][1]) == (0, 8)
+
+
 # ---------------------------------------------------------------------------
 # Manifest
 # ---------------------------------------------------------------------------
@@ -283,6 +309,11 @@ class PassageIndex:
 
     def __post_init__(self) -> None:
         self._closed = False
+        # What `stream` reads through: plain memoryviews, so a candidate's text is read
+        # without a numpy call (see decode_letters). They point into the same mappings,
+        # and close() poisons them with the sections.
+        self._record_bytes = memoryview(self.records.view(np.uint8))
+        self._stream_bytes = memoryview(self.streams)
 
     def close(self) -> None:
         """Close every section's underlying mapping, then REPLACE the
@@ -314,6 +345,8 @@ class PassageIndex:
         if self._closed:
             return
         self._closed = True
+        # `stream`'s views into the mappings below: poisoned before any is unmapped.
+        self._record_bytes = self._stream_bytes = _CLOSED_SECTION
         failures = []
         for name in ('gram_offsets', 'postings', 'streams', 'records',
                      'record_ids'):
@@ -375,9 +408,13 @@ class PassageIndex:
         return unpack_postings(blob)
 
     def stream(self, record: int) -> str:
-        r = self.records[record]
-        off = int(r['stream_off'])
-        return decode_stream(self.streams[off:off + int(r['n_letters'])])
+        # No numpy here: verification calls this once per candidate (decode_letters).
+        at = int(record) * _RECORD_BYTES
+        span = self._record_bytes[at:at + _STREAM_SPAN.size]
+        if len(span) != _STREAM_SPAN.size:
+            raise IndexError(f'record {record} is out of range')
+        off, n = _STREAM_SPAN.unpack(span)
+        return decode_letters(self._stream_bytes[off:off + n])
 
     def record_id(self, record: int) -> str:
         r = self.records[record]

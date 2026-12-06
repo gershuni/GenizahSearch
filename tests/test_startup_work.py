@@ -29,7 +29,6 @@ def _clean_background_work():
     yield
     background_work._user_threads.clear()
     background_work._yielding_threads.clear()
-    background_work._stopped_yielding.clear()
     sys.setswitchinterval(interval)
 
 
@@ -97,6 +96,66 @@ def test_a_build_stops_giving_way_after_max_wait(monkeypatch):
     t.join(2)
     first, second = out['value']
     assert first >= 0.15 and second < 0.05
+
+
+def _search(started, end):
+    """A search of the user's in a thread of its own, from *started* until *end* is set."""
+    def body():
+        background_work.user_work_started()
+        started.set()
+        end.wait(10)
+        background_work.user_work_ended()
+    return _thread(body)
+
+
+def test_after_max_wait_for_one_search_a_build_still_gives_way_to_the_next(monkeypatch):
+    """MAX_WAIT counts per search (2026-12-06). Until then one wait of MAX_WAIT stopped the
+    build giving way for good: after one long search, every later one ran beside it."""
+    monkeypatch.setattr(background_work, 'MAX_WAIT', 0.6)
+    background_work.user_work_started()        # a long search, or one that never said it ended
+    outwaited, b_started, b_end = threading.Event(), threading.Event(), threading.Event()
+
+    def build():
+        with background_work.yielding():
+            t0 = time.monotonic()
+            background_work.checkpoint()        # gives way to the first search, MAX_WAIT
+            first = time.monotonic() - t0
+            t0 = time.monotonic()
+            background_work.checkpoint()        # no longer to that one
+            again = time.monotonic() - t0
+            outwaited.set()
+            assert b_started.wait(5)
+            t0 = time.monotonic()
+            background_work.checkpoint()        # but to the next one, until it ends
+            return first, again, time.monotonic() - t0
+    t, out = _thread(build)
+    assert outwaited.wait(5)
+    s, _ = _search(b_started, b_end)
+    time.sleep(0.2)
+    assert t.is_alive()                         # waiting for the second search
+    b_end.set()
+    t.join(5)
+    s.join(5)
+    first, again, next_one = out['value']
+    assert first >= 0.55 and again < 0.05 and 0.1 <= next_one < 0.5
+
+
+def test_max_wait_runs_from_when_the_build_first_gave_way_to_each_search(monkeypatch):
+    """A search that starts late in a wait for another is not dropped with it: it holds the
+    build its own MAX_WAIT."""
+    monkeypatch.setattr(background_work, 'MAX_WAIT', 0.6)
+    background_work.user_work_started()        # never ends
+    b_started, b_end = threading.Event(), threading.Event()
+    t, out = _thread(_timed_checkpoint())
+    time.sleep(0.3)
+    s, _ = _search(b_started, b_end)           # 0.3 s into the wait
+    assert b_started.wait(5)
+    t.join(0.45)                                # the first search's MAX_WAIT is over...
+    assert t.is_alive()                         # ...the build still gives way to the second
+    t.join(5)
+    b_end.set()
+    s.join(5)
+    assert 0.8 <= out['value'] < 3
 
 
 def test_user_work_is_kept_per_thread():

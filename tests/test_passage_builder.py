@@ -31,13 +31,14 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import shared.passage_builder as passage_builder  # noqa: E402
+import shared.passage_index as passage_index  # noqa: E402
 from shared.passage_builder import (  # noqa: E402
     build_index, codes_from_letter_indices,
 )
 from shared.passage_index import (  # noqa: E402
     GRAM_OFFSETS_NAME, MANIFEST_NAME, MAX_RECORD_LETTERS, POSTINGS_NAME,
     RECORDS_NAME, STREAMS_NAME, BuildCancelled, IndexFormatError,
-    diagnose_index, encode_stream, open_index,
+    decode_stream, diagnose_index, encode_stream, open_index,
 )
 from shared.passage_normalize import (  # noqa: E402
     gram_codes, norm_stream_fast,
@@ -1076,3 +1077,112 @@ def test_the_pass1_cancel_cadence_is_gated_on_records_seen_not_indexed(
         'the defect the sibling test claims to catch and does not'
         % (len(pass1), len(records), len(records)))
     shutil.rmtree(d)
+
+
+# ---------------------------------------------------------------------------
+# A candidate's stream, read without numpy (2026-12-06). Each numpy call in
+# the old reader let go of the GIL; with another Python thread busy (the
+# desktop's background index builds) each take-back waited about 5 ms, and
+# verification reads up to 50,000 candidates per stage: a letter-level search
+# beside one busy thread ran about 45 times slower. The new reader must give
+# the very same strings, including for bytes outside the alphabet.
+# ---------------------------------------------------------------------------
+
+def _old_stream(idx, record):
+    """`PassageIndex.stream` as it read until 2026-12-06."""
+    r = idx.records[record]
+    off = int(r['stream_off'])
+    return decode_stream(idx.streams[off:off + int(r['n_letters'])])
+
+
+def test_decode_letters_gives_what_decode_stream_gives_for_every_byte():
+    """The builder writes 0..26 only, but a reader gives for any other byte
+    what it gave before: neither an error nor another character."""
+    decode_letters = passage_index.decode_letters
+    every = np.arange(256, dtype=np.uint8)
+    assert decode_letters(every.tobytes()) == decode_stream(every)
+    rng = np.random.default_rng(20261206)
+    for n in range(20_000):
+        size = int(rng.integers(0, 700))
+        top = 27 if n % 2 else 256                 # the alphabet, or any byte
+        codes = rng.integers(0, top, size, dtype=np.uint8)
+        want = decode_stream(codes)
+        assert decode_letters(memoryview(codes)) == want, (n, size, top)
+        assert decode_letters(codes.tobytes()) == want, (n, size, top)
+
+
+def test_stream_gives_what_the_old_reader_gave_on_a_built_index(tmp_path):
+    records = synthetic_records(n_records=300)
+    d = str(tmp_path / 'idx')
+    build_index(records, d, partitions=3, apply_hygiene=False)
+    idx = open_index(d)
+    assert idx.n_records == len(records)
+    for i, (_rid, text) in enumerate(records):
+        assert idx.stream(i) == _old_stream(idx, i) == norm_stream_fast(text)
+    assert idx.stream(-1) == _old_stream(idx, -1)
+    with pytest.raises(IndexError):
+        idx.stream(idx.n_records)
+    idx.close()
+
+
+def test_stream_reads_bytes_outside_the_alphabet_as_before(tmp_path):
+    """streams.bin overwritten with random bytes 0..255 (the same size, so it
+    still opens): every record reads as the old reader read it."""
+    records = synthetic_records(n_records=80)
+    d = str(tmp_path / 'idx')
+    build_index(records, d, partitions=2, apply_hygiene=False)
+    path = os.path.join(d, STREAMS_NAME)
+    rng = np.random.default_rng(7)
+    rng.integers(0, 256, os.path.getsize(path), dtype=np.uint8).tofile(path)
+    idx = open_index(d)
+    assert idx is not None
+    outside = 0
+    for i in range(idx.n_records):
+        got = idx.stream(i)
+        assert got == _old_stream(idx, i), i
+        outside += sum(1 for ch in got if ord(ch) > 0x05EA)
+    assert outside > 1000, 'the overwrite must put bytes outside the alphabet in play'
+    idx.close()
+
+
+class _NoNumpy:
+    """Stands in for numpy and for the records and streams arrays: any use fails."""
+
+    def __getattr__(self, name):
+        raise AssertionError(f'PassageIndex.stream used numpy ({name})')
+
+    def __getitem__(self, key):
+        raise AssertionError('PassageIndex.stream indexed a numpy array')
+
+    def __len__(self):
+        raise AssertionError('PassageIndex.stream took the length of a numpy array')
+
+    def __array__(self, dtype=None):
+        raise AssertionError('PassageIndex.stream converted through numpy')
+
+
+def test_stream_makes_no_numpy_call_per_candidate(tmp_path, monkeypatch):
+    """The guard: `stream` reads a candidate without numpy at all -- not the
+    numpy module, not decode_stream, not the records or streams arrays."""
+    records = synthetic_records(n_records=60)
+    d = str(tmp_path / 'idx')
+    build_index(records, d, partitions=2, apply_hygiene=False)
+    idx = open_index(d)
+    want = [_old_stream(idx, i) for i in range(idx.n_records)]
+    arrays = {name: getattr(idx, name) for name in ('records', 'streams')}
+    no = _NoNumpy()
+
+    def no_decode_stream(codes):
+        raise AssertionError('PassageIndex.stream called decode_stream')
+    monkeypatch.setattr(passage_index, 'np', no)
+    monkeypatch.setattr(passage_index, 'decode_stream', no_decode_stream)
+    try:
+        for name in arrays:
+            setattr(idx, name, no)
+        got = [idx.stream(i) for i in range(len(want))]
+    finally:
+        for name, arr in arrays.items():
+            setattr(idx, name, arr)
+        monkeypatch.undo()
+    assert got == want
+    idx.close()

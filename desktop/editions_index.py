@@ -18,6 +18,9 @@ generation is about 270 MB and takes a minute or two to build.
 * *promote*: the built generation goes in place of the live one under the readers' lease
   (``promote_with_lease``), the one it replaced is deleted, and the live one is opened.
 
+A build gives way to the user's searches, as the startup builds do
+(``EditionsIndexWorker.give_way_or_stop``, ``shared/background_work.py``).
+
 **The lifecycle** (:class:`EditionsIndex`, on the UI thread) promotes the way the main index
 is swapped in (genizah_app.py, ``_install_staged_index``): it waits until nothing reads the
 index (``readers_busy``), closes the engine's editions child (``close_editions``), and lets a
@@ -43,6 +46,7 @@ from typing import Any, Callable, Dict, List, NamedTuple, Optional
 
 from PyQt6.QtCore import QObject, QThread, QTimer
 
+from shared import background_work
 from shared.config import Config
 from shared.editions_indexer import (BuildCancelled, build_generation, changed_inputs, default_generation_dir,
                                      file_fingerprint, input_stamp, read_generation)
@@ -218,10 +222,23 @@ class EditionsIndexWorker(QThread):
     def should_stop(self) -> bool:
         return self._stop or self.isInterruptionRequested()
 
+    def give_way_or_stop(self) -> bool:
+        """The build's *should_stop*, asked before each manuscript or text it reads and every
+        500 documents it writes: first it waits while a search of the user's runs
+        (``background_work.checkpoint``; a stop ends the wait), so the search does not run
+        beside it. A letter-level search clicked during the build took 0:28, right after it
+        0:01 (2026-12-06)."""
+        background_work.checkpoint(wanted=self.should_stop)
+        return self.should_stop()
+
     def run(self):
         started = time.perf_counter()
         try:
-            self.result = self._check() if self.task == "check" else self._promote()
+            if self.task == "check":
+                with background_work.yielding():       # the build gives way to searches
+                    self.result = self._check()
+            else:
+                self.result = self._promote()
         except Exception as e:                                   # noqa: BLE001
             LOGGER.exception("The scholarly transcriptions' index: the %s pass failed", self.task)
             self.result = {"kind": FAILED, "leaf": None, "path": None, "reason": repr(e)}
@@ -275,7 +292,7 @@ class EditionsIndexWorker(QThread):
             build_generation(new, fgp_db=inputs.fgp_db, pgp_db=inputs.pgp_db,
                              browse_map_path=inputs.browse_map, nli_db=inputs.nli_db, force=True,
                              progress=lambda msg: LOGGER.info("editions build: %s", msg),
-                             should_stop=self.should_stop)
+                             should_stop=self.give_way_or_stop)
         except BuildCancelled:
             gc.collect()                      # the index writer lets go of its files
             remove_dir(new)

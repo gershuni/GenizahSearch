@@ -26,6 +26,7 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 import desktop.editions_index as ei  # noqa: E402
 from desktop.editions_index import EditionsIndex, EditionsInputs  # noqa: E402
 from desktop.variant_run_settings import engine_with_variant_settings  # noqa: E402
+from shared import background_work  # noqa: E402
 from shared.config import Config  # noqa: E402
 from shared.editions_indexer import BuildCancelled, META_FILENAME, build_generation, read_generation  # noqa: E402
 from shared.editions_search import check_generation  # noqa: E402
@@ -652,6 +653,66 @@ def test_the_exit_stops_the_build_and_installs_nothing(world, held_build):
     assert not world["engine"].editions_ready()
     life.check()
     assert not life.busy()
+
+
+# --- giving way to the user's searches (shared/background_work.py) ----------------------------
+
+@pytest.fixture
+def document_loop():
+    """build_generation preceded by a fake loop of documents that asks *should_stop* before
+    each, as the real one does: ``done`` counts the documents gone through."""
+    state = {"done": 0, "started": threading.Event()}
+
+    def build(out_dir, **kw):
+        for n in range(400):
+            if kw["should_stop"]():
+                raise BuildCancelled("stopped")
+            state["done"] = n + 1
+            if n == 20:
+                state["started"].set()
+            time.sleep(0.002)
+        return build_generation(out_dir, **kw)
+    with patch.object(ei, "build_generation", build):
+        try:
+            yield state
+        finally:
+            background_work.user_work_ended()
+
+
+def _paused(state, seconds=0.3):
+    """The documents gone through stay the same for *seconds*."""
+    before = state["done"]
+    time.sleep(seconds)
+    return state["done"] == before
+
+
+def test_the_build_gives_way_while_a_search_runs_and_goes_on_after(world, document_loop):
+    """A letter-level search clicked during the build took 0:28, right after it 0:01
+    (2026-12-06): the build now waits while a search of the user's runs."""
+    life = _lifecycle(world)
+    life.check()
+    assert document_loop["started"].wait(30)
+    background_work.user_work_started()               # a search worker starts (_prevent_sleep)
+    time.sleep(0.1)
+    assert _paused(document_loop) and document_loop["done"] < 400 and life.busy()
+    background_work.user_work_ended()                 # the search ends (_allow_sleep)
+    assert _settle(life) == "ready" and world["engine"].editions_ready()
+    assert document_loop["done"] == 400
+
+
+def test_a_build_waiting_for_a_search_stops_at_once_when_asked(world, document_loop):
+    """A main-index rebuild (suspend) or the exit (close) stops a build that is giving way,
+    without waiting for the search or MAX_WAIT."""
+    life = _lifecycle(world)
+    life.check()
+    assert document_loop["started"].wait(30)
+    background_work.user_work_started()
+    time.sleep(0.1)
+    assert _paused(document_loop)
+    t0 = time.monotonic()
+    life.suspend()
+    assert _settle(life) == "cancelled" and time.monotonic() - t0 < 5
+    assert not os.path.exists(world["live"] + ".new")
 
 
 def test_the_build_stops_when_asked():
