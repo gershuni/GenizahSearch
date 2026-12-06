@@ -202,12 +202,13 @@ def test_a_refused_remove_shows_no_os_text_or_path(english, tmp_path, monkeypatc
 
 def test_a_figure_with_its_unit_is_isolated_in_hebrew_only(monkeypatch):
     monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'he')
-    assert dw.size_text(2150 * 1024 * 1024) == f"{LRI}2150.0 MB{PDI}"
+    assert dw.size_text(2150 * 1024 * 1024) == f"{LRI}2.1 GB{PDI}"
     assert dw.size_text(0) == ""
     assert genizah_core.tr("{mb} to download").format(mb=dw.size_text(1024 * 1024)) == \
         f"{LRI}1.0 MB{PDI} להורדה"
     monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'en')
     assert dw.size_text(1024 * 1024) == "1.0 MB"
+    assert dw.size_text(int(9.59 * 1024 ** 3)) == "9.6 GB" and dw.size_text(1023 * 1024 * 1024) == "1023.0 MB"
 
 
 def test_the_size_column_keeps_its_figures_in_order(hebrew, tmp_path):

@@ -21,7 +21,11 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
 4. The modal box reads the update list in a thread (``data_manager.ListThread``; a read of the last
    few minutes serves) and then lists every missing item the list offers, each with a checkbox,
    its download size and its size on disk: the recommended ones ticked, the others (visual
-   similarity, the corpus) not. **Download (N MB)** follows the ticks; it is off when nothing is
+   similarity, the corpus) not. When the index is missing and the list offers it and the
+   transcriptions (``Transcriptions.txt``, not on this computer), the index's row has two ways:
+   **Download the search index** (chosen) or, for a slow connection, **download the transcriptions
+   and build the index on this computer**; the transcriptions then have no row of their own.
+   **Download (N MB)** follows the ticks and that choice; it is off when nothing is
    ticked or the disk is short (the run's own sentence). **Choose in the Data Manager...** and
    **Later**. A recommended item the list does not offer is named on a line of its own. A list
    that cannot be used says why in the Data Manager's words and where the offline data pack is,
@@ -33,6 +37,13 @@ databases come through the signed update list (``shared/data_manifest.py``). At 
    both have ended and a database that was missing is installed, :func:`offer_restart` asks to
    restart (the language change's path): Catalog mode, the PGP tags list and the title
    translations read their data only when the app starts.
+6. With "build here", the run takes the transcriptions in place of the index's download, and the
+   disk check counts the index the build will write (its size on disk, as the list gives it, and
+   the index download's margin). When the transcriptions are installed, :func:`after_download`
+   starts the window's own build (``run_indexing``, as **Build from Transcriptions.txt** does: its
+   confirmation, then ``desktop/index_rebuild_bar.py``), before the restart question, which the
+   transcriptions do not ask for (the build reads them, not the app's start). A restart while the
+   build runs waits for it to end (the window's close does).
 
 Nothing is downloaded without a click; constructing the box starts nothing, and the list is read
 in a thread.
@@ -46,8 +57,8 @@ from dataclasses import dataclass
 from typing import Callable, Iterable, List, Optional, Tuple
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout,
-                             QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton, QRadioButton,
+                             QVBoxLayout, QWidget)
 
 from desktop import data_manager, index_download, offline_pack
 from desktop.data_update import DISK_MARGIN_BYTES
@@ -62,6 +73,7 @@ from shared.offline_pack import PACKS_URL, beside_packs, newest_generation
 logger = logging.getLogger(__name__)
 
 DECLINED_KEY = 'data_setup_declined'
+INDEX_NAME = next(s.name for s in dc.SPECS if s.kind == dc.INDEX)
 
 # The box's answers (FirstRunDialog.choice)
 DOWNLOAD = 'download'
@@ -140,7 +152,7 @@ def disk_problem(items: Iterable[Item], data_dir: str, index_dir: Optional[str] 
                  volume: Callable = None) -> str:
     """The run's own sentence when a volume has too little room for ``items``, else ''. A database
     needs its size and 50 MB (``data_update.DISK_MARGIN_BYTES``); the index its parts, its unpacked
-    size and 512 MB (``index_download.DISK_MARGIN``)."""
+    size and 512 MB (``index_download.DISK_MARGIN``); an index built here has no parts."""
     from shared.config import Config
     volume = volume or volume_free
     needs = {}
@@ -162,6 +174,11 @@ def disk_problem(items: Iterable[Item], data_dir: str, index_dir: Optional[str] 
 
 
 # ── The box ─────────────────────────────────────────────────────────
+
+
+def size_line(download: int, disk: int) -> str:
+    return tr("{download} to download, {disk} on disk").format(
+        download=size_text(download) or ltr("0.0 MB"), disk=size_text(disk) or ltr("0.0 MB"))
 
 
 def heading_text(index_absent: bool, databases_absent: bool) -> str:
@@ -188,6 +205,11 @@ class FirstRunDialog(QDialog):
         self.items: List[Item] = []
         self.not_offered: List[str] = []
         self.checks = {}
+        self.sizes = {}
+        # The index row's two ways (None unless offered: see build_offered)
+        self.radio_download: Optional[QRadioButton] = None
+        self.radio_build: Optional[QRadioButton] = None
+        self.build_note: Optional[QLabel] = None
         self.choice: Optional[str] = None
         self._threads = []
         self.setWindowTitle(tr("Set up the research data"))
@@ -265,12 +287,16 @@ class FirstRunDialog(QDialog):
         self.refresh()
 
     def _fill_items(self):
+        self.radio_download = self.radio_build = self.build_note = None
         while self.items_layout.count():
             w = self.items_layout.takeAt(0).widget()
             if w is not None:
                 w.deleteLater()
-        self.checks = {}
+        self.checks, self.sizes = {}, {}
+        build = self.build_offered()
         for it in self.items:
+            if build and it.name == dc.CORPUS_NAME:
+                continue                     # the index row's second way, not a row of its own
             s = dc.spec(it.name)
             line = QWidget()
             h = QHBoxLayout(line)
@@ -282,20 +308,77 @@ class FirstRunDialog(QDialog):
             box.toggled.connect(lambda _on: self.refresh())
             h.addWidget(box)
             h.addStretch(1)
-            size = QLabel(tr("{download} to download, {disk} on disk").format(
-                download=size_text(it.download) or ltr("0.0 MB"), disk=size_text(it.disk) or ltr("0.0 MB")))
+            size = QLabel(size_line(it.download, it.disk))
             size.setObjectName(f"size:{it.name}")
             h.addWidget(size)
             self.items_layout.addWidget(line)
             self.checks[it.name] = box
+            self.sizes[it.name] = size
+            if build and it.name == INDEX_NAME:
+                self.items_layout.addWidget(self._index_ways(it, self._item(dc.CORPUS_NAME)))
+
+    def _index_ways(self, index: Item, corpus: Item) -> QWidget:
+        """Under the index's row: download it (chosen), or download the transcriptions and build it."""
+        ways = QWidget()
+        v = QVBoxLayout(ways)
+        v.setContentsMargins(24, 0, 0, 4)
+        v.setSpacing(2)
+        self.radio_download = QRadioButton(tr("Download the search index ({size})").format(
+            size=size_text(index.download) or ltr("0.0 MB")))
+        self.radio_download.setObjectName('index:download')
+        self.radio_download.setChecked(True)
+        self.radio_build = QRadioButton(tr("Slow connection? Download the transcriptions ({size}) and build the "
+                                           "index on this computer").format(
+            size=size_text(corpus.download) or ltr("0.0 MB")))
+        self.radio_build.setObjectName('index:build')
+        self.radio_build.setToolTip(tr(dc.spec(dc.CORPUS_NAME).powers))
+        self.radio_build.toggled.connect(lambda _on: self.refresh())
+        self.build_note = QLabel(tr("The build starts when the download ends; it takes a while and keeps the "
+                                    "processor busy."))
+        self.build_note.setWordWrap(True)
+        self.build_note.setStyleSheet("color: #666;")
+        v.addWidget(self.radio_download)
+        v.addWidget(self.radio_build)
+        note = QHBoxLayout()                  # under the radio button's words, on either side
+        note.addSpacing(22)
+        note.addWidget(self.build_note, 1)
+        v.addLayout(note)
+        return ways
+
+    def _item(self, name: str) -> Optional[Item]:
+        return next((it for it in self.items if it.name == name), None)
+
+    def build_offered(self) -> bool:
+        """The index is missing, the list offers it and the transcriptions, which are not on this
+        computer, and the window can build: the index's row offers to build it here."""
+        return (self.index_absent and self._item(INDEX_NAME) is not None
+                and self._item(dc.CORPUS_NAME) is not None and not data_manager.corpus_available()
+                and callable(getattr(self.win, 'run_indexing', None)))
+
+    def building(self) -> bool:
+        """"Build here" is chosen and the index is ticked."""
+        index = self.checks.get(INDEX_NAME)
+        return (self.radio_build is not None and self.radio_build.isChecked()
+                and index is not None and index.isChecked())
 
     def selected(self) -> List[str]:
-        return [it.name for it in self.items if self.checks.get(it.name) is not None
-                and self.checks[it.name].isChecked()]
+        """What Download installs: the ticked items; with "build here", the transcriptions in place
+        of the index."""
+        build = self.building()
+        return [it.name for it in self.items
+                if (build and it.name == dc.CORPUS_NAME)
+                or (self.checks.get(it.name) is not None and self.checks[it.name].isChecked()
+                    and not (build and it.name == INDEX_NAME))]
 
     def selected_items(self) -> List[Item]:
+        """What the totals and the disk check count: the items Download installs, and with "build
+        here" the index the build writes (nothing to download, its size on disk)."""
         chosen = set(self.selected())
-        return [it for it in self.items if it.name in chosen]
+        items = [it for it in self.items if it.name in chosen]
+        if self.building():
+            index = self._item(INDEX_NAME)
+            items.append(Item(index.name, index.kind, index.recommended, 0, index.disk))
+        return items
 
     def disk_problem(self) -> str:
         return disk_problem(self.selected_items(), self.data_dir, self.index_dir, self._volume)
@@ -319,6 +402,13 @@ class FirstRunDialog(QDialog):
         else:
             self.status.setText(tr("The update list offers none of the missing data now."))
         self.items_box.setVisible(verified and bool(self.items))
+        if self.radio_build is not None:
+            index, corpus = self._item(INDEX_NAME), self._item(dc.CORPUS_NAME)
+            on = self.checks[INDEX_NAME].isChecked()
+            for w in (self.radio_download, self.radio_build, self.build_note):
+                w.setEnabled(on)
+            self.sizes[INDEX_NAME].setText(size_line(corpus.download, corpus.disk + index.disk) if self.building()
+                                           else size_line(index.download, index.disk))
         self.total.setVisible(bool(chosen))
         if chosen:
             self.total.setText(tr("In all: {download} to download, about {disk} on disk.").format(
@@ -407,9 +497,11 @@ def act(win, box: FirstRunDialog) -> str:
     if not box.index_absent and box.dont_ask.isChecked():
         save_app_config({DECLINED_KEY: True})
     if choice == DOWNLOAD:
-        names = box.selected()
+        names, build = box.selected(), box.building()
         dlg = data_manager.open_data_manager(win, list_result=box.list_result)
-        _once(dlg.install_ended, lambda installed: after_install(win, installed, parent=dlg))
+        _once(dlg.install_ended, lambda installed: after_download(win, installed, build, parent=dlg))
+        if build:
+            logger.info("First run: the search index is built here once the transcriptions are in")
         if not dlg.install(names):
             logger.warning("First run: nothing could start for %s", ", ".join(names))
     elif choice == MANAGE:
@@ -431,6 +523,31 @@ def _once(signal, slot) -> None:
             pass
         slot(*args)
     signal.connect(fire)
+
+
+def after_download(win, installed: List[str], build: bool, parent=None, inform=None) -> bool:
+    """After the box's Download. With "build here" (``build``), the transcriptions installed start
+    the window's own build. A restart then would have to wait for the whole build (the window's
+    close waits for it, with no Cancel), so instead of the restart question a note says the parts
+    read at start come with the next start; it is shown only when a missing database went in.
+    Without the transcriptions, nothing is built and :func:`after_install` asks as usual."""
+    databases = [n for n in installed if n != dc.CORPUS_NAME]
+    if not build:
+        return after_install(win, installed, parent=parent)
+    if dc.CORPUS_NAME not in installed:
+        logger.warning("First run: the transcriptions were not installed; the search index is not built")
+        return after_install(win, databases, parent=parent)
+    win.run_indexing()
+    if any(dc.spec(n) is not None and dc.spec(n).kind != dc.INDEX for n in databases):
+        text = tr("Catalog mode, the PGP tags list and title translations will be ready the next time you "
+                  "start the app.")
+        if inform is None:
+            owner = parent if isinstance(parent, QWidget) else (win if isinstance(win, QWidget) else None)
+
+            def inform(t):
+                QMessageBox.information(owner, tr("Set up the research data"), t)
+        inform(text)
+    return False
 
 
 def after_install(win, installed: List[str], parent=None, ask=None) -> bool:

@@ -5,7 +5,7 @@
   left-to-right run in order inside a right-to-left sentence (a left-to-right isolate,
   U+2066 ... U+2069). In a Hebrew window "2050.4 MB to download" otherwise read
   "MB to download 2050.4". In English nothing is added.
-* :func:`size_text` is a size in MB, isolated.
+* :func:`size_text` is a size in MB (GB from 1 GB up), isolated.
 * :func:`network_reason` turns a ``requests`` error into a short sentence (the connection was
   lost; the server did not answer in time; the server refused); the exception itself goes to
   the log, never to the screen.
@@ -43,8 +43,12 @@ def mb_number(n: int) -> str:
 
 
 def size_text(n: int) -> str:
-    """``n`` bytes as "12.3 MB", isolated; "" for 0."""
-    return ltr(f"{mb_number(n)} MB") if n else ""
+    """``n`` bytes as "12.3 MB", or "9.6 GB" from 1 GB up, isolated; "" for 0."""
+    if not n:
+        return ""
+    if n >= 1024 ** 3:
+        return ltr(f"{n / 1024 ** 3:.1f} GB")
+    return ltr(f"{mb_number(n)} MB")
 
 
 # ── Network errors ──────────────────────────────────────────────────

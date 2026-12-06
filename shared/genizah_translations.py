@@ -4150,6 +4150,13 @@ TRANSLATIONS.update({
     "{download} to download, {disk} on disk": "{download} להורדה, {disk} בכונן",
     "In all: {download} to download, about {disk} on disk.": "בסך הכול: {download} להורדה, כ-{disk} בכונן.",
     "Download ({size})": "הורד ({size})",
+    # The index row's two ways: download it, or build it here from the transcriptions
+    "Download the search index ({size})": "הורד את אינדקס החיפוש ({size})",
+    "Slow connection? Download the transcriptions ({size}) and build the index on this computer":
+        "חיבור איטי? הורד את התעתיקים ({size}) ובנה את האינדקס במחשב זה",
+    "The build starts when the download ends; it takes a while and keeps the processor busy.":
+        "הבנייה תתחיל כשההורדה תסתיים; היא אורכת זמן ומעסיקה את המעבד.",
+    "Catalog mode, the PGP tags list and title translations will be ready the next time you start the app.": "מצב קטלוג, רשימת תגיות PGP ותרגומי הכותרות יהיו זמינים בהפעלה הבאה של התוכנה.",
     "Choose in the Data Manager...": "בחר במנהל הנתונים...",
     "Install from file...": "התקן מקובץ...",
     "Try again": "נסה שוב",

@@ -12,7 +12,7 @@ import pytest
 pytestmark = pytest.mark.gui  # imports PyQt6: gui bucket only
 
 from PyQt6.QtCore import QObject, pyqtSignal  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QMessageBox, QPushButton, QWidget  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QMessageBox, QPushButton, QRadioButton, QWidget  # noqa: E402
 
 APP = QApplication.instance() or QApplication(sys.argv)
 
@@ -214,7 +214,8 @@ def test_the_box_lists_every_missing_item_with_the_recommended_ones_ticked(disk)
     assert [it.name for it in b.items] == [s.name for s in dc.SPECS]       # all missing, all offered
     ticked = {n for n, c in b.checks.items() if c.isChecked()}
     assert ticked == {s.name for s in dc.recommended_specs()}
-    assert not b.checks['visual_similarity.db'].isChecked() and not b.checks[dc.CORPUS_NAME].isChecked()
+    assert not b.checks['visual_similarity.db'].isChecked()
+    assert dc.CORPUS_NAME not in b.checks              # the index row's second way, not a row of its own
     size = b.findChild(QWidget, 'size:main-index').text()
     assert size == "100.0 MB to download, 300.0 MB on disk"
 
@@ -506,3 +507,161 @@ def test_the_index_question_at_startup_is_the_first_run_box(monkeypatch):
     calls = []
     monkeypatch.setattr(fr, 'offer_setup', lambda win: calls.append(win) or fr.LATER)
     assert idl.offer_index_setup('the window') == fr.LATER and calls == ['the window']
+
+
+# ── Building the index here (a slow connection) ─────────────────────
+
+
+LRI, PDI = "⁦", "⁩"
+
+
+def test_build_here_is_the_index_rows_second_way_with_download_chosen(disk):
+    b = box_for(disk, verified())
+    assert shown(b.radio_download) and shown(b.radio_build) and shown(b.build_note)
+    assert b.radio_download.isChecked() and not b.radio_build.isChecked() and not b.building()
+    assert b.radio_download.text() == "Download the search index (100.0 MB)"
+    assert b.radio_build.text() == ("Slow connection? Download the transcriptions (30.0 MB) and build the index "
+                                    "on this computer")
+    assert b.build_note.text() == "The build starts when the download ends; it takes a while and keeps the " \
+                                  "processor busy."
+    assert dc.CORPUS_NAME not in b.checks and b.findChild(QWidget, f"item:{dc.CORPUS_NAME}") is None
+
+
+@pytest.mark.parametrize('case', ['index here', 'no transcriptions offer', 'no index offer'])
+def test_build_here_is_offered_only_when_the_index_is_missing_and_both_are_offered(disk, case):
+    offers = every_offer()
+    if case == 'index here':
+        disk.put_index()
+    elif case == 'no transcriptions offer':
+        del offers[dc.CORPUS_NAME]
+    else:
+        del offers['main-index']
+    b = box_for(disk, verified(offers), index_absent=case != 'index here')
+    assert b.radio_build is None and b.findChild(QRadioButton) is None and not b.building()
+    if case != 'no transcriptions offer':
+        assert not b.checks[dc.CORPUS_NAME].isChecked()        # its own row, unticked, as before
+
+
+def test_build_here_is_not_offered_when_transcriptions_txt_is_here(disk, tmp_path, monkeypatch):
+    beside = tmp_path / 'Transcriptions.txt'
+    beside.write_text('x')
+    monkeypatch.setattr(Config, 'FILE_V8', str(beside))
+    b = box_for(disk, verified())
+    assert b.radio_build is None and b.findChild(QRadioButton) is None
+    assert b.checks['main-index'].isChecked()
+    assert b.btn_download.text() == f"Download ({100 + 10 * len(DATABASES):.1f} MB)"
+
+
+def test_choosing_build_here_changes_the_download_size_and_the_in_all_line(disk):
+    """The transcriptions (30 MB, 90 on disk) in place of the index's download; the built index
+    still takes its 300 MB on disk."""
+    n = len(DATABASES)
+    b = box_for(disk, verified())
+    b.radio_build.setChecked(True)
+    assert b.building()
+    assert b.btn_download.text() == f"Download ({10 * n + 30:.1f} MB)" and b.btn_download.isEnabled()
+    assert b.total.text() == f"In all: {10 * n + 30:.1f} MB to download, about {20 * n + 90 + 300:.1f} MB on disk."
+    assert b.findChild(QWidget, 'size:main-index').text() == "30.0 MB to download, 390.0 MB on disk"
+    b.radio_download.setChecked(True)
+    assert b.btn_download.text() == f"Download ({10 * n + 100:.1f} MB)"
+    assert b.findChild(QWidget, 'size:main-index').text() == "100.0 MB to download, 300.0 MB on disk"
+
+
+def test_unticking_the_index_turns_its_two_ways_off(disk):
+    b = box_for(disk, verified())
+    b.radio_build.setChecked(True)
+    b.checks['main-index'].setChecked(False)
+    assert not b.radio_build.isEnabled() and not b.radio_download.isEnabled() and not b.building()
+    assert b.selected() == DATABASES
+    assert b.btn_download.text() == f"Download ({10 * len(DATABASES):.1f} MB)"
+
+
+def test_the_disk_check_for_build_here_counts_the_built_index_and_the_transcriptions(disk):
+    """The index volume: the download needs 100 + 300 + 512 MB, the build 300 + 512 MB (the built
+    size and the margin). The data volume: the transcriptions' 90 + 50 MB beside the databases'."""
+    free = {'index volume': 850 * MB}
+
+    def volume(folder):
+        key = 'data volume' if folder == str(disk.data) else 'index volume'
+        return key, free.get(key, 10 ** 15)
+    b = box_for(disk, verified(), volume=volume)
+    assert b.disk_label.text() == "Not enough disk space: 912.0 MB needed, 850.0 MB free."
+    b.radio_build.setChecked(True)
+    assert b.disk_label.isHidden() and b.btn_download.isEnabled()
+    free['index volume'] = 800 * MB
+    b.refresh()
+    assert b.disk_label.text() == "Not enough disk space: 812.0 MB needed, 800.0 MB free."
+    assert not b.btn_download.isEnabled()
+    free.update({'index volume': 10 ** 15, 'data volume': len(DATABASES) * (20 + 50) * MB})
+    b.refresh()
+    assert not b.btn_download.isEnabled() and " needed, " in b.disk_label.text()     # + 90 + 50 MB
+    b.radio_download.setChecked(True)
+    assert b.btn_download.isEnabled() and b.disk_label.isHidden()
+
+
+def test_download_with_build_here_installs_the_databases_and_the_transcriptions_and_no_index(disk, fakes):
+    runs, downloads, listed, restarts = fakes
+    b = box_for(disk, verified())
+    b.radio_build.setChecked(True)
+    b.btn_download.click()
+    assert fr.act(b.win, b) == fr.DOWNLOAD
+    assert len(runs) == 1 and downloads == [] and listed == []
+    assert [u['name'] for u in runs[0].updates] == DATABASES + [dc.CORPUS_NAME]
+    assert b.win.built == []                                  # not before the transcriptions are in
+    b.win._data_manager.reject()
+
+
+def test_the_build_starts_once_when_the_transcriptions_are_in_with_a_note_not_the_restart_question(
+        disk, fakes, monkeypatch):
+    """A restart during the build would wait for all of it (the close waits, with no Cancel): the
+    databases that went in get a note that the parts read at start come with the next start."""
+    runs, downloads, listed, restarts = fakes
+    b = box_for(disk, verified())
+    notes = []
+    real = fr.after_download
+    monkeypatch.setattr(fr, 'after_download', lambda win, installed, build, parent=None: real(
+        win, installed, build, parent=parent, inform=lambda t: notes.append((list(win.built), t))))
+    b.radio_build.setChecked(True)
+    b.btn_download.click()
+    fr.act(b.win, b)
+    runs[0].end()
+    assert b.win.built == [1] and restarts == []
+    assert len(notes) == 1 and notes[0][0] == [1] and "next time you start" in notes[0][1]
+    b.win._data_manager.install_ended.emit([dc.CORPUS_NAME])          # a later end reaches nothing
+    assert b.win.built == [1] and len(notes) == 1
+    b.win._data_manager.reject()
+
+
+def test_no_build_when_the_transcriptions_could_not_be_downloaded(disk, fakes):
+    runs, downloads, listed, restarts = fakes
+    b = box_for(disk, verified())
+    b.radio_build.setChecked(True)
+    b.btn_download.click()
+    fr.act(b.win, b)
+    runs[0].end({dc.CORPUS_NAME: du.FAILED})
+    assert b.win.built == [] and restarts == [b.win._data_manager]     # the databases still ask
+    b.win._data_manager.reject()
+
+
+def test_build_here_with_every_database_here_asks_no_restart(disk, fakes):
+    """The transcriptions are read by the build, not at startup: their arrival asks no restart."""
+    runs, downloads, listed, restarts = fakes
+    disk.put(*DATABASES)
+    b = box_for(disk, verified())
+    b.radio_build.setChecked(True)
+    b.btn_download.click()
+    fr.act(b.win, b)
+    assert [u['name'] for u in runs[0].updates] == [dc.CORPUS_NAME] and downloads == []
+    runs[0].end()
+    assert b.win.built == [1] and restarts == []
+    b.win._data_manager.reject()
+
+
+def test_the_two_ways_are_hebrew_with_their_sizes_isolated(disk, monkeypatch):
+    monkeypatch.setattr(genizah_core, 'CURRENT_LANG', 'he')
+    b = box_for(disk, verified())
+    assert b.radio_download.text() == f"הורד את אינדקס החיפוש ({LRI}100.0 MB{PDI})"
+    assert b.radio_build.text() == f"חיבור איטי? הורד את התעתיקים ({LRI}30.0 MB{PDI}) ובנה את האינדקס במחשב זה"
+    assert b.build_note.text() == "הבנייה תתחיל כשההורדה תסתיים; היא אורכת זמן ומעסיקה את המעבד."
+    b.radio_build.setChecked(True)
+    assert b.findChild(QWidget, 'size:main-index').text() == f"{LRI}30.0 MB{PDI} להורדה, {LRI}390.0 MB{PDI} בכונן"
