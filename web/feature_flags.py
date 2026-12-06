@@ -71,6 +71,26 @@ PASSAGE_MULTI_WITNESS_ENABLED = _env_enabled("PASSAGE_MULTI_WITNESS_ENABLED",
 # at all otherwise, so a flag-ON/facade-missing window answers 404.
 MCP_ENABLED = _env_enabled("MCP_ENABLED", False)
 
+
+def manuscript_indexing_mode() -> str:
+    """MANUSCRIPT_INDEXING_ENABLED's state: 'off' (unset, false, or anything not understood),
+    'on' (1/true/yes/on) or 'withdraw' (any value starting with "withdraw")."""
+    raw = (os.environ.get("MANUSCRIPT_INDEXING_ENABLED") or "").strip().lower()
+    if raw in {"1", "true", "yes", "on"}:
+        return "on"
+    if raw.startswith("withdraw"):
+        return "withdraw"
+    return "off"
+
+
+# Search engines may index the plain manuscript pages (/manuscript/<sys_id> and its /text).
+# Default OFF: off, those pages, robots.txt, llms.txt and the sitemap say what they said
+# before. NOTE: necessary but NOT sufficient -- web/manuscript_indexing.py indexes a page only
+# when every source it shows is credited on the page (name, link, licence where recorded),
+# and opens robots.txt and the sitemap only once some page could pass. "withdraw" is the only
+# way back from on: robots.txt stays open so crawlers can read every page's noindex.
+MANUSCRIPT_INDEXING_MODE = manuscript_indexing_mode()
+
 # COMPOSITION_PHRASE_CANDIDATES_ENABLED (default OFF) is not read here: the search engine
 # reads it on every call, in the web process and in its research workers alike, from
 # shared/composition_phrase_switch.py -- the one place, shared with the desktop.

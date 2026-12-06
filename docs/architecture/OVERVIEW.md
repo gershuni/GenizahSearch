@@ -208,7 +208,10 @@ Every surface behind an **asset-backed** flag (`DISCOVERY_ENABLED`, `ATLAS_PREVI
 flag with a fail-closed check of its data: `discovery_available()`, `passage_available()`,
 `atlas_preview_available()`. A flag alone is never proof such a feature is live
 ([decision 0004](../decisions/0004-flag-and-readiness.md)); plain toggles with no data behind
-them (`WEB_PUZZLE_ENABLED`, `IDENTIFICATION_REVIEWS_ENABLED`) are read directly. One deliberate
+them (`WEB_PUZZLE_ENABLED`, `IDENTIFICATION_REVIEWS_ENABLED`) are read directly.
+`MANUSCRIPT_INDEXING_ENABLED` is ANDed the same way, with credits instead of data: a plain
+manuscript page is indexed only when every source it shows is credited on it, and none is
+excluded (`web/manuscript_indexing.py`). One deliberate
 exception: the browse connections panel's *existence* follows the flag alone so that a
 flag-ON/sidecar-missing window shows a "temporarily unavailable" panel instead of none
 (`web/pages/browse_enrichment.py`, pinned by `tests/test_discovery_panel_browse_wiring.py`). The flag table

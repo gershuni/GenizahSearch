@@ -188,6 +188,7 @@ Never treat a flag alone as proof a feature is live.
 | `FRIEDMAN_DICTIONARY_ENABLED` | `false` — turned ON in production with v9.15.0 (owner, after the sidecar) | Friedman's Judeo-Arabic dictionary, its own tab, with the expression search (a machine reading; the tab and Help say it may contain errors) | `shared/friedman_service.py::FriedmanService.is_available()` -- `friedman_data/friedman.db` present and checked |
 | `WEB_PUZZLE_ENABLED` | `true` | the web Fragment Puzzle page | — |
 | `MCP_ENABLED` | `false` | the public MCP server at `POST /mcp` (replaces the GPT; `integrations/mcp/README.md`) | the `/api/chatgpt` facade being registered |
+| `MANUSCRIPT_INDEXING_ENABLED` | `false` | search engines indexing `/manuscript/<id>` and its `/text`; robots.txt, llms.txt, the sitemap (`MANUSCRIPT_SITEMAP_CHUNKS`). Also `withdraw`: **the only way back from on** (robots.txt stays open, every page noindex) | `web/manuscript_indexing.py` -- every source shown credited on the page (name, link, licence where recorded), none `exclude`d |
 | `SEARCH_API_MODE` | `open` | the public API (`open`/`localhost-only`/`disabled`) | — |
 
 The three `*_DICTIONARY_ENABLED` switches also take `editors`: served only to a signed-in editor or

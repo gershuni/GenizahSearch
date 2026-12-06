@@ -56,6 +56,13 @@ MIDRASH_CREDIT_LINES: Tuple[str, ...] = (
     MIDRASH_CITATION_LINE,
 )
 
+#: The licence the MiDRASH transcriptions are released under, as the /help page's "Citation
+#: Requirement", the home page's footer and the desktop's About dialog state it. The plain
+#: pages (web/record_page.py) name it under the citation rows wherever they credit the
+#: automatic transcriptions; the rows above are not changed by it.
+MIDRASH_LICENCE_NAME: str = "CC BY 4.0"
+MIDRASH_LICENCE_URL: str = "https://creativecommons.org/licenses/by/4.0/"
+
 #: The same citation as ONE inline clause, for a one-sentence page citation a
 #: reader pastes into a bibliography (the "How to cite this page" chip).
 #: The three rows above are right for a credits SHEET, where each

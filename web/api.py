@@ -440,9 +440,12 @@ def init_api_routes(app_override=None):
         def disallows(paths):
             return ''.join(f"Disallow: {path}\n" for path in paths)
 
+        # /manuscript for every crawler: closed until a plain page can be indexed, then the
+        # whole texts, then all but one page's own page (web/manuscript_indexing.py).
+        from web.manuscript_indexing import general_record_lines
         content = (
             "User-agent: *\n"
-            f"{disallows(GENERAL_DISALLOWED_PATHS + (RECORD_PAGE_PATH,))}"
+            f"{disallows(GENERAL_DISALLOWED_PATHS)}{general_record_lines(RECORD_PAGE_PATH)}"
             "\n"
             "# Fetchers that act on a person's request may read the plain record page;\n"
             "# their group repeats every other rule.\n"
@@ -469,6 +472,7 @@ def init_api_routes(app_override=None):
     @target_app.get('/llms.txt')
     def llms_txt():
         from web.agent_addresses import llms_sections
+        from web.manuscript_indexing import llms_robots_lines
         content = (
             "# Dicta Genizah Search\n"
             "\n"
@@ -523,8 +527,7 @@ def init_api_routes(app_override=None):
             "- /browse is drawn by scripts: a fetcher that runs none gets only a short\n"
             "  summary and a link. To read a manuscript without running scripts, a fetcher\n"
             "  that acts on a person's request fetches /manuscript/<sys_id> (above).\n"
-            "- robots.txt closes user-account and admin paths and /api/ to crawlers, and\n"
-            "  opens /manuscript only to fetchers that act on a person's request.\n"
+            f"{llms_robots_lines()}"
         )
         return Response(content=content, media_type="text/plain",
                         headers={'Cache-Control': ROBOTS_CACHE_CONTROL})
@@ -542,6 +545,9 @@ def init_api_routes(app_override=None):
         ]
         for i in range(_sitemap_ids.chunk_count(state.meta_mgr)):
             sitemaps.append(f'https://genizahsearch.com/sitemap-manuscripts-{i}.xml')
+        # The plain pages' files: none until a plain page can be indexed (web/manuscript_indexing.py).
+        from web.manuscript_indexing import sitemap_index_entries
+        sitemaps.extend(sitemap_index_entries())
         entries = '\n'.join(
             f'  <sitemap>\n    <loc>{s}</loc>\n  </sitemap>'
             for s in sitemaps
@@ -576,6 +582,9 @@ def init_api_routes(app_override=None):
         xml = static_sitemap_xml(pages)
         return Response(content=xml, media_type="application/xml",
                         headers={'Cache-Control': SITEMAP_CACHE_CONTROL})
+
+    from web.manuscript_indexing import register_sitemap_routes
+    register_sitemap_routes(target_app)
 
     @target_app.get('/sitemap-manuscripts-{chunk}.xml')
     def sitemap_manuscripts(chunk: int, request: Request):

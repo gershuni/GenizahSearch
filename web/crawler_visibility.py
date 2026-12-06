@@ -52,9 +52,11 @@ SEO_TOOL_ROBOTS_AGENTS = (
 )
 
 # The plain record page (web/record_page.py, AI traffic PR 3a) and everything under it.
-# robots.txt lets only the fetchers that act on a person's request at it:
-# the sources' terms for passing their texts on have not been checked. It is
-# never indexed, and the archive crawlers are refused it at run time too.
+# robots.txt lets only the fetchers that act on a person's request at it, and its pages are
+# noindex, until web/manuscript_indexing.py finds a page whose every source is credited on it
+# (behind MANUSCRIPT_INDEXING_ENABLED, default off). The
+# noindex below stays the fallback for any response under it that sets no header of its own,
+# and the archive crawlers are refused it at run time whatever that module decides.
 RECORD_PAGE_PATH = '/manuscript'
 
 # The paths every group of robots.txt refuses (web/api.py::robots_txt).

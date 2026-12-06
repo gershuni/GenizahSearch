@@ -107,7 +107,9 @@ def versioned_static_cache_control(path: str, version: str | None, status: int) 
 # everyone and read no session, so they get none: with a fresh Set-Cookie on every answer
 # Cloudflare would never keep them, whatever their Cache-Control (web/sitemap_cache.py) says.
 _CRAWLER_FILE_RE = re.compile(r'/(?:robots\.txt|llms\.txt|sitemap\.xml|sitemap-static\.xml'
-                              r'|sitemap-manuscripts-[0-9]+\.xml)')
+                              r'|sitemap-manuscripts-[0-9]+\.xml'
+                              # the plain pages' files (web/manuscript_indexing.py)
+                              r'|sitemap-manuscript-(?:texts|records)-[0-9]+\.xml)')
 
 
 def _is_crawler_file_path(path: str) -> bool:

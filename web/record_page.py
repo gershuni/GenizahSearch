@@ -21,7 +21,10 @@ text, so a browser, a plain fetcher and a text extractor all get it.
   ``SEARCH_API_MODE`` does not apply: it switches the API off, and these are pages.
 - **Not cached, not indexed, no session:** ``Cache-Control: no-store``, ``noindex``
   (also web/crawler_visibility.py), and session-free in web/framework_patches.py. robots.txt
-  allows the paths only to the fetchers that act on a person's request.
+  allows the paths only to the fetchers that act on a person's request. The record and the
+  whole text's page are indexed only where web/manuscript_indexing.py finds every source
+  shown credited (its name, its link, its licence where recorded), behind
+  MANUSCRIPT_INDEXING_ENABLED (default off).
 - **Every value is escaped** with ``html.escape``, catalogue text included.
 
 The record itself is assembled by shared/manuscript_record.py (pure data). Each transcribed
@@ -235,17 +238,21 @@ _STYLE = ('body{font-family:system-ui,sans-serif;max-width:52rem;margin:0 auto;p
 
 
 def _page(title: str, body: str, *, status: int = 200, canonical: Optional[str] = None,
-          headers: Optional[dict] = None) -> HTMLResponse:
+          headers: Optional[dict] = None, indexable: bool = False) -> HTMLResponse:
+    """*indexable*: web/manuscript_indexing.py decided the page may be indexed; it then says
+    ``noarchive`` alone, in its meta tag and its header. Every other page says ``noindex``."""
+    from web.manuscript_indexing import INDEXABLE_ROBOTS
     head = ['<!doctype html>', '<html lang="en">', '<head>', '<meta charset="utf-8">',
             '<meta name="viewport" content="width=device-width, initial-scale=1">',
-            '<meta name="robots" content="noindex">',
+            f'<meta name="robots" content="{INDEXABLE_ROBOTS if indexable else "noindex"}">',
             f'<title>{esc(title)} | Dicta Genizah Search</title>']
     if canonical:
         head.append(f'<link rel="canonical" href="{esc(canonical)}">')
     head.append(f'<style>{_STYLE}</style>')
     document = '\n'.join(head + ['</head>', '<body>', body, '</body>', '</html>', ''])
+    robots = INDEXABLE_ROBOTS if indexable else NOINDEX
     return HTMLResponse(document, status_code=status,
-                        headers={'Cache-Control': 'no-store', 'X-Robots-Tag': NOINDEX, **(headers or {})})
+                        headers={'Cache-Control': 'no-store', 'X-Robots-Tag': robots, **(headers or {})})
 
 
 def _link(href: str, text: str) -> str:
@@ -303,8 +310,40 @@ def page_browse_href(sys_id: str, page: dict) -> str:
     return '/browse?' + urlencode(params)
 
 
+def _site(key: str) -> str:
+    """A source's own site as its credit links it (web/manuscript_indexing.py::CREDITS)."""
+    from web.manuscript_indexing import CREDITS
+    return CREDITS[key].link
+
+
 def _fgp_line() -> str:
-    return f'<p>{esc(FGP_CATALOGUE_LINE)}</p>'
+    # class="credit": the attribution web/manuscript_indexing.py reads, never the data around it.
+    site = _site('fjms_catalogue')
+    return f'<p class="credit">{esc(FGP_CATALOGUE_LINE)} {_link(site, site)}</p>'
+
+
+def identifiers_line(sys_id: str) -> str:
+    """Where a page that shows only the shelfmark and system number has them from (the whole
+    text's page): NLI's catalogue, with the manuscript's record there. Nothing for a synthetic
+    number: NLI has no record of it."""
+    from shared.fragment_details import ktiv_url
+    url = ktiv_url(sys_id)
+    if not url:
+        return ''
+    return ('<p class="credit">The shelfmark and system number are from the National Library of '
+            f'Israel&#39;s catalogue. Its current record there: {_external(url)}</p>')
+
+
+def source_note(key: str, credit) -> str:
+    """A scholarly text's project and its site, for a credit that names neither or does not
+    link it (a translation's heading names its language, an FGP credit its editor): ''
+    when the credit already gives both. In the credit's own marked element."""
+    from web.manuscript_indexing import CREDITS
+    entry = CREDITS[key]
+    said = ' '.join([credit.heading, *credit.citation_lines])
+    if entry.name in said and entry.link in said:
+        return ''
+    return f'{esc(entry.name)}: {_link(entry.link, entry.link)}'
 
 
 def _nli_catalogue_line(sys_id: str) -> str:
@@ -315,7 +354,7 @@ def _nli_catalogue_line(sys_id: str) -> str:
     if is_synthetic_sys_id(sys_id):
         return ''
     url = ktiv_url(sys_id)
-    return (f'<p>{esc(NLI_CATALOGUE_LINE)}'
+    return (f'<p class="credit">{esc(NLI_CATALOGUE_LINE)}'
             + (f' Its current record there: {_external(url)}' if url else '') + '</p>')
 
 
@@ -431,9 +470,9 @@ def _oxford_part_html(sys_id: str, shelfmark: str, part, refs_part) -> str:
     which leaf of which volume the record is, the part that leaf belongs to with the
     catalogue's description of it, its Neubauer - Cowley number, and the part's leaves."""
     out = ['<section id="oxford-part"><h2>Its part in the Bodleian catalogue</h2>',
-           '<p>From the Bodleian Libraries&#39; catalogue of its Genizah fragments. There each '
+           '<p class="credit">From the Bodleian Libraries&#39; catalogue of its Genizah fragments. There each '
            'leaf of a volume has its own shelfmark, and a text that runs over several leaves is '
-           'described once, as a part of the volume.</p>']
+           f'described once, as a part of the volume. {_link(_site("bodleian_catalogue"), _site("bodleian_catalogue"))}</p>']
     if not part.read:
         out.append(_unread_block())
     elif not part.value:
@@ -511,6 +550,8 @@ def _document_html(sys_id: str, part) -> str:
                        + ' + '.join(fragment_html(fragment, sys_id) for fragment in fragments)
                        + '. Its description and the edition of its text are of the whole '
                          'document, not of this fragment alone.</p>')
+        site = _site('pgp_document')
+        out.append(f'<p class="credit">From the Princeton Geniza Project: {_link(site, site)}</p>')
         out.append(_dl([
             ('Document type', esc(doc.get('document_type'))),
             ('Document date', esc(doc.get('doc_date_original'))),
@@ -537,21 +578,40 @@ def _linked_text(text: str) -> str:
     return ''.join(out)
 
 
+def licence_html(credit) -> str:
+    """The licence line under a credit of the automatic transcriptions (``credits_midrash``):
+    the licence they are released under, named and linked (shared/export_utils.py). Nothing
+    for any other credit: the repository records no licence for an edition or translation."""
+    if not getattr(credit, 'credits_midrash', False):
+        return ''
+    from shared.export_utils import MIDRASH_LICENCE_NAME, MIDRASH_LICENCE_URL
+    return f'<p>Licence: {esc(MIDRASH_LICENCE_NAME)}, {_link(MIDRASH_LICENCE_URL, MIDRASH_LICENCE_URL)}</p>'
+
+
 def _credit_html(credit) -> str:
     """A credit as shared/transcription_credits.py gives it: its heading, then its citation
-    rows unchanged (they are cited as published, never reflowed or translated)."""
-    return (f'<p><strong>{esc(credit.heading)}</strong></p>'
-            + ''.join(f'<p>{_linked_text(line)}</p>' for line in credit.citation_lines))
+    rows unchanged (they are cited as published, never reflowed or translated), then its
+    licence where one is recorded (``licence_html``); all inside the attribution marker."""
+    return (f'<div class="credit"><p><strong>{esc(credit.heading)}</strong></p>'
+            + ''.join(f'<p>{_linked_text(line)}</p>' for line in credit.citation_lines)
+            + licence_html(credit) + '</div>')
 
 
 def _edition_line(row: dict, provider: str) -> str:
     credit = manuscript_record.edition_credit(row, provider)
     where = row.get('page_info') or row.get('folio_label')
-    line = f'<strong>{esc(credit.heading)}</strong>' + (f' [{esc(where)}]' if where else '')
+    # The credit (heading, citation, source) marked as attribution; its place is the source's data.
+    line = f'<span class="credit"><strong>{esc(credit.heading)}</strong></span>' + (f' [{esc(where)}]' if where else '')
+    cited = ''
     if credit.citation_lines:
-        line += ': <bdi>' + '; '.join(_linked_text(c) for c in credit.citation_lines) + '</bdi>'
+        cited += ': <bdi>' + '; '.join(_linked_text(c) for c in credit.citation_lines) + '</bdi>'
     if row.get('source_url'):
-        line += '; source: ' + _external(row['source_url'])
+        cited += '; source: ' + _external(row['source_url'])
+    note = source_note('pgp_editions' if provider == 'pgp' else 'fgp_editions', credit)
+    if note:
+        cited += ('; ' if cited else ': ') + note
+    if cited:
+        line += f'<span class="credit">{cited}</span>'
     return f'<li>{line}</li>'
 
 
@@ -614,7 +674,7 @@ def _pages_html(sys_id: str, part, library_code: str = '') -> str:
     return ''.join(out)
 
 
-def _images_html(part) -> str:
+def _images_html(part, sys_id: str = '') -> str:
     out = ['<section id="images"><h2>Images recorded</h2>']
     if not part.read:
         out.append(_unread_block())
@@ -622,6 +682,10 @@ def _images_html(part) -> str:
         out.append('<p>No images are recorded for this manuscript in the National Library of '
                    'Israel&#39;s cross-reference.</p>')
     else:
+        from shared.fragment_details import ktiv_url
+        record = ktiv_url(sys_id) or _site('nli_crossref')
+        out.append('<p class="credit">From the National Library of Israel&#39;s cross-reference of '
+                   f'manuscript images. Its record there: {_external(record)}</p>')
         labels = [label for label in part.value if label]
         count = len(part.value)
         verb = 'image is' if count == 1 else 'images are'
@@ -737,7 +801,7 @@ def render_record(record) -> str:
         _document_html(sys_id, parts['document']),
         _editions_html(sys_id, parts['pgp_editions'], parts['fgp_editions']),
         _pages_html(sys_id, parts['pages'], record.library_code),
-        _images_html(parts['images']),
+        _images_html(parts['images'], sys_id),
         _links_html(sys_id, parts['pages'], parts['library_links'], record.library_code),
     ]
     return '\n'.join(body)
@@ -814,8 +878,9 @@ def _capture(request, caller, started, mode, status, outcome, match, complete) -
                       ua_family=request_ua_family(request))
 
 
-async def _record_answer(sys_id: str, caller: str, pool: RecordPool):
-    """(response, outcome, record complete)."""
+async def _record_answer(sys_id: str, caller: str, pool: RecordPool, user_agent: str = ''):
+    """(response, outcome, record complete). *user_agent*: a search engine is asked to come back
+    for a record that would be indexed but for a part not read (web/manuscript_indexing.py)."""
     if not _catalogue_ready():
         return _loading(), 'loading', None
     refused = _charge(caller)
@@ -830,8 +895,22 @@ async def _record_answer(sys_id: str, caller: str, pool: RecordPool):
     parts = await read_parts(manuscript_record.readers(sys_id, load_browse_map, state.meta_mgr), pool, deadline)
     record = manuscript_record.record_from_row(sys_id, row, parts)
     title = f'{record.shelfmark or sys_id}: manuscript record'
-    response = _page(title, render_record(record), canonical=SITE_URL + _browse_href(sys_id))
+    body = render_record(record)
+    # Indexed only where every source shown is credited on the page and none is excluded.
+    from web import manuscript_indexing as indexing
+    decision = indexing.for_record(record, body)
+    if decision.retryable and indexing.is_search_engine(user_agent):
+        return _try_again_later(503), 'retry', record.complete
+    response = _page(title, body, indexable=decision.indexable,
+                     canonical=indexing.canonical(decision, _record_href(sys_id), _browse_href(sys_id)))
     return response, 'record', record.complete
+
+
+def _try_again_later(status: int, retry_after: str = BUSY_RETRY_AFTER) -> HTMLResponse:
+    """For a search engine, a page that could not be given whole just now: come back later.
+    Never the cut page, which says noindex and would have the page dropped."""
+    return _page('Try again', '<h1>Try again</h1><p>This page could not be given whole just now.</p>'
+                 '<p>Try again later.</p>', status=status, headers={'Retry-After': retry_after})
 
 
 async def _lookup_answer(query: str, caller: str, pool: RecordPool):
@@ -891,7 +970,8 @@ def register_record_routes(app, *, pool: Optional[RecordPool] = None) -> None:
             if guessed is not None:
                 response, outcome = guessed, 'shelfmark_in_path'
             else:
-                response, outcome, complete = await _record_answer(sys_id, caller, chosen_pool())
+                response, outcome, complete = await _record_answer(
+                    sys_id, caller, chosen_pool(), request.headers.get('user-agent', ''))
             status = response.status_code
             return response
         finally:

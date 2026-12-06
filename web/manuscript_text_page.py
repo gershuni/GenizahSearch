@@ -24,7 +24,8 @@ pages one by one.
   "next" address begins at the first text not shown. Each text is cut as its page's page
   cuts it (``transcription_page.page_text_cap``).
 - English only, every value escaped, each text inside ``<bdi>`` as its source gives it;
-  not cached, not indexed, no session, as everything under /manuscript.
+  not cached, not indexed, no session, as everything under /manuscript. Indexed only where
+  web/manuscript_indexing.py finds every source shown credited (off by default).
 """
 from __future__ import annotations
 
@@ -160,7 +161,10 @@ def render_text(sys_id: str, shelfmark: str, versions, pages, texts: dict, *, st
         'translations, each once, then the automatic transcription of each page. Each text has '
         'its credit.</p>',
         rp._dl([('Manuscript', tp._manuscript_line(sys_id, shelfmark)),
-                ('Texts shown', rp.esc(f'{start} to {end} of {total}' if total else 'none'))]),
+                ('Texts shown', rp.esc(f'{start} to {end} of {total}' if total else 'none')),
+                # At the top, for a reader who arrives here from outside the site.
+                ('On Browse', rp._link(rp._browse_href(sys_id), rp._browse_href(sys_id)))]),
+        rp.identifiers_line(sys_id),
         _window_links(sys_id, start, end, total),
         '<section id="editions"><h2>Scholarly editions and translations</h2>',
     ]
@@ -201,8 +205,9 @@ def _start(raw) -> int:
     return int(raw) if raw.isascii() and raw.isdigit() and len(raw) <= 9 and int(raw) >= 1 else 0
 
 
-async def _text_answer(sys_id: str, raw_start, caller: str, pool: rp.RecordPool):
-    """(response, outcome, every part read)."""
+async def _text_answer(sys_id: str, raw_start, caller: str, pool: rp.RecordPool, user_agent: str = ''):
+    """(response, outcome, every part read). *user_agent*: a search engine is asked to come
+    back (429) for a page that would be indexed but for the texts its limits held back."""
     if not rp._catalogue_ready():
         return rp._loading(), 'loading', None
     from web.search_api import charge_browse, charge_browse_texts
@@ -244,7 +249,15 @@ async def _text_answer(sys_id: str, raw_start, caller: str, pool: rp.RecordPool)
                               text_cap=tp.page_text_cap(),
                               library=(row.get('library_code') or '').strip(),
                               paid=paid, refusal=refusal)
-    response = rp._page(f'{shelfmark}: the whole text', body, canonical=rp.SITE_URL + rp._browse_href(sys_id))
+    # Indexed only where every source shown is credited on the page and none is excluded.
+    from web import manuscript_indexing as indexing
+    decision = indexing.for_whole_text(body, versions, pages, texts, start=start, paid=paid)
+    if decision.retryable and indexing.is_search_engine(user_agent):
+        retry_after = str((getattr(refusal, 'headers', None) or {}).get('Retry-After') or 60)
+        return rp._try_again_later(429, retry_after), 'retry', True
+    response = rp._page(f'{shelfmark}: the whole text', body, indexable=decision.indexable,
+                        canonical=indexing.canonical(decision, tp.manuscript_text_href(sys_id, start),
+                                                     rp._browse_href(sys_id)))
     return response, 'text' if shown else 'no_text', True
 
 
@@ -257,7 +270,8 @@ def register_text_route(app, chosen_pool) -> None:
         status, outcome, complete = 500, 'error', None
         try:
             response, outcome, complete = await _text_answer(
-                sys_id, request.query_params.get('from'), caller, chosen_pool())
+                sys_id, request.query_params.get('from'), caller, chosen_pool(),
+                request.headers.get('user-agent', ''))
             status = response.status_code
             return response
         finally:

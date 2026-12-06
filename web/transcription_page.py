@@ -131,11 +131,19 @@ def text_id(version) -> str:
     return 'text-' + re.sub(r'[^A-Za-z0-9]+', '-', version.key).strip('-')
 
 
-def _heading(credit, where: str = '') -> str:
-    """A text's heading (its credit's own heading, with the source's word for its place) and
-    its citation rows unchanged (they are cited as published, never reflowed or translated)."""
-    return (f'<h3>{rp.esc(credit.heading)}' + (f' [{rp.esc(where)}]' if where else '') + '</h3>'
-            + ''.join(f'<p>{rp._linked_text(line)}</p>' for line in credit.citation_lines))
+def _heading(credit, where: str = '', source: str = '') -> str:
+    """A text's heading (its credit's own heading, with the source's word for its place), its
+    citation rows unchanged (they are cited as published, never reflowed or translated), and
+    the automatic transcriptions' licence under their credit (``record_page.licence_html``).
+    The credit is marked as attribution (``class="credit"``); the place is the source's data.
+    *source*: a scholarly text's source (web/manuscript_indexing.py::SOURCES), whose name and
+    site are added where the credit gives neither (``record_page.source_note``)."""
+    note = rp.source_note(source, credit) if source else ''
+    rows = (''.join(f'<p>{rp._linked_text(line)}</p>' for line in credit.citation_lines)
+            + (f'<p>{note}</p>' if note else '') + rp.licence_html(credit))
+    return (f'<h3><span class="credit">{rp.esc(credit.heading)}</span>'
+            + (f' [{rp.esc(where)}]' if where else '') + '</h3>'
+            + (f'<div class="credit">{rows}</div>' if rows else ''))
 
 
 def scope_html(sys_id: str, version, *, on_page: bool, several_pages: bool = False) -> str:
@@ -176,7 +184,8 @@ def _text_block(element_id: str, text: str, text_cap: int) -> str:
 
 def version_html(sys_id: str, version, *, text_cap: int, on_page: bool, several_pages: bool = False) -> str:
     """One scholarly text: its heading and credit, what it is the text of, and the text."""
-    return ('<article>' + _heading(version.credit, version.where)
+    source = {page_texts.PGP: 'pgp_editions', page_texts.FGP: 'fgp_editions'}.get(version.provider, '')
+    return ('<article>' + _heading(version.credit, version.where, source)
             + scope_html(sys_id, version, on_page=on_page, several_pages=several_pages)
             + _text_block(text_id(version), version.text, text_cap) + '</article>')
 
