@@ -9,7 +9,9 @@ the window froze for 13-21 s, and the restored manuscript showed after 22-30 s.
 Here one thread runs them in turn (``StartupWork``):
 
 * First stage, at once: the browse map (the restored page's text), libraries.csv (shelfmarks and
-  titles, the catalogue), the Oxford parts (an Oxford manuscript's images).
+  titles, the catalogue), the Oxford parts (an Oxford manuscript's images). A Composition search's
+  grouping waits for its end (``MetadataManager.wait_for_catalogue``): titles and parts decide the
+  groups, so a search that ends sooner is grouped as one that ends later.
 * Second stage, once the restored manuscript is shown (``open_gate``), or ``GATE_TIMEOUT`` seconds
   after the first stage: the completer's rows, Browse's shelfmark resolver index, the CUDL alias index,
   the Shelfmark search index, the FL-id lookup, the file map. Ordered by first need (desktop usage, 2026-11-23): going to a
@@ -98,9 +100,12 @@ class StartupWork(QObject):
             return
         # An Oxford manuscript's images come from the parts read in phase 1: an enrichment
         # that begins before they are in waits for them (MetadataManager.wait_for_oxford_parts).
-        expect = getattr(self.meta_mgr, 'expect_oxford_parts', None)
-        if expect is not None:
-            expect()
+        # A Composition search's grouping waits for the catalogue and the parts both
+        # (MetadataManager.wait_for_catalogue), until the first phase ends.
+        for name in ('expect_oxford_parts', 'expect_catalogue'):
+            expect = getattr(self.meta_mgr, name, None)
+            if expect is not None:
+                expect()
         self._thread = threading.Thread(target=self._run, name="startup-work", daemon=True)
         self._thread.start()
 
@@ -176,6 +181,10 @@ class StartupWork(QObject):
                         self._step(name, fn)
                 finally:
                     self.phase1_done = True
+                    # Also when a step failed or never ran: a grouping waiting for them goes on.
+                    ended = getattr(self.meta_mgr, 'catalogue_loads_ended', None)
+                    if ended is not None:
+                        ended()
                     self._emit(self.phase1_ready)
                 self._gate.wait(self.gate_timeout)
                 with background_work.yielding():

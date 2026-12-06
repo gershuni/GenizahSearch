@@ -593,3 +593,87 @@ def test_the_join_lab_cross_side_search_is_user_work(monkeypatch):
     monkeypatch.setattr(worker_cls, '_search', lambda self: seen.append(background_work.user_work_running()))
     worker_cls(None, [], None, {}, 'AND', None).run()
     assert seen == [True] and not background_work.user_work_running()
+
+
+# --- A Composition search's titles wait for the queue's catalogue (2026-12-06) -----------------
+# A search shown before the queue had loaded libraries.csv fetched its titles from the NLI
+# catalogue over the network and cached them for good; its grouping then depended on when it ran.
+
+def test_wait_for_catalogue_waits_only_for_an_expected_load():
+    mgr = _manager()
+    assert not mgr.catalogue_pending()
+    t0 = time.monotonic()
+    assert mgr.wait_for_catalogue(timeout=5) is True             # none expected: at once
+    assert time.monotonic() - t0 < 0.1
+    mgr.expect_catalogue()
+    assert mgr.catalogue_pending()
+    assert mgr.wait_for_catalogue(timeout=0.1) is False           # still loading
+    assert mgr.wait_for_catalogue(check_cancel=lambda: True) is False
+    t, _ = _thread(lambda: (time.sleep(0.2), mgr.catalogue_loads_ended()))
+    t0 = time.monotonic()
+    assert mgr.wait_for_catalogue(timeout=5) is True
+    assert time.monotonic() - t0 >= 0.15 and not mgr.catalogue_pending()
+    t.join(1)
+
+
+@pytest.mark.parametrize('fail', [False, True], ids=['steps ran', 'a step failed'])
+def test_the_queue_announces_the_catalogue_and_ends_it_with_its_first_phase(fail):
+    from desktop.startup_work import StartupWork
+    log, ended = [], []
+    meta = _Meta(log)
+    meta.expect_catalogue = lambda: log.append('catalogue expected')
+    work = StartupWork(meta, _Searcher(meta, fail=fail), gate_timeout=5.0, gc_freeze=lambda: None)
+    work.phase2_steps = lambda: []
+    meta.catalogue_loads_ended = lambda: ended.append(list(work.steps_done))
+    work.start()
+    try:
+        assert _wait(lambda: work.done)
+    finally:
+        work.open_gate()
+        work._thread.join(5)
+    assert log[:2] == ['expected', 'catalogue expected']
+    assert ended == [['browse map', 'catalogue', 'oxford parts']]
+
+
+def test_a_search_s_titles_are_not_fetched_while_the_queue_loads_the_catalogue(bridge, tmp_path,
+                                                                                monkeypatch):
+    """The real queue and catalogue load: while the browse map is read (tens of seconds
+    where Transcriptions.txt is present), a search's titles wait, then come from libraries.csv."""
+    from concurrent.futures import ThreadPoolExecutor
+    from desktop.startup_work import StartupWork
+    from shared.codicological import CodicologicalManager
+    from shared.config import Config
+    from shared.metadata_manager import _BoundedLRUCache
+    csv_path = tmp_path / 'libraries.csv'
+    csv_path.write_text('system_number,oxford_part_id,call_numbers,library_code,a,b,c,titles\n'
+                        '990000000000000002,,Ms. EVR II B 27,RNL,,,,תורה : ; עם ניקוד וטעמים\n',
+                        encoding='utf-8')
+    monkeypatch.setattr(Config, 'LIBRARIES_CSV', str(csv_path))
+    monkeypatch.setattr(Config, 'OXFORD_DB', str(tmp_path / 'oxford_full_db.json'))   # absent
+    mgr = _manager()
+    mgr.nli_cache = _BoundedLRUCache()
+    mgr.nli_executor = ThreadPoolExecutor(max_workers=2)
+    mgr.save_caches = lambda: None
+    mgr.codico_mgr = CodicologicalManager()
+    fetched = []
+    mgr._fetch_single_worker = lambda sid: fetched.append(sid) or (sid, {'shelfmark': 'Ms. NLI',
+                                                                          'title': 'תורה '})
+    browse_map = threading.Event()
+    searcher = types.SimpleNamespace(_load_browse_map=lambda: browse_map.wait(5),
+                                     build_fl_id_index_now=lambda: None)
+    work = StartupWork(mgr, searcher, gate_timeout=0, gc_freeze=lambda: None)
+    work.phase2_steps = lambda: []
+    work.start()
+    t, _ = _thread(lambda: mgr.batch_fetch_shelfmarks(['990000000000000002', '990000000000000009']))
+    try:
+        time.sleep(0.3)
+        assert fetched == [] and t.is_alive()        # the queue is still reading the browse map
+        browse_map.set()
+        t.join(5)
+        assert not t.is_alive()
+    finally:
+        browse_map.set()
+        work._thread.join(5)
+        mgr.nli_executor.shutdown(wait=True)
+    assert fetched == ['990000000000000009']        # the one id libraries.csv does not cover
+    assert mgr.nli_cache['990000000000000002']['title'] == 'תורה : ; עם ניקוד וטעמים'

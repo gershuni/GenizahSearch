@@ -6797,6 +6797,19 @@ class SearchEngine:
         manuscripts.sort(key=lambda x: x['score'], reverse=True)
         return manuscripts
 
+    def group_by_parts_again(self, manuscripts):
+        """*manuscripts* (``group_pages_by_manuscript``'s items) grouped again when one of them is
+        a folio that belongs to an Oxford codicological part now: grouped before the parts were
+        loaded (the desktop reads them at start, desktop/startup_work.py), each folio stood alone.
+        Its pages, grouped again, give what grouping them with the parts in would have given.
+        Otherwise the same list."""
+        part_of = self.meta_mgr.get_part_for_folio
+        if not any(item.get('type') == 'manuscript' and item.get('sys_id') and part_of(item['sys_id'])
+                   for item in manuscripts or ()):
+            return manuscripts
+        return self.group_pages_by_manuscript(
+            [page for item in manuscripts for page in item.get('pages') or ()])
+
     def group_composition_results(self, items, threshold=5, progress_callback=None, status_callback=None, check_cancel=None):
         # 1. Collect IDs for metadata
         ids = []
@@ -6819,7 +6832,7 @@ class SearchEngine:
         genizah_ids = [sid for sid in ids if sid and not is_local_sys_id(sid)]
 
         # Load metadata (fast due to previous fix)
-        self.meta_mgr.batch_fetch_shelfmarks(genizah_ids, progress_callback=progress_callback)
+        self.meta_mgr.batch_fetch_shelfmarks(genizah_ids, progress_callback=progress_callback, check_cancel=check_cancel)
 
         if status_callback:
             status_callback(_tr("Grouping results..."))
@@ -6859,9 +6872,10 @@ class SearchEngine:
             else:
                 sid, _ = self.meta_mgr.parse_header_smart(item['raw_header'])
 
-            meta = self.meta_mgr.nli_cache.get(sid, {})
-            t = meta.get('title', '').strip()
-            shelfmark = self.meta_mgr.get_shelfmark_from_header(item['raw_header']) or meta.get('shelfmark', 'Unknown')
+            # The catalogue's title, not whichever one reached the NLI cache first (catalogue_first_title).
+            t = self.meta_mgr.catalogue_first_title(sid).strip()
+            shelfmark = (self.meta_mgr.get_shelfmark_from_header(item['raw_header'])
+                         or self.meta_mgr.nli_cache.get(sid, {}).get('shelfmark', 'Unknown'))
 
             sig = _get_signature(t)
 

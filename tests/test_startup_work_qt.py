@@ -159,3 +159,120 @@ def test_a_qthread_s_mark_goes_with_the_thread():
         assert not background_work.user_work_running()
     finally:
         background_work._user_threads.clear()
+
+
+# --- Composition grouping waits for the queue's catalogue and Oxford parts (2026-12-06) ---------
+# A search shown before the queue had loaded libraries.csv and the Oxford parts was grouped by
+# whatever titles the cache held and with each Oxford folio alone: the same search gave one
+# list before the load and another after.
+
+TORAH = [f"99000000000000010{n}" for n in range(1, 6)]
+TORAH_WITH = "990000000000000106"
+FOLIOS = ["990000000000000401", "990000000000000402"]
+PART = "MS. Heb. d. 62/83"
+
+
+@pytest.fixture
+def grouping(tmp_path, monkeypatch):
+    """A real queue, catalogue load and engine; the queue held in its first step (the browse
+    map) until ``release`` is set. The cache holds the network title ``תורה `` for TORAH_WITH."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from desktop.gui_threads import GroupingThread
+    from desktop.startup_work import StartupWork
+    from shared import shelfmark_bridge
+    from shared.codicological import CodicologicalManager
+    from shared.config import Config
+    from shared.metadata_manager import MetadataManager, _BoundedLRUCache
+    from shared.search_engine import SearchEngine
+
+    monkeypatch.setattr(shelfmark_bridge, '_CUDL_ALIAS_INDEX', None)
+    monkeypatch.setattr(shelfmark_bridge, '_ALIAS_SOURCE', None)
+    rows = [f"{sid},,Ms. EVR II B {sid[-2:]},RNL,,,,תורה" for sid in TORAH]
+    rows.append(f"{TORAH_WITH},,Ms. EVR II B 27,RNL,,,,תורה : ; עם ניקוד וטעמים")
+    rows += [f"{sid},{PART},MS heb. d.62/{sid[-2:]},Oxford,,,,Siddur" for sid in FOLIOS]
+    csv_path = tmp_path / 'libraries.csv'
+    csv_path.write_text('system_number,oxford_part_id,call_numbers,library_code,a,b,c,titles\n'
+                        + '\n'.join(rows) + '\n', encoding='utf-8')
+    monkeypatch.setattr(Config, 'LIBRARIES_CSV', str(csv_path))
+
+    mgr = MetadataManager.__new__(MetadataManager)
+    mgr.csv_bank = {}
+    mgr._csv_bank_loaded = False
+    mgr._csv_bank_done = threading.Event()
+    mgr.nli_cache = _BoundedLRUCache(data={TORAH_WITH: {'shelfmark': 'Ms. EVR II B 27', 'title': 'תורה '}})
+    mgr.nli_executor = ThreadPoolExecutor(max_workers=2)
+    mgr.save_caches = lambda: None
+    mgr.fetched = []
+    mgr._fetch_single_worker = lambda sid: mgr.fetched.append(sid) or (sid, {'title': 'תורה '})
+    codico = mgr.codico_mgr = CodicologicalManager()
+
+    def load_parts(csv_bank=None):
+        codico.folio_to_part = {sid: PART for sid in FOLIOS if sid in csv_bank}
+        codico.part_to_folios = {PART: list(FOLIOS)}
+        codico.part_metadata = {PART: {'title': 'Siddur'}}
+        codico._loaded = True
+        return True
+    codico.load = load_parts
+    engine = SearchEngine.__new__(SearchEngine)
+    engine.meta_mgr = mgr
+
+    release = threading.Event()
+    work = StartupWork(mgr, types.SimpleNamespace(_load_browse_map=lambda: release.wait(10),
+                                                  build_fl_id_index_now=lambda: None),
+                       gate_timeout=0, gc_freeze=lambda: None)
+    work.phase2_steps = lambda: []
+    work.start()
+    pages = [{'raw_header': f"{sid}_IE{sid[-4:]}_P000001_FL{sid[-6:]}", 'uid': f"{sid}_P1",
+              'score': 10 + n, 'text': 'בראשית ברא אלהים'} for n, sid in enumerate(TORAH + [TORAH_WITH] + FOLIOS)]
+    # The search ended now: its pages grouped by manuscript on the UI thread, parts not in yet.
+    items = engine.group_pages_by_manuscript(pages)
+    assert len(items) == 8
+    thread = GroupingThread(engine, items, 5)
+    seen = types.SimpleNamespace(status=[], finished=[], errors=[])
+    direct = Qt.ConnectionType.DirectConnection
+    thread.status_signal.connect(seen.status.append, direct)
+    thread.finished_signal.connect(lambda *a: seen.finished.append(a), direct)
+    thread.error_signal.connect(seen.errors.append, direct)
+    yield types.SimpleNamespace(thread=thread, release=release, seen=seen, mgr=mgr, work=work)
+    release.set()
+    thread.requestInterruption()
+    assert thread.wait(5000) and not thread.isRunning()
+    work._thread.join(5)
+    mgr.nli_executor.shutdown(wait=True)
+
+
+def _until(cond, seconds=5.0):
+    import time
+    deadline = time.monotonic() + seconds
+    while not cond() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    return cond()
+
+
+def test_grouping_waits_for_the_catalogue_and_the_parts_then_groups_with_them(grouping):
+    g = grouping
+    g.thread.start()
+    assert _until(lambda: g.seen.status)
+    assert g.seen.status[0] == genizah_app.tr("Waiting for the catalogue to load...")
+    assert not _until(lambda: g.seen.finished, seconds=0.3) and g.thread.isRunning()
+    g.release.set()
+    assert g.thread.wait(5000) and not g.thread.isRunning()
+    assert g.seen.errors == [] and len(g.seen.finished) == 1
+    main, appendix = g.seen.finished[0][0], g.seen.finished[0][1]
+    # The catalogue's titles: "תורה" has 5 members, not more than 5, so none is collapsed;
+    # the two folios are one item, their part.
+    assert appendix == {}
+    assert sorted((i['type'], i['sys_id']) for i in main) == sorted(
+        [('manuscript', sid) for sid in TORAH + [TORAH_WITH]] + [('part', FOLIOS[0])])
+    assert g.mgr.fetched == []                   # every id is in the catalogue
+
+
+def test_grouping_stopped_while_it_waits_ends_and_delivers_nothing(grouping):
+    g = grouping
+    g.thread.start()
+    assert _until(lambda: g.seen.status)
+    g.thread.requestInterruption()
+    assert g.thread.wait(2000) and not g.thread.isRunning()
+    assert g.seen.finished == [] and g.seen.errors == []
+    assert not g.work.phase1_done                # it did not wait for the queue to end

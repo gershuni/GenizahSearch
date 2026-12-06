@@ -246,6 +246,7 @@ TRANSLATIONS = {
     "No composition matches found.": "לא נמצאו התאמות.",
     "Grouping compositions...": "מקבץ חיבורים...",
     "Grouping results...": "מקבץ תוצאות...",
+    "Waiting for the catalogue to load...": "ממתין לטעינת הקטלוג...",
     "Grouping Error": "שגיאה בקיבוץ",
     "Grouping stopped. Showing ungrouped results.": "הקיבוץ נעצר. מציג תוצאות לא מקובצות.",
     "Appendix - Grouped ({})": "נספח - מקובץ ({})",

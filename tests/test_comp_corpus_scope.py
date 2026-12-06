@@ -564,6 +564,7 @@ def test_local_comp_grouping_no_nli_fetch():
     engine.meta_mgr.nli_cache = {}
     engine.meta_mgr.csv_bank = {}
     engine.meta_mgr.get_shelfmark_from_header.return_value = "doc.pdf"
+    engine.meta_mgr.catalogue_first_title.return_value = ""   # not catalogued, no cached title
 
     local_item = {
         "type": "manuscript",

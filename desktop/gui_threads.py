@@ -9,7 +9,7 @@ import time
 import weakref
 import requests
 from PyQt6.QtCore import QThread, pyqtSignal
-from genizah_core import SearchEngine, Indexer, MetadataManager, VariantManager, get_logger
+from genizah_core import SearchEngine, Indexer, MetadataManager, VariantManager, get_logger, tr
 from shared import background_work
 from shared.config import Config
 from shared.indexer import IndexBuildCancelled
@@ -1343,7 +1343,12 @@ class LabCompositionThread(PausableSearchMixin, QThread):
             _allow_sleep()
 
 class GroupingThread(QThread):
-    """Group composition results while reporting progress to the UI."""
+    """Group composition results while reporting progress to the UI.
+
+    A manuscript's title and Oxford part decide its group, so grouping waits until the startup
+    queue has loaded libraries.csv and the Oxford parts (``MetadataManager.wait_for_catalogue``,
+    desktop/startup_work.py): a search that ends before then is grouped as one that ends after.
+    The wait is cancelled like the grouping (``requestInterruption``)."""
 
     progress_signal = pyqtSignal(int, int)
     status_signal = pyqtSignal(str)
@@ -1358,9 +1363,27 @@ class GroupingThread(QThread):
         self.threshold = threshold
         self.filtered_items = filtered_items or []
 
+    def _wait_for_catalogue(self, check):
+        """True once libraries.csv and the Oxford parts are in (at once when no load of them is
+        expected); False when cancelled while waiting."""
+        meta = getattr(self.searcher, 'meta_mgr', None)
+        pending = getattr(meta, 'catalogue_pending', None)
+        if pending is None or not pending():
+            return True
+        self.status_signal.emit(tr("Waiting for the catalogue to load..."))
+        return meta.wait_for_catalogue(check_cancel=check)
+
     def run(self):
         try:
             def check(): return self.isInterruptionRequested()
+
+            if not self._wait_for_catalogue(check):
+                return # Cancelled
+            # Pages grouped by manuscript before the Oxford parts were in: by part now.
+            regroup = getattr(self.searcher, 'group_by_parts_again', None)
+            if regroup is not None:
+                self.items = regroup(self.items)
+                self.filtered_items = regroup(self.filtered_items)
 
             # 1. Group Main Items
             def cb1(curr, total, *args): self.progress_signal.emit(curr, total)

@@ -734,6 +734,9 @@ class MetadataManager:
     # The desktop and the scripts leave it False and fetch as before.
     checked_library_fetches = False
     _csv_bank_loaded = False
+    # Set by expect_catalogue: an Event, set once the expected loads of libraries.csv and the
+    # Oxford parts have ended (catalogue_loads_ended). None: no load is expected.
+    _catalogue_settled = None
     # The titles' Latin-letter words, the catalogue's and the NLI cache's, each with what it was
     # read from, and {query word: its near spellings among them} -- _title_latin_words.
     _title_latin_words_cache = None
@@ -779,6 +782,7 @@ class MetadataManager:
         The thread handles are kept so ``background_loading_finished()`` can
         say when both are done (the web's one-time gc.freeze waits for it).
         """
+        self.expect_catalogue()
         self._bg_threads = [
             threading.Thread(target=self._load_heavy_caches_bg, daemon=True),
             threading.Thread(target=self._build_file_map_background, daemon=True),
@@ -857,13 +861,66 @@ class MetadataManager:
 
     def _load_heavy_caches_bg(self):
         try:
-            self._load_csv_bank()
+            try:
+                self._load_csv_bank()
+            finally:
+                done = getattr(self, "_csv_bank_done", None)
+                if done is not None:
+                    done.set()
+            # Load codicological parts after CSV is ready
+            self.codico_mgr.load(csv_bank=self.csv_bank)
         finally:
-            done = getattr(self, "_csv_bank_done", None)
-            if done is not None:
-                done.set()
-        # Load codicological parts after CSV is ready
-        self.codico_mgr.load(csv_bank=self.csv_bank)
+            self.catalogue_loads_ended()
+
+    def expect_catalogue(self):
+        """Loads of libraries.csv and of the Oxford parts are coming (the desktop's startup queue,
+        desktop/startup_work.py; ``start_background_loading``). Until their caller says they have
+        ended (``catalogue_loads_ended``), ``catalogue_pending`` is True and ``wait_for_catalogue``
+        waits: a manuscript's title and part are then read from them, never from what the NLI
+        cache held or the network answered before they were in."""
+        settled = self._catalogue_settled
+        if settled is None or settled.is_set():
+            self._catalogue_settled = threading.Event()
+
+    def catalogue_loads_ended(self):
+        """The loads ``expect_catalogue`` announced have ended, read or not (or will not run)."""
+        settled = self._catalogue_settled
+        if settled is not None:
+            settled.set()
+
+    def catalogue_pending(self) -> bool:
+        """True while an expected load of libraries.csv or of the Oxford parts has not ended."""
+        settled = self._catalogue_settled
+        return settled is not None and not settled.is_set()
+
+    def wait_for_catalogue(self, check_cancel=None, timeout=None, poll=0.05) -> bool:
+        """Wait, in steps of *poll* seconds, while ``catalogue_pending``. True once nothing is
+        pending (at once when no load was expected); False when *check_cancel* says stop or
+        *timeout* seconds have passed first. For a worker thread, never the UI thread."""
+        deadline = None if timeout is None else _time.monotonic() + timeout
+        while True:
+            settled = self._catalogue_settled
+            if settled is None or settled.is_set():
+                return True
+            if check_cancel is not None and check_cancel():
+                return False
+            step = poll
+            if deadline is not None:
+                left = deadline - _time.monotonic()
+                if left <= 0:
+                    return False
+                step = min(poll, left)
+            settled.wait(step)
+
+    def catalogue_first_title(self, sys_id) -> str:
+        """The title a manuscript is grouped by: libraries.csv's for an id the catalogue covers,
+        empty or not, whatever the NLI cache holds; the cached title (fetched from the NLI
+        catalogue) only for an id it does not cover. A title cached before libraries.csv was
+        loaded, or set by a later enrichment, does not change a Composition search's groups."""
+        row = self.csv_bank.get(sys_id)
+        if row is not None:
+            return row.get('title') or ''
+        return (self.nli_cache.get(sys_id) or {}).get('title') or ''
 
     def catalogue_loaded(self) -> bool:
         """True once libraries.csv has been read to the end. Until then a sys_id or a
@@ -2492,21 +2549,40 @@ class MetadataManager:
         Populate metadata cache.
         use_network=False -> Only loads from local CSV/Cache (Instant).
         use_network=True  -> Fetches missing items from NLI.
+
+        The catalogue's title wins: an id libraries.csv covers is never fetched from the
+        network, and a title cached for it earlier (fetched before libraries.csv was loaded, by
+        any version sharing nli_cache.pkl) is replaced by the catalogue's. While an expected
+        load of the catalogue is under way (``catalogue_pending``), the network step waits for it.
         """
+        if use_network and self.catalogue_pending():
+            if not self.wait_for_catalogue(check_cancel=check_cancel):
+                return
+
         # Step A: Fast fetch from CSV (no network)
+        corrected = False
         for sid in system_ids:
             if check_cancel and check_cancel(): return
-            if sid not in self.nli_cache and sid in self.csv_bank:
+            row = self.csv_bank.get(sid)
+            if row is None:
+                continue
+            if sid not in self.nli_cache:
                 self.fetch_nli_data(sid) # This fetches from CSV automatically now
+            elif self._take_catalogue_title(sid, row):
+                corrected = True
 
         # If only local work requested, stop here
         if not use_network:
+            if corrected:
+                self.save_caches()
             return
 
-        # Step B: Identify what is *really* missing
-        to_fetch = [sid for sid in system_ids if sid not in self.nli_cache]
+        # Step B: Identify what is *really* missing: never an id the catalogue covers
+        to_fetch = [sid for sid in system_ids if sid not in self.nli_cache and sid not in self.csv_bank]
 
         if not to_fetch:
+            if corrected:
+                self.save_caches()
             if progress_callback:
                 for i, sid in enumerate(system_ids):
                      progress_callback(i + 1, len(system_ids), sid)
@@ -2532,6 +2608,21 @@ class MetadataManager:
                 progress_callback(current_progress, len(system_ids), sid)
 
         self.save_caches()
+
+    def _take_catalogue_title(self, sid, row) -> bool:
+        """Put libraries.csv's title (*row*'s) on *sid*'s cached entry when the cache holds
+        another one; True when it did. An untitled catalogue record keeps the cached title,
+        which ``get_meta_for_id`` shows in its place (grouping reads ``catalogue_first_title``)."""
+        title = row.get('title') or ''
+        entry = self.nli_cache.get(sid)
+        if not title or entry is None or entry.get('title') == title:
+            return False
+        merge = getattr(self.nli_cache, 'merge_fields', None)
+        if callable(merge):
+            merge(sid, {'title': title})
+        else:  # a plain dict (tests): one thread
+            self.nli_cache[sid] = dict(entry, title=title)
+        return True
 
     def _title_latin_words(self):
         """``(words, near cache)``: the Latin-letter words of the catalogue titles and the
