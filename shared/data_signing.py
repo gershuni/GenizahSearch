@@ -97,16 +97,24 @@ def make_envelope(manifest_bytes: bytes, signers: Iterable[Tuple[str, Ed25519Pri
     return (json.dumps(payload, indent=1) + '\n').encode('utf-8')
 
 
+def pinned_keys(keys: Optional[Mapping[str, str]] = None) -> dict:
+    """The keys that can verify a list: ``keys``, or this build's pinned ones; empty in a build
+    made before the keygen ran, which can verify nothing."""
+    if keys is None:
+        from shared import data_signing_keys
+        keys = data_signing_keys.KEYS
+    return {k: v for k, v in keys.items() if v}
+
+
 def verify_envelope(envelope_bytes: bytes, keys: Optional[Mapping[str, str]] = None,
                     revoked: Optional[Iterable[str]] = None) -> Tuple[bytes, str]:
     """The manifest bytes and the id of the key whose signature verified. Raises
     VerificationError. ``keys`` / ``revoked`` default to the pinned ones."""
-    if keys is None or revoked is None:
+    if revoked is None:
         from shared import data_signing_keys
-        keys = data_signing_keys.KEYS if keys is None else keys
-        revoked = data_signing_keys.REVOKED if revoked is None else revoked
+        revoked = data_signing_keys.REVOKED
     revoked = frozenset(revoked)
-    pinned = {k: v for k, v in keys.items() if v}
+    pinned = pinned_keys(keys)
     if not pinned:
         raise VerificationError(NO_KEY_PINNED)
     trusted = {k: v for k, v in pinned.items() if k not in revoked}

@@ -48,7 +48,7 @@ from PyQt6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QListWidget, QMessage
 
 from desktop.gui_threads import _keep_until_finished
 from genizah_core import tr
-from shared import data_catalog, data_state
+from shared import data_catalog, data_signing, data_state
 from shared.thread_local_db import sqlite_file_uri
 from shared.data_manifest import is_newer, parse_version, url_allowed, version_allows  # noqa: F401
 from version import APP_VERSION
@@ -325,6 +325,8 @@ def log_manifest_check(result: ManifestCheck) -> None:
         logger.warning("Data update check: NOT checked -- %s", result.detail)
     elif result.status == 'unavailable':
         logger.info("Data update check: NOT checked -- the update list is unavailable now (%s)", result.detail)
+    elif result.status == 'unverified' and result.detail == data_signing.NO_KEY_PINNED:
+        logger.info("Data update check: NOT checked -- this build has no key to verify the update list")
     elif result.status == 'unverified':
         logger.warning("Data update check: FAILED -- the update list could not be verified: %s", result.detail)
     else:
@@ -562,6 +564,11 @@ def install_verified(tmp_path: str, target: str) -> None:
         raise UpdateError(tr("Could not install the file: {detail}").format(detail=e)) from e
 
 
+# The .tmp of each download given up on while its thread still runs (DataUpdateRun._detach);
+# removed by that thread as it ends. A new run waits for its file's entry to go.
+_FINISHING: set = set()
+
+
 class SidecarDownloadThread(QThread):
     """Download and verify one database to ``<target>.tmp``; installing is the run's."""
 
@@ -588,6 +595,9 @@ class SidecarDownloadThread(QThread):
         except DownloadCancelled:
             self.finished_signal.emit(CANCELLED, '', self.sidecar_name)
         except UpdateError as e:
+            if self._cancelled:   # a read cut short after Cancel is the cancel, not a failure
+                self.finished_signal.emit(CANCELLED, '', self.sidecar_name)
+                return
             self.item.retryable = e.retryable
             self.finished_signal.emit(FAILED, str(e), self.sidecar_name)
         except Exception as e:
@@ -667,7 +677,12 @@ class DataUpdateDialog(QDialog):
         lay.addWidget(self.bar)
         self.bytes_label = QLabel("")
         lay.addWidget(self.bytes_label)
+        # Each file's line wraps: a failure's reason is long, and on one line the end of it
+        # (which version stays in use) was out of sight, to the left in Hebrew.
         self.list = QListWidget()
+        self.list.setWordWrap(True)
+        self.list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         lay.addWidget(self.list)
         row = QHBoxLayout()
         row.addStretch(1)
@@ -709,8 +724,9 @@ class DataUpdateDialog(QDialog):
     def show_summary(self, headline: str):
         self._ended = True
         self.current.setText(headline)
-        self.bar.setRange(0, 1000)
-        self.bar.setValue(1000 if all(i.state == REPLACED for i in self._items) else 0)
+        # The bar showed the file being downloaded; at the end it would read 0 % beside
+        # files that were updated. The list says what happened to each.
+        self.bar.setVisible(False)
         self.bytes_label.setText("")
         self.refresh()
         self.button.setText(tr("Close"))
@@ -736,6 +752,11 @@ class DataUpdateRun(QObject):
     finished = pyqtSignal(list)   # the UpdateItems, each in its final state
     item_changed = pyqtSignal(object)   # an UpdateItem whose state or progress changed
     WAIT_MS = 500
+    # A download that is receiving stops at its next chunk. One whose connection has gone
+    # silent (the network off, a stalled server) is inside a read that only the read timeout
+    # (DOWNLOAD_TIMEOUT, 60 s) ends: closing its socket from another thread does not wake it
+    # on Windows. After this long the run ends without it (_end_without_waiting).
+    CANCEL_GRACE_MS = 2000
 
     def __init__(self, parent, updates: list, data_dir: Optional[str] = None, *, editions=None,
                  on_reset: Optional[Callable[[], None]] = None, thread_factory=None,
@@ -806,6 +827,11 @@ class DataUpdateRun(QObject):
         item = next((i for i in self.items if i.state == QUEUED), None)
         if item is None or self.cancel_requested:
             self._end()
+            return
+        if self.target(item) + '.tmp' in _FINISHING:
+            # A cancelled download of this file is still waiting on its connection and
+            # writes that .tmp until its read times out; it removes the file when it ends.
+            QTimer.singleShot(self.WAIT_MS, self._next)
             return
         self._current = item
         item.state = DOWNLOADING
@@ -882,8 +908,55 @@ class DataUpdateRun(QObject):
         running = self.thread is not None and self._current is not None
         if running:
             self.thread.cancel()      # its finished slot ends the run
+            QTimer.singleShot(self.CANCEL_GRACE_MS, self._end_without_waiting)
         elif self.started:
             self._next()              # still waiting for the editions index
+
+    def _end_without_waiting(self):
+        """Cancel has not stopped the download: its read waits on a silent connection.
+        The run ends now, as cancelled; the thread ends on its own and its .tmp is removed
+        then, and a new run of the same file waits for that (``_FINISHING``)."""
+        if self.ended or self._current is None:
+            return
+        item = self._current
+        self._current = None
+        self._detach(self.thread, remove_tmp=True)
+        item.state = CANCELLED
+        logger.info("Data update: %s (its download was still waiting on the network %d ms after Cancel)",
+                    item_line(item), self.CANCEL_GRACE_MS)
+        self.item_changed.emit(item)
+        self._end()
+
+    @staticmethod
+    def _detach(t, remove_tmp: bool) -> None:
+        """Stop listening to ``t``, ask it to stop, and keep it until it has finished.
+
+        A file verified just before may have its 'verified' result still queued: the slot
+        that installs or removes it is disconnected here, and the thread's cancel flag no
+        longer reaches it. So with ``remove_tmp`` the ``.tmp`` is removed once the thread
+        has finished -- at once if it already has, else from its own ``finished`` (direct,
+        in the thread, after run() returns: never while it is being written)."""
+        if t is None:
+            return
+        for sig in (t.finished_signal, t.progress_signal, t.stage_signal):
+            try:
+                sig.disconnect()
+            except (TypeError, RuntimeError):
+                pass
+        t.cancel()
+        tmp = getattr(t, 'tmp_path', None)
+        if remove_tmp and tmp:
+            if t.isRunning():
+                _FINISHING.add(tmp)
+
+                def done(tmp=tmp):
+                    _remove(tmp)
+                    _FINISHING.discard(tmp)
+                t.finished.connect(done, Qt.ConnectionType.DirectConnection)
+            if not t.isRunning():     # finished before the connection, or never started
+                _remove(tmp)
+                _FINISHING.discard(tmp)
+        _keep_until_finished(t)
 
     def _end(self):
         if self.ended:
@@ -908,29 +981,10 @@ class DataUpdateRun(QObject):
 
     def shutdown(self):
         """The window is closing: stop the download, keep its thread until it has finished,
-        report nothing, and leave no ``.tmp`` behind.
-
-        A file verified just before the close may have its 'verified' result still queued:
-        the slot that installs or removes it is disconnected here, and the thread's cancel
-        flag no longer reaches it. So the ``.tmp`` is removed once the
-        thread has finished -- at once if it already has, else from its own ``finished``
-        (direct, in the thread, after run() returns: never while it is being written)."""
+        report nothing, and leave no ``.tmp`` behind (``_detach``)."""
         was_running_item = not self.ended and self._current is not None
         self.ended = True
-        t = self.thread
-        if t is not None:
-            for sig in (t.finished_signal, t.progress_signal, t.stage_signal):
-                try:
-                    sig.disconnect()
-                except (TypeError, RuntimeError):
-                    pass
-            t.cancel()
-            tmp = getattr(t, 'tmp_path', None)
-            if was_running_item and tmp:
-                t.finished.connect(lambda: _remove(tmp), Qt.ConnectionType.DirectConnection)
-                if not t.isRunning():     # finished before the connection, or never started
-                    _remove(tmp)
-            _keep_until_finished(t)
+        self._detach(self.thread, remove_tmp=was_running_item)
         if self.dialog is not None:
             try:
                 self.dialog.cancel_requested.disconnect()

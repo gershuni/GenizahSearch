@@ -322,6 +322,16 @@ def test_a_list_that_does_not_verify_is_reported_as_such_and_offers_nothing(tmp_
     assert 'could not be verified' in caplog.text and 'up to date' not in caplog.text
 
 
+def test_a_build_with_no_key_logs_the_startup_check_as_not_checked(caplog):
+    """Every start of such a build makes this check; it is not a failure of the list."""
+    result = du.check_manifest(get=lambda *a, **k: pytest.fail("asked GitHub"), versions=lambda n: None,
+                               keys={}, revoked=(), state_file='unused.json')
+    assert result.status == 'unverified' and result.detail == data_signing.NO_KEY_PINNED
+    with caplog.at_level(logging.INFO, logger=du.logger.name):
+        du.log_manifest_check(result)
+    assert 'NOT checked' in caplog.text and 'no key' in caplog.text and 'FAILED' not in caplog.text
+
+
 def test_this_build_with_no_key_pinned_refuses_cleanly(tmp_path):
     result = du.check_manifest(get=_release({}).get, versions=lambda n: None,
                                state_file=str(tmp_path / 'state.json'), shipped_floor=0)
@@ -630,6 +640,82 @@ def test_shutdown_stops_the_download_and_reports_nothing(tmp_path, gated):
     assert ended == [] and len(releases) == 1
 
 
+class StuckDownload(GatedDownload):
+    """A download whose read waits on a silent connection: Cancel does not stop it, and it
+    runs on until the read timeout."""
+    running = True
+
+    def isRunning(self):
+        return self.running
+
+
+def test_a_download_that_cancel_does_not_stop_ends_the_run_and_is_cleaned_up_later(tmp_path, gated,
+                                                                                   monkeypatch):
+    """Measured on Windows: Cancel on a silent connection waited 59 s (the read timeout),
+    then said "Failed". The run now ends after a short grace; the thread ends on its own."""
+    timers = []
+    monkeypatch.setattr(du.QTimer, 'singleShot', lambda ms, fn: timers.append((ms, fn)))
+    monkeypatch.setattr(du, '_FINISHING', set())
+    run, _releases, ended = _run(tmp_path, [_upd('a.db'), _upd('b.db')], factory=StuckDownload)
+    run.start()
+    stuck = gated.made[0]
+    tmp = tmp_path / 'data' / 'pgp_data' / 'a.db.tmp'
+    tmp.parent.mkdir(parents=True)
+    tmp.write_bytes(b'partial')
+    run.cancel()
+    assert stuck.cancelled and not run.ended
+    [(ms, give_up)] = timers
+    assert ms == run.CANCEL_GRACE_MS
+    give_up()                                       # the grace is over and the read still waits
+    assert run.ended and len(ended) == 1 and len(gated.made) == 1
+    assert [i.state for i in run.items] == [du.CANCELLED, du.CANCELLED]
+    assert du.summarize(run.items)[0] == "The update was cancelled. Nothing was changed."
+    assert tmp.exists() and str(tmp) in du._FINISHING        # the thread still writes it
+    stuck.finished_signal.emit(du.FAILED, 'Read timed out', 'a.db')   # no longer listened to
+    assert run.items[0].state == du.CANCELLED and len(ended) == 1
+    stuck.running = False
+    stuck.finished.emit()                           # the read timed out; the thread ends
+    assert not tmp.exists() and du._FINISHING == set()
+
+
+def test_a_download_that_stops_within_the_grace_ends_the_run_as_before(tmp_path, gated, monkeypatch):
+    timers = []
+    monkeypatch.setattr(du.QTimer, 'singleShot', lambda ms, fn: timers.append(fn))
+    run, _releases, ended = _run(tmp_path, [_upd('a.db')], factory=gated)
+    run.start()
+    run.cancel()
+    gated.made[0].finished_signal.emit(du.CANCELLED, '', 'a.db')
+    assert run.ended and len(ended) == 1
+    timers.pop()()                                  # the grace ends after the run: nothing more
+    assert len(ended) == 1 and run.items[0].state == du.CANCELLED
+
+
+def test_a_new_run_waits_for_a_cancelled_download_of_the_same_file_to_end(tmp_path, gated, monkeypatch):
+    retries = []
+    monkeypatch.setattr(du.QTimer, 'singleShot', lambda ms, fn: retries.append(fn))
+    run, _releases, _ended = _run(tmp_path, [_upd('a.db')], factory=gated)
+    tmp = run.target(run.items[0]) + '.tmp'
+    monkeypatch.setattr(du, '_FINISHING', {tmp})
+    run.start()
+    assert gated.made == [] and len(retries) == 1 and run.items[0].state == du.QUEUED
+    retries.pop()()
+    assert gated.made == [] and len(retries) == 1   # still ending
+    du._FINISHING.discard(tmp)
+    retries.pop()()
+    assert len(gated.made) == 1 and gated.made[0].tmp_path == tmp
+
+
+def test_a_download_cut_short_after_cancel_is_reported_as_cancelled(tmp_path):
+    def get(url, **kw):
+        raise requests.ConnectionError("Read timed out.")
+    t = du.SidecarDownloadThread(item(), str(tmp_path / 'pgp.db.tmp'), get=get)
+    got = []
+    t.finished_signal.connect(lambda *a: got.append(a))
+    t.cancel()
+    t.run()
+    assert got == [(du.CANCELLED, '', 'pgp.db')]
+
+
 def test_the_dialog_cancels_while_running_and_closes_after_the_summary(tmp_path, gated):
     parent = QWidget()
     run = du.DataUpdateRun(parent, [_upd('a.db')], str(tmp_path), thread_factory=gated,
@@ -647,6 +733,30 @@ def test_the_dialog_cancels_while_running_and_closes_after_the_summary(tmp_path,
     assert d.list.item(0).text() == "a.db 2.0.0: Cancelled Not installed."
     d.button.click()
     assert not d.isVisible()
+    parent.deleteLater()
+
+
+def test_the_summary_wraps_a_long_reason_and_drops_the_bar(tmp_path, gated):
+    """A failure's reason is long (the network's own words). On one line the end of it,
+    which version stays in use, was out of sight; and the bar read 0 % beside files that
+    were updated."""
+    parent = QWidget()
+    run = du.DataUpdateRun(parent, [_upd('a.db'), _upd('b.db')], str(tmp_path), thread_factory=gated,
+                           release=lambda on_reset: None,
+                           inspect=lambda n, d: du.InstalledFile(present=True, version='1.0.0'))
+    run.start()
+    d = run.dialog
+    d.resize(d.minimumWidth(), 360)
+    reason = "The download stopped: " + "Connection broken: ConnectionResetError(10054, " * 6
+    gated.made[0].finished_signal.emit(du.FAILED, reason, 'a.db')
+    gated.made[1].finished_signal.emit(du.CANCELLED, '', 'b.db')
+    QApplication.processEvents()
+    assert d.list.wordWrap() and d.list.horizontalScrollBar().maximum() == 0
+    line = d.list.item(0)
+    assert line.text().endswith("Not updated; version 1.0.0 stays in use.")
+    assert d.list.visualItemRect(line).width() <= d.list.viewport().width()
+    assert d.list.visualItemRect(line).height() > d.list.fontMetrics().height() * 2   # wrapped
+    assert not d.bar.isVisible() and d.button.text() == "Close"
     parent.deleteLater()
 
 

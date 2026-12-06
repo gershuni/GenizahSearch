@@ -86,9 +86,83 @@ def test_a_missing_optional_database_reads_install_data_and_a_verified_offer_ena
 def test_a_list_that_cannot_be_used_shows_why_and_offers_nothing(tmp_path, status, words):
     dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
     dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
-    dlg._on_listed(listed(status=status, detail='no signing key pinned in this build'))
+    dlg._on_listed(listed(status=status, detail='no signature by a trusted key'))
     assert words in dlg.banner.text()
     assert not any(n.endswith(':download') for n in buttons(dlg))
+
+
+def test_a_build_with_no_key_says_so_without_asking_github(tmp_path):
+    """No key pinned: nothing can be verified, so the list is not fetched, and the banner says
+    why (before, GitHub's "no list yet" read as "unavailable right now; try later")."""
+    def get(url, **kw):
+        raise AssertionError(f"fetched {url}")
+    result = dmg.read_list(str(tmp_path), get=get, release_url=du.RELEASE_URL, keys={}, revoked=(),
+                           shipped_floor=0)
+    assert result.status == data_manifest.UNVERIFIED and result.detail == data_signing.NO_KEY_PINNED
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
+    dlg.disk = {s.name: dc.DiskState() for s in dc.SPECS}
+    dlg._on_listed(result)
+    assert 'no key to verify the update list' in dlg.banner.text()
+    assert 'try later' not in dlg.banner.text() and 'could not be verified' not in dlg.banner.text()
+    assert not any(n.endswith(':download') for n in buttons(dlg))
+
+
+def every_action(tmp_path, monkeypatch):
+    """A window whose rows carry every action: Install, Update, Repair, Check, Remove, Build."""
+    from shared.data_manifest import Offer, Part
+    data_dir = tmp_path / 'data'
+    monkeypatch.setattr(dc, 'bundle_dir', lambda root='internal': str(tmp_path / 'bundle'))
+    monkeypatch.setattr(dmg, 'corpus_available', lambda: True)       # Build shows on the index row
+    make_db(data_dir / 'pgp_data' / 'pgp.db', '1.0.0')
+    make_db(data_dir / 'nli_data' / 'nli_crossref.db', '1.4.0')
+    make_db(data_dir / 'fist_data' / 'visual_similarity.db', '1.0')
+    url = "https://github.com/gershuni/GenizahSearch/releases/download/data-latest/"
+
+    def offer(name, version, size, kind='sqlite'):
+        return Offer(name=name, kind=kind, version=version, parts=[Part(url + name, size, 'a' * 64)],
+                     bytes=size, sha256='a' * 64, sequence=3)
+    dlg = dmg.DataManagerDialog(None, data_dir=str(data_dir))
+    t = dmg.InspectThread(str(data_dir), index_dir=str(tmp_path / 'index'))
+    t.inspected.connect(dlg._on_inspected)
+    t.run()
+    dlg._on_listed(listed({'pgp.db': offer('pgp.db', '2.0.0', 171_229_184),
+                           'nli_crossref.db': offer('nli_crossref.db', '1.4.0', 272_809_984),
+                           'fjms_enrichment.db': offer('fjms_enrichment.db', '5.1.1', 1_735_512_064),
+                           'Transcriptions.txt': offer('Transcriptions.txt', '2025.11.1', 1_400_000_000,
+                                                       kind='file')}))
+    return dlg
+
+
+def test_every_button_in_the_table_shows_its_whole_label(tmp_path, monkeypatch):
+    """The columns but the name fit their contents: at a fixed 100 px the action buttons
+    were squeezed ("emov", "lpdat") and the install button lost its name."""
+    dlg = every_action(tmp_path, monkeypatch)
+    dlg.show()
+    APP.processEvents()
+    shown = [b for b in buttons(dlg).values() if b.isVisible()]
+    assert {b.objectName().split(':')[1] for b in shown} >= {
+        dc.DOWNLOAD, dc.UPDATE, dc.REPAIR, dc.CHECK, dc.REMOVE, dc.BUILD}
+    for b in shown:
+        assert b.width() >= b.minimumSizeHint().width(), (b.objectName(), b.text(), b.width())
+    for column in range(1, len(dmg.COLUMNS)):
+        assert dlg.table.columnWidth(column) >= dlg.table.sizeHintForColumn(column) - 1, column
+    dlg.close()
+
+
+def test_the_window_widens_to_its_columns_up_to_the_screen(tmp_path, monkeypatch):
+    from PyQt6.QtCore import QRect
+    dlg = every_action(tmp_path, monkeypatch)
+    dlg.resize(dlg.minimumWidth(), dlg.height())
+    dlg.widen_to_contents(QRect(0, 0, 4000, 2000))
+    dlg.show()
+    APP.processEvents()
+    assert dlg.table.horizontalScrollBar().maximum() == 0           # every column in view
+    assert dlg.table.columnWidth(0) >= dlg.table.sizeHintForColumn(0) - 1   # and the names whole
+    narrow = QRect(0, 0, dlg.minimumWidth() + 10, 2000)
+    before = dlg.width()
+    dlg.widen_to_contents(narrow)
+    assert dlg.width() == before                                     # a wider window is never narrowed
+    dlg.close()
 
 
 def test_reading_the_list_from_a_signed_release(tmp_path):

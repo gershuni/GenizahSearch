@@ -29,14 +29,14 @@ import sys
 from typing import Dict, Optional
 
 from PyQt6.QtCore import QThread, pyqtSignal
-from PyQt6.QtWidgets import (QAbstractItemView, QDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
-                             QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QDialog, QHBoxLayout, QHeaderView, QLabel,
+                             QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from desktop import data_update
 from desktop.gui_threads import _keep_until_finished
 from genizah_core import tr
 from shared import data_catalog as dc
-from shared import data_manifest, data_state
+from shared import data_manifest, data_signing, data_state
 from version import APP_VERSION
 
 logger = logging.getLogger(__name__)
@@ -156,6 +156,9 @@ def banner_text(result: Optional[ListResult]) -> str:
         return tr("Reading the update list...")
     if result.status == data_manifest.VERIFIED:
         return tr("Update list {seq} verified.").format(seq=result.sequence)
+    if result.status == data_manifest.UNVERIFIED and result.detail == data_signing.NO_KEY_PINNED:
+        return tr("This version of the app cannot download data updates: it has no key to verify the "
+                  "update list. Your installed data stays in use.")
     if result.status == data_manifest.UNVERIFIED:
         return tr("The update list could not be verified; nothing was downloaded and the installed data "
                   "stays in use.") + f" ({result.detail})"
@@ -211,7 +214,12 @@ class DataManagerDialog(QDialog):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.verticalHeader().setVisible(False)
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        # The name takes what is left; every other column is as wide as its text and its
+        # buttons (at a fixed 100 px, "Remove" read "emov" and the install button lost its name).
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for column in range(1, len(COLUMNS)):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
         lay.addWidget(self.table)
         bottom = QHBoxLayout()
         self.btn_check = QPushButton(tr("Check for updates"))
@@ -310,6 +318,27 @@ class DataManagerDialog(QDialog):
         self.btn_update_all.setEnabled(any(
             dc.UPDATE in row.actions and not (self.index_busy() if dc.spec(n).kind == dc.INDEX else busy)
             for n, row in self.rows.items()))
+        self.widen_to_contents()
+
+    def widen_to_contents(self, available=None):
+        """Wide enough for every column's contents and the names, up to the screen's free
+        width (``available``, a QRect; the window's screen by default); never narrower than
+        it is, so a width the user chose stays. Past the screen the table scrolls sideways."""
+        if available is None:
+            screen = self.screen() or QApplication.primaryScreen()
+            if screen is None:
+                return
+            available = screen.availableGeometry()
+        table = self.table
+        need = max(table.sizeHintForColumn(0), table.horizontalHeader().sectionSizeHint(0))
+        for column in range(1, table.columnCount()):
+            need += max(table.sizeHintForColumn(column), table.horizontalHeader().sectionSizeHint(column))
+        margins = self.layout().contentsMargins()
+        width = need + 2 * table.frameWidth() + table.verticalScrollBar().sizeHint().width() \
+            + margins.left() + margins.right()
+        width = min(width, available.width())
+        if width > self.width():
+            self.resize(width, self.height())
 
     def _buttons(self, s: dc.ArtifactSpec, row: dc.Row, busy: bool) -> QWidget:
         box = QWidget()

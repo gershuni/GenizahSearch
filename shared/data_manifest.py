@@ -284,6 +284,10 @@ def read_manifest(get=None, *, release_url: str = RELEASE_API, state_file: Optio
                   shipped_floor: Optional[int] = None) -> ManifestResult:
     """Find, download, verify and accept the newest generation of the list."""
     from shared import data_signing, data_state
+    if not data_signing.pinned_keys(keys):
+        # Nothing could be verified: say so at once, without asking GitHub (whose answer,
+        # "no list yet", read as "unavailable right now; try later").
+        return ManifestResult(UNVERIFIED, detail=data_signing.NO_KEY_PINNED)
     if get is None:
         import requests
         get = requests.get

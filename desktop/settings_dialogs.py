@@ -49,6 +49,7 @@ from PyQt6.QtWidgets import (
     QTextBrowser,
     QMessageBox,
     QApplication,
+    QStyle,
 )
 from PyQt6.QtCore import Qt, QTimer, QUrl, QEvent
 from PyQt6.QtGui import QIcon, QCursor, QPalette, QDesktopServices
@@ -1028,7 +1029,12 @@ class SettingsDialog(QDialog):
         self.main_win = parent
         is_heb = CURRENT_LANG == 'he'
         self.setWindowTitle(tr("הגדרות") if is_heb else "Settings")
-        self.setFixedSize(650, 500)
+        # Not a fixed size: the General tab is taller than 500 px, and its layout then
+        # stretched the dialog past a 1920x1080 screen at 150 % (OK and Cancel under the
+        # taskbar). It scrolls instead; _fit_to_screen sizes the dialog on each opening.
+        self.setMinimumSize(self.MIN_SIZE[0], self.MIN_SIZE[1])
+        self.resize(650, 500)
+        self._fitted = False
         self.setModal(True)
         if is_heb:
             self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
@@ -1050,7 +1056,8 @@ class SettingsDialog(QDialog):
         outer.setContentsMargins(0, 0, 0, 0)
 
         self._tabs = QTabWidget()
-        self._tabs.addTab(self._build_general_tab(), tr("כללי") if is_heb else "General")
+        self._general_area = self._scrolling(self._build_general_tab())
+        self._tabs.addTab(self._general_area, tr("כללי") if is_heb else "General")
         self._tabs.addTab(self._build_about_tab(), tr("אודות") if is_heb else "About")
         outer.addWidget(self._tabs)
 
@@ -1073,6 +1080,50 @@ class SettingsDialog(QDialog):
         outer.addLayout(btn_layout)
 
     _CANCEL_DEFAULTS = (('nav_layout', 'tabs'), ('results_text_level', 0))
+    MIN_SIZE = (480, 360)
+    _TITLE_BAR_ALLOWANCE = 48   # the frame Windows adds above the client area, at most
+
+    @staticmethod
+    def _scrolling(page):
+        """``page`` in a frameless scroll area: it scrolls when the screen is too short."""
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setWidget(page)
+        return area
+
+    def _fit_to_screen(self, available=None):
+        """The first time: tall enough for the whole General tab and wide enough for its
+        widest row. Every time: no larger than the screen's free area (``available``, a
+        QRect; the dialog's screen by default), where the tab scrolls instead."""
+        if available is None:
+            screen = self.screen() or QApplication.primaryScreen()
+            if screen is None:
+                return
+            available = screen.availableGeometry()
+        self.layout().activate()
+        width, height = self.width(), self.height()
+        max_height = available.height() - self._TITLE_BAR_ALLOWANCE
+        if not self._fitted:
+            # Every tab's page has the same rectangle: what is around it (the tab bar, the
+            # buttons, the margins) is the dialog's size less the page's.
+            shown = self._tabs.currentWidget()
+            want = self._general_area.widget().sizeHint()
+            height = max(height, want.height() + height - shown.height())
+            width = max(width, want.width() + width - shown.width())
+            if height > max_height:       # it will scroll: room for the scroll bar
+                width += self.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)
+            self._fitted = True
+        width = max(self.MIN_SIZE[0], min(width, available.width()))
+        height = max(self.MIN_SIZE[1], min(height, max_height))
+        if (width, height) != (self.width(), self.height()):
+            self.resize(width, height)
+
+    def showEvent(self, event):
+        # Before QDialog.showEvent, which places the dialog over its parent with this size.
+        if not event.spontaneous():
+            self._fit_to_screen()
+        super().showEvent(event)
 
     def refresh_config_snapshot(self):
         """Snapshot config so Cancel can restore it. Taken again each time the
