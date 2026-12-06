@@ -846,6 +846,9 @@ def capture_api_event(
     record_complete: Optional[bool] = None,
     # request_ua_family(request): one of UA_FAMILIES. None only for a caller that predates it.
     ua_family: Optional[str] = None,
+    # /api/search: whether the answer came from the result cache (web/search_result_cache.py)
+    # rather than a search. None on every other endpoint and before the cache was looked up.
+    cache_hit: Optional[bool] = None,
 ) -> None:
     """Enqueue a search_api_request PostHog event. Never blocks; never raises.
 
@@ -881,6 +884,7 @@ def capture_api_event(
         props['shelfmark_match'] = shelfmark_match
         props['record_complete'] = record_complete
         props['ua_family'] = _known_ua_family(ua_family)
+        props['cache_hit'] = cache_hit
         event = {
             'event': 'search_api_request',
             'distinct_id': hash_ip(client_ip),

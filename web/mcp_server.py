@@ -44,6 +44,7 @@ from web.api_hardening import (API_CHANNEL_SCOPE_KEY, UA_FAMILY_SCOPE_KEY, _reso
 from web.api_near_misses import MCP_IS_POST, post_only
 from web.chatgpt_pagination import MCP_RESPONSE_BYTES
 from web.criteria_models import CriteriaModel
+from web.search_paging import CURSOR_MAX_CHARS
 from web.feature_flags import MCP_ENABLED
 
 MCP_PATH = '/mcp'
@@ -156,6 +157,8 @@ def _gap_limit_message(search_mode: str, gap: int | None) -> str | None:
 
 
 JOB_ID_PATTERN = r'^[A-Za-z0-9_-]{16,128}$'
+# A /api/search cursor (web/search_paging.py): two base64url parts joined by a dot.
+CURSOR_PATTERN = r'^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
 # Three facade polls of up to ten seconds each: well inside Cloudflare's 125 s.
 WAIT_POLLS = 3
 # A submission refused as busy started no search, so it is sent again after the refusal's
@@ -783,6 +786,9 @@ def build_server(facade_app) -> MCPServer:
             'exact; for a composition search two to four distinctive phrases separately, or '
             'find_chunk_parallels for a whole text. ' + SEARCH_MODES +
             ' limit is how many candidates to save (default 100, fuzzy 500), not the page size. '
+            'When the last page of the job has next_page null and next_cursor set, more results '
+            'exist: call search_manuscripts again with the same arguments and cursor=next_cursor '
+            '(a new search request; usually answered at once from the server cache). '
             'Where the server searches the scholarly editions (FGP and PGP), each result is one page: '
             'sources names what matched and members lists each matching text with its own snippet '
             'and edition (version, credit, relation); sources=automatic searches the automatic '
@@ -815,6 +821,11 @@ def build_server(facade_app) -> MCPServer:
                                         Field(description="search_mode='catalog' only: false searches the "
                                                           'original catalogue records only, without their '
                                                           'automatic translations (default true).')] = None,
+        cursor: Annotated[str | None,
+                          Field(min_length=1, max_length=CURSOR_MAX_CHARS, pattern=CURSOR_PATTERN,
+                                description='next_cursor from the previous search of the same arguments, '
+                                            'copied exactly: the results after it. On cursor_expired '
+                                            'search again without it.')] = None,
     ) -> CallToolResult:
         too_wide = _gap_limit_message(search_mode, gap)
         if too_wide:
@@ -842,6 +853,8 @@ def build_server(facade_app) -> MCPServer:
             body['near_spellings'] = near_spellings
         if include_translations is not None:
             body['include_translations'] = include_translations
+        if cursor is not None:
+            body['cursor'] = cursor
 
         async def operation(client_ip):
             return await _start_and_wait(target, client_ip, '/chatgpt/search/jobs', body)

@@ -132,6 +132,12 @@ answered.
    - The output keeps each phrase's `warnings`. `results_cut_off` means the search
      stopped early (its candidate or time limit) and more may exist: `total` is
      then a lower bound. Say so when reporting a count or a list of witnesses.
+   - A phrase with more results than the page holds is listed under `more` with its
+     `next_cursor`. For the next page run `scripts/search.py` (or `stage.py` with that
+     one `--phrase`) with the same options and `--cursor <next_cursor>`; each page is
+     one request. Pages stop at `limits.search_max_depth` results (warning
+     `paging_depth_reached`). On `cursor_expired` start that phrase again without a
+     cursor.
 
 3. **Top-N drill-down (default top 10):**
    - Take the first `GENIZAH_TOP_N` (default 10) merged candidates.
@@ -242,6 +248,9 @@ details script's own codes are under "Catalog, bibliography and source credits")
 | `invalid_request` | `invalid request — server rejected` (also a shelfmark sent as sys_id) |
 | `invalid_combination` | `invalid field combination` (e.g. responsa_options with non-responsa mode, near_spellings outside catalog/title, sources with title/shelfmark/catalog) |
 | `limit_too_high` | `limit above the mode's maximum` |
+| `invalid_cursor` / `cursor_mismatch` | `cursor rejected — send next_cursor unchanged, with the same query and options` |
+| `cursor_expired` | `the index changed or the server restarted — start this search again without a cursor` |
+| `paging_interrupted` | `this page could not follow the last one (retry-after Ns) — send the same request again` |
 | `unresolvable_filter_value` | `unknown filter value — copy values from criteria.py or the API docs` |
 | `filter_vocabulary_unavailable` | `filter vocabulary not loaded — try without filters` |
 | `filter_unavailable` | `filters could not be applied right now — retry later, or try without filters` |

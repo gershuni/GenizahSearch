@@ -194,6 +194,7 @@ def call_search(
     sources: str | None = None,
     near_spellings: bool | None = None,
     include_translations: bool | None = None,
+    cursor: str | None = None,
     base_url: str | None = None,
     timeout: float = 130.0,
 ) -> dict:
@@ -203,6 +204,9 @@ def call_search(
     error envelope matching shared/api_errors.py shape. Never raises.
 
     The GENIZAH_API_BASE env var, when set, overrides base_url.
+
+    cursor: the previous response's `next_cursor`, unchanged, for the next page of the
+    same search (send the same query, mode and options with it).
 
     limit defaults to None: when omitted, the request carries no `limit` key
     so the SERVER applies its per-mode default (50 for non-fuzzy; a wider
@@ -262,6 +266,8 @@ def call_search(
         body["near_spellings"] = near_spellings
     if include_translations is not None:
         body["include_translations"] = include_translations
+    if cursor is not None:
+        body["cursor"] = cursor
 
     throttle.acquire("search")
 
@@ -411,6 +417,14 @@ def _main(argv: list[str] | None = None) -> int:
     )
     add_text_options(p)
     p.add_argument(
+        "--cursor",
+        default=None,
+        help=(
+            "The previous response's next_cursor, unchanged: the next page of the same "
+            "search. Send the same query, mode and options with it; only --limit may change."
+        ),
+    )
+    p.add_argument(
         "--base-url",
         default=None,
         dest="base_url",
@@ -447,6 +461,7 @@ def _main(argv: list[str] | None = None) -> int:
         sources=args.sources,
         near_spellings=args.near_spellings,
         include_translations=args.include_translations,
+        cursor=args.cursor,
         base_url=args.base_url,
     )
     json.dump(result, sys.stdout, ensure_ascii=False)

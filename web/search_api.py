@@ -88,6 +88,7 @@ from shared.search_serializer import serialize_browse_payload, serialize_paralle
 # Parallels imports.
 from shared.parallels_service import fetch_parallels_results, ParallelsResultBundle
 from shared.passage_fusion import MAX_WITNESS_CHARS
+from web import search_paging
 
 logger = logging.getLogger(__name__)
 
@@ -398,6 +399,16 @@ class SearchRequest(BaseModel):
             "'editions_translations' is answered from the editions with the warning "
             "translations_unavailable and 'translations' refused with 400 translations_unavailable. "
             "Not valid with 'title' or 'shelfmark'."
+        ),
+    )
+    cursor: Optional[str] = Field(
+        default=None,
+        description=(
+            "The next_cursor of the previous page, unchanged, to read the next page of the same "
+            "search: send the same query, search_mode, gap, filters, sources and options with it "
+            "(limit, the page size, may change). Pages reach at most SEARCH_API_MAX_DEPTH results "
+            "deep (GET /api/capabilities: limits.search_max_depth). A cursor expires when the index "
+            "changes or the server restarts (409 cursor_expired: start again without one)."
         ),
     )
 
@@ -1939,6 +1950,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
         # error paths (pre-serialization rejection) so PostHog event reflects
         # structural unavailability, not a False signal.
         posthog_is_synthetic: Optional[bool] = None
+        paging = None   # web/search_paging.py: this request's page and cache lookup
 
         try:
             # 0. Parse body and validate via Pydantic explicitly so we own
@@ -2126,9 +2138,17 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
             # today's search and today's response shape.
             sources_effective, sources_warning = _effective_sources(req)
             catalog_effective = _check_catalog_served(req)
+            # 6b. The cursor, if any, and the result cache -- after the rate limits, so a
+            #     cached answer counts like any other request.
+            paging = search_paging.begin(req, query, filters_dict, sources_effective,
+                                         catalog_effective, effective_limit, effective_max)
             if short_circuit_empty:
                 results = []
                 total = 0
+            elif paging.hit is not None:
+                results = []
+                total = paging.hit.total
+                cascade_meta = paging.hit.cascade_meta
             else:
                 # 'exact' runs the website's Exact, the
                 # engine's whole-word 'literal' (web.pages.search_state.engine_mode).
@@ -2175,7 +2195,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                         # Only the rows returned are built; the rest are counted
                         # (results[0]['result_total']). Previously a common word's
                         # 50,000 rows were all built, then cut to `limit`.
-                        max_rows=effective_limit,
+                        max_rows=paging.build_rows,
                         **extra,
                     )
                     searched_as = None
@@ -2297,8 +2317,9 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     if isinstance(exact_total, int) and exact_total > total:
                         total = exact_total
 
-            # 8. Cap results (effective_limit: step 3).
-            results = results[:effective_limit]
+            # 8. Keep the rows this request builds (search_paging.begin: the page's end on a
+            #    first page, more for a later one).
+            results = results[:paging.build_rows]
             result_count = len(results)
 
             # 8a. downgrade_msg + cascade_meta were captured inside
@@ -2315,6 +2336,9 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 # reached the website's time limit: `total` counts the matches it
                 # checked, and more may exist.
                 warnings_list.append('results_cut_off')
+            # This request's own warning (its source choice) goes here; every other one comes
+            # from the run. Only the run's are cached (web/search_paging.py::respond).
+            request_at = len(warnings_list)
             if sources_warning:
                 warnings_list.append(sources_warning)
             if editions_skipped:
@@ -2378,17 +2402,27 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
 
             # 10. Serialize.
             from shared.search_serializer import serialize_search_payload
-            envelope = serialize_search_payload(
-                results,
-                meta_mgr=state.meta_mgr,
-                query=query,
-                mode=_SEARCH_MODE_TO_INTERNAL[req.search_mode],
-                gap=req.gap if req.gap else None,
-                filters=filters_dict,
-                warnings=warnings_list,
-                total=total,
-                request_echo=request_echo,
-            )
+
+            def _serialize(rows, total, warnings):
+                return serialize_search_payload(
+                    rows,
+                    meta_mgr=state.meta_mgr,
+                    query=query,
+                    mode=_SEARCH_MODE_TO_INTERNAL[req.search_mode],
+                    gap=req.gap if req.gap else None,
+                    filters=filters_dict,
+                    warnings=warnings,
+                    total=total,
+                    request_echo=request_echo,
+                )
+            # The page, its next_cursor and the cache (web/search_paging.py).
+            envelope = search_paging.respond(
+                paging, results, total=total, warnings=warnings_list,
+                request_warnings=[sources_warning] if sources_warning else [], request_at=request_at,
+                cascade_meta=cascade_meta,
+                search_cutoff=search_cutoff, editions_skipped=editions_skipped,
+                searched=not short_circuit_empty and paging.hit is None, serialize=_serialize)
+            result_count = envelope['count']
             # Derive captured_state['is_synthetic']
             # from response items. True iff at least one result row is a
             # synthetic libraries.csv entry (helper module decides). The
@@ -2448,6 +2482,7 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                     is_synthetic=posthog_is_synthetic,
                     channel=channel,
                     ua_family=family,
+                    cache_hit=paging.cache_hit if paging is not None else None,
                 )
             except Exception:
                 logger.warning(
@@ -3461,6 +3496,9 @@ def init_search_api(app_override: Optional[FastAPI] = None, path_prefix: str = '
                 # Scrape limits: same live resolvers the handlers use.
                 'interactive_concurrency': _InteractiveSemaphoreState.effective_capacity(),
                 'daily_requests_per_address': _daily_budget._current_limit(),
+                # Paging /api/search (web/search_paging.py) and its result cache.
+                'search_max_depth': search_paging.max_depth('exact', MAX_LIMIT),
+                'search_cache_ttl_seconds': search_paging.search_result_cache.ttl_seconds(),
             },
             # Every value re-read from the same live resolvers the other
             # three endpoints use per request -- never a literal here, so

@@ -81,6 +81,10 @@ SEARCH_API_DAILY_LIMIT=2000           # per-address requests in a trailing 24 h,
 SEARCH_API_PASSAGE_TIMEOUT=30         # /api/parallels method='passage' core timeout (s); own ceiling, unrelated to SEARCH_API_PARALLELS_TIMEOUT
 SEARCH_API_PASSAGE_CONCURRENCY=4      # max concurrent method='passage' requests; its OWN semaphore + ThreadPoolExecutor(max_workers=4), never the default executor -> 503 passage_search_busy + Retry-After
 SEARCH_API_FUZZY_MAX_LIMIT=500        # fuzzy result-cap ceiling (recall over precision; non-fuzzy stays 100)
+SEARCH_API_MAX_DEPTH=1000             # deepest position a /api/search `cursor` reaches (web/search_paging.py), bounded 1..10000, never below a mode's own largest limit (fuzzy: SEARCH_API_FUZZY_MAX_LIMIT); catalog at most its 5,000 kept rows. Each page is one request on the per-minute limit and the daily budget, so this bounds how deep one search can be read, not how much an address can take.
+SEARCH_API_CACHE_TTL=300              # seconds the web process keeps a complete /api/search result (web/search_result_cache.py) for repeated requests and later pages; 0 turns the cache off. Per process; keyed by the request and the generation token (the index, editions and sidecar files' mtime/size plus a per-process epoch, so a restart empties it and expires every cursor). Never stores an error, a time cut-off, a partial/limited crossing result, a result whose editions leg failed, or one built while FJMS was unavailable.
+SEARCH_API_CACHE_MAX_BYTES=67108864   # bytes of serialized items the cache holds (64 MB, counted as the stored JSON bytes plus per-item overhead); least recently used out first; an entry over an eighth of this is not stored.
+SEARCH_API_CACHE_MAX_ENTRIES=512      # searches the cache holds.
 SEARCH_API_BROWSE_TEXT_CAP=4000       # default char cap for transcription text; ?text_cap=N override bounded [100, 10000]
 
 # WHY 110 AND NOT 300 on the two heavy timeouts above.

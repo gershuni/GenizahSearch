@@ -76,6 +76,11 @@ ERROR_CODES = frozenset({
     # A Responsa query still over Config.MAX_EXPANDED_TERMS after every step
     # down (variants, Judeo-Arabic, %, #) -- it was a 500.
     'responsa_query_too_large',           # 400
+    # Paging /api/search (web/search_paging.py):
+    'invalid_cursor',                     # 400 -- a cursor this server did not issue, or past the deepest position
+    'cursor_mismatch',                    # 400 -- a cursor sent with another search than the one it came from
+    'cursor_expired',                     # 409 -- the index changed, or the server restarted, since the cursor was issued
+    'paging_interrupted',                 # 503 -- a later page's search came back without a complete, fixed order; Retry-After set
 })
 
 # Surfaced in top-level `warnings: []` arrays, NOT as errors.
@@ -120,6 +125,9 @@ WARNING_CODES = frozenset({
     # two words, nothing searched (`words`, `minimum`).
     'text_shorter_than_chunk_size',
     'text_too_short',
+    # /api/search: this page reaches the deepest position a cursor may (SEARCH_API_MAX_DEPTH)
+    # and more results matched; no next_cursor is given.
+    'paging_depth_reached',
 })
 
 

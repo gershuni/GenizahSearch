@@ -1574,6 +1574,22 @@ Public MCP server at `POST /mcp` (docs/plans/MCP_SERVER_PLAN.md; contract in doc
 - **Function** `_facade` / `_with_ua_family` — the in-process facade call, marked with the MCP caller's `ua_family` (`_CALLER_UA_FAMILY`, set per call by `_run_tool`) so the facade's own events do not class httpx's User-Agent (`tests/test_mcp_server.py`)
 - **Function** `how_to_cite` — page citation from `shared/transcription_credits.py`, by `text_source`; with `scope` (`shared/page_texts.py::pgp_join_scope`) when a `pgp_transcription` is a join's, from `metadata.pgp.fragments` (2026-11-29; `tests/test_browse_pgp_group.py`)
 
+## web/search_paging.py
+
+Paging `POST /api/search` past its first page (docs/SEARCH_API.md "Paging"). `web/search_api.py::search_endpoint` calls `begin` after the rate limits and `respond` in place of the serializer call. Tests: `tests/test_search_api_paging.py` (the small index), `tests/test_search_result_cache.py`.
+- **Function** `begin(req, query, filters, sources_effective, catalog_effective, page_size, mode_ceiling)` — reads the generation token, checks a `cursor` against the request hash (400 `cursor_mismatch`) and the generation (409 `cursor_expired`), looks the search up in the cache; returns a `Paging` with `build_rows` (execute_search's `max_rows` on a miss: the page's end on a first page, at least twice its position on a later one)
+- **Function** `respond(paging, rows, ...)` — serializes the built rows once, caches them when the order is complete and stable (`pageable`) and the generation did not change during the run, cuts the page, adds `next_cursor`, `request.offset` and `paging_depth_reached`; a continuation whose run is not pageable is 503 `paging_interrupted`, one whose generation changed 409
+- **Function** `request_key` — the hash of everything that decides the results (not `limit`, not `cursor`); `encode_cursor` / `decode_cursor` — HMAC-signed `{v, k, g, o}`, key derived from `GENIZAH_STORAGE_SECRET` under its own label (400 `invalid_cursor`)
+- **Function** `max_depth(search_mode, mode_ceiling)` — `SEARCH_API_MAX_DEPTH` (1000), never below the mode's per-request ceiling, `catalog` at most `CATALOG_MAX_ROWS`
+- **Function** `pageable(search_cutoff, editions_skipped)` — no `interrupted`, `partial`, `limited` or `editions_skipped` (`capped` is pageable)
+
+## web/search_result_cache.py
+
+The per-process cache of complete `/api/search` results and the generation token.
+- **Function** `generation_token()` — a hash of the process epoch (`_EPOCH`, random at startup) and the (mtime, size) of `watched_paths()`: the main index's `meta.json` and format marker, the editions generation's index `meta.json` and `editions_meta.json`, the FJMS, NLI crossref and catalogue text sidecars
+- **Class** `ResultCache` / **Constant** `search_cache` — bounded by `SEARCH_API_CACHE_TTL` (300 s), `SEARCH_API_CACHE_MAX_BYTES` (64 MB, stored JSON bytes) and `SEARCH_API_CACHE_MAX_ENTRIES` (512), least recently used out first; an entry over an eighth of the byte bound is not stored; another generation's entries are dropped on insert. `tests/conftest.py` empties it before each test
+- **Class** `CachedSearch` — one search's serialized items (JSON bytes each), total, warnings and Responsa cascade outcome; `covers(end)`
+
 ## web/api_near_misses.py
 
 Answers for requests agents guess (2026-11-27, extended 2026-11-30); the routes stay in `web/search_api.py` and `web/mcp_server.py`, the first documentation redirects (`/openapi.json`, `/docs`, `/api/`) in `web/main.py`, which also calls `register_doc_guesses` and `register_api_guesses`; `web/record_page.py` calls `shelfmark_in_path` and `register_record_guesses`. `/browse?q=` / `query=` / `search=` is read in `web/main.py::browse_page_route`. Tests: `tests/test_api_near_misses.py`, and the record page's guesses in `tests/test_record_page.py`.

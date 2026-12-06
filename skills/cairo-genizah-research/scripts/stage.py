@@ -131,18 +131,30 @@ def stage_search(
     sources: str | None = None,
     near_spellings: bool | None = None,
     include_translations: bool | None = None,
+    cursor: str | None = None,
     base_url: str | None = None,
 ) -> dict[str, Any]:
     """Run /api/search once per phrase; merge by uid (or sys_id).
 
-    Returns a dict {candidates: [...], errors: [...], warnings: [...], phrase_count: N}.
+    Returns a dict {candidates: [...], errors: [...], warnings: [...], more: [...],
+    phrase_count: N}.
     Errors per-phrase are collected; merging proceeds with whatever succeeded
     (report each failure inline and continue, as SKILL.md says). Each phrase's warnings
-    (results_cut_off, editions_unavailable, ...) are kept with the phrase.
+    (results_cut_off, editions_unavailable, ...) are kept with the phrase. ``more`` names
+    each phrase with results past this page: its ``next_cursor`` and ``total``.
+
+    *cursor* continues ONE phrase's search (a cursor is bound to its query): it is
+    refused with more than one phrase.
     """
     per_phrase: list[list[dict]] = []
     errors: list[dict] = []
     warnings: list[dict] = []
+    more: list[dict] = []
+    if cursor is not None and len(phrases) != 1:
+        return {"candidates": [], "errors": [{"phrase": None, "error": {
+                    "code": "invalid_request",
+                    "message": "a cursor continues one phrase's search: give exactly one --phrase"}}],
+                "warnings": [], "more": [], "phrase_count": len(phrases)}
     for phrase in phrases:
         response = call_search(
             query=phrase,
@@ -154,6 +166,7 @@ def stage_search(
             sources=sources,
             near_spellings=near_spellings,
             include_translations=include_translations,
+            cursor=cursor,
             base_url=base_url,
         )
         if "error" in response:
@@ -162,9 +175,12 @@ def stage_search(
             continue
         if response.get("warnings"):
             warnings.append({"phrase": phrase, "warnings": response["warnings"]})
+        if response.get("next_cursor"):
+            more.append({"phrase": phrase, "next_cursor": response["next_cursor"],
+                         "total": response.get("total")})
         per_phrase.append(response.get("results", []) or [])
     merged = merge_results(per_phrase, search_mode)
-    return {"candidates": merged, "errors": errors, "warnings": warnings,
+    return {"candidates": merged, "errors": errors, "warnings": warnings, "more": more,
             "phrase_count": len(phrases)}
 
 
@@ -189,6 +205,8 @@ def _main(argv: list[str] | None = None) -> int:
               '(only with --search-mode responsa)'),
     )
     add_text_options(p)
+    p.add_argument("--cursor", default=None,
+                   help="A phrase's next_cursor from 'more', with that one --phrase: its next page.")
     p.add_argument("--base-url", default=None)
     args = p.parse_args(argv)
     filters = json.loads(args.filters_json) if args.filters_json else None
@@ -205,6 +223,7 @@ def _main(argv: list[str] | None = None) -> int:
         sources=args.sources,
         near_spellings=args.near_spellings,
         include_translations=args.include_translations,
+        cursor=args.cursor,
         base_url=args.base_url,
     )
     json.dump(result, sys.stdout, ensure_ascii=False)

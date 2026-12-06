@@ -94,6 +94,8 @@ REQUEST_ECHO_KEYS = {
     'limit',
     'limit_effective',
     'filters',
+    # The position of results[0] in the whole list: 0 without a cursor (web/search_paging.py).
+    'offset',
 }
 
 

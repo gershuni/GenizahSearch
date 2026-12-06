@@ -138,3 +138,21 @@ def test_pagination_matches_published_contract():
     pages, _ = build_pages(payload(), 'private')
     for raw in pages['results']:
         validator.validate(json.loads(raw))
+
+
+def test_every_saved_page_carries_the_searchs_next_cursor():
+    """A search whose results go past its saved candidates says so on every page of its job,
+    so an agent that reaches next_page null knows to search again with cursor=next_cursor."""
+    original = dict(payload(25), next_cursor='abc.def')
+    pages, _ = build_pages(original, 'private')
+    assert len(pages['results']) == 3
+    assert all(json.loads(raw)['next_cursor'] == 'abc.def' for raw in pages['results'])
+
+
+def test_a_cursor_reaches_the_search_unchanged(monkeypatch):
+    app, calls = app_for(monkeypatch)
+    with TestClient(app) as client:
+        body = {'query': 'a', 'search_mode': 'fuzzy', 'cursor': 'abc.def'}
+        token = client.post('/chatgpt/search/jobs', json=body).json()['job_id']
+        assert client.get(f'/chatgpt/jobs/{token}').status_code == 200
+    assert calls == [{'query': 'a', 'search_mode': 'fuzzy', 'limit': 500, 'cursor': 'abc.def'}]

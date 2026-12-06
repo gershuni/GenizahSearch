@@ -204,3 +204,26 @@ def test_changelog_records_the_four_previously_undocumented_features():
             f"exist were search_mode='fuzzy', method='passage', witnesses[], "
             f"and sort"
         )
+
+
+def test_score_is_not_described_as_the_order():
+    """`score` is not the order of the results with the scholarly editions (rank fusion of two
+    indexes), for matches read across a page break, for all-star Responsa queries, or for the
+    unscored title, shelfmark and catalog modes. The reference said it was, twice."""
+    content = _read(SEARCH_API_MD)
+    assert 'ranking quantity' not in content
+    assert 'results arrive in rank order' not in content.lower()
+    section = ' '.join(content.split('### Order and `score`', 1)[1].split('\n## ', 1)[0].split())
+    for fact in ('reciprocal rank fusion', 'can rise down the list', 'across a page break',
+                 '`score` is `0`'):
+        assert fact in section, fact
+
+
+def test_paging_is_documented():
+    content = _read(SEARCH_API_MD)
+    section = ' '.join(content.split('### Paging', 1)[1].split('\n### ', 1)[0].split())
+    for fact in ('next_cursor', 'cursor_mismatch', 'invalid_cursor', 'cursor_expired',
+                 'paging_interrupted', 'paging_depth_reached', 'SEARCH_API_MAX_DEPTH',
+                 'SEARCH_API_CACHE_TTL', 'server restarts'):
+        assert fact in section, fact
+    assert 'survive' not in section     # a cursor never outlives the process that issued it

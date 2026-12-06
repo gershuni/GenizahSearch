@@ -336,6 +336,17 @@ def local_indexer_fixtures_dir():
 # trips the breaker would pollute test B (and CI green local → red on rerun).
 # ---------------------------------------------------------------------------
 @pytest.fixture(autouse=True)
+def _empty_search_result_cache():
+    """Empty the /api/search result cache (web/search_result_cache.py) before each test: it
+    is a module-level store, and two tests sending the same search to different fake engines
+    would otherwise read each other's results. Only when the module was imported already."""
+    import sys
+    module = sys.modules.get('web.search_result_cache')
+    if module is not None:
+        module.search_cache.clear()
+
+
+@pytest.fixture(autouse=True)
 def _reset_nli_breaker_state():
     """Reset shared.nli_circuit_breaker module state before EACH test.
 

@@ -235,6 +235,31 @@ def test_a_catalogue_search_forwards_both_switches(stack):
     assert 'catalog = the catalogue records' in mcp_server.SEARCH_MODES
 
 
+def test_a_cursor_is_forwarded_for_the_next_results(stack):
+    """A search's results past its saved candidates: the same arguments with next_cursor."""
+    host, _, engine = stack
+
+    async def script(client):
+        return await client.call_tool('search_manuscripts', {'query': 'שלום', 'search_mode': 'exact',
+                                                             'cursor': 'eyJ2IjoxfQ.c2lnbmF0dXJl'})
+    run(host, script)
+    [(path, sent)] = engine.calls
+    assert path == '/chatgpt/search/jobs' and sent['cursor'] == 'eyJ2IjoxfQ.c2lnbmF0dXJl'
+    assert 'cursor=next_cursor' in mcp_server.build_server(FastAPI())._tool_manager.get_tool(
+        'search_manuscripts').description
+
+
+@pytest.mark.parametrize('cursor', ['', 'no dot', 'a.b.c', 'א.ב', 'a.' + 'b' * 300])
+def test_a_malformed_cursor_never_reaches_the_facade(stack, cursor):
+    host, _, engine = stack
+
+    async def script(client):
+        return await client.call_tool('search_manuscripts', {'query': 'שלום', 'search_mode': 'exact',
+                                                             'cursor': cursor})
+    assert refused_by_the_tool_schema(run(host, script))
+    assert engine.calls == []
+
+
 def test_a_slow_search_hands_over_its_job_and_pages_without_rerunning(stack):
     host, _, engine = stack
     engine.gate.clear()

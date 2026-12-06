@@ -1,6 +1,6 @@
 # GenizahSearch Search API
 
-> Contract `schema_version: 1` · Last updated: 2026-11-30
+> Contract `schema_version: 1` · Last updated: 2026-12-06
 
 A public, read-only HTTP API over the GenizahSearch corpus of Cairo Genizah manuscripts. It
 searches the transcriptions (exact words, letter-confusion variants, near spellings, Responsa
@@ -130,13 +130,16 @@ Response shape (truncated):
       "image_url": "..."
     }
   ],
-  "request": {"search_mode": "variants", "limit": 5, "limit_effective": 5, "filters": null}
+  "request": {"search_mode": "variants", "limit": 5, "limit_effective": 5, "filters": null, "offset": 0},
+  "next_cursor": "eyJ2IjoxLCJrIjoi..."
 }
 ```
 
-Results arrive in rank order and `score` is the ranking quantity (there is no `rank` field).
-`count` is how many results this response carries; `total` is how many matched. Take a result's
-`uid` and `locator.sys_id` to read the page with `/api/browse`.
+Results arrive in the server's order (there is no `rank` field), and `score` does not always follow
+it: see [Order and `score`](#order-and-score). `count` is how many results this response carries;
+`total` is how many matched. When more matched than this page holds, send the same request again
+with `"cursor": next_cursor` for the next page (see [Paging](#paging)). Take a result's `uid` and
+`locator.sys_id` to read the page with `/api/browse`.
 
 For a manuscript's catalogue records, bibliography and edition credits, see
 [Manuscript details](#manuscript-details).
@@ -312,6 +315,7 @@ Searches the corpus. The body is a JSON object; an unknown top-level field is 40
 | `near_spellings` | bool \| null | `catalog` and `title` only | `false` | Also find near spellings: a Hebrew word in its plene or defective spelling (one vav or yod added or dropped, as Responsa's `%word`), and a word in Latin letters with one letter different from five letters, two from nine (Saadia finds Saadya). With `catalog`: only spellings the catalogue holds; manuscripts found only through one come after the rest, with `near_spelling: true`. With `title`: each word of the query is found on its own, anywhere in the title and in any order, as typed or as a near spelling (a Latin-letter one only where some title holds it as a word); without it the query is found as one phrase. A word with a quote mark (an abbreviation such as `רמב"ם`) is found with its mark either way. |
 | `include_translations` | bool \| null | `catalog` only | `true` | `false` leaves the catalogue's automatic translations out. |
 | `sources` | enum \| null | `all \| editions \| editions_translations \| translations \| automatic`; not with `title`, `shelfmark` or `catalog` | `null` (`all` where the server searches the editions) | Which texts are searched: see [Scholarly editions and translations](#scholarly-editions-and-translations-sources). |
+| `cursor` | string \| null | a `next_cursor` this server gave, unchanged | `null` | The next page of the same search: send the same body with it (only `limit` may change). See [Paging](#paging). |
 
 ### Search modes
 
@@ -583,8 +587,10 @@ A background job (`POST /api/search/jobs`) refuses the same bodies with the same
     "gap": 5,
     "limit": 25,
     "limit_effective": 25,
-    "filters": null
-  }
+    "filters": null,
+    "offset": 0
+  },
+  "next_cursor": null
 }
 ```
 
@@ -599,11 +605,12 @@ A background job (`POST /api/search/jobs`) refuses the same bodies with the same
 | `gap` | integer \| null | the gap, or `null` when it was `0` |
 | `filters` | object \| null | the filters applied |
 | `count` | integer | results in this response |
-| `total` | integer | how many matched. When the engine reached its candidate limit, `total` counts the matches among the candidates it read, and `warnings[]` holds `results_cut_off`. |
+| `total` | integer | how many matched, the same on every page of a search. When the engine reached its candidate limit, `total` counts the matches among the candidates it read, and `warnings[]` holds `results_cut_off`. |
 | `warnings` | array | see [Warnings array](#warnings-array) |
 | `generated_at` | string | ISO-8601 UTC |
-| `results` | array | the results, best first |
+| `results` | array | the results, in the server's order (see [Order and `score`](#order-and-score)) |
 | `request` | object | the effective request (see [Request echo](#request-echo)) |
+| `next_cursor` | string \| null | send it as `cursor`, with the same request, for the results after these; `null` when there are none, when the next would lie past the deepest position a cursor reaches, or when this result cannot be paged (see [Paging](#paging)) |
 
 ### Response item fields
 
@@ -612,7 +619,7 @@ A background job (`POST /api/search/jobs`) refuses the same bodies with the same
 | `uid` | string \| null | the page, `IE{N}_P{M}_FL{K}`; send it unchanged to `/api/browse?uid=`. Not when `page_identified` is `false`: `uid` is then the edition's own identifier, read with `version` (below), and sent as `uid=` it can be refused. A match found in a manuscript's (or a codicological part's) text read whole, across a page break for example, is the page the match starts on, in `uid` and `locator` alike. `uid` is `null`, with the manuscript's first page in `locator`, only where that page cannot be told. |
 | `locator` | object | always present; exactly `{sys_id, volume_ie, p_num}`, any of which may be `null`. `p_num` is a **string** (`"1"`). There is no `fl_id` here: only `/api/browse`'s locator has one, and reading `result["locator"]["fl_id"]` raises a `KeyError`. |
 | `is_synthetic` | bool | `true` when the manuscript has no NLI catalogue record: an entry made for an inventory item known only from FJMS or from Cambridge. It has FJMS catalogue data but no NLI metadata; consider marking it so. |
-| `score` | float | the ranking quantity; results arrive in rank order |
+| `score` | float | the result's relevance score in the index it was found in (BM25; for `fuzzy` a fixed weight by how far the spelling is from the query, so many are equal). It is not the order of the results everywhere: see [Order and `score`](#order-and-score). `0` for `title`, `shelfmark` and `catalog`, which are not scored. |
 | `shelfmark` | string | the shelfmark for display |
 | `title` | string | the manuscript's title (often Hebrew); may be empty |
 | `snippet` | string | the text around the match, highlight markers removed |
@@ -634,7 +641,7 @@ A background job (`POST /api/search/jobs`) refuses the same bodies with the same
 
 ### Request echo
 
-`request` on a `/api/search` response always has these seven keys:
+`request` on a `/api/search` response always has these eight keys:
 
 | Key | Notes |
 | --- | ----- |
@@ -645,6 +652,7 @@ A background job (`POST /api/search/jobs`) refuses the same bodies with the same
 | `limit` | as sent |
 | `limit_effective` | the number of results the response may carry: `limit` (at most 100), or for `fuzzy` the `limit` sent or, without one, the widened default |
 | `filters` | the filters after validation, or `null` |
+| `offset` | the position of the first result of this page in the whole list: `0` without a `cursor` |
 
 Some requests add keys: `near_spellings` (with `catalog`, and with `title` when it was sent),
 `include_translations` (with `catalog`), and `sources` with `sources_effective` (when `sources` was
@@ -664,13 +672,78 @@ reason's wording varies). For example, after `ja: true` was disabled for a query
     "gap": 5,
     "limit": 25,
     "limit_effective": 25,
-    "filters": null
+    "filters": null,
+    "offset": 0
   },
   "warnings": ["query_downgraded: Judeo-Arabic expansion disabled for this query."]
 }
 ```
 
 Programs should branch on the difference between the two keys; show the warning's text to people.
+
+### Paging
+
+A search returns at most `limit` results (100, or `SEARCH_API_FUZZY_MAX_LIMIT` for `fuzzy`), and
+`total` says how many matched. To read further, send the same request again with `cursor` set to
+the response's `next_cursor`, and repeat until `next_cursor` is `null`:
+
+```bash
+curl -s -X POST https://genizahsearch.com/api/search \
+  -H "Content-Type: application/json" \
+  -d '{"query": "שלום", "search_mode": "exact", "limit": 100, "cursor": "NEXT_CURSOR"}'
+```
+
+- **The same search.** A cursor belongs to the search it came from: send the same `query`,
+  `search_mode`, `gap`, `filters`, `sources` and options with it. Only `limit`, the page size, may
+  change between pages. Anything else is 400 `cursor_mismatch`; a cursor the server did not give,
+  or one changed in any way, is 400 `invalid_cursor`. Treat it as opaque.
+- **No row twice, none skipped.** The pages are slices of one list in one order: concatenated, they
+  are the list one request would return. `total` is the same on every page, `count` is this page's
+  results and `request.offset` is the position of its first result.
+- **One index.** A cursor names the index it was read from. When the index or the data the search
+  reads changes, or the server restarts, its cursors expire: 409 `cursor_expired`, and the search
+  starts again without a cursor. A cursor is not a lasting bookmark.
+- **How deep.** A cursor reaches the first `SEARCH_API_MAX_DEPTH` results (default 1,000; never
+  fewer than one request of the mode may return; `catalog` at most 5,000), reported as
+  `limits.search_max_depth`. The page that reaches it carries the warning `paging_depth_reached`
+  when more matched, and no `next_cursor`. Narrow the query or add filters to see the rest.
+- **What a page costs.** Each page is one request against the per-minute limit and the daily
+  budget (see [Rate limits and budgets](#rate-limits-and-budgets)), whether the server runs the
+  search again or answers from its cache.
+- **Only complete results page.** A search cut off by its time limit, one whose editions could not
+  be searched (`editions_skipped`), or one whose index changed while it ran has no fixed order past
+  what it returned: it gives no `next_cursor`. If a later page's search comes back that way, the
+  answer is 503 `paging_interrupted` with `Retry-After`: send the same request again. A search that
+  reached its candidate limit (`results_cut_off` with `total` as a lower bound) does page, and every
+  page carries the warning.
+
+**The cache.** The server keeps the complete results of recent searches for a few minutes
+(`SEARCH_API_CACHE_TTL`, default 300 seconds, reported as `limits.search_cache_ttl_seconds`), so a
+repeated request or the next page is usually answered without searching again. A cached answer is
+the same as a fresh one, apart from `generated_at`. Nothing that depends on who asks is involved:
+the API has no signed-in users.
+
+### Order and `score`
+
+The results come in the order the server ranks them, which is not always the order of `score`:
+
+- **The automatic transcriptions alone** (`sources="automatic"`, or where the editions are not
+  searched): pages found on their own come first, by relevance (`score`, highest first); then
+  matches found in a manuscript's text read whole (across a page break, for example), whatever
+  their score; then pages of the older transcription set. A `responsa` query whose every word
+  holds `*` is ordered by the number of matches on the page, then by shelfmark.
+- **With the scholarly editions** (`sources` `all`, `editions`, `editions_translations`,
+  `translations`, where the server searches them): one result per page, ordered by reciprocal rank
+  fusion of the page's best rank in the automatic transcriptions and in the editions (each rank `r`
+  adds `1/(60 + r)`). A result's `score` is its best member's score in that member's own index;
+  the two indexes' scores are not on one scale, so `score` can rise down the list.
+- **`fuzzy`**: by relevance, but its scores are fixed weights by spelling distance, so many results
+  share one score and their order among themselves is the index's.
+- **`title` and `shelfmark`**: shelfmark order. **`catalog`**: the catalogue search's own order,
+  manuscripts found only through a near spelling last. None of the three is scored (`score` is `0`).
+
+To compare results across a list, use their position (`request.offset` plus the index in
+`results`), not `score`.
 
 ## Endpoint: GET /api/browse
 
@@ -1122,7 +1195,9 @@ curl -s https://genizahsearch.com/api/capabilities | python -m json.tool
     "heavy_concurrency": 2,
     "passage_concurrency": 4,
     "interactive_concurrency": 2,
-    "daily_requests_per_address": 2000
+    "daily_requests_per_address": 2000,
+    "search_max_depth": 1000,
+    "search_cache_ttl_seconds": 300
   },
   "timeouts": {
     "search_core": 30.0,
@@ -1155,7 +1230,7 @@ curl -s https://genizahsearch.com/api/capabilities | python -m json.tool
 | `parallels.max_witnesses` | The largest witness list a request would be accepted with: the lower of `SEARCH_API_PASSAGE_MAX_WITNESSES` (default 25) and what the passage ceiling can afford at 0.8 s a witness. At the defaults that is 25 (30 / 0.8 = 37); at a 10 s ceiling it is 12. `0` means the ceiling cannot afford one witness. |
 | `parallels.max_witness_chars` | The length cap of one pasted witness (20,000 characters); one over it is 400 `witness_too_long`, however many were sent. |
 | `parallels.sorts` | The three `sort` values, or `[]` when `parallels.multi_witness` is `false`. |
-| `limits.*` | The per-minute limit of each endpoint's bucket (`SEARCH_API_RATE_LIMIT`, counted separately per endpoint); the three concurrency budgets (`heavy_concurrency`, `passage_concurrency`, `interactive_concurrency`) as a request arriving now would face them; and `daily_requests_per_address`, the requests one address may make in a trailing 24 hours across `/api/search`, `/api/browse` and `/api/parallels` together (`0`: no daily budget). |
+| `limits.*` | The per-minute limit of each endpoint's bucket (`SEARCH_API_RATE_LIMIT`, counted separately per endpoint); the three concurrency budgets (`heavy_concurrency`, `passage_concurrency`, `interactive_concurrency`) as a request arriving now would face them; and `daily_requests_per_address`, the requests one address may make in a trailing 24 hours across `/api/search`, `/api/browse` and `/api/parallels` together (`0`: no daily budget). `search_max_depth` is the deepest position a search's `cursor` reaches (for `fuzzy`, at least `SEARCH_API_FUZZY_MAX_LIMIT`), and `search_cache_ttl_seconds` how long the server keeps a search's results (`0`: no cache); see [Paging](#paging). |
 | `timeouts.*` | The current ceilings in seconds (see [Timeouts and the edge proxy](#timeouts-and-the-edge-proxy)). |
 | `timeouts.browse_core_warmup` | The ceiling of the page fetch in `/api/browse` while a freshly started server is still loading its page map; `browse_core` applies only after that. Size a socket timeout from the larger, and reason about steady-state latency from the smaller. |
 
@@ -1474,6 +1549,10 @@ are at the end of the table.
 | `catalog_unavailable` | 400 | `search_mode="catalog"` where the server does not serve the catalogue text search (`/api/capabilities` does not list it) |
 | `responsa_unsupported_star` | 400 | a Responsa word made only of `*`, or a `*` word holding punctuation |
 | `responsa_query_too_large` | 400 | a Responsa query over 5,000 terms after every step down, with too many words, or with a word over 120 characters |
+| `invalid_cursor` | 400 | a `cursor` this server did not give, one changed in any way, or one past the deepest position (see [Paging](#paging)) |
+| `cursor_mismatch` | 400 | a `cursor` sent with another search than the one it came from: only `limit` may change between pages |
+| `cursor_expired` | 409 | the index or the data the search reads changed, or the server restarted, since the cursor was given; start the search again without a cursor |
+| `paging_interrupted` | 503 + `Retry-After` | a later page's search came back without a complete, fixed order (cut off by time, the editions not searched, or the index changed while it ran); send the same request again |
 | `research_jobs_busy` | 429 | background jobs: two jobs of this address are already running; nothing was started, send it again after `Retry-After` |
 | `research_queue_full` | 503 | background jobs: 32 jobs are already running on the server; nothing was started, send it again after `Retry-After` |
 | `job_not_found` | 404 | background jobs: no such job for this address, or it expired |
@@ -1494,7 +1573,8 @@ result.
 
 **`warnings[]` holds both strings and objects.** Most entries are objects with a `code` key, but
 `truncated_to_200`, `results_cut_off`, `editions_unavailable`, `editions_skipped`,
-`translations_unavailable` and `query_downgraded: <message>` are plain strings. Check each entry's
+`translations_unavailable`, `paging_depth_reached` and `query_downgraded: <message>` are plain
+strings. Check each entry's
 type: `w["code"]` raises a `TypeError` on a string.
 
 | Code | Endpoint | Shape | Meaning |
@@ -1504,6 +1584,7 @@ type: `w["code"]` raises a `TypeError` on a string.
 | `editions_unavailable` | search | string | `sources="all"` where the server does not search the scholarly editions: the results are the automatic transcriptions'. |
 | `editions_skipped` | search | string | The editions could not be searched this time (their worker failed or was busy): the results are the automatic transcriptions' alone. |
 | `translations_unavailable` | search | string | `sources="editions_translations"` where the server's editions index holds no translations: the results are the editions' alone. |
+| `paging_depth_reached` | search | string | This page reaches the deepest position a cursor reaches (`limits.search_max_depth`) and more results matched; there is no `next_cursor`. See [Paging](#paging). |
 | `shelfmark_searched_as` | search (`shelfmark`) | object | The shelfmark as sent found nothing; these are the results for another spelling of it that the resolver answers exactly (see "Shelfmark search: another spelling"), only among the manuscripts the resolver names for it, within the filters. `query` stays as sent. `{"code": "shelfmark_searched_as", "searched_as": "L-G Bib. VI 26", "message": "..."}` |
 | `page_not_identified` | browse | object | `version` without a page, for an edition whose page was not identified: the locator and image are the manuscript's first page. `{"code", "message"}` |
 | `volume_ie_defaulted` | browse | object | The manuscript has several volumes and the request named none; the server picked the default. `{"code": "volume_ie_defaulted", "volume_ie": "..."}` |
@@ -1550,8 +1631,9 @@ request's structure is validated and after the per-minute limit, and before the 
 and the concurrency budgets. So a request refused at the per-minute limit, or for a malformed body
 or parameters, spends nothing, but a request refused later still spends one: a 400 such as
 `query_required`, a bad browse locator or empty parallels text, and a busy 503. The over-budget
-attempt itself spends nothing. A client that needs more than this in a day should talk to the
-project rather than retry.
+attempt itself spends nothing. Each page of a search read with `cursor` is one request, also when
+it is answered from the server's cache. A client that needs more than this in a day should talk to
+the project rather than retry.
 
 **Concurrency budgets.** Three bounded budgets limit how many searches run at once, across all
 clients. When one is full, a new request fails at once with a 503 and `Retry-After: 5` instead of
@@ -1626,6 +1708,10 @@ necessary but not sufficient: the feature is served only when its data is presen
 | `SEARCH_API_PASSAGE_CONCURRENCY` | `4` | `method='passage'` requests at once, in their own thread pool; beyond it, 503 `passage_search_busy`. A new value applies once no request holds a slot. |
 | `SEARCH_API_PASSAGE_MAX_WITNESSES` | `25` | Most `witnesses` entries per request. A list the passage ceiling cannot afford is refused anyway (`too_many_witnesses`). |
 | `SEARCH_API_FUZZY_MAX_LIMIT` | `500` | Largest `limit` for `fuzzy`, bounded to `1..2000`. Other modes keep 100. |
+| `SEARCH_API_MAX_DEPTH` | `1000` | The deepest position a search's `cursor` reaches, bounded to `1..10000`; never below a mode's own largest `limit`. |
+| `SEARCH_API_CACHE_TTL` | `300` | Seconds the server keeps a complete search's results for repeated requests and later pages; `0` turns the cache off. |
+| `SEARCH_API_CACHE_MAX_BYTES` | `67108864` | Bytes of serialized results the cache holds (64 MB); the least recently used search goes first, and a search over an eighth of it is not kept. |
+| `SEARCH_API_CACHE_MAX_ENTRIES` | `512` | Searches the cache holds. |
 | `SEARCH_API_BROWSE_TEXT_CAP` | `4000` | Default `text_cap` of `/api/browse`, bounded to `100..10000`. |
 | `SEARCH_API_POSTHOG_SAMPLE_N` | `1` | Record every Nth request in the server's usage analytics. |
 | `POSTHOG_IP_SALT` | generated | Salt for hashing client addresses in the usage analytics; set it so the hashes survive restarts. Read once at startup. |
@@ -1659,8 +1745,9 @@ research skill can be counted apart: `genizah-skill`, `claude-code`, `claude-use
 `other`. The first match wins, in that order (`web/api_hardening.py::ua_family`). A call through
 the MCP server is classed by the MCP client's own User-Agent, also in the events of the routes it
 calls. The research skill sends `genizah-research-skill/<version>` on every request
-(`skills/cairo-genizah-research/scripts/_config.py`). `SEARCH_API_POSTHOG_SAMPLE_N` above 1
-records every Nth event only.
+(`skills/cairo-genizah-research/scripts/_config.py`). A `/api/search` event also says whether the
+answer came from the result cache (`cache_hit`; see [Paging](#paging)). `SEARCH_API_POSTHOG_SAMPLE_N`
+above 1 records every Nth event only.
 
 ## Limitations
 
@@ -1796,6 +1883,11 @@ in-process as the visitor who made the call. It is served where `MCP_ENABLED` is
 | `browse_manuscript_page` | `GET /api/chatgpt/browse`, plus `how_to_cite` | read-only |
 | `get_manuscript_details` | `GET /api/chatgpt/manuscript-details` | builds a snapshot (`readOnlyHint=false`, idempotent) |
 
+`search_manuscripts` takes `cursor` as `/api/search` does: a job saves up to `limit` candidates (100,
+`fuzzy` 500) and `get_research_job` pages through them ten at a time; when the last page has
+`next_page` null and `next_cursor` set, more results exist, and the same search with
+`cursor=next_cursor` reads them (see [Paging](#paging)).
+
 The three job tools wait inside the call for up to three facade polls; they return page 0 if the job
 finishes, or `job_id` with `next_action: get_research_job` if not. A submission refused as busy
 (`research_queue_full`, `research_jobs_busy`, `chatgpt_storage_limit`) started nothing, so the tool
@@ -1841,6 +1933,22 @@ Publisher pages for the listings: [terms](https://genizahsearch.com/terms),
 ## Changelog
 
 Newest first. Every change is additive unless marked **Changed** or **Fixed**.
+
+### 2026-12-06
+
+- `/api/search` reads past its first page: every response has `next_cursor`, and the same request
+  with `cursor` set to it returns the next results, to `SEARCH_API_MAX_DEPTH` (default 1,000).
+  `request.offset` gives a page's position. New error codes `invalid_cursor`, `cursor_mismatch`,
+  `cursor_expired` (409) and `paging_interrupted` (503); new warning `paging_depth_reached`; new
+  capabilities `limits.search_max_depth` and `limits.search_cache_ttl_seconds`. The MCP tool
+  `search_manuscripts` takes `cursor`. See [Paging](#paging).
+- The server keeps a search's complete results for a few minutes (`SEARCH_API_CACHE_TTL`): a
+  repeated request or the next page is answered without searching again. Each still counts
+  against the limits.
+- **Fixed** (documentation): `score` was described as the order of the results. It is not with the
+  scholarly editions (rank fusion of two indexes), for matches read across a page break, for
+  all-star Responsa queries, or for `title`, `shelfmark` and `catalog`; see
+  [Order and `score`](#order-and-score). The ranking itself is unchanged.
 
 ### 2026-11-30
 

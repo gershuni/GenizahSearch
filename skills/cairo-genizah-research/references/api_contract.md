@@ -8,7 +8,8 @@ Interactive schemas: https://genizahsearch.com/api/docs
 
 - POST /api/search: `query`, `search_mode` (exact, variants, fuzzy, responsa,
   title, shelfmark, catalog), `limit`, optional `gap`, `filters`, `responsa_options`,
-  `sources`, `near_spellings`, `include_translations`.
+  `sources`, `near_spellings`, `include_translations`, and `cursor` (the previous
+  page's `next_cursor`, unchanged, with the same body; only `limit` may change).
   Use search.py or stage.py; parallels uses `mode`, not `search_mode`.
   `variants_extended` (the website's Extended level) runs only as a background job
   (`POST /api/search/jobs`; synchronous: 400 `background_job_required`), which these
@@ -81,7 +82,11 @@ values >=50 cannot filter the engine's top-50 per-chunk retrieval.
 Search and parallels return source, generated_at, results, count, total,
 warnings, and request (effective options, not a literal input echo). Browse
 instead has locator, text, text_source, text_truncated, metadata, and image;
-it has no results/count/request. Library attribution is `library: {code, name}`
+it has no results/count/request. Search also has `next_cursor` (null when no later page
+can be read) and `request.offset` (the position of the first result in the whole list).
+Search results come in the server's order, which `score` does not always follow: with
+the scholarly editions it is a fusion of two indexes' ranks, and title, shelfmark and
+catalog results have score 0. Library attribution is `library: {code, name}`
 on search, parallels and browse alike; a search or parallels result has no
 `metadata` key (domains and dating are top-level). Image URLs can be relative to
 the API base. A result locator has three keys (`sys_id`, `volume_ie`, `p_num` as a
@@ -107,6 +112,8 @@ Warnings can be strings OR objects. Important warnings:
   reached; `total` is a lower bound, not the number of matches. Parallels: a
   background job reached the time limit and returned what it had found. Say so when
   reporting a count or a list of witnesses.
+- paging_depth_reached (search): this page reaches `limits.search_max_depth`, the
+  deepest a cursor goes, and more results matched: no `next_cursor` is given.
 - query_downgraded: <message> (responsa): the server narrowed the query, e.g.
   turned off an option (`request.responsa_options_effective` shows which) or cut a
   `*` word's list. Report the message.
@@ -237,7 +244,9 @@ Errors usually return `error: {code, message}`; edge proxies may return non-JSON
 bodies. Scripts handle JSON decoding failure and retain HTTP status in the message.
 Common errors: rate_limited, daily_limit_reached, search_busy, heavy_search_busy,
 passage_search_busy, core_timeout, research_worker_stopped, invalid_request,
-invalid_combination, limit_too_high, unresolvable_filter_value,
+invalid_combination, limit_too_high, unresolvable_filter_value, invalid_cursor,
+cursor_mismatch, cursor_expired (409: start again without a cursor), paging_interrupted
+(503, Retry-After: send the same page again),
 manuscript_page_not_found, locator_conflict, edition_not_found,
 editions_unavailable, translations_unavailable, catalog_unavailable,
 background_job_required,
