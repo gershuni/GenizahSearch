@@ -452,6 +452,8 @@ class DataManagerDialog(QDialog):
             QMessageBox.warning(self, tr("Remove"), tr("The file is in use. Restart the app and remove it "
                                                        "again."))
             return False
+        finally:
+            data_update.reopen_shelf_tree(self.main_win)   # the copy left, or none
         data_state.forget_installed(data_state.state_path(self.data_dir), s.name)
         logger.info("Data manager: removed the downloaded %s (%s)", s.name, disk.version or 'no version')
         self.start_inspection()

@@ -212,6 +212,26 @@ def test_remove_names_both_versions_deletes_only_the_downloaded_copy_and_forgets
     assert not dlg.remove(dc.spec('pgp.db'), bundled, confirm=lambda t: True)   # a bundled copy stays
 
 
+@pytest.mark.parametrize('removable', [True, False])
+def test_remove_opens_the_shelf_tree_again_whether_or_not_the_file_went(tmp_path, monkeypatch, removable):
+    """Remove closes every database first (release_sidecar_handles), the shelf tree with them."""
+    path = tmp_path / 'pgp_data' / 'pgp.db'
+    make_db(path, '2.0.0')
+    monkeypatch.setattr(du, 'release_sidecar_handles', lambda on_reset=None: None)
+    monkeypatch.setattr(dmg.DataManagerDialog, 'start_inspection', lambda self, deep=None: None)
+    if not removable:
+        def locked(p):
+            raise PermissionError(32, "The process cannot access the file", str(p))
+        monkeypatch.setattr(dmg.os, 'remove', locked)
+        monkeypatch.setattr(dmg.QMessageBox, 'warning', lambda *a: None)
+    reopened = []
+    monkeypatch.setattr(du, 'reopen_shelf_tree', lambda win: reopened.append(win))
+    dlg = dmg.DataManagerDialog(None, data_dir=str(tmp_path))
+    disk = dc.DiskState(status=dc.INSTALLED, source=dc.DOWNLOADED, path=str(path), version='2.0.0')
+    assert dlg.remove(dc.spec('pgp.db'), disk, confirm=lambda t: True) is removable
+    assert reopened == [None]
+
+
 class SyncDownload(du.SidecarDownloadThread):
     responses = {}
 

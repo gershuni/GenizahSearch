@@ -372,8 +372,74 @@ def test_releasing_closes_every_service_the_metadata_manager_and_the_window_cach
         monkeypatch.setattr(importlib.import_module(module), func, lambda name=spec.name: calls.append(name))
     import shared.metadata_manager as mm
     monkeypatch.setattr(mm, 'reset_sidecar_services', lambda: calls.append('metadata_manager'))
+    from desktop import title_helpers
+    monkeypatch.setattr(title_helpers, 'reset_title_service', lambda: calls.append('titles'))
     du.release_sidecar_handles(lambda: calls.append('window'))
-    assert calls == list(du.SIDECARS) + [s.name for s in extra] + ['metadata_manager', 'window']
+    assert calls == list(du.SIDECARS) + [s.name for s in extra] + ['metadata_manager', 'titles', 'window']
+
+
+def test_releasing_closes_the_title_lookups_databases(tmp_path, monkeypatch):
+    """The title lookups keep pgp.db, fjms_enrichment.db and libraries_translations.db open for
+    the session. A data run must close them: on Windows an open file cannot be replaced."""
+    from desktop import title_helpers
+    from shared.translation_service import TranslationService
+    pgp, fjms = tmp_path / 'pgp.db', tmp_path / 'fjms.db'
+    make_db(pgp)
+    make_db(fjms)
+    monkeypatch.setattr(TranslationService, '_find_titles_db', lambda self: None)
+    svc = TranslationService(pgp_db_path=str(pgp), fjms_db_path=str(fjms))
+    held = [svc._pgp_conn, svc._fjms_conn]
+    assert all(conn is not None for conn in held)
+    monkeypatch.setattr(title_helpers, '_title_svc_singleton', svc)
+    du.release_sidecar_handles()
+    assert title_helpers._title_svc_singleton is None
+    for conn in held:
+        with pytest.raises(sqlite3.ProgrammingError):
+            conn.execute('SELECT 1')
+
+
+class _Window(QWidget):
+    """The main window's part of the shelf tree: the slot its opener reports to."""
+
+    def __init__(self):
+        super().__init__()
+        self.opened = []
+
+    def _on_shelf_tree_opened(self, ok=False):
+        self.opened.append(ok)
+
+
+def _until_opened(win):
+    assert win._shelf_tree_opener.wait(10000)
+    for _ in range(50):
+        QApplication.processEvents()
+        if win.opened:
+            break
+
+
+def test_a_finished_run_opens_the_shelf_tree_again(tmp_path):
+    """A run closes the shelf tree with the other databases, and the desktop only peeks at it
+    afterwards (shelfmark_tree_picker.shelf_tree_service): without a new opener, Pick from the
+    shelf and previous / next in shelf order are gone until a restart."""
+    from desktop.widgets.shelfmark_tree_picker import ShelfTreeOpener
+    from shared.shelfmark_tree_service import reset_shelfmark_tree_service
+    win = _Window()
+    run = du.DataUpdateRun(win, [], str(tmp_path / 'data'), on_reset=lambda: None,
+                           release=lambda on_reset: None, inspect=disk(), dialog=False)
+    try:
+        run._end()
+        assert isinstance(win._shelf_tree_opener, ShelfTreeOpener)
+        _until_opened(win)
+        assert len(win.opened) == 1
+    finally:
+        reset_shelfmark_tree_service()
+
+
+def test_reopening_the_shelf_tree_leaves_a_parent_without_the_slot_alone():
+    du.reopen_shelf_tree(None)
+    bare = QWidget()
+    du.reopen_shelf_tree(bare)
+    assert not hasattr(bare, '_shelf_tree_opener')
 
 
 def test_the_metadata_managers_own_services_are_closed_and_dropped(monkeypatch):

@@ -211,6 +211,13 @@ def release_sidecar_handles(on_reset: Optional[Callable[[], None]] = None) -> No
         reset_sidecar_services()
     except Exception:
         logger.exception("Data update: closing the metadata manager's databases failed")
+    try:
+        # The title lookups hold pgp.db, fjms_enrichment.db and libraries_translations.db open
+        # for the session; on Windows an open file cannot be replaced.
+        from desktop.title_helpers import reset_title_service
+        reset_title_service()
+    except Exception:
+        logger.exception("Data update: closing the title lookups' databases failed")
     if on_reset is not None:
         try:
             on_reset()
@@ -332,6 +339,23 @@ def log_manifest_check(result: ManifestCheck) -> None:
         logger.warning("Data update check: FAILED -- the update list could not be verified: %s", result.detail)
     else:
         logger.warning("Data update check: FAILED -- %s", result.detail)
+
+
+def reopen_shelf_tree(main_win) -> None:
+    """Open the shelf tree again once its file may have been replaced or removed.
+
+    ``release_sidecar_handles`` closes it with the other databases, and the desktop only peeks
+    at it (``shelfmark_tree_picker.shelf_tree_service``), so without this Pick from the shelf and
+    previous / next in shelf order are gone until a restart. Off the UI thread, as at start; a
+    parent without ``_on_shelf_tree_opened`` is left alone."""
+    on_opened = getattr(main_win, '_on_shelf_tree_opened', None)
+    if on_opened is None:
+        return
+    from desktop.widgets import shelfmark_tree_picker as shelf_picker
+    opener = shelf_picker.ShelfTreeOpener(main_win)
+    opener.opened.connect(on_opened)
+    main_win._shelf_tree_opener = opener   # held, as the one started at startup is
+    opener.start()
 
 
 class SidecarUpdateThread(QThread):
@@ -973,6 +997,7 @@ class DataUpdateRun(QObject):
             if item.state == QUEUED:
                 item.state = CANCELLED
         self._release()               # the services reopen on the new files
+        reopen_shelf_tree(self.parent())
         if self._editions is not None:
             self._editions.resume('sidecars')
         self._read_disk()             # and after: unchanged unless the file was replaced

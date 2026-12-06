@@ -19,6 +19,16 @@ def _get_title_svc():
             return None  # Operation failed; use fallback value
     return _title_svc_singleton
 
+
+def reset_title_service():
+    """Close and drop the title lookups' databases (``pgp.db``, ``fjms_enrichment.db`` and
+    ``libraries_translations.db``), so that a data update can replace them; the next title
+    reopens them. ``desktop/data_update.py::release_sidecar_handles`` calls this."""
+    global _title_svc_singleton
+    svc, _title_svc_singleton = _title_svc_singleton, None
+    if svc is not None:
+        svc.close()   # closes each connection it holds; its own errors stay inside
+
 def _truncate_title(text, max_chars=100):
     """Truncate long title text with ellipsis. Returns (truncated_text, tooltip_or_None)."""
     if not text:
